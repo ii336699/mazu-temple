@@ -2115,3 +2115,5 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy14 (11/29 22:5x) → main c1dcf0e：829fbad + e2302ec，HANDOFF 用 main 的，夢見島沒上。
 - 線上玩家每列多「🏅 贊助」：先看他的體力／上限（/lookup/enmax add:0 偷看），可加體力上限、頒／收回贊助者稱號；worker 兩個端點都接受 pid（I:pid → uid）。
+
+## deploy15 (11/29 23:1x) → main 1efb189：6f384b6。
