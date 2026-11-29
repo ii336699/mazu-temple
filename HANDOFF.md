@@ -2105,3 +2105,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy13 (11/29 20:5x) → main 50b9d05
 從 origin/main 起，cherry-pick 0849b2d f89e914（deploy12 內容）+ 2cfd3f5 b8387fa b24ba2b c0121ef，HANDOFF 用 main 的。夢見島（b8765b9）沒上。Workers Builds 成功。
+
+## 11/29 晚（audio-fix，測試頁）
+- 「贊助者」稱號：XTITLES 51（金色 #ffc531），ttlOwn 看 bag.lf.spn。主委查玩家「現在身上」→ 頒／收回 → worker /lookup/sponsor（頒了直接戴上 ttlX=51）。
+- 夜行昆蟲：bugSpawn 把 L.slot()===0（清晨）當晚上，螢火蟲、獨角仙等只在清晨 2.5 分鐘出現；改成夜晚(3)＋清晨(0)。螢火蟲發光同。
+- 溪谷（valley）昆蟲區現在就是天后東村範圍。
