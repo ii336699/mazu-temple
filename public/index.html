@@ -9796,8 +9796,8 @@ function holesRefresh(){ const W=[]; BUILD.items.forEach(it=>{ if(/^hc-/.test(it
     const m=o.material; if(!m||Array.isArray(m)||!(m.isMeshStandardMaterial||m.isMeshPhongMaterial||m.isMeshLambertMaterial)||(hasOwnShader(m))||m.transparent) return;
     if(!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
     boxes.forEach((b,i)=>{ if(b.intersectsBox(bb)){ if(!per.has(m)) per.set(m,new Set()); per.get(m).add(i); } }); });
-  per.forEach((set,m)=>{ const u=m.userData, ids=[...set].slice(0,HOLE_MAX); const was=!!u.holes; u.holes=1; if(!u.pm||!was) patchMat(m);
-    ids.forEach((i,k)=>{ u.hu.M.value[k].copy(inv[i]); u.hu.A.value[k]=.5; }); u.hu.N.value=ids.length; }); }
+  let fresh=0; per.forEach((set,m)=>{ const u=m.userData, ids=[...set].slice(0,HOLE_MAX); const was=!!u.holes; u.holes=1; if(!u.pm||!was){ patchMat(m); fresh++; }
+    ids.forEach((i,k)=>{ u.hu.M.value[k].copy(inv[i]); u.hu.A.value[k]=.5; }); u.hu.N.value=ids.length; }); if(fresh&&!BUILD.on) try{ WORLD.warm=2; }catch(e){} } /* (11/29 卡頓總檢查: the walls behind the 花窗 got new shaders after the start-up preparing, so 7 of them were made the first time those walls came into view — prepare them right away instead) */
 function unifyBricks(){ const S=2.0, seen=new Set(), p=new T.Vector3(), n=new T.Vector3(), nm=new T.Matrix3(); scene.updateMatrixWorld(true);
   scene.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh) return; const m=o.material; if(!m||Array.isArray(m)||!m.map||m.map.image!==brickTex.image) return;
     let g=o.geometry; if(!g.attributes.uv||!g.attributes.normal) return; if(seen.has(g)){ g=g.clone(); o.geometry=g; } seen.add(g);
