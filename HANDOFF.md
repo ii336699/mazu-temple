@@ -2102,3 +2102,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
   - lanternPools 每次 0.37 s（四次）→ 燈沒變就不重算，地板高度記住。
   - 花窗後面的牆在開場準備之後才換 shader，第一次看到時一次 7 個 → 換完馬上排 warmUp。
   - 剩下：傍晚、白天各會新增 1–2 個 shader（新出現的東西），進自己房間 15 個（有載入時間，先不處理）。遊戲本身 JS 沒有重的地方（模擬器 98% 時間在畫圖）。
+
+## deploy13 (11/29 20:5x) → main 50b9d05
+從 origin/main 起，cherry-pick 0849b2d f89e914（deploy12 內容）+ 2cfd3f5 b8387fa b24ba2b c0121ef，HANDOFF 用 main 的。夢見島（b8765b9）沒上。Workers Builds 成功。
