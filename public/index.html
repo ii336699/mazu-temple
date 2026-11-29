@@ -80,7 +80,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 136px);transform:translateX(-50%);padding:9px 18px;border-radius:999px;font-size:14px;z-index:13; /* (above the sheets, so a message about the sheet is never hidden behind it) */
   white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;transition:opacity .35s;pointer-events:none}
 .toast[data-hide]{opacity:0}
-/* 11/14 (the chair): no turn-left/right buttons; a slimmer 精力 bar; 參拜指引, 一鍵參拜 and 拜筊籤香 only inside the temple */
+/* 11/14 (the chair): no turn-left/right buttons; a slimmer 體力 bar; 參拜指引, 一鍵參拜 and 拜筊籤香 only inside the temple */
 .rot{display:none!important}
 .msg-item,.msg-item *{-webkit-user-select:text;user-select:text}
 body.rotOn .rot{display:grid!important} /* (11/23 主委「左下右下轉方向的按鈕 放進設定裡 玩家可以選擇開啟」) */
@@ -622,7 +622,7 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
 const T = window.THREE;
 /* low-poly switch: while LOWPOLY is on (building other players and the demo crowd), round shapes are made with about half the segments
    each way, so a character costs about a quarter of the triangles. Your own character is built at full detail. */
-let LOWPOLY=false; var SHOPX=null; var DQ=null; var ROOMX=null; var TOWNX=null; var LIFE=null; /* 天后小鎮 (filled in near the end of the page) */ /* 今日功課 (filled in near the end of the page) */ /* 商店街 (filled in near the end of the page) */
+const GACHA_MAX=999; /* (11/29 主委「扭蛋幣上限提高到999」) */ let LOWPOLY=false; var SHOPX=null; var DQ=null; var ROOMX=null; var TOWNX=null; var LIFE=null; /* 天后小鎮 (filled in near the end of the page) */ /* 今日功課 (filled in near the end of the page) */ /* 商店街 (filled in near the end of the page) */
 { const k=.45, sg=(n,min)=>Math.max(min,Math.round(n*k));
   const wrap=(name,fix)=>{ const C=T[name]; if(!C) return; const W=function(...a){ if(LOWPOLY) fix(a); return new C(...a); }; W.prototype=C.prototype; T[name]=W; };
   wrap("SphereGeometry",a=>{ a[1]=sg(a[1]??32,6); a[2]=sg(a[2]??16,4); });
@@ -947,7 +947,7 @@ THANKS.map((t,i)=>[t,i]).sort((a,b)=>b[0].amt-a[0].amt||a[1]-b[1]).forEach(([t],
 /* ================= persisted per-viewer state ================= */
 function load(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
 function save(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
-/* (11/17 玩家說精力沒恢復、財神爺說今天玩過了: "today" was the UTC date taken once when the page opened — in Taiwan a new day began at 8 a.m., and a page left open stayed on the old day for good. Now it is Taiwan's date and follows the clock) */
+/* (11/17 玩家說體力沒恢復、財神爺說今天玩過了: "today" was the UTC date taken once when the page opened — in Taiwan a new day began at 8 a.m., and a page left open stayed on the old day for good. Now it is Taiwan's date and follows the clock) */
 let today = new Date(Date.now()+288e5).toISOString().slice(0,10); setInterval(()=>{ today=new Date(Date.now()+288e5).toISOString().slice(0,10); },30000);
 /* ================= 單一存檔 (11/23 主委「只能有一個檔案」「沒網路就不能讀」): the progress (bag + me) lives on the server, one copy per
    character. Opening the game reads it first — this browser's storage is only where the page keeps it while it runs. No server, no
@@ -5065,7 +5065,7 @@ function openChair(){ if(!me.sp) return;
   <div class="ct-group"><span class="group-label">環境</span><div class="ct-grid">${ctTile("wxOpen","🌦️","天氣",WX_KINDS[wxNow()].n)}${ctTile("noFog","🌫️",NOFOG.on?"恢復霧氣":"除霧",NOFOG.on?"目前無霧":"看清遠方")}${ctTile("toggleCats","🐱",CATS.off?"放出貓咪":"收起貓咪",CATS.off?"已收起":"跳舞中")}</div></div>
   <div class="ct-group"><span class="group-label">線上人數</span><div class="crowd-row"><span class="crowd-now"><span>全廟 <b>${shownTotal()}</b> 人</span><small>這殿 ${hallShown(HALLS.current(),Date.now())} 人・${CROWD.real?"真實人數":CROWD.at&&CROWD.target!=null?`目標 ${CROWD.target}`:"自動"}</small></span><input id="crowdIn" type="text" inputmode="numeric" maxlength="3" placeholder="目標"><button class="chip" data-act="crowdSet">設定</button><button class="chip" data-act="crowdAuto">自動</button><button class="chip" data-act="crowdReal" aria-pressed="${!!CROWD.real}">真實人數</button></div>
     <p class="real-count" id="realCount">真實線上人數：讀取中…</p><p class="note">目標是全廟人數，會依序分到各殿（前一殿快滿才開下一殿）。約 1 分鐘慢慢變到目標，之後在上下 10 人內浮動。「自動」：真實玩家超過 60 人時只顯示真實玩家；60 人以下會再加上約 20 位假人（上下浮動）。「真實人數」不加假人，有多少玩家就顯示多少。</p></div>
-  <div class="ct-group"><span class="group-label">主委自己</span><div class="ct-grid">${ctTile("chairHide",chairHidden?"👁":"🫥",chairHidden?"解除隱形":"隱形",chairHidden?"隱形中":"")}${ctTile("chairBuild","🏗️","建築模式","移動屋頂與裝飾")}${ctTile("chairSpeed","🏃","移動速度",CHAIR_SPD+"×")}${ctTile("chairFly","🕊️",myFly?"降落":"飛行",myFly?"飛行中":"")}${ctTile("chairTod","🌗","白天黑夜",["自動","白天","黃昏","夜晚"][TODSET.i])}${ctTile("chairEn","⚡",window.MZ_ENTEST?"精力照扣":"精力不扣",window.MZ_ENTEST?"測試中":"主委免扣")}${ctTile("chairCs","💰",myCs?"變回主委":"變身財神爺",myCs?"發金光中":"")}${ctTile("giftList","🎁","送禮","平安幣・道具")}</div></div>
+  <div class="ct-group"><span class="group-label">主委自己</span><div class="ct-grid">${ctTile("chairHide",chairHidden?"👁":"🫥",chairHidden?"解除隱形":"隱形",chairHidden?"隱形中":"")}${ctTile("chairBuild","🏗️","建築模式","移動屋頂與裝飾")}${ctTile("chairSpeed","🏃","移動速度",CHAIR_SPD+"×")}${ctTile("chairFly","🕊️",myFly?"降落":"飛行",myFly?"飛行中":"")}${ctTile("chairTod","🌗","白天黑夜",["自動","白天","黃昏","夜晚"][TODSET.i])}${ctTile("chairEn","⚡",window.MZ_ENTEST?"體力照扣":"體力不扣",window.MZ_ENTEST?"測試中":"主委免扣")}${ctTile("chairCs","💰",myCs?"變回主委":"變身財神爺",myCs?"發金光中":"")}${ctTile("giftList","🎁","送禮","平安幣・道具")}</div></div>
   <div class="ct-group"><span class="group-label">測試工具</span><div class="ct-grid">${ctTile("tmOpen","🧪","測試模式","每次改版的新東西")}${ctTile("catTest","🐈","貓咪測試","直接養貓・各種狀況")}${ctTile("crashOpen","💥","閃退紀錄","哪裡、哪種手機")}${ctTile("chairReset","🔄","重置今日","測試用")}${ctTile("mapEd","🗺️","地圖編輯","擺樹石頭・造山挖河・噴漆")}${ctTile("posOpen","📍","座標定位","點東西看座標・要移到哪")}${ctTile("camCode","📷","記錄視角","給 Claude")}</div></div>`);
   const k=$("#readKey"); const keep=()=>{ save("mz.rk",k.value.trim()); }; k.addEventListener("input",keep); k.addEventListener("change",keep); realStats(); }
 // real players only (no demo worshippers, no added numbers), straight from the server's hall counts
@@ -5189,7 +5189,7 @@ const CODE_ITEMS=["xiang","hua","guo","bing","jin","fu"];
 function lookCode(){ const bits=[]; const put=(v,n)=>{ v=Math.max(0,Math.min((2**n)-1,v|0)); for(let i=n-1;i>=0;i--) bits.push((v/2**i|0)&1); };
   put(1,4); for(let i=0;i<13;i++) put((me.look[i]||0)&31,5); /* (the low 5 bits; hair, eyes and mouth have a 6th bit further on) */ put(bag.coins,16); CODE_ITEMS.forEach(k=>put(bag.items[k]||0,5)); put(bag.redThread?1:0,1);
   const ps=(bag.poems||[]).slice(-5); put(ps.length,3); ps.forEach(n=>put(n,6)); put(me.no||0,24);
-  const nm=[...String(me.sp?"":(me.name||""))].slice(0,10).join(""); const cu=[]; for(let i=0;i<nm.length;i++) cu.push(nm.charCodeAt(i)); put(Math.min(15,cu.length),4); cu.slice(0,15).forEach(c=>put(c,16)); { const a=accState(); put(Math.min(15,ACC_IDS.length),4); ACC_IDS.slice(0,15).forEach(id=>put(a.owned[id]?1:0,1)); } put(Math.min(255,bag.gacha||0),8); { const a=accState(), more=ACC_IDS.slice(15); put(more.length,6); more.forEach(id=>put(a.owned[id]?1:0,1)); } { const c=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets[0]:bag.cat.pet); put(1,1); put(Math.min(255,bag.items.can||0),8); put(Math.min(255,bag.items.treat||0),8); put(c?1:0,1); if(c){ put(c.t,4); put(c.sd,16); const cn=[...String(c.nm||"")].slice(0,6); put(cn.length,3); cn.forEach(ch=>put(ch.charCodeAt(0),16)); TRICKS.forEach(([k])=>put(Math.min(7,c.tr&&c.tr[k]||0),3)); } } /* 貓: cans and your cat (older codes read as none) */ put(1,1); put(bag.clo||0,16); put(Math.max(0,Math.min(100,Math.round(bag.en??100))),7); SNACK_KEYS.forEach(k=>put(Math.min(63,(bag.snk||{})[k]||0),6)); put(Math.max(0,(bag.coins|0)-65535),24); { const z=DQ?DQ.pack():null; put(z?1:0,1); if(z) z.forEach(v=>put(v[0],v[1])); } /* 今日功課: sign-in, claims, 功德簿 */ { const z=ROOMX?ROOMX.pack():null; put(z?1:0,1); if(z) z.forEach(v=>put(v[0],v[1])); } /* 我的房間 */ put(1,1); put(((me.look[1]|0)>>5)&1,1); put(me.look[13]|0,4); /* 理髮廳・美容院: the hair's 6th bit and the nose */ if(LIFE&&LIFE.pack){ put(1,1); LIFE.pack(put); } else put(0,1); put(((me.look[7]|0)>>5)&3,2); put(((me.look[9]|0)>>5)&3,2); { const ps=bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets.slice(1,3):[]; put(ps.length?1:0,1); if(ps.length){ put(ps.length,2); ps.forEach(c=>{ put(c.t,4); put(c.sd,16); const cn=[...String(c.nm||"")].slice(0,6); put(cn.length,3); cn.forEach(ch=>put(ch.charCodeAt(0),16)); TRICKS.forEach(([k])=>put(Math.min(7,c.tr&&c.tr[k]||0),3)); }); } } /* (11/24: the 2nd and 3rd cat) */ /* (11/15: 73 eyes, 78 mouths) */ /* 小鎮生活: fish, garden, townsfolk */ /* (coins above the old 16-bit field) */ /* 商店街: outfits bought, 精力, snacks (older codes read as none) */ /* 扭蛋幣 (codes made before it was added simply read as 0) */
+  const nm=[...String(me.sp?"":(me.name||""))].slice(0,10).join(""); const cu=[]; for(let i=0;i<nm.length;i++) cu.push(nm.charCodeAt(i)); put(Math.min(15,cu.length),4); cu.slice(0,15).forEach(c=>put(c,16)); { const a=accState(); put(Math.min(15,ACC_IDS.length),4); ACC_IDS.slice(0,15).forEach(id=>put(a.owned[id]?1:0,1)); } put(Math.min(255,bag.gacha||0),8); { const a=accState(), more=ACC_IDS.slice(15); put(more.length,6); more.forEach(id=>put(a.owned[id]?1:0,1)); } { const c=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets[0]:bag.cat.pet); put(1,1); put(Math.min(255,bag.items.can||0),8); put(Math.min(255,bag.items.treat||0),8); put(c?1:0,1); if(c){ put(c.t,4); put(c.sd,16); const cn=[...String(c.nm||"")].slice(0,6); put(cn.length,3); cn.forEach(ch=>put(ch.charCodeAt(0),16)); TRICKS.forEach(([k])=>put(Math.min(7,c.tr&&c.tr[k]||0),3)); } } /* 貓: cans and your cat (older codes read as none) */ put(1,1); put(bag.clo||0,16); put(Math.max(0,Math.min(100,Math.round(bag.en??100))),7); SNACK_KEYS.forEach(k=>put(Math.min(63,(bag.snk||{})[k]||0),6)); put(Math.max(0,(bag.coins|0)-65535),24); { const z=DQ?DQ.pack():null; put(z?1:0,1); if(z) z.forEach(v=>put(v[0],v[1])); } /* 今日功課: sign-in, claims, 功德簿 */ { const z=ROOMX?ROOMX.pack():null; put(z?1:0,1); if(z) z.forEach(v=>put(v[0],v[1])); } /* 我的房間 */ put(1,1); put(((me.look[1]|0)>>5)&1,1); put(me.look[13]|0,4); /* 理髮廳・美容院: the hair's 6th bit and the nose */ if(LIFE&&LIFE.pack){ put(1,1); LIFE.pack(put); } else put(0,1); put(((me.look[7]|0)>>5)&3,2); put(((me.look[9]|0)>>5)&3,2); { const ps=bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets.slice(1,3):[]; put(ps.length?1:0,1); if(ps.length){ put(ps.length,2); ps.forEach(c=>{ put(c.t,4); put(c.sd,16); const cn=[...String(c.nm||"")].slice(0,6); put(cn.length,3); cn.forEach(ch=>put(ch.charCodeAt(0),16)); TRICKS.forEach(([k])=>put(Math.min(7,c.tr&&c.tr[k]||0),3)); }); } } /* (11/24: the 2nd and 3rd cat) */ /* (11/15: 73 eyes, 78 mouths) */ /* 小鎮生活: fish, garden, townsfolk */ /* (coins above the old 16-bit field) */ /* 商店街: outfits bought, 體力, snacks (older codes read as none) */ /* 扭蛋幣 (codes made before it was added simply read as 0) */
   while(bits.length%8) bits.push(0); const bytes=[]; for(let i=0;i<bits.length;i+=8){ let b=0; for(let j=0;j<8;j++) b=b*2+bits[i+j]; bytes.push(b); } bytes.push(bytes.reduce((a,b)=>(a+b)&255,0x5a));
   return "MZ-"+btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 function readCode(str){ try{ str=String(str||"").trim().replace(/\s+/g,""); if(!/^MZ-[A-Za-z0-9_-]{10,}$/.test(str)) return null; const raw=atob(str.slice(3).replace(/-/g,"+").replace(/_/g,"/")); const bytes=[...raw].map(c=>c.charCodeAt(0));
@@ -5323,7 +5323,7 @@ function giftNext(){ const g=GIFTQ.shift(); if(!g){ giftShowing=false; return; }
   const what=g.kind==="x"?`${esc(giftXName(g.k))}${/^rod/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
   const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=`<div class="gc-in gc-pop"><div class="gc-icon">🎁</div><b>收到來自「${esc(g.from||"主委")}」的禮物！</b><div class="gc-big">${what}</div><button class="primary" data-x="ok">收下</button></div>`;
   document.body.appendChild(d); const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; setTimeout(()=>{ if(d.parentNode) done(); },9000); }
-function giftApply(g){ if(g.kind==="x"){ try{ if(giftXApply(g.k,g.n)){ saveBag(); markDirty(); giftCard(g); } }catch(e){} return; } if(g.kind==="gacha"){ bag.gacha=Math.min(255,(bag.gacha||0)+Math.max(1,g.n|0)); saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="acc"){ if(!ACC[g.k]) return; accState().owned[g.k]=1; saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="coins") bag.coins+=g.n; else if(GOOD_BY[g.k]){ bag.items[g.k]=(bag.items[g.k]||0)+g.n; if(g.k==="fu") meAv.setAmulet(true); } else return; saveBag(); markDirty(); giftCard(g); }
+function giftApply(g){ if(g.kind==="x"){ try{ if(giftXApply(g.k,g.n)){ saveBag(); markDirty(); giftCard(g); } }catch(e){} return; } if(g.kind==="gacha"){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+Math.max(1,g.n|0)); saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="acc"){ if(!ACC[g.k]) return; accState().owned[g.k]=1; saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="coins") bag.coins+=g.n; else if(GOOD_BY[g.k]){ bag.items[g.k]=(bag.items[g.k]||0)+g.n; if(g.k==="fu") meAv.setAmulet(true); } else return; saveBag(); markDirty(); giftCard(g); }
 const GIFT_SEEN=new Set(load("mz.giftSeen",[]));
 async function giftFetch(){ if(!NET_ME()) return; try{ const r=await fetch("/gifts",{cache:"no-store"}); const j=await r.json(); let any=false;
     const GAS=new Set(bag.gaSeen||[]); /* server-wide gifts: remembered in the bag (and the save code's profile) so each is taken once */
@@ -5352,7 +5352,7 @@ HANDLERS.giftXItem=(v,b)=>{ GIFT_X=v; document.querySelectorAll("#giftXI .chip")
 HANDLERS.giftAmt=v=>{ const i=$("#giftCoins"); if(i) i.value=v; };
 HANDLERS.giftGachaN=v=>{ const i=$("#giftGacha"); if(i) i.value=v; };
 HANDLERS.giftItem=(v,b)=>{ GIFT_K=v; document.querySelectorAll("#giftItems .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b))); };
-HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return; if(v==="gacha"){ const n=Math.floor(Number(($("#giftGacha")||{}).value)||0); if(n<1){ toast("請輸入幾枚"); return; } if(n>255){ toast("一次最多 255 枚"); return; } return giftGo({kind:"gacha",k:"",n,from:SP_NAME}); } if(v==="acc"){ if(!GIFT_ACC){ toast("先選要送的飾品"); return; } return giftGo({kind:"acc",k:GIFT_ACC,n:1,from:SP_NAME}); } if(v==="x"){ if(!GIFT_X){ toast("先選分類和要送的東西"); return; } const n=/^rod/.test(GIFT_X)?1:Math.floor(Number(($("#giftXQty")||{}).value)||0); if(n<1||n>99){ toast("數量 1 到 99"); return; } return giftGo({kind:"x",k:GIFT_X,n,from:SP_NAME}); } const kind=v==="item"?"item":"coins";
+HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return; if(v==="gacha"){ const n=Math.floor(Number(($("#giftGacha")||{}).value)||0); if(n<1){ toast("請輸入幾枚"); return; } if(n>999){ toast("一次最多 999 枚"); return; } return giftGo({kind:"gacha",k:"",n,from:SP_NAME}); } if(v==="acc"){ if(!GIFT_ACC){ toast("先選要送的飾品"); return; } return giftGo({kind:"acc",k:GIFT_ACC,n:1,from:SP_NAME}); } if(v==="x"){ if(!GIFT_X){ toast("先選分類和要送的東西"); return; } const n=/^rod/.test(GIFT_X)?1:Math.floor(Number(($("#giftXQty")||{}).value)||0); if(n<1||n>99){ toast("數量 1 到 99"); return; } return giftGo({kind:"x",k:GIFT_X,n,from:SP_NAME}); } const kind=v==="item"?"item":"coins";
   const n=Math.floor(Number(kind==="coins"?($("#giftCoins")||{}).value:($("#giftQty")||{}).value)||0); if(n<1){ toast(kind==="coins"?"請輸入金額":"請輸入數量"); return; } if(kind==="item"&&!GIFT_K){ toast("先選要送的道具"); return; }
   if(kind==="coins"&&n>100000){ toast("一次最多 100000"); return; } if(kind==="item"&&n>99){ toast("一次最多 99 個"); return; }
   return giftGo({kind,k:kind==="item"?GIFT_K:"",n,from:SP_NAME}); };
@@ -6801,10 +6801,10 @@ function sparkTick(av,dt){ if(!av.sparkler||av.hold||!av.root.visible){ if(av.sp
   if(Math.random()<.5) fwEmit(_v1.x,_v1.y,_v1.z,0,0,0,"#fff6d6","#ffd27a",.08,.22,0,0,0); }
 HANDLERS.chairHide=()=>{ if(!me.sp) return; chairHidden=!chairHidden; meAv.root.traverse(o=>{ if(o.material&&!o.isSprite){ o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=chairHidden?.35:1; } }); lastSent=""; markDirty(); sendPresence(true); openChair(); toast(chairHidden?"已隱形：其他香客看不到你":"已解除隱形",2600); };
 HANDLERS.chairReset=()=>{ if(!me.sp) return; delete bag.gd; /* god games: 扭蛋幣 again today */ delete bag.nm; delete bag.stuck; /* 夜市: 撈金魚 again today, pachinko exchange back to 0 */ delete bag.fcDay; delete bag.fcTry; delete bag.rxDay; delete bag.rxTry; bag.redThread=0; bag.planted=[]; bag.bowed={}; bag.flow={}; delete bag.zhanDay;
-  /* everything else that is counted per day: 打工 shifts and 夾娃娃 wins, 精力 (full again, the day's recovery from 0), the cat's digs, today's tasks and sign-in */
+  /* everything else that is counted per day: 打工 shifts and 夾娃娃 wins, 體力 (full again, the day's recovery from 0), the cat's digs, today's tasks and sign-in */
   delete bag.wkDay; delete bag.wk; delete bag.clwDay; delete bag.clw; bag.en=100; bag.enRec=0; try{ if(bag.cat){ bag.cat.dg=null; (bag.cat.pets||[]).forEach(p=>{ if(p) p.dg=null; }); } }catch(e){}
   delete bag.dq; try{ if(typeof dayN==="function"&&bag.sg&&bag.sg.last>=dayN()) bag.sg.last=dayN()-1; }catch(e){}
-  bag.coins=Math.max(bag.coins,300); saveBag(); meAv.setThread(false); myOffers=[]; try{ rebuildMyOffers(); }catch(e){} markDirty(); renderWallet(); openChair(); toast("今日紀錄已重置（每天限定的次數全部歸零、精力補滿），可以重新測試",2800); try{ SHOPX.wallet&&SHOPX.wallet(); }catch(e){} };
+  bag.coins=Math.max(bag.coins,300); saveBag(); meAv.setThread(false); myOffers=[]; try{ rebuildMyOffers(); }catch(e){} markDirty(); renderWallet(); openChair(); toast("今日紀錄已重置（每天限定的次數全部歸零、體力補滿），可以重新測試",2800); try{ SHOPX.wallet&&SHOPX.wallet(); }catch(e){} };
 let fwKeyHold="";
 let slKeyHold="";
 HANDLERS.askSL=()=>{ slKeyHold=ck(); openSheet("contact","施放 50 盞天燈？",`<p class="lead">確定要一次施放 50 盞天燈嗎？每一殿的廟埕都會同時從各處升起天燈。</p><div class="row"><button class="secondary" data-act="fwCancel">先不要</button><button class="primary" data-act="sendSL">確定施放 🏮</button></div>`); };
@@ -7701,7 +7701,7 @@ function applyChairSpeed(){ if(meAv) meAv.moveSpeed=me&&me.sp&&CHAIR_SPD>1?4.97*
 HANDLERS.chairSpeed=()=>{ if(!me.sp) return; CHAIR_SPD=CHAIR_SPDS[(CHAIR_SPDS.indexOf(CHAIR_SPD)+1)%CHAIR_SPDS.length]; save("mz.spd",CHAIR_SPD); applyChairSpeed(); toast(`移動速度 ${CHAIR_SPD}×`); openChair(); };
 setTimeout(applyChairSpeed,1500);
 /* 主委：白天黑夜 (11/16) — 自動 (the game's own clock) → 白天 → 黃昏 → 夜晚 → 自動; only on this device, for the chair */
-HANDLERS.chairEn=()=>{ if(!me.sp) return; window.MZ_ENTEST=!window.MZ_ENTEST; try{ localStorage.setItem("mzEnTest",window.MZ_ENTEST?"1":""); }catch(e){} toast(window.MZ_ENTEST?"⚡ 精力照一般玩家扣（測試用）":"⚡ 主委不扣精力",2400); try{ openChair(); }catch(e){} };
+HANDLERS.chairEn=()=>{ if(!me.sp) return; window.MZ_ENTEST=!window.MZ_ENTEST; try{ localStorage.setItem("mzEnTest",window.MZ_ENTEST?"1":""); }catch(e){} toast(window.MZ_ENTEST?"⚡ 體力照一般玩家扣（測試用）":"⚡ 主委不扣體力",2400); try{ openChair(); }catch(e){} };
 try{ window.MZ_ENTEST=localStorage.getItem("mzEnTest")==="1"; }catch(e){}
 const TODSET={i:0,v:[null,.12,.38,.7]}; HANDLERS.chairTod=()=>{ if(!me.sp) return; TODSET.i=(TODSET.i+1)%4; const v=TODSET.v[TODSET.i]; if(v==null) delete window.MZ_TOD; else window.MZ_TOD=v; try{ markDirty(); }catch(e){} toast("🌗 "+["跟著遊戲時間","白天","黃昏","夜晚"][TODSET.i],1800); openChair(); };
 HANDLERS.chairFly=()=>{ if(!me.sp) return; myFly=myFly?0:1; meAv.flyGoal=myFly?FLY_H:0; $("#flyCtl").hidden=!myFly; flyDir=0;
@@ -7785,7 +7785,7 @@ function hbTap(rc){ if(!HB.list.length) return false; const hit=rc.intersectObje
 async function hbClaim(e){ const id=e.s.userData.hb[0]; if((HB.got[id]||0)>=3){ if(!HB.maxSaid){ HB.maxSaid=id; toast("每人最多拿三包紅包，留給別人吧！",2600); } return; } e.pending=true;
   let j; if(!USE_CF){ const r=Math.random(), q=Math.random(); const tok=Math.random()<.1?(q<.6?1:q<.9?2:3):0; j={ok:true,amt:tok?0:r<.02?500:r<.12?100:50,tok,got:(HB.got[id]||0)+1}; }
   else { try{ const r=await fetch("/hbclaim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id,i:e.i,uid:load("mz.id","")})}); j=await r.json(); }catch(err){ e.pending=false; return; } }
-  if(j.ok&&j.tok>0){ hbRemove(e,true); HB.got[id]=j.got; bag.gacha=Math.min(255,(bag.gacha||0)+j.tok); bag.hongbao=(bag.hongbao||0)+1; saveBag(); markDirty(); sfx.coin(); meAv.say(`+${j.tok} 扭蛋幣`,"#ffd27a",2.4); toast(`🧧 紅包裡是扭蛋幣 ×${j.tok}！（${j.got}/3）`,3000); return; }
+  if(j.ok&&j.tok>0){ hbRemove(e,true); HB.got[id]=j.got; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+j.tok); bag.hongbao=(bag.hongbao||0)+1; saveBag(); markDirty(); sfx.coin(); meAv.say(`+${j.tok} 扭蛋幣`,"#ffd27a",2.4); toast(`🧧 紅包裡是扭蛋幣 ×${j.tok}！（${j.got}/3）`,3000); return; }
   if(j.ok){ hbRemove(e,true); HB.got[id]=j.got; bag.coins+=j.amt; bag.hongbao=(bag.hongbao||0)+1; saveBag(); sfx.coin(); meAv.say(`+${j.amt} 平安幣`,"#ffd27a",2.4);
     toast(j.amt>=500?`🧧🧧 超級大紅包！+${j.amt} 平安幣（${j.got}/3）`:`🧧 接到紅包！+${j.amt} 平安幣（${j.got}/3）`,3000); return; }
   if(j.max){ HB.got[id]=3; e.pending=false; if(HB.maxSaid!==id){ HB.maxSaid=id; toast("每人最多拿三包紅包，留給別人吧！",2600); } return; }
@@ -8276,7 +8276,7 @@ function accState(){ if(!bag.acc||typeof bag.acc!=="object") bag.acc={owned:{},h
 function threadOn(){ return accState().wrist==="redthread"; }
 function nmDay(){ const d=new Date(Date.now()+8*3600e3).toISOString().slice(0,10); if(!bag.nm||bag.nm.day!==d) bag.nm={day:d,fish:0,pWin:0,pCash:0}; return bag.nm; }
 function myEq(){ const a=accState(); return [a.head||0,a.hand||0,a.mouth||0,a.pet||0]; }
-function nmToken(st){ bag.gd=bag.gd||{}; if(bag.gd["nm_"+st]===twDay()){ toast("這一攤今天的扭蛋幣已經領過了，明天再來",2600); return; } bag.gd["nm_"+st]=twDay(); bag.gacha=Math.min(255,(bag.gacha||0)+1); saveBag(); markDirty(); toast("🎟️ 獲得扭蛋幣 1 枚！（每攤每天一枚）",3000); }
+function nmToken(st){ bag.gd=bag.gd||{}; if(bag.gd["nm_"+st]===twDay()){ toast("這一攤今天的扭蛋幣已經領過了，明天再來",2600); return; } bag.gd["nm_"+st]=twDay(); bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); saveBag(); markDirty(); toast("🎟️ 獲得扭蛋幣 1 枚！（每攤每天一枚）",3000); }
 function giveAcc(id){ const a=accState(); const had=!!a.owned[id]; a.owned[id]=1; if(!had){ a[ACC[id].slot]=id; } saveBag(); meAv.setAcc(myEq()); markDirty(); return had; }
 function payStall(price){ if(!price) return true; if((bag.coins||0)<price){ toast(`平安幣不夠，這攤要 ${price} 幣`); return false; } bag.coins-=price; saveBag(); sfx.coin&&sfx.coin(); return true; }
 
@@ -8492,7 +8492,7 @@ const twDay=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
 function gameReward(g,accId){ bag.gd=bag.gd||{}; const a=accState();
   if(accId&&ACC[accId]&&!a.owned[accId]){ giveAcc(accId); return {kind:"acc",id:accId,text:`獲得飾品「${ACC[accId].name}」，已經戴上了`}; }
   if(bag.gd[g]===twDay()) return {kind:"none",text:"今天這個遊戲的扭蛋幣已經領過了，明天再來"};
-  bag.gd[g]=twDay(); bag.gacha=Math.min(255,(bag.gacha||0)+1); saveBag(); markDirty(); return {kind:"gacha",text:"獲得扭蛋幣 1 枚！到廟埕小貓旁的扭蛋機轉頭飾"}; }
+  bag.gd[g]=twDay(); bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); saveBag(); markDirty(); return {kind:"gacha",text:"獲得扭蛋幣 1 枚！到廟埕小貓旁的扭蛋機轉頭飾"}; }
 const fmtMs=ms=>(ms/1000).toFixed(2)+" 秒";
 async function lbSubmit(g,ms,sc,avg){ const name=(me.name||(me.no?`香客${me.no}`:"香客")).slice(0,10), id=load("mz.id","")||"anon";
   try{ const r=await fetch("/lb",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({g,t:Math.round(ms),s:sc,a:avg,name,id})}); const j=await r.json(); if(Array.isArray(j.top)) return j.top.map(e=>({...e,me:e.id===id})); }catch(e){}
@@ -8555,7 +8555,7 @@ function thChest(ms){ const g=new T.Group(); g.position.set(TH.x,-.6,TH.z); g.ro
   if(pick[0]==="gacha"&&bag.gd.tudiG===twDay()) pick=TH_LOOT[1]; thLeft(); bag.gd.tudiN.n++; const left=Math.max(0,TH_MAX-bag.gd.tudiN.n);
   let text; if(pick[0]==="big"){ bag.coins+=500; text="挖到大寶藏：500 平安幣！土地公保佑！"; newsEv("tudi500",500); }
   else if(pick[0]==="coins"){ const amt=30+Math.round(Math.random()*9)*10; bag.coins+=amt; text=`挖到一袋平安幣：${amt} 幣！`; }
-  else if(pick[0]==="gacha"){ bag.gd.tudiG=twDay(); bag.gacha=Math.min(255,(bag.gacha||0)+1); text="挖到扭蛋幣 1 枚！到廟埕小貓旁的扭蛋機轉頭飾"; }
+  else if(pick[0]==="gacha"){ bag.gd.tudiG=twDay(); bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); text="挖到扭蛋幣 1 枚！到廟埕小貓旁的扭蛋機轉頭飾"; }
   else if(pick[0]==="can"){ bag.items.can=Math.min(99,(bag.items.can||0)+1); text="挖到一個貓罐頭！拿去餵廟裡的貓吧"; }
   else if(pick[0]==="sock"){ text="挖到一隻臭襪子……土地公說這不是他的。"; } else { text="挖到一根魚骨頭……應該是廟裡的貓藏的。"; }
   if(!me.sp) text+=left?`（今天還能挖 ${left} 次）`:"（今天的 3 次挖完了）"; saveBag(); markDirty();
@@ -9331,7 +9331,7 @@ function playPachinko(){ const L=gameLayer("打彈珠","押好彈珠按「發射
   const btns={buy10:{h:42},buy100:{h:42},bet:{h:42},cash:{h:42},fire:{h:50}};
   const say=t=>{ msg=t; msgAt=performance.now(); };
   const buy=n=>{ if(bag.coins<n){ say("平安幣不夠"); return; } bag.coins-=n; marbles+=n; peak=Math.max(peak,marbles); saveBag(); statInc("pkBuy",n); tone(900,.06,.06); };
-  const cash=()=>{ if(!marbles){ say("沒有彈珠可換"); return; } const room=Math.max(0,1000-d.pCash), n=Math.min(marbles,room); marbles-=n; d.pCash+=n; bag.coins+=n; const tk=Math.min(Math.floor(marbles/2000),Math.max(0,3-(d.pTok|0))); marbles-=tk*2000; d.pTok=(d.pTok|0)+tk; if(tk) bag.gacha=Math.min(255,(bag.gacha||0)+tk); /* past the 1000-coin cap: 2000 marbles = one 扭蛋幣, at most 3 a day */
+  const cash=()=>{ if(!marbles){ say("沒有彈珠可換"); return; } const room=Math.max(0,1000-d.pCash), n=Math.min(marbles,room); marbles-=n; d.pCash+=n; bag.coins+=n; const tk=Math.min(Math.floor(marbles/2000),Math.max(0,3-(d.pTok|0))); marbles-=tk*2000; d.pTok=(d.pTok|0)+tk; if(tk) bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+tk); /* past the 1000-coin cap: 2000 marbles = one 扭蛋幣, at most 3 a day */
     if(!n&&!tk){ say((d.pTok|0)>=3?"今天的 1000 幣和 3 枚扭蛋幣都換滿了，明天再來":`今天已換滿 1000 幣；再湊到 2000 顆可以換 1 枚扭蛋幣（現在 ${marbles} 顆）`); return; } saveBag(); markDirty(); if(n) statInc("pkCash",n); if(n>=300) newsEv("pkBig",n); say(`${n?`換了 ${n} 平安幣`:""}${n&&tk?"，":""}${tk?`換了 ${tk} 枚扭蛋幣`:""}${marbles?`，剩 ${marbles} 顆`:""}`); sfx.coin&&sfx.coin(); };
   const fire=()=>{ if(ball){ say("等這顆落下"); return; } if(marbles<bet){ say(marbles?`彈珠不夠押 ${bet} 顆`:"先買彈珠"); return; } marbles-=bet;
     ball={phase:"rail",t:0,bet,img:MC[(Math.random()*MC.length)|0],x:0,y:0,vx:0,vy:0}; tone(520,.12,.06,"triangle"); noiseBurst(.25,.05,3000); };
@@ -9794,8 +9794,8 @@ function holesRefresh(){ const W=[]; BUILD.items.forEach(it=>{ if(/^hc-/.test(it
     const m=o.material; if(!m||Array.isArray(m)||!(m.isMeshStandardMaterial||m.isMeshPhongMaterial||m.isMeshLambertMaterial)||(hasOwnShader(m))||m.transparent) return;
     if(!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
     boxes.forEach((b,i)=>{ if(b.intersectsBox(bb)){ if(!per.has(m)) per.set(m,new Set()); per.get(m).add(i); } }); });
-  per.forEach((set,m)=>{ const u=m.userData, ids=[...set].slice(0,HOLE_MAX); const was=!!u.holes; u.holes=1; if(!u.pm||!was) patchMat(m);
-    ids.forEach((i,k)=>{ u.hu.M.value[k].copy(inv[i]); u.hu.A.value[k]=.5; }); u.hu.N.value=ids.length; }); }
+  let fresh=0; per.forEach((set,m)=>{ const u=m.userData, ids=[...set].slice(0,HOLE_MAX); const was=!!u.holes; u.holes=1; if(!u.pm||!was){ patchMat(m); fresh++; }
+    ids.forEach((i,k)=>{ u.hu.M.value[k].copy(inv[i]); u.hu.A.value[k]=.5; }); u.hu.N.value=ids.length; }); if(fresh&&!BUILD.on) try{ WORLD.warm=2; }catch(e){} } /* (11/29 卡頓總檢查: the walls behind the 花窗 got new shaders after the start-up preparing, so 7 of them were made the first time those walls came into view — prepare them right away instead) */
 function unifyBricks(){ const S=2.0, seen=new Set(), p=new T.Vector3(), n=new T.Vector3(), nm=new T.Matrix3(); scene.updateMatrixWorld(true);
   scene.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh) return; const m=o.material; if(!m||Array.isArray(m)||!m.map||m.map.image!==brickTex.image) return;
     let g=o.geometry; if(!g.attributes.uv||!g.attributes.normal) return; if(seen.has(g)){ g=g.clone(); o.geometry=g; } seen.add(g);
@@ -9831,13 +9831,13 @@ function lanternPools(){ scene.updateMatrixWorld(true); const spots=[], v=new T.
     if(o.material&&o.material.isMeshBasicMaterial&&o.material.color&&o.material.color.getHexString()==="ffbf6a"){ o.getWorldPosition(v); if(v.y<2) spots.push([v.x,v.z,v.y,.6]); } });
   const raw=spots.filter(s2=>s2[2]<9), keep=[]; /* lanterns closer than 3.5 m share one pool, so a string of them doesn't add up into a glare */
   for(const sp of raw){ const near=keep.find(k=>Math.hypot(k[0]-sp[0],k[1]-sp[1])<3.5&&Math.abs(k[2]-sp[2])<2); if(near){ near[4]=(near[4]||1)+1; near[0]+=(sp[0]-near[0])/near[4]; near[1]+=(sp[1]-near[1])/near[4]; } else keep.push([...sp]); }
-  if(!keep.length) return;
+  if(!keep.length) return; const sig=keep.map(k=>k.slice(0,3).map(v=>v.toFixed(1)).join(",")).join(";"); if(POOLS&&sig===lanternPools.sig) return; lanternPools.sig=sig; /* (11/29 卡頓: the floors under ~100 lanterns were found again by rays on every call, 0.4 s each time — now only when the lanterns changed, and each spot's floor is remembered) */
   if(POOLS){ scene.remove(POOLS); POOLS.dispose(); }
   const geo=new T.PlaneGeometry(1,1); geo.rotateX(-Math.PI/2);
   const im=new T.InstancedMesh(geo,POOL_M,keep.length), Q=new T.Quaternion(), S=new T.Vector3(), P=new T.Vector3();
   /* each pool lies on whatever floor is under its lantern (the porch, a step, a hall floor), found by looking straight down */
   const rc=new T.Raycaster(), down=new T.Vector3(0,-1,0), floors=[]; scene.traverse(o=>{ if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&!o.material.transparent&&!(o.userData&&o.userData.lanternBody)&&(o.geometry.boundingSphere||o.geometry.computeBoundingSphere()||o.geometry.boundingSphere).radius*o.getWorldScale(P).x>1.2){ /* only big surfaces count as floor, not a lantern's own tassel or cap */ let q=o, ok=true; for(;q;q=q.parent){ if(!q.visible&&!(q.userData&&q.userData.mergedOff)||q.userData&&q.userData.isAvatar){ ok=false; break; } } if(ok) floors.push(o); } });
-  keep.forEach(([x,z,y,k],i)=>{ let fy=.03; rc.set(P.set(x,y-.45,z),down); rc.far=y+1; for(const h of rc.intersectObjects(floors,false)){ const n=h.face&&h.face.normal.clone().transformDirection(h.object.matrixWorld); if(!n||n.y>.7){ fy=h.point.y+.03; break; } }
+  const FY=lanternPools.fy||(lanternPools.fy=new Map()); keep.forEach(([x,z,y,k],i)=>{ const fk=x.toFixed(1)+","+z.toFixed(1)+","+y.toFixed(1); let fy=FY.get(fk); if(fy==null){ fy=.03; rc.set(P.set(x,y-.45,z),down); rc.far=y+1; for(const h of rc.intersectObjects(floors,false)){ const n=h.face&&h.face.normal.clone().transformDirection(h.object.matrixWorld); if(!n||n.y>.7){ fy=h.point.y+.03; break; } } FY.set(fk,fy); }
     const r=Math.max(4.2,Math.min(9,3.2+(y-fy)*1.3))*k*(1+Math.min(.5,((keep[i][4]||1)-1)*.12)); /* wide and soft */ im.setMatrixAt(i,M.compose(P.set(x,fy,z),Q,S.set(r,1,r))); }); /* a wide spill: the higher the lantern, the wider (and softer) its light on the ground */
   im.userData.noMerge=1; im.renderOrder=1; im.raycast=()=>{}; scene.add(im); POOLS=im; window.__pools=keep.length; }
 try{ lanternPools(); }catch(e){} whenEssential(()=>{ for(const t of [1500,6000,20000,60000]) setTimeout(()=>{ try{ lanternPools(); }catch(e){} },t); }); /* again once the lantern models have arrived */
@@ -10147,8 +10147,8 @@ INN.shower.forEach(s=>addHit("innShower:"+s.i,s.x,s.y,s.z,.45,2.2));
 const INN_SAY=["歡迎光臨禪房！今天住宿嗎？","通鋪的床具在這邊領喔，枕頭被子都洗好了。","溫泉在左手邊，進去記得先沖洗身體。","套房在二樓，從外面的坡道上去。","晚安，祝您好眠。","有需要再叫我喔！","退房時間是中午十二點喔。","泡完溫泉記得多喝水。"];
 HANDLERS.innDeskOpen=()=>{ const has=!!bag.gd&&bag.gd.bedding; INN.aunt.say(INN_SAY[(Math.random()*INN_SAY.length)|0],"#ffe2a0",3);
   openSheet("contact","禪房櫃台",`<p class="lead">「歡迎光臨禪房！一樓有通鋪和溫泉，二樓是套房。」</p><div class="goods">
-    <button class="good" data-act="innBedding"><span class="name">${has?"✓ 已經領了床具":"🛏️ 通鋪床具"}</span><span class="meta">${has?"到通鋪按「睡在這裡」就能鋪床睡覺（睡覺不回精力）":"一次 50 平安幣，睡一覺就收回（睡覺不回精力；回精力請泡溫泉或禪堂靜坐）"}</span></button>
-    <button class="good" data-act="innRooms"><span class="name">${bag.gd&&bag.gd.roomKey?"✓ 已有房卡":"🔑 套房房卡"}</span><span class="meta">${bag.gd&&bag.gd.roomKey?"上二樓進任何一間空房；離開房間就退房（睡覺不回精力）":"一次 100 平安幣（睡覺不回精力）・"+INN.suites.map(S=>`20${S.i+1}${innLockedBy(S.i)?" 有人":" 空房"}`).join("・")}</span></button>
+    <button class="good" data-act="innBedding"><span class="name">${has?"✓ 已經領了床具":"🛏️ 通鋪床具"}</span><span class="meta">${has?"到通鋪按「睡在這裡」就能鋪床睡覺（睡覺不回體力）":"一次 50 平安幣，睡一覺就收回（睡覺不回體力；回體力請泡溫泉或禪堂靜坐）"}</span></button>
+    <button class="good" data-act="innRooms"><span class="name">${bag.gd&&bag.gd.roomKey?"✓ 已有房卡":"🔑 套房房卡"}</span><span class="meta">${bag.gd&&bag.gd.roomKey?"上二樓進任何一間空房；離開房間就退房（睡覺不回體力）":"一次 100 平安幣（睡覺不回體力）・"+INN.suites.map(S=>`20${S.i+1}${innLockedBy(S.i)?" 有人":" 空房"}`).join("・")}</span></button>
     <button class="good" data-act="innOnsen"><span class="name">♨️ 溫泉須知</span><span class="meta">泡湯前先沖洗、毛巾放頭上</span></button></div>`); };
 HANDLERS.innBedding=()=>{ bag.gd=bag.gd||{}; if(bag.gd.bedding){ toast("你已經有床具了，到通鋪按「睡在這裡」",2400); return; } if(!me.sp){ if(bag.coins<50){ toast("平安幣不夠（通鋪一次 50）",2400); return; } bag.coins-=50; } bag.gd.bedding=1; saveBag(); statInc("innBedding"); INN.aunt.say("來，床具給您，晚安喔～","#ffe2a0",2.6); toast("領到床具了！到通鋪點一個位子就能鋪床睡覺",3000); HANDLERS.innDeskOpen(); };
 HANDLERS.innRooms=()=>{ bag.gd=bag.gd||{}; if(!bag.gd.roomKey){ if(!me.sp){ if(bag.coins<100){ toast("平安幣不夠（套房一次 100）",2400); return; } bag.coins-=100; } bag.gd.roomKey=1; saveBag(); statInc("innRoom"); INN.aunt.say("房卡給您，套房在二樓，從外面樓梯上去喔～","#ffe2a0",3); }
@@ -10285,7 +10285,7 @@ function innCutTick(){ const me=meAv; if(!me) return; const x=me.pos.x-INN.DX, z
     let best=-1, bd=1e9; for(const o of INN.futon){ const S=SEATS[o.i]; if(seatTakenByPeer(o.i)||npcs.some(n=>n.seat===o.i)) continue; const d=Math.hypot(S.x-meAv.pos.x,S.y-meAv.pos.y); if(d<bd){ bd=d; best=o.i; } }
     if(best<0){ toast("通鋪睡滿了",2000); return; } trySit(best); };
   document.body.appendChild(b); INN.sleepBtn=b; }
-/* ---- 通鋪的夢＋今天的日記 (11/24 主委「做夢日記也可以先」): sleeping on a futon gives no 精力, so lying there 10 s ends the day
+/* ---- 通鋪的夢＋今天的日記 (11/24 主委「做夢日記也可以先」): sleeping on a futon gives no 體力, so lying there 10 s ends the day
    instead: the screen dims to a dream (picked from what you did today), a tap turns it into a page of today's diary written from a small
    day log (mz.dy), ending 「今天也辛苦了。」. Nothing is given. The dream comes once a day; after that sleeping just shows the diary. ---- */
 const DYK={cvsWork:"work",bugCatch:"bug",digN:"dig",cook:"cook",catDig:"cat",chute:"chute",npcGift:"gift",b_bowBtn:"bow",clawWin:"claw",phShot:"photo",bk:"bike",dish:"dish"};
@@ -10328,7 +10328,7 @@ function dyShow(){ const o=dyGet(), first=!o.dr; let ov=document.getElementById(
   <div class="dm"><div class="z">💤 你做了一個夢……</div><div class="t"></div></div><div class="pg"><h3>📖 今天的日記</h3></div><div class="tap">點一下繼續</div>`;
   if(first){ ov.querySelector(".dm .t").textContent=dyDream(o); o.dr=1; save("mz.dy",o); } else ov.classList.add("pgOn");
   const pg=ov.querySelector(".pg"), ls=dyLines(o); ls.forEach((t,i)=>{ const e=document.createElement("p"); e.textContent=t; if(i===ls.length-1) e.className="end"; pg.appendChild(e); });
-  const nt=document.createElement("div"); nt.className="nt"; nt.textContent="睡覺不會恢復精力，明天 0:00 就會補滿。"; pg.appendChild(nt);
+  const nt=document.createElement("div"); nt.className="nt"; nt.textContent="睡覺不會恢復體力，明天 0:00 就會補滿。"; pg.appendChild(nt);
   document.body.appendChild(ov); requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add("on"))); let t0=performance.now();
   ov.onclick=()=>{ if(performance.now()-t0<1800) return; if(!ov.classList.contains("pgOn")){ ov.classList.add("pgOn"); t0=performance.now(); return; } ov.style.opacity="0"; setTimeout(()=>ov.remove(),900); };
   try{ statInc("dream"); }catch(e){} }
@@ -10652,10 +10652,12 @@ function peekCard(name,when0,B,accOnly){ let list=[]; if(B&&!accOnly){ const B0=
   const chip=t=>`<span style="display:inline-block;padding:2px 7px;margin:2px;border-radius:9px;background:rgba(255,255,255,.1);font-size:12px;line-height:1.5">${t}</span>`;
   const box=(title,arr)=>`<div style="text-align:left;margin:6px 0 2px;font-weight:800;font-size:13px">${title}（${arr.length}）</div><div style="max-height:120px;overflow:auto;-webkit-overflow-scrolling:touch;text-align:left;border-radius:8px;background:rgba(0,0,0,.18);padding:3px">${arr.length?arr.join(""):`<small>（沒有）</small>`}</div>`;
   const c=B?Math.floor(+B.coins||0):0, g=B?(B.gacha|0):0, pet=B&&B.cat&&B.cat.pet;
-  return `<div style="border:1px solid rgba(255,220,160,.3);border-radius:12px;padding:8px 10px;margin:6px 0"><div style="text-align:left"><b>${esc(name||"")}</b>${when0?` <small>${esc(when0)}</small>`:""}<br>平安幣 <b>${c.toLocaleString("en-US")}</b>・扭蛋幣 <b>${g}</b>${accOnly?"":`<br>精力 <b>${Math.round(+B.en||0)} / ${100+Math.min(100,(B.lf&&B.lf.dht)|0)}</b>・吃過大還丹 <b>${(B.lf&&B.lf.dht)|0}</b> 顆・背包裡還有 <b>${(B.lf&&B.lf.dhtI)|0}</b> 顆`}${accOnly?"":(()=>{ try{ const L=B.lf||{}, R=LIFE.RODS.filter((r,i)=>(L.rods|0)&(1<<i)).map(r=>r.n), Bt=LIFE.BAITS.map((b,i)=>(Array.isArray(L.bait)&&L.bait[i]|0)?b.n+"×"+(L.bait[i]|0):null).filter(Boolean); return `<br>釣竿 <b>${R.length?esc(R.join("、")):"沒有"}</b><br>魚餌 <b>${Bt.length?esc(Bt.join("、")):"沒有"}</b>`; }catch(e){ return ""; } })()}${accOnly?"":`<br>貓咪 <b>${pet?esc(pet.nm||"（沒名字）")+(pet.vet?"（住院中）":pet.away?"（跑去愛心媽媽那裡）":pet.sick?"（生病了）":pet.home?"（在貓窩）":"（跟在身邊）"):"沒有"}</b>${pet&&peekCard.give?` <button class="chip" data-act="rcGiveCat" data-v="${esc(peekCard.give)}">把這隻貓補回去</button>`:""}`}</div>${box("頭飾・飾品",acc.map(n=>chip(esc(n))))}${accOnly?"":box("背包",oth.map(e=>chip(esc(e.name)+(e.n>1?"×"+(e.n|0):""))))}</div>`; }
+  return `<div style="border:1px solid rgba(255,220,160,.3);border-radius:12px;padding:8px 10px;margin:6px 0"><div style="text-align:left"><b>${esc(name||"")}</b>${when0?` <small>${esc(when0)}</small>`:""}<br>平安幣 <b>${c.toLocaleString("en-US")}</b>・扭蛋幣 <b>${g}</b>${accOnly?"":`<br>體力 <b>${Math.round(+B.en||0)} / ${100+Math.min(100,(B.lf&&B.lf.dht)|0)+Math.max(0,(B.lf&&B.lf.enX)|0)}</b>・吃過大還丹 <b>${(B.lf&&B.lf.dht)|0}</b> 顆・背包裡還有 <b>${(B.lf&&B.lf.dhtI)|0}</b> 顆${(B.lf&&B.lf.enX)|0?`・主委加的上限 <b>+${(B.lf.enX)|0}</b>`:""}${peekCard.en?`<div class="mail-row" style="margin-top:4px"><input class="mail-box" id="enXN" type="text" inputmode="numeric" maxlength="5" placeholder="上限要加多少（減少就打 -）"><button class="primary" data-act="rcEnX" data-v="${esc(peekCard.en)}">加體力上限</button></div>`:""}`}${accOnly?"":(()=>{ try{ const L=B.lf||{}, R=LIFE.RODS.filter((r,i)=>(L.rods|0)&(1<<i)).map(r=>r.n), Bt=LIFE.BAITS.map((b,i)=>(Array.isArray(L.bait)&&L.bait[i]|0)?b.n+"×"+(L.bait[i]|0):null).filter(Boolean); return `<br>釣竿 <b>${R.length?esc(R.join("、")):"沒有"}</b><br>魚餌 <b>${Bt.length?esc(Bt.join("、")):"沒有"}</b>`; }catch(e){ return ""; } })()}${accOnly?"":`<br>貓咪 <b>${pet?esc(pet.nm||"（沒名字）")+(pet.vet?"（住院中）":pet.away?"（跑去愛心媽媽那裡）":pet.sick?"（生病了）":pet.home?"（在貓窩）":"（跟在身邊）"):"沒有"}</b>${pet&&peekCard.give?` <button class="chip" data-act="rcGiveCat" data-v="${esc(peekCard.give)}">把這隻貓補回去</button>`:""}`}</div>${box("頭飾・飾品",acc.map(n=>chip(esc(n))))}${accOnly?"":box("背包",oth.map(e=>chip(esc(e.name)+(e.n>1?"×"+(e.n|0):""))))}</div>`; }
 HANDLERS.rcHPeek=async v=>{ const [code,k]=String(v||"").split("|"), key=ck(), box=$("#lcRes"); if(!key||!code||!box) return; box.innerHTML=`<p class="note">讀取中…</p>`; box.scrollIntoView({block:"nearest"});
   try{ const r=await fetch("/lookup/restore",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({code,k:+k,peek:1})}); const d=await r.json().catch(()=>null); if(!d||!d.ok){ box.innerHTML=`<p class="note">${d&&d.none?"這位玩家還沒有伺服器上的存檔（今天還沒上線過）":"讀不到，請再按一次"}</p>`; return; }
-    peekCard.give=+k===100?"":code+"|"+k; box.innerHTML=peekCard(d.name,(+k===100?"現在身上・":"")+"存於 "+when(d.at),d.bag); peekCard.give=""; box.scrollIntoView({block:"nearest"}); }catch(e){ box.innerHTML=`<p class="note">讀不到，請再按一次</p>`; } };
+    peekCard.give=+k===100?"":code+"|"+k; peekCard.en=+k===100?code+"|"+k:""; box.innerHTML=peekCard(d.name,(+k===100?"現在身上・":"")+"存於 "+when(d.at),d.bag); peekCard.give=""; peekCard.en=""; box.scrollIntoView({block:"nearest"}); }catch(e){ box.innerHTML=`<p class="note">讀不到，請再按一次</p>`; } };
+HANDLERS.rcEnX=async v=>{ const [code,k]=String(v||"").split("|"), key=ck(), n=Math.trunc(Number(String(($("#enXN")||{}).value||"").replace(/[^0-9-]/g,""))||0); if(!key||!code) return; if(!n){ toast("請輸入要加多少",1800); return; } if(!confirm(`把這位玩家的體力上限${n>0?"加":"減"} ${Math.abs(n)}？（他開著的遊戲會重新載入）`)) return;
+  try{ const r=await fetch("/lookup/enmax",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({code,add:n})}); const j=await r.json().catch(()=>null); if(j&&j.ok){ toast(`好了：主委加的上限現在 +${j.enX}，他的體力上限 ${j.max}`,5000); HANDLERS.rcHPeek(code+"|"+k); } else toast(j&&j.why==="no save"?"玩家現在還沒有伺服器存檔，請他先上線一次":"沒加成功，請再試一次",3000); }catch(e){ toast("沒加成功，請再試一次",2600); } }; /* (11/29 主委「體力上限我可以無限次加 會先看到他的目前體力 讓我決定加多少」) */
 HANDLERS.rcGiveCat=async v=>{ const [code,k]=String(v||"").split("|"), key=ck(); if(!key||!code) return; if(!confirm("把這份舊存檔裡的貓咪補回玩家現在的存檔？（其他東西都不變；他開著的遊戲會重新載入）")) return;
   try{ const r=await fetch("/lookup/givecat",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({code,k:+k})}); const j=await r.json().catch(()=>null); if(j&&j.ok) toast(`已把 ${j.nm||"貓咪"} 補回去。玩家重新打開遊戲就會看到`,6000); else toast(j&&j.why==="no save"?"玩家現在還沒有伺服器存檔，請他先上線一次":"補回失敗，請再試一次",3000); }catch(e){ toast("補回失敗，請再試一次",2600); } };
 HANDLERS.rcPeek=v=>{ const i=$("#lcIn"); if(i) i.value=v||""; HANDLERS.lcPeek(); const b=$("#lcRes"); if(b) b.scrollIntoView({block:"nearest"}); }; /* (11/23 主委「我看不到他們舊造型碼」: the code the server keeps for each player — their last one — opened right from the search) */
@@ -10949,7 +10951,7 @@ function catDigStep(e,dt){ const D=e.dig, g=e.g; D.t+=dt;
     if(Math.random()<dt*14){ const s=new T.Sprite(new T.SpriteMaterial({map:CAT_DIRT,transparent:true,depthWrite:false})); s.scale.setScalar(rand(.05,.09)); const fx=Math.sin(g.rotation.y), fz=Math.cos(g.rotation.y); s.position.set(g.position.x+fx*.15,.06,g.position.z+fz*.15); s.userData.v=[-fx*rand(.6,1.4)+rand(-.5,.5),rand(1.2,2),-fz*rand(.6,1.4)+rand(-.5,.5)]; scene.add(s); CAT.hearts.push({s,t:0,dirt:1}); }
     if(D.t>2.8){ D.ph="back"; D.t=0; const P=D.prize; D.label=textSprite(P[0]==="c"?`💰 ${P[1]}`:`🎟️ ×${P[1]}`,{fs:44,h:.16,bg:"rgba(40,20,10,.75)",color:"#ffe08a"}); scene.add(D.label); } return; }
   if(D.ph==="back"){ catRigPose(e.rig,"run",e.ph,Math.min(1,dt*8)); const done=catMove(e,meAv.pos.x,meAv.pos.y,2.8,dt)||Math.hypot(meAv.pos.x-g.position.x,meAv.pos.y-g.position.z)<.9||D.t>10; D.label.position.set(g.position.x,.62,g.position.z);
-    if(done){ scene.remove(D.label); const P=D.prize, nm=e.ref.nm; if(P[0]==="c"){ bag.coins+=P[1]; toast(`${nm} 挖到 ${P[1]} 平安幣送給你！`,3000); } else { bag.gacha=Math.min(255,(bag.gacha||0)+P[1]); toast(`${nm} 挖到 ${P[1]} 枚扭蛋幣送給你！`,3000); }
+    if(done){ scene.remove(D.label); const P=D.prize, nm=e.ref.nm; if(P[0]==="c"){ bag.coins+=P[1]; toast(`${nm} 挖到 ${P[1]} 平安幣送給你！`,3000); } else { bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+P[1]); toast(`${nm} 挖到 ${P[1]} 枚扭蛋幣送給你！`,3000); }
       try{ sfx.coin(); }catch(_){} catHearts(e,6); catMeow(true); saveBag(); markDirty(); statInc("catDig"); if(P[1]>=500||P[0]==="g"&&P[1]>=5) profSave(true); e.dig=null; e.st="sit"; e.idle=0; } } }
 
 /* ---- hearts, meows, purrs ---- */
@@ -11163,7 +11165,7 @@ if(firstVisit) setTimeout(async()=>{ if(await profRestore()){ firstVisitPending=
     $("#inappCopy").onclick=async()=>{ sleepHere(); let ok=false; try{ await navigator.clipboard.writeText(SITE); ok=true; }catch(e){} toast(ok?"網址已複製，貼到 Safari 或 Chrome 開啟":"請長按網址列自行複製",3600); };
     box.addEventListener("click",e=>{ if(e.target===box) done(); }); } }
 /*<<SHOPS*/
-/* ================= 商店街 (north of the 禪房): 便利商店 (購物・打工), 夾娃娃機, 服飾店, and 精力 =================
+/* ================= 商店街 (north of the 禪房): 便利商店 (購物・打工), 夾娃娃機, 服飾店, and 體力 =================
    The three shops stand in a row on a stone plaza beside the inn; a path along the inn's west wall leads there from the inn's front path.
    Inside a shop the game draws a small scene of its own (the temple is not drawn meanwhile), with its own buttons on top. */
 SHOPX=(()=>{
@@ -11172,13 +11174,13 @@ const PATHR=[34.45,36.65,-26.5,-13.3], PLAZA=[25.5,57.5,-13.95,-8.7];
 const inR=(r,x,z,m=0)=>x>r[0]+m&&x<r[1]-m&&z>r[2]+m&&z<r[3]-m;
 SX.walk=()=>false; SX.inP=()=>false; /* (the street is part of the 禪房 grounds now: innWalkableL) */
 if(typeof bag.en!=="number") bag.en=100; bag.snk=bag.snk&&typeof bag.snk==="object"?bag.snk:{}; bag.clo=bag.clo|0;
-const EN_SHIFT=20 /* (11/23 主委「超商打工變為20」) */, CLAW_COST=50, EN_REC_MAX=100; /* (11/16 主委: up to 100 won back a day — 200 in all with food, the hot spring, sitting) */ /* 精力: 100 each day; a shift costs 33 (three a day); up to 66 can be won back per day */
+const EN_SHIFT=20 /* (11/23 主委「超商打工變為20」) */, CLAW_COST=50, EN_REC_MAX=100; /* (11/16 主委: up to 100 won back a day — 200 in all with food, the hot spring, sitting) */ /* 體力: 100 each day; a shift costs 33 (three a day); up to 66 can be won back per day */
 /* daily limits: 打工 five shifts a day, 夾娃娃 five wins a day */
-const WORK_MAX=5, CLAW_WIN_MAX=5; /* 打工: 100 精力 is three shifts; with the day's 66 won back, five */
+const WORK_MAX=5, CLAW_WIN_MAX=5; /* 打工: 100 體力 is three shifts; with the day's 66 won back, five */
 function dayCount(k){ if(bag[k+"Day"]!==today){ bag[k+"Day"]=today; bag[k]=0; } return bag[k]|0; }
 function dayAdd(k){ dayCount(k); bag[k]=(bag[k]|0)+1; saveBag(); }
 const GACHA_PRICE=1000;
-/* snacks: 平安幣 price in the shop, 精力 they give back, and the NT$ shelf price used in the cashier game */
+/* snacks: 平安幣 price in the shop, 體力 they give back, and the NT$ shelf price used in the cashier game */
 const SNACKS=[
   {k:"drink",n:"草莓汽水",p:35,e:10,nt:30,col:"#ef7d98",tag:"汽水"},
   {k:"cookie",n:"奶油餅乾",p:15,e:5,nt:35,col:"#e7b33c",tag:"餅乾"},
@@ -11206,43 +11208,43 @@ function drawSnack(x,k,w,h){ x.clearRect(0,0,w,h); x.save(); x.translate(w/2,h/2
 function snackIcon(k){ return "shop/sn-"+k+".webp"; } /* the chair's pictures (public/shop/sn-*.webp) */
 SX.bic=(k,cls="")=>`<span class="bic ${cls}" style="background:url(${snackIcon(k.slice(3))}) center/contain no-repeat"></span>`;
 const snImg=(k,sz=40)=>`<img src="${snackIcon(k)}" width="${sz}" height="${sz}" alt="" style="display:block">`;
-/* ---------- 精力 ---------- */
-/* a new day: 精力 back to 100, and the day's 66 points of rest start again */
-/* (11/17 有玩家說精力沒有恢復: the day was the UTC date taken once when the page opened — in Taiwan the new day's 精力 came at 8 a.m., and a page left open never got it at all. Now it is Taiwan's date, asked every time) */
+/* ---------- 體力 ---------- */
+/* a new day: 體力 back to 100, and the day's 66 points of rest start again */
+/* (11/17 有玩家說體力沒有恢復: the day was the UTC date taken once when the page opened — in Taiwan the new day's 體力 came at 8 a.m., and a page left open never got it at all. Now it is Taiwan's date, asked every time) */
 const enToday=()=>new Date(Date.now()+288e5).toISOString().slice(0,10);
 function enDay(){ const t=enToday(); if(bag.enDay!==t){ bag.enDay=t; bag.en=Math.max(bag.en||0,enMax()); bag.enRec=0; try{ saveBag(); }catch(e){} } }
-setInterval(()=>{ const b=bag.en; try{ enDay(); }catch(e){} if(bag.en!==b) try{ SX.wallet(); }catch(e){} },60000); /* (a page left open past midnight gets the new day's 精力 within a minute) */
+setInterval(()=>{ const b=bag.en; try{ enDay(); }catch(e){} if(bag.en!==b) try{ SX.wallet(); }catch(e){} },60000); /* (a page left open past midnight gets the new day's 體力 within a minute) */
 enDay();
 const recLeft=()=>{ enDay(); return Math.max(0,EN_REC_MAX-(bag.enRec||0)); };
 const en=()=>Math.round(bag.en);
-/* 精力上限: 100, plus one for every 大還丹 eaten (中藥行), up to 200 (11/14) */ function enMax(){ return 100+Math.min(100,(bag.lf&&bag.lf.dht)|0); } SX.enMax=enMax; /* (LIFE needs it: 鹹粥, 大還丹) */
+/* 體力上限: 100, plus one for every 大還丹 eaten (中藥行), up to 200 (11/14) */ function enMax(){ return 100+Math.min(100,(bag.lf&&bag.lf.dht)|0)+Math.max(0,(bag.lf&&bag.lf.enX)|0); } /* (11/29 enX: extra 上限 the chair gives a sponsor, any amount) */ SX.enMax=enMax; /* (LIFE needs it: 鹹粥, 大還丹) */
 SX.wallet=()=>{ let e=$("#enCap"); const cap=document.querySelector("#bagBtn .cap"); if(!e&&cap){ e=document.createElement("span"); e.id="enCap"; cap.appendChild(e); } if(e) e.textContent=`⚡${en()}`; };
-SX.bagTop=()=>`<div class="inv-top"><span class="inv-coin" style="white-space:nowrap">⚡<b>${en()}</b>精力</span><span class="inv-note">今天還能恢復 ${Math.round(recLeft())}：泡溫泉、靜坐、吃東西</span></div>`;
+SX.bagTop=()=>`<div class="inv-top"><span class="inv-coin" style="white-space:nowrap">⚡<b>${en()}</b>體力</span><span class="inv-note">今天還能恢復 ${Math.round(recLeft())}：泡溫泉、靜坐、吃東西</span></div>`;
 SX.enAdd=v=>enAdd(v); SX.recLeft=()=>recLeft(); function enAdd(v){ const b=en(); let g=v; if(v>0){ g=Math.min(v,enMax()-bag.en,recLeft()); bag.enRec=(bag.enRec||0)+Math.max(0,g); } bag.en=Math.max(0,Math.min(enMax(),bag.en+g)); if(Math.round(bag.en)!==b){ SX.wallet(); } return g; }
 let enAcc=0, enSave=0, enWhy="", enNote=0;
-/* 恢復速度 (精力 per second): 套房的床 fastest, then 通鋪, 溫泉, 禪堂靜坐 */
+/* 恢復速度 (體力 per second): 套房的床 fastest, then 通鋪, 溫泉, 禪堂靜坐 */
 /* 恢復: the dearer, the faster. 套房 (100 幣) 66 in a minute (all of a day's rest in one stay); 通鋪 (50 幣) 33 in a minute;
    溫泉 and 禪堂 are free but slow (33 in about 3½ and 5½ minutes). Snacks are instant and cost the most per point. */
-const REGEN={bed:0,futon:0,onsen:2/60,zen:1/60}, SESS_MAX={bed:66,futon:33,onsen:99,zen:99}; /* (sleeping gives no 精力 for now; the hot spring one point a real minute) */ let sess=0;
-let enT=0; /* 恢復 counts real seconds (the clock on the wall), not drawn frames: on a phone that draws slowly the frame step is capped, and a minute of sitting gave much less than a minute of 精力 */
+const REGEN={bed:0,futon:0,onsen:2/60,zen:1/60}, SESS_MAX={bed:66,futon:33,onsen:99,zen:99}; /* (sleeping gives no 體力 for now; the hot spring one point a real minute) */ let sess=0;
+let enT=0; /* 恢復 counts real seconds (the clock on the wall), not drawn frames: on a phone that draws slowly the frame step is capped, and a minute of sitting gave much less than a minute of 體力 */
 SX.tick=dt=>{ let why=""; const enNow=performance.now(), rdt=enT?Math.min(5,Math.max(0,(enNow-enT)/1000)):dt; enT=enNow;
   try{ const st=meAv.seat>=0?SEATS[meAv.seat]:null; if(st&&meAv.kneel>.6){ if(st.kind==="bed") why="bed"; else if(st.kind==="futon") why="futon"; else if(st.zen) why="zen"; else if(st.kind==="tub") why="onsen"; }
     if(!why&&(meAv.gy||0)<1&&innPool(meAv.pos.x,meAv.pos.y)) why="onsen"; }catch(e){}
   if(why!==enWhy) sess=0;
   if(why&&REGEN[why]>0&&bag.en<enMax()&&recLeft()>0&&sess<SESS_MAX[why]){ const b=Math.floor(bag.en); const g=enAdd(Math.min(REGEN[why]*rdt,SESS_MAX[why]-sess)); sess+=g; if(Math.floor(bag.en)!==b) SX.wallet(); enSave+=dt; if(enSave>8){ enSave=0; save("mz.bag",bag); }
-    if(recLeft()<=0||sess>=SESS_MAX[why]-.01){ toast(recLeft()<=0?"今天的精力恢復已經到上限了（每天最多 100）":why==="futon"?"睡飽了，通鋪一次最多恢復 33":"恢復飽滿了 ⚡",2800); }
-    if(why!==enWhy&&performance.now()-enNote>20000){ enNote=performance.now(); toast({bed:"躺在套房的床上，精力恢復得最快（一次最多 66）⚡",futon:"在通鋪睡一下，精力恢復中（一次最多 33）⚡",onsen:"泡溫泉，精力慢慢恢復（每分鐘 2 點）⚡",zen:"靜坐養神，精力慢慢恢復（每分鐘 1 點）⚡"}[why],2600); } }
+    if(recLeft()<=0||sess>=SESS_MAX[why]-.01){ toast(recLeft()<=0?"今天的體力恢復已經到上限了（每天最多 100）":why==="futon"?"睡飽了，通鋪一次最多恢復 33":"恢復飽滿了 ⚡",2800); }
+    if(why!==enWhy&&performance.now()-enNote>20000){ enNote=performance.now(); toast({bed:"躺在套房的床上，體力恢復得最快（一次最多 66）⚡",futon:"在通鋪睡一下，體力恢復中（一次最多 33）⚡",onsen:"泡溫泉，體力慢慢恢復（每分鐘 2 點）⚡",zen:"靜坐養神，體力慢慢恢復（每分鐘 1 點）⚡"}[why],2600); } }
   else if(enWhy&&!why) save("mz.bag",bag);
   /* sat down but nothing can come back: say why, instead of sitting there with no word */
-  if(why&&why!==enWhy&&REGEN[why]>0&&!(bag.en<enMax()&&recLeft()>0)) toast(bag.en>=enMax()?"精力已經是滿的了 ⚡":"今天的精力恢復已經到上限了（每天最多 "+EN_REC_MAX+"），明天再來",3200);
+  if(why&&why!==enWhy&&REGEN[why]>0&&!(bag.en<enMax()&&recLeft()>0)) toast(bag.en>=enMax()?"體力已經是滿的了 ⚡":"今天的體力恢復已經到上限了（每天最多 "+EN_REC_MAX+"），明天再來",3200);
   enWhy=why; if(SX.on&&SX.cur&&SX.cur.update) SX.cur.update(dt); if(!SX.on&&WORLD.ready) worldTick(dt); };
 /* ---------- bag: snacks ---------- */
-SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return; SNACKS.forEach(s=>{ const n=bag.snk[s.k]||0; if(n) out.push({id:"s:"+s.k,ic:"sn_"+s.k,n,name:s.n,desc:`便利商店買的${s.tag}。吃了精力 +${s.e}。`}); }); };
-SX.bagActs=(k,e)=>e.n?`<button class="chip" data-act="snEat" data-v="${k}">${/drink|energy|beer/.test(k)?"喝掉":"吃掉"}（精力 +${SN[k].e}）</button>`:"";
-function eat(k,fromBag){ const s=SN[k]; if(!s) return false; if(bag.en>=enMax()){ toast("精力已經是滿的了",1800); return false; } if(recLeft()<=0){ toast("今天的精力恢復已經到上限了（每天最多 100），明天再吃吧",2600); return false; } if(fromBag){ if(!(bag.snk[k]>0)) return false; bag.snk[k]--; }
+SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return; SNACKS.forEach(s=>{ const n=bag.snk[s.k]||0; if(n) out.push({id:"s:"+s.k,ic:"sn_"+s.k,n,name:s.n,desc:`便利商店買的${s.tag}。吃了體力 +${s.e}。`}); }); };
+SX.bagActs=(k,e)=>e.n?`<button class="chip" data-act="snEat" data-v="${k}">${/drink|energy|beer/.test(k)?"喝掉":"吃掉"}（體力 +${SN[k].e}）</button>`:"";
+function eat(k,fromBag){ const s=SN[k]; if(!s) return false; if(bag.en>=enMax()){ toast("體力已經是滿的了",1800); return false; } if(recLeft()<=0){ toast("今天的體力恢復已經到上限了（每天最多 100），明天再吃吧",2600); return false; } if(fromBag){ if(!(bag.snk[k]>0)) return false; bag.snk[k]--; }
   enAdd(s.e); saveBag(); markDirty(); try{ tone(880,.08,.08,"triangle"); tone(1320,.12,.06,"triangle",.08); }catch(e){}
-  if(!SX.on){ meAv.say(k==="beer"?"嗝～ 精力 +"+s.e:k==="energy"?"精神來了！精力 +"+s.e:"好吃！精力 +"+s.e,"#ffe066",2.4); } return true; }
-HANDLERS.snEat=k=>{ if(eat(k,true)){ toast(`${SN[k].n}：精力 +${SN[k].e}（現在 ${en()}）`,2200); if(sheetKind==="bag") openBag(); } };
+  if(!SX.on){ meAv.say(k==="beer"?"嗝～ 體力 +"+s.e:k==="energy"?"精神來了！體力 +"+s.e:"好吃！體力 +"+s.e,"#ffe066",2.4); } return true; }
+HANDLERS.snEat=k=>{ if(eat(k,true)){ toast(`${SN[k].n}：體力 +${SN[k].e}（現在 ${en()}）`,2200); if(sheetKind==="bag") openBag(); } };
 /* ---------- little voice (the 收驚阿嬤 squeaky babble, without the face) ---------- */
 window.MZ_BABBLE=(d,p)=>babble(d,p); /* (the town shopkeepers live in another module: without this their talking made no sound — 11/14) */
 /* (11/21 主委「每個Npc 說話只會有一個音效 不會因為跳下一句音效出來變成重疊在一起」: a new line cuts the last one's voice — every babble
@@ -11556,9 +11558,9 @@ function tapLayer(o,fn){ const t=o.el.querySelector(".shx-touch"); let sx=0, sy=
   t.addEventListener("pointerup",e=>{ if(Math.hypot(e.clientX-sx,e.clientY-sy)<14&&performance.now()-st<700){ try{ ensureAudio(); }catch(_){} fn(e.clientX,e.clientY); } }); }
 /* ---------- the door: shop or work ---------- */
 function cvsMenu(){ const e=en(), left=WORK_MAX-dayCount("wk"); openSheet("cvs","M超商",`<p class="lead">叮咚～歡迎光臨！要進去買東西，還是來打工？</p><div class="goods">
-  <button class="good" data-act="cvsGo" data-v="buy"><span class="name">🛒 進去買東西</span><span class="meta">吃了會恢復精力</span></button>
-  <button class="good" data-act="cvsGo" data-v="work"${e<EN_SHIFT||left<=0?' style="opacity:.55"':""}><span class="name">🧑‍💼 打工一班（100 秒）</span><span class="meta">花 ${EN_SHIFT} 精力・今天還能打工 ${left} 班</span></button></div>`); }
-HANDLERS.cvsGo=v=>{ if(v==="work"){ if(dayCount("wk")>=WORK_MAX){ toast(`今天已經打工 ${WORK_MAX} 班了，明天再來`,2800); return; } if(en()<EN_SHIFT){ toast(`精力不夠（要 ${EN_SHIFT}，你有 ${en()}），先吃點東西或去休息`,3000); return; } closeSheet(); workStart(); } else { closeSheet(); buyStart(); } };
+  <button class="good" data-act="cvsGo" data-v="buy"><span class="name">🛒 進去買東西</span><span class="meta">吃了會恢復體力</span></button>
+  <button class="good" data-act="cvsGo" data-v="work"${e<EN_SHIFT||left<=0?' style="opacity:.55"':""}><span class="name">🧑‍💼 打工一班（100 秒）</span><span class="meta">花 ${EN_SHIFT} 體力・今天還能打工 ${left} 班</span></button></div>`); }
+HANDLERS.cvsGo=v=>{ if(v==="work"){ if(dayCount("wk")>=WORK_MAX){ toast(`今天已經打工 ${WORK_MAX} 班了，明天再來`,2800); return; } if(en()<EN_SHIFT){ toast(`體力不夠（要 ${EN_SHIFT}，你有 ${en()}），先吃點東西或去休息`,3000); return; } closeSheet(); workStart(); } else { closeSheet(); buyStart(); } };
 SX.station=k=>{ if(k==="cvs"){ cvsMenu(); return true; } if(k==="claw"){ clawStart(); return true; } if(k==="cloth"){ clothStart(); return true; } return false; };
 
 /* ======================= 購物: standing at the counter, the clerk behind it ======================= */
@@ -11573,8 +11575,8 @@ function buyStart(){ const S=buildStore(); const o={exposure:.7,avs:[]}; const e
   draw(); let greeted=false;
   const talk=(t,secs=2.6)=>{ bubble(o,clerk,t,secs); babble(Math.min(1.6,t.length*.12),1.05); };
   el.querySelector("#bGrid").addEventListener("click",ev=>{ const b=ev.target.closest("button"); if(!b) return;
-    if(b.dataset.g){ if(bag.coins<GACHA_PRICE){ buzz(); talk("平安幣好像不夠喔～"); return; } bag.coins-=GACHA_PRICE; bag.gacha=Math.min(255,(bag.gacha||0)+1); saveBag(); markDirty(); beep(); setTimeout(chaChing,200); talk("扭蛋幣一枚，祝你轉到想要的！"); draw(); return; } const k=b.dataset.b||b.dataset.e, s=SN[k]; if(!s) return;
-    if(bag.coins<s.p){ buzz(); talk("平安幣好像不夠喔～"); return; } if(b.dataset.e&&bag.en>=enMax()){ talk("你看起來精神很好耶，先放背包吧？"); return; } if(b.dataset.e&&recLeft()<=0){ talk("今天吃太多囉，精力補不上去了，先放背包吧？"); return; }
+    if(b.dataset.g){ if(bag.coins<GACHA_PRICE){ buzz(); talk("平安幣好像不夠喔～"); return; } bag.coins-=GACHA_PRICE; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); saveBag(); markDirty(); beep(); setTimeout(chaChing,200); talk("扭蛋幣一枚，祝你轉到想要的！"); draw(); return; } const k=b.dataset.b||b.dataset.e, s=SN[k]; if(!s) return;
+    if(bag.coins<s.p){ buzz(); talk("平安幣好像不夠喔～"); return; } if(b.dataset.e&&bag.en>=enMax()){ talk("你看起來精神很好耶，先放背包吧？"); return; } if(b.dataset.e&&recLeft()<=0){ talk("今天吃太多囉，體力補不上去了，先放背包吧？"); return; }
     bag.coins-=s.p; beep(); setTimeout(chaChing,200); if(b.dataset.e){ eat(k,false); bubble(o,meS,`好吃！⚡+${s.e}`,2,"ok"); } else { bag.snk[k]=(bag.snk[k]||0)+1; } saveBag(); markDirty(); statInc("cvsBuy");
     talk(["謝謝光臨～","要不要加購關東煮？","發票要載具嗎？","歡迎再來喔～","這個很好吃喔！","需要袋子嗎？"][(Math.random()*6)|0]); draw(); });
   el.querySelector("#bX").onclick=()=>{ talk("謝謝光臨，歡迎再來～",1.4); try{ sfx.dingdong(); }catch(e){} setTimeout(()=>{ leaveMode(); try{ profSave(true); }catch(e){} },350); };
@@ -11599,9 +11601,9 @@ function workStart(){ const S=buildStore(); bag.en=Math.max(0,bag.en-EN_SHIFT); 
   const $w=s=>el.querySelector(s), panel=$w("#wPanel");
   const hud=()=>{ $w("#wT").textContent=`⏱ ${Math.ceil(W.t)}`; $w("#wP").textContent=`💰 ${W.pay}`; $w("#wS").textContent=`🙂 ${W.served}${W.miss?"　😠 "+W.miss:""}`; };
   const card=(html)=>{ const c=document.createElement("div"); c.className="shx-card"; c.innerHTML=html; el.appendChild(c); return c; };
-  const intro=card(`<h3>🧑‍💼 打工一班 100 秒</h3><p>👥 客人會自己去貨架拿東西，再到<b>櫃台</b>排隊。</p><p>💵 點櫃台走到收銀機後面就能結帳：看客人付多少，從下面的錢箱點出<b>正確的找零</b>，按「找錢」。</p><p>📦 貨架空了客人會等，等太久就走掉。點左後方的<b>倉庫推車</b>拿一箱貨，再點那個貨架補滿。</p><p>結帳越快、找錢越準，薪水越多；找錯會扣錢。已經花掉 ${EN_SHIFT} 精力。</p><div class="row"><button class="shx-btn" id="wGo">開始上班！</button></div>`);
+  const intro=card(`<h3>🧑‍💼 打工一班 100 秒</h3><p>👥 客人會自己去貨架拿東西，再到<b>櫃台</b>排隊。</p><p>💵 點櫃台走到收銀機後面就能結帳：看客人付多少，從下面的錢箱點出<b>正確的找零</b>，按「找錢」。</p><p>📦 貨架空了客人會等，等太久就走掉。點左後方的<b>倉庫推車</b>拿一箱貨，再點那個貨架補滿。</p><p>結帳越快、找錢越準，薪水越多；找錯會扣錢。已經花掉 ${EN_SHIFT} 體力。</p><div class="row"><button class="shx-btn" id="wGo">開始上班！</button></div>`);
   intro.querySelector("#wGo").onclick=()=>{ intro.remove(); W.run=true; try{ sfx.dingdong(); }catch(e){} bubble(o,P,"上班囉！",1.6,"ok"); };
-  $w("#wX").onclick=()=>{ if(!W.run||W.done){ if(!W.done) finish(true); return; } if(confirmBox) return; confirmBox=card(`<h3>要提早下班嗎？</h3><p>已經賺到的 ${W.pay} 平安幣會照算，精力不會退回。</p><div class="row"><button class="shx-btn sec" id="cNo">繼續上班</button><button class="shx-btn" id="cYes">下班</button></div>`);
+  $w("#wX").onclick=()=>{ if(!W.run||W.done){ if(!W.done) finish(true); return; } if(confirmBox) return; confirmBox=card(`<h3>要提早下班嗎？</h3><p>已經賺到的 ${W.pay} 平安幣會照算，體力不會退回。</p><div class="row"><button class="shx-btn sec" id="cNo">繼續上班</button><button class="shx-btn" id="cYes">下班</button></div>`);
     confirmBox.querySelector("#cNo").onclick=()=>{ confirmBox.remove(); confirmBox=null; }; confirmBox.querySelector("#cYes").onclick=()=>{ confirmBox.remove(); confirmBox=null; finish(false); }; };
   let confirmBox=null;
   const goP=(x,z,then)=>{ walkAv(P,x,z); P.arrive=then||null; };
@@ -11643,8 +11645,8 @@ function workStart(){ const S=buildStore(); bag.en=Math.max(0,bag.en-EN_SHIFT); 
   const finish=early=>{ if(W.done) return; W.done=true; W.run=false; SX.busy=false; closeCash(); const bonus=(!early&&W.served>=8&&W.miss===0&&W.err===0)?80:0; const total=W.pay+bonus; bag.coins+=total; saveBag(); markDirty(); try{ profSave(true); }catch(e){}
     const msg=W.served>=10&&W.miss===0?"店長：「你太厲害了，下次再來幫忙！」":W.served>=5?"店長：「做得不錯，辛苦了！」":"店長：「慢慢來，下次會更好。」";
     const c=card(`<h3>${early?"提早下班":"打烊了！"}</h3><p>🙂 結帳 ${W.served} 位客人${W.miss?`　😠 走掉 ${W.miss} 位`:""}</p><p>📦 補貨 ${W.rest} 次${W.err?`　❌ 找錯 ${W.err} 次`:""}</p>${bonus?`<p>🌟 全勤零失誤獎金 +${bonus}</p>`:""}<p style="font-size:17px;text-align:center;margin-top:10px">今天的薪水 <b style="color:#ffd76a;font-size:24px">${total}</b> 平安幣</p><p style="text-align:center;color:#d9c9a8">${msg}</p>
-      <div class="row">${en()>=EN_SHIFT&&dayCount("wk")<WORK_MAX?`<button class="shx-btn sec" id="fAgain">再上一班（⚡−${EN_SHIFT}）</button>`:""}<button class="shx-btn" id="fOut">離開</button></div><p style="text-align:center;font-size:12px;color:#bba;margin-top:8px">⚡ 精力剩 ${en()}・今天還能打工 ${WORK_MAX-dayCount("wk")} 班</p>`);
-    try{ chaChing(); }catch(e){} const a=c.querySelector("#fAgain"); if(a) a.onclick=()=>{ leaveMode(); HANDLERS.cvsGo("work"); }; /* (11/22 檢查: 「再一班」 skipped the daily shift limit and the energy check — endless shifts at 0 精力) */ c.querySelector("#fOut").onclick=()=>{ leaveMode(); toast(`打工賺了 ${total} 平安幣`,2600); }; };
+      <div class="row">${en()>=EN_SHIFT&&dayCount("wk")<WORK_MAX?`<button class="shx-btn sec" id="fAgain">再上一班（⚡−${EN_SHIFT}）</button>`:""}<button class="shx-btn" id="fOut">離開</button></div><p style="text-align:center;font-size:12px;color:#bba;margin-top:8px">⚡ 體力剩 ${en()}・今天還能打工 ${WORK_MAX-dayCount("wk")} 班</p>`);
+    try{ chaChing(); }catch(e){} const a=c.querySelector("#fAgain"); if(a) a.onclick=()=>{ leaveMode(); HANDLERS.cvsGo("work"); }; /* (11/22 檢查: 「再一班」 skipped the daily shift limit and the energy check — endless shifts at 0 體力) */ c.querySelector("#fOut").onclick=()=>{ leaveMode(); toast(`打工賺了 ${total} 平安幣`,2600); }; };
   o.update=dt=>{ o.avs.forEach(a=>{ avTick(a,dt); if(a.arrive&&atGoal(a)){ const f=a.arrive; a.arrive=null; f(); } });
     if(!W.run) return; W.t-=dt; if(W.t<=0){ W.t=0; hud(); finish(false); return; }
     W.spawnT-=dt; const inside=W.cust.filter(c=>c.st!=="gone").length, prog=1-W.t/100; if(W.spawnT<=0&&inside<5){ spawn(); W.spawnT=(6.5-prog*2.8)+Math.random()*2.5; }
@@ -11722,7 +11724,7 @@ function clawStart(){ const C=buildClaw(); const o={exposure:1.05}; const el=ent
   const keyH=e=>{ if(G.st!=="move") return; const d=e.type==="keydown"; if(e.key==="ArrowLeft") jx=d?-1:0; if(e.key==="ArrowRight") jx=d?1:0; if(e.key==="ArrowUp") jz=d?-1:0; if(e.key==="ArrowDown") jz=d?1:0; if(d&&(e.key===" "||e.key==="Enter")) drop(); };
   addEventListener("keydown",keyH); addEventListener("keyup",keyH);
   const win=p=>{ let what="", ic="🎁"; const t=p.type; dayAdd("clw");
-    if(t==="cat"){ bag.coins+=30; what="平安幣 +30"; ic="🐱"; } if(t==="cap"){ if(p.gold){ bag.gacha=Math.min(255,(bag.gacha||0)+1); what="扭蛋幣 +1 枚"; ic="🪙"; } else { const r=Math.random();
+    if(t==="cat"){ bag.coins+=30; what="平安幣 +30"; ic="🐱"; } if(t==="cap"){ if(p.gold){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); what="扭蛋幣 +1 枚"; ic="🪙"; } else { const r=Math.random();
       if(r<.55){ bag.coins+=100; what="平安幣 +100"; ic="💰"; } else if(r<.67){ bag.coins+=500; what="平安幣 +500"; ic="💰"; } else if(r<.70){ bag.coins+=1000; what="平安幣 +1000！"; ic="🤑"; }
       else { /* (11/20 主委「頭飾只有3%」「現在還沒有家具」: the remaining 30% — one in ten of it (3% of all capsule wins) is a head ornament, the 夾娃娃夾子 first if you don't have it; otherwise a snack. No furniture.) */
         let L=[]; try{ L=gachaLeft(); }catch(e){} const hk=!me.sp&&Math.random()<.1? /* (11/24 團隊總檢查: this is inside the 30% branch — .1 of it is 3% of all capsule wins; .03 here was 0.9%) */ (!accState().owned.h_claw?"h_claw":(L.length?L[(Math.random()*L.length)|0]:"")):"";
@@ -11830,7 +11832,7 @@ const MMAP=(()=>{
   const pathL=document.createElement("canvas"); let pathSig="", pathT=0; const paths=()=>{ const t=performance.now(); if(t<pathT) return pathL; pathT=t+3000; const M=window.MZ_MD; if(!M||!ready) return pathL; let n=0, sig=""; for(const [k,c] of M.ch){ if(!c.p) continue; let m=0; for(let i=0;i<256;i++) if(c.p[i]) m++; if(m){ n+=m; sig+=k+":"+m+";"; } } sig=W+"x"+H+"|"+sig; if(sig===pathSig) return pathL; pathSig=sig;
     pathL.width=W; pathL.height=H; const g=pathL.getContext("2d"); g.clearRect(0,0,W,H); g.fillStyle="#9a6a3a"; const sz=Math.max(1,1/ST+.3);
     for(const [k,c] of M.ch){ if(!c.p) continue; const [cx,cz]=k.split(",").map(Number); for(let i=0;i<256;i++){ if(!c.p[i]) continue; const x=cx*16+(i%16), z=cz*16+((i/16)|0); g.fillRect(px(x),pz(z),sz,sz); } } return pathL; };
-  /* the small map + the 精力 bar, above the guide */
+  /* the small map + the 體力 bar, above the guide */
   const css=document.createElement("style"); css.textContent=`.mm-row{display:flex;gap:6px;align-items:flex-start}
 #mmBox{position:relative;width:92px;height:92px;border-radius:16px;overflow:hidden;border:1.5px solid var(--gold-soft);background:rgba(30,18,14,.72);padding:0;flex:none;cursor:pointer}
 #mmBox canvas{width:100%;height:100%;display:block}#mmBox span{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;font-weight:900;color:#ffe2a0;text-shadow:0 1px 2px #000}
@@ -11845,12 +11847,12 @@ const MMAP=(()=>{
 #mmBig .list{display:flex;gap:6px;flex-wrap:wrap;width:100%;max-width:560px;max-height:30vh;overflow:auto}#mmBig .list button{border-radius:12px;padding:8px 12px;font-weight:900;font-size:14px;color:#fff;background:rgba(255,255,255,.1);border:1.5px solid var(--c)}
 #mmBig .x{border-radius:999px;padding:6px 14px;font-weight:900;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3)}`; document.head.appendChild(css);
   const hall=document.querySelector(".top .hall"); const rowEl=document.createElement("div"); rowEl.className="mm-row";
-  rowEl.innerHTML=`<button id="mmBox" class="glass" aria-label="地圖"><canvas id="mmCv"></canvas><i id="mmClock" style="position:absolute;right:5px;top:3px;font:800 10.5px/1 sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000;letter-spacing:.02em"></i><span>地圖・導航</span></button><div id="enPill" class="glass" role="button" aria-label="精力"><span class="ic">⚡</span><span class="bar"><i></i></span><b id="enNum">100</b><small id="enMx">/100</small></div>`;
+  rowEl.innerHTML=`<button id="mmBox" class="glass" aria-label="地圖"><canvas id="mmCv"></canvas><i id="mmClock" style="position:absolute;right:5px;top:3px;font:800 10.5px/1 sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000;letter-spacing:.02em"></i><span>地圖・導航</span></button><div id="enPill" class="glass" role="button" aria-label="體力"><span class="ic">⚡</span><span class="bar"><i></i></span><b id="enNum">100</b><small id="enMx">/100</small></div>`;
   if(hall) hall.prepend(rowEl);
   const cv=rowEl.querySelector("#mmCv"), cx=cv.getContext("2d"); const DPR=Math.min(2,devicePixelRatio||1); cv.width=cv.height=Math.round(92*DPR);
-  const enMax=()=>{ try{ return SHOPX.enMax(); }catch(e){ return 100; } }; /* (11/23 玩家「上面精力條一直顯示一百不會變 要開包包才看得到正確數字」: enMax lives inside the shops module and was not reachable here — every update failed silently and the pill kept its first 100) */
+  const enMax=()=>{ try{ return SHOPX.enMax(); }catch(e){ return 100; } }; /* (11/23 玩家「上面體力條一直顯示一百不會變 要開包包才看得到正確數字」: enMax lives inside the shops module and was not reachable here — every update failed silently and the pill kept its first 100) */
   const enUpd=()=>{ try{ const v=Math.max(0,Math.min(enMax(),Math.round(bag.en))), pc=v/enMax()*100; const el=document.querySelector("#enNum"); if(!el) return; if(el.textContent!==String(v)) el.textContent=v; const mx=document.querySelector("#enMx"), ms="/"+enMax(); if(mx&&mx.textContent!==ms) mx.textContent=ms; /* (11/23 主委「上限提高就要變高」: the cap shows beside the number, so a 大還丹 is seen at once) */ const i=document.querySelector("#enPill .bar i"); i.style.width=pc+"%"; i.style.background=pc>50?"#4cd964":pc>20?"#ffcc00":"#ff3b30"; }catch(e){} };
-  rowEl.querySelector("#enPill").onclick=()=>{ try{ toast(`精力 ${Math.round(bag.en)} / ${enMax()}・今天還能恢復 ${Math.round(SHOPX&&SHOPX.recLeft?SHOPX.recLeft():0)}（泡溫泉、靜坐、吃東西）`,3200); }catch(e){} };
+  rowEl.querySelector("#enPill").onclick=()=>{ try{ toast(`體力 ${Math.round(bag.en)} / ${enMax()}・今天還能恢復 ${Math.round(SHOPX&&SHOPX.recLeft?SHOPX.recLeft():0)}（泡溫泉、靜坐、吃東西）`,3200); }catch(e){} };
   const arrow=(g,x,y,a,s,c)=>{ g.save(); g.translate(x,y); g.rotate(a); g.fillStyle=c; g.strokeStyle="#000"; g.lineWidth=1.5*DPR; g.beginPath(); g.moveTo(0,-s); g.lineTo(s*.7,s*.75); g.lineTo(0,s*.35); g.lineTo(-s*.7,s*.75); g.closePath(); g.fill(); g.stroke(); g.restore(); };
   const drawMini=()=>{ const w=cv.width, h=cv.height, k=2.2*DPR*ST; /* px per sample */ cx.fillStyle="#2a1a12"; cx.fillRect(0,0,w,h); if(!ready){ return; }
     const mx=meAv.pos.x, mz=meAv.pos.y; cx.imageSmoothingEnabled=true; cx.drawImage(base,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); try{ const pl=paths(); if(pl.width>1) cx.drawImage(pl,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); }catch(e){}
@@ -11924,7 +11926,7 @@ let AHEAD=null; const ahead=()=>{ const d0=dayN(); if(AHEAD&&AHEAD.d===d0) retur
   for(let i=1;i<=400&&!(o.moon&&o.big);i++){ const f=festOf(d0+i); if(!f) continue; if(!o.moon) o.moon={i,n:f.n}; if(f.big&&!o.big) o.big={i,n:f.n}; } return AHEAD=o; };
 const mdOf=dn=>{ const t=new Date(dn*864e5+4*3600e3+288e5); return `${t.getUTCMonth()+1}/${t.getUTCDate()}`; };
 /* ---- rewards ---- */
-function give(r){ const t=[]; if(r.c){ bag.coins+=r.c; t.push(`平安幣 +${r.c}`); } if(r.g){ bag.gacha=Math.min(255,(bag.gacha||0)+r.g); t.push(`扭蛋幣 +${r.g}`); }
+function give(r){ const t=[]; if(r.c){ bag.coins+=r.c; t.push(`平安幣 +${r.c}`); } if(r.g){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+r.g); t.push(`扭蛋幣 +${r.g}`); }
   if(r.s){ bag.snk=bag.snk&&typeof bag.snk==="object"?bag.snk:{}; bag.snk.energy=Math.min(63,(bag.snk.energy||0)+r.s); t.push(`提神飲料 ×${r.s}`); }
   saveBag(); markDirty(); try{ profSave(true); }catch(e){} try{ chaChing(); }catch(e){ try{ sfx.coin(); }catch(_){} } return t.join("、"); }
 const rtxt=r=>[r.c?`${r.c} 幣`:"",r.g?`扭蛋幣×${r.g}`:"",r.s?`提神飲料×${r.s}`:""].filter(Boolean).join("＋");
@@ -11944,7 +11946,7 @@ D.ttl=i=>{ i=i===undefined?D.title():(i|0); if(XTITLES[i]) return XTITLES[i]; re
 function relabel(){ try{ meAv.setName(myLabel()); markDirty(); }catch(e){} } D.relabel=()=>relabel();
 /* ---- 每日功課: three a day, one from each group, picked by the date (everyone gets the same three) ---- */
 const QA=[["bow",3,"🙏 參拜 3 次","按畫面下方的「拜」",100],["jiao",1,"🌙 擲筊 1 次","按畫面下方的「筊」",100],["lot",1,"🎋 求一支籤","按畫面下方的「籤」",100],["bai",1,"🔥 完成一次參拜","照參拜指引走完並燒化金紙，一鍵參拜也算",150]];
-const QB=[["work",1,"🏪 在 M超商打工一班","禪房對面的商店街，一班要 20 精力",100],["claw",2,"🕹️ 夾娃娃 2 次","商店街的夾鬼夾怪，有沒有夾中都算",150],["buy",1,"🧃 在 M超商買一樣東西","商店街的 M超商",100],["cat",1,"🐈 摸摸貓咪","廟埕的流浪貓或自己養的貓都算",100],["fish",1,"🎣 在小鎮釣到一條魚","河邊、海邊、女神泉都可以，要有釣竿和魚餌",100],["dig",1,"⛏️ 在小鎮挖一次寶","地上的裂縫，鏟子在雜貨店買",100]]; /* (11/24 主委「把原本只有廟裡混合一些小鎮」: two town ones here and two below) */
+const QB=[["work",1,"🏪 在 M超商打工一班","禪房對面的商店街，一班要 20 體力",100],["claw",2,"🕹️ 夾娃娃 2 次","商店街的夾鬼夾怪，有沒有夾中都算",150],["buy",1,"🧃 在 M超商買一樣東西","商店街的 M超商",100],["cat",1,"🐈 摸摸貓咪","廟埕的流浪貓或自己養的貓都算",100],["fish",1,"🎣 在小鎮釣到一條魚","河邊、海邊、女神泉都可以，要有釣竿和魚餌",100],["dig",1,"⛏️ 在小鎮挖一次寶","地上的裂縫，鏟子在雜貨店買",100]]; /* (11/24 主委「把原本只有廟裡混合一些小鎮」: two town ones here and two below) */
 const QC=[["on",10,"⏳ 在廟裡待 10 分鐘","畫面開著才算",100],["zen",2,"🧘 在禪堂待 2 分鐘","走進禪堂就開始算",100],["chat",1,"💬 跟大家說一句話","聊天或快捷語都算",100],["gift",1,"🎁 送鎮民一樣禮物","小鎮的鎮民，送什麼都可以",100],["dish",3,"🫧 到一粥七天洗 3 個碗","小鎮的一粥七天",100]];
 const QNM=["nm",1,"🏮 夜市玩一攤（加碼）","夜市每天 17:00–00:00，不算在寶箱裡",100];
 const CHEST={c:200,g:1};
@@ -12139,7 +12141,7 @@ const fPrice=F=>{ try{ return LIFE.dPrice("tw:furn",F.p); }catch(e){ return F.p;
 const FCAT=[["bed","床"],["chair","椅子"],["table","桌子"],["cabinet","櫃子"],["appl","家電"],["misc","克難"],["plant","盆栽"],["deco","擺飾"],["curtain","窗簾"],["wall","壁掛"],["pic","掛畫"]];
 const SRCN={b:"",c:"夾娃娃機的神秘禮物盒",q:"每日功課的寶箱",f:"節日紅包",g:"簽到第 7 天",n:"鎮上的人好感變高時送的",w:"第一次釣到稀有的魚",d:"地上的裂縫挖出來的",m:"流星掉下來的，或拿 8 顆星砂找收藏家小潘換"}, SRCS={c:"夾娃娃",q:"功課寶箱",f:"節日紅包",g:"簽到獎勵",n:"鎮民好感",w:"釣魚",d:"挖寶",m:"流星"}; /* (11/16 主委: about 40% sold in the shop, the rest earned) */
 const fidx=id=>FURN.findIndex(f=>f.id===id);
-const MAXIT=24, MAXOWN=3;
+const MAXIT=50, MAXOWN=3, SHUFIT=24; /* (11/29 主委「房內家具提高到50」; 隨機擺放 still lays out up to 24) */
 /* models: fetched once per kind while you are in the room, shared by every copy, thrown away when you leave */
 let GL={};
 function model(F,cb){ let m=GL[F.id]; if(m&&m.sc){ cb(m.sc); return; } if(m){ m.w.push(cb); return; } m=GL[F.id]={w:[cb]}; if(!T.GLTFLoader) return; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
@@ -12342,7 +12344,7 @@ function selFlash(){ const m=R.sel.material; m.color.set("#ff5a4a"); clearTimeou
 function shuffleRoom(){ const s=ST(), rnd0=Math.random, sh=a=>{ for(let i=a.length-1;i>0;i--){ const j=(rnd0()*(i+1))|0; [a[i],a[j]]=[a[j],a[i]]; } return a; };
   const own={}; FURN.forEach((f,i)=>{ if(!f.hide&&(s.inv[i]|0)>0) (own[f.c]=own[f.c]||[]).push(i); }); for(const c in own) sh(own[c]);
   const quota={bed:1,table:2,chair:4,cabinet:2,appl:2,misc:1,plant:3,deco:5,curtain:1,wall:2,pic:1}, pickd=[], rest=[];
-  for(const c in own){ own[c].forEach((i,n)=>{ (n<(quota[c]||0)?pickd:rest).push(i); }); } sh(rest); while(pickd.length<MAXIT&&rest.length){ const i=rest.pop(); if(FURN[i].c!=="curtain"&&FURN[i].c!=="bed") pickd.push(i); }
+  for(const c in own){ own[c].forEach((i,n)=>{ (n<(quota[c]||0)?pickd:rest).push(i); }); } sh(rest); while(pickd.length<SHUFIT&&rest.length){ const i=rest.pop(); if(FURN[i].c!=="curtain"&&FURN[i].c!=="bed") pickd.push(i); }
   const it=[], rects=[[1.25,2.55,-RD/2,-1.35]], wr=[[0,1.3,2.5,0,2.25],[0,-2.1,-.3,.85,2.25]];
   const free=(x0,x1,z0,z1,m)=>x0>=-RW/2-.001&&x1<=RW/2+.001&&z0>=-RD/2-.001&&z1<=RD/2+.001&&!rects.some(r=>x0<r[1]+m&&x1>r[0]-m&&z0<r[3]+m&&z1>r[2]-m);
   const putF=(i,x,z,r,m)=>{ const F=FURN[i], hw=(r%2?F.d:F.w)/2, hd=(r%2?F.w:F.d)/2; if(!free(x-hw,x+hw,z-hd,z+hd,m===undefined?.08:m)) return false; rects.push([x-hw,x+hw,z-hd,z+hd,i,r]); it.push([i,Math.round(x*20)/20,Math.round(z*20)/20,r]); return true; };
@@ -12406,6 +12408,8 @@ function bedInfo(n){ const t=ST().it[n], F=FURN[t[0]], g=R.fg.children[n]; if(!g
   const mid=[]; for(let z=-L*.28;z<=L*.28;z+=.07){ const y=P(0,z,-1); if(y!=null) mid.push(y); } if(!mid.length) return null; mid.sort((a,b)=>a-b); let M=mid[mid.length>>1];
   const endH=sg=>{ let m=-1; for(const x of [-.25,0,.25]){ const y=P(x,sg*(L/2-.1),-1); if(y!=null) m=Math.max(m,y); } return m; }; const eA=endH(-1), eB=endH(1); const hs=eB>eA+.05?1:-1;
   let hw=F.w/2-.02; for(const sg of [-1,1]){ let x=0; for(;x<F.w/2;x+=.02){ const y=P(sg*x,0,hs); if(y==null||Math.abs(y-M)>.07) break; } hw=Math.min(hw,x-.02); } hw=Math.max(.3,hw);
+  /* (11/29 主委「有好幾張床躺上去頭都會超過床外」: a model shorter than its box ends before -L/2, so the head end is felt for too: where the mattress stops (a drop, or a headboard rising well above a pillow) */
+  let zh=0; for(;zh>-L/2;zh-=.02){ const y=P(0,zh,hs); if(y==null||y<M-.12||y>M+.28) break; } zh=Math.min(-.3,zh+.02);
   let zf=0, board=false; for(;zf<L/2;zf+=.02){ const y=P(0,zf,hs); if(y==null) break; if(Math.abs(y-M)>.07){ board=y>M; break; } } zf=Math.max(.3,zf-.02);
   /* the frame's colour: the headboard if there is one, else the side rail below the mattress */
   const hits=[]; const look=(ox,oy,oz,dx,dz)=>{ _o.set(hs>0?-ox:ox,oy,hs>0?-oz:oz); g.localToWorld(_o); const d=new T.Vector3(hs>0?-dx:dx,0,hs>0?-dz:dz).transformDirection(g.matrixWorld); RAY.set(_o,d); RAY.far=3; const h=RAY.intersectObjects(ms,false)[0]; if(h) hits.push(texel(h)); };
@@ -12414,7 +12418,7 @@ function bedInfo(n){ const t=ST().it[n], F=FURN[t[0]], g=R.fg.children[n]; if(!g
   let col=new T.Color("#d9c4a4"); if(hits.length){ col=new T.Color(0,0,0); hits.forEach(c=>col.add(c)); col.multiplyScalar(1/hits.length); }
   const hsl={}; col.getHSL(hsl); if(hsl.s<.08) hsl.s*=1.0; col.setHSL(hsl.h,Math.min(.85,hsl.s*1.05),Math.max(.32,Math.min(.72,hsl.l)));
   const fx=BEDFIX[F.id]; if(fx){ M=fx.M; hw=fx.hw; zf=fx.zf; } /* (11/23 主委「泡麵床人物會睡到蓋子上」: the lid curls over the noodles, so from above the rays find the lid — this bed's mattress is set by hand) */
-  return {M,hs,L,hw,zf,board,col,g,zr:fx&&fx.zr!=null?fx.zr:-L/2+.73}; }
+  return {M,hs,L,hw,zf,zh,board,col,g,zr:fx&&fx.zr!=null?fx.zr:(zh>-L/2+.45?-L/2:Math.max(-L/2,zh))+.86}; }
 const BEDFIX={bed01:{M:.76,hw:.55,zf:.8,zr:-.02}}; /* (11/24 「泡麵床頭穿過泡麵蓋」: lie further out from under the lid) */
 /* the quilt: a sheet laid over the sleeper. The body under it is felt with rays (so it follows the real shape: chest, arms, legs, feet),
    the cloth is then smoothed so it drapes instead of clinging, falls over both sides of the mattress (and the foot end when there is
@@ -12597,7 +12601,7 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
     [...$r("#rP").querySelectorAll(".rm-chips,.rm-pal")].forEach((e,i)=>{ e.scrollLeft=keep[i]||0; });
     $r("#rP").querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ const [i,n]=b.dataset.w.split(":").map(Number); wear(i,n); draw(); });
     $r("#cDone").onclick=()=>{ finish(); }; };
-  RM.use=n=>interact(n); RM.up=()=>getUp(); RM.act=()=>ACT; /* (for tests) */
+  RM.use=n=>interact(n); RM.up=()=>getUp(); RM.act=()=>ACT; RM.av=()=>av; /* (for tests) */
   $r("#rX").onclick=()=>{ document.body.classList.remove("sheet-top"); try{ closeSheet(); }catch(e){} SHOPX.leave(); }; if($r("#rCook")) $r("#rCook").onclick=()=>{ document.body.classList.add("sheet-top"); try{ RM.cookBtn(); }catch(e){ console.warn(e); } };
   /* drag: on the rug (地毯 tab) moves it, anywhere else turns the view; a tap on the floor walks there */
   const tl=el.querySelector(".shx-touch"), v2=new T.Vector2(), hit=new T.Vector3();
@@ -12650,8 +12654,8 @@ function peerTick(D,dt){ if(!(RM.lot>=0)){ return; } rpSend-=dt; if(rpSend<=0){ 
 function peerClear(D){ RPA.forEach(a=>{ D.S.remove(a.root); try{ a.dispose(); }catch(e){} }); RPA.clear(); }
 /* 取回碼 */
 RM.pack=()=>{ const vis=RM.visit; RM.visit=null; try{ return pack0(); } finally{ RM.visit=vis; } };
-const pack0=()=>{ const s=ST(); return [[s.f,4],[s.w,4],[s.fa,5],[s.fb,5],[s.wa,5],[s.wb,5],[s.r+1,5],[Math.round((s.rx+3)*10),6],[Math.round((s.rz+2.5)*10),6],[s.rr,1],[s.rs,2],[s.of&1023,10],[s.ow&1023,10],[s.or&1023,10],[(s.or>>>10)&1023,10]].concat(FURN.map((f,i)=>[Math.min(MAXOWN,s.inv[i]|0),2]),[[Math.min(MAXIT,s.it.length),5]],...s.it.slice(0,MAXIT).map(t=>[[t[0],8],[Math.round((t[1]+3)*10),6],[Math.round((t[2]+2.5)*10),6],[t[3]&3,2]]),[[1,1]],...s.it.slice(0,MAXIT).map(t=>[[Math.round((isc(t)-.5)/.05),6],[ian(t)+64,7]])); }; /* (size and fine turn come last: older codes simply read as none) */
-RM.unpack=get=>{ const o={f:get(4),w:get(4),fa:get(5),fb:get(5),wa:get(5),wb:get(5),r:get(5)-1,rx:get(6)/10-3,rz:get(6)/10-2.5,rr:get(1),rs:get(2),of:get(10),ow:get(10),or:get(10)|(get(10)<<10)}; const inv={}; FURN.forEach((f,i)=>{ const n=get(2); if(n) inv[i]=n; }); const n=get(5), raw=[]; for(let k=0;k<n;k++) raw.push([get(8),get(6)/10-3,get(6)/10-2.5,get(2)]); if(get(1)) raw.forEach(t=>{ const a=get(6), b=get(7); if(a!==10) t[4]=Math.round((.5+a*.05)*100)/100; if(b!==64) t[5]=b-64; }); const it=raw.filter(t=>FURN[t[0]]); o.inv=inv; o.it=it; return o; };
+const pack0=()=>{ const s=ST(); return [[s.f,4],[s.w,4],[s.fa,5],[s.fb,5],[s.wa,5],[s.wb,5],[s.r+1,5],[Math.round((s.rx+3)*10),6],[Math.round((s.rz+2.5)*10),6],[s.rr,1],[s.rs,2],[s.of&1023,10],[s.ow&1023,10],[s.or&1023,10],[(s.or>>>10)&1023,10]].concat(FURN.map((f,i)=>[Math.min(MAXOWN,s.inv[i]|0),2]),(n=>n<31?[[n,5]]:[[31,5],[n-31,5]])(Math.min(MAXIT,s.it.length)),...s.it.slice(0,MAXIT).map(t=>[[t[0],8],[Math.round((t[1]+3)*10),6],[Math.round((t[2]+2.5)*10),6],[t[3]&3,2]]),[[1,1]],...s.it.slice(0,MAXIT).map(t=>[[Math.round((isc(t)-.5)/.05),6],[ian(t)+64,7]])); }; /* (size and fine turn come last: older codes simply read as none) */
+RM.unpack=get=>{ const o={f:get(4),w:get(4),fa:get(5),fb:get(5),wa:get(5),wb:get(5),r:get(5)-1,rx:get(6)/10-3,rz:get(6)/10-2.5,rr:get(1),rs:get(2),of:get(10),ow:get(10),or:get(10)|(get(10)<<10)}; const inv={}; FURN.forEach((f,i)=>{ const n=get(2); if(n) inv[i]=n; }); let n=get(5); if(n===31) n=31+get(5); const raw=[]; for(let k=0;k<n;k++) raw.push([get(8),get(6)/10-3,get(6)/10-2.5,get(2)]); if(get(1)) raw.forEach(t=>{ const a=get(6), b=get(7); if(a!==10) t[4]=Math.round((.5+a*.05)*100)/100; if(b!==64) t[5]=b-64; }); const it=raw.filter(t=>FURN[t[0]]); o.inv=inv; o.it=it; return o; };
 RM.restore=o=>{ if(!o||RM.visit) return; const s=ST(), of=s.of|o.of, ow=s.ow|o.ow, or=s.or|o.or; const inv={...s.inv}; for(const k in o.inv) inv[k]=Math.max(inv[k]|0,o.inv[k]|0); Object.assign(s,o); s.v=2; s.inv=inv; s.it.forEach(t=>{ inv[t[0]]=Math.max(inv[t[0]]|0,s.it.filter(u=>u[0]===t[0]).length); }); s.of=of; s.ow=ow; s.or=or; s.f=Math.min(FLOORS.length-1,s.f); s.w=Math.min(WALLS.length-1,s.w); s.r=Math.min(RUGS.length-1,s.r); s.rs=Math.min(2,s.rs); save("mz.bag",bag); };
 /* 家具行 (11/14): the shop counter — browse by kind, buy; it goes into your home's 「我有的」 to place */
 let FS_CAT="bed";
@@ -14785,7 +14789,7 @@ const ISLE=(()=>{
    FISHGLB[id] is the only thing that has to be filled in. ================= */
 LIFE=(()=>{
 const L={};
-const MZIMG=p=>(window.IMG_PACK&&window.IMG_PACK[p])||p; const enMax=()=>{ try{ return SHOPX.enMax(); }catch(e){ return 100; } }; /* (精力上限 lives in the shops module; it was called from here without being reachable) */ /* (test page: newer pictures come packed in img-pack.js — the test page may hold only 512 files) */
+const MZIMG=p=>(window.IMG_PACK&&window.IMG_PACK[p])||p; const enMax=()=>{ try{ return SHOPX.enMax(); }catch(e){ return 100; } }; /* (體力上限 lives in the shops module; it was called from here without being reachable) */ /* (test page: newer pictures come packed in img-pack.js — the test page may hold only 512 files) */
 /* 主委測試模式 (11/14): only for the chair; nothing is saved — a reload turns it off. on: shops ignore their hours and games their daily limits; hour: the shop clock */
 const TM={on:false,hour:null}; L.TM=TM;
 const LF=()=>{ if(!bag.lf||typeof bag.lf!=="object") bag.lf={}; const d=bag.lf; d.fish=d.fish||{}; d.inv=Array.isArray(d.inv)?d.inv:[]; d.rod=d.rod|0; if(d.rod&&!d.rods) d.rods=d.rod>=2?0b1000011:1; /* (the first version had two rods) */ d.rods=d.rods|0; if(!Array.isArray(d.bait)||d.bait.length!==20) d.bait=Array(20).fill(0); if(me&&me.sp){ d.rods=4095; for(let i=0;i<20;i++) if((d.bait[i]|0)<99) d.bait[i]=99; } /* (11/24 主委「主委有所有道具」: every rod, bait always topped up) */ return d; };
@@ -15063,11 +15067,11 @@ function fishWait(){ const w=F.w, b=baitFor(w.w.k); F.fish=roll(w.w.k,F.R,b); F.
 /* ---------- fishing ---------- */
 let F=null;
 const busy=()=>{ try{ return !!(sheetKind||customizing||(SHOPX&&SHOPX.on)||miniOpen||meAv.seat>=0||(typeof pendingStation!=="undefined"&&pendingStation)); }catch(e){ return false; } };
-function startFish(pw=.35,dry){ if(F) return; if(!dry&&!enHas(1)) return; /* (11/24 QA: 精力 first — at 0 you were sent to buy a rod and bait, then stopped) */ const d=LF(); let w=near||findWater(); if(!w){ toast("離水邊再近一點",1800); return; } if(fishLeft()<=0){ toast("今天釣夠多了，魚也要休息，明天再來吧",2600); return; } if(w.w.k==="g"&&!godOpen()){ toast("泉水灰灰濁濁的，什麼也釣不到。泉邊的石碑好像寫著什麼……",3000); return; } const rodS=rodFor(w.w.k); if(!rodS){ toast(w.w.k==="o"?"🎣 海邊要用海釣竿，老街的釣具行有賣":"🎣 要先到老街的釣具行買一支溪釣竿",3000); return; }
+function startFish(pw=.35,dry){ if(F) return; if(!dry&&!enHas(1)) return; /* (11/24 QA: 體力 first — at 0 you were sent to buy a rod and bait, then stopped) */ const d=LF(); let w=near||findWater(); if(!w){ toast("離水邊再近一點",1800); return; } if(fishLeft()<=0){ toast("今天釣夠多了，魚也要休息，明天再來吧",2600); return; } if(w.w.k==="g"&&!godOpen()){ toast("泉水灰灰濁濁的，什麼也釣不到。泉邊的石碑好像寫著什麼……",3000); return; } const rodS=rodFor(w.w.k); if(!rodS){ toast(w.w.k==="o"?"🎣 海邊要用海釣竿，老街的釣具行有賣":"🎣 要先到老街的釣具行買一支溪釣竿",3000); return; }
   if(d.inv.length>=40){ toast("背包裡的魚滿了（40 條），先到釣具行或雜貨店賣掉一些",3000); return; }
   if(dry){ const bk0=w.w.k==="o"?"s":"f"; if(!baitFor(w.w.k)&&!BAITS.some((b,j)=>b.k===bk0&&d.bait[j]>0)){ toast(w.w.k==="o"?"🪱 沒有海釣餌不能拋竿，老街的釣具行有賣":"🪱 沒有溪釣餌不能拋竿，老街的釣具行有賣",3200); return; } return true; }
   /* no bait, no cast (主委 11/14): use the chosen bait, or the first one you have for this water */ { const bk0=w.w.k==="o"?"s":"f"; if(!baitFor(w.w.k)){ const i=BAITS.findIndex((b,j)=>b.k===bk0&&d.bait[j]>0); if(i<0){ toast(w.w.k==="o"?"🪱 沒有海釣餌不能拋竿，老街的釣具行有賣":"🪱 沒有溪釣餌不能拋竿，老街的釣具行有賣",3200); return; } if(bk0==="f") d.bF=i+1; else d.bS=i+1; save(); } }
-  if(!canBite(w.w.k)){ toast(w.w.k==="g"&&LF().koiD===today()&&pool("g").some(f=>f.id==="springkoi")?"泉之錦鯉今天已經釣過了，現在泉裡沒有別的魚，換個時間再來吧":"現在沒有魚，換個時間再來吧",3000); return; } /* (11/24: before any 精力 is spent) */
+  if(!canBite(w.w.k)){ toast(w.w.k==="g"&&LF().koiD===today()&&pool("g").some(f=>f.id==="springkoi")?"泉之錦鯉今天已經釣過了，現在泉裡沒有別的魚，換個時間再來吧":"現在沒有魚，換個時間再來吧",3000); return; } /* (11/24: before any 體力 is spent) */
   if(!enPay(1)) return; /* (11/22 主委「釣魚每次扣1」) */
   /* how far it flies: from the nearest water out along the same line, by how long you held — as far as there is the same water */
   { const p=meAv.pos, dx=w.x-p.x, dz=w.z-p.y, L0=Math.hypot(dx,dz)||1, ux=dx/L0, uz=dz/L0, want=w.d+.3+pw*7.5; for(let dd=want;dd>=w.d;dd-=.3){ const x=p.x+ux*dd, z=p.y+uz*dd, q=waterAt(x,z); if(q&&q.k===w.w.k&&Math.abs(q.y-w.w.y)<.25){ w={x,z,d:dd,w:q}; break; } } }
@@ -15235,7 +15239,7 @@ HANDLERS.lfTk=v=>{ tkTab=v; tackle(); };
    piece＋2 扭蛋幣. */
 function fishFirst(){ const d=LF(); d.ff=d.ff||{}; const got=[]; let c=0, g=0;
   [...new Set(d.inv.map(e=>e[0]))].forEach(id=>{ const f=FBY[id]; if(!f||f.r<3||d.ff[id]) return; d.ff[id]=1; const leg=f.r>=4; c+=leg?2000:500; g+=leg?2:0; let fu=""; try{ fu=ROOMX?ROOMX.grant("w"):""; }catch(e){} got.push(`${leg?"🌟 傳說":"✨ 稀有"}・${f.n}：${leg?2000:500} 平安幣${leg?"＋扭蛋幣 2":""}${fu?`＋家具「${fu}」`:""}`); });
-  if(!got.length) return false; bag.coins+=c; if(g) bag.gacha=Math.min(255,(bag.gacha||0)+g); save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.18,.05,"triangle",k*.09)); }catch(e){}
+  if(!got.length) return false; bag.coins+=c; if(g) bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+g); save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.18,.05,"triangle",k*.09)); }catch(e){}
   openSheet("lfFfirst","🎁 阿財伯",`<p class="lead">阿財伯：「哇！這${got.length>1?"幾":"一"}條我第一次看你釣到！老頭子送你一點東西當紀念！」</p><p>${got.join("<br>")}</p><div class="row"><button class="primary" data-act="lfTk" data-v="${tkTab||"sell"}">謝謝阿財伯</button></div>`); return true; }
 HANDLERS.lfRod=v=>{ const d=LF(), i=+v, r=RODS[i]; if(!r||r.hid||hasRod(i)) return; const pr=dPrice("tw:tackle",r.p); if(!me.sp){ if(bag.coins<pr){ try{ buzz(); }catch(e){} toast(`平安幣不夠（還差 ${pr-bag.coins}）`,2400); return; } bag.coins-=pr; } d.rods|=1<<i; if(r.k==="f") d.eqF=i+1; else d.eqS=i+1; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`買了${r.n}！走到${r.k==="f"?"河邊、溪邊或泉池":"海邊"}就會出現「🎣 釣魚」`,3200); tackle(); };
 HANDLERS.lfRodEq=v=>{ const d=LF(), i=+v, r=RODS[i]; if(!r||!hasRod(i)) return; if(r.k==="f") d.eqF=i+1; else d.eqS=i+1; save(); tackle(); };
@@ -15321,7 +15325,7 @@ function godGift(){ const d=LF(); d.rods|=32; d.eqF=6; save(); try{ profSave(tru
   setTimeout(()=>{ if(GD&&GD.ph==="talk") GD.ph="down"; },9000); }
 HANDLERS.lfGodBye=()=>{ closeSheet(); if(GD) GD.ph="down"; };
 function askGoddess(){ openSheet("lfGod","✨ 湖之女神",`<p class="lead">泉水發出光，一位女神緩緩升起：「你掉進泉裡的，是這枚<b>金色</b>的平安幣、這枚<b>銀色</b>的，還是這枚<b>普通</b>的平安幣呢？」</p><div class="row"><button class="secondary" data-act="lfGodPick" data-v="g">金色的</button><button class="secondary" data-act="lfGodPick" data-v="s">銀色的</button><button class="primary" data-act="lfGodPick" data-v="n">普通的</button></div>`); }
-HANDLERS.lfGodPick=v=>{ closeSheet(); const d=LF(); if(GD) GD.ph="down"; if(v==="n"){ bag.coins+=100+500; bag.gacha=Math.min(255,(bag.gacha||0)+1); d.godOK=(d.godOK|0)+1; save(); try{ profSave(true); chaChing(); }catch(e){}
+HANDLERS.lfGodPick=v=>{ closeSheet(); const d=LF(); if(GD) GD.ph="down"; if(v==="n"){ bag.coins+=100+500; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); d.godOK=(d.godOK|0)+1; save(); try{ profSave(true); chaChing(); }catch(e){}
     setTimeout(()=>openSheet("lfGod2","✨ 湖之女神",`<p class="lead">「誠實的孩子，這三枚都送給你吧。」</p><p class="note">拿回你的平安幣，另外得到 500 平安幣和 1 枚扭蛋幣。明天再來吧。</p>`),400); }
   else { save(); try{ tone(220,.4,.05,"sine"); }catch(e){} setTimeout(()=>openSheet("lfGod2","✨ 湖之女神",`<p class="lead">女神微微一笑，什麼也沒說，帶著光沉回了泉底……</p><p class="note">你丟下去的平安幣沒有回來。明天再來試試吧。</p>`),400); } };
 function goddess(){ const d=LF(); if(GD) return; if(GQ().s<GQ_N&&!(d.rods&32)){ godQuest(); return; } if(d.god===today()&&!me.sp){ toast("泉水靜靜的。女神今天已經出現過了，明天再來吧",2600); return; }
@@ -15352,13 +15356,13 @@ HANDLERS.lfGq=()=>{ const q=GQ(), st=GQ_STEP[q.s]; if(!st||(q.d===today()&&!me.s
 L.godQ=GQ;
 /* ---------- 營火, 海邊咖啡, 躺椅 ---------- */
 const energy=n=>{ bag.en=Math.min(enMax(),(bag.en??100)+n); save(); try{ SHOPX&&SHOPX.wallet&&SHOPX.wallet(); }catch(e){} };
-/* 精力 spent (11/16 主委): every shop's game 5 a go, fishing 2 a cast, watering 10 a bed */
+/* 體力 spent (11/16 主委): every shop's game 5 a go, fishing 2 a cast, watering 10 a bed */
 /* 送禮用的東西 (11/16): dishes from 一粥七天 (cz:dNN), and later insects (bug:…) and things dug up (dig:…). LF().gi = {id: count} */
 const GI=()=>{ const d=LF(); d.gi=d.gi||{}; return d.gi; }; function giAdd(id,n){ const g=GI(); g[id]=Math.max(0,(g[id]|0)+(n||1)); if(!g[id]) delete g[id]; }
 const GINFO={}; /* id → {n:name, ic:picture url or emoji, cat:"dish"|"bug"|"dig"|…, d:line} — filled by each system */
 function giInfo(id){ if(GINFO[id]) return GINFO[id]; if(id.startsWith("cz:")){ const q=typeof CZB!=="undefined"&&CZB[id.slice(3)]; if(q) return GINFO[id]={n:q[1],ic:MZIMG("congee/"+q[0]+".webp"),cat:"dish",d:"一粥七天的菜，可以送給鎮上的人。"}; } return {n:id,ic:"🎁",cat:"misc",d:""}; }
 const giIc=(id,w)=>{ const i=giInfo(id).ic; return /\.(webp|png|jpg)$|^data:/.test(i)?`<img src="${i}" alt="" style="width:${w||48}px;height:${w||48}px;object-fit:contain">`:`<span style="font-size:${(w||48)*.66}px;width:${w||48}px;text-align:center;display:inline-block">${i}</span>`; };
-const EN_SHOP=0; /* (11/23 主委「商店遊戲不消耗精力」: they keep their 3-a-day limits) */ function enPay(n){ if(!(n>0)) return true; if(me.sp&&!window.MZ_ENTEST) return true; /* (主委 spends none — unless the ⚡ test switch is on) */ const e=Math.round(bag.en??100); if(e<n){ try{ buzz(); }catch(_){} enCard(n); return false; } bag.en=Math.max(0,(bag.en??100)-n); save(); try{ SHOPX&&SHOPX.wallet&&SHOPX.wallet(); }catch(_){} return true; }
+const EN_SHOP=0; /* (11/23 主委「商店遊戲不消耗體力」: they keep their 3-a-day limits) */ function enPay(n){ if(!(n>0)) return true; if(me.sp&&!window.MZ_ENTEST) return true; /* (主委 spends none — unless the ⚡ test switch is on) */ const e=Math.round(bag.en??100); if(e<n){ try{ buzz(); }catch(_){} enCard(n); return false; } bag.en=Math.max(0,(bag.en??100)-n); save(); try{ SHOPX&&SHOPX.wallet&&SHOPX.wallet(); }catch(_){} return true; }
 /* ---------- 山頂 (11/16 主委): 帳篷 — go in, a little tent room with a sleeping bag you can sleep in; 望遠鏡 — in the daytime look out over
    the whole place (the chair's picture), from late afternoon 「天色暗了，看不到東西」; 跳傘 — from the deck on the town side, glide down a
    fixed line over the forest and the river and land on the road into town. ---------- */
@@ -15384,14 +15388,14 @@ function tentOpen(which){ if(!SHOPX||!SHOPX.enter) return; const S=new T.Scene()
   const lan=add(new T.CylinderGeometry(.09,.09,.22,12),M("#fff2c8",{emissive:"#ffc878",emissiveIntensity:1.2}),0,1.6,-.9); add(new T.CylinderGeometry(.005,.005,.45,4),M("#333"),0,1.9,-.9);
   const av=new Avatar(me.look.slice(),{npc:true,x:.55,z:-1.05}); scene.remove(av.root); S.add(av.root); av.isMe=true; try{ av.setLook(me.look.slice()); }finally{ av.isMe=false; } av.path=[]; av.rotY=-.4; av.update(0); av.root.position.y=0; av.root.rotation.y=-.4;
   const cam=new T.PerspectiveCamera(80,innerWidth/innerHeight,.05,50); const d=LF(), slept=d.tentD===today();
-  const o={exposure:1.05}; const el=SHOPX.enter("tent",o); el.insertAdjacentHTML("beforeend",`<div class="shx-top"><span class="shx-title">⛺ 山頂帳篷</span><span class="shx-pill" id="tP"></span><button class="shx-x" id="tX">離開</button></div><div class="shx-panel" id="tPn" style="text-align:center"><p class="rm-tip" id="tTip" style="margin:6px 0 10px">帳篷裡暖暖的，外面聽得到蟲叫聲。鑽進睡袋裡休息，每分鐘恢復 3 精力。</p><button class="shx-btn" id="tSl">😴 鑽進睡袋</button></div>`); /* (11/21 主委「帳篷每分鐘恢復3」: no more once-a-day +40 — every full minute in the tent gives 3 精力, inside the day's 100 cap) */
-  let t=0, sleepT=-1; const $t=q=>el.querySelector(q); $t("#tP").textContent="精力 "+Math.round(bag.en??100);
+  const o={exposure:1.05}; const el=SHOPX.enter("tent",o); el.insertAdjacentHTML("beforeend",`<div class="shx-top"><span class="shx-title">⛺ 山頂帳篷</span><span class="shx-pill" id="tP"></span><button class="shx-x" id="tX">離開</button></div><div class="shx-panel" id="tPn" style="text-align:center"><p class="rm-tip" id="tTip" style="margin:6px 0 10px">帳篷裡暖暖的，外面聽得到蟲叫聲。鑽進睡袋裡休息，每分鐘恢復 3 體力。</p><button class="shx-btn" id="tSl">😴 鑽進睡袋</button></div>`); /* (11/21 主委「帳篷每分鐘恢復3」: no more once-a-day +40 — every full minute in the tent gives 3 體力, inside the day's 100 cap) */
+  let t=0, sleepT=-1; const $t=q=>el.querySelector(q); $t("#tP").textContent="體力 "+Math.round(bag.en??100);
   $t("#tX").onclick=()=>SHOPX.leave();
   let inT=0, gotT=0, sleeping=false, dim=0;
   $t("#tSl").onclick=()=>{ sleeping=!sleeping; av.root.visible=!sleeping; $t("#tSl").textContent=sleeping?"🌅 起來":"😴 鑽進睡袋"; try{ if(sleeping){ tone(392,.3,.03,"sine"); tone(330,.4,.03,"sine",.3); } else tone(523,.12,.04,"triangle"); }catch(e){} };
   o.update=dt=>{ t+=dt; av.update(dt); av.root.position.y=0; dim+=((sleeping?1:0)-dim)*Math.min(1,dt*2); lamp.intensity=1.6*(1-dim*.8); S.background.setRGB(.055*(1-dim),.08*(1-dim),.13*(1-dim));
     if(sleeping) inT+=dt; if(inT>=60){ inT-=60; let g=0; try{ g=SHOPX.enAdd(3); }catch(e){} gotT+=g; save(); try{ if(g>0) tone(784,.1,.04,"triangle"); }catch(e){} }
-    const left=Math.ceil(60-inT); $t("#tP").textContent="精力 "+Math.round(bag.en??100); $t("#tTip").textContent=!sleeping?"鑽進睡袋裡休息，每分鐘恢復 3 精力。"+(gotT>0?`（這次已經 +${Math.round(gotT)}）`:""):"Zzz… "+((SHOPX.recLeft?SHOPX.recLeft()>0:true)?`再 ${left} 秒精力 +3`:"今天的精力恢復已經到上限了")+(gotT>0?`（這次已經 +${Math.round(gotT)}）`:""); }; /* (11/21 主委「帳棚要鑽進去睡袋才會恢復」) */
+    const left=Math.ceil(60-inT); $t("#tP").textContent="體力 "+Math.round(bag.en??100); $t("#tTip").textContent=!sleeping?"鑽進睡袋裡休息，每分鐘恢復 3 體力。"+(gotT>0?`（這次已經 +${Math.round(gotT)}）`:""):"Zzz… "+((SHOPX.recLeft?SHOPX.recLeft()>0:true)?`再 ${left} 秒體力 +3`:"今天的體力恢復已經到上限了")+(gotT>0?`（這次已經 +${Math.round(gotT)}）`:""); }; /* (11/21 主委「帳棚要鑽進去睡袋才會恢復」) */
   o.render=dt=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); const sw=Math.sin(t*.4)*.05; cam.position.set(sw,1.85,1.72); cam.lookAt(0,.25,-.75); lan.rotation.z=Math.sin(t*1.3)*.08; const FC=window.MZ_FARCROWD, e0=FC&&FC.eye.value.clone(); if(FC) FC.eye.value.set(av.root.position.x,av.root.position.z); renderer.render(S,cam); if(FC) FC.eye.value.copy(e0); }; /* (11/22 主委「帳篷裡人物會變藍色」: the far-crowd shade measures from where you stand outside — in here, measure from you in the tent) */
   o.dispose=()=>{ S.traverse(x=>{ if(x.isMesh){ x.geometry.dispose(); } }); }; }
 /* 跳傘 */
@@ -15421,13 +15425,13 @@ function camp(){ const d=LF(); const n=d.mm===today()?(d.mmN|0):0; openSheet("lf
 let MM=null;
 HANDLERS.lfMallow=()=>{ const d=LF(); if(d.mm!==today()){ d.mm=today(); d.mmN=0; } if(d.mmN>=3) return; MM={t:0,ready:2.5+Math.random()*2}; openSheet("lfMallow","🍡 烤棉花糖",`<p class="lead" id="lfMm">慢慢轉……</p><div class="row"><button class="primary" data-act="lfMallowUp">拿起來！</button></div>`); };
 HANDLERS.lfMallowUp=()=>{ if(!MM) return; const d=LF(), dt=MM.t-MM.ready; MM=null; d.mmN=(d.mmN|0)+1; save(); let t;
-  if(dt<0) t="還是白白的，沒烤熟……"; else if(dt<1.4){ t="金黃酥脆，完美！精力 +5"; energy(5); try{ [784,988,1175].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.08)); }catch(e){} } else t="烤焦了，黑黑的……還是吃掉吧。";
+  if(dt<0) t="還是白白的，沒烤熟……"; else if(dt<1.4){ t="金黃酥脆，完美！體力 +5"; energy(5); try{ [784,988,1175].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.08)); }catch(e){} } else t="烤焦了，黑黑的……還是吃掉吧。";
   openSheet("lfMallow","🍡 烤棉花糖",`<p class="lead">${t}</p><div class="row"><button class="secondary" data-act="lfCamp">回營火</button></div>`); };
 HANDLERS.lfCamp=()=>camp();
 function mmTick(dt){ if(!MM) return; MM.t+=dt; const el=document.getElementById("lfMm"); if(el){ const k=MM.t-MM.ready; el.textContent=k<-1?"慢慢轉……":k<0?"快好了……":k<1.4?"✨ 金黃色了！":"冒煙了！"; } }
 const DRINKS=[["coco","椰子汁",60,15],["mango","芒果冰",90,25],["latte","冰咖啡",45,10]];
-function cafe(){ openSheet("lfCafe","☕ 海邊咖啡",`<p class="lead">「來杯涼的吧！」</p>${DRINKS.map(k=>`<div class="lf-row"><div class="t"><b>${k[1]}</b>　${k[2]} 幣<br><small>精力 +${k[3]}</small></div><button class="primary" data-act="lfDrink" data-v="${k[0]}">買來喝</button></div>`).join("")}`); }
-HANDLERS.lfDrink=v=>{ const k=DRINKS.find(q=>q[0]===v); if(!k) return; if(!me.sp){ if(bag.coins<k[2]){ try{ buzz(); }catch(e){} toast("平安幣不夠",2000); return; } bag.coins-=k[2]; } energy(k[3]); try{ chaChing(); }catch(e){} toast(`喝了${k[1]}，精力 +${k[3]}`,2200); cafe(); };
+function cafe(){ openSheet("lfCafe","☕ 海邊咖啡",`<p class="lead">「來杯涼的吧！」</p>${DRINKS.map(k=>`<div class="lf-row"><div class="t"><b>${k[1]}</b>　${k[2]} 幣<br><small>體力 +${k[3]}</small></div><button class="primary" data-act="lfDrink" data-v="${k[0]}">買來喝</button></div>`).join("")}`); }
+HANDLERS.lfDrink=v=>{ const k=DRINKS.find(q=>q[0]===v); if(!k) return; if(!me.sp){ if(bag.coins<k[2]){ try{ buzz(); }catch(e){} toast("平安幣不夠",2000); return; } bag.coins-=k[2]; } energy(k[3]); try{ chaChing(); }catch(e){} toast(`喝了${k[1]}，體力 +${k[3]}`,2200); cafe(); };
 L.more=k=>{ if(k==="tw:tent"||k==="tw:tent2"){ tentOpen(k==="tw:tent2"?1:0); return true; } if(k==="tw:scope"){ scopeLook(); return true; } if(k==="tw:chute"){ chuteAsk(); return true; } if(k==="tw:goddess"){ goddess(); return true; } if(k==="tw:camp"){ camp(); return true; } if(k==="tw:cafe"){ cafe(); return true; } if(k==="tw:lounge"){ try{ const taken=new Set(); remotes.forEach(r=>taken.add(r.seat)); const L=(TOWNX.lounge||[]).filter(i=>!taken.has(i)).sort((a,b)=>Math.hypot(SEATS[a].x-meAv.pos.x,SEATS[a].y-meAv.pos.y)-Math.hypot(SEATS[b].x-meAv.pos.x,SEATS[b].y-meAv.pos.y)); if(!L.length){ toast("躺椅都有人躺了",2000); return true; } meAv.path=[]; meAv.sitAt(L[0]); { const S0=SEATS[L[0]]; if(Math.hypot(S0.x-meAv.pos.x,S0.y-meAv.pos.y)<8) meAv.pos.copy(S0); } /* (the loungers stand in each other's way: step straight onto it) */ toast("🏖️ 躺在躺椅上，聽著一波一波的海浪……",2800); }catch(e){ console.warn(e); } return true; } return L.more2?L.more2(k):false; };
 
 /* ---------- 鎮民: ten townsfolk, each a different shape and age (scaled bodies plus a few things of their own: a cane, glasses,
@@ -15491,7 +15495,7 @@ const TEMPLE_L={tu:["我每個月初一十五都來跟媽祖說說話，種田�
   yu:["我來許願，希望畫畫比賽得獎！","廟裡的燈籠晚上好漂亮。","我每次來都會摸一下石獅子的頭，說會變聰明。"]},
   TEMPLE_G=["拜拜的時候要專心，跟媽祖說說心裡的話。","今天香客好多，媽祖一定很忙。","拜完去求個籤吧，看看最近運勢。","記得添香油錢，也是一份心意。","聽說初一十五來拜，平安幣會多一點。"];
 function talk(n){ const R=NR(n.id), day=today(); let gain=0; if(R.d!==day){ R.d=day; R.a=Math.min(100,R.a+1); gain=1; } const t=tier(R.a), inTemple=!!(n.tv&&!(TOWNX&&TOWNX.on)), pool=inTemple?(TEMPLE_L[n.id]||[]).concat(TEMPLE_G):n.L[t].concat(t?n.L[t-1]:[]); let line=pool[(Math.random()*pool.length)|0];
-  for(const k of [10,30,60]) if(R.a>=k&&!(R.r&GF[k])){ R.r|=GF[k]; const G=GIFTS[k]; bag.coins+=G[0]; if(G[1]) bag.gacha=Math.min(255,(bag.gacha||0)+G[1]); let fu=""; if(G[2]&&typeof ROOMX!=="undefined"&&ROOMX) try{ fu=ROOMX.grant(G[2]); }catch(e){}
+  for(const k of [10,30,60]) if(R.a>=k&&!(R.r&GF[k])){ R.r|=GF[k]; const G=GIFTS[k]; bag.coins+=G[0]; if(G[1]) bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+G[1]); let fu=""; if(G[2]&&typeof ROOMX!=="undefined"&&ROOMX) try{ fu=ROOMX.grant(G[2]); }catch(e){}
     line+=`……對了，這個送你。`; setTimeout(()=>toast(`🎁 ${n.n}送你：${[G[0]?G[0]+" 平安幣":"",G[1]?G[1]+" 枚扭蛋幣":"",fu?"「"+fu+"」":""].filter(Boolean).join("、")}`,3600),600); try{ profSave(true); }catch(e){} }
   save(); if(gain) try{ tone(880,.08,.04,"triangle"); }catch(e){} npcSheet(n,line); }
 HANDLERS.lfNpcTalk=v=>talk(NB[v]);
@@ -15632,7 +15636,7 @@ const PLAY=30;
 function mgOverlay(title){ const ov=document.createElement("div"); ov.className="lf-ov"; ov.style.background="rgba(20,14,10,.72)"; ov.innerHTML=`<div style="position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 14px);text-align:center;color:#ffe2a0;font-weight:900;font-size:20px">${title}</div><button class="lf-x" id="mgX">離開</button><div id="mgB" style="position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 54px);bottom:0;display:flex;flex-direction:column;align-items:center"></div>`; document.body.appendChild(ov); return ov; }
 function pay(){ if(me.sp) return true; if(bag.coins<PLAY){ try{ buzz(); }catch(e){} toast("平安幣不夠",2000); return false; } bag.coins-=PLAY; save(); return true; }
 function reward(score,max,line){ const m=MG(); m.n++; const paid=m.n<=10; const coins=paid?Math.round(PLAY*3*score/max):0; if(coins) bag.coins+=coins; if(paid&&score>=max*.6) energy(3); save(); try{ profSave(true); if(coins) chaChing(); }catch(e){}
-  return `${line}<br>${paid?`拿到 ${coins} 平安幣${score>=max*.6?"，精力 +3":""}。`:"今天的獎勵已經拿完了（每天前 10 次有獎勵），玩開心的～"}`; }
+  return `${line}<br>${paid?`拿到 ${coins} 平安幣${score>=max*.6?"，體力 +3":""}。`:"今天的獎勵已經拿完了（每天前 10 次有獎勵），玩開心的～"}`; }
 let IC=null;
 function iceStart(){ if(!pay()) return; const ov=mgOverlay("🍦 擠冰淇淋"), B=ov.querySelector("#mgB"); B.innerHTML=`<p style="color:#fff;margin:4px 12px 8px;text-align:center;font-size:14px">出口會左右移動，按下去擠一圈。對準就疊得高，歪太多會倒！疊 7 層就完美。</p><canvas id="icC" width="320" height="420" style="width:320px;height:420px;border-radius:16px;background:linear-gradient(#ffe8f0,#fff6e0)"></canvas><button class="lf-btn" style="position:static;transform:none;margin-top:12px" id="icB">擠！</button>`;
   const cv=B.querySelector("#icC"), x=cv.getContext("2d"); IC={ov,x,t:0,stack:[{x:160,w:84}],drop:null,over:false,done:false};
@@ -15695,7 +15699,7 @@ function meteorTick(dt){ metT-=dt; if(metT<=0){ metT=1; const now=Date.now(); le
   metChip.hidden=M.got||busy()||Math.hypot(meAv.pos.x-M.m.x,meAv.pos.y-M.m.z)>2.4; }
 async function claimMet(){ if(!MET||MET.got||MET.busy) return; const M=MET; M.busy=1; let j={ok:false}; try{ const r=await fetch("/meteor",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:M.m.id,uid:load("mz.id",""),name:(me.name||"香客").slice(0,10)})}); j=await r.json(); }catch(e){} M.busy=0;
   const d=LF(); d.met=d.met||{}; d.met[M.m.id]=1; M.got=true; if(metChip) metChip.hidden=true; let msg2;
-  if(j.ok&&j.first){ bag.gacha=Math.min(255,(bag.gacha||0)+3); bag.coins+=1000; d.stone=(d.stone|0)+1; msg2=`🌠 你是第一個找到流星的人！<br>得到「流星石」、3 枚扭蛋幣和 1000 平安幣。`; try{ [784,988,1175,1568,2093].forEach((f,k)=>tone(f,.2,.06,"triangle",k*.1)); statInc("metFirst"); }catch(e){} }
+  if(j.ok&&j.first){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+3); bag.coins+=1000; d.stone=(d.stone|0)+1; msg2=`🌠 你是第一個找到流星的人！<br>得到「流星石」、3 枚扭蛋幣和 1000 平安幣。`; try{ [784,988,1175,1568,2093].forEach((f,k)=>tone(f,.2,.06,"triangle",k*.1)); statInc("metFirst"); }catch(e){} }
   else { bag.coins+=200; d.dust=(d.dust|0)+1; let fm=""; if(Math.random()<.3&&typeof ROOMX!=="undefined"&&ROOMX){ try{ fm=ROOMX.grant("m"); }catch(e){} } msg2=`✨ 撿到一些星砂和 200 平安幣。${fm?`<br>還有一件從天上掉下來的家具「${fm}」！`:""}${j.by?`<br>第一個找到的是「${String(j.by).replace(/[<>&"]/g,"")}」。`:""}`; try{ [988,1319].forEach((f,k)=>tone(f,.15,.05,"triangle",k*.1)); }catch(e){} }
   save(); try{ profSave(true); }catch(e){} openSheet("lfMet","🌠 流星",`<p class="lead">${msg2}</p><p class="note">流星夜裡，女神泉和大海會出現平常看不到的魚。</p>`); }
 L.meteorTest=(x,z)=>{ const D=curD(); L.testMet={id:"t"+Date.now(),at:Date.now()+500,end:Date.now()+600000,x:x??meAv.pos.x+4,z:z??meAv.pos.y,nm:"附近"}; metT=0; };
@@ -15705,7 +15709,7 @@ L.tick5=dt=>{ try{ meteorTick(dt); }catch(e){ console.warn("meteor",e); }  };
    from the 花店. A plant grows in three steps (sprout, young plant, flowers or fruit) on real time, but only while it has been
    watered: water it, and again after each step. Forgetting does not kill it, it just waits. Sell the harvest at the 花店 or the
    雜貨店, or give it to someone. ---------- */
-const SEEDS=[["sun","向日葵",60,20,150,"🌻","#f2c230"],["tulip","鬱金香",80,30,200,"🌷","#e8607a"],["tomato","番茄",70,25,65,"🍅","#e8402e"],["straw","草莓",100,40,95,"🍓","#d8303e"],["cabbage","高麗菜",150,60,335,"🥬","#8fd06a"],["rose","玫瑰",200,90,470,"🌹","#c8203e"],["pumpkin","南瓜",300,120,670,"🎃","#f08a2a"]]; /* (11/24 主委 依團隊建議: sale prices a third of before; the 花店 buys at most CROP_CAP a day) */ const CROP_CAP=1500; /* (11/16: three waterings cost 30 精力, so a crop pays well: the longer it takes, the more; 番茄、草莓 give 3) */
+const SEEDS=[["sun","向日葵",60,20,150,"🌻","#f2c230"],["tulip","鬱金香",80,30,200,"🌷","#e8607a"],["tomato","番茄",70,25,65,"🍅","#e8402e"],["straw","草莓",100,40,95,"🍓","#d8303e"],["cabbage","高麗菜",150,60,335,"🥬","#8fd06a"],["rose","玫瑰",200,90,470,"🌹","#c8203e"],["pumpkin","南瓜",300,120,670,"🎃","#f08a2a"]]; /* (11/24 主委 依團隊建議: sale prices a third of before; the 花店 buys at most CROP_CAP a day) */ const CROP_CAP=1500; /* (11/16: three waterings cost 30 體力, so a crop pays well: the longer it takes, the more; 番茄、草莓 give 3) */
 const SB={}; SEEDS.forEach(q=>SB[q[0]]=q);
 const GD2=()=>{ const d=LF(); d.gd=d.gd||{beds:Array(12).fill(null),seed:{},crop:{}}; for(const k of ["beds","beds2","beds3"]) if(!Array.isArray(d.gd[k])||d.gd[k].length!==12) d.gd[k]=Array(12).fill(null); d.gd.hv=d.gd.hv|0; return d.gd; };
 /* (11/22 主委「農作物收成120格 可以開啟第二間溫室 種滿600格可以開啟第三間」: every bed harvested counts once; at 120 溫室二號 opens, at 600 溫室三號 — each its own 12 beds) */
@@ -15894,7 +15898,7 @@ L.testPanel=()=>{ if(!me.sp) return; const b=(act,v,t,cls)=>`<button class="${cl
    ${sec("小遊戲（直接玩）",[["tw:bfast","🍔 疊漢堡"],["tw:ice","🍦 冰淇淋"],["tw:herb","🌿 中藥對對碰"],["tw:congee","🥣 深夜出餐"],["tw:drink","🧋 調飲料"],["tw:book","📚 推書櫃"],["tw:flower","💐 插花"]].map(([k,n])=>b("tmGame",k,n)).join("")+b("tmDish",1,"🫧 洗碗")+b("tmCook",1,"🍳 廚房切菜")+b("tmBq",1,"💐 花束打工")+b("tmIceDrink",1,"🧋 飲料（一定加冰）"))}
    ${sec("釣魚・溫室",b("tmRods",1,"🎣 全部釣竿")+b("tmBait",1,"🪱 釣餌各 10 份")+b("tmBait",0,"🪱 清空釣餌")+b("tmFish",1,"🐟 看下一隻魚模型")+b("tmDexAll",1,"📖 圖鑑全部點亮")+b("tmGarden",1,"🌱 花圃放滿作物"))}
    ${sec("任務",b("tmRst","god","↩️ 重置女神泉")+b("tmRst","ph","↩️ 重置照相館")+b("tmRst","gh","↩️ 重置溫室格數")+b("tmFin","god","⛲ 女神泉完成")+b("tmFin","ph","📷 照相館完成＋片尾")+b("tmCzEnd",8,"🥣 一粥七天直接結算")+b("tmStp","fill","📮 集章冊蓋到剩一格")+b("tmStp","rst","↩️ 重置集章冊"))}
-   ${sec("做夢＋日記・媽祖心事",b("tmDy","dream","💤 現在做夢＋看日記")+b("tmDy","diary","📖 只看今天的日記")+b("tmDy","mz","🙏 跟媽祖說說話（免參拜）"))}${sec("聊天室・帶人",b("crAdmin","","💬 聊天室（開房、關房、看紀錄）")+b("pPullAll","","✋ 放開帶著的所有人"))}${sec("活動",b("evtOpen","","🎉 活動控制台（釣魚熱門、昆蟲、挖寶、放昆蟲／地洞）"))}${sec("夢見島",b("tmIsl","first","🌫️ 第一次上島（翻船、孤立）")+b("tmIsl","again","🛶 再去一次（一般）")+b("tmIsl","back","⚓ 回小鎮碼頭")+b("tmIsl","reset","↩️ 清空上島紀錄"))}${sec("腳踏車",b("tmBike","on","🚲 給我腳踏車並騎上")+b("tmBike","hill","🏔️ 到山腳騎上天后山")+b("tmBike","quest","📦 試小潘的請託")+b("tmBike","off","↩️ 收回腳踏車"))}    ${sec("精力",b("tmEnLow",40,"⚡ 精力設成 40")+b("tmEnLow",0,"⚡ 精力設成 0")+b("tmEnLow",100,"⚡ 精力補滿"))}
+   ${sec("做夢＋日記・媽祖心事",b("tmDy","dream","💤 現在做夢＋看日記")+b("tmDy","diary","📖 只看今天的日記")+b("tmDy","mz","🙏 跟媽祖說說話（免參拜）"))}${sec("聊天室・帶人",b("crAdmin","","💬 聊天室（開房、關房、看紀錄）")+b("pPullAll","","✋ 放開帶著的所有人"))}${sec("活動",b("evtOpen","","🎉 活動控制台（釣魚熱門、昆蟲、挖寶、放昆蟲／地洞）"))}${sec("夢見島",b("tmIsl","first","🌫️ 第一次上島（翻船、孤立）")+b("tmIsl","again","🛶 再去一次（一般）")+b("tmIsl","back","⚓ 回小鎮碼頭")+b("tmIsl","reset","↩️ 清空上島紀錄"))}${sec("腳踏車",b("tmBike","on","🚲 給我腳踏車並騎上")+b("tmBike","hill","🏔️ 到山腳騎上天后山")+b("tmBike","quest","📦 試小潘的請託")+b("tmBike","off","↩️ 收回腳踏車"))}    ${sec("體力",b("tmEnLow",40,"⚡ 體力設成 40")+b("tmEnLow",0,"⚡ 體力設成 0")+b("tmEnLow",100,"⚡ 體力補滿"))}
    ${sec("造型・美容院",b("tmLookOpen",1,"🪞 換造型")+b("tmSalon","h","💇 美容院：髮型")+b("tmSalon","e","👁 美容院：眼睛")+b("tmSalon","m","👄 美容院：嘴巴")+b("tmFaceFit","f_eyes","📐 造型定位"))}
    ${sec("活動・特效",b("tmRain",1,"🧧 撒紅包")+b("tmMet",1,"🌠 流星")+b("lfChuteGo",1,"🪂 跳傘"))}
    ${sec("編輯工具",b("mapEdT",1,"🗺️ 地圖編輯","primary")+b("wTune",1,"💧 水面調整")+b("posOpen",1,"📍 座標定位"))}
@@ -15916,7 +15920,7 @@ HANDLERS.tmProbe=()=>{ closeSheet(); toast("🔎 現在點一下畫面上的黑�
     (()=>openSheet("tmProbe","🔎 點到的是什麼",`<p class="note" style="word-break:break-all;font-size:12px;line-height:1.5">${out.join("<br>")}<br>位置：${meAv.pos.x.toFixed(1)}, ${meAv.pos.y.toFixed(1)}</p><p class="note">把這個畫面截圖給工程師。</p><div class="row"><button class="primary" data-act="tmProbe">再點一個</button></div>`))(); };
   window.addEventListener("pointerdown",on,true); };
 HANDLERS.tmCzEnd=v=>{ closeSheet(); czEnd({close(){}},{done:+v,miss:0,best:0,paid:0,coins:0,cg:0}); };
-HANDLERS.tmEnLow=v=>{ bag.en=+v; try{ saveBag(); SHOPX.wallet(); }catch(e){} toast("⚡ 精力 "+v,1500); };
+HANDLERS.tmEnLow=v=>{ bag.en=+v; try{ saveBag(); SHOPX.wallet(); }catch(e){} toast("⚡ 體力 "+v,1500); };
 HANDLERS.tmSalon=v=>{ closeSheet(); setTimeout(()=>salon(v),50); };
 HANDLERS.tmLookOpen=()=>{ closeSheet(); setTimeout(()=>{ try{ openLook(); }catch(e){ console.warn(e); } },50); };
 HANDLERS.tmFaceFit=v=>{ closeSheet(); setTimeout(()=>HANDLERS.faceFitOpen(v),50); };
@@ -16099,7 +16103,7 @@ function bgResult(n,line,perfect){ const d=BGD(), D=d.bgd, b=d.bg; D.n++; const 
   if(paid){ let t=BG_TIER.filter(q=>q[0]<=n); if(n>=100&&D.t100) t=t.filter(q=>q[0]<100); if(n>=50&&D.t50) t=t.filter(q=>q[0]<50); const tier=t.pop();
     if(tier){ coins=tier[1]; gacha=tier[2]; if(tier[0]===100) D.t100=1; if(tier[0]===50) D.t50=1; } else coins=n*8; coins=Math.max(0,Math.min(coins,2000-(D.e|0))); D.e=(D.e|0)+coins; } /* (11/16: 2000 a day at most) */
   if(n>=1000&&!b.h){ b.h=1; d.dust=(d.dust|0)+10; extra=`<br>✨ 漢堡碰到了天上的星星……拿到 10 顆星砂！`; }
-  const rec=n>(b.best|0); if(rec) b.best=n; if(coins) bag.coins+=coins; if(gacha) bag.gacha=Math.min(255,(bag.gacha||0)+gacha); save(); try{ profSave(true); if(coins) chaChing(); }catch(e){}
+  const rec=n>(b.best|0); if(rec) b.best=n; if(coins) bag.coins+=coins; if(gacha) bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+gacha); save(); try{ profSave(true); if(coins) chaChing(); }catch(e){}
   const big=n>=50&&paid&&!gacha?"<br>（50／100 層的大獎今天已經拿過了，明天再來）":"";
   rankPost("burger",n).then(j=>{ if(sheetKind==="lfBf2"){ const el=document.querySelector("#bgRk"); if(el) el.innerHTML=rankHtml("burger",j,1); } }); openSheet("lfBf2","🍔 疊漢堡",`<div id="bgRk" style="float:none"></div><p class="lead">疊了 ${n} 層${perfect?`（完美 ${perfect} 次）`:""}。${line}${rec?"<br>🏆 新紀錄！":""}</p>
    <p class="lead">${paid?(coins||gacha?`拿到 ${coins} 平安幣${gacha?` 和 ${gacha} 枚扭蛋幣`:""}。`:"這次沒有獎勵。"):"今天的獎勵已經拿完了（每天前 10 次有獎勵），玩開心的～"}${big}${extra}</p>
@@ -16234,7 +16238,7 @@ const czOwe=(done,paid)=>done<10?(paid?0:done>=5?300:done>=1?200:0):0; /* (leavi
 const CZ_CAP=2000; /* 平安幣 a day from 一粥七天 at most (the chair, 11/15); 鹹粥 is still given */
 function czLeft(){ const d=LF(), td=today(); if(d.czD!==td){ d.czD=td; d.czE=0; } return Math.max(0,CZ_CAP-(d.czE|0)); }
 function czPay(S,coins,cg){ const d=LF(), c=Math.min(coins,czLeft()); d.czE=(d.czE|0)+c; bag.coins+=c; if(cg) d.cg=(d.cg|0)+cg; S.coins+=c; S.cg+=cg; if(c<coins) S.capped=1; save(); try{ profSave(true); }catch(e){} return c; }
-GL["tw:congee"]=()=>{ /* (11/21 主委「一粥七天出菜遊戲先取消 只留洗碗」: the serving game (czGame) stays in the code but is no longer offered) */ openSheet("lfCongee","🥣 一粥七天",`<p class="lead">玲姊：「來不及了！你能不能來支援洗碗呢，我們能給你薪水跟鹹粥打包回去吃！」</p><h4 style="margin:12px 0 4px">🫧 洗碗泡泡大戰</h4><p class="note">2 分鐘內能洗幾個碗？刷乾淨碗裡 → 翻面刷乾淨碗底 → 拿到水龍頭下沖乾淨。污漬要全部刷掉才能翻面、才能沖水；拖曳碗旁邊的空白處可以自己轉碗。<br>一個碗 50 平安幣（一天最多 2000）・每天第一次洗好碗送鹹粥 1 碗（一碗回 100 精力）</p><div class="row"><button class="primary" data-act="lfDishGo">開始洗碗</button><button class="secondary" data-act="lfRank" data-v="dish">今日排名</button></div>`); };
+GL["tw:congee"]=()=>{ /* (11/21 主委「一粥七天出菜遊戲先取消 只留洗碗」: the serving game (czGame) stays in the code but is no longer offered) */ openSheet("lfCongee","🥣 一粥七天",`<p class="lead">玲姊：「來不及了！你能不能來支援洗碗呢，我們能給你薪水跟鹹粥打包回去吃！」</p><h4 style="margin:12px 0 4px">🫧 洗碗泡泡大戰</h4><p class="note">2 分鐘內能洗幾個碗？刷乾淨碗裡 → 翻面刷乾淨碗底 → 拿到水龍頭下沖乾淨。污漬要全部刷掉才能翻面、才能沖水；拖曳碗旁邊的空白處可以自己轉碗。<br>一個碗 50 平安幣（一天最多 2000）・每天第一次洗好碗送鹹粥 1 碗（一碗回 100 體力）</p><div class="row"><button class="primary" data-act="lfDishGo">開始洗碗</button><button class="secondary" data-act="lfRank" data-v="dish">今日排名</button></div>`); };
 HANDLERS.lfCgGo=()=>{ closeSheet(); if(!enPay(EN_SHOP)) return; czGame(); };
 /* ================= 一粥七天・洗碗泡泡大戰 (11/17, the chair's spec): a real 3D bowl in a steel sink.
    1 刷碗內 → 翻面 → 2 刷碗底 → 3 沖水 (turn the bowl under the tap) → the next dirty bowl, for 60 seconds.
@@ -16378,11 +16382,11 @@ function dwGame(){ if(!SHOPX||!SHOPX.enter) return;
   const up=e=>{ if(drag&&drag.id===e.pointerId) drag=null; ST.last=null; }; tl.addEventListener("pointerup",up); tl.addEventListener("pointercancel",up);
   $d("#dwFlip").onclick=()=>{ if(ST.ph!=="in") return; ST.ph="flip"; ST.flipT=0; try{ tone(520,.08,.05,"triangle"); tone(780,.1,.05,"triangle",.08); }catch(e){} hud(); };
   $d("#dwX").onclick=()=>{ if(!ST.over&&ST.go&&ST.t>0&&!confirm("還沒洗完，現在離開就沒有獎勵喔。確定離開？")) return; SHOPX.leave(); };
-  const finish=()=>{ ST.over=true; jet.visible=splash.visible=false; const k=stars(ST.n), cg0=ST.n>=1?1:0, cg=cg0&&(me.sp||LF().cgD!==today())?1:0; /* (11/24 主委「鹹粥每天只有一碗 一樣一百精力」: one bowl a day, the first time you wash) */ let pay=0; { const d=LF(), t=today(); if(cg) d.cgD=t; if(!d.dwP||d.dwP.d!==t) d.dwP={d:t,e:0}; pay=me.sp?ST.n*DW_PAY:Math.max(0,Math.min(ST.n*DW_PAY,CZ_CAP-d.dwP.e)); d.dwP.e+=pay; bag.coins+=pay; if(cg) d.cg=(d.cg|0)+cg; save(); try{ profSave(true); if(pay) chaChing(); }catch(e){} }
-    try{ if(ST.n>0){ statInc("dish",ST.n); rankPost("dish",ST.n); } }catch(e){} el.insertAdjacentHTML("beforeend",`<div class="dw-end"><div>時間到！洗好了</div><b>${ST.n} 個碗</b><div style="font-size:30px;color:#ffd24a">${"★".repeat(k)}${"☆".repeat(3-k)}</div><div>${ST.n?`工資 <b style="font-size:22px;color:#ffd24a">${pay}</b> 平安幣${pay<ST.n*DW_PAY?"（今天的工資領滿了）":""}<br>`:""}${cg?`玲姊包了 <b style="font-size:22px">${cg}</b> 碗鹹粥給你（在背包，一碗回 100 精力）`:cg0?"今天的鹹粥已經包給你了，明天再來拿喔":"洗好一個碗就有工資和鹹粥喔"}</div><div style="font-size:13px;opacity:.8">一個碗 ${DW_PAY} 平安幣・每天第一次洗好碗：鹹粥 1 碗</div><div style="font-size:14px;margin-top:8px;line-height:1.5">玲姊：「如果你體力太旺盛，可以繼續來幫忙洗碗，每個碗給你十元，但是鹹粥不夠給你囉！」</div><div style="display:flex;gap:8px;justify-content:center;margin-top:6px"><button class="dw-btn" style="position:static;transform:none" id="dwMore">繼續洗（一個碗 1 精力・10 元）</button><button class="dw-btn" style="position:static;transform:none" id="dwOk">好</button></div></div>`);
-    $d("#dwOk").onclick=()=>SHOPX.leave(); $d("#dwMore").onclick=()=>{ const e=Math.round(bag.en??100); if(e<1&&!me.sp){ msg("精力不夠了，先休息一下吧"); return; } const x=el.querySelector(".dw-end"); if(x) x.remove(); ST.over=false; ST.ot=true; ST.otN=0; ST.otC=0; hud(); }; /* (11/21 主委「洗碗結束後可以再洗 每一個碗一個精力 一個碗給10元（沒有鹹粥囉）」) */ try{ tone(660,.12,.06,"triangle"); tone(880,.16,.06,"triangle",.12); }catch(e){} };
+  const finish=()=>{ ST.over=true; jet.visible=splash.visible=false; const k=stars(ST.n), cg0=ST.n>=1?1:0, cg=cg0&&(me.sp||LF().cgD!==today())?1:0; /* (11/24 主委「鹹粥每天只有一碗 一樣一百體力」: one bowl a day, the first time you wash) */ let pay=0; { const d=LF(), t=today(); if(cg) d.cgD=t; if(!d.dwP||d.dwP.d!==t) d.dwP={d:t,e:0}; pay=me.sp?ST.n*DW_PAY:Math.max(0,Math.min(ST.n*DW_PAY,CZ_CAP-d.dwP.e)); d.dwP.e+=pay; bag.coins+=pay; if(cg) d.cg=(d.cg|0)+cg; save(); try{ profSave(true); if(pay) chaChing(); }catch(e){} }
+    try{ if(ST.n>0){ statInc("dish",ST.n); rankPost("dish",ST.n); } }catch(e){} el.insertAdjacentHTML("beforeend",`<div class="dw-end"><div>時間到！洗好了</div><b>${ST.n} 個碗</b><div style="font-size:30px;color:#ffd24a">${"★".repeat(k)}${"☆".repeat(3-k)}</div><div>${ST.n?`工資 <b style="font-size:22px;color:#ffd24a">${pay}</b> 平安幣${pay<ST.n*DW_PAY?"（今天的工資領滿了）":""}<br>`:""}${cg?`玲姊包了 <b style="font-size:22px">${cg}</b> 碗鹹粥給你（在背包，一碗回 100 體力）`:cg0?"今天的鹹粥已經包給你了，明天再來拿喔":"洗好一個碗就有工資和鹹粥喔"}</div><div style="font-size:13px;opacity:.8">一個碗 ${DW_PAY} 平安幣・每天第一次洗好碗：鹹粥 1 碗</div><div style="font-size:14px;margin-top:8px;line-height:1.5">玲姊：「如果你體力太旺盛，可以繼續來幫忙洗碗，每個碗給你十元，但是鹹粥不夠給你囉！」</div><div style="display:flex;gap:8px;justify-content:center;margin-top:6px"><button class="dw-btn" style="position:static;transform:none" id="dwMore">繼續洗（一個碗 1 體力・10 元）</button><button class="dw-btn" style="position:static;transform:none" id="dwOk">好</button></div></div>`);
+    $d("#dwOk").onclick=()=>SHOPX.leave(); $d("#dwMore").onclick=()=>{ const e=Math.round(bag.en??100); if(e<1&&!me.sp){ msg("體力不夠了，先休息一下吧"); return; } const x=el.querySelector(".dw-end"); if(x) x.remove(); ST.over=false; ST.ot=true; ST.otN=0; ST.otC=0; hud(); }; /* (11/21 主委「洗碗結束後可以再洗 每一個碗一個體力 一個碗給10元（沒有鹹粥囉）」) */ try{ tone(660,.12,.06,"triangle"); tone(880,.16,.06,"triangle",.12); }catch(e){} };
   const otEnd=why=>{ ST.over=true; ST.ot=false; { const b=$d("#dwStop"); if(b) b.remove(); } el.insertAdjacentHTML("beforeend",`<div class="dw-end"><div>${why||"辛苦了！"}</div><b>加班洗了 ${ST.otN} 個碗</b><div>工資 <b style="font-size:22px;color:#ffd24a">${ST.otC}</b> 平安幣</div><button class="dw-btn" style="position:static;transform:none" id="dwOk2">好</button></div>`); $d("#dwOk2").onclick=()=>SHOPX.leave(); };
-  const done1=()=>{ if(ST.ot){ if(!enPay(1)){ otEnd("精力用完了，今天先洗到這裡！"); return; } bag.coins+=10; ST.otN++; ST.otC+=10; save(); try{ profSave(true); }catch(e){} }
+  const done1=()=>{ if(ST.ot){ if(!enPay(1)){ otEnd("體力用完了，今天先洗到這裡！"); return; } bag.coins+=10; ST.otN++; ST.otC+=10; save(); try{ profSave(true); }catch(e){} }
     clearRT(foamRT); for(const b of SB) b.pop=b.pop||.05; U.uDone.value.set(1,1); U.uShine.value=1; sparkle(16,true); ST.n++; msg(ST.n%5===0?`洗好 ${ST.n} 個！`:"洗乾淨了！"); try{ tone(988,.08,.05,"sine"); tone(1318,.12,.05,"sine",.07); }catch(e){} ST.ph="shine"; ST.nextT=.9; };
   const P3=new T.Vector3(), Q=new T.Quaternion(), E=new T.Euler();
   o.render=dt=>{ dt=Math.min(.05,dt||.016); U.uT.value+=dt; const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<.8?54:42; const dist=asp<.8?3.0:2.6; cam.position.set(0,dist*.92,dist*.62); cam.lookAt(0,-.12,.1); cam.updateProjectionMatrix();
@@ -16490,10 +16494,10 @@ function czEnd(G,S){ G.close(); S.coins=S.coins||0; S.cg=S.cg||0; S.paid=S.paid|
 HANDLERS.lfCgBye=()=>closeSheet();
 /* 鹹粥: eat for 幸運 (today; up to 50) — fishing finds the rare ones more often, and the treasure hunt will too */
 L.luck=()=>{ const d=LF(); return d.lkD===today()?Math.min(50,d.lk|0):0; };
-HANDLERS.lfEatCongee=()=>{ const d=LF(); if(!(d.cg>0)) return; let gain=0; try{ const mx=SHOPX.enMax(); if(bag.en>=mx){ toast("精力已經是滿的了",1800); return; } gain=Math.min(100,mx-bag.en); bag.en=Math.min(mx,bag.en+gain); try{ saveBag(); }catch(e){} try{ SHOPX.wallet(); }catch(e){} }catch(e){} /* (11/14 晚上, the chair: a bowl gives 100 精力, never past the cap; full = nothing eaten) */ d.cg--; try{ noiseBurst(.08,.05,700); }catch(e){} if(d.lkD!==today()){ d.lkD=today(); d.lk=0; } d.lk=Math.min(50,(d.lk|0)+10); save(); try{ [523,659,784].forEach((f,i)=>tone(f,.1,.05,"triangle",i*.08)); }catch(e){} toast(`🥣 熱呼呼的鹹粥！精力 +${Math.round(gain)}（現在 ${Math.round(bag.en)}）`,2600); try{ if(sheetKind==="bag") openBag(); }catch(e){} try{ openBag(); }catch(e){} };
+HANDLERS.lfEatCongee=()=>{ const d=LF(); if(!(d.cg>0)) return; let gain=0; try{ const mx=SHOPX.enMax(); if(bag.en>=mx){ toast("體力已經是滿的了",1800); return; } gain=Math.min(100,mx-bag.en); bag.en=Math.min(mx,bag.en+gain); try{ saveBag(); }catch(e){} try{ SHOPX.wallet(); }catch(e){} }catch(e){} /* (11/14 晚上, the chair: a bowl gives 100 體力, never past the cap; full = nothing eaten) */ d.cg--; try{ noiseBurst(.08,.05,700); }catch(e){} if(d.lkD!==today()){ d.lkD=today(); d.lk=0; } d.lk=Math.min(50,(d.lk|0)+10); save(); try{ [523,659,784].forEach((f,i)=>tone(f,.1,.05,"triangle",i*.08)); }catch(e){} toast(`🥣 熱呼呼的鹹粥！體力 +${Math.round(gain)}（現在 ${Math.round(bag.en)}）`,2600); try{ if(sheetKind==="bag") openBag(); }catch(e){} try{ openBag(); }catch(e){} };
 
 /* ---------- 🌿 中藥行：分類藥材 — 許伯 can't read the labels any more: each herb comes up on the tray, tap the drawer with its name.
-   20 herbs, 45 s, at most 3 mistakes. Winning gives a 大還丹 (eat it: 精力上限 +1, up to 200); after 100 of them, money or a 藥材包. ---------- */
+   20 herbs, 45 s, at most 3 mistakes. Winning gives a 大還丹 (eat it: 體力上限 +1, up to 200); after 100 of them, money or a 藥材包. ---------- */
 const HERB=[["renshen","人參"],["gouqi","枸杞"],["hongzao","紅棗"],["huangqi","黃耆"],["danggui","當歸"],["gancao","甘草"],["chenpi","陳皮"],["juhua","菊花"],["rougui","肉桂"],["lianzi","蓮子"],["fuling","茯苓"],["guiyuan","桂圓"],["shengjiang","生薑"],["jinyinhua","金銀花"]];
 const PACKS=[["pk_duck","當歸鴨藥材包"],["pk_siwu","四物湯藥材包"],["pk_lu","滷味藥材包"],["pk_beef","牛肉麵滷包"]];
 GL["tw:herb"]=()=>{ try{ herbLoad(HERB.map(h=>h[0])); }catch(e){} const d=LF(); openSheet("lfHerb2","🌿 中藥行",`<p class="lead">許伯：「年輕人，我眼睛看不太清楚，你能不能幫我把一樣的藥材配成對呢？」</p><p class="note">翻兩張一樣的就配成一對，60 秒內全部配完就成功。${(d.dht|0)<100?`成功會拿到一顆大還丹（已經吃了 ${d.dht|0} 顆）。`:"大還丹你已經吃滿了，許伯改送別的。"}</p><div class="row"><button class="primary" data-act="lfHerbGo">幫忙分類</button><button class="secondary" data-act="lfRank" data-v="herb">今日排名</button></div>`); };
@@ -16514,7 +16518,7 @@ function herbPairs2(G,kinds){ const B=G.B; const cards=[...kinds,...kinds].sort(
       else { S.miss++; GSN.miss(); S.lock=true; draw(); setTimeout(()=>{ a.open=b2.open=0; S.lock=false; GSN.thud(); draw(); },650); return; } } draw(); };
   let last=performance.now(); const tick=now=>{ if(!G.ov.isConnected||S.done) return; S.t-=Math.min(.1,(now-last)/1000); last=now; const el=B.querySelector("#hpT"); if(el) el.textContent="⏱ "+Math.max(0,Math.ceil(S.t)); { const c=Math.ceil(S.t); if(c<=10&&c>0&&c!==S.tk){ S.tk=c; GSN.tick(); } } if(S.t<=0) return end(false); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   const end=win=>{ if(S.done) return; S.done=1; (win?GSN.win:GSN.lose)(); setTimeout(()=>{ G.close(); const d=LF(), paid=gamePaid("herb",5), score=win?Math.max(10,100+Math.round(S.t)*2-S.miss*4):S.pairs*8; let txt="";
-    if(win&&paid){ if((d.dht|0)+(d.dhtI|0)<100){ d.dhtI=(d.dhtI|0)+1; txt="許伯：「好孩子，這顆大還丹給你。」（在背包裡，吃了精力上限 +1）"; if(Math.random()<.25){ const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt+=`<br>許伯又塞給你一包「${P[1]}」，可以帶回家煮。`; } /* (11/28 主委「中藥材包怎麼拿 一堆人說拿不到」→ A，25%) */ } else if(Math.random()<.5){ const c=150+((Math.random()*4)|0)*50; bag.coins+=c; txt=`許伯塞給你 ${c} 平安幣。`; } else { const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt=`許伯送你一包「${P[1]}」，可以帶回家煮。`; } }
+    if(win&&paid){ if((d.dht|0)+(d.dhtI|0)<100){ d.dhtI=(d.dhtI|0)+1; txt="許伯：「好孩子，這顆大還丹給你。」（在背包裡，吃了體力上限 +1）"; if(Math.random()<.25){ const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt+=`<br>許伯又塞給你一包「${P[1]}」，可以帶回家煮。`; } /* (11/28 主委「中藥材包怎麼拿 一堆人說拿不到」→ A，25%) */ } else if(Math.random()<.5){ const c=150+((Math.random()*4)|0)*50; bag.coins+=c; txt=`許伯塞給你 ${c} 平安幣。`; } else { const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt=`許伯送你一包「${P[1]}」，可以帶回家煮。`; } }
     else if(win) txt="今天幫夠多了，許伯說明天再來（每天前 5 次有謝禮）。"; else txt="時間到了，還差一點點！"; save();
     rankPost("herb",score).then(j=>openSheet("lfHerb3","🌿 中藥對對碰",`<p class="lead">${win?"全部配對完成！":`配對了 ${S.pairs} / 8`}（失誤 ${S.miss}，${score} 分）。${txt}</p>${rankHtml("herb",j,1)}<div class="row"><button class="primary" data-act="lfHerbGo">再玩一次</button></div>`)); },win?700:200); }; GSN.start(); draw(); }
 
@@ -16527,11 +16531,11 @@ function herbSort(){ const G=gOverlay("🌿 分類藥材","linear-gradient(#f3e6
   B.onclick=e=>{ const b=e.target.closest("[data-h]"); if(!b||!S.cur) return; const good=b.dataset.h===S.cur[0]; good?S.ok++:S.bad++; try{ good?tone(880,.06,.05,"triangle"):tone(200,.2,.05,"sawtooth"); }catch(e){} b.style.background=good?"#4c9a6a":"#c0392b"; S.cur=null; setTimeout(nextHerb,good?160:500); };
   let last=performance.now(); const tick=now=>{ if(!G.ov.isConnected||S.done) return; S.t-=Math.min(.1,(now-last)/1000); last=now; const sp=B.querySelector("span"); if(sp) sp.textContent="⏱ "+Math.max(0,Math.ceil(S.t)); if(S.t<=0){ end(); return; } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   const end=()=>{ if(S.done) return; S.done=1; G.close(); const d=LF(), win=S.ok>=17&&S.bad<=3, paid=gamePaid("herb",5), score=S.ok*10+Math.max(0,Math.round(S.t))*2-S.bad*5; let txt="";
-    if(win&&paid){ if((d.dht|0)+(d.dhtI|0)<100){ d.dhtI=(d.dhtI|0)+1; txt="許伯：「好孩子，這顆大還丹給你。」（在背包裡，吃了精力上限 +1）"; if(Math.random()<.25){ const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt+=`<br>許伯又塞給你一包「${P[1]}」，可以帶回家煮。`; } /* (11/28 主委「中藥材包怎麼拿 一堆人說拿不到」→ A，25%) */ } else if(Math.random()<.5){ const c=150+((Math.random()*4)|0)*50; bag.coins+=c; txt=`許伯塞給你 ${c} 平安幣。`; } else { const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt=`許伯送你一包「${P[1]}」，可以帶回家煮。`; } }
+    if(win&&paid){ if((d.dht|0)+(d.dhtI|0)<100){ d.dhtI=(d.dhtI|0)+1; txt="許伯：「好孩子，這顆大還丹給你。」（在背包裡，吃了體力上限 +1）"; if(Math.random()<.25){ const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt+=`<br>許伯又塞給你一包「${P[1]}」，可以帶回家煮。`; } /* (11/28 主委「中藥材包怎麼拿 一堆人說拿不到」→ A，25%) */ } else if(Math.random()<.5){ const c=150+((Math.random()*4)|0)*50; bag.coins+=c; txt=`許伯塞給你 ${c} 平安幣。`; } else { const P=PACKS[(Math.random()*PACKS.length)|0]; d.pk=d.pk||{}; d.pk[P[0]]=(d.pk[P[0]]|0)+1; txt=`許伯送你一包「${P[1]}」，可以帶回家煮。`; } }
     else if(win) txt="今天幫夠多了，許伯說明天再來（每天前 5 次有謝禮）。"; else txt=S.bad>3?"放錯太多了，許伯皺著眉頭重新整理……":"時間到了，還差一點點！"; save();
     rankPost("herb",Math.max(0,score)).then(j=>openSheet("lfHerb3","🌿 中藥行",`<p class="lead">分對 ${S.ok} 樣、錯 ${S.bad} 次（${Math.max(0,score)} 分）。${txt}</p>${rankHtml("herb",j,1)}<div class="row"><button class="primary" data-act="lfHerbGo">再幫一次</button></div>`)); };
   nextHerb(); }
-HANDLERS.lfEatDht=()=>{ const d=LF(); if(!(d.dhtI>0)) return; if((d.dht|0)>=100){ toast("大還丹已經吃滿了",2000); return; } d.dhtI--; d.dht=(d.dht|0)+1; bag.en=Math.min(enMax(),bag.en+1); save(); try{ [523,784,1047,1568].forEach((f,i)=>tone(f,.14,.05,"triangle",i*.09)); }catch(e){} toast(`💊 大還丹！精力上限變成 ${enMax()}`,2800); try{ openBag(); }catch(e){} };
+HANDLERS.lfEatDht=()=>{ const d=LF(); if(!(d.dhtI>0)) return; if((d.dht|0)>=100){ toast("大還丹已經吃滿了",2000); return; } d.dhtI--; d.dht=(d.dht|0)+1; bag.en=Math.min(enMax(),bag.en+1); save(); try{ [523,784,1047,1568].forEach((f,i)=>tone(f,.14,.05,"triangle",i*.09)); }catch(e){} toast(`💊 大還丹！體力上限變成 ${enMax()}`,2800); try{ openBag(); }catch(e){} };
 
 /* ---------- 📚 書店：推積木 — the shelf is jammed: slide the books (each only along its own direction) until 文雄老闆's red block gets out
    of the gap on the right. Every game is a new layout, checked to be solvable; the fewer moves, the higher the score. ---------- */
@@ -16561,7 +16565,7 @@ function bookGame(){ const P=bkMake(); if(!P){ toast("書架整理不了，再�
   const end=()=>{ if(S.done) return; S.done=1; const secs=(performance.now()-S.t0)/1000, score=Math.max(10,Math.round(100+P.min*5-(S.moves-P.min)*4-secs/4)); try{ [784,988,1175,1568].forEach((f,i)=>tone(f,.12,.05,"triangle",i*.08)); }catch(e){}
     setTimeout(()=>{ G.close(); const d=LF(), paid=gamePaid("book",5); let txt="書架整理好了！"; if(paid) txt+=" "+bookPrize(d); else txt+="（今天的書已經送完了，每天前 5 次）"; save(); rankPost("book",score).then(j=>openSheet("lfBook2","📚 書店",`<p class="lead">${S.moves} 步（最少 ${P.min}），${score} 分。${txt}</p>${rankHtml("book",j,1)}<div class="row"><button class="primary" data-act="lfBookGo">再整理一次</button></div>`)); },700); }; }
 const RECIPES=["當歸鴨麵線","四物雞湯","滷肉飯","牛肉麵","香菇雞湯","麻油雞","番茄炒蛋","三杯雞","蔥油餅","鹹粥"];
-function bookPrize(d){ const r=Math.random(); if(r<.3){ energy(20); return "老闆送你《元氣百科》，翻一翻精神都來了（精力 +20）。"; } if(r<.45&&(d.spd|0)<15){ d.spd=(d.spd|0)+1; lfSpeed(); return `老闆送你《疾走之書》，走路永久變快 1%（現在 +${d.spd}%）。`; }
+function bookPrize(d){ const r=Math.random(); if(r<.3){ energy(20); return "老闆送你《元氣百科》，翻一翻精神都來了（體力 +20）。"; } if(r<.45&&(d.spd|0)<15){ d.spd=(d.spd|0)+1; lfSpeed(); return `老闆送你《疾走之書》，走路永久變快 1%（現在 +${d.spd}%）。`; }
   if(r<.75){ const left=RECIPES.filter(n=>!(d.rcp||[]).includes(n)); if(left.length){ const n=left[(Math.random()*left.length)|0]; d.rcp=(d.rcp||[]).concat(n); return `老闆送你一本食譜《${n}》，回家的廚房就能煮。`; } }
   const c=100+((Math.random()*5)|0)*100; bag.coins+=c; return `老闆送你一本舊書，翻開掉出 ${c} 平安幣！`; }
 function lfSpeed(){ try{ const d=LF(); if(me.sp&&typeof CHAIR_SPD!=="undefined"&&CHAIR_SPD>1) return; meAv.moveSpeed=(d.spd|0)?4.97*(1+(d.spd|0)/100):undefined; }catch(e){} }
@@ -16693,7 +16697,7 @@ L.bqScore=bqScore; L.bqGame=()=>bqGame();
    thins and snaps. Each full turn is a ring; the cone is lowered as it grows. Ranked by rings each day: next day the top 5 get
    2 扭蛋幣, 6–10th 500 平安幣, everyone else who played 300. ---------- */
 GL["tw:ice"]=async()=>{ const j=await rankGet("ice"); let got=""; try{ const r=await fetch("/rankclaim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({g:"ice",uid:GU(),name:me.name||"香客"})}); const c=await r.json();
-    if(c&&c.rank){ if(c.rank<=5){ bag.gacha=Math.min(255,(bag.gacha||0)+2); got=`🎉 昨天你是第 ${c.rank} 名！奶奶送你 2 枚扭蛋幣。`; } else if(c.rank<=10){ bag.coins+=500; got=`昨天你是第 ${c.rank} 名，奶奶送你 500 平安幣。`; } else { bag.coins+=300; got=`謝謝你昨天來玩（第 ${c.rank} 名），奶奶送你 300 平安幣。`; } save(); } }catch(e){}
+    if(c&&c.rank){ if(c.rank<=5){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+2); got=`🎉 昨天你是第 ${c.rank} 名！奶奶送你 2 枚扭蛋幣。`; } else if(c.rank<=10){ bag.coins+=500; got=`昨天你是第 ${c.rank} 名，奶奶送你 500 平安幣。`; } else { bag.coins+=300; got=`謝謝你昨天來玩（第 ${c.rank} 名），奶奶送你 300 平安幣。`; } save(); } }catch(e){}
   openSheet("lfIce3","🍦 超巨大冰淇淋",`${got?`<p class="lead">${got}</p>`:""}<p class="lead">奶奶：「冰淇淋會一直流下來喔！用下面的圓盤轉餅乾杯、移動杯子，讓冰平均地疊上去，越高越好！」</p><p class="note">一次 30 平安幣。每天的排名第二天結算：前 5 名 2 枚扭蛋幣、6～10 名 500 平安幣、其他參加的人 300 平安幣。</p><div class="row"><button class="primary" data-act="lfIceGo">來擠！（30 幣）</button></div>${rankHtml("ice",j)}`); };
 HANDLERS.lfIceGo=()=>{ closeSheet(); if(!enPay(EN_SHOP)) return; if(!pay()) return; iceGame(); };
 /* a soft-serve rope: a 6-pointed star in cross-section (real ridges, not a picture), slowly twisting along its length */
@@ -16762,7 +16766,7 @@ function iceGame(){ /* 11/14 (the chair's recording of the softserve game): the 
 { const E0=L.bagEntries, A0=L.bagActs, I0=L.bic; const EM={g_dht:"💊",g_cg:"🥣",g_rcp:"📕",g_spd:"👟"}; PACKS.forEach(p=>EM["g_"+p[0]]="🧧");
   L.bic=(k,cls)=>{ const id=k.slice(3); if(EM[id]) return `<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">${EM[id]}</span>`; return I0(k,cls); };
   L.bagEntries=(out,tab)=>{ E0(out,tab); if(tab!=="all"&&tab!=="goods") return; const d=LF();
-    if(d.dhtI>0) out.push({id:"lf:g_dht",ic:"lf_g_dht",n:d.dhtI,name:"大還丹",desc:`中藥行許伯給的。吃了精力上限永久 +1（已經吃了 ${d.dht|0} / 100 顆，上限 ${(typeof SHOPX!=="undefined"&&SHOPX&&SHOPX.enMax)?SHOPX.enMax():100}）。`});
+    if(d.dhtI>0) out.push({id:"lf:g_dht",ic:"lf_g_dht",n:d.dhtI,name:"大還丹",desc:`中藥行許伯給的。吃了體力上限永久 +1（已經吃了 ${d.dht|0} / 100 顆，上限 ${(typeof SHOPX!=="undefined"&&SHOPX&&SHOPX.enMax)?SHOPX.enMax():100}）。`});
     if(d.cg>0) out.push({id:"lf:g_cg",ic:"lf_g_cg",n:d.cg,name:"鹹粥",desc:"一粥七天熱呼呼的鹹粥，在店裡打工帶回來的。"});
     PACKS.forEach(p=>{ const n=d.pk&&d.pk[p[0]]; if(n>0) out.push({id:"lf:g_"+p[0],ic:"lf_g_"+p[0],n,name:p[1],desc:"中藥行許伯送的。在家裡的廚房可以煮成料理。"}); });
     if((d.rcp||[]).length) out.push({id:"lf:g_rcp",ic:"lf_g_rcp",n:d.rcp.length,name:"食譜",desc:"書店老闆送的食譜："+d.rcp.join("、")+"。在家裡的廚房照著煮。"});
@@ -16884,7 +16888,7 @@ function camOpen(){ if(document.getElementById("camOv")) return; const ov=docume
   ov.querySelector("#camS").onclick=async()=>{ const flash=document.createElement("div"); flash.style.cssText="position:fixed;inset:0;background:#fff;z-index:41;opacity:.9;transition:opacity .4s;pointer-events:none"; document.body.appendChild(flash); setTimeout(()=>flash.style.opacity=0,30); setTimeout(()=>flash.remove(),450); try{ tone(2400,.03,.06,"square"); tone(1200,.05,.05,"square",.05); }catch(e){}
     const url=snap(360), L=await psList(), P=PH(), x=meAv.pos.x, z=meAv.pos.y, yaw=camYaw(), pit=camPitch0(); let hit=null, close1=null;
     for(const s of L){ if(P.got[s.i]) continue; const d=Math.hypot(x-s.x,z-s.z), dy=Math.abs(Math.atan2(Math.sin(yaw-s.yaw),Math.cos(yaw-s.yaw))), dp=s.pitch==null?0:Math.abs(pit-s.pitch); if(d<5){ close1=s; if(dy<.62&&dp<.4){ hit=s; break; } } } /* (about 5 m and 35°, the same way up or down) */
-    if(hit){ P.got[hit.i]=1; try{ statInc("phShot"); }catch(e){} if(P.sel===hit.i) P.sel=null; try{ localStorage.setItem("mz.ph."+hit.i,url); }catch(e){} const n=L.filter(s=>P.got[s.i]).length; let gift=200; bag.coins+=gift; bag.gacha=Math.min(255,(bag.gacha||0)+1); save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.14,.05,"triangle",k*.08)); }catch(e){}
+    if(hit){ P.got[hit.i]=1; try{ statInc("phShot"); }catch(e){} if(P.sel===hit.i) P.sel=null; try{ localStorage.setItem("mz.ph."+hit.i,url); }catch(e){} const n=L.filter(s=>P.got[s.i]).length; let gift=200; bag.coins+=gift; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.14,.05,"triangle",k*.08)); }catch(e){}
       close(); const all=phAll(L,P); openSheet("lfPhGot","📔 拍回來了！",`<p class="lead">第 ${hit.i+1} 張「${hit.name}」，和爸爸媽媽的照片一模一樣的角度！</p><div style="position:relative"><img src="${url}" style="width:100%;border-radius:10px">${PH_TICK(40)}</div><p class="lead">阿光：「${PH_YAY[(n-1)%PH_YAY.length]}」</p><p class="note">阿光送你 ${gift} 平安幣，還有 1 枚扭蛋幣。（已經拍回 ${n} / ${PS_MAX} 張）${all?"<br><b>全部拍回來了！回照相館找阿光吧。</b>":""}</p><div class="row"><button class="primary" data-act="lfPhAlbum">看相簿</button></div>`); }
     else say(close1?"位置對了，但方向不太一樣，對照左上角的照片轉一下再拍":L.some(s=>!P.got[s.i]&&Math.hypot(x-s.x,z-s.z)<15)?"附近好像有相簿裡的地方……":"拍好了！（這裡不是相簿裡的地方）",3000); };
   const setBtn=ov.querySelector("#camSet"); if(setBtn) setBtn.onclick=()=>{ /* (11/22 主委「指定地點時 可以指定爺爺奶奶背對 及剩下奶奶一個人」) */ let pk=ov.querySelector("#camPose"); if(pk){ pk.remove(); return; }
@@ -17130,7 +17134,7 @@ function cvs0(w,h,f){ const c=document.createElement("canvas"); c.width=w; c.hei
   const bag=new T.Mesh(new T.LatheGeometry(pts,18),M("#f4f4f0",{map:mesh,transparent:true,opacity:.9,alphaTest:.05,side:T.DoubleSide,depthWrite:false})); bag.rotation.x=Math.PI/2; bag.position.set(0,1.28,0); g.add(bag); return g; }
 function bugChip(){ if(BG2.chip) return BG2.chip; const c=document.createElement("button"); c.id="bugChip"; c.style.cssText=`position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 128px);z-index:9;border:0;border-radius:999px;padding:11px 20px;font:900 16px ${UI_FONT};color:#fff;background:linear-gradient(#9be04f,#3c9a22);outline:2px solid #e2ffc4;box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.4)`; c.hidden=true; c.textContent="🦋 抓蟲"; c.onclick=()=>bugSwing(); document.body.appendChild(c); return BG2.chip=c; }
 let bugNear=null;
-function bugSwing(){ const o=bugNear; if(!o||BG2.swing) return; if(!enHas(1)) return; /* (11/24 QA: 精力 before the net) */ const N=NETD(); if((!N.t||N.u<=0)&&netOwned().length){ const t=Math.max(...netOwned()); netUse(t); toast(`換上${NETS[t].n}`,1600); } if(!N.t||N.u<=0){ toast(N.t?"捕蟲網破了……到雜貨店找威利":"要先有捕蟲網：小鎮主街的雜貨店（威利）有賣",2800); return; }
+function bugSwing(){ const o=bugNear; if(!o||BG2.swing) return; if(!enHas(1)) return; /* (11/24 QA: 體力 before the net) */ const N=NETD(); if((!N.t||N.u<=0)&&netOwned().length){ const t=Math.max(...netOwned()); netUse(t); toast(`換上${NETS[t].n}`,1600); } if(!N.t||N.u<=0){ toast(N.t?"捕蟲網破了……到雜貨店找威利":"要先有捕蟲網：小鎮主街的雜貨店（威利）有賣",2800); return; }
   meAv.path=[]; meAv.target.copy(meAv.pos); meAv.faceGoal=Math.atan2(o.sp.position.x-meAv.pos.x,o.sp.position.z-meAv.pos.y);
   const net=netMesh(N.t); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(net); net.position.set(0,-.05,0); net.rotation.set(-2.2,0,0);
   BG2.swing={o,net,t:0,done:0}; try{ tone(320,.16,.05,"sawtooth"); tone(520,.12,.04,"triangle",.08); }catch(e){} }
@@ -17225,7 +17229,7 @@ HANDLERS.bugSellGo=(ok)=>{ const L2=bugList(), sd=sellDay("bsD"); if(!BSEL.size)
 HANDLERS.bugSell=v=>HANDLERS.lfBugCol(1);
 function bugFirst(){ const d=LF(); d.fb=d.fb||{}; const got=[]; let c=0, g=0;
   [...new Set(bugList())].forEach(id=>{ const b=BUG_BY[id]; if(!b||b[4]<3||d.fb[id]) return; d.fb[id]=1; const leg=b[4]>=4; c+=leg?2000:500; g+=leg?3:1; got.push(`${leg?"🌟 傳說":"✨ 稀有"}・${b[1]}：${leg?2000:500} 平安幣＋扭蛋幣 ${leg?3:1}`); });
-  if(!got.length) return false; bag.coins+=c; bag.gacha=Math.min(255,(bag.gacha||0)+g); save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.18,.05,"triangle",k*.09)); }catch(e){}
+  if(!got.length) return false; bag.coins+=c; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+g); save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.18,.05,"triangle",k*.09)); }catch(e){}
   openSheet("lfBfirst","🎁 收藏家小潘",`<p class="lead">小潘：「天啊！這${got.length>1?"幾":"一"}隻我第一次看你抓到！這是謝禮，請收下！」</p><p>${got.join("<br>")}</p><div class="row"><button class="primary" data-act="lfBugCol">謝謝小潘</button></div>`); return true; }
 HANDLERS.lfBugCol=(noCheck)=>{ if(noCheck!=1&&bugFirst()) return; openSheet("lfBugCol","🔬 收藏家小潘",`<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button class="secondary" data-act="lfRank" data-v="bug">🏆 抓昆蟲排名</button><button class="secondary" data-act="lfRankAll">小鎮排行榜</button></div><p class="lead">小潘：「昆蟲、化石、古物、寶石，每一樣都是寶貝！賣給我，我會好好收藏。」</p><h4 style="margin:10px 0 4px">昆蟲</h4>${bugSellSheet()}${(()=>{ const r=digSellRows(["fossil","old","gem","treasure"],"d"); return r?`<h4 style="margin:10px 0 4px">化石・古物・寶石</h4>`+r:""; })()}${L.bikeBox?L.bikeBox():""}<h4 style="margin:10px 0 4px">✨ 星砂</h4><p class="note">8 顆星砂可以換一件星空家具（你有 ${LF().dust|0} 顆）。</p><div class="row"><button class="secondary" data-act="lfDustP" ${(LF().dust|0)>=8?"":"disabled"}>用 8 顆星砂換星空家具</button></div>`); };
 /* (11/22 主委「八顆星砂換家具換成收藏家換」: 博士 is gone; 小潘 makes the star furniture now) */
@@ -17358,15 +17362,15 @@ function shovelMesh(){ /* (11/22 晚 主委「鏟子很怪」: a plain garden sp
   const sh=new T.Shape(); sh.moveTo(-.1,0); sh.lineTo(.1,0); sh.lineTo(.1,-.17); sh.quadraticCurveTo(.09,-.25,0,-.3); sh.quadraticCurveTo(-.09,-.25,-.1,-.17); sh.lineTo(-.1,0);
   const bl=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.008,bevelEnabled:false}),steel); bl.position.set(0,-.02,-.004); g.add(bl);
   /* (11/22 晚 主委「鏟子上下拿反了」: the hand holds it near the grip and the blade goes to the far end — the whole spade turned end over end) */ const o=new T.Group(); g.rotation.x=Math.PI; g.position.y=.72; o.add(g); return o; }
-function digStart(){ const o=digNear; if(!o||DG.act) return; if(!enHas(3)) return; /* (11/24 QA: 精力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&(dd.dgN|0)>=DIG_DAY&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!enPay(3)) return;
+function digStart(){ const o=digNear; if(!o||DG.act) return; if(!enHas(3)) return; /* (11/24 QA: 體力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&(dd.dgN|0)>=DIG_DAY&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!enPay(3)) return;
   meAv.path=[]; meAv.target.copy(meAv.pos); meAv.faceGoal=Math.atan2(o.x-meAv.pos.x,o.z-meAv.pos.y); const sv=shovelMesh(); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(sv); sv.position.set(0,-.1,.05); sv.rotation.set(2.6,0,0);
   DG.act={o,sv,t:0,hits:0}; }
 function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.evd={}))[o.ev]=Date.now(); } else { S.u--; const dd=LF(); dd.dgN=(dd.dgN|0)+1; } /* (11/25 活動地洞: the chair's hole costs no shovel use and no daily dig, one per player, and gives something good) */ const DP=o.ev?DIGS.filter(c=>["fossil","gem","treasure"].includes(c[3])||c[0]==="$furn"||c[0]==="$hat"||c[0]==="$coins"):DIGS; let tot=0; DP.forEach(q=>tot+=q[5]); let r=Math.random()*tot, q=DP[0]; for(const c of DP){ r-=c[5]; if(r<=0){ q=c; break; } } if(o.force) q=DIGS.find(c=>c[0]===o.force)||q;
   let ic=q[2], name=q[1], line=q[7], extra="";
   if(q[0]==="$coins"){ const c=50+((Math.random()*6)|0)*50; bag.coins+=c; name=`${c} 平安幣`; line="一小袋錢，誰掉的呢？"; }
-  else if(q[0]==="$gacha"){ bag.gacha=Math.min(255,(bag.gacha||0)+1); name="扭蛋幣 1 枚"; line="拿去廟埕的招財貓扭蛋機轉頭飾吧。"; }
+  else if(q[0]==="$gacha"){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); name="扭蛋幣 1 枚"; line="拿去廟埕的招財貓扭蛋機轉頭飾吧。"; }
   else if(q[0]==="$furn"){ let fu=""; try{ ROOMX.lastF=null; fu=ROOMX.grant("d"); }catch(e){} if(fu){ name=`家具「${fu}」`; line="居然挖到一件家具！回家擺擺看。"; } else { const c=300; bag.coins+=c; name="300 平安幣"; line="一個舊箱子，裡面有一些錢。"; } }
-  else if(q[0]==="$hat"){ let k=null; try{ const L2=gachaLeft(); if(L2.length) k=L2[(Math.random()*L2.length)|0]; }catch(e){} if(k){ accState().owned[k]=1; saveBag(); name=`頭飾「${ACC[k].name}」`; line="埋在土裡的頭飾，洗一洗還是好好的！"; ic="🎩"; } else { bag.gacha=Math.min(255,(bag.gacha||0)+2); name="扭蛋幣 2 枚"; line="頭飾你都有了，換成扭蛋幣。"; } }
+  else if(q[0]==="$hat"){ let k=null; try{ const L2=gachaLeft(); if(L2.length) k=L2[(Math.random()*L2.length)|0]; }catch(e){} if(k){ accState().owned[k]=1; saveBag(); name=`頭飾「${ACC[k].name}」`; line="埋在土裡的頭飾，洗一洗還是好好的！"; ic="🎩"; } else { bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+2); name="扭蛋幣 2 枚"; line="頭飾你都有了，換成扭蛋幣。"; } }
   else { giAdd("dig:"+q[0],1); }
   save(); try{ profSave(true); statInc("digN"); }catch(e){}
   const good=["fossil","gem","treasure","tackle"].includes(q[3])||q[0]==="$furn"||q[0]==="$hat"; try{ (good?[659,784,988,1319,1568]:q[3]==="junk"?[523,440]:[659,784,988]).forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){}
@@ -17528,12 +17532,12 @@ const INGD=()=>{ const d=LF(); d.ing=d.ing||{}; return d.ing; };
 const COOK=[["當歸鴨麵線","🍜",45,["pk:pk_duck","ing:duck","ing:misua"]],["四物雞湯","🍲",40,["pk:pk_siwu","ing:chicken"]],["滷肉飯","🍚",40,["pk:pk_lu","ing:pork","ing:rice","ing:soy"]],["牛肉麵","🍜",50,["pk:pk_beef","ing:beef","ing:noodle"]],
  ["香菇雞湯","🍲",35,["ing:chicken","ing:mush","ing:salt"]],["麻油雞","🍗",40,["ing:chicken","ing:sesoil","ing:wine"]],["番茄炒蛋","🍳",30,["crop:tomato","ing:egg","ing:salt","ing:sugar"]],["三杯雞","🍗",40,["ing:chicken","ing:sesoil","ing:soy","ing:wine"]],
  ["蔥油餅","🫓",25,["ing:flour","ing:scal","ing:salt"]],["鹹粥","🥣",30,["ing:rice","fish","ing:salt"]]];
-COOK.forEach((c,i)=>{ c[1]=MZIMG("cook/ck"+i+".webp"); GINFO["ck:"+i]={n:c[0],ic:c[1],cat:"dish",tags:["food"],d:`自己在家煮的${c[0]}。吃了精力 +${c[2]}，也可以送給鎮上的人。`}; });
+COOK.forEach((c,i)=>{ c[1]=MZIMG("cook/ck"+i+".webp"); GINFO["ck:"+i]={n:c[0],ic:c[1],cat:"dish",tags:["food"],d:`自己在家煮的${c[0]}。吃了體力 +${c[2]}，也可以送給鎮上的人。`}; });
 const needName=n=>{ const [k,id]=n.split(":"); if(k==="ing") return IB[id][1]; if(k==="pk") return (PACKS.find(p=>p[0]===id)||[0,"藥材包"])[1]; if(k==="crop") return SB[id]?SB[id][1]:id; return "一條魚"; };
 const needHave=n=>{ const [k,id]=n.split(":"), d=LF(); if(k==="ing") return (INGD()[id]|0)>0; if(k==="pk") return ((d.pk||{})[id]|0)>0; if(k==="crop") return (GD2().crop[id]|0)>0; return d.inv.length>0; };
 const needTake=n=>{ const [k,id]=n.split(":"), d=LF(); if(k==="ing"){ INGD()[id]--; } else if(k==="pk"){ d.pk[id]--; } else if(k==="crop"){ GD2().crop[id]--; } else { let i=0; d.inv.forEach((q,k2)=>{ if(FBY[q[0]].r<FBY[d.inv[i][0]].r) i=k2; }); d.inv.splice(i,1); } };
 function kitchen(){ const d=LF(), known=d.rcp||[];
-  const rows=COOK.map((c,i)=>{ const kn=known.includes(c[0])||me.sp, can=kn&&c[3].every(needHave); return `<div class="lf-row" style="${kn?"":"opacity:.5"}">${kn?`<img src="${c[1]}" alt="" style="width:52px;height:52px;object-fit:contain">`:`<span style="font-size:32px;width:52px;text-align:center">📕</span>`}<div class="t"><b>${kn?c[0]:"？？？"}</b>${kn?`　精力 +${c[2]}`:""}<br><small>${kn?c[3].map(n=>`<span style="color:${needHave(n)?"#2e7d4f":"#b3261e"}">${needName(n)}</span>`).join("、"):"還沒有這本食譜。老街的書店整理書架，老闆會送食譜。"}</small></div>${kn?`<button class="primary" data-act="lfCook" data-v="${i}" ${can||me.sp?"":"disabled"}>煮</button>`:""}</div>`; }).join("");
+  const rows=COOK.map((c,i)=>{ const kn=known.includes(c[0])||me.sp, can=kn&&c[3].every(needHave); return `<div class="lf-row" style="${kn?"":"opacity:.5"}">${kn?`<img src="${c[1]}" alt="" style="width:52px;height:52px;object-fit:contain">`:`<span style="font-size:32px;width:52px;text-align:center">📕</span>`}<div class="t"><b>${kn?c[0]:"？？？"}</b>${kn?`　體力 +${c[2]}`:""}<br><small>${kn?c[3].map(n=>`<span style="color:${needHave(n)?"#2e7d4f":"#b3261e"}">${needName(n)}</span>`).join("、"):"還沒有這本食譜。老街的書店整理書架，老闆會送食譜。"}</small></div>${kn?`<button class="primary" data-act="lfCook" data-v="${i}" ${can||me.sp?"":"disabled"}>煮</button>`:""}</div>`; }).join("");
   const have=Object.keys(GI()).filter(k=>k.startsWith("ck:")&&GI()[k]>0).map(k=>`<div class="lf-row"><span style="font-size:30px;width:52px;text-align:center">${giInfo(k).ic}</span><div class="t"><b>${giInfo(k).n}</b> ×${GI()[k]}</div><button class="secondary" data-act="lfCkEat" data-v="${k}">吃掉</button></div>`).join("");
   openSheet("lfKitchen","🍳 廚房",`<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button class="secondary" data-act="lfRank" data-v="cook">今日排名</button></div><p class="lead">食譜在書店拿，雞鴨魚肉和調味料到雜貨店（威利）買，藥材包是中藥行許伯送的，番茄要自己種。</p>${rows}${have?`<h4 style="margin:12px 0 4px">煮好的菜</h4>${have}<p class="note">煮好的菜也可以送給鎮上的人（點他們，選「送禮物」）。</p>`:""}`); }
 let CK=null;
@@ -17547,7 +17551,7 @@ HANDLERS.lfStir=()=>{ if(!CK||CK.hits.length>=3) return; const ok=CK.pos>=.38&&C
   if(CK.hits.length>=3){ const sc=CK.hits.reduce((a,b)=>a+b,0), q=sc>=5?2:sc>=3?1:0, i=CK.i; CK=null; ckDone(i,q,450); } };
 /* the finished dish: into your bag (an extra one when it came out perfect), then eat it now or keep it */
 function ckDone(i,q,delay){ try{ const D=DAY3("ckR"); D.n++; rankPost("cook",D.n); }catch(e){} const c=COOK[i], nm=["普通","好吃","絕品"][q]; giAdd("ck:"+i,1+(q===2?1:0)); save(); try{ profSave(true); statInc("cook"); (q?[659,784,988,1319]:[523,659]).forEach((f,k)=>tone(f,.14,.05,"triangle",k*.09)); }catch(e){}
-    setTimeout(()=>openSheet("lfCooking","🍳 "+c[0],`<div style="text-align:center"><img src="${c[1]}" alt="" style="width:140px;height:140px;object-fit:contain"></div><p class="lead" style="text-align:center"><b>${nm}的${c[0]}</b>${q===2?"！香到整條巷子都聞得到，多煮了一份。":"煮好了！"}</p><div class="row"><button class="primary" data-act="lfCkEat" data-v="ck:${i}">現在吃（精力 +${c[2]}）</button><button class="secondary" data-act="lfKit">留著（可以送人）</button></div>`),delay||0); }
+    setTimeout(()=>openSheet("lfCooking","🍳 "+c[0],`<div style="text-align:center"><img src="${c[1]}" alt="" style="width:140px;height:140px;object-fit:contain"></div><p class="lead" style="text-align:center"><b>${nm}的${c[0]}</b>${q===2?"！香到整條巷子都聞得到，多煮了一份。":"煮好了！"}</p><div class="row"><button class="primary" data-act="lfCkEat" data-v="ck:${i}">現在吃（體力 +${c[2]}）</button><button class="secondary" data-act="lfKit">留著（可以送人）</button></div>`),delay||0); }
 /* ---------- 廚房小遊戲 (11/16 主委「廚房點進去會變成廚房小遊戲」): three steps at the stove, full screen
    1 切菜: a knife slides over the board; tap 「切！」 as it passes each mark (five cuts)
    2 火候: hold 「🔥 加火」 to keep the flame in the green band for six seconds (let go and it drops)
@@ -17608,7 +17612,7 @@ function cookGame(i){ const c=COOK[i]; if(!c) return; document.getElementById("c
     S.querySelector("#b4").onclick=()=>{ end(); ckDone(i,q,0); }; };
   s1(); }
 HANDLERS.lfKit=()=>kitchen();
-HANDLERS.lfCkEat=v=>{ const i=+String(v).slice(3), c=COOK[i]; if(!c||!(GI()[v]>0)) return; let g=0; try{ g=SHOPX.enAdd?SHOPX.enAdd(c[2]):(energy(c[2]),c[2]); }catch(e){} giAdd(v,-1); save(); toast(g>0?`吃了${c[0]}，精力 +${Math.round(g)}`:`吃了${c[0]}，好飽！（今天的精力恢復已經到上限了）`,2400); kitchen(); };
+HANDLERS.lfCkEat=v=>{ const i=+String(v).slice(3), c=COOK[i]; if(!c||!(GI()[v]>0)) return; let g=0; try{ g=SHOPX.enAdd?SHOPX.enAdd(c[2]):(energy(c[2]),c[2]); }catch(e){} giAdd(v,-1); save(); toast(g>0?`吃了${c[0]}，體力 +${Math.round(g)}`:`吃了${c[0]}，好飽！（今天的體力恢復已經到上限了）`,2400); kitchen(); };
 function ckTick(dt){ if(!CK) return; CK.pos+=CK.dir*dt*(.9+CK.hits.length*.35); if(CK.pos>1){ CK.pos=1; CK.dir=-1; } if(CK.pos<0){ CK.pos=0; CK.dir=1; } const p=document.getElementById("ckP"); if(p) p.style.left=(CK.pos*100)+"%"; }
 /* 動作按鈕 (11/16 UI 整理): 說話、釣魚、抓蟲、挖裂縫 used to sit at fixed heights and could land on top of each other; now they
    stack in one column above the joystick line, the nearest thing first, never overlapping (phone or computer) */
@@ -17675,26 +17679,26 @@ function stpTick(){ const out=document.body.classList.contains("out-temple"), x=
   if(!out&&near>=0&&!(STP_XY[near][1]>45)) near=-1; if(STB.near!==near){ STB.near=near; stpChip(near); } }
 function stpBook(){ const S=STP(), n=stpN(); openSheet("lfDex","📮 小鎮巡禮集章冊",`<p class="lead">${stpGot()?`蓋了 ${n} / ${MSPOT.length} 個章。走到集章桌前按「📮 蓋章」；聽說蓋滿好像會有紀念禮物。不知道在哪裡，可以問小胖。`:"還沒有集章冊。小鎮的小胖好像有，去跟他聊聊吧！"}</p><div class="row">${[["r","淡水"],["o","海水"],["b","昆蟲"],["s","📮 集章"]].map(t=>`<button class="${dexTab===t[0]?"primary":"secondary"}" data-act="lfDexTab" data-v="${t[0]}">${t[1]}</button>`).join("")}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">${MSPOT.map((q,i)=>{ const on=S.m&(1<<i); return `<div style="aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;${on?"border:4px double #c0392f;color:#c0392f;background:#fff6e6;transform:rotate(-8deg)":"border:3px dashed rgba(255,255,255,.3);color:rgba(255,255,255,.45)"}"><span style="font-size:15px">${on?q[2]:"？"}</span>${on?"":`<small style="font-size:11px">${q[2]}</small>`}</div>`; }).join("")}</div>${S.done?`<div class="row"><button class="primary" data-act="stpWear">穿上小鎮旅人裝</button></div>`:""}`); }
 L.stp=()=>({m:STP().m,n:stpN(),done:!!STP().done}); L.stpMark=stpMark;
-/* ===== ⚡ 精力不夠的提示卡 (11/24 團隊企劃・主委「修正精力提示卡 修QA」): instead of always 「吃點東西、泡溫泉」 — which sent people who had
+/* ===== ⚡ 體力不夠的提示卡 (11/24 團隊企劃・主委「修正體力提示卡 修QA」): instead of always 「吃點東西、泡溫泉」 — which sent people who had
    already used today's 100 of recovery off to do nothing — a card that looks at where you are today: a bowl of 鹹粥 in the bag (it does not count
    toward the 100), recovery still left (溫泉 / 禪堂, with 帶我去), or today done (what is free: 店家小遊戲, 拜拜, 滑翔傘, 騎腳踏車, 集章).
    Once in 45 s; in between a short toast. enHas(n) is the same check done first, before the tool checks — so nobody buys a rod at 0. ===== */
 let ENC_T=-1e9; L.encR=()=>{ ENC_T=-1e9; };
 function enHas(n){ if(me.sp&&!window.MZ_ENTEST) return true; if(Math.round(bag.en??100)>=n) return true; try{ buzz(); }catch(_){} enCard(n); return false; }
 function enCard(n){ const e=Math.round(bag.en??100), rl=Math.round(SHOPX&&SHOPX.recLeft?SHOPX.recLeft():0), d=LF(), cg=d.cg|0, cgT=d.cgD===today();
-  if(performance.now()-ENC_T<45000||document.querySelector(".sheet.open,#sheet.open")){ toast(rl>0?`精力不夠（要 ${n}，現在 ${e}）。今天還能補 ${rl} 點`:`精力不夠（要 ${n}，現在 ${e}）。明天 0:00 補滿`,2400); return; } ENC_T=performance.now();
+  if(performance.now()-ENC_T<45000||document.querySelector(".sheet.open,#sheet.open")){ toast(rl>0?`體力不夠（要 ${n}，現在 ${e}）。今天還能補 ${rl} 點`:`體力不夠（要 ${n}，現在 ${e}）。明天 0:00 補滿`,2400); return; } ENC_T=performance.now();
   const B=(act,v,ic,t,sub)=>`<button class="good" data-act="${act}" data-v="${v}"><span class="name">${ic} ${t}</span><span class="meta">${sub}</span></button>`;
   let lead, rows="";
-  if(cg>0){ lead=`精力不夠了（要 ${n}，現在 ${e}）。背包裡還有 <b>${cg}</b> 碗鹹粥，一碗回 100，想喝的時候打開背包就能喝。`; } /* (11/25 主委「鹹粥不要直接喝 給玩家自己用」) */
-  else if(rl>0){ lead=`⚡ 精力用完了，今天還能補 <b>${rl}</b> 點。去泡個溫泉，或到禪堂坐一下吧。`; rows+=B("enGo","onsen","♨️","帶我去泡溫泉","禪房一樓，每分鐘回 2 點")+B("enGo","zen","🧘","帶我去禪堂靜坐","每分鐘回 1 點"); }
-  else lead=`⚡ 今天辛苦了。精力明天 0:00 就補滿。<br>現在不用精力，也可以做這些：`;
+  if(cg>0){ lead=`體力不夠了（要 ${n}，現在 ${e}）。背包裡還有 <b>${cg}</b> 碗鹹粥，一碗回 100，想喝的時候打開背包就能喝。`; } /* (11/25 主委「鹹粥不要直接喝 給玩家自己用」) */
+  else if(rl>0){ lead=`⚡ 體力用完了，今天還能補 <b>${rl}</b> 點。去泡個溫泉，或到禪堂坐一下吧。`; rows+=B("enGo","onsen","♨️","帶我去泡溫泉","禪房一樓，每分鐘回 2 點")+B("enGo","zen","🧘","帶我去禪堂靜坐","每分鐘回 1 點"); }
+  else lead=`⚡ 今天辛苦了。體力明天 0:00 就補滿。<br>現在不用體力，也可以做這些：`;
   if(!cg&&!cgT) rows+=B("enGo","congee","🫧","到一粥七天洗碗","每天第一次洗好碗送一碗鹹粥（回 100，不算在每天的恢復裡）");
-  if(rl<=0||cg>0){ rows+=B("enGo","town","🎮","店家小遊戲","疊漢堡、冰淇淋、插花……不用精力")+B("enGo","temple","🙏","回廟裡拜拜、求籤","擲筊、抽籤、點燈都不用精力")+B("enGo","mtop","🪂","天后山頂飛滑翔傘","從山頂飄過整個小鎮"); if(d.bike) rows+=B("enGo","bike","🚲","騎腳踏車兜風","廟外面都能騎"); }
-  openSheet("enCard","⚡ 精力不夠了",`<p class="lead">${lead}</p><div class="goods">${rows}</div>`); }
+  if(rl<=0||cg>0){ rows+=B("enGo","town","🎮","店家小遊戲","疊漢堡、冰淇淋、插花……不用體力")+B("enGo","temple","🙏","回廟裡拜拜、求籤","擲筊、抽籤、點燈都不用體力")+B("enGo","mtop","🪂","天后山頂飛滑翔傘","從山頂飄過整個小鎮"); if(d.bike) rows+=B("enGo","bike","🚲","騎腳踏車兜風","廟外面都能騎"); }
+  openSheet("enCard","⚡ 體力不夠了",`<p class="lead">${lead}</p><div class="goods">${rows}</div>`); }
 HANDLERS.enGo=v=>{ closeSheet(); const go=(x,z)=>{ meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; };
-  if(v==="onsen"){ go(INN.DX+48.5,-34.25); toast("♨️ 到溫泉了，泡著就會慢慢回精力",2600); }
+  if(v==="onsen"){ go(INN.DX+48.5,-34.25); toast("♨️ 到溫泉了，泡著就會慢慢回體力",2600); }
   else if(v==="zen"){ try{ go((ZEN.hall.x0+ZEN.hall.x1)/2,ZEN.GZ); }catch(e){ go(-30,-28); } toast("🧘 到禪堂了，找一個蒲團坐下（按「禪坐」）",3000); }
-  else if(v==="congee"||v==="town"){ const b=v==="congee"&&TOWNX&&TOWNX.bOf&&TOWNX.bOf("tw:congee"); if(b) go(b.x+Math.sin(b.ry)*2.2,b.z+Math.cos(b.ry)*2.2); else go(28,-62); toast(v==="congee"?"🫧 這裡是一粥七天，進去找玲姊洗碗":"🎮 小鎮到了，店家的小遊戲都不用精力",2600); }
+  else if(v==="congee"||v==="town"){ const b=v==="congee"&&TOWNX&&TOWNX.bOf&&TOWNX.bOf("tw:congee"); if(b) go(b.x+Math.sin(b.ry)*2.2,b.z+Math.cos(b.ry)*2.2); else go(28,-62); toast(v==="congee"?"🫧 這裡是一粥七天，進去找玲姊洗碗":"🎮 小鎮到了，店家的小遊戲都不用體力",2600); }
   else if(v==="temple"){ go(0,12); toast("🙏 回到廟裡了",2000); }
   else if(v==="mtop"){ go(66,-209); toast("🪂 天后山頂到了，跳傘台在往小鎮那一側",2600); }
   else if(v==="bike"){ try{ if(!document.body.classList.contains("out-temple")) go(28,-62); setTimeout(()=>{ try{ bikeSet(true); }catch(e){} },1500); }catch(e){} } };
@@ -17767,7 +17771,7 @@ L.nqBox=nid=>{ const c=nqCur(nid); if(!c||c.done) return ""; if(!c.open) return 
   return `<div style="margin:10px 0 2px;padding:10px 12px;border-radius:14px;background:#fff7e6;border:2px dashed #e2a23a;color:#3b2416"><b style="color:#8e1c14">📜 委託 ${c.i+1}／3</b><p style="margin:4px 0 6px">「${c.q[3]}」</p><small>要：${nqName(c.q[1])} ×${need}　（你有 ${Math.min(have,need)}／${need}）</small><div class="row" style="margin-top:6px"><button class="primary" data-act="lfNq" data-v="${nid}" ${have>=need?"":"disabled"}>交給${NB[nid].n}</button></div></div>`; };
 HANDLERS.lfNq=nid=>{ const c=nqCur(nid); if(!c||c.done||!c.open) return; const it=nqItems(c.q[1]); if(it.length<c.q[2]) return; const d=LF();
   for(let k=0;k<c.q[2];k++){ const [t,id]=it[k]; if(t==="f"){ const i=d.inv.findIndex(e=>e[0]===id); if(i>=0) d.inv.splice(i,1); } else if(t==="c") L.cropTake(id); else giAdd(id,-1); }
-  const R=NR(nid); R.a=Math.min(100,R.a+8); NQD()[nid]=c.i+1; const rw=NQ_REW[c.i], got=[]; bag.coins+=rw.c; got.push(`${rw.c} 平安幣`); if(rw.g){ bag.gacha=Math.min(255,(bag.gacha||0)+rw.g); got.push(`扭蛋幣 ${rw.g} 枚`); } if(rw.f){ let fu=""; try{ fu=ROOMX.grant("n"); }catch(e){} if(fu) got.push(`家具「${fu}」`); } if(rw.sh){ const sv=SHOVEL(); sv.u=(sv.u|0)+rw.sh; got.push(`鏟子 ${rw.sh} 次`); }
+  const R=NR(nid); R.a=Math.min(100,R.a+8); NQD()[nid]=c.i+1; const rw=NQ_REW[c.i], got=[]; bag.coins+=rw.c; got.push(`${rw.c} 平安幣`); if(rw.g){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+rw.g); got.push(`扭蛋幣 ${rw.g} 枚`); } if(rw.f){ let fu=""; try{ fu=ROOMX.grant("n"); }catch(e){} if(fu) got.push(`家具「${fu}」`); } if(rw.sh){ const sv=SHOVEL(); sv.u=(sv.u|0)+rw.sh; got.push(`鏟子 ${rw.sh} 次`); }
   save(); try{ profSave(true); statInc("npcQ"); [659,784,988,1319,1568].forEach((f,k)=>tone(f,.14,.05,"triangle",k*.08)); }catch(e){}
   openSheet("lfNq2","📜 "+NB[nid].n,`<p class="lead">「${c.q[4]}」</p><p class="note">委託完成！得到 ${got.join("、")}，好感 +8。</p><div class="row"><button class="secondary" data-act="lfNpcTalk" data-v="${nid}">再聊聊</button></div>`); };
 
