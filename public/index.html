@@ -3863,12 +3863,12 @@ function lblRender(){ lblInit(); if(!LBL.r) return; const X=LBL.x, W=LBL.r.width
   for(const o of L){ X.globalAlpha=Math.min(1,o.s.material.opacity)*o.a; try{ X.drawImage(o.s.material.map.image,o.x0,o.y0,o.pw,o.ph); }catch(e){} } X.globalAlpha=1; }
 function lblClear(){ if(LBL.x&&LBL.drew){ LBL.x.setTransform(1,0,0,1,0,0); LBL.x.clearRect(0,0,LBL.r.width,LBL.r.height); LBL.drew=0; } }
 const TTL_COL={"善信":"#e4e4e4","信眾":"#cdeec0","虔信":"#86e07f","居士":"#7fd6ff","護持":"#6ea6ff","護法":"#c49bff","大護法":"#ff8ed2","長老":"#ffd040","小鎮旅人":"#ff7a68","贊助者":"#ffc531"}; /* (11/25 主委「玩家稱號可以有不同顏色」: the higher the brighter; earned titles in 媽祖紅) */
-function ttlPre(n){ const i=n.indexOf("・"); if(i<1) return null; const dot=n[0]==="．"?1:0, t=n.slice(dot,i); return TTL_COL[t]?{pre:n.slice(0,i+1),col:TTL_COL[t]}:null; }
+function ttlPre(n){ const i=n.indexOf("・"); if(i<1) return null; const dot=n[0]==="．"?1:0, t=n.slice(dot,i); return TTL_COL[t]?{pre:n.slice(0,i+1),col:TTL_COL[t],glow:t==="贊助者"}:null; }
 function textSprite(text,o={}){ const c=document.createElement("canvas"); const fs=o.fs||34, pad=o.pad??14, S=LBL_RES; const x=c.getContext("2d"); x.font=`${o.weight||600} ${fs}px ${o.font||UI_FONT}`;
   const tw=Math.ceil(x.measureText(text).width), W=tw+pad*2, H=Math.round(fs+pad*1.3); c.width=W*S; c.height=H*S; x.scale(S,S); x.font=`${o.weight||600} ${fs}px ${o.font||UI_FONT}`; /* (drawn at twice the size so the words stay sharp up close) */
   if(o.bg){ x.fillStyle=o.bg; const r=H/2; x.beginPath(); x.moveTo(r,0); x.lineTo(W-r,0); x.arc(W-r,r,r,-Math.PI/2,Math.PI/2); x.lineTo(r,H); x.arc(r,r,r,Math.PI/2,Math.PI*1.5); x.fill(); if(o.border){ x.strokeStyle=o.border; x.lineWidth=3; x.stroke(); } }
   x.fillStyle=o.color||"#fff"; x.textAlign="center"; x.textBaseline="middle"; if(!o.bg){ x.shadowColor="rgba(0,0,0,.85)"; x.shadowBlur=6*S; }
-  if(o.pre&&text.startsWith(o.pre)){ const rest=text.slice(o.pre.length), pw=x.measureText(o.pre).width; x.textAlign="left"; x.fillStyle=o.preColor||x.fillStyle; x.fillText(o.pre,pad,H/2+2); x.fillStyle=o.color||"#fff"; x.fillText(rest,pad+pw,H/2+2); } /* (11/25: the 稱號 in front of a name has its own colour) */
+  if(o.pre&&text.startsWith(o.pre)){ const rest=text.slice(o.pre.length), pw=x.measureText(o.pre).width; x.textAlign="left"; x.fillStyle=o.preColor||x.fillStyle; if(o.preGlow){ x.save(); x.shadowColor="rgba(255,214,90,.95)"; x.shadowBlur=fs*.55; x.fillText(o.pre,pad,H/2+2); x.shadowBlur=fs*.25; x.fillText(o.pre,pad,H/2+2); x.restore(); } /* (11/29 主委「贊助者的稱號要微微發光」: a soft gold halo) */ x.fillText(o.pre,pad,H/2+2); x.fillStyle=o.color||"#fff"; x.fillText(rest,pad+pw,H/2+2); } /* (11/25: the 稱號 in front of a name has its own colour) */
   else x.fillText(text,W/2,H/2+2);
   const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; const s=new T.Sprite(new T.SpriteMaterial({map:t,transparent:true,depthWrite:false}));
   const hgt=o.h||.2; s.scale.set(hgt*c.width/c.height,hgt,1); s.userData.txt=text; return lblReg(s); }
@@ -3994,7 +3994,7 @@ class Avatar{
   setSp(v){ v=!!v; if(v===!!this.sp) return; this.sp=v; this.setLook(this.look); this.setName(this.lastNameArg); }
   setName(n){ this.lastNameArg=n; if(this.label){ this.root.remove(this.label); relSprite(this.label); } if(this.glow){ this.root.remove(this.glow); this.glow=null; }
     if(this.sp){ this.label=spLabel(); this.label.position.y=1.46+(this.accLift||0); this.root.add(this.label); this.glow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:new T.Color("#ffd27a"),transparent:true,blending:T.AdditiveBlending,depthWrite:false})); this.glow.scale.set(1.1,.45,1); this.glow.position.y=1.46; this.root.add(this.glow); return; }
-    if(!n){ this.label=null; return; } this.label=this.story?textSprite(n,{fs:28,h:.19,color:"#ffe9b0",bg:"rgba(90,20,14,.88)",border:"#d9aa3d",pad:16}):((t,tp)=>textSprite(t,{fs:30,h:.17,color:this.isMe?"#ffe2a0":"#fff",pre:tp&&tp.pre,preColor:tp&&tp.col}))((this.real&&me&&me.sp?"．":"")+n,this.npc?null:ttlPre((this.real&&me&&me.sp?"．":"")+n)); /* (the chair alone sees a dot before every real player's name) */ /* story characters: a dark-red pill with a gold edge, so nobody takes them for players */ this.label.position.y=1.42+(this.accLift||0); this.root.add(this.label); }
+    if(!n){ this.label=null; return; } this.label=this.story?textSprite(n,{fs:28,h:.19,color:"#ffe9b0",bg:"rgba(90,20,14,.88)",border:"#d9aa3d",pad:16}):((t,tp)=>textSprite(t,{fs:30,h:.17,color:this.isMe?"#ffe2a0":"#fff",pre:tp&&tp.pre,preColor:tp&&tp.col,preGlow:tp&&tp.glow}))((this.real&&me&&me.sp?"．":"")+n,this.npc?null:ttlPre((this.real&&me&&me.sp?"．":"")+n)); /* (the chair alone sees a dot before every real player's name) */ /* story characters: a dark-red pill with a gold edge, so nobody takes them for players */ this.label.position.y=1.42+(this.accLift||0); this.root.add(this.label); }
   say(text,color,secs){ if(this.bubble){ if(this.bubble.parent) this.bubble.parent.remove(this.bubble); relSprite(this.bubble); } this.bubble=bubbleSprite(text,color||"#ffe2a0"); if(this.sp) this.bubble.scale.multiplyScalar(2); /* (11/22 主委「主委說話氣泡跟字要大一倍」) */ this.bubble.position.y=1.62+(this.accLift||0)+this.bubble.scale.y/2; this.root.add(this.bubble); this.bubbleT=secs||3.2; }
   sitAt(i){ this.seat=i; const s=SEATS[i]; this.target.copy(s); this.goalSeat=true; }
   moveTo(x,z){ this.seat=-1; this.goalSeat=false; this.target.set(x,z); this.path=[]; }
@@ -4658,7 +4658,7 @@ HANDLERS.onlineOpen=()=>{ if(!me.sp) return; const now=Date.now(), L=[...ONLINE.
 HANDLERS.pidGift=()=>{ if(!me.sp) return; const v=((document.getElementById("pidIn")||{}).value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,""); if(!v){ toast("請輸入玩家 ID",1800); return; } try{ openGift(v,"玩家 "+v); }catch(e){} };
 HANDLERS.onlineGift=(v,b)=>{ if(!me.sp) return; try{ openGift(v,(b&&b.dataset.n)||"玩家"); }catch(e){} }; /* (11/23 主委「我能幫他們恢復最高的扭蛋幣 平安幣那個數值嗎」: send 平安幣 / 扭蛋幣 straight from the list) */
 HANDLERS.onlineSp=async(v,b)=>{ if(!me.sp) return; const key=ck(), nm=(b&&b.dataset&&b.dataset.n)||HANDLERS.onlineSp.nm||"玩家"; HANDLERS.onlineSp.nm=nm; HANDLERS.onlineSp.id=v; if(!key){ toast("請先在主委工具輸入管理密碼",2400); return; } let j=null; try{ const r=await fetch("/lookup/enmax",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({pid:v,add:0})}); j=await r.json().catch(()=>null); }catch(e){}
-  if(!j||!j.ok){ toast(j&&j.why==="no save"?"這位玩家還沒有伺服器存檔，請他先玩一下再試":"查不到這位玩家，請再試一次",2800); return; }
+  if(!j||!j.ok){ toast(!j?"連不上伺服器，請再試一次":j.why==="no save"?"這位玩家還沒有伺服器存檔，請他先玩一下再試":j.locked?"密碼錯太多次，今天先鎖住了":(j.unset||j.bad||j.why===undefined&&!j.ok&&!("why" in j))?"管理密碼不對，請在主委工具重新輸入":j.why==="nouser"?"伺服器找不到這個玩家 ID（請他重新整理一次遊戲再試）":"查不到這位玩家，請再試一次",3600); return; }
   openSheet("chair","🏅 贊助福利・"+esc(nm),`<div class="row" style="margin:0 0 6px"><button class="secondary" data-act="onlineOpen">← 線上玩家</button></div><p class="lead">體力 <b>${j.en}</b> / 上限 <b>${j.max}</b>（大還丹 ${j.dht} 顆${j.enX?`・主委加的 +${j.enX}`:""}）</p><div class="mail-row"><input class="mail-box" id="opEnN" type="text" inputmode="numeric" maxlength="5" placeholder="上限要加多少（減少就打 -）"><button class="primary" data-act="opEnX">加體力上限</button></div><div class="mail-row" style="margin-top:8px"><button class="${j.spn?"ghost":"good"}" data-act="opSpn" data-v="${j.spn?0:1}">${j.spn?"收回「贊助者」稱號":"🏅 頒「贊助者」稱號"}</button></div><p class="note">改完他的遊戲會自動重新載入一次。</p>`); }; /* (11/29 主委「那些給贊助玩家的功能 不能直接在線上玩家裡面使用嗎」) */
 HANDLERS.opEnX=async()=>{ const v=HANDLERS.onlineSp.id, key=ck(), n=Math.trunc(Number(String(($("#opEnN")||{}).value||"").replace(/[^0-9-]/g,""))||0); if(!v||!key) return; if(!n){ toast("請輸入要加多少",1800); return; } if(!confirm(`把 ${HANDLERS.onlineSp.nm} 的體力上限${n>0?"加":"減"} ${Math.abs(n)}？`)) return;
   try{ const r=await fetch("/lookup/enmax",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({pid:v,add:n})}); const j=await r.json().catch(()=>null); if(j&&j.ok){ toast(`好了：他的體力上限 ${j.max}`,3500); HANDLERS.onlineSp(v); } else toast("沒加成功，請再試一次",2600); }catch(e){ toast("沒加成功，請再試一次",2600); } };
@@ -15316,7 +15316,7 @@ const FISH=[
 ].map(a=>({id:a[0],n:a[1],w:a[2],r:a[3],t:a[4],need:a[5],sz:a[6],p:a[7],sh:a[8],c:a[9],mk:a[10],d:a[11]}));
 const FBY={}; FISH.forEach(f=>FBY[f.id]=f);
 const RW={1:10,2:3.2,3:.7,4:.25}, RN=["","常見","少見","稀有","傳說"];
-const WN={r:"大河",b:"溪谷",s:"泉池",g:"女神泉",o:"大海"};
+const WN={r:"大河",b:"山上溪流（女神谷）",s:"泉池",g:"女神泉",o:"大海"}; /* (11/29: the valley brook was paved over for 天后東村; 溪谷 fish bite only in the brook up by 女神谷 now) */
 L.FISH=FISH;
 /* which fish can bite here, now */
 function pool(kind){ const s=String(L.slot()), rain=L.rain(), star=!!L.starNight; return FISH.filter(f=>f.w.includes(kind)&&(!f.t||f.t.includes(s))&&(f.need!=="rain"||rain)&&(f.need!=="star"||star)); }
@@ -15651,7 +15651,7 @@ function fishTick(dt){ { const h=!!F; if(h&&!window.MZ_HOLD){ try{ meAv.path=[];
 /* ---------- the fish book ---------- */
 let dexTab="r";
 /* 昆蟲圖鑑 (11/16 主委): the third page of the 圖鑑 — every insect, a black shadow until you catch it */
-const BUG_WHERE={park:"河濱公園",valley:"溪谷",forest:"森林",mount:"山上",beach:"海邊"};
+const BUG_WHERE={park:"河濱公園",valley:"天后東村",forest:"森林",mount:"山上",beach:"東邊河灘（天后東村旁）"}; /* (11/29 主委「螃蟹 寄居蟹也被反應看不到」: the old 溪谷 is 天后東村 now, and the town's 「海邊」 is the river beach east of it — players looked on the sea beach in front of the temple, where the bug walk is off) */
 const bugIc=(b,no,w)=>`<img src="${bugPic(b[0])}" alt="" style="width:${w}px;height:${w}px;object-fit:contain;${no?"filter:brightness(0) opacity(.4)":""}">`;
 function bugDex(){ const dx=BUGDEX(), got=BUGS.filter(b=>dx[b[0]]&&dx[b[0]][0]).length;
   openSheet("lfDex","📖 圖鑑・昆蟲",`<p class="lead">抓到 ${got} / ${BUGS.length} 種。沒抓過的只看得到黑影。</p><div class="row">${[["r","淡水"],["o","海水"],["b","昆蟲"],["s","📮 集章"]].map(t=>`<button class="${dexTab===t[0]?"primary":"secondary"}" data-act="lfDexTab" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>
