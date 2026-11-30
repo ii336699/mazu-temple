@@ -642,11 +642,11 @@ if(WINTER.on){
       if(cu.x>.002&&cu.x<.998&&cu.y>.002&&cu.y<.998){ float d=texture2D(uSnowCov,cu).r; float top=uSnowBox.w-(uSnowNF.x+d*(uSnowNF.y-uSnowNF.x)); snOpen=smoothstep(-.4,-.14,vSnowW.y-top); } }
     vec3 snC=diffuseColor.rgb; float snG=smoothstep(.012,.09,snC.g-max(snC.r,snC.b));
     float snR=.5+.25*sin(vSnowW.x*1.7+sin(vSnowW.z*.9))+.25*sin(vSnowW.z*1.3+sin(vSnowW.x*.7));
-    float sn=max(smoothstep(.38,.72,snUp)*snOpen*(.9+.1*snR),snG*(.62+.3*snOpen))*uSnow*uSnowK;
+    float sn=max(smoothstep(.38,.72,snUp)*snOpen*(.9+.1*snR),snG*(.62+.3*snOpen)*step(uSnowK,1.5))*uSnow*min(uSnowK,1.);
     diffuseColor.rgb=mix(snC,vec3(.9,.93,.98)*(.94+.06*snR),sn); }
   #include <emissivemap_fragment>`;
   const inject=(m,sh)=>{ if(m.transparent&&m.opacity<.95) return; if(/vSnowW/.test(sh.vertexShader)) return; if(!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
-    sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return m.userData.noSnow?0:1; }});
+    sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return m.userData.noSnow?0:m.userData.snowTop?2:1; }});
     sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB); };
   const snowy=Base=>class extends Base{ constructor(p){ super(p); const me=this; let uo=null, uk=null; this.extensions=Object.assign({},this.extensions||{},{derivatives:true});
       Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ if(u) u.call(me,sh,r); inject(me,sh); }; },set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
@@ -1520,7 +1520,7 @@ function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||na
 function lqRun(){ while(LQ.act<3&&LQ.q.length){ LQ.q.sort((a,b)=>a.p-b.p||a.n-b.n); if(LQ.q[0].p>=3&&!LQ.ready) return; /* stages and stalls wait for the temple itself */
     const j=LQ.q.shift(); LQ.act++; let done=false; const fin=()=>{ if(done) return; done=true; LQ.act--; if(j.p<=1){ LQ.essD++; LQ.essAt=performance.now(); } lqRun(); }; setTimeout(fin,30000); j.go(fin); } }
 function loadRaw(name,lite,cb){ if(!T.GLTFLoader) return; const pr=lqPri(name,lite); if(pr<=1){ LQ.essT++; LQ.essAt=performance.now(); } LQ.q.push({p:pr,n:LQ.q.length+LQ.act,go:fin=>loadRaw0(name,lite,cb,fin)}); lqRun(); }
-const LITE_SAME=["hats","weiqiangfar","ghprops"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
+const LITE_SAME=["hats","weiqiangfar","ghprops","xmas"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
 function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const fix=g=>{ fin(); g.scene.traverse(o=>{ if(o.isMesh){ if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.envMapIntensity=.9; if(o.material.map) o.material.map.anisotropy=4; } }); cb(g.scene); };
   const viaScript=()=>{ { const key0="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite?"_LITE":""); if(window[key0]){ try{ const b=atob(window[key0]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } return; } } // already on the page
@@ -3203,7 +3203,7 @@ function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.p
     for(let i=0;i<RAIN_N;i++){ let y=rainD[i*4+1]-sp*dt; rainD[i*4]+=sx*dt; rainD[i*4+2]+=sz*dt; if(y<0||Math.abs(rainD[i*4]-cam.x)>24||Math.abs(rainD[i*4+2]-cam.z)>24){ rainSpawn(i,cam,true); y=rainD[i*4+1]; } rainD[i*4+1]=y;
       const j=i*6, on=rainD[i*4+3]&&i<RAIN_N*r; if(!on){ rainPos[j+1]=rainPos[j+4]=-50; continue; } rainPos[j]=rainD[i*4]; rainPos[j+1]=y; rainPos[j+2]=rainD[i*4+2]; rainPos[j+3]=rainD[i*4]-sx*.03; rainPos[j+4]=y+L; rainPos[j+5]=rainD[i*4+2]-sz*.03; }
     rainGeo.attributes.position.needsUpdate=true; }
-  wxWet(WINTER.on?0:Math.min(1,r*1.15)); if(r>.05&&!WINTER.on) wxCubeStep(); try{ snowTick(dt); }catch(e){}
+  wxWet(WINTER.on?0:Math.min(1,r*1.15)); if(r>.05&&!WINTER.on) wxCubeStep(); try{ snowTick(dt); if(WINTER.on){ if(!XMAS.started) xmStart(); xmTick(dt); } }catch(e){}
   /* petals and leaves */
   const pOn=w>.4; petMesh.visible=pOn; if(pOn){ if(!WX.petInit){ WX.petInit=1; for(let i=0;i<PET_N;i++) petSpawn(i,cam,false); } petMesh.material.opacity=Math.min(1,(w-.4)*2.5); const d=WX.dir;
     for(let i=0;i<PET_N;i++){ const j=i*3, s=petV[i*4]*(.6+w*.6), ph=petV[i*4+3]+=dt*3; petPos[j]+=(d.x*s+Math.sin(ph)*.6)*dt; petPos[j+2]+=(d.y*s+Math.cos(ph*.7)*.6)*dt; petPos[j+1]+=(petV[i*4+1]+Math.sin(ph*1.3)*.9-.25)*dt;
@@ -12824,7 +12824,7 @@ const WALK=[[-26,-20,-131,-54],[-26,-8,-111,-105],[-97,-20,-67,-61],[-97,-20,-87
 const SHOPS_N=[["家具行","#c96a3a",34.5,"tw:furn"],["花店","#5f9a6a",43.5,"tw:flower"],["釣具行","#3f7fa8",52.5,"tw:tackle"],["早餐店","#e2a23a",61.5,"tw:bfast"],["飲料店","#d9628a",70.5,"tw:soon:飲料店"],["書店","#7a6aa8",79.5,"tw:soon:書店"]];
 const SHOPS_S=[["理髮廳","#4a8fb0",34.5],["五金行","#8a6a4a",43.5],["中藥行","#7a4a3a",52.5],["雜貨店","#b0863a",61.5],["照相館","#6a7a8a",70.5],["鐘錶行","#5a6a5a",79.5]];
 const HOUSE_X=[15.5,8.5,1.5,-5.5,34.5,41.5,48.5,55.5], HCOL=["#e8dcc8","#d9c7b0","#c9d6cf","#e3cfc4","#d2d6e0","#e6dfb8","#d8c4c4","#cfe0d0"];
-const STALLS=[38,44,50,56], BEDS=[38,42,46,50,54,58];
+const STALLS=[38,44,50,56], BEDS=[38,42,46,50,54,58]; const XMAS_TABLES=[[36.6,-92.6],[40.6,-94.6],[53.6,-94.6],[57.8,-92.6]]; /* (12/1: the food court's tables moved out to both sides — the big Christmas tree stands in the middle) */
 const BLOCK=[[34.4,42.6,-129.2,-123.4],[45.4,53.6,-129.2,-123.4],[56.4,64.6,-129.2,-123.4],[25.1,26.1,-58.5,-57.5],[32.1,33.1,-58.5,-57.5],[60.2,63.8,-71.3,-67.7],[38.2,39,-123.4,-122.6],[45,45.8,-123.4,-122.6]].concat(STALLS.slice(1).map(x=>[x-1.5,x+1.5,-99.6,-97.4]),[[10.2,10.8,-125.8,-125.2],[13.2,13.8,-125.8,-125.2],[10.2,10.8,-122.8,-122.2],[13.2,13.8,-122.8,-122.2]]);
 const inR=(r,x,z)=>x>=r[0]&&x<=r[1]&&z>=r[2]&&z<=r[3];
 TW.in=(x,z)=>z<-50.5;
@@ -13241,7 +13241,7 @@ const CH=[
      shrine(g,3.3,-87,Math.PI/2); vend(g,4.6,-84.6,Math.PI); tree(C,3.6,-84.2,1); tree(C,3.6,-89.8,1.05);  } }},
  {id:"plaza",c:[47,-95],r:16,build:C=>{ ground(C,"plaza",33.2,60,-100,-90,.016,true,4); 
    STALLS.forEach((x,i)=>{ /* (11/16 主委: all four stalls back, every sign 「籌備中」 until each has its game) */ const col=["#d9628a","#e2a23a","#5f9a6a","#4a8fb0"][i]; box(3,1.0,2.2,mat("#e9e3d6",{roughness:.8}),x,.5,-98.5,C.g); box(3.4,.12,2.8,mat(col,{roughness:.7}),x,2.5,-98.3,C.g); for(const [dx,dz] of [[-1.5,-1.2],[1.5,-1.2],[-1.5,1.0],[1.5,1.0]]) cyl(.04,.04,2.5,mat("#3a3a3e"),x+dx,1.25,-98.5+dz,C.g,6); sign(C,"籌備中",1.8,.5,x,2.1,-97.25,0,col,"#ffffff"); if(0){ const cn=new T.Group(); cn.position.set(x+.8,1.0,-98.2); C.g.add(cn); kp(cn,new T.ConeGeometry(.12,.32,10),km("#e2a65a"),0,.16,0,1,-1,1); for(let k=0;k<3;k++) kp(cn,ksph(),km("#fff6e8"),0,.36+k*.1,0,.13-k*.03,.07,.13-k*.03); } });
-   for(const [x,z] of [[39,-93],[45,-94],[51,-93],[57,-94]]){ cyl(.5,.5,.06,mat("#f3ece0",{roughness:.6}),x,.74,z,C.g,12); cyl(.05,.05,.74,mat("#3a3a3e"),x,.37,z,C.g,6); for(const a of [0,2.1,4.2]){ cyl(.18,.18,.45,mat("#c96a3a",{roughness:.8}),x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,C.g,8); TW.seat(x+Math.cos(a)*.85,z+Math.sin(a)*.85,Math.atan2(-Math.cos(a),-Math.sin(a)),.2,0); } } /* (the food court's stools, facing their table) */ for(const x of [36,48,59]) lamp(C,x,-90.6); }},
+   for(const [x,z] of XMAS_TABLES){ cyl(.5,.5,.06,mat("#f3ece0",{roughness:.6}),x,.74,z,C.g,12); cyl(.05,.05,.74,mat("#3a3a3e"),x,.37,z,C.g,6); for(const a of [0,2.1,4.2]){ cyl(.18,.18,.45,mat("#c96a3a",{roughness:.8}),x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,C.g,8); TW.seat(x+Math.cos(a)*.85,z+Math.sin(a)*.85,Math.atan2(-Math.cos(a),-Math.sin(a)),.2,0); } } /* (the food court's stools, facing their table) */ for(const x of [36,48,59]) lamp(C,x,-90.6); }},
  {id:"laneW",c:[8,-108],r:22,build:C=>{ street(C,-8,25,-111,-105,"x"); rowBuild(C,["hN","hS"]); for(const x of [-2,12]) lamp(C,gapNear(["hN"],x),-105.6); ground(C,"pave",-12,-8,-117,-99,.008,false,2); { const g=new T.Group(); C.g.add(g); pole(g,0,-110.6); pole(g,14,-110.6); wire(g,[.4,-110.6],[14.4,-110.6],6.8,.5); scooter(g,20.6,-105.6,0,krng(3)); } }},
  /* 天后新村: the avenue in two halves and one district per lane */
  {id:"vilA1",c:[-23,-92],r:42,build:C=>{ street(C,-26,-20,-131,-54,"z",undefined,undefined,{end1:1}); /* (11/17: from the back of the temple down to the river; the bridge carries on into 女神谷) */ street(C,-20,-8,-111,-105,"x");
@@ -14072,6 +14072,64 @@ function slopeCover(C){ const g=TW.ground, out=[]; let seed=C.g.children.length*
 const SOLS={}; let SOLG=null;
 function solGrid(){ if(SOLG) return SOLG; SOLG=new Map(); for(const id in SOLS) for(const c of SOLS[id]){ const r=c[2], i0=Math.floor((c[0]-r)/4), i1=Math.floor((c[0]+r)/4), j0=Math.floor((c[1]-r)/4), j1=Math.floor((c[1]+r)/4); for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const k=i+","+j; let a=SOLG.get(k); if(!a) SOLG.set(k,a=[]); a.push(c); } } return SOLG; }
 function solHit(x,z){ const a=solGrid().get(Math.floor(x/4)+","+Math.floor(z/4)); if(!a) return false; for(const c of a) if((x-c[0])**2+(z-c[1])**2<c[2]*c[2]) return true; return false; }
+/* ===== 聖誕小鎮 (12/1 主委「幫我布置整個城鎮 讓鎮上充滿聖誕氣息 且布置的邏輯要對」「放一個大型聖誕樹在美食廣場 大約三層樓高 旁邊要吊著聖誕燈串
+   放射狀連到旁邊的建築上 聖誕樹也要有燈串發光 下面要有禮物盒子裝飾」) — the chair's Christmas models (xmas.glb: one node per thing, from
+   his seven packs) placed by a plan: the big tree in the food court with its gifts, light strings from the top of the tree to the backs of
+   the buildings round the court, zigzag strings across 老街 from house front to house front, a wreath on every shop door with a
+   poinsettia and a candy cane either side, stockings on the food stalls, little things on the stall counters, cocoa on the tables,
+   nutcrackers at the town gate and a snow park in the east park. Only in winter (WINTER.on). Each kind is drawn instanced, one batch
+   per 40 m square, so it is cheap; the bulbs twinkle. */
+const XMAS={P:[],built:false,bulbs:null,bt:0,sol:[]};
+function xmPut(k,x,z,h,ry,y){ XMAS.P.push({k,x,z,h,ry:ry||0,y:y||0}); }
+function xmPlan(){ const P=XMAS.P; P.length=0;
+  /* 美食廣場: the big tree, about three storeys */ const TX=47.2, TZ=-93.4; xmPut("bigtree",TX,TZ,8.6,0); XMAS.sol.push([TX,TZ,2.9]);
+  [["giftbox",-2.7,2.2,1.0,.3],["giftsack",-1.3,3.1,1.15,-.2],["teddy",.3,3.3,1.0,.1],["giftbox",1.8,2.9,.8,.8],["drum",2.9,1.8,.75,-.5],["toysleigh",3.2,.1,.95,-1.2],["giftbox",-.4,3.9,.6,.5],
+   ["giftbox",-3.2,-.2,.9,1.2],["train",-2.8,-1.8,.8,1.9],["rockhorse",2.0,-2.6,1.1,2.6],["giftbox",-.6,-3.2,1.05,3.0],["spintop",1.1,3.8,.5,0]].forEach(([k,dx,dz,h,ry])=>xmPut(k,TX+dx,TZ+dz,h,ry)); /* (gifts big enough to read beside an 8.6 m tree) */
+  XMAS_TABLES.forEach(([x,z],i)=>xmPut("cocoa",x+.12,z-.1,.17,i,.77));
+  STALLS.forEach((x,i)=>{ for(const dx of [-1.05,0,1.05]) xmPut("stocking",x+dx,-96.88,.42,0,1.98); xmPut(["snowglobe","gingerman","candle","minitree"][i],x+.9,-97.55,.32,0,1.0); });
+  xmPut("santa",34.6,-95.6,1.75,Math.PI/2); xmPut("reindeer",34.8,-97.6,1.5,Math.PI/2); xmPut("elf",43.2,-96.6,1.1,.5); xmPut("snowman",59.0,-96.6,1.7,-Math.PI/2);
+  XMAS.sol.push([34.6,-95.6,.5],[34.8,-97.6,.5],[43.2,-96.6,.35],[59,-96.6,.55]);
+  /* 小鎮入口: two nutcrackers either side of the street where it comes in from the temple, candy canes beside them */
+  for(const [x,ry] of [[24.4,.25],[33.8,-.25]]){ xmPut("nutcracker",x,-52.6,2.0,ry); xmPut("candycane",x+(x<30?-.8:.8),-52.4,1.1,0); XMAS.sol.push([x,-52.6,.45]); }
+  /* shops: a wreath on the door, a poinsettia and a candy cane either side of it */
+  TOWNB.forEach(b=>{ if(b.kind!=="shop"||b.deco) return; const w=b.w||6, A=b.arcade?1.8:0, dx=w/2-.9, c=Math.cos(b.ry), sn=Math.sin(b.ry);
+    const W=(lx,lz)=>[b.x+lx*c+lz*sn,b.z-lx*sn+lz*c]; let p=W(dx,-A+.17); xmPut("wreath",p[0],p[1],.5,b.ry,1.42);
+    p=W(dx+.82,-A+.4); xmPut("poinsettia",p[0],p[1],.55,b.ry); p=W(dx-.82,-A+.35); if(dx-.82>-w/2+.3) xmPut("candycane",p[0],p[1],.9,b.ry); });
+  /* 西公園 (the one with the 涼亭; the east park has the greenhouses): a snow park between its trees */ xmPut("igloo",-1.5,-126.6,2.6,0); xmPut("miniigloo",-5.6,-125.6,1.1,.5); xmPut("pond",22.0,-127.6,1.4,-.3); xmPut("snowhill",8.4,-129.6,2.6,.3);
+  for(const [x,z,h] of [[24,-123.6,2.4],[15.4,-129.9,2.8],[-7.3,-121.6,2.2],[4.6,-130.4,2.5]]) xmPut("snowpine",x,z,h,x);
+  xmPut("snowman",7.4,-124.6,1.6,.3); xmPut("penguin",16.6,-124.6,.7,-.2); xmPut("penguin",17.5,-125.3,.55,.4); xmPut("polarbear",20.4,-125.0,1.1,-.6); xmPut("skates",19.6,-127.6,.32,1);
+  XMAS.sol.push([-1.5,-126.6,1.6],[-5.6,-125.6,.7],[8.4,-129.6,1.0],[7.4,-124.6,.5],[20.4,-125,.6],[22,-127.6,1.2],[24,-123.6,.5],[15.4,-129.9,.5],[-7.3,-121.6,.5],[4.6,-130.4,.5]); }
+/* the strings of lights: a catenary from a to b, a bulb every .55 m */
+function xmString(W,B,a,b,sag){ const n=Math.max(3,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.55)); let prev=null;
+  for(let i=0;i<=n;i++){ const t=i/n, p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t]; if(prev) W.push(...prev,...p); prev=p; if(i>0&&i<n) B.push(p); } }
+function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
+  /* from the top of the tree to the backs of the buildings round the food court */ const ends=[];
+  TOWNB.forEach(b=>{ if(b.deco||b.axis!=="x") return; if(b.row==="oS"&&b.x>34&&b.x<60) ends.push([b.x,Math.max(3.4,Math.min(b.fl||1,3)*3.05-.35),b.z-(b.d||7)+.05]); if(b.row==="hN2"&&b.x>34&&b.x<61) ends.push([b.x,Math.max(2.6,Math.min(b.fl||1,2)*3.05-.4),b.z+(b.d||5.5)-.05]); });
+  ends.push([34,3.9,-90.6],[60.2,3.9,-90.6]); ends.forEach(e=>xmString(W,B,T0,e,.9));
+  /* 老街: zigzag across the street, front to front, under the eaves */ for(const [n,s0,x0,x1] of [["oN","oS",33,61],["oN2","oS",67,88]]){ const N=TOWNB.filter(b=>b.row===n&&!b.deco&&b.x>x0&&b.x<x1).sort((p,q)=>p.x-q.x), S=TOWNB.filter(b=>b.row===s0&&!b.deco&&b.x>x0&&b.x<x1).sort((p,q)=>p.x-q.x);
+    const hy=b=>Math.max(3.0,Math.min(4.5,(b.fl||1)*3.05-.35)); const pts=[]; for(let i=0;i<Math.max(N.length,S.length);i++){ if(N[i]) pts.push([N[i].x,hy(N[i]),N[i].z-.08]); if(S[i]) pts.push([S[i].x,hy(S[i]),S[i].z+.08]); }
+    for(let i=0;i<pts.length-1;i++) xmString(W,B,pts[i],pts[i+1],.45); }
+  /* the tree's own lights: a garland wound round it, a bulb every .5 m, just outside its branches */ const tb=[]; { const geo=m.getObjectByName("bigtree"); if(geo&&geo.isMesh){ const pa=geo.geometry.attributes.position, bb=new T.Box3().setFromBufferAttribute(pa), H0=bb.max.y-bb.min.y, k=8.6/H0, bins=new Array(24).fill(0);
+      for(let i=0;i<pa.count;i++){ const y=(pa.getY(i)-bb.min.y)/H0, r=Math.hypot(pa.getX(i),pa.getZ(i)); const j=Math.min(23,Math.floor(y*24)); if(r>bins[j]) bins[j]=r; }
+      for(let y=.16;y<.86;y+=.0045){ const j=Math.min(23,Math.floor(y*24)), r=bins[j]*k*.93, a=y*55; tb.push([47.2+Math.cos(a)*r,y*8.6,-93.4+Math.sin(a)*r]); } } }
+  const all=B.concat(tb), N=all.length; if(!N) return; const g=new T.SphereGeometry(.065,6,4), mat=new T.MeshBasicMaterial({color:"#ffffff",toneMapped:false}); mat.userData.noSnow=1;
+  const im=new T.InstancedMesh(g,mat,N), M4=new T.Matrix4(), C=new T.Color(), PAL=["#ff3b3b","#ffd23b","#3bff6a","#3bb7ff","#fff3c8","#ff7ad9"];
+  all.forEach((p,i)=>{ M4.makeTranslation(p[0],p[1],p[2]); if(i>=B.length) M4.scale(new T.Vector3(1.25,1.25,1.25)); im.setMatrixAt(i,M4); im.setColorAt(i,C.set(PAL[i%PAL.length])); });
+  im.frustumCulled=false; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); XMAS.bulbs={im,base:all.map((_,i)=>new T.Color(PAL[i%PAL.length])),ph:all.map(()=>Math.random()*6.3)};
+  const lg=new T.BufferGeometry(); lg.setAttribute("position",new T.Float32BufferAttribute(W,3)); const ln=new T.LineSegments(lg,new T.LineBasicMaterial({color:"#2a2a2a"})); ln.frustumCulled=false; ln.userData.noMerge=1; scene.add(ln); }
+function xmBuild(m){ if(XMAS.built) return; XMAS.built=true; xmPlan(); const src={}; m.traverse(o=>{ if(o.isMesh) src[o.name]=o; });
+  const mats=new Map(); const matOf=o=>{ if(!mats.has(o.material)){ const q=o.material.clone(); q.userData.snowTop=1; mats.set(o.material,q); } return mats.get(o.material); };
+  const groups=new Map(); XMAS.P.forEach(p=>{ const o=src[p.k]; if(!o) return; const key=p.k+"|"+Math.floor(p.x/40)+","+Math.floor(p.z/40); (groups.get(key)||groups.set(key,{o,L:[]}).get(key)).L.push(p); });
+  const M4=new T.Matrix4(), Q4=new T.Quaternion(), S3=new T.Vector3(), V3=new T.Vector3(), Y=new T.Vector3(0,1,0);
+  groups.forEach(({o,L})=>{ const G=o.geometry; if(!G.boundingBox) G.computeBoundingBox(); const bb=G.boundingBox, H0=bb.max.y-bb.min.y||1;
+    const geo=new T.BufferGeometry(); for(const k in G.attributes) geo.setAttribute(k,G.attributes[k]); geo.setIndex(G.index); const im=new T.InstancedMesh(geo,matOf(o),L.length); const sph=new T.Box3();
+    L.forEach((p,i)=>{ const s=p.h/H0; Q4.setFromAxisAngle(Y,p.ry); S3.set(s,s,s); V3.set(p.x,p.y-bb.min.y*s,p.z); M4.compose(V3,Q4,S3); im.setMatrixAt(i,M4); sph.expandByPoint(V3.clone().add(new T.Vector3(0,p.h,0))); sph.expandByPoint(V3.clone().addScalar(-p.h)); sph.expandByPoint(V3.clone().addScalar(p.h)); });
+    geo.boundingSphere=sph.getBoundingSphere(new T.Sphere()); geo.boundingSphere.radius+=1; geo.boundingBox=sph; im.castShadow=L[0].h>1.2; im.receiveShadow=false; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); });
+  try{ xmLights(m); }catch(e){} SOLS.xmas=XMAS.sol; SOLG=null; }
+function xmTick(dt){ const B=XMAS.bulbs; if(!B) return; XMAS.bt+=dt; if(XMAS.bt<.12) return; const t=performance.now()/1000; XMAS.bt=0; const C=new T.Color(), im=B.im;
+  const night=typeof _dn!=="undefined"?_dn.night:0; for(let i=0;i<B.base.length;i++){ const f=.55+.45*Math.max(0,Math.sin(t*1.7+B.ph[i])); im.setColorAt(i,C.copy(B.base[i]).multiplyScalar((.6+.9*night)*f)); } im.instanceColor.needsUpdate=true; }
+function xmStart(){ if(!WINTER.on||XMAS.started) return; XMAS.started=1; const go=()=>loadShared("xmas",m=>{ try{ xmBuild(m); }catch(e){ try{ crOnce("XMAS "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); }catch(_){} } });
+  if(typeof IN_ARTIFACT!=="undefined"&&IN_ARTIFACT){ let n=0; const w=()=>{ if(window.GLB_XMAS) go(); else if(n++<240) setTimeout(w,1000); }; w(); } else go(); }
 TW.solHit=solHit;
 /* 小路 (11/18 10:50 主委「那條路現在一樣是鋸齒狀，請重畫，不是上霧邊」): the forest, mountain and 西山 paths are drawn as their own
    smooth strips laid on the ground, following the path line exactly — the ground under them is plain grass. A soft worn edge on
