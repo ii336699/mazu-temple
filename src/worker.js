@@ -201,6 +201,10 @@ const json = o => new Response(JSON.stringify(o), { headers: { "content-type": "
 
 export class Lobby extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
+  async ownerOfPid(pid) { /* (11/29 主委「他會說找不到這個玩家」: the player ID → save owner map (I:) is only written when a 造型代碼 is saved, so some players had none — look through the players once and remember it) */
+    let o = await this.ctx.storage.get("I:" + pid); if (o) return o;
+    for (const [pk, P] of await this.ctx.storage.list({ prefix: "P:", limit: 20000 })) if (P && P.id === pid) { o = pk.slice(2); await this.ctx.storage.put("I:" + pid, o); return o; }
+    return null; }
   async checkKey(req) {
       // Reading needs the long password kept in Cloudflare Secrets Store (binding ADMIN_KEY); it never appears in this repo or the page.
       let secret = ""; try { const k = this.env.ADMIN_KEY; secret = String((k && typeof k.get === "function") ? await k.get() : (k || "")); } catch {}
@@ -399,15 +403,15 @@ export class Lobby extends DurableObject {
     }
     if (url.pathname === "/lookup/sponsor" && req.method === "POST") { /* (11/29) the chair gives (on:1) or takes back (on:0) the 「贊助者」 title: bag.lf.spn; given = worn at once (ttlX 51) */
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
-      const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7), pid = String(b.pid || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16), on = b.on ? 1 : 0; const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : pid ? await this.ctx.storage.get("I:" + pid) : null; /* (11/29: pid = the player ID from 線上玩家) */ const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
-      if (!P) return json({ ok: false }); const F = await this.ctx.storage.get("F:" + owner); if (!F || !F.full || !F.full.bag) return json({ ok: false, why: "no save" });
+      const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7), pid = String(b.pid || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16), on = b.on ? 1 : 0; const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : pid ? await this.ownerOfPid(pid) : null; /* (11/29: pid = the player ID from 線上玩家) */ const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
+      if (!P) return json({ ok: false, why: owner ? "noP" : "nouser" }); const F = await this.ctx.storage.get("F:" + owner); if (!F || !F.full || !F.full.bag) return json({ ok: false, why: "no save" });
       const bg = F.full.bag; if (!bg.lf || typeof bg.lf !== "object") bg.lf = {}; if (on) { bg.lf.spn = 1; bg.ttlX = 51; bg.ttlOff = 0; } else { delete bg.lf.spn; if (bg.ttlX === 51) bg.ttlX = 0; }
       await this.ctx.storage.put("F:" + owner, F); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true, spn: on });
     }
     if (url.pathname === "/lookup/enmax" && req.method === "POST") { /* (11/29) the chair raises (or lowers) a player's 體力上限 by any amount: bag.lf.enX in the save in use */
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
-      const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7), pid = String(b.pid || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16), add = Math.trunc(Number(b.add) || 0); const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : pid ? await this.ctx.storage.get("I:" + pid) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
-      if (!P || Math.abs(add) > 99999) return json({ ok: false }); const F = await this.ctx.storage.get("F:" + owner); if (!F || !F.full || !F.full.bag) return json({ ok: false, why: "no save" });
+      const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7), pid = String(b.pid || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16), add = Math.trunc(Number(b.add) || 0); const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : pid ? await this.ownerOfPid(pid) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
+      if (!P || Math.abs(add) > 99999) return json({ ok: false, why: !owner ? "nouser" : "noP" }); const F = await this.ctx.storage.get("F:" + owner); if (!F || !F.full || !F.full.bag) return json({ ok: false, why: "no save" });
       const bg = F.full.bag; if (!add) { const lf = bg.lf || {}; return json({ ok: true, peek: 1, en: Math.round(Number(bg.en) || 0), enX: lf.enX | 0, dht: lf.dht | 0, max: 100 + Math.min(100, lf.dht | 0) + (lf.enX | 0), spn: lf.spn ? 1 : 0 }); } /* (11/29: add 0 = just look — 線上玩家 shows it before the chair decides) */ if (!bg.lf || typeof bg.lf !== "object") bg.lf = {}; bg.lf.enX = Math.max(0, Math.min(999999, (bg.lf.enX | 0) + add));
       await this.ctx.storage.put("F:" + owner, F); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true, enX: bg.lf.enX, max: 100 + Math.min(100, bg.lf.dht | 0) + bg.lf.enX });
     }
