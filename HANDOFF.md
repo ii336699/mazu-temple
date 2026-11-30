@@ -2140,3 +2140,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 ## 12/1 night (test v218)
 - 貓咪溫泉毛巾: Head_1 is the neck, so the towel now sits on the top of the head (catHeadTop: middle of the highest head vertices, in the bone's frame).
 - 阿飄任務漂浮物件 = the chair's models: public/ghprops.glb (split from the chair's Tripo pack: duck, boat, icecream, ghost, snow, bubble, star=telescope; each centred, base at y 0). ghPropSwap swaps the drawn markers once it loads (after ghostpet; on the test page it rides in ghostpet(-lite)-model.js). The pack ghost's yellow smudge on its left hand painted out. lqPri 0. Not yet seen in the sim (model queue too slow) — check on the test page.
+
+## 12/1 深夜 冬天版 (主委：自動允許，先做冬天聖誕小鎮；只上測試頁)
+- WINTER (top of the game script): when on, MeshStandard/Physical/Lambert/Phong are subclassed so every material gets snow in its shader (onBeforeCompile/customProgramCacheKey wrapped with snapshots — code that chains the old hook works; inject is idempotent). Snow = up-facing AND open to the sky (SNOWC: top-down ortho depth picture 96 m round the player, every 6 s / 14 m, DoubleSide depth material; not taken indoors), plus green things whiten (grass, leaves). Transparent (opacity<.95) materials skipped (water, glass). m.userData.noSnow=1 turns it off per material.
+- Falling snow: snowPts (Points) like the rain; in winter the rain lines, wet sheen, thunder and rain sound are off; fog a little cooler.
+- Switch: 設定 → ❄️ 冬天雪景 自動/開/關 (localStorage mz.winter; auto = Dec–Feb). Off = nothing patched.
+- Verified in a small standalone scene (work/snowt): roof white, floor under the roof dry, paving white, tree white, water untouched, pillars red. The full game sim can't run on this machine now (2 cores; even the old build doesn't render in time) — check on the test page.

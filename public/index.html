@@ -620,6 +620,39 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
 (function(){
 "use strict";
 const T = window.THREE;
+/* ===== 冬天・下雪 (12/1 主委「我要做冬天聖誕節版本 整個遊戲要變成下雪天 地板草地變雪地 屋頂 廟簷都要積雪 樹除了櫻花都變白色」) =====
+   One switch for the season. On: every lit material (standard / lambert / phong, the chair's models included, as the loader makes them
+   with these) gets snow in its shader — white where a surface faces up AND nothing is above it (a top-down depth picture of the area
+   round the camera says what the sky can reach, so the floors inside the halls, under the eaves and under a stall stay dry), and green
+   things (grass, leaves, hedges) turn white whether covered or not. The 櫻花 are pink, so they keep their flowers. Avatars, cats and
+   see-through things (water, glass) are left alone. Off: nothing is patched at all — the game is exactly as before.
+   Switch: localStorage mz.winter "1"/"0"; otherwise on from 12/1 to the end of February. */
+const WINTER=(()=>{ let v=null; try{ v=localStorage.getItem("mz.winter"); }catch(e){} const m=new Date().getMonth(); const on=v==="1"?true:v==="0"?false:(m===11||m===0||m===1);
+  return {on,uSnow:{value:on?1:0},uCov:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0}}; })();
+if(WINTER.on){
+  const VS=`varying vec3 vSnowW;\n`, FS=`uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; varying vec3 vSnowW;\n`;
+  const VB=`#include <project_vertex>
+  { vec4 snW=vec4(transformed,1.0);
+  #ifdef USE_INSTANCING
+    snW=instanceMatrix*snW;
+  #endif
+    vSnowW=(modelMatrix*snW).xyz; }`;
+  const FB=`if(uSnow*uSnowK>0.){ vec3 snN=normalize(cross(dFdx(vSnowW),dFdy(vSnowW))); float snUp=snN.y;
+    float snOpen=0.; if(uSnowHave>.5){ vec2 cu=vec2((vSnowW.x-uSnowBox.x)/uSnowBox.z+.5,.5-(vSnowW.z-uSnowBox.y)/uSnowBox.z); snOpen=1.;
+      if(cu.x>.002&&cu.x<.998&&cu.y>.002&&cu.y<.998){ float d=texture2D(uSnowCov,cu).r; float top=uSnowBox.w-(uSnowNF.x+d*(uSnowNF.y-uSnowNF.x)); snOpen=smoothstep(-.4,-.14,vSnowW.y-top); } }
+    vec3 snC=diffuseColor.rgb; float snG=smoothstep(.012,.09,snC.g-max(snC.r,snC.b));
+    float snR=.5+.25*sin(vSnowW.x*1.7+sin(vSnowW.z*.9))+.25*sin(vSnowW.z*1.3+sin(vSnowW.x*.7));
+    float sn=max(smoothstep(.38,.72,snUp)*snOpen*(.9+.1*snR),snG*(.62+.3*snOpen))*uSnow*uSnowK;
+    diffuseColor.rgb=mix(snC,vec3(.9,.93,.98)*(.94+.06*snR),sn); }
+  #include <emissivemap_fragment>`;
+  const inject=(m,sh)=>{ if(m.transparent&&m.opacity<.95) return; if(/vSnowW/.test(sh.vertexShader)) return; if(!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
+    sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return m.userData.noSnow?0:1; }});
+    sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB); };
+  const snowy=Base=>class extends Base{ constructor(p){ super(p); const me=this; let uo=null, uk=null; this.extensions=Object.assign({},this.extensions||{},{derivatives:true});
+      Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ if(u) u.call(me,sh,r); inject(me,sh); }; },set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
+      Object.defineProperty(this,"customProgramCacheKey",{configurable:true,get(){ const k=uk, u=uo; return ()=>(k?k.call(me):u?u.toString():"")+"|snow"+(me.transparent&&me.opacity<.95?0:1); },set(f){ uk=f; }}); } };
+  for(const k of ["MeshStandardMaterial","MeshPhysicalMaterial","MeshLambertMaterial","MeshPhongMaterial"]){ try{ T[k]=snowy(T[k]); }catch(e){} }
+}
 /* low-poly switch: while LOWPOLY is on (building other players and the demo crowd), round shapes are made with about half the segments
    each way, so a character costs about a quarter of the triangles. Your own character is built at full detail. */
 const GACHA_MAX=999; /* (11/29 主委「扭蛋幣上限提高到999」) */ let LOWPOLY=false; var SHOPX=null; var DQ=null; var ROOMX=null; var TOWNX=null; var LIFE=null; /* 天后小鎮 (filled in near the end of the page) */ /* 今日功課 (filled in near the end of the page) */ /* 商店街 (filled in near the end of the page) */
@@ -3065,6 +3098,31 @@ const RAIN_N=Q.lite?320:Q.low?700:1300;
 const rainGeo=new T.BufferGeometry(), rainPos=new Float32Array(RAIN_N*6), rainD=new Float32Array(RAIN_N*4); rainGeo.setAttribute("position",new T.BufferAttribute(rainPos,3));
 const rainMat=new T.LineBasicMaterial({color:"#c4cedd",transparent:true,opacity:0,depthWrite:false}); const rainMesh=new T.LineSegments(rainGeo,rainMat); rainMesh.frustumCulled=false; rainMesh.userData.noMerge=1; rainMesh.userData.noBuild=1; rainMesh.visible=false; scene.add(rainMesh);
 function rainSpawn(i,c,top){ const x=c.x+(Math.random()-.5)*44, z=c.z+(Math.random()-.5)*44, y=top?c.y+8+Math.random()*10:c.y-6+Math.random()*24; rainD[i*4]=x; rainD[i*4+1]=y; rainD[i*4+2]=z; rainD[i*4+3]=wxOutdoor(x,z)?1:0; }
+/* ---- 冬天: the snow cover picture (what the sky can reach, round the player) and the falling snow ---- */
+const SNOWC={rt:null,cam:null,dm:null,at:-99,cx:1e9,cz:1e9,ok:true,S:96,Y:200};
+function snowCapture(force){ if(!WINTER.on||!SNOWC.ok||typeof meAv==="undefined"||!meAv) return; const tx=meAv.pos.x, tz=meAv.pos.y, now=performance.now()/1000;
+  if(!force&&Math.hypot(tx-SNOWC.cx,tz-SNOWC.cz)<14&&now-SNOWC.at<6) return; if(!wxOutdoor(tx,tz)) return; /* (inside a hall its roof may be cut away: keep the last picture) */
+  SNOWC.at=now; try{
+    if(!SNOWC.rt){ if(!(renderer.capabilities.isWebGL2||renderer.extensions.has("WEBGL_depth_texture"))){ SNOWC.ok=false; return; }
+      const N=Q.lite?512:1024, rt=new T.WebGLRenderTarget(N,N,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true}); rt.depthTexture=new T.DepthTexture(N,N); rt.depthTexture.minFilter=rt.depthTexture.magFilter=T.NearestFilter;
+      const h=SNOWC.S/2; SNOWC.cam=new T.OrthographicCamera(-h,h,h,-h,0,240); SNOWC.cam.up.set(0,0,-1); SNOWC.dm=new T.MeshDepthMaterial({side:T.DoubleSide}); /* (both sides: a roof sheet seen from the sky may face down) */ SNOWC.rt=rt; }
+    const cx=Math.round(tx/4)*4, cz=Math.round(tz/4)*4, cam=SNOWC.cam; cam.position.set(cx,SNOWC.Y,cz); cam.lookAt(cx,0,cz); cam.updateMatrixWorld(); SNOWC.cx=tx; SNOWC.cz=tz;
+    const hid=[]; scene.traverse(o=>{ if(!o.visible) return; const m=o.material; if(o.isSprite||o.isPoints||o.isLine||(o.userData&&o.userData.isAvatar)||(m&&!Array.isArray(m)&&m.transparent&&m.opacity<.95)||o.isSkinnedMesh){ hid.push(o); } });
+    hid.forEach(o=>o.visible=false); const rt0=renderer.getRenderTarget(), sm=renderer.shadowMap.autoUpdate, bg=scene.background, fog=scene.fog, ov=scene.overrideMaterial;
+    renderer.shadowMap.autoUpdate=false; scene.background=null; scene.fog=null; scene.overrideMaterial=SNOWC.dm;
+    try{ renderer.setRenderTarget(SNOWC.rt); renderer.clear(); renderer.render(scene,cam); } finally{ renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate=sm; scene.background=bg; scene.fog=fog; scene.overrideMaterial=ov; hid.forEach(o=>o.visible=true); }
+    WINTER.uCov.value=SNOWC.rt.depthTexture; WINTER.uBox.value.set(cx,cz,SNOWC.S,SNOWC.Y); WINTER.uHave.value=1;
+  }catch(e){ SNOWC.ok=false; } }
+const SNOW_N=Q.lite?450:Q.low?900:1800;
+const snowTex=cvs(32,32,(x,w,h)=>{ x.clearRect(0,0,w,h); const g=x.createRadialGradient(16,16,0,16,16,15); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.55,"rgba(255,255,255,.85)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); });
+const snowGeo=new T.BufferGeometry(), snowPos=new Float32Array(SNOW_N*3), snowD=new Float32Array(SNOW_N*4); snowGeo.setAttribute("position",new T.BufferAttribute(snowPos,3));
+const snowPts=new T.Points(snowGeo,new T.PointsMaterial({size:.11,map:snowTex,transparent:true,depthWrite:false,opacity:.92,color:"#ffffff"})); snowPts.frustumCulled=false; snowPts.userData.noMerge=1; snowPts.userData.noBuild=1; snowPts.visible=false; scene.add(snowPts);
+function snowSpawn(i,c,top){ const x=c.x+(Math.random()-.5)*40, z=c.z+(Math.random()-.5)*40, y=top?c.y+8+Math.random()*8:c.y-6+Math.random()*22; snowPos[i*3]=x; snowPos[i*3+1]=y; snowPos[i*3+2]=z; snowD[i*4]=.55+Math.random()*.6; snowD[i*4+1]=Math.random()*6.3; snowD[i*4+2]=wxOutdoor(x,z)?1:0; snowD[i*4+3]=.6+Math.random()*.8; }
+function snowTick(dt){ if(!WINTER.on){ snowPts.visible=false; return; } const cam=camera.position, k=Math.min(1,.42+.58*WX.r), w=WX.w, d=WX.dir; snowPts.visible=true;
+  if(!WX.snowInit){ WX.snowInit=1; for(let i=0;i<SNOW_N;i++) snowSpawn(i,cam,false); }
+  const n=SNOW_N*k; for(let i=0;i<SNOW_N;i++){ const j=i*3; const ph=snowD[i*4+1]+=dt*snowD[i*4+3]; snowPos[j+1]-=snowD[i*4]*(1+WX.r*.6)*dt; snowPos[j]+=(d.x*w*2.2+Math.sin(ph)*.35)*dt; snowPos[j+2]+=(d.y*w*2.2+Math.cos(ph*.8)*.35)*dt;
+    if(snowPos[j+1]<-.5||Math.abs(snowPos[j]-cam.x)>20||Math.abs(snowPos[j+2]-cam.z)>20) snowSpawn(i,cam,true); if(!snowD[i*4+2]||i>n){ snowPos[j+1]=-60; snowD[i*4+2]=0; } }
+  snowGeo.attributes.position.needsUpdate=true; snowCapture(false); }
 /* ---- wind: petals and leaves blowing past ---- */
 const PET_N=Q.lite?80:Q.low?150:260;
 const petTex=cvs(64,64,(x,w,h)=>{ x.clearRect(0,0,w,h); x.fillStyle="#fff"; x.beginPath(); x.ellipse(32,32,26,15,.5,0,7); x.fill(); });
@@ -3135,17 +3193,17 @@ function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.p
   const c=WX.c, r=WX.r, w=WX.w, cam=camera.position, ang=WX.t*.05; WX.dir.set(Math.cos(ang*.3)+.8,.35+Math.sin(ang)*.4).normalize();
   /* lighting and sky */
   sunLight.intensity*=1-.7*c; if(hemiLight){ hemiLight.intensity*=1-.22*c; hemiLight.color.lerp(_wc.setRGB(.58,.6,.66),.45*c); } scene.fog.color.lerp(_wc.setRGB(.42,.45,.5).multiplyScalar(1-.75*_dn.night),.55*c);
-  skyMat.uniforms.cloudy&&(skyMat.uniforms.cloudy.value=c); try{ MOON_S.sp.material.opacity*=1-c; MOON_S.gl.material.opacity*=1-c; }catch(e){}
+  if(WINTER.on){ scene.fog.color.lerp(_wc.setRGB(.74,.78,.86).multiplyScalar(1-.82*_dn.night),.3); } skyMat.uniforms.cloudy&&(skyMat.uniforms.cloudy.value=c); try{ MOON_S.sp.material.opacity*=1-c; MOON_S.gl.material.opacity*=1-c; }catch(e){}
   try{ rainbowTick(dt,r,c); }catch(e){}
   /* thunder and lightning */
-  if(WX.th&&r>.6){ if(WX.t>WX.nextBolt){ WX.nextBolt=WX.t+7+Math.random()*16; WX.flash=1; WX.flash2=.35+Math.random()*.25; const near=Math.random()<.35; setTimeout(()=>wxThunder(near),(near?.25:.8+Math.random()*2.2)*1000); } }
+  if(WX.th&&r>.6&&!WINTER.on){ if(WX.t>WX.nextBolt){ WX.nextBolt=WX.t+7+Math.random()*16; WX.flash=1; WX.flash2=.35+Math.random()*.25; const near=Math.random()<.35; setTimeout(()=>wxThunder(near),(near?.25:.8+Math.random()*2.2)*1000); } }
   if(WX.flash>0){ const fl=WX.flash*(WX.flash>.55?1:(WX.flash2&&WX.flash<.4&&WX.flash>.25?.8:.35)); if(ambLight) ambLight.intensity+=2.2*fl; if(hemiLight) hemiLight.intensity+=1.4*fl; skyMat.uniforms.flash&&(skyMat.uniforms.flash.value=fl); WX.flash=Math.max(0,WX.flash-dt*2.6); } else if(skyMat.uniforms.flash) skyMat.uniforms.flash.value=0;
   /* rain */
-  const rainOn=r>.02; rainMesh.visible=rainOn; if(rainOn){ if(!WX.rainInit){ WX.rainInit=1; for(let i=0;i<RAIN_N;i++) rainSpawn(i,cam,false); } rainMat.opacity=.32*r; const sx=WX.dir.x*w*5, sz=WX.dir.y*w*5, L=.75, sp=24;
+  const rainOn=r>.02&&!WINTER.on; rainMesh.visible=rainOn; /* (冬天: snow instead — snowTick) */ if(rainOn){ if(!WX.rainInit){ WX.rainInit=1; for(let i=0;i<RAIN_N;i++) rainSpawn(i,cam,false); } rainMat.opacity=.32*r; const sx=WX.dir.x*w*5, sz=WX.dir.y*w*5, L=.75, sp=24;
     for(let i=0;i<RAIN_N;i++){ let y=rainD[i*4+1]-sp*dt; rainD[i*4]+=sx*dt; rainD[i*4+2]+=sz*dt; if(y<0||Math.abs(rainD[i*4]-cam.x)>24||Math.abs(rainD[i*4+2]-cam.z)>24){ rainSpawn(i,cam,true); y=rainD[i*4+1]; } rainD[i*4+1]=y;
       const j=i*6, on=rainD[i*4+3]&&i<RAIN_N*r; if(!on){ rainPos[j+1]=rainPos[j+4]=-50; continue; } rainPos[j]=rainD[i*4]; rainPos[j+1]=y; rainPos[j+2]=rainD[i*4+2]; rainPos[j+3]=rainD[i*4]-sx*.03; rainPos[j+4]=y+L; rainPos[j+5]=rainD[i*4+2]-sz*.03; }
     rainGeo.attributes.position.needsUpdate=true; }
-  wxWet(Math.min(1,r*1.15)); if(r>.05) wxCubeStep();
+  wxWet(WINTER.on?0:Math.min(1,r*1.15)); if(r>.05&&!WINTER.on) wxCubeStep(); try{ snowTick(dt); }catch(e){}
   /* petals and leaves */
   const pOn=w>.4; petMesh.visible=pOn; if(pOn){ if(!WX.petInit){ WX.petInit=1; for(let i=0;i<PET_N;i++) petSpawn(i,cam,false); } petMesh.material.opacity=Math.min(1,(w-.4)*2.5); const d=WX.dir;
     for(let i=0;i<PET_N;i++){ const j=i*3, s=petV[i*4]*(.6+w*.6), ph=petV[i*4+3]+=dt*3; petPos[j]+=(d.x*s+Math.sin(ph)*.6)*dt; petPos[j+2]+=(d.y*s+Math.cos(ph*.7)*.6)*dt; petPos[j+1]+=(petV[i*4+1]+Math.sin(ph*1.3)*.9-.25)*dt;
@@ -3166,7 +3224,7 @@ function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.p
   if(typeof SAKURA!=="undefined"&&SAKURA.glowU) SAKURA.glowU.value=.12+.38*_dn.night; SWAY.t.value=WX.t; SWAY.w.value=.12+.95*w;
   /* sound */
   const A=(r>.02||w>.3)&&soundOn&&!document.hidden?wxAudio():WX.au; if(A){ const out=wxOutdoor(cam.x,cam.z)?1:.45, sv=soundOn&&!document.hidden?sVol():0, gust=.55+.45*Math.sin(WX.t*.7)*Math.sin(WX.t*.23+1), now=A.a.currentTime;
-    A.rainG.gain.setTargetAtTime(.1*r*out*sv,now,.4); A.rainLo.gain.setTargetAtTime(.07*r*out*sv,now,.4); A.windG.gain.setTargetAtTime(Math.max(0,w-.25)*.32*gust*out*sv,now,.3); A.wf.frequency.setTargetAtTime(260+520*gust*w,now,.3); } }
+    A.rainG.gain.setTargetAtTime(WINTER.on?0:.1*r*out*sv,now,.4); A.rainLo.gain.setTargetAtTime(WINTER.on?0:.07*r*out*sv,now,.4); A.windG.gain.setTargetAtTime(Math.max(0,w-.25)*.32*gust*out*sv,now,.3); A.wf.frequency.setTargetAtTime(260+520*gust*w,now,.3); } }
 /* the chair can set the weather for everyone (or put it back on the timetable) */
 async function wxPoll(){ if(!USE_CF) return; try{ const r=await fetch("/weather"); const j=await r.json(); if(j&&j.w!==undefined){ WX.set=j.w||null; WX.setUntil=j.until||0; } }catch(e){} }
 setTimeout(wxPoll,4000); setInterval(wxPoll,120000);
@@ -5553,6 +5611,7 @@ function openGfx(){ const opt=(v,t,d)=>`<button class="good" data-act="quality" 
     +`<div class="group"><span class="group-label">視野範圍</span><div class="chips">${[[0,"正常"],[1,"近"],[2,"很近"]].map(([v,t])=>`<button class="chip" data-act="viewSet" data-v="${v}" aria-pressed="${VIEW.k===v}">${t}</button>`).join("")}</div><p class="note">太卡或常閃退時選「近」或「很近」：只蓋你附近的東西，遠的地方變成霧。會重新載入。</p></div><div class="group"><span class="group-label">轉視角按鈕</span><div class="chips">${[[1,"顯示"],[0,"不顯示"]].map(([v,t])=>`<button class="chip" data-act="rotSet" data-v="${v}" aria-pressed="${(load("mz.rotBtn",0)?1:0)===v}">${t}</button>`).join("")}</div><p class="note">畫面左下、右下各一顆，按一下視角轉 45 度。</p></div>`
     +(()=>{ try{ const h=LIFE&&LIFE.homeInfo&&LIFE.homeInfo(); if(!h||h.cur<0) return ""; return `<div class="group"><span class="group-label">我的家（${lotNm(h.cur)}）</span><div class="chips"><button class="chip" data-act="homePub" data-v="1" aria-pressed="${!!h.pub}">開放參觀</button><button class="chip" data-act="homePub" data-v="0" aria-pressed="${!h.pub}">不公開</button></div><p class="note">開放時鎮上的人可以進來看你的家；不公開時只有你進得去。要進家裡請走到自己家門口。</p></div>`; }catch(e){ return ""; } })() /* (11/23 主委「增加設定開不開放給人家參觀的功能」) */
     +`<div class="group"><span class="group-label">流暢度</span><div class="chips"><button class="chip" data-act="fps60" aria-pressed="${PACE.smooth}">流暢模式（一直 60 格，較耗電）</button></div><p class="note">關閉時：操作和走路時 60 格，站著看時 30 格，半分鐘沒碰螢幕 20 格，比較省電。</p></div>`
+    +(()=>{ let cur="auto"; try{ cur=localStorage.getItem("mz.winter")||"auto"; }catch(e){} const w=(v,t)=>`<button class="chip" data-act="winterQ" data-v="${v}" aria-pressed="${cur===v}">${t}</button>`; return `<div class="group"><span class="group-label">❄️ 冬天雪景</span><div class="chips">${w("auto","自動（12～2 月）")}${w("1","開")}${w("0","關")}</div><p class="note">下雪、積雪。換了會重新載入。</p></div>`; })()
     +(()=>{ const f=fltApply(); const c=(v,t)=>`<button class="chip" data-act="flt" data-v="${v}" aria-pressed="${f===v}">${t}</button>`; return `<div class="group"><span class="group-label">畫面濾鏡</span><div class="chips">${c("off","關閉")}${c("soft","柔和")}${c("film","電影感")}</div><p class="note">讓顏色更有層次、四周微微變暗。</p><div class="chips" style="margin-top:6px"><button class="chip" data-act="grade" data-v="1" aria-pressed="${!!window.MZ_GRADE}">質感調色：開</button><button class="chip" data-act="grade" data-v="0" aria-pressed="${!window.MZ_GRADE}">質感調色：關</button></div><p class="note">質感調色：白天亮處不過曝、暗部偏冷亮部偏暖，不耗電。</p></div>`+(()=>{ const g=(v,t)=>`<button class="chip" data-act="grassQ" data-v="${v}" aria-pressed="${(window.MZ_GRASS||{}).mode===v}">${t}</button>`; return `<div class="group"><span class="group-label">草地・沙灘</span><div class="chips">${g("old","原版")}${g("low","新版・低")}${g("med","新版・中")}${g("high","新版・高")}</div><p class="note" style="display:none"></p><span class="group-label" style="margin-top:10px;display:block">WebGL 1 相容模式</span><div class="chips"><button class="chip" data-act="gl1" data-v="1" aria-pressed="${!!Q.gl1}">開</button><button class="chip" data-act="gl1" data-v="0" aria-pressed="${!Q.gl1}">關</button></div><p class="note">iPhone（iOS 27）預設開：用比較舊、比較穩的 3D 方式畫。切換後會重新載入。</p><span class="group-label" style="margin-top:10px;display:block">🕰 歷代版本</span><div class="chips"><button class="chip" data-act="verPick">選一個舊版本來試</button></div><p class="note">草地和沙灘一起切換。低：新的草色、沙色＋大範圍色彩變化。中：再加中尺度變化和草絲／細沙的立體感。高：再加陽光照在草絲、細沙上的細微反光（水邊的濕沙反光較亮）和防重複。切換後會重新載入畫面。</p></div>`; })(); })()
     +`<div class="group"><span class="group-label">下載到手機</span><p class="lead">先把模型、音樂和圖片存進手機，之後進廟更快、更省流量。</p><div class="chips"><button class="chip" data-act="preDl">${PREDL.done?"✓ 已預先下載":"📥 預先下載全部"}</button></div></div>${installBlock()}`
     +(me.sp?`<div class="group"><span class="group-label">主委測試工具</span><div class="chips"><button class="chip" data-act="perfPanel" aria-pressed="${PERF.on}">效能面板</button></div></div>${dbgHTML()}`:"")); }
@@ -5570,6 +5629,7 @@ HANDLERS.curve=v=>{ v=v==="1"; if(v===!!(window.MZ_CURVE||{}).on) return; try{ l
 HANDLERS.compatOne=k=>{ const S=new Set(Q.cx); S.has(k)?S.delete(k):S.add(k); save("mz.compat2",[...S].join(",")); toast("相容測試已更換，重新載入中…",1500); setTimeout(()=>location.reload(),600); };
 HANDLERS.compat=v=>{ v=v==="1"?1:0; if(v?Q.cx.size===6:!Q.compat) return; save("mz.compat2",v?1:""); toast(v?"相容測試開啟，重新載入中…":"相容測試關閉，重新載入中…",1500); setTimeout(()=>location.reload(),600); };
 HANDLERS.treeStyle=v=>{ if(v===window.MZ_TSTYLE) return; try{ localStorage.setItem("mz.tree",v); }catch(e){} toast("樹的樣式已更換，重新載入中…",1500); setTimeout(()=>location.reload(),600); };
+HANDLERS.winterQ=v=>{ try{ if(v==="auto") localStorage.removeItem("mz.winter"); else localStorage.setItem("mz.winter",v); }catch(e){} toast("冬天雪景設定已更換，重新載入中…",1500); setTimeout(()=>location.reload(),900); };
 HANDLERS.grassQ=v=>{ if(v===(window.MZ_GRASS||{}).mode) return; try{ localStorage.setItem("mz.grass2",v); }catch(e){} toast("草地設定已更換，重新載入中…",1500); setTimeout(()=>location.reload(),600); }; /* (11/18 主委 草地材質 v2: 原版／低／中／高) */
 HANDLERS.grade=v=>{ window.MZ_GRADE=v==="1"; try{ localStorage.setItem("mz.grade",window.MZ_GRADE?"1":"0"); }catch(e){} renderer.toneMapping=window.MZ_GRADE?T.CustomToneMapping:T.ACESFilmicToneMapping; openGfx(); }; /* (11/18 主委「那個濾鏡也要可以開關」) */
 HANDLERS.flt=(v)=>{ FLT.v=v; save("mz.flt",v); fltApply(); openGfx(); }; try{ fltApply(); }catch(e){}
