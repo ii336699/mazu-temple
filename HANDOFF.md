@@ -2127,3 +2127,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 報紙：paper-gen top()／紀錄／土地公 500 排除主委（天后宮主委、主委99），人物新聞不再都是主委；每份報紙保留 1 則小鎮／森林、2 則趣聞神蹟（townFun/forestFun 加進 FRESH，標籤一致）。今天已出的報紙存著，要主委按「換報紙內容」或等明天。
 
 ## 11/30 工作室：夢見島企劃（tools/team/isl/plan.md＋review-code.md＋review-qa.md）、拍照任務美術清單（tools/team/quests-photo.md：靈異照片 10 張 G1–G10＋G0/G11/G12、奇奇怪怪世界 24 張 W1–W24）。企劃本 artifact 74ff82c6。
+- 11/30 下午 靈異照片任務（LIFE 裡 GHS／GH()／ghqTick／ghPre／ghGot；bag.lf.gh {st,got,done}）：照相館阿光開場（有相機才觸發）→ st1 晚上 10 個點有停在空中的東西（ghMarker），相機對準按快門時把阿飄（public/ghq/g1..10.png，沒有就用 ghostpet 模型放大半透明）放進場景拍一格再拿掉 → 十張回阿光 st2 → 收驚阿嬤 st3 → 地藏王「👻 白影的照片」→ 有小幽靈就團圓、給 ghosthead（頭飾，ghostpet 放大取代整顆頭）＋1000；沒有就請你先拼完。拼圖每完成一段多一句小幽靈心聲 DZ_HEART。相機在相簿完成後若任務進行中仍保留。模擬器：拍到觀音噴泉、天公爐兩張；頭飾截圖確認。
