@@ -2125,3 +2125,5 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy16 (11/30 10:5x) → main e682ce9：fedc67e + 740b021。
 - 報紙：paper-gen top()／紀錄／土地公 500 排除主委（天后宮主委、主委99），人物新聞不再都是主委；每份報紙保留 1 則小鎮／森林、2 則趣聞神蹟（townFun/forestFun 加進 FRESH，標籤一致）。今天已出的報紙存著，要主委按「換報紙內容」或等明天。
+
+## 11/30 工作室：夢見島企劃（tools/team/isl/plan.md＋review-code.md＋review-qa.md）、拍照任務美術清單（tools/team/quests-photo.md：靈異照片 10 張 G1–G10＋G0/G11/G12、奇奇怪怪世界 24 張 W1–W24）。企劃本 artifact 74ff82c6。
