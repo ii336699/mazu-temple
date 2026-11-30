@@ -2136,3 +2136,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 ## deploy17 (11/30 20:5x) → main：5bf3045 ba1a6c8 8794a9e cfbe2cb 37ea648 c258a81 239de58 f1a153c 4f3dff6（bf6478d 島上工具沒上）。
 
 ## deploy18 (11/30 21:1x)：3c63316 靈異照片藏起來（/ghq 第 40 格 v=1 才開放；主委永遠看得到）。
+
+## 12/1 night (test v218)
+- 貓咪溫泉毛巾: Head_1 is the neck, so the towel now sits on the top of the head (catHeadTop: middle of the highest head vertices, in the bone's frame).
+- 阿飄任務漂浮物件 = the chair's models: public/ghprops.glb (split from the chair's Tripo pack: duck, boat, icecream, ghost, snow, bubble, star=telescope; each centred, base at y 0). ghPropSwap swaps the drawn markers once it loads (after ghostpet; on the test page it rides in ghostpet(-lite)-model.js). The pack ghost's yellow smudge on its left hand painted out. lqPri 0. Not yet seen in the sim (model queue too slow) — check on the test page.
