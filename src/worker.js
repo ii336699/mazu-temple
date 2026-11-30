@@ -9,7 +9,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -338,6 +338,11 @@ export class Lobby extends DurableObject {
     }
     // 贊助: the chair records sponsors; they go on the front page. "now" re-issues yesterday's paper (the one everyone sees today), "next" goes in tomorrow's
     // 頭飾定位: the chair's own fitting of each hat (size, height, tilt…), the same for everyone
+    if (url.pathname === "/ghq" && req.method === "POST") { /* (11/30) where 阿飄 stands and how he poses at each 靈異照片 spot — set by the chair */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {} const i = b.i | 0; if (i < 0 || i > 40 || !b.cfg || typeof b.cfg !== "object") return json({ ok: false });
+      const o = {}; for (const k of ["x", "y", "z", "ry", "rx", "rz", "s", "aL", "aR", "fL", "fR", "v"]) { const n = Number(b.cfg[k]); if (Number.isFinite(n) && Math.abs(n) <= 720) o[k] = Math.round(n * 100) / 100; }
+      const cur = (await this.ctx.storage.get("ghq")) || { cfg: {} }; cur.cfg[i] = o; cur.at = Date.now(); await this.ctx.storage.put("ghq", cur); return json({ ok: true });
+    }
     if (url.pathname === "/hatfit" && req.method === "POST") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       let b = {}; try { b = await req.json(); } catch {} const out = {}, F = b && b.fit && typeof b.fit === "object" ? b.fit : {};
@@ -425,6 +430,7 @@ export class Lobby extends DurableObject {
       await this.ctx.storage.put("F:" + owner, { full: H.full, at: now, play: now }); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true });
     }
     if (url.pathname === "/hatfit") return json((await this.ctx.storage.get("hatfit")) || { fit: {}, at: 0 });
+    if (url.pathname === "/ghq") return json((await this.ctx.storage.get("ghq")) || { cfg: {}, at: 0 });
     if (url.pathname === "/sponsor") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       const yday = this.stDay(Date.now() - 864e5), today = this.stDay(), pday = this.stDay(Date.now() - 2 * 864e5);
@@ -792,6 +798,8 @@ export class Lobby extends DurableObject {
       if (!b.sid || b.sid !== P.sid) return json({ ok: false, other: true });
       const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });
       const F = await this.ctx.storage.get("F:" + uid);
+      try { /* (11/30 玩家「扭蛋幣早上有增加 晚上打開又回到昨天的上限」: a page still running the version from before 11/29 cuts 扭蛋幣 at 255 on every win — a save without the new version mark never lowers a count above 255 to 255 or less) */
+        if (!b.v && F && F.full && F.full.bag && (F.full.bag.gacha | 0) > 255 && (full.bag.gacha | 0) <= 255) full.bag.gacha = F.full.bag.gacha; } catch {}
       if (url.pathname === "/save/migrate") {
         const t = Math.min(now, Math.max(0, Number(b.t) || 0)); /* when the offering device was last played */
         if (!F) { await this.ctx.storage.put("F:" + uid, { full, at: now, play: t }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, used: "mine" }); }

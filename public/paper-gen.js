@@ -384,20 +384,21 @@ export function buildPaper(data) {
   const pickT = kind => { const L = T[kind], key = x => kind + ":" + x.id, fresh = L.filter(x => !used.has(key(x))), pool = fresh.length ? fresh : L, x = pool[Math.floor(R() * pool.length)]; used.delete(key(x)); used.add(key(x)); return x; }; /* (ids are only unique within a kind) */
   /* a story that comes from the day's numbers (the pachinko owner, the busker, the stalls…) can be true every day; if it was in one of the last few
      papers it drops far down, so other stories take the front page and it comes back only when there is little else to say */
-  const recent = new Set(data.recent || []), FRESH = new Set(["sponsor1", "sponsorN", "fw", "record", "tudi", "heat", "stall", "storm", "rain", "windy", "buskRain", "fun", "tale", "calm", "wishes", "townFun", "forestFun", "koi"]);
+  const recent = new Set(data.recent || []), FRESH = new Set(["sponsor1", "sponsorN", "fw", "record", "tudi", "heat", "stall", "storm", "rain", "windy", "buskRain", "fun", "tale", "calm", "wishes", "townFun", "forestFun", "townFun", "forestFun", "koi"]);
   const stories = []; const add = (kind, pri, o, tag, art) => { if (recent.has(kind) && !FRESH.has(kind)) pri -= 50; const w = pickT(kind); stories.push({ pri: pri + R() * 5, tag, art, t: fill(w.t, o), b: fill(w.b, o), id: w.id, kind, who: o.n || "" }); };
   /* people: the paper uses what players saw on screen (real players plus the temple's regulars), so the numbers match what everyone remembers;
      visits ≈ the hourly peaks added up (people stay a while), never fewer than the real visitors, and capped so a busy day cannot run away */
   let shownSum = 0; for (let h = 0; h < 24; h++) shownSum += mx["s" + String(h).padStart(2, "0")] || 0;
   const wx = dayWx(dn), visitors = Math.max(c.visitors || 0, Math.min(Math.round(shownSum * 1.3), (c.visitors || 0) * 3 + 400)), peakShown = Math.max(mx.sp || 0, mx.peak || 0);
-  const top = key => { let best = null; for (const [id, e] of Object.entries(P)) { const v = e.c && e.c[key] || 0; if (v > 0 && (!best || v > best.v)) best = { id, n: e.n || "香客", v }; } return best; };
+  const CHAIR = new Set(["天后宮主委", "主委99"]); /* (11/30 主委「報紙為什麼都說天后宮主委」: the chair plays the most, so every 人物 story was about him — he stays out of them) */
+  const top = key => { let best = null; for (const [id, e] of Object.entries(P)) { if (CHAIR.has(e.n)) continue; const v = e.c && e.c[key] || 0; if (v > 0 && (!best || v > best.v)) best = { id, n: e.n || "香客", v }; } return best; };
   /* incidents and weather */
   const heat = evHeat(dn) || F.has("heat"), stall = evStall(dn) || F.has("stall"), wxF = F.has("storm") ? "storm" : F.has("rain") ? "rain" : F.has("clear") ? "clear" : wx;
   if (heat) add("heat", 95, {}, "社會", "🥵");
   if (stall) { const sg = stallG(dn); add("stall", 96, { x: sg != null ? Math.floor(((gStart(sg) + 8 * 3600e3) % 864e5) / 36e5) : Math.floor(stallHour(dn)) }, "社會", "🌪️"); }
   if (wxF === "storm") add("storm", 60, { v: visitors }, "天氣", "⛈️"); else if (wxF === "rain") add("rain", 45, { v: visitors }, "天氣", "🌧️"); else if (wxF === "windy" && !stall) add("windy", 35, {}, "天氣", "🍃");
   /* records */
-  const recs = ev.filter(e => e.k === "lb" || e.k === "nm"); const seenRec = new Set();
+  const recs = ev.filter(e => (e.k === "lb" || e.k === "nm") && !["天后宮主委", "主委99"].includes(e.n)); const seenRec = new Set();
   for (const e of recs.slice().reverse()) { const key = e.k + e.g; if (seenRec.has(key)) continue; seenRec.add(key);
     const x = e.k === "lb" ? LB_NAME[e.g] || "小遊戲" : (NM_NAME[e.g] ? NM_NAME[e.g][0] + "「" + NM_NAME[e.g][1] + "」" : "夜市");
     const v = e.k === "lb" ? (e.g === "wenchang" ? e.v + " 分" : (e.v / 1000).toFixed(1) + " 秒") : e.v + " " + (NM_NAME[e.g] ? NM_NAME[e.g][2] : "");
@@ -414,7 +415,7 @@ export function buildPaper(data) {
     const tc = c.buskTipC || 0; if (tc >= 100) { const w = top("buskTipC"); add("buskTip", 50, { v: tc, x: w ? `最大方的是 ${w.n}，一個人就打賞了 ${w.v} 幣。` : "" }, "娛樂", "🎸"); }
     const ch = c.buskCheer || 0; if (ch >= 3) { const w = top("buskCheer"); add("buskCheer", 40, { v: ch, n: w ? w.n : "神秘香客" }, "娛樂", "💗"); } }
   /* lucky diggers */
-  const big = ev.filter(e => e.k === "tudi500"); if (big.length) add("tudi", 70, { n: big[big.length - 1].n }, "福氣", "💰");
+  const big = ev.filter(e => e.k === "tudi500" && !["天后宮主委", "主委99"].includes(e.n)); if (big.length) add("tudi", 70, { n: big[big.length - 1].n }, "福氣", "💰");
   /* people */
   const pb = top("b_bowBtn"); if (pb && pb.v >= 5) add("pious", 52, pb, "人物", "🙏");
   const pj = top("b_jiaoBtn"); if (pj && pj.v >= 5) add("jiao", 46, pj, "人物", "🌙");
@@ -447,7 +448,7 @@ export function buildPaper(data) {
     if ((c.chute || 0) >= 3) add("chute", 44, { v: c.chute, y: by("chute", "飛了") }, "森林", "🪂");
     if ((c.cook || 0) >= 3) add("cook", 40, { v: c.cook, y: by("cook", "做了") }, "小鎮", "🍳");
     if ((c.townIn || 0) >= 10) add("townIn", 39, { v: c.townIn }, "小鎮", "🏘️");
-    add(R() < .5 ? "townFun" : "forestFun", 34.5, {}, R() < .5 ? "小鎮" : "森林", R() < .5 ? "🏘️" : "🌲"); }
+    { const tw = R() < .5; add(tw ? "townFun" : "forestFun", 34.5, {}, tw ? "小鎮" : "森林", tw ? "🏘️" : "🌲"); } }
   add("fun", 34, { v: vR() }, "趣聞", "😺"); add("fun", 33, { v: vR() }, "生活", "🏮"); if (R() < .7) add("tale", 35, { v: vR() }, R() < .5 ? "神蹟" : "社群", "✨");
   if (stories.length < 5) add("fun", 31, { v: vR() }, "趣聞", "🐦");
   if (stories.length < 2) add("calm", 20, { v: visitors }, "廟務", "🏮");
@@ -456,7 +457,11 @@ export function buildPaper(data) {
   if (spn.length === 1) { const e = spn[0]; add("sponsor1", 1000, { n: e.n, x: e.x || "", m: e.m ? `主委說：「${/[。！？!?~～…]$/.test(e.m) ? e.m : e.m + "。"}」` : "" }, "感謝", "🧧"); }
   else if (spn.length > 1) add("sponsorN", 1000, { v: spn.length, x: spn.map(e => `・${e.n}　${e.x || ""}${e.m ? `\n　主委：「${e.m}」` : ""}`).join("\n") }, "感謝", "🧧");
   stories.sort((a, b) => b.pri - a.pri);
-  const head = stories[0], items = stories.slice(1, 8);
+  /* (11/30 主委「我的隨機報紙呢 之前說的小鎮森林的報紙新聞呢」: the day's numbers filled every column — now every paper keeps a 小鎮／森林 story and two of the made-up little ones) */
+  const head = stories[0], TF = new Set(["twFish", "koi", "twBug", "dish", "phShot", "chute", "cook", "townIn", "townFun", "forestFun"]), FN = new Set(["fun", "tale"]), rest = stories.slice(1), keep = [];
+  const want = (set, n) => { for (const x of rest) { if (n <= 0) break; if (set.has(x.kind) && !keep.includes(x) && x !== head) { keep.push(x); n--; } } };
+  if (!TF.has(head.kind)) want(TF, 1); want(FN, 2); for (const x of rest) { if (keep.length >= 7) break; if (!keep.includes(x)) keep.push(x); }
+  const items = keep.sort((a, b) => b.pri - a.pri);
   /* ads: one illustrated poster (ads/pNN.webp, the chair's) and one old-style engraving with our own copy (ads/bNN.webp), plus a small text ad */
   const pi = 1 + Math.floor(R() * 10), bi = Math.floor(R() * BADS.length), ti = Math.floor(R() * ADS.length);
   const ads = [{ img: `ads/p${String(pi).padStart(2, "0")}.webp`, poster: 1 }, { img: `ads/b${String(bi + 1).padStart(2, "0")}.webp`, t: BADS[bi][0], b: BADS[bi][1] }, ADS[ti]];
