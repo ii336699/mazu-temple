@@ -13,7 +13,7 @@ W=np.zeros((len(P),8)); # 0 root 1 body 2 head 3 tail 4 FL 5 FR 6 BL 7 BR
 for k,(nm) in enumerate(['FL','FR','BL','BR']):
   cx,cz=legs[nm]; d=np.hypot(P[:,0]-cx,P[:,2]-cz)
   W[:,4+k]=ss(HIP,.13,P[:,1])*ss(.15,.10,d)*(np.sign(P[:,2])==np.sign(cz))
-wh=ss(.40,.50,P[:,1])*ss(.02,.14,P[:,2]); W[:,2]=wh
+wh=ss(.42,.46,P[:,1])*ss(-.14,-.08,P[:,2]); W[:,2]=wh  # (12/1 主委「頭部不用有果凍感」: the whole head and antlers move as one piece; the bend is only a thin band at the neck)
 wt=ss(-.30,-.37,P[:,2])*ss(.24,.30,P[:,1]); W[:,3]=wt
 legsum=W[:,4:].sum(1); s=legsum+wh+wt; over=s>1; W[over]/=s[over,None]
 W[:,1]=np.clip(1-W[:,2:].sum(1),0,1)
