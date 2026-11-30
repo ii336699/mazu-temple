@@ -798,6 +798,8 @@ export class Lobby extends DurableObject {
       if (!b.sid || b.sid !== P.sid) return json({ ok: false, other: true });
       const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });
       const F = await this.ctx.storage.get("F:" + uid);
+      try { /* (11/30 玩家「扭蛋幣早上有增加 晚上打開又回到昨天的上限」: a page still running the version from before 11/29 cuts 扭蛋幣 at 255 on every win — a save without the new version mark never lowers a count above 255 to 255 or less) */
+        if (!b.v && F && F.full && F.full.bag && (F.full.bag.gacha | 0) > 255 && (full.bag.gacha | 0) <= 255) full.bag.gacha = F.full.bag.gacha; } catch {}
       if (url.pathname === "/save/migrate") {
         const t = Math.min(now, Math.max(0, Number(b.t) || 0)); /* when the offering device was last played */
         if (!F) { await this.ctx.storage.put("F:" + uid, { full, at: now, play: t }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, used: "mine" }); }
