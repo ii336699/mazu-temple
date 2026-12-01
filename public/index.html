@@ -628,9 +628,9 @@ const T = window.THREE;
    see-through things (water, glass) are left alone. Off: nothing is patched at all — the game is exactly as before.
    Switch: localStorage mz.winter "1"/"0"; otherwise on from 12/1 to the end of February. */
 const WINTER=(()=>{ let v=null; try{ v=localStorage.getItem("mz.winter"); }catch(e){} const m=new Date().getMonth(); const on=v==="1"?true:v==="0"?false:(m===11||m===0||m===1);
-  return {on,uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0}}; })();
+  return {on,uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0},uNt:{value:0}}; })();
 if(WINTER.on){
-  const VS=`varying vec3 vSnowW;\n`, FS=`uniform sampler2D uSnowIn; uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; varying vec3 vSnowW;\n`;
+  const VS=`varying vec3 vSnowW;\n`, FS=`uniform sampler2D uSnowIn; uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; uniform float uSnowNt; varying vec3 vSnowW;\n`;
   const VB=`#include <project_vertex>
   { vec4 snW=vec4(transformed,1.0);
   #ifdef USE_INSTANCING
@@ -664,12 +664,13 @@ if(WINTER.on){
   #endif
   }
   #include <emissivemap_fragment>
-  totalEmissiveRadiance*=1.-snAmt; /* (the town's tiles glow their own pattern a little through emissiveMap: not under snow) */`;
+  totalEmissiveRadiance*=1.-snAmt; /* (the town's tiles glow their own pattern a little through emissiveMap: not under snow) */
+  totalEmissiveRadiance+=vec3(.22,.13,.04)*uSnowNt*snAmt*step(2.5,uSnowK)*(.65+.35*sin(vSnowW.x*1.7+vSnowW.z*1.3+vSnowW.y*2.1)); /* (12/1 主委「晚上樹跟雪融在一起 完全看不到樹 不是讓樹因為燈串微微發黃光」: at night the snowy crowns glow a soft warm yellow from their lights) */`;
   /* two steps: the world position goes in BEFORE the material's own patch (the leaf sway replaces #include <project_vertex>), the snow colour
      AFTER it (the wet-floor sheen and others paint the floor at the same place, and the snow must come last) */
   const injV=(m,sh)=>{ if(m.transparent&&m.opacity<.95) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
   const injF=(m,sh)=>{ if(!sh._snV||/uSnowCov/.test(sh.fragmentShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
-    sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowIn=WINTER.uIn; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return m.userData.noSnow?0:m.userData.snowTop?2:m.userData.snowAll?3:1; }});
+    sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowIn=WINTER.uIn; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowNt=WINTER.uNt; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return m.userData.noSnow?0:m.userData.snowTop?2:m.userData.snowAll?3:1; }});
     sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB); };
   const snowy=Base=>class extends Base{ constructor(p){ super(p); const me=this; let uo=null, uk=null; this.extensions=Object.assign({},this.extensions||{},{derivatives:true});
       Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ injV(me,sh); if(u) u.call(me,sh,r); injF(me,sh); }; } /* (snow first: patches like the leaf sway replace #include <project_vertex>, which the snow looks for) */,set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
@@ -1327,7 +1328,7 @@ if(WINTER.on) skyMat.fragmentShader=skyMat.fragmentShader.replace(
        float cur=fbm(vec2(az*7.+time*.06,time*.025)); float rays=.55+.45*sin(az*38.+cur*9.+time*.35);
        float body=smoothstep(bandH-.05,bandH+.02,h)*(1.-smoothstep(bandH+.04,bandH+.36,h));
        float side=smoothstep(-.2,.55,-nd.z)*smoothstep(1.,.25,abs(nd.x)); float A=body*side*rays*(.35+.85*cur)*night*(1.-cloudy*.6);
-       vec3 ac=mix(vec3(.15,.95,.55),vec3(.55,.3,.95),smoothstep(bandH+.06,bandH+.32,h)); c+=ac*A*.85*(.75+.25*sin(time*.4+az*3.)); } }`);
+       vec3 ac=mix(vec3(.15,.95,.55),vec3(.55,.3,.95),smoothstep(bandH+.06,bandH+.32,h)); c+=ac*A*1.35*(.75+.25*sin(time*.4+az*3.)); } }`);
 if(CURVE.on) skyMat.fragmentShader=skyMat.fragmentShader.replace("if(h<0.0) dc=mix(vec3(.18,.22,.18),vec3(.12,.34,.45),isl);","if(h<0.0) dc=mix(mix(vec3(.24,.33,.28),vec3(.74,.84,.93),smoothstep(0.,-.12,h)),vec3(.12,.34,.45),isl);").replace("if(h<0.0){ c=mix(vec3(.11,.055,.05),vec3(.02,.07,.11),isl); }","if(h<0.0){ c=mix(mix(vec3(.11,.055,.05),vec3(.32,.2,.24),smoothstep(0.,-.12,h)),vec3(.02,.07,.11),isl); }"); /* (滾筒世界: the ground rolls away below the horizon, so the sky under it shows — it fades to haze there instead of the dark hills colour) */
 const sky=new T.Mesh(new T.SphereGeometry(150,32,16),skyMat); scene.add(sky); if(CURVE.on) sky.scale.setScalar(.56); /* (滾筒世界: the view ends at 90 m, so the sky dome comes inside it) */
 const envTex=cvs(256,128,(x,w,h)=>{ const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,"#2a1612"); g.addColorStop(.45,"#7a3a22"); g.addColorStop(.52,"#f0a060"); g.addColorStop(.6,"#3a1a10"); g.addColorStop(1,"#120806"); x.fillStyle=g; x.fillRect(0,0,w,h);
@@ -3277,7 +3278,7 @@ function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.p
     for(let i=0;i<RAIN_N;i++){ let y=rainD[i*4+1]-sp*dt; rainD[i*4]+=sx*dt; rainD[i*4+2]+=sz*dt; if(y<0||Math.abs(rainD[i*4]-cam.x)>24||Math.abs(rainD[i*4+2]-cam.z)>24){ rainSpawn(i,cam,true); y=rainD[i*4+1]; } rainD[i*4+1]=y;
       const j=i*6, on=rainD[i*4+3]&&i<RAIN_N*r; if(!on){ rainPos[j+1]=rainPos[j+4]=-50; continue; } rainPos[j]=rainD[i*4]; rainPos[j+1]=y; rainPos[j+2]=rainD[i*4+2]; rainPos[j+3]=rainD[i*4]-sx*.03; rainPos[j+4]=y+L; rainPos[j+5]=rainD[i*4+2]-sz*.03; }
     rainGeo.attributes.position.needsUpdate=true; }
-  wxWet(WINTER.on?0:Math.min(1,r*1.15)); if(r>.05&&!WINTER.on) wxCubeStep(); try{ snowTick(dt); const xm=window.__xm; if(WINTER.on&&xm){ if(!xm.X.started) xm.start(); xm.tick(dt); } /* (the Christmas town lives inside the town code: reached through window.__xm) */ }catch(e){}
+  wxWet(WINTER.on?0:Math.min(1,r*1.15)); if(r>.05&&!WINTER.on) wxCubeStep(); try{ WINTER.uNt.value=typeof _dn!=="undefined"?_dn.night:0; }catch(e){} try{ snowTick(dt); const xm=window.__xm; if(WINTER.on&&xm){ if(!xm.X.started) xm.start(); xm.tick(dt); } /* (the Christmas town lives inside the town code: reached through window.__xm) */ }catch(e){}
   /* petals and leaves */
   const pOn=w>.4&&(typeof meAv==="undefined"||!meAv||wxOutdoor(meAv.pos.x,meAv.pos.y)); petMesh.visible=pOn; /* (12/1 主委「風大特效跟雪在室內不會有」) */ if(pOn){ if(!WX.petInit){ WX.petInit=1; for(let i=0;i<PET_N;i++) petSpawn(i,cam,false); } petMesh.material.opacity=Math.min(1,(w-.4)*2.5); const d=WX.dir;
     for(let i=0;i<PET_N;i++){ const j=i*3, s=petV[i*4]*(.6+w*.6), ph=petV[i*4+3]+=dt*3; petPos[j]+=(d.x*s+Math.sin(ph)*.6)*dt; petPos[j+2]+=(d.y*s+Math.cos(ph*.7)*.6)*dt; petPos[j+1]+=(petV[i*4+1]+Math.sin(ph*1.3)*.9-.25)*dt;
@@ -4254,7 +4255,7 @@ function camOK(x,y,z){ if(z>45.2){ const ax=Math.abs(x), g=z>FRONT.walk1?FRONT.h
 function camRoom(x,z){ const ax=Math.abs(x); if(x>23.3&&z>-52&&z<13){ if(typeof INN!=="undefined"&&INN.cutMode) return "O"; if((typeof meAv!=="undefined"&&meAv&&(meAv.gy||0)>2.3)){ const i=innSuiteAt(x,z); return i>=0&&x-INN.DX>INN.CX1+.1?"RS"+i:"O"; } if(innIn(x,z)) return x-INN.DX<41?"RL":(z>-27.5?"RD":"RO"); return "O"; }
   if(ax<HX&&z>-HZ&&z<HZ) return "M"; if(ax>SHX0&&ax<SHX1+.2&&z>SHZ0&&z<SHZ1) return "S"+Math.sign(x); if(ax>GH.x0&&ax<GH.x1+.2&&z>SHZ1&&z<GH.z1) return "G"+Math.sign(x);
   if(ax<RH.x&&z<RH.z0&&z>RH.z1) return "H"; if(ax>RS.x0&&ax<RS.x1+.2&&z<RS.z0&&z>RS.z1) return "Q"+Math.sign(x); return "O"; }
-function camLimit(from,to,out){ if(myFly) return out.copy(to); if(Math.abs(Math.abs(from.x)-23.4)<3.2&&Math.abs(from.z-ZEN.GZ)<2.6) return out.copy(to); /* passing the gates to the 禪院 / 禪房: the camera just goes straight through, no fuss */ let lo=0; const N=24; const room0=camRoom(from.x,from.z); // inside a 偏殿 the camera stays indoors (it used to slip out the garden door and end up behind the trees)
+function camLimit(from,to,out){ if(myFly) return out.copy(to); if(window.MZ_GLIDE){ out.copy(to); let g=null; try{ g=groundAt({gy:0},out.x,out.z); }catch(e){} if(g!=null&&out.y<g+2.2) out.y=g+2.2; return out; } /* (the sleigh glide: the camera flies free behind you, only kept above the slope) */ if(Math.abs(Math.abs(from.x)-23.4)<3.2&&Math.abs(from.z-ZEN.GZ)<2.6) return out.copy(to); /* passing the gates to the 禪院 / 禪房: the camera just goes straight through, no fuss */ let lo=0; const N=24; const room0=camRoom(from.x,from.z); // inside a 偏殿 the camera stays indoors (it used to slip out the garden door and end up behind the trees)
   const inSide=Math.abs(from.x)>12.5&&from.z<SHZ1-.3, hl=ZEN.hall, inZen=from.x>hl.x0&&from.x<hl.x1&&from.z>hl.z0&&from.z<hl.z1; /* in the 禪堂 the camera stays under its roof, however wide the lens */
   for(let i=1;i<=N;i++){ const t=i/N, px=from.x+(to.x-from.x)*t, pz=from.z+(to.z-from.z)*t, py=from.y+(to.y-from.y)*t; if(!camOK(px,py,pz)||(inSide&&pz>SHZ1-.9)||camRoom(px,pz)!==room0||(inZen&&(px<hl.x0+.4||px>hl.x1-.4||pz<hl.z0+.4||pz>hl.z1-.4||py>ZEN.FY+3.2))) break; lo=t; } const k=Math.max(.15,lo-.04); return out.set(from.x+(to.x-from.x)*k,from.y+(to.y-from.y)*k,from.z+(to.z-from.z)*k); }
 function wrapA(a){ return ((a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; }
@@ -9811,7 +9812,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     { /* during a show the normal view goes wide-angle, so even the biggest shells fit on a phone screen */ const zx=meAv.pos.x<-23.5&&meAv.pos.y>-50?(ZEN.fovX||0):0; camWideX+=((zx+camTight)-camWideX)*Math.min(1,dt*2); const want=(FW.on||FW.pendingAt)?Math.max(30,Math.min(96,fwFov())/FW_ZOOM):55+camWideX; if(Math.abs(camera.fov-want)>.3){ camera.fov+=(want-camera.fov)*Math.min(1,dt*2.5); camera.updateProjectionMatrix(); } }
     { /* seated or lying: aim at the body (not 1 m above the seat), and once settled swing round behind the character */ const ST=meAv.seat>=0?SEATS[meAv.seat]:null, lie=ST&&(ST.kind==="bed"||ST.kind==="futon");
       if(ST&&!customizing){ fy=lie?.35:.75; if(meAv.kneel>.9&&CAMSEAT.done!==meAv.seat){ CAMSEAT.done=meAv.seat; CAMSEAT.pitch0=camPitch; rotAnim={to:camYaw+wrapA(meAv.rotY+Math.PI-camYaw)}; if(lie&&camPitch<.75) camPitch=.75; if(ST.win) camPitch=.18; } } else { if(CAMSEAT.done>=0){ CAMSEAT.upT=1.6; if(CAMSEAT.pitch0!=null){ camPitch=CAMSEAT.pitch0; CAMSEAT.pitch0=null; } } CAMSEAT.done=-1; } CAMSEAT.upT=Math.max(0,(CAMSEAT.upT||0)-dt); } /* (standing up: the old view comes back, and for a moment the camera does not climb) */
-    tmpV.set(meAv.pos.x,fy+((meAv.flyCur||0)>.02?meAv.flyCur:meAv.root.position.y),meAv.pos.y);
+    tmpV.set(meAv.pos.x,fy+(window.MZ_GLIDE&&window.MZ_GLIDEY!=null?window.MZ_GLIDEY:(meAv.flyCur||0)>.02?meAv.flyCur:meAv.root.position.y),meAv.pos.y); /* (12/1 主委「雪橇滑翔視角掉到地上」: in the glide the camera follows the sleigh's own height) */
     { const sat=meAv.seat>=0&&!customizing&&meAv.kneel>.5; camSeatK+=((sat?1:0)-camSeatK)*Math.min(1,dt*3); if(sat&&meAv.torso){ meAv.torso.getWorldPosition(_v1); tmpV.set(_v1.x,_v1.y,_v1.z); const S=SEATS[meAv.seat]; if(S&&S.win){ tmpV.x+=Math.sin(meAv.rotY)*1.1; tmpV.z+=Math.cos(meAv.rotY)*1.1; tmpV.y+=.35; } } } /* by the window: look past you, out at the view */ /* sitting or lying: aim at the body itself (lying, it is not over the seat point) */
     camFocus.lerp(tmpV,Math.min(1,dt*(window.MZ_CAMSNAP?20:6))); /* (12/1 主委「視角請保持人物在中間」: on the sleigh the camera keeps up) */
     // indoors a wall often stops the camera right behind your head: then try it higher up, looking down, and keep the one that stays farthest back
@@ -13007,7 +13008,8 @@ function tree(C,x,z,s){ s=s||1; (TW.TREES||(TW.TREES=[])).push({C,x,z,s}); if(TW
 function lampMats(){ if(KM.lampB) return; KM.lampB=new T.MeshStandardMaterial({color:"#fff0c8",emissive:"#ffd98a",emissiveIntensity:.5,roughness:.6});
   const c=document.createElement("canvas"); c.width=c.height=128; const x=c.getContext("2d"), gr=x.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,"rgba(255,220,150,1)"); gr.addColorStop(.12,"rgba(255,210,140,.72)"); gr.addColorStop(.35,"rgba(255,200,125,.3)"); gr.addColorStop(.65,"rgba(255,190,115,.09)"); gr.addColorStop(1,"rgba(255,185,110,0)"); x.fillStyle=gr; x.fillRect(0,0,128,128); const t=new T.CanvasTexture(c); /* (11/17 晚 主委「石燈的燈光很假 只有下面一塊黃色有燈 請讓他散一點」: a long soft fall-off instead of a yellow patch) */
   KM.lampPool=new T.MeshBasicMaterial({map:t,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
-  KM.lampHalo=new T.SpriteMaterial({map:t,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}); }
+  KM.lampHalo=new T.SpriteMaterial({map:t,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
+  if(WINTER.on){ KM.lampPool.blending=T.NormalBlending; KM.lampPool.color.set("#ffa848"); KM.lampPool.userData.noSnow=1; } /* (12/1 主委「森林的路燈一大部分沒有照射出來」: on white snow an added glow cannot get any brighter, so it vanished — in winter the pool is a warm orange laid over the snow instead) */ }
 function lamp(C,x,z){ lampMats(); cyl(.05,.07,3.4,mat("#3a3a3e",{roughness:.6}),x,1.7,z,C.g,6); const b=new T.Mesh(new T.SphereGeometry(.2,8,6),KM.lampB); b.position.set(x,3.5,z); b.userData.keep=1; C.g.add(b);
   const hat=new T.Mesh(new T.ConeGeometry(.3,.18,8),mat("#3a3a3e",{roughness:.6})); hat.position.set(x,3.72,z); C.g.add(hat);
   const h=new T.Sprite(KM.lampHalo); h.scale.set(1.6,1.6,1); h.position.set(x,3.5,z); h.userData.keep=1; h.userData.own=1; C.g.add(h);
@@ -14191,7 +14193,7 @@ function xmPlan(){ const P=XMAS.P; P.length=0;
   const HANG=["bell","bauble","star","lantern","holly","stocking"]; TOWNB.forEach((b,i)=>{ if(b.deco||b.kind!=="shop") return; /* (12/1 11:26 主委「不要放住宅門前 那是他們自己布置的區域 請放商店街」: shops only) */ const w=b.w||6, c=Math.cos(b.ry), sn=Math.sin(b.ry), W=(lx,lz)=>[b.x+lx*c+lz*sn,b.z-lx*sn+lz*c];
     const hy=(b.fl||1)>=2?4.15:2.75; const xs=w>7.5?[-(w/2-.5),w/2-.5]:[(i%2?1:-1)*(w/2-.5)]; xs.forEach((lx,j)=>{ const p=W(lx,.14); xmPut(HANG[(i+j*3)%HANG.length],p[0],p[1],.5,b.ry,hy-.25); });
     if(i%2===1){ const p=W(-w/2+.4,.75); xmPut("minitree",p[0],p[1],1.35,b.ry+.5); XMAS.sol.push([p[0],p[1],.35]); } });
-  /* 西公園 (the one with the 涼亭; the east park has the greenhouses): a snow park between its trees */ xmPut("igloo",-1.5,-126.6,2.6,0); xmPut("miniigloo",-5.6,-125.6,1.1,.5); xmPut("pond",22.0,-127.6,1.4,-.3); xmPut("snowhill",8.4,-129.6,2.6,.3);
+  /* 西公園 (the one with the 涼亭; the east park has the greenhouses): a snow park between its trees */ xmPut("igloo",-1.5,-126.6,2.6,0); xmPut("miniigloo",-5.6,-125.6,1.1,.5); xmPut("pond",22.0,-127.6,2.3,-.3); /* (big enough to fish in: 冰釣) */ xmPut("snowhill",8.4,-129.6,2.6,.3);
   for(const [x,z,h] of [[24,-123.6,2.4],[15.4,-129.9,2.8],[-7.3,-121.6,2.2],[4.6,-130.4,2.5]]) xmPut("snowpine",x,z,h,x);
   xmPut("snowman",7.4,-124.6,1.6,.3); xmPut("penguin",16.6,-124.6,.7,-.2); xmPut("penguin",17.5,-125.3,.55,.4); xmPut("polarbear",20.4,-125.0,1.1,-.6);
   XMAS.sol.push([-1.5,-126.6,1.6],[-5.6,-125.6,.7],[8.4,-129.6,1.0],[7.4,-124.6,.5],[20.4,-125,.6],[22,-127.6,1.2],[24,-123.6,.5],[15.4,-129.9,.5],[-7.3,-121.6,.5],[4.6,-130.4,.5]); }
@@ -14724,7 +14726,7 @@ TW.station=k=>{ if(k.indexOf("tw:")!==0) return false; try{ if(typeof LIFE!=="un
   return true; };
 HANDLERS.twBus=v=>{ closeSheet(); if(v==="inn") warp(28,INN.G); else { const c=[0,HZ+6]; warp(c[0],c[1]); } try{ toast(v==="inn"?"🚌 到禪房門口了":"🚌 回到天后宮了",2200); }catch(e){} };
 /* where there is water to fish in: 大河 (r), 溪谷 (b), 泉池 (s / g for the goddess's spring), 大海 (o); y is its surface */
-TW.water=(x,z)=>{ if(z>FRONT.walk1){ return z>FRONT.shore(x)+.4&&Math.abs(x)<130?{k:"o",y:FRONT.seaY}:null; } /* the sea in front of the temple */ if(TW.walk(x,z)) return null; for(const S of (NT.springs||[])) if(springD(S,x,z)<S[2]-.15) return {k:S[3],y:S[4]};
+TW.water=(x,z)=>{ if(WINTER.on&&Math.hypot(x-22,(z+127.6)*.92)<2.05){ let g=0; try{ g=TW.ground(x,z)||0; }catch(e){} return {k:"i",y:g+.12}; } /* (12/1 冰釣: the frozen pond in 西公園 — its ice holes) */ if(z>FRONT.walk1){ return z>FRONT.shore(x)+.4&&Math.abs(x)<130?{k:"o",y:FRONT.seaY}:null; } /* the sea in front of the temple */ if(TW.walk(x,z)) return null; for(const S of (NT.springs||[])) if(springD(S,x,z)<S[2]-.15) return {k:S[3],y:S[4]};
   if(z<-131.6&&z>-143.4&&x<134.5&&riverH(x,z)<RIVER_Y-.05) return {k:"r",y:RIVER_Y};
   if(z<-143.6&&x<21&&s1D(x,z)<3&&!onFootB(x,z)) return {k:"r",y:RIVER_Y}; /* the west stream */
   if(x>84&&z<-176){ if(springD(BHEAD,x,z)<BHEAD[2]-.15) return {k:"g",y:BHEAD[4]}; const b=brookD(x,z); if(b[0]<brookW(b[1],b[2])-.1&&x<eRC(z)-eHW(z)-.5) return {k:"b",y:-.1}; }
@@ -15612,13 +15614,25 @@ const FISH=[
  ["clownfish","小丑魚","o",2,"1","",[6,11],400,1,["#f07a2a","#ffffff","#2a2a2a"],"bars","住在海葵裡的橘白條紋小魚。"],
  ["tuna","黑鮪魚","o",3,"0","",[150,280],3500,6,["#2a3a5a","#d8dce4","#f2c230"],"line","清晨從深海衝上來的海中霸王。"],
  ["marlin","旗魚","o",3,"12","",[180,320],3200,6,["#2a4a8a","#e8eef4","#4a8ad0"],"plain","嘴巴像一把長劍，跳出海面時閃閃發光。"],
+ /* 12/1: the winter fish (the chair's models, fish3.glb) — only in winter. "i" = the ice pond in 西公園; need "winter", "wsnow" (a heavy
+    snowfall), "wstorm" (a snowstorm). Kept at the end: the save code counts on the order. */
+ ["wakasagi","西太公魚","i",1,"","winter",[8,14],60,1,["#c8ccd0","#f4f4f0","#e8c890"],"plain","冰洞下一群一群的小魚，炸起來酥酥的。"],
+ ["icefish","冰魚","i",1,"","winter",[10,18],70,1,["#e0e8f0","#ffffff","#c8d4e0"],"plain","身體幾乎是透明的，像冰做的一樣。"],
+ ["char","北極紅點鮭","i",3,"","winter",[30,60],1400,3,["#8a8a7a","#f08a4a","#f8f0e0"],"spot","肚子是橘紅色的，身上撒著白點，最怕熱。"],
+ ["icekoi","冰之錦鯉","i",4,"","wsnow",[50,90],6000,4,["#b8d4f0","#ffffff","#7ab0e8"],"koi","只在下大雪的時候從冰池深處游上來，鱗片像冰晶。"],
+ ["shishamo","柳葉魚","o",1,"","winter",[12,20],55,1,["#c8c4b8","#f4f0e8","#a8a090"],"plain","冬天靠岸的小魚，肚子裡滿滿是魚卵。"],
+ ["cod","鱈魚","o",2,"","winter",[40,90],380,4,["#a8885a","#f0e8d8","#6a5030"],"spot","冬天的海裡肥美的大魚，下巴有一根小鬍鬚。"],
+ ["kanburi","寒鰤","o",2,"","winter",[60,100],520,5,["#3a7a9a","#f0f0f0","#f2d030"],"line","冬天最油最好吃的鰤魚，一道黃線從頭到尾。"],
+ ["angler","鮟鱇魚","o",3,"3","winter",[40,90],1300,5,["#a85a3a","#d89a7a","#6a3020"],"spot","頭上掛著一盞小燈，冬天的晚上才釣得到。"],
+ ["snowcrab","松葉蟹","o",3,"","winter",[15,25],1500,3,["#e8783a","#f8d8b0","#c8582a"],"plain","腳又細又長，冬天的海邊才有。"],
+ ["kingcrab","帝王蟹","o",4,"","wstorm",[30,60],7000,5,["#d8583a","#f8c8a0","#a83a20"],"plain","全身是刺的大螃蟹，只在暴風雪的海邊出現。"],
 ].map(a=>({id:a[0],n:a[1],w:a[2],r:a[3],t:a[4],need:a[5],sz:a[6],p:a[7],sh:a[8],c:a[9],mk:a[10],d:a[11]}));
 const FBY={}; FISH.forEach(f=>FBY[f.id]=f);
 const RW={1:10,2:3.2,3:.7,4:.25}, RN=["","常見","少見","稀有","傳說"];
-const WN={r:"大河",b:"東村小溪、女神谷溪流",s:"泉池",g:"女神泉",o:"大海"}; /* (11/29: the valley brook was paved over for 天后東村; 溪谷 fish bite only in the brook up by 女神谷 now) */
+const WN={r:"大河",b:"東村小溪、女神谷溪流",s:"泉池",g:"女神泉",o:"大海",i:"西公園的冰池（冬天）"}; /* (11/29: the valley brook was paved over for 天后東村; 溪谷 fish bite only in the brook up by 女神谷 now) */
 L.FISH=FISH;
 /* which fish can bite here, now */
-function pool(kind){ const s=String(L.slot()), rain=L.rain(), star=!!L.starNight; return FISH.filter(f=>f.w.includes(kind)&&(!f.t||f.t.includes(s))&&(f.need!=="rain"||rain)&&(f.need!=="star"||star)); }
+function pool(kind){ const s=String(L.slot()), rain=L.rain(), star=!!L.starNight, win=WINTER.on, wr=(()=>{ try{ return WX.r||0; }catch(e){ return 0; } })(); return FISH.filter(f=>f.w.includes(kind)&&(!f.t||f.t.includes(s))&&(f.need!=="rain"||rain)&&(f.need!=="star"||star)&&(f.need!=="winter"||win)&&(f.need!=="wsnow"||(win&&wr>.3))&&(f.need!=="wstorm"||(win&&wr>.6))); } /* (winter fish: only in winter; 冰之錦鯉 in a heavy snowfall, 帝王蟹 in a snowstorm) */
 /* ---------- 釣竿 and 釣餌 (11/13). Rods: five for fresh water (溪釣: river, brook, springs), five for the sea, and one hidden one
    each. ctl widens the green zone and forgives pulling too hard, pow reels faster and tires the fish, luck brings rarer fish, win
    is extra time to strike when the float goes under. Baits follow what anglers really use: each has the fish that like it (they
@@ -15733,7 +15747,7 @@ function roll(kind,rod,bait){ const P=pool(kind), kd=LF().koiD===today(), W=f=>f
 const canBite=kind=>!!roll(kind,null,null);
 /* ---------- a fish drawn in code: for the book, the bag and the catch card ---------- */
 const ICON={};
-const FMODEL={bass:1,carp:1,tilapia:1,catfish:1,arowana:1,trout:1,goldfish:1,guppy:1,zacco:1,koi:1, /* fish2.glb: */ clownfish:1,mahi:1,shark:1,tuna:1,sunfish:1,marlin:1,oarfish:1,mackerel:1,seabream:1,terapon:1,sardine:1,milkfish:1,saury:1,mullet:1,puffer:1,flounder:1,loach:1,eel:1,bighead:1,masu:1,sturgeon:1,medaka:1,angel:1,springkoi:1,goldscale:1,crucian:1,ayu:1,kuhua:1,hairtail:1,squid:1,seahorse:1,grouper:1,pomfret:1,redbream:1,amberjack:1,octopus:1}; /* the kinds that have the chair's model (public/fish.glb, icons in public/fish/) */
+const FMODEL={bass:1,carp:1,tilapia:1,catfish:1,arowana:1,trout:1,goldfish:1,guppy:1,zacco:1,koi:1, /* fish2.glb: */ clownfish:1,mahi:1,shark:1,tuna:1,sunfish:1,marlin:1,oarfish:1,mackerel:1,seabream:1,terapon:1,sardine:1,milkfish:1,saury:1,mullet:1,puffer:1,flounder:1,loach:1,eel:1,bighead:1,masu:1,sturgeon:1,medaka:1,angel:1,springkoi:1,goldscale:1,crucian:1,ayu:1,kuhua:1,hairtail:1,squid:1,seahorse:1,grouper:1,pomfret:1,redbream:1,amberjack:1,octopus:1, /* fish3.glb (12/1, winter): */ wakasagi:1,icefish:1,char:1,icekoi:1,shishamo:1,cod:1,kanburi:1,angler:1,snowcrab:1,kingcrab:1}; /* the kinds that have the chair's model (public/fish.glb, icons in public/fish/) */
 function fishIcon(id,dark){ if(FMODEL[id]) return (window.FISH_PACK&&window.FISH_PACK[id+(dark?"-d":"")])||`fish/${id}${dark?"-d":""}.webp`; const k=id+(dark?"_d":""); if(ICON[k]) return ICON[k]; const f=FBY[id]; const c=document.createElement("canvas"); c.width=128; c.height=80; const x=c.getContext("2d");
   const [b,bl,mk]=f.c, eel=f.mk==="eel"||f.mk==="oar", sq=f.mk==="squid", L0=eel?108:84, H0=eel?18:f.id==="sunfish"?56:f.id==="flounder"?40:f.id==="puffer"?46:30, cx=58, cy=40;
   const fill=(col)=>dark?"#2a3038":col; x.save();
@@ -15757,7 +15771,7 @@ function fishIcon(id,dark){ if(FMODEL[id]) return (window.FISH_PACK&&window.FISH
 L.bic=(k,cls)=>{ const id=k.slice(3); if(id.startsWith("c_")&&SB[id.slice(2)]) return `<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">${SB[id.slice(2)][5]}</span>`; if(id==="dex") return `<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">📖</span>`; return `<span class="bic ${cls||""}" style="background:url(${fishIcon(id)}) center/contain no-repeat"></span>`; };
 /* a fish as a 3D thing (held up when caught): a stand-in until the models arrive */
 let FGLB=null, FGLBwait=false; const WU={uT:{value:0}};
-function fishLoad(){ if(FGLB||FGLBwait) return; FGLBwait=true; for(const nm of ["fish","fish2"]) try{ loadRaw0(nm,false,sc=>{ FGLB=FGLB||{}; sc.traverse(o=>{ if(o.isMesh){ let n=o; while(n&&!FMODEL[n.name]) n=n.parent; if(n) FGLB[n.name]=o; } }); },()=>{}); }catch(e){} }
+function fishLoad(){ if(FGLB||FGLBwait) return; FGLBwait=true; for(const nm of ["fish","fish2","fish3"]) try{ loadRaw0(nm,false,sc=>{ FGLB=FGLB||{}; sc.traverse(o=>{ if(o.isMesh){ let n=o; while(n&&!FMODEL[n.name]) n=n.parent; if(n) FGLB[n.name]=o; } }); },()=>{}); }catch(e){} }
 /* the body bends like a swimming fish: a wave runs from the head (−x) to the tail (+x), growing towards the tail */
 const WMS=new Map(); function wagMat(src){ let WM=WMS.get(src); if(WM) return WM; WM=src.clone(); WMS.set(src,WM); WM.onBeforeCompile=sh=>{ sh.uniforms.uT=WU.uT; sh.vertexShader="uniform float uT;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n float fw=smoothstep(-.5,.5,position.x); transformed.z+=sin(position.x*6.5-uT*17.)*(.025+.16*fw*fw); transformed.x-=.03*fw*sin(uT*17.)*sin(uT*17.);"); }; WM.customProgramCacheKey=()=>"fishwag"; return WM; }
 function fishMesh(f){ const g=new T.Group(); const src=FGLB&&FGLB[f.id];
@@ -17938,11 +17952,22 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
  ["lantern","長吻白蠟蟬","🦗",340,3,"forest","n",0,1100,"頭上長著一根長長的紅鼻子。"],
  ["goldcicada","金蟬","🪲",50,4,"forest","d",0,3000,"傳說蛻殼的時候會發出金光。"],
  ["mazufly","天后鳳蝶","🦋",40,4,"valley mount","d",1,3600,"只在天后宮附近出現的傳說蝴蝶。"],
- ["moonmoth","月光蛾","🦋",150,4,"mount","n",1,3400,"翅膀像月光一樣淡綠透明。"]];
+ ["moonmoth","月光蛾","🦋",150,4,"mount","n",1,3400,"翅膀像月光一樣淡綠透明。"],
+ /* 12/1: the winter bugs (the chair's pictures) — only in winter (the 11th field "w"). Kept at the end. 霜葉蝶 stands in for 枯葉蝶, which the game already has. */
+ ["snowflea","雪跳蟲","🐛",0,1,"park forest","d",0,180,"雪地上一跳一跳的小黑點，靠近看是毛茸茸的。","w"],
+ ["wintermoth","冬尺蛾","🦋",0,1,"park forest","n",1,200,"最冷的晚上才出來，繞著路燈飛。","w"],
+ ["stonefly","冬石蠅","🦗",0,2,"valley forest","d",0,500,"冬天從溪邊石頭下爬出來，翅膀摺得整整齊齊。","w"],
+ ["scorpfly","雪蠍蛉","🦟",0,2,"forest","d",1,650,"尾巴像蠍子一樣捲起來，其實一點也不兇。","w"],
+ ["purplecrow","紫斑蝶","🦋",0,2,"forest mount","d",1,700,"台灣冬天成群過冬的蝴蝶，翅膀閃著紫光。","w"],
+ ["frostleaf","霜葉蝶","🦋",0,3,"forest","d",0,1300,"翅膀像一片結了霜的落葉，停在樹幹上很難發現。","w"],
+ ["frostmayfly","霜翅蜉蝣","🦟",0,2,"pond","",1,600,"在冰池上方飛舞，翅膀上有雪花的紋路。","w"],
+ ["snowmoth","雪花蛾","🦋",0,3,"mount","n",1,1500,"全身白絨絨的，翅膀上印著雪花，山頂的夜晚才看得到。","w"],
+ ["icebeetle","冰晶金龜","🪲",0,3,"mount","d",0,2000,"背殼像冰晶一樣閃閃發亮，摸起來冰冰的。","w"],
+ ["xmasfly","聖誕光螢","🪲",0,4,"plaza","n",1,4000,"戴著紅蝴蝶結和小鈴鐺，只在聖誕樹旁邊發光。","w"]];
 BUGS.forEach(b=>{ b[8]=Math.max(5,Math.round(b[8]/3/5)*5); }); /* (11/22 晚 主委「昆蟲價格太高了…價格請砍到1/3」: every price a third, to the nearest 5) */
 const BUG_BY={}; BUGS.forEach(b=>{ BUG_BY[b[0]]=b; });
 const BUG_RN=["","常見","少見","稀有","傳說"], BUG_RW={1:10,2:3,3:.6,4:.15};
-const BUG_AREA={park:[[-6,21,-130,-118],[35,64,-130,-118]],valley:[[135.6,147,-104,-46]],forest:[[18,114,-172,-147]],mount:[[26,106,-248,-180]],beach:[[-104,104,69,97]]};
+const BUG_AREA={pond:[[16,28,-133,-122]],plaza:[[37,51,-98,-83]],park:[[-6,21,-130,-118],[35,64,-130,-118]],valley:[[135.6,147,-104,-46]],forest:[[18,114,-172,-147]],mount:[[26,106,-248,-180]],beach:[[-104,104,69,97]]};
 const NETS=[null,{n:"普通捕蟲網",u:20,c:"#c9a26a",ring:"#9a7a4a"},{n:"高級捕蟲網",u:30,c:"#5a8fc8",ring:"#3a5a8a"},{n:"黃金捕蟲網",u:40,c:"#e8c24a",ring:"#c89a2a"}];
 const NET_RATE=[null,[.85,.55,.25,.08],[.95,.78,.5,.25],[1,.92,.75,.5]];
 const NETD=()=>{ const d=LF(); d.net=d.net||{t:0,u:0}; const N=d.net; if(!N.st||typeof N.st!=="object") N.st={}; return N; };
@@ -17968,18 +17993,18 @@ function bugGround(x,z){ if(bugSand(x,z)) return FRONT.h(x,z);  _bo.set(x,80,z);
    walk  — snail, caterpillar, crabs, mantis, katydid: side on, on the ground; the snail glides, the caterpillar inches, crabs scuttle, katydids hop
    flat  — grasshopper, sea crab, water strider: flat on the ground, hopping / scuttling / gliding
    The card turns to face where it is going. A missed swing sends it off (fliers away in an arc, climbers scurry fast). */
-const BUGK={}; [["fly","whitefly yellowfly swallowtail bluefly purple pearl leafwing moth mazufly starbug moonmoth"],["hover","bee bumble dragonfly damsel firefly"],["wall","ant beetle stag golden ladybug longhorn jewel longarm rainbow stick cicada cricket orchid"],["perch","lantern goldcicada"],["walk","snail caterpillar hermit fiddler katydid mantis"],["flat","grasshopper seaslug strider"]].forEach(([k,l])=>l.split(" ").forEach(id=>BUGK[id]=k));
+const BUGK={}; [["fly","whitefly yellowfly swallowtail bluefly purple pearl leafwing moth mazufly starbug moonmoth wintermoth scorpfly purplecrow snowmoth"],["hover","bee bumble dragonfly damsel firefly frostmayfly xmasfly"],["wall","ant beetle stag golden ladybug longhorn jewel longarm rainbow stick cicada cricket orchid"],["perch","lantern goldcicada frostleaf"],["walk","snail caterpillar hermit fiddler katydid mantis snowflea stonefly icebeetle"],["flat","grasshopper seaslug strider"]].forEach(([k,l])=>l.split(" ").forEach(id=>BUGK[id]=k));
 const BUG_R=new Set("swallowtail mazufly starbug moonmoth lantern goldcicada snail".split(" ")); /* (pictures whose head points right; the rest point left, top-view ones point up) */
 /* 昆蟲大小 (11/21 主委「請注意一下昆蟲大小 依照真實比例來做」): each kind's real size in cm (wingspan for butterflies, moths, dragonflies;
    body with legs / horns / antennae for the rest), all drawn at the same ×6 so they keep their true proportions to each other — an atlas
    moth is twenty times an ant — with a floor of 6 cm so the very smallest can still be seen at your feet. */
-const BUG_CM={whitefly:5,ladybug:.7,bee:1.3,cricket:2.5,dragonfly:7,cicada:5,swallowtail:11,firefly:1.2,beetle:7,stag:6.5,stick:12,hermit:4,moth:24,purple:9,longarm:8,pearl:13,seaslug:4,rainbow:4,golden:7,starbug:10,
+const BUG_CM={snowflea:.4,wintermoth:3,stonefly:2.5,scorpfly:2.5,purplecrow:8,frostleaf:9,frostmayfly:2,snowmoth:4,icebeetle:2.5,xmasfly:1.5,whitefly:5,ladybug:.7,bee:1.3,cricket:2.5,dragonfly:7,cicada:5,swallowtail:11,firefly:1.2,beetle:7,stag:6.5,stick:12,hermit:4,moth:24,purple:9,longarm:8,pearl:13,seaslug:4,rainbow:4,golden:7,starbug:10,
   ant:.6,snail:3.5,grasshopper:4.5,yellowfly:4,strider:3,damsel:4,caterpillar:4,mantis:8,bluefly:9,longhorn:8,katydid:5.5,bumble:2.2,fiddler:3.5,leafwing:10,orchid:6,jewel:2.5,lantern:7,goldcicada:5,mazufly:12,moonmoth:11};
 const BUG_SZ={fly:.1,hover:.06,wall:.07,perch:.08,walk:.06,flat:.06}; BUGS.forEach(b=>{ if(BUG_CM[b[0]]) BUG_SZ[b[0]]=Math.max(.035,BUG_CM[b[0]]*1.3/100); }); /* (11/22 主委「魚跟昆蟲大小請用人物做比例 蝴蝶有夠大隻」: your character is about 1.3 m, so bugs are drawn at their real size beside you — ×1.3 only for the picture's blank margin; floor 3.5 cm) */
 const BUG_SP={ant:.55,cricket:.4,ladybug:.22,beetle:.14,stag:.14,golden:.16,longhorn:.18,jewel:.2,longarm:.12,rainbow:.18,stick:.07,cicada:.05,orchid:.04};
 const bugTexB={}; const bugTexOf=id=>bugTexB[id]||(bugTexB[id]=(()=>{ const t=new T.TextureLoader().load(MZIMG("bugs/"+id+".webp")); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; })());
 let _bsh=null; const bugShadowTex=()=>_bsh||(_bsh=new T.CanvasTexture(cvs0(64,64,(x)=>{ const g=x.createRadialGradient(32,32,2,32,32,30); g.addColorStop(0,"rgba(0,0,0,.55)"); g.addColorStop(1,"rgba(0,0,0,0)"); x.fillStyle=g; x.fillRect(0,0,64,64); })));
-function bugMesh(b,kind,s){ const glow=b[0]==="firefly"||b[0]==="starbug"||b[0]==="moonmoth"; const m=new T.MeshStandardMaterial({map:bugTexOf(b[0]),transparent:true,alphaTest:.3,side:T.DoubleSide,roughness:.75,metalness:0,emissive:new T.Color("#ffffff"),emissiveMap:bugTexOf(b[0]),emissiveIntensity:glow?.45:.18}); /* (lit like the rest of the town, with a little of its own colour so it never goes flat grey) */
+function bugMesh(b,kind,s){ const glow=b[0]==="firefly"||b[0]==="starbug"||b[0]==="moonmoth"||b[0]==="xmasfly"; const m=new T.MeshStandardMaterial({map:bugTexOf(b[0]),transparent:true,alphaTest:.3,side:T.DoubleSide,roughness:.75,metalness:0,emissive:new T.Color("#ffffff"),emissiveMap:bugTexOf(b[0]),emissiveIntensity:glow?.45:.18}); /* (lit like the rest of the town, with a little of its own colour so it never goes flat grey) */
   const g=new T.PlaneGeometry(s,s); if(kind==="fly") g.translate(0,s*.28,0); else if(kind==="walk"||kind==="perch") g.translate(0,s*.5,0); const me=new T.Mesh(g,m); me.userData.noMerge=1; me.renderOrder=2; return me; }
 /* surfaces to climb near (x,z): tree trunks of the loaded districts, and house fronts */
 function bugSurface(x,z,rad){ rad=rad||14; const out=[]; try{ (TOWNX.TREES||[]).forEach(t=>{ if(t.C&&t.C.g.parent&&!t.pine&&t.C.keptT&&t.C.keptT.has(Math.round(t.x*10)+","+Math.round(t.z*10))&&Math.hypot(t.x-x,t.z-z)<rad) out.push({type:"trunk",x:t.x,z:t.z,r:(window.MZ_TSTYLE==="round"?.25:.14)*t.s+.03,y0:.25,y1:(t.pine?.6:1.35)*t.s}); }); }catch(e){}
@@ -17991,15 +18016,15 @@ function surfPose(o){ const S=o.surf; let n,t; if(S.type==="trunk"){ n=[Math.cos
   _bn.set(n[0],0,n[2]); _br2.set(t[0],0,t[2]); _bu.set(0,1,0); _bm.makeBasis(_br2,_bu,_bn); _bq.setFromRotationMatrix(_bm); _bqr.setFromAxisAngle(_bz,o.th+(o.mv?Math.sin(o.ph*22)*.08:0)); o.m.quaternion.copy(_bq).multiply(_bqr); return {n,t}; }
 L.bugTest={LF:()=>LF(),giAdd:(k,n)=>giAdd(k,n),spawn:f=>bugSpawn(f),why:()=>BG2.why,list:()=>BG2.list.map(o=>[o.b[0],o.kind,o.surf&&o.surf.type,+o.s.toFixed(2),+o.m.position.x.toFixed(2),+o.m.position.z.toFixed(2),+o.m.position.y.toFixed(2),o.surf&&o.surf.x,o.surf&&o.surf.z])}; /* (for the tests) */
 function bugSpawn(force,any,at){ const me0=meAv.pos, p=at?{x:at[0],y:at[1]}:me0, night=(s=>s===3||s===0)(L.slot()), areas=[]; /* (11/29 主委「螢火蟲 獨角仙 蜜蜂有實裝嗎 怎麼大家都找不到」: slot 0 is 清晨, not 夜晚 — night bugs only came in the 2½ min of dawn; now 夜晚 (3) and the dark 清晨 (0)) */ if(at) areas.push(["ev",[p.x-3.5,p.x+3.5,p.y-3.5,p.y+3.5]]); else for(const k in BUG_AREA) for(const r of BUG_AREA[k]){ const cx=Math.max(r[0],Math.min(r[1],p.x)), cz=Math.max(r[2],Math.min(r[3],p.y)); if(Math.hypot(cx-p.x,cz-p.y)<30) areas.push([k,r]); } if(!areas.length&&any) areas.push(["ev",[p.x-24,p.x+24,p.y-24,p.y+24]]); /* (11/25 活動: the chair's bugs come anywhere in town, or round the spot the chair put them) */ if(!areas.length){ BG2.why='area'; return; }
-  const [k,r]=areas[(Math.random()*areas.length)|0]; let x,z,ok=false,wk=false; for(let t=0;t<20&&!ok;t++){ const a=Math.random()*6.283, d=at?.4+Math.random()*3:6+Math.random()*16; x=Math.max(r[0],Math.min(r[1],p.x+Math.sin(a)*d)); z=Math.max(r[2],Math.min(r[3],p.y+Math.cos(a)*d)); const fw=bugWalk(x,z); ok=(fw||(!bugSand(x,z)&&!(TOWNX.water&&TOWNX.water(x,z))))&&(at?true:Math.hypot(x-p.x,z-p.y)>4); wk=fw; } if(!ok){ BG2.why='spot:'+k; return; } /* (11/30 主委「螢火蟲還是沒看到 完全沒有」: a spot had to be walkable, and in the forest only the trails are — so nothing that flies or crawls on the ground ever came there, only bugs on tree trunks. Fliers may be over any dry ground now) */
-  const pool=BUGS.filter(b=>b[5].split(" ").includes(k)&&(!b[6]||(b[6]==="n")===night)&&(b[0]!=="starbug"||L.starNight)); if(!pool.length&&!force) return; if(!pool.length) pool.push(BUGS[0]); const bw=c=>BUG_RW[c[4]]*(c[2]==="🦋"?.35:c[4]===1?1.5:1)*(c[0]==="firefly"?4:1); /* (11/29 主委「螢火蟲還是沒看到 完全沒有 請把位置放回森林」: many more of them at night in the forest) */ /* (11/22 晚 主委「蝴蝶數量少一點 常見昆蟲多一點」) */ let tot=0; pool.forEach(c=>tot+=bw(c)); let q=Math.random()*tot, b=pool[0]; for(const c of pool){ q-=bw(c); if(q<=0){ b=c; break; } } if(force&&BUG_BY[force]) b=BUG_BY[force];
+  const [k,r]=areas[(Math.random()*areas.length)|0]; if(k==="plaza"&&!force&&Math.random()>.12){ BG2.why="rare"; return; } /* (聖誕光螢: very rare) */ let x,z,ok=false,wk=false; for(let t=0;t<20&&!ok;t++){ const a=Math.random()*6.283, d=at?.4+Math.random()*3:6+Math.random()*16; x=Math.max(r[0],Math.min(r[1],p.x+Math.sin(a)*d)); z=Math.max(r[2],Math.min(r[3],p.y+Math.cos(a)*d)); const fw=bugWalk(x,z); ok=(fw||(!bugSand(x,z)&&!(TOWNX.water&&TOWNX.water(x,z))))&&(at?true:Math.hypot(x-p.x,z-p.y)>4); wk=fw; } if(!ok){ BG2.why='spot:'+k; return; } /* (11/30 主委「螢火蟲還是沒看到 完全沒有」: a spot had to be walkable, and in the forest only the trails are — so nothing that flies or crawls on the ground ever came there, only bugs on tree trunks. Fliers may be over any dry ground now) */
+  const pool=BUGS.filter(b=>b[5].split(" ").includes(k)&&(!b[6]||(b[6]==="n")===night)&&(b[0]!=="starbug"||L.starNight)&&(b[10]!=="w"||WINTER.on)); if(!pool.length&&!force) return; if(!pool.length) pool.push(BUGS[0]); const bw=c=>BUG_RW[c[4]]*(c[2]==="🦋"?.35:c[4]===1?1.5:1)*(c[0]==="firefly"?4:1); /* (11/29 主委「螢火蟲還是沒看到 完全沒有 請把位置放回森林」: many more of them at night in the forest) */ /* (11/22 晚 主委「蝴蝶數量少一點 常見昆蟲多一點」) */ let tot=0; pool.forEach(c=>tot+=bw(c)); let q=Math.random()*tot, b=pool[0]; for(const c of pool){ q-=bw(c); if(q<=0){ b=c; break; } } if(force&&BUG_BY[force]) b=BUG_BY[force];
   let kind=BUGK[b[0]]||"flat", surf=null; if(kind==="wall"||kind==="perch"){ surf=bugSurface(x,z); if(!surf&&(b[0]==="stick"||kind==="perch")){ surf=bugSurface(p.x,p.y,30); if(surf){ x=surf.type==="trunk"?surf.x:surf.ox; z=surf.type==="trunk"?surf.z:surf.oz; } else return; } /* (11/21 主委「竹節蟲是爬樹上或是牆壁」: it is never on the ground — a tree or wall near you, or none this time) */ if(!surf) kind=kind==="wall"?"flat":"walk"; } if(!wk&&kind!=="fly"&&kind!=="hover"&&!surf){ BG2.why='ground'; return; } /* (a bug on the ground stays where you can walk up to it) */
   const s=(BUG_SZ[b[0]]||BUG_SZ[kind])*(kind==="fly"||kind==="hover"?2:2.4), m=bugMesh(b,kind,s); /* (11/22 晚 主委「昆蟲太小了 放大一倍 怎麼都只看到蝴蝶」: twice the size — the ones on the ground, a wall or a trunk a little more, they were the ones nobody saw) */ const gy=bugGround(x,z);
   const o={b,kind,sp:m,m,x,z,gy,h:0,ph:Math.random()*6,age:0,esc:0,tx:null,s0:1,s,th:Math.random()*6.283,mv:0,st:Math.random()*2,face:1,vx:0,vz:0,surf,u:0,y:0,base:[x,z]};
   if(kind==="fly"){ o.h=.9+Math.random()*.7; } else if(kind==="hover"){ o.h=.7+Math.random()*.8; o.hx=x; o.hz=z; m.position.set(x,gy+o.h,z); } /* (11/30 主委「螢火蟲 … 蜜蜂 … 怎麼大家都找不到」: a hovering bug started at the map's centre and drifted toward its spot — more than 45 m from you, so it was taken away the next moment. 螢火蟲、蜜蜂、熊蜂、紅蜻蜓、豆娘 never stayed) */
   if(surf){ if(surf.type==="trunk"){ o.u=Math.random()*6.283; o.y=surf.y0+Math.random()*(surf.y1-surf.y0); } else { do{ o.u=surf.u0+Math.random()*(surf.u1-surf.u0); }while(Math.abs(o.u)<surf.door&&surf.u1-surf.u0>2.6); o.y=surf.y0+Math.random()*(surf.y1-surf.y0)*.6; } o.th=kind==="perch"?0:(Math.random()<.5?0:Math.PI)+(Math.random()-.5); }
   if(kind==="fly"||kind==="hover"){ const sh=new T.Mesh(new T.PlaneGeometry(.8,.8),new T.MeshBasicMaterial({map:bugShadowTex(),transparent:true,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.userData.noMerge=1; scene.add(sh); o.shadow=sh; }
-  if(b[0]==="firefly"||b[0]==="starbug"){ const gl=new T.Sprite(new T.SpriteMaterial({map:FXTX(),color:new T.Color(b[0]==="firefly"?"#d8ff6a":"#bfe0ff"),transparent:true,depthWrite:false,blending:T.AdditiveBlending})); gl.scale.set(.4,.4,1); scene.add(gl); o.glow=gl; }
+  if(b[0]==="firefly"||b[0]==="starbug"||b[0]==="xmasfly"){ const gl=new T.Sprite(new T.SpriteMaterial({map:FXTX(),color:new T.Color(b[0]==="firefly"?"#d8ff6a":b[0]==="xmasfly"?"#ffd36a":"#bfe0ff"),transparent:true,depthWrite:false,blending:T.AdditiveBlending})); gl.scale.set(.4,.4,1); scene.add(gl); o.glow=gl; }
   scene.add(m); bugMove(o,0); BG2.list.push(o); BG2.why='ok:'+b[0]+':'+k; }
 function bugRemove(o,puff){ if(puff) bugPuff(o.sp.position,"#ffffff",10); scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); if(o.shadow){ scene.remove(o.shadow); o.shadow.geometry.dispose(); o.shadow.material.dispose(); } if(o.glow){ scene.remove(o.glow); o.glow.material.dispose(); } BG2.list.splice(BG2.list.indexOf(o),1); }
 
@@ -18140,7 +18165,7 @@ function bugFirst(){ const d=LF(); d.fb=d.fb||{}; const got=[]; let c=0, g=0;
 HANDLERS.lfBugCol=(noCheck)=>{ if(noCheck!=1&&bugFirst()) return; openSheet("lfBugCol","🔬 收藏家小潘",`<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button class="secondary" data-act="lfRank" data-v="bug">🏆 抓昆蟲排名</button><button class="secondary" data-act="lfRankAll">小鎮排行榜</button></div><p class="lead">小潘：「昆蟲、化石、古物、寶石，每一樣都是寶貝！賣給我，我會好好收藏。」</p><h4 style="margin:10px 0 4px">昆蟲</h4>${bugSellSheet()}${(()=>{ const r=digSellRows(["fossil","old","gem","treasure"],"d"); return r?`<h4 style="margin:10px 0 4px">化石・古物・寶石</h4>`+r:""; })()}${L.bikeBox?L.bikeBox():""}<h4 style="margin:10px 0 4px">✨ 星砂</h4><p class="note">8 顆星砂可以換一件星空家具（你有 ${LF().dust|0} 顆）。</p><div class="row"><button class="secondary" data-act="lfDustP" ${(LF().dust|0)>=8?"":"disabled"}>用 8 顆星砂換星空家具</button></div>`); };
 /* (11/22 主委「八顆星砂換家具換成收藏家換」: 博士 is gone; 小潘 makes the star furniture now) */
 HANDLERS.lfDustP=()=>{ const d=LF(); if((d.dust|0)<8){ toast(`星砂要 8 顆才夠（你有 ${d.dust|0} 顆）`,2400); return; } let fu=""; try{ fu=ROOMX.grant("m"); }catch(e){} if(!fu){ toast("小潘：「星空的家具你都收齊了！太了不起了。」",2800); return; } d.dust-=8; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`小潘：「8 顆星砂……完成了！這件「${fu}」送你。」`,3400); HANDLERS.lfBugCol(1); };
-L.bugs=()=>BG2; L.bugSpawn=bugSpawn;
+L.bugs=()=>BG2; L.bugSpawn=bugSpawn; L.fishPool=k=>pool(k).map(f=>f.id); /* (for the simulator) */
 /* ================= ⛏️ 地上的裂縫 (11/16 主委). Now and then a glinting crack opens in the ground round the town (up to 3 at a time, a new
    one every couple of minutes). With a 鏟子 from 威利 (15 digs) you walk up, press 「⛏️ 挖」: three bouncy digs throw up dirt, then
    something pops out — junk, old things, fossils, things people like to be given, a bag of 平安幣, a 扭蛋幣, a piece of furniture or a hat.
@@ -18696,7 +18721,7 @@ function sledJump(){ if(!SLD.on||SLD.fly) return; const a=meAv.rotY, fx=Math.sin
   for(let k=1;k<=24;k++){ const x=meAv.pos.x+fx*k, z=meAv.pos.y+fz*k; y-=1/3; let g; try{ g=groundAt(cg,x,z); }catch(e){ g=null; } if(g==null) break; if(g<meAv.root.position.y-3){ ok=true; break; } } /* (the ground ahead falls away: at least 3 m lower within 24 m) */
   if(!ok){ toast("⛷️ 前面不夠陡，到更高的坡頂往下跳",2200); return; }
   SLD.fly={h:a,v:9.5,y:meAv.root.position.y+.6,t:0,last:[meAv.pos.x,meAv.root.position.y,meAv.pos.y]}; window.MZ_GLIDE={dir:null,tap:null}; window.MZ_HOLD=true; meAv.path=[]; try{ tone(880,.08,.05,"triangle"); tone(1318,.12,.05,"triangle",.08); }catch(e){} toast("⛷️ 飛出去了！用搖桿或點地面轉方向",2200); }
-function sledLand(x,y,z){ SLD.fly=null; window.MZ_GLIDE=null; window.MZ_HOLD=false; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.root.position.y=y; try{ tone(659,.1,.05,"triangle"); markDirty(); }catch(e){} }
+function sledLand(x,y,z){ SLD.fly=null; window.MZ_GLIDE=null; window.MZ_GLIDEY=null; window.MZ_HOLD=false; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.root.position.y=y; try{ tone(659,.1,.05,"triangle"); markDirty(); }catch(e){} }
 /* the glide itself: forward at 9.5 m/s, 1 m down for every 3 m; the stick, the keys or a tap on the ground turn it (up to 100° a second);
    it lands where it meets the ground — on walkable ground, or the nearest walkable spot; off the map it comes down where you last flew over walkable ground */
 function sledFly(F,dt){ const cg={gy:meAv.gy||0}, G=window.MZ_GLIDE||{};
@@ -18705,13 +18730,14 @@ function sledFly(F,dt){ const cg={gy:meAv.gy||0}, G=window.MZ_GLIDE||{};
   const w1=(x,z)=>{ try{ return !!((TOWNX&&TOWNX.walk&&TOWNX.walk(x,z))||walkable(x,z)); }catch(e){ return false; } };
   const wk=(x,z)=>{ if(!w1(x,z)) return false; let g; try{ g=groundAt(cg,x,z); }catch(e){ return false; } if(g==null||g<(typeof RIVER_Y==="number"?RIVER_Y+.15:-.3)) return false; for(const [ox,oz] of [[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]) if(!w1(x+ox,z+oz)) return false; return true; };
   let want=null; if(G.dir) want=Math.atan2(G.dir[0],G.dir[1]); else if(G.tap){ const dx=G.tap[0]-meAv.pos.x, dz=G.tap[1]-meAv.pos.y; if(Math.hypot(dx,dz)>1.5) want=Math.atan2(dx,dz); else G.tap=null; }
+  try{ camYaw=lerpAngle(camYaw,F.h+Math.PI,Math.min(1,dt*2.2)); rotAnim=null; }catch(e){} /* (the camera swings round behind the sleigh) */
   if(want!=null){ let d=want-F.h; d=Math.atan2(Math.sin(d),Math.cos(d)); F.h+=Math.max(-1.75*dt,Math.min(1.75*dt,d)); F.bank=(F.bank||0)+((d>0?1:-1)*Math.min(1,Math.abs(d))*.35-(F.bank||0))*Math.min(1,dt*4); } else F.bank=(F.bank||0)*(1-Math.min(1,dt*4));
   F.t+=dt; const x=meAv.pos.x+Math.sin(F.h)*F.v*dt, z=meAv.pos.y+Math.cos(F.h)*F.v*dt; F.y-=F.v/3*dt; let g; try{ g=groundAt(cg,x,z); }catch(e){ g=null; }
   if(g==null||F.t>30){ sledLand(F.last[0],F.last[1],F.last[2]); return; }
   if(F.y<=g+.05){ let g2; try{ g2=groundAt(cg,x+Math.sin(F.h)*2,z+Math.cos(F.h)*2); }catch(e){ g2=null; }
-    if(g2!=null&&(g2<g-.35||F.t<1.2)){ F.y=g+.05; F.slide=1; if(wk(x,z)) F.last=[x,g,z]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=F.h; meAv.root.rotation.y=F.h; meAv.root.rotation.z=F.bank||0; meAv.root.position.y=F.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){} return; } /* (still downhill: the sleigh rides down the slope on the snow, then takes off again where it drops away faster) */
+    if(g2!=null&&(g2<g-.35||F.t<1.2)){ F.y=g+.05; F.slide=1; if(wk(x,z)) F.last=[x,g,z]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=F.h; meAv.root.rotation.y=F.h; meAv.root.rotation.z=F.bank||0; meAv.root.position.y=F.y; window.MZ_GLIDEY=F.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){} return; } /* (still downhill: the sleigh rides down the slope on the snow, then takes off again where it drops away faster) */
     if(wk(x,z)){ sledLand(x,g,z); return; } for(let r=1;r<=8;r++) for(let a2=0;a2<6.28;a2+=.4){ const qx=x+Math.cos(a2)*r, qz=z+Math.sin(a2)*r; if(wk(qx,qz)){ let gq; try{ gq=groundAt(cg,qx,qz); }catch(e){} if(gq!=null){ sledLand(qx,gq,qz); return; } } } sledLand(F.last[0],F.last[1],F.last[2]); return; }
-  if(wk(x,z)) F.last=[x,g,z]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=F.h; meAv.root.rotation.y=F.h; meAv.root.rotation.z=F.bank||0; meAv.root.position.y=F.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){} }
+  if(wk(x,z)) F.last=[x,g,z]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=F.h; meAv.root.rotation.y=F.h; meAv.root.rotation.z=F.bank||0; meAv.root.position.y=F.y; window.MZ_GLIDEY=F.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){} }
 function sledTick(dt){ if(!SLD.on) return; if(!sdOK()&&!SLD.fly){ const inT=!document.body.classList.contains("out-temple"); sledSet(false); if(inT) toast("到廟裡了，先下雪橇",2200); return; }
   if(!SLD.fly&&meAv.moveSpeed!==sdSpd()) meAv.moveSpeed=sdSpd(); if(meAv.custPose!==meAv._sdFn) window.MZ_SLEDSET(meAv,true);
   window.MZ_CAMSNAP=1; const F=SLD.fly; if(F) sledFly(F,dt); else if(meAv.root.rotation.z) meAv.root.rotation.z=0;

@@ -2173,3 +2173,14 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Night sky: normal star count, steady with varied brightness; 1 in ~3000 twinkle irregularly; Milky Way glow + dust + dense faint stars; aurora kept.
 - Forest music → Christmas songs in winter.
 - L.sledStep(dt) exported for sim tests.
+
+## 12/1 17:00 batch: winter fish + bugs, ice fishing, glide camera, night tree glow, lamp pools
+- Winter fish (chair's 2 tripo sheets → tools/fish/mk3.py → public/fish3.glb, rides in fish-model.js; icons rendered in the sim → public/fish/<id>.webp):
+  ice pond (k "i", 西公園 pond at 22,-127.6, r≈2 m, model enlarged to h 2.3): 西太公魚, 冰魚, 北極紅點鮭, 冰之錦鯉 (wsnow = WX.r>.3);
+  sea: 柳葉魚, 鱈魚, 寒鰤, 鮟鱇魚 (night), 松葉蟹, 帝王蟹 (wstorm = WX.r>.6). need "winter" = WINTER.on. Appended to FISH (order matters).
+- Winter bugs (chair's 2 pictures → public/bugs/*.webp): 雪跳蟲 冬尺蛾 冬石蠅 雪蠍蛉 紫斑蝶 霜葉蝶(picture of a leaf butterfly; 枯葉蝶 already exists) 霜翅蜉蝣 (new area "pond") 雪花蛾 冰晶金龜 聖誕光螢 (new area "plaza", 12% gate, warm glow). 11th field "w" = winter only.
+- Glide camera: focus uses MZ_GLIDEY; camLimit bypassed in glide (kept 2.2 m above the ground); camYaw swings behind the sleigh.
+- Night: snowAll crowns get a soft warm emissive (uSnowNt = _dn.night).
+- Winter lamp pools: NormalBlending orange (additive vanished on white snow).
+- Aurora brighter (×1.35).
+- L.fishPool(k) exported for sim.
