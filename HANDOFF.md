@@ -2227,3 +2227,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Server clock: Date.now() is now the server's time (HEAD /halls or the page, Date header, ±0.5 s; mz.toff cached; resync every 15 min) — fixes computers running ahead (day/night, meteors).
 - acctId(): per-character id (hash of mz.u, never the raw value) for /rank, /rankclaim, /meteor, /hbclaim, /lb — two characters on one device each get their own prizes.
 - Meteor badge on the minimap (#metPill): 「🌠 流星 N 分」 while a meteor is down and not yet taken; tap → where.
+
+## 12/1 21:00 batch: winter test section first; 10 Christmas hats
+- 🧪 測試模式: new section 「🎄 冬天・聖誕（最新）」 right under the on/off switch: teleports (plaza, park, summit, gate, shop street, forest/beach huskies, brook), snowballs/wood/ingredients/all 42 pieces/10 hats/suit/sled, book, bells reset, wish meteor, falling meteor + badge, finish errand, night/day, door, xbox again, big-quest chapter skips, reset all.
+- Hats: the chair's 150 MB tripo file (4.8 M tris, 10 hats in 2×5) → tools/hats4/mk.py (cut by grid cell, grid-merge thinning GRID=32 within UV islands, base colour 1024 jpg) → public/hats4.glb 2.6 MB (~4–14 k tris each). Icons sim-rendered → public/hat4-icons.webp (IMG_PACK).
+  HAT4 + ACC entries added LAST (saved-code order). Rewards via XHAT (reindeer→麋鹿角, bigtree→聖誕樹帽, igloo→雪人毛帽, poinsettia→貝雷, gingerman→薑餅人髮箍, giftbox→禮物盒帽, candycane→拐杖糖毛帽, wreath→花圈髮箍, elf→小精靈帽); 聖誕帽 with 叮噹's quest. Catch-up at load for pieces won earlier.
+  Test page: hats4 rides in hats3-model.js; loadRaw0 now loads the RIDE host's script for a riding model (RH map); lqPri: hats* priority 0.
