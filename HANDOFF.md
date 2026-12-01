@@ -2201,3 +2201,10 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - plantAt: 天公爐 → 蠟燭; 12/24 night at 媽祖爐 → 天使.
 - Book exchanges (XQX): 薑餅人 (egg×3 + flour×1), 花圈/小聖誕樹/小雪山/雪人/小雪屋 for snowballs (+ required pieces).
 - Live tasks now: 熱可可 聖誕襪 彩球 企鵝 結冰池塘 拐杖糖 冬青 鈴鐺 小精靈 花圈 小聖誕樹 小雪山 雪人 小雪屋 薑餅人 蠟燭 天使 星星 燈泡串 小熊 水晶球 (21).
+
+## 12/1 19:10 batch: winter townsfolk and errands
+- XN (LIFE end): talk chips by 叮噹 (elf model, plaza), 大白 (polar bear, park), the big tree, the nutcracker gate (night); four Avatars spawned in winter: 郵差阿明 (29.2,-79.5), 點燈阿伯 (36,-76.5, dusk/night), 花店的小芬 (43.5,-79.6), 廣場的小豆 (39.6,-88.6).
+- Errands (one at a time, in-session): beams + icon at target spots, chip at each. post (5 spots/day → giftbox), flow (3 → poinsettia), lamp (5 on the shop street → lantern), ice (3 near the pond → snowpine), cocoa (3 shivering avatars/day → mitten; 21 total → toysleigh).
+- Timing mini-game xnTiming: 陀螺 (2 of 3 → spintop), 節拍 (8 of 8 → drum).
+- Tree: one bulb change a day → bigtree at 10. Guard: 30 s between the nutcrackers at night, once a night → soldier 5 / nutcracker 10.
+- Snow heaps give 木頭 25% → train for 5.
