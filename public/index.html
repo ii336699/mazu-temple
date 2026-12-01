@@ -15771,7 +15771,12 @@ function fishIcon(id,dark){ if(FMODEL[id]) return (window.FISH_PACK&&window.FISH
 L.bic=(k,cls)=>{ const id=k.slice(3); if(id.startsWith("c_")&&SB[id.slice(2)]) return `<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">${SB[id.slice(2)][5]}</span>`; if(id==="dex") return `<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">📖</span>`; return `<span class="bic ${cls||""}" style="background:url(${fishIcon(id)}) center/contain no-repeat"></span>`; };
 /* a fish as a 3D thing (held up when caught): a stand-in until the models arrive */
 let FGLB=null, FGLBwait=false; const WU={uT:{value:0}};
-function fishLoad(){ if(FGLB||FGLBwait) return; FGLBwait=true; for(const nm of ["fish","fish2","fish3"]) try{ loadRaw0(nm,false,sc=>{ FGLB=FGLB||{}; sc.traverse(o=>{ if(o.isMesh){ let n=o; while(n&&!FMODEL[n.name]) n=n.parent; if(n) FGLB[n.name]=o; } }); },()=>{}); }catch(e){} }
+function fishLoad(){ if(FGLB||FGLBwait) return; FGLBwait=true; for(const nm of ["fish","fish2","fish3"]) try{ loadRaw0(nm,false,sc=>{ FGLB=FGLB||{}; sc.traverse(o=>{ if(o.isMesh){ let n=o; while(n&&!FMODEL[n.name]) n=n.parent; if(n) FGLB[n.name]=o; } }); if(FGLB&&FGLB.angler&&!FGLB.angler.userData.lure) anglerLure(FGLB.angler); },()=>{}); }catch(e){} }
+/* (12/1 主委「安康魚的燈籠有讓他發亮嗎」: the 鮟鱇魚's lure glows — a warm light on the bulb at the end of its rod, which pulses slowly) */
+function anglerLure(o){ o.userData.lure=1; const m=o.material.clone(); m.userData.noSnow=1; const U={uT:{value:0}}; m.onBeforeCompile=sh=>{ sh.uniforms.uLureT=U.uT;
+    sh.vertexShader="varying vec3 vLureP;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n vLureP=position;");
+    sh.fragmentShader="varying vec3 vLureP; uniform float uLureT;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n { float d=length(vLureP.xy-vec2(-.471,.103)); float k=(1.-smoothstep(.022,.05,d))*step(abs(vLureP.z),.09); totalEmissiveRadiance+=vec3(1.,.86,.45)*k*(1.6+.5*sin(uLureT*2.4)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.95,.75),k*.6); }"); };
+  m.customProgramCacheKey=()=>"anglerLure"; o.material=m; setInterval(()=>{ U.uT.value=performance.now()/1000; },100); }
 /* the body bends like a swimming fish: a wave runs from the head (−x) to the tail (+x), growing towards the tail */
 const WMS=new Map(); function wagMat(src){ let WM=WMS.get(src); if(WM) return WM; WM=src.clone(); WMS.set(src,WM); WM.onBeforeCompile=sh=>{ sh.uniforms.uT=WU.uT; sh.vertexShader="uniform float uT;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n float fw=smoothstep(-.5,.5,position.x); transformed.z+=sin(position.x*6.5-uT*17.)*(.025+.16*fw*fw); transformed.x-=.03*fw*sin(uT*17.)*sin(uT*17.);"); }; WM.customProgramCacheKey=()=>"fishwag"; return WM; }
 function fishMesh(f){ const g=new T.Group(); const src=FGLB&&FGLB[f.id];
@@ -17959,7 +17964,7 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
  ["stonefly","冬石蠅","🦗",0,2,"valley forest","d",0,500,"冬天從溪邊石頭下爬出來，翅膀摺得整整齊齊。","w"],
  ["scorpfly","雪蠍蛉","🦟",0,2,"forest","d",1,650,"尾巴像蠍子一樣捲起來，其實一點也不兇。","w"],
  ["purplecrow","紫斑蝶","🦋",0,2,"forest mount","d",1,700,"台灣冬天成群過冬的蝴蝶，翅膀閃著紫光。","w"],
- ["frostleaf","霜葉蝶","🦋",0,3,"forest","d",0,1300,"翅膀像一片結了霜的落葉，停在樹幹上很難發現。","w"],
+ ["frostleaf","雪花跳蟲","🐛",0,3,"park forest","d",0,1300,"背上印著一朵雪花，比雪跳蟲大一點，跳得也更遠。","w"], /* (12/1 主委「霜葉蝶改這張左上的雪跳蟲」) */
  ["frostmayfly","霜翅蜉蝣","🦟",0,2,"pond","",1,600,"在冰池上方飛舞，翅膀上有雪花的紋路。","w"],
  ["snowmoth","雪花蛾","🦋",0,3,"mount","n",1,1500,"全身白絨絨的，翅膀上印著雪花，山頂的夜晚才看得到。","w"],
  ["icebeetle","冰晶金龜","🪲",0,3,"mount","d",0,2000,"背殼像冰晶一樣閃閃發亮，摸起來冰冰的。","w"],
@@ -17993,12 +17998,12 @@ function bugGround(x,z){ if(bugSand(x,z)) return FRONT.h(x,z);  _bo.set(x,80,z);
    walk  — snail, caterpillar, crabs, mantis, katydid: side on, on the ground; the snail glides, the caterpillar inches, crabs scuttle, katydids hop
    flat  — grasshopper, sea crab, water strider: flat on the ground, hopping / scuttling / gliding
    The card turns to face where it is going. A missed swing sends it off (fliers away in an arc, climbers scurry fast). */
-const BUGK={}; [["fly","whitefly yellowfly swallowtail bluefly purple pearl leafwing moth mazufly starbug moonmoth wintermoth scorpfly purplecrow snowmoth"],["hover","bee bumble dragonfly damsel firefly frostmayfly xmasfly"],["wall","ant beetle stag golden ladybug longhorn jewel longarm rainbow stick cicada cricket orchid"],["perch","lantern goldcicada frostleaf"],["walk","snail caterpillar hermit fiddler katydid mantis snowflea stonefly icebeetle"],["flat","grasshopper seaslug strider"]].forEach(([k,l])=>l.split(" ").forEach(id=>BUGK[id]=k));
+const BUGK={}; [["fly","whitefly yellowfly swallowtail bluefly purple pearl leafwing moth mazufly starbug moonmoth wintermoth scorpfly purplecrow snowmoth"],["hover","bee bumble dragonfly damsel firefly frostmayfly xmasfly"],["wall","ant beetle stag golden ladybug longhorn jewel longarm rainbow stick cicada cricket orchid"],["perch","lantern goldcicada"],["walk","snail caterpillar hermit fiddler katydid mantis snowflea stonefly icebeetle frostleaf"],["flat","grasshopper seaslug strider"]].forEach(([k,l])=>l.split(" ").forEach(id=>BUGK[id]=k));
 const BUG_R=new Set("swallowtail mazufly starbug moonmoth lantern goldcicada snail".split(" ")); /* (pictures whose head points right; the rest point left, top-view ones point up) */
 /* 昆蟲大小 (11/21 主委「請注意一下昆蟲大小 依照真實比例來做」): each kind's real size in cm (wingspan for butterflies, moths, dragonflies;
    body with legs / horns / antennae for the rest), all drawn at the same ×6 so they keep their true proportions to each other — an atlas
    moth is twenty times an ant — with a floor of 6 cm so the very smallest can still be seen at your feet. */
-const BUG_CM={snowflea:.4,wintermoth:3,stonefly:2.5,scorpfly:2.5,purplecrow:8,frostleaf:9,frostmayfly:2,snowmoth:4,icebeetle:2.5,xmasfly:1.5,whitefly:5,ladybug:.7,bee:1.3,cricket:2.5,dragonfly:7,cicada:5,swallowtail:11,firefly:1.2,beetle:7,stag:6.5,stick:12,hermit:4,moth:24,purple:9,longarm:8,pearl:13,seaslug:4,rainbow:4,golden:7,starbug:10,
+const BUG_CM={snowflea:.4,wintermoth:3,stonefly:2.5,scorpfly:2.5,purplecrow:8,frostleaf:.8,frostmayfly:2,snowmoth:4,icebeetle:2.5,xmasfly:1.5,whitefly:5,ladybug:.7,bee:1.3,cricket:2.5,dragonfly:7,cicada:5,swallowtail:11,firefly:1.2,beetle:7,stag:6.5,stick:12,hermit:4,moth:24,purple:9,longarm:8,pearl:13,seaslug:4,rainbow:4,golden:7,starbug:10,
   ant:.6,snail:3.5,grasshopper:4.5,yellowfly:4,strider:3,damsel:4,caterpillar:4,mantis:8,bluefly:9,longhorn:8,katydid:5.5,bumble:2.2,fiddler:3.5,leafwing:10,orchid:6,jewel:2.5,lantern:7,goldcicada:5,mazufly:12,moonmoth:11};
 const BUG_SZ={fly:.1,hover:.06,wall:.07,perch:.08,walk:.06,flat:.06}; BUGS.forEach(b=>{ if(BUG_CM[b[0]]) BUG_SZ[b[0]]=Math.max(.035,BUG_CM[b[0]]*1.3/100); }); /* (11/22 主委「魚跟昆蟲大小請用人物做比例 蝴蝶有夠大隻」: your character is about 1.3 m, so bugs are drawn at their real size beside you — ×1.3 only for the picture's blank margin; floor 3.5 cm) */
 const BUG_SP={ant:.55,cricket:.4,ladybug:.22,beetle:.14,stag:.14,golden:.16,longhorn:.18,jewel:.2,longarm:.12,rainbow:.18,stick:.07,cicada:.05,orchid:.04};
@@ -18165,7 +18170,7 @@ function bugFirst(){ const d=LF(); d.fb=d.fb||{}; const got=[]; let c=0, g=0;
 HANDLERS.lfBugCol=(noCheck)=>{ if(noCheck!=1&&bugFirst()) return; openSheet("lfBugCol","🔬 收藏家小潘",`<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button class="secondary" data-act="lfRank" data-v="bug">🏆 抓昆蟲排名</button><button class="secondary" data-act="lfRankAll">小鎮排行榜</button></div><p class="lead">小潘：「昆蟲、化石、古物、寶石，每一樣都是寶貝！賣給我，我會好好收藏。」</p><h4 style="margin:10px 0 4px">昆蟲</h4>${bugSellSheet()}${(()=>{ const r=digSellRows(["fossil","old","gem","treasure"],"d"); return r?`<h4 style="margin:10px 0 4px">化石・古物・寶石</h4>`+r:""; })()}${L.bikeBox?L.bikeBox():""}<h4 style="margin:10px 0 4px">✨ 星砂</h4><p class="note">8 顆星砂可以換一件星空家具（你有 ${LF().dust|0} 顆）。</p><div class="row"><button class="secondary" data-act="lfDustP" ${(LF().dust|0)>=8?"":"disabled"}>用 8 顆星砂換星空家具</button></div>`); };
 /* (11/22 主委「八顆星砂換家具換成收藏家換」: 博士 is gone; 小潘 makes the star furniture now) */
 HANDLERS.lfDustP=()=>{ const d=LF(); if((d.dust|0)<8){ toast(`星砂要 8 顆才夠（你有 ${d.dust|0} 顆）`,2400); return; } let fu=""; try{ fu=ROOMX.grant("m"); }catch(e){} if(!fu){ toast("小潘：「星空的家具你都收齊了！太了不起了。」",2800); return; } d.dust-=8; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`小潘：「8 顆星砂……完成了！這件「${fu}」送你。」`,3400); HANDLERS.lfBugCol(1); };
-L.bugs=()=>BG2; L.bugSpawn=bugSpawn; L.fishPool=k=>pool(k).map(f=>f.id); /* (for the simulator) */
+L.bugs=()=>BG2; L.bugSpawn=bugSpawn; L.fishPool=k=>pool(k).map(f=>f.id); L.fglb=()=>{ fishLoad(); return FGLB; }; /* (for the simulator) */
 /* ================= ⛏️ 地上的裂縫 (11/16 主委). Now and then a glinting crack opens in the ground round the town (up to 3 at a time, a new
    one every couple of minutes). With a 鏟子 from 威利 (15 digs) you walk up, press 「⛏️ 挖」: three bouncy digs throw up dirt, then
    something pops out — junk, old things, fossils, things people like to be given, a bag of 平安幣, a 扭蛋幣, a piece of furniture or a hat.

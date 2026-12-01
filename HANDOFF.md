@@ -2184,3 +2184,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Winter lamp pools: NormalBlending orange (additive vanished on white snow).
 - Aurora brighter (×1.35).
 - L.fishPool(k) exported for sim.
+- 17:15: 鮟鱇魚 lure glows (anglerLure: object-space spot at (-.471,.103), pulsing emissive; icon has a painted glow). 霜葉蝶 → 雪花跳蟲 (id frostleaf kept; chair's new picture; walks, park/forest, rare).
