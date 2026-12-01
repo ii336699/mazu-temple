@@ -628,9 +628,9 @@ const T = window.THREE;
    see-through things (water, glass) are left alone. Off: nothing is patched at all — the game is exactly as before.
    Switch: localStorage mz.winter "1"/"0"; otherwise on from 12/1 to the end of February. */
 const WINTER=(()=>{ let v=null; try{ v=localStorage.getItem("mz.winter"); }catch(e){} const m=new Date().getMonth(); const on=v==="1"?true:v==="0"?false:(m===11||m===0||m===1);
-  return {on,uSnow:{value:on?1:0},uCov:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0}}; })();
+  return {on,uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0}}; })();
 if(WINTER.on){
-  const VS=`varying vec3 vSnowW;\n`, FS=`uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; varying vec3 vSnowW;\n`;
+  const VS=`varying vec3 vSnowW;\n`, FS=`uniform sampler2D uSnowIn; uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; varying vec3 vSnowW;\n`;
   const VB=`#include <project_vertex>
   { vec4 snW=vec4(transformed,1.0);
   #ifdef USE_INSTANCING
@@ -638,20 +638,27 @@ if(WINTER.on){
   #endif
     vSnowW=(modelMatrix*snW).xyz; }`;
   const FB=`float snAmt=0.; if(uSnow*uSnowK>0.&&vSnowW.y>-.47){ vec3 snN=normalize(cross(dFdx(vSnowW),dFdy(vSnowW))); float snUp=snN.y; /* (below -.47 is a river or sea bed under the water: no snow there) */
-    float snOpen=0.; if(uSnowHave>.5){ for(int k=0;k<9;k++){ float an=float(k)*.785; vec2 o=k==8?vec2(0.):vec2(cos(an),sin(an))*2.4; vec2 cu=vec2((vSnowW.x+o.x-uSnowBox.x)/uSnowBox.z+.5,.5-(vSnowW.z+o.y-uSnowBox.y)/uSnowBox.z); float op=1.;
-      if(cu.x>.002&&cu.x<.998&&cu.y>.002&&cu.y<.998){ float d=texture2D(uSnowCov,cu).r; float top=uSnowBox.w-(uSnowNF.x+d*(uSnowNF.y-uSnowNF.x)); op=smoothstep(-.6,-.2,vSnowW.y-top); } snOpen=max(snOpen,op); } } /* (12/1 11:26 主委「不要有遮蔽 拱門 屋簷 電線燈籠下面都不用遮蔽 整片雪就好」: dry only where the sky is more than 2.4 m away every way — deep under a hall's roof; eaves, arches and doorways snow over) */
+    float snOpen=0., snOut=1.; if(uSnowHave>.5){ vec2 c0=vec2((vSnowW.x-uSnowBox.x)/uSnowBox.z+.5,.5-(vSnowW.z-uSnowBox.y)/uSnowBox.z); bool inBox=c0.x>.002&&c0.x<.998&&c0.y>.002&&c0.y<.998; snOut=inBox?texture2D(uSnowIn,c0).r:1.;
+      if(snOut<.5){ float d=texture2D(uSnowCov,c0).r; float top=uSnowBox.w-(uSnowNF.x+d*(uSnowNF.y-uSnowNF.x)); snOpen=smoothstep(-.25,-.08,vSnowW.y-top); } /* (12/1 12:56 主委「廟裡跟側殿要完全沒積雪」: inside a hall, the 禪房, the 溫泉 — the game's own indoor map — only what is at the very top, the roof, takes snow) */
+      else for(int k=0;k<9;k++){ float an=float(k)*.785; vec2 o=k==8?vec2(0.):vec2(cos(an),sin(an))*2.4; vec2 cu=vec2((vSnowW.x+o.x-uSnowBox.x)/uSnowBox.z+.5,.5-(vSnowW.z+o.y-uSnowBox.y)/uSnowBox.z); float op=1.;
+      if(cu.x>.002&&cu.x<.998&&cu.y>.002&&cu.y<.998){ float d=texture2D(uSnowCov,cu).r; float top=uSnowBox.w-(uSnowNF.x+d*(uSnowNF.y-uSnowNF.x)); op=smoothstep(-.6,-.2,vSnowW.y-top); } snOpen=max(snOpen,op); } } /* (outdoors: 12/1 11:26 主委「不要有遮蔽 拱門 屋簷 電線燈籠下面都不用遮蔽」: dry only where the sky is more than 2.4 m away every way) */
     vec3 snC=diffuseColor.rgb; float snG=smoothstep(.008,.05,snC.g-max(snC.r,snC.b)); float snPink=smoothstep(.04,.14,min(snC.r,snC.b)-snC.g);
-    float sn=max(smoothstep(.12,.34,snUp)*snOpen,snG*step(uSnowK,1.5));
-  #ifdef ALPHATEST
-    sn=max(sn,(1.-snPink)*step(uSnowK,1.5)); /* (leaf cards: every tree white, maples and all, but the sakura keep their pink) */
-  #endif
-    sn=max(sn,step(2.5,uSnowK)*(1.-snPink));
+    float sn=max(smoothstep(.12,.34,snUp)*snOpen,snG*step(uSnowK,1.5)*(snOut<.5?snOpen:1.));
+  /* (leaf cards are marked snowAll where they are made — 12/1 主委「禪堂毛筆掛軸怎麼沒字了」: every alpha-tested picture had turned white, the scrolls too) */
+    sn=max(sn,step(2.5,uSnowK)*(1.-snPink)*(snOut<.5?snOpen:1.));
     sn*=uSnow*min(uSnowK,1.);
     diffuseColor.rgb=mix(snC,vec3(.95,.965,1.),sn); /* (one snow white over everything: no tile pattern, no lighter grass) */
     snAmt=sn;
   #ifdef STANDARD
     roughnessFactor=mix(roughnessFactor,.92,sn); metalnessFactor=mix(metalnessFactor,0.,sn);
   #endif
+  { float nx=sin(vSnowW.x*.9+sin(vSnowW.z*.6)*1.7)*.5+sin(vSnowW.x*2.3+vSnowW.z*1.1)*.22, nz=sin(vSnowW.z*.8+sin(vSnowW.x*.5)*1.9)*.5+sin(vSnowW.z*2.1-vSnowW.x*1.3)*.22, k=sn*smoothstep(.5,.9,snUp);
+  #if defined(STANDARD)||defined(PHONG)
+    normal=normalize(mix(normal,normalize((viewMatrix*vec4(-nx*.38,1.,-nz*.38,0.)).xyz),k)); /* (12/1 主委「雪地能不能有些雪堆 微微的高低起伏 現在雪很像油漆」: soft drifts in the light) */
+  #else
+    diffuseColor.rgb*=1.-.045*(nx+nz)*k;
+  #endif
+  }
   #if (defined(USE_NORMALMAP)||defined(USE_BUMPMAP))&&!defined(FLAT_SHADED)
     normal=normalize(mix(normal,normalize(vNormal)*(gl_FrontFacing?1.:-1.),sn)); /* (snow hides the tiles' grooves) */
   #endif
@@ -662,7 +669,7 @@ if(WINTER.on){
      AFTER it (the wet-floor sheen and others paint the floor at the same place, and the snow must come last) */
   const injV=(m,sh)=>{ if(m.transparent&&m.opacity<.95) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
   const injF=(m,sh)=>{ if(!sh._snV||/uSnowCov/.test(sh.fragmentShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
-    sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return m.userData.noSnow?0:m.userData.snowTop?2:m.userData.snowAll?3:1; }});
+    sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowIn=WINTER.uIn; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return m.userData.noSnow?0:m.userData.snowTop?2:m.userData.snowAll?3:1; }});
     sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB); };
   const snowy=Base=>class extends Base{ constructor(p){ super(p); const me=this; let uo=null, uk=null; this.extensions=Object.assign({},this.extensions||{},{derivatives:true});
       Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ injV(me,sh); if(u) u.call(me,sh,r); injF(me,sh); }; } /* (snow first: patches like the leaf sway replace #include <project_vertex>, which the snow looks for) */,set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
@@ -2939,7 +2946,7 @@ const LPT=(()=>{ const raw=Uint8Array.from(atob("AAB+/z8M1QrgAFQGgQTdHaUFAAB+/z8
   const cross=(()=>{ const a=new T.PlaneGeometry(1,1), b=new T.PlaneGeometry(1,1); b.rotateY(Math.PI/2); const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute([...a.attributes.position.array,...b.attributes.position.array],3)); g.setAttribute("normal",new T.Float32BufferAttribute([...a.attributes.normal.array,...b.attributes.normal.array],3)); g.setAttribute("uv",new T.Float32BufferAttribute([...a.attributes.uv.array,...b.attributes.uv.array],2)); g.setIndex([...a.index.array,...Array.from(b.index.array).map(v=>v+4)]); return g; })();
   const leafTex=cvs(128,128,(x,w,h)=>{ x.clearRect(0,0,w,h); for(let i=0;i<140;i++){ const a=Math.random()*6.28, r=Math.sqrt(Math.random())*52, px=64+Math.cos(a)*r, py=64+Math.sin(a)*r*.85, L=7+Math.random()*6, ang=Math.random()*6.28; x.fillStyle=`rgba(${215+Math.random()*40|0},${225+Math.random()*30|0},${205+Math.random()*40|0},1)`; x.save(); x.translate(px,py); x.rotate(ang); x.beginPath(); x.ellipse(0,0,L*.5,L*.24,0,0,7); x.fill(); x.restore(); } });
   leafTex.encoding=T.LinearEncoding;
-  const glow={value:.16}, mkLeaf=(map,key)=>{ const m=new T.MeshStandardMaterial({map,alphaTest:.45,side:T.DoubleSide,roughness:.9,color:"#ffffff"}); m.onBeforeCompile=sh=>{ swayPatch(sh,1,.04); sh.uniforms.sGlow=glow; sh.fragmentShader="uniform float sGlow;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*sGlow;"); }; m.customProgramCacheKey=()=>key; return m; };
+  const glow={value:.16}, mkLeaf=(map,key)=>{ const m=new T.MeshStandardMaterial({map,alphaTest:.45,side:T.DoubleSide,roughness:.9,color:"#ffffff"}); m.userData.snowAll=1; /* (winter: leaf cards all snow, but the pink ones) */ m.onBeforeCompile=sh=>{ swayPatch(sh,1,.04); sh.uniforms.sGlow=glow; sh.fragmentShader="uniform float sGlow;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*sGlow;"); }; m.customProgramCacheKey=()=>key; return m; };
   const trunkMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,color:"#ffffff"});
   const PAL={leaf:["#568f42","#64a04b","#48843a","#70aa52","#79b058","#508a44"],deep:["#3f7434","#4a8038","#36682e","#557f3a","#43773a"],maple:["#d8662e","#e8862e","#c94a2a","#f0a040","#b8402a"],pink:["#f4a6c0","#f8c0d2","#ec8cb0","#fbdce6","#e47aa2"],gold:["#e8b52c","#f2c640","#d9a020","#f6d45e","#c88a1c","#ffd75a"]}; /* (gold: the 神木 by 女神泉, 11/17) */
   const M4=new T.Matrix4(), Q4=new T.Quaternion(), E3=new T.Euler(), S3=new T.Vector3(), V3=new T.Vector3(), C3=new T.Color(), U=new T.Vector3();
@@ -3130,6 +3137,9 @@ function snowCapture(force){ if(!WINTER.on||!SNOWC.ok||typeof meAv==="undefined"
     hid.forEach(o=>o.visible=false); const rt0=renderer.getRenderTarget(), sm=renderer.shadowMap.autoUpdate, bg=scene.background, fog=scene.fog, ov=scene.overrideMaterial;
     renderer.shadowMap.autoUpdate=false; scene.background=null; scene.fog=null; scene.overrideMaterial=SNOWC.dm;
     try{ renderer.setRenderTarget(SNOWC.rt); renderer.clear(); renderer.render(scene,cam); } finally{ renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate=sm; scene.background=bg; scene.fog=fog; scene.overrideMaterial=ov; hid.forEach(o=>o.visible=true); }
+    { const MN=128; if(!SNOWC.inT){ SNOWC.inD=new Uint8Array(MN*MN*4); SNOWC.inT=new T.DataTexture(SNOWC.inD,MN,MN,T.RGBAFormat); SNOWC.inT.magFilter=SNOWC.inT.minFilter=T.LinearFilter; }
+      const D=SNOWC.inD, h=SNOWC.S/2; for(let j=0;j<MN;j++){ const z=cz+h-(j+.5)/MN*SNOWC.S; for(let i=0;i<MN;i++){ const x=cx-h+(i+.5)/MN*SNOWC.S; const o=wxOutdoor(x,z)?255:0; const k=(j*MN+i)*4; D[k]=D[k+1]=D[k+2]=o; D[k+3]=255; } }
+      SNOWC.inT.flipY=false; SNOWC.inT.needsUpdate=true; WINTER.uIn.value=SNOWC.inT; } /* (the game's own indoor map, cell by cell, laid like the cover picture: row 0 is the far north edge … the texture's v runs the same way as the cover's) */
     WINTER.uCov.value=SNOWC.rt.depthTexture; WINTER.uBox.value.set(cx,cz,SNOWC.S,SNOWC.Y); WINTER.uHave.value=1;
   }catch(e){ SNOWC.ok=false; } }
 /* 腳印 (12/1 主委「地板現在走過要有腳印」): every avatar walking on the snow outdoors leaves prints, left and right, every .42 m; the
@@ -4351,7 +4361,7 @@ function doorPts(a,b,fx,tx,fz){ const key=a+">"+b, s=(a+b).includes("-")?-1:1; c
 /* 廟前 (11/16): round the 榮譽功德榜 wall, the forecourt inside the new brick wall, through the gate hall's arch, the road, the steps
    in the railing's gap and the beach down to the water (minus the café, the lighthouse rocks and a few solid things in FBLOCK) */
 const FBLOCK=[];
-function frontWalk(x,z){ const F=FRONT, ax=Math.abs(x); if(z<=45.2) return null;
+function frontWalk(x,z){ const F=FRONT, ax=Math.abs(x); if(x>25.8&&x<36.9&&z>11.5&&z<F.walk1) return true; /* (12/1 主委「服裝店旁有個空氣牆 過不去」: the road from the 服飾店 to the beach road, and its pavements) */ if(z<=45.2) return null;
   if(z<47.2) return (ax>=14.6&&ax<=24.9)||ax<1.45; /* (round the ends of the 功德榜 wall, or through its doorway) */
   if(z<F.wallZ-.35){ if(ax>24.9) return false; if(z>49.3&&ax<10.4&&ax>1.3) return false; return true; }
   if(z<F.apron0){ if(ax<1.3) return true; if(z<F.wallZ+.4) return false; return ax>10.4&&ax<=140; }
@@ -4359,7 +4369,7 @@ function frontWalk(x,z){ const F=FRONT, ax=Math.abs(x); if(z<=45.2) return null;
   if(ax<F.gap-.15&&z<F.stairs1+.05) return true;
   if(z<64.4) return false; if(ax>F.xMax||z>F.shore(x)-1.4) return false;
   for(const b of FBLOCK) if(Math.hypot(x-b[0],z-b[1])<b[2]) return false; return true; }
-function walkable(x,z){ { const S=window.__statue; if(S&&S.userData.colG){ const G=S.userData.colG, X=Math.floor((x-G.x0)/G.cs), Z=Math.floor((z-G.z0)/G.cs); if(X>=0&&Z>=0&&X<G.W&&Z<G.H&&G.g[Z*G.W+X]) return false; } else if(S){ const R=S.userData.colR||(S.userData.colR=(()=>{ try{ const b=new T.Box3().setFromObject(S), sz=b.getSize(new T.Vector3()), c=b.getCenter(new T.Vector3()); S.userData.colC=[c.x,c.z]; return Math.max(1.5,Math.min(sz.x,sz.z)*.32); }catch(e){ return 4; } })()), C=S.userData.colC||[0,-65]; if(Math.hypot(x-C[0],z-C[1])<R) return false; } } /* (11/21 主委「巨神像要有碰撞」: you walk round the giant statue's base, not through it) */ if(TOWNX&&z<-50.5) return TOWNX.walk(x,z); /* 天后小鎮 */ if(z>45.2) return !!frontWalk(x,z); /* 廟前 */ if(colBlocked(x,z)&&!(x>22.75&&typeof meAv!=="undefined"&&meAv&&(meAv.gy||0)>2.3)) return false; /* (solid things on the ground; upstairs in the 禪房 the ground grid does not apply) */ { const ax0=Math.abs(x); if(ax0>22.5&&ax0<25.15&&z>RH.z0+.4&&z<SHZ0-.4) return true; } /* (the strip where the inner wall stood, 11/17 晚) */ if(x<-22.6) return zenWalkable(x,z); if(x>22.75) return innWalkable(x,z); if(opInside(x,z)||ptInside(x,z)) return false; if(Math.hypot(x-WT.x,z-WT.z)<2.4) return false; /* the cherry tree's stone ring */ const ax=Math.abs(x);
+function walkable(x,z){ { const S=window.__statue; if(S&&S.userData.colG){ const G=S.userData.colG, X=Math.floor((x-G.x0)/G.cs), Z=Math.floor((z-G.z0)/G.cs); if(X>=0&&Z>=0&&X<G.W&&Z<G.H&&G.g[Z*G.W+X]) return false; } else if(S){ const R=S.userData.colR||(S.userData.colR=(()=>{ try{ const b=new T.Box3().setFromObject(S), sz=b.getSize(new T.Vector3()), c=b.getCenter(new T.Vector3()); S.userData.colC=[c.x,c.z]; return Math.max(1.5,Math.min(sz.x,sz.z)*.32); }catch(e){ return 4; } })()), C=S.userData.colC||[0,-65]; if(Math.hypot(x-C[0],z-C[1])<R) return false; } } /* (11/21 主委「巨神像要有碰撞」: you walk round the giant statue's base, not through it) */ if(TOWNX&&z<-50.5) return TOWNX.walk(x,z); /* 天后小鎮 */ if(x>25.8&&x<36.9&&z>11.5&&z<FRONT.walk1) return true; /* (12/1: the road on to the beach) */ if(z>45.2) return !!frontWalk(x,z); /* 廟前 */ if(colBlocked(x,z)&&!(x>22.75&&typeof meAv!=="undefined"&&meAv&&(meAv.gy||0)>2.3)) return false; /* (solid things on the ground; upstairs in the 禪房 the ground grid does not apply) */ { const ax0=Math.abs(x); if(ax0>22.5&&ax0<25.15&&z>RH.z0+.4&&z<SHZ0-.4) return true; } /* (the strip where the inner wall stood, 11/17 晚) */ if(x<-22.6) return zenWalkable(x,z); if(x>22.75) return innWalkable(x,z); if(opInside(x,z)||ptInside(x,z)) return false; if(Math.hypot(x-WT.x,z-WT.z)<2.4) return false; /* the cherry tree's stone ring */ const ax=Math.abs(x);
   if(ax<=11&&z>=-9.5&&z<=HZ-.6) return true; if(Math.abs(ax-FD.x)<.8&&z>HZ-.7&&z<HZ+.8) return true; if(ax<=22&&z>=HZ+.7&&z<=HZ+YX+22.2) return true; /* (the whole courtyard down to the 榮譽功德榜 wall: the Guanyin fountain went to the 後埕, 11/16) */
   if(ax>10.9&&ax<13&&Math.abs(z-BGZ)<1.1) return true; if(ax>=12.9&&ax<=SHX1-3.2&&z>=SHZ0+.7&&z<=-2) return true;
   if(Math.abs(ax-SHXC)<=.9&&z>=-2.2&&z<=HZ+.8) return true;
@@ -4949,7 +4959,7 @@ function cutSfx(){ if(AU.bus){ try{ AU.bus.disconnect(); }catch(e){} AU.bus=null
 const ZEN_SONGS=[["music.mp3","廟裡音樂","廟裡音樂"],["rearsong.mp3","後殿音樂","廟裡音樂"],["catsong.mp3","貓咪歌","廟裡音樂"],
   ["fwsong.mp3","經典煙火歌","煙火"],["fw1.mp3","春櫻","煙火"],["fw2.mp3","龍騰","煙火"],["fw3.mp3","眾神","煙火"],
   ...[0,10,9,8,11,7,6,5,4,3,2,1].map(i=>["busk/b"+String(i+1).padStart(2,"0")+".m4a",["記得我忘記","慢慢欣賞","可鹽可甜","妳沒有說","龜毛先生","詩情難忘","一個人的旅程","禁止正常","撲火","晚安以前","那個我","城市停電了"][i],"街頭藝人玖玖"])];
-const TRK_SRC={main:"music.mp3",rear:"rearsong.mp3",cat:"catsong.mp3",fw:"fwsong.mp3",claw:"clawsong.mp3",out:"outsong.mp3",room:"roomsong.mp3",forest:"forestsong.mp3",spring:"springsong.mp3",journey:"busk/b07.m4a",zen:(()=>{ try{ const v=JSON.parse(localStorage.getItem("mz.zenSong")); if(ZEN_SONGS.some(q=>q[0]===v)) return v; }catch(e){} return "rearsong.mp3"; })()}, TRK_TOP={main:.38,rear:.38,cat:.55,fw:.6,claw:.5,zen:.4,out:.25,room:.26,forest:.3,spring:.32,journey:.38} /* (out, room: the chair's songs are mixed about 3.5 dB louder than music.mp3) */;
+const TRK_SRC={main:"music.mp3",rear:"rearsong.mp3",cat:"catsong.mp3",fw:"fwsong.mp3",claw:"clawsong.mp3",out:WINTER.on?((window.IMG_PACK&&IMG_PACK["xmassong.mp3"])||"xmassong.mp3"):"outsong.mp3", /* (12/1 主委「聖誕音樂我給你了」: in winter, outside the temple — the town, the shop street, the beach — plays the chair's two Christmas songs, one after the other) */room:"roomsong.mp3",forest:"forestsong.mp3",spring:"springsong.mp3",journey:"busk/b07.m4a",zen:(()=>{ try{ const v=JSON.parse(localStorage.getItem("mz.zenSong")); if(ZEN_SONGS.some(q=>q[0]===v)) return v; }catch(e){} return "rearsong.mp3"; })()}, TRK_TOP={main:.38,rear:.38,cat:.55,fw:.6,claw:.5,zen:.4,out:.25,room:.26,forest:.3,spring:.32,journey:.38} /* (out, room: the chair's songs are mixed about 3.5 dB louder than music.mp3) */;
 const TRK={main:bgm}, TRG={}, MIX={main:1,rear:0,cat:0,fw:0,claw:0,zen:0,out:0,room:0,forest:0,spring:0,journey:0}, STALL={t:0,last:-1,n:0}; let duckF=1;
 function trkRoute(n){ if(!ac||TRG[n]!==undefined||!TRK[n]) return; try{ const sN=ac.createMediaElementSource(TRK[n]), g=ac.createGain(); g.gain.value=0; sN.connect(g).connect(audioOut(ac)); TRK[n].volume=1; TRG[n]=g; }catch(e){ TRG[n]=null; } }
 function trk(n){ let a=TRK[n]; if(!a){ a=new Audio(); a.loop=n!=="zen"||ZM.mode==="one"; if(n==="zen") a.addEventListener("ended",zenNext); a.preload="auto"; a.src=TRK_SRC[n]; a.volume=0; TRK[n]=a; trkRoute(n); } return a; }
@@ -14173,7 +14183,14 @@ function xmBuild(m){ if(XMAS.built) return; XMAS.built=true; xmPlan(); const src
     const geo=new T.BufferGeometry(); for(const k in G.attributes) geo.setAttribute(k,G.attributes[k]); geo.setIndex(G.index); const im=new T.InstancedMesh(geo,matOf(o),L.length); const sph=new T.Box3();
     L.forEach((p,i)=>{ const s=p.h/H0; Q4.setFromAxisAngle(Y,p.ry); S3.set(s,s,s); V3.set(p.x,p.y-bb.min.y*s,p.z); M4.compose(V3,Q4,S3); im.setMatrixAt(i,M4); sph.expandByPoint(V3.clone().add(new T.Vector3(0,p.h,0))); sph.expandByPoint(V3.clone().addScalar(-p.h)); sph.expandByPoint(V3.clone().addScalar(p.h)); });
     geo.boundingSphere=sph.getBoundingSphere(new T.Sphere()); geo.boundingSphere.radius+=1; geo.boundingBox=sph; im.castShadow=L[0].h>1.2; im.receiveShadow=false; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); });
-  try{ xmLights(m); }catch(e){} SOLS.xmas=XMAS.sol; SOLG=null; }
+  try{ xmLights(m); }catch(e){} try{ xmMounds(); }catch(e){} SOLS.xmas=XMAS.sol; SOLG=null; }
+/* 雪堆: low heaps of snow along the foot of the walls — both front corners of every building in town, the temple court's balustrade,
+   the food court's edges — so the snow is not just paint on the ground */
+function xmMounds(){ const P=[], r=krng(1201); const add=(x,z,s)=>P.push([x,z,s*(.75+r()*.5),r()*6.28]);
+  TOWNB.forEach(b=>{ if(b.deco) return; const w=b.w||6, c=Math.cos(b.ry), sn=Math.sin(b.ry), W=(lx,lz)=>[b.x+lx*c+lz*sn,b.z-lx*sn+lz*c]; for(const sx of [-1,1]){ const p=W(sx*(w/2-.15),.35); add(p[0],p[1],1); } if(w>8){ const p=W((r()-.5)*w*.5,.3); add(p[0],p[1],.7); } });
+  for(const sx of [-1,1]) for(let z=17.5;z<45;z+=3.1+r()*1.5) add(sx*24.9,z,.9); for(let x=34.5;x<59.5;x+=4+r()*2) add(x,-89.6,.8); for(const x of [33.6,59.8]) for(let z=-99;z<-90;z+=3.5) add(x,z,.8);
+  const g=new T.SphereGeometry(1,14,6,0,6.283,0,1.45); g.translate(0,-.12,0); const m=new T.MeshLambertMaterial({color:"#f3f6fb"}); m.userData.noSnow=1; const im=new T.InstancedMesh(g,m,P.length), M4=new T.Matrix4(), Q4=new T.Quaternion(), S3=new T.Vector3(), V3=new T.Vector3(), Y=new T.Vector3(0,1,0);
+  P.forEach(([x,z,s,a],i)=>{ Q4.setFromAxisAngle(Y,a); M4.compose(V3.set(x,0,z),Q4,S3.set(.75*s,.3*s,.5*s)); im.setMatrixAt(i,M4); }); im.frustumCulled=false; im.receiveShadow=true; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); }
 /* the lights are glowing points (12/1 主委「燈串可以做像森林螢火蟲(不能抓的那種)特效 一閃一閃 布滿整個樹 燈串也要有閃動特效」): each one pulses on its own,
    a bright core and a soft halo, stronger at night; one draw for each kind */
 function xmGlow(N,size){ const pos=new Float32Array(N*3), col=new Float32Array(N*3), ph=new Float32Array(N*2), g=new T.BufferGeometry();
@@ -14287,7 +14304,7 @@ SW.buildMt=C=>{ nmat(); const r=krng(9);
   { const g=new T.Group(); g.position.set(cx-4.6,y,cz+3.4); g.userData.noMerge=1; C.g.add(g);
     /* (12/1 主委「望遠鏡模型改成阿飄那個望遠鏡模型」「方向放反了 應該是朝小鎮 然後刪除原本的望遠鏡」: only the chair's telescope (ghprops "star"),
        its tube (which points along the model's −x) turned to the town, to the north; the old drawn one is gone) */
-    loadShared("ghostpet",()=>loadShared("ghprops",m=>{ const src=m.getObjectByName("star"); if(!src||!g.parent) return; const o=fitModel(src.clone(),1.75); o.rotation.y=Math.atan2(.98,.19); g.add(o); o.traverse(q=>{ if(q.isMesh){ q.castShadow=true; q.userData.shared=1; } }); try{ markDirty(); }catch(e){} })); }
+    loadShared("ghostpet",()=>loadShared("ghprops",m=>{ const src=m.getObjectByName("star"); if(!src||!g.parent) return; const o=fitModel(src.clone(),1.75); o.rotation.y=Math.atan2(-.19,.98)-Math.atan2(.72,.69); /* (the model's wide, raised end — the lens — points along (+.72, +.69) in x/z; turned to the town, which lies along (−.19, +.98) from the top) */ g.add(o); o.traverse(q=>{ if(q.isMesh){ q.castShadow=true; q.userData.shared=1; } }); try{ markDirty(); }catch(e){} })); }
   
   /* 跳傘台 (11/16): a wooden deck on the town side of the top, a windsock on a pole */ { const g=new T.Group(); g.position.set(cx,y,cz+6.6); C.g.add(g); KB(g,2.6,.12,1.8,km("#b08a68"),0,.06,0); for(const sx of [-1.2,1.2]) KB(g,.06,.9,.06,km("#8f6b4f"),sx,.5,.85); KB(g,2.46,.05,.05,km("#8f6b4f"),0,.92,.85); KB(g,.06,2.6,.06,km("#8a8a8a"),1.5,1.3,-.6); { const ws=new T.Mesh(new T.ConeGeometry(.16,.7,10,1,true),km("#ff7a3a",{side:T.DoubleSide})); ws.rotation.z=Math.PI/2; ws.position.set(1.85,2.5,-.6); g.add(ws); } }
   fireflies(C,40,cx,cz,9,41); C.g.children.slice(-1)[0].position.y=y; };
