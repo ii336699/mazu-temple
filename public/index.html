@@ -5819,7 +5819,7 @@ function bowWithIncense(key){ if(!(bag.items.xiang>0)){ toast("背包沒有清�
 /* one stick per censer: once a censer has your incense it takes no more until this round of worship is finished (金紙 burnt) or the next day */
 function stuckIn(key){ const s=bag.stuck; return !!(s&&s.d===today&&s.k&&s.k.includes(key)); }
 function plantAt(key){ if(!(bag.items.xiang>0)) return false; if(stuckIn(key)){ toast(`${CENSER_NAME[key]||"這個香爐"}已經插過香了，一爐插一支就好`,2800); return false; } if(!bowedAt(key)){ toast("請先持香參拜，再插香"); return false; }
-  if(!bag.stuck||bag.stuck.d!==today) bag.stuck={d:today,k:[]}; bag.stuck.k.push(key); bag.items.xiang--; if(!bag.items.xiang) meAv.hold=0; saveBag(); renderHold(); addIncenseTo(key,1); meAv.burnT=0;
+  if(!bag.stuck||bag.stuck.d!==today) bag.stuck={d:today,k:[]}; bag.stuck.k.push(key); bag.items.xiang--; if(!bag.items.xiang) meAv.hold=0; saveBag(); renderHold(); addIncenseTo(key,1); meAv.burnT=0; try{ if(WINTER.on&&LIFE&&LIFE.xqGive){ if(key==="tiangong") LIFE.xqGive("candle","廟祝送你一盞平安燭"); const dd=new Date(); if(key==="mazu"&&dd.getMonth()===11&&dd.getDate()===24&&LIFE.slot&&LIFE.slot()===3) LIFE.xqGive("angel","平安夜的祝福"); } }catch(e){} /* (聖誕任務) */
   myPlant=[key,Math.random().toString(36).slice(2,8)]; markDirty(); bag.planted=Array.isArray(bag.planted)?bag.planted:[]; if(!bag.planted.includes(key)) bag.planted.push(key);
   if(CENSER_ORDER.every(k=>bag.planted.includes(k))){ saveBag(); toast("十四爐香都插好了。想求籤擲筊可以現在去，之後收供品、燒金紙",3800); } else { saveBag(); const next=CENSER_ORDER.find(k=>!bag.planted.includes(k)); toast(`${CENSER_NAME[key]}的香插好了，下一爐：${CENSER_NAME[next]}`,3000); } return true; }
 function plantProgress(){ const done=Array.isArray(bag.planted)?bag.planted:[]; return `<div class="steps">${CENSER_ORDER.map(k=>`<span ${done.includes(k)?"data-on":""}>${CENSER_NAME[k]}</span>`).join("")}</div>`; }
@@ -18822,31 +18822,91 @@ const XQ=()=>{ const d=LF(); if(!d.xq||typeof d.xq!=="object") d.xq={c:{},d:{}};
 /* [node, how, counter, needed, level 1 easy 2 medium 3 hard] — counter "" = not running yet */
 const XQT=[["cocoa","冬天第一次來小鎮就送你一杯","login",1,1],["stocking","冰釣的時候，偶爾會釣起一隻掉進冰洞的聖誕襪","stock",1,1],
  ["bauble","抓 5 隻冬天限定的昆蟲","wbug",5,2],["penguin","冰池的 4 種魚全部釣過","ikind",4,3],["pond","在冰池釣 30 條魚","ifish",30,3],
- ["candycane","找到 3 個小精靈的鈴鐺","",3,1],["poinsettia","花店：幫老闆把 3 盆花送到廣場、老街、公園","",3,1],["holly","點 5 堆雪","",5,1],["mistletoe","和其他玩家互送一次聖誕禮物","",1,1],
- ["gingerman","元氣早餐店：拿 3 顆蛋 + 1 包麵粉換","",1,1],["mitten","美食廣場：送熱可可給 3 個在外面發抖的鎮民","",3,1],["candle","在天公爐點一次香，廟祝送的平安燭","",1,1],
- ["bell","同一天找齊 6 個小精靈的鈴鐺","",6,2],["star","冬天晚上在山頂，點到流星許願 3 次","",3,2],["lights","便利商店打工 3 次","",3,2],["lantern","傍晚幫老街的點燈阿伯點亮 5 盞路燈","",5,2],
- ["wreath","交 冬青 ×3 + 雪球 ×5 給花店","",1,2],["giftbox","幫郵差送 5 份包裹","",5,2],["giftsack","禮物盒 ×3 + 聖誕襪 ×1","",1,2],["minitree","交 雪球 ×10 + 彩球 ×1","",1,2],
- ["snowpine","幫北極熊大白找回 3 個冰塊","",3,2],["snowhill","雪球 ×20","",20,2],["spintop","跟廣場的小孩打陀螺比賽贏 1 次","",1,2],["drum","在大聖誕樹下跟小精靈打一首聖誕歌的節拍","",1,2],
- ["train","家具行：交 木材 ×5","",5,2],["teddy","夾娃娃機冬天限定","",1,2],["snowglobe","照相館：拍 5 張冬天的照片","",5,2],["snowman","雪球 ×15 + 手套 + 熱可可","",1,2],
+ ["candycane","找到 3 個小精靈的鈴鐺（每天 6 個藏在鎮上，聽鈴聲找）","bell",3,1],["poinsettia","花店：幫老闆把 3 盆花送到廣場、老街、公園","",3,1],["holly","挖 5 堆雪（每天 10 堆在鎮上）","pile",5,1],["mistletoe","和其他玩家互送一次聖誕禮物","",1,1],
+ ["gingerman","用 雞蛋 ×3 + 麵粉 ×1 換（雜貨店買得到）","$",1,1],["mitten","美食廣場：送熱可可給 3 個在外面發抖的鎮民","",3,1],["candle","冬天在天公爐插一次香，廟祝送你平安燭","",1,1],
+ ["bell","同一天找齊 6 個小精靈的鈴鐺","bellday",6,2],["star","冬天晚上在天后山頂，看到流星劃過就點「🌠 許願」，許願 3 次","wish",3,2],["lights","冬天在便利商店打工 3 次","cvs",3,2],["lantern","傍晚幫老街的點燈阿伯點亮 5 盞路燈","",5,2],
+ ["wreath","有冬青以後，用 雪球 ×5 換","$",1,2],["giftbox","幫郵差送 5 份包裹","",5,2],["giftsack","禮物盒 ×3 + 聖誕襪 ×1","",1,2],["minitree","有彩球以後，用 雪球 ×10 換","$",1,2],
+ ["snowpine","幫北極熊大白找回 3 個冰塊","",3,2],["snowhill","用 雪球 ×20 換","$",1,2],["spintop","跟廣場的小孩打陀螺比賽贏 1 次","",1,2],["drum","在大聖誕樹下跟小精靈打一首聖誕歌的節拍","",1,2],
+ ["train","家具行：交 木材 ×5","",5,2],["teddy","冬天玩夾娃娃機，夾到東西時有機會多掉出一隻小熊","",1,2],["snowglobe","冬天在照相館的拍照任務拍 5 張照片","photo",5,2],["snowman","有手套和熱可可以後，用 雪球 ×15 堆一個","$",1,2],
  ["rockhorse","聖誕交換收到 5 份不同玩家的禮物","",5,3],["toysleigh","送熱可可 20 杯（累計）","",20,3],["soldier","胡桃鉗守門任務：晚上站崗 5 次","",5,3],["nutcracker","胡桃鉗守門任務：站崗 10 次","",10,3],
- ["elf","連續 7 天找齊小精靈的鈴鐺","",7,3],["polarbear","完成雪屋大任務","",1,3],["angel","平安夜（12/24）晚上在廟裡參拜","",1,3],["cottage","交 薑餅人 ×5 + 拐杖糖 ×5","",1,3],
- ["miniigloo","雪球 ×50","",50,3],["santa","雪橇大任務第 3 章","",1,3],["reindeer","雪橇大任務第 2 章","",1,3],["bigtree","每天幫美食廣場的大樹換一次燈，累計 10 天","",10,3],["igloo","雪屋大任務的獎勵","",1,3]];
+ ["elf","連續 7 天找齊小精靈的鈴鐺","bellstreak",7,3],["polarbear","完成雪屋大任務","",1,3],["angel","平安夜（12/24）晚上在媽祖爐插香","",1,3],["cottage","交 薑餅人 ×5 + 拐杖糖 ×5","",1,3],
+ ["miniigloo","用 雪球 ×50 換","$",1,3],["santa","雪橇大任務第 3 章","",1,3],["reindeer","雪橇大任務第 2 章","",1,3],["bigtree","每天幫美食廣場的大樹換一次燈，累計 10 天","",10,3],["igloo","雪屋大任務的獎勵","",1,3]];
 const xqId=nd=>{ const i=((typeof ROOMX!=="undefined"&&ROOMX&&ROOMX.XNODE)||[]).indexOf(nd); return i<0?"":"xmas"+String(i+1).padStart(2,"0"); };
 function xqGive(nd,why){ const Q=XQ(); if(Q.d[nd]) return false; const id=xqId(nd); if(!id) return false; let n=""; try{ n=ROOMX.grantId(id); }catch(e){} if(!n) return false; Q.d[nd]=Date.now(); save();
   try{ tone(1047,.12,.05,"triangle"); tone(1319,.14,.05,"triangle",.1); tone(1568,.3,.05,"triangle",.2); }catch(e){} toast(`🎄 ${why||"聖誕任務完成"}！得到家具「${n}」，回家可以擺出來`,3600); return true; }
 function xqAdd(k,v,set){ if(!WINTER.on) return; const Q=XQ(); Q.c[k]=set?v:(Q.c[k]|0)+(v||1); XQT.forEach(t=>{ if(t[2]===k&&(Q.c[k]|0)>=t[3]&&!Q.d[t[0]]) xqGive(t[0]); }); save(); }
 L.xqAdd=xqAdd; L.xqGive=xqGive;
 function xqBook(){ const Q=XQ(), got=XQT.filter(t=>Q.d[t[0]]).length, LV=["","簡單","中等","困難"];
-  const row=t=>{ const id=xqId(t[0]), i=id?FURN_IDX(id):-1, f=i>=0?ROOMX.FURN[i]:null, done=!!Q.d[t[0]], live=!!t[2], c=Math.min(t[3],Q.c[t[2]]|0);
+  const row=t=>{ const id=xqId(t[0]), i=id?FURN_IDX(id):-1, f=i>=0?ROOMX.FURN[i]:null, done=!!Q.d[t[0]], live=!!t[2]||["candle","teddy","angel"].includes(t[0]), c=Math.min(t[3],Q.c[t[2]]|0), sw=t[2]==="$";
     const pic=f?`<i style="flex:none;width:56px;height:56px;background-size:448px auto;background-repeat:no-repeat;background-image:url(${(window.IMG_PACK&&IMG_PACK["room/f/thumb-xmas.webp"])||"room/f/thumb-xmas.webp"});background-position:-${(f.k%8)*56}px -${Math.floor(f.k/8)*56}px;border-radius:10px;${done?"":"filter:grayscale(.85) opacity(.7)"}"></i>`:"";
-    return `<div class="lf-row" style="display:flex;gap:10px;align-items:center;margin:6px 0">${pic}<div style="flex:1;min-width:0"><b>${f?f.n:t[0]}</b> <small style="opacity:.7">${LV[t[4]]}</small><br><small>${t[1]}</small><br><small style="color:${done?"#3a9a5a":live?"#c0702a":"#999"}">${done?"✅ 已經拿到":live?(t[3]>1?`進度 ${c} / ${t[3]}`:"還沒完成"):"⏳ 準備中"}</small></div></div>`; };
-  openSheet("xqBook","🎄 聖誕任務",`<p class="lead">完成任務就能拿到聖誕家具（${got} / ${XQT.length}）。拿到的家具回家就能擺。</p>${[1,2,3].map(lv=>`<h4 style="margin:12px 0 2px">${LV[lv]}</h4>`+XQT.filter(t=>t[4]===lv).map(row).join("")).join("")}`); }
+    return `<div class="lf-row" style="display:flex;gap:10px;align-items:center;margin:6px 0">${pic}<div style="flex:1;min-width:0"><b>${f?f.n:t[0]}</b> <small style="opacity:.7">${LV[t[4]]}</small><br><small>${t[1]}</small><br><small style="color:${done?"#3a9a5a":live?"#c0702a":"#999"}">${done?"✅ 已經拿到":sw?"":live?(t[3]>1?`進度 ${c} / ${t[3]}`:"還沒完成"):"⏳ 準備中"}</small>${!done&&sw?`<br><button class="chip" data-act="xqSwap" data-v="${t[0]}">${XQX[t[0]].ing?"🍪 拿材料換":`⛄ 換（${XQX[t[0]].sb} 顆雪球）`}</button>`:""}</div></div>`; };
+  openSheet("xqBook","🎄 聖誕任務",`<p class="lead">完成任務就能拿到聖誕家具（${got} / ${XQT.length}）。拿到的家具回家就能擺。<br>❄️ 雪球：${Q.sb|0} 顆　🔔 今天的鈴鐺：${Q.sd===today()?(Q.bd|0):0} / 6</p>${[1,2,3].map(lv=>`<h4 style="margin:12px 0 2px">${LV[lv]}</h4>`+XQT.filter(t=>t[4]===lv).map(row).join("")).join("")}`); }
 const FURN_IDX=id=>{ try{ return ROOMX.FURN.findIndex(f=>f.id===id); }catch(e){ return -1; } };
 HANDLERS.xqBook=()=>xqBook(); L.xqBook=xqBook;
 { const E0=L.bagEntries, A0=L.bagActs, I0=L.bic;
   L.bic=(k,cls)=>String(k).slice(3)==="g_xq"?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">🎄</span>`:I0(k,cls);
   L.bagEntries=(out,tab)=>{ if(WINTER.on&&(tab==="all"||tab==="goods")) out.push({id:"lf:g_xq",ic:"lf_g_xq",name:"聖誕任務",desc:`完成任務拿聖誕家具（已拿到 ${XQT.filter(t=>XQ().d[t[0]]).length} / ${XQT.length}）。`}); E0(out,tab); };
   L.bagActs=(k,e)=>k==="g_xq"?`<button class="chip" data-act="xqBook">打開任務冊</button>`:A0(k,e); }
+/* ================= ❄️ 雪堆、雪球、小精靈的鈴鐺 (12/1): every day 10 snow heaps and 6 lost elf bells lie around the town — the same
+   places for everyone that day (seeded by the date). Dig a heap for snowballs; follow the jingling to find a bell. What you took is
+   kept per day (bag.lf.xq.sp / .bl). Snowballs (xq.sb) pay for the snow pieces in the quest book, or get thrown (⛄ 丟雪球). ================= */
+const SNW={on:false,day:-1,piles:[],bells:[],chip:null,thr:null,balls:[],t:0,jt:0};
+const xqRng=seed=>{ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; };
+const SNW_AREA=[[-6,21,-130,-118],[35,64,-130,-118],[37,51,-98,-83],[0,30,-112,-100],[52,90,-112,-60],[20,40,-80,-45],[95,130,-110,-60]]; /* (parks, the food court, the lanes and the streets of the town) */
+function snwSpots(r,n,away){ const out=[]; for(let t=0;t<n*40&&out.length<n;t++){ const A=SNW_AREA[(r()*SNW_AREA.length)|0], x=A[0]+r()*(A[1]-A[0]), z=A[2]+r()*(A[3]-A[2]); let ok=false; try{ ok=!!(TOWNX&&TOWNX.walk(x,z))&&!(TOWNX.water&&TOWNX.water(x,z)); }catch(e){} if(!ok) continue; if(out.some(q=>Math.hypot(q[0]-x,q[1]-z)<7)||(away||[]).some(q=>Math.hypot(q[0]-x,q[1]-z)<5)) continue; let y=0; try{ y=bugGround(x,z); }catch(e){} if(y>1.5) continue; out.push([x,z,y]); } return out; }
+const snwMat=new T.MeshLambertMaterial({color:"#f6f9ff"}); snwMat.userData.noSnow=1; const snwGeo=new T.SphereGeometry(1,14,8,0,6.283,0,1.6);
+function snwPile(x,y,z,r){ const g=new T.Group(); g.position.set(x,y,z); const R=xqRng(Math.round(x*97+z*31)); for(let i=0;i<5;i++){ const m=new T.Mesh(snwGeo,snwMat), s=i?.25+R()*.2:.55; m.scale.set(s*1.15,s*.62,s); m.position.set(i?(R()-.5)*.7:0,-.02,i?(R()-.5)*.6:0); m.castShadow=false; g.add(m); } g.userData.noMerge=1; scene.add(g); return g; }
+function snwBell(x,y,z){ const g=new T.Group(); g.position.set(x,y+.32,z); const gold=new T.MeshStandardMaterial({color:"#e8b83a",metalness:.6,roughness:.3,emissive:"#5a3a08",emissiveIntensity:.6}); gold.userData.noSnow=1;
+  const b=new T.Mesh(new T.SphereGeometry(.13,16,12),gold); g.add(b); const sl=new T.Mesh(new T.BoxGeometry(.2,.02,.03),new T.MeshBasicMaterial({color:"#3a2a10"})); sl.position.set(0,-.03,.125); g.add(sl);
+  const red=new T.MeshLambertMaterial({color:"#d42a2a"}); red.userData.noSnow=1; for(const sd of [-1,1]){ const w=new T.Mesh(new T.ConeGeometry(.07,.14,8),red); w.rotation.z=sd*Math.PI/2; w.position.set(sd*.08,.16,0); g.add(w); } const k=new T.Mesh(new T.SphereGeometry(.035,8,6),red); k.position.y=.16; g.add(k);
+  const gl=new T.Sprite(new T.SpriteMaterial({map:typeof fwTexLate==="function"?fwTexLate():null,color:new T.Color("#ffe08a"),transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending})); gl.scale.setScalar(.55); g.add(gl); g.userData.noMerge=1; scene.add(g); return g; }
+function snwClear(){ SNW.piles.forEach(p=>p.g&&scene.remove(p.g)); SNW.bells.forEach(p=>p.g&&scene.remove(p.g)); SNW.piles=[]; SNW.bells=[]; }
+function snwBuild(){ const Q=XQ(), d=today(); snwClear(); SNW.day=d; if(Q.sd!==d){ Q.sd=d; Q.sp=[]; Q.bl=[]; Q.bd=0; }
+  const r=xqRng(d*7919+13), P=snwSpots(r,10), B=snwSpots(xqRng(d*104729+7),6,P);
+  P.forEach((q,i)=>{ if(!(Q.sp||[]).includes(i)) SNW.piles.push({i,x:q[0],z:q[1],y:q[2],g:snwPile(q[0],q[2],q[1])}); });
+  B.forEach((q,i)=>{ if(!(Q.bl||[]).includes(i)) SNW.bells.push({i,x:q[0],z:q[1],y:q[2],g:snwBell(q[0],q[2],q[1])}); }); }
+function snwChip(){ let c=SNW.chip; if(!c){ c=SNW.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="snwChip"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 348px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} snwAct(); }; document.body.appendChild(c); }
+  let t=SNW.thr; if(!t){ t=SNW.thr=document.createElement("button"); t.className="near-chip side-act"; t.id="snwThrow"; t.style.bottom="calc(env(safe-area-inset-bottom,0px) + 396px)"; t.onclick=()=>{ try{ ensureAudio(); }catch(e){} snwThrow(); }; document.body.appendChild(t); } return [c,t]; }
+function snwNear(L2){ const p=meAv.pos; let b=null,bd=2.2; for(const q of L2){ const d=Math.hypot(q.x-p.x,q.z-p.y); if(d<bd){ bd=d; b=q; } } return b; }
+function snwAct(){ const Q=XQ(), b=snwNear(SNW.bells), p=b?null:snwNear(SNW.piles); if(b){ scene.remove(b.g); SNW.bells=SNW.bells.filter(q=>q!==b); (Q.bl=Q.bl||[]).push(b.i); Q.bd=(Q.bd|0)+1;
+    try{ [1568,2093,2637].forEach((q,k)=>tone(q,.25,.05,"triangle",k*.09)); }catch(e){} toast(`🔔 找到小精靈的鈴鐺！（今天 ${Q.bd} / 6）`,2600); xqAdd("bell",1); xqAdd("bellday",Q.bd,true);
+    if(Q.bd>=6){ const y=today()-1; Q.st=Q.bf===y?(Q.st|0)+1:1; Q.bf=today(); xqAdd("bellstreak",Q.st,true); toast(`🎉 今天的 6 個鈴鐺都找到了！（連續 ${Q.st} 天）`,3200); } save(); return; }
+  if(p){ scene.remove(p.g); SNW.piles=SNW.piles.filter(q=>q!==p); (Q.sp=Q.sp||[]).push(p.i); const n=1+((Math.random()*3)|0); Q.sb=(Q.sb|0)+n; try{ tone(220,.12,.05,"sine"); tone(180,.14,.04,"sine",.06); }catch(e){} xqPuff(p.x,p.y+.3,p.z,26);
+    toast(`❄️ 挖到 ${n} 顆雪球（共 ${Q.sb} 顆）`,2200); xqAdd("pile",1); save(); } }
+/* 丟雪球: the ball flies in an arc to the nearest person in front of you (within 12 m), or 8 m ahead; a white puff where it lands */
+function snwThrow(){ const Q=XQ(); if((Q.sb|0)<=0) return; Q.sb--; save(); const a=meAv.rotY, fx=Math.sin(a), fz=Math.cos(a); let tg=null, best=12;
+  try{ AV_ALL.forEach(av=>{ if(av===meAv||!av.root||!av.root.parent) return; const dx=av.root.position.x-meAv.pos.x, dz=av.root.position.z-meAv.pos.y, d=Math.hypot(dx,dz); if(d<best&&d>.6&&(dx*fx+dz*fz)/d>.55){ best=d; tg=av; } }); }catch(e){}
+  const from=new T.Vector3(meAv.pos.x+fx*.3,meAv.root.position.y+1.2,meAv.pos.y+fz*.3), to=tg?tg.root.position.clone().add(new T.Vector3(0,.9,0)):new T.Vector3(meAv.pos.x+fx*8,meAv.root.position.y,meAv.pos.y+fz*8);
+  if(!tg){ try{ to.y=bugGround(to.x,to.z); }catch(e){} } const m=new T.Mesh(new T.SphereGeometry(.09,10,8),snwMat); m.position.copy(from); scene.add(m); SNW.balls.push({m,from,to,t:0,dur:Math.max(.35,from.distanceTo(to)/14),tg});
+  try{ tone(520,.06,.04,"triangle"); }catch(e){} }
+const XPF={pts:null,v:null,n:0};
+function xqPuff(x,y,z,n){ if(!XPF.pts){ const N=160, g=new T.BufferGeometry(); g.setAttribute("position",new T.BufferAttribute(new Float32Array(N*3).fill(-99),3)); const m=new T.PointsMaterial({color:"#ffffff",size:.12,transparent:true,opacity:.9,depthWrite:false}); m.userData.noSnow=1; XPF.pts=new T.Points(g,m); XPF.pts.frustumCulled=false; XPF.v=new Float32Array(N*4); XPF.N=N; scene.add(XPF.pts); }
+  const P=XPF.pts.geometry.attributes.position.array; for(let k=0;k<n;k++){ const i=XPF.n=(XPF.n+1)%XPF.N; P[i*3]=x; P[i*3+1]=y; P[i*3+2]=z; const an=Math.random()*6.283, sp=.6+Math.random()*1.6; XPF.v[i*4]=Math.cos(an)*sp; XPF.v[i*4+1]=1+Math.random()*2; XPF.v[i*4+2]=Math.sin(an)*sp; XPF.v[i*4+3]=.7+Math.random()*.4; } }
+function snwTick(dt){ if(!WINTER.on) return; if(!SNW.on){ SNW.on=true; } if(SNW.day!==today()){ try{ snwBuild(); }catch(e){ console.warn("snw",e); SNW.day=today(); } }
+  const t=performance.now()/1000; SNW.bells.forEach(q=>{ q.g.position.y=q.y+.45+Math.sin(t*2+q.i)*.05; q.g.rotation.y=t*.8+q.i; });
+  /* the jingle: the nearest bell within 16 m rings now and then, louder as you come closer */ SNW.jt-=dt; if(SNW.jt<=0){ SNW.jt=1.6+Math.random()*.8; const p=meAv.pos; let bd=16; SNW.bells.forEach(q=>{ bd=Math.min(bd,Math.hypot(q.x-p.x,q.z-p.y)); }); if(bd<16){ const v=.012+.05*(1-bd/16); try{ tone(2093,.18,v,"triangle"); tone(2637,.16,v*.8,"triangle",.08); tone(3136,.2,v*.6,"triangle",.16); }catch(e){} } }
+  const [c,th]=snwChip(), out=document.body.classList.contains("out-temple"), b=out&&snwNear(SNW.bells), pl=out&&!b&&snwNear(SNW.piles); c.hidden=!(b||pl); if(b) c.textContent="🔔 撿鈴鐺"; else if(pl) c.textContent="❄️ 挖雪堆";
+  const sb=XQ().sb|0; th.hidden=!(out&&sb>0&&!window.MZ_HOLD); if(sb>0) th.textContent=`⛄ 丟雪球 ×${sb}`;
+  for(const B of SNW.balls){ B.t+=dt; const u=Math.min(1,B.t/B.dur); if(B.tg&&B.tg.root) B.to.copy(B.tg.root.position).add(new T.Vector3(0,.9,0)); B.m.position.lerpVectors(B.from,B.to,u); B.m.position.y+=Math.sin(u*Math.PI)*Math.min(2.5,B.from.distanceTo(B.to)*.18); if(u>=1){ scene.remove(B.m); xqPuff(B.to.x,B.to.y,B.to.z,B.tg?30:16); try{ tone(160,.1,.05,"sine"); }catch(e){} if(B.tg) try{ B.tg.bubble&&0; toast("⛄ 啪！打中了",1400); }catch(e){} B.done=1; } } SNW.balls=SNW.balls.filter(B=>!B.done);
+  if(XPF.pts){ const P=XPF.pts.geometry.attributes.position.array; let any=false; for(let i=0;i<XPF.N;i++){ if(XPF.v[i*4+3]<=0){ if(P[i*3+1]>-90){ P[i*3+1]=-99; any=true; } continue; } XPF.v[i*4+3]-=dt; XPF.v[i*4+1]-=6*dt; P[i*3]+=XPF.v[i*4]*dt; P[i*3+1]+=XPF.v[i*4+1]*dt; P[i*3+2]+=XPF.v[i*4+2]*dt; any=true; } if(any) XPF.pts.geometry.attributes.position.needsUpdate=true; } }
+{ const T0=L.tick; L.tick=dt=>{ T0(dt); try{ snwTick(dt); }catch(e){ console.warn("snw",e); } }; }
+L.snw=SNW; L.snwAct=snwAct;
+try{ const S0=statInc; statInc=(k,n)=>{ S0(k,n); try{ if(!WINTER.on) return; if(k==="cvsWork") xqAdd("cvs",1); else if(k==="phShot") xqAdd("photo",1); else if(k==="clawWin"&&!XQ().d.teddy&&Math.random()<.25) setTimeout(()=>xqGive("teddy","夾娃娃機多掉出一隻小熊"),1500); }catch(e){} }; }catch(e){} /* (聖誕任務: 打工、拍照、夾娃娃) */
+/* 🌠 冬夜流星 (聖誕任務「星星」): on a winter night up on 天后山 (high ground), now and then a shooting star crosses the sky; while it
+   is there a 「🌠 許願」 button shows — tap it in time to make a wish */
+const XMET={t:20,line:null,on:0,chip:null};
+function metTick(dt){ if(!WINTER.on) return; const high=meAv.root.position.y>18&&document.body.classList.contains("out-temple"), night=L.slot()===3||L.slot()===0;
+  if(!XMET.chip){ const c=XMET.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="xqWish"; c.textContent="🌠 許願"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 444px)"; c.hidden=true; c.onclick=()=>{ if(!XMET.on) return; XMET.on=0; c.hidden=true; try{ [1319,1568,2093].forEach((q,k)=>tone(q,.4,.04,"sine",k*.12)); }catch(e){} xqAdd("wish",1); toast(`🌠 許了一個願望（${Math.min(3,XQ().c.wish|0)} / 3）`,2400); }; document.body.appendChild(c); }
+  if(XMET.line){ const M=XMET.line; M.u+=dt/1.6; const k=Math.min(1,M.u), a=M.a, b=M.b, h=M.l.geometry.attributes.position.array, hd=new T.Vector3().lerpVectors(a,b,k), tl=new T.Vector3().lerpVectors(a,b,Math.max(0,k-.25)); h[0]=tl.x; h[1]=tl.y; h[2]=tl.z; h[3]=hd.x; h[4]=hd.y; h[5]=hd.z; M.l.geometry.attributes.position.needsUpdate=true; M.l.material.opacity=k<.8?1:(1-k)*5;
+    if(M.u>=1.0){ scene.remove(M.l); XMET.line=null; } }
+  if(XMET.on){ XMET.on-=dt; if(XMET.on<=0){ XMET.on=0; XMET.chip.hidden=true; } }
+  if(!high||!night||(XQ().c.wish|0)>=3&&Math.random()<.5){ return; } XMET.t-=dt; if(XMET.t>0||XMET.line) return; XMET.t=25+Math.random()*35;
+  const c=camera.position, yaw=Math.random()*6.283, a=new T.Vector3(c.x+Math.sin(yaw)*90,c.y+45+Math.random()*15,c.z+Math.cos(yaw)*90), b=a.clone().add(new T.Vector3(Math.cos(yaw)*40,-18,-Math.sin(yaw)*40));
+  const g=new T.BufferGeometry(); g.setAttribute("position",new T.BufferAttribute(new Float32Array([a.x,a.y,a.z,a.x,a.y,a.z]),3)); const m=new T.LineBasicMaterial({color:"#fff6d8",transparent:true,depthWrite:false,fog:false}); const l=new T.Line(g,m); l.frustumCulled=false; scene.add(l); XMET.line={l,a,b,u:0}; XMET.on=3.2; XMET.chip.hidden=false; try{ tone(2637,.5,.02,"sine"); }catch(e){} }
+{ const T1=L.tick; L.tick=dt=>{ T1(dt); try{ metTick(dt); }catch(e){ console.warn("met",e); } }; } L.xmet=XMET;
+/* exchanges in the quest book: snowballs (and pieces you must already have) for a snow piece */
+const XQX={gingerman:{sb:0,ing:{egg:3,flour:1}},wreath:{sb:5,req:["holly"]},minitree:{sb:10,req:["bauble"]},snowhill:{sb:20},snowman:{sb:15,req:["mitten","cocoa"]},miniigloo:{sb:50}};
+HANDLERS.xqSwap=v=>{ const X=XQX[v], Q=XQ(); if(!X) return; if(X.ing){ const I=INGD(), miss=Object.keys(X.ing).filter(k=>(I[k]|0)<X.ing[k]); if(miss.length){ toast("材料不夠："+Object.keys(X.ing).map(k=>`${(IB[k]||[0,k])[1]} ×${X.ing[k]}`).join("、")+"（雜貨店買得到）",2800); return; } Object.keys(X.ing).forEach(k=>I[k]-=X.ing[k]); save(); xqGive(v,"做好了"); xqBook(); return; } if((Q.sb|0)<X.sb){ toast(`雪球不夠（要 ${X.sb} 顆，你有 ${Q.sb|0} 顆）`,2200); return; } if((X.req||[]).some(r=>!Q.d[r])){ toast("還差別的聖誕家具才能換",2200); return; } Q.sb-=X.sb; save(); xqGive(v,"換到了"); xqBook(); };
 /* the first winter visit: a cup of hot cocoa (after the bag has loaded) */
 if(WINTER.on) setTimeout(()=>{ try{ const Q=XQ(); XQT.forEach(t=>{ if(t[2]&&(Q.c[t[2]]|0)>=t[3]&&!Q.d[t[0]]) xqGive(t[0]); }); }catch(e){} try{ if(typeof bag!=="undefined"&&bag&&!XQ().d.cocoa){ xqAdd("login",1,true); setTimeout(()=>toast("🎄 冬天來了！背包裡的「聖誕任務」可以看怎麼拿聖誕家具",4200),3800); } }catch(e){} },9000);
 

@@ -2192,3 +2192,12 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 聖誕任務 (LIFE, end): XQT table (node, how, counter, needed, level); bag.lf.xq {c counters, d given}. xqAdd(k,v,set) / xqGive(node). Live now: 熱可可 (first winter visit), 聖誕襪 (3% on an ice-pond catch), 彩球 (5 winter bugs), 企鵝 (all 4 ice fish), 結冰池塘 (30 ice fish). Others show 「準備中」. 溜冰鞋 hidden (x).
 - Bag: 「🎄 聖誕任務」 entry → xqBook sheet. Grants go through ROOMX.grantId (RM is not global — ROOMX is).
 - Verified in sim: cocoa granted on load, bauble at 5 bugs, book sheet renders, xmas pieces show in the room.
+
+## 12/1 18:40 batch: snow heaps, snowballs, elf bells, winter meteors, more quests
+- SNW (LIFE end): daily (seeded by today()) 10 snow heaps + 6 elf bells in SNW_AREA rects (walkable, dry, low ground). Per-day taken lists in bag.lf.xq.sp/.bl; xq.sb snowballs; chips 「❄️ 挖雪堆 / 🔔 撿鈴鐺」 and 「⛄ 丟雪球 ×n」 (arc to the nearest avatar in front within 12 m, or 8 m ahead; puff; local only).
+  Bells jingle (nearest within 16 m, louder when closer). Counters pile, bell, bellday, bellstreak.
+- XMET: winter nights on high ground (y>18), a shooting star every 25–60 s; 「🌠 許願」 for 3.2 s → counter wish.
+- statInc wrapped in winter: cvsWork→cvs (燈泡串), phShot→photo (水晶球), clawWin→25% 小熊.
+- plantAt: 天公爐 → 蠟燭; 12/24 night at 媽祖爐 → 天使.
+- Book exchanges (XQX): 薑餅人 (egg×3 + flour×1), 花圈/小聖誕樹/小雪山/雪人/小雪屋 for snowballs (+ required pieces).
+- Live tasks now: 熱可可 聖誕襪 彩球 企鵝 結冰池塘 拐杖糖 冬青 鈴鐺 小精靈 花圈 小聖誕樹 小雪山 雪人 小雪屋 薑餅人 蠟燭 天使 星星 燈泡串 小熊 水晶球 (21).
