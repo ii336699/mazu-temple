@@ -2242,3 +2242,13 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Lamp pools back to additive (the orange normal-blend showed square patches), warmer and ×1.5 at night.
 - No snow on living things: cats (buildCat own materials), the elf/penguins/bear/santa/reindeer figures (matLive).
 - 節拍 game slower (needle 2.4 + .45/round).
+
+## 12/1 22:15 batch (container was reset at 21:45: repo re-cloned, branch audio-fix checked out again; sim runner now tools/test/sim/run.py with /home/claude/work/t/shot.py)
+- Plaza: santa moved under the big tree (50.1,-91.8), reindeer removed; the plaza santa is a 「人偶」 pointing to the summit. Summit Santa now really appears (MT is not visible in LIFE — that threw) with a red beam.
+- Ice pond: own flat ice sheet + snowy rim (xmIcePond), water test an ellipse 2.3×2.1. Snow colour softer (.86,.88,.92). Corner snow heaps (xmMounds) off. Decorative igloos removed; each player's own big igloo (xmMyIgloo, warm door light, bear at the door, penguins inside) when THEIR igloo quest is done.
+- Errands: cocoa / ice spots spread over the town (xnFar). Cat page needs a 肉泥 (bag.items.treat). Page props (ldProp): heap, cat, net+poles at 釣具行 (N row z≈-74 — the S row is 中藥行/雜貨店 at z≈-80), paper on lights/lantern/stone… Florist NPC moved to z -74.4.
+- Borrowing: inside 家具行/雜貨店/釣具行 (openStation wrap → xqShopBtns): 鋸子, 冰塊機 (igloo ch3), 繩子, 油 (sled ch3, plus 3 wood → 「材料齊了」 at Santa).
+- Removed: 水晶球/照相館 task, 小豆 + 陀螺, 叮噹節拍 (games' code kept). Exchanges: 聖誕小屋 8000, 小雪屋 6000, 小雪山 4000, 禮物袋 3000 coins (prereqs kept).
+- Exchange box: if no real gift, a townsperson's (names of the fake givers who walk up to the tree every 1–2.5 min — xnGiverTick); counts as a player for 槲寄生/木馬.
+- Bells use the chair's bell model; cocoa errand spots show the chair's cocoa cup. Bulb change → xnTreeGlow (sparkles over the crown + halo, 5 s). NPC talk babble (XVOICE pitches).
+- Road junction flicker: road/markings/paving polygonOffset much stronger (po -6/-14, markings -10/-24, yard strip -6/-14).
