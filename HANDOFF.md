@@ -2220,3 +2220,10 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 禮物袋 / 聖誕小屋 now snowball swaps with required pieces. All 41 tasks have a way.
 - WORKER CHANGED (src/worker.js): /xbox, door op, dd in /houses — deploy the worker together with the page.
 - 20:30: elf / penguins / polar bear are their own meshes (XMAS.anim), animated in xmTick (waddle, breathe, hop) within 70 m.
+
+## 12/1 20:40 batch: 叮噹 quest, penguins follow, igloo party, player fixes
+- 📜 叮噹的遺失清單 (LD, bag.lf.xq.ld): talk to 叮噹 → 3 page spots a day for 3 days (LDP: snow heap, cat 30 coins, tackle net / 老街 lights, summit telescope, beach / forest lantern, east brook, ice pond; blue beams, the xn chip) → day 4 check 3 wishes with 阿明 / 點燈阿伯 / 小芬 (button added to their talk) → 叮噹: page 12 has your name → 聖誕老公公裝 (bag.clo bit 28-STYLEX0) + LF().xhat=1 (hat model to come).
+- Penguins follow you (within 3.5 m, up to 7 m from home); igloo party lights at night once the igloo quest is done (window.MZ_IGPARTY); sled puffs are sand-gold out of winter; half-done errands come back after a reload the same day (bag.lf.xq.er); a snowball leaves a white mark for 3.5 s.
+- Server clock: Date.now() is now the server's time (HEAD /halls or the page, Date header, ±0.5 s; mz.toff cached; resync every 15 min) — fixes computers running ahead (day/night, meteors).
+- acctId(): per-character id (hash of mz.u, never the raw value) for /rank, /rankclaim, /meteor, /hbclaim, /lb — two characters on one device each get their own prizes.
+- Meteor badge on the minimap (#metPill): 「🌠 流星 N 分」 while a meteor is down and not yet taken; tap → where.
