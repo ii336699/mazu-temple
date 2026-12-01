@@ -2186,3 +2186,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - L.fishPool(k) exported for sim.
 - 17:15: 鮟鱇魚 lure glows (anglerLure: object-space spot at (-.471,.103), pulsing emissive; icon has a painted glow). 霜葉蝶 → 雪花跳蟲 (id frostleaf kept; chair's new picture; walks, park/forest, rare).
 - 17:25: winter bugs are 9 (主委): first 雪跳蟲 (snowflea) removed; frostleaf is now named 雪跳蟲 (the later picture).
+
+## 12/1 18:00 batch: 42 Christmas furniture + 聖誕任務 book
+- FD appended xmas01…xmas42 (order = XNODE, never reorder), category 聖誕 (FCAT first), src "x" (not sold). Models come straight from xmas.glb (model(): own geometry/material copy, shared map kept via userData.xm, noSnow). Thumbs: public/room/f/thumb-xmas.webp (sim-rendered, 8×6 of 96 px) → IMG_PACK; fThumb() for CSS backgrounds.
+- 聖誕任務 (LIFE, end): XQT table (node, how, counter, needed, level); bag.lf.xq {c counters, d given}. xqAdd(k,v,set) / xqGive(node). Live now: 熱可可 (first winter visit), 聖誕襪 (3% on an ice-pond catch), 彩球 (5 winter bugs), 企鵝 (all 4 ice fish), 結冰池塘 (30 ice fish). Others show 「準備中」. 溜冰鞋 hidden (x).
+- Bag: 「🎄 聖誕任務」 entry → xqBook sheet. Grants go through ROOMX.grantId (RM is not global — ROOMX is).
+- Verified in sim: cocoa granted on load, bauble at 5 bugs, book sheet renders, xmas pieces show in the room.
