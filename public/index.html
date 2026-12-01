@@ -637,9 +637,9 @@ if(WINTER.on){
     snW=instanceMatrix*snW;
   #endif
     vSnowW=(modelMatrix*snW).xyz; }`;
-  const FB=`if(uSnow*uSnowK>0.&&vSnowW.y>-.47){ vec3 snN=normalize(cross(dFdx(vSnowW),dFdy(vSnowW))); float snUp=snN.y; /* (below -.47 is a river or sea bed under the water: no snow there) */
-    float snOpen=0.; if(uSnowHave>.5){ snOpen=0.; for(int k=0;k<5;k++){ vec2 o=k==0?vec2(0.):k==1?vec2(.42,0.):k==2?vec2(-.42,0.):k==3?vec2(0.,.42):vec2(0.,-.42); vec2 cu=vec2((vSnowW.x+o.x-uSnowBox.x)/uSnowBox.z+.5,.5-(vSnowW.z+o.y-uSnowBox.y)/uSnowBox.z); float op=1.;
-      if(cu.x>.002&&cu.x<.998&&cu.y>.002&&cu.y<.998){ float d=texture2D(uSnowCov,cu).r; float top=uSnowBox.w-(uSnowNF.x+d*(uSnowNF.y-uSnowNF.x)); op=smoothstep(-.6,-.2,vSnowW.y-top); } snOpen+=op*.2; } snOpen=smoothstep(.15,.85,snOpen); } /* (five looks, .42 m apart: soft round edges, no squares) */
+  const FB=`float snAmt=0.; if(uSnow*uSnowK>0.&&vSnowW.y>-.47){ vec3 snN=normalize(cross(dFdx(vSnowW),dFdy(vSnowW))); float snUp=snN.y; /* (below -.47 is a river or sea bed under the water: no snow there) */
+    float snOpen=0.; if(uSnowHave>.5){ for(int k=0;k<9;k++){ float an=float(k)*.785; vec2 o=k==8?vec2(0.):vec2(cos(an),sin(an))*2.4; vec2 cu=vec2((vSnowW.x+o.x-uSnowBox.x)/uSnowBox.z+.5,.5-(vSnowW.z+o.y-uSnowBox.y)/uSnowBox.z); float op=1.;
+      if(cu.x>.002&&cu.x<.998&&cu.y>.002&&cu.y<.998){ float d=texture2D(uSnowCov,cu).r; float top=uSnowBox.w-(uSnowNF.x+d*(uSnowNF.y-uSnowNF.x)); op=smoothstep(-.6,-.2,vSnowW.y-top); } snOpen=max(snOpen,op); } } /* (12/1 11:26 主委「不要有遮蔽 拱門 屋簷 電線燈籠下面都不用遮蔽 整片雪就好」: dry only where the sky is more than 2.4 m away every way — deep under a hall's roof; eaves, arches and doorways snow over) */
     vec3 snC=diffuseColor.rgb; float snG=smoothstep(.008,.05,snC.g-max(snC.r,snC.b)); float snPink=smoothstep(.04,.14,min(snC.r,snC.b)-snC.g);
     float sn=max(smoothstep(.12,.34,snUp)*snOpen,snG*step(uSnowK,1.5));
   #ifdef ALPHATEST
@@ -648,6 +648,7 @@ if(WINTER.on){
     sn=max(sn,step(2.5,uSnowK)*(1.-snPink));
     sn*=uSnow*min(uSnowK,1.);
     diffuseColor.rgb=mix(snC,vec3(.95,.965,1.),sn); /* (one snow white over everything: no tile pattern, no lighter grass) */
+    snAmt=sn;
   #ifdef STANDARD
     roughnessFactor=mix(roughnessFactor,.92,sn); metalnessFactor=mix(metalnessFactor,0.,sn);
   #endif
@@ -655,7 +656,8 @@ if(WINTER.on){
     normal=normalize(mix(normal,normalize(vNormal)*(gl_FrontFacing?1.:-1.),sn)); /* (snow hides the tiles' grooves) */
   #endif
   }
-  #include <emissivemap_fragment>`;
+  #include <emissivemap_fragment>
+  totalEmissiveRadiance*=1.-snAmt; /* (the town's tiles glow their own pattern a little through emissiveMap: not under snow) */`;
   /* two steps: the world position goes in BEFORE the material's own patch (the leaf sway replaces #include <project_vertex>), the snow colour
      AFTER it (the wet-floor sheen and others paint the floor at the same place, and the snow must come last) */
   const injV=(m,sh)=>{ if(m.transparent&&m.opacity<.95) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
@@ -3028,7 +3030,7 @@ const SAKURA={};
     /* (no wall any more — 11/16: at the edge your character says so and turns back) */ void side; }
   let seed=11; const R=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; }, rr=(a,b)=>a+(b-a)*R();
   const BX=25.6, BZ0=-50.5, BZ1=HZ+YX+24; /* the balustrade */
-  const free=(x,z,m)=>{ const ax=Math.abs(x); if(ax<BX+m&&z>BZ0-m&&z<BZ1+m) return false; /* inside the grounds */
+  const free=(x,z,m)=>{ const ax=Math.abs(x); if(ax<BX+m&&z>BZ0-m&&z<BZ1+m) return false; /* inside the grounds */ if(x>25-m&&x<38.5+m&&z>8-m&&z<61) return false; /* (12/1 主委「衣服店旁的路先開通到海邊」: the road on from the 商店街 to the beach road, and its pavements) */
     if(x<-23&&x>-78-m&&z>-52-m&&z<-4+m) return false; /* 靜思禪院 */ if(x>23&&x<66+m&&z>-52-m&&z<-4+m) return false; /* 禪房 */ if(x>23&&x<47+m&&z>-52-m&&z<13+m) return false; /* (the shops are 8.4 m deep) */ /* the road and the shops along it */ if(ax<22&&z>BZ1-2&&z<64) return false; /* the approach to the gate */
     if(z>60&&ax<75) return false; /* the lake */ if(ax<16&&z<BZ0&&z>-84) return false; /* the big statue */ if(z<-50&&z>-154&&x>-14&&x<94&&(x>16||z<-86)) return false; /* 天后小鎮 */ if(x<-12&&z<-46&&z>-120) return false; /* 天后新村 and its avenue (behind the temple since 11/17) */ return true; };
   const dist=(x,z)=>{ const ax=Math.abs(x); const dx=Math.max(0,ax-BX), dz=Math.max(0,BZ0-z,z-BZ1); return Math.hypot(dx,dz); };
@@ -3134,29 +3136,30 @@ function snowCapture(force){ if(!WINTER.on||!SNOWC.ok||typeof meAv==="undefined"
    newest 420 stay (one instanced batch), the oldest go first */
 const SNFT={N:Q.lite?160:420,i:0,im:null,last:new Map()};
 function snowFootTick(){ if(!SNFT.im){ const tx=cvs(32,64,(x,w,h)=>{ x.clearRect(0,0,w,h); x.fillStyle="rgba(255,255,255,1)"; x.beginPath(); x.ellipse(16,40,10,18,0,0,6.3); x.fill(); x.beginPath(); x.ellipse(16,12,8,9,0,0,6.3); x.fill(); });
-    const m=new T.MeshBasicMaterial({map:tx,color:"#7d8aa3",transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); const g=new T.PlaneGeometry(.17,.32).rotateX(-Math.PI/2);
+    const m=new T.MeshLambertMaterial({map:tx,color:"#6d7a92",transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); m.userData.noSnow=1; /* (12/1 主委「腳印是深色不是比雪還淺」: lit like the snow, so always darker than it) */ const g=new T.PlaneGeometry(.17,.32).rotateX(-Math.PI/2);
     SNFT.im=new T.InstancedMesh(g,m,SNFT.N); SNFT.im.frustumCulled=false; SNFT.im.userData.noMerge=1; SNFT.im.userData.noPick=1; const Z=new T.Matrix4().makeScale(0,0,0); for(let i=0;i<SNFT.N;i++) SNFT.im.setMatrixAt(i,Z); scene.add(SNFT.im); }
   const M4=new T.Matrix4(), Q4=new T.Quaternion(), Y=new T.Vector3(0,1,0), S1=new T.Vector3(1,1,1), V=new T.Vector3(); let ch=false;
   for(const av of AV_ALL){ const r=av.root; if(!r||r.parent!==scene||!r.visible) continue; const p=r.position, L=SNFT.last.get(av);
     if(!L){ SNFT.last.set(av,{x:p.x,z:p.z,s:1}); continue; } const dx=p.x-L.x, dz=p.z-L.z, d=Math.hypot(dx,dz); if(d<.42) continue;
     if(d>2.5||(av.flyCur||0)>.3||p.y<-.4||!wxOutdoor(p.x,p.z)){ L.x=p.x; L.z=p.z; continue; }
-    const a=Math.atan2(dx,dz); L.s=-L.s; V.set(p.x+Math.cos(a)*.1*L.s,p.y+.025,p.z-Math.sin(a)*.1*L.s); Q4.setFromAxisAngle(Y,a); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(SNFT.i,M4); SNFT.i=(SNFT.i+1)%SNFT.N; ch=true; L.x=p.x; L.z=p.z; }
+    const a=Math.atan2(dx,dz); L.s=-L.s; V.set(p.x+Math.cos(a)*.1*L.s,p.y+.025,p.z-Math.sin(a)*.1*L.s); Q4.setFromAxisAngle(Y,a); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(SNFT.i,M4); (SNFT.P||(SNFT.P=[]))[SNFT.i]={x:V.x,y:V.y,z:V.z,a,t:performance.now()}; SNFT.i=(SNFT.i+1)%SNFT.N; ch=true; L.x=p.x; L.z=p.z; }
+  /* (12/1 主委「腳印只停留五秒就消失」: after 4 s a print shrinks away, gone at 5) */ const now=performance.now(); if(SNFT.P) SNFT.P.forEach((q,i)=>{ if(!q) return; const age=(now-q.t)/1000; if(age<4) return; const k=Math.max(0,5-age); Q4.setFromAxisAngle(Y,q.a); V.set(q.x,q.y,q.z); S1.set(k,1,k); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(i,M4); ch=true; if(k<=0) SNFT.P[i]=null; }); S1.set(1,1,1);
   if(ch) SNFT.im.instanceMatrix.needsUpdate=true; for(const k of SNFT.last.keys()) if(!AV_ALL.has(k)) SNFT.last.delete(k); }
 const SNOW_N=Q.lite?450:Q.low?900:1800;
 const snowTex=cvs(32,32,(x,w,h)=>{ x.clearRect(0,0,w,h); const g=x.createRadialGradient(16,16,0,16,16,15); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.55,"rgba(255,255,255,.85)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); });
 const snowGeo=new T.BufferGeometry(), snowPos=new Float32Array(SNOW_N*3), snowD=new Float32Array(SNOW_N*4); snowGeo.setAttribute("position",new T.BufferAttribute(snowPos,3));
 const snowPts=new T.Points(snowGeo,new T.PointsMaterial({size:.11,map:snowTex,transparent:true,depthWrite:false,opacity:.92,color:"#ffffff"})); snowPts.frustumCulled=false; snowPts.userData.noMerge=1; snowPts.userData.noBuild=1; snowPts.visible=false; scene.add(snowPts);
 function snowSpawn(i,c,top){ const x=c.x+(Math.random()-.5)*40, z=c.z+(Math.random()-.5)*40, y=top?c.y+8+Math.random()*8:c.y-6+Math.random()*22; snowPos[i*3]=x; snowPos[i*3+1]=y; snowPos[i*3+2]=z; snowD[i*4]=.55+Math.random()*.6; snowD[i*4+1]=Math.random()*6.3; snowD[i*4+2]=wxOutdoor(x,z)?1:0; snowD[i*4+3]=.6+Math.random()*.8; }
-function snowTick(dt){ if(!WINTER.on){ snowPts.visible=false; return; } const cam=camera.position, k=Math.min(1,.42+.58*WX.r), w=WX.w, d=WX.dir; snowPts.visible=true;
+function snowTick(dt){ if(!WINTER.on){ snowPts.visible=false; return; } const cam=camera.position, k=Math.min(1,.42+.58*WX.r), w=WX.w, d=WX.dir; snowPts.visible=!(typeof meAv!=="undefined"&&meAv&&!wxOutdoor(meAv.pos.x,meAv.pos.y));
   if(!WX.snowInit){ WX.snowInit=1; for(let i=0;i<SNOW_N;i++) snowSpawn(i,cam,false); }
   const n=SNOW_N*k; for(let i=0;i<SNOW_N;i++){ const j=i*3; const ph=snowD[i*4+1]+=dt*snowD[i*4+3]; snowPos[j+1]-=snowD[i*4]*(1+WX.r*.6)*dt; snowPos[j]+=(d.x*w*2.2+Math.sin(ph)*.35)*dt; snowPos[j+2]+=(d.y*w*2.2+Math.cos(ph*.8)*.35)*dt;
     if(snowPos[j+1]<-.5||Math.abs(snowPos[j]-cam.x)>20||Math.abs(snowPos[j+2]-cam.z)>20) snowSpawn(i,cam,true); if(!snowD[i*4+2]||i>n){ snowPos[j+1]=-60; snowD[i*4+2]=0; } }
   snowGeo.attributes.position.needsUpdate=true; snowCapture(false); try{ snowFootTick(); }catch(e){} }
 /* ---- wind: petals and leaves blowing past ---- */
 const PET_N=Q.lite?80:Q.low?150:260;
-const petTex=cvs(64,64,(x,w,h)=>{ x.clearRect(0,0,w,h); x.fillStyle="#fff"; x.beginPath(); x.ellipse(32,32,26,15,.5,0,7); x.fill(); });
+const petTex=cvs(64,64,(x,w,h)=>{ x.clearRect(0,0,w,h); x.fillStyle="#fff"; x.beginPath(); if(WINTER.on) x.arc(32,32,20,0,7); else x.ellipse(32,32,26,15,.5,0,7); x.fill(); });
 const petGeo=new T.BufferGeometry(), petPos=new Float32Array(PET_N*3), petCol=new Float32Array(PET_N*3), petV=new Float32Array(PET_N*4);
-{ const P=["#ffb7cf","#ff9ebd","#fff0f4","#f07a2a","#e8b020","#c8261c"]; const C=new T.Color(); for(let i=0;i<PET_N;i++){ C.set(P[i%P.length]); petCol[i*3]=C.r; petCol[i*3+1]=C.g; petCol[i*3+2]=C.b; petV[i*4+3]=Math.random()*6.28; } }
+{ const P=WINTER.on?["#ffffff","#f4f8ff","#eef3fb"]:["#ffb7cf","#ff9ebd","#fff0f4","#f07a2a","#e8b020","#c8261c"]; const C=new T.Color(); /* (12/1 主委「強風特效改成雪」) */ for(let i=0;i<PET_N;i++){ C.set(P[i%P.length]); petCol[i*3]=C.r; petCol[i*3+1]=C.g; petCol[i*3+2]=C.b; petV[i*4+3]=Math.random()*6.28; } }
 petGeo.setAttribute("position",new T.BufferAttribute(petPos,3)); petGeo.setAttribute("color",new T.BufferAttribute(petCol,3));
 const petMesh=new T.Points(petGeo,new T.PointsMaterial({size:.24,map:petTex,vertexColors:true,transparent:true,alphaTest:.3,opacity:0,depthWrite:false})); petMesh.frustumCulled=false; petMesh.userData.noMerge=1; petMesh.visible=false; scene.add(petMesh);
 function petSpawn(i,c,edge){ const d=WX.dir; let x=c.x+(Math.random()-.5)*30, z=c.z+(Math.random()-.5)*30; if(edge){ x=c.x-d.x*15+(Math.random()-.5)*20*Math.abs(d.y)+(Math.random()-.5)*4; z=c.z-d.y*15+(Math.random()-.5)*20*Math.abs(d.x)+(Math.random()-.5)*4; }
@@ -3234,7 +3237,7 @@ function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.p
     rainGeo.attributes.position.needsUpdate=true; }
   wxWet(WINTER.on?0:Math.min(1,r*1.15)); if(r>.05&&!WINTER.on) wxCubeStep(); try{ snowTick(dt); const xm=window.__xm; if(WINTER.on&&xm){ if(!xm.X.started) xm.start(); xm.tick(dt); } /* (the Christmas town lives inside the town code: reached through window.__xm) */ }catch(e){}
   /* petals and leaves */
-  const pOn=w>.4; petMesh.visible=pOn; if(pOn){ if(!WX.petInit){ WX.petInit=1; for(let i=0;i<PET_N;i++) petSpawn(i,cam,false); } petMesh.material.opacity=Math.min(1,(w-.4)*2.5); const d=WX.dir;
+  const pOn=w>.4&&(typeof meAv==="undefined"||!meAv||wxOutdoor(meAv.pos.x,meAv.pos.y)); petMesh.visible=pOn; /* (12/1 主委「風大特效跟雪在室內不會有」) */ if(pOn){ if(!WX.petInit){ WX.petInit=1; for(let i=0;i<PET_N;i++) petSpawn(i,cam,false); } petMesh.material.opacity=Math.min(1,(w-.4)*2.5); const d=WX.dir;
     for(let i=0;i<PET_N;i++){ const j=i*3, s=petV[i*4]*(.6+w*.6), ph=petV[i*4+3]+=dt*3; petPos[j]+=(d.x*s+Math.sin(ph)*.6)*dt; petPos[j+2]+=(d.y*s+Math.cos(ph*.7)*.6)*dt; petPos[j+1]+=(petV[i*4+1]+Math.sin(ph*1.3)*.9-.25)*dt;
       if(Math.hypot(petPos[j]-cam.x,petPos[j+2]-cam.z)>19||petPos[j+1]<.05||petPos[j+1]>cam.y+9) petSpawn(i,cam,true); } petGeo.attributes.position.needsUpdate=true; }
   /* rubbish on the wind */
@@ -11421,7 +11424,7 @@ function glassTex(){ return cvs(128,256,(x,w,h)=>{ const g=x.createLinearGradien
 /* the shops stand in a row north of the 禪房, their fronts in line with its front wall, facing the road.
    They are laid out in a frame of their own (fronts toward -z, as drawn) which is turned to face the road: local (x,z) → world (45.6+z, 21−x). */
 const SHOP_P={x:45.6,z:21}; const shopW=(lx,lz)=>[SHOP_P.x+lz,SHOP_P.z-lx];
-const ROAD={x0:26.2,x1:32,z0:-52,z1:12.6}, WALK_IN={x0:32,x1:37}, WALK_OUT={x0:25.75,x1:26.2}; /* (11/12: the road starts outside the temple's stone balustrade at x 25.6; inside it is temple paving) */
+const ROAD={x0:26.2,x1:32,z0:-52,z1:58.4}, /* (12/1 主委「衣服店旁的路先開通到海邊」: past the 服飾店 it goes on along the temple's east side to the beach road (z 58.4)) */ WALK_IN={x0:32,x1:37}, WALK_OUT={x0:25.75,x1:26.2}; /* (11/12: the road starts outside the temple's stone balustrade at x 25.6; inside it is temple paving) */
 /* ---- the upper floor of a Taiwanese shophouse: tiled wall, aluminium windows, air-conditioners, a parapet; a lit vertical sign ---- */
 function tileTex(base,seed){ return cvs(256,256,(x,w,h)=>{ x.fillStyle="#9a9286"; x.fillRect(0,0,w,h); const tw=32, th=12; let r=seed; const rnd=()=>{ r=(r*9301+49297)%233280; return r/233280; };
   for(let j=0;j<h/th;j++) for(let i=-1;i<w/tw+1;i++){ const X=i*tw+(j%2)*tw/2, Y=j*th; const c=new T.Color(base); const k=.9+rnd()*.18; x.fillStyle=`rgb(${c.r*255*k|0},${c.g*255*k|0},${c.b*255*k|0})`; x.fillRect(X+1,Y+1,tw-2,th-2); } }); }
@@ -14111,7 +14114,7 @@ function solHit(x,z){ const a=solGrid().get(Math.floor(x/4)+","+Math.floor(z/4))
 const XMAS={P:[],built:false,bulbs:null,bt:0,sol:[]};
 function xmPut(k,x,z,h,ry,y){ XMAS.P.push({k,x,z,h,ry:ry||0,y:y||0}); }
 function xmPlan(){ const P=XMAS.P; P.length=0;
-  /* 美食廣場: the big tree, about three storeys */ const TX=47.2, TZ=-93.4; xmPut("bigtree",TX,TZ,8.6,0); XMAS.sol.push([TX,TZ,2.9]);
+  /* 美食廣場: the big tree, about three storeys */ const TX=47.2, TZ=-93.4; xmPut("bigtree",TX,TZ,8.6,0); /* (12/1 主委「山頂上也放一棵大聖誕樹」: on the summit meadow, behind the fire, clear of the tents) */ xmPut("bigtree",MT.cx-.8,MT.cz-5.0,6.0,0,MT.H); XMAS.sol.push([MT.cx-.8,MT.cz-5.0,2.0]); XMAS.sol.push([TX,TZ,2.9]);
   [["giftbox",-2.7,2.2,1.0,.3],["giftsack",-1.3,3.1,1.15,-.2],["teddy",.3,3.3,1.0,.1],["giftbox",1.8,2.9,.8,.8],["drum",2.9,1.8,.75,-.5],["toysleigh",3.2,.1,.95,-1.2],["giftbox",-.4,3.9,.6,.5],
    ["giftbox",-3.2,-.2,.9,1.2],["train",-2.8,-1.8,.8,1.9],["rockhorse",2.0,-2.6,1.1,2.6],["giftbox",-.6,-3.2,1.05,3.0],["spintop",1.1,3.8,.5,0]].forEach(([k,dx,dz,h,ry])=>xmPut(k,TX+dx,TZ+dz,h,ry)); /* (gifts big enough to read beside an 8.6 m tree) */
   XMAS_TABLES.forEach(([x,z],i)=>xmPut("cocoa",x+.12,z-.1,.17,i,.77));
@@ -14127,9 +14130,9 @@ function xmPlan(){ const P=XMAS.P; P.length=0;
   /* (12/1 10:54 主委「靠近道路的牆面也可以掛一些吊飾 小聖誕樹可以放幾棵在城鎮上」) every building on a street: something hung on the wall
      facing the street, high on its corner (bells, baubles, stars, lanterns, holly, stockings in turn), two on a wide one; and every
      third building a little Christmas tree on the pavement by its corner */
-  const HANG=["bell","bauble","star","lantern","holly","stocking"]; TOWNB.forEach((b,i)=>{ if(b.deco) return; const w=b.w||6, c=Math.cos(b.ry), sn=Math.sin(b.ry), W=(lx,lz)=>[b.x+lx*c+lz*sn,b.z-lx*sn+lz*c];
+  const HANG=["bell","bauble","star","lantern","holly","stocking"]; TOWNB.forEach((b,i)=>{ if(b.deco||b.kind!=="shop") return; /* (12/1 11:26 主委「不要放住宅門前 那是他們自己布置的區域 請放商店街」: shops only) */ const w=b.w||6, c=Math.cos(b.ry), sn=Math.sin(b.ry), W=(lx,lz)=>[b.x+lx*c+lz*sn,b.z-lx*sn+lz*c];
     const hy=(b.fl||1)>=2?4.15:2.75; const xs=w>7.5?[-(w/2-.5),w/2-.5]:[(i%2?1:-1)*(w/2-.5)]; xs.forEach((lx,j)=>{ const p=W(lx,.14); xmPut(HANG[(i+j*3)%HANG.length],p[0],p[1],.5,b.ry,hy-.25); });
-    if(i%3===1){ const p=W(-w/2+.4,.75); xmPut("minitree",p[0],p[1],1.35,b.ry+.5); XMAS.sol.push([p[0],p[1],.35]); } });
+    if(i%2===1){ const p=W(-w/2+.4,.75); xmPut("minitree",p[0],p[1],1.35,b.ry+.5); XMAS.sol.push([p[0],p[1],.35]); } });
   /* 西公園 (the one with the 涼亭; the east park has the greenhouses): a snow park between its trees */ xmPut("igloo",-1.5,-126.6,2.6,0); xmPut("miniigloo",-5.6,-125.6,1.1,.5); xmPut("pond",22.0,-127.6,1.4,-.3); xmPut("snowhill",8.4,-129.6,2.6,.3);
   for(const [x,z,h] of [[24,-123.6,2.4],[15.4,-129.9,2.8],[-7.3,-121.6,2.2],[4.6,-130.4,2.5]]) xmPut("snowpine",x,z,h,x);
   xmPut("snowman",7.4,-124.6,1.6,.3); xmPut("penguin",16.6,-124.6,.7,-.2); xmPut("penguin",17.5,-125.3,.55,.4); xmPut("polarbear",20.4,-125.0,1.1,-.6); xmPut("skates",19.6,-127.6,.32,1);
@@ -14144,13 +14147,23 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
   /* 老街: zigzag across the street, front to front, under the eaves */ for(const [n,s0,x0,x1] of [["oN","oS",33,61],["oN2","oS",67,88]]){ const N=TOWNB.filter(b=>b.row===n&&!b.deco&&b.x>x0&&b.x<x1).sort((p,q)=>p.x-q.x), S=TOWNB.filter(b=>b.row===s0&&!b.deco&&b.x>x0&&b.x<x1).sort((p,q)=>p.x-q.x);
     const hy=b=>Math.max(3.0,Math.min(4.5,(b.fl||1)*3.05-.35)); const pts=[]; for(let i=0;i<Math.max(N.length,S.length);i++){ if(N[i]) pts.push([N[i].x,hy(N[i]),N[i].z-.08]); if(S[i]) pts.push([S[i].x,hy(S[i]),S[i].z+.08]); }
     for(let i=0;i<pts.length-1;i++) xmString(W,B,pts[i],pts[i+1],.45); }
+  /* (12/1 11:27 主委「城鎮到處都可能有燈串」) every street between two rows of buildings facing each other gets its zigzag too:
+     rows along x — one facing +z (ry 0) and one facing −z across 4–10 m of street — wherever they overlap */
+  { const rows={}; TOWNB.forEach(b=>{ if(b.deco||b.axis!=="x"||b.row==="oN"||b.row==="oN2"||b.row==="oS") return; (rows[b.row]||(rows[b.row]=[])).push(b); }); const L=Object.values(rows);
+    const hy=b=>Math.max(2.7,Math.min(4.5,(b.fl||1)*3.05-.35));
+    for(const A of L) for(const Bq of L){ const a0=A[0], b0=Bq[0]; if(Math.abs(Math.cos(a0.ry)-1)>.1||Math.abs(Math.cos(b0.ry)+1)>.1) continue; const gap=b0.z-a0.z; if(gap<4||gap>10) continue;
+      const lo=Math.max(Math.min(...A.map(b=>b.x)),Math.min(...Bq.map(b=>b.x)))-2, hi=Math.min(Math.max(...A.map(b=>b.x)),Math.max(...Bq.map(b=>b.x)))+2; if(hi-lo<4) continue;
+      const S=A.filter(b=>b.x>lo&&b.x<hi).sort((p,q)=>p.x-q.x), N=Bq.filter(b=>b.x>lo&&b.x<hi).sort((p,q)=>p.x-q.x), pts=[];
+      for(let i=0;i<Math.max(N.length,S.length);i++){ if(S[i]) pts.push([S[i].x,hy(S[i]),S[i].z+.08]); if(N[i]) pts.push([N[i].x,hy(N[i]),N[i].z-.08]); }
+      for(let i=0;i<pts.length-1;i++) xmString(W,B,pts[i],pts[i+1],.4); } }
   /* the tree's own lights: a garland wound round it, a bulb every .5 m, just outside its branches */ const tb=[]; { const geo=m.getObjectByName("bigtree"); if(geo&&geo.isMesh){ const pa=geo.geometry.attributes.position, bb=new T.Box3().setFromBufferAttribute(pa), H0=bb.max.y-bb.min.y, k=8.6/H0, bins=new Array(24).fill(0);
       for(let i=0;i<pa.count;i++){ const y=(pa.getY(i)-bb.min.y)/H0, r=Math.hypot(pa.getX(i),pa.getZ(i)); const j=Math.min(23,Math.floor(y*24)); if(r>bins[j]) bins[j]=r; }
-      for(let y=.16;y<.86;y+=.0045){ const j=Math.min(23,Math.floor(y*24)), r=bins[j]*k*.93, a=y*55; tb.push([47.2+Math.cos(a)*r,y*8.6,-93.4+Math.sin(a)*r]); } } }
-  const all=B.concat(tb), N=all.length; if(!N) return; const g=new T.SphereGeometry(.08,6,4), mat=new T.MeshBasicMaterial({color:"#ffffff",toneMapped:false}); mat.userData.noSnow=1;
-  const im=new T.InstancedMesh(g,mat,N), M4=new T.Matrix4(), C=new T.Color(), PAL=["#ff3b3b","#ffd23b","#3bff6a","#3bb7ff","#fff3c8","#ff7ad9"];
-  all.forEach((p,i)=>{ M4.makeTranslation(p[0],p[1],p[2]); if(i>=B.length) M4.scale(new T.Vector3(1.25,1.25,1.25)); im.setMatrixAt(i,M4); im.setColorAt(i,C.set(PAL[i%PAL.length])); });
-  im.frustumCulled=false; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); XMAS.bulbs={im,base:all.map((_,i)=>new T.Color(PAL[i%PAL.length])),ph:all.map(()=>Math.random()*6.3)};
+      for(const P of XMAS.P.filter(q=>q.k==="bigtree")){ const kk=P.h/H0; for(let y=.16;y<.86;y+=.0045*8.6/P.h){ const j=Math.min(23,Math.floor(y*24)), r=bins[j]*kk*.93, a=y*55; tb.push([P.x+Math.cos(a)*r,P.y+y*P.h,P.z+Math.sin(a)*r]); } }
+      /* (12/1 主委「兩個大聖誕樹上面都要掛一個發亮的星星」: a glowing star on the top of each big tree, turning slowly) */
+      const st=m.getObjectByName("star"); if(st) for(const P of XMAS.P.filter(q=>q.k==="bigtree")){ const o=fitModel(st.clone(),P.h*.13); o.traverse(q=>{ if(q.isMesh){ q.material=q.material.clone(); q.material.emissive=new T.Color("#ffd75a"); q.material.emissiveMap=q.material.map; q.material.emissiveIntensity=1.4; q.material.userData.noSnow=1; } });
+        o.position.set(P.x,P.y+P.h*.97,P.z); scene.add(o); const gl=new T.Sprite(new T.SpriteMaterial({map:typeof fwTexLate==="function"?fwTexLate():null,color:new T.Color("#ffe38a"),transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false})); gl.scale.setScalar(P.h*.42); gl.position.set(P.x,P.y+P.h*1.03,P.z); scene.add(gl); (XMAS.stars||(XMAS.stars=[])).push({o,gl}); } } }
+  const all=B.concat(tb); if(!all.length) return; const PAL=["#ff4a4a","#ffd23b","#4bff7a","#4bb7ff","#fff3c8","#ff7ad9"], G=xmGlow(all.length,.34);
+  all.forEach((p,i)=>G.add(p[0],p[1],p[2],PAL[i%PAL.length],1.4+Math.random()*1.6)); XMAS.bulbs=G;
   const lg=new T.BufferGeometry(); lg.setAttribute("position",new T.Float32BufferAttribute(W,3)); const ln=new T.LineSegments(lg,new T.LineBasicMaterial({color:"#2a2a2a"})); ln.frustumCulled=false; ln.userData.noMerge=1; scene.add(ln); }
 function xmBuild(m){ if(XMAS.built) return; XMAS.built=true; xmPlan(); const src={}; m.traverse(o=>{ if(o.isMesh) src[o.name]=o; });
   const mats=new Map(); const matOf=o=>{ if(!mats.has(o.material)){ const q=o.material.clone(); q.userData.snowTop=1; mats.set(o.material,q); } return mats.get(o.material); };
@@ -14161,15 +14174,24 @@ function xmBuild(m){ if(XMAS.built) return; XMAS.built=true; xmPlan(); const src
     L.forEach((p,i)=>{ const s=p.h/H0; Q4.setFromAxisAngle(Y,p.ry); S3.set(s,s,s); V3.set(p.x,p.y-bb.min.y*s,p.z); M4.compose(V3,Q4,S3); im.setMatrixAt(i,M4); sph.expandByPoint(V3.clone().add(new T.Vector3(0,p.h,0))); sph.expandByPoint(V3.clone().addScalar(-p.h)); sph.expandByPoint(V3.clone().addScalar(p.h)); });
     geo.boundingSphere=sph.getBoundingSphere(new T.Sphere()); geo.boundingSphere.radius+=1; geo.boundingBox=sph; im.castShadow=L[0].h>1.2; im.receiveShadow=false; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); });
   try{ xmLights(m); }catch(e){} SOLS.xmas=XMAS.sol; SOLG=null; }
-function xmTick(dt){ const B=XMAS.bulbs; XMAS.bt+=dt; if(XMAS.bt<.12) return; const t=performance.now()/1000; XMAS.bt=0; const C=new T.Color(), im=B&&B.im;
-  const night=typeof _dn!=="undefined"?_dn.night:0; if(B) for(let i=0;i<B.base.length;i++){ const f=.55+.45*Math.max(0,Math.sin(t*1.7+B.ph[i])); im.setColorAt(i,C.copy(B.base[i]).multiplyScalar((1.3+1.6*night)*f)); } if(B) im.instanceColor.needsUpdate=true;
-  /* warm lights on the trees of the town and the forest: crowns come in as their districts are built (window.__xmQ), one tree in three gets a string */
-  const q=window.__xmQ; if(q&&q.length){ const L=q.splice(0,q.length), TL=XMAS.tl||(XMAS.tl=(()=>{ const N=Q.lite?1500:5000, g=new T.OctahedronGeometry(.075,0), m=new T.MeshBasicMaterial({color:"#ffffff",toneMapped:false}); m.userData.noSnow=1; const im=new T.InstancedMesh(g,m,N); im.count=0; im.frustumCulled=false; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); return {im,N,base:[],ph:[],seen:new Set()}; })()), M4=new T.Matrix4(), WARM=["#ffd27a","#ffe7b0","#ffb85c","#fff2d6"];
-    for(const [x,y,z,r,kk] of L){ const key=Math.round(x*4)+","+Math.round(z*4); if(TL.seen.has(key)) continue; TL.seen.add(key); if(((Math.abs(Math.round(x*7.3+z*3.1)))%3)!==0) continue; const n=kk==="deep"?10:14;
-      for(let k=0;k<n&&TL.im.count<TL.N;k++){ const t=k/n, lat=(-.35+t*.95), a=t*12.6+x, rr=r*(kk==="deep"?.75*(1-t*.6):1.0)*Math.cos(lat*1.1)*1.04, yy=y+r*(kk==="deep"?(t*1.3-.3):Math.sin(lat*1.1)*.95);
-        M4.makeTranslation(x+Math.cos(a)*rr,yy,z+Math.sin(a)*rr); const i=TL.im.count++; TL.im.setMatrixAt(i,M4); TL.base[i]=new T.Color(WARM[i%4]); TL.ph[i]=Math.random()*6.3; TL.im.setColorAt(i,TL.base[i]); } }
-    TL.im.instanceMatrix.needsUpdate=true; if(TL.im.instanceColor) TL.im.instanceColor.needsUpdate=true; }
-  const TL=XMAS.tl; if(TL&&TL.im.count&&TL.im.instanceColor){ for(let i=0;i<TL.im.count;i++){ const f=.7+.3*Math.sin(t*1.1+TL.ph[i]); TL.im.setColorAt(i,C.copy(TL.base[i]).multiplyScalar((1.2+1.5*night)*f)); } TL.im.instanceColor.needsUpdate=true; } }
+/* the lights are glowing points (12/1 主委「燈串可以做像森林螢火蟲(不能抓的那種)特效 一閃一閃 布滿整個樹 燈串也要有閃動特效」): each one pulses on its own,
+   a bright core and a soft halo, stronger at night; one draw for each kind */
+function xmGlow(N,size){ const pos=new Float32Array(N*3), col=new Float32Array(N*3), ph=new Float32Array(N*2), g=new T.BufferGeometry();
+  g.setAttribute("position",new T.BufferAttribute(pos,3)); g.setAttribute("color",new T.BufferAttribute(col,3)); g.setAttribute("aPh",new T.BufferAttribute(ph,2)); g.setDrawRange(0,0);
+  const m=new T.ShaderMaterial({uniforms:{uT:{value:0},uS:{value:400},uN:{value:0},uZ:{value:size}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`attribute vec3 color; attribute vec2 aPh; varying vec3 vC; varying float vA; uniform float uT,uS,uZ; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); float b=sin(uT*aPh.y+aPh.x)*.5+.5; vA=.18+.82*b*b; vC=color; gl_PointSize=clamp(uS*uZ*(.75+.35*vA)/max(.5,-mv.z),1.5,72.); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`varying vec3 vC; varying float vA; uniform float uN; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(r>1.) discard; float core=smoothstep(.42,0.,r), halo=(1.-r)*(1.-r); gl_FragColor=vec4(vC*(core*(1.1+.6*uN)+halo*(.35+.75*uN))*vA,1.); }`});
+  const pts=new T.Points(g,m); pts.frustumCulled=false; pts.userData.noMerge=1; pts.userData.noPick=1; pts.renderOrder=3; scene.add(pts); const C=new T.Color(); let n=0;
+  return {pts,m,N,get n(){ return n; },add(x,y,z,c,sp){ if(n>=N) return false; pos[n*3]=x; pos[n*3+1]=y; pos[n*3+2]=z; C.set(c); col[n*3]=C.r; col[n*3+1]=C.g; col[n*3+2]=C.b; ph[n*2]=Math.random()*6.3; ph[n*2+1]=sp||2; n++; g.setDrawRange(0,n); g.attributes.position.needsUpdate=g.attributes.color.needsUpdate=g.attributes.aPh.needsUpdate=true; return true; }}; }
+function xmTick(dt){ XMAS.bt+=dt; const t=performance.now()/1000; const night=typeof _dn!=="undefined"?_dn.night:0, sz=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);
+  for(const G of [XMAS.bulbs,XMAS.tl]) if(G){ G.m.uniforms.uT.value=t; G.m.uniforms.uS.value=sz; G.m.uniforms.uN.value=night; }
+  if(XMAS.bt<.12) return; XMAS.bt=0; (XMAS.stars||[]).forEach(({o,gl},j)=>{ o.rotation.y=t*.6+j; gl.material.opacity=.55+.35*night+.1*Math.sin(t*2.3+j); });
+  /* warm lights all over the trees of the town and the forest: crowns come in as their districts are built (window.__xmQ) — every tree but the 櫻花, scattered over its whole crown */
+  const q=window.__xmQ; if(q&&q.length){ const L=q.splice(0,q.length), TL=XMAS.tl||(XMAS.tl=xmGlow(Q.lite?9000:32000,.38)), WARM=["#ffb02e","#ffd060","#ff8a24","#ffe08a","#fff0c0"]; TL.seen=TL.seen||new Set();
+    for(const [x,y,z,r,kk] of L){ const key=Math.round(x*4)+","+Math.round(z*4); if(TL.seen.has(key)) continue; TL.seen.add(key); const n=Q.lite?12:(kk==="deep"?24:34);
+      for(let k=0;k<n;k++){ let px,py,pz; if(kk==="deep"){ const h=-.75+Math.random()*3.1, rr=r*Math.max(.2,1.5-(h+.75)*.42)*(.92+Math.random()*.12), a=Math.random()*6.283; px=x+Math.cos(a)*rr; py=y+r*h; pz=z+Math.sin(a)*rr; }
+        else { const a=Math.random()*6.283, u=-.35+Math.random()*1.3, c=Math.cos(Math.asin(Math.max(-1,Math.min(1,u)))); px=x+Math.cos(a)*c*r*1.58; py=y+u*r*1.28; pz=z+Math.sin(a)*c*r*1.58; } /* (on the outside of the crown: 1.5 wide with its side blobs) */
+        if(!TL.add(px,py,pz,WARM[(k+Math.round(x))%WARM.length],.8+Math.random()*2.2)) break; } } } }
 window.__xm={X:XMAS,start:()=>xmStart(),tick:dt=>xmTick(dt)};
 function xmStart(){ if(!WINTER.on||XMAS.started) return; XMAS.started=1; const go=()=>loadShared("xmas",m=>{ try{ xmBuild(m); }catch(e){ try{ crOnce("XMAS "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); }catch(_){} } });
   if(typeof IN_ARTIFACT!=="undefined"&&IN_ARTIFACT){ let n=0; const w=()=>{ if(window.GLB_XMAS) go(); else if(n++<240) setTimeout(w,1000); }; w(); } else go(); }
@@ -14262,9 +14284,10 @@ SW.buildMt=C=>{ nmat(); const r=krng(9);
   for(const a of [.6,2.3,4.0]){ put(C,GEO.cy,NM.wood,cx+Math.cos(a)*1.9,y+.2,cz+Math.sin(a)*1.9,.2,1.3,.2,-a,0,Math.PI/2); TW.seat(cx+Math.cos(a)*2.0,cz+Math.sin(a)*2.0,Math.atan2(-Math.cos(a),-Math.sin(a)),.06,y); } /* (logs round the fire: sit facing it) */
   { for(const sz of [-.75,.75]) TW.seat(cx+2.4,cz+3.1+sz*1.05,sz<0?0:Math.PI,.16,y); const g=new T.Group(); g.position.set(cx+2.4,y,cz+3.1); C.g.add(g); KB(g,1.6,.08,.8,km("#b08a68"),0,.75,0); for(const sx of [-.7,.7]) KB(g,.08,.75,.7,km("#8f6b4f"),sx,.37,0); for(const sz of [-.75,.75]) KB(g,1.6,.06,.3,km("#b08a68"),0,.42,sz); }
   for(const a of [1.2,3.0,4.9]) lantern(C,cx+Math.cos(a)*5.6,cz+Math.sin(a)*5.6); for(let k=0;k<6;k++){ const a=r()*6.283; flowers(C,r,cx+Math.cos(a)*5,cz+Math.sin(a)*5,1,8); C.g.children.slice(-8).forEach(o=>o.position.y+=y); }
-  { const g=new T.Group(); g.position.set(cx-4.6,y,cz+3.4); g.userData.noMerge=1; C.g.add(g); for(const a of [0,2.1,4.2]){ const l=KB(g,.04,1.2,.04,km("#3a3a3a"),Math.cos(a)*.25,.55,Math.sin(a)*.25); l.rotation.set(Math.sin(a)*.25,0,-Math.cos(a)*.25); } kp(g,kcyl(),km("#e8e8e4",{roughness:.4}),0,1.2,0,.12,.8,.12,0,1.1);
-    /* (12/1 主委「望遠鏡模型改成阿飄那個望遠鏡模型」: the chair's telescope (ghprops "star") takes the drawn one's place once it loads) */
-    loadShared("ghostpet",()=>loadShared("ghprops",m=>{ const src=m.getObjectByName("star"); if(!src||!g.parent) return; const o=fitModel(src.clone(),1.75); o.rotation.y=Math.PI*.75; for(const q of g.children.slice()) g.remove(q); g.add(o); o.traverse(q=>{ if(q.isMesh){ q.castShadow=true; q.userData.shared=1; } }); try{ markDirty(); }catch(e){} })); }
+  { const g=new T.Group(); g.position.set(cx-4.6,y,cz+3.4); g.userData.noMerge=1; C.g.add(g);
+    /* (12/1 主委「望遠鏡模型改成阿飄那個望遠鏡模型」「方向放反了 應該是朝小鎮 然後刪除原本的望遠鏡」: only the chair's telescope (ghprops "star"),
+       its tube (which points along the model's −x) turned to the town, to the north; the old drawn one is gone) */
+    loadShared("ghostpet",()=>loadShared("ghprops",m=>{ const src=m.getObjectByName("star"); if(!src||!g.parent) return; const o=fitModel(src.clone(),1.75); o.rotation.y=Math.atan2(.98,.19); g.add(o); o.traverse(q=>{ if(q.isMesh){ q.castShadow=true; q.userData.shared=1; } }); try{ markDirty(); }catch(e){} })); }
   
   /* 跳傘台 (11/16): a wooden deck on the town side of the top, a windsock on a pole */ { const g=new T.Group(); g.position.set(cx,y,cz+6.6); C.g.add(g); KB(g,2.6,.12,1.8,km("#b08a68"),0,.06,0); for(const sx of [-1.2,1.2]) KB(g,.06,.9,.06,km("#8f6b4f"),sx,.5,.85); KB(g,2.46,.05,.05,km("#8f6b4f"),0,.92,.85); KB(g,.06,2.6,.06,km("#8a8a8a"),1.5,1.3,-.6); { const ws=new T.Mesh(new T.ConeGeometry(.16,.7,10,1,true),km("#ff7a3a",{side:T.DoubleSide})); ws.rotation.z=Math.PI/2; ws.position.set(1.85,2.5,-.6); g.add(ws); } }
   fireflies(C,40,cx,cz,9,41); C.g.children.slice(-1)[0].position.y=y; };
