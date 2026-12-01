@@ -2219,3 +2219,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 聖誕交換: /xbox (PROFILE path, lobby storage "XB": last 300 gifts, one per uid per day, Santa's when none). Client: big tree sheet 「🎁 聖誕交換」, 3 snowballs → random gift (snowballs/coins/wood); a real player's gift → 槲寄生, 5 different givers → 木馬.
 - 禮物袋 / 聖誕小屋 now snowball swaps with required pieces. All 41 tasks have a way.
 - WORKER CHANGED (src/worker.js): /xbox, door op, dd in /houses — deploy the worker together with the page.
+- 20:30: elf / penguins / polar bear are their own meshes (XMAS.anim), animated in xmTick (waddle, breathe, hop) within 70 m.
