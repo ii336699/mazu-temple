@@ -12,6 +12,11 @@ tex=Image.open(d+'/tex1.png').convert('RGB')
 NAMES=['h_xsanta','h_xantler','h_xtree','h_xsanta2','h_xberet','h_xwreath','h_xgift','h_xbeanie','h_xholly','h_xelf']
 C=P[I].mean(1); mn,mx=P.min(0),P.max(0); midy=(mn[1]+mx[1])/2
 col=np.clip(np.floor((C[:,0]-mn[0])/(mx[0]-mn[0])*5),0,4).astype(int); row=np.where(C[:,1]>midy,0,1); cell=row*5+col
+# (12/1 主委「雪人毛帽有一邊破一個洞」「拐杖糖帽也有破洞」「聖誕花圈也破洞」「禮物盒帽旁邊有一塊沒清乾淨」): the grid cut by face centre
+# sliced the edge of some hats into the next cell; now each connected piece (positions welded) goes whole to the cell most of it is in
+_,pid=np.unique(np.round(P/1e-5).astype(np.int64),axis=0,return_inverse=True); pid=pid.reshape(-1); J=pid[I]; npid=pid.max()+1
+_,plab=connected_components(coo_matrix((np.ones(2*len(J)),(np.concatenate([J[:,0],J[:,1]]),np.concatenate([J[:,1],J[:,2]]))),shape=(npid,npid)),directed=False)
+fl=plab[J[:,0]]; maj=np.array([np.bincount(cell[fl==c],minlength=10).argmax() for c in range(plab.max()+1)]); cell=maj[fl]
 ki,isl=connected_components(coo_matrix((np.ones(2*len(I)),(np.concatenate([I[:,0],I[:,1]]),np.concatenate([I[:,1],I[:,2]]))),shape=(len(P),len(P))),directed=False)
 bin=b""; views=[]; accs=[]; meshes=[]; nodes=[]; info={}
 def put(q,st=0):

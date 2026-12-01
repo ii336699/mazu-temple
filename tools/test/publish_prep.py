@@ -35,7 +35,7 @@ for p in sorted(glob.glob(os.path.join(pub, "**", "*"), recursive=True)):
     r = os.path.relpath(p, pub)
     if r == "index.html" or r.endswith(".glb") or r.split("/")[0] in skip_dirs or r in PACK_FILES or r == "room/f/catalog.json": continue
     dst = os.path.join(T, r[:-4] + ".mp4" if r.endswith(".m4a") else r); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(p, dst)
-RIDE = {"sleepbag": "tent", "ghprops": "ghostpet", "xmas": "mazu", "husky": "mazu", "sled": "mazu", "fish3": "fish", "hats4": "hats3"}  # (models that ride inside another's -model.js: the test page is at its 511-file limit; the page loads the host first)
+RIDE = {"sleepbag": "tent", "ghprops": "ghostpet", "xmas": "mazu", "husky": "mazu", "sled": "mazu", "fish3": "fish", "hats4": "hats3", "reindeer": "mazu"}  # (models that ride inside another's -model.js: the test page is at its 511-file limit; the page loads the host first)
 for p in sorted(glob.glob(os.path.join(pub, "*.glb"))):
     n = os.path.basename(p)[:-4]
     if n in RIDE: continue

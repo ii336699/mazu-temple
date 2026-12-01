@@ -2252,3 +2252,14 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Exchange box: if no real gift, a townsperson's (names of the fake givers who walk up to the tree every 1–2.5 min — xnGiverTick); counts as a player for 槲寄生/木馬.
 - Bells use the chair's bell model; cocoa errand spots show the chair's cocoa cup. Bulb change → xnTreeGlow (sparkles over the crown + halo, 5 s). NPC talk babble (XVOICE pitches).
 - Road junction flicker: road/markings/paving polygonOffset much stronger (po -6/-14, markings -10/-24, yard strip -6/-14).
+
+## 12/1 22:50 雪橇往上衝、主委麋鹿雪橇＋丟禮物、假人像真人、聖誕老人移位、帽子破洞與特效
+- 🚀 哈士奇雪橇「往上衝」（只在平地、雪橇沒在飛時出現）：直直上升 3 秒（約 7 m）＋狗狗噴汗水滴，然後直直落下＋雪花。sledHop / sledHopTick（LIFE，sledTick 包一層）。
+- 🦌 主委麋鹿雪橇：主委工具「麋鹿雪橇」磚 → window.MZ_RSL＋雲朵飛行；雲朵藏起來，換成 sled.glb＋兩隻 reindeer.glb（跟哈士奇同骨架，奔跑）＋彩色發光粒子尾巴（MZ_RSLTICK，flyTick 裡呼叫）。別人透過 presence rd 看到。reindeer.glb 搭 mazu-model.js（RIDE）。
+- 🎁 丟禮物（只在麋鹿雪橇上出現的按鈕）：POST /xgift（要主委密碼）→ lobby 廣播到每個廳 → 每個人看到禮物盒（xmas.glb giftbox）從空中掉下。走到 1.2 m 內 → POST /xgclaim，先到先得，伺服器抽：雪球 3–10、平安幣 50–1000、扭蛋幣 1–3、大還丹 1/2/3（越多越少見）、食物（鹹粥／肉泥／貓罐頭 1–3）、木頭 1–3。被撿走廣播 xgx 消失。⚠️ 要部署 worker 才會跨玩家；測試頁沒有伺服器時在本機抽。
+- 🎅 樹下聖誕老公公人偶移到（44.1, −92.4），面向花店。
+- 📶 假人走路（netFake）：假人的計畫走在一個看不見的「真身」上（玩家速度 4.97，有些 +5–15%），畫面上的人只照真人 presence 的節奏收到位置（約 0.8 秒一次、搖桿型往前 3 m／點地型走到轉角），每個假人網路好壞不同，偶爾卡 1.5–4 秒再衝過去追。廟裡的假人、搶紅包假人、聖誕樹交換禮物的假人都套用；外面的假人 30% 騎腳踏車（速度跟真人腳踏車一樣）。
+- 🎩 帽子破洞：原因是 10 頂帽子用格子切開時，靠邊的面被分到隔壁那頂（雪人毛帽、拐杖糖、花圈缺一塊；禮物盒旁那塊就是拐杖糖的）。mk.py 改成整塊相連的面一起分 → 重做 hats4.glb。寬度變了的帽子已經把主委的定位（大小／位置）換算回原來的樣子。
+- 主委 HATFIT 帽子定位併進 HAT_FIT_CHAIR（髮型、眼睛跟上次一樣）。
+- 帽子特效：花圈光點變大、往上；拐杖糖背後紅白條紋光圈（keep cane）；禮物盒光更亮＋環繞彩點＋每 4.5 秒彩帶禮物噴發；聖誕樹帽繞一圈 20 顆燈泡閃爍＋頂端星星發光；雪人帽掉下來的雪人、薑餅人髮箍跑的薑餅人改用 xmas.glb 的 snowman／gingerman 模型；麋鹿角戴上走路變跑步（步伐快、腳邊揚塵和金光），速度＝腳踏車的 2/3（lfSpeed）。
+- 沒驗到：雪人掉落那一下的畫面、禮物盒爆發的畫面、真實多人下禮物同步（要部署）。
