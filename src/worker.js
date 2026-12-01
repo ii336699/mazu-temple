@@ -25,7 +25,7 @@ export default {
 
 // 角色存檔 and 主委送禮. A long-lived cookie (set by this server, so Safari keeps it) names each player's saved character;
 // the lobby keeps the save, a short 取回碼 for moving to another app or phone, and any gifts waiting to be opened.
-const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/houses", "/house", "/save", "/save/migrate"];
+const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/houses", "/house", "/save", "/save/migrate", "/xbox"];
 async function profile(req, env, url) {
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); let uid = m ? m[1] : "";
   if (!uid) { const h = String(req.headers.get("x-mzu") || ""); if (/^[a-f0-9]{24,40}$/.test(h)) uid = h; } /* (11/23 玩家「手機跟電腦紀錄還是分開的」: a browser that dropped its cookie comes back as the same character — the page keeps a copy) */
@@ -766,10 +766,19 @@ export class Lobby extends DurableObject {
     }
     if (url.pathname === "/mapedit") return json((await this.ctx.storage.get("mapedit")) || { map: null, at: 0 });
     // ---- 角色存檔 / 取回碼 / 主委送禮 (reached through profile() above, which adds x-uid from the player's cookie) ----
+    if (url.pathname === "/xbox" && req.method === "POST") { /* (12/1 聖誕交換): put one gift in the box under the big tree and take out one that another player put in — once a day each.
+        The box keeps the last 300 gifts; when nobody else's is in it, Santa's comes out instead (from: ""). fu: a short stable tag of the giver, so the page can count different givers. */
+      const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
+      let b = {}; try { b = await req.json(); } catch {} const d = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+      const X = (await this.ctx.storage.get("XB")) || { list: [], day: {}, d: "" }; if (X.d !== d) { X.d = d; X.day = {}; }
+      if (X.day[uid]) return json({ ok: false, done: true });
+      const i = X.list.findIndex(g => g.u !== uid); const got = i >= 0 ? X.list.splice(i, 1)[0] : null;
+      X.list.push({ u: uid, n: clean(b.n, 10) || "香客", at: Date.now() }); if (X.list.length > 300) X.list = X.list.slice(-300); X.day[uid] = 1; await this.ctx.storage.put("XB", X);
+      return json({ ok: true, from: got ? got.n : "", fu: got ? got.u.slice(-8) : "" }); }
     if (url.pathname === "/houses" || url.pathname === "/house") { // 天后新村 (11/16): 40 houses, one owner each, one house per player; the owner decides whether others may come in
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
       const HS = (await this.ctx.storage.get("HS")) || {}; const mine = () => { for (const l in HS) if (HS[l].u === uid) return +l; return -1; };
-      if (url.pathname === "/houses") return json({ ok: true, list: Object.keys(HS).map(l => ({ l: +l, n: HS[l].n, pub: !!HS[l].pub, up: !!HS[l].up, mine: HS[l].u === uid })) });
+      if (url.pathname === "/houses") return json({ ok: true, list: Object.keys(HS).map(l => ({ l: +l, n: HS[l].n, pub: !!HS[l].pub, up: !!HS[l].up, dd: HS[l].dd || "", mine: HS[l].u === uid })) });
       if (req.method === "GET") { const l = url.searchParams.get("l") | 0, H = HS[l]; if (!H) return json({ ok: false, empty: true }); if (!H.pub && H.u !== uid) return json({ ok: false, closed: true, n: H.n }); return json({ ok: true, n: H.n, pub: !!H.pub, up: !!H.up, room: (await this.ctx.storage.get("HR:" + l)) || "" }); }
       this.lastHouse = this.lastHouse || new Map(); const now = Date.now(); if (now - (this.lastHouse.get(uid) || 0) < 1500) return json({ ok: false, slow: true }); this.lastHouse.set(uid, now);
       let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), have = mine();
@@ -779,6 +788,7 @@ export class Lobby extends DurableObject {
       if (op === "sell") { delete HS[have]; await this.ctx.storage.put("HS", HS); await this.ctx.storage.delete("HR:" + have); return json({ ok: true, l: have }); }
       if (op === "up") { if (have < 0) return json({ ok: false }); HS[have].up = 1; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have }); } /* (11/26 主委「買小間房子的人 可以在裡面加蓋成大間 外觀也會變成兩層樓」「付完錢馬上完成」) */
       if (op === "set") { if (typeof b.pub === "boolean") HS[have].pub = b.pub; if (b.n) HS[have].n = clean(b.n, 10) || HS[have].n; await this.ctx.storage.put("HS", HS); return json({ ok: true }); }
+      if (op === "door") { const OK = ["wreath", "stocking", "bell", "mistletoe", "holly", "lights", "star", "candycane", "poinsettia", "lantern", "minitree", "snowman"]; const v = String(b.dd || ""); HS[have].dd = OK.includes(v) ? v : ""; await this.ctx.storage.put("HS", HS); return json({ ok: true }); } /* (12/1 聖誕「裝飾門」: one Christmas piece hung at the owner's door, the same for everyone) */
       if (op === "room") { const r = String(b.room || ""); if (r.length > 24000) return json({ ok: false, big: true }); await this.ctx.storage.put("HR:" + have, r); return json({ ok: true }); }
       return json({ ok: false });
     }

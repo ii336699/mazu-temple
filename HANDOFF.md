@@ -2213,3 +2213,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 北極熊的雪屋 (IG, bag.lf.xq.ig, one chapter a day, talk to 大白): 30 snowballs → 5 ice-pond fish counted from that day → borrow tools (grocer + furniture shop spots) → night timing game 6/5 → igloo + polarbear.
 - 聖誕老公公的雪橇 (SG): santa + crooked toy sleigh appear on the summit (loadShared xmas). ch1 talk → ch2 two huskies (forest 60,-162 / temple beach 18,82), feed with the chip → reindeer → ch3 3 wood + rope (tackle) + oil (grocer), then 擲筊 in the temple (3 聖筊 in a row, chip anywhere inside), bell at the east brook (140,-60) → santa → ch4 (talk to the plaza santa 34.6,-95.6) 10 gift spots in 4 minutes → bag.lf.sled=1 (the sled mount).
 - Snowball throws ride in presence (sbt "seq|x|y|z"); remotes animate the ball from the thrower (MZ_SNOWTHROW) and tell you when you are hit. Worker unchanged (relays p as-is).
+
+## 12/1 20:10 batch: 裝飾門, 聖誕交換 (server), every quest live
+- 裝飾門: 🏠 my-home sheet gets 「🎄 裝飾門」 (winter). Pick one owned piece from DOOR_AT (12 kinds) → HMD().dd; lobby /house op "door" stores HS[l].dd, /houses returns dd. doorDecoAll() hangs it at the house's real door (window.MZ_HDOOR recorded by kbld for every house) — refresh every 10 s and in lotRefreshAll.
+- 聖誕交換: /xbox (PROFILE path, lobby storage "XB": last 300 gifts, one per uid per day, Santa's when none). Client: big tree sheet 「🎁 聖誕交換」, 3 snowballs → random gift (snowballs/coins/wood); a real player's gift → 槲寄生, 5 different givers → 木馬.
+- 禮物袋 / 聖誕小屋 now snowball swaps with required pieces. All 41 tasks have a way.
+- WORKER CHANGED (src/worker.js): /xbox, door op, dd in /houses — deploy the worker together with the page.
