@@ -1311,6 +1311,19 @@ const skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,un
     { float g=dot(c,vec3(.3,.5,.2)); vec3 oc=vec3(g)*vec3(.86,.9,.97)*(.78+.22*day); if(h>0.0){ vec2 uv3=d.xz/(h+.2); float q3=fbm(uv3*1.4+vec2(time*.02,0.0)); oc*=.82+.3*q3; } c=mix(c,oc,cloudy*.92); } /* overcast: grey, heavy cloud */
     c+=vec3(.75,.8,1.0)*flash*(.6+.4*step(0.,h));
     gl_FragColor=vec4(c,1.0); }`});
+/* (12/1 主委「晚上天空換一個星星更多更亮的 帶點極光」 — winter nights: three times the stars, brighter, a few big ones that twinkle, a
+   faint milky band, and a slow green-to-violet aurora curtain low in the north (−z, toward the sea side of the town). Snowy cloud only half hides them.) */
+if(WINTER.on) skyMat.fragmentShader=skyMat.fragmentShader.replace(
+  "c+=vec3(.9,.92,1.)*step(.9975,st)*night*(1.-cloudy)*step(m1,h)*(.6+.4*sin(time*2.+st*40.));",
+  `{ float ncl=night*(1.-cloudy*.55)*step(m1,h); float tw=.6+.4*sin(time*2.+st*40.);
+     c+=vec3(.9,.93,1.)*step(.991,st)*ncl*tw*1.15; c+=vec3(1.,.97,.9)*step(.9993,st)*ncl*(1.6+.9*sin(time*3.3+st*90.));
+     vec3 sd2=floor(normalize(vD)*520.); float st2=fract(sin(dot(sd2,vec3(39.346,11.135,83.155)))*43758.5453); c+=vec3(.8,.85,1.)*step(.993,st2)*ncl*.55;
+     vec3 nd=normalize(vD); float mw=exp(-pow(dot(nd,normalize(vec3(.55,.35,.76)))*4.,2.)); c+=vec3(.13,.13,.2)*mw*ncl*(.5+.5*fbm(nd.xz*6.));
+     if(h>.04){ float az=atan(nd.x,-nd.z); float bandH=.16+.07*sin(az*2.3+time*.05)+.05*fbm(vec2(az*1.6,time*.03));
+       float cur=fbm(vec2(az*7.+time*.06,time*.025)); float rays=.55+.45*sin(az*38.+cur*9.+time*.35);
+       float body=smoothstep(bandH-.05,bandH+.02,h)*(1.-smoothstep(bandH+.04,bandH+.36,h));
+       float side=smoothstep(-.2,.55,-nd.z)*smoothstep(1.,.25,abs(nd.x)); float A=body*side*rays*(.35+.85*cur)*night*(1.-cloudy*.6);
+       vec3 ac=mix(vec3(.15,.95,.55),vec3(.55,.3,.95),smoothstep(bandH+.06,bandH+.32,h)); c+=ac*A*.85*(.75+.25*sin(time*.4+az*3.)); } }`);
 if(CURVE.on) skyMat.fragmentShader=skyMat.fragmentShader.replace("if(h<0.0) dc=mix(vec3(.18,.22,.18),vec3(.12,.34,.45),isl);","if(h<0.0) dc=mix(mix(vec3(.24,.33,.28),vec3(.74,.84,.93),smoothstep(0.,-.12,h)),vec3(.12,.34,.45),isl);").replace("if(h<0.0){ c=mix(vec3(.11,.055,.05),vec3(.02,.07,.11),isl); }","if(h<0.0){ c=mix(mix(vec3(.11,.055,.05),vec3(.32,.2,.24),smoothstep(0.,-.12,h)),vec3(.02,.07,.11),isl); }"); /* (滾筒世界: the ground rolls away below the horizon, so the sky under it shows — it fades to haze there instead of the dark hills colour) */
 const sky=new T.Mesh(new T.SphereGeometry(150,32,16),skyMat); scene.add(sky); if(CURVE.on) sky.scale.setScalar(.56); /* (滾筒世界: the view ends at 90 m, so the sky dome comes inside it) */
 const envTex=cvs(256,128,(x,w,h)=>{ const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,"#2a1612"); g.addColorStop(.45,"#7a3a22"); g.addColorStop(.52,"#f0a060"); g.addColorStop(.6,"#3a1a10"); g.addColorStop(1,"#120806"); x.fillStyle=g; x.fillRect(0,0,w,h);
@@ -1539,11 +1552,11 @@ loadModel.tries={};
 /* 模型下載排隊: at most three models download at once, buildings first (roofs, lions, walls, windows, censers), then the statues,
    then everything for events (stages, night-market stalls). All at once they shared the bandwidth and the roofs arrived last. */
 const LQ={act:0,q:[],essT:0,essD:0,essAt:0,ready:false,wait:[]}; function whenEssential(f){ if(LQ.ready) f(); else LQ.wait.push(f); }
-function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||name==="ghprops") return 0; if(name==="xmas") return 1; /* tiny, and someone is wearing it right now */ if(/^(roof|shishi|weiqiang|huachuang|decor|longquan|ylantern|huashu)/.test(name)||(/^(tiangong|jinlu|mazu)$/.test(name)&&lite)) return 0; if(/^(tiangong|jinlu)$/.test(name)) return 2; if(/^(stall-|stage|bdx|statue)/.test(name)) return 3; return lite?1:2; }
+function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||name==="ghprops") return 0; if(name==="xmas") return 1; if(name==="husky"||name==="sled") return 0; /* tiny, and someone is wearing it right now */ if(/^(roof|shishi|weiqiang|huachuang|decor|longquan|ylantern|huashu)/.test(name)||(/^(tiangong|jinlu|mazu)$/.test(name)&&lite)) return 0; if(/^(tiangong|jinlu)$/.test(name)) return 2; if(/^(stall-|stage|bdx|statue)/.test(name)) return 3; return lite?1:2; }
 function lqRun(){ while(LQ.act<3&&LQ.q.length){ LQ.q.sort((a,b)=>a.p-b.p||a.n-b.n); if(LQ.q[0].p>=3&&!LQ.ready) return; /* stages and stalls wait for the temple itself */
     const j=LQ.q.shift(); LQ.act++; let done=false; const fin=()=>{ if(done) return; done=true; LQ.act--; if(j.p<=1){ LQ.essD++; LQ.essAt=performance.now(); } lqRun(); }; setTimeout(fin,30000); j.go(fin); } }
 function loadRaw(name,lite,cb){ if(!T.GLTFLoader) return; const pr=lqPri(name,lite); if(pr<=1){ LQ.essT++; LQ.essAt=performance.now(); } LQ.q.push({p:pr,n:LQ.q.length+LQ.act,go:fin=>loadRaw0(name,lite,cb,fin)}); lqRun(); }
-const LITE_SAME=["hats","weiqiangfar","ghprops","xmas"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
+const LITE_SAME=["hats","weiqiangfar","ghprops","xmas","husky","sled"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
 function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const fix=g=>{ fin(); g.scene.traverse(o=>{ if(o.isMesh){ if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.envMapIntensity=.9; if(o.material.map) o.material.map.anisotropy=4; } }); cb(g.scene); };
   const viaScript=()=>{ { const key0="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite?"_LITE":""); if(window[key0]){ try{ const b=atob(window[key0]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } return; } } // already on the page
@@ -4060,6 +4073,9 @@ function avMerge2(av){ if(window.NO_AVMERGE2!==false) return; /* (11/22 晚: off
       const G2=new T.BufferGeometry(); G2.setAttribute("position",new T.BufferAttribute(P,3)); G2.setAttribute("normal",new T.BufferAttribute(N,3)); if(U) G2.setAttribute("uv",new T.BufferAttribute(U,2)); G2.setIndex(new T.BufferAttribute(nv>65535?I:new Uint16Array(I),1)); if(list.some(o=>!o.geometry.attributes.normal)) G2.computeVertexNormals(); G2.computeBoundingSphere();
       const m=new T.Mesh(G2,list[0].material); m.renderOrder=list[0].renderOrder; m.castShadow=list[0].castShadow; m.receiveShadow=list[0].receiveShadow; m.frustumCulled=list.every(o=>o.frustumCulled); list.forEach(o=>node.remove(o)); node.add(m); (av._mg||(av._mg=[])).push(G2); }); } }
 const AV_ALL=new Set(); /* (11/17 主委「NPC下雨也會撐傘」) */
+/* (12/1 winter: people do not wear a snow cap — their hair and clothes keep their colours; also anything put on them later) */
+function avNoSnow(av){ av.root.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); }
+if(WINTER.on) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
 class Avatar{
   constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp;
     this.pos=new T.Vector2(o.x||0,o.z||0); this.target=this.pos.clone(); this.root.position.set(this.pos.x,0,this.pos.y); this.rotY=o.r||Math.PI; this.root.rotation.y=this.rotY;
@@ -4071,7 +4087,7 @@ class Avatar{
     /* (11/25 主委截圖「旁邊那個隱形的」= a body with no head: a pilgrim baked while their new hairstyle was still downloading got rebuilt when it
        arrived, but the old baked body stayed, tied to the bones just thrown away. Take the old baked pieces off here, and bake again after.) */
     { const dead=[]; this.root.traverse(o=>{ if(o.userData&&o.userData.skinBake) dead.push(o); }); dead.forEach(o=>{ o.parent&&o.parent.remove(o); try{ o.geometry.dispose(); }catch(e){} }); }
-    try{ return this._setLook0(l); } finally{ try{ avMerge(this); }catch(e){ console.warn("avMerge",e); } if(this._baked&&!this.autoBake) try{ bakeAvatar(this); }catch(e){} } }
+    try{ return this._setLook0(l); } finally{ try{ avMerge(this); }catch(e){ console.warn("avMerge",e); } if(WINTER.on) try{ avNoSnow(this); }catch(e){} if(this._baked&&!this.autoBake) try{ bakeAvatar(this); }catch(e){} } }
   _setLook0(l){ const p=this.parts;
     const sp=!!this.sp; // Role controls the name badge and privileges, never wardrobe.
     const out=OUTFIT[l[4]], acc=ACCENT[l[5]], skinM=mat(SKIN[l[0]],{roughness:.6}), outM=mat(out,{roughness:.75});
@@ -4739,7 +4755,7 @@ let chairHidden=false;
 function presenceGoal(){ const T=meAv.target, P=meAv.pos; if(!((joy.on||keys.size)&&!myFly&&!(meAv.path&&meAv.path.length))) return [T.x,T.y]; const dx=T.x-P.x, dz=T.y-P.y, L=Math.hypot(dx,dz); if(L<.05) return [T.x,T.y];
   let k=3; while(k>.5&&!(walkable(P.x+dx/L*k,P.y+dz/L*k)&&walkable(P.x+dx/L*k*.5,P.y+dz/L*k*.5))) k-=.4; return k>.5?[P.x+dx/L*k,P.y+dz/L*k]:[T.x,T.y]; }
 const MZ_VER=261126; /* (11/26 主委「拉過來對方沒過來」: pages say which build they run, so the chair can tell who still has an old page open) */
-function presencePayload(){ const PG=presenceGoal(); const RP=(()=>{ try{ return ROOMX&&ROOMX.pos&&ROOMX.lot>=0?ROOMX.pos:null; }catch(e){ return null; } })(); return {vr:MZ_VER,hm:RP?ROOMX.lot:-1,hx:RP?+RP.x.toFixed(2):0,hz:RP?+RP.z.toFixed(2):0,hr:RP?+RP.r.toFixed(1):0,v:1,u:(customizing||chairHidden||RP||ISL.on)?0:1,n:(me.name||"").slice(0,10),k:me.no||0,l:me.look,x:+PG[0].toFixed(2),z:+PG[1].toFixed(2),r:+meAv.rotY.toFixed(1),s:meAv.seat,b:myBow,h:meAv.hold?1:0,j:myJiao,f:myBurn,o:myOffers,a:bag.items.fu?1:0,g:me.lamp??-1,m:myMsg,c:myChat,p:myPlant,gf:myGF,fx:myFx,t:threadOn()?1:0,q:me.sp?1:0,eq:myEq(),um:umbMine(),w:myWish,y:+meAv.headGoal.toFixed(1),sq:mySj?[mySj.g+1,mySj.at]:0,sk:mySparkler?1:0,fs:myFwShow||0,e:myEmo,ac:myAct,sl:mySL,sm:myMassSL||0,fl:(myFly||(window.MZ_PULLED&&meAv.flyGoal>0))?+(meAv.flyGoal||FLY_H).toFixed(1):0,pl:window.MZ_PULLED?1:0,cs:myCs,iy:(meAv.gy||0)>2.3?1:0,lk:INN.lock||0,tl:DQ?DQ.title():0,bk:(typeof LIFE!=="undefined"&&LIFE&&LIFE.bikeOn&&LIFE.bikeOn())?1:0,pc:(()=>{ try{ const p=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets.find(q=>q&&!q.home&&!q.vet&&!q.away):bag.cat.pet); return p&&!p.home&&!p.vet&&!p.away?(p.t|0)+1:0; }catch(e){ return 0; } })(),pc3:(()=>{ try{ return (bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets:[]).filter(q=>q&&!q.home&&!q.vet&&!q.away).slice(0,3).map(q=>(q.t|0)+1); }catch(e){ return []; } })()}; } /* pc: the coat of the cat following you (others see it too) */
+function presencePayload(){ const PG=presenceGoal(); const RP=(()=>{ try{ return ROOMX&&ROOMX.pos&&ROOMX.lot>=0?ROOMX.pos:null; }catch(e){ return null; } })(); return {vr:MZ_VER,hm:RP?ROOMX.lot:-1,hx:RP?+RP.x.toFixed(2):0,hz:RP?+RP.z.toFixed(2):0,hr:RP?+RP.r.toFixed(1):0,v:1,u:(customizing||chairHidden||RP||ISL.on)?0:1,n:(me.name||"").slice(0,10),k:me.no||0,l:me.look,x:+PG[0].toFixed(2),z:+PG[1].toFixed(2),r:+meAv.rotY.toFixed(1),s:meAv.seat,b:myBow,h:meAv.hold?1:0,j:myJiao,f:myBurn,o:myOffers,a:bag.items.fu?1:0,g:me.lamp??-1,m:myMsg,c:myChat,p:myPlant,gf:myGF,fx:myFx,t:threadOn()?1:0,q:me.sp?1:0,eq:myEq(),um:umbMine(),w:myWish,y:+meAv.headGoal.toFixed(1),sq:mySj?[mySj.g+1,mySj.at]:0,sk:mySparkler?1:0,fs:myFwShow||0,e:myEmo,ac:myAct,sl:mySL,sm:myMassSL||0,fl:(myFly||(window.MZ_PULLED&&meAv.flyGoal>0))?+(meAv.flyGoal||FLY_H).toFixed(1):0,pl:window.MZ_PULLED?1:0,cs:myCs,iy:(meAv.gy||0)>2.3?1:0,lk:INN.lock||0,tl:DQ?DQ.title():0,bk:(typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn())?2:(typeof LIFE!=="undefined"&&LIFE&&LIFE.bikeOn&&LIFE.bikeOn())?1:0,pc:(()=>{ try{ const p=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets.find(q=>q&&!q.home&&!q.vet&&!q.away):bag.cat.pet); return p&&!p.home&&!p.vet&&!p.away?(p.t|0)+1:0; }catch(e){ return 0; } })(),pc3:(()=>{ try{ return (bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets:[]).filter(q=>q&&!q.home&&!q.vet&&!q.away).slice(0,3).map(q=>(q.t|0)+1); }catch(e){ return []; } })()}; } /* pc: the coat of the cat following you (others see it too) */
 let lastSent="", lastBeat=0;
 setInterval(()=>{ if(room) sendPresence(true); },50000); // heartbeat while idle
 function sendPresence(force){ if(!room) return; dirty=false; const p=presencePayload(), str=JSON.stringify(p), now=performance.now(); lastSend=now; if(str===lastSent&&force!==true&&now-lastBeat<60000) return; lastSent=str; lastBeat=now; room.presence(p).catch(()=>{}); }
@@ -4792,7 +4808,7 @@ function syncPeers(peers){ try{ onlineNote(peers); }catch(e){} ROOM_PEERS.clear(
     else if(av.swim&&av.swimSave){ if(look.join()!==av.swimSave.join()) av.swimSave=look.slice(); } /* in the hot spring: keep the swimsuit, remember the new clothes for afterwards */
     else if(look.join()!==av.look.join()) av.setLook(look);
     const pno=Number.isInteger(pr.k)&&pr.k>0&&pr.k<1e8?pr.k:0; let nm=cleanName(pr.n)||(pno?`香客${pno}`:"香客"); if(pr.q!==1&&[SP_NAME,SP_OLD].includes(nm)) nm=pno?`香客${pno}`:"香客"; { const tl=DQ&&pr.q!==1?DQ.ttl(pr.tl|0):""; if(nm!==av.name||av.lblSp!==!!(me&&me.sp)||(av.ttl||"")!==tl){ av.name=nm; av.ttl=tl; av.lblSp=!!(me&&me.sp); av.setName(tl?tl+"・"+nm:nm); } }
-    try{ if(window.MZ_BIKESET&&(pr.bk===1)!==!!av._bkOn){ av._bkOn=pr.bk===1; window.MZ_BIKESET(av,av._bkOn); } }catch(_){ } av.pcT=Number.isInteger(pr.pc)&&pr.pc>0&&pr.pc<=12?pr.pc-1:-1; av.pcTs=Array.isArray(pr.pc3)?pr.pc3.slice(0,3).filter(v=>Number.isInteger(v)&&v>0&&v<=12).map(v=>v-1):(av.pcT>=0?[av.pcT]:[]); av.setSp(pr.q===1); if(pr.q===1) av.name=SP_NAME; av.flyGoal=(pr.q===1||pr.pl===1)&&pr.fl?Math.max(.6,Math.min(40,+pr.fl||FLY_H)):0; av.pulled=pr.pl===1; csForm(av,pr.q===1&&pr.cs===1);
+    try{ if(window.MZ_BIKESET&&(pr.bk===1)!==!!av._bkOn){ av._bkOn=pr.bk===1; window.MZ_BIKESET(av,av._bkOn); } }catch(_){ } try{ if(window.MZ_SLEDSET&&(pr.bk===2)!==!!av._sdOn){ av._sdOn=pr.bk===2; window.MZ_SLEDSET(av,av._sdOn); } }catch(_){ } av.pcT=Number.isInteger(pr.pc)&&pr.pc>0&&pr.pc<=12?pr.pc-1:-1; av.pcTs=Array.isArray(pr.pc3)?pr.pc3.slice(0,3).filter(v=>Number.isInteger(v)&&v>0&&v<=12).map(v=>v-1):(av.pcT>=0?[av.pcT]:[]); av.setSp(pr.q===1); if(pr.q===1) av.name=SP_NAME; av.flyGoal=(pr.q===1||pr.pl===1)&&pr.fl?Math.max(.6,Math.min(40,+pr.fl||FLY_H)):0; av.pulled=pr.pl===1; csForm(av,pr.q===1&&pr.cs===1);
     av.umbC=typeof pr.um==="number"&&pr.um>=-1&&pr.um<=8?pr.um|0:-1;
     { const eq=Array.isArray(pr.eq)?[pr.eq[0],pr.eq[1],pr.eq[2],pr.eq[3]].map(v=>typeof v==="string"&&ACC[v]?v:0):[0,0,0,0]; if(String(eq)!==String(av.eq||[0,0,0,0])) av.setAcc(eq); }
     { const tx=num(pr.x,-110,160,av.target.x), tz=num(pr.z,-300,125,av.target.y); if(tx!==av.goalX||tz!==av.goalZ){ av.goalX=tx; av.goalZ=tz; av.wantGy=pr.iy===1?INN.F2:0; const pth=av.flyGoal>0?[[tx,tz]]:planPath(av.pos.x,av.pos.y,tx,tz,av.gy||0,pr.iy===1?INN.F2:0); av.target.set(pth[0][0],pth[0][1]); av.path=pth.slice(1); } } av.lk=Number.isInteger(pr.lk)&&pr.lk>=1&&pr.lk<=4?pr.lk:0; const seat=Number.isInteger(pr.s)&&pr.s>=0&&pr.s<SEATS.length?pr.s:-1; av.seat=seat; if(seat>=0) npcYield(seat);
@@ -16623,7 +16639,7 @@ L.testPanel=()=>{ if(!me.sp) return; const b=(act,v,t,cls)=>`<button class="${cl
    ${sec("進店",TP_SHOPS.map(([k,n])=>b("tmShop",k,n)).join(""))}
    ${sec("小遊戲（直接玩）",[["tw:bfast","🍔 疊漢堡"],["tw:ice","🍦 冰淇淋"],["tw:herb","🌿 中藥對對碰"],["tw:congee","🥣 深夜出餐"],["tw:drink","🧋 調飲料"],["tw:book","📚 推書櫃"],["tw:flower","💐 插花"]].map(([k,n])=>b("tmGame",k,n)).join("")+b("tmDish",1,"🫧 洗碗")+b("tmCook",1,"🍳 廚房切菜")+b("tmBq",1,"💐 花束打工")+b("tmIceDrink",1,"🧋 飲料（一定加冰）"))}
    ${sec("釣魚・溫室",b("tmRods",1,"🎣 全部釣竿")+b("tmBait",1,"🪱 釣餌各 10 份")+b("tmBait",0,"🪱 清空釣餌")+b("tmFish",1,"🐟 看下一隻魚模型")+b("tmDexAll",1,"📖 圖鑑全部點亮")+b("tmGarden",1,"🌱 花圃放滿作物"))}
-   ${sec("🎄 聖誕（測試）",b("tmXm","suit","🎅 試穿聖誕老公公裝")+b("tmXm","plaza","🎄 去美食廣場大聖誕樹")+b("tmXm","top","⛰️ 去山頂聖誕樹"))}
+   ${sec("🎄 聖誕（測試）",b("tmXm","suit","🎅 試穿聖誕老公公裝")+b("tmXm","sled","🛷 拿到哈士奇雪橇")+b("tmXm","plaza","🎄 去美食廣場大聖誕樹")+b("tmXm","top","⛰️ 去山頂聖誕樹"))}
    ${sec("👻 靈異照片（測試）",b("tmGh","open","🚦 開放／關閉給玩家")+b("tmGh","exp","📤 匯出阿飄設定")+b("tmGh","imp","📥 匯入阿飄設定")+b("tmGh","start","🎬 從頭開始（阿光開場）")+b("tmGh","night","🌙 切到晚上")+b("tmGh","day","☀️ 切到白天")+b("tmGh","clock","⏱ 還原時間")+[...Array(10)].map((_,i)=>b("tmGhTp",i,`📍 ${i+1}`)).join("")+[...Array(10)].map((_,i)=>b("tmGhEd",i,`🛠 擺阿飄 ${i+1}`)).join("")+b("tmGh","ten","📸 十張都拍完")+b("tmGh","sj","👵 跳到收驚阿嬤")+b("tmGh","dz","🙏 跳到地藏王")+b("tmGh","meet","🎁 直接團圓（給頭飾）")+b("tmGh","reset","↩️ 重置靈異照片"))}
    ${sec("任務",b("tmRst","god","↩️ 重置女神泉")+b("tmRst","ph","↩️ 重置照相館")+b("tmRst","gh","↩️ 重置溫室格數")+b("tmFin","god","⛲ 女神泉完成")+b("tmFin","ph","📷 照相館完成＋片尾")+b("tmCzEnd",8,"🥣 一粥七天直接結算")+b("tmStp","fill","📮 集章冊蓋到剩一格")+b("tmStp","rst","↩️ 重置集章冊"))}
    ${sec("做夢＋日記・媽祖心事",b("tmDy","dream","💤 現在做夢＋看日記")+b("tmDy","diary","📖 只看今天的日記")+b("tmDy","mz","🙏 跟媽祖說說話（免參拜）"))}${sec("聊天室・帶人",b("crAdmin","","💬 聊天室（開房、關房、看紀錄）")+b("pPullAll","","✋ 放開帶著的所有人"))}${sec("活動",b("evtOpen","","🎉 活動控制台（釣魚熱門、昆蟲、挖寶、放昆蟲／地洞）"))}${sec("夢見島",b("tmIsl","first","🌫️ 第一次上島（翻船、孤立）")+b("tmIsl","again","🛶 再去一次（一般）")+b("tmIsl","back","⚓ 回小鎮碼頭")+b("tmIsl","reset","↩️ 清空上島紀錄"))}${sec("腳踏車",b("tmBike","on","🚲 給我腳踏車並騎上")+b("tmBike","hill","🏔️ 到山腳騎上天后山")+b("tmBike","quest","📦 試小潘的請託")+b("tmBike","off","↩️ 收回腳踏車"))}    ${sec("體力",b("tmEnLow",40,"⚡ 體力設成 40")+b("tmEnLow",0,"⚡ 體力設成 0")+b("tmEnLow",100,"⚡ 體力補滿"))}
@@ -17741,7 +17757,7 @@ function ghAtPhoto(){ ghLoadCfg(); if(!ghOpen()) return false; const G=GH(); if(
 function ghAtSj(){ if(!ghOpen()) return false; const G=GH(); if(G.st!==2) return false; ghStory("👵 收驚阿嬤",GH_SJ,"謝謝阿嬤",()=>{ G.st=3; saveBag(); markDirty(); toast("👻 去問地藏王菩薩（後殿）",3200); }); return true; }
 function ghAtDz(){ const G=GH(); if(G.st<3||G.st>=4&&G.done) return; const meet=()=>ghStory("👻 團圓",GH_MEET,"收下幽靈頭飾",()=>{ G.done=1; G.st=4; giveAcc("ghosthead"); bag.coins+=1000; saveBag(); markDirty(); try{ profSave(true); }catch(e){} toast("🎁 得到「幽靈頭飾」，已經戴上了！（背包的頭飾可以換）＋1000 平安幣",4800); });
   ghStory("🙏 地藏王菩薩",G.st===3?GH_DZ:[GH_DZ[0]],accState().owned.ghost?"……":"我會幫小幽靈拼回記憶",()=>{ G.st=Math.max(G.st,3.5); saveBag(); if(accState().owned.ghost) meet(); else ghStory("🙏 地藏王菩薩",GH_WAIT,"好",null); }); }
-HANDLERS.tmXm=v=>{ if(!me.sp) return; closeSheet(); if(v==="suit"){ try{ me.look[3]=28; meAv.setLook(me.look); save("mz.me",me); profSave(true); markDirty(); }catch(e){ console.warn(e); } toast("🎅 換上聖誕老公公裝了（之後是小精靈叮噹任務的獎勵）",2600); return; }
+HANDLERS.tmXm=v=>{ if(!me.sp) return; closeSheet(); if(v==="sled"){ try{ LIFE.lfGive&&0; }catch(e){} try{ (bag.lf||(bag.lf={})).sled=1; saveBag(); }catch(e){} toast("🛷 拿到哈士奇雪橇了！到廟外按「🛷 坐雪橇」",2600); return; } if(v==="suit"){ try{ me.look[3]=28; meAv.setLook(me.look); save("mz.me",me); profSave(true); markDirty(); }catch(e){ console.warn(e); } toast("🎅 換上聖誕老公公裝了（之後是小精靈叮噹任務的獎勵）",2600); return; }
   const P=v==="top"?[67.5,-209.5]:[44,-90.5]; if(meAv.seat>=0) try{ standUp(); }catch(e){} meAv.pos.set(P[0],P[1]); meAv.target.set(P[0],P[1]); meAv.path=[]; toast(v==="top"?"⛰️ 山頂":"🎄 美食廣場",1600); };
 HANDLERS.tmGh=v=>{ if(!me.sp) return; const G=GH(), P=PH(); closeSheet();
   if(v==="exp"){ (async()=>{ GHC.at=0; await ghLoadCfg(); let loc={}; try{ loc=JSON.parse(localStorage.getItem("mz.ghq")||"{}"); }catch(e){} const all=Object.assign({},GHC.cfg,loc); delete all[40]; const txt=JSON.stringify(all);
@@ -18110,6 +18126,19 @@ L.bugs=()=>BG2; L.bugSpawn=bugSpawn;
    Items go in the bag ("dig:<id>"); 博士 buys fossils and old things, 威利 takes junk. Pictures: emoji until the chair's art comes. ===== */
 const DIGS=[ /* id, name, picture, kind (junk/old/fossil/gem/gift/treasure/tackle/special), sell, weight, tags, line — 98 things (pictures: the chair, 11/16) */
  ["sock", "臭襪子", "dig/sock.webp", "junk", 5, 14, [], "誰的襪子埋在這裡……"],
+ /* (12/1 主委「新的挖寶物品」 — the chair's pictures: only in winter, tag "winter") */
+ ["w_pinecone", "凍住的松果", "dig/w_pinecone.webp", "junk", 8, 10, ["winter"], "硬邦邦的，敲起來叮叮響。"],
+ ["w_warmer", "暖暖包", "dig/w_warmer.webp", "junk", 8, 10, ["winter"], "早就不暖了。"],
+ ["w_coal", "雪人的煤炭眼睛", "dig/w_coal.webp", "junk", 12, 8, ["winter"], "雪人融化以後留下的一對眼睛。"],
+ ["w_carrot", "雪人的紅蘿蔔鼻子", "dig/w_carrot.webp", "junk", 12, 8, ["winter"], "有一點被咬過的痕跡。"],
+ ["w_goggles", "舊滑雪鏡", "dig/w_goggles.webp", "old", 220, 1.6, ["winter"], "鏡片裂了一條，皮帶還很軟。"],
+ ["w_sleighbell", "古老的雪橇鈴", "dig/w_sleighbell.webp", "old", 320, 1.2, ["winter"], "搖起來還會響，叮——叮——"],
+ ["w_icefish", "冰封的小魚", "dig/w_icefish.webp", "fossil", 450, .7, ["winter"], "被冰整個包住的小魚，看起來還在游。"],
+ ["w_glacier", "冰河石", "dig/w_glacier.webp", "fossil", 380, .8, ["winter"], "被冰河磨得圓圓的，摸起來冰冰的。"],
+ ["w_snowcrystal", "雪花水晶", "dig/w_snowcrystal.webp", "gem", 900, .4, ["winter"], "六個角，永遠不會融化。"],
+ ["w_iceamber", "冰晶琥珀", "dig/w_iceamber.webp", "gem", 1100, .35, ["winter"], "裡面封著一片小小的葉子。"],
+ ["w_santabutton", "聖誕老公公的金鈕扣", "dig/w_santabutton.webp", "special", 1500, .25, ["winter"], "上面刻著聖誕老公公的臉，是從他的大衣掉下來的嗎？"],
+ ["w_xmascard", "遺失的聖誕卡", "dig/w_xmascard.webp", "special", 600, .5, ["winter"], "寫給某個小朋友的，郵戳是北極。"],
  ["slipper", "破拖鞋", "dig/slipper.webp", "junk", 5, 14, [], "只剩一隻。"],
  ["can", "空鋁罐", "dig/can.webp", "junk", 5, 14, [], "可以回收。"],
  ["paper", "舊報紙", "dig/paper.webp", "junk", 5, 14, ["old"], "十年前的天后宮新聞。"],
@@ -18234,7 +18263,7 @@ function shovelMesh(){ /* (11/22 晚 主委「鏟子很怪」: a plain garden sp
 function digStart(){ const o=digNear; if(!o||DG.act) return; if(!enHas(3)) return; /* (11/24 QA: 體力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&(dd.dgN|0)>=DIG_DAY&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!enPay(3)) return;
   meAv.path=[]; meAv.target.copy(meAv.pos); meAv.faceGoal=Math.atan2(o.x-meAv.pos.x,o.z-meAv.pos.y); const sv=shovelMesh(); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(sv); sv.position.set(0,-.1,.05); sv.rotation.set(2.6,0,0);
   DG.act={o,sv,t:0,hits:0}; }
-function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.evd={}))[o.ev]=Date.now(); } else { S.u--; const dd=LF(); dd.dgN=(dd.dgN|0)+1; } /* (11/25 活動地洞: the chair's hole costs no shovel use and no daily dig, one per player, and gives something good) */ const DP=o.ev?DIGS.filter(c=>["fossil","gem","treasure"].includes(c[3])||c[0]==="$furn"||c[0]==="$hat"||c[0]==="$coins"):DIGS; let tot=0; DP.forEach(q=>tot+=q[5]); let r=Math.random()*tot, q=DP[0]; for(const c of DP){ r-=c[5]; if(r<=0){ q=c; break; } } if(o.force) q=DIGS.find(c=>c[0]===o.force)||q;
+function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.evd={}))[o.ev]=Date.now(); } else { S.u--; const dd=LF(); dd.dgN=(dd.dgN|0)+1; } /* (11/25 活動地洞: the chair's hole costs no shovel use and no daily dig, one per player, and gives something good) */ const DP=(o.ev?DIGS.filter(c=>["fossil","gem","treasure"].includes(c[3])||c[0]==="$furn"||c[0]==="$hat"||c[0]==="$coins"):DIGS).filter(c=>!(c[6]||[]).includes("winter")||WINTER.on); /* (the winter things only come up in winter) */ let tot=0; DP.forEach(q=>tot+=q[5]); let r=Math.random()*tot, q=DP[0]; for(const c of DP){ r-=c[5]; if(r<=0){ q=c; break; } } if(o.force) q=DIGS.find(c=>c[0]===o.force)||q;
   let ic=q[2], name=q[1], line=q[7], extra="";
   if(q[0]==="$coins"){ const c=50+((Math.random()*6)|0)*50; bag.coins+=c; name=`${c} 平安幣`; line="一小袋錢，誰掉的呢？"; }
   else if(q[0]==="$gacha"){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); name="扭蛋幣 1 枚"; line="拿去廟埕的招財貓扭蛋機轉頭飾吧。"; }
@@ -18608,11 +18637,61 @@ function bikeTick(dt){ if(!BK.on) return; if(!bkOK()){ const inT=!document.body.
   const hx=meAv.pos.x, hz=meAv.pos.y, hm=BK.lx==null?0:Math.hypot(hx-BK.lx,hz-BK.lz); BK.lx=hx; BK.lz=hz; if(dy>0&&dy<6&&hm>.001&&hm<8) BK.climb+=dy; /* (going up while moving; a jump of more than 8 m is a teleport) */ else if(dy<0) BK.climb=Math.max(0,BK.climb+dy*.5);
   if(BK.climb>=BK_CLIMB){ BK.climb=0; BK.pant=BK_PANT; BK.goal={t:meAv.target.clone(),p:(meAv.path||[]).slice()}; meAv.target.copy(meAv.pos); meAv.path=[]; try{ meAv.say&&meAv.say("呼……呼……"); }catch(e){} if(BK.said++<2) toast("🚲 上坡好喘……休息一下再騎",2400); } }
 L.bike=()=>({own:!!LF().bike,on:BK.on,climb:BK.climb,pant:BK.pant}); L.bikeSet=bikeSet; L.bikeOn=()=>BK.on;
+/* ===== 🛷 哈士奇雪橇 (12/1 主委「雪橇坐騎是哈士奇在前面 所以不會飛 但可以在高處往下跳可以滑翔下去」「速度快腳踏車50%」「身後會有雪花特效」,
+   the chair's models husky.glb (rigged by code: four legs, head, tail — tools/xmas: rig_husky.py) and sled.glb).
+   Two huskies run in front on red traces, you sit in the sleigh. Owned when LF().sled (the 聖誕老公公 quest's reward; the test panel can
+   give it). 🛷 in the action column, outside the temple only, like the bike; 1.5× the bike's speed and no stopping for breath. High up
+   (on the mountain) ⛷️ 往下滑翔 launches the sleigh off the slope: it sails down along where you face until it would meet the ground or
+   leave the walkable map, then lands. Snow puffs fly up behind it. Others see it too (presence bk:2). ===== */
+const SLD={on:false,fly:null,puff:null,t:0};
+function sledClone(src){ const c=src.clone(true); const bones={}; c.traverse(o=>{ if(o.isBone) bones[o.name]=o; });
+  c.traverse(o=>{ if(o.isSkinnedMesh){ const sk=o.skeleton; const nb=sk.bones.map(b=>bones[b.name]||b); o.bind(new T.Skeleton(nb,sk.boneInverses.map(m=>m.clone())),o.bindMatrix); o.frustumCulled=false; } }); return {g:c,B:bones}; }
+function sledRig(av){ if(av.sled) return av.sled; const S={g:new T.Group(),dogs:[],ropes:[],ph:0,t:0}; S.g.userData.noMerge=1; av.root.add(S.g); av.sled=S;
+  loadShared("sled",m=>{ const o=fitModel(m.clone(),.98); o.rotation.y=Math.PI/2; o.position.z=-.05; o.traverse(q=>{ if(q.isMesh){ q.castShadow=true; q.userData.shared=1; } }); S.g.add(o); });
+  loadShared("husky",m=>{ for(const sx of [-.34,.34]){ const d=sledClone(m); const w=new T.Group(); w.position.set(sx,0,1.55); w.scale.setScalar(.95); w.add(d.g); S.g.add(w); S.dogs.push({w,B:d.B,sx});
+      for(let k=0;k<2;k++){ const r=new T.Mesh(new T.CylinderGeometry(.012,.012,1,5).translate(0,.5,0).rotateX(Math.PI/2),new T.MeshLambertMaterial({color:"#d0262b"})); r.material.userData.noSnow=1; S.g.add(r); S.ropes.push({r,dog:S.dogs.length-1,side:k?1:-1}); } } });
+  return S; }
+const _sv=new T.Vector3(), _sv2=new T.Vector3();
+function sledPose(av,dt){ const S=sledRig(av); S.g.visible=true; const mv=!!av.walking||!!(av===meAv&&SLD.fly); S.ph+=dt*(mv?11:0); const p=S.ph;
+  av.parts.position.y=.3; av.parts.position.z=-.12; av.hips.position.y=.3; av.legs[0].rotation.x=av.legs[1].rotation.x=-1.45; av.legs[0].rotation.z=av.legs[1].rotation.z=0; av.torso.rotation.x=-.08;
+  for(let i=0;i<2;i++){ const sd=i?1:-1; av.arms[i].rotation.set(-1.2,0,sd*.12); } /* (sitting in the sleigh, holding the reins) */
+  S.dogs.forEach((d,j)=>{ const B=d.B, q=p+j*.7; if(!B.body) return; const a=mv?.7:0; B.FL.rotation.x=-a*Math.sin(q); B.FR.rotation.x=-a*Math.sin(q+.5); B.BL.rotation.x=a*Math.sin(q+.2); B.BR.rotation.x=a*Math.sin(q+.7);
+    B.body.position.y=.3+(mv?.03*Math.max(0,Math.sin(q+1.2)):0); B.body.rotation.x=mv?.07*Math.sin(q+.3):0; B.head.rotation.x=mv?-.06*Math.sin(q+.3):.05*Math.sin(S.t*1.3+j); B.tail.rotation.set(-.2,(mv?.35:.2)*Math.sin(q*1.6+j),0); });
+  S.t+=dt; S.g.updateMatrixWorld(true);
+  S.ropes.forEach(({r,dog,side})=>{ const d=S.dogs[dog]; if(!d||!d.B.body) return; d.B.body.localToWorld(_sv.set(side*.17,.06,-.02)); S.g.worldToLocal(_sv); _sv2.set(d.sx*.55+side*.06,.32,.55); r.position.copy(_sv2); const L=_sv.distanceTo(_sv2); r.scale.set(1,1,L); r.lookAt(S.g.localToWorld(_sv.clone())); }); }
+function sledOff(av){ if(av.sled) av.sled.g.visible=false; av.parts.position.y=0; av.parts.position.z=0; av.torso.rotation.x=0; av.legs.forEach(l=>l.rotation.x=0); }
+window.MZ_SLEDSET=(av,on)=>{ if(on){ if(!av._sdFn) av._sdFn=dt=>sledPose(av,dt); av.custPose=av._sdFn; } else { if(av._sdFn&&av.custPose===av._sdFn) av.custPose=null; sledOff(av); } };
+const sdOK=()=>document.body.classList.contains("out-temple")&&!CHUTE&&!(meAv.gliding)&&meAv.seat<0;
+const sdSpd=()=>bkSpd()*1.5;
+function sledSet(on){ if(on===SLD.on) return; if(on&&!sdOK()){ toast("廟裡不能坐雪橇，到外面再坐吧",2400); return; } if(on&&BK.on) bikeSet(false); SLD.on=on; window.MZ_SLEDSET(meAv,on);
+  if(on){ meAv.moveSpeed=sdSpd(); try{ tone(1318,.06,.05,"triangle"); tone(1760,.08,.05,"triangle",.07); tone(2093,.1,.04,"triangle",.14); }catch(e){} } else { SLD.fly=null; window.MZ_HOLD=false; meAv.moveSpeed=undefined; lfSpeed(); } try{ markDirty(); }catch(e){} sledChip(); }
+function sledChip(){ let c=document.getElementById("sledChip"); if(!c){ c=document.createElement("button"); c.id="sledChip"; c.className="near-chip side-act"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 252px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} sledSet(!SLD.on); }; document.body.appendChild(c); }
+  const show=!!LF().sled&&(SLD.on||sdOK()); c.hidden=!show; c.textContent=SLD.on?"🛷 下雪橇":"🛷 坐雪橇";
+  let j=document.getElementById("sledJump"); if(!j){ j=document.createElement("button"); j.id="sledJump"; j.className="near-chip side-act"; j.style.bottom="calc(env(safe-area-inset-bottom,0px) + 300px)"; j.textContent="⛷️ 往下滑翔"; j.onclick=()=>sledJump(); document.body.appendChild(j); }
+  j.hidden=!(SLD.on&&!SLD.fly&&meAv.root.position.y>5); }
+/* the glide: from where you stand, along where you face — 1 m down for every 3 m out; it stops where the ground comes up to meet it, or
+   where you could not walk; shorter than 8 m and it is not worth it */
+function sledJump(){ if(!SLD.on||SLD.fly) return; const a=meAv.rotY, fx=Math.sin(a), fz=Math.cos(a); let x=meAv.pos.x, z=meAv.pos.y, y=meAv.root.position.y+.6; const P=[new T.Vector3(x,y,z)]; let lastOK=null, d=0;
+  const cg={gy:meAv.gy||0}, wk=(x,z)=>{ try{ return !!((TOWNX&&TOWNX.walk&&TOWNX.walk(x,z))||walkable(x,z)); }catch(e){ return false; } };
+  for(let k=0;k<200;k++){ x+=fx*.8; z+=fz*.8; y-=.8/3; d+=.8; let g; try{ g=groundAt(cg,x,z); }catch(e){ g=null; } if(g==null) break; if(y<=g+.05){ /* touch down: on walkable ground, or the nearest walkable spot within 6 m */
+      if(wk(x,z)) lastOK=[x,g,z]; else for(let r=1;r<=6&&!lastOK;r++) for(let a2=0;a2<6.28&&!lastOK;a2+=.5){ const qx=x+Math.cos(a2)*r, qz=z+Math.sin(a2)*r; if(wk(qx,qz)){ let gq; try{ gq=groundAt(cg,qx,qz); }catch(e){} if(gq!=null) lastOK=[qx,gq,qz]; } } break; }
+    P.push(new T.Vector3(x,y,z)); } /* (the slopes of the mountain are not walkable, only its path: the flight goes over them and lands where you can walk) */
+  if(!lastOK||d<8){ toast("⛷️ 前面不夠陡，到更高的坡頂往下跳",2200); return; } P.push(new T.Vector3(lastOK[0],lastOK[1],lastOK[2]));
+  SLD.fly={cv:new T.CatmullRomCurve3(P,false,"centripetal"),t:0,dur:Math.max(2.5,d/9)}; window.MZ_HOLD=true; meAv.path=[]; try{ tone(880,.08,.05,"triangle"); tone(1318,.12,.05,"triangle",.08); }catch(e){} toast("⛷️ 飛出去了！",1600); }
+function sledTick(dt){ if(!SLD.on) return; if(!sdOK()&&!SLD.fly){ const inT=!document.body.classList.contains("out-temple"); sledSet(false); if(inT) toast("到廟裡了，先下雪橇",2200); return; }
+  if(!SLD.fly&&meAv.moveSpeed!==sdSpd()) meAv.moveSpeed=sdSpd(); if(meAv.custPose!==meAv._sdFn) window.MZ_SLEDSET(meAv,true);
+  const F=SLD.fly; if(F){ F.t+=dt; const u=Math.min(1,F.t/F.dur), p=F.cv.getPointAt(u); meAv.pos.set(p.x,p.z); meAv.target.set(p.x,p.z); meAv.path=[]; meAv.root.position.y=p.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){}
+    if(u>=1){ SLD.fly=null; window.MZ_HOLD=false; try{ tone(659,.1,.05,"triangle"); }catch(e){} } }
+  /* snow puffs behind the sleigh */ const P=SLD.puff||(SLD.puff=(()=>{ const N=90, g=new T.BufferGeometry(), pos=new Float32Array(N*3), v=new Float32Array(N*4); g.setAttribute("position",new T.BufferAttribute(pos,3)); const pts=new T.Points(g,new T.PointsMaterial({size:.16,map:snowTex,transparent:true,depthWrite:false,opacity:.85,color:"#ffffff"})); pts.frustumCulled=false; pts.userData.noMerge=1; scene.add(pts); for(let i=0;i<N;i++) pos[i*3+1]=-99; return {pts,pos,v,N,i:0}; })());
+  const moving=!!meAv.walking||!!F; SLD.t+=dt; if(moving&&SLD.t>.03){ SLD.t=0; for(let k=0;k<2;k++){ const i=P.i=(P.i+1)%P.N, a=meAv.rotY; P.pos[i*3]=meAv.root.position.x-Math.sin(a)*.6+(Math.random()-.5)*.6; P.pos[i*3+1]=meAv.root.position.y+.1; P.pos[i*3+2]=meAv.root.position.z-Math.cos(a)*.6+(Math.random()-.5)*.6; P.v[i*4]=(Math.random()-.5)*.8; P.v[i*4+1]=.8+Math.random()*1.2; P.v[i*4+2]=(Math.random()-.5)*.8; P.v[i*4+3]=1.2; } }
+  for(let i=0;i<P.N;i++){ if(P.v[i*4+3]<=0){ P.pos[i*3+1]=-99; continue; } P.v[i*4+3]-=dt; P.v[i*4+1]-=2.5*dt; P.pos[i*3]+=P.v[i*4]*dt; P.pos[i*3+1]+=P.v[i*4+1]*dt; P.pos[i*3+2]+=P.v[i*4+2]*dt; } P.pts.geometry.attributes.position.needsUpdate=true; }
+L.sledOn=()=>SLD.on; L.sledSet=sledSet; L.sledJump=sledJump;
+
 /* 小潘's bike: 5 different insects + 1 fossil */
 const bikeNeed=()=>{ const g=GI(), bugs=Object.keys(g).filter(k=>k.startsWith("bug:")&&g[k]>0), fos=Object.keys(g).filter(k=>g[k]>0&&!k.startsWith("bug:")&&giInfo(k).cat==="fossil"); return {bugs,fos,ok:bugs.length>=5&&fos.length>=1}; };
 L.bikeBox=()=>{ if(LF().bike) return ""; const N=bikeNeed(); return `<h4 style="margin:10px 0 4px">🚲 小潘的請託</h4><p class="note" style="margin:0 0 6px">小潘：「我想把收藏櫃再補齊一點……給我 <b>5 種不一樣的昆蟲</b>和 <b>1 件化石</b>，我就把以前騎的腳踏車送你！它跑得很快喔，就是上坡會有點喘。」<br>你現在有：昆蟲 ${Math.min(5,N.bugs.length)}/5 種・化石 ${Math.min(1,N.fos.length)}/1 件</p><div class="row"><button class="primary" data-act="lfBikeGet" ${N.ok?"":"disabled"}>交給小潘</button></div>`; };
 HANDLERS.lfBikeGet=()=>{ const N=bikeNeed(); if(!N.ok||LF().bike) return; N.bugs.slice(0,5).forEach(k=>giAdd(k,-1)); giAdd(N.fos[0],-1); LF().bike=1; save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.09)); }catch(e){} closeSheet(); openSheet("lfBikeGot","🚲 拿到腳踏車了！",`<p class="lead">小潘：「這台腳踏車陪我抓了好多年的蟲，現在交給你了！」</p><p class="note">在廟外面，按下面的「🚲 騎腳踏車」就能騎，速度是走路的兩倍。上坡騎一段會停下來喘口氣。</p>`); bikeChip(); };
-let actT=0, stpT=0; L.tick10=dt=>{ try{ ckTick(dt); }catch(e){} if((stpT-=dt)<0){ stpT=.25; try{ stpTick(); }catch(e){} } try{ bikeTick(dt); }catch(e){ console.warn("bike",e); } if((actT-=dt)<0){ actT=1; try{ tgTick(); }catch(e){} try{ bikeChip(); }catch(e){} try{ actStack(); }catch(e){} } };
+let actT=0, stpT=0; L.tick10=dt=>{ try{ ckTick(dt); }catch(e){} if((stpT-=dt)<0){ stpT=.25; try{ stpTick(); }catch(e){} } try{ bikeTick(dt); }catch(e){ console.warn("bike",e); } try{ sledTick(dt); }catch(e){ console.warn("sled",e); } if((actT-=dt)<0){ actT=1; try{ tgTick(); }catch(e){} try{ bikeChip(); }catch(e){} try{ sledChip(); }catch(e){} try{ actStack(); }catch(e){} } };
 try{ ROOMX.cookBtn=()=>kitchen(); }catch(e){} L.cookTest=i=>cookGame(i); /* (test hook) */
 /* 📜 好感委託 (11/16 主委): every townsperson has three little requests, opened as you get to know them (好感 15 / 40 / 70).
    They ask for things the town already has — a fish, an insect, something from your garden, something dug up, a dish you cooked.
