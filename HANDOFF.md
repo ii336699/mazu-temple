@@ -2163,3 +2163,13 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 12 winter dig items (chair's pictures, public/dig/w_*.webp), tag "winter", only dug up when WINTER.on.
 - Winter night sky: 3× stars, a few big twinkling ones, faint milky band, green→violet aurora low in the −z sky.
 - Plan doc: 枯葉蝶 → 雪跳蟲; the ice-fishing stocking is a ~3% catch, not the first catch.
+
+## 12/1 16:00 batch: sled feedback, night sky v2, forest music
+- Sled speed = the bike's (was 1.5×). Huskies gallop (phase 19/s, bigger swing, body bob).
+- On the sled: no human footprints; two runner lines + husky paw prints (snPool/snPut/sledPrints, fade like footprints).
+- Glide rewritten: free flight (sledFly) at 9.5 m/s, 1:3 descent, steer by stick/keys (MZ_GLIDE.dir) or tapping the ground (walkTo → MZ_GLIDE.tap), 100°/s turn, bank.
+  Still-downhill ground → slides along the slope; first 1.2 s always slides. Lands only on walkable, dry (above RIVER_Y+.15), open (walkable 1.2 m on 4 sides) ground; otherwise nearest such within 8 m, else the last such spot flown over.
+- Camera: MZ_CAMSNAP while on the sled → focus and camera follow tightly (player stays centred).
+- Night sky: normal star count, steady with varied brightness; 1 in ~3000 twinkle irregularly; Milky Way glow + dust + dense faint stars; aurora kept.
+- Forest music → Christmas songs in winter.
+- L.sledStep(dt) exported for sim tests.
