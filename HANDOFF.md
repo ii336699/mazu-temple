@@ -2208,3 +2208,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Timing mini-game xnTiming: 陀螺 (2 of 3 → spintop), 節拍 (8 of 8 → drum).
 - Tree: one bulb change a day → bigtree at 10. Guard: 30 s between the nutcrackers at night, once a night → soldier 5 / nutcracker 10.
 - Snow heaps give 木頭 25% → train for 5.
+
+## 12/1 19:40 batch: the two big quests; snowballs seen by others
+- 北極熊的雪屋 (IG, bag.lf.xq.ig, one chapter a day, talk to 大白): 30 snowballs → 5 ice-pond fish counted from that day → borrow tools (grocer + furniture shop spots) → night timing game 6/5 → igloo + polarbear.
+- 聖誕老公公的雪橇 (SG): santa + crooked toy sleigh appear on the summit (loadShared xmas). ch1 talk → ch2 two huskies (forest 60,-162 / temple beach 18,82), feed with the chip → reindeer → ch3 3 wood + rope (tackle) + oil (grocer), then 擲筊 in the temple (3 聖筊 in a row, chip anywhere inside), bell at the east brook (140,-60) → santa → ch4 (talk to the plaza santa 34.6,-95.6) 10 gift spots in 4 minutes → bag.lf.sled=1 (the sled mount).
+- Snowball throws ride in presence (sbt "seq|x|y|z"); remotes animate the ball from the thrower (MZ_SNOWTHROW) and tell you when you are hit. Worker unchanged (relays p as-is).
