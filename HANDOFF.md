@@ -2233,3 +2233,12 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Hats: the chair's 150 MB tripo file (4.8 M tris, 10 hats in 2×5) → tools/hats4/mk.py (cut by grid cell, grid-merge thinning GRID=32 within UV islands, base colour 1024 jpg) → public/hats4.glb 2.6 MB (~4–14 k tris each). Icons sim-rendered → public/hat4-icons.webp (IMG_PACK).
   HAT4 + ACC entries added LAST (saved-code order). Rewards via XHAT (reindeer→麋鹿角, bigtree→聖誕樹帽, igloo→雪人毛帽, poinsettia→貝雷, gingerman→薑餅人髮箍, giftbox→禮物盒帽, candycane→拐杖糖毛帽, wreath→花圈髮箍, elf→小精靈帽); 聖誕帽 with 叮噹's quest. Catch-up at load for pieces won earlier.
   Test page: hats4 rides in hats3-model.js; loadRaw0 now loads the RIDE host's script for a riding model (RH map); lqPri: hats* priority 0.
+
+## 12/1 21:50 batch: Christmas hat effects; fixes
+- HFX for the 10 hats + new F.fn hook in hfxTick (timed tricks) + XRUN (little figures on their own rAF loop):
+  聖誕帽 snow around + gifts from the tip; 麋鹿角 red nose pulse + glowing prints; 聖誕樹帽 blinking bulbs + star ring of gold stars; 雪人毛帽 orbiting snowballs + a mini snowman that melts;
+  貝雷 bell glow + notes + soft bell tone; 薑餅人 crumbs + a gingerbread man running round you; 禮物盒 gold glow + confetti/gift burst; 拐杖糖 red/white orbit + red-white spiral trail when walking;
+  花圈 golden sparks round + big flat rings at the feet; 小精靈帽 red/green dust + three mini clones that dance and vanish.
+- Lamp pools back to additive (the orange normal-blend showed square patches), warmer and ×1.5 at night.
+- No snow on living things: cats (buildCat own materials), the elf/penguins/bear/santa/reindeer figures (matLive).
+- 節拍 game slower (needle 2.4 + .45/round).
