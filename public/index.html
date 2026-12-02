@@ -15750,7 +15750,7 @@ const save=()=>{ try{ saveBag(); markDirty(); }catch(e){} };
 const sm=(a,b,v)=>{ const t=Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); };
 /* the hour of the game's day: 0 清晨 (dawn), 1 白天, 2 黃昏, 3 夜晚 — the same sky everyone sees */
 L.slot=()=>{ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; return p<.32||p>=.97?1:p<.5?2:p<.86?3:0; };
-const SLOTN=["清晨","白天","黃昏","夜晚"];
+const SLOTN=["清晨","白天","黃昏","夜晚"]; const NEEDN={rain:"下雨的時候",star:"有流星的晚上",winter:"冬天",wsnow:"冬天下大雪的時候",wstorm:"冬天暴風雪的時候"};
 L.rain=()=>{ try{ return (WX.r||0)>.3; }catch(e){ return false; } };
 /* ---------- fish: id, name, where (r 大河, b 溪谷, s 泉池, g 女神泉, o 海), rarity 1–4, when (slots, "" = any), "rain" needs rain,
    "star" needs a meteor night, size range in cm, price, shadow 1–6, colours [back, belly, markings], marking kind, a line ---------- */
@@ -15817,12 +15817,12 @@ const FISH=[
  ["snowcrab","松葉蟹","o",3,"","winter",[15,25],1500,3,["#e8783a","#f8d8b0","#c8582a"],"plain","腳又細又長，冬天的海邊才有。"],
  ["kingcrab","帝王蟹","o",4,"","wstorm",[30,60],7000,5,["#d8583a","#f8c8a0","#a83a20"],"plain","全身是刺的大螃蟹，只在暴風雪的海邊出現。"],
 ].map(a=>({id:a[0],n:a[1],w:a[2],r:a[3],t:a[4],need:a[5],sz:a[6],p:a[7],sh:a[8],c:a[9],mk:a[10],d:a[11]}));
-const FBY={}; FISH.forEach(f=>FBY[f.id]=f);
+const FBY={}; FISH.forEach(f=>FBY[f.id]=f); FBY.dragonbream.gone=1; /* (12/2 主委「龍王鯛先刪除 圖鑑也是」: kept in the list only because the save code counts on the order — it never bites and is not shown) */ const FISHV=FISH.filter(f=>!f.gone);
 const RW={1:10,2:3.2,3:.7,4:.25}, RN=["","常見","少見","稀有","傳說"];
 const WN={r:"大河",b:"東村小溪、女神谷溪流",s:"泉池",g:"女神泉",o:"大海",i:"西公園的冰池（冬天）"}; /* (11/29: the valley brook was paved over for 天后東村; 溪谷 fish bite only in the brook up by 女神谷 now) */
 L.FISH=FISH;
 /* which fish can bite here, now */
-function pool(kind){ const s=String(L.slot()), rain=L.rain(), star=!!L.starNight, win=WINTER.on, wr=(()=>{ try{ return WX.r||0; }catch(e){ return 0; } })(); return FISH.filter(f=>f.w.includes(kind)&&(!f.t||f.t.includes(s))&&(f.need!=="rain"||rain)&&(f.need!=="star"||star)&&(f.need!=="winter"||win)&&(f.need!=="wsnow"||(win&&wr>.3))&&(f.need!=="wstorm"||(win&&wr>.6))); } /* (winter fish: only in winter; 冰之錦鯉 in a heavy snowfall, 帝王蟹 in a snowstorm) */
+function pool(kind){ const s=String(L.slot()), rain=L.rain(), star=!!L.starNight, win=WINTER.on, wr=(()=>{ try{ return WX.r||0; }catch(e){ return 0; } })(); return FISHV.filter(f=>f.w.includes(kind)&&(!f.t||f.t.includes(s))&&(f.need!=="rain"||rain)&&(f.need!=="star"||star)&&(f.need!=="winter"||win)&&(f.need!=="wsnow"||(win&&wr>.3))&&(f.need!=="wstorm"||(win&&wr>.6))); } /* (winter fish: only in winter; 冰之錦鯉 in a heavy snowfall, 帝王蟹 in a snowstorm) */
 /* ---------- 釣竿 and 釣餌 (11/13). Rods: five for fresh water (溪釣: river, brook, springs), five for the sea, and one hidden one
    each. ctl widens the green zone and forgives pulling too hard, pow reels faster and tires the fish, luck brings rarer fish, win
    is extra time to strike when the float goes under. Baits follow what anglers really use: each has the fish that like it (they
@@ -15860,9 +15860,9 @@ const BAITS=[
  {k:"s",n:"魷魚條",p:110,t:["hairtail","grouper","puffer","oarfish"],d:"切成長條的魷魚，又韌又耐咬，夜釣常用。"},
  {k:"s",n:"魚肉塊",p:130,t:["hairtail","shark","grouper","amberjack"],d:"切塊的鯖魚肉，血水味會引來大傢伙。"},
  {k:"s",n:"木蝦",p:180,t:["squid","octopus"],d:"做成蝦子樣子的假餌，專門釣透抽、軟絲。"},
- {k:"s",n:"小螃蟹",p:160,t:["seabream","dragonbream","puffer"],d:"鯛魚會用牙齒咬碎殼來吃，釣大鯛的秘密武器。"},
+ {k:"s",n:"小螃蟹",p:160,t:["seabream","puffer"],d:"鯛魚會用牙齒咬碎殼來吃，釣大鯛的秘密武器。"},
  {k:"s",n:"活餌鯖魚",p:240,t:["mahi","shark","grouper","sunfish","tuna","marlin"],d:"整條活的小鯖魚，鬼頭刀看到會衝過來。"},
- {k:"s",n:"鐵板",p:280,t:["mahi","mackerel","hairtail","dragonbream","amberjack","tuna"],d:"沉甸甸的金屬假餌，抽動時像受傷的小魚一樣閃。"},
+ {k:"s",n:"鐵板",p:280,t:["mahi","mackerel","hairtail","amberjack","tuna"],d:"沉甸甸的金屬假餌，抽動時像受傷的小魚一樣閃。"},
 ];
 /* ---------- the 12 rods as held 3D models (shaped after the chair's rod pictures, public/rods/r0-11.webp) ---------- */
 const ROD_LOOK=[
@@ -16168,15 +16168,15 @@ function bugDex(){ const dx=BUGDEX(), got=BUGS.filter(b=>dx[b[0]]&&dx[b[0]][0]).
    <div class="lf-dex">${BUGS.map(b=>{ const e=dx[b[0]]&&dx[b[0]][0]; return `<button data-act="lfBugOne" data-v="${b[0]}" class="${e?"":"no"}">${bugIc(b,!e,64)}<b>${e?b[1]:"？？？"}</b><small>${e?`${e} 隻`:"★".repeat(b[4])}</small></button>`; }).join("")}</div>`); }
 HANDLERS.lfBugOne=v=>{ const b=BUG_BY[v], e=BUGDEX()[v]&&BUGDEX()[v][0]; if(!b) return;
   openSheet("lfDexOne","📖 "+(e?b[1]:"？？？"),`<div class="lf-card"><div style="text-align:center">${bugIc(b,!e,120)}</div><div class="nm">${e?b[1]:"還沒抓到"}</div><div class="st">${"★".repeat(b[4])}${"☆".repeat(4-b[4])}　${BUG_RN[b[4]]}</div>
-   <p>${e?b[9]:"還不知道是什麼樣的蟲。"}</p><p class="note">出沒：${b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("、")}・${b[6]==="d"?"白天":b[6]==="n"?"晚上":"整天"}${b[7]?"・會飛":""}${e?`<br>抓過 ${e} 隻・小潘收購 ${b[8]} 幣`:""}</p></div><div class="row"><button class="secondary" data-act="lfDexTab" data-v="b">回圖鑑</button></div>`); };
-function dex(){ if(dexTab==="b") return bugDex(); if(dexTab==="s") return stpBook(); const d=LF(), got=FISH.filter(f=>d.fish[f.id]).length; const tabs=[["r","淡水"],["o","海水"],["b","昆蟲"],["s","📮 集章"]];
-  const list=FISH.filter(f=>dexTab==="o"?f.w.includes("o"):!f.w.includes("o"));
-  openSheet("lfDex","📖 圖鑑・魚",`<p class="lead">釣到 ${got} / ${FISH.length} 種。沒釣過的只看得到黑影。</p><div class="row">${tabs.map(t=>`<button class="${dexTab===t[0]?"primary":"secondary"}" data-act="lfDexTab" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>
+   <p>${e?b[9]:"還不知道是什麼樣的蟲。"}</p><p class="note">出沒：${b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("、")}・${b[6]==="d"?"白天和黃昏":b[6]==="n"?"晚上和清晨":"整天"}${b[10]==="w"?"・只有冬天":""}${b[0]==="starbug"?"・流星夜":""}${b[7]?"・會飛":""}${e?`<br>抓過 ${e} 隻・小潘收購 ${b[8]} 幣`:""}</p></div><div class="row"><button class="secondary" data-act="lfDexTab" data-v="b">回圖鑑</button></div>`); };
+function dex(){ if(dexTab==="b") return bugDex(); if(dexTab==="s") return stpBook(); const d=LF(), got=FISHV.filter(f=>d.fish[f.id]).length; const tabs=[["r","淡水"],["o","海水"],["b","昆蟲"],["s","📮 集章"]];
+  const list=FISHV.filter(f=>dexTab==="o"?f.w.includes("o"):!f.w.includes("o"));
+  openSheet("lfDex","📖 圖鑑・魚",`<p class="lead">釣到 ${got} / ${FISHV.length} 種。沒釣過的只看得到黑影。</p><div class="row">${tabs.map(t=>`<button class="${dexTab===t[0]?"primary":"secondary"}" data-act="lfDexTab" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>
    <div class="lf-dex">${list.map(f=>{ const e=d.fish[f.id]; return `<button data-act="lfDexOne" data-v="${f.id}" class="${e?"":"no"}"><img src="${fishIcon(f.id,!e)}" alt=""><b>${e?f.n:"？？？"}</b>${e?`<small>${e[0]} 條</small>`:`<small>${"★".repeat(f.r)}</small>`}</button>`; }).join("")}</div>`); }
 HANDLERS.lfDexTab=v=>{ dexTab=v; dex(); };
 HANDLERS.lfDexOne=v=>{ const f=FBY[v], e=LF().fish[v]; if(!f) return; const when=f.t?f.t.split("").map(c=>SLOTN[+c]).join("、"):"整天";
   openSheet("lfDexOne","📖 "+(e?f.n:"？？？"),`<div class="lf-card"><img src="${fishIcon(f.id,!e)}" alt=""><div class="nm">${e?f.n:"還沒釣到"}</div><div class="st">${"★".repeat(f.r)}${"☆".repeat(4-f.r)}　${RN[f.r]}・${f.w.includes("o")?"海水魚":"淡水魚"}</div>
-   ${e?`<p class="lead" style="margin:8px 0">${f.d}</p><p class="note">出沒：${f.w.split("").map(c=>WN[c]).join("、")}｜時段：${when}${f.need==="rain"?"｜要下雨":""}${f.need==="star"?"｜流星夜":""}<br>釣過 ${e[0]} 條，最大 ${e[1]} 公分。${BAITS.some(b=>b.t.includes(f.id))?`<br>愛吃：${BAITS.filter(b=>b.t.includes(f.id)).map(b=>b.n).join("、")}`:""}</p>`:`<p class="lead" style="margin:8px 0">出沒：${f.w.split("").map(c=>WN[c]).join("、")}。其他的要自己釣釣看，或問問鎮上的人。</p>`}<div class="row"><button class="secondary" data-act="lfDex">回圖鑑</button></div></div>`); };
+   ${e?`<p class="lead" style="margin:8px 0">${f.d}</p><p class="note">出沒：${f.w.split("").map(c=>WN[c]).join("、")}｜時段：${when}${f.need?"｜"+NEEDN[f.need]:""}<br>釣過 ${e[0]} 條，最大 ${e[1]} 公分。${BAITS.some(b=>b.t.includes(f.id))?`<br>愛吃：${BAITS.filter(b=>b.t.includes(f.id)).map(b=>b.n).join("、")}`:""}</p>`:`<p class="lead" style="margin:8px 0">出沒：${f.w.split("").map(c=>WN[c]).join("、")}。其他的要自己釣釣看，或問問鎮上的人。</p>`}<div class="row"><button class="secondary" data-act="lfDex">回圖鑑</button></div></div>`); };
 HANDLERS.lfDex=()=>dex(); L.dex=dex;
 /* ---------- selling, the tackle shop ---------- */
 /* 賣魚 (11/21 主委「釣魚每天能釣30隻 玩家只能選10隻賣 其他會被npc說 我們要保護生態，其他的就讓他們回家吧！ 然後從包包刪掉」):
@@ -16472,8 +16472,8 @@ const NPCS=[
  {id:"kai",n:"阿凱",look:[2,20,0,2,0,3,4,9,2,2,0,4,0],sh:{leg:1.14,tor:1.14,w:1.42,d:1.22,head:.94,arm:1.12,thick:1.35},home:[76,-77.2],rad:4,sp:1.1,likes:["shark","mahi","grouper"],kind:"buff",
   L:[["喔！你好！","今天也要元氣滿滿！"],["你應該多爬爬山，練腿力！","我每天都爬天后山兩趟。"],["你知道嗎，女神泉要說實話才有好東西。","兄弟！"],["有事儘管找我！"]],tip:"goddess"},
  {id:"yu",n:"小雨",look:[0,1,6,14,7,4,13,2,0,1,1,11,8],sh:{leg:.66,tor:.76,w:.88,d:.88,head:1.16,arm:.8},home:[9,-121.5],rad:4,sp:1.2,likes:["medaka","seahorse","flowers"],kind:"girl",
-  L:[["你看你看，蝴蝶！","我在等我的氣球飛回來。"],["我們來玩捉迷藏好不好？","晚上公園有螢火蟲喔。"],["這是我最寶貝的東西，借你看一下下。","你是我的好朋友！"],["我長大要跟你一樣厲害！"]],tip:"games"},
- {id:"doc",n:"博士",off:1,look:[0,18,5,13,2,4,0,0,3,0,0,1,0],sh:{leg:1.2,tor:1.08,w:.86,d:.86,head:1.02,arm:1.08},home:[45,-157],rad:3,sp:.7,coat:1,likes:["goldscale","dragonbream","oarfish","sunfish"],kind:"prof",
+  L:[["你看你看，蝴蝶！","我在等我的氣球飛回來。"],["我們來玩捉迷藏好不好？","晚上森林裡有螢火蟲喔。"],["這是我最寶貝的東西，借你看一下下。","你是我的好朋友！"],["我長大要跟你一樣厲害！"]],tip:"games"},
+ {id:"doc",n:"博士",off:1,look:[0,18,5,13,2,4,0,0,3,0,0,1,0],sh:{leg:1.2,tor:1.08,w:.86,d:.86,head:1.02,arm:1.08},home:[45,-157],rad:3,sp:.7,coat:1,likes:["goldscale","oarfish","sunfish"],kind:"prof",
   L:[["嗯？你對自然有興趣嗎？","這片森林的泉水，是從天后山流下來的。"],["圖鑑做得怎麼樣了？","淡水魚跟海水魚，可是完全不一樣的喔。"],["流星掉下來的石頭，叫做隕石，很珍貴的。","你的觀察力很好。"],["你是我最得意的研究夥伴。"]],tip:"meteor"},
  {id:"pan",n:"小潘",off:1,look:[1,9,3,2,6,2,4,0,1,0,0,3,2],sh:{leg:1.04,tor:1,w:.92,d:.9,head:1.04,arm:1},home:[11.7,-86.8],rad:.5,sp:.3,likes:["bug","fossil"],kind:"collector", /* (11/21 主委「小潘不是站森林 他是收藏家的店員」: he minds 收藏家小屋 in the west lane, standing at its door) */
   L:[["你身上有昆蟲嗎？給我看看！","我是收藏家小潘，昆蟲跟化石我都收。"],["傳說中的昆蟲，我只在書上看過……","挖到化石也可以拿來給我喔。"],["我的標本室快放不下了，嘿嘿。","你抓蟲的手法越來越熟練了。"],["你是我遇過最厲害的採集家！"]],tip:"games"}, /* (added at the end: NPCS order is part of the save code) (11/21 主委「昆蟲賣給收藏家 製作收藏家npc 小潘」) */
@@ -16481,13 +16481,14 @@ const NPCS=[
 const NB={}; NPCS.forEach(n=>NB[n.id]=n);
 const NR=id=>{ const d=LF(); d.npc=d.npc||{}; return d.npc[id]||(d.npc[id]={a:0,d:0,g:0,r:0}); };
 const tier=a=>a>=60?3:a>=30?2:a>=10?1:0, hearts=a=>{ const h=Math.min(10,Math.floor(a/6)); return "❤️".repeat(Math.ceil(h/2))+"🤍".repeat(5-Math.ceil(h/2)); };
-function tipFor(n){ const r=FISH.filter(f=>f.r>=2); const f=r[(Math.random()*r.length)|0]; const when=f.t?f.t.split("").map(c=>SLOTN[+c]).join("、"):"任何時候";
-  const fishTip=`聽說${f.w.split("").map(c=>WN[c]).join("或")}在${when}${f.need==="rain"?"、而且下雨的時候":f.need==="star"?"、有流星的晚上":""}，會出現${f.n}。`;
-  if(n.tip==="fish") return fishTip; if(n.tip==="meteor") return L.meteorHint?L.meteorHint():"晚上偶爾會有流星，第一個找到的人會有好運。";
+function tipFor(n){ const r=FISHV.filter(f=>f.r>=2); const f=r[(Math.random()*r.length)|0]; const when=f.t?f.t.split("").map(c=>SLOTN[+c]).join("、"):"任何時候";
+  const bt=BAITS.filter(b=>b.t.includes(f.id)).map(b=>b.n), fishTip=`聽說${f.w.split("").map(c=>WN[c]).join("或")}在${when}${f.need?"、"+NEEDN[f.need]:""}，會出現${f.n}${bt.length?`，用${bt[(Math.random()*bt.length)|0]}最好釣`:""}。`; /* (12/2 主委「鎮民…在什麼時間在哪裡釣什麼餌到什麼魚」: what the fish data really says, bait included) */
+  const bb=BUGS.filter(b=>b[4]>=2&&(b[10]!=="w"||WINTER.on)), b=bb[(Math.random()*bb.length)|0], bugTip=`聽說${b[0]==="xmasfly"?"美食廣場的大聖誕樹旁":b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("或")}${b[6]==="d"?"白天":b[6]==="n"?"晚上":""}${b[0]==="starbug"?"有流星的晚上":""}看得到${b[1]}喔。`; /* (12/2 主委「鎮民有時候會突然說什麼時間在哪裡看到什麼昆蟲」: from the bug's own data) */
+  if(n.tip==="fish") return Math.random()<.5?fishTip:bugTip; if(n.tip==="meteor") return L.meteorHint?L.meteorHint():"晚上偶爾會有流星，第一個找到的人會有好運。";
   if(n.tip==="goddess") return "森林最裡面有一座女神泉，丟一枚平安幣下去，女神問你的時候要說實話喔。";
   if(n.tip==="garden") return "河濱公園的「我的花圃」可以種東西，種子在花店買，記得澆水才長得快。";
   if(n.tip==="salon") return "東側巷弄的理髮廳有新的精緻髮型，美容院可以換眼睛、鼻子、嘴巴。";
-  if(n.tip==="games") return "小吃廣場有擠冰淇淋跟中藥對對碰，玩得好會有平安幣喔。"; return fishTip; }
+  if(n.tip==="games") return "小吃廣場有擠冰淇淋跟中藥對對碰，玩得好會有平安幣喔。"; return Math.random()<.5?fishTip:bugTip; }
 const GIFTS={10:[300,0,"n"],30:[0,1,"n"],60:[1000,2,"n"]}, GF={10:1,30:2,60:4}; /* (which return gifts were given: one bit each) */
 function npcSheet(n,line){ try{ if(line&&String(line).length<=40) window.MZ_DY("npc",1,[n.n,String(line)]); }catch(e){} const R=NR(n.id), t=tier(R.a); openSheet("lfNpc","💬 "+n.n,`<p class="note" style="margin:0 0 6px">${hearts(R.a)}　好感 ${R.a}</p><p class="lead">「${line}」</p>
    <div class="row"><button class="primary" data-act="lfNpcTalk" data-v="${n.id}">聊聊天</button><button class="secondary" data-act="lfNpcGift" data-v="${n.id}">送禮物</button>${t>=2?`<button class="secondary" data-act="lfNpcTip" data-v="${n.id}">打聽消息</button>`:""}${n.id==="doc"?`<button class="secondary" data-act="lfDust">✨ 用星砂換星空家具</button>`:""}${n.id==="pan"?`<button class="secondary" data-act="lfBugCol">🔬 賣昆蟲・化石</button>`:""}${n.id==="wang"&&me.sp?`<button class="secondary" data-act="islBoat">🛶 出海</button>`:""}</div>${n.id==="pang"?stpPangBox():""}${L.nqBox?L.nqBox(n.id):""}`); }
@@ -16874,7 +16875,7 @@ const NPC_P={
  kai:{like:["shark","mahi","grouper","dish"],hate:["sweet","flowers"],ly:"蛋白質！兄弟你太懂我了！",hy:"這個……熱量太高了啦兄弟。"},
  yu:{like:["medaka","seahorse","flowers","bug","sweet"],hate:["junk","fish"],ly:"好可愛！我要好好收著！",hy:"嗚……這個有點可怕……"},
  pan:{like:["bug","fossil","old","gem","rare"],hate:["dish","veg"],ly:"哇！這個我要好好收藏起來！",hy:"呃……這個我不收藏耶……"},
- doc:{like:["goldscale","dragonbream","oarfish","sunfish","fossil","rare","old"],hate:["dish"],ly:"太棒了！這可是非常珍貴的研究樣本！",hy:"我在研究的時候不吃東西的……"},
+ doc:{like:["goldscale","oarfish","sunfish","fossil","rare","old"],hate:["dish"],ly:"太棒了！這可是非常珍貴的研究樣本！",hy:"我在研究的時候不吃東西的……"},
  "k_tackle_0":{like:["rare","fish","fossil"],hate:["flowers"],ly:"喔！這尾讚喔！少年仔有一手！",hy:"花喔？阮釣具行擺花，魚會笑啦。"},
  "k_furn_0":{like:["old","dish","fossil"],hate:["bug"],ly:"這個好，我拿來當做木工的靈感！",hy:"蟲……蟲會蛀木頭啦！"},
  "k_bfast_0":{like:["veg","dish"],hate:["junk"],ly:"好料！明天早餐加菜！",hy:"這東西不能下鍋啦！"},
@@ -16980,7 +16981,7 @@ HANDLERS.tmCook=()=>{ closeSheet(); try{ cookGame(0); }catch(e){ console.warn(e)
 HANDLERS.tmNight=v=>{ window.MZ_TOD=v==="1"?.7:.2; toast(v==="1"?"🌙 晚上":"☀️ 白天",1200); };
 const NEWFISH=["clownfish","mahi","shark","tuna","sunfish","marlin","oarfish","mackerel","seabream","terapon","sardine","milkfish","saury","mullet","puffer","flounder","loach","eel","bighead","masu","sturgeon","medaka","angel","springkoi","goldscale","crucian","ayu","kuhua","hairtail","squid","seahorse","grouper","pomfret","redbream","amberjack","octopus"]; let nfI=0;
 HANDLERS.tmFish=()=>{ closeSheet(); const id=NEWFISH[nfI++%NEWFISH.length]; try{ L.hold(id); toast("🐟 "+FBY[id].n+"（"+nfI+"/"+NEWFISH.length+"）",1800); }catch(e){ console.warn(e); } };
-HANDLERS.tmDexAll=()=>{ const d=LF(); FISH.forEach(f=>{ if(!d.fish[f.id]) d.fish[f.id]=[1,f.sz[1],Date.now()]; }); dex(); };
+HANDLERS.tmDexAll=()=>{ const d=LF(); FISHV.forEach(f=>{ if(!d.fish[f.id]) d.fish[f.id]=[1,f.sz[1],Date.now()]; }); dex(); };
 HANDLERS.tmTown=()=>{ let t=""; try{ const X=TOWNX; let inS=0, vis=0, n=0; scene.traverse(o=>{ if(o.isMesh) n++; }); const gl=renderer.getContext(); t=`已載入：${(X.live?X.live():[]).join("、")}<br>記憶體不足次數：${X.oom||0}・讀取範圍：${X.lr||"預設"}<br>錯誤：${(X.loadErr||[]).join("<br>")||"沒有"}<br>位置：${meAv.pos.x.toFixed(1)}, ${meAv.pos.y.toFixed(1)}<br>讀取紀錄：${(X.loadLog||[]).map(a=>a.join(" ")).join("／")}<br>畫面物件 ${n}、記憶體 幾何 ${renderer.info.memory.geometries}・貼圖 ${renderer.info.memory.textures}・GL ${gl&&gl.isContextLost&&gl.isContextLost()?"⚠️ 掉了":"正常"}<br>霧 ${scene.fog?scene.fog.near.toFixed(0)+"–"+scene.fog.far.toFixed(0):"無"}・鏡頭遠 ${camera.far}・省電 ${typeof Q!=="undefined"?(Q.low?"開":"關"):"?"}<br>分區：${X.zone&&X.zone.off?"廟已收起（"+(X.zone.n||[]).join("／")+"）":"廟在畫面上"}`; }catch(e){ t="讀不到："+e.message; } openSheet("tmTown","🔎 小鎮讀取狀態",`<p class="note" style="word-break:break-all">${t}</p>`); };
 HANDLERS.tmCz=()=>{ closeSheet(); czGame(); };
 /* 🔎 點東西看它是什麼 (11/15: the chair sees a dark pill on the way to the shops that the simulator never shows): the next tap anywhere on the
@@ -18231,7 +18232,7 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
  ["firefly","螢火蟲","🪲",80,2,"forest","n",1,300,"屁股會發光，只在乾淨的地方出現。"],
  ["beetle","獨角仙","🪲",300,2,"forest","n",0,380,"頭上有一根大角，力氣很大。"],
  ["stag","鍬形蟲","🪲",250,2,"forest mount","n",0,400,"大顎像剪刀，男生的最愛。"],
- ["stick","竹節蟲","🦗",80,2,"forest mount","",0,320,"假裝自己是一根樹枝。"],
+ ["stick","竹節蟲","🦗",80,2,"forest","",0,320,"假裝自己是一根樹枝。"],
  ["hermit","寄居蟹","🦀",20,2,"beach","",0,280,"背著別人的殼搬家。"],
  ["moth","皇蛾","🦋",290,3,"mount forest","n",1,1000,"世界上最大的蛾之一。"],
  ["purple","大紫蛺蝶","🦋",240,3,"valley mount","d",1,900,"翅膀會閃紫色的光。"],
@@ -18239,7 +18240,7 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
  ["pearl","珠光鳳蝶","🦋",60,3,"mount","d",1,1300,"後翅在陽光下會閃出珍珠般的光澤。"],
  ["seaslug","海洋寶石蟹","🦀",180,3,"beach","n",0,1100,"殼像寶石一樣亮晶晶。"],
  ["rainbow","彩虹吉丁蟲","🪲",120,4,"mount","d",0,3200,"整隻閃著彩虹色，傳說中的蟲。"],
- ["golden","黃金鍬形蟲","🪲",50,4,"forest mount","n",0,3500,"金光閃閃，只在深夜的森林出沒。"],
+ ["golden","黃金鍬形蟲","🪲",50,4,"forest","n",0,3500,"金光閃閃，只在晚上的森林出沒。"],
  ["starbug","星光蝶","🦋",200,4,"mount valley","n",1,3800,"流星夜才會出現的發光蝴蝶。"],
  /* 11/16 主委: 20 more */
  ["ant","螞蟻","🐜",0,1,"park forest","",0,40,"排成一列在搬東西。"],
@@ -18260,7 +18261,7 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
  ["jewel","金龜子","🪲",90,3,"forest","d",0,900,"背上綠得發亮。"],
  ["lantern","長吻白蠟蟬","🦗",340,3,"forest","n",0,1100,"頭上長著一根長長的紅鼻子。"],
  ["goldcicada","金蟬","🪲",50,4,"forest","d",0,3000,"傳說蛻殼的時候會發出金光。"],
- ["mazufly","天后鳳蝶","🦋",40,4,"valley mount","d",1,3600,"只在天后宮附近出現的傳說蝴蝶。"],
+ ["mazufly","天后鳳蝶","🦋",40,4,"valley mount","d",1,3600,"白天在東村小溪和山上偶爾出現的傳說蝴蝶，據說是媽祖派來的使者。"],
  ["moonmoth","月光蛾","🦋",150,4,"mount","n",1,3400,"翅膀像月光一樣淡綠透明。"],
  /* 12/1: the winter bugs (the chair's pictures) — only in winter (the 11th field "w"). Kept at the end. (12/1 17:25 主委: 9 kinds — the first 雪跳蟲 picture and the leaf butterfly dropped; 雪跳蟲 is the chair's later picture) */
  ["wintermoth","冬尺蛾","🦋",0,1,"park forest","n",1,200,"最冷的晚上才出來，繞著路燈飛。","w"],
@@ -19120,7 +19121,7 @@ const NQ={
  tu:[[15,"carp",1,"阿伯想念以前在河邊釣的鯉魚，幫我釣一條好嗎？","就是這個！跟阿伯年輕時釣的一模一樣。"],[40,"bug:cicada",1,"夏天沒聽到蟬叫，總覺得少了什麼。幫我抓一隻蟬來好嗎？","知了、知了……這才是夏天啊。"],[70,"koi",1,"阿伯年輕時發誓要釣到一條錦鯉……你願意幫我圓這個夢嗎？","阿伯這輩子沒有遺憾了……謝謝你，孩子。"]],
  lin:[[15,"tomato",2,"今晚想煮番茄炒蛋，幫我帶兩顆你自己種的番茄？","好新鮮！晚上來阿姨家吃飯！"],[40,"mackerel",1,"市場的竹筴魚賣完了，你能幫我在海邊釣一條嗎？","太好了，明天的便當有著落了！"],[70,"dish",1,"阿姨好想吃吃看你自己煮的菜！","哎唷，比阿姨煮的還好吃！"]],
  pang:[[15,"straw",2,"我好想吃草莓……兩顆就好……拜託！","嗚哇——好甜！你是我最好的朋友！"],[40,"bug:beetle",1,"我想要一隻獨角仙！班上同學都有！","好帥！明天帶去學校！"],[70,"bug:golden",1,"傳說中的黃金鍬形蟲……你抓得到嗎？","閃閃發光……我、我要哭了……"]],
- xiang:[[15,"ayu",1,"爬完山想吃烤香魚，溪谷那邊釣得到喔。","讚啦！撒點鹽烤一烤，人間美味！"],[40,"fossil",1,"我在山上撿過化石，你也挖一個給我看看？","哇，這個年代比我撿的還久！"],[70,"masu",1,"櫻花鉤吻鮭是國寶魚……我只想親眼看一次。","真的是牠……謝謝你，兄弟。我看完就放回溪裡。"]],
+ xiang:[[15,"ayu",1,"爬完山想吃烤香魚，東村小溪那邊釣得到喔。","讚啦！撒點鹽烤一烤，人間美味！"],[40,"fossil",1,"我在山上撿過化石，你也挖一個給我看看？","哇，這個年代比我撿的還久！"],[70,"masu",1,"櫻花鉤吻鮭是國寶魚……我只想親眼看一次。","真的是牠……謝謝你，兄弟。我看完就放回溪裡。"]],
  ling:[[15,"flowers",1,"店裡想擺點花，送我一朵好嗎？","好香……擺在窗邊剛剛好。"],[40,"seahorse",1,"聽說海邊釣得到海馬，好想看看！","好小、好可愛……原來海馬長這樣。"],[70,"rose",3,"我想做一束玫瑰花束送給媽媽，需要三朵。","媽媽一定會很開心。謝謝你。"]],
  wang:[[15,"catfish",1,"阿財那老頭說我釣不到鯰魚！你幫我釣一條，氣死他！","哈！看他還敢不敢笑我！"],[40,"eel",1,"來一條鱔魚，晚上炒鱔糊下酒！","好傢伙！今晚加菜！"],[70,"sturgeon",1,"鱘龍魚！我跟阿財比了三十年，就差這一條！","三十年了……我終於贏了！"]],
  po:[[15,"crucian",1,"阿嬤想煮鯽魚湯，給阿公補補身體。","乖孫，阿公喝了一定很歡喜。"],[40,"cabbage",1,"阿嬤想醃高麗菜，幫我種一顆好嗎？","這顆真大！醃好分你一罐。"],[70,"dish",2,"阿嬤老了，煮不動了……你煮兩道菜給阿嬤吃好嗎？","阿嬤吃到乖孫煮的菜，死而無憾了……呸呸呸，阿嬤還要活很久！"]],
@@ -19172,12 +19173,12 @@ L.dbg=()=>({F,near,LF:LF(),pool,FGLB,HELD}); L.press=()=>press(); L.start=()=>st
 const XQ=()=>{ const d=LF(); if(!d.xq||typeof d.xq!=="object") d.xq={c:{},d:{}}; d.xq.c=d.xq.c||{}; d.xq.d=d.xq.d||{}; return d.xq; };
 /* [node, how, counter, needed, level 1 easy 2 medium 3 hard] — counter "" = not running yet */
 const XQT=[["cocoa","冬天第一次來小鎮就送你一杯","login",1,1],["stocking","冰釣的時候，偶爾會釣起一隻掉進冰洞的聖誕襪","stock",1,1],
- ["bauble","抓 5 隻冬天限定的昆蟲","wbug",5,2],["penguin","冰池的 4 種魚全部釣過","ikind",4,3],["pond","在冰池釣 30 條魚","ifish",30,3],
+ ["bauble","抓 5 隻冬天限定的昆蟲","wbug",5,2],["penguin","冰池的 4 種魚全部釣過","ikind",4,3],
  ["candycane","找到 3 個小精靈的鈴鐺（每天 6 個藏在鎮上，聽鈴聲找）","bell",3,1],["poinsettia","花店的小芬：幫她把 3 盆聖誕紅送到廣場、老街、公園","",1,1],["holly","挖 5 堆雪（每天 10 堆在鎮上）","pile",5,1],["mistletoe","在美食廣場大聖誕樹下的「聖誕交換」，第一次收到其他玩家的禮物","",1,1],
  ["gingerman","用 雞蛋 ×3 + 麵粉 ×1 換（雜貨店買得到）","$",1,1],["mitten","小精靈叮噹：把熱可可送給 3 個在外面發抖的鎮民","cocoaday",1,1],["candle","冬天在天公爐插一次香，廟祝送你平安燭","",1,1],
  ["bell","同一天找齊 6 個小精靈的鈴鐺","bellday",6,2],["star","冬天晚上在天后山頂，看到流星劃過就點「🌠 許願」，許願 3 次","wish",3,2],["lights","冬天在便利商店打工 3 次","cvs",3,2],["lantern","傍晚到晚上，幫老街的點燈阿伯點亮 5 盞燈","",1,2],
  ["wreath","有冬青以後，用 雪球 ×5 換","$",1,2],["giftbox","郵差阿明：幫他送 5 份包裹","post",5,2],["giftsack","有禮物盒和聖誕襪以後，用 3,000 平安幣換","$",1,2],["minitree","有彩球以後，用 雪球 ×10 換","$",1,2],
- ["snowpine","西公園的北極熊大白：幫他找回 3 塊冰","",1,2],["snowhill","用 4,000 平安幣換","$",1,2],
+ ["snowpine","西公園的北極熊大白：幫他找回 3 塊冰","",1,2],
  ["train","挖雪堆偶爾會挖到木頭，用 木頭 ×5 換","$",1,2],["teddy","冬天玩夾娃娃機，夾到東西時有機會多掉出一隻小熊","",1,2],["snowman","有手套和熱可可以後，用 雪球 ×15 堆一個","$",1,2],
  ["rockhorse","聖誕交換收到 5 位不同玩家的禮物","xfrom",5,3],["toysleigh","幫叮噹送熱可可，累計 21 杯（每天一輪 3 杯）","cocoa",21,3],["soldier","晚上在鎮口兩個胡桃鉗中間站崗 30 秒，累計 5 晚","guard",5,3],["nutcracker","晚上在鎮口站崗，累計 10 晚","guard",10,3],
  ["elf","連續 7 天找齊小精靈的鈴鐺","bellstreak",7,3],["polarbear","幫北極熊大白蓋好雪屋","",1,3],["angel","平安夜（12/24）晚上在媽祖爐插香","",1,3],["cottage","有薑餅人和拐杖糖以後，用 8,000 平安幣換","$",1,3],
@@ -19273,8 +19274,8 @@ function snwBuild(){ const Q=XQ(), d=today(); snwClear(); SNW.day=d; if(Q.sd!==d
     for(let k=2;k<4&&W.length;k++){ const w=W[(r2()*W.length)|0]; let y=0; try{ y=bugGround(w[0],w[1]); }catch(e){} if(y>1.5) continue; B[k]=[w[0],w[1],y+2.1-.45,1]; }
     const S=window.MZ_XOSTR||[]; for(let k=4;k<6&&S.length;k++){ const [a,b,sag]=S[(r2()*S.length)|0], t=.3+r2()*.4; B[k]=[a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t)-.3-.45,2]; } }catch(e){ console.warn("bells",e); }
   B.forEach((q,i)=>{ if(!(Q.bl||[]).includes(i)) SNW.bells.push({i,x:q[0],z:q[1],y:q[2],up:q[3]|0,g:snwBell(q[0],q[2],q[1])}); }); }
-/* tap a bell you can see (up to 16 m away) to take it — no need to climb to the light string */
-function bellTap(ray){ if(!SNW.bells.length||!document.body.classList.contains("out-temple")) return false; const p=meAv.pos; for(const q of SNW.bells){ if(Math.hypot(q.x-p.x,q.z-p.y)>16) continue; if(ray.ray.distanceSqToPoint(q.g.position)<.75*.75){ snwAct(q); return true; } } return false; } window.MZ_BELLTAP=bellTap;
+/* tap a bell you can see (up to 6 m away) to take it — no need to climb to the light string */
+function bellTap(ray){ if(!SNW.bells.length||!document.body.classList.contains("out-temple")) return false; const p=meAv.pos; for(const q of SNW.bells){ if(Math.hypot(q.x-p.x,q.z-p.y)>6) continue; /* (12/2 主委「16公尺會不會太遠 我只要能按到燈串高度的範圍就好」: about as far as you can reach up to the light strings) */ if(ray.ray.distanceSqToPoint(q.g.position)<.75*.75){ snwAct(q); return true; } } return false; } window.MZ_BELLTAP=bellTap;
 function snwChip(){ let c=SNW.chip; if(!c){ c=SNW.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="snwChip"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 348px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} snwAct(); }; document.body.appendChild(c); }
   let t=SNW.thr; if(!t){ t=SNW.thr=document.createElement("button"); t.className="near-chip side-act"; t.id="snwThrow"; t.style.bottom="calc(env(safe-area-inset-bottom,0px) + 396px)"; t.onclick=()=>{ try{ ensureAudio(); }catch(e){} snwThrow(); }; document.body.appendChild(t); } return [c,t]; }
 function snwNear(L2,rr){ const p=meAv.pos; let b=null,bd=rr||2.2; for(const q of L2){ const d=Math.hypot(q.x-p.x,q.z-p.y); if(d<bd){ bd=d; b=q; } } return b; }
@@ -19629,7 +19630,7 @@ function xnTreeGlow(){ const cols=["#ffe27a","#ff6a5a","#7ad8ff","#9aff7a","#ff9
   try{ [1047,1319,1568,2093,2637].forEach((q,k)=>tone(q,.4,.04,"triangle",k*.09)); }catch(e){}
   XRUN.push({s:g,t:0,dur:5,step:(o,u)=>{ const T2=o.t; o.s.children.forEach(c=>{ if(c===halo){ c.material.opacity=Math.sin(Math.min(1,u*1.4)*Math.PI)*.55; return; } const k=T2-c.userData.d; c.material.opacity=k<0?0:Math.max(0,(1-u))*(.6+.4*Math.sin(T2*12+c.userData.d*9)); c.position.y+=k>0?.004:0; }); }}); }
 /* exchanges in the quest book: snowballs (and pieces you must already have) for a snow piece */
-const XQX={gingerman:{sb:0,ing:{egg:3,flour:1}},train:{sb:0,wd:5},cottage:{sb:0,c:8000,req:["gingerman","candycane"]},giftsack:{sb:0,c:3000,req:["giftbox","stocking"]},wreath:{sb:5,req:["holly"]},minitree:{sb:10,req:["bauble"]},snowhill:{sb:0,c:4000},snowman:{sb:15,req:["mitten","cocoa"]},miniigloo:{sb:0,c:6000}}; /* (12/1 主委「太多用雪球換了 部分改成平安幣 2000-8000 依照模型大小 前置條件留著」) */
+const XQX={gingerman:{sb:0,ing:{egg:3,flour:1}},train:{sb:0,wd:5},cottage:{sb:0,c:8000,req:["gingerman","candycane"]},giftsack:{sb:0,c:3000,req:["giftbox","stocking"]},wreath:{sb:5,req:["holly"]},minitree:{sb:10,req:["bauble"]},snowman:{sb:15,req:["mitten","cocoa"]},miniigloo:{sb:0,c:6000}}; /* (12/1 主委「太多用雪球換了 部分改成平安幣 2000-8000 依照模型大小 前置條件留著」) */
 HANDLERS.xqSwap=v=>{ const X=XQX[v], Q=XQ(); if(!X) return; if(X.c){ if((X.req||[]).some(r=>!Q.d[r])){ toast("還差別的聖誕家具才能換",2200); return; } if(!me.sp&&bag.coins<X.c){ toast(`平安幣不夠（要 ${X.c.toLocaleString("en-US")}）`,2400); return; } if(!me.sp) bag.coins-=X.c; save(); try{ profSave(true); }catch(e){} xqGive(v,"買到了"); xqBook(); return; } if(X.wd){ if((Q.wd|0)<X.wd){ toast(`木頭不夠（要 ${X.wd} 塊，你有 ${Q.wd|0} 塊）`,2200); return; } Q.wd-=X.wd; save(); xqGive(v,"換到了"); xqBook(); return; } if(X.ing){ const I=INGD(), miss=Object.keys(X.ing).filter(k=>(I[k]|0)<X.ing[k]); if(miss.length){ toast("材料不夠："+Object.keys(X.ing).map(k=>`${(IB[k]||[0,k])[1]} ×${X.ing[k]}`).join("、")+"（雜貨店買得到）",2800); return; } Object.keys(X.ing).forEach(k=>I[k]-=X.ing[k]); save(); xqGive(v,"做好了"); xqBook(); return; } if((Q.sb|0)<X.sb){ toast(`雪球不夠（要 ${X.sb} 顆，你有 ${Q.sb|0} 顆）`,2200); return; } if((X.req||[]).some(r=>!Q.d[r])){ toast("還差別的聖誕家具才能換",2200); return; } Q.sb-=X.sb; save(); xqGive(v,"換到了"); xqBook(); };
 /* the first winter visit: a cup of hot cocoa (after the bag has loaded) */
 setTimeout(()=>{ try{ const Q=XQ(); Object.keys(XHAT).forEach(nd=>{ if(Q.d[nd]) xqHat(nd); }); if(LF().xhat&&!accState().owned.h_xsanta) giveAcc("h_xsanta"); }catch(e){} },12000); /* (pieces won before the hats came: their hats now) */
