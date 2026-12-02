@@ -2367,3 +2367,16 @@ audio-fix（測試版）另外完成、**尚未部署**：
   - 魚圖鑑與鎮民消息：冬天／下大雪／暴風雪條件寫出來（NEEDN）。
 - 🗣️ 鎮民「打聽消息」：一半講魚（地點＋時段＋天氣＋用什麼餌最好釣），一半講昆蟲（地點＋白天／晚上），全部從資料產生，不會亂講。
 - 🐛 昆蟲實測（模擬器，每種在牠的每個地區強制生出來再用黃金網抓）：全部都生得出來、地點都在對的區域。沒抓到的都是「逃走」（稀有的本來兩次失誤就跑）或測試走過去時蟲已飛開；森林、山上地面的蟲只會生在走得到的路上，所以比較少。沒有發現生錯地方的。
+
+## 12/2 11:49（測試頁 v251）主委貼了任務難度／上線清單
+- XQLV0 寫入主委的難度（stocking 2、bell 1、star 3、lantern 1、lights 1、giftbox 1、penguin 2、soldier 1、nutcracker 2）。
+- XQON0＝主委勾的 31 個任務。沒勾的：snowpine、polarbear、igloo（北極熊大白雪屋大任務）、santa、reindeer（聖誕老公公雪橇大任務）→ 這兩條大任務先不上：大白、山頂聖誕老公公只會打招呼，不開任務，任務冊與任務清單不顯示。主委本機（mz.xqlv 的 _on）優先。
+- XQ_DAY 排程（之後要改直接改這張表）：
+  - 一開始就開：cocoa candycane holly poinsettia mitten candle gingerman bell toysleigh bigtree（要很多天累積的先開）
+  - 12/5：lights lantern giftbox soldier nutcracker elf mistletoe rockhorse
+  - 12/7：stocking bauble penguin wreath teddy train
+  - 12/9：star giftsack minitree snowman
+  - 12/11：cottage miniigloo；12/20：angel（平安夜插香）
+  - 還沒開的任務，玩家做的進度照樣累積；開放那天自動發獎（xnTick 每天檢查一次）。
+- 🌺 送花的目的地上方改用主委的聖誕紅模型（之前是畫的圖示）。
+- 🐱 貓咪（主委的骨架貓模型）不積雪。
