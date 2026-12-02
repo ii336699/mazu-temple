@@ -9,7 +9,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -206,9 +206,22 @@ const json = o => new Response(JSON.stringify(o), { headers: { "content-type": "
 
 export class Lobby extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
+  /* (12/2 主委「玩家ID要跟角色走」: the player ID was the device's — every character played on one phone showed the same one, and each save
+     put the saving device's ID on the character, so a gift or title sent to an ID could land on another character. Now each character
+     gets its ID once and keeps it: the one it already had if no other character holds it, else the device's, else a new one) */
+  async pidFor(uid, P, want) {
+    if (P.pid) return P.pid;
+    const FIX_CODE = { "8C8UDML": "zf8il2pzcq" }, FIX_NAME = { "剛睡醒的上班族": "r9cyivknp3" }; /* (the chair's two characters, 12/2: their IDs as they were before they got mixed) */
+    let nm = ""; try { nm = P.snap ? snapInfo(P.snap).name || "" : ""; } catch {}
+    const ok = v => /^[a-z0-9]{6,16}$/.test(v || "");
+    const free = async c => { const o = await this.ctx.storage.get("I:" + c); if (!o || o === uid) return true; const Q = await this.ctx.storage.get("P:" + o); return !(Q && Q.pid === c); };
+    for (const c of [FIX_CODE[P.code], FIX_NAME[nm], P.id, want]) if (ok(c) && await free(c)) { P.pid = c; break; }
+    for (let k = 0; k < 8 && !P.pid; k++) { const c = Math.random().toString(36).slice(2, 12); if (ok(c) && !(await this.ctx.storage.get("I:" + c))) P.pid = c; }
+    if (!P.pid) return P.id || "";
+    P.id = P.pid; await this.ctx.storage.put("I:" + P.pid, uid); return P.pid; }
   async ownerOfPid(pid) { /* (11/29 主委「他會說找不到這個玩家」: the player ID → save owner map (I:) is only written when a 造型代碼 is saved, so some players had none — look through the players once and remember it) */
     let o = await this.ctx.storage.get("I:" + pid); if (o) return o;
-    for (const [pk, P] of await this.ctx.storage.list({ prefix: "P:", limit: 20000 })) if (P && P.id === pid) { o = pk.slice(2); await this.ctx.storage.put("I:" + pid, o); return o; }
+    for (const [pk, P] of await this.ctx.storage.list({ prefix: "P:", limit: 20000 })) if (P && (P.pid === pid || (!P.pid && P.id === pid))) { o = pk.slice(2); await this.ctx.storage.put("I:" + pid, o); return o; }
     return null; }
   async checkKey(req) {
       // Reading needs the long password kept in Cloudflare Secrets Store (binding ADMIN_KEY); it never appears in this repo or the page.
@@ -382,8 +395,8 @@ export class Lobby extends DurableObject {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       const q = String(url.searchParams.get("q") || "").normalize("NFKC").trim().toLowerCase().slice(0, 16), qc = q.toUpperCase().replace(/[^0-9A-Z]/g, "");
       if (!q) return json({ ok: false, why: "q" }); const out = []; let seen = 0;
-      if (qc.length === 7) { const owner = await this.ctx.storage.get("C:" + qc); const P = owner && await this.ctx.storage.get("P:" + owner); if (P) { const d = snapInfo(P.snap); out.push({ n: d.name, code: P.code, at: P.at || 0, coins: d.coins, id: P.id || "", hist: histOf(P), snap: P.snap, u: owner }); } }
-      for (const [pk, P] of await this.ctx.storage.list({ prefix: "P:", limit: 20000 })) { seen++; if (!P || !P.snap || !P.code) continue; const d = snapInfo(P.snap); if (!d.name || !d.name.normalize("NFKC").toLowerCase().includes(q)) continue; if (out.some(o => o.code === P.code)) continue; out.push({ n: d.name, code: P.code, at: P.at || 0, coins: d.coins, id: P.id || "", hist: histOf(P), snap: P.snap, u: pk.slice(2) }); }
+      if (qc.length === 7) { const owner = await this.ctx.storage.get("C:" + qc); const P = owner && await this.ctx.storage.get("P:" + owner); if (P) { const d = snapInfo(P.snap); out.push({ n: d.name, code: P.code, at: P.at || 0, coins: d.coins, id: P.pid || P.id || "", hist: histOf(P), snap: P.snap, u: owner }); } }
+      for (const [pk, P] of await this.ctx.storage.list({ prefix: "P:", limit: 20000 })) { seen++; if (!P || !P.snap || !P.code) continue; const d = snapInfo(P.snap); if (!d.name || !d.name.normalize("NFKC").toLowerCase().includes(q)) continue; if (out.some(o => o.code === P.code)) continue; out.push({ n: d.name, code: P.code, at: P.at || 0, coins: d.coins, id: P.pid || P.id || "", hist: histOf(P), snap: P.snap, u: pk.slice(2) }); }
       out.sort((a, b) => b.at - a.at); const top = out.slice(0, 40);
       for (const o of top) { try { const F = o.u && await this.ctx.storage.get("F:" + o.u); if (F && F.full && F.full.bag) { o.coins = Math.floor(Number(F.full.bag.coins) || 0); o.at = Math.max(o.at, F.at || 0); o.one = 1; } } catch {} delete o.u; } /* (the one save, when there is one: its 平安幣 are exact) */
       return json({ ok: true, seen, list: top });
@@ -586,10 +599,17 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/msg" && req.method === "POST") {
       let b = {}; try { b = await req.json(); } catch {}
       const text = String(b.text || "").replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, 500), name = clean(b.name, 16) || "香客", id = clean(b.id, 16);
-      if (!text || addsLine(text)) return json({ ok: false, line: addsLine(text) });
+      const hasImg = Array.isArray(b.imgs) && b.imgs.length > 0;
+      if ((!text && !hasImg) || (text && addsLine(text))) return json({ ok: false, line: !!text && addsLine(text) });
       this.lastMsg = this.lastMsg || new Map(); const now = Date.now(); const key = id || req.headers.get("cf-connecting-ip") || "?";
       if (now - (this.lastMsg.get(key) || 0) < 30000) return json({ ok: false, slow: true }); this.lastMsg.set(key, now);
-      const m = (await this.ctx.storage.get("msgs")) || []; m.unshift(id ? { name, text, at: now, id } : { name, text, at: now }); await this.ctx.storage.put("msgs", m.slice(0, 1000)); return json({ ok: true });
+      /* (12/2 主委「讓玩家聯絡我可以加上圖片」): up to 3 JPEGs (made small on the phone), each kept under its own key; at most 9 pictures a day per player */
+      const imgs = (Array.isArray(b.imgs) ? b.imgs : []).filter(d => typeof d === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d) && d.length <= 600000).slice(0, 3);
+      if (imgs.length) { const day = new Date(now + 288e5).toISOString().slice(0, 10), dk = "miN:" + day + ":" + key, used = (await this.ctx.storage.get(dk)) || 0; if (used + imgs.length > 9) { this.lastMsg.delete(key); return json({ ok: false, many: true }); } await this.ctx.storage.put(dk, used + imgs.length); }
+      const im = imgs.map((d, i) => "mi:" + now + "-" + i); for (let i = 0; i < imgs.length; i++) await this.ctx.storage.put(im[i], imgs[i]);
+      const m = (await this.ctx.storage.get("msgs")) || []; const e = id ? { name, text, at: now, id } : { name, text, at: now }; if (im.length) e.im = im; m.unshift(e);
+      for (const o of m.slice(1000)) if (o && o.im) for (const k of o.im) await this.ctx.storage.delete(k);
+      await this.ctx.storage.put("msgs", m.slice(0, 1000)); return json({ ok: true });
     }
     if (url.pathname === "/announce" && req.method === "POST") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
@@ -808,7 +828,7 @@ export class Lobby extends DurableObject {
           let first = F; const old = H.slice().sort((a, b) => (a.saved || 0) - (b.saved || 0))[0]; if (old) { const O = await this.ctx.storage.get("FH:" + uid + ":" + old.k); if (O && O.full) first = O; }
           await this.ctx.storage.put("F0:" + uid, first); P.f0 = { at: first.at || 0, c: coinsOf(first.full) }; } const last = H[H.length - 1]; if (why !== "force" && last && now - last.saved < 30 * 60e3) return;
         const k = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + uid + ":" + k, F); P.fh = H.filter(h => h.k !== k).concat([{ at: F.at || 0, c: coinsOf(F.full), k, saved: now, why: why || "" }]).slice(-12); P.fk = k + 1; };
-      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid; await this.ctx.storage.put("P:" + uid, P); const F = await this.ctx.storage.get("F:" + uid); return json({ ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "" }); }
+      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid; const pid = P.code ? await this.pidFor(uid, P) : ""; await this.ctx.storage.put("P:" + uid, P); const F = await this.ctx.storage.get("F:" + uid); return json({ ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "", pid }); }
       let b = {}; let raw = ""; try { raw = await req.text(); if (raw.length > 1600000) return json({ ok: false, big: true }); /* (11/24: was 120 KB — a full bag stopped saving; this store holds up to 2 MB a value) */ b = JSON.parse(raw); } catch { return json({ ok: false }); }
       if (!b.sid || b.sid !== P.sid) return json({ ok: false, other: true });
       const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });
@@ -825,7 +845,7 @@ export class Lobby extends DurableObject {
     }
     if (url.pathname === "/me" || url.pathname === "/me/claim" || url.pathname === "/gift" || url.pathname === "/gifts") {
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
-      if (url.pathname === "/me" && req.method === "GET") { const P = await this.ctx.storage.get("P:" + uid); return json({ ok: true, p: P ? { code: P.code, snap: P.snap, at: P.at || 0, dev: P.id || "" } : null }); }
+      if (url.pathname === "/me" && req.method === "GET") { const P = await this.ctx.storage.get("P:" + uid); let pid = ""; if (P && P.code) { const had = P.pid; pid = await this.pidFor(uid, P); if (!had && pid) await this.ctx.storage.put("P:" + uid, P); } return json({ ok: true, p: P ? { code: P.code, snap: P.snap, at: P.at || 0, dev: P.id || "", pid } : null }); }
       if (url.pathname === "/me" && req.method === "POST") {
         this.lastSave = this.lastSave || new Map(); const now = Date.now(); if (now - (this.lastSave.get(uid) || 0) < 8000) return json({ ok: false, slow: true }); this.lastSave.set(uid, now);
         let b = {}; try { b = await req.json(); } catch {} const snap = String(b.snap || ""); if (!/^MZ-[A-Za-z0-9_-]{10,900}$/.test(snap)) return json({ ok: false });
@@ -836,8 +856,8 @@ export class Lobby extends DurableObject {
           if (!last || now - last.saved > 30 * 60e3) { SH.push({ at: P.at || now, snap: P.snap, saved: now }); const day = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 10), seenD = new Set();
             const keep = SH.slice().reverse().filter(h => { if (now - h.at < 2 * 864e5) return true; const d = day(h.at); if (seenD.has(d)) return false; seenD.add(d); return true; }).reverse().slice(-80);
             await this.ctx.storage.put("SH:" + uid, keep); } }
-        P.snap = snap; P.at = now; const id = clean(b.id, 16).replace(/[^a-z0-9]/g, ""); if (id && P.id !== id) { P.id = id; await this.ctx.storage.put("I:" + id, uid); }
-        await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, code: P.code, at: now });
+        P.snap = snap; P.at = now; const id = clean(b.id, 16).replace(/[^a-z0-9]/g, ""); const pid = await this.pidFor(uid, P, id); /* (the saving device's ID no longer replaces the character's) */
+        await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, code: P.code, at: now, pid });
       }
       if (url.pathname === "/me/claim" && req.method === "POST") {
         const ip = clean(req.headers.get("x-ip"), 64) || "?", day = new Date().toISOString().slice(0, 10), tk = "CL:" + ip + ":" + day, tries = (await this.ctx.storage.get(tk)) || 0;
@@ -845,7 +865,8 @@ export class Lobby extends DurableObject {
         let b = {}; try { b = await req.json(); } catch {} const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7);
         const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
         if (!P) { await this.ctx.storage.put(tk, tries + 1); return json({ ok: false }); }
-        return json({ ok: true, switchTo: owner, p: { code: P.code, snap: P.snap } });
+        const had = P.pid, pid = await this.pidFor(owner, P); if (!had && pid) await this.ctx.storage.put("P:" + owner, P);
+        return json({ ok: true, switchTo: owner, p: { code: P.code, snap: P.snap, pid } });
       }
       if (url.pathname === "/gift" && req.method === "POST") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
@@ -934,6 +955,11 @@ export class Lobby extends DurableObject {
       // which show (0 classic 218 s, 1 春櫻 97 s, 2 龍騰 126 s, 3 眾神 186 s) and the chair's closing words; it starts 10 s from now so every phone can fetch the song first
       let b = {}; try { b = await req.json(); } catch {}
       return json(await this.runFw(b.sh, b.txt, b.cu));
+    }
+    if (url.pathname === "/msgimg") {
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+      const k = String(url.searchParams.get("k") || ""); if (!/^mi:\d+-[0-2]$/.test(k)) return json({ ok: false });
+      const d = await this.ctx.storage.get(k); return json(d ? { ok: true, d } : { ok: false });
     }
     if (url.pathname === "/msgs") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
