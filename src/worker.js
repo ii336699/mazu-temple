@@ -9,7 +9,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -227,6 +227,12 @@ export class Lobby extends DurableObject {
       // Reading needs the long password kept in Cloudflare Secrets Store (binding ADMIN_KEY); it never appears in this repo or the page.
       let secret = ""; try { const k = this.env.ADMIN_KEY; secret = String((k && typeof k.get === "function") ? await k.get() : (k || "")); } catch {}
       if (!secret) return { ok: false, unset: true };
+      /* (12/3 主委「難道沒辦法認定這幾台設備就是主委嗎 每次都要用密碼很煩」): a device the chair has trusted once (with the password) sends
+         "dev:<token>" instead; only the token's hash is kept here, and the chair can take a device off the list */
+      { const g = String(req.headers.get("x-key") || "").trim(); if (g.startsWith("dev:")) { const t = g.slice(4); if (!/^[a-f0-9]{32,64}$/.test(t)) return { ok: false, devbad: true };
+          const th = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("td|" + t)))).map(x => x.toString(16).padStart(2, "0")).join("");
+          const TD = (await this.ctx.storage.get("TD")) || {}; const e = Object.values(TD).find(v => v && v.h === th); if (!e) return { ok: false, devbad: true };
+          const now = Date.now(); if (now - (e.used || 0) > 36e5) { e.used = now; await this.ctx.storage.put("TD", TD); } return { ok: true, dev: true }; } }
       /* (12/2 主委「訪客留言為什麼鎖住了」: wrong tries were counted for the whole server, so anyone guessing — or a page sending no password —
          locked the chair out for the day. Now each connection (IP) has its own count, and a request with no password at all is not a try) */
       const ip = String(req.headers.get("cf-connecting-ip") || req.headers.get("x-ip") || "?").slice(0, 64);
@@ -961,6 +967,17 @@ export class Lobby extends DurableObject {
       // which show (0 classic 218 s, 1 春櫻 97 s, 2 龍騰 126 s, 3 眾神 186 s) and the chair's closing words; it starts 10 s from now so every phone can fetch the song first
       let b = {}; try { b = await req.json(); } catch {}
       return json(await this.runFw(b.sh, b.txt, b.cu));
+    }
+    if (url.pathname === "/devtrust") { /* trusted chair devices: GET the list, POST {name} (password only) to add this device, POST {op:"del",id} to remove one */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+      const TD = (await this.ctx.storage.get("TD")) || {}; let b = {}; if (req.method === "POST") { try { b = await req.json(); } catch {} }
+      const list = () => Object.entries(TD).map(([id, v]) => ({ id, n: v.n, at: v.at, used: v.used || v.at })).sort((x, y) => y.used - x.used);
+      if (req.method === "POST" && b.op === "del") { delete TD[String(b.id || "")]; await this.ctx.storage.put("TD", TD); return json({ ok: true, list: list() }); }
+      if (req.method === "POST") { if (auth.dev) return json({ ok: false, needPw: true }); if (Object.keys(TD).length >= 20) return json({ ok: false, full: true });
+        const tb = new Uint8Array(24); crypto.getRandomValues(tb); const t = Array.from(tb).map(x => x.toString(16).padStart(2, "0")).join("");
+        const th = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("td|" + t)))).map(x => x.toString(16).padStart(2, "0")).join("");
+        const id = Math.random().toString(36).slice(2, 10), now = Date.now(); TD[id] = { h: th, n: clean(b.name, 24) || "設備", at: now, used: now }; await this.ctx.storage.put("TD", TD); return json({ ok: true, tok: t, id, list: list() }); }
+      return json({ ok: true, list: list() });
     }
     if (url.pathname === "/msgimg") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
