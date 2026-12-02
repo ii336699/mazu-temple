@@ -2437,3 +2437,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 主委工具 → 香客留言：有圖的留言列縮圖，一張一張讀，點開全螢幕看。
 - 「玩家 ID 跟取回碼混在一起」：玩家 ID 是裝置的 mz.id（同一台所有角色共用），伺服器 P.id 也被最後存檔的裝置蓋掉；修法（ID 固定跟角色、主委兩個帳號改回）等主委同意。
 - 「家具移動旋轉被字遮住」：模擬器電腦版擺家具點床，下方 15 度／收起／方向列正常；等主委截圖。
+
+## 12/2 23:50 玩家 ID 跟角色走、聖誕帽定位、留言圖片下載（測試頁，未部署；worker 有改）
+- 主委：「玩家ID要跟腳色走」。worker Lobby.pidFor(uid,P,want)：P.pid 有就用；沒有時依序試 FIX_CODE（8C8UDML→zf8il2pzcq）、FIX_NAME（剛睡醒的上班族→r9cyivknp3）、P.id（舊的、最後存檔裝置的）、這次存檔裝置的 id；某個 id 只有在 I:id 指向別的角色而且那個角色 P.pid 就是它時才算被佔；都不行給新的 10 碼。設好 P.id=P.pid、I:pid=uid。/me POST 不再用存檔裝置的 id 蓋 P.id。/save GET、/me GET、/me POST、/me/claim 都回 pid，網頁存成 mz.id（玩家 ID 顯示、送禮、光明燈、連線 id 全部跟著角色）。ownerOfPid 先找 P.pid。node 模擬三個角色共用同一裝置 id：主委碼拿回 zf8…、第二個拿 r9cy…、第三個給新的。
+- 主委貼 HATFIT：10 頂聖誕帽寫進 HAT4_FIT（不放進 HAT_FIT_CHAIR，免得進扭蛋池）；hr25–45、e25–72 跟內建一樣，沒動。
+- 香客留言的圖片放大後多「⬇️ 下載圖片」（a download，檔名 香客圖片-時間-n.jpg）。
