@@ -1113,6 +1113,16 @@ if(Q.phone&&!Q.off("cap")) try{ const cap=(P,o)=>{ const g=P.getParameter; P.get
    on WebGL 1 (an older, separate path in the phone's browser engine); 設定 → 畫面濾鏡 → WebGL 1 相容模式 switches it.) */
 Q.gl1=(()=>{ const v=load("mz.gl1",null); if(v!=null) return v===1||v==="1"; return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); })(); /* (11/21 01:32 主委閃退紀錄寫 GL2: iOS no longer puts its real version in the browser's user agent, so "OS 27_" never matched — every iPhone / iPad now starts on WebGL 1) */
 const renderer=(()=>{ const o={canvas,antialias:!Q.lite,powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
+/* (12/3 主委「為什麼網頁遊戲這麼容易沒記憶體」): pictures go to the graphics chip uncompressed, 4 bytes a dot (a third more for the smaller
+   copies used at a distance) — one 1024×1024 picture inside a model is 5.6 MB, and a walk through the town keeps a few hundred pictures.
+   On phones and tablets every picture is now sent at most 512 dots wide (models, wall pictures) or 1024 (written signs and labels): the
+   same 3D, about a quarter of the memory for the big ones. Only the copy sent to the chip is smaller — the game's own pictures stay as
+   they are, so a sign that is redrawn later still works */
+(()=>{ try{ if(!(typeof Q!=="undefined"&&(Q.phone||Q.lite))) return; const gl=renderer.getContext(), T2=gl.texImage2D.bind(gl); let N=0, saved=0;
+  const isImg=v=>v&&((typeof ImageBitmap!=="undefined"&&v instanceof ImageBitmap)||(typeof HTMLImageElement!=="undefined"&&v instanceof HTMLImageElement)||(typeof HTMLCanvasElement!=="undefined"&&v instanceof HTMLCanvasElement)||(typeof OffscreenCanvas!=="undefined"&&v instanceof OffscreenCanvas));
+  gl.texImage2D=function(...a){ const src=a[a.length-1]; if(a.length===6&&isImg(src)){ const w=src.width||src.naturalWidth||0, h=src.height||src.naturalHeight||0, cap=(src instanceof HTMLCanvasElement||(typeof OffscreenCanvas!=="undefined"&&src instanceof OffscreenCanvas))?1024:512;
+      if(w>cap||h>cap){ let k=1; while(w*k>cap||h*k>cap) k/=2; const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k)); const x=c.getContext("2d"); x.imageSmoothingEnabled=true; try{ x.imageSmoothingQuality="high"; }catch(e){} x.drawImage(src,0,0,c.width,c.height); N++; saved+=(w*h-c.width*c.height)*4; window.MZ_TEXCAP=[N,Math.round(saved/1048576)]; a[a.length-1]=c; } }
+    return T2(...a); }; }catch(e){ console.warn("texcap",e); } })();
 /* If the phone runs out of graphics memory the browser takes the 3D drawing away (it would freeze or close the page). Remember it,
    reload, and run lighter for 20 minutes instead of crashing again. */
 /* 畫面中斷 (WebGL context lost): iPhones take the drawing surface away when memory runs short or the app goes to the background. Reloading
@@ -1134,15 +1144,18 @@ canvas.addEventListener("webglcontextrestored",()=>{ const was=CTXL.lost; CTXL.l
    was killed while on screen — out of memory, a crash) it tells the server, so the chair can see where and on which phones it happens.
    Script errors are sent too (once each). Nothing personal: the phone type, quality, where in the temple, how long they had played. ---- */
 const CRB={w:"start",t0:Date.now(),errs:[],sent:{},id:Math.random().toString(36).slice(2,8)};
+/* (12/3: to find what fills a phone's memory over a long play — every 2 minutes note "minutes:pictures/shapes@where"; a crash note
+   with nothing else to say carries the last few, so the 主委's crash list shows how it grew and where) */
+setInterval(()=>{ try{ const m=renderer.info.memory, w=String(CRB.w||"").replace(/^(面板|商店|站|遊戲):/,"").slice(0,10); (CRB.mt||(CRB.mt=[])).push(Math.round((Date.now()-CRB.t0)/6e4)+"分:"+m.textures+"/"+m.geometries+"@"+w); if(CRB.mt.length>9) CRB.mt.shift(); }catch(e){} },120000);
 function crumb(w){ CRB.w=String(w).slice(0,40); }
 function crInfo(){ let m={}; try{ const r=renderer.info; m={geo:r.memory.geometries,tex:r.memory.textures,calls:r.render.calls,tri:r.render.triangles,prog:(r.programs||[]).length,pg:(CRB.pg||[]).slice(-4).join("、"),zn:(typeof TOWNX!=="undefined"&&TOWNX.zoneNow&&TOWNX.zoneNow())||"",zs:(typeof TOWNX!=="undefined"&&TOWNX.zoneStat)?TOWNX.zoneStat().join("/"):"",zm:(typeof TOWNX!=="undefined"&&TOWNX.zoneMem)?TOWNX.zoneMem():"",md:(renderer.capabilities.isWebGL2?"GL2 ":"GL1 ")+(Q.compat?"相容測試["+[...Q.cx].join(",")+"] ":"")+(Q.safe?"省電中 ":"")+(Q.lite?"lite":Q.low?"low":"一般")+" ×"+renderer.getPixelRatio().toFixed(2)+(typeof GRASS!=="undefined"?"":"")+" 草:"+((window.MZ_GRASS||{}).mode||(window.MZ_GRASS||{}).q||""),live:(typeof TOWNX!=="undefined"&&TOWNX.live)?TOWNX.live().length:0}; }catch(e){}
   let heap=0; try{ heap=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0; }catch(e){}
   let pos=""; try{ pos=Math.round(meAv.pos.x)+","+Math.round(meAv.pos.y); }catch(e){} let mo=0; try{ mo=miniOpen?1:0; }catch(e){}
   let wx=""; try{ wx=WX.kind+(WX.wet>.05?"/濕":"")+(ZEN.refl?"/禪院鏡面":"")+(ZEN.cube?"/溪水":"")+(INN.cube?"/溫泉":""); }catch(e){}
-  return {t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":""),dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
+  return {mt:(CRB.mt||[]).join(" "),t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":""),dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
 function crSend(k,info){ try{ if(typeof USE_CF==="undefined"||!USE_CF) return; const ua=navigator.userAgent, dev=/iPhone/.test(ua)?"iPhone":/iPad|Macintosh.*Mobile/.test(ua)||(navigator.maxTouchPoints>1&&/Mac/.test(ua))?"iPad":/Android/.test(ua)?"Android":"電腦";
   const app=/Line\//.test(ua)?"LINE":/FBAN|FBAV|FB_IAB/.test(ua)?"FB":/Instagram/.test(ua)?"IG":/CriOS|Chrome/.test(ua)?"Chrome":/Safari/.test(ua)?"Safari":"其他", os=(ua.match(/OS (\d+)_/)||ua.match(/Android (\d+)/)||[])[1]||"";
-  fetch("/crash",{method:"POST",headers:{"content-type":"application/json"},keepalive:true,body:JSON.stringify({k,dev,app,os,mem:navigator.deviceMemory||0,scr:Math.round(screen.width*(devicePixelRatio||1))+"x"+Math.round(screen.height*(devicePixelRatio||1)),...info})}).catch(()=>{}); }catch(e){} }
+  fetch("/crash",{method:"POST",headers:{"content-type":"application/json"},keepalive:true,body:JSON.stringify((()=>{ const o={k,dev,app,os,mem:navigator.deviceMemory||0,scr:Math.round(screen.width*(devicePixelRatio||1))+"x"+Math.round(screen.height*(devicePixelRatio||1)),...info}; if(!o.msg&&o.mt) o.msg="記憶體（分:貼圖/形狀@哪裡）"+o.mt+(o.pg?"・最近新畫法 "+o.pg:""); delete o.mt; return o; })())}).catch(()=>{}); }catch(e){} }
 /* 人物減量: when the game was closed by the phone (out of memory), the next visit draws fewer other people — half after one, none after a
    second within 3 days — and says why first. Three days without it closing steps back up by one. 設定 → 畫面上的人物 changes it by hand. */
 const CUT=(()=>{ const c=load("mz.cut",null)||{}; return {lv:c.lv|0,at:c.at||0,man:!!c.man,say:0}; })();
@@ -4498,7 +4511,7 @@ function opDetour(start,pts){ if(!OP||!OP.on) return pts; const o=opRect(), out=
   for(const q of pts){ const zl=Math.min(p[1],q[1]), zh=Math.max(p[1],q[1]); if(zl<o.z1&&zh>o.z0){ const xm=(p[0]+q[0])/2; if(xm>o.x0-1&&xm<o.x1+1&&!(opInside(p[0],p[1])||opInside(q[0],q[1]))){ const sx=xm<OP.x?o.x0-.5:o.x1+.5; const n=p[1]<q[1]; out.push([sx,n?o.z0-.3:o.z1+.3],[sx,n?o.z1+.3:o.z0-.3]); } } out.push(q); p=q; } return out; }
 station("altar",[0,-9.35],Math.PI);
 let tapGy=0, tapGyS=-1;
-function walkTo(x,z,stationKey){ if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } const pth=myFly?[flyClamp(x,z)]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); tapGy=0; if(!myFly&&zoneOf(x,z)==="R"){ const si=tapGyS; tapGyS=-1; if(si>=0&&innLockedBy(si)==="other"&&innSuiteAt(meAv.pos.x,meAv.pos.y)!==si){ toast("這間套房有人鎖門了",2400); return; } } meAv.moveTo(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); meAv.faceGoal=null; pendingStation=stationKey||null; meAv.hold=meAv.hold&&!stationKey?meAv.hold:meAv.hold; markDirty(); updateStandBtn(); }
+function walkTo(x,z,stationKey){ if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0; if(!myFly&&zoneOf(x,z)==="R"){ const si=tapGyS; tapGyS=-1; if(si>=0&&innLockedBy(si)==="other"&&innSuiteAt(meAv.pos.x,meAv.pos.y)!==si){ toast("這間套房有人鎖門了",2400); return; } } meAv.moveTo(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); meAv.faceGoal=null; pendingStation=stationKey||null; meAv.hold=meAv.hold&&!stationKey?meAv.hold:meAv.hold; markDirty(); updateStandBtn(); }
 function goStation(k){ const s=stations[k]; walkTo(s.approach.x,s.approach.y,k); const h=STATION_HINT[k]||(STATION_LABEL[k]?"走向"+STATION_LABEL[k]:""); if(h) toast(h); } /* (11/17 晚 主委「黑點…在跳出對話框之前會先跳」: the town's spots have no 走向… line, so an empty toast showed as a dark dot) */
 const STATION_HINT={gacha:"走向扭蛋機",innDesk:"走向禪房櫃台",xuantian:"走向玄天上帝",guangong:"走向關聖帝君",cats:"走向小貓",fountain:"走向觀音噴泉",wish:"走向許願樹",jieqian:"走向解籤處",tiangong:"走向天公爐",caishen:"走向財神爺",yuelao:"走向月老",huye:"走向虎爺",lamp:"走向光明燈",lampR:"走向光明燈",bell:"走去敲鐘",drum:"走去擊鼓",altar:"走向供桌",lot:"走向籤詩櫃",shop:"走向服務處",burn:"走向金爐",donate:"走向香油錢箱"};
 function trySit(i){ if(sjGuard(()=>trySit(i))) return; { const S0=SEATS[i]; statInc("sit_"+(S0&&(S0.kind||(S0.zen?"zen":""))||"mat")); } { const S=SEATS[i]; if(S&&S.kind==="futon"&&!(bag.gd&&bag.gd.bedding)){ toast("先到櫃台跟阿姨領床具，才能鋪床睡覺喔",3000); return; } if(S&&S.suite!=null&&innLockedBy(S.suite)==="other"){ toast("這間套房有人鎖門了",2400); return; } } if(seatTakenByPeer(i)){ toast("這個拜墊已經有人了"); return; } closeSheet(); showTap(SEATS[i].x,SEATS[i].y); pendingStation=null; meAv.sitAt(i); { const pth=planPath(meAv.pos.x,meAv.pos.y,SEATS[i].x,SEATS[i].y,meAv.gy||0,SEATS[i].gy||0); meAv.target.set(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); } meAv.faceGoal=null; npcYield(i); markDirty(); updateStandBtn(); }
@@ -4771,7 +4784,9 @@ function lodUpdate(n,dt){ const p=n.root.position; LOD.s.center.set(p.x,.85,p.z)
 /* far crowd: other people fade toward a deep plum crowd colour the further they are from you (full colour within ~8 m, crowd colour
    by ~24 m), keeping their light and shade so the shapes still read. Done inside their existing shaders: nothing extra is drawn. */
 const FARCROWD={eye:{value:new T.Vector2()},near:{value:8},far:{value:24},amt:{value:.82},col:{value:new T.Color("#3a2c48")}}; window.MZ_FARCROWD=FARCROWD; let crowdT=0;
-function crowdMat(m){ if(!m||m.userData.crowd||m.isSpriteMaterial||m.isPointsMaterial||m.isLineBasicMaterial) return; m.userData.crowd=1; const prev=m.onBeforeCompile, prevKey=m.customProgramCacheKey;
+/* (12/3 閃退紀錄: on phones and tablets, every new person in view made each of their clothes and hats be prepared a second time for this
+   far-away tint — 20–40 paints at once, 5–11 s frozen when walking into a busy part of the town. Phones and tablets now skip the tint) */
+function crowdMat(m){ if(typeof Q!=="undefined"&&(Q.phone||Q.lite)) return; if(!m||m.userData.crowd||m.isSpriteMaterial||m.isPointsMaterial||m.isLineBasicMaterial) return; m.userData.crowd=1; const prev=m.onBeforeCompile, prevKey=m.customProgramCacheKey;
   m.onBeforeCompile=(sh,r)=>{ if(prev&&prev!==T.Material.prototype.onBeforeCompile) prev.call(m,sh,r); Object.assign(sh.uniforms,{uCrEye:FARCROWD.eye,uCrNear:FARCROWD.near,uCrFar:FARCROWD.far,uCrAmt:FARCROWD.amt,uCrCol:FARCROWD.col});
     sh.vertexShader="varying vec3 vCrW;\n"+sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n vCrW=(modelMatrix*vec4(transformed,1.0)).xyz;");
     sh.fragmentShader="varying vec3 vCrW; uniform vec2 uCrEye; uniform float uCrNear, uCrFar, uCrAmt; uniform vec3 uCrCol;\n"+sh.fragmentShader.replace("#include <dithering_fragment>","#include <dithering_fragment>\n { float ck=smoothstep(uCrNear,uCrFar,distance(vCrW.xz,uCrEye))*uCrAmt; float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11)); gl_FragColor.rgb=mix(gl_FragColor.rgb,uCrCol*(.55+.9*lum),ck); }"); };
@@ -10030,13 +10045,20 @@ setInterval(()=>{ try{ if(document.hidden) return; const ls=lightState(); if(SLO
    prepared again, 15–25 s on a computer. Whatever brings them, the scene keeps the same number of lights from frame to frame: dark
    stand-in lights fill the gap up to a budget, and step aside one for one when a real light shows up. The budget only ever grows, so a
    new high costs one preparing, never the same again and again) */
-const LK={L:new Set(),fill:{P:[],S:[]},bud:null,seen:0};
+const LK={L:new Set(),fill:{P:[],S:[]},bud:null,seen:0,off:new Set(),v:new T.Vector3()};
 (()=>{ const A=T.Object3D.prototype.add; T.Object3D.prototype.add=function(...os){ const r=A.apply(this,os); for(const o of os){ if(!o||o.userData&&o.userData.lkFill) continue; if(o.isLight){ if(o.isPointLight||o.isSpotLight) LK.L.add(o); } else if(o.children&&o.children.length) o.traverse(q=>{ if((q.isPointLight||q.isSpotLight)&&!(q.userData&&q.userData.lkFill)) LK.L.add(q); }); } return r; }; })();
 function lkLive(o){ if(!o.visible) return false; let p=o.parent; while(p){ if(p===scene) return true; if(!p.visible) return false; p=p.parent; } return false; }
 function lightKeep(){ if(!LK.bud) scene.traverse(q=>{ if((q.isPointLight||q.isSpotLight)&&!q.userData.lkFill) LK.L.add(q); }); const now={P:0,S:0}; for(const l of LK.L){ if(!l.parent){ continue; } if(lkLive(l)) now[l.isSpotLight?"S":"P"]++; }
   if(!LK.bud){ const ph=typeof Q!=="undefined"&&Q.phone; LK.bud={P:now.P+(ph?2:4),S:now.S+(ph?0:1)};
     /* (12/2: one more sunlight that gives no light — the rooms have two, so their paints can be the world's own) */ let D=0, H=0; scene.traverseVisible(o=>{ if(o.isDirectionalLight) D++; else if(o.isHemisphereLight) H++; }); if(D<2){ const l=new T.DirectionalLight(0xffffff,0); l.userData.lkFill=1; l.position.set(0,-500,0); scene.add(l); scene.add(l.target); D++; } LK.D=D; LK.H=H; }
-  for(const k of ["P","S"]){ if(now[k]>LK.bud[k]){ LK.bud[k]=now[k]; LK.seen++; } const want=LK.bud[k]-now[k], F=LK.fill[k];
+  /* (12/3 閃退紀錄: near 女神像 and the camp a tent lamp made one light more than the budget, and raising the budget made every paint in the
+     world be prepared again — 5–12 s frozen on iPhones, each time someone reached a new high. Now the budget never grows: when more real
+     lights than that are on at once, the farthest from the camera are switched off (and back on when there is room again)) */
+  for(const k of ["P","S"]){ if(now[k]>LK.bud[k]||LK.off.size){ const C=[]; for(const l of LK.L){ if(!l.parent||(l.isSpotLight?"S":"P")!==k) continue; const was=LK.off.has(l); if(was) l.visible=true; if(lkLive(l)) C.push(l); if(was) l.visible=false; }
+      if(C.length>LK.bud[k]){ const cp=camera.position, d=l=>{ l.getWorldPosition(LK.v); return LK.v.distanceToSquared(cp); }; C.sort((a,b)=>d(a)-d(b)); C.forEach((l,i)=>{ if(i<LK.bud[k]){ if(LK.off.has(l)){ l.visible=true; LK.off.delete(l); } } else if(!LK.off.has(l)){ l.visible=false; LK.off.add(l); } }); }
+      else for(const l of [...LK.off]) if((l.isSpotLight?"S":"P")===k){ l.visible=true; LK.off.delete(l); }
+      now[k]=Math.min(C.length,LK.bud[k]); }
+    const want=LK.bud[k]-now[k], F=LK.fill[k];
     while(F.length<want){ const l=k==="S"?new T.SpotLight(0xffffff,0,1):new T.PointLight(0xffffff,0,1); l.userData.lkFill=1; l.position.set(0,-500,0); scene.add(l); if(l.target){ l.target.position.set(0,-501,0); scene.add(l.target); } F.push(l); }
     while(F.length>want){ const l=F.pop(); scene.remove(l); if(l.target) scene.remove(l.target); } } }
 /* (12/2 閃退紀錄: walking into a shop, a room or a town shop stopped iPhones for 2–5 s, every time a new kind of place was opened — about
@@ -13330,7 +13352,10 @@ let GRID=null; const GX0=ZR[0]-1, GZ0=ZR[2]-1, GNX=Math.ceil(ZR[1]-ZR[0])+2, GNZ
 let GRIDB=null, GRIDJ=0; const gridRow=j=>{ for(let i=0;i<GNX;i++) GRIDB[j*GNX+i]=TW.walk(GX0+i+.5,GZ0+j+.5)?1:0; };
 function grid(){ if(GRID) return GRID; if(!GRIDB) GRIDB=new Uint8Array(GNX*GNZ); while(GRIDJ<GNZ) gridRow(GRIDJ++); GRID=GRIDB; return GRID; }
 { const step=()=>{ if(GRID) return; try{ if(!GRIDB) GRIDB=new Uint8Array(GNX*GNZ); const t0=performance.now(); while(GRIDJ<GNZ&&performance.now()-t0<6) gridRow(GRIDJ++); if(GRIDJ>=GNZ){ GRID=GRIDB; return; } }catch(e){ TW.gridErr=String(e&&e.message||e); setTimeout(step,2000); return; } setTimeout(step,40); }; setTimeout(step,6000); TW.gridSt=()=>[!!GRID,GRIDJ,GNZ,TW.gridErr||""]; }
-function tpath(fx,fz,tx,tz){ if(clear(fx,fz,tx,tz)) return [[tx,tz]]; const g=grid(), ci=x=>Math.max(0,Math.min(GNX-1,Math.floor(x-GX0))), cj=z=>Math.max(0,Math.min(GNZ-1,Math.floor(z-GZ0)));
+/* (12/3 閃退紀錄: computers stalled 2–26 s 「小鎮」 right after opening — a town resident or a stand-in shopper asked for a route before the
+   grid had been filled in the background, and that finished it in one frame. Now only your own tap may finish it (it is your walk);
+   anyone else gets no route yet and simply tries again later) */
+function tpath(fx,fz,tx,tz){ if(clear(fx,fz,tx,tz)) return [[tx,tz]]; if(!GRID&&!window.MZ_MEROUTE) return []; const g=grid(), ci=x=>Math.max(0,Math.min(GNX-1,Math.floor(x-GX0))), cj=z=>Math.max(0,Math.min(GNZ-1,Math.floor(z-GZ0)));
   const near=(i,j)=>{ if(g[j*GNX+i]) return [i,j]; for(let r=1;r<6;r++) for(let dj=-r;dj<=r;dj++) for(let di=-r;di<=r;di++){ const a=i+di, b=j+dj; if(a>=0&&b>=0&&a<GNX&&b<GNZ&&g[b*GNX+a]) return [a,b]; } return null; };
   const s=near(ci(fx),cj(fz)), e=near(ci(tx),cj(tz)); if(!s||!e) return [[tx,tz]]; const S=s[1]*GNX+s[0], E=e[1]*GNX+e[0];
   /* (11/29 主委閃退紀錄: frames of 2–17 s in 「生活・NPC」 — a townsperson looking for a way. The search kept its open cells in a plain list
@@ -13346,7 +13371,7 @@ function tpath(fx,fz,tx,tz){ if(clear(fx,fz,tx,tz)) return [[tx,tz]]; const g=gr
   if(from[E]<0&&E!==S) return [[tx,tz]]; const cells=[]; for(let c=E;c>=0&&c!==S;c=from[c]) cells.unshift([GX0+c%GNX+.5,GZ0+Math.floor(c/GNX)+.5]);
   const out=[]; let ax=fx, az=fz, k=0; while(k<cells.length){ let far=k; for(let m=Math.min(cells.length-1,k+48);m>k;m--) if(clear(ax,az,cells[m][0],cells[m][1])){ far=m; break; } out.push(cells[far]); ax=cells[far][0]; az=cells[far][1]; k=far+1; }
   if(TW.walk(tx,tz)) out.push([tx,tz]); return out.length?out:[[tx,tz]]; }
-TW.route=(fx,fz,tx,tz,fg,tg)=>{ const a=TW.in(fx,fz), b=TW.in(tx,tz); if(a&&b) return tpath(fx,fz,tx,tz);
+TW.route=(fx,fz,tx,tz,fg,tg)=>{ const a=TW.in(fx,fz), b=TW.in(tx,tz); if(!GRID&&!window.MZ_MEROUTE&&(a||b)) return a&&b&&clear(fx,fz,tx,tz)?[[tx,tz]]:[]; if(a&&b) return tpath(fx,fz,tx,tz);
   if(a) return tpath(fx,fz,MOUTH[0],MOUTH[1]).concat([LINK.slice()],planPath(LINK[0],LINK[1],tx,tz,0,tg));
   return planPath(fx,fz,LINK[0],LINK[1],fg,0).concat([MOUTH.slice()],tpath(MOUTH[0],MOUTH[1],tx,tz)); };
 /* ---- shared pictures and paints (made once, kept) ---- */
