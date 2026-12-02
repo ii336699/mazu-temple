@@ -24,7 +24,7 @@ export const evStall = d => { const w = Math.floor((d + 4) / 7); return d === w 
 export const buskStayG = g => (wxG(g) === "rain" || wxG(g) === "storm") && wxHash(g * 41 + 7) < .28;
 export const evBuskRain = d => { if (wxHash(d * 43 + 1) >= .15) return false; /* (a headline about once a week) */ const [a, b] = gRange(d); for (let g = a; g <= b; g++) if (buskStayG(g)) return true; return false; };
 export const dayNum = dateStr => Math.floor(Date.parse(dateStr + "T00:00:00Z") / 864e5);
-const WXN = { clear: "晴", cloudy: "陰", windy: "風大", rain: "雨", storm: "雷雨" }, WXI = { clear: "☀️", cloudy: "☁️", windy: "🍃", rain: "🌧️", storm: "⛈️" };
+const WXN = { clear: "晴", cloudy: "陰", windy: "風大", rain: "雨", storm: "雷雨" }, WXI = { clear: "☀️", cloudy: "☁️", windy: "🍃", rain: "🌧️", storm: "⛈️" }; const WXNW = { clear: "小雪", cloudy: "陰有雪", windy: "風雪", rain: "大雪", storm: "暴風雪" }, WXIW = { clear: "🌨️", cloudy: "☁️", windy: "🌬️", rain: "❄️", storm: "🌨️" }; /* (winter: it always snows a little) */
 const LB_NAME = { wenchang: "文昌帝君挑戰", tudi: "土地公挑戰", guanyin: "觀音菩薩挑戰", zhusheng: "註生娘娘挑戰", doumu: "斗姥元君挑戰", jiutian: "九天玄女挑戰", dizang: "地藏王挑戰" };
 const NM_NAME = { qq: ["地瓜球攤", "最多讚", "下"], bbq: ["烤肉攤", "最快烤完", "秒"], fish: ["撈金魚攤", "撈金魚最高分", "幣"], pachinko: ["彈珠台", "最多彈珠", "顆"], boba: ["珍奶攤", "最快做完三杯", "秒"], balloon: ["射氣球攤", "最快全破", "秒"] };
 
@@ -51,6 +51,33 @@ const T = {
   rain: [
     { id: "r1", t: "下雨天的天后宮", b: "昨天細雨綿綿，廟埕一片濕亮的倒影，香客撐著五顏六色的傘進廟。貓咪們全部躲雨去了，據說都擠在後殿屋簷下。" },
     { id: "r2", t: "雨中參拜 傘花朵朵開", b: "雨下了一整天，收驚阿嬤和鐵口直斷都回家躲雨，但香客熱情不減，共有 {v} 位冒雨前來。" },
+  ],
+  /* (12/1 主委「新聞也要改成跟雪有關的新聞」: winter (December to February) — the weather stories are about the snow) */
+  snowstorm: [
+    { id: "x1", t: "暴風雪來襲！天后宮一片白茫茫", b: "昨天風雪交加，廟埕的雪積到腳踝，貓咪全擠在後殿屋簷下取暖。仍有 {v} 位香客頂著風雪來參拜，廟方在服務處煮了一大鍋薑湯請大家喝。" },
+    { id: "x2", t: "風雪中的參拜路 香客踩出一條小徑", b: "大雪下了一整天，從廟口到正殿只剩一條被腳印踩出來的小路。共 {v} 位香客進廟，廟口阿伯說：「媽祖婆的香火，雪也蓋不住。」" },
+    { id: "x3", t: "雪大到看不見山頂 望遠鏡暫停營業", b: "昨天風雪太大，山頂的望遠鏡只看得到一片白。露營區的帳篷被雪壓得低低的，營火倒是越燒越旺。" }
+  ],
+  snowday: [
+    { id: "y1", t: "大雪紛飛 天后宮變成雪景明信片", b: "昨天雪下了一整天，正殿屋頂積了厚厚一層白，只剩紅柱子和燈籠特別顯眼。{v} 位香客在雪地裡留下長長的腳印。" },
+    { id: "y2", t: "雪地裡的腳印 都通往同一個地方", b: "記者發現，昨天鎮上所有的腳印最後都走到了廟口。廟方說：天冷，大家更想來跟媽祖說說話。共 {v} 位香客參拜。" },
+    { id: "y3", t: "小鎮堆雪人比賽？鎮民各自發揮", b: "昨天大雪，美食廣場旁冒出好幾個雪人，有的戴斗笠、有的插了一根香腸當鼻子。鎮長表示：明年考慮辦正式比賽。" },
+    { id: "y4", t: "下雪天的熱可可 攤販賣到缺貨", b: "雪下個不停，美食廣場的熱可可從早上賣到晚上，老闆說杯子都不夠用。排隊的人一邊等一邊呵手取暖。" }
+  ],
+  snowwind: [
+    { id: "z1", t: "強風捲起雪花 小鎮像在下雪球", b: "昨天風很大，屋頂上的雪被吹成一陣一陣的雪霧，路過的香客帽子上全是白的。鐵口直斷老師傅說：「這叫風花雪月。」" },
+    { id: "z2", t: "風雪吹過廟埕 燈籠搖個不停", b: "昨天的風把雪吹得斜斜的，廟埕的燈籠晃了一整天。廟方提醒：雪地濕滑，進廟請慢慢走。" }
+  ],
+  snowcalm: [
+    { id: "c1", t: "小雪輕輕飄 天后宮一早就白了", b: "昨天下了一整天的小雪，早上開廟門時廟埕已經白了一片。掃地的志工阿姨說：掃了也會再白，就讓它美美的吧。" },
+    { id: "c2", t: "雪後的天后山 登山客：像在國外", b: "山頂露營區一片雪白，從望遠鏡看下去整個小鎮都蓋上了糖霜。登山客說：沒想到在家鄉也能看到雪景。" },
+    { id: "c3", t: "貓咪第一次看到雪 在廟埕追雪花", b: "廟裡的貓咪昨天對著飄下來的雪花又撲又跳，最後一隻滑倒在雪地裡，被香客拍下來傳遍全鎮。" }
+  ],
+  xmas: [
+    { id: "q1", t: "美食廣場大聖誕樹點燈 三層樓高閃閃發亮", b: "美食廣場中央的大聖誕樹昨晚亮燈，燈串從樹頂一路拉到兩旁的屋子，樹頂的星星整晚發光。攤販說：晚上的人潮比平常多了一倍。" },
+    { id: "q2", t: "山頂也有聖誕樹！登山客驚喜", b: "天后山頂的露營區也立了一棵大聖誕樹，樹頂的星星從鎮上抬頭就看得到。有人說，那是給爬上山的人的獎勵。" },
+    { id: "q3", t: "商店街掛滿聖誕裝飾 店家各出奇招", b: "老街的店家門上都掛起了花圈，門口擺著聖誕紅和拐杖糖，燈串在街道上空來回交織。釣具行老闆還在牆上掛了一個鈴鐺。" },
+    { id: "q4", t: "樹上的燈像螢火蟲 小鎮夜晚變浪漫", b: "鎮上和森林裡的樹都纏上了暖黃色的小燈，一閃一閃像螢火蟲。散步的情侶說：比真的螢火蟲還好找。" }
   ],
   windy: [
     { id: "f1", t: "風大！櫻花瓣滿天飛", b: "昨天風很大，園區外的櫻花瓣一路飄進廟埕，還有香客看到報紙從天上飛過去。（不是本報。）" },
@@ -384,7 +411,7 @@ export function buildPaper(data) {
   const pickT = kind => { const L = T[kind], key = x => kind + ":" + x.id, fresh = L.filter(x => !used.has(key(x))), pool = fresh.length ? fresh : L, x = pool[Math.floor(R() * pool.length)]; used.delete(key(x)); used.add(key(x)); return x; }; /* (ids are only unique within a kind) */
   /* a story that comes from the day's numbers (the pachinko owner, the busker, the stalls…) can be true every day; if it was in one of the last few
      papers it drops far down, so other stories take the front page and it comes back only when there is little else to say */
-  const recent = new Set(data.recent || []), FRESH = new Set(["sponsor1", "sponsorN", "fw", "record", "tudi", "heat", "stall", "storm", "rain", "windy", "buskRain", "fun", "tale", "calm", "wishes", "townFun", "forestFun", "townFun", "forestFun", "koi"]);
+  const recent = new Set(data.recent || []), FRESH = new Set(["snowstorm", "snowday", "snowwind", "snowcalm", "xmas", "sponsor1", "sponsorN", "fw", "record", "tudi", "heat", "stall", "storm", "rain", "windy", "buskRain", "fun", "tale", "calm", "wishes", "townFun", "forestFun", "townFun", "forestFun", "koi"]);
   const stories = []; const add = (kind, pri, o, tag, art) => { if (recent.has(kind) && !FRESH.has(kind)) pri -= 50; const w = pickT(kind); stories.push({ pri: pri + R() * 5, tag, art, t: fill(w.t, o), b: fill(w.b, o), id: w.id, kind, who: o.n || "" }); };
   /* people: the paper uses what players saw on screen (real players plus the temple's regulars), so the numbers match what everyone remembers;
      visits ≈ the hourly peaks added up (people stay a while), never fewer than the real visitors, and capped so a busy day cannot run away */
@@ -396,7 +423,10 @@ export function buildPaper(data) {
   const heat = evHeat(dn) || F.has("heat"), stall = evStall(dn) || F.has("stall"), wxF = F.has("storm") ? "storm" : F.has("rain") ? "rain" : F.has("clear") ? "clear" : wx;
   if (heat) add("heat", 95, {}, "社會", "🥵");
   if (stall) { const sg = stallG(dn); add("stall", 96, { x: sg != null ? Math.floor(((gStart(sg) + 8 * 3600e3) % 864e5) / 36e5) : Math.floor(stallHour(dn)) }, "社會", "🌪️"); }
-  if (wxF === "storm") add("storm", 60, { v: visitors }, "天氣", "⛈️"); else if (wxF === "rain") add("rain", 45, { v: visitors }, "天氣", "🌧️"); else if (wxF === "windy" && !stall) add("windy", 35, {}, "天氣", "🍃");
+  const wint = [12, 1, 2].includes(+String(d).slice(5, 7));
+  if (wint) { if (wxF === "storm") add("snowstorm", 62, { v: visitors }, "天氣", "🌨️"); else if (wxF === "rain") add("snowday", 50, { v: visitors }, "天氣", "❄️"); else if (wxF === "windy" && !stall) add("snowwind", 40, {}, "天氣", "🌬️"); else add("snowcalm", 34, {}, "天氣", "⛄");
+    if (String(d).slice(5, 7) === "12") add("xmas", 46, {}, "節慶", "🎄"); }
+  else if (wxF === "storm") add("storm", 60, { v: visitors }, "天氣", "⛈️"); else if (wxF === "rain") add("rain", 45, { v: visitors }, "天氣", "🌧️"); else if (wxF === "windy" && !stall) add("windy", 35, {}, "天氣", "🍃");
   /* records */
   const recs = ev.filter(e => (e.k === "lb" || e.k === "nm") && !["天后宮主委", "主委99"].includes(e.n)); const seenRec = new Set();
   for (const e of recs.slice().reverse()) { const key = e.k + e.g; if (seenRec.has(key)) continue; seenRec.add(key);
@@ -407,7 +437,7 @@ export function buildPaper(data) {
   const pkCash = c.pkCash || 0, pkBuy = c.pkBuy || 0;
   if (pkCash >= 300 && pkCash > pkBuy * .85) { const w = top("pkCash"); add("pkBroke", 82, { v: pkCash, x: w ? `其中 ${w.n} 一個人就換走 ${w.v} 幣。` : "" }, "夜市", "⚪"); }
   else if (pkBuy >= 300 && pkCash < pkBuy * .5) add("pkWin", 40, { v: pkBuy }, "夜市", "⚪");
-  if (evBuskRain(dn) || F.has("buskrain")) { const BN0 = ["記得我忘記", "慢慢欣賞", "妳沒有說", "撲火", "晚安以前", "那個我", "城市停電了"]; add("buskRain", 88, { x: BN0[Math.floor(R() * BN0.length)] }, "娛樂", "🎸"); }
+  if (!wint && (evBuskRain(dn) || F.has("buskrain"))) { const BN0 = ["記得我忘記", "慢慢欣賞", "妳沒有說", "撲火", "晚安以前", "那個我", "城市停電了"]; add("buskRain", 88, { x: BN0[Math.floor(R() * BN0.length)] }, "娛樂", "🎸"); }
   /* 玖玖: the most-heard song, tips, the cheering crowd */
   { const BN = ["記得我忘記", "慢慢欣賞", "可鹽可甜", "妳沒有說", "龜毛先生", "詩情難忘", "一個人的旅程", "禁止正常", "撲火", "晚安以前", "那個我", "城市停電了"];
     const L = BN.map((n, i) => [n, c["bk" + String(i + 1).padStart(2, "0")] || 0]).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
@@ -472,7 +502,7 @@ export function buildPaper(data) {
   const reg = rate => Math.round(regH * rate * (.85 + R() * .3));
   const box = [["香客人次", visitors], ["參拜", (c.b_bowBtn || 0) + reg(2.4)], ["擲筊", (c.b_jiaoBtn || 0) + reg(1.1)], ["求籤", (c.b_lotBtn || 0) + reg(.5)], ["許願", (c.wish || ws.length || 0) + reg(.08)]];
   const today = dn + 1, fc = dayWx(today);
-  return { v: 1, d, rev: data.rev || 0, no: data.no || 1, seed: data.seed || 0, kinds: [head, ...items].filter(Boolean).map(x => x.kind), wx, wxn: WXN[wx], wxi: WXI[wx], fc, fcn: WXN[fc], fci: WXI[fc], busyHour: hm > 0 ? hrs.indexOf(hm) : -1,
+  return { v: 1, d, rev: data.rev || 0, no: data.no || 1, seed: data.seed || 0, kinds: [head, ...items].filter(Boolean).map(x => x.kind), wx, wxn: (wint ? WXNW : WXN)[wx], wxi: (wint ? WXIW : WXI)[wx], fc, fcn: (wint ? WXNW : WXN)[fc], fci: (wint ? WXIW : WXI)[fc], busyHour: hm > 0 ? hrs.indexOf(hm) : -1,
     head: { t: head.t, b: head.b, tag: head.tag, art: head.art, kind: head.kind, who: head.who }, items: items.map(s => ({ t: s.t, b: s.b, tag: s.tag, art: s.art, kind: s.kind, who: s.who })),
     box, ads, used: [...used].slice(-260) };
 }

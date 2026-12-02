@@ -9,7 +9,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -25,7 +25,7 @@ export default {
 
 // 角色存檔 and 主委送禮. A long-lived cookie (set by this server, so Safari keeps it) names each player's saved character;
 // the lobby keeps the save, a short 取回碼 for moving to another app or phone, and any gifts waiting to be opened.
-const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/houses", "/house", "/save", "/save/migrate"];
+const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/houses", "/house", "/save", "/save/migrate", "/xbox"];
 async function profile(req, env, url) {
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); let uid = m ? m[1] : "";
   if (!uid) { const h = String(req.headers.get("x-mzu") || ""); if (/^[a-f0-9]{24,40}$/.test(h)) uid = h; } /* (11/23 玩家「手機跟電腦紀錄還是分開的」: a browser that dropped its cookie comes back as the same character — the page keeps a copy) */
@@ -86,6 +86,11 @@ export class Hall extends DurableObject {
     if (url.pathname === "/mapedit") { const out = JSON.stringify({ t: "mapedit", at: Date.now() }); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); } // 地圖編輯 saved: pages fetch it again
     if (url.pathname === "/layout") { // from the lobby: the chair saved a new building layout; pages fetch it again
       const out = JSON.stringify({ t: "layout", at: Date.now() }); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok");
+    }
+    if (url.pathname === "/xgift" || url.pathname === "/xgx") { // from the lobby (12/1): the chair's sleigh dropped a present here / someone picked one up — tell every screen in this hall
+      let b = {}; try { b = await req.json(); } catch {}
+      const out = url.pathname === "/xgift" ? JSON.stringify({ t: "xg", id: String(b.id || "").slice(0, 16), x: Number(b.x) || 0, y: Number(b.y) || 0, z: Number(b.z) || 0, at: Number(b.at) || Date.now() }) : JSON.stringify({ t: "xgx", id: String(b.id || "").slice(0, 16) });
+      for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok");
     }
     if (url.pathname === "/hongbao") { // from the lobby: 財神爺 throws a handful of red envelopes; every screen drops the same ones
       let b = {}; try { b = await req.json(); } catch {}
@@ -766,10 +771,19 @@ export class Lobby extends DurableObject {
     }
     if (url.pathname === "/mapedit") return json((await this.ctx.storage.get("mapedit")) || { map: null, at: 0 });
     // ---- 角色存檔 / 取回碼 / 主委送禮 (reached through profile() above, which adds x-uid from the player's cookie) ----
+    if (url.pathname === "/xbox" && req.method === "POST") { /* (12/1 聖誕交換): put one gift in the box under the big tree and take out one that another player put in — once a day each.
+        The box keeps the last 300 gifts; when nobody else's is in it, Santa's comes out instead (from: ""). fu: a short stable tag of the giver, so the page can count different givers. */
+      const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
+      let b = {}; try { b = await req.json(); } catch {} const d = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+      const X = (await this.ctx.storage.get("XB")) || { list: [], day: {}, d: "" }; if (X.d !== d) { X.d = d; X.day = {}; }
+      if (X.day[uid]) return json({ ok: false, done: true });
+      const i = X.list.findIndex(g => g.u !== uid); const got = i >= 0 ? X.list.splice(i, 1)[0] : null;
+      X.list.push({ u: uid, n: clean(b.n, 10) || "香客", at: Date.now() }); if (X.list.length > 300) X.list = X.list.slice(-300); X.day[uid] = 1; await this.ctx.storage.put("XB", X);
+      return json({ ok: true, from: got ? got.n : "", fu: got ? got.u.slice(-8) : "" }); }
     if (url.pathname === "/houses" || url.pathname === "/house") { // 天后新村 (11/16): 40 houses, one owner each, one house per player; the owner decides whether others may come in
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
       const HS = (await this.ctx.storage.get("HS")) || {}; const mine = () => { for (const l in HS) if (HS[l].u === uid) return +l; return -1; };
-      if (url.pathname === "/houses") return json({ ok: true, list: Object.keys(HS).map(l => ({ l: +l, n: HS[l].n, pub: !!HS[l].pub, up: !!HS[l].up, mine: HS[l].u === uid })) });
+      if (url.pathname === "/houses") return json({ ok: true, list: Object.keys(HS).map(l => ({ l: +l, n: HS[l].n, pub: !!HS[l].pub, up: !!HS[l].up, dd: HS[l].dd || "", mine: HS[l].u === uid })) });
       if (req.method === "GET") { const l = url.searchParams.get("l") | 0, H = HS[l]; if (!H) return json({ ok: false, empty: true }); if (!H.pub && H.u !== uid) return json({ ok: false, closed: true, n: H.n }); return json({ ok: true, n: H.n, pub: !!H.pub, up: !!H.up, room: (await this.ctx.storage.get("HR:" + l)) || "" }); }
       this.lastHouse = this.lastHouse || new Map(); const now = Date.now(); if (now - (this.lastHouse.get(uid) || 0) < 1500) return json({ ok: false, slow: true }); this.lastHouse.set(uid, now);
       let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), have = mine();
@@ -779,6 +793,7 @@ export class Lobby extends DurableObject {
       if (op === "sell") { delete HS[have]; await this.ctx.storage.put("HS", HS); await this.ctx.storage.delete("HR:" + have); return json({ ok: true, l: have }); }
       if (op === "up") { if (have < 0) return json({ ok: false }); HS[have].up = 1; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have }); } /* (11/26 主委「買小間房子的人 可以在裡面加蓋成大間 外觀也會變成兩層樓」「付完錢馬上完成」) */
       if (op === "set") { if (typeof b.pub === "boolean") HS[have].pub = b.pub; if (b.n) HS[have].n = clean(b.n, 10) || HS[have].n; await this.ctx.storage.put("HS", HS); return json({ ok: true }); }
+      if (op === "door") { const OK = ["wreath", "stocking", "bell", "mistletoe", "holly", "lights", "star", "candycane", "poinsettia", "lantern", "minitree", "snowman"]; const v = String(b.dd || ""); HS[have].dd = OK.includes(v) ? v : ""; await this.ctx.storage.put("HS", HS); return json({ ok: true }); } /* (12/1 聖誕「裝飾門」: one Christmas piece hung at the owner's door, the same for everyone) */
       if (op === "room") { const r = String(b.room || ""); if (r.length > 24000) return json({ ok: false, big: true }); await this.ctx.storage.put("HR:" + have, r); return json({ ok: true }); }
       return json({ ok: false });
     }
@@ -886,6 +901,24 @@ export class Lobby extends DurableObject {
       const k = "met:" + id; const got = await this.ctx.storage.get(k);
       if (!got) { await this.ctx.storage.put(k, { uid, name, at: Date.now() }); try { const old = "met:" + (id - 3); await this.ctx.storage.delete(old); } catch {} return json({ ok: true, first: true }); }
       return json({ ok: true, first: got.uid === uid, by: got.name });
+    }
+    if (url.pathname === "/xgift" && req.method === "POST") { /* (12/1 主委「麋鹿雪橇 丟禮物 按一下丟一個 掉到地面 玩家去撿 有人撿到就馬上消失」): the chair drops one present; what is inside is drawn when it is picked up */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+      let b = {}; try { b = await req.json(); } catch {}
+      const id = Math.random().toString(36).slice(2, 10), at = Date.now(), x = Math.max(-200, Math.min(260, Number(b.x) || 0)), y = Math.max(0, Math.min(60, Number(b.y) || 0)), z = Math.max(-320, Math.min(140, Number(b.z) || 0));
+      const G = this.xg || (this.xg = {}); for (const k in G) if (at - G[k].at > 10 * 60e3) delete G[k]; G[id] = { at, by: "" };
+      await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/xgift", { method: "POST", body: JSON.stringify({ id, x, y, z, at }) }).catch(() => {})));
+      return json({ ok: true, id, x, y, z, at });
+    }
+    if (url.pathname === "/xgclaim" && req.method === "POST") {
+      let b = {}; try { b = await req.json(); } catch {}
+      const G = this.xg || (this.xg = {}), g = G[String(b.id || "")], uid = clean(b.uid, 40) || "";
+      if (!g || !uid || Date.now() - g.at > 10 * 60e3) return json({ ok: false, gone: true });
+      if (g.by) return json({ ok: false, taken: true });
+      g.by = uid; const r = Math.random(), ri = (a, c) => a + Math.floor(Math.random() * (c - a + 1));
+      const prize = r < .28 ? { k: "sb", n: ri(3, 10) } : r < .52 ? { k: "coin", n: ri(1, 20) * 50 } : r < .64 ? { k: "tok", n: ri(1, 3) } : r < .76 ? { k: "dht", n: Math.random() < .7 ? 1 : Math.random() < .7 ? 2 : 3 } : r < .9 ? { k: "food", n: ri(1, 3), f: ["cg", "treat", "can"][ri(0, 2)] } : { k: "wd", n: ri(1, 3) };
+      await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/xgx", { method: "POST", body: JSON.stringify({ id: b.id }) }).catch(() => {})));
+      return json({ ok: true, ...prize });
     }
     if (url.pathname === "/hbclaim" && req.method === "POST") {
       let b = {}; try { b = await req.json(); } catch {}

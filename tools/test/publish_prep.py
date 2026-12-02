@@ -17,10 +17,10 @@ here = os.path.dirname(os.path.abspath(__file__)); root = os.path.normpath(os.pa
 pub = os.path.join(root, "public"); W = os.environ.get("MZ_WORK", os.path.expanduser("~/mz-work")); T = os.path.join(W, "test")
 shutil.rmtree(T, ignore_errors=True); os.makedirs(T); os.makedirs(os.path.join(W, "hook"), exist_ok=True)
 subprocess.run([sys.executable, os.path.join(here, "build_test.py")], check=True, env=dict(os.environ, MZ_WORK=W))
-PACK_DIRS = ["flw", "garden", "congee", "face", "catcoat", "doors", "dig", "cook", "bugs", "photo"]  # (paperph/ads stay plain files: the newspaper shows them with <img src>, which the route can't catch)
-PACK_FILES = ["herbs/table.webp", "signs/congee-h.webp"]
+PACK_DIRS = ["flw", "garden", "congee", "face", "catcoat", "doors", "dig", "cook", "bugs", "photo", "isl"]  # (paperph/ads stay plain files: the newspaper shows them with <img src>, which the route can't catch)
+PACK_FILES = ["herbs/table.webp", "signs/congee-h.webp", "view/telescope-winter.webp", "xmassong.mp3", "room/f/thumb-xmas.webp", "hat4-icons.webp"]
 def b64(p, mime): return f"data:{mime};base64," + base64.b64encode(open(p, "rb").read()).decode()
-mime = lambda p: {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(p.rsplit(".", 1)[-1].lower())
+mime = lambda p: {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "mp3": "audio/mpeg"}.get(p.rsplit(".", 1)[-1].lower())
 img = {}
 for d in PACK_DIRS:
     for p in sorted(glob.glob(os.path.join(pub, d, "**", "*"), recursive=True)):
@@ -35,14 +35,14 @@ for p in sorted(glob.glob(os.path.join(pub, "**", "*"), recursive=True)):
     r = os.path.relpath(p, pub)
     if r == "index.html" or r.endswith(".glb") or r.split("/")[0] in skip_dirs or r in PACK_FILES or r == "room/f/catalog.json": continue
     dst = os.path.join(T, r[:-4] + ".mp4" if r.endswith(".m4a") else r); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(p, dst)
-RIDE = {"sleepbag": "tent"}  # (models that ride inside another's -model.js: the test page is at its 511-file limit; the page loads the host first)
+RIDE = {"sleepbag": "tent", "ghprops": "ghostpet", "xmas": "mazu", "husky": "mazu", "sled": "mazu", "fish3": "fish", "hats4": "hats3", "reindeer": "mazu", "santaw": "mazu"}  # (models that ride inside another's -model.js: the test page is at its 511-file limit; the page loads the host first)
 for p in sorted(glob.glob(os.path.join(pub, "*.glb"))):
     n = os.path.basename(p)[:-4]
     if n in RIDE: continue
     if n.endswith("-lite") and os.path.exists(os.path.join(pub, n[:-5] + ".glb")) and open(p, "rb").read() == open(os.path.join(pub, n[:-5] + ".glb"), "rb").read(): continue  # (identical to the full model: the page loads that one — LITE_SAME)
     js = f'window.GLB_{n.upper().replace("-", "_")}="{base64.b64encode(open(p, "rb").read()).decode()}";'
     for k, host in RIDE.items():
-        if host == n and os.path.exists(os.path.join(pub, k + ".glb")): js += f'window.GLB_{k.upper()}="{base64.b64encode(open(os.path.join(pub, k + ".glb"), "rb").read()).decode()}";'
+        if (host == n or host + "-lite" == n) and os.path.exists(os.path.join(pub, k + ".glb")): js += f'window.GLB_{k.upper()}="{base64.b64encode(open(os.path.join(pub, k + ".glb"), "rb").read()).decode()}";'
     open(os.path.join(T, n + "-model.js"), "w").write(js)
 fd = os.path.join(pub, "room", "f")
 if os.path.isdir(fd):

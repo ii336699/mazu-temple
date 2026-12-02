@@ -1978,3 +1978,428 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 原因：ws `giftnow` 處理只認 item/acc，其他（x 家具・釣具・大還丹、gacha 扭蛋幣）都被當成 coins，數量變成平安幣。
 - 修正：kind 是 item/acc/x/gacha 就照原樣，其他才當平安幣（fa83fc3）。「所有玩家（14 天內）」那條路本來就對。
 - 已經用「只有線上」送錯的那一次，玩家拿到的是平安幣，不會自動補家具；要補就再送一次。
+
+## 11/25 21:50 部署（main fb1afb0）— Cloudflare 建置回報 failure
+- 主委：「除了夢見島之外都部署」。夢見島本來就只有主委看得到（老王出海鈕 me.sp），沒動。
+- push f879d3e、再重跑 fb1afb0，兩次 Workers Builds 都是 failure（GitHub 看不到原因，Chrome 沒登入 Cloudflare）。
+- 實測正式站：index.html 是新的（禮物修正、活動條都在），但 GET /evt 回 {cap,counts}＝Lobby 還是舊程式。本機 wrangler 4.40 dry-run、wrangler dev 都正常（/evt 回 {fish,bug,dig,drops}）。
+- 等主委看 Cloudflare 建置紀錄的錯誤訊息。活動控制台要等 worker 上去才能全服生效。
+
+## 11/25 22:20 房間內聊天、表情不能用（未部署）
+- 原因：房間右上 💬 😊 開的聊天／表情面板 z-index 8，被房間畫面（shx）蓋住，看不到也點不到（訊息其實送得出去）。
+- 修正：按 💬 😊 時加 body.sheet-top（面板 z-index 80，跟廚房同一招），離開房間時本來就會拿掉。自己房間、參觀別人家都一樣。模擬器截圖確認面板在房間上面、說話氣泡和表情出現在房間裡的人物頭上。
+- 全服送家具：部署前就開著的玩家還跑舊程式（沒有自動換新版），「只有線上的人」仍變平安幣。已請主委改用「所有玩家」補送＋公告請大家重新整理。
+
+## 11/25 23:20 UI 總檢查、翻船過場、女神泉集章桌（未部署）
+- 主委：「嚴格查不要有任何 UI 重疊擋住，腳踏車又擋住聊天視窗，電腦版手機版都徹查」。
+  - 做了檢查工具 /home/claude/team/qa/ui.py＋run3v.py（MZ_VP 尺寸、MZ_MOB 手機、MZ_PORT）：每個看得到的按鈕檢查中心點是不是自己在最上面、開著的面板上有沒有東西蓋著、浮動按鈕兩兩重疊、超出畫面。跑 390×844 手機、1366×768 電腦：廟裡、聊天／表情／背包、小鎮碼頭、騎車、騎車開聊天、山頂、主委工具、換造型。
+  - 找到並修：面板（.sheet）z-index 8 → 12，所有浮動按鈕（腳踏車、呱呱、說話、釣魚、蓋章…都是 9）都在面板下面；提示 toast 9 → 13 仍在面板上。山頂「點我：望遠鏡」和「📮 集章桌」疊在一起：動作欄改成 MutationObserver，晶片一出現就排進欄（ACT_IDS）。參拜列 ▾（actFold）按不到：.actions pointer-events:none，▾ 沒有拿回來 → 加 pointer-events:auto。
+  - 修完兩種尺寸全部 0 個問題。
+- 翻船過場（capsize，在 ISLE 裡）：主委 5 張圖 public/isl/cs1–5.webp（1280×720，進 img-pack，PACK_DIRS 加 "isl"）。出港 → 起霧（霧層、輕晃、遠雷）→ 雷雨（雨、兩次閃電＋雷聲、搖晃）→ 翻船（三連閃、重雷、大晃）→ 黑 → 島搭好 → 清晨沙灘「……這裡是哪裡？」→ 遊戲「這裡……沒有人。」約 29 秒，右上「跳過 ▸」。聲音全用 WebAudio 雜訊做（浪、雨、雷）。直立手機看整張圖、上下用模糊同一張補。只有第一次出海才播。
+- 女神泉集章桌擋在泥土步道上 → STP_XY[5]=[80.5,-259]，步道北邊草地。
+- 23:25 主委：西側巷弄其實在東邊、南岸森林提示很多人找不到。小地圖是北上（−z 往上、+x 往右）。STP_HINT[0]「小鎮北邊，過了河上那座拱橋，橋頭就是森林的入口」（拱橋 x≈61.5、z −131～−143）；STP_HINT[8]「讓你變美的地方：理髮廳和美容院那條小巷子裡」；地名西側巷弄→東側巷弄（MSPOT、換造型提示、鎮民台詞）。蓋章紀錄用索引，不受改名影響。
+
+## 11/26 00:40 夢見島生存、小屋加蓋、雜項（未部署；worker 有改）
+- 商店裡（body.inshop）主畫面不吃滑鼠：拖曳、滾輪、點地走路都擋（viewLocked）。
+- 翻船過場字幕改成約 46 秒、每兩三秒一句。
+- 夢見島：湖面用湖岸最低點定高度（PONDY）；天空 shader 加 isl uniform，島上不畫遠山、地平線下是海色；椰子樹（treeModel 名稱含 palm）不自發光、顏色降飽和 ×.5。mainHide 仍在（藏遠方的本島物件，主要是保險）。
+- 夢見島生存（ISLE 裡，isl_survive 那段）：S.inv/S.tool/S.b/S.cut/S.hp/S.q。依站的位置出 1–3 顆動作鈕（#islAct）：撿樹枝、砍樹（要石斧，動畫＋木屑＋樹倒下＋樹樁，40 分鐘長回來，TOWNX.isl.setCut/reload 重建區塊）、搖椰子（每棵 4 分鐘）、割椰葉（要貝殼刀）、叉魚（要魚叉，55%）、撿貝殼／石頭（沙灘、水邊）、拔草纖維（草地）、鑽木取火（點 8 下）、烤魚、草屋睡覺（體力滿）。同一格 6 m 五分鐘內三次。「🎒 背包・製作」：東西、工具、火把開關（點光跟著人）、吃椰子 +12／烤魚 +30、10 種配方（繩子、營火、火把、魚叉、工作台、貝殼刀、石錘、石斧、草屋、木筏）。左上島上工具列：目標＋體力。待辦 10 步：椰子→樹枝石頭纖維→營火生火→火把→魚叉烤魚吃→工作台→三樣工具→木頭 10→草屋睡覺→木筏（S.raft，出現划回小鎮）。體力每 2 分鐘 −1。
+- 照相館：完成後阿光的畫面直接有「🎞️ 再看一次完成動畫」（原本只在相簿最下面）。
+- 主委看魚模型（tmFish）多「▶ 下一隻」「✖ 關掉」（#fvBar）。
+- 小屋加蓋：自己的小屋面板「⬆️ 加蓋成兩層樓」，價錢 = 同位置大間差價 + 2,000（約 2 萬），付完馬上完成：TW.lotUp(i) 把 TOWNB 那間 fl=2、重建附近區塊；屋裡用 lotK(i)="M" 10×8；賣掉多退一半加蓋費。worker /house op "up"（HS[l].up），/houses 清單帶 up，每個玩家讀到就把那間畫成兩層樓 → 要部署 worker 才大家看得到（正式站 worker 建置目前失敗中）。
+- 島上 UI 總檢查（手機）：工具列原本跟右上「今日」重疊 → 移到左上。
+
+## 11/26 01:10 遊戲時間、地圖座標、跟隨、主委拉人、聊天室（未部署；worker 有改）
+- 21:50 那次部署其實成功了：GitHub check 後來變 success，正式站 /evt 已是新程式。
+- 遊戲時間：小地圖右上角 #mmClock（MZ_CLOCK：一天 24 分鐘，p=0 是早上 8 點），每 2 秒更新。
+- 大地圖左下 #mmXY：你在 (x,z)・游標／手指那點的座標（px/pz 反算）。
+- 點玩家（giftTap 改成大家都能點，主委不能點主委）→ peerMenu：🚶 跟隨（每 0.4 s planPath 走到他身邊 1.6 m；自己按方向鍵／搖桿／點地就停；右側「⏹ 停止跟隨」#followChip bottom 320）。主委多 🎁 送禮、🧲 拉過來／✋ 放開。
+- 主委拉人：POST /pull（x-key）{to,on,by=主委 mz.id,slot,x,z} → lobby → 各 hall /h1 送給 tag=to 的連線 {t:"pull"}。被拉的人：pullMsg 立刻到主委身後，MZ_PULLTICK（meAv.update 後）每幀跟在主委後方 (slot+1)×1.4 m、高度跟主委（飛也跟），MZ_HOLD 鎖操作；放開就停在原地。放開一個時，後面的人重排 slot。測試頁沒伺服器只會提示。
+- 聊天室（RO 風）：主委工具「聊天室・帶人」→ 💬 聊天室：打標題開房／改標題／關房／看紀錄。lobby /croom：GET 目前房間＋最近 150 句；POST op open/close（要 key）、join/leave、say（0.9 秒一句、主委的字標金色）。廣播 hall /hb {t:"croom"}/{t:"crmsg"}。主委頭上有標題牌（textSprite，別人看得到在 av.sp 的人頭上），右側「💬 加入聊天室」#crChip bottom 378。測試頁存在 localStorage mz.croomL。
+- UI 總檢查（手機、電腦）新按鈕 0 問題。
+
+## 11/26 14:50 部署（只上五個功能）
+- 主委：「先部署這五個 荒島相關先不上」。main 從 fb1afb0 → e8b0b49（Cloudflare Workers Builds success）。
+- 做法：從 origin/main 開 deploy5，cherry-pick 6e3ee0c（房間聊天表情）、c8abb1a（UI 總檢查，面板層級 12，新浮動鈕才不會蓋住面板）、47cbc18（時間、座標、跟隨、拉人、聊天室＋worker /croom /pull）。c8abb1a 裡混進的翻船過場 capsize 已剔掉，enter() 還原成 main 的版本。
+- 正式站還沒上的：集章提示與女神泉桌（02b4bdd／72be7ae 的桌子部分）、商店禁轉畫面（23dfa67）、夢見島翻船過場與生存、小屋加蓋＋照相館再看一次＋看魚關掉鈕（ba0e4c4，跟島的工具列混在同一批）。
+- 下次部署 audio-fix 全部時，main 和 audio-fix 已分岔，直接把 audio-fix 合進 main（內容是 main 的超集，衝突只會在剔掉 capsize 那段，取 audio-fix 版本）。
+
+## 11/26 16:30 拉過來對方沒過來（未部署；worker 有改）
+- 主委回報正式站「拉過來對方沒過來」。本機 wrangler dev＋兩個瀏覽器實測：伺服器有送到、對方被傳到主委身後、放開也正常 → 最可能是對方開著部署前的舊網頁（跟送家具變平安幣同一原因）。
+- 修改：presence 多 vr（MZ_VER=261126）；主委點玩家時對方 vr 比較舊會出現「⚠️ 他開的還是舊版網頁…請他重新整理」。worker /h1 回傳送到幾個連線、/pull 回 n，0＝離線，主委看到「他已經離線了」。
+- 新版自動更新 verWatch()：只在正式站（initCF）啟動，記住 index.html 的 ETag，每 3 分鐘 HEAD 一次，變了就等閒著（沒開面板、沒打字、沒換造型、不在店裡、MZ_HOLD 沒開、沒過場）存檔後重新整理。本機用假 ETag 測過會重新整理。
+- 部署時：main 跟 audio-fix 分岔，要把這個 commit cherry-pick 到 main（不要整包 audio-fix，荒島還不上）。
+
+## 11/26 17:30 飛行火車、財神假人（5ef2f6d，未部署；worker 有改）
+- 主委：「飛起來的時候他們也能踩著雲…像火車一樣一個接一個…不要他在飛但我看他是在地上跑」。trainStep()：每個人跟前一個人（第一個跟主委）1.4 m，高度跟主委一樣、自己腳下有雲。被拉的人 presence 送 fl＋pl，別人看到他在飛（收端 flyGoal 接受 pl===1）。主委畫面每幀直接把帶著的人排在後面（不等網路）。/pull 多傳 ah（前面那個人的 id），worker 轉送；前面的人不在畫面上時改用 slot 從主委往後數。放開後落地。
+- 主委：財神假人穿牆、走同一條路、搶同一包、太快、走一起、「不要那麼多 三、四個就好」。hbFakes 改 3～4 個，從四周不同方向、不同時間進場，速度 1.9～3；hbGo 用 planPath 走路；每人選不同的紅包（前三近隨機），玩家 4.5 m 內的紅包不碰；會先看 1～5 秒、會漏接（說「差一點！」）；最多 1 包（25% 2 包）。模擬 28 秒：4 人 0 次在牆裡、30 包拿走 5 包。
+
+## 11/26 23:10 家具疊起來、隱藏玩家看得到聊天（未部署；worker 沒改）
+- 主委：「有人家具隔天一直疊起來」。原因：lfLotPeek（樣品屋）、lfLotVisit（參觀）先呼叫 ROOMX.size(別人房子大小) 才 open()；size() 當下 RM.visit 還沒設，ST() 是自己的 bag.room → 自己的家具被 clampIt 擠進別人房間的牆內並存檔（兩層樓 10×8 的人看一次小屋樣品屋就全擠到 6×5 的邊上）。模擬器重現確認。修：size() 只設大小；open() 只在顯示的房間是「參觀的那間」或「自己現在住的家（LIFE.homeLot()===RM.lot）」時才 clampIt。修後看樣品屋、參觀小屋，自己的家具座標不變。已經被擠的家具不會自動回原位，要玩家自己擺。
+- 主委：「隱藏玩家 不要連聊天內容一起隱藏了」。對話泡泡掛在人物身上，人藏起來泡泡也不見。bubbleOut()：被 👁 隱藏（_ohid）時把泡泡移到場景上、放在原位置浮著，顯示回來再掛回身上；在房子裡、另一區照舊不顯示。泡泡到期、dispose 都從實際的 parent 拿掉，不會殘留。聊天面板的紀錄本來就有。
+
+## 11/26 23:40 美食廣場旁六間兩層樓（未部署；worker 不用改）
+- 主委回 11/18 的待決定：「六間 兩層樓」。TOWNB 在 hS2 後面加 row hN3（z −105，面南）、hS3（z −111，面北），各三間固定的兩層樓（a=67/73.8/80.6，寬 5.8、深 6.2、fl 2 → M 房 10×8），新 chunk laneE2（c 77,−108）蓋延伸的巷子 66→86.4（end1 移過來）、兩盞路燈、兩側磁磚地。laneE 的巷子拿掉 end1。
+- 新房子是 lot 57–62（住宅巷 18–23 號），價錢 27,000–32,000；因為加在所有 row 最後面，原本 0–56 號的號碼、位置、價錢模擬器比對完全一樣（伺服器上屋主是用號碼存的）。worker /house buy 上限 80、presence hm 上限 80，不用改。
+
+## 11/27 01:15 部署（main e8b0b49 → ab74f0e，Cloudflare 建置 success，worker 一起上）
+- 主委：「佈署」。從 origin/main 開 deploy6，cherry-pick d8c5200（拉人回報、舊版提醒、新版自動更新）、5ef2f6d（飛行火車、財神假人 3～4 個）、baa4105（家具疊起來、隱藏玩家看得到聊天）、38b437d（六間兩層樓）。四個都沒衝突。
+- 部署前檢查：沒有夢見島程式；模擬器比對 0–56 號房子跟正式站完全一樣、總數 63；手機 UI 17 個畫面 0 問題；財神假人 0 次在牆裡。
+- 正式站仍沒上：集章提示與女神泉桌、商店禁轉畫面、夢見島（翻船過場、生存）、小屋加蓋、照相館再看一次、看魚關掉鈕。main 跟 audio-fix 仍分岔。
+- 這次起正式站有新版自動更新；但部署前就開著的玩家（舊網頁沒有這功能）還要手動重新整理一次。
+
+## 11/27 02:40 夢見島生存 v2（ca84c75，未部署；worker 沒改）
+- 主委：「收集東西互動體驗很差 動作也沒做出來 感覺只是按了 過幾秒有獲得物品 為什麼一開始能收集樹枝 那斧頭作用是啥 槌子要幹嘛…魚叉…很不符合邏輯」「請參考生存遊戲」。照 Stranded Deep / The Forest / Don't Starve / Raft 重做 ISLE 生存段（IT/TOOLS/REC/Q 之後到 enter 之前整段換掉）。
+- 地上撿拾物：pkList() 固定清單（沉船旁先放幾個；樹下枯枝、椰子樹下落椰子、沙灘貝殼、草地石頭草叢），每種一個 InstancedMesh（PKG），S.pk 記撿走時間、會重生；動態掉落 S.gd（木頭、石片、搖下的椰子，30 分鐘消失）。走近出「✋ 撿起…」、腳下光圈；點地上的東西會走過去撿（window.MZ_ISLTAP，在 onTap 裡 hbTap 之後）。蹲下撿、東西飛進手裡。
+- 資源點：樹 HP 4+2×大小，一下一下砍（石斧，有耐久），倒下 fall() 後散成 3 段木頭＋2 枯枝；大岩石 IS.ROCKS（新加，沉船旁 2 塊＋全島，有碰撞），石錘敲 4 下掉 2 石片＋1 石頭，10 分鐘後才能再敲；椰子樹搖 3 下椰子掉下來滾到地上（5 分鐘冷卻）；椰葉要石刀。
+- 工具鏈：石錘（手做）→ 石片 → 石刀、木矛（手做）；工作台 → 石斧、簡易釣竿。DUR 耐久（錘 40、刀 30、斧 30、矛 15），用完會壞。工具做好拿在右手（hold()）。
+- 飽足／水分（舊存檔 hp 轉換、S.v2）：椰子要石頭或石錘敲開（水 +25、飽 +8、留空椰殼）；空椰殼到水潭／小溪裝水 → 營火煮開才安全；生水 50%、生魚 70% 肚子痛 3 分鐘（消耗加快）；海水不能喝。
+- 營火：擺位置、敲 3 下、鑽木取火連點小遊戲（每下 +8、每 0.1 秒 −1.2）；燒 5 分鐘、添柴 +2 分（最多 10 分），熄了要再生（要一根枯枝）。火把燒 8 分鐘。天黑（LIFE.slot()===3）沒火把或不在營火旁不能砍、敲、刺、割。
+- 蓋東西：placeStart 半透明預覽跟著人走（綠＝可以、紅＝不行；木筏要沙灘、草屋要工作台 14 m 內），「🔨 蓋在這裡」扣材料後一下一下敲（火 3、台 5、屋 8、筏 10，台屋筏要石錘、會磨損）。
+- 釣魚：木矛刺魚小遊戲（水面俯視圓、魚影、中間圈圈按「刺！」，撲空魚嚇跑、三次就散）；第一次上島（S.n≤1 且沒做釣竿）window.MZ_ISLNOFISH 藏小鎮的「🎣 釣魚」；做了簡易釣竿 rodFor/baitFor 在島上給 ISLROD/ISLBAIT（貝肉，不扣釣餌）。
+- 修到的舊問題：work() 動作用真實時間（模擬器／慢手機上「打中」那一下以前會被跳過）；fishTick 每幀把 MZ_HOLD 蓋掉 → 加 MZ_ISLBUSY；#islAct 有 inline display:flex，hidden 屬性根本藏不起來 → CSS #islAct[hidden]；小遊戲時 body.isl-mini 把其他按鈕藏起來。
+- 測過：模擬器從撿東西→敲椰子→繩子石錘→敲石片→營火鑽木→石刀木矛→刺魚畫面→剖魚烤魚→裝水煮水→工作台→石斧砍樹倒成木頭→草屋→木筏都跑通；島上 UI 手機、電腦 6 個畫面 0 重疊。待辦 Q 12 步。
+
+## 11/27 17:30 刺魚魚影修正（未部署）
+- 主委：「魚影一直不進中間圈圈 叉不了 還有魚為什麼是橫著游」。原因：spearGame 的魚繞中心固定距離（40–130，圈只有 34）轉圈，幾乎進不去；畫的角度差 90 度。改成每條魚游向一個又一個目的地（pickWP：一半在圈內 26 以內、一半在外圈），到了 45% 會停 0.6–2 秒，轉向平滑，頭朝前進方向（rotate(h+π/2)），尾巴擺動；撲空時往外逃。刺中範圍 R+10×魚大小。box._f 給模擬器讀魚的位置。
+- 模擬器：50 次取樣 29–36 次有魚在圈裡或旁邊；等魚進圈按「刺！」刺到一條。
+
+## 11/27 18:10 夢見島卡頓、砍樹閃白（未部署；只有島上程式）
+- 主委：「我之前玩電腦完全不會卡 現在好卡 … 砍樹畫面會閃白色 加上卡頓 做完東西也會卡頓」。模擬器量著色器程式數（renderer.info.programs）找原因：
+  1. 樹倒下時 `I().reload()` 把整塊 64 m 島地丟掉重建；電腦版 load() 會 renderer.compile 整個場景、新地塊藏 450 ms 再顯示 → 地面消失＝閃白，加上重新準備著色器＝卡。改成 IS.fell(u,v,s)：RTREE.build 每個 InstancedMesh 記住每棵樹的 xz（userData.xz），只把那棵的樹幹、樹冠縮成 0，放一個樹樁（Lambert）。不再 reload。
+  2. 每敲一下的木屑用新的 MeshStandardMaterial、0.9 秒後 dispose → 那種著色器最後一個用的人沒了，下一下又重新準備（每敲一下 programs +1）。改成每個顏色一個共用 Lambert／Basic 材質（MAT），幾何也共用，不丟；落下的椰子、飛起來的撿拾物同樣；手上的工具每種做一次重複用（TG）；建物、擺位置的影子只丟幾何。倒下的樹改 Lambert。
+  3. 營火、火把的 PointLight 是點著時才加、熄了拿掉 → 燈數改變＝畫面上所有著色器重準備（做火把、生火、火熄時大卡）。改成 lightsUp()：上島就把兩盞燈放好（火的燈在場景、火把的燈在自己身上），沒燒時 intensity 0；離島時拿掉。電腦版 warm()：上島過場時把這些材質、工具先 compile 一次（手機不做，同 load() 的規則）。
+- 結果（模擬器，電腦、手機都跑）：砍 7 下到樹倒、做石刀、做火把，著色器程式數完全不變；reload 0 次；燈數固定 7p3s；被砍的樹的 instance 矩陣縮成 1e-12，樹樁出現。zhcheck OK。
+- 靜態畫面本身沒有比 v2 之前重（同一個地點比較，三角形還少一些），卡的感覺是這些瞬間的停頓。
+
+## 11/27 20:05 部署 2345（main ab74f0e → f88c79c，Cloudflare 建置 success，worker 一起上）
+- 主委：「部屬2345」。從 origin/main 開 deploy7，cherry-pick 02b4bdd（集章提示照小地圖方位、東側巷弄）、23dfa67（商店裡滑鼠不轉畫面；同 commit 的島上遠景/湖面/椰子樹一起進來，島只有主委看得到；翻船過場 capsize 衝突那段丟掉）、ba0e4c4（小屋加蓋＋worker op up、照相館再看一次結局、看魚關掉鈕、椰子樹不發光；島上工具列那段丟掉）。女神泉集章桌（80.5,−259）早就在 main。
+- 模擬器開機：TOWNX.lotUp、HANDLERS.lfLotUp、viewLocked 都在，0 錯誤。
+- 正式站仍沒上：夢見島翻船過場、生存 v1/v2、刺魚、島上卡頓修正。
+- 主委問聊天室在哪：11/26 14:50 就上了，在 主委工具 → 🧪 測試模式 →「聊天室・帶人」→ 💬 聊天室（開房、關房、看紀錄）；開了以後玩家右邊才出現「💬 加入聊天室」。
+- (20:12 玩家「手機平板不小心點兩下畫面就放大 變不回來」) html{touch-action:manipulation}（全頁不再雙擊放大）、viewport 加 user-scalable=no、擋 gesturestart；萬一還是放大（visualViewport.scale>1.02），改一下 viewport meta 讓它彈回 1。未部署。
+- (20:08 主委「電腦變很卡」) 模擬器 1 分鐘只畫 6 幀，量不到；新版自動更新只用 HEAD，不是原因。請主委貼電腦上最近的「卡住」紀錄（斷線紀錄裡有分段時間）。
+- (20:15 主委貼閃退紀錄) 電腦卡 13–27 秒的紀錄都是「新著色程式 40–107」＋卡在「畫／其他玩家／小鎮」。模擬器實驗：場景多一盞 SpotLight → 71 個著色程式全部重準備（Standard×42 Basic×18…），跟紀錄同一個量級＝燈的數量一變，所有材質重編。找到會變的：歌仔戲台 3 盞、布袋戲台 2 盞聚光燈（戲開演才 build 加進來、戲停 root.visible=false 又少掉）。修：STAGE_PH 開場先放 5 盞暗的聚光燈，戲台做燈時拿掉一盞換上（數量不變），燈放在 scene 不跟 root 藏，戲停把亮度設 0；手機和省電（STAGE_LIT=false）完全不做舞台聚光燈也不放替身。模擬器 opSet 開關前後燈數都 P5S8D1H1。
+- 卡住紀錄加診斷：新著色程式 ≥8 時多寫「新程式 Standard×42…・差 -22:3→4（新舊程式 cacheKey 不同處）・燈 P5S4D1H1影0霧・燈變（最近 4 次燈數變化時間）」。worker /crash msg 上限 160→420。都要部署。
+- (21:05 主委「部署」) main f88c79c → 33987ff（deploy8：ae60964 雙擊放大、8fd5aae 舞台聚光燈＋卡住診斷＋worker msg 420），Cloudflare success。模擬器開關歌仔戲燈數不變。
+- (21:08 主委「我在（103.0, -92.8） 把這一塊未開發地圖蓋滿住宅 一二樓都有」) 那塊是 brook chunk 的「密林」（x 86.5–135、z −120～−43.5，走不進去）。改成「天后東村」：valleyH 在這塊回 0（平地）、NT.walkOpen 在 x 86.8–133.6、z −118.2～−45.6 可以走（房子靠 bfoot 擋）；brook build 換成平地＋三條巷（住宅巷延伸 z −108、老街延伸 z −77、新巷 z −58，都到 x 133 收尾）＋大道 x 110–116、路燈、兩塊小公園（樹、長椅）、草；laneE2、oldE2 的 street 拿掉 end1 讓路接過去。TOWNB 在最後加 12 個 row（eA/eAs/eB/eBs/eC/eCs 各分西段 88.6–109.6、東段 116.6–133，固定位置 88.8/95.6/102.4/116.8/123.6），共 30 間，一層、兩層混（約 1/3 兩層＝M 大間）→ lots 63–92「天后東村 N 號」；原本 0–62 號不變。房子上限 80→200（worker /house buy、presence hm）。模擬器俯視、斜視截圖確認，30 間、大道上沒房子、走得到。要部署（worker）。小地圖是主委畫的路，這區還沒畫。
+- (21:49 主委「部署」) main 33987ff → 09fc390（deploy9：0e3379e 天后東村＋worker 房子上限 200）。模擬器：93 間、天后東村 1–30 號、走得到、0 錯誤。
+- (22:39 主委「還是很卡」＋閃退紀錄) 新診斷有用了：電腦 22 秒、新程式 40 的那幾筆都寫「差 -23:5→7 / 7→9」＝點光源數量變了（P5→P7→P9，一次 +2），舞台燈不是唯一原因；來源在模擬器重現不出來。做法改成通用的：LK「燈數守門」——renderer.render/compile 畫主場景前都先 lightKeep()：記得場景裡每一盞點光源/聚光燈（Object3D.add 攔截＋第一次整個掃一遍），算看得到的有幾盞，不夠預算就補暗的替身燈、多了就拿掉替身；預算開場＝當下＋電腦 4 點 1 聚、手機 2 點 0 聚，只會變大。模擬器：加兩盞點光源 133 個新程式 → 7 個；藏起來 1 個；開歌仔戲 1 個。卡住紀錄多「預留 P9S9」和「燈:」看得到的燈（顏色＜上層）。
+- (22:38 玩家「手機登一次，電腦一直顯示已經在另一個裝置登入」) 新版自動更新會讓開在背景的手機自己重新整理→重新拿走角色。改成畫面看不到（document.hidden）或這台已經停止存檔（SAVE.dead）時不自動更新。
+- (22:41 主委「(86.0,-108.4) 有隱形的牆壁」) 天后東村可走範圍從 x 86.8 放寬到 85.4（住宅巷接過來那段 86–86.8 原本被當密林）。
+- (22:38 「挖到特別一點的東西就會跳掉」) 模擬器挖家具、頭飾、藍寶石、恐龍蛋、錢都正常、沒錯誤；加了 LIFE.digTest(id) 測試用。等主委問是哪一種、哪台手機。
+- (23:28 主委「部署」) main 09fc390 → 272f6fd（deploy10：3095c02 燈數守門、背景頁不自動更新、天后東村入口）。模擬器：(86,-108.4) 可走、燈數 P9S9、0 錯誤。
+- (00:43 主委「A 機率25% 另外修正一下住宅區的路 請連貫起來」) 中藥對對碰：贏了拿大還丹時另外 25% 多一包藥材包（滿 100 顆後照舊錢或藥材包各半）。天后東村：大道改一整條 z −118～−46（兩端收尾），三條巷各切成大道兩側兩段，XSTREETS 加 6 段讓大道人行道在路口打開；俯視截圖確認十字路口接起來。
+- (00:49 主委 夢見島清單) ① 島上自己的時間：bag.isl.tod（跟本島一樣 24 分一天、自己的鐘），在島上 window.MZ_TOD=島的時間，離開還原；② 草屋：「🛖 進草屋」→ 走進去 → 草屋裡面板「😴 睡覺／🚪 出去」，睡醒 tod=.95（早上）；③ 小溪沒水：溪的水面是朝下的（從上面看不到）→ 雙面材質，截圖確認看得到；④ 蓋東西：擺位置時點地上就把半透明預覽放到那裡（PL.fix，方向固定），↻ 轉、選好就蓋；⑤ 營火：火焰、火星、煙柱改粒子（每幀，煙不受霧影響、飄到十幾公尺高，遠遠看得到），原本的錐體拿掉；⑥ 岩石：改用森林的有紋路石頭（mossRock，不長苔），敲破後消失、不擋路，30 分鐘後回來。截圖確認火、溪、石頭。卡：燈數守門已在正式站（deploy10）。未部署。
+- (01:45 主委「除了夢見島 其他部屬」) main 272f6fd → d15840a（deploy11：藥材包 25%、天后東村路口）。夢見島 b8765b9 沒上。
+- (11/29 12:48 主委貼閃退紀錄) 燈數已經固定（預留 P9S9）。剩下兩大類：① 電腦「其他玩家」13–23 秒、新程式 60、差 -71:3001→3000（輸出色彩空間：畫到 render target 時是 Linear，螢幕是 sRGB → 每個材質多一份）→ 濕地板 cube、廟前湖倒影 LAKE.rt、禪院／旅館 cube 的 render target 都設 sRGBEncoding。② 手機電腦「生活・NPC」2–17 秒：鎮民找路 tpath 的 A* 每步線性掃整個 open list（O(n²)），天后東村讓格子變大更慢 → 改二元堆積、上限 24000 步、陣列重用、平滑只往前看 48 格。模擬器（慢 CPU）：同樣路線 245→38、691→111、770→127、到不了的 358→4 ms。③ 11/29 12:16 err「reading 'face'」：nearChip 的 nearKey 不在 stations 裡 → 加判斷。
+
+## 11/29 下午（audio-fix，測試頁）
+- 扭蛋幣上限 255→999（GACHA_MAX，含主委贈送一次 999、worker gift 999）；房內家具 MAXIT 24→50（隨機擺放仍 24，舊代碼格式：數量 ≥31 時多 5 位元）。
+- 「精力」全部改「體力」（119 處）。主委在查玩家「現在身上」可輸入加/減體力上限 → /lookup/enmax 改伺服器存檔 bag.lf.enX（無上限），enMax=100+min(100,dht)+enX；玩家開著的遊戲會重新載入。
+- 床：bedInfo 多找床頭真正的位置 zh（模型比方框短的床），躺的位置 = 床頭 + .86（原 -L/2+.73）。模擬器 17 張床截圖檢查，頭都在床內（香蕉床頭靠在彎起來的地方）。
+- 卡頓總檢查（tools: work/runsweep.py + t/jwrap.js 記錄每格 JS 時間、每個動作新增的 shader）：
+  - lanternPools 每次 0.37 s（四次）→ 燈沒變就不重算，地板高度記住。
+  - 花窗後面的牆在開場準備之後才換 shader，第一次看到時一次 7 個 → 換完馬上排 warmUp。
+  - 剩下：傍晚、白天各會新增 1–2 個 shader（新出現的東西），進自己房間 15 個（有載入時間，先不處理）。遊戲本身 JS 沒有重的地方（模擬器 98% 時間在畫圖）。
+
+## deploy13 (11/29 20:5x) → main 50b9d05
+從 origin/main 起，cherry-pick 0849b2d f89e914（deploy12 內容）+ 2cfd3f5 b8387fa b24ba2b c0121ef，HANDOFF 用 main 的。夢見島（b8765b9）沒上。Workers Builds 成功。
+
+## 11/29 晚（audio-fix，測試頁）
+- 「贊助者」稱號：XTITLES 51（金色 #ffc531），ttlOwn 看 bag.lf.spn。主委查玩家「現在身上」→ 頒／收回 → worker /lookup/sponsor（頒了直接戴上 ttlX=51）。
+- 夜行昆蟲：bugSpawn 把 L.slot()===0（清晨）當晚上，螢火蟲、獨角仙等只在清晨 2.5 分鐘出現；改成夜晚(3)＋清晨(0)。螢火蟲發光同。
+- 溪谷（valley）昆蟲區現在就是天后東村範圍。
+- 音樂卡在前面一小段一直重播：看門狗每 7 秒 load() 後馬上設 currentTime 會失效→從頭播；改成只在真的載入失敗才重載，並等 loadedmetadata 再回到原位置；小推 +.05 只在 readyState>=3。
+- 點山頂營火直線衝上山：tpath guard 24000 太少（deploy12 改的），找不到就走直線；改成整張圖都可以找（N）。模擬：從小鎮、天后東村、廟前、森林走到營火都有 29–56 個轉折點，約 110 ms。
+
+## deploy14 (11/29 22:5x) → main c1dcf0e：829fbad + e2302ec，HANDOFF 用 main 的，夢見島沒上。
+- 線上玩家每列多「🏅 贊助」：先看他的體力／上限（/lookup/enmax add:0 偷看），可加體力上限、頒／收回贊助者稱號；worker 兩個端點都接受 pid（I:pid → uid）。
+
+## deploy15 (11/29 23:1x) → main 1efb189：6f384b6。
+- 線上玩家「🏅 贊助」找不到玩家：worker ownerOfPid() 找不到 I:pid 時翻 P: 找 P.id 並補寫；錯誤訊息分清楚（密碼不對／找不到 ID／沒存檔／連不上）。
+- 贊助者稱號金色微光（textSprite preGlow）。
+- 昆蟲／魚找不到：螃蟹、寄居蟹在小鎮東邊河灘 x137–150（不是廟前海邊，廟前沒有昆蟲系統）；溪谷昆蟲在天后東村；溪谷魚只剩女神谷山上溪流（村裡的溪被鋪平）。圖鑑文字改成這些地點。
+- 11/30 凌晨：東村小溪 VB（天后東村東邊，北端起往南再往東流進東邊大河），eastH 挖溪床、vbMesh 水面、z -58/-77 兩座木板橋（inVBB 可走、TW.ground 拱高），TW.water→b 魚；NT.walkOpen 村子東緣放寬到 134.6（原本 133.6–134.5 隱形牆）。
+- 昆蟲：懸停型（螢火蟲、蜜蜂、熊蜂、紅蜻蜓、豆娘）出生時位置在地圖中心→距離>45m 立刻被收走，所以從來沒人看過；改成出生就在定點。地點只要求不是水（飛的不必在步道上；地上的仍要可走）。螢火蟲只在森林、權重×4。螃蟹寄居蟹改到廟前沙灘（bugWalk/bugSand、FRONT.h 高度、bugTick 在沙灘也開）。溪谷昆蟲改到東村小溪邊。圖鑑：東村小溪、廟前沙灘；魚 b＝東村小溪、女神谷溪流。BG2.why 測試用。
+
+## deploy16 (11/30 10:5x) → main e682ce9：fedc67e + 740b021。
+- 報紙：paper-gen top()／紀錄／土地公 500 排除主委（天后宮主委、主委99），人物新聞不再都是主委；每份報紙保留 1 則小鎮／森林、2 則趣聞神蹟（townFun/forestFun 加進 FRESH，標籤一致）。今天已出的報紙存著，要主委按「換報紙內容」或等明天。
+
+## 11/30 工作室：夢見島企劃（tools/team/isl/plan.md＋review-code.md＋review-qa.md）、拍照任務美術清單（tools/team/quests-photo.md：靈異照片 10 張 G1–G10＋G0/G11/G12、奇奇怪怪世界 24 張 W1–W24）。企劃本 artifact 74ff82c6。
+- 11/30 下午 靈異照片任務（LIFE 裡 GHS／GH()／ghqTick／ghPre／ghGot；bag.lf.gh {st,got,done}）：照相館阿光開場（有相機才觸發）→ st1 晚上 10 個點有停在空中的東西（ghMarker），相機對準按快門時把阿飄（public/ghq/g1..10.png，沒有就用 ghostpet 模型放大半透明）放進場景拍一格再拿掉 → 十張回阿光 st2 → 收驚阿嬤 st3 → 地藏王「👻 白影的照片」→ 有小幽靈就團圓、給 ghosthead（頭飾，ghostpet 放大取代整顆頭）＋1000；沒有就請你先拼完。拼圖每完成一段多一句小幽靈心聲 DZ_HEART。相機在相簿完成後若任務進行中仍保留。模擬器：拍到觀音噴泉、天公爐兩張；頭飾截圖確認。
+- 阿飄可擺姿勢（ghPosed：ghostpet 解量化後把兩邊手臂 |x|>.29、y .3–.6 繞肩膀 (±.31,.45) 舉起/往前並拉長；比 YA 是兩根手指），主委「🛠 擺阿飄 N」面板：左右前後高低、轉向前傾側傾、大小、兩手舉/往前、比 YA、換姿勢（7 種）、儲存 → worker /ghq（lobby）存 {i:cfg}，玩家任務開始時讀。PNG 不再用。
+- 阿飄嘴巴上色（半球深色嘴＋粉紅舌頭）。
+- 房間多張地毯：V.r 是正在調的那張，其他在 V.ru（最多 8 張），rugExtras 畫，「＋ 再放一張／⇄ 換一張調整／🗑 拿掉這張」。
+- 扭蛋幣被打回 255：舊版頁面（11/29 前）每贏一次就 min(255)。新版存檔帶 v:2；worker /save 收到沒有 v 的存檔時，原本 >255 的扭蛋幣不會被降到 ≤255。
+
+## deploy17 (11/30 20:5x) → main：5bf3045 ba1a6c8 8794a9e cfbe2cb 37ea648 c258a81 239de58 f1a153c 4f3dff6（bf6478d 島上工具沒上）。
+
+## deploy18 (11/30 21:1x)：3c63316 靈異照片藏起來（/ghq 第 40 格 v=1 才開放；主委永遠看得到）。
+
+## 12/1 night (test v218)
+- 貓咪溫泉毛巾: Head_1 is the neck, so the towel now sits on the top of the head (catHeadTop: middle of the highest head vertices, in the bone's frame).
+- 阿飄任務漂浮物件 = the chair's models: public/ghprops.glb (split from the chair's Tripo pack: duck, boat, icecream, ghost, snow, bubble, star=telescope; each centred, base at y 0). ghPropSwap swaps the drawn markers once it loads (after ghostpet; on the test page it rides in ghostpet(-lite)-model.js). The pack ghost's yellow smudge on its left hand painted out. lqPri 0. Not yet seen in the sim (model queue too slow) — check on the test page.
+
+## 12/1 深夜 冬天版 (主委：自動允許，先做冬天聖誕小鎮；只上測試頁)
+- WINTER (top of the game script): when on, MeshStandard/Physical/Lambert/Phong are subclassed so every material gets snow in its shader (onBeforeCompile/customProgramCacheKey wrapped with snapshots — code that chains the old hook works; inject is idempotent). Snow = up-facing AND open to the sky (SNOWC: top-down ortho depth picture 96 m round the player, every 6 s / 14 m, DoubleSide depth material; not taken indoors), plus green things whiten (grass, leaves). Transparent (opacity<.95) materials skipped (water, glass). m.userData.noSnow=1 turns it off per material.
+- Falling snow: snowPts (Points) like the rain; in winter the rain lines, wet sheen, thunder and rain sound are off; fog a little cooler.
+- Switch: 設定 → ❄️ 冬天雪景 自動/開/關 (localStorage mz.winter; auto = Dec–Feb). Off = nothing patched.
+- Verified in a small standalone scene (work/snowt): roof white, floor under the roof dry, paving white, tree white, water untouched, pillars red. The full game sim can't run on this machine now (2 cores; even the old build doesn't render in time) — check on the test page.
+- 聖誕小鎮 (XMAS, after solHit): public/xmas.glb = the chair's 7 packs split into 42 named nodes (tools/xmas/build_xmas.py; float positions — r128's Box3 reads raw attribute values). xmPlan places: big tree 8.6 m in 美食廣場 (47.2,-93.4) with gifts, figures, stockings on the stalls, things on counters, cocoa on tables (tables moved: XMAS_TABLES); nutcrackers at the town gate; wreath+poinsettia+candy cane at every shop door (from TOWNB); snow park in 西公園 (east park has the greenhouses). xmLights: strings from the tree top to the backs of the buildings round the court + lamp posts, zigzags across 老街, a garland of bulbs wound round the tree (radius from the model's own silhouette); bulbs twinkle (instanceColor), brighter at night. Instanced per kind per 40 m square; SOLS.xmas collisions. Materials snowTop (snow only on top, no green whitening). On the test page xmas rides in mazu(-lite)-model.js; xmStart waits for GLB_XMAS.
+- Verified in a standalone harness (work/snowt/xt.html: real TOWNB + boxes for buildings): plaza day/night, 老街, gate, park.
+- 12/1 02:35 主委「不夠白 草地還綠綠的 也沒看到聖誕樹 屋頂也沒有很白 磁磚還是磁磚」: (1) the snow-cover capture saw the sky dome (a back-faced ShaderMaterial sphere) over everything, so nothing counted as open — capture now hides ShaderMaterial / BackSide / depthWrite:false meshes; (2) snow is stronger: up-facing from 0.16 (steep roofs too), full white, matte, the tiles' normal-map grooves smoothed away; green turns white 85–100%; (3) the Christmas town never started: XMAS lives inside the town code and wxTick could not see it — now window.__xm. Seen in the game sim (small 720×420 window runs on this 2-core machine: runcon_sm.py): white courtyard, white town, the big tree with its gifts and figures in 美食廣場.
+- 12/1 10:51–10:55 主委 round 2 (test v222): snow one flat white everywhere it lies (no tile pattern: map, bump/normal map smoothed, matte; grass the same white); edges soft (5 looks at the cover map, .42 m apart); cover only from roofs over rooms — trees, leaf cards, instanced and small things (<2.6 m) don't keep snow off; snow patch split: world position before a material's own patch (leaf sway replaces project_vertex), colour after it (wet sheen etc. paint at the same place); leaf cards (ALPHATEST) and RTREE crowns (snowAll) all white except pink; no snow below y −.47 (river/sea beds under see-through water looked like a pale broken river). Statue: unlit baked material, so snow baked per vertex (snowK attribute, faces up) — not yet seen in the sim. Footprints in the snow (SNFT, 420 newest; the old FOOT is the paw-print accessory). More Christmas: hangings on every street wall corner, a minitree by every third building, warm lights on one tree in three in town and forest (from RTREE crowns via window.__xmQ, OctahedronGeometry, up to 5000), all bulbs brighter. Telescope: chair's winter picture (view/telescope-winter.webp, packed) in winter; the summit telescope is the ghprops "star" model.
+- The "second river" from the summit is the 西山 stream (SPATH, since 11/17); it looked pale because the snow under the see-through water showed through. Asked the chair whether to keep it.
+- 12/1 11:26–11:32 主委 round 3 (test v223): cover only deep under a roof (open if any of 9 looks within 2.4 m sees sky); footprints lit (Lambert, noSnow, darker than snow) and gone after 5 s; town tiles' emissiveMap glow off under snow (tileLike Phong); hangings and minitrees on shops only; lights are glowing points now (xmGlow: ShaderMaterial points, each pulsing on its own, halo stronger at night) — the strings, the big trees' garlands, and every tree's crown (all but sakura, 34 a crown) in town and forest; zigzag strings across every street between facing rows; second big tree on the summit (MT.cx−.8, MT.cz−5, 6 m); a glowing turning star on both big trees; summit telescope: only the ghprops model, tube turned to the town; wind petals are snow in winter and neither they nor the falling snow show when you are indoors; newspaper: winter weather stories (snowstorm/snowday/snowwind/snowcalm), December 聖誕 stories, winter weather names (小雪…暴風雪), no rain busker story in winter. ROAD.z1 12.6 → 58.4: the road past the 服飾店 goes on to the beach road; sakura kept off it (free()).
+- 12/1 12:56 主委 (test v224): indoors no snow at all — the capture also builds the game's indoor map (wxOutdoor per .75 m cell, a DataTexture uSnowIn); indoors only the very top (the roof) takes snow, no green whitening either. The ALPHATEST rule is gone (it whitened the 禪堂 scrolls); leaf cards are marked snowAll in mkLeaf. Air wall by the 服飾店: walkable() / frontWalk() let you along x 25.8–36.9 from z 11.5 to the beach. Telescope turned by the model's own lens axis (+.72,+.69) to the town (−.19,+.98). Snow drifts: soft noise in the normals (standard/phong) or shading (lambert) where the snow lies flat; heaps of snow (xmMounds) at the building corners, the court balustrade, the food court edges. Christmas music: xmassong.mp3 (the chair's two songs, concatenated, 80 kbps) is the "out" track in winter (packed in img-pack on the test page). West stream question sent to the chair with a map.
+- 12/1 13:45 主委「城鎮往森林的橋的河 他本來是草地 但某些角度他會破圖變成河 遠一點也會變成河」: the town river's water sheet ran 9 m under the grass on both banks (mirrorPlane's default for E-W rivers); wherever that grass was not drawn (a far district not built yet, the lawn's hole) the water showed as a second river beside the first. Default now 1.2 m for E-W sheets; the 西山 stream mouth on riverW has its own small sheet. N-S sheets unchanged. Test v225.
+- 12/1 14:45–14:49 (test v226): plan doc answered and updated (winter fish/bugs/dig lists, huskies sled, no 報佳音, no skates, async gift box, meteors without the telescope, 雜貨店). Skates taken out of the park. 聖誕老公公裝 = style 28 (STYLEX k 10, reward-only): red coat, white fur front/hem/collar/cuffs, black belt gold buckle, red trousers, black boots with fur; test panel 🎄 聖誕（測試）: try it on, go to the two big trees. Lawn: no longer drawn under the new road (x 25.8–37.3) or under the 禪房 (x 36.6–61.6, z −40.6…−14.4) — it showed through from afar like the river. Sakura closer to the road (free() margin ×0.3).
+
+## 12/1 batch: sled dogs fixed, winter dig items, winter night sky
+- Sled: huskies were invisible — `S.t` was undefined so the head rotation became NaN and the whole skinned dog vanished. Fixed (`t:0`).
+- Sled glide: lands on the nearest walkable spot within 6 m (mountain slopes aren't walkable, only the path).
+- People don't get a snow cap: avNoSnow marks avatar materials noSnow (also rechecked every 4 s for late-loading hats).
+- 12 winter dig items (chair's pictures, public/dig/w_*.webp), tag "winter", only dug up when WINTER.on.
+- Winter night sky: 3× stars, a few big twinkling ones, faint milky band, green→violet aurora low in the −z sky.
+- Plan doc: 枯葉蝶 → 雪跳蟲; the ice-fishing stocking is a ~3% catch, not the first catch.
+
+## 12/1 16:00 batch: sled feedback, night sky v2, forest music
+- Sled speed = the bike's (was 1.5×). Huskies gallop (phase 19/s, bigger swing, body bob).
+- On the sled: no human footprints; two runner lines + husky paw prints (snPool/snPut/sledPrints, fade like footprints).
+- Glide rewritten: free flight (sledFly) at 9.5 m/s, 1:3 descent, steer by stick/keys (MZ_GLIDE.dir) or tapping the ground (walkTo → MZ_GLIDE.tap), 100°/s turn, bank.
+  Still-downhill ground → slides along the slope; first 1.2 s always slides. Lands only on walkable, dry (above RIVER_Y+.15), open (walkable 1.2 m on 4 sides) ground; otherwise nearest such within 8 m, else the last such spot flown over.
+- Camera: MZ_CAMSNAP while on the sled → focus and camera follow tightly (player stays centred).
+- Night sky: normal star count, steady with varied brightness; 1 in ~3000 twinkle irregularly; Milky Way glow + dust + dense faint stars; aurora kept.
+- Forest music → Christmas songs in winter.
+- L.sledStep(dt) exported for sim tests.
+
+## 12/1 17:00 batch: winter fish + bugs, ice fishing, glide camera, night tree glow, lamp pools
+- Winter fish (chair's 2 tripo sheets → tools/fish/mk3.py → public/fish3.glb, rides in fish-model.js; icons rendered in the sim → public/fish/<id>.webp):
+  ice pond (k "i", 西公園 pond at 22,-127.6, r≈2 m, model enlarged to h 2.3): 西太公魚, 冰魚, 北極紅點鮭, 冰之錦鯉 (wsnow = WX.r>.3);
+  sea: 柳葉魚, 鱈魚, 寒鰤, 鮟鱇魚 (night), 松葉蟹, 帝王蟹 (wstorm = WX.r>.6). need "winter" = WINTER.on. Appended to FISH (order matters).
+- Winter bugs (chair's 2 pictures → public/bugs/*.webp): 雪跳蟲 冬尺蛾 冬石蠅 雪蠍蛉 紫斑蝶 霜葉蝶(picture of a leaf butterfly; 枯葉蝶 already exists) 霜翅蜉蝣 (new area "pond") 雪花蛾 冰晶金龜 聖誕光螢 (new area "plaza", 12% gate, warm glow). 11th field "w" = winter only.
+- Glide camera: focus uses MZ_GLIDEY; camLimit bypassed in glide (kept 2.2 m above the ground); camYaw swings behind the sleigh.
+- Night: snowAll crowns get a soft warm emissive (uSnowNt = _dn.night).
+- Winter lamp pools: NormalBlending orange (additive vanished on white snow).
+- Aurora brighter (×1.35).
+- L.fishPool(k) exported for sim.
+- 17:15: 鮟鱇魚 lure glows (anglerLure: object-space spot at (-.471,.103), pulsing emissive; icon has a painted glow). 霜葉蝶 → 雪花跳蟲 (id frostleaf kept; chair's new picture; walks, park/forest, rare).
+- 17:25: winter bugs are 9 (主委): first 雪跳蟲 (snowflea) removed; frostleaf is now named 雪跳蟲 (the later picture).
+
+## 12/1 18:00 batch: 42 Christmas furniture + 聖誕任務 book
+- FD appended xmas01…xmas42 (order = XNODE, never reorder), category 聖誕 (FCAT first), src "x" (not sold). Models come straight from xmas.glb (model(): own geometry/material copy, shared map kept via userData.xm, noSnow). Thumbs: public/room/f/thumb-xmas.webp (sim-rendered, 8×6 of 96 px) → IMG_PACK; fThumb() for CSS backgrounds.
+- 聖誕任務 (LIFE, end): XQT table (node, how, counter, needed, level); bag.lf.xq {c counters, d given}. xqAdd(k,v,set) / xqGive(node). Live now: 熱可可 (first winter visit), 聖誕襪 (3% on an ice-pond catch), 彩球 (5 winter bugs), 企鵝 (all 4 ice fish), 結冰池塘 (30 ice fish). Others show 「準備中」. 溜冰鞋 hidden (x).
+- Bag: 「🎄 聖誕任務」 entry → xqBook sheet. Grants go through ROOMX.grantId (RM is not global — ROOMX is).
+- Verified in sim: cocoa granted on load, bauble at 5 bugs, book sheet renders, xmas pieces show in the room.
+
+## 12/1 18:40 batch: snow heaps, snowballs, elf bells, winter meteors, more quests
+- SNW (LIFE end): daily (seeded by today()) 10 snow heaps + 6 elf bells in SNW_AREA rects (walkable, dry, low ground). Per-day taken lists in bag.lf.xq.sp/.bl; xq.sb snowballs; chips 「❄️ 挖雪堆 / 🔔 撿鈴鐺」 and 「⛄ 丟雪球 ×n」 (arc to the nearest avatar in front within 12 m, or 8 m ahead; puff; local only).
+  Bells jingle (nearest within 16 m, louder when closer). Counters pile, bell, bellday, bellstreak.
+- XMET: winter nights on high ground (y>18), a shooting star every 25–60 s; 「🌠 許願」 for 3.2 s → counter wish.
+- statInc wrapped in winter: cvsWork→cvs (燈泡串), phShot→photo (水晶球), clawWin→25% 小熊.
+- plantAt: 天公爐 → 蠟燭; 12/24 night at 媽祖爐 → 天使.
+- Book exchanges (XQX): 薑餅人 (egg×3 + flour×1), 花圈/小聖誕樹/小雪山/雪人/小雪屋 for snowballs (+ required pieces).
+- Live tasks now: 熱可可 聖誕襪 彩球 企鵝 結冰池塘 拐杖糖 冬青 鈴鐺 小精靈 花圈 小聖誕樹 小雪山 雪人 小雪屋 薑餅人 蠟燭 天使 星星 燈泡串 小熊 水晶球 (21).
+
+## 12/1 19:10 batch: winter townsfolk and errands
+- XN (LIFE end): talk chips by 叮噹 (elf model, plaza), 大白 (polar bear, park), the big tree, the nutcracker gate (night); four Avatars spawned in winter: 郵差阿明 (29.2,-79.5), 點燈阿伯 (36,-76.5, dusk/night), 花店的小芬 (43.5,-79.6), 廣場的小豆 (39.6,-88.6).
+- Errands (one at a time, in-session): beams + icon at target spots, chip at each. post (5 spots/day → giftbox), flow (3 → poinsettia), lamp (5 on the shop street → lantern), ice (3 near the pond → snowpine), cocoa (3 shivering avatars/day → mitten; 21 total → toysleigh).
+- Timing mini-game xnTiming: 陀螺 (2 of 3 → spintop), 節拍 (8 of 8 → drum).
+- Tree: one bulb change a day → bigtree at 10. Guard: 30 s between the nutcrackers at night, once a night → soldier 5 / nutcracker 10.
+- Snow heaps give 木頭 25% → train for 5.
+
+## 12/1 19:40 batch: the two big quests; snowballs seen by others
+- 北極熊的雪屋 (IG, bag.lf.xq.ig, one chapter a day, talk to 大白): 30 snowballs → 5 ice-pond fish counted from that day → borrow tools (grocer + furniture shop spots) → night timing game 6/5 → igloo + polarbear.
+- 聖誕老公公的雪橇 (SG): santa + crooked toy sleigh appear on the summit (loadShared xmas). ch1 talk → ch2 two huskies (forest 60,-162 / temple beach 18,82), feed with the chip → reindeer → ch3 3 wood + rope (tackle) + oil (grocer), then 擲筊 in the temple (3 聖筊 in a row, chip anywhere inside), bell at the east brook (140,-60) → santa → ch4 (talk to the plaza santa 34.6,-95.6) 10 gift spots in 4 minutes → bag.lf.sled=1 (the sled mount).
+- Snowball throws ride in presence (sbt "seq|x|y|z"); remotes animate the ball from the thrower (MZ_SNOWTHROW) and tell you when you are hit. Worker unchanged (relays p as-is).
+
+## 12/1 20:10 batch: 裝飾門, 聖誕交換 (server), every quest live
+- 裝飾門: 🏠 my-home sheet gets 「🎄 裝飾門」 (winter). Pick one owned piece from DOOR_AT (12 kinds) → HMD().dd; lobby /house op "door" stores HS[l].dd, /houses returns dd. doorDecoAll() hangs it at the house's real door (window.MZ_HDOOR recorded by kbld for every house) — refresh every 10 s and in lotRefreshAll.
+- 聖誕交換: /xbox (PROFILE path, lobby storage "XB": last 300 gifts, one per uid per day, Santa's when none). Client: big tree sheet 「🎁 聖誕交換」, 3 snowballs → random gift (snowballs/coins/wood); a real player's gift → 槲寄生, 5 different givers → 木馬.
+- 禮物袋 / 聖誕小屋 now snowball swaps with required pieces. All 41 tasks have a way.
+- WORKER CHANGED (src/worker.js): /xbox, door op, dd in /houses — deploy the worker together with the page.
+- 20:30: elf / penguins / polar bear are their own meshes (XMAS.anim), animated in xmTick (waddle, breathe, hop) within 70 m.
+
+## 12/1 20:40 batch: 叮噹 quest, penguins follow, igloo party, player fixes
+- 📜 叮噹的遺失清單 (LD, bag.lf.xq.ld): talk to 叮噹 → 3 page spots a day for 3 days (LDP: snow heap, cat 30 coins, tackle net / 老街 lights, summit telescope, beach / forest lantern, east brook, ice pond; blue beams, the xn chip) → day 4 check 3 wishes with 阿明 / 點燈阿伯 / 小芬 (button added to their talk) → 叮噹: page 12 has your name → 聖誕老公公裝 (bag.clo bit 28-STYLEX0) + LF().xhat=1 (hat model to come).
+- Penguins follow you (within 3.5 m, up to 7 m from home); igloo party lights at night once the igloo quest is done (window.MZ_IGPARTY); sled puffs are sand-gold out of winter; half-done errands come back after a reload the same day (bag.lf.xq.er); a snowball leaves a white mark for 3.5 s.
+- Server clock: Date.now() is now the server's time (HEAD /halls or the page, Date header, ±0.5 s; mz.toff cached; resync every 15 min) — fixes computers running ahead (day/night, meteors).
+- acctId(): per-character id (hash of mz.u, never the raw value) for /rank, /rankclaim, /meteor, /hbclaim, /lb — two characters on one device each get their own prizes.
+- Meteor badge on the minimap (#metPill): 「🌠 流星 N 分」 while a meteor is down and not yet taken; tap → where.
+
+## 12/1 21:00 batch: winter test section first; 10 Christmas hats
+- 🧪 測試模式: new section 「🎄 冬天・聖誕（最新）」 right under the on/off switch: teleports (plaza, park, summit, gate, shop street, forest/beach huskies, brook), snowballs/wood/ingredients/all 42 pieces/10 hats/suit/sled, book, bells reset, wish meteor, falling meteor + badge, finish errand, night/day, door, xbox again, big-quest chapter skips, reset all.
+- Hats: the chair's 150 MB tripo file (4.8 M tris, 10 hats in 2×5) → tools/hats4/mk.py (cut by grid cell, grid-merge thinning GRID=32 within UV islands, base colour 1024 jpg) → public/hats4.glb 2.6 MB (~4–14 k tris each). Icons sim-rendered → public/hat4-icons.webp (IMG_PACK).
+  HAT4 + ACC entries added LAST (saved-code order). Rewards via XHAT (reindeer→麋鹿角, bigtree→聖誕樹帽, igloo→雪人毛帽, poinsettia→貝雷, gingerman→薑餅人髮箍, giftbox→禮物盒帽, candycane→拐杖糖毛帽, wreath→花圈髮箍, elf→小精靈帽); 聖誕帽 with 叮噹's quest. Catch-up at load for pieces won earlier.
+  Test page: hats4 rides in hats3-model.js; loadRaw0 now loads the RIDE host's script for a riding model (RH map); lqPri: hats* priority 0.
+
+## 12/1 21:50 batch: Christmas hat effects; fixes
+- HFX for the 10 hats + new F.fn hook in hfxTick (timed tricks) + XRUN (little figures on their own rAF loop):
+  聖誕帽 snow around + gifts from the tip; 麋鹿角 red nose pulse + glowing prints; 聖誕樹帽 blinking bulbs + star ring of gold stars; 雪人毛帽 orbiting snowballs + a mini snowman that melts;
+  貝雷 bell glow + notes + soft bell tone; 薑餅人 crumbs + a gingerbread man running round you; 禮物盒 gold glow + confetti/gift burst; 拐杖糖 red/white orbit + red-white spiral trail when walking;
+  花圈 golden sparks round + big flat rings at the feet; 小精靈帽 red/green dust + three mini clones that dance and vanish.
+- Lamp pools back to additive (the orange normal-blend showed square patches), warmer and ×1.5 at night.
+- No snow on living things: cats (buildCat own materials), the elf/penguins/bear/santa/reindeer figures (matLive).
+- 節拍 game slower (needle 2.4 + .45/round).
+
+## 12/1 22:15 batch (container was reset at 21:45: repo re-cloned, branch audio-fix checked out again; sim runner now tools/test/sim/run.py with /home/claude/work/t/shot.py)
+- Plaza: santa moved under the big tree (50.1,-91.8), reindeer removed; the plaza santa is a 「人偶」 pointing to the summit. Summit Santa now really appears (MT is not visible in LIFE — that threw) with a red beam.
+- Ice pond: own flat ice sheet + snowy rim (xmIcePond), water test an ellipse 2.3×2.1. Snow colour softer (.86,.88,.92). Corner snow heaps (xmMounds) off. Decorative igloos removed; each player's own big igloo (xmMyIgloo, warm door light, bear at the door, penguins inside) when THEIR igloo quest is done.
+- Errands: cocoa / ice spots spread over the town (xnFar). Cat page needs a 肉泥 (bag.items.treat). Page props (ldProp): heap, cat, net+poles at 釣具行 (N row z≈-74 — the S row is 中藥行/雜貨店 at z≈-80), paper on lights/lantern/stone… Florist NPC moved to z -74.4.
+- Borrowing: inside 家具行/雜貨店/釣具行 (openStation wrap → xqShopBtns): 鋸子, 冰塊機 (igloo ch3), 繩子, 油 (sled ch3, plus 3 wood → 「材料齊了」 at Santa).
+- Removed: 水晶球/照相館 task, 小豆 + 陀螺, 叮噹節拍 (games' code kept). Exchanges: 聖誕小屋 8000, 小雪屋 6000, 小雪山 4000, 禮物袋 3000 coins (prereqs kept).
+- Exchange box: if no real gift, a townsperson's (names of the fake givers who walk up to the tree every 1–2.5 min — xnGiverTick); counts as a player for 槲寄生/木馬.
+- Bells use the chair's bell model; cocoa errand spots show the chair's cocoa cup. Bulb change → xnTreeGlow (sparkles over the crown + halo, 5 s). NPC talk babble (XVOICE pitches).
+- Road junction flicker: road/markings/paving polygonOffset much stronger (po -6/-14, markings -10/-24, yard strip -6/-14).
+
+## 12/1 22:50 雪橇往上衝、主委麋鹿雪橇＋丟禮物、假人像真人、聖誕老人移位、帽子破洞與特效
+- 🚀 哈士奇雪橇「往上衝」（只在平地、雪橇沒在飛時出現）：直直上升 3 秒（約 7 m）＋狗狗噴汗水滴，然後直直落下＋雪花。sledHop / sledHopTick（LIFE，sledTick 包一層）。
+- 🦌 主委麋鹿雪橇：主委工具「麋鹿雪橇」磚 → window.MZ_RSL＋雲朵飛行；雲朵藏起來，換成 sled.glb＋兩隻 reindeer.glb（跟哈士奇同骨架，奔跑）＋彩色發光粒子尾巴（MZ_RSLTICK，flyTick 裡呼叫）。別人透過 presence rd 看到。reindeer.glb 搭 mazu-model.js（RIDE）。
+- 🎁 丟禮物（只在麋鹿雪橇上出現的按鈕）：POST /xgift（要主委密碼）→ lobby 廣播到每個廳 → 每個人看到禮物盒（xmas.glb giftbox）從空中掉下。走到 1.2 m 內 → POST /xgclaim，先到先得，伺服器抽：雪球 3–10、平安幣 50–1000、扭蛋幣 1–3、大還丹 1/2/3（越多越少見）、食物（鹹粥／肉泥／貓罐頭 1–3）、木頭 1–3。被撿走廣播 xgx 消失。⚠️ 要部署 worker 才會跨玩家；測試頁沒有伺服器時在本機抽。
+- 🎅 樹下聖誕老公公人偶移到（44.1, −92.4），面向花店。
+- 📶 假人走路（netFake）：假人的計畫走在一個看不見的「真身」上（玩家速度 4.97，有些 +5–15%），畫面上的人只照真人 presence 的節奏收到位置（約 0.8 秒一次、搖桿型往前 3 m／點地型走到轉角），每個假人網路好壞不同，偶爾卡 1.5–4 秒再衝過去追。廟裡的假人、搶紅包假人、聖誕樹交換禮物的假人都套用；外面的假人 30% 騎腳踏車（速度跟真人腳踏車一樣）。
+- 🎩 帽子破洞：原因是 10 頂帽子用格子切開時，靠邊的面被分到隔壁那頂（雪人毛帽、拐杖糖、花圈缺一塊；禮物盒旁那塊就是拐杖糖的）。mk.py 改成整塊相連的面一起分 → 重做 hats4.glb。寬度變了的帽子已經把主委的定位（大小／位置）換算回原來的樣子。
+- 主委 HATFIT 帽子定位併進 HAT_FIT_CHAIR（髮型、眼睛跟上次一樣）。
+- 帽子特效：花圈光點變大、往上；拐杖糖背後紅白條紋光圈（keep cane）；禮物盒光更亮＋環繞彩點＋每 4.5 秒彩帶禮物噴發；聖誕樹帽繞一圈 20 顆燈泡閃爍＋頂端星星發光；雪人帽掉下來的雪人、薑餅人髮箍跑的薑餅人改用 xmas.glb 的 snowman／gingerman 模型；麋鹿角戴上走路變跑步（步伐快、腳邊揚塵和金光），速度＝腳踏車的 2/3（lfSpeed）。
+- 沒驗到：雪人掉落那一下的畫面、禮物盒爆發的畫面、真實多人下禮物同步（要部署）。
+
+## 12/2 00:20 往上衝修正、帽子特效、肩膀閃動
+- 🚀 往上衝：繩子先衝上去的原因是繩子用「世界座標」對準狗，雪橇剛被拉高時那一格的位置還是舊的；改成在雪橇自己的座標裡算方向，整台一起上去。高度再高 1/3（約 9.4 m）。
+- 🎅 聖誕帽噴出的禮物變大（.22–.28）。
+- 🎩 聖誕紅貝雷帽：音符改成發光、沒有黑邊（XNOTEG，加亮混合），變大；拿掉叮叮音效。
+- 🎄 聖誕花圈：光點改成直立的圈，在頭後面繞（o.vert，像背後光圈）。
+- 主委 HATFIT 新的帽子定位併進 HAT_FIT_CHAIR。
+- 🧍 肩膀閃動：手臂皮膚圓柱的頂面剛好跟袖子頂面在同一個平面，兩個面搶著畫 → 閃。手臂圓柱往下移 1.5 cm 藏進袖子。沒在模擬器看到閃動前後對比（靜態截圖看不出來），請主委實際走走看。
+
+## 12/2 00:25 帽子定位
+- 主委新的 HATFIT（聖誕帽、聖誕樹帽、雪人毛帽、貝雷帽、小精靈帽）併進 HAT_FIT_CHAIR；髮型、眼睛沒變。
+
+## 12/2 01:15 一大批（測試頁 v244）
+- 🐛 小精靈不動、城裡燈串變小不亮：xmTick 開頭用了後面才宣告的 `night`（雪屋派對那段），雪屋任務完成的人一進城 xmTick 就整個停掉 → 動物不動、燈泡大小/夜光的 uniform 不更新。改成自己算 nt0；myIg 那行 else-if 接錯的也拆開。
+- 🐛 抓蟲、挖寶人物變隱形：跳一下的高度是從 0 算，在高一點的地面上就陷進地裡。改成從原本站的高度算，結束時放回原高度。
+- 🐛 我自己差點弄壞整頁：eatAsk 的 HANDLERS 指定寫在 HANDLERS 宣告之前（TDZ，整個主程式停掉），已改成 setTimeout 之後再掛。sim 會報 `window.__ev is not a function` 就是這種情況。
+- 🏗️ 建築模式可以動聖誕佈置：每個 XMAS.P 有 id「xm-種類-x_z」，平常是 instanced；進建築模式換成一個個替身（regEdit），離開時用替身位置重建 instanced。三隻會動的（小精靈、企鵝、北極熊）直接登記。燈串、樹上的燈不會跟著動。
+- 🪜 老街名單：紙綁在老街燈串的中間（xmLights 記下 XMAS.ostr → window.MZ_XOSTR），下面立一個 A 字梯；按了會走到梯子前爬上去、伸手拿、爬下來（約 5 秒，custPose）。
+- 🌠 流星：橫越天空 5 秒，又長又亮（亮頭＋藍色外光）；一晚最多一顆、四晚才一晚有。
+- ⭐ 星星有亮核＋光暈；極光底線改成大 S 形彎曲、光柱跟著彎、有外光。
+- ❄️ 雪地起伏只在平地（樹冠斜面不再有斜條紋），強度降到 1/3。房間、商店裡不積雪（SX.on 時 uSnow=0）。
+- 🎩 帽子：禮物帽特效圖變大、拿掉音效；拐杖糖背後光圈、聖誕花圈光點圈變大；聖誕帽改成走路時雪花＋發光粒子往後飛；雪人帽改成小雪人跳著跟在後面；聖誕老公公裝顏色換成跟聖誕帽同一個紅。
+- 🔔 鈴鐺聲：jingle() 合成一串小鈴鐺搖晃聲（不和諧泛音＋鈴核沙沙聲），找鈴鐺、撿到鈴鐺都換成它。
+- 🎅 聖誕老公公聲音低沉（.36）；山頂聖誕老公公不積雪。會揮手的那個模型找不到（上傳的模型裡只有一個聖誕老人），等主委說明。
+- 📋 任務清單：工具列多一個「📋 任務」，列出身上有的任務和下一步（叮噹名單、大白雪屋、聖誕老公公雪橇、今天的鈴鐺、女神泉、鎮民委託）。沒有導航。
+- 對話裡拿掉「大任務一天一章」「第 N 章」這類字，只說「明天再來找我」。
+- 🥤 海邊飲料：椰子汁 200（30 分鐘化石 2 倍）、芒果冰 300（30 分鐘稀有魚 ×1.2）、冰咖啡 500（+30 體力、上限 +30、30 分鐘、一天一杯）。說明寫在選單上。
+- ⚡ 吃東西會超過上限時先問（零食、料理、鹹粥、飲料）。
+- 🎣 冰池拋竿一定落在最近的冰洞（三個洞的位置照冰面圖算過，截圖對過）。
+- 📦 郵差的包裹送到住宅或商店門口（MZ_DOORS，從 TOWNB 算門前 1.1 m）。
+- 🐱 房間放了大雪屋（xmas02），貓（有養就是自己的貓）會跑進去捲起來睡。沒在模擬器驗證房間。
+- 家具收不了、轉不了：還沒找到原因（大雪屋碰撞範圍很大可能擋住旋轉），等主委說是哪一件。
+
+## 12/2 01:45（測試頁 v245）
+- 🐛 房間家具轉不了、收不了、按不了擺好了：選到家具時沒有「隨機擺放」按鈕，`$r("#uRnd").onclick` 對 null 設定就丟錯，後面的按鈕全部沒接上；keepSl 讀不存在的清單 scrollLeft 也會丟錯。兩個都加了檢查。sim 驗證：擺、轉 15°、收起都正常。
+- 🐛 大雪屋在房間裡顏色怪：上一版我把聖誕家具的法線「解壓」時沒注意它們是每 4 byte 一組（interleaved），讀成亂碼。改用 getX/Y/Z 讀。截圖正常了。
+- 🐛 哈士奇看不到：站的高度用 groundAt 算成 0，森林地面、海灘沙地都不在 0；而且載入期間每一格都再生一對。改用 bugGround，每 2 秒重新貼地，載入只做一次；頭上加黃色光柱好找。
+- 🏗️ 主委的 MZLAYOUT 寫進 BUILD_DEFAULT（v4，含小精靈、聖誕老公公人偶的位置）。
+- 家具：移動、旋轉、調大小時不再檢查碰撞，放開時如果疊到別的家具只提醒；聖誕家具可以調大小；玩具雪橇大 1/3；小雪山、結冰池塘不再是家具；大雪屋、小雪屋、玩具雪橇都是貓窩（CATBED），貓會跑進去／跳上去捲起來睡。
+- 🧊 西公園冰池改用主委的「結冰池塘」模型（xmas.glb pond，拉成 28×5×24），三個冰洞在冰面上，浮標高度改成 +.19。
+- 🦌 麋鹿雪橇加上紅色韁繩；降落後不能再丟禮物（MZ_RSL 跟著關），彩色粒子降落後會繼續淡掉；丟禮物和往上衝的按鈕移到 540px，不再跟丟雪球、撿鈴鐺疊在一起。
+- 🎄 自家門口的裝飾改掛在門的正中間（約 1.1 m 高）。
+- 🌌 極光恢復上一版（v243 的）。
+
+## 12/2 02:10（測試頁 v246）
+- 🎅 山頂聖誕老公公換成「動作預覽」裡那個坐在雪橇上揮手的（tools/rig/santa.glb → public/santaw.glb，搭 mazu-model.js），前面兩隻麋鹿＋紅韁繩，跟預覽一樣的排法（放大 2.3 倍），手一直揮；都不積雪。
+- 📋 聖誕任務冊：主委看得到每個任務旁邊「易／中／難」按鈕，按了就換組（存在這台裝置 mz.xqlv）；上面「📋 複製難度給 Claude」會複製 XQLV{…}，貼給我就寫進 XQLV0。任務冊上面也拿掉「大任務／第幾章」。
+- 🏠 房間最上層多三個按鈕：🎲 隨機擺放、↶ 恢復原狀、📦 全部收起（不會被家具擋住；只在自己的房間）。sim 驗證：全部收起 → 0 件，恢復原狀 → 回來。
+
+## 12/2 夜間檢查（主委睡前交代：每個人物能不能順利完成、缺不缺美術、哪些可上線、留住玩家）（測試頁 v247）
+- sim 跑過：17 個計數型任務（xqAdd 到門檻）全部自動給家具 ✓；9 個交換：7 個 ✓，薑餅人要雞蛋麵粉、聖誕小屋要先有薑餅人（正常）；7 個聖誕 NPC 對話都打得開；5 種跑腿都產生得出地點；叮噹名單 3 天＋願望＋結局整條跑完 ✓；大白第 1、2 章 ✓。
+- 🐛 修：借東西的按鈕會被晚一點才畫好的商店頁蓋掉（釣具行要繩子根本看不到、家具行有時看不到）→ 商店頁開著時每 0.25 秒檢查，不見就補回去。sim 驗證釣具行、雜貨店、家具行都在。
+- 🐛 修：聖誕老公公第 3 章的雪橇鈴在東村沒有任何東西可看 → 小溪邊放鈴鐺模型＋金色光柱。任務清單文字也改清楚（哈士奇黃色光柱、雪橇鈴金色光柱、第 4 章在美食廣場大樹下）。
+- 小雪山、結冰池塘不再是家具 → 這兩個任務先從任務冊拿掉（xqOff），不會給出看不到的家具；等主委決定換成什麼。
+- 質感：郵差的包裹、小芬的聖誕紅、點燈阿伯的提燈，送到／點亮後真的留在那裡（errLeave，最多留 16 個）。
+- 🎄 新：聖誕倒數月曆（12/1–12/25，每天開一格，只能當天開，週日、12/24、12/25 比較大）；任務冊上面有按鈕，任務清單會提醒今天還沒開。需要主委確認獎勵內容。
+
+## 12/2 早上（測試頁 v248）
+- 👥 鎮上的假玩家（TC，LIFE tcTick）：12 個，散在鎮上（從各店門口附近出生），每個輪流：進店／玩遊戲（站在店門口 30 秒–3 分鐘，跟真玩家進店時別人看到的一樣）、到處走走停留 15 秒–1.5 分鐘；用 planPath 走路，經過 netFake（真玩家速度、約 0.8 秒一次、往前 3 m，所以是一格一格的）；三分之一騎腳踏車。進廟或進店時收掉。netFake 全部改成搖桿型（joy:true）。
+- 聖誕樹放禮物的假人：到了會停 10–45 秒才走，名字改成玩家名字（randomName）。
+- 🐱 沙灘上的貓浮在半空：流浪貓從來沒貼地；寵物貓在海灘被夾在 0。都改成用 groundAt（> -6 才採用）。
+- 🏠 玩家回報「擺家具被字遮住」：拖家具時下面選單淡掉、不擋手；右下多「▾ 收起選單／▴ 打開選單」，收起後整個房間看得到。上方三個按鈕改小、不換行（🎲 隨機、↶ 恢復原狀、📦 全收）。
+- window.MZ_TWST（鎮上所有店／站點的位置）給假人用。
+
+## 12/2 上午（測試頁 v249）— 主委要換帳號，這是交接點
+### 這批做完的（都在測試頁，未部署）
+- 🧊 房間冰箱（appl12 點了開冰箱，不再直接開廚房；冰箱裡可再進廚房的路要確認）：暗黑2式格子 15 寬 × 25 排，魚依長度佔格（fzDim：長 = round(cm/30)+1，最多 15；高依魚形），可 🔄 轉向，綠框放得下／紅框放不下，點已放的魚可搬位置或 ↩ 拿回背包（背包 40 上限）。擴大 5 次：+15/20/25/30/35 排，15000/20000/25000/30000/35000 幣。存在 lf.frz={lv,it:[[id,cm,x,y,r]]}。冰箱裡的魚賣魚時不會被放生。釣具行賣魚提示加了「或先放進冰箱」。
+  - 主委問「魚價依大小影響最多 20%」：本來就有（price() 依大小 0.8–1.2 倍），沒改。
+- 🦋 我的昆蟲園：花圃溫室那排第 4 間（x 71.5），同外型、黃綠色膜、門上有蝴蝶招牌。站點 tw:bugz（地圖小鎮清單也有）。裡面是迷你森林（松樹圈、灌木、小花、倒木、樹樁、小池），放進去的昆蟲會飛／爬，點牠會顯示名字。清單：「放進園 1 隻／全部」「拿回包包 1 隻／全部」。上限 15，擴 5 次每次 +7，15000/20000/25000/30000/35000。存在 lf.bz={lv,it:[id…]}。
+- ☂️ 冬天（下雪）不撐傘（shadowTick 的 wet 加 !WINTER.on）。
+- 🎄 大聖誕樹對話範圍 4.6 → 8.5。
+- 🔔 找鈴鐺：每天 6 個 = 2 個地上、2 個掛房子正面門旁牆上（window.MZ_WALLS）、2 個掛老街燈串下（MZ_XOSTR，會晃）。16 公尺內直接點鈴鐺就撿到（onTap → MZ_BELLTAP），按鈕範圍 2.2 → 4.5。等燈串建好（最多 40 秒）才擺鈴鐺。
+- 🌺 聖誕紅：送到的盆栽留在地上、只有自己看得到、存 xq.pot（當天），重新進來還在，隔天消失（potTick）。
+- 🎁 聖誕交換：改成花 300 平安幣買禮物（不再用 3 顆雪球）。
+- ☕ 送可可：3 個鎮民名字「好冷……🥶」、頭上 🥶、身體發抖、雙手抱胸、呼白氣；送到後變 ☕😊。
+- 📅 任務上線排程：任務冊每個任務旁（主委才看得到）多「⚪ 上線？／🟢 上線」按鈕，跟難度一起存在 mz.xqlv，按「📋 複製難度給 Claude」一起複製（_on 清單）。Claude 收到後寫進 XQON0（上線清單）與 XQ_DAY {任務:"12-05"}：還沒到日子的顯示 🔒 12/5 開放、不會完成；當天新開的放在任務冊最上面「📅 今天新開放」。XQON0=null 時一切照舊。
+- 📋 任務清單最上面加「🎄 看聖誕任務冊」。
+- 測試用：LIFE.BUGS0、LIFE.bugzOpen、LIFE.fridge、window.MZ_FRIDGE。
+
+### 主委 09:02 要求的總檢查「每種昆蟲、魚都能正常生成、被抓到／釣到，沒有地區錯誤」— 做到一半
+- 🐟 魚（57 種）：每種在某個時段／天氣／流星夜／冬天組合下都進得了魚池（pool），水域 r b s g o i 全部真的存在於地圖上 ✅。模型：只有「龍王鯛 dragonbream」沒有主委的模型（用畫的圖代替，FMODEL 裡沒有它）——缺美術，不是錯誤。魚圖示、昆蟲圖片檔全部存在 ✅。
+- 🐛 昆蟲（49 種）：模擬器把每種蟲在牠的每個地區強制生出來、走過去用黃金網抓。廣場、冰池、兩個公園、沙灘、山谷跑完（結果在被逾時砍掉前沒印出來）；山谷 15 種裡 13 種抓到，青斑蝶、天后鳳蝶 4 次都沒抓到（測試時牠們飛太快、按鈕沒出現／逃走，比較像測試手法問題，牠們山頂也有）；森林 37 中 28（未看完細節）；山頂沒跑完。腳本：/home/claude/work/t/t_aud3.py（AREAS=valley,forest,mount 環境變數選地區）。**下一位要接著跑完並看「nochip」是不是測試太快（700ms）造成。**
+- 已知：生成條件看 BUG_AREA（pond/plaza/park/valley/forest/mount/beach），聖誕光螢在廣場只有 12% 機率、冬季蟲只在冬天、星光蝶只在流星夜。
+
+### 還沒做／等主委
+- 主委要用難度或「上線」按鈕告訴 Claude 哪些任務分批上 → 貼 XQLV{…} 後寫 XQON0、XQ_DAY。
+- 冰池、小雪山兩個任務給什麼（目前隱藏）。
+- 倒數月曆獎勵確認。
+- 部署（worker 的 /xgift /xgclaim 也要部署才有禮物掉落）。
+- 未用眼睛確認：鈴鐺掛牆／燈串的樣子、發抖鎮民、昆蟲園外觀白天的顏色差異（夜晚雪地看不太出來，可再調黃一點）、冰箱在小螢幕的格子高度（46vh）。
+
+## 12/2 10:17 之後（測試頁 v250）
+- 🔔 點鈴鐺距離 16 → 6 公尺（主委：只要按得到燈串高度就好）。
+- 🐟 龍王鯛刪除：FBY.dragonbream.gone，FISHV＝看得到的魚；魚池、圖鑑、數量、鎮民消息、釣餌說明、博士喜好都拿掉了。FISH 陣列本身沒刪（存檔編碼靠順序）。
+- 🎄 冰池（pond）、小雪山（snowhill）任務整個刪掉（XQT、XQX）。沒有其他任務以它們為前置，不影響別的任務；冰池釣魚的計數 ifish 還在但沒人用。「企鵝：冰池 4 種魚」照舊。
+- 📖 圖鑑／鎮民說法對照資料修正：
+  - 小朋友說「晚上公園有螢火蟲」→「晚上森林裡有螢火蟲」（螢火蟲只在森林）。
+  - 「烤香魚…溪谷那邊」→「東村小溪那邊」。
+  - 天后鳳蝶說明「只在天后宮附近」→ 白天在東村小溪和山上（照實際出生地）。
+  - 黃金鍬形蟲只在森林（說明本來就這樣寫，出生地多了山上 → 拿掉）。竹節蟲只在森林（山上的松樹爬不上去，從來生不出來）。
+  - 昆蟲圖鑑時段改成「白天和黃昏」「晚上和清晨」（遊戲裡夜行蟲清晨也算），冬天限定、流星夜也寫出來。
+  - 魚圖鑑與鎮民消息：冬天／下大雪／暴風雪條件寫出來（NEEDN）。
+- 🗣️ 鎮民「打聽消息」：一半講魚（地點＋時段＋天氣＋用什麼餌最好釣），一半講昆蟲（地點＋白天／晚上），全部從資料產生，不會亂講。
+- 🐛 昆蟲實測（模擬器，每種在牠的每個地區強制生出來再用黃金網抓）：全部都生得出來、地點都在對的區域。沒抓到的都是「逃走」（稀有的本來兩次失誤就跑）或測試走過去時蟲已飛開；森林、山上地面的蟲只會生在走得到的路上，所以比較少。沒有發現生錯地方的。
+
+## 12/2 11:49（測試頁 v251）主委貼了任務難度／上線清單
+- XQLV0 寫入主委的難度（stocking 2、bell 1、star 3、lantern 1、lights 1、giftbox 1、penguin 2、soldier 1、nutcracker 2）。
+- XQON0＝主委勾的 31 個任務。沒勾的：snowpine、polarbear、igloo（北極熊大白雪屋大任務）、santa、reindeer（聖誕老公公雪橇大任務）→ 這兩條大任務先不上：大白、山頂聖誕老公公只會打招呼，不開任務，任務冊與任務清單不顯示。主委本機（mz.xqlv 的 _on）優先。
+- XQ_DAY 排程（之後要改直接改這張表）：
+  - 一開始就開：cocoa candycane holly poinsettia mitten candle gingerman bell toysleigh bigtree（要很多天累積的先開）
+  - 12/5：lights lantern giftbox soldier nutcracker elf mistletoe rockhorse
+  - 12/7：stocking bauble penguin wreath teddy train
+  - 12/9：star giftsack minitree snowman
+  - 12/11：cottage miniigloo；12/20：angel（平安夜插香）
+  - 還沒開的任務，玩家做的進度照樣累積；開放那天自動發獎（xnTick 每天檢查一次）。
+- 🌺 送花的目的地上方改用主委的聖誕紅模型（之前是畫的圖示）。
+- 🐱 貓咪（主委的骨架貓模型）不積雪。
+
+## 12/2 13:30 冰箱重做、昆蟲方向、沒上線任務下掉（4103217，測試頁，未部署）
+- 主委 12:16：「沒上的任務 相關NPC 佈置 都先下掉 等完成了再上」→ xqLive(k)（XQON0 或主委本機 mz.xqlv 的 _on；window.MZ_XQLIVE 給 XMAS 用）。沒上線就不放：大白（XNPC bear when、xmPut polarbear、xmMyIgloo）、雪松 4 棵（snowpine）、小雪山（snowhill，任務已刪）、山頂聖誕老公公雪橇＋麋鹿（sgProps need）、走失的哈士奇（sgDogs）、東村雪橇鈴（SGW.bell）。企鵝、雪人、冰池、美食廣場聖誕老人人偶照舊（任務有上或只是擺飾）。主委在任務冊把任務切 🟢 就會在自己畫面出現。
+- 「昆蟲飛行方向修正一下 請不要倒著飛」：昆蟲園原本繞圈、一半倒著 → 每隻自己找點飛／爬、停花、側面圖翻面讓頭在前、俯視圖（螞蟻甲蟲等）平貼地面轉向前進方向。模擬器 6 次抽查 0 隻倒著。野外：柑橘鳳蝶圖頭朝左卻被列在 BUG_R → 拿掉；石蠅、冰晶甲蟲是俯視圖 → 改 flat。
+- 冰箱：整個畫面（#fzUI z 85），格子清楚、從背包托盤拖進格子（綠框可放、紅框不行）、格子裡的魚拖動換位置、拖回托盤放回背包、點托盤的魚自動找位置、每條魚右下 🔄（原地轉不過就移到最近空位）、電腦按 R 轉拿著的魚。尺寸 fzDim：長 round(1.3√cm−.4)（最少 2、最多 15），寬依魚形 FZ_ASP（預設 .42）→ 孔雀魚 2×1、吳郭魚 6×3、鯉魚 9×4、鯊魚 15×5。模擬隨機漁獲塞 15×25：中位 14 條（10–19）。舊存檔（沒有 v:2）開冰箱時重新排一次，排不下的回背包。冰箱上方「🍳 下廚」進廚房（補上另一個帳號寫的待確認）。
+
+## 12/2 14:30 昆蟲園轉頭、冰池魚量、冰箱 13 排、擺好家具切回、可可表情（測試頁，未部署）
+- 「昆蟲還是倒著飛（往尾巴的方向飛）」：昆蟲園用 Sprite，three r128 的 Sprite 用 modelMatrix 欄長度當寬度 → 負的 scale.x 根本不會翻。改成換一張左右鏡射的貼圖（bugTexFlipOf：repeat −1、offset 1）。模擬器 4 次 0 隻倒著。野外昆蟲是 Mesh，負 scale 有效（上一批的柑橘鳳蝶修正照舊）。
+- 「冰池釣四隻就沒魚正常嗎」：三個冰洞都在同一個 6 m 方格，整個冰池只有 2–4 條。冰池（key 開頭 i）改成 15 條、每 2 分鐘回一條（spotRegen）。
+- 「冰箱給太大了 一開始給目前的一半長度就好 寬度維持１５」「後面冰箱一樣從原始長度往上加」：fzRows 13 起，擴大照舊 +15/20/25/30/35。超出 13 排的魚開冰箱時重新找位置，放不下回背包。模擬隨機漁獲約 9 條（6–13）。
+- 「家具擺好怎麼切回一般房間狀態 擺好我點家具還是沒有互動」：家具分頁點家具是拿起來移動，只有其他分頁點了才是使用。房間上方（自己家）多一顆「🪑 擺家具／✅ 擺好了」切換；擺好了切回生活分頁、收起的選單打開；🎲 隨機、↶ 恢復原狀、📦 全收只在擺家具時出現。
+- 「送到可可表情用遊戲內的 愛心眼 飛吻 感謝這三個就好」：送到後不再是 ☕😊，三個鎮民各用 showEmo 的愛心眼(2)／飛吻(11)／感謝(8)，每 7 秒再冒一次；發抖抱胸也停了。
+
+## 12/2 14:40 紙條任務貓與魚網、假人不穿牆、雪堆提示（測試頁，未部署）
+- 「小叮鈴 找紙條任務 貓咪用我們養的貓咪模型」：ldProp(1) 改用 catRigMake(CAT.src…)（玩家第一隻貓的毛色，沒養就隨機），坐著（catRigPose sit），紙條小張叼在嘴邊；CAT.src 還沒載好就每秒再試。L.ldProp 給測試用。
+- 「漁網還是在元氣早餐店外」：LDP[2] 52.5,−74.3（早餐店）→ 39.7,−80.4（釣具行門口 37.9,−81.6 旁邊）。
+- 「假人請不要穿牆 跟去不能去的地方 假人在未開放地圖」：TC（鎮上 12 個假玩家）原本 tcSpots 115 個站點裡 93 個是住宅門口（tw:lot:*），閒逛點在 x −60…130、z −200…90 的大方框隨便挑，planPath 找不到就走直線。改：TC_SHOP 只留商店／咖啡／溫室／昆蟲園；閒逛只在商店 2–11 m 內、TOWNX.walk、非水、zoneOf==="T"、非 colBlocked；路線每段 colClear 才走（6 次都不行就原地等 8–20 秒）。模擬器 5 次抽樣 19 人次 0 個離商店 >14 m 或在牆裡。
+- 「雪團高一點」：snwPile 中間那團 y×1.25（約 70 cm）、旁邊 ×.95。
+- 「雪團有點難找 小胖可以給提示」：MZ_SNWHINT，冬天跟小胖說話時多一段「❄️ 小胖說」：從今天還沒挖的雪堆裡挑離你近的三個之一，說座標（大地圖左下角的座標）。
+- 「有乖孩子名單的雪團一樣要發藍光柱」：紙條光柱本來就有，但 #9ad0ff、透明 .3、6 m，在雪地上看不出來 → #2f8cff、.42、10 m、fog:false；紙條雪堆也加高。
+
+## 12/2 14:50 好孩子名單先不上線（測試頁，未部署）
+- 主委：「好孩子名單也先不要上線」。ldOn()=xqLive("ldlist")（XQON0 沒有 ldlist → 關）。關著時：叮噹只打招呼＋鈴鐺、送可可（xnElf 包裝）、ldBeams/ldTick 不放光柱和紙條、任務冊抬頭和任務清單不顯示、願望確認不跳。主委（me.sp）在任務冊抬頭有「⚪/🟢 好孩子名單上線？」按鈕（HANDLERS.xqOn，存 mz.xqlv._on），可自己打開測。正式上線時把 "ldlist" 加進 XQON0。
