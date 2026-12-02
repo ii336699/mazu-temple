@@ -3206,7 +3206,8 @@ function snowFootTick(){ if(!SNFT.im){ const tx=cvs(32,64,(x,w,h)=>{ x.clearRect
   for(const av of AV_ALL){ const r=av.root; if(!r||r.parent!==scene||!r.visible) continue; const p=r.position, L=SNFT.last.get(av);
     if(!L){ SNFT.last.set(av,{x:p.x,z:p.z,s:1}); continue; } const dx=p.x-L.x, dz=p.z-L.z, d=Math.hypot(dx,dz); if(d<.42) continue;
     if(d>2.5||(av.flyCur||0)>.3||p.y<-.4||!wxOutdoor(p.x,p.z)){ L.x=p.x; L.z=p.z; continue; }
-    if(av.sled&&av.sled.g.visible){ sledPrints(p,dx,dz,d,L); L.x=p.x; L.z=p.z; continue; } /* (12/1 主委「雪橇不會有腳印 只有狗腳印跟兩條線」) */
+    if(av.sled&&av.sled.g.visible){ sledPrints(p,dx,dz,d,L); L.x=p.x; L.z=p.z; continue; }
+    if(av.bike&&av.bike.visible){ bikePrints(p,dx,dz,d); L.x=p.x; L.z=p.z; continue; } /* (12/2 主委「騎腳踏車腳印改成輪胎痕」: one tyre track — both wheels run in the same line) */ /* (12/1 主委「雪橇不會有腳印 只有狗腳印跟兩條線」) */
     const a=Math.atan2(dx,dz); L.s=-L.s; V.set(p.x+Math.cos(a)*.1*L.s,p.y+.025,p.z-Math.sin(a)*.1*L.s); Q4.setFromAxisAngle(Y,a); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(SNFT.i,M4); (SNFT.P||(SNFT.P=[]))[SNFT.i]={x:V.x,y:V.y,z:V.z,a,t:performance.now()}; SNFT.i=(SNFT.i+1)%SNFT.N; ch=true; L.x=p.x; L.z=p.z; }
   try{ snPrintFade(); }catch(e){}
   /* (12/1 主委「腳印只停留五秒就消失」: after 4 s a print shrinks away, gone at 5) */ const now=performance.now(); if(SNFT.P) SNFT.P.forEach((q,i)=>{ if(!q) return; const age=(now-q.t)/1000; if(age<4) return; const k=Math.max(0,5-age); Q4.setFromAxisAngle(Y,q.a); V.set(q.x,q.y,q.z); S1.set(k,1,k); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(i,M4); ch=true; if(k<=0) SNFT.P[i]=null; }); S1.set(1,1,1);
@@ -3222,6 +3223,8 @@ function sledPrints(p,dx,dz,d,L){ const a=Math.atan2(dx,dz), fx=Math.sin(a), fz=
   const run=snPool("run",.05,1,(x,W,H)=>{ x.fillRect(8,0,16,H); },Q.lite?120:300), paw=snPool("paw",.09,.1,(x,W,H)=>{ x.beginPath(); x.ellipse(16,40,9,11,0,0,6.3); x.fill(); for(const [u,v] of [[6,18],[13,12],[19,12],[26,18]]){ x.beginPath(); x.ellipse(u,v,4,5,0,0,6.3); x.fill(); } },Q.lite?160:420);
   for(const sd of [-1,1]){ const cx=p.x-dx*.5+lx*sd*.27-fx*.15, cz=p.z-dz*.5+lz*sd*.27-fz*.15; snPut(run,cx,y,cz,a,d+.04); } /* (each segment spans the step just made, so the two lines run on unbroken) */
   L.s=-L.s; for(const sx of [-.34,.34]) for(const k of [0,1]){ const sd=(k?1:-1)*L.s, off=k?.22:-.22; snPut(paw,p.x+lx*(sx+sd*.07)+fx*(1.55+off),y,p.z+lz*(sx+sd*.07)+fz*(1.55+off),a); } }
+function bikePrints(p,dx,dz,d){ const a=Math.atan2(dx,dz), tire=snPool("tire",.07,1,(x,W,H)=>{ x.fillRect(9,0,14,H); x.clearRect(0,0,W,0); x.globalCompositeOperation="destination-out"; for(let v=2;v<H;v+=8){ x.fillRect(11,v,10,3); } x.globalCompositeOperation="source-over"; },Q.lite?120:300);
+  snPut(tire,p.x-dx*.5,p.y+.026,p.z-dz*.5,a,d+.04); } /* (a narrow line with tread notches, each piece spanning the step just ridden, so it runs on unbroken; it fades like the footprints) */
 function snPrintFade(){ const now=performance.now(), M4=new T.Matrix4(), Q4=new T.Quaternion(), Y=new T.Vector3(0,1,0), V=new T.Vector3(), S1=new T.Vector3();
   for(const k in SNPR){ const P=SNPR[k]; let ch=false; P.q.forEach((q,i)=>{ if(!q) return; const age=(now-q.t)/1000; if(age<4) return; const f=Math.max(0,5-age); Q4.setFromAxisAngle(Y,q.a); V.set(q.x,q.y,q.z); S1.set(f,1,q.l*f); M4.compose(V,Q4,S1); P.im.setMatrixAt(i,M4); ch=true; if(f<=0) P.q[i]=null; }); if(ch) P.im.instanceMatrix.needsUpdate=true; } }
 const SNOW_N=Q.lite?450:Q.low?900:1800;
