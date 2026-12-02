@@ -2511,3 +2511,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/3 02:00 點消波塊解除禁閉（測試頁，未部署）
 - 主委：「被關…我點不到他 解不開了」→ 不在線上的被關者是 JAIL.fx 的人像，不在 remotes，giftTap 點不到。新增 jailTap(rc)（giftTap 一開始先跑）：射線打到消波塊、牌子或人像 → 開「🧱 名字（禁閉中）」卡片，主委有「🔓 解除禁閉」，其他人只看罪狀。主委工具「🧱 禁閉名單」本來就能放人。
+
+## 12/3 02:05 特效腳印、聊天室清單滑動（測試頁，未部署）
+- 主委：「有貓腳印 就不會有人腳印了 其他腳印也是 有特效腳印就不會有人腳印」→ snowFootTick：頭飾的 HFX 有 foot（h_paw 貓掌帽、hat_catbell、hat_tiger）就不畫雪地鞋印。模擬器：沒戴走 6 m 留 4 個、戴貓掌帽 0 個。
+- 玩家：「線上玩家可以看了 但不能滑動看下面的人」→ #crPanel 原本擋掉 touchstart 往上傳，頁面的 touchmove 守門（document，5399 行）拿不到起點，用舊座標判成橫向滑就 preventDefault；改成不擋 touchstart，#crLog/#crWho/#crMem 加 touch-action:pan-y、overscroll-behavior:contain。模擬器 CDP 觸控往上滑，清單 scrollTop 0 → 175。
