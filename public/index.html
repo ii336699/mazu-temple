@@ -5773,29 +5773,32 @@ setTimeout(crFetch,4000); setInterval(()=>{ crFetch(); },60000); setInterval(()=
 const JAIL={list:{},fx:{},me:null,held:false};
 const jailSlot=i=>{ const k=i|0, x=(k%9-4)*3.2, z=93.5+Math.floor(k/9)*-3.2; return [x,z]; }; /* (on the temple beach, facing the temple) */
 let JAIL_TET=null;
-function jailTet(){ /* a Taiwanese tetrapod: four tapering concrete legs from one middle, one straight up (the head comes out of its top) */
-  const g=new T.Group(); const M=JAIL_TET||(JAIL_TET=new T.MeshStandardMaterial({color:"#8f8d86",roughness:.95,metalness:0})); const C=new T.Vector3(0,.4,0);
-  const leg=(dir,len)=>{ const geo=new T.CylinderGeometry(.22,.42,len,16,1); const m=new T.Mesh(geo,M); const d=dir.clone().normalize(); m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d); m.position.copy(C).addScaledVector(d,len/2); m.castShadow=false; g.add(m); };
-  leg(new T.Vector3(0,1,0),.36); const dn=-1/3, h=Math.sqrt(1-dn*dn); for(let k=0;k<3;k++){ const a=k*2.094+.52; leg(new T.Vector3(Math.sin(a)*h,dn,Math.cos(a)*h),1.0); }
-  const core=new T.Mesh(new T.SphereGeometry(.44,18,12),M); core.position.copy(C); g.add(core); g.userData.noMerge=1; g.traverse(o=>{ o.userData.noMerge=1; }); return g; }
+function jailTet(){ /* (12/3 主委「我想要消波塊是完整的 只是頂端露出一個頭」): a whole Taiwanese tetrapod — four equal tapering concrete legs from one middle,
+   three standing on the sand and one straight up; the person inside is lifted (JAIL_LIFT) so only the head comes out of the top leg */
+  const g=new T.Group(); const M=JAIL_TET||(JAIL_TET=new T.MeshStandardMaterial({color:"#76746e",roughness:.95,metalness:0})); const L=.95, C=new T.Vector3(0,.06+L/3,0);
+  const leg=dir=>{ const geo=new T.CylinderGeometry(.3,.5,L,18,1); const m=new T.Mesh(geo,M); const d=dir.clone().normalize(); m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d); m.position.copy(C).addScaledVector(d,L/2); g.add(m); };
+  leg(new T.Vector3(0,1,0)); const dn=-1/3, h=Math.sqrt(1-dn*dn); for(let k=0;k<3;k++){ const a=k*2.094+.52; leg(new T.Vector3(Math.sin(a)*h,dn,Math.cos(a)*h)); }
+  const core=new T.Mesh(new T.SphereGeometry(.52,20,14),M); core.position.copy(C); g.add(core); g.traverse(o=>{ o.userData.noMerge=1; }); g.userData.top=C.y+L; return g; }
+const JAIL_LIFT=.6; /* (the top leg ends about 1.33 m up; a figure's neck is about 0.86 m, so it is lifted this much) */
+function jailPose(av,on){ try{ if(!av||!av.parts) return; av.parts.position.y=on?JAIL_LIFT:0; (av.arms||[]).forEach(a=>{ if(a) a.visible=!on; }); if(av.label) av.label.position.y=on?(av._lblY0??(av._lblY0=av.label.position.y))+JAIL_LIFT:(av._lblY0??av.label.position.y); }catch(e){} }
 function jailSign(text){ const c=document.createElement("canvas"); c.width=512; c.height=300; const x=c.getContext("2d"); x.fillStyle="#8a5a2b"; x.fillRect(0,0,512,300); x.strokeStyle="#4a2c12"; x.lineWidth=14; x.strokeRect(7,7,498,286);
   x.fillStyle="#fff3d6"; x.font=`900 46px ${UI_FONT}`; x.textAlign="center"; x.fillText("🚫 罪狀",256,66); x.font=`800 38px ${UI_FONT}`; const t=[...String(text||"").slice(0,48)], lines=[]; for(let i=0;i<t.length;i+=12) lines.push(t.slice(i,i+12).join("")); lines.slice(0,4).forEach((l,i)=>x.fillText(l,256,122+i*46));
   const tex=new T.CanvasTexture(c); try{ tex.encoding=T.sRGBEncoding; }catch(e){} const sp=new T.Sprite(new T.SpriteMaterial({map:tex,depthWrite:true})); sp.scale.set(1.5,.88,1);
   const g=new T.Group(); const post=new T.Mesh(new T.BoxGeometry(.09,1.25,.09),new T.MeshStandardMaterial({color:"#6b4520",roughness:.9})); post.position.y=.62; g.add(post); sp.position.y=1.55; g.add(sp); g.userData.noMerge=1; return g; }
 function jailGround(x,z){ try{ return groundAt({gy:0},x,z)||0; }catch(e){ return 0; } }
 function jailApply(){ const L=JAIL.list||{}, mine=myPid();
-  for(const id in JAIL.fx) if(!L[id]){ const F=JAIL.fx[id]; try{ F.sign&&scene.remove(F.sign); F.fig&&(scene.remove(F.fig.root),F.fig.dispose&&F.fig.dispose()); F.tet&&F.tet.parent&&F.tet.parent.remove(F.tet); }catch(e){} delete JAIL.fx[id]; }
+  for(const id in JAIL.fx) if(!L[id]){ const F=JAIL.fx[id]; try{ if(F.who) jailPose(F.who,false); F.sign&&scene.remove(F.sign); F.fig&&(scene.remove(F.fig.root),F.fig.dispose&&F.fig.dispose()); F.tet&&F.tet.parent&&F.tet.parent.remove(F.tet); }catch(e){} delete JAIL.fx[id]; }
   for(const id in L){ const e=L[id], [x,z]=jailSlot(e.s), F=JAIL.fx[id]||(JAIL.fx[id]={}); const gy=jailGround(x,z);
     if(!F.sign||F.text!==e.t){ if(F.sign) scene.remove(F.sign); F.sign=jailSign(e.t); F.text=e.t; F.sign.position.set(x+1.05,gy,z-.35); scene.add(F.sign); }
     const host=id===mine?meAv:(remotes.get(id)&&remotes.get(id).root.visible?remotes.get(id):null);
     if(host){ if(F.fig){ try{ scene.remove(F.fig.root); F.fig.dispose&&F.fig.dispose(); }catch(e){} F.fig=null; } }
     else if(!F.fig){ try{ const a=new Avatar(sanitizeLook(Array.isArray(e.l)?e.l:randomLook(),false),{x,z}); a.pos.set(x,z); a.target.copy(a.pos); a.path=[]; a.rotY=Math.PI; a.root.rotation.y=Math.PI; try{ a.setName((e.n||"香客")+"（禁閉中）"); }catch(_){} a.update(.016); F.fig=a; }catch(err){ console.warn("jail fig",err); } }
-    const who=host||F.fig; if(who&&(!F.tet||F.tet.parent!==who.root)){ if(F.tet&&F.tet.parent) F.tet.parent.remove(F.tet); F.tet=jailTet(); who.root.add(F.tet); } }
+    const who=host||F.fig; if(F.who&&F.who!==who) jailPose(F.who,false); F.who=who; if(who&&(!F.tet||F.tet.parent!==who.root)){ if(F.tet&&F.tet.parent) F.tet.parent.remove(F.tet); F.tet=jailTet(); who.root.add(F.tet); } }
   /* this player */
   const meJ=L[mine]; if(meJ&&!JAIL.held){ JAIL.held=true; try{ stopFollow(); }catch(e){} try{ closeSheet(); }catch(e){} try{ if(typeof bikeSet==="function") bikeSet(false); }catch(e){} meAv.seat=-1; window.MZ_HOLD=true; try{ camDist=Math.max(camDist,5.5); camPitch=Math.max(camPitch,.34); rotAnim={to:camYaw+wrapA(Math.PI-camYaw)}; }catch(e){} toast("🧱 你被主委關禁閉了，在海邊示眾中",5000); }
   if(!meJ&&JAIL.held){ JAIL.held=false; if(!PEER.pull) window.MZ_HOLD=false; meAv.target.copy(meAv.pos); meAv.path=[]; toast("🔓 主委解除你的禁閉了，可以走動了",4000); } }
 function jailTick(){ const L=JAIL.list||{}; const e=L[myPid()]; if(e){ const [x,z]=jailSlot(e.s); try{ if(SHOPX&&SHOPX.on&&SHOPX.leave) SHOPX.leave(); }catch(_){} if(Math.hypot(meAv.pos.x-x,meAv.pos.y-z)>.05){ meAv.pos.set(x,z); } meAv.target.copy(meAv.pos); meAv.path=[]; meAv.seat=-1; meAv.flyGoal=0; meAv.rotY=Math.PI; meAv.faceGoal=Math.PI; window.MZ_HOLD=true; }
-  for(const id in JAIL.fx){ const F=JAIL.fx[id]; if(F.fig){ try{ F.fig.update(.1); }catch(_){} } const r=remotes.get(id); if(r&&r.root.visible&&F.fig) jailApply(); else if(!r&&!F.fig&&id!==myPid()) jailApply(); } }
+  for(const id in JAIL.fx){ const F=JAIL.fx[id]; if(F.fig){ try{ F.fig.update(.1); }catch(_){} } if(F.who) jailPose(F.who,true); const r=remotes.get(id); if(r&&r.root.visible&&F.fig) jailApply(); else if(!r&&!F.fig&&id!==myPid()) jailApply(); } }
 const jailLocal=()=>load("mz.jailL",{});
 async function jailFetch(){ if(!USE_CF){ JAIL.list=jailLocal(); jailApply(); return; } try{ const j=await (await fetch("/jail",{cache:"no-store"})).json(); if(j&&j.ok){ JAIL.list=j.list||{}; jailApply(); } }catch(e){} }
 async function jailSet(id,on,text,name,look){ if(!me.sp) return; if(!USE_CF){ const L=jailLocal(); if(on){ const used=new Set(Object.values(L).map(v=>v.s)); let s=0; while(used.has(s)) s++; L[id]={n:name,t:text,l:look,s,at:Date.now()}; } else delete L[id]; save("mz.jailL",L); JAIL.list=L; jailApply(); return {ok:true}; }
