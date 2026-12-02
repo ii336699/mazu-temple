@@ -9,7 +9,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -980,6 +980,19 @@ export class Lobby extends DurableObject {
         const th = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("td|" + t)))).map(x => x.toString(16).padStart(2, "0")).join("");
         const id = Math.random().toString(36).slice(2, 10), now = Date.now(); TD[id] = { h: th, n: clean(b.name, 24) || "設備", at: now, used: now }; await this.ctx.storage.put("TD", TD); return json({ ok: true, tok: t, id, list: list() }); }
       return json({ ok: true, list: list() });
+    }
+    if (url.pathname === "/jail") { /* 關禁閉 (12/3 主委): who is in a tetrapod on the beach — kept here so it holds across logouts; the chair adds/removes */
+      const J = (await this.ctx.storage.get("jail")) || {};
+      if (req.method !== "POST") return json({ ok: true, list: J });
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+      let b = {}; try { b = await req.json(); } catch {} const id = String(b.id || "").replace(/[^a-z0-9-]/g, "").slice(0, 40); if (!id) return json({ ok: false });
+      if (b.on) { if (!J[id]) { const used = new Set(Object.values(J).map(v => v.s)); let s = 0; while (used.has(s)) s++; if (s >= 27) return json({ ok: false, full: true }); J[id] = { s }; }
+        const l = Array.isArray(b.l) ? b.l.slice(0, 40).map(v => Math.max(0, Math.min(999, Math.floor(Number(v) || 0)))) : (J[id].l || null);
+        Object.assign(J[id], { n: clean(b.n, 16) || J[id].n || "香客", t: clean(b.t, 48) || J[id].t || "", l, at: Date.now() }); }
+      else delete J[id];
+      await this.ctx.storage.put("jail", J);
+      await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify({ t: "jail", list: J }) }).catch(() => {})));
+      return json({ ok: true, list: J });
     }
     if (url.pathname === "/msgimg") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
