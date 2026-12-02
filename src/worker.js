@@ -9,7 +9,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -586,10 +586,17 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/msg" && req.method === "POST") {
       let b = {}; try { b = await req.json(); } catch {}
       const text = String(b.text || "").replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, 500), name = clean(b.name, 16) || "香客", id = clean(b.id, 16);
-      if (!text || addsLine(text)) return json({ ok: false, line: addsLine(text) });
+      const hasImg = Array.isArray(b.imgs) && b.imgs.length > 0;
+      if ((!text && !hasImg) || (text && addsLine(text))) return json({ ok: false, line: !!text && addsLine(text) });
       this.lastMsg = this.lastMsg || new Map(); const now = Date.now(); const key = id || req.headers.get("cf-connecting-ip") || "?";
       if (now - (this.lastMsg.get(key) || 0) < 30000) return json({ ok: false, slow: true }); this.lastMsg.set(key, now);
-      const m = (await this.ctx.storage.get("msgs")) || []; m.unshift(id ? { name, text, at: now, id } : { name, text, at: now }); await this.ctx.storage.put("msgs", m.slice(0, 1000)); return json({ ok: true });
+      /* (12/2 主委「讓玩家聯絡我可以加上圖片」): up to 3 JPEGs (made small on the phone), each kept under its own key; at most 9 pictures a day per player */
+      const imgs = (Array.isArray(b.imgs) ? b.imgs : []).filter(d => typeof d === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d) && d.length <= 600000).slice(0, 3);
+      if (imgs.length) { const day = new Date(now + 288e5).toISOString().slice(0, 10), dk = "miN:" + day + ":" + key, used = (await this.ctx.storage.get(dk)) || 0; if (used + imgs.length > 9) { this.lastMsg.delete(key); return json({ ok: false, many: true }); } await this.ctx.storage.put(dk, used + imgs.length); }
+      const im = imgs.map((d, i) => "mi:" + now + "-" + i); for (let i = 0; i < imgs.length; i++) await this.ctx.storage.put(im[i], imgs[i]);
+      const m = (await this.ctx.storage.get("msgs")) || []; const e = id ? { name, text, at: now, id } : { name, text, at: now }; if (im.length) e.im = im; m.unshift(e);
+      for (const o of m.slice(1000)) if (o && o.im) for (const k of o.im) await this.ctx.storage.delete(k);
+      await this.ctx.storage.put("msgs", m.slice(0, 1000)); return json({ ok: true });
     }
     if (url.pathname === "/announce" && req.method === "POST") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
@@ -934,6 +941,11 @@ export class Lobby extends DurableObject {
       // which show (0 classic 218 s, 1 春櫻 97 s, 2 龍騰 126 s, 3 眾神 186 s) and the chair's closing words; it starts 10 s from now so every phone can fetch the song first
       let b = {}; try { b = await req.json(); } catch {}
       return json(await this.runFw(b.sh, b.txt, b.cu));
+    }
+    if (url.pathname === "/msgimg") {
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+      const k = String(url.searchParams.get("k") || ""); if (!/^mi:\d+-[0-2]$/.test(k)) return json({ ok: false });
+      const d = await this.ctx.storage.get(k); return json(d ? { ok: true, d } : { ok: false });
     }
     if (url.pathname === "/msgs") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
