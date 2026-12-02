@@ -227,14 +227,18 @@ export class Lobby extends DurableObject {
       // Reading needs the long password kept in Cloudflare Secrets Store (binding ADMIN_KEY); it never appears in this repo or the page.
       let secret = ""; try { const k = this.env.ADMIN_KEY; secret = String((k && typeof k.get === "function") ? await k.get() : (k || "")); } catch {}
       if (!secret) return { ok: false, unset: true };
-      const day = new Date().toISOString().slice(0, 10); const f = (await this.ctx.storage.get("fails")) || { day, n: 0 }; if (f.day !== day) { f.day = day; f.n = 0; }
+      /* (12/2 主委「訪客留言為什麼鎖住了」: wrong tries were counted for the whole server, so anyone guessing — or a page sending no password —
+         locked the chair out for the day. Now each connection (IP) has its own count, and a request with no password at all is not a try) */
+      const ip = String(req.headers.get("cf-connecting-ip") || req.headers.get("x-ip") || "?").slice(0, 64);
+      const day = new Date().toISOString().slice(0, 10), fk = "fails:" + ip; const f = (await this.ctx.storage.get(fk)) || { day, n: 0 }; if (f.day !== day) { f.day = day; f.n = 0; }
       if (f.n >= 10) return { ok: false, locked: true };
       // both sides tidied the same way: a stray space or line break saved with the secret, or full-width letters, no longer make a right password fail
       const norm = v => String(v || "").normalize("NFKC").replace(/[\s\u200b-\u200f\u2060\ufeff]/g, "");
       secret = norm(secret); const given = norm(req.headers.get("x-key")).slice(0, 200);
       const h = async t => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
       const [a, b] = await Promise.all([h(given), h(secret)]); let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-      if (!given || diff !== 0) { f.n++; await this.ctx.storage.put("fails", f); return { ok: false }; }
+      if (!given) return { ok: false };
+      if (diff !== 0) { f.n++; await this.ctx.storage.put(fk, f); return { ok: false }; }
     return { ok: true };
   }
 
