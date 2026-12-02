@@ -12860,7 +12860,7 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
     if(t){ sl("uAng",5,()=>ian(t),()=>ian(t)+"°",0); sl("uSz",4,()=>Math.round(isc(t)*100),()=>Math.round(isc(t)*100)+"%",1); }
     const off=$r("#uOff"); if(off) off.onclick=()=>keepSl(()=>{ s.it.splice(sel,1); sel=-1; save("mz.bag",bag); furnDraw(-1); });
     const dn=$r("#uDone"); if(dn) dn.onclick=()=>{ sel=-1; save("mz.bag",bag); furnSel(-1); draw(); }; };
-  const draw=()=>{ $r("#rC").textContent=`💰 ${bag.coins}`; if(RM.visit){ const ih=(()=>{ let n=0; try{ ROOM_PEERS.forEach(pr=>{ if(pr.hm===RM.lot) n++; }); }catch(e){} return n; })(); $r("#rP").innerHTML=`<p class="rm-tip" style="margin:4px 2px 8px;font-size:14px;color:#f3e7d0">你在參觀 <b>${RM.visit.n.replace(/[<>&"]/g,"")}</b> 的家${ih?`，屋裡還有 ${ih} 個人`:""}。可以坐椅子、躺床、開關燈，主人的家具不能動。</p>`; return; } if(tab==="u"){ drawU(); return; } if(tab==="l"){ drawL(); return; } if(tab==="c"){ drawC(); return; } const k=tab, i=cur(); let items="", extra="";
+  let syncTop=null; const draw=()=>{ try{ if(syncTop) syncTop(); }catch(e){} $r("#rC").textContent=`💰 ${bag.coins}`; if(RM.visit){ const ih=(()=>{ let n=0; try{ ROOM_PEERS.forEach(pr=>{ if(pr.hm===RM.lot) n++; }); }catch(e){} return n; })(); $r("#rP").innerHTML=`<p class="rm-tip" style="margin:4px 2px 8px;font-size:14px;color:#f3e7d0">你在參觀 <b>${RM.visit.n.replace(/[<>&"]/g,"")}</b> 的家${ih?`，屋裡還有 ${ih} 個人`:""}。可以坐椅子、躺床、開關燈，主人的家具不能動。</p>`; return; } if(tab==="u"){ drawU(); return; } if(tab==="l"){ drawL(); return; } if(tab==="c"){ drawC(); return; } const k=tab, i=cur(); let items="", extra="";
     if(k==="r"){ items=`<button class="rm-it${V.r<0?" on":""}" data-i="-1"><span class="none">🚫</span><b>不放地毯</b><small class="own">&nbsp;</small></button>`+RUGS.map((r,j)=>`<button class="rm-it${V.r===j?" on":""}" data-i="${j}"><img class="rug" loading="lazy" src="room/rug${r[0]<10?"0":""}${r[0]}.webp" alt=""><b>${r[1]}</b><small class="${owned("r",j)?"own":""}">${owned("r",j)?"已擁有":r[3]+" 幣"}</small></button>`).join("");
       extra=V.r>=0?`<div class="rm-row"><button class="shx-btn alt" id="rRot">↻ 轉 90 度</button><button class="shx-btn alt" id="rSz">大小：${["小","中","大"][V.rs]}</button></div><div class="rm-row">${owned("r",V.r)&&(V.ru||[]).length<7?`<button class="shx-btn alt" id="rAdd">＋ 再放一張地毯</button>`:""}${(V.ru||[]).length?`<button class="shx-btn alt" id="rNext">⇄ 換一張調整（共 ${(V.ru||[]).length+1} 張）</button><button class="shx-btn alt" id="rDel">🗑 拿掉這張</button>`:""}</div><p class="rm-tip">用手指按住地毯可以拖到想放的位置。要調另一張，按「⇄ 換一張調整」。</p>`:((V.ru||[]).length?`<div class="rm-row"><button class="shx-btn alt" id="rNext">⇄ 換一張調整</button></div>`:""); }
     else { const a=k==="f"?V.fa:V.wa, b=k==="f"?V.fb:V.wb; items=LIST[k].map((P,j)=>`<button class="rm-it${V[k]===j?" on":""}" data-i="${j}"><img src="${thumb(k,j,a,b)}" alt=""><b>${P.n}</b><small class="${owned(k,j)?"own":""}">${owned(k,j)?(P.p?"已擁有":"免費"):P.p+" 幣"}</small></button>`).join("");
@@ -12960,7 +12960,12 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
     fold.onclick=()=>{ const P=$r("#rP"); if(P.dataset.fold){ delete P.dataset.fold; P.style.display=""; fold.textContent="▾ 收起選單"; } else { P.dataset.fold="1"; P.style.display="none"; fold.textContent="▴ 打開選單"; } place(); };
     const iv=setInterval(()=>{ if(!fold.isConnected){ clearInterval(iv); return; } place(); },400); place(); }
   if(!RM.visit){ const bar=document.createElement("div"); bar.style.cssText="position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 56px);display:flex;gap:6px;z-index:6;flex-wrap:nowrap";
-    bar.innerHTML=['<button class="shx-btn alt" id="rTopRnd">🎲 隨機</button>','<button class="shx-btn alt" id="rTopUndo">↶ 恢復原狀</button>','<button class="shx-btn alt" id="rTopClr">📦 全收</button>'].join(""); bar.querySelectorAll("button").forEach(b=>b.style.cssText="padding:5px 9px;font-size:12px;white-space:nowrap;min-height:0;line-height:1.2"); el.appendChild(bar);
+    bar.innerHTML=['<button class="shx-btn" id="rTopMode">🪑 擺家具</button>','<button class="shx-btn alt" id="rTopRnd">🎲 隨機</button>','<button class="shx-btn alt" id="rTopUndo">↶ 恢復原狀</button>','<button class="shx-btn alt" id="rTopClr">📦 全收</button>'].join(""); bar.querySelectorAll("button").forEach(b=>b.style.cssText="padding:5px 9px;font-size:12px;white-space:nowrap;min-height:0;line-height:1.2"); el.appendChild(bar);
+    /* (12/2 主委「家具擺好怎麼切回一般房間狀態 擺好我點家具還是沒有互動」: in the 家具 tab a tap picks a piece up to move it; only the other tabs
+       let you use it. A button on the top layer says which it is and switches: 🪑 擺家具 ⇄ ✅ 擺好了 (back to living: tap to sit, sleep, open the fridge…) */
+    const mb=bar.querySelector("#rTopMode"); mb.style.fontWeight="700";
+    syncTop=()=>{ const u=tab==="u"; mb.textContent=u?"✅ 擺好了":"🪑 擺家具"; ["#rTopRnd","#rTopUndo","#rTopClr"].forEach(q=>{ const b=bar.querySelector(q); if(b) b.style.display=u?"":"none"; }); };
+    mb.onclick=()=>{ if(tab==="u"){ tab="l"; sel=-1; furnSel(-1); const P=$r("#rP"); if(P&&P.dataset.fold){ const f=$r("#rFold"); if(f) f.click(); } draw(); toast("✅ 擺好了！現在點家具就能用：坐、躺、開燈、開冰箱",2600); } else { tab="u"; endAct(); draw(); toast("🪑 點家具拿起來移動，擺好按上面「✅ 擺好了」",2400); } }; syncTop();
     const redo=()=>{ sel=-1; save("mz.bag",bag); furnDraw(-1); try{ draw(); }catch(e){} };
     bar.querySelector("#rTopRnd").onclick=()=>{ const n=shuffleRoom(); redo(); toast(`🎲 重新擺了 ${n} 件。不喜歡就按「↶ 恢復原狀」`,2600); };
     bar.querySelector("#rTopUndo").onclick=()=>{ const s2=ST(); if(!Array.isArray(s2.prev)){ toast("沒有上一個擺法",1800); return; } const p2=s2.prev; s2.prev=s2.it; s2.it=p2.filter(t=>FURN[t[0]]); redo(); toast("↶ 回到上一個擺法",1800); };
@@ -16032,8 +16037,11 @@ function chargeTick(dt){ if(!CHG) return; CHG.t+=dt; const k=chPw(CHG.t); const 
 /* 魚的位置 (11/16 主委「同一個地方釣過幾次就沒魚」): the water is cut into 6 m squares; each holds 2–4 fish, a caught or frightened
    fish is gone from it, and one comes back every 6 minutes */
 const SPOT_REGEN=6*60e3, spotKey=(k,x,z)=>k+Math.round(x/6)+","+Math.round(z/6);
-function spotCap(key){ let h=7; for(const c of key) h=(h*31+c.charCodeAt(0))|0; return 2+((h>>>0)%3); }
-function spotLeft(k,x,z){ const d=LF(), S=d.spots||(d.spots={}), key=spotKey(k,x,z), e=S[key], cap=spotCap(key); if(!e) return cap; return cap-Math.max(0,e[0]-Math.floor((Date.now()-e[1])/SPOT_REGEN)); }
+/* (12/2 主委「冰池釣四隻就沒魚正常嗎」: the whole ice pond — all three holes — lies in one 6 m square, so it held 2–4 fish like a single
+   spot of river. The pond is its own place now: 15 fish, one back every 2 minutes) */
+const spotRegen=key=>key[0]==="i"?2*60e3:SPOT_REGEN;
+function spotCap(key){ if(key[0]==="i") return 15; let h=7; for(const c of key) h=(h*31+c.charCodeAt(0))|0; return 2+((h>>>0)%3); }
+function spotLeft(k,x,z){ const d=LF(), S=d.spots||(d.spots={}), key=spotKey(k,x,z), e=S[key], cap=spotCap(key); if(!e) return cap; return cap-Math.max(0,e[0]-Math.floor((Date.now()-e[1])/spotRegen(key))); }
 function spotUse(k,x,z){ const d=LF(), S=d.spots||(d.spots={}), key=spotKey(k,x,z), cap=spotCap(key), used=cap-spotLeft(k,x,z); S[key]=[used+1,Date.now()]; for(const q in S) if(Date.now()-S[q][1]>SPOT_REGEN*5) delete S[q]; save(); }
 /* 魚影 (11/16 主委「水裡可以有些魚的陰影來告知這裡有魚，陰影做魚的形狀」): dark fish shapes drifting just under the surface where
    there are fish; cast near one and it comes to the bait quickly — where there is none you wait a long time, and an emptied spot
@@ -16223,7 +16231,7 @@ function sellSheet(kind){ const d=LF(), sd=sellDay("fsD"), left=Math.max(0,SELL_
    Fish in the fridge are never set free when you sell. Kept in lf.frz = {lv, it:[[id,size,x,y,r]]}. */
 const FZ_ADD=[15,20,25,30,35], FZ_COST=[15000,20000,25000,30000,35000], FZ_W=15;
 const FZ=()=>{ const d=LF(); if(!d.frz||typeof d.frz!=="object") d.frz={lv:0,it:[]}; if(!Array.isArray(d.frz.it)) d.frz.it=[]; return d.frz; };
-const fzRows=()=>25+FZ_ADD.slice(0,FZ().lv|0).reduce((a,b)=>a+b,0);
+const fzRows=()=>13+FZ_ADD.slice(0,FZ().lv|0).reduce((a,b)=>a+b,0);
 /* (12/2 主委 12:16「冰箱的魚 請直接讓玩家可以拉圖示拉近冰箱擺 格子太不明顯了 點冰箱後 讓整個畫面都是冰箱介面沒關係 魚的圖示右下方給個轉向按鈕
    … 我要２＊１就是兩格長度一格寬度 其他魚也是 越大就佔越多 第一階段大概可以放10-15隻 你調整一下魚的大小」):
    the whole screen is the fridge. Clear squares; drag a fish from the bag tray onto them (green outline = fits, red = no room), drag one
@@ -16235,7 +16243,7 @@ const fzDim=(id,sz,r)=>{ const L=Math.max(2,Math.min(FZ_W,Math.round(1.3*Math.sq
 const FZS={drag:null,rot:{}};
 function fzFits(x,y,w,h,skip){ if(x<0||y<0||x+w>FZ_W||y+h>fzRows()) return false; return !FZ().it.some((q,i)=>{ if(i===skip) return false; const [qw,qh]=fzDim(q[0],q[1],q[4]); return x<q[2]+qw&&q[2]<x+w&&y<q[3]+qh&&q[3]<y+h; }); }
 function fzFirst(w,h,skip){ const R=fzRows(); for(let y=0;y+h<=R;y++) for(let x=0;x+w<=FZ_W;x++) if(fzFits(x,y,w,h,skip)) return [x,y]; return null; }
-function fzRepack(){ const Z=FZ(); if(Z.v===2) return; const old=Z.it.slice(); Z.it=[]; Z.v=2; const d=LF();
+function fzRepack(){ const Z=FZ(); if(Z.v===2){ /* (12/2 14:01 主委「冰箱給太大了 一開始給目前的一半長度就好 寬度維持１５」: 25 → 13 rows to start; a fish now lying past the bottom finds a free place again, or goes back to the bag) */ const R=fzRows(), out=Z.it.filter(q=>{ const [w,h]=fzDim(q[0],q[1],q[4]); return q[3]+h>R; }); if(!out.length) return; Z.it=Z.it.filter(q=>!out.includes(q)); const d=LF(); out.forEach(q=>{ for(const r of [0,1]){ const [w,h]=fzDim(q[0],q[1],r), p=fzFirst(w,h,-1); if(p){ Z.it.push([q[0],q[1],p[0],p[1],r]); return; } } d.inv.push([q[0],q[1]]); }); save(); return; } const old=Z.it.slice(); Z.it=[]; Z.v=2; const d=LF();
   old.sort((a,b)=>{ const A=fzDim(a[0],a[1],0), B=fzDim(b[0],b[1],0); return B[0]*B[1]-A[0]*A[1]; }).forEach(q=>{ for(const r of [0,1]){ const [w,h]=fzDim(q[0],q[1],r), p=fzFirst(w,h,-1); if(p){ Z.it.push([q[0],q[1],p[0],p[1],r]); return; } } d.inv.push([q[0],q[1]]); }); save(); }
 let FZUI=null;
 function fzClose(){ if(FZUI){ FZUI.remove(); FZUI=null; } FZS.drag=null; window.removeEventListener("pointermove",fzMove); window.removeEventListener("pointerup",fzUp); window.removeEventListener("pointercancel",fzCancel); window.removeEventListener("keydown",fzKey); document.body.classList.remove("fz-on"); }
@@ -16874,7 +16882,7 @@ function bugzOpen(){ if(!SHOPX||!SHOPX.enter) return; const Z=BZD(); const S=new
   const sprites=[]; const put=()=>{ sprites.forEach(q=>{ S.remove(q.s); q.s.material.dispose(); if(q.s.geometry&&!q.s.isSprite) q.s.geometry.dispose(); }); sprites.length=0;
     BZD().it.forEach((id,i)=>{ const b=BUG_BY[id]; const fl=!!b[7], top=!fl&&TOPV(id), sz=b[4]>=3?.7:.55; let s;
       if(top){ const m=new T.MeshLambertMaterial({map:bugTexOf(id),transparent:true,alphaTest:.3,side:T.DoubleSide}); const g=new T.PlaneGeometry(sz*.8,sz*.8); g.rotateX(-Math.PI/2); s=new T.Mesh(g,m); }
-      else { s=new T.Sprite(new T.SpriteMaterial({map:bugTexOf(id),transparent:true,alphaTest:.3})); s.scale.set(sz,sz,1); s.center.set(.5,fl?.5:.15); }
+      else { s=new T.Sprite(new T.SpriteMaterial({map:bugTexOf(id),transparent:true,alphaTest:.3})); s.scale.set(sz,sz,1); s.center.set(.5,fl?.5:.15); s.userData.tx=bugTexOf(id); s.userData.tf=bugTexFlipOf(id); }
       S.add(s); const a=rnd()*6.283, r=1.2+rnd()*6.5, x=Math.cos(a)*r, z=Math.sin(a)*r;
       sprites.push({s,id,fl,top,sz,x,z,h:fl?1+rnd()*1.4:.02,tx:x,tz:z,th:fl?1+rnd()*1.4:.02,ph:rnd()*6.283,wait:rnd()*2,stop:0,face:1,yaw:rnd()*6.283,vx:0,vz:0}); }); };
   put();
@@ -16904,7 +16912,7 @@ function bugzOpen(){ if(!SHOPX||!SHOPX.enter) return; const Z=BZD(); const S=new
       q.h+=(q.th-q.h)*Math.min(1,dt*1.5);
       if(q.top){ if(q.vx||q.vz){ const want=Math.atan2(-q.vx,-q.vz); let dd=want-q.yaw; dd=Math.atan2(Math.sin(dd),Math.cos(dd)); q.yaw+=dd*Math.min(1,dt*6); } q.s.rotation.y=q.yaw; q.s.position.set(q.x,.03,q.z); }
       else { const sr=q.vx*camR.x+q.vz*camR.z; if(Math.abs(sr)>.02) q.want=(sr>0)===BUG_R.has(q.id)?1:-1; q.face+=((q.want||q.face)-q.face)*Math.min(1,dt*8); const moving=q.vx||q.vz;
-        const flap=q.fl?(moving||q.h>.5?.55+.45*Math.abs(Math.cos(tt*(q.fl?16:0)+q.ph)):1):1; q.s.scale.set(q.sz*q.face,q.sz*flap,1); q.s.position.set(q.x,q.fl?q.h+(moving?Math.sin(tt*5+q.ph)*.08:0):.02,q.z); } }
+        const flap=q.fl?(moving||q.h>.5?.55+.45*Math.abs(Math.cos(tt*(q.fl?16:0)+q.ph)):1):1; const fp=q.face<0; if(q.flip!==fp){ q.flip=fp; q.s.material.map=fp?q.s.userData.tf:q.s.userData.tx; } q.s.scale.set(q.sz*Math.max(.15,Math.abs(q.face)),q.sz*flap,1); q.s.position.set(q.x,q.fl?q.h+(moving?Math.sin(tt*5+q.ph)*.08:0):.02,q.z); } }
     if(ct>3){ ct=0; $b("#bzC").textContent=`💰 ${bag.coins}`; } };
   o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; const ph=Math.min(.55,(($b("#bzP").offsetHeight||200))/innerHeight); const d=Math.max(15,8.5/asp); cam.position.set(Math.sin(yaw)*d,d*.62,Math.cos(yaw)*d); cam.lookAt(0,-ph*d*.45,0); cam.updateProjectionMatrix(); renderer.render(S,cam); };
   o.dispose=()=>{ S.traverse(q=>{ if(q.geometry) q.geometry.dispose(); if(q.material&&!q.isSprite) q.material.dispose(); }); sprites.forEach(q=>q.s.material.dispose()); save(); try{ profSave(true); }catch(e){} }; }
@@ -18392,6 +18400,7 @@ const BUG_CM={wintermoth:3,stonefly:2.5,scorpfly:2.5,purplecrow:8,frostleaf:.8,f
   ant:.6,snail:3.5,grasshopper:4.5,yellowfly:4,strider:3,damsel:4,caterpillar:4,mantis:8,bluefly:9,longhorn:8,katydid:5.5,bumble:2.2,fiddler:3.5,leafwing:10,orchid:6,jewel:2.5,lantern:7,goldcicada:5,mazufly:12,moonmoth:11};
 const BUG_SZ={fly:.1,hover:.06,wall:.07,perch:.08,walk:.06,flat:.06}; BUGS.forEach(b=>{ if(BUG_CM[b[0]]) BUG_SZ[b[0]]=Math.max(.035,BUG_CM[b[0]]*1.3/100); }); /* (11/22 主委「魚跟昆蟲大小請用人物做比例 蝴蝶有夠大隻」: your character is about 1.3 m, so bugs are drawn at their real size beside you — ×1.3 only for the picture's blank margin; floor 3.5 cm) */
 const BUG_SP={ant:.55,cricket:.4,ladybug:.22,beetle:.14,stag:.14,golden:.16,longhorn:.18,jewel:.2,longarm:.12,rainbow:.18,stick:.07,cicada:.05,orchid:.04};
+const bugTexF={}; const bugTexFlipOf=id=>bugTexF[id]||(bugTexF[id]=(()=>{ const t=new T.TextureLoader().load(MZIMG("bugs/"+id+".webp")); t.encoding=T.sRGBEncoding; t.anisotropy=4; t.repeat.set(-1,1); t.offset.set(1,0); return t; })()); /* (a mirrored copy: a Sprite takes no notice of a negative scale, so it is turned round by its picture instead) */
 const bugTexB={}; const bugTexOf=id=>bugTexB[id]||(bugTexB[id]=(()=>{ const t=new T.TextureLoader().load(MZIMG("bugs/"+id+".webp")); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; })());
 let _bsh=null; const bugShadowTex=()=>_bsh||(_bsh=new T.CanvasTexture(cvs0(64,64,(x)=>{ const g=x.createRadialGradient(32,32,2,32,32,30); g.addColorStop(0,"rgba(0,0,0,.55)"); g.addColorStop(1,"rgba(0,0,0,0)"); x.fillStyle=g; x.fillRect(0,0,64,64); })));
 function bugMesh(b,kind,s){ const glow=b[0]==="firefly"||b[0]==="starbug"||b[0]==="moonmoth"||b[0]==="xmasfly"; const m=new T.MeshStandardMaterial({map:bugTexOf(b[0]),transparent:true,alphaTest:.3,side:T.DoubleSide,roughness:.75,metalness:0,emissive:new T.Color("#ffffff"),emissiveMap:bugTexOf(b[0]),emissiveIntensity:glow?.45:.18}); /* (lit like the rest of the town, with a little of its own colour so it never goes flat grey) */
@@ -19493,7 +19502,8 @@ function coldTick(dt){ const E=XN.err; if(!E||E.k!=="cocoa") return; const t=per
   if(!sp.ok){ if(!av._cold){ av._cold=emoSprite("🥶"); av._cold.position.y=2.35; av.root.add(av._cold); av._brT=Math.random(); }
     av.root.rotation.z=Math.sin(t*41+i)*.04; av._cold.position.y=2.35+Math.sin(t*3+i)*.05; try{ if(av.arms) av.arms.forEach((a,k)=>{ a.rotation.x=-.9; a.rotation.z=(k?1:-1)*.55; }); }catch(e){}
     av._brT-=dt; if(av._brT<=0){ av._brT=1.1+Math.random()*.6; try{ const r=av.rotY||0, P=av.root.position; xqPuff(P.x+Math.sin(r)*.28,P.y+1.5,P.z+Math.cos(r)*.28,5); }catch(e){} } }
-  else if(av._cold&&!av._warm){ av.root.rotation.z=0; av.root.remove(av._cold); av._warm=emoSprite("☕😊"); av._warm.scale.set(1.1,.55,1); av._warm.position.y=2.35; av.root.add(av._warm); } }); }
+  else if(av._cold&&!av._warm){ av.root.rotation.z=0; av.root.remove(av._cold); try{ if(av.arms) av.arms.forEach(a=>{ a.rotation.x=0; a.rotation.z=0; }); }catch(e){} av._warm=1; av._wi=[2,11,8][i%3]; av._wt=7; try{ showEmo(av,av._wi); }catch(e){} }
+  else if(av._warm){ av._wt-=dt; if(av._wt<=0){ av._wt=7; try{ showEmo(av,av._wi); }catch(e){} } } }); } /* (12/2 14:04 主委「送到可可表情用遊戲內的 愛心眼 飛吻 感謝這三個就好」: once warm, each shows one of the game's own faces — 愛心眼, 飛吻, 感謝 — popping up again every 7 s) */
 function xnTick(dt){ if(!WINTER.on) return; try{ potTick(); }catch(e){} if(XN.opD!==today()){ XN.opD=today(); try{ const Q=XQ(); XQT.forEach(t=>{ if(t[2]&&t[2]!=="$"&&!Q.d[t[0]]&&(Q.c[t[2]]|0)>=t[3]) xqGive(t[0]); }); }catch(e){} } /* (a task that opens today: what you already did for it counts — it is given now) */ try{ coldTick(dt); }catch(e){} if(!XN.err&&!XN.rest){ XN.rest=1; try{ const Q=XQ(), R=Q.er; if(R&&R.day===today()&&R.k!=="eve"){ const go={post:1,flow:1,lamp:1,ice:1,cocoa:1}[R.k]?()=>HANDLERS.xnErr(R.k):null; const ok=(R.ok||[]).slice();
       if(go){ go(); if(XN.err){ ok.forEach(i=>{ const sp=XN.err.spots[i]; if(sp&&!sp.ok){ sp.ok=true; if(sp.g) scene.remove(sp.g); if(sp.av) try{ scene.remove(sp.av.root); AV_ALL.delete(sp.av); }catch(e){} } }); Q.er.ok=ok; save(); toast(`📍 繼續「${XN.err.title}」（${ok.length} / ${XN.err.spots.length}）`,2600); } } } else if(R&&R.day!==today()){ Q.er=null; save(); } }catch(e){ console.warn("err restore",e); } } /* (a half-done errand comes back after a reload, the same day) */ XN.ddT=(XN.ddT||0)-dt; if(XN.ddT<=0){ XN.ddT=10; try{ if(TOWNX&&TOWNX.on) doorDecoAll(); }catch(e){} } if(!XN.av.length&&document.body.classList.contains("out-temple")) xnSpawn(); XN.av.forEach(av=>{ try{ if(av.root.parent){ const d=Math.hypot(av.pos.x-meAv.pos.x,av.pos.y-meAv.pos.y); if(d<60) av.update(dt); } }catch(e){} });
   const p=meAv.pos, out=document.body.classList.contains("out-temple"); let near=null; if(out) for(const q of XNPC){ if(q.when&&!q.when()) continue; const qx=q.rx?q.rx[0]:q.x, qz=q.rx?q.rx[1]:q.z; if(Math.hypot(qx-p.x,qz-p.y)<(q.rad||2.6)){ near=q; break; } } const E=XN.err, es=E&&out?E.spots.find(q=>!q.ok&&Math.hypot(q.x-p.x,q.z-p.y)<2.4):null; const lp=out?ldNear():null;
