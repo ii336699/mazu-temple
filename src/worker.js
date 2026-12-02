@@ -230,7 +230,9 @@ export class Lobby extends DurableObject {
       /* (12/2 主委「訪客留言為什麼鎖住了」: wrong tries were counted for the whole server, so anyone guessing — or a page sending no password —
          locked the chair out for the day. Now each connection (IP) has its own count, and a request with no password at all is not a try) */
       const ip = String(req.headers.get("cf-connecting-ip") || req.headers.get("x-ip") || "?").slice(0, 64);
-      const day = new Date().toISOString().slice(0, 10), fk = "fails:" + ip; const f = (await this.ctx.storage.get(fk)) || { day, n: 0 }; if (f.day !== day) { f.day = day; f.n = 0; }
+      /* (12/3 00:00 主委「還是不能 他說今天鎖住了」: one wrong password typed once was sent by several chair panels at once, each counted as a try —
+         now only a DIFFERENT wrong password counts (the same one again is free), and the counts start over with this version ("kf:") */
+      const day = new Date().toISOString().slice(0, 10), fk = "kf:" + ip; const f = (await this.ctx.storage.get(fk)) || { day, n: 0, w: [] }; if (f.day !== day) { f.day = day; f.n = 0; f.w = []; }
       if (f.n >= 10) return { ok: false, locked: true };
       // both sides tidied the same way: a stray space or line break saved with the secret, or full-width letters, no longer make a right password fail
       const norm = v => String(v || "").normalize("NFKC").replace(/[\s\u200b-\u200f\u2060\ufeff]/g, "");
@@ -238,7 +240,7 @@ export class Lobby extends DurableObject {
       const h = async t => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
       const [a, b] = await Promise.all([h(given), h(secret)]); let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
       if (!given) return { ok: false };
-      if (diff !== 0) { f.n++; await this.ctx.storage.put(fk, f); return { ok: false }; }
+      if (diff !== 0) { const wh = Array.from(a.slice(0, 6)).join("."); f.w = Array.isArray(f.w) ? f.w : []; if (!f.w.includes(wh)) { f.w.push(wh); f.n++; await this.ctx.storage.put(fk, f); } return { ok: false }; }
     return { ok: true };
   }
 
