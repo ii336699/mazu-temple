@@ -4698,7 +4698,7 @@ function npcNewId(){ const h=HALLS.current?HALLS.current():0; for(let t=0;t<50;t
    (4.97, or a bike's), and the figure only hears where that self is in the same rhythm, with each bot's own connection: late
    updates, now and then a 1.5–4 s stall, then a hurried catch-up. */
 function netFake(av,o={}){ if(av._net) return av; const q=Math.random(), N=av._net={g:av.pos.clone(),seen:av.pos.clone(),t:Math.random()*.8,last:av.pos.clone(),
-    bad:q<.2?.22:q<.6?.08:.03, joy:Math.random()<.6, spd:4.97*(1+(Math.random()<.4?Math.floor(Math.random()*4)*.05:0)), bike:false};
+    bad:q<.2?.22:q<.6?.08:.03, joy:true, /* (12/2: everyone in little bursts, as real players look) */ spd:4.97*(1+(Math.random()<.4?Math.floor(Math.random()*4)*.05:0)), bike:false};
   if(o.bike&&window.MZ_BIKESET){ N.bike=true; N.spd=4.97*2*(1+Math.floor(Math.random()*3)*.05); try{ window.MZ_BIKESET(av,true); }catch(e){} }
   const U=av.update.bind(av);
   av.update=function(dt){ const g=N.g; if(this.pos.distanceTo(N.last)>.6||g.distanceTo(this.pos)>14){ g.copy(this.pos); N.seen.copy(this.pos); } /* (moved by hand, e.g. placed on a seat) */
@@ -11153,7 +11153,7 @@ function rcatTick(dt){ if(!CAT.src) return; let n=0;
     let spd=0; if(rem>40||Math.hypot(av.pos.x-g.position.x,av.pos.y-g.position.z)>22){ g.position.set(av.pos.x,0,av.pos.y); c.trail=[[av.pos.x,av.pos.y]]; c.cg={gy:av.gy||0}; }
     else if(rem>1.1+c.i*.8){ if((c.cut=(c.cut||0)-dt)<0&&T.length>2){ c.cut=.3; for(let j=Math.min(T.length-1,30);j>=1;j--){ if(catClear(g.position.x,g.position.z,T[j][0],T[j][1])){ T.splice(0,j); break; } } } spd=Math.min(6,1.8+rem*2); const dx=T[0][0]-g.position.x, dz=T[0][1]-g.position.z, d=Math.hypot(dx,dz)||1, s=Math.min(d,spd*dt); g.position.x+=dx/d*s; g.position.z+=dz/d*s; g.rotation.y=lerpAngle(g.rotation.y,Math.atan2(dx,dz),Math.min(1,dt*8)); c.st="walk"; }
     else { if(c.st==="walk") c.st="sit"; g.rotation.y=lerpAngle(g.rotation.y,av.rotY,dt*2); }
-    { const h=groundAt(c.cg,g.position.x,g.position.z); g.position.y=h<0?0:h; }
+    { const h=groundAt(c.cg,g.position.x,g.position.z); g.position.y=Number.isFinite(h)&&h>-6?h:(av.root.position.y||0); } /* (12/2 主委「貓咪在沙灘還是飄在半空中」: the sand is below 0 and the old clamp held them up at 0) */
     catRigPose(c.rig,c.st==="walk"?(spd>1.5?"run":"walk"):"sit",c.ph,Math.min(1,dt*8)); } }
   try{ catSpread([...RCAT.values()],c=>c.rig.root.position,(x,z)=>walkable(x,z)); }catch(e){} }
 function catTick(dt){ CAT.t+=dt; try{ rcatTick(dt); }catch(err){} if(CAT.resc){ try{ catRescueTick(dt); }catch(err){ CAT.resc=null; } } if(CAT.momAv){ CAT.momAv.update(dt); if((CAT.momAv.talkIn-=dt)<0){ CAT.momAv.talkIn=rand(14,30); if(Math.hypot(meAv.pos.x-CAT.mom.x,meAv.pos.y-CAT.mom.z)<9) CAT.momAv.say(["小貓咪要吃飯囉～","罐頭一罐 10 塊，貓咪一天吃一罐","摸摸牠們，牠們就會記得你","領養之前要想清楚喔","貓砂每天都要清一次","貓咪不舒服要趕快帶去看醫生","訓練的時候給一條肉泥，牠會學得很快"][(Math.random()*7)|0],"#f7ecd6",3); } }
@@ -11198,7 +11198,7 @@ function catTick(dt){ CAT.t+=dt; try{ rcatTick(dt); }catch(err){} if(CAT.resc){ 
     /* Zz over a sleeping cat, a fever face over a sick one */
     if(e.st==="sleep"&&!e.trick&&!sick){ if(!e.z){ e.z=textSprite("Zz",{fs:40,h:.18,color:"#dfe8ff"}); scene.add(e.z); } e.z.position.set(g.position.x,g.position.y+.5+Math.sin(e.ph*1.4)*.05,g.position.z); } else if(e.z){ scene.remove(e.z); e.z=null; }
     if(sick){ if(!e.sick){ e.sick=textSprite("🤒",{fs:56,h:.2}); scene.add(e.sick); } e.sick.position.set(g.position.x,g.position.y+.6+Math.sin(e.ph*2)*.03,g.position.z); } else if(e.sick){ scene.remove(e.sick); e.sick=null; }
-    if(e.kind==="pet"&&!(CAT.resc&&CAT.resc.e===e)){ const cg=e.cg||(e.cg={gy:meAv.gy||0}); const h=groundAt(cg,g.position.x,g.position.z); g.position.y=h<0&&g.position.z<FRONT.walk1?0:h; } try{ catOnsen(e); }catch(err){} /* (12/1 主委「沙灘上貓咪飄在半空中」: the sand lies below 0 — on the beach the floor is followed down too) */ /* (the floor under it: the 禪房 stairs and upstairs too) */
+    if(!(CAT.resc&&CAT.resc.e===e)&&!e.ref.home){ const cg=e.cg||(e.cg={gy:e.kind==="pet"?(meAv.gy||0):0}); const h=groundAt(cg,g.position.x,g.position.z); g.position.y=e.kind==="pet"&&h<0&&g.position.z<FRONT.walk1?0:(Number.isFinite(h)&&h>-6?h:g.position.y); } /* (12/2 主委「貓咪在沙灘還是飄在半空中」: the strays never looked at the ground at all — on the beach, which is below 0, they hung in the air) */ try{ catOnsen(e); }catch(err){} /* (12/1 主委「沙灘上貓咪飄在半空中」: the sand lies below 0 — on the beach the floor is followed down too) */ /* (the floor under it: the 禪房 stairs and upstairs too) */
     e.hit.position.set(g.position.x,g.position.y+.25,g.position.z);
     if(CAT.pend===e&&Math.hypot(me2.x-g.position.x,me2.y-g.position.z)<1.8){ CAT.pend=null; catOpen(e); } }
   if(CAT.litterGo&&Math.hypot(me2.x-CAT.bed.x-.95,me2.y-CAT.bed.z)<2){ CAT.litterGo=false; catLitter(); }
@@ -12930,8 +12930,13 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
   RM.selT=n=>{ tab="u"; sel=n; furnSel(n); draw(); }; /* (for tests) */
   /* (12/2 主委「有個玩家說他泡麵床隨機擺放 結果把整個房間遮住看不到家具 所以沒辦法移動家具 是不是做個恢復原狀 隨機擺放的按鈕在最上層不會被家具蓋到」):
      three buttons on the top layer of your own room — they work whatever is in the way */
+  /* (12/2 玩家: the menu can fold down to a thin bar, so the whole room shows while you place things) */
+  { const fold=document.createElement("button"); fold.id="rFold"; fold.textContent="▾ 收起選單"; fold.style.cssText="position:absolute;right:max(10px,env(safe-area-inset-right,0px));z-index:7;padding:5px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(30,22,16,.82);color:#f6e7cf;font-size:12px"; el.appendChild(fold);
+    const place=()=>{ try{ const P=$r("#rP"), r=P.getBoundingClientRect(), H=el.getBoundingClientRect(); fold.style.bottom=(P.dataset.fold?8:(H.bottom-r.top+6))+"px"; }catch(_){} };
+    fold.onclick=()=>{ const P=$r("#rP"); if(P.dataset.fold){ delete P.dataset.fold; P.style.display=""; fold.textContent="▾ 收起選單"; } else { P.dataset.fold="1"; P.style.display="none"; fold.textContent="▴ 打開選單"; } place(); };
+    const iv=setInterval(()=>{ if(!fold.isConnected){ clearInterval(iv); return; } place(); },400); place(); }
   if(!RM.visit){ const bar=document.createElement("div"); bar.style.cssText="position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 56px);display:flex;gap:6px;z-index:6;flex-wrap:nowrap";
-    bar.innerHTML='<button class="shx-btn alt" id="rTopRnd" style="padding:6px 10px;font-size:13px">🎲 隨機擺放</button><button class="shx-btn alt" id="rTopUndo" style="padding:6px 10px;font-size:13px">↶ 恢復原狀</button><button class="shx-btn alt" id="rTopClr" style="padding:6px 10px;font-size:13px">📦 全部收起</button>'; el.appendChild(bar);
+    bar.innerHTML=['<button class="shx-btn alt" id="rTopRnd">🎲 隨機</button>','<button class="shx-btn alt" id="rTopUndo">↶ 恢復原狀</button>','<button class="shx-btn alt" id="rTopClr">📦 全收</button>'].join(""); bar.querySelectorAll("button").forEach(b=>b.style.cssText="padding:5px 9px;font-size:12px;white-space:nowrap;min-height:0;line-height:1.2"); el.appendChild(bar);
     const redo=()=>{ sel=-1; save("mz.bag",bag); furnDraw(-1); try{ draw(); }catch(e){} };
     bar.querySelector("#rTopRnd").onclick=()=>{ const n=shuffleRoom(); redo(); toast(`🎲 重新擺了 ${n} 件。不喜歡就按「↶ 恢復原狀」`,2600); };
     bar.querySelector("#rTopUndo").onclick=()=>{ const s2=ST(); if(!Array.isArray(s2.prev)){ toast("沒有上一個擺法",1800); return; } const p2=s2.prev; s2.prev=s2.it; s2.it=p2.filter(t=>FURN[t[0]]); redo(); toast("↶ 回到上一個擺法",1800); };
@@ -12952,12 +12957,12 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
   const pzEnd=e=>{ PZ.delete(e.pointerId); }; tl.addEventListener("pointerup",pzEnd,true); tl.addEventListener("pointercancel",pzEnd,true);
   { const zb=document.createElement("div"); zb.style.cssText="position:absolute;right:10px;top:calc(env(safe-area-inset-top,0px) + 170px);display:flex;flex-direction:column;gap:6px;z-index:3"; zb.innerHTML='<button class="shx-btn alt" style="min-width:44px;min-height:44px;padding:0" data-z="0.8">🔍＋</button><button class="shx-btn alt" style="min-width:44px;min-height:44px;padding:0" data-z="1.25">🔍－</button>'; zb.querySelectorAll("[data-z]").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); zoomBy(+b.dataset.z); }); (tl.parentElement||document.body).appendChild(zb); }
   tl.addEventListener("pointerdown",e=>{ if(PZ.size>1) return; drag={x:e.clientX,y:e.clientY,yaw,mv:0,rug:false,it:-1};
-    if(tab==="u"){ const h=pickIt(e), its=ST().it; if(h>=0&&FURN[its[h][0]]){ drag.it=h; if(FURN[its[h][0]].wall){ const q=wallAt(e); drag.ox=q&&q[0]===its[h][3]?its[h][1]-q[1]:0; drag.oz=q&&q[0]===its[h][3]?its[h][2]-q[2]:0; } else { const p=floorAt(e); drag.ox=p?its[h][1]-p.x:0; drag.oz=p?its[h][2]-p.z:0; if(restY(its[h])>0){ drag.ox=0; drag.oz=0; drag.lift=1; } } if(sel!==h){ sel=h; pick=its[h][0]; furnSel(sel); draw(); } } }
+    if(tab==="u"){ const h=pickIt(e), its=ST().it; if(h>=0&&FURN[its[h][0]]){ drag.it=h; try{ const P=$r("#rP"); P.style.transition="opacity .15s"; P.style.opacity=".12"; P.style.pointerEvents="none"; }catch(_){} /* (12/2 玩家「按家具要擺放位置都被字遮住」: while you drag a piece the menu fades out of the way) */ if(FURN[its[h][0]].wall){ const q=wallAt(e); drag.ox=q&&q[0]===its[h][3]?its[h][1]-q[1]:0; drag.oz=q&&q[0]===its[h][3]?its[h][2]-q[2]:0; } else { const p=floorAt(e); drag.ox=p?its[h][1]-p.x:0; drag.oz=p?its[h][2]-p.z:0; if(restY(its[h])>0){ drag.ox=0; drag.oz=0; drag.lift=1; } } if(sel!==h){ sel=h; pick=its[h][0]; furnSel(sel); draw(); } } }
     const p=floorAt(e); if(drag.it<0&&p&&tab==="r"&&V.r>=0&&D.rug.visible&&Math.abs(p.x-V.rx)<D.rug.userData.hw&&Math.abs(p.z-V.rz)<D.rug.userData.hd){ drag.rug=true; drag.ox=V.rx-p.x; drag.oz=V.rz-p.z; } try{ tl.setPointerCapture(e.pointerId); }catch(_){} });
   tl.addEventListener("pointermove",e=>{ if(!drag) return; drag.mv=Math.max(drag.mv,Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y));
     if(drag.it>=0){ const t=ST().it[drag.it]; if(!t||drag.mv<=6) return; if(FURN[t[0]].wall){ const q=wallAt(e); if(q){ const ox=q[0]!==t[3]?0:drag.ox, oz=q[0]!==t[3]?0:drag.oz; if(!tryMove(t,()=>{ t[3]=q[0]; t[1]=q[1]+ox; t[2]=q[2]+oz; })) selFlash(); else if(q[0]===t[3]){ drag.ox=ox; drag.oz=oz; } furnSel(drag.it); } } else { const p=floorAt(e); if(p){ if(!tryMove(t,()=>{ t[1]=p.x+drag.ox; t[2]=p.z+drag.oz; })) selFlash(); furnSel(drag.it); } } }
     else if(drag.rug){ const p=floorAt(e); if(p){ V.rx=p.x+drag.ox; V.rz=p.z+drag.oz; rugApply(); } } else if(drag.mv>8) yaw=Math.max(-.62,Math.min(.62,drag.yaw-(e.clientX-drag.x)*.006)); });
-  const up=e=>{ if(!drag) return; const d=drag; drag=null; if(d.it>=0){ save("mz.bag",bag); const t=ST().it[d.it]; if(t&&d.mv>6&&blocked(t)){ selFlash(); toast("⚠️ 這裡跟別的家具疊在一起了，要的話再移開一點",2400); } return; } if(d.rug){ commit(); return; } if(d.mv<=8&&tab==="u"&&sel>=0){ sel=-1; furnSel(-1); draw(); return; } if(d.mv<=8){ if(tab!=="u"&&tab!=="c"){ const h=pickIt(e); if(h>=0){ interact(h); return; } v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1); D.ray.setFromCamera(v2,D.cam); if(D.ray.ray.distanceToPoint(D.lampShade.position)<.24){ toggleWall(); return; } }
+  const up=e=>{ if(!drag) return; const d=drag; drag=null; try{ const P=$r("#rP"); P.style.opacity=""; P.style.pointerEvents=""; }catch(_){} if(d.it>=0){ save("mz.bag",bag); const t=ST().it[d.it]; if(t&&d.mv>6&&blocked(t)){ selFlash(); toast("⚠️ 這裡跟別的家具疊在一起了，要的話再移開一點",2400); } return; } if(d.rug){ commit(); return; } if(d.mv<=8&&tab==="u"&&sel>=0){ sel=-1; furnSel(-1); draw(); return; } if(d.mv<=8){ if(tab!=="u"&&tab!=="c"){ const h=pickIt(e); if(h>=0){ interact(h); return; } v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1); D.ray.setFromCamera(v2,D.cam); if(D.ray.ray.distanceToPoint(D.lampShade.position)<.24){ toggleWall(); return; } }
       const p=floorAt(e); if(p&&Math.abs(p.x)<RW/2-.3&&Math.abs(p.z)<RD/2-.3) walkTo(p.x,p.z); } };
   tl.addEventListener("pointerup",up); tl.addEventListener("pointercancel",()=>{ if(drag&&drag.rug) commit(); drag=null; });
   draw();
@@ -14891,7 +14896,7 @@ const STN={"tw:bfast":"元氣早餐店・疊漢堡","tw:goddess":"泉水","tw:ca
 setTimeout(()=>{ try{ ST.forEach(s=>{ station(s[0],[s[1],s[2]],s[3]); addHit(s[0],s[4],0,s[5],s[6],s[7]); try{ if(STN[s[0]]) STATION_LABEL[s[0]]=STN[s[0]]; }catch(e){} }); }catch(e){ console.warn("town stations",e); } },1500);
 function warp(x,z){ try{ if(meAv.seat>=0) meAv.seat=-1; }catch(e){} meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ pendingStation=null; }catch(e){} markDirty(); }
 TW.bOf=k=>{ const b=TOWNB.find(q=>q.key===k); return b?{x:b.x,z:b.z,ry:b.ry,w:b.w}:null; };
-TW.stOf=k=>{ const s=ST.find(q=>q[0]===k); return s?[s[1],s[2]]:null; }; /* (where you stand to go into a shop: the keepers stroll round it when it is shut, 11/16) */
+TW.ST=ST; window.MZ_TWST=ST; TW.stOf=k=>{ const s=ST.find(q=>q[0]===k); return s?[s[1],s[2]]:null; }; /* (where you stand to go into a shop: the keepers stroll round it when it is shut, 11/16) */
 TW.station=k=>{ if(k.indexOf("tw:")!==0) return false; try{ if(typeof LIFE!=="undefined"&&LIFE&&LIFE.keeper&&!TW._kp&&LIFE.keeper(k,()=>{ TW._kp=1; try{ TW.station(k); }finally{ TW._kp=0; } })) return true; }catch(e){ console.warn("keeper",e); }
   if(k==="tw:board"){ try{ DQ.open(); }catch(e){} return true; }
   if(k==="tw:home"){ try{ const c=LIFE&&LIFE.homeLot?LIFE.homeLot():-1; if(c>=0) HANDLERS.lfLotIn(String(c)); else toast("你還沒有自己的家，到天后新村挑一間買下來吧",3000); }catch(e){} return true; }
@@ -19019,7 +19024,7 @@ function xgTick(dt){ if(!XG.list.size&&!(me.sp&&window.MZ_RSL)){ if(XG.chip) XG.
     if(E.t>600){ xgGone(E.id); continue; } if(E.landed&&Math.hypot(E.x-meAv.pos.x,E.z-meAv.pos.y)<1.2&&!myFlyLike()) xgClaim(E); }
   let c=XG.chip; if(!c){ c=XG.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="xgDrop"; c.textContent="🎁 丟禮物"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 540px)"; /* (12/2 「丟禮物跟丟雪球UI撞到了」) */ c.onclick=()=>{ try{ ensureAudio(); }catch(e){} xgDrop(); }; document.body.appendChild(c); } if(window.MZ_RSL&&typeof myFly!=="undefined"&&!myFly&&(meAv.flyCur||0)<.05) window.MZ_RSL=false; /* (landed some other way: off the sleigh) */ c.hidden=!(me.sp&&window.MZ_RSL&&(meAv.flyCur||0)>.3); /* (12/2 「為什麼下麋鹿雪橇還能丟禮物」) */ }
 const myFlyLike=()=>(meAv.flyCur||0)>.3;
-{ const T6=L.tick; L.tick=dt=>{ T6(dt); try{ xgTick(dt); }catch(e){ console.warn("xg",e); } }; }
+{ const T6=L.tick; L.tick=dt=>{ T6(dt); try{ xgTick(dt); }catch(e){ console.warn("xg",e); } try{ tcTick(dt); }catch(e){ console.warn("crowd",e); } }; }
 L.sledOn=()=>SLD.on; L.sledSet=sledSet; L.sledJump=sledJump; L.sledStep=dt=>{ if(SLD.fly) sledFly(SLD.fly,dt); return !!SLD.fly; }; /* (for the simulator) */
 
 /* 小潘's bike: 5 different insects + 1 fossil */
@@ -19485,11 +19490,30 @@ try{ const OS0=openStation; openStation=function(k){ const r=OS0.apply(this,argu
 /* townsfolk who come to the big tree with a present: now and then (when you are near the food court) someone walks up to the 交換箱,
    puts a gift in (a little sparkle) and walks off — their names are the ones whose gifts come out of the box */
 const XTREE=[47.2,-93.4];
+/* 👥 鎮上的假玩家 (12/2 主委「假人要會去商店假裝玩遊戲、去聖誕樹下放禮物、隨機停留時間、不要去到目的馬上就走開；走起來要像其他玩家
+   因為網路延遲一格一格在動；可以走的地圖都要有假人分散」): about a dozen make-believe players spread over the town. Each picks something to do —
+   go into a shop or a game (stand at its door a while, as a real player inside looks to everyone else), wander to a spot and hang about, or
+   sit out on the beach — walks there by the same paths you do, through netFake (a real player's speed, updates every ~0.8 s, a 3 m step ahead,
+   so they move in the same little bursts real players do on your screen), stays 20 s to 3 min, then picks the next thing. A third ride bikes. */
+const TC={on:true,list:[],t:0,N:12};
+function tcSpots(){ let st=[]; try{ st=(window.MZ_TWST||[]).filter(q=>q&&q[0]&&!/home|board|bus/.test(q[0])).map(q=>({x:q[1],z:q[2],f:q[3],k:"shop"})); }catch(e){} return st; }
+function tcPick(av){ const r=Math.random(), S=tcSpots(); if(r<.55&&S.length){ const q=S[(Math.random()*S.length)|0]; return {x:q.x+(Math.random()-.5)*1.2,z:q.z+(Math.random()-.5)*1.2,f:q.f,stay:30+Math.random()*150}; }
+  for(let t=0;t<30;t++){ const x=-60+Math.random()*190, z=-200+Math.random()*290; let ok=false; try{ ok=!!TOWNX.walk(x,z)&&!(TOWNX.water&&TOWNX.water(x,z)); }catch(e){} if(ok) return {x,z,f:null,stay:15+Math.random()*90}; }
+  const q=S[(Math.random()*S.length)|0]||{x:44,z:-86}; return {x:q.x,z:q.z,f:q.f,stay:40}; }
+function tcGo(T){ const av=T.av, g=av._net?av._net.g:av.pos, D=tcPick(av); T.dst=D; T.ph="go"; T.t=0; let P=null; try{ P=planPath(g.x,g.y,D.x,D.z); }catch(e){} if(!P||!P.length) P=[[D.x,D.z]]; av.target.set(P[0][0],P[0][1]); av.path=P.slice(1); }
+function tcSpawn(){ const S=tcSpots(); let x=44, z=-86; for(let t=0;t<40;t++){ const q=S[(Math.random()*S.length)|0]; if(!q) break; const a=q.x+(Math.random()-.5)*6, b=q.z+(Math.random()-.5)*6; let ok=false; try{ ok=!!TOWNX.walk(a,b); }catch(e){} if(ok){ x=a; z=b; break; } }
+  const av=new Avatar(randomLook(),{npc:true,x,z}); try{ av.setName(randomName()); }catch(e){} av.path=[]; netFake(av,{bike:Math.random()<.33}); const T={av,t:0}; tcGo(T); if(Math.random()<.5){ T.ph="stay"; T.dst={x,z,stay:Math.random()*60}; av.target.set(x,z); av.path=[]; } TC.list.push(T); }
+function tcTick(dt){ const out=document.body.classList.contains("out-temple")&&!(typeof SHOPX!=="undefined"&&SHOPX.on); if(!TC.on||!out){ if(TC.list.length){ TC.list.forEach(T=>{ try{ scene.remove(T.av.root); AV_ALL.delete(T.av); }catch(e){} }); TC.list=[]; } return; }
+  TC.t-=dt; if(TC.list.length<TC.N&&TC.t<=0){ TC.t=.7; try{ tcSpawn(); }catch(e){ console.warn("crowd",e); } }
+  for(const T of TC.list){ const av=T.av; T.t+=dt; try{ av.update(dt); }catch(e){}
+    if(T.ph==="go"){ const g=av._net?av._net.g:av.pos, arrived=!(av.path&&av.path.length)&&g.distanceTo(av.target)<.06&&av.pos.distanceTo(av.target)<.4; if(arrived||T.t>150){ T.ph="stay"; T.t=0; if(T.dst&&T.dst.f!=null){ av.rotY=T.dst.f; } } }
+    else if(T.ph==="stay"){ if(Math.random()<dt*.05) av.rotY+=(Math.random()-.5)*1.2; /* (now and then they look round) */ if(T.t>(T.dst?T.dst.stay:30)) tcGo(T); } } }
+L.crowd=TC;
 function xnGiverTick(dt){ if(!WINTER.on) return; const p=meAv.pos; XN.gvT=(XN.gvT==null?20:XN.gvT)-dt; const near=Math.hypot(p.x-XTREE[0],p.y-XTREE[1])<45&&document.body.classList.contains("out-temple");
   if(near&&XN.gvT<=0&&!XN.gv){ XN.gvT=60+Math.random()*90; try{ const ed=[[34,-86],[60,-86],[40,-99],[56,-99],[30,-78],[62,-78]], a=ed[(Math.random()*ed.length)|0], b=ed[(Math.random()*ed.length)|0], st=nearWalk(a[0],a[1],4), box=nearWalk(XTREE[0]-2.2,XTREE[1]+2.6,3), end=nearWalk(b[0],b[1],4);
-      const av=new Avatar(randomLook(),{npc:true,x:st[0],z:st[1]}); const nm=npcName(npcNewId()); av.setName(nm); av.moveSpeed=2.4; netFake(av,{bike:Math.random()<.3}); av.target.set(box[0],box[1]); XN.gv={av,nm,box,end,ph:0,t:0}; }catch(e){ console.warn("giver",e); } }
+      const av=new Avatar(randomLook(),{npc:true,x:st[0],z:st[1]}); const nm=randomName(); av.setName(nm); av.moveSpeed=2.4; netFake(av,{bike:Math.random()<.3}); av.target.set(box[0],box[1]); XN.gv={av,nm,box,end,ph:0,t:0}; }catch(e){ console.warn("giver",e); } }
   const G=XN.gv; if(!G) return; G.t+=dt; try{ G.av.update(dt); }catch(e){} const d=Math.hypot(G.av.pos.x-(G.ph?G.end[0]:G.box[0]),G.av.pos.y-(G.ph?G.end[1]:G.box[1]));
-  if(G.ph===0&&(d<.5||G.t>40)){ G.ph=1; G.wait=2.6; try{ G.av.rotY=Math.atan2(XTREE[0]-G.av.pos.x,XTREE[1]-G.av.pos.y); xqPuff(G.box[0],(G.av.root.position.y||0)+.6,G.box[1],18); }catch(e){} (XN.givers=XN.givers||[]).push(G.nm); if(XN.givers.length>8) XN.givers.shift(); }
+  if(G.ph===0&&(d<.5||G.t>40)){ G.ph=1; G.wait=10+Math.random()*35; /* (12/2 主委「隨機停留時間 不要去到目的馬上就走開」) */ try{ G.av.rotY=Math.atan2(XTREE[0]-G.av.pos.x,XTREE[1]-G.av.pos.y); xqPuff(G.box[0],(G.av.root.position.y||0)+.6,G.box[1],18); }catch(e){} (XN.givers=XN.givers||[]).push(G.nm); if(XN.givers.length>8) XN.givers.shift(); }
   else if(G.ph===1){ G.wait-=dt; if(G.wait<=0){ G.ph=2; G.av.target.set(G.end[0],G.end[1]); } }
   else if(G.ph===2&&(d<.6||G.t>90)){ try{ scene.remove(G.av.root); AV_ALL.delete(G.av); }catch(e){} XN.gv=null; } }
 { const T5=L.tick; L.tick=dt=>{ T5(dt); try{ xnGiverTick(dt); }catch(e){ console.warn("giver",e); } }; }
