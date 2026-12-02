@@ -2515,3 +2515,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 ## 12/3 02:05 特效腳印、聊天室清單滑動（測試頁，未部署）
 - 主委：「有貓腳印 就不會有人腳印了 其他腳印也是 有特效腳印就不會有人腳印」→ snowFootTick：頭飾的 HFX 有 foot（h_paw 貓掌帽、hat_catbell、hat_tiger）就不畫雪地鞋印。模擬器：沒戴走 6 m 留 4 個、戴貓掌帽 0 個。
 - 玩家：「線上玩家可以看了 但不能滑動看下面的人」→ #crPanel 原本擋掉 touchstart 往上傳，頁面的 touchmove 守門（document，5399 行）拿不到起點，用舊座標判成橫向滑就 preventDefault；改成不擋 touchstart，#crLog/#crWho/#crMem 加 touch-action:pan-y、overscroll-behavior:contain。模擬器 CDP 觸控往上滑，清單 scrollTop 0 → 175。
+
+## 12/3 02:15 deploy25（main 8b33737 → 9c04734，Cloudflare 建置 success）
+- 主委「部署」：整份 audio-fix 放上。上線：畫面方向鎖、冬天雨天魚、點消波塊解除禁閉、特效腳印不疊鞋印、聊天室清單手機滑動。main 跟 audio-fix 一樣。
