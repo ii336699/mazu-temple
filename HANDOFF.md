@@ -2448,3 +2448,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/2 23:45 deploy21（main 1960f87 → fe52bb1，Cloudflare 建置 success，worker 一起上）
 - 主委「部屬」：deploy21 從 origin/main 開，整份 audio-fix 放上。上線：玩家 ID 跟角色走、聯絡作者附圖片與下載、聖誕帽定位（伺服器舊值略過）。main 跟 audio-fix 現在一樣。
+
+## 12/2 23:55 聊天往上看不被拉下去（測試頁，未部署）
+- 主委：「看聊天室我往上看之前聊天 不要有人一講話就強制拉下去」。renderChatLog（聊天）與 crRender（主委聊天室）改用 logKeep/logDone：重畫前離底部 60 px 內才跟到最下面；自己剛送出（3 秒內，聊天看 mine、聊天室看 CRM.mine）也拉到底；不然維持原位置，加一顆 sticky「⬇ 有新訊息」（.log-new），點了到底、捲到底自己消失。模擬器：往上看時別人講話 scrollTop 不變、出現按鈕；自己講話到底、按鈕消失。
