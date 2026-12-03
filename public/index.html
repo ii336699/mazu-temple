@@ -19,7 +19,7 @@
 #fzUI .fz-btn{border:1px solid #7fb0cc;background:#fff;color:#14303f;border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer}#fzUI .fz-x{background:#14303f;color:#fff;border-color:#14303f}
 #fzUI .fz-tip{margin:6px 2px;font-size:13px;color:#2c5266;line-height:1.45}
 #fzUI .fz-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}#fzUI.land .fz-main{flex-direction:row}
-#fzScroll{flex:1;min-height:0;overflow:auto;border-radius:14px;background:#a9cfe4;padding:8px;box-shadow:inset 0 2px 10px rgba(20,60,90,.25);touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#fzScroll{flex:1;min-height:0;overflow:auto;border-radius:14px;background:#a9cfe4;padding:8px;box-shadow:inset 0 2px 10px rgba(20,60,90,.25);touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 #fzGrid{position:relative;margin:0 auto;background-color:#f4fbff;background-image:linear-gradient(#7fa9c2 2px,transparent 2px),linear-gradient(90deg,#7fa9c2 2px,transparent 2px);background-size:var(--c) var(--c);background-position:-1px -1px;border:2px solid #5f8ea9;border-radius:4px;box-sizing:content-box}
 #fzUI .fz-row2{display:flex;gap:6px;flex-wrap:wrap}#fzUI:not(.land) .fz-row2{width:100%}#fzUI.land .fz-row2{order:1;margin-left:auto}#fzUI.land .fz-x{order:2}#fzUI.land .fz-sp{display:none}#fzUI:not(.land) .fz-btn{padding:5px 10px;font-size:13px}
 #fzUI .fz-fish{position:absolute;border-radius:6px;background:rgba(255,255,255,.72);border:2px solid #3b88b8;box-shadow:0 2px 4px rgba(20,60,90,.25);overflow:visible;touch-action:none;cursor:grab;box-sizing:border-box}
@@ -5409,11 +5409,11 @@ HANDLERS.sendReply=async(v,b)=>{ const box=b.closest(".reply-box"); const text=(
     if(j.ok){ toast("回信已寄出，對方下次上線會收到",3200); HANDLERS.readMsgs(); return; }
     toast(r.status===503?"伺服器今天額度用完了，晚點再試":j.locked?"嘗試次數過多，今天先鎖住了":j.noid?"這則留言無法回覆":"密碼不對，回信沒有寄出",3200); }catch(e){ toast("回信沒有寄出，請稍後再試"); } b.disabled=false; };
 renderChairBtn(); setTimeout(()=>{ fetchBoard(); checkLetters(); opFetch(); ptFetch(); crowdFetch(); mkFetch(); },1200); setInterval(ptFetch,90*1000); setInterval(()=>mkFetch(),90*1000); setInterval(crowdFetch,3*60*1000); setInterval(opFetch,90*1000); setInterval(fetchBoard,10*60*1000); setInterval(renderLetterBtn,10*60*1000);
-{ let x0=0,y0=0; const scroller=el=>{ for(let n=el;n&&n!==document.body;n=n.parentElement){ if(n.nodeType!==1) continue; const cs=getComputedStyle(n); if((cs.overflowY==="auto"||cs.overflowY==="scroll")&&n.scrollHeight>n.clientHeight+1) return n; } return null; };
+{ let x0=0,y0=0; const scrollerX=el=>{ for(let n=el;n&&n!==document.body;n=n.parentElement){ if(n.nodeType!==1) continue; const cs=getComputedStyle(n); if((cs.overflowX==="auto"||cs.overflowX==="scroll")&&n.scrollWidth>n.clientWidth+1) return n; } return null; }; const scroller=el=>{ for(let n=el;n&&n!==document.body;n=n.parentElement){ if(n.nodeType!==1) continue; const cs=getComputedStyle(n); if((cs.overflowY==="auto"||cs.overflowY==="scroll")&&n.scrollHeight>n.clientHeight+1) return n; } return null; };
   document.addEventListener("touchstart",e=>{ if(e.touches.length){ x0=e.touches[0].clientX; y0=e.touches[0].clientY; } },{passive:true});
   document.addEventListener("touchmove",e=>{ if(e.touches.length>1) return; const t=e.touches[0], dx=t.clientX-x0, dy=t.clientY-y0;
     if(e.target===canvas){ e.preventDefault(); return; }
-    if(Math.abs(dx)>Math.abs(dy)){ if(!(e.target.closest&&e.target.closest("input,textarea,.rm-list,.rm-pal,.rm-chips"))) e.preventDefault(); return; }
+    if(Math.abs(dx)>Math.abs(dy)){ if(!(e.target.closest&&e.target.closest("input,textarea,.rm-list,.rm-pal,.rm-chips"))&&!scrollerX(e.target)) e.preventDefault(); return; } /* (12/3 主委「冰箱還是很多人反映不能往左右拉」: a sideways swipe was stopped everywhere except a few lists — the fridge's fish strip among them; now anything that can scroll sideways is let scroll) */
     const sc=scroller(e.target); if(!sc){ e.preventDefault(); return; }
     const atTop=sc.scrollTop<=0, atBottom=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1; if((dy>0&&atTop)||(dy<0&&atBottom)) e.preventDefault(); },{passive:false});
   // a back-swipe pops this state instead of leaving the game
@@ -16486,7 +16486,7 @@ function fzRepack(){ const Z=FZ(); if(Z.v===2){ /* (12/2 14:01 主委「冰箱�
 let FZUI=null;
 function fzClose(){ if(FZUI){ FZUI.remove(); FZUI=null; } FZS.drag=null; window.removeEventListener("pointermove",fzMove); window.removeEventListener("pointerup",fzUp); window.removeEventListener("pointercancel",fzCancel); window.removeEventListener("keydown",fzKey); document.body.classList.remove("fz-on"); }
 function fzSay(t,ms){ const m=FZUI&&FZUI.querySelector("#fzMsg"); if(!m) return; m.textContent=t; m.style.opacity=1; clearTimeout(fzSay.t); fzSay.t=setTimeout(()=>{ if(m) m.style.opacity=0; },ms||1800); }
-function fzCell(){ const land=innerWidth>innerHeight&&innerWidth>=700, gw=land?innerWidth-300:innerWidth; return Math.max(18,Math.min(36,Math.floor((gw-28)/FZ_W))); }
+function fzCell(){ const land=innerWidth>innerHeight&&innerWidth>=700, gw=land?innerWidth-300:innerWidth; return Math.max(18,Math.min(36,Math.floor((gw-46)/FZ_W))); } /* (12/3: the frame, the blue box's padding and the grid border take ~44 px — at 28 the last column was cut off on a phone, and the grid could not be pulled sideways to see it) */
 function fridge(){ fzRepack(); const d=LF(), Z=FZ(), rows=fzRows(), C=fzCell(), land=innerWidth>innerHeight&&innerWidth>=700;
   const sc0=FZUI&&FZUI.querySelector("#fzScroll"), top0=sc0?sc0.scrollTop:0, tr0=FZUI&&FZUI.querySelector("#fzTray"), trs=tr0?[tr0.scrollLeft,tr0.scrollTop]:[0,0];
   if(!FZUI){ FZUI=document.createElement("div"); FZUI.id="fzUI"; document.body.appendChild(FZUI); document.body.classList.add("fz-on"); window.addEventListener("pointermove",fzMove); window.addEventListener("pointerup",fzUp); window.addEventListener("pointercancel",fzCancel); window.addEventListener("keydown",fzKey); }
@@ -16500,7 +16500,7 @@ function fridge(){ fzRepack(); const d=LF(), Z=FZ(), rows=fzRows(), C=fzCell(), 
     <div class="fz-tip">把魚<b>拖進格子</b>放（綠框放得下、紅框放不下），拖回${land?"右邊":"下面"}就放回背包，🔄 轉方向。</div>
     <div class="fz-main"><div id="fzScroll"><div id="fzGrid" style="width:${FZ_W*C}px;height:${rows*C}px;--c:${C}px">${fish}<div id="fzHov"></div></div></div>
     <div class="fz-side"><div class="fz-th">🎒 背包裡的魚（${d.inv.length} / 40）</div><div id="fzTray">${tray||`<span class="fz-none">背包裡沒有魚。</span>`}</div></div></div><div id="fzMsg"></div>`;
-  const sc=FZUI.querySelector("#fzScroll"); sc.scrollTop=top0; const tr=FZUI.querySelector("#fzTray"); tr.scrollLeft=trs[0]; tr.scrollTop=trs[1];
+  const sc=FZUI.querySelector("#fzScroll"); sc.scrollTop=top0; const tr=FZUI.querySelector("#fzTray"); tr.scrollLeft=trs[0]; tr.scrollTop=trs[1]; tr.onwheel=e=>{ if(FZUI.classList.contains("land")||tr.scrollWidth<=tr.clientWidth+1) return; if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){ tr.scrollLeft+=e.deltaY; e.preventDefault(); } }; /* (a mouse wheel moves the sideways fish strip) */
   FZUI.querySelector("#fzX").onclick=()=>{ fzClose(); try{ document.body.classList.remove("sheet-top"); }catch(e){} };
   const gb=FZUI.querySelector("#fzGrowB"); if(gb) gb.onclick=()=>HANDLERS.fzGrow();
   const ck=FZUI.querySelector("#fzCook"); if(ck) ck.onclick=()=>{ fzClose(); document.body.classList.add("sheet-top"); try{ kitchen(); }catch(e){ console.warn(e); } };
@@ -16519,13 +16519,13 @@ function fzGhost(D){ let g=FZUI.querySelector("#fzGhost"); if(!g){ g=document.cr
   g.style.width=D.w*D.C+"px"; g.style.height=D.h*D.C+"px"; g.innerHTML=`<img src="${fishIcon(D.id)}" alt="" style="position:absolute;left:50%;top:50%;${D.r?`width:${D.h*D.C-6}px;height:${D.w*D.C-6}px;transform:translate(-50%,-50%) rotate(90deg)`:`width:${D.w*D.C-6}px;height:${D.h*D.C-6}px;transform:translate(-50%,-50%)`};object-fit:contain">`; return g; }
 function fzSpot(D,e){ const G=FZUI.querySelector("#fzGrid"), S=FZUI.querySelector("#fzScroll"); if(!G||!S) return null; const sr=S.getBoundingClientRect(); if(e.clientX<sr.left||e.clientX>sr.right||e.clientY<sr.top||e.clientY>sr.bottom) return null; const r=G.getBoundingClientRect(); return [Math.round((e.clientX-D.gx-r.left)/D.C),Math.round((e.clientY-D.gy-r.top)/D.C)]; }
 function fzOverTray(e){ const T2=FZUI&&FZUI.querySelector(".fz-side"); if(!T2) return false; const r=T2.getBoundingClientRect(); return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom; }
-function fzMove(e){ const D=FZS.drag; if(!D||e.pointerId!==D.pid) return; const dx=e.clientX-D.x0, dy=e.clientY-D.y0;
-  if(!D.on){ if(Math.hypot(dx,dy)<7) return; if(D.src==="b"&&e.pointerType!=="mouse"){ const along=D.land?Math.abs(dy)>Math.abs(dx)*1.2:Math.abs(dx)>Math.abs(dy)*1.2; if(along){ FZS.drag=null; return; } } /* (a swipe along the tray scrolls it; a pull toward the fridge picks the fish up) */
+function fzMove(e){ const P=FZS.pan; if(P&&e.pointerId===P.pid){ if(P.tr){ if(P.land) P.tr.scrollTop-=e.clientY-P.y; else P.tr.scrollLeft-=e.clientX-P.x; } P.x=e.clientX; P.y=e.clientY; e.preventDefault(); return; } const D=FZS.drag; if(!D||e.pointerId!==D.pid) return; const dx=e.clientX-D.x0, dy=e.clientY-D.y0;
+  if(!D.on){ if(Math.hypot(dx,dy)<7) return; if(D.src==="b"){ const along=D.land?Math.abs(dy)>Math.abs(dx)*1.2:Math.abs(dx)>Math.abs(dy)*1.2; if(along){ if(e.pointerType!=="mouse"){ FZS.drag=null; return; } const tr=FZUI.querySelector("#fzTray"); FZS.drag=null; FZS.pan={pid:e.pointerId,tr,x:e.clientX,y:e.clientY,land:D.land}; return; } } /* (12/3: with a mouse, pulling along the fish strip scrolls it like a finger does) */ /* (a swipe along the tray scrolls it; a pull toward the fridge picks the fish up) */
     D.on=true; D.el.classList.add("fz-lift"); }
   e.preventDefault(); const g=fzGhost(D); g.style.left=e.clientX-D.gx+"px"; g.style.top=e.clientY-D.gy+"px";
   const hov=FZUI.querySelector("#fzHov"), sp=fzSpot(D,e); if(sp){ const ok=fzFits(sp[0],sp[1],D.w,D.h,D.src==="f"?D.i:-1); Object.assign(hov.style,{display:"block",left:sp[0]*D.C+"px",top:sp[1]*D.C+"px",width:D.w*D.C+"px",height:D.h*D.C+"px"}); hov.className=ok?"ok":"no"; g.className=ok?"ok":"no"; } else { hov.style.display="none"; g.className=D.src==="f"&&fzOverTray(e)?"back":""; }
   const S=FZUI.querySelector("#fzScroll"), r=S.getBoundingClientRect(); if(e.clientX>r.left&&e.clientX<r.right){ if(e.clientY<r.top+44&&e.clientY>r.top-30) S.scrollTop-=12; else if(e.clientY>r.bottom-44&&e.clientY<r.bottom+20) S.scrollTop+=12; } }
-function fzUp(e){ const D=FZS.drag; if(!D||e.pointerId!==D.pid) return; FZS.drag=null; const d=LF(), Z=FZ();
+function fzUp(e){ if(FZS.pan&&e.pointerId===FZS.pan.pid){ FZS.pan=null; return; } const D=FZS.drag; if(!D||e.pointerId!==D.pid) return; FZS.drag=null; const d=LF(), Z=FZ();
   if(!D.on){ if(D.src==="b"){ const p=fzFirst(D.w,D.h,-1)||fzFirst(D.h,D.w,-1); if(!p){ fzSay("冰箱放不下了，可以擴大冰箱",2200); return; } const rr=fzFits(p[0],p[1],D.w,D.h,-1)?D.r:1-D.r; fzPut(D,p[0],p[1],rr); fzSay(`把${FBY[D.id]?FBY[D.id].n:"魚"}放進去了`,1400); } else { const f=FBY[D.id]; fzSay(`${f?f.n:""}・${D.sz|0} 公分・佔 ${D.w}×${D.h} 格（按住拖可以換位置）`,2000); } return; }
   const sp=fzSpot(D,e);
   if(sp&&fzFits(sp[0],sp[1],D.w,D.h,D.src==="f"?D.i:-1)){ fzPut(D,sp[0],sp[1],D.r); return; }
