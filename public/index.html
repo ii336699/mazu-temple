@@ -4492,7 +4492,7 @@ function frontPath(fx,fz,tx,tz){ const F=FRONT, lv=z=>z<F.wallZ-.3?1:z<F.walk1+.
   while(a!==b){ const n=a<b?a+1:a-1; if(a===1&&n===2) out.push([0,48.4],[0,57.9]); else if(a===2&&n===1) out.push([0,57.9],[0,48.4]); else if(a===2&&n===3) out.push([0,63.3],[0,68.3]); else out.push([0,68.3],[0,63.3]); a=n; }
   out.push([tx,tz]); return out; }
 /* the zone router plus collision: legs that cross a solid thing get a detour round it */
-function planPath(fx,fz,tx,tz,fg,tg){ const p=planPath0(fx,fz,tx,tz,fg,tg); if(!COL.g||(fg||0)>2.3||(tg||0)>2.3) return p; const out=[]; let ax=fx, az=fz;
+function planPath(fx,fz,tx,tz,fg,tg){ let p=planPath0(fx,fz,tx,tz,fg,tg); if(!p||!p.length) p=[[tx,tz]]; /* (12/4 閃退紀錄「pth[0][0]」×100+: since 12/3 the town route is empty until its grid is built, and every other player arriving then (syncPeers) crashed the start — an empty route now means: walk straight there) */ if(!COL.g||(fg||0)>2.3||(tg||0)>2.3) return p; const out=[]; let ax=fx, az=fz;
   for(const [bx,bz] of p){ if(!colClear(ax,az,bx,bz)){ const d=colDetour(ax,az,bx,bz); if(d&&d.length){ out.push(...d); const last=d[d.length-1]; if(colBlocked(bx,bz)){ ax=last[0]; az=last[1]; continue; } } } out.push([bx,bz]); ax=bx; az=bz; }
   return out.length?out:p; }
 function planPath0(fx,fz,tx,tz,fg,tg){ const a0=zoneOf(fx,fz), b0=zoneOf(tx,tz); fg=fg||0; tg=tg||0; const G=INN.G;
@@ -12042,9 +12042,14 @@ body.sheet-top .sheet{z-index:80} body.sheet-top .toast{z-index:81} body.sheet-t
 @media (min-width:700px){.shx-panel{left:50%;right:auto;width:560px;transform:translateX(-50%)}}`; document.head.appendChild(st); }
 function enterMode(mode,obj){ closeSheet(); try{ inputReset(); }catch(e){} shxCSS(); miniOpen=true; SX.on=true; SX.mode=mode; SX.cur=obj; document.body.classList.add("shopmode"); crumb("商店:"+mode);
   const el=document.createElement("div"); el.className="shx"; el.innerHTML=`<div class="shx-touch"></div>`; document.body.appendChild(el); obj.el=el; obj.bubs=[]; return el; }
-function leaveMode(){ const o=SX.cur; SX.on=false; SX.busy=false; SX.cur=null; miniOpen=false; document.body.classList.remove("shopmode"); document.body.classList.remove("cr-in"); if(o){ try{ o.dispose&&o.dispose(); }catch(e){} if(o.el) o.el.remove(); }
+function leaveMode(){ const o=SX.cur; SX.on=false; SX.busy=false; SX.cur=null; miniOpen=false; document.body.classList.remove("shopmode"); document.body.classList.remove("cr-in"); if(o){ try{ o.dispose&&o.dispose(); }catch(e){} if(o.el) o.el.remove(); if(o._scn&&(Q.phone||Q.lite)){ const L=[...o._scn]; o._scn=null; setTimeout(()=>{ for(const sc of L) gpuFree(sc); },60); } }
   try{ inputReset(); }catch(e){} renderer.setScissorTest(false); crumb("走動"); try{ markDirty(); }catch(e){} }
-SX.render=dt=>{ const o=SX.cur; if(!o) return; const ex=renderer.toneMappingExposure; renderer.toneMappingExposure=o.exposure||1; try{ o.render(dt); } finally{ renderer.toneMappingExposure=ex; } };
+SX.render=dt=>{ const o=SX.cur; if(!o) return; const ex=renderer.toneMappingExposure; renderer.toneMappingExposure=o.exposure||1; const r0=renderer.render; if(!o._scn) o._scn=new Set(); renderer.render=function(sc,cam){ if(sc&&sc!==scene) o._scn.add(sc); return r0.call(this,sc,cam); }; try{ o.render(dt); } finally{ renderer.render=r0; renderer.toneMappingExposure=ex; } };
+/* (12/4 閃退紀錄: on iPhones the picture memory climbs ~100 at each shop or the convenience-store shift and never comes back — each shop keeps its
+   scene ready for next time. On phones and tablets, leaving a shop now hands its pictures and shapes back to the graphics chip; the scene itself stays,
+   and three.js sends them again next visit (a moment's load instead of a crash later)) */
+function gpuFree(root){ const keep=new Set([scene.environment,scene.background].filter(Boolean)); const K=["map","alphaMap","normalMap","roughnessMap","metalnessMap","emissiveMap","aoMap","bumpMap","lightMap","specularMap","displacementMap"];
+  try{ root.traverse(q=>{ try{ if(q.geometry&&q.geometry.dispose) q.geometry.dispose(); const ms=Array.isArray(q.material)?q.material:[q.material]; for(const m of ms){ if(!m) continue; for(const k of K){ const t=m[k]; if(t&&t.dispose&&!keep.has(t)&&!t.isRenderTargetTexture&&!(t.image&&t.image.isWebGLRenderTarget)){ t.dispose(); window.MZ_GPUFREE=(window.MZ_GPUFREE|0)+1; } } if(m.dispose) m.dispose(); } }catch(e){} }); if(root.background&&root.background.isTexture&&!keep.has(root.background)) root.background.dispose(); }catch(e){} }
 const _v3=new T.Vector3();
 /* speech bubbles and bars over people's heads, drawn as page elements that follow the 3D point */
 function bubble(o,anchor,text,secs=2.6,cls=""){ let b=o.bubs.find(b=>b.anchor===anchor&&!b.bar); if(!b){ b={anchor,el:document.createElement("div")}; o.el.appendChild(b.el); o.bubs.push(b); } b.el.className="shx-bub "+cls; b.el.textContent=text; b.t=secs; return b; }
