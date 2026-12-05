@@ -2580,3 +2580,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 最多的一種：「pth[0][0]」／syncPeers 4914，iPhone、Android、電腦都有，幾乎都在 start。原因是 12/3 我把小鎮路線改成格子建好前回傳空陣列（TW.route/tpath），syncPeers 收到別的玩家位置時直接讀 pth[0][0]。planPath 回傳空的就改成 [[tx,tz]]（直接走過去）；其他呼叫 planPath 的地方也一起不會再拿到空的。
 - iPhone 記憶體走勢：每進一家店（cvs-work、lfTackle、tw:drink、room）貼圖 +100 左右，離開不回來（店的畫面留著下次用）。SX.render 記下那次 o.render 畫過的場景，leaveMode 時手機平板（Q.phone||Q.lite）gpuFree：幾何、材質、貼圖都 dispose（CPU 那份留著，下次進去 three.js 自動重送），scene.environment／背景／render target 不動。window.MZ_GPUFREE 記放掉幾張。模擬器房間進出：每次放 22 張，再進去畫面正常。
 - 還沒處理：別人進來時建人物很重（其他玩家 6–8 秒）、電腦進店第一次編著色程式 2–3 秒。
+
+## 12/5 16:30 女神竿補發（未部署）
+- 主委「LBH-ENCZ 這個玩家的女神釣魚竿為什麼沒出現？跟女神說話都是女神已經出現過了」。HANDLERS.lfGq 最後一步先存 gq.s=5、拿走和竿，女神升起→三句話（godSpeak）→ godGift 才給 rods|=32。中途關卡片／被殺就沒了；之後 goddess() 因 s>=GQ_N 直接走丟錢許願，一天一次「女神今天已經出現過了」。
+- 新增 godOwed()/godOwe()：s>=GQ_N 且沒有 32 → 補 rods|=32、裝上（eqF 6）、跳卡片。goddess() 先檢查；LIFE 啟動 20 秒後也檢查（有卡片或商店開著就每 20 秒再試，最多 30 次）。模擬器：s=5、沒竿 → 自動補發。
