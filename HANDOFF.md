@@ -2615,3 +2615,16 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - #tgBtn[hidden]、#eveBtn[hidden] 加 display:none!important（.guide 的 display:flex 蓋過 [hidden]，小鎮指引做完一直在）。
 - 測試面板：sg 步驟多「送回雪橇鈴」「送完回山頂」；傳送多「我的花圃」；給「蘿蔔種子」「花圃蘿蔔馬上長好」；ig 傳送「60風飲料店」、給「直接玩疊雪磚」。
 - 模擬器手機：花圃種／收成蘿蔔、手上蘿蔔、麻糬 9 m 會跟、湯圓叫住只在 0.5–2.2 m、雪橇鈴送回、送禮倒數框、送完回山頂、盤旋飛走、完成卡、飲料店借冰塊機、疊雪磚 50 塊成功／滑掉失敗、提示框隱藏，都看過。
+
+## 12/7 22:30 閃退修正、雪屋舞台、企鵝造型、背包坐騎、好孩子名單修正（測試頁，未部署）
+- **閃退**（主委 21:43 附 12/7 13:44–21:32 共 150 筆）：打彈珠那幾筆是同一台 iPad 玩 20 分鐘被 Safari 關掉、貼圖數穩定；走動被關的多是 iPhone、貼圖 600–800、線上 20–37 人。正式站仍是 12/4 的 deploy33，所以不是新程式造成，是人變多＋小遊戲時記憶體太滿。改了：
+  - MINI3D／mini3d()（DRES 旁）：gameLayer 開著時 applyDPR 把 3D 解析度設 .25（關掉自動回來），frameCap 回 10（SHOPX 商店模式除外），perfSample 不量；保險：每 1.5 秒若沒有 body>div.mini 就歸零。
+  - dprBudget()：Q.phone（含 iPad）3D 畫面 ≤ 170 萬像素（iPad 1.5× 原本 320 萬）。
+  - gameLayer 畫布 ≤ 240 萬像素。
+  - tone()／noiseBurst() 播完 onended 斷開節點；noiseBurst 的雜訊按長度只做一次（NOISEB）。打彈珠撞釘聲每顆珠 90 ms 一次（原本 30% 機率每次碰撞）。
+  - FIG：iPhone/iPad 同畫面真人 14、全部 24（其他手機 20／32）。
+- **雪屋**（主委 21:08）：xmMyIgloo 拿掉門口黃圈（inner 圓片＋warm）；xmIgStage 室內：暗紫內襯（開門的半球）、8×8 跳舞地板（畫布每拍換花樣）、鏡面球＋6 道彩色光錐＋落點光斑、彩帶 Points、舞者背光、門外雪地彩色光暈；xmIgStageTick 只在 45 m 內動。兩隻企鵝 A.ig 放進屋裡跳舞（xmPgDance：每 8 拍換彈跳／側步／轉圈／跳躍，左右對稱）；大白跟著點頭。window.MZ_BEAT（catsong 160 BPM、第一拍 .31 s）；musicTick 小鎮分支：MZ_IGPARTY 且離雪屋 10 m（離開 13 m）播 "cat"；trkPrime 22 m 內預備。
+- **寵物企鵝造型**（主委「…貓咪的造型可以換成企鵝 在貓咪介面裡面可以切換 企鵝睡覺直接手打開趴在地上 挖東西動作你做一下」，21:42「企鵝請用於本就有的企鵝模型」）：p.pg；petSkin(p)＝PG_COAT(50) 當 pgOK()（雪屋任務完成）且模型好了；pgLoad 用 loadShared("xmas") 的 penguin mesh，pgBuild 自己算骨架權重（身體、頭、兩翅、兩腳），pgRigMake 做 SkinnedMesh（×3.4，跟貓的 rig 介面一樣：root/body/mesh/B.Head_1/P）。catRigPose/catRigApply 看 c.pg 走 PG_ANIM／pgApply。趴睡 PG_SPRAWL（loaf/side/belly/curl 都是）：肚子貼地、翅膀往兩邊張開；dig：前傾、兩翅輪流往前撥。catEnt／homeCat／iglooCat／遠端貓（pc3 送 51、收 51）都用 petRig；catReskin 換造型就地換身體。貓咪介面多一顆「🐧 換成企鵝造型／🐱 換回貓咪造型」（catPg）。iglooCat 隨機花色修成 0–10（沒有 cat-11）。
+- **背包坐騎**（主委 21:27）：背包分頁「坐騎」（BAG_CAT lf:mt_*）；MOUNTS 腳踏車、哈士奇雪橇，沒有的灰掉並寫怎麼拿；LF().mt 選擇（mtCur：沒選時有雪橇用雪橇）；動作欄只出現選的那個按鈕（兩個都在 204px，滑翔鈕改 252px）；騎乘中換坐騎直接換上去。格子標籤 e.onTx（使用中／騎乘中）、e.lock 灰。分頁「任務物品」改「任務」放得下 6 個。
+- **好孩子名單**（主委 21:31、21:42）：梯子改 A 字（兩半往內靠），i===3 只先放紙，按「🪜 爬梯子把紙拿下來」才 mkLadder 彈出來（0.45 秒長高）再爬；爬前 bikeSet(false)/sledSet(false)。第 7 頁石燈籠改到森林步道石燈籠 (55,−155)，光柱就在燈籠、紙夾在燈箱前後兩面。點燈阿伯拿掉 when（整天都能說話、確認願望；白天只說傍晚再來點燈，不給點燈跑腿），提示文字拿掉「傍晚才出來」。獎勵加姜太公護符：ACC.jtgfu（slot "charm"，加在 ACC 最後，取回碼位元順序不變）、jtgIcon() 畫黃符、jtgOn() 時 fishLeft 多 20；ldEnd、bqOwe 補發、BQ.ld.rw、完成提示都加上。
+- 模擬器：iPad 1032×1376 開打彈珠 3D .25×、10 fps，關掉回 1×、60；雪屋門口近看／遠看（白天、晚上）；企鵝寵物跟著走、各姿勢、貓咪介面切換鈕；背包坐騎頁、動作欄只有雪橇鈕；梯子按之前沒有、按了出現 A 字且自動下腳踏車；石燈籠頁；點燈阿伯確認願望鈕；ldEnd 給護符。沒有錯誤。
