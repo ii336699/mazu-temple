@@ -12499,6 +12499,37 @@ const MMAP=(()=>{
     ready=true; img=null; };
   setTimeout(sample,4000);
   const px=(x)=>(x-B[0])/ST, pz=(z)=>(z-B[2])/ST;
+  /* (12/8 主委「小地圖上標示一下什麼東部溪谷 公園等所有地名 並在進入該區域時短暫顯示區域名稱」): every part of the grounds and the town has
+     a name (the game's own: 老街, 河濱公園, 東村小溪…) — written on the small and the big map, and shown for a moment in the middle of the
+     screen when you walk into it. x, z in world metres; the first area that matches wins. */
+  const AREAS=[["廟前沙灘",(x,z)=>z>45.2],["廟埕",(x,z)=>z>-50.5&&Math.abs(x)<=23.3&&z>=14],["正殿",(x,z)=>z>-50.5&&Math.abs(x)<=23.3&&z>-15],["後殿",(x,z)=>z>-50.5&&Math.abs(x)<=23.3],
+    ["禪院",(x,z)=>z>-50.5&&x<0],["商店街",(x,z)=>z>-50.5&&z>=-14],["禪房・溫泉",(x,z)=>z>-50.5],
+    ["天后山頂",(x,z)=>Math.hypot(x-66,z+208)<10],["女神泉",(x,z)=>Math.hypot(x-87,z+246)<15],["天后山",(x,z)=>z<-150&&Math.hypot(x-66,z+212)<44],["西山",(x,z)=>z<-143.6&&x<14],
+    ["女神谷",(x,z)=>(z<-176&&x>84)||(z<-140&&x>118)],["南岸森林",(x,z)=>z<-143.6],["大河",(x,z)=>z<-136],["東村小溪",(x,z)=>x>=134],["天后東村",(x,z)=>x>=87],["天后新村",(x,z)=>x<-14],
+    ["西公園",(x,z)=>z<-114&&x<33],["河濱公園",(x,z)=>z<-114],["鎮口",(x,z)=>z>-62&&x>=14&&x<45],["巨像廣場",(x,z)=>x<18&&z>-102],["大街",(x,z)=>x<34&&z>-102],["住宅巷",(x,z)=>z<=-102],["美食廣場",(x,z)=>z<=-86],["老街",()=>true]];
+  const areaAt=(x,z)=>{ if(!(x>-110&&x<190&&z>-305&&z<125)) return null; for(const a of AREAS) if(a[1](x,z)) return a[0]; return null; }; window.MZ_AREA=areaAt;
+  const ALBL=[["天后宮",0,-2],["禪院",-48,-20],["商店街",40,2],["禪房・溫泉",48,-40],["廟前沙灘",-40,78],["鎮口",31,-57],["巨像廣場",0,-66],["大街",27,-88],["老街",62,-77],["美食廣場",62,-93],["住宅巷",58,-108],["天后新村",-58,-92],
+    ["西公園",6,-124],["河濱公園",60,-130],["大河",-45,-140],["天后東村",110,-82],["東村小溪",162,-96],["南岸森林",48,-160],["天后山",66,-178],["女神泉",87,-256],["女神谷",132,-222],["西山",-45,-228]];
+  const drawAreas=(g,X,Y,fs,w,h,skip)=>{ g.save(); g.font=`900 ${fs}px "LXGW WenKai TC",sans-serif`; g.textAlign="center"; g.textBaseline="middle"; g.lineJoin="round"; g.lineWidth=fs*.3; g.strokeStyle="rgba(26,15,9,.9)"; g.fillStyle="#fff1c8";
+    for(const [n,x,z] of ALBL){ const sx=X(x), sy=Y(z); if(sx<-fs*4||sy<-fs||sx>w+fs*4||sy>h+fs||(skip&&skip(sx,sy))) continue; g.strokeText(n,sx,sy); g.fillText(n,sx,sy); } g.restore(); };
+  { const css=document.createElement("style"); css.textContent=`#areaBan{position:fixed;left:50%;top:34vh;z-index:12;transform:translate(-50%,10px);pointer-events:none;text-align:center;opacity:0;transition:opacity .7s ease,transform .7s ease;white-space:nowrap}
+#areaBan.on{opacity:1;transform:translate(-50%,0)}#areaBan small{display:block;font:800 12px/1.2 sans-serif;letter-spacing:.35em;padding-left:.35em;color:#ffe2a0;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7);margin-bottom:5px}
+#areaBan b{display:flex;align-items:center;justify-content:center;gap:12px;font:900 29px/1.15 "LXGW WenKai TC",serif;color:#fff7e2;text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 16px rgba(0,0,0,.5)}#areaBan b span{letter-spacing:.2em;margin-right:-.2em}
+#areaBan b::before,#areaBan b::after{content:"";width:40px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#ffd98a)}#areaBan b::after{background:linear-gradient(270deg,transparent,#ffd98a)}`; document.head.appendChild(css); }
+  const areaShow=(a,top)=>{ let el=document.getElementById("areaBan"); if(!el){ el=document.createElement("div"); el.id="areaBan"; document.body.appendChild(el); }
+    el.innerHTML=`<small>${top}</small><b><span>${a}</span></b>`; el.classList.remove("on");
+    /* (never on top of a button or card: from a third of the way down, step lower until the strip is clear — on a phone that is under the right-hand buttons) */
+    try{ const ui=e=>e&&e.closest&&e.closest("button,.glass,[role=button],.toast,.card"); const H=innerHeight; let y0=Math.round(H*.3);
+      let pb=null; try{ const p=meAv.root.position, v=new THREE.Vector3(p.x,p.y,p.z).project(camera), u=new THREE.Vector3(p.x,p.y+2.3,p.z).project(camera); const sy=q=>(1-q.y)/2*H, sx=(v.x+1)/2*innerWidth; pb=[sx-60,Math.min(sy(u),sy(v))-6,sx+60,Math.max(sy(u),sy(v))+6]; }catch(e){} /* (and not over your own character and name) */
+      for(let y=y0;y<H*.72;y+=8){ el.style.top=y+"px"; const r=el.getBoundingClientRect(); let hit=!!(pb&&r.right>pb[0]&&r.left<pb[2]&&r.bottom>pb[1]&&r.top<pb[3]);
+        for(let i=0;i<=6&&!hit;i++) for(let j=0;j<=2&&!hit;j++){ const q=document.elementsFromPoint(r.left+r.width*i/6,r.top+r.height*j/2); if(q.some(ui)) hit=true; } if(!hit){ y0=y; break; } }
+      el.style.top=y0+"px"; }catch(e){}
+    void el.offsetWidth; el.classList.add("on"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("on"),2700); };
+  window.MZ_AREASHOW=areaShow;
+  { let cur, cand, n=0; const seen={}, t0=performance.now(); /* (a new area must hold for two checks — no flicker on a border — and the same name is not shown again within 30 s; the first one after loading is not shown) */
+    setInterval(()=>{ try{ if(document.hidden||document.body.classList.contains("shopmode")||typeof meAv==="undefined"||!meAv) return; { const zp=document.getElementById("zonePack"); if(zp&&!zp.hidden) return; } /* (not under the 「正在前往…」 cover — it shows once that lifts) */ const x=meAv.pos.x, z=meAv.pos.y, a=areaAt(x,z);
+      if(a===cur){ cand=undefined; return; } if(a!==cand){ cand=a; n=1; return; } if(++n<2) return; cur=a; cand=undefined; if(!a) return;
+      const now=performance.now(); if(now-t0<9000||now-(seen[a]||-1e9)<30000||sheetKind){ seen[a]=now; return; } seen[a]=now; areaShow(a,z>-50.5?"天后宮":"天后小鎮"); }catch(e){} },400); }
   /* (11/22 主委「小地圖上顯示森林路的位置」: the paths the chair paints with the map editor, kept on their own layer and redrawn when the painting changes) */
   const pathL=document.createElement("canvas"); let pathSig="", pathT=0; const paths=()=>{ const t=performance.now(); if(t<pathT) return pathL; pathT=t+3000; const M=window.MZ_MD; if(!M||!ready) return pathL; let n=0, sig=""; for(const [k,c] of M.ch){ if(!c.p) continue; let m=0; for(let i=0;i<256;i++) if(c.p[i]) m++; if(m){ n+=m; sig+=k+":"+m+";"; } } sig=W+"x"+H+"|"+sig; if(sig===pathSig) return pathL; pathSig=sig;
     pathL.width=W; pathL.height=H; const g=pathL.getContext("2d"); g.clearRect(0,0,W,H); g.fillStyle="#9a6a3a"; const sz=Math.max(1,1/ST+.3);
@@ -12528,6 +12559,7 @@ const MMAP=(()=>{
   const drawMini=()=>{ const w=cv.width, h=cv.height, k=2.2*DPR*ST; /* px per sample */ cx.fillStyle="#2a1a12"; cx.fillRect(0,0,w,h); if(!ready){ return; }
     const mx=meAv.pos.x, mz=meAv.pos.y; cx.imageSmoothingEnabled=true; cx.drawImage(base,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); try{ const pl=paths(); if(pl.width>1) cx.drawImage(pl,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); }catch(e){}
     for(const p of pois()){ const x=w/2+(p.x-mx)/ST*k, y=h/2+(p.z-mz)/ST*k; if(x<-4||y<-4||x>w+4||y>h+4) continue; cx.fillStyle=p.c[2]; cx.beginPath(); cx.arc(x,y,2.6*DPR,0,7); cx.fill(); }
+    try{ drawAreas(cx,x=>w/2+(x-mx)/ST*k,z=>h/2+(z-mz)/ST*k,9*DPR,w,h,(sx,sy)=>sy>h-17*DPR||(sy<15*DPR&&sx>w*.3)); }catch(e){} /* (not under the 地圖・導航 caption or the clock) */
     arrow(cx,w/2,h/2,Math.PI-meAv.rotY,6*DPR,"#ffe14a"); };
   /* (11/26 主委「增加一個遊戲內時間顯示 小小的就好」: the game's own clock in the corner of the map, a 24-minute day — 0 is 8 in the morning) */
   const gameClock=()=>{ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; const m=Math.floor(((8+p*24)%24)*60), h=Math.floor(m/60), mm=m%60; return (h<5?"凌晨":h<11?"上午":h<13?"中午":h<18?"下午":"晚上")+" "+(h%12||12)+":"+String(mm).padStart(2,"0"); };
@@ -12542,7 +12574,7 @@ const MMAP=(()=>{
     const draw=()=>{ const r=box.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1); mc.width=Math.round(r.width*d); mc.height=Math.round(r.height*d); const g=mc.getContext("2d");
       const P=pois(), sel=P.filter(p=>p.c[0]===cat); /* fit the whole grounds, centred */ const s=Math.min(mc.width/W,mc.height/H)*.96, ox=(mc.width-W*s)/2, oy=(mc.height-H*s)/2; fit={s,ox,oy,d};
       g.fillStyle="#22160f"; g.fillRect(0,0,mc.width,mc.height); if(ready){ g.drawImage(base,ox,oy,W*s,H*s); try{ const pl=paths(); if(pl.width>1) g.drawImage(pl,ox,oy,W*s,H*s); }catch(e){} } else { g.fillStyle="#e9d9b8"; g.font=`${14*d}px sans-serif`; g.textAlign="center"; g.fillText("地圖準備中…",mc.width/2,mc.height/2); }
-      const X=x=>ox+px(x)*s, Y=z=>oy+pz(z)*s;
+      const X=x=>ox+px(x)*s, Y=z=>oy+pz(z)*s; if(ready) try{ drawAreas(g,X,Y,12*d,mc.width,mc.height); }catch(e){}
       for(const p of P){ if(p.c[0]===cat) continue; g.fillStyle="rgba(255,255,255,.35)"; g.beginPath(); g.arc(X(p.x),Y(p.z),2.2*d,0,7); g.fill(); }
       g.font=`900 ${11*d}px sans-serif`; g.textAlign="center"; g.lineJoin="round";
       for(const p of sel){ const x=X(p.x), y=Y(p.z); g.fillStyle=p.c[2]; g.strokeStyle="#1a0f08"; g.lineWidth=2*d; g.beginPath(); g.arc(x,y,5*d,0,7); g.fill(); g.stroke(); g.lineWidth=3*d; g.strokeText(p.n,x,y-8*d); g.fillStyle="#fff"; g.fillText(p.n,x,y-8*d); }
