@@ -18,7 +18,7 @@ pub = os.path.join(root, "public"); W = os.environ.get("MZ_WORK", os.path.expand
 shutil.rmtree(T, ignore_errors=True); os.makedirs(T); os.makedirs(os.path.join(W, "hook"), exist_ok=True)
 subprocess.run([sys.executable, os.path.join(here, "build_test.py")], check=True, env=dict(os.environ, MZ_WORK=W))
 PACK_DIRS = ["flw", "garden", "congee", "face", "catcoat", "doors", "dig", "cook", "bugs", "photo", "isl", "igloo"]  # (paperph/ads stay plain files: the newspaper shows them with <img src>, which the route can't catch)
-PACK_FILES = ["herbs/table.webp", "signs/congee-h.webp", "view/telescope-winter.webp", "xmassong.mp3", "room/f/thumb-xmas.webp", "hat4-icons.webp"]
+PACK_FILES = ["herbs/table.webp", "signs/congee-h.webp", "view/telescope-winter.webp", "xmassong.mp3", "room/f/thumb-xmas.webp", "hat4-icons.webp", "acc/jtgfu.webp"]
 def b64(p, mime): return f"data:{mime};base64," + base64.b64encode(open(p, "rb").read()).decode()
 mime = lambda p: {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "mp3": "audio/mpeg"}.get(p.rsplit(".", 1)[-1].lower())
 img = {}
