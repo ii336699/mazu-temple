@@ -5268,7 +5268,7 @@ $("#sayBtn").onclick=()=>{ if(USE_CF||window.MZ_SIM||true) crOpen(); else openSa
 
 /* ================= sheets ================= */
 const sheet=$("#sheet"), sheetBody=$("#sheetBody"); let sheetKind=null;
-function openSheet(kind,title,html){ crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",kind==="bag"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
+function openSheet(kind,title,html){ crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",kind==="bag"||kind==="pgift"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
 function closeSheet(){ sheet.classList.remove("peek"); if(!sheetKind) return; crumb("走動"); const k=sheetKind; sheetKind=null; sheet.classList.remove("open"); if(k==="look") endCustomize(); if(k==="facefit"){ try{ meAv.setLook(me.look); }catch(e){} } if(k==="hatfit"||k==="facefit"||(k==="lfSalon"&&document.body.classList.contains("customizing"))){ customizing=false; pvYaw=0; pvMode="full"; if(meAv.label) meAv.label.visible=true; document.body.classList.remove("customizing"); setOthersVisible(true); updateStandBtn(); } }
 $("#sheetClose").onclick=closeSheet;
 sheetBody.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b) return; ensureAudio(); const a=b.dataset.act; const v=b.dataset.v; HANDLERS[a]&&HANDLERS[a](v,b); });
@@ -5611,15 +5611,17 @@ function giftXApply(k,n){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m)
   if(m[1]==="dht"){ const d=LIFE.LF(); d.dhtI=(d.dhtI|0)+n; return true; } return false; }
 const GIFTQ=[]; let giftShowing=false;
 function giftCard(g){ GIFTQ.push(g); if(!giftShowing) giftNext(); }
-function giftNext(){ const g=GIFTQ.shift(); if(!g){ giftShowing=false; return; } giftShowing=true; sfx.coin(); if(sheetKind) closeSheet(); /* open panels sit above everything else, so the card waits for nothing */
+function giftNext(){ const g=GIFTQ.shift(); if(!g){ giftShowing=false; return; } giftShowing=true; sfx.coin(); if(sheetKind) closeSheet();
+  if(g.kind==="pk"){ let h=""; try{ h=LIFE.pgCard(g.rows); }catch(e){} if(!h){ giftNext(); return; } const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=h; document.body.appendChild(d); /* (players' gifts stay until 收下 — they may have waited a while) */
+    const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; const rb=d.querySelector('[data-x="back"]'); if(rb) rb.onclick=()=>{ done(); setTimeout(()=>{ try{ LIFE.pgOpen(rb.dataset.id,rb.dataset.n); }catch(e){} },300); }; return; } /* open panels sit above everything else, so the card waits for nothing */
   const what=g.kind==="x"?`${esc(giftXName(g.k))}${/^rod/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
   const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=`<div class="gc-in gc-pop"><div class="gc-icon">🎁</div><b>收到來自「${esc(g.from||"主委")}」的禮物！</b><div class="gc-big">${what}</div><button class="primary" data-x="ok">收下</button></div>`;
   document.body.appendChild(d); const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; setTimeout(()=>{ if(d.parentNode) done(); },9000); }
 function giftApply(g){ if(g.kind==="x"){ try{ if(giftXApply(g.k,g.n)){ saveBag(); markDirty(); giftCard(g); } }catch(e){} return; } if(g.kind==="gacha"){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+Math.max(1,g.n|0)); saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="acc"){ if(!ACC[g.k]) return; accState().owned[g.k]=1; saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="coins") bag.coins+=g.n; else if(GOOD_BY[g.k]){ bag.items[g.k]=(bag.items[g.k]||0)+g.n; if(g.k==="fu") meAv.setAmulet(true); } else return; saveBag(); markDirty(); giftCard(g); }
 const GIFT_SEEN=new Set(load("mz.giftSeen",[]));
 async function giftFetch(){ if(!NET_ME()) return; try{ const r=await fetch("/gifts",{cache:"no-store"}); const j=await r.json(); let any=false;
-    const GAS=new Set(bag.gaSeen||[]); /* server-wide gifts: remembered in the bag (and the save code's profile) so each is taken once */
-    (j.gifts||[]).forEach(g=>{ if(!g) return; if(g.all){ if(GAS.has(g.g)) return; GAS.add(g.g); bag.gaSeen=[...GAS].slice(-40); } else { if(GIFT_SEEN.has(g.g)) return; GIFT_SEEN.add(g.g); } any=true; giftApply({kind:g.kind,k:g.k,n:Math.max(1,g.n|0),from:g.from}); });
+    const PK=[]; /* (12/7: gifts from other players — all of them in one card) */ const GAS=new Set(bag.gaSeen||[]); /* server-wide gifts: remembered in the bag (and the save code's profile) so each is taken once */
+    (j.gifts||[]).forEach(g=>{ if(!g) return; if(g.all){ if(GAS.has(g.g)) return; GAS.add(g.g); bag.gaSeen=[...GAS].slice(-40); } else { if(GIFT_SEEN.has(g.g)) return; GIFT_SEEN.add(g.g); } any=true; if(g.kind==="pk"){ PK.push(g); return; } giftApply({kind:g.kind,k:g.k,n:Math.max(1,g.n|0),from:g.from}); }); if(PK.length) try{ LIFE.pgGot(PK); }catch(e){ console.warn("pgGot",e); }
     if(any){ save("mz.giftSeen",[...GIFT_SEEN].slice(-60)); saveBag(); profSave(true); } }catch(e){} }
 let GIFT_TO=null; // [peer id, name]
 let GIFT_ONLINE=false;
@@ -5674,12 +5676,13 @@ function giftTap(rc){ if(jailTap(rc)) return true; if(!remotes.size) return fals
 const PEER={follow:null,pulled:[],pull:null};
 const myPid=()=>load("mz.id","");
 function peerMenu(id){ const av=remotes.get(id); if(!av) return; const nm=av.name||"香客", pulled=PEER.pulled.includes(id);
-  openSheet("peer","👤 "+esc(nm),`<div class="row" style="flex-wrap:wrap;gap:8px">${av.sp&&!me.sp?"":`<button class="${PEER.follow===id?"secondary":"primary"}" data-act="pFollow" data-v="${esc(id)}">${PEER.follow===id?"⏹ 停止跟隨":"🚶 跟隨"}</button>`}${(()=>{ try{ const sb=window.MZ_SBN?window.MZ_SBN():0; return sb>0&&document.body.classList.contains("out-temple")?`<button class="secondary" data-act="pSnow" data-v="${esc(id)}">⛄ 丟他雪球（${sb} 顆）</button>`:""; }catch(e){ return ""; } })()}${me.sp?`<button class="secondary" data-act="pGift" data-v="${esc(id)}">🎁 送禮</button><button class="secondary" data-act="pPull" data-v="${esc(id)}">${pulled?"✋ 放開":"🧲 拉過來"}</button>${JAIL.list[id]?`<button class="secondary" data-act="pUnjail" data-v="${esc(id)}">🔓 解除禁閉</button>`:`<button class="secondary" data-act="pJail" data-v="${esc(id)}">🧱 關禁閉</button>`}${chairExtra(id,nm)}`:""}</div>
+  openSheet("peer","👤 "+esc(nm),`<div class="row" style="flex-wrap:wrap;gap:8px">${av.sp&&!me.sp?"":`<button class="${PEER.follow===id?"secondary":"primary"}" data-act="pFollow" data-v="${esc(id)}">${PEER.follow===id?"⏹ 停止跟隨":"🚶 跟隨"}</button>`}${me.sp?"":`<button class="secondary" data-act="pPGift" data-v="${esc(id)}">🎁 送禮</button>`}${(()=>{ try{ const sb=window.MZ_SBN?window.MZ_SBN():0; return sb>0&&document.body.classList.contains("out-temple")?`<button class="secondary" data-act="pSnow" data-v="${esc(id)}">⛄ 丟他雪球（${sb} 顆）</button>`:""; }catch(e){ return ""; } })()}${me.sp?`<button class="secondary" data-act="pGift" data-v="${esc(id)}">🎁 送禮</button><button class="secondary" data-act="pPull" data-v="${esc(id)}">${pulled?"✋ 放開":"🧲 拉過來"}</button>${JAIL.list[id]?`<button class="secondary" data-act="pUnjail" data-v="${esc(id)}">🔓 解除禁閉</button>`:`<button class="secondary" data-act="pJail" data-v="${esc(id)}">🧱 關禁閉</button>`}${chairExtra(id,nm)}`:""}</div>
     <p class="note">${PEER.follow===id?"你正跟著他走，自己一移動就會停。":"跟隨：你的人物會自動跟著他走。"}${me.sp?`<br>拉過來：把他帶到你身後，你走到哪、飛到哪他都跟著，可以一次帶好幾個排成一列；按「放開」他就留在當下的位置。`:""}</p>
     ${me.sp&&!(av.vr>=MZ_VER)?`<p class="note" style="color:#ffcf7a">⚠️ 他開的還是舊版網頁，拉過來、跟隨他都收不到。請他重新整理一次（新版之後會自己更新）。</p>`:""}
     ${me.sp&&PEER.pulled.length?`<div class="row"><button class="secondary" data-act="pPullAll">✋ 全部放開（現在帶著 ${PEER.pulled.length} 個人）</button></div>`:""}`); }
 HANDLERS.pSnow=v=>{ const av=remotes.get(v); if(!av||!av.root) return; const d=Math.hypot(av.root.position.x-meAv.pos.x,av.root.position.z-meAv.pos.y); if(d>14){ toast("太遠了，走近一點再丟",2000); return; } closeSheet(); try{ ensureAudio(); }catch(e){} if(window.MZ_SBTHROW) window.MZ_SBTHROW(av); };
 HANDLERS.pGift=v=>{ const av=remotes.get(v); if(av) openGift(v,av.name||"香客"); };
+HANDLERS.pPGift=v=>{ const av=remotes.get(v); try{ LIFE.pgOpen(v,av&&av.name||"香客"); }catch(e){ console.warn(e); } }; /* (12/7 玩家送禮: insects, fish, things dug up — see 🎁 玩家送禮 in the town life part) */
 /* 跟隨 */
 function followChip(){ let c=document.getElementById("followChip"); const av=PEER.follow&&remotes.get(PEER.follow);
   if(!av){ if(c) c.remove(); return; } if(!c){ c=document.createElement("button"); c.id="followChip"; c.className="near-chip side-act glass"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 320px)"; c.onclick=()=>stopFollow(true); document.body.appendChild(c); } c.textContent=`⏹ 停止跟隨 ${String(av.name||"香客").slice(0,6)}`; }
@@ -19743,6 +19746,88 @@ HANDLERS.lfNq=nid=>{ const c=nqCur(nid); if(!c||c.done||!c.open) return; const i
     if((d.stone|0)>0) out.push({id:"lf:q_stone",ic:"lf_q_stone",n:d.stone,name:"流星石",desc:"流星夜撿到的石頭。女神泉、釣具行的阿財伯都用得到。"});
     if((d.dust|0)>0) out.push({id:"lf:q_dust",ic:"lf_q_dust",n:d.dust,name:"星砂",desc:"流星掉下來的地方撿到的。8 顆可以找收藏家小潘換一件星空家具。"}); };
   L.bagActs=(k,e)=>{ if(k.startsWith("gi_ck~")) return `<button class="chip" data-act="lfCkEat" data-v="${dec(k.slice(3))}">吃掉</button>`; if(/^t_net\d$/.test(k)&&+k.slice(5)!==NETD().t) return `<button class="chip" data-act="netUse" data-v="${k.slice(5)}">換這支</button>`; if(k.startsWith("gi_")||k.startsWith("in_")||k.startsWith("t_")||k.startsWith("q_")) return ""; return A0(k,e); }; }
+
+/* ---------- 🎁 玩家送禮 (12/7 主委「新增贈送昆蟲 魚 及挖掘到的道具 並且增加離線也能贈送 玩家上線時會收到通知」): give another player
+   insects, fish or things dug up. Pick who (tap them → 🎁 送禮, or from the bag: someone in this hall, someone you played with lately, or a
+   player ID), pick up to 10 things, send. The server keeps it until they come in (right away if they are on); their page puts it in the
+   bag and shows one card with who sent what. The test page sends to yourself. ---------- */
+const PG={to:null,sel:[],tab:"b",pre:null,busy:false};
+const PG_OK=id=>/^[a-z0-9]{6,16}$/.test(id||"");
+const pgMet=()=>{ try{ const a=JSON.parse(localStorage.getItem("mz.pgMet")||"[]"); return Array.isArray(a)?a.filter(q=>Array.isArray(q)&&PG_OK(q[0])):[]; }catch(e){ return []; } };
+function pgMetAdd(id,nm){ if(!PG_OK(id)||id===myPid()) return; const a=pgMet().filter(q=>q[0]!==id); a.unshift([id,String(nm||"香客").slice(0,16),Date.now()]); try{ localStorage.setItem("mz.pgMet",JSON.stringify(a.slice(0,24))); }catch(e){} }
+setInterval(()=>{ try{ if(!remotes.size) return; const a=pgMet(), now=Date.now(), mine=myPid(); let ch=false; /* (players you were in a hall with — so you can send to them after they leave) */
+  remotes.forEach((av,id)=>{ if(!PG_OK(id)||!av.name||id===mine) return; const q=a.find(z=>z[0]===id); if(q){ if(now-q[2]>6e5||q[1]!==av.name){ q[1]=String(av.name).slice(0,16); q[2]=now; ch=true; } } else { a.push([id,String(av.name).slice(0,16),now]); ch=true; } });
+  if(ch){ a.sort((x,y)=>y[2]-x[2]); localStorage.setItem("mz.pgMet",JSON.stringify(a.slice(0,24))); } }catch(e){} },45000);
+const pgAgo=t=>{ const m=(Date.now()-t)/6e4; return m<10?"剛剛":m<60?Math.round(m)+" 分鐘前":m<1440?Math.round(m/60)+" 小時前":Math.round(m/1440)+" 天前"; };
+const pgDigOk=id=>{ const q=DIG_BY[id]; return !!q&&q[3]!=="special"; };
+const pgName=(c,k)=>c==="f"?((FBY[k]||{}).n||k):giInfo((c==="b"?"bug:":"dig:")+k).n;
+const pgIc=(c,k,w)=>c==="f"?`<img src="${fishIcon(k)}" alt="" style="width:${w}px;height:${w}px;object-fit:contain">`:giIc((c==="b"?"bug:":"dig:")+k,w);
+function pgHave(){ const g=GI(), d=LF();
+  return { b:Object.keys(g).filter(k=>k.startsWith("bug:")&&g[k]>0&&BUG_BY[k.slice(4)]).map(k=>({c:"b",k:k.slice(4),n:g[k]})),
+    d:Object.keys(g).filter(k=>k.startsWith("dig:")&&g[k]>0&&pgDigOk(k.slice(4))).map(k=>({c:"d",k:k.slice(4),n:g[k]})),
+    f:d.inv.map(([id,sz],i)=>FBY[id]?{c:"f",k:id,i,s:sz}:null).filter(Boolean) }; }
+function pgFix(H){ PG.sel=PG.sel.filter(s=>{ if(s.c==="f") return H.f.some(q=>q.i===s.i&&q.k===s.k&&q.s===s.s); const q=H[s.c].find(z=>z.k===s.k); if(!q) return false; s.n=Math.min(s.n,q.n,20); return s.n>0; }); }
+function pgWho(){ PG.to=null; const mine=myPid(); const here=[...remotes.entries()].filter(([id])=>PG_OK(id)&&id!==mine).map(([id,av])=>[id,av.name||"香客"]);
+  const met=pgMet().filter(q=>q[0]!==mine&&!here.some(h=>h[0]===q[0])).slice(0,12);
+  const row=(id,nm,sub)=>`<button class="good" data-act="pgTo" data-v="${esc(id)}"><span class="name">${esc(nm)}</span><span class="meta">${sub}</span></button>`;
+  openSheet("pgift","🎁 送禮給玩家",`<p class="lead">把昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。</p>
+    <div class="group"><span class="group-label">這一殿的玩家</span>${here.length?`<div class="goods">${here.map(q=>row(q[0],q[1],"在線上")).join("")}</div>`:`<p class="note">這一殿現在沒有其他玩家。</p>`}</div>
+    ${met.length?`<div class="group"><span class="group-label">最近遇到的玩家</span><div class="goods">${met.map(q=>row(q[0],q[1],pgAgo(q[2]))).join("")}</div></div>`:""}
+    <div class="group"><span class="group-label">輸入玩家 ID</span><div class="mail-row"><input class="mail-box" id="pgId" type="text" maxlength="16" placeholder="對方的玩家 ID" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary" data-act="pgIdGo">下一步</button></div><p class="note">玩家 ID 在「造型」的「名字」裡面，對方按「複製」就能傳給你。</p></div>`); }
+function pgSetTo(id,nm){ if(id===myPid()){ toast("不能送給自己喔",2000); return; } PG.to=[id,String(nm||"香客").slice(0,16)]; PG.sel=[]; pgItems(); }
+L.pgOpen=(id,nm,pre)=>{ PG.pre=pre||null; PG.busy=false; if(id) pgSetTo(id,nm); else pgWho(); };
+function pgItems(){ if(!PG.to){ pgWho(); return; } const H=pgHave();
+  if(PG.pre){ const [c,k]=PG.pre; PG.pre=null; if(H[c]){ PG.tab=c; if(c==="f"){ const f=H.f.filter(q=>q.k===k).sort((a,b)=>b.s-a.s)[0]; if(f) PG.sel.push(f); } else if(H[c].some(z=>z.k===k)) PG.sel.push({c,k,n:1}); } }
+  else if(!H[PG.tab].length) PG.tab=["b","f","d"].find(c=>H[c].length)||PG.tab;
+  openSheet("pgift","🎁 送給「"+PG.to[1]+"」",`<div id="pgB"></div>`); pgDraw(); }
+function pgDraw(){ const el=document.getElementById("pgB"); if(!el||!PG.to) return; const H=pgHave(); pgFix(H);
+  const tabs=[["b","🦋 昆蟲",H.b.reduce((a,q)=>a+q.n,0)],["f","🐟 魚",H.f.length],["d","⛏️ 挖到的",H.d.reduce((a,q)=>a+q.n,0)]];
+  const selOf=q=>PG.sel.find(z=>z.c===q.c&&(q.c==="f"?z.i===q.i:z.k===q.k)), L0=H[PG.tab]||[];
+  const tiles=L0.length?`<div class="lf-dex" style="margin-top:4px">${L0.map(q=>{ const s=selOf(q); return `<button data-act="pgPick" data-v="${q.c}:${q.c==="f"?q.i:q.k}" style="${s?"outline:3px solid #e0a020;outline-offset:-3px;background:#fff3cf":""}">${pgIc(q.c,q.k,46)}<b>${esc(pgName(q.c,q.k))}</b><small>${q.c==="f"?`${q.s|0} 公分`:`有 ${q.n}`}${s?`<br><span style="color:#b5651d;font-weight:900">${q.c==="f"?"✓ 要送":"送 "+s.n}</span>`:""}</small></button>`; }).join("")}</div>`
+    :`<p class="note">${PG.tab==="b"?"背包裡沒有昆蟲。":PG.tab==="f"?"背包裡沒有魚。":"背包裡沒有挖到的東西。"}</p>`;
+  const sum=PG.sel.length?PG.sel.map((s,j)=>`<button class="chip" data-act="pgDel" data-v="${j}" style="display:inline-flex;align-items:center;gap:4px">${pgIc(s.c,s.k,22)}${esc(pgName(s.c,s.k))}${s.c==="f"?` ${s.s|0} 公分`:` ×${s.n}`} ✕</button>`).join(""):`<span class="note">還沒選。點上面的東西加進來，同一樣再點一次多送一個。</span>`;
+  el.innerHTML=`<div class="chips">${tabs.map(([k,n,c])=>`<button class="chip" data-act="pgTab" data-v="${k}" aria-pressed="${PG.tab===k}">${n} ${c}</button>`).join("")}</div>${tiles}
+    <div class="group" style="margin-top:10px"><span class="group-label">要送的東西（${PG.sel.length} / 10 樣）・點一下拿掉</span><div class="chips">${sum}</div></div>
+    <div class="row"><button class="secondary" data-act="pgWhoBtn">← 換人</button><button class="primary" data-act="pgSend" ${PG.sel.length&&!PG.busy?"":"disabled"}>${PG.busy?"送出中…":"🎁 送出"}</button></div>
+    <p class="note">每天可以送 20 次，每次最多 10 樣。送出去就收不回來囉。${remotes.has(PG.to[0])?"":"對方現在不在這一殿，他上線時就會收到通知。"}</p>`; }
+HANDLERS.pgTo=v=>{ const av=remotes.get(v), q=pgMet().find(z=>z[0]===v); pgSetTo(v,av&&av.name||(q&&q[1])||"香客"); };
+HANDLERS.pgWhoBtn=()=>pgWho();
+HANDLERS.pgTab=v=>{ if(["b","f","d"].includes(v)){ PG.tab=v; pgDraw(); } };
+HANDLERS.pgDel=v=>{ PG.sel.splice(+v,1); pgDraw(); };
+HANDLERS.pgPick=v=>{ const j=v.indexOf(":"), c=v.slice(0,j), x=v.slice(j+1), H=pgHave(); pgFix(H);
+  if(c==="f"){ const f=H.f.find(q=>q.i===+x); if(!f) return; const k=PG.sel.findIndex(s=>s.c==="f"&&s.i===f.i); if(k>=0) PG.sel.splice(k,1); else { if(PG.sel.length>=10){ toast("一次最多 10 樣",1800); return; } PG.sel.push(f); } }
+  else { const q=(H[c]||[]).find(z=>z.k===x); if(!q) return; const s=PG.sel.find(z=>z.c===c&&z.k===x); if(s){ if(s.n>=Math.min(q.n,20)){ toast(q.n>s.n?"同一樣一次最多送 20 個":`你只有 ${q.n} 個`,1800); return; } s.n++; } else { if(PG.sel.length>=10){ toast("一次最多 10 樣",1800); return; } PG.sel.push({c,k:x,n:1}); } }
+  try{ tone(880,.05,.03,"triangle"); }catch(e){} pgDraw(); };
+HANDLERS.pgIdGo=async()=>{ const v=((document.getElementById("pgId")||{}).value||"").trim().toLowerCase(); if(!PG_OK(v)){ toast("玩家 ID 是 6 到 16 個英文小寫字母和數字",2600); return; } if(v===myPid()){ toast("這是你自己的 ID 喔",2000); return; }
+  if(!USE_CF){ pgSetTo(v,"玩家 "+v); return; } /* (the test page has no server) */
+  try{ const r=await fetch("/pgift",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({to:v,peek:1})}); const j=await r.json().catch(()=>({}));
+    if(j.ok) pgSetTo(v,j.name||"玩家 "+v); else toast(j.self?"這是你自己的 ID 喔":j.slow?"慢一點，再按一次":"找不到這個玩家 ID，請確認有沒有打錯",2600); }catch(e){ toast("連不上伺服器，請稍後再試"); } };
+HANDLERS.pgSend=async()=>{ if(PG.busy||!PG.to) return; pgFix(pgHave()); if(!PG.sel.length){ pgDraw(); return; }
+  const sel=PG.sel.slice(), to=PG.to.slice(), it=sel.map(s=>s.c==="f"?["f",s.k,1,s.s]:[s.c,s.k,s.n]);
+  const take=()=>{ const d=LF(); sel.filter(s=>s.c!=="f").forEach(s=>giAdd((s.c==="b"?"bug:":"dig:")+s.k,-s.n)); sel.filter(s=>s.c==="f").map(s=>s.i).sort((a,b)=>b-a).forEach(i=>d.inv.splice(i,1)); PG.sel=[]; save(); try{ profSave(true); }catch(e){} };
+  if(!USE_CF){ take(); toast("單機測試：送給自己預覽",2400); pgDraw(); setTimeout(()=>{ try{ L.pgGot([{g:"t"+Date.now(),kind:"pk",it,from:me.name||"你",fid:""}]); }catch(e){ console.warn(e); } },1200); return; }
+  PG.busy=true; pgDraw(); let j={}; try{ const r=await fetch("/pgift",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({to:to[0],it})}); j=await r.json().catch(()=>({})); }catch(e){ j={net:1}; } PG.busy=false;
+  if(j.ok){ pgFix(pgHave()); take(); pgMetAdd(to[0],j.name||to[1]); try{ [784,988,1319].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){} toast(remotes.has(to[0])?`🎁 已送給 ${to[1]}`:`🎁 已送出！${to[1]} 上線時就會收到`,3000); }
+  else toast(j.limit?"今天送禮的次數用完了（每天 20 次），明天再送":j.full?"對方還有很多禮物沒收，等他上線收完再送":j.nosave?"你的角色還沒存檔，玩一下再送":j.nouser?"找不到這位玩家":j.self?"不能送給自己喔":j.slow?"慢一點，再按一次":"沒有送出，請稍後再試",3000);
+  pgDraw(); };
+/* receiving (from giftFetch): every line checked again here, then one card for all of them */
+L.pgGot=list=>{ const d=LF(), rows=[];
+  (list||[]).forEach(g=>{ const got=[]; (Array.isArray(g.it)?g.it:[]).slice(0,10).forEach(q=>{ if(!Array.isArray(q)) return; const c=q[0], k=String(q[1]||""), n=Math.max(1,Math.min(20,q[2]|0));
+      if(c==="b"&&BUG_BY[k]){ giAdd("bug:"+k,n); got.push([c,k,n]); }
+      else if(c==="d"&&pgDigOk(k)){ giAdd("dig:"+k,n); got.push([c,k,n]); }
+      else if(c==="f"&&FBY[k]){ const f=FBY[k], s=+q[3]>0?Math.min(9999,+q[3]):Math.round((f.sz[0]+f.sz[1])/2); d.inv.push([k,s]); got.push([c,k,1,s]); } });
+    if(got.length) rows.push({from:String(g.from||"香客").slice(0,16),fid:PG_OK(g.fid)?g.fid:"",got}); if(PG_OK(g.fid)) pgMetAdd(g.fid,g.from); });
+  if(!rows.length) return false; save(); try{ statInc("pgGot"); }catch(e){} giftCard({kind:"pk",rows}); return true; };
+L.pgCard=rows=>{ const ids=[...new Set(rows.map(r=>r.fid).filter(Boolean))], over=LF().inv.length>40;
+  const line=r=>`<div style="margin:10px 0 4px;font-size:15px">「${esc(r.from)}」送你：</div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${r.got.map(([c,k,n,s])=>`<span style="display:inline-flex;flex-direction:column;align-items:center;width:66px;font-size:12px;line-height:1.3">${pgIc(c,k,44)}<span>${esc(pgName(c,k))}</span><b style="color:#ffd77a">${c==="f"?`${s|0} 公分`:"× "+n}</b></span>`).join("")}</div>`;
+  return `<div class="gc-in gc-pop" style="max-height:84vh;overflow:auto"><div class="gc-icon">🎁</div><b>${rows.length>1?`收到 ${rows.length} 份玩家送的禮物！`:"收到玩家送的禮物！"}</b>${rows.map(line).join("")}<p class="gc-sub" style="margin-top:12px">東西已經放進背包了。${over?"<br>背包的魚超過 40 條，要先賣掉一些才能再釣。":""}</p><div class="row">${ids.length===1?`<button class="secondary" data-x="back" data-id="${esc(ids[0])}" data-n="${esc(rows.find(r=>r.fid===ids[0]).from)}">🎁 回禮</button>`:""}<button class="primary" data-x="ok">收下</button></div></div>`; };
+/* the bag: a 送禮給玩家 entry, and 🎁 送給玩家 on each insect, fish and dug-up thing */
+{ const E0=L.bagEntries, A0=L.bagActs, I0=L.bic;
+  L.bic=(k,cls)=>String(k).slice(3)==="pg"?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">🎁</span>`:I0(k,cls);
+  L.bagEntries=(out,tab)=>{ if(tab==="all"||tab==="goods") out.push({id:"lf:pg",ic:"lf_pg",name:"送禮給玩家",desc:"把昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。"}); E0(out,tab); };
+  L.bagActs=(k,e)=>{ if(k==="pg") return `<button class="chip" data-act="pgBag">選人送禮</button>`; const gift=(c,id)=>`<button class="chip" data-act="pgFrom" data-v="${c}:${id}">🎁 送給玩家</button>`;
+    if(k.startsWith("gi_bug~")&&BUG_BY[k.slice(7)]) return gift("b",k.slice(7)); if(k.startsWith("gi_dig~")&&pgDigOk(k.slice(7))) return gift("d",k.slice(7)); const a=A0(k,e); return FBY[k]?a+gift("f",k):a; }; }
+HANDLERS.pgBag=()=>L.pgOpen(); HANDLERS.pgFrom=v=>{ const j=v.indexOf(":"); L.pgOpen(null,null,[v.slice(0,j),v.slice(j+1)]); };
 
 /* 威利's ingredients */
 L.seasonShop=()=>`<h4 style="margin:10px 0 4px">食材・調味料</h4><p class="note" style="margin:0 0 6px">在家裡的廚房煮菜用。調味料一瓶可以用 5 次。</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${ING.map(q=>`<button class="secondary" style="min-height:0;padding:6px 4px;font-size:13px;line-height:1.3" data-act="lfIng" data-v="${q[0]}"><img src="${MZIMG("cook/in_"+q[0]+".webp")}" alt="" style="width:40px;height:40px;object-fit:contain;display:block;margin:0 auto">${q[1]}<br><small>${dPrice("tw:grocer",q[2])} 幣${INGD()[q[0]]?`・有 ${INGD()[q[0]]}`:""}</small></button>`).join("")}</div>`;

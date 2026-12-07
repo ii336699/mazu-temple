@@ -25,7 +25,7 @@ export default {
 
 // 角色存檔 and 主委送禮. A long-lived cookie (set by this server, so Safari keeps it) names each player's saved character;
 // the lobby keeps the save, a short 取回碼 for moving to another app or phone, and any gifts waiting to be opened.
-const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/houses", "/house", "/save", "/save/migrate", "/xbox"];
+const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/xbox"];
 async function profile(req, env, url) {
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); let uid = m ? m[1] : "";
   if (!uid) { const h = String(req.headers.get("x-mzu") || ""); if (/^[a-f0-9]{24,40}$/.test(h)) uid = h; } /* (11/23 玩家「手機跟電腦紀錄還是分開的」: a browser that dropped its cookie comes back as the same character — the page keeps a copy) */
@@ -867,7 +867,7 @@ export class Lobby extends DurableObject {
       }
       await keepOld(F); await this.ctx.storage.put("F:" + uid, { full, at: now, play: now }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, at: now });
     }
-    if (url.pathname === "/me" || url.pathname === "/me/claim" || url.pathname === "/gift" || url.pathname === "/gifts") {
+    if (url.pathname === "/me" || url.pathname === "/me/claim" || url.pathname === "/gift" || url.pathname === "/gifts" || url.pathname === "/pgift") {
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
       if (url.pathname === "/me" && req.method === "GET") { const P = await this.ctx.storage.get("P:" + uid); let pid = ""; if (P && P.code) { const had = P.pid; pid = await this.pidFor(uid, P); if (!had && pid) await this.ctx.storage.put("P:" + uid, P); } return json({ ok: true, p: P ? { code: P.code, snap: P.snap, at: P.at || 0, dev: P.id || "", pid } : null }); }
       if (url.pathname === "/me" && req.method === "POST") {
@@ -909,9 +909,32 @@ export class Lobby extends DurableObject {
           return json({ ok: true });
         }
         const owner = await this.ctx.storage.get("I:" + to); if (!owner) return json({ ok: false, nouser: true });
-        const G = (await this.ctx.storage.get("G:" + owner)) || []; G.push({ g: Math.random().toString(36).slice(2, 10), kind, k, n, from: clean(b.from, 16) || "主委", at: Date.now() }); await this.ctx.storage.put("G:" + owner, G.slice(-30));
+        const G = (await this.ctx.storage.get("G:" + owner)) || []; G.push({ g: Math.random().toString(36).slice(2, 10), kind, k, n, from: clean(b.from, 16) || "主委", at: Date.now() }); await this.ctx.storage.put("G:" + owner, G.slice(-80));
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
         return json({ ok: true });
+      }
+      /* (12/7 主委「新增贈送昆蟲 魚 及挖掘到的道具 並且增加離線也能贈送 玩家上線時會收到通知」): one player sends another insects, fish or
+         things dug up. Kept with the chair's gifts (G:) until the other one's page picks them up — right away if they are on (giftping), else
+         the next time they come in. peek: only look up whose ID it is. 20 sends a day each, up to 10 lines a send, 40 waiting per player. */
+      if (url.pathname === "/pgift" && req.method === "POST") {
+        let b = {}; try { b = await req.json(); } catch {}
+        const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""); if (!/^[a-z0-9]{6,16}$/.test(to)) return json({ ok: false, nouser: true });
+        this.pgLast = this.pgLast || new Map(); const now = Date.now(); if (now - (this.pgLast.get(uid) || 0) < 1200) return json({ ok: false, slow: true }); this.pgLast.set(uid, now);
+        const owner = await this.ctx.storage.get("I:" + to); if (!owner) return json({ ok: false, nouser: true }); if (owner === uid) return json({ ok: false, self: true });
+        const Q = await this.ctx.storage.get("P:" + owner); let toName = ""; try { toName = Q && Q.snap ? snapInfo(Q.snap).name || "" : ""; } catch {}
+        if (b.peek) return json({ ok: true, name: clean(toName, 16) });
+        const P = await this.ctx.storage.get("P:" + uid); if (!P || !P.snap) return json({ ok: false, nosave: true });
+        const it = []; let tot = 0;
+        for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" ? q[0] : "", k = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !k) continue;
+          if (c === "f") { it.push([c, k, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); tot += 1; } else { const n = Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0))); it.push([c, k, n]); tot += n; } }
+        if (!it.length || tot > 100) return json({ ok: false });
+        const day = Math.floor((now + 8 * 3600e3) / 864e5), dk = "PGD:" + uid, D = (await this.ctx.storage.get(dk)) || {}; if (D.d !== day) { D.d = day; D.n = 0; } if (D.n >= 20) return json({ ok: false, limit: true });
+        const G = (await this.ctx.storage.get("G:" + owner)) || []; if (G.filter(g => g.kind === "pk").length >= 40) return json({ ok: false, full: true });
+        let nm = ""; try { nm = snapInfo(P.snap).name || ""; } catch {}
+        G.push({ g: "p" + Math.random().toString(36).slice(2, 10), kind: "pk", it, from: clean(nm, 16) || "香客", fid: P.pid || "", at: now }); await this.ctx.storage.put("G:" + owner, G.slice(-80));
+        D.n++; await this.ctx.storage.put(dk, D);
+        await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
+        return json({ ok: true, name: clean(toName, 16), left: 20 - D.n });
       }
       if (url.pathname === "/gifts") { const G = (await this.ctx.storage.get("G:" + uid)) || []; if (G.length) await this.ctx.storage.delete("G:" + uid); const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(g => now - g.at < 14 * 86400000); return json({ ok: true, gifts: G.concat(GA) }); } /* server-wide gifts ride along; the page remembers which it already took */
       return json({ ok: false });
