@@ -1187,9 +1187,17 @@ addEventListener("unhandledrejection",e=>{ const r=e.reason; crErr("(promise) "+
 /* 解析度 (DPR): never the phone's full native density. Each setting has a ladder of steps; 自動 / 高畫質 step down when frames keep
    coming late and back up when it is smooth again (see dresTick). 省電 and 低配 stay fixed. */
 const DRES={lvl:0,ema:1,slow:0,fast:0,cool:0,last:0,fw:false};
+/* (12/7 主委「閃退又增加了 還有一堆人打彈珠都會閃退 小遊戲也很容易閃退」): while a 2D mini-game (打彈珠, the stall games, the temple games) covers
+   the whole screen the 3D picture is not drawn anyway — so its drawing buffer is shrunk to almost nothing (on an iPad that frees well over
+   100 MB of graphics memory) and the world behind only ticks 10 times a second; all back to normal when the game closes */
+const MINI3D={n:0};
+function mini3d(on){ try{ MINI3D.n=Math.max(0,MINI3D.n+(on?1:-1)); applyDPR(); }catch(e){} }
+setInterval(()=>{ try{ if(MINI3D.n>0&&!document.querySelector("body>div.mini")){ MINI3D.n=0; applyDPR(); } }catch(e){} },1500); /* (a game that went away without closing properly never leaves the 3D small) */
+/* phones and tablets: the 3D drawing buffer is kept under ~1.7 million pixels (an iPad at 1.5× was 3.2 million, ×4 with edge smoothing) */
+const dprBudget=()=>Q.phone?Math.max(.75,Math.sqrt(1.7e6/Math.max(1,innerWidth*innerHeight))):9;
 function dprLadder(){ const nd=window.devicePixelRatio||1; const cap=m=>Math.min(nd,m); return Q.lite?[.6]:Q.mode==="low"?[cap(1)*.8]:Q.mode==="high"?[cap(2),cap(1.75),cap(1.5),cap(1.25),1]:[cap(1.5),cap(1.25),1,.85]; }
-function applyDPR(){ const L=dprLadder(); DRES.lvl=Math.min(DRES.lvl,L.length-1); const v=DRES.fw?Math.min(window.devicePixelRatio||1,2):L[DRES.lvl]; if(Math.abs(renderer.getPixelRatio()-v)>.01){ renderer.setPixelRatio(v); if(typeof resize==="function") resize(); } }
-renderer.setPixelRatio(dprLadder()[0]);
+function applyDPR(){ const L=dprLadder(); DRES.lvl=Math.min(DRES.lvl,L.length-1); const v=MINI3D.n>0?.25:Math.min(dprBudget(),DRES.fw?Math.min(window.devicePixelRatio||1,2):L[DRES.lvl]); if(Math.abs(renderer.getPixelRatio()-v)>.01){ renderer.setPixelRatio(v); if(typeof resize==="function") resize(); } }
+renderer.setPixelRatio(Math.min(dprBudget(),dprLadder()[0]));
 
 renderer.outputEncoding=T.sRGBEncoding;
 /* WebGL 1 (every iPhone since 11/21): a picture whose sides are not powers of two (most signs, posters, menus) was squeezed on the phone's
@@ -4858,7 +4866,7 @@ let chairHidden=false;
 function presenceGoal(){ const T=meAv.target, P=meAv.pos; if(!((joy.on||keys.size)&&!myFly&&!(meAv.path&&meAv.path.length))) return [T.x,T.y]; const dx=T.x-P.x, dz=T.y-P.y, L=Math.hypot(dx,dz); if(L<.05) return [T.x,T.y];
   let k=3; while(k>.5&&!(walkable(P.x+dx/L*k,P.y+dz/L*k)&&walkable(P.x+dx/L*k*.5,P.y+dz/L*k*.5))) k-=.4; return k>.5?[P.x+dx/L*k,P.y+dz/L*k]:[T.x,T.y]; }
 const MZ_VER=261126; /* (11/26 主委「拉過來對方沒過來」: pages say which build they run, so the chair can tell who still has an old page open) */
-function presencePayload(){ const PG=presenceGoal(); const RP=(()=>{ try{ return ROOMX&&ROOMX.pos&&ROOMX.lot>=0?ROOMX.pos:null; }catch(e){ return null; } })(); return {vr:MZ_VER,hm:RP?ROOMX.lot:-1,hx:RP?+RP.x.toFixed(2):0,hz:RP?+RP.z.toFixed(2):0,hr:RP?+RP.r.toFixed(1):0,v:1,u:(customizing||chairHidden||RP||ISL.on)?0:1,n:(me.name||"").slice(0,10),k:me.no||0,l:me.look,x:+PG[0].toFixed(2),z:+PG[1].toFixed(2),r:+meAv.rotY.toFixed(1),s:meAv.seat,b:myBow,h:meAv.hold?1:0,j:myJiao,f:myBurn,o:myOffers,a:bag.items.fu?1:0,g:me.lamp??-1,m:myMsg,c:myChat,p:myPlant,gf:myGF,fx:myFx,t:threadOn()?1:0,q:me.sp?1:0,eq:myEq(),um:umbMine(),w:myWish,y:+meAv.headGoal.toFixed(1),sq:mySj?[mySj.g+1,mySj.at]:0,sk:mySparkler?1:0,fs:myFwShow||0,e:myEmo,ac:myAct,sl:mySL,sm:myMassSL||0,fl:(myFly||(window.MZ_PULLED&&meAv.flyGoal>0))?+(meAv.flyGoal||FLY_H).toFixed(1):0,pl:window.MZ_PULLED?1:0,cs:myCs,iy:(meAv.gy||0)>2.3?1:0,lk:INN.lock||0,tl:DQ?DQ.title():0,bk:(typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn())?2:(typeof LIFE!=="undefined"&&LIFE&&LIFE.bikeOn&&LIFE.bikeOn())?1:0,sbt:window.MZ_SBT||"",rd:window.MZ_RSL?1:0,pc:(()=>{ try{ const p=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets.find(q=>q&&!q.home&&!q.vet&&!q.away):bag.cat.pet); return p&&!p.home&&!p.vet&&!p.away?(p.t|0)+1:0; }catch(e){ return 0; } })(),pc3:(()=>{ try{ return (bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets:[]).filter(q=>q&&!q.home&&!q.vet&&!q.away).slice(0,3).map(q=>(q.t|0)+1); }catch(e){ return []; } })()}; } /* pc: the coat of the cat following you (others see it too) */
+function presencePayload(){ const PG=presenceGoal(); const RP=(()=>{ try{ return ROOMX&&ROOMX.pos&&ROOMX.lot>=0?ROOMX.pos:null; }catch(e){ return null; } })(); return {vr:MZ_VER,hm:RP?ROOMX.lot:-1,hx:RP?+RP.x.toFixed(2):0,hz:RP?+RP.z.toFixed(2):0,hr:RP?+RP.r.toFixed(1):0,v:1,u:(customizing||chairHidden||RP||ISL.on)?0:1,n:(me.name||"").slice(0,10),k:me.no||0,l:me.look,x:+PG[0].toFixed(2),z:+PG[1].toFixed(2),r:+meAv.rotY.toFixed(1),s:meAv.seat,b:myBow,h:meAv.hold?1:0,j:myJiao,f:myBurn,o:myOffers,a:bag.items.fu?1:0,g:me.lamp??-1,m:myMsg,c:myChat,p:myPlant,gf:myGF,fx:myFx,t:threadOn()?1:0,q:me.sp?1:0,eq:myEq(),um:umbMine(),w:myWish,y:+meAv.headGoal.toFixed(1),sq:mySj?[mySj.g+1,mySj.at]:0,sk:mySparkler?1:0,fs:myFwShow||0,e:myEmo,ac:myAct,sl:mySL,sm:myMassSL||0,fl:(myFly||(window.MZ_PULLED&&meAv.flyGoal>0))?+(meAv.flyGoal||FLY_H).toFixed(1):0,pl:window.MZ_PULLED?1:0,cs:myCs,iy:(meAv.gy||0)>2.3?1:0,lk:INN.lock||0,tl:DQ?DQ.title():0,bk:(typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn())?2:(typeof LIFE!=="undefined"&&LIFE&&LIFE.bikeOn&&LIFE.bikeOn())?1:0,sbt:window.MZ_SBT||"",rd:window.MZ_RSL?1:0,pc:(()=>{ try{ const p=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets.find(q=>q&&!q.home&&!q.vet&&!q.away):bag.cat.pet); return p&&!p.home&&!p.vet&&!p.away?(p.t|0)+1:0; }catch(e){ return 0; } })(),pc3:(()=>{ try{ return (bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets:[]).filter(q=>q&&!q.home&&!q.vet&&!q.away).slice(0,3).map(q=>petSkin(q)+1); }catch(e){ return []; } })()}; } /* pc: the coat of the cat following you (others see it too) */
 let lastSent="", lastBeat=0;
 setInterval(()=>{ if(room) sendPresence(true); },50000); // heartbeat while idle
 function sendPresence(force){ if(!room) return; dirty=false; const p=presencePayload(), str=JSON.stringify(p), now=performance.now(); lastSend=now; if(str===lastSent&&force!==true&&now-lastBeat<60000) return; lastSent=str; lastBeat=now; room.presence(p).catch(()=>{}); }
@@ -4868,7 +4876,7 @@ function cleanName(n){ const t=String(n||"").replace(/[\u0000-\u001f​-‏‪-�
 /* how many other real players get a figure: on phones the nearest 20 (10 with 人物減量 half, none when off) — 50 players in one hall plus the
    demo crowd was more than an iPhone's memory holds (the crash reports: about 80 figures on screen when it closed). The chair always shows.
    New figures are made a few at a time, not 50 in the first second. */
-const FIG={phoneReal:20,phoneAll:32};
+const FIG=(()=>{ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); return ios?{phoneReal:14,phoneAll:24}:{phoneReal:20,phoneAll:32}; })(); /* (12/7 閃退紀錄: iPhones and iPads with 20–37 people online were closed by Safari for memory — they draw the 14 nearest real players, others' phones 20) */
 function figCap(nReal){ if(CUT.lv>=2) return 0; if(Q.phone) return CUT.lv===1?FIG.phoneReal/2:FIG.phoneReal; return CUT.lv===1?Math.ceil(nReal/2):1e9; }
 var ROOM_PEERS=new Map(); /* (11/16) people inside a house in 天后新村: their presence says which house (hm) and where in the room (hx, hz, hr) */
 /* 線上玩家 (11/23 主委「我能看到線上玩家 並且一鍵瞬移到他身邊」「並且可以知道該玩家多久沒動作」): everyone in this 殿 from the
@@ -4911,7 +4919,7 @@ function syncPeers(peers){ try{ onlineNote(peers); }catch(e){} ROOM_PEERS.clear(
     else if(av.swim&&av.swimSave){ if(look.join()!==av.swimSave.join()) av.swimSave=look.slice(); } /* in the hot spring: keep the swimsuit, remember the new clothes for afterwards */
     else if(look.join()!==av.look.join()) av.setLook(look);
     const pno=Number.isInteger(pr.k)&&pr.k>0&&pr.k<1e8?pr.k:0; let nm=cleanName(pr.n)||(pno?`香客${pno}`:"香客"); if(pr.q!==1&&[SP_NAME,SP_OLD].includes(nm)) nm=pno?`香客${pno}`:"香客"; { const tl=DQ&&pr.q!==1?DQ.ttl(pr.tl|0):""; if(nm!==av.name||av.lblSp!==!!(me&&me.sp)||(av.ttl||"")!==tl){ av.name=nm; av.ttl=tl; av.lblSp=!!(me&&me.sp); av.setName(tl?tl+"・"+nm:nm); } }
-    try{ if(window.MZ_BIKESET&&(pr.bk===1)!==!!av._bkOn){ av._bkOn=pr.bk===1; window.MZ_BIKESET(av,av._bkOn); } }catch(_){ } try{ if(window.MZ_SLEDSET&&(pr.bk===2)!==!!av._sdOn){ av._sdOn=pr.bk===2; window.MZ_SLEDSET(av,av._sdOn); } }catch(_){ } av._rd=pr.rd===1; try{ const sb=typeof pr.sbt==="string"?pr.sbt.slice(0,40):""; if(sb!==(av._sbt||"")){ const first=av._sbt===undefined; av._sbt=sb; if(!first&&sb&&window.MZ_SNOWTHROW){ const q=sb.split("|").map(Number); if(q.length===4&&q.every(Number.isFinite)) window.MZ_SNOWTHROW(av,q[1],q[2],q[3]); } } }catch(_){ } /* (12/1 主委「丟雪球別人也要看到」) */ av.pcT=Number.isInteger(pr.pc)&&pr.pc>0&&pr.pc<=12?pr.pc-1:-1; av.pcTs=Array.isArray(pr.pc3)?pr.pc3.slice(0,3).filter(v=>Number.isInteger(v)&&v>0&&v<=12).map(v=>v-1):(av.pcT>=0?[av.pcT]:[]); av.setSp(pr.q===1); if(pr.q===1) av.name=SP_NAME; av.flyGoal=(pr.q===1||pr.pl===1)&&pr.fl?Math.max(.6,Math.min(40,+pr.fl||FLY_H)):0; av.pulled=pr.pl===1; csForm(av,pr.q===1&&pr.cs===1);
+    try{ if(window.MZ_BIKESET&&(pr.bk===1)!==!!av._bkOn){ av._bkOn=pr.bk===1; window.MZ_BIKESET(av,av._bkOn); } }catch(_){ } try{ if(window.MZ_SLEDSET&&(pr.bk===2)!==!!av._sdOn){ av._sdOn=pr.bk===2; window.MZ_SLEDSET(av,av._sdOn); } }catch(_){ } av._rd=pr.rd===1; try{ const sb=typeof pr.sbt==="string"?pr.sbt.slice(0,40):""; if(sb!==(av._sbt||"")){ const first=av._sbt===undefined; av._sbt=sb; if(!first&&sb&&window.MZ_SNOWTHROW){ const q=sb.split("|").map(Number); if(q.length===4&&q.every(Number.isFinite)) window.MZ_SNOWTHROW(av,q[1],q[2],q[3]); } } }catch(_){ } /* (12/1 主委「丟雪球別人也要看到」) */ av.pcT=Number.isInteger(pr.pc)&&pr.pc>0&&pr.pc<=12?pr.pc-1:-1; av.pcTs=Array.isArray(pr.pc3)?pr.pc3.slice(0,3).filter(v=>Number.isInteger(v)&&v>0&&(v<=12||v===51)).map(v=>v-1):(av.pcT>=0?[av.pcT]:[]); av.setSp(pr.q===1); if(pr.q===1) av.name=SP_NAME; av.flyGoal=(pr.q===1||pr.pl===1)&&pr.fl?Math.max(.6,Math.min(40,+pr.fl||FLY_H)):0; av.pulled=pr.pl===1; csForm(av,pr.q===1&&pr.cs===1);
     av.umbC=typeof pr.um==="number"&&pr.um>=-1&&pr.um<=8?pr.um|0:-1;
     { const eq=Array.isArray(pr.eq)?[pr.eq[0],pr.eq[1],pr.eq[2],pr.eq[3]].map(v=>typeof v==="string"&&ACC[v]?v:0):[0,0,0,0]; if(String(eq)!==String(av.eq||[0,0,0,0])) av.setAcc(eq); }
     { const tx=num(pr.x,-110,160,av.target.x), tz=num(pr.z,-300,125,av.target.y); if(tx!==av.goalX||tz!==av.goalZ){ av.goalX=tx; av.goalZ=tz; av.wantGy=pr.iy===1?INN.F2:0; const pth=av.flyGoal>0?[[tx,tz]]:planPath(av.pos.x,av.pos.y,tx,tz,av.gy||0,pr.iy===1?INN.F2:0); av.target.set(pth[0][0],pth[0][1]); av.path=pth.slice(1); } } av.lk=Number.isInteger(pr.lk)&&pr.lk>=1&&pr.lk<=4?pr.lk:0; const seat=Number.isInteger(pr.s)&&pr.s>=0&&pr.s<SEATS.length?pr.s:-1; av.seat=seat; if(seat>=0) npcYield(seat);
@@ -5118,12 +5126,15 @@ HANDLERS.zenMode=v=>{ const [m,cat]=String(v).split("|"); ZM.mode=m; ZM.cat=cat;
 function setTrack(name){ if(name===curTrack) return; curTrack=name; const a=trk(name); if(audioUnlocked&&soundOn&&!document.hidden) trkPlay(a); }
 /* phones only let a player start inside a tap, so a song that is about to be needed (walking toward the 後殿 or the cats, fireworks on)
    is started silently on the next tap and parked */
-function trkPrime(){ const soon=[]; if(meAv&&meAv.pos.y<RY0+14) soon.push("rear"); if(!CATS.off&&Math.hypot(meAv.pos.x-CATS.c.x,meAv.pos.y-CATS.c.z)<12) soon.push("cat"); if(FW.on||FW.pendingAt) soon.push("fw"); if(meAv&&meAv.pos.x<-16&&meAv.pos.y<RY0+4&&meAv.pos.y>-50) soon.push("zen"); if(meAv&&meAv.pos.x>30&&Math.abs(meAv.pos.y+1.2)<6) soon.push("claw"); /* near the claw shop */ if(meAv&&(Math.abs(meAv.pos.x)>22||meAv.pos.y<-47)) soon.push("out"); /* near the balustrade */
+function trkPrime(){ const soon=[]; if(meAv&&meAv.pos.y<RY0+14) soon.push("rear"); if(!CATS.off&&Math.hypot(meAv.pos.x-CATS.c.x,meAv.pos.y-CATS.c.z)<12) soon.push("cat"); if(FW.on||FW.pendingAt) soon.push("fw"); if(window.MZ_IGPARTY&&meAv&&Math.hypot(meAv.pos.x+1.5,meAv.pos.y+126.6)<22) soon.push("cat"); if(meAv&&meAv.pos.x<-16&&meAv.pos.y<RY0+4&&meAv.pos.y>-50) soon.push("zen"); if(meAv&&meAv.pos.x>30&&Math.abs(meAv.pos.y+1.2)<6) soon.push("claw"); /* near the claw shop */ if(meAv&&(Math.abs(meAv.pos.x)>22||meAv.pos.y<-47)) soon.push("out"); /* near the balustrade */
   for(const n of soon){ const a=trk(n); if(a._primed) continue; a._primed=1; if(n!==curTrack){ const p=a.play(); if(p&&p.then) p.then(()=>{ if(n!==curTrack&&MIX[n]<.01) a.pause(); }).catch(()=>{ a._primed=0; }); } } }
 function playMusic(){ if(!soundOn||document.hidden) return; audioUnlocked=true; setTrack(FW.on?"fw":catMode?"cat":rearZone?"rear":"main"); trkPlay(trk(curTrack)); try{ trkPrime(); }catch(e){} }
 const MUS2={k:0};
+/* (12/7 主委「雪屋裡…兩隻企鵝動感跳舞 音樂用廟埕貓咪跳舞的歌」): by your finished igloo the cat song plays, and the party keeps time with it —
+   the song is about 160 beats a minute, the first beat 0.31 s in; without the song a clock at the same speed */
+window.MZ_BEAT=()=>{ try{ const a=TRK.cat; if(a&&curTrack==="cat"&&!a.paused&&a.currentTime>0) return (a.currentTime-.31)*160/60; }catch(e){} return performance.now()/1000*160/60; };
 function musicTick(dt){ const z=meAv.pos.y, isOut=Math.abs(meAv.pos.x)>25.6||z<-50.6||z>Math.min(HZ+YX+24,FRONT.wallZ)||!!(TOWNX&&TOWNX.on), inRear=z<RY0&&!isOut, inZen=zenIn(meAv.pos.x,z)&&!(TOWNX&&TOWNX.on); /* (11/16 主委: 禪堂的歌只在禪院裡、後殿的歌只在後殿；外面的沙灘、小鎮都是小鎮的歌) */ /* (outside the balustrade is never the 後殿, however far back) */ if(inRear!==rearZone){ rearDwell+=dt; if(rearDwell>2.5){ rearZone=inRear; rearDwell=0; } } else rearDwell=0; /* stay 2.5 s in an area before its song takes over */
-  const want=window.MUS_OV||((FW.on&&!(FWED.on&&!FWED.play))?"fw":(SHOPX&&SHOPX.mode==="claw"&&SHOPX.on)?"claw":(SHOPX&&SHOPX.on&&SHOPX.mode==="room")?"room":catMode?"cat":inZen?"zen":(()=>{ if(!(TOWNX&&TOWNX.on)) return 0; const x=meAv.pos.x; MUS2.sp=Math.hypot(x-99,z+245.5)<(MUS2.k==="spring"?30:24); MUS2.fo=z<(MUS2.k==="forest"?-140:-144)&&x>-20; MUS2.k=MUS2.sp?"spring":MUS2.fo?"forest":0; return MUS2.k; })()||(isOut?"out":rearZone?"rear":"main")); /* (MUS_OV: the photo album's ending plays its own song, 11/22) */ /* (11/22 主委: 森林的歌 Moonlit Spring Magic, 女神泉的歌 Floating Fairy Sanctuary — near the spring its song, in the forest and on the mountain the forest song, cross-faded like every other change; a little give at the edges so walking along a boundary does not flip back and forth) */ /* out: anywhere outside the stone balustrade (the 禪房 side, the shop street, the town) except the zen garden; room: in 我的房間 */ if(want!==curTrack) setTrack(want);
+  const want=window.MUS_OV||((FW.on&&!(FWED.on&&!FWED.play))?"fw":(SHOPX&&SHOPX.mode==="claw"&&SHOPX.on)?"claw":(SHOPX&&SHOPX.on&&SHOPX.mode==="room")?"room":catMode?"cat":inZen?"zen":(()=>{ if(!(TOWNX&&TOWNX.on)) return 0; const x=meAv.pos.x; MUS2.sp=Math.hypot(x-99,z+245.5)<(MUS2.k==="spring"?30:24); MUS2.fo=z<(MUS2.k==="forest"?-140:-144)&&x>-20; MUS2.ig=!!window.MZ_IGPARTY&&Math.hypot(x+1.5,z+126.6)<(MUS2.k==="cat"?13:10); MUS2.k=MUS2.ig?"cat":MUS2.sp?"spring":MUS2.fo?"forest":0; return MUS2.k; })()||(isOut?"out":rearZone?"rear":"main")); /* (MUS_OV: the photo album's ending plays its own song, 11/22) */ /* (11/22 主委: 森林的歌 Moonlit Spring Magic, 女神泉的歌 Floating Fairy Sanctuary — near the spring its song, in the forest and on the mountain the forest song, cross-faded like every other change; a little give at the edges so walking along a boundary does not flip back and forth) */ /* out: anywhere outside the stone balustrade (the 禪房 side, the shop street, the town) except the zen garden; room: in 我的房間 */ if(want!==curTrack) setTrack(want);
   const mv=mVol(), near=Math.max((OP&&OP.on)?OP.prox:0,(typeof BUSK!=="undefined"?BUSK.prox*.9*bVol():0)), live=soundOn&&audioUnlocked&&!document.hidden&&!gameAsleep; duckF+=((duckT>0?.42:1)-duckF)*Math.min(1,dt*(duckT>0?2.5:1));
   for(const n in TRK){ const a=TRK[n], on=n===curTrack; MIX[n]+=((on?1:0)-MIX[n])*Math.min(1,dt*(on?.9:1.4)); /* about a 2-second cross-fade */
     const lv=MIX[n]*TRK_TOP[n]*mv*duckF*(1-near)*(bgmHush?0:1); trkLevel(n,lv<.004?0:lv);
@@ -5147,8 +5158,9 @@ function jingle(vol=.05,delay=0,shakes=3){ vol*=sVol(); if(vol<=0) return; const
     for(let b=0;b<3;b++){ const f0=2300+Math.random()*1400, t=t0+Math.random()*.018, v=vol*(.5+Math.random()*.5)*(k===0?1:.8);
       for(const [m,dk,gv] of [[1,.22,1],[2.32,.12,.5],[4.25,.07,.32],[6.8,.04,.18]]){ const o=a.createOscillator(), g=a.createGain(); o.type="sine"; o.frequency.value=f0*m; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v*gv,t+.002); g.gain.exponentialRampToValueAtTime(.0001,t+dk); o.connect(g).connect(bus); o.start(t); o.stop(t+dk+.02); } }
     const ns=a.createBufferSource(), bp=a.createBiquadFilter(), ng=a.createGain(); ns.buffer=jingle.nb; bp.type="bandpass"; bp.frequency.value=7000+Math.random()*2000; bp.Q.value=1.2; ng.gain.value=vol*.6; ns.connect(bp).connect(ng).connect(bus); ns.start(t0); } }
-function tone(f,dur,vol,type="sine",delay=0){ vol*=sVol(); if(vol<=0) return; const nw=performance.now(); while(TONE_Q.length&&nw-TONE_Q[0]>250) TONE_Q.shift(); if(TONE_Q.length>=24) return; TONE_Q.push(nw); const a=ensureAudio(); if(!a) return; const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f; const t=a.currentTime+delay; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g).connect(sfxBus(a)); o.start(t); o.stop(t+dur+.05); }
-function noiseBurst(dur,vol,freq,delay=0){ vol*=sVol(); if(vol<=0) return; const a=ensureAudio(); if(!a) return; const n=a.createBufferSource(); const b=a.createBuffer(1,a.sampleRate*dur,a.sampleRate); const d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length); n.buffer=b; const f=a.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq; const g=a.createGain(); g.gain.value=vol; n.connect(f).connect(g).connect(sfxBus(a)); n.start(a.currentTime+delay); }
+function tone(f,dur,vol,type="sine",delay=0){ vol*=sVol(); if(vol<=0) return; const nw=performance.now(); while(TONE_Q.length&&nw-TONE_Q[0]>250) TONE_Q.shift(); if(TONE_Q.length>=24) return; TONE_Q.push(nw); const a=ensureAudio(); if(!a) return; const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f; const t=a.currentTime+delay; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g).connect(sfxBus(a)); o.onended=()=>{ try{ o.disconnect(); g.disconnect(); }catch(e){} }; o.start(t); o.stop(t+dur+.05); }
+const NOISEB={};
+function noiseBurst(dur,vol,freq,delay=0){ vol*=sVol(); if(vol<=0) return; const a=ensureAudio(); if(!a) return; const n=a.createBufferSource(); const key=dur.toFixed(2)+"@"+a.sampleRate; let b=NOISEB[key]; if(!b){ b=NOISEB[key]=a.createBuffer(1,Math.max(1,a.sampleRate*dur|0),a.sampleRate); const d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length); } n.buffer=b; const f=a.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq; const g=a.createGain(); g.gain.value=vol; n.connect(f).connect(g).connect(sfxBus(a)); n.onended=()=>{ try{ n.disconnect(); f.disconnect(); g.disconnect(); }catch(e){} }; n.start(a.currentTime+delay); }
 const sfx={ // 叮咚: a two-note door chime (high then low), each note with a soft octave overtone
   dingdong(){ [[659,0],[523,.42]].forEach(([f,d])=>{ tone(f,1.5,.16,"sine",d); tone(f*2,.7,.035,"sine",d); tone(f*3,.35,.012,"sine",d); }); },
   bell(){ [[262,4,.12],[524,3,.05],[786,2.2,.03],[1310,1.5,.015]].forEach(([f,d,v])=>tone(f,d,v)); },
@@ -6545,8 +6557,9 @@ function inputReset(){ const go=()=>{ try{ joy.reset(); }catch(e){} try{ keys.cl
   go(); setTimeout(go,300); setTimeout(go,1200); }
 let miniOpen=false, bgmHush=false; // bgmHush: the background music fades out (the rhythm game needs quiet)
 function gameLayer(title,hint){ closeSheet(); miniOpen=true; crumb("遊戲:"+String(title||"").replace(/<[^>]*>/g,"").slice(0,14)); const el=document.createElement("div"); el.className="mini"; el.innerHTML=`<div class="mini-top"><b>${title}</b><span class="mini-hint">${hint}</span><button class="mini-x" aria-label="離開">✕</button></div><canvas></canvas>`; document.body.appendChild(el);
-  const cv=el.querySelector("canvas"), x=cv.getContext("2d"); const fitNow=()=>{ const d=Math.min(2,window.devicePixelRatio||1); if(cv.width===Math.round(innerWidth*d)&&cv.height===Math.round(innerHeight*d)) return; cv.width=innerWidth*d; cv.height=innerHeight*d; cv.style.width=innerWidth+"px"; cv.style.height=innerHeight+"px"; x.setTransform(d,0,0,d,0,0); }; let fitT=0; const fit=()=>{ clearTimeout(fitT); fitT=setTimeout(fitNow,200); }; fitNow();
-  const L={el,cv,x,W:()=>innerWidth,H:()=>innerHeight,done:false,close(){ L.done=true; miniOpen=false; window.removeEventListener("resize",fit); el.remove(); try{ cv.width=0; cv.height=0; }catch(e){} /* (iPhones only free a canvas once it is sized to 0) */ inputReset(); }};
+  const cv=el.querySelector("canvas"), x=cv.getContext("2d"); const fitNow=()=>{ const d=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2.4e6/Math.max(1,innerWidth*innerHeight))); if(cv.width===Math.round(innerWidth*d)&&cv.height===Math.round(innerHeight*d)) return; cv.width=innerWidth*d; cv.height=innerHeight*d; cv.style.width=innerWidth+"px"; cv.style.height=innerHeight+"px"; x.setTransform(d,0,0,d,0,0); }; let fitT=0; const fit=()=>{ clearTimeout(fitT); fitT=setTimeout(fitNow,200); }; fitNow();
+  mini3d(true); let m3=1;
+  const L={el,cv,x,W:()=>innerWidth,H:()=>innerHeight,done:false,close(){ L.done=true; miniOpen=false; if(m3){ m3=0; mini3d(false); } window.removeEventListener("resize",fit); el.remove(); try{ cv.width=0; cv.height=0; }catch(e){} /* (iPhones only free a canvas once it is sized to 0) */ inputReset(); }};
   window.addEventListener("resize",fit); el.querySelector(".mini-x").onclick=()=>L.close(); return L; }
 function healSound(){ const a=ensureAudio(); if(!a) return; const v=sVol(); if(v<=0) return; const t=a.currentTime;
   [523.25,659.25,783.99,1046.5,1318.5,1568].forEach((f,i)=>{ const o=a.createOscillator(), g=a.createGain(); o.type="sine"; o.frequency.value=f; g.gain.setValueAtTime(0,t+i*.12); g.gain.linearRampToValueAtTime(.12*v,t+i*.12+.05); g.gain.exponentialRampToValueAtTime(.0001,t+i*.12+3.2); o.connect(g).connect(sfxBus(a)); o.start(t+i*.12); o.stop(t+i*.12+3.3); });
@@ -9906,7 +9919,7 @@ function playPachinko(){ const L=gameLayer("打彈珠","押好彈珠按「發射
         if(b.y<G.top-R*2){ b.y=G.top-R*2; b.vy=Math.abs(b.vy)*.4; }
         if(b.age>9) b.vy=Math.max(b.vy,260); // a very long fall just drops through
         if(b.x<G.left+R){ b.x=G.left+R; b.vx=Math.abs(b.vx)*.6; } if(b.x>G.right-R){ b.x=G.right-R; b.vx=-Math.abs(b.vx)*.6; }
-        for(const p of G.pegs){ const dx=b.x-p.x, dy=b.y-p.y, dd=Math.hypot(dx,dy), rr=R+4*G.k*2; if(dd<rr){ const nx=dx/dd, ny=dy/dd, dot=b.vx*nx+b.vy*ny; if(dot<0){ b.vx-=1.5*dot*nx; b.vy-=1.5*dot*ny; b.vx+=(Math.random()-.5)*40; b.vy*=.8; } b.x=p.x+nx*rr; b.y=p.y+ny*rr; if(Math.random()<.3) tone(1400+Math.random()*400,.02,.02,"square"); } }
+        for(const p of G.pegs){ const dx=b.x-p.x, dy=b.y-p.y, dd=Math.hypot(dx,dy), rr=R+4*G.k*2; if(dd<rr){ const nx=dx/dd, ny=dy/dd, dot=b.vx*nx+b.vy*ny; if(dot<0){ b.vx-=1.5*dot*nx; b.vy-=1.5*dot*ny; b.vx+=(Math.random()-.5)*40; b.vy*=.8; } b.x=p.x+nx*rr; b.y=p.y+ny*rr; if(now-(b.tk||0)>90){ b.tk=now; tone(1400+Math.random()*400,.02,.02,"square"); } } }
         for(const p of G.holes){ const dx=b.x-p.x, dy=b.y-p.y, dd=Math.hypot(dx,dy), rr2=p.r+R; if(dd<rr2){ const nx=dx/dd, ny=dy/dd, sp=Math.max(420,Math.hypot(b.vx,b.vy))*1.25; // bumper: kicks the marble away hard
             b.vx=nx*sp+(Math.random()-.5)*60; b.vy=ny*sp-120; b.x=p.x+nx*(rr2+1); b.y=p.y+ny*(rr2+1); p.hit=1; fxBurst(L,p.x,p.y,12,{speed:200,cols:["#ffe14d","#ff6a4a","#ffffff"]}); tone(330,.08,.12,"square"); tone(660,.08,.08,"square",.05); } }
         if(ball&&b.y>G.slotY+6){ const k=Math.max(0,Math.min(N-1,Math.floor((b.x-G.left)/G.sw))), m=mult[k];
@@ -10138,7 +10151,7 @@ function perfTick(ms){ if(!PERF.on) return; PERF.fr++; PERF.ms+=ms; const now=pe
   PERF.t0=now; PERF.fr=0; PERF.ms=0; }
 
 ["pointerdown","pointermove","touchstart","wheel","keydown"].forEach(ev=>addEventListener(ev,()=>{ PACE.touch=performance.now(); },{passive:true,capture:true}));
-function frameCap(){ if(PACE.smooth||(!perf.done&&Q.mode==="auto")) return 60; const now=performance.now();
+function frameCap(){ if(MINI3D.n>0&&!(SHOPX&&SHOPX.on)) return 10; if(PACE.smooth||(!perf.done&&Q.mode==="auto")) return 60; const now=performance.now();
   const busy=now-PACE.touch<2500||(SHOPX&&SHOPX.busy)||joy.on||keys.size||rotAnim||FW.on||fwView||(meAv.path&&meAv.path.length)||meAv.pos.distanceTo(meAv.target)>.05;
   if(busy) return 60; return now-PACE.touch>30000?20:30; }
 /* (11/22 晚 主委「電腦跟手機 都會出現畫面定住卡死」): one error anywhere in a frame used to stop the frame loop for good — the picture froze
@@ -10252,7 +10265,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
   FMK.mk("前段其他"); const _f1=performance.now(); if(SHOPX){ try{ SHOPX.tick(dt); }catch(e){ crOnce("SHOPX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f2=performance.now(); if(TOWNX){ try{ TOWNX.tick(dt); }catch(e){ crOnce("TOWNX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f3=performance.now(); if(LIFE){ try{ LIFE.tick(dt); }catch(e){ crOnce("LIFE "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } if(JAIL&&JAIL.fx) try{ jailFrame(); }catch(e){} const _f4=performance.now(); if(SHOPX&&SHOPX.on){ SHOPX.render(dt); lblClear(); } else if(window.MZ_VIEW){ renderer.render(window.MZ_VIEW.scene,window.MZ_VIEW.cam); lblClear(); } /* (inside a town shop) */ else if(!miniOpen&&!window.MZ_NO3D){ renderer.render(scene,camera); lblRender(); } else lblClear(); const _f5=performance.now(); FTM.last=[_f5-_ft0,_f1-_ft0,_f2-_f1,_f3-_f2,_f4-_f3,_f5-_f4,FMK.a.concat(LPF.a)]; LPF.a=[]; if(_f5-_ft0>(FTM.worst?FTM.worst[0]:0)) FTM.worst=FTM.last; perfTick(_f5-_ft0); requestAnimationFrame(tick); }
 // auto: watch the first seconds in the hall and step down on slow devices
 const perf={t:0,n:0,done:false,warm:0};
-function perfSample(dt){ if(perf.done||Q.mode!=="auto"||customizing||document.hidden) return; perf.warm+=dt; if(perf.warm<3) return; perf.t+=dt; perf.n++;
+function perfSample(dt){ if(perf.done||Q.mode!=="auto"||customizing||document.hidden||MINI3D.n>0) return; perf.warm+=dt; if(perf.warm<3) return; perf.t+=dt; perf.n++;
   if(perf.t>=4){ perf.done=true; const fps=perf.n/perf.t; if(fps<32){ applyQuality("low",true); toast("偵測到裝置較吃力，已切換為省電畫質，可在背包設定調整",4200); } } }
 function applyQuality(mode,auto){ if(!auto){ Q.mode=mode; save("mz.q",mode); } Q.low=mode==="low"||Q.lite; try{ poolResize(); }catch(e){}
   DRES.lvl=0; applyDPR(); resize();
@@ -11333,7 +11346,7 @@ function catRigMake(src,tex,face){
   return {root,body,yaw,mesh:sm,B,rest,P:catRigZero(),tmp:new T.Quaternion(),tq:new T.Quaternion()}; }
 function catRigZero(){ return {ry:0,fl0:0,fl1:0,fr0:0,fr1:0,bl0:0,bl1:0,br0:0,br1:0,fla:0,bla:0,fra:0,bra:0,sp:0,hy:0,hp:0,ty:0,tp:0,t2:0,by:0,rx:0,rz:0}; }
 function catRigTurn(c,k,rots){ const r=c.rest[k], b=c.B[k]; if(!b) return; const R=c.tmp.identity(); for(const [ax,a] of rots){ if(a) R.multiply(c.tq.setFromAxisAngle(ax,a)); } b.quaternion.copy(r.pwi).multiply(R).multiply(r.pw).multiply(r.q); }
-function catRigApply(c){ const P=c.P, L=CAT_AX.L, U=CAT_AX.U, F=CAT_AX.F; /* (fla/bla/fra/bra: a leg swung in or out sideways, + = away from the body) */
+function catRigApply(c){ if(c.pg) return pgApply(c); const P=c.P, L=CAT_AX.L, U=CAT_AX.U, F=CAT_AX.F; /* (fla/bla/fra/bra: a leg swung in or out sideways, + = away from the body) */
   catRigTurn(c,"0_Left_Limb_0",[[F,P.fla],[L,P.fl0]]); catRigTurn(c,"0_Left_Limb_1",[[L,P.fl1]]); catRigTurn(c,"0_Right_Limb_0",[[F,-P.fra],[L,P.fr0]]); catRigTurn(c,"0_Right_Limb_1",[[L,P.fr1]]);
   catRigTurn(c,"bone_15",[[F,P.bla],[L,P.bl0]]); catRigTurn(c,"bone_16",[[L,P.bl1]]); catRigTurn(c,"bone_18",[[F,-P.bra],[L,P.br0]]); catRigTurn(c,"bone_19",[[L,P.br1]]);
   catRigTurn(c,"Spine_0",[[L,P.sp]]); catRigTurn(c,"Head_1",[[U,P.hy+CAT_FWD],[L,P.hp]]); catRigTurn(c,"bone_21",[[U,P.ty],[L,P.tp]]); catRigTurn(c,"bone_22",[[U,P.ty*.8],[L,P.t2]]);
@@ -11356,7 +11369,58 @@ const CAT_ANIM={
   yawn:t=>({bl0:-1.0,bl1:1.7,br0:-1.0,br1:1.7,fl0:.42,fr0:.42,rx:-.42,by:-.1,hp:-.55*Math.min(1,Math.sin(Math.min(Math.PI,t*1.6))*1.4),ty:.6,tp:.6}),
   flip:t=>{ const u=Math.min(1,t/1.1), sm=u*u*(3-2*u), up=Math.sin(Math.PI*u); return {rx:-Math.PI*2*sm,by:1.3*up,fl0:-.9*up,fl1:1.1*up,fr0:-.9*up,fr1:1.1*up,bl0:-.7*up,bl1:-1.1*up,br0:-.7*up,br1:-1.1*up,tp:-.5}; },
 };
-function catRigPose(c,anim,t,k){ const tgt=Object.assign(catRigZero(),(CAT_ANIM[anim]||CAT_ANIM.idle)(t)); const P=c.P; k=k==null?1:k; for(const key in tgt){ if(k>=1||key==="rx"&&anim==="flip") P[key]=tgt[key]; else { if(key==="rx"||key==="rz"||key==="ry"){ const w=Math.PI*2; P[key]=tgt[key]+(((P[key]-tgt[key]+Math.PI)%w+w)%w-Math.PI); } /* a whole turn left over from a flip or roll counts as none, so it settles the short way instead of spinning back */ P[key]+=(tgt[key]-P[key])*k; } } catRigApply(c); }
+function catRigPose(c,anim,t,k){ const tgt=c.pg?Object.assign(pgZero(),(PG_ANIM[anim]||PG_ANIM.idle)(t)):Object.assign(catRigZero(),(CAT_ANIM[anim]||CAT_ANIM.idle)(t)); const P=c.P; k=k==null?1:k; for(const key in tgt){ if(k>=1||key==="rx"&&anim==="flip") P[key]=tgt[key]; else { if(key==="rx"||key==="rz"||key==="ry"){ const w=Math.PI*2; P[key]=tgt[key]+(((P[key]-tgt[key]+Math.PI)%w+w)%w-Math.PI); } /* a whole turn left over from a flip or roll counts as none, so it settles the short way instead of spinning back */ P[key]+=(tgt[key]-P[key])*k; } } catRigApply(c); }
+
+/* 企鵝造型 (12/7 主委「這個任務完成後 玩家養的貓咪的造型可以換成企鵝 在貓咪介面裡面可以切換 企鵝睡覺直接手打開趴在地上 挖東西動作你做一下」):
+   once your 雪屋大任務 is done, each of your cats can wear the penguin look (p.pg, switched in its sheet). The penguin is made in code, about
+   a cat's size, and takes the same pose numbers as the cat (body turn and height, head, front legs = flippers, back legs = feet, tail), so
+   every move works on it — following you, tricks, digging, the house, the igloo bed. Its own moves: it waddles, flaps when it runs,
+   scoops with both flippers when it digs, preens, and sleeps flat on its belly with its flippers spread out on the ground */
+const PG_COAT=50;
+const pgOK=()=>{ if(window.MZ_IGPARTY) return true; try{ const q=bag.lf&&bag.lf.xq&&bag.lf.xq.ig; return !!(q&&q.ch>=4); }catch(e){ return false; } };
+const petSkin=p=>{ if(p&&p.pg&&pgOK()){ if(pgReady()) return PG_COAT; pgLoad(); } return p?p.t|0:0; };
+function petRig(t){ return t===PG_COAT?pgRigMake():catRigMake(CAT.src,catTex(t),CAT_FACES[t]||{}); }
+const pgZero=()=>Object.assign(catRigZero(),{wl:0,wr:0,rol:0,dr:0,bk:0});
+/* (12/7 主委「企鵝請用於本就有的企鵝模型 不要用你這個好丑」「雪屋裡面的企鵝模型」): the pet is the igloo's own penguin (the 聖誕 pack's
+   penguin, Santa hat and scarf), given a little skeleton in code so it can move like the cat: the head, both flippers and both feet turn,
+   the body tips and turns as a whole. The pack is fetched the first time someone's pet wears the look */
+const PGM={geo:null,mat:null,q:0};
+const pgReady=()=>!!PGM.geo;
+function pgLoad(){ if(PGM.geo||PGM.q) return; PGM.q=1; try{ loadShared("xmas",m=>{ try{ let src=null; m.traverse(o=>{ if(!src&&o.isMesh&&o.name==="penguin") src=o; }); if(src) pgBuild(src); }catch(e){ console.warn("pg",e); } }); }catch(e){ PGM.q=0; } }
+function pgBuild(src){ const g=src.geometry.clone(), P=g.attributes.position, n=P.count, SI=new Float32Array(n*4), SW=new Float32Array(n*4), v=new T.Vector3();
+  const sm=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+  /* bones: 0 body, 1 head, 2 left flipper, 3 right flipper, 4 left foot, 5 right foot (the model is 0.27 tall, facing +z; its feet are the two little pieces at the bottom) */
+  for(let i=0;i<n;i++){ v.fromBufferAttribute(P,i); const w=[1,0,0,0,0,0];
+    if(v.y<.024&&Math.abs(v.z-.03)<.035&&Math.abs(v.x)>.008){ w[0]=0; w[v.x>0?4:5]=1; }
+    else { const h=sm(.112,.134,v.y); const f=sm(.074,.088,Math.abs(v.x))*sm(.035,.05,v.y)*(1-sm(.1,.115,v.y))*(1-sm(.045,.06,Math.abs(v.z))); w[1]=h; w[v.x>0?2:3]=f*(1-h); w[0]=Math.max(0,1-h-f*(1-h)); }
+    const L=w.map((x,k)=>[x,k]).filter(q=>q[0]>.001).sort((a,b)=>b[0]-a[0]).slice(0,4), s0=L.reduce((a,q)=>a+q[0],0)||1; L.forEach((q,k)=>{ SI[i*4+k]=q[1]; SW[i*4+k]=q[0]/s0; }); }
+  g.setAttribute("skinIndex",new T.Float32BufferAttribute(SI,4)); g.setAttribute("skinWeight",new T.Float32BufferAttribute(SW,4));
+  const mt=src.material.clone(); mt.skinning=true; mt.userData={noSnow:1}; PGM.geo=g; PGM.mat=mt; }
+function pgRigMake(){ const root=new T.Group(), body=new T.Group(), inner=new T.Group(); root.add(body); body.add(inner); body.position.y=.3; inner.position.y=-.3; inner.scale.setScalar(3.4);
+  const mt=PGM.mat.clone(); mt.skinning=true; mt.userData={noSnow:1,u:{uSleep:{value:0}}}; const sk=new T.SkinnedMesh(PGM.geo,mt); sk.castShadow=true; sk.frustumCulled=false;
+  const bn=(x,y,z,par)=>{ const b=new T.Bone(); b.position.set(x,y,z); (par||sk).add(b); return b; };
+  const B0=bn(0,0,0), BH=bn(0,.122,0,B0), BL=bn(.074,.098,0,B0), BR=bn(-.074,.098,0,B0), FL=bn(.038,.012,.02,B0), FR=bn(-.042,.012,.02,B0); BH.rotation.order="YXZ";
+  sk.updateMatrixWorld(true); sk.bind(new T.Skeleton([B0,BH,BL,BR,FL,FR])); inner.add(sk);
+  const c={root,body,yaw:body,mesh:sk,B:{Head_1:BH},P:pgZero(),pg:1,R:{head:BH,fl:BL,fr:BR,bl:FL,br:FR}}; pgApply(c); return c; }
+function pgApply(c){ const P=c.P, R=c.R; c.body.position.y=.3+P.by; c.body.rotation.set(P.rx+P.sp*.6,P.ry||0,P.rz);
+  R.head.rotation.set(P.hp*.8,P.hy,0);
+  R.fl.rotation.set(P.fl0*.8,0,P.fla+P.wl+P.fl1*.5); R.fr.rotation.set(P.fr0*.8,0,-(P.fra+P.wr+P.fr1*.5));
+  R.bl.rotation.set(P.bl0,0,0); R.br.rotation.set(P.br0,0,0); }
+/* 趴睡: flat on its belly, tipped a little head-down so its cheek rests on the snow, flippers spread out to the sides and down to the ground, feet up behind */
+const PG_SPRAWL=t=>({rx:1.62,by:-.02+Math.sin(t*1.2)*.006,fla:1.25,fra:1.25,fl0:Math.sin(t*1.2)*.05,fr0:-Math.sin(t*1.2)*.05,bl0:.9+Math.sin(t*.9)*.1,br0:.9-Math.sin(t*.9)*.1,hy:.9,hp:.1});
+const PG_ANIM={
+  idle:t=>({rz:Math.sin(t*1.4)*.04,hy:Math.sin(t*.6)*.4,fla:.05+.05*Math.sin(t*1.4),fra:.05-.05*Math.sin(t*1.4),ty:Math.sin(t*2)*.3}),
+  sit:t=>({hp:.08,rz:Math.sin(t*1.1)*.03,fla:.04,fra:.04,hy:Math.sin(t*.5)*.25,ty:Math.sin(t*1.5)*.3,by:Math.sin(t*2.2)*.004}),
+  walk:t=>{ const p=t*Math.PI*2*1.8, s=Math.sin(p); return {rz:s*.15,ry:s*.08,bl0:-s*.55,br0:s*.55,by:Math.abs(s)*.025,fla:.35+.08*s,fra:.35-.08*s,hp:-.05,ty:s*.4}; },
+  run:t=>{ const p=t*Math.PI*2*2.7, s=Math.sin(p), f=Math.sin(p*2); return {rx:.18,rz:s*.2,bl0:-s*.8,br0:s*.8,by:Math.abs(s)*.06,fla:.7+.55*f,fra:.7+.55*f,fl0:.3,fr0:.3,hp:-.15,ty:s*.5}; },
+  /* 挖東西: leaning right over, both flippers scooping the snow away in turn, feet braced, tail wagging */
+  dig:t=>{ const p=t*12; return {rx:.55,by:-.03,fl0:-.2+.95*Math.sin(p),fr0:-.2+.95*Math.sin(p+Math.PI),fla:.35,fra:.35,rol:.4,bl0:-.3+.15*Math.sin(p*.5),br0:-.3-.15*Math.sin(p*.5),hp:.45,rz:Math.sin(p*.5)*.06,ty:Math.sin(t*9)*.5}; },
+  groom:t=>({hy:.9,hp:.7+Math.sin(t*9)*.1,fla:.75,fl0:-.3,rz:-.08,ty:Math.sin(t*1.1)*.3}),
+  stretch:t=>{ const u=Math.min(1,t/.6); return {fla:1.45*u,fra:1.45*u,fl0:-.2*u,fr0:-.2*u,hp:-.55*u,by:.03*u,rx:-.12*u,ty:Math.sin(t*2)*.2}; },
+  yawn:t=>{ const k=Math.min(1,Math.sin(Math.min(Math.PI,t*1.6))*1.4); return {bk:.55*k,hp:-.45*k,fla:.05+.25*k,fra:.05+.25*k}; },
+  flip:t=>{ const u=Math.min(1,t/1.1), sm=u*u*(3-2*u), up=Math.sin(Math.PI*u); return {rx:-Math.PI*2*sm,by:1.3*up,fla:1.2*up,fra:1.2*up,bl0:-.5*up,br0:-.5*up,hp:-.3*up}; },
+  loaf:PG_SPRAWL, side:PG_SPRAWL, belly:PG_SPRAWL, curl:PG_SPRAWL,
+};
 
 /* the face is drawn on the smooth head by the shader (round eyes with a shine, a pink nose, an ω mouth, whiskers), in the model's rest
    coordinates so it moves with the head. face = {eL, eR, nose, wh} colours. */
@@ -11391,9 +11455,11 @@ function catOnsen(e){ const g=e.g, B=e.rig&&e.rig.B&&e.rig.B.Head_1; if(!g||!B) 
   if(!inP){ if(e.tw) e.tw.visible=false; return; } g.updateMatrixWorld(true); const v=B.getWorldPosition(new T.Vector3()); if(e.hOff==null||e.hOff<=0) e.hOff=v.y-g.position.y; g.position.y=.05+.05-e.hOff;
   if(!e.tw){ const tm=new T.MeshStandardMaterial({color:"#ffffff",roughness:1}); const tw=new T.Group(), a=new T.Mesh(new T.BoxGeometry(.2,.035,.15),tm), b=new T.Mesh(new T.BoxGeometry(.2,.02,.05),new T.MeshStandardMaterial({color:"#9fd3ff",roughness:1})); b.position.set(0,.02,0); tw.add(a,b); tw.rotation.z=.15; scene.add(tw); e.tw=tw; }
   g.updateMatrixWorld(true); if(!e.twL) e.twL=catHeadTop(e.rig); if(e.twL){ v.copy(e.twL); B.localToWorld(v); e.tw.position.set(v.x,v.y+.012,v.z); } else { B.getWorldPosition(v); e.tw.position.set(v.x,v.y+.09,v.z); } e.tw.rotation.y=g.rotation.y; e.tw.visible=true; }
-function catEnt(kind,ref){ if(!CAT.src) return null; const rig=catRigMake(CAT.src,catTex(ref.t),CAT_FACES[ref.t]||{}), g=rig.root; g.scale.setScalar(.5); g.userData.noMerge=1; scene.add(g);
-  const sp=catPlace(); g.position.set(sp[0],0,sp[1]); const e={kind,ref,g,rig,st:"sit",tt:rand(2,6),tx:sp[0],tz:sp[1],ph:Math.random()*9,trick:null,z:null,path:null,sl:"loaf"};
+function catEnt(kind,ref){ if(!CAT.src) return null; const sk=kind==="pet"?petSkin(ref):ref.t, rig=petRig(sk), g=rig.root; g.scale.setScalar(.5); g.userData.noMerge=1; scene.add(g);
+  const sp=catPlace(); g.position.set(sp[0],0,sp[1]); const e={kind,ref,g,rig,sk,st:"sit",tt:rand(2,6),tx:sp[0],tz:sp[1],ph:Math.random()*9,trick:null,z:null,path:null,sl:"loaf"};
   e.hit=addHit("cat:"+(kind==="pet"?"pet:"+ref.sd:ref.id),sp[0],0,sp[1],.32,.5); CAT.ents.push(e); return e; }
+/* a pet whose look was switched (cat ⇄ penguin) gets its new figure where it stands */
+function catReskin(e){ const sk=petSkin(e.ref); if(e.sk===sk) return; const o=e.g, rig=petRig(sk), g=rig.root; g.scale.copy(o.scale); g.position.copy(o.position); g.rotation.copy(o.rotation); g.userData.noMerge=1; g.visible=o.visible; scene.add(g); scene.remove(o); try{ e.rig.mesh.material.dispose(); }catch(_){} if(e.tw){ scene.remove(e.tw); e.tw=null; } e.twL=null; e.hOff=null; e.g=g; e.rig=rig; e.sk=sk; catRigPose(rig,"sit",0,1); }
 function catDrop(e){ scene.remove(e.g); try{ e.rig.mesh.material.dispose(); }catch(_){} if(e.z){ scene.remove(e.z); } if(e.sick){ scene.remove(e.sick); } scene.remove(e.hit); const i=pickables.indexOf(e.hit); if(i>=0) pickables.splice(i,1); CAT.ents.splice(CAT.ents.indexOf(e),1); }
 const CAT_NAP=[[7.6,32.6],[12.4,24.8],[-7.6,29.4],[-5.2,17.6],[5.4,17.8],[13.4,36.4],[-12.6,35.6]];
 const catRain=()=>typeof WX!=="undefined"&&WX.r>.45;
@@ -11436,7 +11502,7 @@ const RCAT=new Map();
 function rcatTick(dt){ if(!CAT.src) return; let n=0;
   for(const [k,c] of RCAT){ const av=remotes.get(c.k); if(!av||(av.pcTs||[])[c.i]!==c.t||!av.root.visible||CUT.lv>=2){ scene.remove(c.rig.root); try{ c.rig.mesh.material.dispose(); }catch(e){} RCAT.delete(k); } }
   for(const [k0,av] of remotes){ const ts=av.pcTs||[]; if(!ts.length||!av.root.visible||CUT.lv>=2) continue; for(let i=0;i<ts.length;i++){ if(++n>12) break; const k=k0+"#"+i, t=ts[i]; let c=RCAT.get(k);
-    if(!c){ const rig=catRigMake(CAT.src,catTex(t),CAT_FACES[t]||{}); rig.root.scale.setScalar(.5); rig.root.userData.noMerge=1; scene.add(rig.root); rig.root.position.set(av.pos.x-.8-i*.5,0,av.pos.y-.8); c={k:k0,i,t,rig,trail:[[av.pos.x,av.pos.y]],ph:Math.random()*9,st:"sit",cg:{gy:av.gy||0}}; RCAT.set(k,c); }
+    if(!c){ if(t===PG_COAT&&!pgReady()){ pgLoad(); continue; } const rig=petRig(t); rig.root.scale.setScalar(.5); rig.root.userData.noMerge=1; scene.add(rig.root); rig.root.position.set(av.pos.x-.8-i*.5,0,av.pos.y-.8); c={k:k0,i,t,rig,trail:[[av.pos.x,av.pos.y]],ph:Math.random()*9,st:"sit",cg:{gy:av.gy||0}}; RCAT.set(k,c); }
     const g=c.rig.root, T=c.trail, L=T[T.length-1]; c.ph+=dt; if(Math.hypot(av.pos.x-L[0],av.pos.y-L[1])>.3){ T.push([av.pos.x,av.pos.y]); if(T.length>120) T.shift(); }
     while(T.length>1&&Math.hypot(T[0][0]-g.position.x,T[0][1]-g.position.z)<.3) T.shift();
     let rem=Math.hypot(T[0][0]-g.position.x,T[0][1]-g.position.z); for(let i=1;i<T.length;i++) rem+=Math.hypot(T[i][0]-T[i-1][0],T[i][1]-T[i-1][1]);
@@ -11450,7 +11516,7 @@ function catTick(dt){ CAT.t+=dt; try{ rcatTick(dt); }catch(err){} if(CAT.resc){ 
   if(CAT.dirt){ const ps=bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets:[]; CAT.dirt.visible=ps.some(p=>p&&!p.vet&&catDays(p,"ll")>=1); }
   if(!CAT.ents.length) return; const me2=meAv.pos, rain=catRain(); { let fi=0; for(const e of CAT.ents) if(e.kind==="pet") e.fi=e.ref.home?0:fi++; }
   try{ catSpread(CAT.ents.filter(e=>!e.trick&&!e.dig&&!(e.st==="sleep"&&e.kind==="pet"&&e.ref.home)),e=>e.g.position,(x,z)=>walkable(x,z)); }catch(err){} /* (several cats: each walks a little further back, in a line) */
-  for(const e of CAT.ents){ const g=e.g; e.ph+=dt; let anim="idle", spd=0; const sick=e.kind==="pet"&&!!e.ref.sick;
+  for(const e of CAT.ents){ if(e.kind==="pet"&&e.sk!==petSkin(e.ref)) catReskin(e); const g=e.g; e.ph+=dt; let anim="idle", spd=0; const sick=e.kind==="pet"&&!!e.ref.sick;
     if(e.trick){ catTrickPose(e,dt); }
     else if(e.dig){ catDigStep(e,dt); }
     else if(CAT.resc&&CAT.resc.e===e){ e.st="sit"; } /* being carried back to you (貓咪救援) */
@@ -11557,7 +11623,7 @@ function catTrickPose(e,dt){ const k=e.trick.k, D=TRICK_T[k]||1.2, t=(e.trick.t+
   if(k==="paw"){ P.fl0=.42+(-1.25-.42)*Math.min(1,s*2)*A; P.fl1=.35*A; }
   else if(k==="wave"){ const up=Math.min(1,s*2.5); P.fl0=.42+(-1.75-.42)*up*A; P.fl1=(.9+.6*Math.sin(t*13))*up*A; }
   else if(k==="spin"){ P.ry=Math.PI*2*(u*u*(3-2*u))*A; P.by=.05*s; }
-  else if(k==="roll"){ P.rz=1.42*Math.min(1,s*3)+Math.PI*2*u*A; P.by=-.14+.12*s; }
+  else if(k==="roll"){ P.rz=1.42*Math.min(1,s*3)+Math.PI*2*u*A; P.by=c.pg?.06*s:-.14+.12*s; } /* (the penguin spins round on its belly) */
   else if(k==="jump"){ P.by=1.1*s*A; P.fl0=-.9*s; P.fl1=1.1*s; P.fr0=-.9*s; P.fr1=1.1*s; P.bl0=-.7*s; P.bl1=-1.1*s; P.br0=-.7*s; P.br1=-1.1*s; }
   else if(k==="flip"&&A<1){ P.rx*=A; P.by*=A; }
   if(e.trick.fail&&u>.55) P.rz+=Math.sin(t*30)*.18*(1-u);
@@ -11589,21 +11655,21 @@ function catAdopt(){ const e=CAT.cur, C=catData(); if(!e||e.kind!=="stray") retu
 /* ---- your cat ---- */
 function catPetSheet(){ const C=catData(), p=catCurP(); if(!p||p.vet||p.away){ closeSheet(); if(p&&(p.vet||p.away)) toast(p.vet?`${p.nm} 在獸醫那裡住院`:`${p.nm} 在愛心媽媽那裡`,2200); return; } const e=catEntOf(p); CAT.cur=e||{kind:"pet",ref:p}; CAT.curP=p;
   HANDLERS.catSel=v=>{ const q=C.pets.find(x=>String(x.sd)===String(v)); if(!q) return; if(q.vet||q.away){ toast(q.vet?`${q.nm} 在獸醫那裡住院，遊戲裡 ${Math.max(1,catVetLeft(q.vet))} 天後回來`:`${q.nm} 跑去愛心媽媽那裡了，去找愛心媽媽帶牠回來`,2800); return; } CAT.curP=q; CAT.cur=catEntOf(q)||{kind:"pet",ref:q}; catPetSheet(); };
-  const tabs=C.pets.length>1?`<div class="chips" style="margin-bottom:6px">${C.pets.map(q=>`<button class="chip" data-act="catSel" data-v="${q.sd}" aria-pressed="${q===p}">${q===p?"🐈 ":""}${esc(q.nm)}${q.vet?"🏥":q.away?"💤":q.sick?"🤒":""}</button>`).join("")}</div>`:""; const d=catDay(), mood=catMood(p), coat=CAT_COATS[p.t][0];
-  Object.assign(HANDLERS,{catPet,catFeed,catLitter,catTrainOpen,catShowOpen,catRename,catHome,catRescue});
+  const tabs=C.pets.length>1?`<div class="chips" style="margin-bottom:6px">${C.pets.map(q=>`<button class="chip" data-act="catSel" data-v="${q.sd}" aria-pressed="${q===p}">${q===p?"🐈 ":""}${esc(q.nm)}${q.vet?"🏥":q.away?"💤":q.sick?"🤒":""}</button>`).join("")}</div>`:""; const d=catDay(), mood=catMood(p), pg=petSkin(p)===PG_COAT, coat=pg?"企鵝造型":CAT_COATS[p.t][0], ic=pg?"🐧":"🐈";
+  Object.assign(HANDLERS,{catPet,catFeed,catLitter,catTrainOpen,catShowOpen,catRename,catHome,catRescue,catPg});
   const fed=p.lf===d, clean=p.ll===d, pet=p.lp===d, learned=catLearned(p);
   HANDLERS.catVet=catVet;
-  if(p.sick){ openSheet("cat",`🐈 ${esc(p.nm)}（${coat}）🤒`,`${tabs}<p class="lead">${esc(p.nm)} 生病了，趴著不太想動，也不想吃東西。要帶去給獸醫看。</p>
+  if(p.sick){ openSheet("cat",`${ic} ${esc(p.nm)}（${coat}）🤒`,`${tabs}<p class="lead">${esc(p.nm)} 生病了，趴著不太想動，也不想吃東西。要帶去給獸醫看。</p>
     <div class="goods"><button class="good" data-act="catVet"><span class="name">🏥 帶去看獸醫</span><span class="meta">醫藥費 ${p.sick.cost} 平安幣・住院遊戲裡 1～3 天（你有 ${bag.coins}）</span></button>
     <button class="good" data-act="catPet"><span class="name">🤚 摸摸牠</span><span class="meta">陪陪牠</span></button></div><p class="note">住院期間牠不會在廟裡，治好了會自己回來。生病時心情最多 30。</p>`); return; }
-  openSheet("cat",`🐈 ${esc(p.nm)}（${coat}）`,`${tabs}<p class="lead">${mood>=80?"心情很好，一直蹭你":mood>=50?"還不錯，想要你多陪陪牠":mood>=25?"有點不開心……":"很難過，好像快要離家出走了"}</p>
+  openSheet("cat",`${ic} ${esc(p.nm)}（${coat}）`,`${tabs}<p class="lead">${mood>=80?"心情很好，一直蹭你":mood>=50?"還不錯，想要你多陪陪牠":mood>=25?"有點不開心……":"很難過，好像快要離家出走了"}</p>
     <p class="note">心情 ${mood}/100</p>${catBar(mood,mood>=50?"linear-gradient(90deg,#9be38a,#4cc36a)":"linear-gradient(90deg,#ffcf6a,#ff8a4c)")}
     <div class="goods"><button class="good" data-act="catFeed" ${fed?"disabled":""}><span class="name">🥫 ${fed?"今天吃過了":"肚子餓了，餵一罐"}</span><span class="meta">一天一罐・你有 ${catCans()} 罐</span></button>
     <button class="good" data-act="catLitter" ${clean?"disabled":""}><span class="name">🧹 ${clean?"貓砂很乾淨":"清貓砂"}</span><span class="meta">${clean?"今天清過了":"貓砂盆在愛心媽媽旁邊，每天清一次"}</span></button>
     <button class="good" data-act="catPet"><span class="name">🤚 摸摸牠</span><span class="meta">${pet?"今天摸過了，再摸也很開心":"牠在等你摸摸"}</span></button>
     <button class="good" data-act="catTrainOpen"><span class="name">🎓 訓練</span><span class="meta">學會 ${learned.length}/${TRICKS.length} 個動作</span></button>
     ${learned.length?`<button class="good" data-act="catShowOpen"><span class="name">🎪 動一動</span><span class="meta">讓牠做學會的動作</span></button>`:""}</div>
-    <div class="chips">${p.home?"":`<button class="chip" data-act="catRescue">🆘 貓咪救援</button>`}<button class="chip" data-act="catHome">${p.home?"🐾 帶牠出門（跟著我）":"🏠 讓牠回貓窩休息"}</button><button class="chip" data-act="catRename">✏️ 改名字</button></div>
+    <div class="chips">${p.home?"":`<button class="chip" data-act="catRescue">🆘 貓咪救援</button>`}<button class="chip" data-act="catHome">${p.home?"🐾 帶牠出門（跟著我）":"🏠 讓牠回貓窩休息"}</button><button class="chip" data-act="catRename">✏️ 改名字</button>${pgOK()?`<button class="chip" data-act="catPg">${pg?"🐱 換回貓咪造型":"🐧 換成企鵝造型"}</button>`:""}</div>
     <p class="note">每天要餵一罐、清貓砂、摸摸牠，心情才會好。三天以上沒吃東西，牠會跑去愛心媽媽那裡。養了 ${d-p.born+1} 天。${C.pets.length>1?`貓砂盆大家共用，清一次就好；挖寶不管養幾隻，一天一次。`:""}</p>`); }
 function catLitter(){ const C=catData(), p=catCurP(); if(!p) return; const B=CAT.bed; if(Math.hypot(meAv.pos.x-B.x-.95,meAv.pos.y-B.z)>3.2){ CAT.litterGo=true; walkTo(B.x+.2,B.z+1.1); toast("走去貓砂盆……",1500); return; }
   if(C.pets.every(q=>q.ll===catDay())){ toast("貓砂今天清過了",1500); return; } C.pets.forEach(q=>{ q.ll=catDay(); }); try{ [300,260,320].forEach((f,i)=>tone(f,.08,.05,"square",i*.12)); }catch(_){} saveBag(); markDirty(); toast("貓砂清好了，乾乾淨淨！",1800); CAT.ents.forEach(e=>{ if(e.kind==="pet") catHearts(e,2); }); }
@@ -11624,6 +11690,7 @@ function catShowOpen(){ const p=catCurP(); if(!p) return; HANDLERS.catShow=k=>{ 
   openSheet("cat",`🎪 ${esc(p.nm)} 動一動`,`${backBtnCat()}<div class="goods">${catLearned(p).map(([k,n])=>`<button class="good" data-act="catShow" data-v="${k}"><span class="name">${n}</span></button>`).join("")}</div>`); }
 function catRename(){ const p=catCurP(); if(!p) return; HANDLERS.catNameSave=()=>{ const v=cleanName((($("#catNm")||{}).value||"").trim()).slice(0,6); if(!v){ toast("請輸入名字"); return; } if(chatCheck&&chatCheck(v)){ toast("換一個名字吧",1800); return; } p.nm=v; saveBag(); markDirty(); profSave(true); toast(`牠現在叫 ${v} 了`,1800); catPetSheet(); };
   openSheet("cat","✏️ 幫貓咪取名字",`${backBtnCat()}<div class="mail-row"><input class="mail-box" id="catNm" maxlength="6" value="${esc(p.nm)}" autocomplete="off"><button class="good mail-copy" data-act="catNameSave"><span class="name">好了</span></button></div><p class="note">最多 6 個字。</p>`); }
+function catPg(){ const p=catCurP(); if(!p||!pgOK()) return; p.pg=!p.pg; const e=catEntOf(p); if(e){ catReskin(e); catHearts(e,4); } saveBag(); markDirty(); try{ profSave(true); }catch(_){} toast(p.pg?`${p.nm} 換上企鵝造型了 🐧`:`${p.nm} 變回貓咪了 🐱`,2000); catPetSheet(); }
 function catHome(){ const p=catCurP(); if(!p) return; p.home=!p.home; const e=catEntOf(p); if(e){ e.st="walk"; const sp=p.home?catPlace([CAT.bed.x,CAT.bed.z]):[meAv.pos.x,meAv.pos.y]; e.tx=sp[0]; e.tz=sp[1]; e.path=planPath(e.g.position.x,e.g.position.z,sp[0],sp[1],0,0); } saveBag(); markDirty(); toast(p.home?`${p.nm} 回貓窩休息了`:`${p.nm} 跟著你出門了`,1800); catPetSheet(); }
 
 /* ---- 愛心媽媽 ---- */
@@ -12945,8 +13012,8 @@ function furnDraw(sel){ const D=R, s=ST(); while(D.fg.children.length) D.fg.remo
    size (x × width, z × depth, y × height) */
 const CATBED={xmas02:{s:.42,P:[[.55,1],[.02,.6],[0,.13,0]]},xmas36:{s:.3,P:[[.6,1],[0,.62],[0,.1,0]]},xmas04:{s:.3,P:[[.9,.9],[.15,.55],[0,.05,.42]]}};
 let CATBED_N=0;
-function iglooCat(g,fg,F){ if(typeof CAT==="undefined"||!CAT.src) return; const B=CATBED[F.id]; const ps=(bag.cat&&Array.isArray(bag.cat.pets))?bag.cat.pets.filter(Boolean):[], t=ps.length?(ps[(CATBED_N++)%ps.length].t|0):((Math.random()*12)|0);
-  const rig=catRigMake(CAT.src,catTex(t),CAT_FACES[t]||{}), c=rig.root; c.scale.setScalar(B.s); c.userData.noMerge=1; g.add(c); const P=B.P.map(q=>[q[0]*F.w,q[1]*F.d,(q[2]||0)*F.h]); c.position.set(P[0][0],0,P[0][1]); let i=1, ph=0, last=performance.now(), st="run";
+function iglooCat(g,fg,F){ if(typeof CAT==="undefined"||!CAT.src) return; const B=CATBED[F.id]; const ps=(bag.cat&&Array.isArray(bag.cat.pets))?bag.cat.pets.filter(Boolean):[], t=ps.length?petSkin(ps[(CATBED_N++)%ps.length]):((Math.random()*11)|0);
+  const rig=petRig(t), c=rig.root; c.scale.setScalar(B.s); c.userData.noMerge=1; g.add(c); const P=B.P.map(q=>[q[0]*F.w,q[1]*F.d,(q[2]||0)*F.h]); c.position.set(P[0][0],0,P[0][1]); let i=1, ph=0, last=performance.now(), st="run";
   const step=()=>{ if(c.parent!==g||g.parent!==fg) return; const now=performance.now(), dt=Math.min(.05,(now-last)/1000); last=now; ph+=dt;
     if(i<P.length){ const dx=P[i][0]-c.position.x, dz=P[i][1]-c.position.z, d=Math.hypot(dx,dz); if(d<.04){ i++; } else { const s2=Math.min(d,1.5*dt); c.position.x+=dx/d*s2; c.position.z+=dz/d*s2; c.rotation.y=Math.atan2(dx,dz); if(i===P.length-1&&P[i][2]){ c.position.y=P[i][2]*(1-Math.min(1,d/.4))+Math.sin(Math.min(1,1-d/.4)*Math.PI)*.12; } } if(i>=P.length){ st="curl"; c.rotation.y=Math.PI*.8; } }
     catRigPose(rig,st,ph,Math.min(1,dt*8)); requestAnimationFrame(step); }; requestAnimationFrame(step); }
@@ -13312,8 +13379,8 @@ let FS_CAT="bed";
    and jumps down again. (Not when it is with the cat lady or at the vet, and not in someone else's house.) */
 let HCATS=[]; /* (11/25 主委「家裡也要三隻貓」: every cat you keep is at home, each wandering on its own) */
 function homeCat(D,dt,av){ let ps=[]; try{ ps=catData().pets.filter(p=>!p.away&&!p.vet); }catch(e){} if(RM.visit||!CAT.src) ps=[];
-  HCATS=HCATS.filter(c=>{ const ok=c.D===D&&ps.some(p=>p.sd===c.sd&&p.t===c.t); if(!ok) try{ c.D.S.remove(c.g); }catch(e){} return ok; });
-  ps.forEach((p,i)=>{ if(HCATS.some(c=>c.sd===p.sd)) return; const rig=catRigMake(CAT.src,catTex(p.t),CAT_FACES[p.t]||{}), g=rig.root; g.scale.setScalar(.42); g.position.set(1.4-i*.9,0,-RD/2+.55); D.S.add(g); HCATS.push({D,g,rig,t:p.t,sd:p.sd,st:"rest",tt:2+i*1.7,ph:i*2.3,y:0,slp:false,up:-1}); });
+  HCATS=HCATS.filter(c=>{ const ok=c.D===D&&ps.some(p=>p.sd===c.sd&&petSkin(p)===c.t); if(!ok) try{ c.D.S.remove(c.g); }catch(e){} return ok; });
+  ps.forEach((p,i)=>{ if(HCATS.some(c=>c.sd===p.sd)) return; const sk=petSkin(p), rig=petRig(sk), g=rig.root; g.scale.setScalar(.42); g.position.set(1.4-i*.9,0,-RD/2+.55); D.S.add(g); HCATS.push({D,g,rig,t:sk,sd:p.sd,st:"rest",tt:2+i*1.7,ph:i*2.3,y:0,slp:false,up:-1}); });
   for(const c of HCATS){ try{ homeCat1(c,D,dt,av); }catch(e){} }
   try{ catSpread(HCATS.filter(c=>c.y<.05&&c.st!=="jump"),c=>c.g.position,(x,z)=>Math.abs(x)<RW/2-.3&&Math.abs(z)<RD/2-.3); }catch(e){} }
 function homeCat1(c,D,dt,av){ const g=c.g, its=ST().it; c.ph+=dt;
@@ -14648,10 +14715,61 @@ const XMAS={P:[],built:false,bulbs:null,bt:0,sol:[]};
    雪屋大任務 is done (window.MZ_IGPARTY, from their own save) — a big igloo, warm light glowing from inside, the bear at its door, the penguins inside */
 function xmMyIgloo(){ const S=XMAS.src; if(!S||!S.igloo||!xmLive("polarbear")) return; const x=-1.5, z=-126.6; let y=0; try{ y=TW.ground(x,z)||0; }catch(e){} const g=new T.Group(); g.position.set(x,y,z); g.userData.noMerge=1;
   const o=fitModel(S.igloo.clone(),3.6); o.rotation.y=0; o.traverse(q=>{ if(q.isMesh){ q.material=q.material.clone(); q.material.userData.snowTop=1; } }); g.add(o);
-  const warm=new T.Sprite(new T.SpriteMaterial({map:typeof fwTexLate==="function"?fwTexLate():null,color:new T.Color("#ffb85a"),transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending})); warm.scale.set(2.6,2.2,1); warm.position.set(0,1.0,2.2); g.add(warm);
-  const inner=new T.Mesh(new T.CircleGeometry(.75,20),new T.MeshBasicMaterial({color:"#ffcf80",transparent:true,opacity:.9})); inner.material.userData.noSnow=1; inner.position.set(0,.8,2.05); g.add(inner); scene.add(g); XMAS.myIg={g,warm};
+  /* (12/7 主委「雪屋門口為什麼有一圈黃色的 擋住裡面了」: the glowing disc over the door is gone — you look straight in at the party) */
+  scene.add(g); XMAS.myIg={g,st:xmIgStage(g,x,y,z)};
   XMAS.sol.push([x,z,2.0]); SOLS.xmas=XMAS.sol; SOLG=null;
-  (XMAS.anim||[]).forEach((A,i)=>{ if(A.k==="polarbear"){ A.o.position.set(x+1.6,A.y,z+2.9); A.ry=.3; } if(A.k==="penguin"){ A.hx=x+(i%2?.5:-.6); A.hz=z+1.6; A.o.position.set(A.hx,A.y,A.hz); } }); }
+  let pn=0; (XMAS.anim||[]).forEach(A=>{ if(A.k==="polarbear"){ A.o.position.set(x+1.6,A.y,z+2.9); A.ry=.3; } if(A.k==="penguin"){ const s=pn++%2?1:-1; A.ig={x:x+s*.5,z:z+.35,y:y+.135,s}; A.o.position.set(A.ig.x,A.ig.y,A.ig.z); A.o.rotation.set(0,0,0); } }); }
+/* 雪屋舞台 (12/7 主委「我要雪屋裡面有一些舞台特效 兩隻企鵝在裡面動感跳舞 音樂用廟埕貓咪跳舞的歌」): inside the igloo (its floor is 0.135 up, the
+   room about 1.6 m round and 2.8 m high, the door facing +z): a dance floor whose tiles flash on the beat, a turning mirror ball with
+   coloured beams sweeping round, a light spot where each beam lands, confetti falling, a coloured backlight behind the dancers and the
+   colour spilling out of the door onto the snow. All of it is plain glow (no lights), and only moves while you are near */
+const XMB=()=>window.MZ_BEAT?window.MZ_BEAT():performance.now()/1000*160/60;
+function xmIgStage(g,x,y,z){ const nm=m=>{ m.userData.noSnow=1; return m; }, AD={transparent:true,depthWrite:false,blending:T.AdditiveBlending}, glow=typeof fwTexLate==="function"?fwTexLate():null;
+  const cols=["#ff4fa3","#4fd2ff","#ffe14f","#7bff6a","#b26bff","#ff8a3d"], pal=cols.map(c=>new T.Color(c)), S={cols,pal,beams:[],spots:[],lastB:-99,FY:.135};
+  /* the dance floor: 8 × 8 tiles drawn on a little canvas, redrawn on every beat */
+  const fc=document.createElement("canvas"); fc.width=fc.height=128; const ft=new T.CanvasTexture(fc); ft.magFilter=T.NearestFilter; ft.encoding=T.sRGBEncoding; S.fc=fc; S.ft=ft;
+  /* a dark lining inside the dome (open over the door), so the room is a dim club and the lights stand out */
+  const ln=new T.Mesh(new T.SphereGeometry(1,32,14,Math.PI/2+.62,Math.PI*2-1.24,0,Math.PI/2),nm(new T.MeshBasicMaterial({color:"#261b3f",side:T.BackSide}))); ln.scale.set(1.5,2.55,1.5); ln.position.y=S.FY; g.add(ln);
+  const fl=new T.Mesh(new T.CircleGeometry(1.32,40).rotateX(-Math.PI/2),nm(new T.MeshBasicMaterial({map:ft,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}))); fl.position.set(0,S.FY+.012,.1); fl.renderOrder=1; g.add(fl);
+  /* the mirror ball, on a string from the top of the dome, and its glint */
+  const ball=new T.Mesh(new T.IcosahedronGeometry(.14,1),nm(new T.MeshPhongMaterial({color:"#d8e0ec",emissive:"#4a5266",specular:"#ffffff",shininess:110,flatShading:true}))); ball.position.set(0,1.55,-.15); g.add(ball); S.ball=ball;
+  const str=new T.Mesh(new T.CylinderGeometry(.007,.007,1.4,4),nm(new T.MeshBasicMaterial({color:"#8a8f99"}))); str.position.set(0,1.55+.7,-.15); g.add(str);
+  const gl=new T.Sprite(nm(new T.SpriteMaterial(Object.assign({map:glow,color:new T.Color("#ffffff"),opacity:.8},AD)))); gl.scale.setScalar(.42); gl.position.copy(ball.position); g.add(gl); S.glint=gl;
+  /* coloured beams from the ball (soft cones, bright at the ball), each with a spot where it lands */
+  const bc=document.createElement("canvas"); bc.width=4; bc.height=64; { const q=bc.getContext("2d"), gr=q.createLinearGradient(0,0,0,64); gr.addColorStop(0,"#fff"); gr.addColorStop(.55,"#777"); gr.addColorStop(1,"#000"); q.fillStyle=gr; q.fillRect(0,0,4,64); }
+  const bt=new T.CanvasTexture(bc), bg=new T.Group(); bg.position.copy(ball.position); g.add(bg); S.bg=bg; const bgeo=new T.ConeGeometry(.3,1.7,14,1,true); bgeo.translate(0,-.85,0);
+  cols.forEach((c,i)=>{ const pv=new T.Group(); pv.rotation.y=i/cols.length*Math.PI*2; bg.add(pv); const m=new T.Mesh(bgeo,nm(new T.MeshBasicMaterial(Object.assign({color:c,alphaMap:bt,opacity:.3,side:T.DoubleSide},AD)))); m.renderOrder=3; pv.add(m); S.beams.push({pv,m});
+    const sp=new T.Sprite(nm(new T.SpriteMaterial(Object.assign({map:glow,color:new T.Color(c),opacity:.85},AD)))); sp.scale.setScalar(.55); sp.renderOrder=3; g.add(sp); S.spots.push(sp); });
+  /* the backlight behind the dancers, and the colour spilling out of the door onto the snow */
+  const wm=new T.Sprite(nm(new T.SpriteMaterial(Object.assign({map:glow,color:new T.Color("#ffb85a"),opacity:.45},AD)))); wm.scale.set(2.4,1.9,1); wm.position.set(0,.95,-1.05); g.add(wm); S.warm=wm;
+  let gy2=y; try{ const h=TW.ground(x,z+3.2); if(Number.isFinite(h)) gy2=h; }catch(e){}
+  const spm=nm(new T.MeshBasicMaterial(Object.assign({map:glow,color:new T.Color(cols[0]),opacity:.5,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3},AD))); const spl=new T.Mesh(new T.PlaneGeometry(3.0,2.6).rotateX(-Math.PI/2),spm); spl.position.set(0,gy2-y+.05,3.3); spl.renderOrder=2; g.add(spl); S.spill=spl;
+  /* confetti: little squares drifting down inside */
+  const NC=70, cp=new Float32Array(NC*3), cc=new Float32Array(NC*3), cv=[]; for(let i=0;i<NC;i++){ const a=Math.random()*6.283, r=Math.sqrt(Math.random())*1.15; cp[i*3]=Math.cos(a)*r; cp[i*3+1]=S.FY+Math.random()*2.1; cp[i*3+2]=Math.sin(a)*r; const k=pal[i%pal.length]; cc[i*3]=k.r; cc[i*3+1]=k.g; cc[i*3+2]=k.b; cv.push(.22+Math.random()*.3); }
+  const cg=new T.BufferGeometry(); cg.setAttribute("position",new T.BufferAttribute(cp,3)); cg.setAttribute("color",new T.BufferAttribute(cc,3)); const cf=new T.Points(cg,nm(new T.PointsMaterial({size:.05,vertexColors:true,transparent:true,opacity:.95,depthWrite:false}))); cf.frustumCulled=false; g.add(cf); S.cf=cf; S.cv=cv;
+  xmIgFloor(S,0); return S; }
+function xmIgFloor(S,b){ const q=S.fc.getContext("2d"), n=8, w=16, mode=Math.floor(b/8)%3; q.fillStyle="#140e22"; q.fillRect(0,0,128,128);
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++){ const di=i-3.5, dj=j-3.5, rg=Math.round(Math.hypot(di,dj)); const on=mode===0?(i+j+b)%2===0:mode===1?(rg+b)%3===0:Math.random()<.42;
+    q.fillStyle=on?S.cols[(i*3+j*5+b)%S.cols.length]:"#221a36"; q.fillRect(i*w+1,j*w+1,w-2,w-2); if(on){ q.fillStyle="rgba(255,255,255,.35)"; q.fillRect(i*w+3,j*w+3,w-8,3); } }
+  S.ft.needsUpdate=true; }
+function xmIgStageTick(S,dt,t){ const b=XMB(), bi=Math.floor(b), fr=b-bi, hit=Math.pow(1-fr,2.2);
+  if(bi!==S.lastB){ S.lastB=bi; xmIgFloor(S,bi); }
+  S.ball.rotation.y=t*1.3; S.glint.material.opacity=.35+.55*Math.abs(Math.sin(t*6.7))*Math.abs(Math.sin(t*2.3+1)); S.bg.rotation.y=t*.75;
+  const B0=S.ball.position, rIn=y=>y<.9?1.6:y<1.5?1.6-(y-.9)*.18:1.49-(y-1.5)*.36;
+  S.beams.forEach((B,i)=>{ const th=.78+.38*Math.sin(t*1.15+i*1.7); B.m.rotation.x=th; B.m.material.opacity=.16+.2*hit;
+    const ph=S.bg.rotation.y+B.pv.rotation.y, dx=-Math.sin(th)*Math.sin(ph), dy=-Math.cos(th), dz=-Math.sin(th)*Math.cos(ph); let px=B0.x, py=B0.y, pz=B0.z;
+    for(let k=0;k<40;k++){ const nx=px+dx*.05, ny=py+dy*.05, nz=pz+dz*.05; if(ny<S.FY+.02||Math.hypot(nx,nz)>rIn(ny)&&!(nz>.6&&Math.abs(nx)<.9&&ny<1.7)) break; px=nx; py=ny; pz=nz; }
+    const sp=S.spots[i]; sp.position.set(px,Math.max(S.FY+.06,py),pz); sp.material.opacity=.45+.45*hit; });
+  const c=S.pal[(bi>>1)%S.pal.length]; S.warm.material.color.copy(c).lerp(new T.Color("#ffd9a0"),.45); S.warm.material.opacity=.28+.22*hit; S.spill.material.color.copy(c); S.spill.material.opacity=.3+.3*hit;
+  const P=S.cf.geometry.attributes.position, A=P.array; for(let i=0;i<S.cv.length;i++){ A[i*3+1]-=dt*S.cv[i]; A[i*3]+=Math.sin(t*2.1+i)*dt*.12; A[i*3+2]+=Math.cos(t*1.7+i*1.3)*dt*.12; if(A[i*3+1]<S.FY+.02){ const a=Math.random()*6.283, r=Math.sqrt(Math.random())*1.1; A[i*3]=Math.cos(a)*r; A[i*3+1]=1.9+Math.random()*.6; A[i*3+2]=Math.sin(a)*r; } } P.needsUpdate=true; }
+/* the two penguins dance inside, mirror images of each other, on the beat of the cat song: bounce, side steps, spins, jumps */
+function xmPgDance(A,o,dt){ const b=XMB(), I=A.ig, s=I.s, bp=Math.PI*b, ph=((Math.floor(b/8)%4)+4)%4, fr=b-Math.floor(b), hit=Math.pow(1-fr,3), u2=(((b%2)+2)%2)/2; let px=0,py=0,ry=0,rz=0,rx=0,sq=1;
+  if(ph===0){ py=Math.abs(Math.sin(bp))*.08; rz=Math.sin(bp)*.2*s; sq=1-hit*.14; }
+  else if(ph===1){ px=Math.sin(bp/2)*.26*s; py=Math.abs(Math.sin(bp))*.05; rz=-Math.sin(bp)*.16*s; ry=Math.sin(bp/2)*.5*s; }
+  else if(ph===2){ ry=u2*Math.PI*2*s; py=Math.abs(Math.sin(bp))*.11; sq=1-hit*.1; }
+  else { py=Math.sin(Math.PI*u2)*.26; ry=Math.sin(bp)*.8*s; rx=-Math.sin(Math.PI*u2)*.18; sq=1+Math.sin(Math.PI*u2)*.1-hit*.12; }
+  const k=Math.min(1,dt*18); o.position.x+=(I.x+px-o.position.x)*k; o.position.z=I.z; o.position.y+=(I.y+py-o.position.y)*k; o.rotation.y=lerpAngle(o.rotation.y,ry,k); o.rotation.z+=(rz-o.rotation.z)*k; o.rotation.x+=(rx-o.rotation.x)*k;
+  const sc=o.scale.y+(sq-o.scale.y)*k, sw=1/Math.sqrt(Math.max(.5,sc)); o.scale.set(sw,sc,sw); }
 function xmIcePond(x,z){ let y=0; try{ y=TW.ground(x,z)||0; }catch(e){} const g=new T.Group(); g.position.set(x,y,z); g.userData.noMerge=1; scene.add(g);
   /* (12/2 主委「為什麼冰池不用結冰池塘的模型」: the pond is the chair's 結冰池塘 model, stretched so its ice fills the fishing area, its snowy rim kept
      low; the three ice-fishing holes are cut into the ice where the line goes) */
@@ -14759,12 +14877,13 @@ function xmTick(dt){ XMAS.bt+=dt; const t=performance.now()/1000; if(window.MZ_I
     XMAS.party.visible=true; XMAS.party.children.forEach((sp,i)=>{ const a=t*.6+i*.449, r=2.2+Math.sin(t*1.3+i)*.3; sp.position.set(Math.cos(a)*r,1.2+Math.sin(t*2.1+i*1.7)*.6+((i%3)*.4),Math.sin(a)*r); sp.material.opacity=.55+.45*Math.sin(t*4+i*2); }); }
   else if(XMAS.party) XMAS.party.visible=false; /* (雪屋大任務 done: at night the igloo has a party — coloured lights dance round it) */
  (XMAS.anim||[]).forEach(A=>{ if(BUILD.on) return; const o=A.o, q=t+A.ph; if(Math.hypot(o.position.x-camera.position.x,o.position.z-camera.position.z)>70) return;
-    if(A.k==="penguin"){ /* (企劃「企鵝跟著玩家走一小段」: come within 3.5 m and it waddles after you, up to 7 m from home; then it goes back) */ if(A.hx==null){ A.hx=o.position.x; A.hz=o.position.z; }
+    if(A.k==="penguin"&&A.ig){ xmPgDance(A,o,dt); }
+    else if(A.k==="penguin"){ /* (企劃「企鵝跟著玩家走一小段」: come within 3.5 m and it waddles after you, up to 7 m from home; then it goes back) */ if(A.hx==null){ A.hx=o.position.x; A.hz=o.position.z; }
       const me=typeof meAv!=="undefined"&&meAv?meAv.pos:null; let tx=A.hx, tz=A.hz; if(me){ const dH=Math.hypot(me.x-A.hx,me.y-A.hz), dP=Math.hypot(me.x-o.position.x,me.y-o.position.z); if(dH<7&&(dP<3.5||A.fol)){ A.fol=dH<7; const a=Math.atan2(o.position.x-me.x,o.position.z-me.y); tx=me.x+Math.sin(a)*1.3; tz=me.y+Math.cos(a)*1.3; } else A.fol=false; }
       const dx=tx-o.position.x, dz=tz-o.position.z, d=Math.hypot(dx,dz), mv=d>.15; if(mv){ const st=Math.min(d,dt*1.1); o.position.x+=dx/d*st; o.position.z+=dz/d*st; o.rotation.y=Math.atan2(dx,dz); } else o.rotation.y=A.ry+Math.sin(q*.4)*.5;
       o.rotation.z=Math.sin(q*(mv?7:3.2))*(mv?.2:.12); o.position.y=A.y+Math.abs(Math.sin(q*(mv?7:3.2)))*.05; }
-    else if(A.k==="polarbear"){ const b=1+Math.sin(q*1.3)*.025; o.scale.set(1,b,1); o.rotation.y=A.ry+Math.sin(q*.35)*.25; }
-    else if(A.k==="elf"){ const hop=Math.max(0,Math.sin(q*2.4)); o.position.y=A.y+hop*hop*.18; o.rotation.z=Math.sin(q*1.2)*.08; o.rotation.y=A.ry+Math.sin(q*.5)*.4; } }); if(XMAS.myIg&&XMAS.myIg.warm) XMAS.myIg.warm.material.opacity=.7+.2*Math.sin(t*1.7)+.1*Math.sin(t*5.3); const night=typeof _dn!=="undefined"?_dn.night:0, sz=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);
+    else if(A.k==="polarbear"){ if(XMAS.myIg){ const bb=XMB(); o.scale.set(1,1+Math.abs(Math.sin(Math.PI*bb))*.035,1); o.rotation.z=Math.sin(Math.PI*bb/2)*.05; } else { const b=1+Math.sin(q*1.3)*.025; o.scale.set(1,b,1); } o.rotation.y=A.ry+Math.sin(q*.35)*.25; } /* (at the party the bear nods along to the music) */
+    else if(A.k==="elf"){ const hop=Math.max(0,Math.sin(q*2.4)); o.position.y=A.y+hop*hop*.18; o.rotation.z=Math.sin(q*1.2)*.08; o.rotation.y=A.ry+Math.sin(q*.5)*.4; } }); if(XMAS.myIg&&XMAS.myIg.st&&Math.hypot(camera.position.x+1.5,camera.position.z+126.6)<45) try{ xmIgStageTick(XMAS.myIg.st,Math.min(.1,dt),t); }catch(e){ console.warn("igstage",e); XMAS.myIg.st=null; } const night=typeof _dn!=="undefined"?_dn.night:0, sz=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);
   for(const G of [XMAS.bulbs,XMAS.tl]) if(G){ G.m.uniforms.uT.value=t; G.m.uniforms.uS.value=sz; G.m.uniforms.uN.value=night; }
   if(XMAS.bt<.12) return; XMAS.bt=0; (XMAS.stars||[]).forEach(({o,gl},j)=>{ o.rotation.y=t*.6+j; gl.material.opacity=.55+.35*night+.1*Math.sin(t*2.3+j); });
   /* warm lights all over the trees of the town and the forest: crowns come in as their districts are built (window.__xmQ) — every tree but the 櫻花, scattered over its whole crown */
