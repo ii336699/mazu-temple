@@ -118,7 +118,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .msg-big{position:fixed;inset:0;z-index:2147480000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;box-sizing:border-box}.msg-big img{max-width:100%;max-height:calc(100% - 70px);object-fit:contain;border-radius:8px}.msg-big-b{display:flex;gap:10px}.msg-big button,.msg-big a{border:0;border-radius:999px;padding:10px 22px;font:800 15px system-ui;background:#f2c25a;color:#3a2a10;text-decoration:none}.msg-big a{background:#7ad08a;color:#123}
 body.rotOn .rot{display:grid!important} /* (11/23 主委「左下右下轉方向的按鈕 放進設定裡 玩家可以選擇開啟」) */
 #enPill{padding:4px 8px 4px 6px!important;gap:4px!important;font-size:13px!important;border-radius:11px!important}#enPill .bar{width:38px!important;height:7px!important}#enPill .ic{font-size:14px!important}#enPill small{font-size:10px!important}
-body:not(.out-temple) #tgBtn{display:none!important}
+body:not(.out-temple) #tgBtn,body:not(.out-temple) #eveBtn{display:none!important}#eveBtn[hidden],#tgBtn[hidden]{display:none!important} /* (.guide{display:flex} won over [hidden]: the 小鎮指引 box never went away once it was done) */
+#eveBtn .go{font-variant-numeric:tabular-nums;min-width:52px;text-align:center}#eveBtn.hurry .go{background:#c62828;border-color:#ff8a80;animation:evePulse 1s ease-in-out infinite}#eveBtn.done .go{background:#2e7d32;border-color:#9fe0b2}@keyframes evePulse{50%{transform:scale(1.08)}}
 body.out-temple #autoBtn,body.out-temple #guideBtn,body.out-temple .actions,body.out-temple #actOpen{display:none!important}
 .act-fold{flex:0 0 auto;pointer-events:auto} /* (11/25 UI 總檢查: the row ignores touches, so the ▾ has to take them back) */
 .act-fold{align-self:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--gold-soft);background:rgba(30,12,8,.6);color:#ffe2a0;font-size:15px;line-height:1;padding:0;margin-left:-4px}
@@ -591,6 +592,7 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
     <button class="pill glass auto-btn" id="autoBtn" aria-label="一鍵參拜">⚡ 一鍵參拜</button>
     <button class="guide glass" id="guideBtn" aria-label="參拜指引"><span><b id="guideStep">參拜指引</b><span id="guideText">到服務處請香</span></span><span class="go">前往</span></button>
     <button class="guide glass" id="tgBtn" hidden aria-label="小鎮指引"><span><b id="tgStep">小鎮指引</b><span id="tgText"></span></span><span class="go">看看</span></button>
+    <button class="guide glass" id="eveBtn" hidden aria-label="送禮倒數"><span><b id="eveStep">🎁 幫聖誕老公公送禮</b><span id="eveText"></span></span><span class="go" id="eveTime">5:00</span></button>
     <button class="pill glass contact-btn" id="contactBtn" aria-label="聯絡作者" hidden style="display:none">✉️ 聯絡作者</button>
     <button class="pill glass letter-btn" id="letterBtn" hidden style="display:none">💌 主委回信了</button>
     <button class="pill glass chair-btn" id="chairBtn" hidden>🛠️ 主委工具</button>
@@ -4373,7 +4375,7 @@ if(me.fresh){ try{ const l=randomLook(false); l[6]=0; l[1]=1+Math.floor(Math.ran
 const meAv=new Avatar(me.look,{isMe:true,sp:!!me.sp,x:(Math.random()<.5?-1:1)*rand(2.4,8),z:HZ+rand(3.4,6.5),r:Math.PI});
 meAv.setName(myLabel());
 let camYaw=0, camPitch=.3, camDist=4.6, camTarget=new T.Vector3(); let customizing=false; let pvYaw=0, pvMode="full", pvSpin=0, rotAnim=null;
-window.MZ_CAMTURN=a=>{ try{ rotAnim={to:camYaw+wrapA(a-camYaw)}; }catch(e){} }; /* (12/7: turn the camera from inside the life module, where camYaw is another thing) */
+window.MZ_CAMTURN=(a,p)=>{ try{ if(typeof a==="number") rotAnim={to:camYaw+wrapA(a-camYaw)}; if(typeof p==="number") camPitch=p; }catch(e){} }; window.MZ_CAMPITCH=()=>camPitch; /* (12/7: turn the camera from inside the life module, where camYaw is another thing) */
 const camFocus=new T.Vector3(meAv.pos.x,1.0,meAv.pos.y); camTarget.copy(camFocus);
 function resize(){ const w=window.innerWidth,h=window.innerHeight; renderer.setSize(w,h,false); lblSize(); camera.aspect=w/h; if(!resize.done){ resize.done=1; camera.fov=w<h?62:52; } /* (after the first time the lens is the camera code's alone: a resize — or a sharpness change — used to snap it and the view jumped) */ camera.updateProjectionMatrix(); }
 /* turning the phone fires a burst of resizes (with odd in-between sizes on iPhones); each one used to re-make the full-screen drawing
@@ -11830,16 +11832,17 @@ function eat(k,fromBag){ const s=SN[k]; if(!s) return false; if(bag.en>=enMax())
   if(!SX.on){ meAv.say(k==="beer"?"嗝～ 體力 +"+s.e:k==="energy"?"精神來了！體力 +"+s.e:"好吃！體力 +"+s.e,"#ffe066",2.4); } return true; }
 HANDLERS.snEat=k=>eatAsk(SN[k]?SN[k].e:0,enMax(),SN[k]?SN[k].n:"這個",()=>{ if(eat(k,true)){ toast(`${SN[k].n}：體力 +${SN[k].e}（現在 ${en()}）`,2200); if(sheetKind==="bag") openBag(); } });
 /* ---------- little voice (the 收驚阿嬤 squeaky babble, without the face) ---------- */
-window.MZ_BABBLE=(d,p)=>babble(d,p); /* (the town shopkeepers live in another module: without this their talking made no sound — 11/14) */
+window.MZ_BABBLE=(d,p,c)=>babble(d,p,c); /* (the town shopkeepers live in another module: without this their talking made no sound — 11/14) */
 /* (11/21 主委「每個Npc 說話只會有一個音效 不會因為跳下一句音效出來變成重疊在一起」: a new line cuts the last one's voice — every babble
    goes through its own gain, and starting a new one fades the previous out in 40 ms and stops its syllables) */
 let BABL=null;
-function babble(dur,pitch=1){ const a=soundOn?ensureAudio():null; const v=sVol(); if(!a||v<=0) return; let t=0; const F=[[800,1200],[400,2200],[300,2700],[500,900],[350,800]];
+function babble(dur,pitch=1,cute=0){ const a=soundOn?ensureAudio():null; const v=sVol(); if(!a||v<=0) return; let t=0; const F=[[800,1200],[400,2200],[300,2700],[500,900],[350,800]];
   if(BABL){ try{ const P=BABL; P.bus.gain.cancelScheduledValues(a.currentTime); P.bus.gain.setValueAtTime(P.bus.gain.value,a.currentTime); P.bus.gain.linearRampToValueAtTime(0,a.currentTime+.04); P.os.forEach(o=>{ try{ o.stop(a.currentTime+.05); }catch(e){} }); setTimeout(()=>{ try{ P.bus.disconnect(); }catch(e){} },200); }catch(e){} }
   const bus=a.createGain(); bus.gain.value=1; bus.connect(sfxBus(a)); const os=[]; BABL={bus,os};
-  while(t<dur){ const d=.07+Math.random()*.11, gap=.02+Math.random()*.06, at=a.currentTime+.04+t, f0=(380+Math.random()*320)*pitch, fm=F[(Math.random()*F.length)|0];
-    const o=a.createOscillator(); o.type="sawtooth"; o.frequency.setValueAtTime(f0,at); o.frequency.linearRampToValueAtTime(f0*(Math.random()<.5?1.35:.8),at+d);
-    const g=a.createGain(); g.gain.setValueAtTime(0,at); g.gain.linearRampToValueAtTime(.5*v,at+.015); /* (louder: the two narrow filters ate most of it, 11/14) */ g.gain.linearRampToValueAtTime(0,at+d); g.connect(bus);
+  /* (12/7 20:38 主委「北極熊聲音要可愛一點 小叮鈴也是」: cute — a softer wave, short bouncy syllables that mostly slide up, the vowels brighter) */
+  while(t<dur){ const d=cute?.05+Math.random()*.07:.07+Math.random()*.11, gap=cute?.03+Math.random()*.05:.02+Math.random()*.06, at=a.currentTime+.04+t, f0=(380+Math.random()*320)*pitch, fm=cute?F[(Math.random()*F.length)|0].map(v=>v*1.3):F[(Math.random()*F.length)|0];
+    const o=a.createOscillator(); o.type=cute?"triangle":"sawtooth"; o.frequency.setValueAtTime(f0,at); if(cute){ o.frequency.linearRampToValueAtTime(f0*(Math.random()<.75?1.45:.92),at+d*.7); o.frequency.linearRampToValueAtTime(f0*1.1,at+d); } else o.frequency.linearRampToValueAtTime(f0*(Math.random()<.5?1.35:.8),at+d);
+    const g=a.createGain(); g.gain.setValueAtTime(0,at); g.gain.linearRampToValueAtTime((cute?.75:.5)*v,at+.015); /* (louder: the two narrow filters ate most of it, 11/14) */ g.gain.linearRampToValueAtTime(0,at+d); g.connect(bus);
     for(const fr of fm){ const bp=a.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=fr*1.25; bp.Q.value=3; o.connect(bp).connect(g); } o.start(at); o.stop(at+d+.05); os.push(o); t+=d+gap; if(Math.random()<.12) t+=.15; } }
 const beep=()=>{ try{ tone(1760,.07,.07,"square"); }catch(e){} };
 const chaChing=()=>{ try{ tone(1318,.08,.09,"triangle"); tone(1760,.18,.09,"triangle",.07); tone(2093,.25,.05,"sine",.14); }catch(e){} };
@@ -17103,7 +17106,7 @@ L.tick5=dt=>{ try{ meteorTick(dt); }catch(e){ console.warn("meteor",e); }  };
    watered: water it, and again after each step. Forgetting does not kill it, it just waits. Sell the harvest at the 花店 or the
    雜貨店, or give it to someone. ---------- */
 const SEEDS=[["sun","向日葵",60,20,150,"🌻","#f2c230"],["tulip","鬱金香",80,30,200,"🌷","#e8607a"],["tomato","番茄",70,25,65,"🍅","#e8402e"],["straw","草莓",100,40,95,"🍓","#d8303e"],["cabbage","高麗菜",150,60,335,"🥬","#8fd06a"],["rose","玫瑰",200,90,470,"🌹","#c8203e"],["pumpkin","南瓜",300,120,670,"🎃","#f08a2a"]]; /* (11/24 主委 依團隊建議: sale prices a third of before; the 花店 buys at most CROP_CAP a day) */ const CROP_CAP=1500; /* (11/16: three waterings cost 30 體力, so a crop pays well: the longer it takes, the more; 番茄、草莓 give 3) */
-const SB={}; SEEDS.forEach(q=>SB[q[0]]=q);
+const SB={}; SEEDS.forEach(q=>SB[q[0]]=q); SB.xcarrot=["xcarrot","香香的蘿蔔",0,6,0,"🥕","#ff8526"]; /* (12/7 20:09 主委「聖誕老人會給玩家一個散發著香味的蘿蔔種子 可以拿去花圃種」: not sold; 6 minutes and three waterings; the harvest goes into your hand, for 麻糬) */
 const GD2=()=>{ const d=LF(); d.gd=d.gd||{beds:Array(12).fill(null),seed:{},crop:{}}; for(const k of ["beds","beds2","beds3"]) if(!Array.isArray(d.gd[k])||d.gd[k].length!==12) d.gd[k]=Array(12).fill(null); d.gd.hv=d.gd.hv|0; return d.gd; };
 /* (11/22 主委「農作物收成120格 可以開啟第二間溫室 種滿600格可以開啟第三間」: every bed harvested counts once; at 120 溫室二號 opens, at 600 溫室三號 — each its own 12 beds) */
 const GH_NEED=[0,120,600], GH_KEY=["beds","beds2","beds3"], GH_NAME=["我的花圃","溫室二號","溫室三號"];
@@ -17133,7 +17136,7 @@ function gardenOpen(gi){ gi=gi|0; if(!SHOPX||!SHOPX.enter) return; const S=new T
   const cam=new T.PerspectiveCamera(40,1,.1,100); const o={exposure:1.0}; const el=SHOPX.enter("garden",o); const D=GD2(), BD=D[GH_KEY[gi]]; let sel=-1;
   el.insertAdjacentHTML("beforeend",`<div class="shx-top"><span class="shx-title">🌱 ${GH_NAME[gi]}</span><span class="shx-pill" id="gC"></span><button class="shx-x" id="gX">離開</button></div><div class="shx-panel" id="gP"></div>`);
   const $g=q=>el.querySelector(q);
-  const draw=()=>{ const now=Date.now(); BD.forEach(b=>grow(b,now)); $g("#gC").textContent=`💰 ${bag.coins}`; const b=sel>=0?BD[sel]:null; const seeds=SEEDS.filter(q=>D.seed[q[0]]>0);
+  const draw=()=>{ const now=Date.now(); BD.forEach(b=>grow(b,now)); $g("#gC").textContent=`💰 ${bag.coins}`; const b=sel>=0?BD[sel]:null; const seeds=SEEDS.concat([SB.xcarrot]).filter(q=>D.seed[q[0]]>0);
     let h=`<p class="rm-tip" style="font-size:13.5px;color:#f3e7d0;margin:0 2px 8px">${sel<0?"點一塊田。種子在小鎮主街的花店買。":b?`${SB[b.s][5]} ${SB[b.s][1]}：${["剛種下","發芽了","長大了","可以收成了！"][stage(b)]}${stage(b)<3?(b.w?"（澆過水，正在長）":"（需要澆水）"):""}`:"空的田，可以種東西。"}</p>`;
     if(sel>=0&&!b) h+=seeds.length?`<div class="rm-chips">${seeds.map(q=>`<button data-sd="${q[0]}">${q[5]} ${q[1]} ×${D.seed[q[0]]}</button>`).join("")}</div>`:`<p class="rm-tip">身上沒有種子，先到花店買。</p>`;
     if(b&&stage(b)<3) h+=`<div class="rm-row"><button class="shx-btn" id="gW" ${b.w?"disabled":""}>💧 澆水</button></div>`;
@@ -17142,7 +17145,7 @@ function gardenOpen(gi){ gi=gi|0; if(!SHOPX||!SHOPX.enter) return; const S=new T
     $g("#gP").querySelectorAll("[data-sd]").forEach(q=>q.onclick=()=>{ const id=q.dataset.sd; if(!(D.seed[id]>0)) return; D.seed[id]--; BD[sel]={s:id,p:0,w:0,t:Date.now()}; save(); try{ tone(440,.08,.05,"triangle"); }catch(e){} paint(); draw(); });
     const w=$g("#gW"); if(w) w.onclick=()=>{ if(!enPay(1)) return; /* (11/22 主委「溫室澆水每一格扣1」) */ b.w=1; b.t=Date.now(); save(); try{ tone(880,.1,.04,"sine"); tone(660,.12,.03,"sine",.08); }catch(e){} splash(sel); draw(); };
     $g("#gWA").onclick=()=>{ let n=0; BD.forEach((q,i)=>{ if(q&&stage(q)<3&&!q.w){ if(!enPay(1)) return; q.w=1; q.t=Date.now(); n++; splash(i); } }); save(); if(n) try{ tone(880,.1,.04,"sine"); }catch(e){} draw(); };
-    const hv=$g("#gH"); if(hv) hv.onclick=()=>{ const n=b.s==="straw"||b.s==="tomato"?3:1; D.crop[b.s]=(D.crop[b.s]|0)+n; BD[sel]=null; save(); try{ [659,784,988].forEach((f,k)=>tone(f,.1,.05,"triangle",k*.07)); statInc("gdHarvest"); }catch(e){} toast(`收成了 ${n} 個${SB[b.s][1]}！`,2000); D.hv=(D.hv|0)+1; save(); { const u=GH_NEED.indexOf(D.hv); if(u>0) setTimeout(()=>{ try{ [523,659,784,1047,1319].forEach((f,k)=>tone(f,.14,.05,"triangle",k*.09)); }catch(e){} document.body.classList.add("sheet-top"); openSheet("lfGh","🎉 溫室開放",`<p class="lead">已經收成 ${D.hv} 格！</p><p class="lead"><b>已取得${["","第二間溫室","第三間溫室"][u]}使用資格！</b></p><p class="note">河濱公園的${GH_NAME[u]}現在可以進去種了。</p>`); },900); } paint(); draw(); }; };
+    const hv=$g("#gH"); if(hv) hv.onclick=()=>{ if(b.s==="xcarrot"){ BD[sel]=null; try{ SG().cr=1; }catch(e){} save(); try{ [784,988,1319].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.08)); }catch(e){} toast("🥕 收成了一根香香的蘿蔔！好香……出了花圃就拿在手上，帶去森林找麻糬",4000); paint(); draw(); return; } const n=b.s==="straw"||b.s==="tomato"?3:1; D.crop[b.s]=(D.crop[b.s]|0)+n; BD[sel]=null; save(); try{ [659,784,988].forEach((f,k)=>tone(f,.1,.05,"triangle",k*.07)); statInc("gdHarvest"); }catch(e){} toast(`收成了 ${n} 個${SB[b.s][1]}！`,2000); D.hv=(D.hv|0)+1; save(); { const u=GH_NEED.indexOf(D.hv); if(u>0) setTimeout(()=>{ try{ [523,659,784,1047,1319].forEach((f,k)=>tone(f,.14,.05,"triangle",k*.09)); }catch(e){} document.body.classList.add("sheet-top"); openSheet("lfGh","🎉 溫室開放",`<p class="lead">已經收成 ${D.hv} 格！</p><p class="lead"><b>已取得${["","第二間溫室","第三間溫室"][u]}使用資格！</b></p><p class="note">河濱公園的${GH_NAME[u]}現在可以進去種了。</p>`); },900); } paint(); draw(); }; };
   const drops=[]; const splash=i=>{ const B=beds[i]; for(let k=0;k<10;k++){ const m=new T.Mesh(new T.SphereGeometry(.05,6,4),new T.MeshBasicMaterial({color:"#7ec8f0"})); m.position.set(B.cx+(Math.random()-.5)*1.4,1.6+Math.random()*.5,B.cz+(Math.random()-.5)*1.4); S.add(m); drops.push({m,v:0}); } };
   const paint=()=>{ const now=Date.now(); beds.forEach((B,i)=>{ const b=BD[i]; grow(b,now); const key=b?b.s+":"+stage(b)+":"+(b.w?1:0):"-"; if(B.pk===key) return; B.pk=key; /* (11/24 閃退紀錄: an Android phone stuck for minutes in the greenhouse — every 5 s this threw away and rebuilt the plant of every bed (600 in the big one); now only a bed whose plant changed is redrawn) */ while(B.g.children.length){ const c=B.g.children[0]; B.g.remove(c); if(!c.isSprite) c.geometry.dispose(); c.material.dispose(); } B.top.material.color.set(b&&b.w?"#9a8a80":"#ffffff").convertSRGBToLinear(); if(!b) return; const st=stage(b), S2=SB[b.s], col=S2[6];
       const sp=new T.Sprite(new T.SpriteMaterial({map:GTEX(b.s,st),transparent:true,alphaTest:.3})); const sz=[.95,1.25,1.55,1.75][st]; sp.scale.set(sz,sz,1); sp.center.set(.5,.3); sp.position.set(0,.02,0); /* (centred on the bed) */ B.g.add(sp); }); };
@@ -19462,11 +19465,11 @@ function sledTick(dt){ if(!SLD.on) return; if(!sdOK()&&!SLD.fly){ const inT=!doc
 /* 🚀 往上衝 (12/1 主委「在平地能往上直直飛高 3 秒 同時哈士奇會噴汗 然後直直下降」) */
 const SDH={on:0,t:0,y0:0,sw:[]};
 function sledHop(){ if(!SLD.on||SLD.fly||SDH.on) return; SDH.on=1; SDH.t=0; SDH.y0=meAv.root.position.y; window.MZ_GLIDE={dir:null,tap:null,hop:1}; window.MZ_HOLD=true; meAv.path=[]; meAv.target.copy(meAv.pos); try{ tone(330,.15,.05,"sawtooth"); tone(660,.25,.04,"triangle",.1); }catch(e){} }
-function sledHopTick(dt){ if(!SDH.on) return; SDH.t+=dt; const t=SDH.t, up=Math.min(3,t), H=(u)=>(u*2.6-u*u*.08)*4/3, y=t<3?SDH.y0+H(up):Math.max(SDH.y0,SDH.y0+H(3)-(t-3)*(t-3)*14); /* (12/2 「再高個 1/3」: ~9.4 m) */
+function sledHopTick(dt){ if(!SDH.on) return; SDH.t+=dt; const t=SDH.t, UP=1, H=(u)=>(u*2.6-u*u*.08)*16/9, y=t<UP?SDH.y0+H(Math.min(3,t*3)):Math.max(SDH.y0,SDH.y0+H(3)-(t-UP)*(t-UP)*3.5); /* (12/2 「再高個 1/3」: ~9.4 m; 12/7 20:10 主委「往上衝速度快一點 再高１／３ 速度快三倍 降落慢1/2」: up in 1 s instead of 3, ~12.6 m, and down at half the speed — about 1.9 s) */
   meAv.root.position.y=y; window.MZ_GLIDEY=y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){}
-  /* the huskies sweat: drops flying off their heads */ const S=meAv.sled; if(S&&t<3.2){ SDH.st=(SDH.st||0)-dt; if(SDH.st<=0){ SDH.st=.045; S.dogs.forEach(d=>{ if(!d.B.head) return; const v=new T.Vector3(); d.B.head.getWorldPosition(v); const sp=new T.Sprite(new T.SpriteMaterial({map:FXT("sweat"),color:new T.Color("#bfe6ff"),transparent:true,depthWrite:false})); sp.scale.setScalar(.2+Math.random()*.08); sp.position.copy(v).add(new T.Vector3((Math.random()-.5)*.2,.22,(Math.random()-.5)*.2)); scene.add(sp); const a=Math.random()*6.283; SDH.sw.push({sp,vx:Math.cos(a)*1.4,vy:1.6+Math.random(),vz:Math.sin(a)*1.4,l:.7}); }); } }
+  /* the huskies sweat: drops flying off their heads */ const S=meAv.sled; if(S&&t<1.6){ SDH.st=(SDH.st||0)-dt; if(SDH.st<=0){ SDH.st=.045; S.dogs.forEach(d=>{ if(!d.B.head) return; const v=new T.Vector3(); d.B.head.getWorldPosition(v); const sp=new T.Sprite(new T.SpriteMaterial({map:FXT("sweat"),color:new T.Color("#bfe6ff"),transparent:true,depthWrite:false})); sp.scale.setScalar(.2+Math.random()*.08); sp.position.copy(v).add(new T.Vector3((Math.random()-.5)*.2,.22,(Math.random()-.5)*.2)); scene.add(sp); const a=Math.random()*6.283; SDH.sw.push({sp,vx:Math.cos(a)*1.4,vy:1.6+Math.random(),vz:Math.sin(a)*1.4,l:.7}); }); } }
   for(const q of SDH.sw){ q.l-=dt; q.vy-=6*dt; q.sp.position.x+=q.vx*dt; q.sp.position.y+=q.vy*dt; q.sp.position.z+=q.vz*dt; q.sp.material.opacity=Math.max(0,q.l/.7); if(q.l<=0) scene.remove(q.sp); } SDH.sw=SDH.sw.filter(q=>q.l>0);
-  if(t>3&&y<=SDH.y0+.01){ SDH.on=0; window.MZ_GLIDE=null; window.MZ_GLIDEY=null; window.MZ_HOLD=false; meAv.root.position.y=SDH.y0; try{ tone(110,.2,.06,"sine"); for(let k=0;k<20;k++) xqPuff(meAv.pos.x,SDH.y0+.2,meAv.pos.y,1); }catch(e){} } }
+  if(t>1&&y<=SDH.y0+.01){ SDH.on=0; window.MZ_GLIDE=null; window.MZ_GLIDEY=null; window.MZ_HOLD=false; meAv.root.position.y=SDH.y0; try{ tone(110,.2,.06,"sine"); for(let k=0;k<20;k++) xqPuff(meAv.pos.x,SDH.y0+.2,meAv.pos.y,1); }catch(e){} } }
 function sledHopChip(){ let c=document.getElementById("sledHop"); if(!c){ c=document.createElement("button"); c.id="sledHop"; c.className="near-chip side-act"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 540px)"; c.textContent="🚀 往上衝"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} sledHop(); }; document.body.appendChild(c); } c.hidden=!(SLD.on&&!SLD.fly&&!SDH.on&&meAv.root.position.y<=5); }
 { const ST0=sledTick; sledTick=function(dt){ try{ sledHopTick(dt); if(SDH.on) meAv.root.updateMatrixWorld(true); }catch(e){ console.warn("hop",e); } ST0(dt); try{ sledHopChip(); }catch(e){} }; }
 /* the chair's reindeer sleigh: the sleigh and two galloping reindeer under the flying avatar, rainbow sparkles behind */
@@ -19744,13 +19747,14 @@ const XNPC=[
  {id:"guard",n:"胡桃鉗衛兵",x:29.1,z:-52.6,rad:5.5,when:()=>L.slot()===3||L.slot()===0,talk:()=>xnGuard()}];
 window.MZ_AUD={get XQ(){ return XQ; },get xqAdd(){ return xqAdd; },get xqGive(){ return xqGive; },get XQT(){ return XQT; },XNPC,get XN(){ return XN; },get IG(){ return IG; },get SG(){ return SG; },get LD(){ return LD; },get errStart(){ return errStart; }}; /* (for tests) */
 function xnSpawn(){ if(XN.av.length||!WINTER.on) return; XNPC.forEach(q=>{ if(!q.look) return; try{ const av=new Avatar(q.look.slice(),{x:q.x,z:q.z,r:q.r||0}); av.setName(q.n); av.rotY=q.r||0; av.root.rotation.y=av.rotY; q.av=av; XN.av.push(av); }catch(e){ console.warn("xnpc",e); } }); }
-const XVOICE={"小精靈叮噹":1.55,"北極熊大白":.62,"郵差阿明":1,"點燈阿伯":.82,"花店的小芬":1.28,"聖誕老公公":.36,"聖誕老公公人偶":.36 /* (12/2 主委「聖誕老人聲音應該是低沉的」) */,"胡桃鉗衛兵":.9,"大聖誕樹":0};
-const xnSay=(who,lines,btns)=>{ try{ const pv=XVOICE[who]??1; if(pv>0&&window.MZ_BABBLE) window.MZ_BABBLE(Math.min(1.8,.4+lines.join("").replace(/<[^>]+>/g,"").length*.03),pv); }catch(e){} /* (12/1 主委「新增的NPC都要加上講話音效 跟之前一樣」) */ return xnSay0(who,lines,btns); };
+const XVOICE={"小精靈叮噹":1.62,"北極熊大白":1.12,"郵差阿明":1,"點燈阿伯":.82,"花店的小芬":1.28,"聖誕老公公":.36,"聖誕老公公人偶":0 /* (12/2 主委「聖誕老人聲音應該是低沉的」) */,"胡桃鉗衛兵":.9,"大聖誕樹":0};
+const XCUTE={"北極熊大白":1,"小精靈叮噹":1}; /* (12/7 20:38 主委「北極熊聲音要可愛一點 小叮鈴也是」「北極熊借工具 冰塊改成跟60風飲料店」「疊雪磚任務改成像疊漢堡的任務…疊超過五十層就成功」) */
+const xnSay=(who,lines,btns)=>{ try{ const pv=XVOICE[who]??1; if(pv>0&&window.MZ_BABBLE) window.MZ_BABBLE(Math.min(1.8,.4+lines.join("").replace(/<[^>]+>/g,"").length*.03),pv,XCUTE[who]?1:0); }catch(e){} /* (12/1 主委「新增的NPC都要加上講話音效 跟之前一樣」) */ return xnSay0(who,lines,btns); };
 const xnSay0=(who,lines,btns)=>openSheet("xnTalk","💬 "+who,`${lines.map(l=>`<p style="margin:6px 0">${l}</p>`).join("")}<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:10px">${(btns||[]).map(b=>`<button class="${b[2]||"primary"}" data-act="${b[0]}" data-v="${b[1]||""}">${b[3]}</button>`).join("")}<button class="secondary" data-act="xqBook">🎄 聖誕任務冊</button></div>`);
 /* errands: kind, the spots, what the button says there, what each one gives, the counter when all are done */
 function errStart(k,spots,word,icon,done){ if(XN.err){ toast(`先把「${XN.err.title}」做完吧`,2400); return false; } { const Q=XQ(); if(!(Q.er&&Q.er.k===k&&Q.er.day===today())) Q.er={k,day:today(),ok:[]}; save(); } XN.err={k,spots:spots.map(p=>({x:p[0],z:p[1],ok:false})),word,icon,done,title:{post:"送包裹",flow:"送花",lamp:"點路燈",cocoa:"送熱可可",ice:"找冰塊",tools:"借工具",mat:"收集材料",eve:"送禮物"}[k]||k}; errBeams(); closeSheet(); toast(`📍 地圖上發光的地方就是目的地（${spots.length} 個）`,3000); return true; }
 function errBeams(){ XN.beams.forEach(b=>scene.remove(b)); XN.beams=[]; const E=XN.err; if(!E) return; E.spots.forEach(p=>{ if(p.ok) return; const g=new T.Group(); let y=0; try{ y=bugGround(p.x,p.z); }catch(e){} g.position.set(p.x,y,p.z);
-    const bm=new T.Mesh(new T.CylinderGeometry(.35,.35,7,12,1,true),new T.MeshBasicMaterial({color:"#ffb320",transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide})); bm.position.y=3.5; bm.material.userData.noSnow=1; g.add(bm);
+    const ev=E.k==="eve", bh=ev?24:7; const bm=new T.Mesh(new T.CylinderGeometry(ev?.5:.35,ev?.5:.35,bh,12,1,true),new T.MeshBasicMaterial({color:"#ffb320",transparent:true,opacity:ev?.45:.3,depthWrite:false,side:T.DoubleSide,fog:!ev})); bm.position.y=bh/2; bm.material.userData.noSnow=1; g.add(bm); /* (12/7 20:16 主委「最後送禮物光柱 高一點 讓玩家比較容易找」: Santa's gifts 7 → 24 m, wider, and not lost in the fog) */
     const c=document.createElement("canvas"); c.width=c.height=96; const x=c.getContext("2d"); x.font="64px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(E.icon,48,52); const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false})); sp.scale.setScalar(.8); sp.position.y=2.2; g.add(sp); g.userData.sp=sp;
     if(E.k==="cocoa"||E.k==="flow"||E.k==="eve") loadShared("xmas",m=>{ try{ const nd=m.getObjectByName(E.k==="flow"?"poinsettia":E.k==="eve"?"giftbox":"cocoa"); /* (12/7: a gift box over each place Santa's gifts go) */ /* (12/2 主委「聖誕紅模型請用我給的」: the chair's poinsettia over the spots too, not a drawn flower) */ if(!nd) return; const cg=new T.Group(); const o=fitModel(nd.clone(),.45); o.position.y=-.22; o.traverse(q=>{ if(q.isMesh){ q.material=q.material.clone(); q.material.userData.noSnow=1; } }); cg.add(o); cg.position.y=2.2; g.remove(sp); g.add(cg); g.userData.sp=cg; }catch(e){} }); /* (12/1 主委「熱可可也是用我給的模型」) */ g.userData.noMerge=1; scene.add(g); XN.beams.push(g); p.g=g; }); }
 /* what stays behind at a finished errand spot, for the rest of your visit: the parcel at the door, the pot of poinsettia, the lit lantern on the
@@ -19845,16 +19849,74 @@ function igTalk(){ const S=IG(), Q=XQ(); const B=[]; if(xqLock("polarbear")==="o
   if(S.ch>0&&!chReady(S)){ xnSay("北極熊大白",["今天辛苦了，明天再來找我吧！"],[]); return; } S.tk=S.ch;
   if(S.ch===0) xnSay(L0[0],[L0[1],"我想蓋一間跟北極一樣的雪屋，可是要好多好多雪。","幫我收集 30 顆雪球（挖鎮上的雪堆）。"+`你現在有 ${Q.sb|0} 顆。`],[["igStep","sb","primary","⛄ 交 30 顆雪球"],(XQ().d.snowpine||xnTodayDone("ice"))?null:["xnErr","ice","secondary","🧊 幫大白找冰塊"]].filter(Boolean));
   else if(S.ch===1){ if(S.st===0){ S.st=1; S.n=XQ().c.ifish|0; save(); } const got=(XQ().c.ifish|0)-S.n; xnSay("北極熊大白",["蓋房子好累，肚子好餓……幫我在冰池釣 5 條魚好嗎？",`（${Math.min(5,got)} / 5${got>=5?"，夠了！":""}）`],got>=5?[["igStep","fish","primary","🐟 把魚拿給大白"]]:[]); }
-  else if(S.ch===2) xnSay("北極熊大白",["要把雪切成磚，得去借工具：進雜貨店跟老闆借冰塊機、進家具行跟老闆借鋸子。",`（${(S.bw&2)?"✅":"⬜"} 冰塊機　${(S.bw&1)?"✅":"⬜"} 鋸子）`],[]);
-  else if(S.ch===3){ const n=L.slot(); xnSay("北極熊大白",["晚上最冷，雪磚才不會融。我們一起把雪磚疊起來！","指針轉到綠色就放下一塊，疊歪了會倒喔（6 塊要成功 5 塊）。",...(n===3||n===0?[]:[`（現在還是白天，大約再 ${bqNightIn()} 分鐘天黑）`])],n===3||n===0?[["igStep","stack","primary","🧱 一起疊雪磚"]]:[]); if(!(n===3||n===0)) toast(`要等晚上才能疊雪磚（大約再 ${bqNightIn()} 分鐘天黑）`,2600); } }
+  else if(S.ch===2) xnSay("北極熊大白",["要把雪切成磚，得去借工具：進 60風飲料店跟老闆借冰塊機、進家具行跟老闆借鋸子。",`（${(S.bw&2)?"✅":"⬜"} 冰塊機　${(S.bw&1)?"✅":"⬜"} 鋸子）`],[]);
+  else if(S.ch===3){ const n=L.slot(); xnSay("北極熊大白",["晚上最冷，雪磚才不會融。我們一起把雪磚疊起來！","雪磚會在上面左右晃，點一下放下去，要疊在下面那塊上，歪太多就會滑掉。疊到 50 塊，雪屋就蓋好了！",...(n===3||n===0?[]:[`（現在還是白天，大約再 ${bqNightIn()} 分鐘天黑）`])],n===3||n===0?[["igStep","stack","primary","🧱 一起疊雪磚"]]:[]); if(!(n===3||n===0)) toast(`要等晚上才能疊雪磚（大約再 ${bqNightIn()} 分鐘天黑）`,2600); } }
 HANDLERS.igStep=v=>{ const S=IG(), Q=XQ();
   if(v==="sb"){ if((Q.sb|0)<30){ toast(`雪球不夠（要 30 顆，你有 ${Q.sb|0} 顆）`,2400); return; } Q.sb-=30; closeSheet(); chDone(S,null,"大白收到 30 顆雪球了！"); S.st=1; S.n=XQ().c.ifish|0; save(); } /* (the fish for the next step count from now: caught today, they are ready tomorrow) */
   else if(v==="fish"){ closeSheet(); chDone(S,null,"大白吃飽了，告訴你冰塊的秘方"); }
   else if(v==="tools"){ closeSheet(); toast("🧰 進雜貨店、家具行，跟老闆說要借東西",2800); }
-  else if(v==="stack"){ closeSheet(); xnTiming("🧱 跟大白疊雪磚",6,5,()=>{ chDone(IG(),"igloo","雪屋蓋好了！",{noCard:1,quiet:1}); xqGive("polarbear","",true); igFin(); },()=>toast("🧱 嘩啦——倒了！再疊一次吧",2400)); } };
+  else if(v==="stack"){ closeSheet(); igsStart(()=>{ if(IG().ch!==3) return; chDone(IG(),"igloo","雪屋蓋好了！",{noCard:1,quiet:1}); xqGive("polarbear","",true); igFin(); }); } };
+/* ================= 🧱 跟大白疊雪磚 (12/7 20:38 主委「疊雪磚任務改成像疊漢堡的任務 遊戲背景圖給你了 疊超過五十層就成功」) — the 疊漢堡 rules:
+   the next ice brick swings left and right above the wall, tap to drop it; land it over the brick below or it slides off and the wall comes
+   down. 50 bricks and the igloo is done. The chair's snowy forest is behind, the sky above it turns to evening and then to a starry night
+   as the wall climbs; snow keeps falling. Free, and as many tries as you like. ================= */
+const IGS_N=50, IGS_SKY=[[0,[137,177,247]],[900,[92,128,214]],[1900,[40,58,128]],[3000,[14,20,58]]];
+const IGS_IM={}; const igsImg=k=>{ let i=IGS_IM[k]; if(!i){ i=new Image(); i.decoding="async"; i.src=MZIMG("igloo/"+k+".webp"); IGS_IM[k]=i; } return i; };
+let IGS=null;
+function igsCol(y){ let a=IGS_SKY[0], b=IGS_SKY[IGS_SKY.length-1]; for(let i=0;i<IGS_SKY.length-1;i++){ if(y>=IGS_SKY[i][0]&&y<IGS_SKY[i+1][0]){ a=IGS_SKY[i]; b=IGS_SKY[i+1]; break; } } if(y>=b[0]) a=b; const t=a===b?0:(y-a[0])/(b[0]-a[0]); return `rgb(${a[1].map((v,i)=>Math.round(v+(b[1][i]-v)*t))})`; }
+function igsStart(win){ if(IGS) return; ["bg",0,1,2,3,4,5,6,7,8,9].forEach(k=>igsImg(typeof k==="number"?"ice"+k:k));
+  const ov=document.createElement("div"); ov.className="lf-ov"; ov.style.cssText="position:fixed;inset:0;z-index:9000;background:#8ab0f6;touch-action:none";
+  ov.innerHTML=`<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+   <div style="position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 10px);text-align:center;pointer-events:none;color:#fff;text-shadow:0 2px 5px rgba(20,40,90,.75)"><div id="igsN" style="font:900 34px ${UI_FONT}">0 / ${IGS_N}</div><div id="igsT" style="font:700 13px ${UI_FONT};opacity:.95">點一下放下雪磚，要疊在下面那塊上</div></div>
+   <button class="lf-x" id="igsX">離開</button>`;
+  document.body.appendChild(ov); const cv=ov.querySelector("canvas"), dpr=Math.min(2,window.devicePixelRatio||1), fit=()=>{ cv.width=innerWidth*dpr; cv.height=innerHeight*dpr; }; fit(); addEventListener("resize",fit);
+  const W=innerWidth, BW=Math.min(150,W*.36);
+  IGS={ov,cv,x:cv.getContext("2d"),dpr,fit,win,t:0,ph:0,cx:W/2,BW,BH:BW*.5625,ST:BW*.5625*.86,stack:[],baseX:W/2,top:0,next:(Math.random()*10)|0,drop:null,fall:[],cam:0,over:false,n:0,perfect:0,pops:[],shake:0,
+    snow:Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.4,v:.04+Math.random()*.08,w:Math.random()*6}))};
+  window.MZ_NO3D=1; try{ tone(523,.08,.05,"triangle"); tone(784,.1,.05,"triangle",.08); }catch(e){}
+  ov.addEventListener("pointerdown",e=>{ if(e.target.closest&&e.target.closest("button")) return; e.preventDefault(); igsDrop(); });
+  ov.querySelector("#igsX").onclick=()=>{ igsClose(); toast("🧱 大白：「沒關係，晚上再來一起疊！」",2600); };
+  let last=performance.now(); const loop=now=>{ if(!IGS||IGS.ov!==ov) return; const dt=Math.min(.05,(now-last)/1000); last=now; igsTick(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+function igsClose(){ const B=IGS; if(!B) return; IGS=null; window.MZ_NO3D=0; removeEventListener("resize",B.fit); B.ov.remove(); }
+const igsSpeed=n=>1.5+1.7*(1-Math.exp(-n/35));
+function igsDrop(){ const B=IGS; if(!B||B.drop||B.over) return; B.drop={k:B.next,x:B.dx,y:B.dyW,v:0}; B.next=(Math.random()*10)|0; try{ tone(520+Math.min(40,B.n)*14,.05,.05,"triangle"); }catch(e){} }
+function igsDraw(x,k,cx,yb,rot,B){ const im=igsImg("ice"+k); if(!im.complete||!im.naturalWidth) return; x.save(); x.translate(cx,yb); if(rot) x.rotate(rot); x.drawImage(im,-B.BW/2,-B.BH,B.BW,B.BH); x.restore(); }
+function igsTick(dt){ const B=IGS, x=B.x, W=innerWidth, H=innerHeight, d=B.dpr; B.t+=dt; x.setTransform(d,0,0,d,0,0);
+  const TB=H*.84, want=Math.max(0,B.top-(TB-H*.55)); B.cam+=(want-B.cam)*Math.min(1,dt*3.5); const sy=wy=>TB-(wy-B.cam);
+  /* (the wall wanders left or right as it grows: the view follows it sideways, so it never leaves the screen) */ const topX0=B.stack.length?B.stack[B.stack.length-1].x:B.baseX; B.camX=(B.camX||0)+((topX0-W/2)-(B.camX||0))*Math.min(1,dt*2.5); const px=wx=>wx-B.camX;
+  if(!B.over){ B.ph+=dt*igsSpeed(B.n); B.dx=B.cx+Math.sin(B.ph)*Math.min(W*.34,130); B.dy=H*.19; B.dyW=TB-B.dy+B.cam; }
+  /* the sky (by height), then the chair's snowy forest, which slides down as the wall climbs */
+  const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,igsCol(B.cam+TB)); g.addColorStop(1,igsCol(Math.max(0,B.cam+TB-H))); x.fillStyle=g; x.fillRect(0,0,W,H);
+  if(B.cam>700){ const a=Math.min(1,(B.cam-700)/900); for(let i=0;i<90;i++){ const s=Math.sin(i*91.7)*43758.5, r=s-Math.floor(s), s2=Math.sin(i*37.3)*24631.1, r2=s2-Math.floor(s2); x.fillStyle=`rgba(255,255,255,${a*(.45+.45*Math.sin(B.t*2+i))})`; x.fillRect(r*W,((r2*H*1.4+B.cam*.15)%(H*1.4))-H*.2,1.7,1.7); } }
+  const bg=igsImg("bg"); if(bg.complete&&bg.naturalWidth){ const s=Math.max(W/bg.naturalWidth,H/bg.naturalHeight), w=bg.naturalWidth*s, h=bg.naturalHeight*s, y0=H-h+B.cam*.6; if(y0<H){ x.drawImage(bg,(W-w)/2,y0,w,h); if(y0>0){ const fg=x.createLinearGradient(0,y0,0,y0+70); fg.addColorStop(0,igsCol(B.cam+TB-y0)); fg.addColorStop(1,"rgba(137,177,247,0)"); x.fillStyle=fg; x.fillRect(0,y0-1,W,71); } /* (the picture's top edge melts into the sky) */ } }
+  /* the snow pad the wall stands on */ { const y=sy(0); if(y<H+40){ x.fillStyle="rgba(255,255,255,.95)"; x.beginPath(); x.ellipse(px(B.baseX),y+6,B.BW*.75,14,0,0,7); x.fill(); x.fillStyle="rgba(190,215,255,.6)"; x.beginPath(); x.ellipse(px(B.baseX),y+10,B.BW*.7,8,0,0,7); x.fill(); } }
+  for(const s of B.stack){ const y=sy(s.y); if(y<-80||y>H+90) continue; igsDraw(x,s.k,px(s.x),y,0,B); }
+  const topX=B.stack.length?B.stack[B.stack.length-1].x:B.baseX;
+  if(!B.over&&!B.drop){ x.globalAlpha=.93; igsDraw(x,B.next,px(B.dx),B.dy+B.BH,0,B); x.globalAlpha=1; x.strokeStyle="rgba(255,255,255,.5)"; x.setLineDash([4,6]); x.beginPath(); x.moveTo(px(B.dx),B.dy+B.BH+4); x.lineTo(px(B.dx),sy(B.top)-6); x.stroke(); x.setLineDash([]); }
+  if(B.drop){ const q=B.drop; q.v+=dt*2600; q.y-=q.v*dt;
+    if(q.y<=B.top){ const off=q.x-topX, tol=B.BW*.42;
+      if(Math.abs(off)>tol){ B.fall.push({k:q.k,x:q.x,y:B.top,vx:Math.sign(off)*150,vy:140,r:0,vr:Math.sign(off)*3.5}); B.drop=null; B.shake=.5; try{ tone(180,.35,.06,"sawtooth"); }catch(e){} igsEnd(false); }
+      else { const perfect=Math.abs(off)<5, nx=perfect?topX:q.x; B.stack.push({k:q.k,x:nx,y:B.top}); B.top+=B.ST; B.n++; B.drop=null; try{ GSN.thud(); }catch(e){} try{ tone(330+B.n*6,.05,.05,"sine"); }catch(e){}
+        B.cx=nx+(Math.random()*2-1)*Math.min(46,B.n*2.4); if(perfect){ B.perfect++; B.pops.push({t:0,x:nx,y:B.top,s:"完美！"}); try{ tone(1175,.08,.05,"triangle"); }catch(e){} }
+        const cheer={10:"大白：好穩喔！",20:"大白：快一半了！",30:"大白：哇……好高！",40:"大白：再十塊就好了！",45:"大白：加油加油！"}[B.n]; if(cheer){ B.pops.push({t:0,x:B.camX+W/2,y:B.top+50,s:cheer}); try{ window.MZ_BABBLE&&window.MZ_BABBLE(.6,1.15,1); }catch(e){} }
+        igsHud(); if(B.n>=IGS_N) igsEnd(true); } }
+    else igsDraw(x,q.k,px(q.x),sy(q.y),0,B); }
+  for(let i=B.fall.length-1;i>=0;i--){ const f=B.fall[i]; f.vy-=dt*1800; f.x+=f.vx*dt; f.y+=f.vy*dt; f.r+=f.vr*dt; igsDraw(x,f.k,px(f.x),sy(f.y),f.r,B); if(sy(f.y)>H+160) B.fall.splice(i,1); }
+  /* when it comes down, the top of the wall tumbles after it */ if(B.over==="lose"){ B.lt=(B.lt||0)+dt; if(B.lt>.12&&B.stack.length&&(B.tumble|0)<6){ B.lt=0; B.tumble=(B.tumble|0)+1; const s=B.stack.pop(); if(s){ const dir=Math.random()<.5?-1:1; B.fall.push({k:s.k,x:s.x,y:s.y,vx:dir*(80+Math.random()*120),vy:200,r:0,vr:dir*(2+Math.random()*3)}); B.top-=B.ST; } } }
+  for(let i=B.pops.length-1;i>=0;i--){ const p=B.pops[i]; p.t+=dt; const y=sy(p.y)-30-p.t*40; x.globalAlpha=Math.max(0,1-p.t/1.4); x.font=`900 20px ${UI_FONT}`; x.textAlign="center"; x.fillStyle="#ffffff"; x.strokeStyle="rgba(30,70,150,.85)"; x.lineWidth=4; x.strokeText(p.s,px(p.x),y); x.fillText(p.s,px(p.x),y); x.globalAlpha=1; if(p.t>1.4) B.pops.splice(i,1); }
+  /* snow falling */ x.fillStyle="rgba(255,255,255,.85)"; for(const f of B.snow){ f.y+=f.v*dt; if(f.y>1.05) f.y=-.05; const fx=(f.x+Math.sin(B.t*.8+f.w)*.012)*W; x.beginPath(); x.arc(fx,f.y*H,f.r,0,7); x.fill(); }
+  if(B.shake>0) B.shake-=dt; }
+function igsHud(){ const B=IGS; if(!B) return; B.ov.querySelector("#igsN").textContent=`${B.n} / ${IGS_N}`; B.ov.querySelector("#igsT").textContent=B.n>=IGS_N?"雪屋蓋好了！":`再 ${IGS_N-B.n} 塊雪屋就蓋好了`; }
+function igsEnd(ok){ const B=IGS; if(!B||B.over) return; B.over=ok?"win":"lose"; const n=B.n;
+  if(ok){ B.pops.push({t:0,x:(B.camX||0)+innerWidth/2,y:B.top+60,s:"🎉 雪屋蓋好了！"}); try{ [523,659,784,1047,1319].forEach((f,k)=>tone(f,.14,.05,"triangle",k*.09)); }catch(e){} setTimeout(()=>{ if(IGS!==B) return; igsClose(); try{ B.win(); }catch(e){ console.warn(e); } },1600); return; }
+  setTimeout(()=>{ if(IGS!==B) return; igsClose(); try{ window.MZ_BABBLE&&window.MZ_BABBLE(.9,1.15,1); }catch(e){}
+    openSheet("igsLose","🧱 嘩啦——倒了！",`<p class="lead">疊了 ${n} 塊${B.perfect?`（完美 ${B.perfect} 次）`:""}，雪磚滑掉，牆倒了。</p><p class="note">大白：「沒關係！再一次，疊到 ${IGS_N} 塊雪屋就蓋好了。」</p><div class="row"><button class="primary" data-act="igsAgain">🧱 再疊一次</button><button class="secondary" data-act="bqOk">下次再說</button></div>`); },1500); }
+HANDLERS.igsAgain=()=>{ closeSheet(); setTimeout(()=>HANDLERS.igStep("stack"),150); };
+L.igs={get:()=>IGS,drop:()=>igsDrop(),start:w=>igsStart(w||(()=>{}))}; /* (for tests) */
+
 /* ---- 聖誕老公公的雪橇 ---- */
 const SGW={top:null,dogs:[],santa:null};window.MZ_SGW=SGW;
-function sgProps(){ const S=SG(); const need=S.ch<3&&(xqLive("santa")||xqLive("reindeer")); if(need&&!SGW.top){ SGW.top=1; loadShared("xmas",m=>{ try{ const P=nearWalk(66+3.5,-212+3.5,6); /* (天后山 top: MT lives in the town module, not here — using it stopped Santa from ever appearing) */ let y=0; try{ y=groundAt({gy:0},P[0],P[1]); }catch(e){} const g=new T.Group(); g.position.set(P[0],y,P[1]); /* (12/2 主委「山頂聖誕老人用錯了 我要的是會揮手的那個」「之前有坐在雪橇上揮手的那個 跟麋鹿一起的」): the rigged Santa in his sleigh (tools/rig,
+function sgProps(){ const S=SG(); const need=(S.ch<4&&(xqLive("santa")||xqLive("reindeer")))||!!SFL.on; /* (12/7 20:09 主委「雪橇任務 胡蘿蔔 改成玩家自己要在花圃種…手上拿的蘿蔔模型長得很怪…麋鹿誘引範圍大一倍…沙灘的麋鹿…路線在亂一點 還要能叫到的距離近一點…撿到雪橇鈴後應該要送回去給聖誕老公公 然後接下送禮任務 五分鐘倒數要出現再遊戲裡面 失敗的話要上去重接 成功後 回到山上聖誕老人那 他會慢慢的往上飛盤旋離開 並送任務獎勵…聖誕樹下是玩偶不會說話」) */ if(need&&!SGW.top){ SGW.top=1; loadShared("xmas",m=>{ try{ const P=nearWalk(66+3.5,-212+3.5,6); /* (天后山 top: MT lives in the town module, not here — using it stopped Santa from ever appearing) */ let y=0; try{ y=groundAt({gy:0},P[0],P[1]); }catch(e){} const g=new T.Group(); g.position.set(P[0],y,P[1]); /* (12/2 主委「山頂聖誕老人用錯了 我要的是會揮手的那個」「之前有坐在雪橇上揮手的那個 跟麋鹿一起的」): the rigged Santa in his sleigh (tools/rig,
      the same as the 動作預覽), waving, with his two reindeer in front on red reins — no snow on any of them */ const team=new T.Group(); team.scale.setScalar(2.3); team.rotation.y=-.6; g.add(team); SGW.team={g:team,deer:[],ropes:[],arm:null};
   loadShared("santaw",sm=>{ const sa=sm; sa.traverse(q=>{ if(q.isBone&&q.name==="arm") SGW.team.arm=q; if(q.isMesh){ q.frustumCulled=false; q.material=q.material.clone(); q.material.userData.noSnow=1; } }); team.add(sa); });
   loadShared("reindeer",rm=>{ for(const zz of [-.26,.26]){ const d=sledClone(rm); d.g.traverse(o=>{ if(o.material) o.material.userData.noSnow=1; }); const w=new T.Group(); w.add(d.g); w.scale.setScalar(.72); w.rotation.y=-Math.PI/2; w.position.set(-1.12,0,zz); team.add(w); SGW.team.deer.push({w,B:d.B,zz});
@@ -19862,20 +19924,33 @@ function sgProps(){ const S=SG(); const need=S.ch<3&&(xqLive("santa")||xqLive("r
   if(!need&&SGW.santa){ scene.remove(SGW.santa.g); SGW.santa=null; } }
 function sgDogs(on){ if(!on){ SGW.dogs.forEach(d=>scene.remove(d.g)); SGW.dogs=[]; SGW.ld=0; return; } if(SGW.dogs.length||SGW.ld) return; SGW.ld=1; /* (12/2 主委「我按了接任務了沒看到哈士奇」: they stood at height 0 — under the forest floor, and on the beach 1.3 m down in the sand; and every frame of loading made another pair) */ loadShared("husky",m=>{ SGW.ld=0; if(SGW.dogs.length) return; const S=SG(); [[60,-162,"阿雪"],[18,82,"豆花"]].forEach(([x,z,n],i)=>{ if((S.dg||0)&(1<<i)) return; const P=nearWalk(x,z,10); const d=sledClone(m); d.g.traverse(o=>{ if(o.material) o.material.userData.noSnow=1; }); const g=new T.Group(); g.add(d.g); g.scale.setScalar(1.1); let y=0; try{ y=bugGround(P[0],P[1]); }catch(e){ try{ y=groundAt({gy:0},P[0],P[1]); }catch(_){} } g.position.set(P[0],y,P[1]); g.rotation.y=Math.random()*6; { const bm=new T.Mesh(new T.CylinderGeometry(.3,.3,7,12,1,true),new T.MeshBasicMaterial({color:"#ffd24a",transparent:true,opacity:.28,depthWrite:false,side:T.DoubleSide})); bm.material.userData.noSnow=1; bm.position.y=3.5/1.1; g.add(bm); } /* (a soft light over each, so they can be found) */ g.userData.noMerge=1; scene.add(g); SGW.dogs.push({g,B:d.B,x:P[0],z:P[1],n,i}); }); }); }
 const EVE_S=300, EVE_MIN=5; /* (12/7: 4 → 5 minutes — the ten spots are all over the town, and on a phone that was a run) */
-function sgTalk(){ const S=SG(); const B=[]; if(xqLock("santa")==="off"&&!me.sp){ xnSay("聖誕老公公",["呵呵呵！Merry Christmas！","今年的禮物都準備好了，祝你聖誕快樂！"],[]); return; } /* (12/2 主委: this big quest is not live yet) */ { const p=meAv.pos; if(S.ch<3&&Math.hypot(44.1-p.x,-92.4-p.y)<4){ xnSay("聖誕老公公人偶",["（大樹下的聖誕老公公人偶，背後貼著一張紙條……）","「暴風雪把我的雪橇吹下天后山撞壞了，我在山頂等人幫忙——山頂有紅色光柱的地方。」"],[]); return; } }
+function sgDoll(){ const S=SG(); xnSay("聖誕老公公人偶",S.ch>=4?["（大樹下的聖誕老公公人偶，笑咪咪的。）","（背後的紙條換了一張：「謝謝你！Merry Christmas！——聖誕老公公」）"]:S.ch===0?["（大樹下的聖誕老公公人偶，背後貼著一張紙條……）","「暴風雪把我的雪橇吹下天后山撞壞了，我在山頂等人幫忙——山頂有紅色光柱的地方。」"]:["（大樹下的聖誕老公公人偶，笑咪咪的，不會說話。）","（真正的聖誕老公公在天后山頂。）"],[]); }
+const sgNearSanta=()=>{ const p=meAv.pos; return !!(SGW.santa&&Math.hypot(SGW.santa.x-p.x,SGW.santa.z-p.y)<4.2); };
+/* the carrot: the seed from Santa, planted in 我的花圃, grown, harvested — in your hand */
+const XCAR_K=["beds","beds2","beds3"];
+function xcarState(){ const S=SG(), g=GD2(); if(S.cr) return "hand"; for(const k of XCAR_K){ const b=(g[k]||[]).find(q=>q&&q.s==="xcarrot"); if(b){ grow(b,Date.now()); return stage(b)>=3?"ripe":"grow"; } } return (g.seed.xcarrot|0)>0?"seed":"none"; }
+function xcarSeed(){ const g=GD2(); g.seed.xcarrot=Math.max(1,g.seed.xcarrot|0); save(); }
+function sgTalk(){ const S=SG(); if(xqLock("santa")==="off"&&!me.sp){ xnSay("聖誕老公公",["呵呵呵！Merry Christmas！","今年的禮物都準備好了，祝你聖誕快樂！"],[]); return; } /* (12/2 主委: this big quest is not live yet) */
+  if(!sgNearSanta()){ sgDoll(); return; } if(SFL.on) return; /* (12/7 20:09 主委「雪橇任務 胡蘿蔔 改成玩家自己要在花圃種…手上拿的蘿蔔模型長得很怪…麋鹿誘引範圍大一倍…沙灘的麋鹿…路線在亂一點 還要能叫到的距離近一點…撿到雪橇鈴後應該要送回去給聖誕老公公 然後接下送禮任務 五分鐘倒數要出現再遊戲裡面 失敗的話要上去重接 成功後 回到山上聖誕老人那 他會慢慢的往上飛盤旋離開 並送任務獎勵…聖誕樹下是玩偶不會說話」) */
   if(S.ch>=4){ xnSay("聖誕老公公",["呵呵呵！謝謝你，今年的禮物都送到了。哈士奇雪橇就交給你啦！"],[]); return; }
+  if(S.ch===3&&S.st===1){ xnSay("聖誕老公公",["呵呵呵！10 個地方的禮物全部送到了！","今年多虧了你。這台哈士奇雪橇送給你——那隻跟著湯圓飛上山的哈士奇，好像很喜歡你。","我也該回北極了……Merry Christmas！"],[["sgStep","eveok","primary","🎅 聖誕快樂！"]]); return; }
+  if(S.ch===3&&XN.err&&XN.err.k==="eve"){ const n=XN.err.spots.filter(q=>q.ok).length, t=Math.max(0,Math.ceil(XN.eveT)); xnSay("聖誕老公公",["呵呵，還不快去！",`（已經送到 ${n} / 10，還剩 ${Math.floor(t/60)} 分 ${t%60} 秒）`],[]); return; }
   if(S.ch>0&&!chReady(S)){ xnSay("聖誕老公公",["呵呵，今天先休息吧，明天再來找我。"],[]); return; } S.tk=S.ch;
   if(S.ch===0){ xnSay("聖誕老公公",["哎呀呀……暴風雪把我的雪橇吹下了天后山，撞壞了。","拉雪橇的兩隻麋鹿也嚇跑了，你可以幫幫我嗎？"],[["sgStep","hi","primary","🎅 好，我來幫忙"]]); }
-  else if(S.ch===1){ const d=S.dg|0, ck=b=>(d&b)?"✅":"⬜"; if(S.st===1) xnSay("聖誕老公公",["呵呵，找到牠們了嗎？",`${ck(1)} 麋鹿麻糬（森林）　${ck(2)} 麋鹿湯圓（海灘）`,...((d&1)?[]:[S.cr?"（麻糬：蘿蔔在你手上了，去森林慢慢把牠引回山頂。走太快牠會跟不上喔）":"（麻糬：先去東村的小菜園拔一根香香的蘿蔔，橘色光柱那裡）"]),...((d&2)?[]:["（湯圓：看看沙子上的腳印，站在上面等牠跑過來，再叫住牠）"])],[]);
-    else xnSay("聖誕老公公",["暴風雪那天，拉雪橇的兩隻麋鹿都嚇跑了……","麻糬躲進了森林。牠很怕生，要用香香的東西才引得動牠——東村的小菜園種了會散發香味的蘿蔔，拔一根帶在身上，麻糬就會跟著你走。慢慢把牠帶回山頂來，走太快牠會跟不上喔。","湯圓在廟前的海灘上，跟一隻哈士奇玩你追我跑，跑得比風還快，追是追不到的。不過……牠好像一直在跑同一條路。"],[["sgStep","dogs","primary","🦌 好，我去找牠們"]]); }
-  else if(S.ch===2){ const Q=XQ(); xnSay("聖誕老公公",["修雪橇要材料：木頭 3 塊（雪堆裡挖得到）、進釣具行跟老闆要繩子、進雜貨店跟老闆要一罐油。","最後到廟裡問問媽祖，雪橇鈴掉到哪去了。",`（${(Q.wd|0)>=3?"✅":"⬜"} 木頭 ${Q.wd|0} / 3　${(S.mt&1)?"✅":"⬜"} 繩子　${(S.mt&2)?"✅":"⬜"} 油）`],S.st===0&&(Q.wd|0)>=3&&(S.mt&3)===3?[["sgStep","matok","primary","🔧 材料齊了，交給聖誕老公公"]]:[]); if(S.st===1) toast("🙏 材料齊了，到廟裡（正殿前）擲筊問媽祖",2800); if(S.st===2) toast("🔔 去東村小溪邊找雪橇鈴",2600); }
-  else if(S.ch===3){ xnSay("聖誕老公公",["雪橇修好了！可是禮物還沒送完……",`${EVE_MIN} 分鐘內，幫我把禮物送到鎮上 10 個地方！禮物盒上面有金色光柱。`],[["sgStep","eve","primary","🎁 開始送禮"]]); } }
+  else if(S.ch===1){ const d=S.dg|0, ck=b=>(d&b)?"✅":"⬜", xs=xcarState(); if(S.st===1) xnSay("聖誕老公公",["呵呵，找到牠們了嗎？",`${ck(1)} 麋鹿麻糬（森林）　${ck(2)} 麋鹿湯圓（海灘）`,...((d&1)?[]:[{hand:"（麻糬：香香的蘿蔔在你手上了，去森林慢慢把牠引回山頂。走太快牠會跟不上喔）",ripe:"（麻糬：花圃的蘿蔔長好了，去收成吧）",grow:"（麻糬：花圃的蘿蔔還在長，記得澆水）",seed:"（麻糬：把蘿蔔種子拿去河濱公園的「我的花圃」種）",none:"（麻糬：蘿蔔種子不見了嗎？我再給你一顆）"}[xs]]),...((d&2)?[]:["（湯圓：看看沙子上的腳印，站在上面等牠跑過來，靠近了再叫住牠）"])],(!(d&1)&&xs==="none")?[["sgStep","seed","primary","🌱 再拿一顆蘿蔔種子"]]:[]);
+    else xnSay("聖誕老公公",["暴風雪那天，拉雪橇的兩隻麋鹿都嚇跑了……","麻糬躲進了森林。牠很怕生，只有香香的蘿蔔引得動牠。這是北極帶來的蘿蔔種子——拿去河濱公園的「我的花圃」種，記得澆水，長出來的蘿蔔香得不得了。帶著蘿蔔去找麻糬，牠就會跟著你走，慢慢把牠帶回山頂來，走太快牠會跟不上喔。","湯圓在廟前的海灘上，跟一隻哈士奇玩你追我跑，跑得比風還快，追是追不到的。不過……牠好像一直在跑同一條路。"],[["sgStep","dogs","primary","🌱 收下種子，我去找牠們"]]); }
+  else if(S.ch===2){ const Q=XQ(); if(S.st===3){ xnSay("聖誕老公公",["呵呵呵！叮鈴叮鈴——這就是我的雪橇鈴！","掛上去……好了！雪橇修好了！"],[["sgStep","bell","primary","🔔 把雪橇鈴交給聖誕老公公"]]); return; }
+    xnSay("聖誕老公公",["修雪橇要材料：木頭 3 塊（雪堆裡挖得到）、進釣具行跟老闆要繩子、進雜貨店跟老闆要一罐油。","最後到廟裡問問媽祖，雪橇鈴掉到哪去了，找到了拿回來給我。",`（${(Q.wd|0)>=3?"✅":"⬜"} 木頭 ${Q.wd|0} / 3　${(S.mt&1)?"✅":"⬜"} 繩子　${(S.mt&2)?"✅":"⬜"} 油）`],S.st===0&&(Q.wd|0)>=3&&(S.mt&3)===3?[["sgStep","matok","primary","🔧 材料齊了，交給聖誕老公公"]]:[]); if(S.st===1) toast("🙏 材料齊了，到廟裡（正殿前）擲筊問媽祖",2800); if(S.st===2) toast("🔔 去東村小溪邊找雪橇鈴，找到了拿回來",2600); }
+  else if(S.ch===3){ xnSay("聖誕老公公",["雪橇修好了！可是禮物還沒送完……",`${EVE_MIN} 分鐘內，幫我把禮物送到鎮上 10 個地方！禮物盒上面有金色光柱。`,"送完了回來告訴我。沒送完也沒關係，回山頂再來一次。"],[["sgStep","eve","primary","🎁 開始送禮（倒數 "+EVE_MIN+" 分鐘）"]]); } }
 HANDLERS.sgStep=v=>{ const S=SG(), Q=XQ();
-  if(v==="hi"){ S.ch=1; S.day=today()-1; S.st=0; save(); closeSheet(); try{ [784,988,1175].forEach((q,k)=>tone(q,.25,.05,"triangle",k*.1)); }catch(e){} setTimeout(()=>{ try{ sgTalk(); }catch(e){} },450); } /* (12/7: saying yes used to end the day with nothing done — now he tells you about the huskies at once) */
-  else if(v==="dogs"){ closeSheet(); S.st=1; S.v=2; save(); toast("🦌 東村的小菜園有香香的蘿蔔（橘色光柱）；海灘上的湯圓跑得飛快，看看沙上的腳印",3800); }
+  if(v==="hi"){ S.ch=1; S.day=today()-1; S.st=0; save(); closeSheet(); /* (on the mountain top — the doll at the tree does not talk) */ try{ [784,988,1175].forEach((q,k)=>tone(q,.25,.05,"triangle",k*.1)); }catch(e){} setTimeout(()=>{ try{ sgTalk(); }catch(e){} },450); } /* (12/7: saying yes used to end the day with nothing done — now he tells you about the huskies at once) */
+  else if(v==="dogs"){ closeSheet(); S.st=1; S.v=3; xcarSeed(); save(); try{ tone(784,.1,.05,"triangle"); tone(1047,.14,.05,"triangle",.1); }catch(e){} toast("🌱 得到「香香的蘿蔔種子」！拿去河濱公園的「我的花圃」種；海灘上的湯圓跑得飛快，看看沙上的腳印",4200); }
+  else if(v==="seed"){ closeSheet(); xcarSeed(); toast("🌱 又拿到一顆香香的蘿蔔種子，到「我的花圃」種吧",2800); }
+  else if(v==="bell"){ if(S.ch!==2||S.st!==3) return; closeSheet(); try{ [2093,2637,3136].forEach((q,k)=>tone(q,.3,.05,"triangle",k*.1)); jingle(.06,.1,5); }catch(e){} chDone(S,"santa","雪橇鈴回來了，雪橇修好了！"); }
+  else if(v==="eveok"){ if(S.ch!==3||S.st!==1) return; closeSheet(); chDone(S,null,"",{noCard:1,quiet:1}); LF().sled=1; save(); try{ profSave(true); }catch(e){} toast("🛷 得到哈士奇雪橇！——聖誕老公公要出發了，抬頭看！",3600); sgFly(()=>bqFinale("sg")); }
   else if(v==="mat"){ closeSheet(); toast("🔧 進釣具行要繩子、雜貨店要一罐油，再帶 3 塊木頭（挖雪堆）",3200); }
   else if(v==="matok"){ if((Q.wd|0)<3||(S.mt&3)!==3) return; Q.wd-=3; S.st=1; save(); closeSheet(); toast("🙏 材料齊了，到廟裡擲筊問媽祖雪橇鈴在哪",3000); }
-  else if(v==="eve"){ const R=xqRng(today()*977+5); if(errStart("eve",snwSpots(R,10),"禮物送到了","🎁",()=>{ if(XN.eveT>0){ XN.eveT=0; chDone(SG(),null,"禮物全部送到了！",{noCard:1,quiet:1}); LF().sled=1; save(); try{ profSave(true); }catch(e){} toast("🎅 呵呵呵！謝謝你！——抬頭看！",3200); sgFly(()=>bqFinale("sg")); } })) XN.eveT=EVE_S; } }; /* (12/7: the sled is yours the moment the last gift lands — it used to come 3 s later and was lost if the game closed — then Santa flies off over your head) */
+  else if(v==="eve"){ closeSheet(); const R=xqRng(today()*977+5); if(errStart("eve",snwSpots(R,10),"禮物送到了","🎁",()=>{ if(XN.eveT>0){ XN.eveT=0; const S2=SG(); S2.st=1; save(); try{ [523,659,784,1047,1319].forEach((q,k)=>tone(q,.3,.05,"triangle",k*.12)); jingle(.05,.2,5); }catch(e){} toast("🎁 禮物全部送到了！回天后山頂告訴聖誕老公公",4000); } })) XN.eveT=EVE_S; } }; /* (12/7 20:09: the delivery ends back on the mountain top — S.st=1 is saved the moment the last gift lands, so a closed game keeps it; Santa gives the sleigh there and flies away) */
 /* 擲筊 in the temple (step 1 of chapter 3): three 聖筊 in a row */
 const SGJ={chip:null,run:0};
 function sgJiao(){ if(jiaoBusy) return; const S=SG(); jiaoBusy=true; const res=(me.sp&&BQX.sheng)?"sheng":rollJiao(), nm=RESULT[res].t; try{ myJiao=[res,Math.random().toString(36).slice(2,8)]; markDirty(); }catch(e){} meAv.burnT=0; /* (12/7: the real 筊杯 flying and landing, as at the altar — it was only a toast) */
@@ -19891,13 +19966,20 @@ function sgTick(dt){ if(!WINTER.on) return; const S=SG(), out=document.body.clas
     if(!TM.rd&&TM.deer.length===2){ TM.rd=1; TM.g.updateMatrixWorld(true); TM.ropes.forEach(({r,d,sx})=>{ const D=TM.deer[d]; const a=D.B.body.localToWorld(new T.Vector3(sx*.17,.035,-.04)); TM.g.worldToLocal(a); const e=new T.Vector3(-.425,.30,D.zz*.75+sx*.035); r.position.copy(e); const L2=a.distanceTo(e); r.scale.set(1,1,L2); r.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),a.sub(e).divideScalar(L2)); }); } } }catch(e){}
   SGW.gt=(SGW.gt||0)-1/60; if(SGW.gt<=0){ SGW.gt=2; SGW.dogs.forEach(d=>{ if(Math.hypot(d.x-meAv.pos.x,d.z-meAv.pos.y)<45) try{ d.g.position.y=bugGround(d.x,d.z); }catch(e){} }); } /* (the ground under them is only there once that part of town has loaded: look again every 2 s) */ const t=performance.now()/1000; SGW.dogs.forEach(d=>{ if(d.B&&d.B.tail) d.B.tail.rotation.y=Math.sin(t*9)*.5; if(d.B&&d.B.head) d.B.head.rotation.x=Math.sin(t*2+d.i)*.15; });
   let c=SGJ.chip; if(!c){ c=SGJ.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="sgChip"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 492px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} sgAct(); }; document.body.appendChild(c); }
-  let txt=""; const dog=SGW.dogs.find(d=>Math.hypot(d.x-p.x,d.z-p.y)<2.6); const an=out?sgAnNear():null; SGJ.an=an; if(an) txt=an.t; else if(out&&dog) txt=`🦴 餵${dog.n}肉乾`; else if(!out&&S.ch===2&&S.st===1) txt="🙏 擲筊問媽祖"; else if(out&&S.ch===2&&S.st===2&&Math.hypot(p.x-140,p.y+60)<9) txt="🔔 撿起雪橇鈴"; else if(out&&SGW.santa&&Math.hypot(SGW.santa.x-p.x,SGW.santa.z-p.y)<4.2) txt="💬 聖誕老公公"; else if(out&&Math.hypot(44.1-p.x,-92.4-p.y)<3) txt="💬 聖誕老公公";
+  let txt=""; const dog=SGW.dogs.find(d=>Math.hypot(d.x-p.x,d.z-p.y)<2.6); const an=out?sgAnNear():null; SGJ.an=an; if(an) txt=an.t; else if(out&&dog) txt=`🦴 餵${dog.n}肉乾`; else if(!out&&S.ch===2&&S.st===1) txt="🙏 擲筊問媽祖"; else if(out&&S.ch===2&&S.st===2&&Math.hypot(p.x-140,p.y+60)<9) txt="🔔 撿起雪橇鈴"; else if(out&&sgNearSanta()&&!SFL.on) txt="💬 聖誕老公公"; else if(out&&Math.hypot(44.1-p.x,-92.4-p.y)<3) txt="👀 聖誕老公公人偶";
   c.hidden=!txt; if(txt) c.textContent=txt; SGJ.dog=dog;
-  if(XN.eveT>0){ XN.eveT-=dt; if(XN.eveT<=0&&XN.err&&XN.err.k==="eve"){ XN.err=null; errBeams(); toast("⏰ 時間到了，禮物沒送完……再找聖誕老公公試一次",3600); } else{ const k=[180,120,60,30,10].find(v=>XN.eveT<=v&&XN.eveT+dt>v); if(k) toast(`⏰ 還剩 ${k} 秒`,1600); } } }
+  if(XN.eveT>0){ XN.eveT-=dt; if(XN.eveT<=0&&XN.err&&XN.err.k==="eve"){ XN.err=null; XQ().er=null; save(); errBeams(); try{ tone(220,.4,.06,"sawtooth"); }catch(e){} toast("⏰ 時間到了，禮物沒送完……回天后山頂找聖誕老公公重新接",4200); } else{ const k=[60,30,10].find(v=>XN.eveT<=v&&XN.eveT+dt>v); if(k) try{ tone(988,.08,.05,"square"); }catch(e){} } }
+  eveHud(); }
+/* ⏰ the countdown in the game (12/7 20:09 主委「五分鐘倒數要出現再遊戲裡面」): in the column under the guides — how many gifts, the time left,
+   red and pulsing in the last minute; when they are all delivered, a green ✓ until you tell Santa */
+function eveHud(){ const b=document.getElementById("eveBtn"); if(!b) return; const S=SG(), E=XN.err&&XN.err.k==="eve"?XN.err:null, done=S.ch===3&&S.st===1, on=!!E||done; if(b.hidden!==!on) b.hidden=!on; if(!on) return;
+  const tx=document.getElementById("eveText"), tm=document.getElementById("eveTime"); let a,c; if(E){ const n=E.spots.filter(q=>q.ok).length, t=Math.max(0,Math.ceil(XN.eveT)); a=`送到 ${n} / ${E.spots.length} 個地方`; c=`⏰ ${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`; b.classList.toggle("hurry",t<=60); b.classList.remove("done"); }
+  else { a="全部送到了！回山頂找聖誕老公公"; c="✓"; b.classList.remove("hurry"); b.classList.add("done"); }
+  if(tx.textContent!==a) tx.textContent=a; if(tm.textContent!==c) tm.textContent=c; if(!b.onclick) b.onclick=()=>{ try{ questList(); }catch(e){} }; }
 function sgAct(){ const S=SG(), p=meAv.pos, out=document.body.classList.contains("out-temple"), dog=SGJ.dog; { const an=sgAnNear(); if(an){ sgAnAct(an); return; } }
   if(out&&dog){ S.dg=(S.dg||0)|(1<<dog.i); scene.remove(dog.g); SGW.dogs=SGW.dogs.filter(d=>d!==dog); try{ tone(660,.1,.05,"triangle"); tone(880,.12,.05,"triangle",.1); }catch(e){} toast(`🐕 ${dog.n}吃了肉乾，搖著尾巴跑回山頂了！`,2800); save(); if(S.dg===3){ S.st=0; chDone(S,"reindeer","兩隻哈士奇都回來了！聖誕老公公送你麋鹿"); } return; }
   if(!out&&S.ch===2&&S.st===1){ sgJiao(); return; }
-  if(out&&S.ch===2&&S.st===2&&Math.hypot(p.x-140,p.y+60)<9){ try{ [2093,2637,3136].forEach((q,k)=>tone(q,.3,.05,"triangle",k*.1)); }catch(e){} chDone(S,"santa","雪橇鈴找到了，雪橇修好了！"); return; }
+  if(out&&S.ch===2&&S.st===2&&Math.hypot(p.x-140,p.y+60)<9){ try{ [2093,2637,3136].forEach((q,k)=>tone(q,.3,.05,"triangle",k*.1)); }catch(e){} S.st=3; save(); toast("🔔 撿到雪橇鈴了！叮鈴叮鈴……送回天后山頂給聖誕老公公",3600); return; }
   sgTalk(); }
 { const T3=L.tick; L.tick=dt=>{ T3(dt); try{ sgTick(dt); }catch(e){ console.warn("sg",e); } }; } L.sg=SG; L.ig=IG; L.sgw=SGW; L.sgStep=v=>HANDLERS.sgStep(v); L.igStep=v=>HANDLERS.igStep(v); L.sgAct=()=>sgAct();
 /* ================= 🎄 裝飾門 (12/1 主委「玩家的房子外自己可以掛一個獲得的聖誕物品 走到自己家門口多一個裝飾門」): the owner picks one
@@ -20025,13 +20107,13 @@ function bqNext(k){ const Q=XQ(), tm=w=>`今天做完了，明天再來找${w}�
   if(k==="ig"){ const S=IG(); if(S.ch>=4) return "完成了！大白和企鵝住進冰池旁的大雪屋，晚上經過可以看到他們開派對。"; if(S.ch>0&&!chReady(S)) return tm("大白");
     if(S.ch===0) return `到冰池旁找北極熊大白，交給他 30 顆雪球（你有 ${Q.sb|0} 顆，挖鎮上的雪堆就有）。`;
     if(S.ch===1){ const got=S.st?Math.max(0,(Q.c.ifish|0)-(S.n|0)):0; return `在冰池釣 5 條魚，拿給大白（${Math.min(5,got)} / 5）。`; }
-    if(S.ch===2) return `進雜貨店跟老闆借冰塊機${(S.bw&2)?"✅":""}、進家具行跟老闆借鋸子${(S.bw&1)?"✅":""}（跟老闆說話就有按鈕）。`;
+    if(S.ch===2) return `進 60風飲料店跟老闆借冰塊機${(S.bw&2)?"✅":""}、進家具行跟老闆借鋸子${(S.bw&1)?"✅":""}（跟老闆說話就有按鈕）。`;
     const m=bqNightIn(); return "晚上到冰池找大白，一起疊雪磚。"+(m?`（大約再 ${m} 分鐘天黑）`:"（現在就是晚上！）"); }
-  if(k==="sg"){ const S=SG(); if(S.ch>=4) return "完成了！到外面按「🛷 坐雪橇」，就能坐哈士奇雪橇。"; if(S.ch>0&&!chReady(S)&&S.st===0) return tm("聖誕老公公");
+  if(k==="sg"){ const S=SG(); if(S.ch>=4) return "完成了！到外面按「🛷 坐雪橇」，就能坐哈士奇雪橇。"; if(S.ch===3&&S.st===1) return "禮物全部送到了！回天后山頂告訴聖誕老公公。"; if(S.ch===3&&XN.err&&XN.err.k==="eve"){ const t=Math.max(0,Math.ceil(XN.eveT)); return `送禮中：${XN.err.spots.filter(q=>q.ok).length} / 10，還剩 ${Math.floor(t/60)} 分 ${t%60} 秒。`; } if(S.ch>0&&!chReady(S)&&S.st===0) return tm("聖誕老公公");
     if(S.ch===0) return "美食廣場大聖誕樹下的聖誕老公公人偶，背後貼著一張紙條……聖誕老公公在天后山頂（紅色光柱）等人幫忙。";
-    if(S.ch===1){ const d=S.dg|0; return S.st===1?`找回走散的兩隻麋鹿（${[1,2].filter(b=>d&b).length} / 2）：麻糬${(d&1)?"✅":S.cr?"——蘿蔔在手上了，去森林把牠慢慢引回山頂":"——先到東村的小菜園拔香香的蘿蔔（橘色光柱）"}；湯圓${(d&2)?"✅":"——在海灘上飛快亂跑，站在牠的腳印上，等牠跑過來叫住牠"}。`:"到天后山頂找聖誕老公公，問問走散的麋鹿跑去哪了。"; }
-    if(S.ch===2) return S.st===0?`修雪橇的材料：木頭 ${Math.min(3,Q.wd|0)} / 3（挖雪堆）${(S.mt&1)?"、繩子✅":"、進釣具行跟老闆要繩子"}${(S.mt&2)?"、油✅":"、進雜貨店跟老闆要一罐油"}，齊了拿到山頂交給聖誕老公公。`:S.st===1?"到廟裡擲筊問媽祖，連續三個聖筊，媽祖才會指點雪橇鈴在哪裡。":"去東村的小溪邊找雪橇鈴（金色光柱那裡）。";
-    return `到美食廣場大聖誕樹下找聖誕老公公，${EVE_MIN} 分鐘內幫他把禮物送到鎮上 10 個地方。`; }
+    if(S.ch===1){ const d=S.dg|0, xs=xcarState(); return S.st===1?`找回走散的兩隻麋鹿（${[1,2].filter(b=>d&b).length} / 2）：麻糬${(d&1)?"✅":{hand:"——香香的蘿蔔在手上了，去森林把牠慢慢引回山頂",ripe:"——花圃的蘿蔔長好了，去「我的花圃」收成",grow:"——花圃的蘿蔔還在長（記得澆水）",seed:"——把蘿蔔種子拿去河濱公園的「我的花圃」種",none:"——回山頂跟聖誕老公公再要一顆蘿蔔種子"}[xs]}；湯圓${(d&2)?"✅":"——在海灘上飛快亂跑，站在牠的腳印上，等牠跑到身邊再叫住牠"}。`:"到天后山頂找聖誕老公公，問問走散的麋鹿跑去哪了。"; }
+    if(S.ch===2) return S.st===0?`修雪橇的材料：木頭 ${Math.min(3,Q.wd|0)} / 3（挖雪堆）${(S.mt&1)?"、繩子✅":"、進釣具行跟老闆要繩子"}${(S.mt&2)?"、油✅":"、進雜貨店跟老闆要一罐油"}，齊了拿到山頂交給聖誕老公公。`:S.st===1?"到廟裡擲筊問媽祖，連續三個聖筊，媽祖才會指點雪橇鈴在哪裡。":S.st===2?"去東村的小溪邊找雪橇鈴（金色光柱那裡）。":"把雪橇鈴送回天后山頂給聖誕老公公。";
+    return `到天后山頂找聖誕老公公，${EVE_MIN} 分鐘內幫他把禮物送到鎮上 10 個地方（沒送完要回山頂重接）。`; }
   const S=LD(); if(S.ch>=5) return "完成了！到「換裝」穿聖誕老公公裝、到「飾品」戴聖誕帽。";
   if(S.ch===0) return "美食廣場的小精靈叮噹好像在哭……去問問她怎麼了。";
   if(S.ch<=3){ if(!chReady(S)) return tm("叮噹")+"（再找下一批）"; const n=[0,1,2].filter(j=>S.pg&(1<<((S.ch-1)*3+j))).length; return `今天的 3 頁藏在鎮上有藍色光柱的地方（找到 ${n} / 3）。`; }
@@ -20079,9 +20161,8 @@ function bqMarkTex(c){ if(BQM.tex[c]) return BQM.tex[c]; const cv=document.creat
   x.fillStyle="#fff"; x.strokeStyle="rgba(80,45,0,.9)"; x.lineWidth=5; x.font="bold 80px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.strokeText("!",64,69); x.fillText("!",64,69); const t=new T.CanvasTexture(cv); t.encoding=T.sRGBEncoding; return BQM.tex[c]=t; }
 function bqWho(){ const W=[]; if(!WINTER.on) return W; const I=IG(), S=SG(), D=LD(), Q=XQ(), n=L.slot(), night=n===3||n===0, G="#ffc93a", fresh=X=>X.tk!==X.ch;
   if(bqLive("ig")&&I.ch<4){ const rd=I.ch===0||chReady(I), got=(Q.c.ifish|0)-(I.n|0); if(rd&&((I.ch===0&&(fresh(I)||(Q.sb|0)>=30))||(I.ch===1&&(fresh(I)||(I.st&&got>=5)))||(I.ch===2&&fresh(I))||(I.ch===3&&night))) W.push(["bear",20.4,-125.0,2.4,G]); }
-  if(bqLive("sg")&&S.ch<4){ const rd=S.ch===0||chReady(S); if(S.ch===0) W.push(["xsf",44.1,-92.4,2.6,G]);
-    if(SGW.santa&&S.ch<3&&rd&&(S.ch===0||(S.ch===1&&S.st===0)||(S.ch===2&&S.st===0&&(fresh(S)||((Q.wd|0)>=3&&((S.mt|0)&3)===3))))) W.push(["sgt",SGW.santa.x,SGW.santa.z,4.2,G,SGW.santa.g.position.y]);
-    if(S.ch===3&&rd&&!(XN.err&&XN.err.k==="eve")&&!SFL.on) W.push(["xsf",44.1,-92.4,2.6,G]); }
+  if(bqLive("sg")&&S.ch<4&&!SFL.on){ const rd=S.ch===0||chReady(S), eve=!!(XN.err&&XN.err.k==="eve"); if(S.ch===0) W.push(["xsf",44.1,-92.4,2.6,G]);
+    if(SGW.santa&&((rd&&(S.ch===0||(S.ch===1&&S.st===0)||(S.ch===2&&S.st===0&&(fresh(S)||((Q.wd|0)>=3&&((S.mt|0)&3)===3)))||(S.ch===3&&S.st===0&&!eve)))||(S.ch===2&&S.st===3)||(S.ch===3&&S.st===1))) W.push(["sgt",SGW.santa.x,SGW.santa.z,4.2,G,SGW.santa.g.position.y]); }
   if(ldOn()&&D.ch<5){ const rd=D.ch===0||chReady(D); if(D.ch===0||(D.ch===4&&rd&&((D.ws|0)&7)===7)) W.push(["elf",43.2,-96.6,2.0,G]);
     if(D.ch===4&&rd) LDW.forEach((w,j)=>{ if((D.ws|0)&(1<<j)) return; const q=XNPC.find(v=>v.id===w[0]); if(!q||(q.when&&!q.when())) return; W.push(["w_"+w[0],q.x,q.z,2.85,"#7ab8ff"]); }); }
   return W; }
@@ -20096,25 +20177,21 @@ function igFin(){ let y=0; try{ y=bugGround(-1.5,-126.6); }catch(e){} let n=0; c
 /* 🛷 Santa flies off: his sleigh and the two reindeer come from behind you, low over your head, and climb away into the sky the way the
    camera looks — galloping, his arm waving, a trail of sparkles and bells — about 10 s; then the card */
 const SFL={on:null};
-function sgFly(done){ if(SFL.on){ if(done) done(); return; } const f=new T.Vector3(); try{ camera.getWorldDirection(f); }catch(e){} f.y=0; if(f.lengthSq()<1e-4) f.set(0,0,-1); f.normalize();
-  const g=new T.Group(); g.userData.noMerge=1; g.rotation.y=Math.atan2(f.z,-f.x); const team=new T.Group(); team.scale.setScalar(1.7); team.rotation.z=-.1; g.add(team); scene.add(g);
-  const F={g,team,f,p0:new T.Vector3(meAv.pos.x,meAv.root.position.y,meAv.pos.y),t:0,dur:10,deer:[],ropes:[],arm:null,trail:[],tt:0,ph:0,done};
-  loadShared("santaw",sm=>{ if(!g.parent) return; try{ const d=sledClone(sm); d.g.traverse(q=>{ if(q.isMesh){ q.frustumCulled=false; if(q.material) q.material.userData.noSnow=1; } }); F.arm=d.B.arm||null; team.add(d.g); }catch(e){ console.warn("fly santa",e); } });
-  loadShared("reindeer",rm=>{ if(!g.parent) return; for(const zz of [-.26,.26]){ try{ const d=sledClone(rm); d.g.traverse(o=>{ if(o.material) o.material.userData.noSnow=1; }); const w=new T.Group(); w.add(d.g); w.scale.setScalar(.72); w.rotation.y=-Math.PI/2; w.position.set(-1.12,0,zz); team.add(w); F.deer.push({w,B:d.B,zz});
-      for(const sx of [-1,1]){ const r=new T.Mesh(new T.CylinderGeometry(.011,.011,1,5).translate(0,.5,0).rotateX(Math.PI/2),new T.MeshLambertMaterial({color:"#d0262b"})); r.material.userData.noSnow=1; team.add(r); F.ropes.push({r,d:F.deer.length-1,sx}); } }catch(e){ console.warn("fly deer",e); } } });
-  const gl=new T.Sprite(new T.SpriteMaterial({map:typeof fwTexLate==="function"?fwTexLate():null,color:new T.Color("#ffe6a0"),transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending})); gl.material.userData.noSnow=1; gl.scale.setScalar(3.2); gl.position.set(-.5,.6,0); team.add(gl);
-  SFL.on=F; try{ jingle(.07,0,6); if(window.MZ_BABBLE) window.MZ_BABBLE(1.2,.36); }catch(e){} }
-function sgFlyTick(dt){ const F=SFL.on; if(!F) return; F.t+=dt; const u=Math.min(1,F.t/F.dur), fw=-10+105*u, h=3.2+.3*Math.max(0,-fw)+.2*Math.max(0,fw)+.35*Math.sin(F.t*1.4), r=new T.Vector3(-F.f.z,0,F.f.x);
-  F.g.position.copy(F.p0).addScaledVector(F.f,fw).addScaledVector(r,2*Math.sin(F.t*.6)); F.g.position.y+=h;
-  F.ph+=dt*13; F.deer.forEach((d,j)=>{ const B=d.B, q=F.ph+j*.6; if(!B.body) return; if(B.FL&&B.FR&&B.BL&&B.BR){ B.FL.rotation.x=.8*Math.sin(q); B.FR.rotation.x=.8*Math.sin(q+.35); B.BL.rotation.x=-.8*Math.sin(q+3.15); B.BR.rotation.x=-.8*Math.sin(q+3.5); } B.body.position.y=.3+.05*Math.abs(Math.sin(q)); if(B.head) B.head.rotation.x=-.12+.08*Math.sin(q); });
+function sgFly(done){ if(SFL.on){ if(done) done(); return; } const TM=SGW.team, SA=SGW.santa; if(!TM||!SA){ if(done) done(); return; } /* (12/7 20:09 主委「雪橇任務 胡蘿蔔 改成玩家自己要在花圃種…手上拿的蘿蔔模型長得很怪…麋鹿誘引範圍大一倍…沙灘的麋鹿…路線在亂一點 還要能叫到的距離近一點…撿到雪橇鈴後應該要送回去給聖誕老公公 然後接下送禮任務 五分鐘倒數要出現再遊戲裡面 失敗的話要上去重接 成功後 回到山上聖誕老人那 他會慢慢的往上飛盤旋離開 並送任務獎勵…聖誕樹下是玩偶不會說話」) */
+  const g=SA.g, c=g.position.clone(), team=TM.g, a0=Math.atan2(meAv.pos.y-c.z,meAv.pos.x-c.x)+Math.PI; team.rotation.y=0; g.children.forEach(o=>{ if(o!==team) o.visible=false; }); /* (the red beam goes) */
+  SFL.on={g,team,c,t:0,dur:16,a0,ph:0,tt:0,done,arm:TM.arm,deer:TM.deer,lp:camPitchGet()}; try{ jingle(.07,0,6); }catch(e){}
+  const yaw=Math.atan2(c.x-meAv.pos.x,c.z-meAv.pos.y); meAv.rotY=meAv.faceGoal=yaw; try{ window.MZ_CAMTURN&&window.MZ_CAMTURN(yaw+Math.PI,-.2); }catch(e){} }
+const camPitchGet=()=>{ try{ return window.MZ_CAMPITCH?window.MZ_CAMPITCH():.3; }catch(e){ return .3; } };
+function sgFlyTick(dt){ const F=SFL.on; if(!F) return; F.t+=dt; const u=Math.min(1,F.t/F.dur), e=u*u*(3-2*u), up=Math.pow(u,1.5);
+  const r=2+16*e, a=F.a0+Math.PI*2.4*e, h=up*58+(u<.12?0:.4*Math.sin(F.t*2)), x=F.c.x+Math.cos(a)*r, z=F.c.z+Math.sin(a)*r, tx=-Math.sin(a), tz=Math.cos(a);
+  F.g.position.set(x,F.c.y+h,z); F.g.rotation.y=Math.atan2(tz,-tx); F.team.rotation.z=-.05-.18*Math.min(1,u*4); F.team.rotation.x=-.22*Math.min(1,u*5); /* (the deer end up a little, banked into the circle) */
+  F.ph+=dt*13; F.deer.forEach((d,j)=>{ const B=d.B, q=F.ph+j*.6; if(!B||!B.body) return; if(B.FL&&B.FR&&B.BL&&B.BR){ B.FL.rotation.x=.8*Math.sin(q); B.FR.rotation.x=.8*Math.sin(q+.35); B.BL.rotation.x=-.8*Math.sin(q+3.15); B.BR.rotation.x=-.8*Math.sin(q+3.5); } B.body.position.y=.3+.05*Math.abs(Math.sin(q)); if(B.head) B.head.rotation.x=-.12+.08*Math.sin(q); });
   if(F.arm) F.arm.rotation.x=.32*Math.sin(F.t*Math.PI*2*1.4)+.08;
-  if(F.deer.length===2&&F.ropes.length===4){ F.team.updateMatrixWorld(true); F.ropes.forEach(({r,d,sx})=>{ const D=F.deer[d]; if(!D.B.body) return; const a=D.B.body.localToWorld(new T.Vector3(sx*.17,.035,-.04)); F.team.worldToLocal(a); const e=new T.Vector3(-.425,.30,D.zz*.75+sx*.035); r.position.copy(e); const L2=a.distanceTo(e); if(L2<1e-4) return; r.scale.set(1,1,L2); r.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),a.sub(e).divideScalar(L2)); }); }
-  F.tt-=dt; if(F.tt<=0&&u<.97){ F.tt=.05; const sp=new T.Sprite(new T.SpriteMaterial({map:typeof fwTexLate==="function"?fwTexLate():null,color:new T.Color(["#ffe08a","#ffffff","#ffc8ec","#bfe4ff"][(Math.random()*4)|0]),transparent:true,opacity:.9,depthWrite:false,blending:T.AdditiveBlending})); sp.material.userData.noSnow=1; sp.scale.setScalar(.35+Math.random()*.35);
-    sp.position.copy(F.g.position).addScaledVector(F.f,1.4).add(new T.Vector3((Math.random()-.5)*.9,.4+(Math.random()-.5)*.6,(Math.random()-.5)*.9)); scene.add(sp); F.trail.push({sp,l:1.6}); }
-  F.trail.forEach(q=>{ q.l-=dt; q.sp.material.opacity=Math.max(0,q.l/1.6)*.9; q.sp.position.y-=dt*.35; if(q.l<=0){ scene.remove(q.sp); q.sp.material.dispose(); } }); F.trail=F.trail.filter(q=>q.l>0);
-  if(F.t>3.2&&!F.j2){ F.j2=1; try{ jingle(.06,0,6); }catch(e){} } if(F.t>6.5&&!F.j3){ F.j3=1; try{ jingle(.04,0,5); }catch(e){} }
-  if(F.t>=F.dur){ scene.remove(F.g); F.trail.forEach(q=>{ scene.remove(q.sp); q.sp.material.dispose(); }); SFL.on=null; try{ if(F.done) F.done(); }catch(e){ console.warn(e); } } }
-{ const T9=L.tick; L.tick=dt=>{ T9(dt); try{ bqMarkTick(dt); }catch(e){ console.warn("bqm",e); } try{ sgFlyTick(dt); }catch(e){ console.warn("fly",e); const F=SFL.on; SFL.on=null; if(F){ scene.remove(F.g); F.trail.forEach(q=>scene.remove(q.sp)); try{ F.done&&F.done(); }catch(_){} } } }; }
+  F.tt-=dt; if(F.tt<=0&&u<.96){ F.tt=.04; sgaSpark(F.g.position,["#ffe08a","#ffffff","#ffc8ec","#bfe4ff"],1.8,.35+.4*e); }
+  if(F.t>2&&!F.j2){ F.j2=1; try{ jingle(.06,0,6); }catch(e){} } if(F.t>6&&!F.j3){ F.j3=1; try{ jingle(.05,0,5); if(window.MZ_BABBLE) window.MZ_BABBLE(1.2,.36); }catch(e){} } if(F.t>10&&!F.j4){ F.j4=1; try{ jingle(.035,0,5); }catch(e){} }
+  F.yT=(F.yT||0)-dt; if(F.yT<=0){ F.yT=.5; try{ const yaw=Math.atan2(x-meAv.pos.x,z-meAv.pos.y), d=Math.hypot(x-meAv.pos.x,z-meAv.pos.y); window.MZ_CAMTURN&&window.MZ_CAMTURN(yaw+Math.PI,-Math.min(.5,.05+Math.atan2(h,Math.max(6,d))*.42)); }catch(e){} } /* (the camera keeps him in view) */
+  if(F.t>=F.dur){ for(let k=0;k<20;k++) sgaSpark(F.g.position,["#ffe08a","#ffffff"],1.6,.6); scene.remove(F.g); SGW.santa=null; SGW.team=null; SGW.top=null; SFL.on=null; try{ window.MZ_CAMTURN&&window.MZ_CAMTURN(null,F.lp); }catch(e){} try{ if(F.done) F.done(); }catch(e){ console.warn(e); } } }
+{ const T9=L.tick; L.tick=dt=>{ T9(dt); try{ bqMarkTick(dt); }catch(e){ console.warn("bqm",e); } try{ sgFlyTick(dt); }catch(e){ console.warn("fly",e); const F=SFL.on; SFL.on=null; if(F){ scene.remove(F.g); SGW.santa=null; SGW.team=null; SGW.top=null; try{ F.done&&F.done(); }catch(_){} } } }; }
 setTimeout(bqOwe,25000);
 L.bq={BQ,bqNext,bqCard,bqFinale,bqOwe,bqWho,sgFly,sgFlyTick,igFin,SFL,BQM,ldPage,chDone,igTalk,sgTalk,sgJiao,ldTake,LDB,XN,elf:()=>xnElf(),qlist:()=>questList()}; /* (for tests) */
 /* ================= 🧪 聖誕大任務測試 (12/7 19:19 主委「製作測試模式讓我測次這三個任務」) — the chair only: jump any of the three big quests to
@@ -20125,22 +20202,22 @@ function bqtSnap(){ const Q=XQ(), cp=o=>JSON.parse(JSON.stringify(o||{})); retur
 const bqtBak=()=>{ try{ return JSON.parse(localStorage.getItem("mz.bqbak")||"null"); }catch(e){ return null; } };
 /* the forest reindeer, the carrot bed, the beach runners and their prints are made again from the new state */
 function bqtSgClean(){ try{ if(XN.err&&XN.err.k==="eve"){ XN.err=null; XN.eveT=0; XQ().er=null; errBeams(); } }catch(e){} SGJ.run=0;
-  try{ sgaMochi(false); sgaPatch(false); sgaHand(false); sgaPrints(false); SGA.run.forEach(r=>{ scene.remove(r.g); if(r.dog) scene.remove(r.dog.g); }); SGA.run=[]; }catch(e){ console.warn("bqt sg",e); } }
+  try{ sgaMochi(false); sgaPatch(false); sgaHand(false); sgaPrints(false); if(SFL.on){ const F=SFL.on; SFL.on=null; scene.remove(F.g); SGW.santa=null; SGW.team=null; SGW.top=null; } SGA.run.forEach(r=>{ scene.remove(r.g); if(r.dog) scene.remove(r.dog.g); }); SGA.run=[]; }catch(e){ console.warn("bqt sg",e); } }
 const BQT_ST={ig:[["0","⛄ 交雪球"],["1","🐟 釣魚"],["2","🧰 借工具"],["3","🧱 疊雪磚"],["4","✅ 完成"]],
- sg:[["0","⛰️ 上山找他"],["1a","🦌 找麋鹿"],["1b","🦌 麻糬已回"],["1c","🦌 湯圓已回"],["2a","🔧 修雪橇材料"],["2b","🙏 擲筊"],["2c","🔔 找雪橇鈴"],["3","🎁 送禮"],["4","✅ 完成"]],
+ sg:[["0","⛰️ 上山找他"],["1a","🦌 找麋鹿"],["1b","🦌 麻糬已回"],["1c","🦌 湯圓已回"],["2a","🔧 修雪橇材料"],["2b","🙏 擲筊"],["2c","🔔 找雪橇鈴"],["2d","🔔 送回雪橇鈴"],["3","🎁 送禮"],["3b","🎅 送完回山頂"],["4","✅ 完成"]],
  ld:[["0","📜 答應叮噹"],["1","📄 第一批"],["2","📄 第二批"],["3","📄 第三批"],["4","💬 確認願望"],["5","✅ 完成"]]};
-function bqtCur(k){ const S=BQ[k].S(); if(k!=="sg") return String(S.ch|0); if(S.ch===1){ const d=S.dg|0; return d===1?"1b":d===2?"1c":"1a"; } if(S.ch===2) return ["2a","2b","2c"][S.st|0]||"2a"; return String(S.ch|0); }
+function bqtCur(k){ const S=BQ[k].S(); if(k!=="sg") return String(S.ch|0); if(S.ch===1){ const d=S.dg|0; return d===1?"1b":d===2?"1c":"1a"; } if(S.ch===2) return ["2a","2b","2c","2d"][S.st|0]||"2a"; if(S.ch===3) return S.st===1?"3b":"3"; return String(S.ch|0); }
 function bqtJump(k,v){ const R=today()-1;
   if(k==="ig"){ const S=IG(); Object.assign(S,{ch:+v,day:R,st:0,n:0,bw:0}); delete S.tk; if(v==="1"){ S.st=1; S.n=XQ().c.ifish|0; } }
   else if(k==="sg"){ const S=SG(); bqtSgClean(); Object.assign(S,{day:R,st:0,dg:0,cr:0,mt:0,v:3}); delete S.rp; delete S.tk;
-    const m={"0":[0,0,0],"1a":[1,1,0],"1b":[1,1,1],"1c":[1,1,2],"2a":[2,0,0],"2b":[2,1,0],"2c":[2,2,0],"3":[3,0,0],"4":[4,0,3]}[v]||[0,0,0]; S.ch=m[0]; S.st=m[1]; S.dg=m[2]; if(S.ch>=4) LF().sled=1; }
+    const m={"0":[0,0,0],"1a":[1,1,0],"1b":[1,1,1],"1c":[1,1,2],"2a":[2,0,0],"2b":[2,1,0],"2c":[2,2,0],"2d":[2,3,0],"3":[3,0,0],"3b":[3,1,0],"4":[4,0,3]}[v]||[0,0,0]; S.ch=m[0]; S.st=m[1]; S.dg=m[2]; if(S.ch>=4) LF().sled=1; if(S.ch===1&&!(S.dg&1)&&xcarState()==="none") xcarSeed(); }
   else { const S=LD(); Object.assign(S,{ch:+v,day:R,pg:[0,0,7,63,511,511][+v]|0,ws:v==="5"?7:0}); delete S.tk; LDB.k=null; ldBeams(); }
   save(); try{ if(k!=="ig"||+v>=4) bqOwe(); }catch(e){} }
 /* where to stand for each place a quest sends you: [x, z, and what to face] — null when it is not there now */
 const bqtSt=key=>()=>{ const s=(window.MZ_TWST||[]).find(q=>q[0]===key); return s?[s[1],s[2],s[4],s[5]]:null; };
 const bqtNpc=id=>()=>{ const q=XNPC.find(v=>v.id===id); return q?[q.x+Math.sin(q.r||0)*1.8,q.z+Math.cos(q.r||0)*1.8,q.x,q.z]:null; };
-const BQT_GO={ig:[["bear","🐻‍❄️ 大白（冰池）",()=>[17.2,-121.5,20.4,-125]],["grocer","🏪 雜貨店",bqtSt("tw:grocer")],["furn","🪑 家具行",bqtSt("tw:furn")]],
- sg:[["doll","🎄 樹下人偶",()=>[42,-89.8,44.1,-92.4]],["peak","⛰️ 山頂聖誕老公公",()=>{ const s=SGW.santa; return s?[s.x-3,s.z+3.5,s.x,s.z]:[66.5,-205,69.5,-208.5]; }],["patch","🥕 東村小菜園",()=>[131.3,-89.5,133.4,-91]],
+const BQT_GO={ig:[["bear","🐻‍❄️ 大白（冰池）",()=>[17.2,-121.5,20.4,-125]],["drink","🧋 60風飲料店",bqtSt("tw:drink")],["furn","🪑 家具行",bqtSt("tw:furn")]],
+ sg:[["doll","🎄 樹下人偶",()=>[42,-89.8,44.1,-92.4]],["peak","⛰️ 山頂聖誕老公公",()=>{ const s=SGW.santa; return s?[s.x-2,s.z+2.3,s.x,s.z]:[67.5,-206,69.5,-208.5]; }],["garden","🌱 我的花圃",bqtSt("tw:garden")],
   ["mochi","🦌 森林的麻糬",()=>{ const M=SGA.mochi, S=SG(), p=M?[M.x,M.z]:Array.isArray(S.rp)?[S.rp[0],S.rp[1]]:[60,-162]; return [p[0]-2.5,p[1]+2,p[0],p[1]]; }],["beach","🏖️ 沙灘（湯圓）",()=>[4,71,4,80]],
   ["tackle","🎣 釣具行",bqtSt("tw:tackle")],["grocer","🏪 雜貨店",bqtSt("tw:grocer")],["temple","🙏 廟裡（擲筊）",()=>[0,22,0,10]],["bell","🔔 雪橇鈴（東村小溪）",()=>[137.6,-58,140,-60]],
   ["gift","🎁 下一個禮物點",()=>{ const E=XN.err; if(!E||E.k!=="eve") return null; const s=E.spots.find(q=>!q.ok); return s?[s.x,s.z]:null; }]],
@@ -20152,15 +20229,18 @@ function bqtGo(k,id){ const it=(BQT_GO[k]||[]).find(q=>q[0]===id); const P0=it&&
   try{ markDirty(); }catch(e){} toast(`📍 到了：${it[1].replace(/^\S+\s/,"")}（遠的地方要等一下畫面載入）`,2600); }
 /* what a step asks for, handed over */
 function bqtGives(k){ const Q=XQ(), S=BQ[k].S(), G=[];
-  if(k==="ig"){ if(S.ch===0) G.push(["sb",`⛄ 給 30 顆雪球（現在 ${Q.sb|0}）`]); if(S.ch===1) G.push(["fish","🐟 當作已經釣好 5 條"]); }
-  if(k==="sg"){ if(S.ch===1){ if(!S.cr&&!(S.dg&1)) G.push(["carrot","🥕 直接拿到蘿蔔"]); if(!(S.dg&1)) G.push(["mochi","🦌 麻糬直接回山頂"]); if(!(S.dg&2)) G.push(["tang","🦌 湯圓直接回山頂"]); }
+  if(k==="ig"){ if(S.ch===0) G.push(["sb",`⛄ 給 30 顆雪球（現在 ${Q.sb|0}）`]); if(S.ch===1) G.push(["fish","🐟 當作已經釣好 5 條"]); if(S.ch===3) G.push(["stack","🧱 直接玩疊雪磚"]); }
+  if(k==="sg"){ if(S.ch===1){ const xs=xcarState(); if(!(S.dg&1)&&xs==="none") G.push(["seed","🌱 給蘿蔔種子"]); if(!(S.dg&1)&&xs==="grow") G.push(["ripe","🌿 花圃的蘿蔔馬上長好"]); if(!S.cr&&!(S.dg&1)) G.push(["carrot","🥕 直接拿到蘿蔔"]); if(!(S.dg&1)) G.push(["mochi","🦌 麻糬直接回山頂"]); if(!(S.dg&2)) G.push(["tang","🦌 湯圓直接回山頂"]); }
     if(S.ch===2&&S.st===0) G.push(["mat",`🪵 給木頭 3 塊＋繩子＋油`]); }
   if(k==="ld"&&S.ch===4) G.push(["wish","💬 三個願望都確認好"]);
   return G; }
 function bqtGive(k,v){ const Q=XQ(), S=BQ[k].S();
   if(v==="sb"){ Q.sb=Math.max(Q.sb|0,30); toast(`⛄ 雪球 ${Q.sb} 顆`,1600); }
   else if(v==="fish"){ S.st=1; S.n=(Q.c.ifish|0)-5; toast("🐟 算作釣好 5 條了，去找大白",2000); }
+  else if(v==="stack"){ closeSheet(); HANDLERS.igStep("stack"); return; }
   else if(v==="carrot"){ S.cr=1; toast("🥕 蘿蔔拿在手上了",1600); }
+  else if(v==="seed"){ xcarSeed(); toast("🌱 蘿蔔種子給你了，到「我的花圃」種",1800); }
+  else if(v==="ripe"){ const g=GD2(); XCAR_K.forEach(k=>(g[k]||[]).forEach(b=>{ if(b&&b.s==="xcarrot"){ b.p=3; b.w=0; b.t=Date.now(); } })); toast("🌿 花圃的蘿蔔長好了，去收成",1800); }
   else if(v==="mochi"){ sgaHome(0); }
   else if(v==="tang"){ sgaHome(1); }
   else if(v==="mat"){ Q.wd=Math.max(Q.wd|0,3); S.mt=3; toast("🔧 木頭、繩子、油都有了，去山頂交給聖誕老公公",2400); }
@@ -20186,7 +20266,7 @@ HANDLERS.bqtSheng=()=>{ BQX.sheng=!BQX.sheng; bqtSave(); toast(BQX.sheng?"🙏 �
 HANDLERS.bqtTod=()=>{ const t=window.MZ_TOD; if(typeof t!=="number") window.MZ_TOD=.7; else if(t>=.5&&t<.97) window.MZ_TOD=.2; else delete window.MZ_TOD; try{ markDirty(); }catch(e){} bqTest(); };
 HANDLERS.bqtJump=v=>{ const [k,s]=String(v).split(":"); bqtJump(k,s); const nm=(BQT_ST[k].find(q=>q[0]===s)||[0,""])[1]; toast(`🧪 ${BQ[k].ic} 跳到「${nm.replace(/^\S+\s/,"")}」`,2000); bqTest(k); };
 HANDLERS.bqtGo=v=>{ const [k,id]=String(v).split(":"); bqtGo(k,id); };
-HANDLERS.bqtGive=v=>{ const [k,id]=String(v).split(":"); bqtGive(k,id); bqTest(k); };
+HANDLERS.bqtGive=v=>{ const [k,id]=String(v).split(":"); bqtGive(k,id); if(id!=="stack") bqTest(k); };
 HANDLERS.bqtRestore=()=>{ const b=bqtBak(); if(!b){ toast("沒有存起來的進度",2000); return; } const Q=XQ(); bqtSgClean(); Q.ig=b.ig; Q.sg=b.sg; Q.ld=b.ld; Q.sb=b.sb|0; Q.wd=b.wd|0; LF().sled=b.sled|0; LDB.k=null; ldBeams();
   for(const k in BQX) delete BQX[k]; try{ localStorage.removeItem("mz.bqtest"); localStorage.removeItem("mz.bqbak"); }catch(e){} delete window.MZ_TOD; save(); try{ profSave(true); }catch(e){} closeSheet(); toast("↩️ 回到測試前的進度了（測試時拿到的家具、聖誕裝會留著）",3400); };
 L.bqt={bqTest,bqtJump,bqtGo,bqtGive,BQX,bqtBak};
@@ -20203,11 +20283,11 @@ L.bqt={bqTest,bqtJump,bqtGo,bqtGive,BQX,bqtBak};
    對話框「哈士奇..也會…飛嗎？」」: a husky plays chase with 湯圓 — right behind it all the way round, waiting by it while you talk, and when 湯圓 rises
    it is pulled up after it, legs paddling and turning over in the air, all the way to the top, where it sits down by the sleigh.)
    State in xq.sg: dg (bits: 1 麻糬, 2 湯圓), cr (the carrot is in your hand), rp (where 麻糬 was left, so it waits there). ================= */
-const SGA_PATCH=[133,-91], SGA_PEAK=[69.5,-208.5], SGA_R=5.5, SGA_LOSE=8;
+const SGA_PATCH=[133,-91], SGA_PEAK=[69.5,-208.5], SGA_R=11, SGA_LOSE=16; /* (12/7 20:09 主委「麋鹿誘引範圍大一倍」: 5.5 → 11 m; lost beyond 16 m) */
 const SGA={patch:null,mochi:null,run:[],fly:[],prints:null,sp:[],carrot:null,smT:0,tt:0,lostT:0,folT:0,saveT:0};window.MZ_SGA=SGA; L.sga={SGA,sgAnNear:()=>sgAnNear(),sgAnAct:a=>sgAnAct(a),sgaHome:b=>sgaHome(b),sgaAt:(R,x)=>sgaAt(R,x),RUN:()=>SGA_RUN};
 Object.assign(XVOICE,{"麋鹿麻糬":0,"麋鹿湯圓":0});
 /* the two loops on the beach: odd-looking curves (a few sines together) that close on themselves, walked at an even speed */
-const SGA_RUN=[{i:1,n:"湯圓",who:"麋鹿湯圓",k:"reindeer",sc:1.4,v:11.5,c:[4,80],f:t=>[30*Math.cos(t)+6*Math.sin(4*t+.3),7*Math.sin(2*t+1.3)+2*Math.cos(3*t)]}]; /* (12/7 主委「聖誕老公公是找麋鹿不是哈士奇」: the beach has 湯圓 alone) */
+const SGA_RUN=[{i:1,n:"湯圓",who:"麋鹿湯圓",k:"reindeer",sc:1.4,v:11.5,c:[4,79],f:t=>[25*Math.cos(t)+8*Math.sin(3*t+.7)+3.5*Math.cos(7*t+1.1),5.5*Math.sin(2*t+1.3)+2.5*Math.cos(5*t)+2*Math.sin(9*t+.4)]}]; /* (12/7 20:09 主委「路線在亂一點」: loops back on itself, zig-zags — still the same path every round) */ /* (12/7 主委「聖誕老公公是找麋鹿不是哈士奇」: the beach has 湯圓 alone) */
 function sgaTrack(R){ if(R.P) return R.P; const raw=[]; for(let k=0;k<=1200;k++){ const t=k/1200*Math.PI*2, q=R.f(t); raw.push([R.c[0]+q[0],R.c[1]+q[1]]); } const P=[]; let acc=0; P.push(raw[0]);
   for(let k=1;k<raw.length;k++){ const a=raw[k-1], b=raw[k], d=Math.hypot(b[0]-a[0],b[1]-a[1]); acc+=d; while(acc>=.25){ acc-=.25; const u=1-acc/Math.max(1e-6,d); P.push([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]); } }
   P.forEach(p=>{ let y=FRONT.beachY; try{ y=bugGround(p[0],p[1]); }catch(e){} p[2]=y; }); R.P=P; R.L=P.length*.25; return P; }
@@ -20224,8 +20304,16 @@ function sgaPatch(on){ if(!on){ if(SGA.patch){ scene.remove(SGA.patch.g); SGA.pa
   const bm=new T.Mesh(new T.CylinderGeometry(.35,.35,9,12,1,true),new T.MeshBasicMaterial({color:"#ff9a3a",transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide})); bm.material.userData.noSnow=1; bm.position.set(.45,4.5,0); g.add(bm);
   scene.add(g); SGA.patch={g,x:P[0],z:P[1],y,star,gl}; }
 /* the carrot in your right hand while you carry it */
-function sgaHand(on){ if(!on){ if(SGA.carrot){ SGA.carrot.parent&&SGA.carrot.parent.remove(SGA.carrot); SGA.carrot=null; } return; } if(SGA.carrot||!meAv.arms) return; const c=new T.Group(); const M=x=>{ const m=new T.MeshLambertMaterial({color:x}); m.userData.noSnow=1; return m; };
-  const b=new T.Mesh(new T.ConeGeometry(.045,.22,8),M("#ff8a2a")); b.rotation.x=Math.PI; c.add(b); for(let k=0;k<3;k++){ const l=new T.Mesh(new T.ConeGeometry(.025,.16,4),M("#4f9a3a")); l.position.y=.17; l.rotation.set((k-1)*.4,0,(k-1)*.3); c.add(l); } c.position.set(0,-.6,.1); c.rotation.x=-1.2; meAv.arms[1].add(c); SGA.carrot=c; }
+function sgaHand(on){ if(!on){ if(SGA.carrot){ SGA.carrot.parent&&SGA.carrot.parent.remove(SGA.carrot); SGA.carrot=null; } return; } if(SGA.carrot||!meAv.hands||!meAv.hands[1]) return; /* (12/7 20:09 主委「雪橇任務 胡蘿蔔 改成玩家自己要在花圃種…手上拿的蘿蔔模型長得很怪…麋鹿誘引範圍大一倍…沙灘的麋鹿…路線在亂一點 還要能叫到的距離近一點…撿到雪橇鈴後應該要送回去給聖誕老公公 然後接下送禮任務 五分鐘倒數要出現再遊戲裡面 失敗的話要上去重接 成功後 回到山上聖誕老人那 他會慢慢的往上飛盤旋離開 並送任務獎勵…聖誕樹下是玩偶不會說話」) */
+  /* a carrot about 26 cm long: a turned body (round shoulder, tapering to a point, a few rings), a tuft of stems with leaflets — held by
+     the shoulder in the right fist, the point forward and down, the leaves up behind the hand */
+  const c=new T.Group(), M=(x,e)=>{ const m=new T.MeshLambertMaterial({color:x,emissive:e||"#000000"}); m.userData.noSnow=1; return m; }, org=M("#ff8526","#3a1400"), dk=M("#f07a22"), lf=M("#4f9a3a"), lf2=M("#6cbf4a");
+  const pr=[[0,-.2],[.006,-.19],[.014,-.165],[.022,-.13],[.03,-.09],[.037,-.045],[.042,-.005],[.045,.03],[.043,.05],[.036,.062],[.022,.07],[0,.072]].map(q=>new T.Vector2(q[0],q[1]));
+  c.add(new T.Mesh(new T.LatheGeometry(pr,14),org)); 
+  for(let k=0;k<6;k++){ const a=k/6*Math.PI*2, st=new T.Group(); st.position.y=.066; st.rotation.set(Math.cos(a)*.38,0,Math.sin(a)*.38); c.add(st);
+    const stem=new T.Mesh(new T.CylinderGeometry(.0035,.005,.15,5),lf); stem.position.y=.075; st.add(stem);
+    for(let q=0;q<4;q++){ const leaf=new T.Mesh(new T.PlaneGeometry(.028,.045),q%2?lf2:lf); leaf.material.side=T.DoubleSide; leaf.position.set((q%2?1:-1)*.016,.06+q*.028,0); leaf.rotation.set(0,a,(q%2?-1:1)*.7); st.add(leaf); } }
+  c.rotation.x=-1.05; c.position.set(0,-.025,.035); c.scale.setScalar(1.15); meAv.hands[1].add(c); SGA.carrot=c; }
 /* little sweet-smelling puffs: from the carrot in your hand or in the bed */
 function sgaSmell(x,y,z){ const sp=new T.Sprite(new T.SpriteMaterial({map:typeof fwTexLate==="function"?fwTexLate():null,color:new T.Color(["#ffd08a","#ffe9b8","#d8ffb0"][(Math.random()*3)|0]),transparent:true,opacity:.0,depthWrite:false,blending:T.AdditiveBlending})); sp.material.userData.noSnow=1; sp.scale.setScalar(.18); sp.position.set(x+(Math.random()-.5)*.3,y,z+(Math.random()-.5)*.3); scene.add(sp); SGA.sp.push({sp,l:2.2,L:2.2,vx:(Math.random()-.5)*.25,vy:.45+Math.random()*.3,vz:(Math.random()-.5)*.25,g:.18}); }
 function sgaSpark(p,cols,life,size){ const sp=new T.Sprite(new T.SpriteMaterial({map:typeof fwTexLate==="function"?fwTexLate():null,color:new T.Color(cols[(Math.random()*cols.length)|0]),transparent:true,opacity:.9,depthWrite:false,blending:T.AdditiveBlending})); sp.material.userData.noSnow=1; sp.scale.setScalar(size||(.3+Math.random()*.3)); sp.position.set(p.x+(Math.random()-.5)*.8,p.y+(Math.random()-.5)*.6,p.z+(Math.random()-.5)*.8); scene.add(sp); SGA.sp.push({sp,l:life||1.5,L:life||1.5,vx:0,vy:-.3,vz:0,g:0}); }
@@ -20237,10 +20325,15 @@ function sgaMochi(on){ if(!on){ if(SGA.mochi){ scene.remove(SGA.mochi.g); SGA.mo
   loadShared("reindeer",m=>{ if(SGA.mochi!==M) return; const d=sledClone(m); sgaMat(d.g); const w=new T.Group(); w.scale.setScalar(1.4); w.add(d.g); g.add(w); M.B=d.B; }); }
 function sgaMochiTick(dt,S,out){ const M=SGA.mochi; if(!M) return; const p=meAv.pos, py=meAv.root.position.y, d=Math.hypot(p.x-M.x,p.y-M.z), dy=Math.abs(py-M.y);
   M.gT=(M.gT||0)-dt; if(M.gy&&M.gT<=0&&!M.fol){ M.gT=2; try{ M.y=bugGround(M.x,M.z); }catch(e){} } /* (the forest floor is only there once that part has loaded) */
-  if(S.cr&&out&&!M.fol&&d<SGA_R&&dy<3){ M.fol=true; M.gy=false; M.trail=[[M.x,M.z,M.y]]; if(performance.now()-SGA.folT>15000){ SGA.folT=performance.now(); toast("🥕 麻糬聞到蘿蔔的香味，跟上來了！慢慢走，別離牠太遠",3400); try{ tone(740,.1,.04,"triangle"); tone(988,.12,.04,"triangle",.1); }catch(e){} } }
-  if(M.fol&&(!out||!S.cr||d>SGA_LOSE||dy>4)){ M.fol=false; S.rp=[M.x,M.z,M.y]; save(); if(out&&performance.now()-SGA.lostT>12000){ SGA.lostT=performance.now(); toast("🦌 麻糬跟不上了……走回牠旁邊，牠就會再跟上來",3200); } }
+  if(S.cr&&out&&!M.fol&&d<SGA_R&&dy<7){ M.fol=true; M.gy=false; M.trail=[[M.x,M.z,M.y]]; if(performance.now()-SGA.folT>15000){ SGA.folT=performance.now(); toast("🥕 麻糬聞到蘿蔔的香味，跟上來了！慢慢走，別離牠太遠",3400); try{ tone(740,.1,.04,"triangle"); tone(988,.12,.04,"triangle",.1); }catch(e){} } }
+  if(M.fol&&(!out||!S.cr||Math.hypot(d,dy*.6)>SGA_LOSE||dy>10)){ /* (on the switchbacks up 天后山 you are often 4–6 m above it while close: the height is counted at 60%, and only 10 m up loses it) */ M.fol=false; S.rp=[M.x,M.z,M.y]; save(); if(out&&performance.now()-SGA.lostT>12000){ SGA.lostT=performance.now(); toast("🦌 麻糬跟不上了……走回牠旁邊，牠就會再跟上來",3200); } }
   let mv=0; if(M.fol){ const L2=M.trail, last=L2[L2.length-1]; if(!last||Math.hypot(last[0]-p.x,last[1]-p.y)>.35) L2.push([p.x,p.y,py]);
-    if(d>2.1){ let need=dt*3.0; while(need>0&&L2.length){ const q=L2[0], dx=q[0]-M.x, dz=q[1]-M.z, dd=Math.hypot(dx,dz); if(dd<.05){ M.y=q[2]; L2.shift(); continue; } const st=Math.min(dd,need); M.x+=dx/dd*st; M.z+=dz/dd*st; M.y+=(q[2]-M.y)*Math.min(1,st/Math.max(dd,.05)); need-=st; mv=1; M.g.rotation.y=Math.atan2(dx,dz); if(st>=dd) L2.shift(); } }
+    /* (主委「在山路 有時候他的感測範圍判定有問題 離很近她也會往回跑」: it walked every step of your path, and when you came back towards it, or
+       turned on the switchbacks, it first went the way you had gone — now it cuts to the latest point of your path it is already beside,
+       and when you are within 5 m on the same level with open ground between, it comes straight to you) */
+    for(let k=L2.length-1;k>0;k--){ const q=L2[k]; if(Math.hypot(q[0]-M.x,q[1]-M.z)<1.6&&Math.abs(q[2]-M.y)<1.2){ L2.splice(0,k); break; } }
+    if(d<5&&dy<1.2){ let open=true; for(let k=1;k<4&&open;k++){ const fx=M.x+(p.x-M.x)*k/4, fz=M.z+(p.y-M.z)*k/4; try{ open=!!(TOWNX&&TOWNX.walk(fx,fz))||walkable(fx,fz); }catch(e){ open=false; } } if(open){ L2.length=0; L2.push([p.x,p.y,py]); } }
+    if(d>2.1){ let need=dt*(d>9?4.2:3.0); while(need>0&&L2.length){ const q=L2[0], dx=q[0]-M.x, dz=q[1]-M.z, dd=Math.hypot(dx,dz); if(dd<.05){ M.y=q[2]; L2.shift(); continue; } const st=Math.min(dd,need); M.x+=dx/dd*st; M.z+=dz/dd*st; M.y+=(q[2]-M.y)*Math.min(1,st/Math.max(dd,.05)); need-=st; mv=1; M.g.rotation.y=Math.atan2(dx,dz); if(st>=dd) L2.shift(); } }
     else M.g.rotation.y+=((Math.atan2(p.x-M.x,p.y-M.z)-M.g.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*3);
     M.g.position.set(M.x,M.y,M.z); SGA.saveT-=dt; if(SGA.saveT<=0){ SGA.saveT=2.5; S.rp=[M.x,M.z,M.y]; save(); }
     const pk=SGW.santa?[SGW.santa.x,SGW.santa.z]:SGA_PEAK; if(Math.hypot(M.x-pk[0],M.z-pk[1])<7&&py>15){ sgaHome(0); return; } } else M.g.position.set(M.x,M.y,M.z);
@@ -20258,7 +20351,7 @@ function sgaRunners(on){ const S=SG(); SGA.run=SGA.run.filter(r=>{ const keep=(o
     { const dg=new T.Group(); dg.userData.noMerge=1; scene.add(dg); r.dog={g:dg,B:null,x:R.c[0],z:R.c[1],y:FRONT.beachY,ph:0,air:0}; loadShared("husky",m=>{ if(!dg.parent) return; const d=sledClone(m); sgaMat(d.g); const w=new T.Group(); w.scale.setScalar(1.1); w.add(d.g); dg.add(w); r.dog.B=d.B; }); }
     loadShared(R.k,m=>{ if(!g.parent) return; const d=sledClone(m); sgaMat(d.g); const w=new T.Group(); w.scale.setScalar(R.sc); w.add(d.g); g.add(w); r.B=d.B; }); }); }
 function sgaRunTick(dt,out){ const p=meAv.pos; SGA.yT=(SGA.yT||0)-dt; if(SGA.yT<=0){ SGA.yT=8; SGA_RUN.forEach(R=>{ if(R.P&&Math.hypot(R.c[0]-p.x,R.c[1]-p.y)<90) R.P.forEach(q=>{ try{ q[2]=bugGround(q[0],q[1]); }catch(e){} }); }); } SGA.run.forEach(r=>{ const B=r.B; let gal=0;
-    if(r.st==="run"){ r.s+=r.R.v*dt; const q=sgaAt(r.R,r.s); r.x=q[0]; r.z=q[1]; r.y=q[2]; r.g.rotation.y=q[3]; gal=1; const d=Math.hypot(p.x-r.x,p.y-r.z); if(out&&d<3.2&&Math.abs(meAv.root.position.y-r.y)<2.5) r.nearT=1.3; else r.nearT=Math.max(0,r.nearT-dt); }
+    if(r.st==="run"){ r.s+=r.R.v*dt; const q=sgaAt(r.R,r.s); r.x=q[0]; r.z=q[1]; r.y=q[2]; r.g.rotation.y=q[3]; gal=1; const d=Math.hypot(p.x-r.x,p.y-r.z); if(out&&d<2.2&&Math.abs(meAv.root.position.y-r.y)<2.5) r.nearT=.25; else r.nearT=Math.max(0,r.nearT-dt); } /* (12/7 20:09 主委「要靠近一點才能互動」: 3.2 m and 1.3 s after → 2.2 m and 0.25 s) */
     else if(r.st==="talk"){ const dx=p.x-r.x, dz=p.y-r.z, d=Math.hypot(dx,dz); if(d>2){ const st=Math.min(d-2,dt*6); r.x+=dx/d*st; r.z+=dz/d*st; gal=.5; try{ r.y=bugGround(r.x,r.z); }catch(e){} } r.g.rotation.y=Math.atan2(dx,dz); const k=typeof sheetKind!=="undefined"?sheetKind:null; if(k!=="xnTalk"){ r.off=(r.off||0)+dt; if(r.off>1.2){ r.st="back"; r.off=0; } } else r.off=0; }
     else if(r.st==="back"){ r.s+=r.R.v*dt; const q=sgaAt(r.R,r.s), dx=q[0]-r.x, dz=q[1]-r.z, d=Math.hypot(dx,dz); if(d<.6){ r.st="run"; } else { const st=Math.min(d,dt*16); r.x+=dx/d*st; r.z+=dz/d*st; r.y+=(q[2]-r.y)*.2; r.g.rotation.y=Math.atan2(dx,dz); } gal=1; }
     else if(r.st==="rise"){ r.t+=dt; const k=Math.min(1,r.t/2.4); r.y=r.y0+4*k*k*(3-2*k); gal=.7; if(Math.random()<.5) sgaSpark(r.g.position,["#ffe08a","#ffffff"],1.2,.3); if(r.t>=2.4){ r.st="fly"; r.t=0; r.a=new T.Vector3(r.x,r.y,r.z); const pk=SGA_PEAK; let py=26; try{ if(SGW.santa) py=SGW.santa.g.position.y; }catch(e){} r.b=new T.Vector3(pk[0],py+2,pk[1]); r.c=new T.Vector3((r.x+pk[0])/2,Math.max(r.y,py)+38,(r.z+pk[1])/2); r.dur=11; } }
@@ -20285,12 +20378,11 @@ function sgaDogTick(r,dt){ const D=r.dog; if(!D) return; const B=D.B, t=performa
 /* what the side button says here: the carrot bed, 麻糬 before you have the carrot, or one of the runners as it comes by */
 function sgAnNear(){ if(!sgaNeed()) return null; const S=SG(), p=meAv.pos;
   for(const r of SGA.run) if(r.st==="run"&&r.nearT>0) return {k:"run",r,t:`💬 叫住${r.R.n}！`};
-  if(SGA.patch&&!S.cr&&Math.hypot(SGA.patch.x+.45-p.x,SGA.patch.z-p.y)<2.8) return {k:"patch",t:"🥕 拔蘿蔔"};
   if(SGA.mochi&&!S.cr&&Math.hypot(SGA.mochi.x-p.x,SGA.mochi.z-p.y)<3.5) return {k:"mochi",t:"💬 麋鹿麻糬"};
   return null; }
 function sgAnAct(a){ const S=SG();
   if(a.k==="patch"){ S.cr=1; save(); sgaHand(true); try{ tone(392,.08,.05,"sine"); tone(784,.14,.05,"triangle",.08); }catch(e){} for(let k=0;k<10;k++) sgaSmell(SGA.patch.x+.45,SGA.patch.y+.4,SGA.patch.z); toast("🥕 拔到一根香香的蘿蔔！好香……連你都想咬一口。帶去森林找麻糬吧",3600); return; }
-  if(a.k==="mochi"){ xnSay("麋鹿麻糬",["（麻糬低頭在雪地裡找草吃。你一靠近，牠就往後退了兩步，鼻子動了動……）","（牠很怕生。聖誕老公公說，要有香香的東西才引得動牠——東村的小菜園有會散發香味的蘿蔔。）"],[]); return; }
+  if(a.k==="mochi"){ xnSay("麋鹿麻糬",["（麻糬低頭在雪地裡找草吃。你一靠近，牠就往後退了兩步，鼻子動了動……）","（牠很怕生。聖誕老公公說，要有香香的東西才引得動牠——用他給的種子，在「我的花圃」種出香香的蘿蔔。）"],[]); return; }
   if(a.k==="run"){ const r=a.r; r.st="talk"; r.off=0; try{ const p=meAv.pos; meAv.rotY=meAv.faceGoal=Math.atan2(r.x-p.x,r.z-p.y); if(window.MZ_CAMTURN) window.MZ_CAMTURN(meAv.rotY+Math.PI); }catch(e){} /* (turn to the one you called) */ try{ tone(330,.08,.05,"square"); tone(440,.1,.04,"square",.09); }catch(e){} sgaTalk(r,0); } }
 function sgaTalk(r,step){
   if(step===0) xnSay(r.R.who,["（湯圓一個急停，沙子噴了你一身。跟在後面追的哈士奇差點撞上牠，在旁邊繞圈圈狂搖尾巴）","（湯圓鼻子噴出兩團白霧，瞪大眼睛看著你）呦——？"],[["sgaSay",r.R.i+":1","primary","🎅 聖誕老公公在找你喔！"]]);
@@ -20301,16 +20393,16 @@ HANDLERS.sgaSay=v=>{ const [i,st]=v.split(":").map(Number), r=SGA.run.find(q=>q.
 function sgaTeam(S){ const TM=SGW.team; if(!TM) return; const all=S.ch>=2; TM.deer.forEach((d,j)=>{ d.w.visible=all||!!((S.dg|0)&[1,2][j]); }); TM.ropes.forEach(o=>{ o.r.visible=all||!!((S.dg|0)&[1,2][o.d]); });
   if((all||(S.dg&2))&&!TM.husky){ TM.husky=1; loadShared("husky",m=>{ const d=sledClone(m); sgaMat(d.g); const w=new T.Group(); w.add(d.g); w.scale.setScalar(.48); w.rotation.y=-Math.PI/2-.5; w.position.set(.15,0,.8); TM.g.add(w); TM.huskyB=d.B; TM.huskyW=w; }); } if(TM.huskyW) TM.huskyW.visible=all||!!(S.dg&2); if(TM.huskyB&&TM.huskyB.tail) TM.huskyB.tail.rotation.y=Math.sin(performance.now()/1000*9)*.5; } /* (the husky that flew up after 湯圓 stays with Santa) */
 function sgAnTick(dt,S,out){ const need=sgaNeed(); if(S.ch===1&&S.v!==3){ S.v=3; S.dg=0; save(); } /* (the old step had two huskies and jerky: start the new one clean) */
-  sgaPatch(need&&!S.cr&&!(S.dg&1)); sgaMochi(need&&!(S.dg&1)); sgaRunners(need); sgaPrints(need&&!(S.dg&2)); sgaHand(need&&!!S.cr&&out);
+  sgaPatch(false); /* (12/7 20:09: the carrot comes from your own garden now) */ sgaMochi(need&&!(S.dg&1)); sgaRunners(need); sgaPrints(need&&!(S.dg&2)); sgaHand(need&&!!S.cr&&out);
   sgaMochiTick(dt,S,out); sgaRunTick(dt,out); sgaSpTick(dt); try{ sgaTeam(S); }catch(e){}
-  SGA.smT-=dt; if(SGA.smT<=0){ SGA.smT=.22; if(SGA.patch&&Math.hypot(SGA.patch.x-meAv.pos.x,SGA.patch.z-meAv.pos.y)<40) sgaSmell(SGA.patch.x+.45,SGA.patch.y+.45,SGA.patch.z); if(SGA.carrot){ const v=new T.Vector3(); SGA.carrot.getWorldPosition(v); sgaSmell(v.x,v.y+.1,v.z); } }
+  SGA.smT-=dt; if(SGA.smT<=0){ SGA.smT=.22; if(SGA.carrot){ const v=new T.Vector3(); SGA.carrot.getWorldPosition(v); sgaSmell(v.x,v.y+.1,v.z); } }
   if(SGA.patch){ const t=performance.now()/1000; SGA.patch.gl.material.opacity=.45+.25*Math.sin(t*3); SGA.patch.star.rotation.y=Math.sin(t*1.3)*.15; }
   if(S.ch===1&&S.st===1&&((S.dg|0)&3)===3&&!SGA.run.some(r=>r.st==="rise"||r.st==="fly")){ S.st=0; chDone(S,"reindeer","麻糬和湯圓都回到聖誕老公公的雪橇前面了！"); } }
 
 /* 進店借東西 (12/1 主委「借東西改成要進去跟老闆講話 對話選項會多一個借鋸子之類的」): while a big quest needs it, the shop's own sheet gets
    an extra button at the top — 家具行 鋸子 / 雜貨店 冰塊機 (雪屋 ch3); 釣具行 繩子 / 雜貨店 油 (雪橇 ch3) */
 function xqShopAsk(k){ if(!WINTER.on) return []; const I=IG(), S=SG(), out=[];
-  if(I.ch===2&&chReady(I)){ if(k==="tw:furn"&&!(I.bw&1)) out.push(["ig",1,"🪚 跟老闆借鋸子","家具行老闆：「切雪磚啊？拿去，記得還喔！」"]); if(k==="tw:grocer"&&!(I.bw&2)) out.push(["ig",2,"🧊 跟老闆借冰塊機","雜貨店老闆：「冰塊機很重喔，慢慢搬！」"]); }
+  if(I.ch===2&&chReady(I)){ if(k==="tw:furn"&&!(I.bw&1)) out.push(["ig",1,"🪚 跟老闆借鋸子","家具行老闆：「切雪磚啊？拿去，記得還喔！」"]); if(k==="tw:drink"&&!(I.bw&2)) out.push(["ig",2,"🧊 跟老闆借冰塊機","60風飲料店老闆：「冰塊機借你！做手搖飲的冰都靠它，記得還喔！」"]); /* (12/7 20:38 主委「北極熊聲音要可愛一點 小叮鈴也是」「北極熊借工具 冰塊改成跟60風飲料店」「疊雪磚任務改成像疊漢堡的任務…疊超過五十層就成功」) */ }
   if(S.ch===2&&S.st===0&&chReady(S)){ if(k==="tw:tackle"&&!(S.mt&1)) out.push(["sg",1,"🪢 跟老闆要一條繩子","釣具行阿財伯：「最粗的這條給你，拉雪橇沒問題！」"]); if(k==="tw:grocer"&&!(S.mt&2)) out.push(["sg",2,"🛢️ 跟老闆要一罐油","雜貨店老闆：「雪橇要上油啊？這罐送你。」"]); }
   return out; }
 function xqShopBtns(k){ const L2=xqShopAsk(k); if(!L2.length) return; const old=document.getElementById("xqShopRow"); if(old) old.remove(); const wrap=document.createElement("div"); wrap.id="xqShopRow"; wrap.dataset.k=k; wrap.className="row"; wrap.style.cssText="flex-wrap:wrap;gap:6px;margin:4px 0 10px"; L2.forEach(q=>{ const b=document.createElement("button"); b.className="primary"; b.textContent=q[2]; b.onclick=()=>{ const I=IG(), S=SG(); if(q[0]==="ig"){ I.bw=(I.bw|0)|q[1]; } else { S.mt=(S.mt|0)|q[1]; } save(); toast("💬 "+q[3],3000); b.remove();
@@ -20318,7 +20410,7 @@ function xqShopBtns(k){ const L2=xqShopAsk(k); if(!L2.length) return; const old=
   try{ sheetBody.prepend(wrap); }catch(e){} }
 /* (12/2 audit: some shops draw their page a moment later — the 釣具行 after its ranking, the 家具行 after its pieces load — and that wiped the
    borrow buttons; now they are put back whenever they are missing, for as long as that shop's page stays open) */
-try{ const OS0=openStation; openStation=function(k){ const r=OS0.apply(this,arguments); try{ if(xqShopAsk(k).length){ let n=0, off=0; const kind=()=>typeof sheetKind!=="undefined"?sheetKind:null; clearInterval(xqShopBtns.iv); xqShopBtns.iv=setInterval(()=>{ n++; off=kind()?0:off+1; if(n>60||off>12){ clearInterval(xqShopBtns.iv); return; } if(!xqShopAsk(k).length){ clearInterval(xqShopBtns.iv); return; } const row=document.getElementById("xqShopRow"); if(kind()&&(!row||row.dataset.k!==k)) xqShopBtns(k); },250); } }catch(e){} return r; }; }catch(e){}
+try{ const OS0=openStation; openStation=function(k){ const r=OS0.apply(this,arguments); try{ if(xqShopAsk(k).length){ let n=0, off=0; const kind=()=>typeof sheetKind!=="undefined"?sheetKind:null; clearInterval(xqShopBtns.iv); xqShopBtns.iv=setInterval(()=>{ n++; off=kind()?0:off+1; if(n>160||off>48){ clearInterval(xqShopBtns.iv); return; } /* (12/7: 60風飲料店 talks a while before its card comes up — wait up to 12 s for it) */ if(!xqShopAsk(k).length){ clearInterval(xqShopBtns.iv); return; } const row=document.getElementById("xqShopRow"); if(kind()&&(!row||row.dataset.k!==k)) xqShopBtns(k); },250); } }catch(e){} return r; }; }catch(e){}
 /* townsfolk who come to the big tree with a present: now and then (when you are near the food court) someone walks up to the 交換箱,
    puts a gift in (a little sparkle) and walks off — their names are the ones whose gifts come out of the box */
 const XTREE=[47.2,-93.4];
