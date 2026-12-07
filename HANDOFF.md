@@ -2599,3 +2599,19 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 設定 BQX（localStorage mz.bqtest，原本名稱 BQT 跟疊漢堡的 BQT=100 撞名才改）：skip＝不用等明天（chReady 多一個 bqtSkip()；ldElf、名單許願、ldTick、xqShopAsk 原本直接寫 day<today() 也改用 chReady）、sheng＝sgJiao 必定聖筊、k＝上次看哪一條。晚上／白天切 window.MZ_TOD（.7／.2／刪掉）。bqNightIn 改照 MZ_TOD 算。
 - 第一次打開把 ig/sg/ld、雪球、木頭、雪橇存到 mz.bqbak；「恢復原本進度」放回、清掉 BQX 和 MZ_TOD。測試時拿到的家具、聖誕裝、聖誕帽不收回。
 - 模擬器手機：面板三頁、跳步、傳送到菜園（可拔蘿蔔）、給蘿蔔後傳送到麻糬（會跟）、大白晚上有疊雪磚、名單第二批傳送到下一頁 1.7 m、擲筊必聖筊三次到找鈴鐺、恢復後三條回 0、沒有錯誤。
+
+## 12/7 21:10 雪橇任務改版、大白疊雪磚改小遊戲、可愛聲音（測試頁，未部署）
+- 主委 20:09「雪橇任務 胡蘿蔔 改成玩家自己要在花圃種…手上拿的蘿蔔模型長得很怪…麋鹿誘引範圍大一倍 在山路…離很近她也會往回跑…沙灘…路線在亂一點 還要能叫到的距離近一點…撿到雪橇鈴後應該要送回去給聖誕老公公 然後接下送禮任務 五分鐘倒數要出現再遊戲裡面 失敗的話要上去重接 成功後 回到山上聖誕老人那 他會慢慢的往上飛盤旋離開 並送任務獎勵…聖誕樹下是玩偶不會說話」、20:10「哈士奇雪橇 往上衝 再高１／３ 速度快三倍 降落慢1/2」、20:16「送禮物光柱 高一點」、20:38「北極熊聲音要可愛一點 小叮鈴也是」「借工具 冰塊改成跟60風飲料店」「疊雪磚任務改成像疊漢堡的任務…疊超過五十層就成功」（附背景圖、10 塊冰磚圖）。
+- 蘿蔔：SB.xcarrot（SEEDS 外另加，花店不賣），圖 public/garden/xcarrot-0..3.webp（白蘿蔔圖改色＋第 3 階段閃光）。sgStep("dogs") 給種子（xcarSeed）；xcarState()＝hand/ripe/grow/seed/none；花圃收成 xcarrot → SG().cr=1。sgaPatch 不再出現。手上蘿蔔 sgaHand 掛 meAv.hands[1]。
+- 麻糬：SGA_R 11、SGA_LOSE 16、hypot(d, dy×0.6)；跟隨時找身邊最新的足跡點切過去，5 m 內同高度且中間可走就直接走向玩家；遠於 9 m 走 4.2 m/s。
+- 湯圓：SGA_RUN f 加 7t、9t 項，中心 (4,79)（模擬器 601 點全在可走沙上）；nearT 2.2 m／0.25 s。
+- 雪橇鈴：撿到 S.st=3（sgAct），山頂對話「🔔 把雪橇鈴交給聖誕老公公」→ chDone(santa)。送禮：山頂 sgTalk ch3 → errStart("eve")；全部送到 → S.st=1 存檔；時間到 XN.err=null、Q.er=null、提示回山頂重接。山頂 ch3 st1 →「🎅 聖誕快樂！」(eveok) → chDone、LF().sled=1、sgFly：山頂那組雪橇（SGW.team）原地盤旋上升 16 秒（半徑 2→18、升 58 m、繞 1.2 圈、星星尾巴），MZ_CAMTURN(yaw,pitch) 讓鏡頭跟著；結束後 SGW.santa/team/top 清掉、bqFinale("sg")。sgProps 在 ch<4 都放山頂聖誕老公公。
+- 送禮倒數框 #eveBtn（.guide，在小鎮指引下面）：eveHud() 每格更新，最後 60 秒 .hurry 紅色跳動、送完 .done 綠勾；按了開任務清單。errBeams 的 eve 光柱 24 m、寬 .5、fog:false。
+- 人偶：sgTalk 只在 sgNearSanta()（山頂 4.2 m）時是聖誕老公公，其他地方是 sgDoll()（XVOICE 人偶 0＝不出聲）。側邊鈕「👀 聖誕老公公人偶」。
+- 往上衝 sledHopTick：H×16/9、1 秒上升、下降係數 3.5。
+- 聲音：babble(d,p,cute)、MZ_BABBLE 第三參數；XCUTE 大白、叮噹（大白音高 .62→1.12、叮噹 1.62）。
+- 冰塊機：xqShopAsk tw:drink；xqShopBtns 等待改到 12 秒（飲料店角色先講一段話）。
+- 疊雪磚 igsStart(win)（igloo/bg.webp、igloo/ice0..9.webp；放在 HANDLERS.igStep 後）：疊漢堡規則，左右晃、點擊放下、偏離 > 磚寬 42% 滑掉；畫面跟著牆上下左右；天空隨高度變夜空、有雪；10/20/30/40/45 大白加油；50 塊成功 → chDone(igloo)＋北極熊＋igFin；失敗卡「再疊一次」。免費、不限次數。
+- #tgBtn[hidden]、#eveBtn[hidden] 加 display:none!important（.guide 的 display:flex 蓋過 [hidden]，小鎮指引做完一直在）。
+- 測試面板：sg 步驟多「送回雪橇鈴」「送完回山頂」；傳送多「我的花圃」；給「蘿蔔種子」「花圃蘿蔔馬上長好」；ig 傳送「60風飲料店」、給「直接玩疊雪磚」。
+- 模擬器手機：花圃種／收成蘿蔔、手上蘿蔔、麻糬 9 m 會跟、湯圓叫住只在 0.5–2.2 m、雪橇鈴送回、送禮倒數框、送完回山頂、盤旋飛走、完成卡、飲料店借冰塊機、疊雪磚 50 塊成功／滑掉失敗、提示框隱藏，都看過。
