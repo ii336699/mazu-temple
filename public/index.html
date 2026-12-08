@@ -4811,10 +4811,10 @@ function botTick(dt){ const now=performance.now(); botFps(dt);
   if(now>BOT.nextAdjust){ const live=npcs.filter(n=>!n.leaving&&!n.classic), want=botWant(); BOT.nextAdjust=now+(Math.abs(live.length-want)>10?rand(600,1500):Math.abs(live.length-want)>4?rand(1500,4000):rand(15000,40000));
     if(live.length<want-6){ for(let k=Math.min(4,want-live.length);k>0;k--) placeBot(); BOT.nextAdjust=now+rand(800,1600); }
     else if(live.length<want){ placeBot(); }              // someone walks in from the side of the courtyard
-    else if(live.length>want){ for(let k=Math.min(live.length-want,live.length-want>4?1+((Math.random()*4)|0):1);k>0;k--){ const j=(Math.random()*live.length)|0, n=live.splice(j,1)[0]; if(!n) break;
+    else if(live.length>want){ for(let k=Math.min(live.length-want,live.length-want>4?1+((Math.random()*4)|0):1);k>0;k--){ const j=(Math.random()*live.length)|0, n=live.splice(j,1)[0]; if(!n) break; if(n.gAfk>Date.now()) continue; /* (12/8: one who was just given a present stays put) */
         n.sjq=null; n.dispose(); npcs.splice(npcs.indexOf(n),1); continue; /* a pretend player just logs off: gone at once */   // logs off: gone at once, like a player closing the game
         n.pauseT=0; n.saved=null; n.sjq=null; n.leaving=true; n.hold=0; n.danceT=0; n.anim=null; n.steps=[]; botStart(n,{leave:botExit(n)}); } } } // or heads home on foot
-  if(FW.on) for(const n of npcs){ if(n.classic||n.leaving||n.sjq||n.fwSeed===FW.seed) continue; n.fwSeed=FW.seed; if(n.role==="afk"&&Math.random()<.7) continue; if(Math.random()<.2) continue;
+  if(FW.on) for(const n of npcs){ if(n.classic||n.leaving||n.sjq||n.fwSeed===FW.seed||n.gAfk>Date.now()) continue; n.fwSeed=FW.seed; if(n.role==="afk"&&Math.random()<.7) continue; if(Math.random()<.2) continue;
     if(n.act>=0) stopAct(n); n.anim=null; n.danceT=0; n.hold=0; n.seat=-1; n.goalSeat=false; n.pauseT=0; n.saved=null; const out=n.pos.y<HZ+1.5, [x,z]=botSpot();
     n.steps=out?[{go:[x,Math.min(z,HZ+YX+8)]},{watch:1}]:[{watch:1}]; if(!out){ n.target.copy(n.pos); n.path=[]; } n.step=null; }
   lodPrep();
@@ -5658,7 +5658,7 @@ HANDLERS.giftPick=v=>{ if(v==="all"){ openGift("all","全伺服器所有玩家")
 function jailTap(rc){ try{ const objs=[]; for(const id in JAIL.fx){ const F=JAIL.fx[id]; for(const o of [F.tet,F.sign,F.fig&&F.fig.root]) if(o) objs.push([id,o]); } if(!objs.length) return false;
     const hit=rc.intersectObjects(objs.map(q=>q[1]),true)[0]; if(!hit) return false; let o=hit.object; let id=null; while(o&&!id){ const q=objs.find(z=>z[1]===o); if(q) id=q[0]; o=o.parent; } if(!id) return false; const e=JAIL.list[id]; if(!e) return false;
     openSheet("peer","🧱 "+esc(e.n||"香客")+"（禁閉中）",`<p class="lead">罪狀：${esc(e.t||"")}</p>${me.sp?`<div class="row"><button class="primary" data-act="pUnjail" data-v="${esc(id)}">🔓 解除禁閉</button></div>`:""}`); return true; }catch(err){ return false; } }
-function giftTap(rc){ if(jailTap(rc)) return true; if(!remotes.size) return false; const roots=[...remotes.entries()].filter(([id,av])=>av.root.visible&&!(me.sp&&av.sp)); if(!roots.length) return false;
+function giftTap(rc){ if(jailTap(rc)) return true; const roots=[...remotes.entries()].filter(([id,av])=>av.root.visible&&!(me.sp&&av.sp)); try{ for(const av of fakeList()) roots.push([fakeId(av),av]); }catch(e){} if(!roots.length) return false;
   const hit=rc.intersectObjects(roots.map(r=>r[1].root),true)[0]; if(!hit) return false; let o=hit.object; while(o&&!roots.some(r=>r[1].root===o)) o=o.parent; const e=roots.find(r=>r[1].root===o); if(!e) return false; peerMenu(e[0]); return true; } /* (11/26: anyone can tap a player — 跟隨; the chair also 送禮 and 拉過來) */
 /* ===== 玩家選單・跟隨・主委拉人・聊天室 (11/26 主委 00:31)
    Tap another player: 🚶 跟隨 (anyone) — you walk after them until you move yourself; the chair also gets 🎁 送禮 and 🧲 拉過來／✋ 放開.
@@ -5667,21 +5667,33 @@ function giftTap(rc){ if(jailTap(rc)) return true; if(!remotes.size) return fals
    聊天室 (RO style): the chair opens a room with a title; a sign floats over the chair, a button lets anyone join; members talk; the
    last 150 lines stay on the server, so the chair (or anyone) reads them after coming back. The test page keeps it on this device. ===== */
 const PEER={follow:null,pulled:[],pull:null};
+/* (12/8 主委「送禮物選項 假人也有嗎 不然人家很容易判斷是不是假人 如果玩家送禮物給假人 假人先假裝不動 5～10分鐘後再動」): the named
+   make-believe players (the temple's, the town's) are tapped like real ones — the same card (跟隨 / 🎁 送禮 / 丟雪球), under an id of their
+   own (fk…), and they are in the gift list's 「這一殿的玩家」. A present sent to one leaves your bag as usual (and counts in the 20 a day);
+   then they stand still 5–10 minutes, like a player who stepped away from the phone. The chair sees 「（假人）」 on their card. */
+const FKP=new Map();
+function fakeId(av){ if(!av._fid) av._fid="fk"+Math.random().toString(36).slice(2,10); FKP.set(av._fid,av); return av._fid; }
+function fakeList(){ const L=[]; try{ for(const n of npcs) if(n.isBot&&n.name&&!n.leaving&&n.vanishT==null&&n.root.visible&&n.root.parent) L.push(n); }catch(e){} try{ const T=typeof LIFE!=="undefined"&&LIFE&&LIFE.crowd&&LIFE.crowd.list; if(T) for(const q of T) if(q.av&&q.av.root&&q.av.root.visible&&q.av.root.parent) L.push(q.av); }catch(e){} return L; }
+function peerAv(id){ const r=remotes.get(id); if(r) return r; const f=FKP.get(id); return f&&f.root&&f.root.parent&&f.root.visible?f:null; }
+const isFake=id=>!remotes.has(id)&&FKP.has(id);
+const fakeName=av=>av.name||av.lastNameArg||"香客";
+function fakeAfk(av){ const now=Date.now(), secs=300+Math.random()*300; av.gAfk=now+secs*1e3; try{ if(av.isBot){ if(av.act>=0) stopAct(av); av.anim=null; av.pauseT=0; av.saved=null; av.sjq=null; av.danceT=0; av.hold=0; botStart(av,{afk:secs}); av.target.copy(av._net?av._net.g:av.pos); av.path=[]; } else { av.target.copy(av._net?av._net.g:av.pos); av.path=[]; } }catch(e){} }
+window.MZ_FAKE={list:fakeList,id:fakeId,av:peerAv,isFake,afk:fakeAfk,name:fakeName};
 const myPid=()=>load("mz.id","");
-function peerMenu(id){ const av=remotes.get(id); if(!av) return; const nm=av.name||"香客", pulled=PEER.pulled.includes(id);
-  openSheet("peer","👤 "+esc(nm),`<div class="row" style="flex-wrap:wrap;gap:8px">${av.sp&&!me.sp?"":`<button class="${PEER.follow===id?"secondary":"primary"}" data-act="pFollow" data-v="${esc(id)}">${PEER.follow===id?"⏹ 停止跟隨":"🚶 跟隨"}</button>`}${me.sp?"":`<button class="secondary" data-act="pPGift" data-v="${esc(id)}">🎁 送禮</button>`}${(()=>{ try{ const sb=window.MZ_SBN?window.MZ_SBN():0; return sb>0&&document.body.classList.contains("out-temple")?`<button class="secondary" data-act="pSnow" data-v="${esc(id)}">⛄ 丟他雪球（${sb} 顆）</button>`:""; }catch(e){ return ""; } })()}${me.sp?`<button class="secondary" data-act="pGift" data-v="${esc(id)}">🎁 送禮</button><button class="secondary" data-act="pPull" data-v="${esc(id)}">${pulled?"✋ 放開":"🧲 拉過來"}</button>${JAIL.list[id]?`<button class="secondary" data-act="pUnjail" data-v="${esc(id)}">🔓 解除禁閉</button>`:`<button class="secondary" data-act="pJail" data-v="${esc(id)}">🧱 關禁閉</button>`}${chairExtra(id,nm)}`:""}</div>
-    <p class="note">${PEER.follow===id?"你正跟著他走，自己一移動就會停。":"跟隨：你的人物會自動跟著他走。"}${me.sp?`<br>拉過來：把他帶到你身後，你走到哪、飛到哪他都跟著，可以一次帶好幾個排成一列；按「放開」他就留在當下的位置。`:""}</p>
-    ${me.sp&&!(av.vr>=MZ_VER)?`<p class="note" style="color:#ffcf7a">⚠️ 他開的還是舊版網頁，拉過來、跟隨他都收不到。請他重新整理一次（新版之後會自己更新）。</p>`:""}
+function peerMenu(id){ const av=peerAv(id); if(!av) return; const fk=isFake(id), nm=fk?fakeName(av):av.name||"香客", pulled=PEER.pulled.includes(id);
+  openSheet("peer","👤 "+esc(nm)+(fk&&me.sp?"（假人）":""),`<div class="row" style="flex-wrap:wrap;gap:8px">${av.sp&&!me.sp?"":`<button class="${PEER.follow===id?"secondary":"primary"}" data-act="pFollow" data-v="${esc(id)}">${PEER.follow===id?"⏹ 停止跟隨":"🚶 跟隨"}</button>`}${me.sp?"":`<button class="secondary" data-act="pPGift" data-v="${esc(id)}">🎁 送禮</button>`}${(()=>{ try{ const sb=window.MZ_SBN?window.MZ_SBN():0; return sb>0&&document.body.classList.contains("out-temple")?`<button class="secondary" data-act="pSnow" data-v="${esc(id)}">⛄ 丟他雪球（${sb} 顆）</button>`:""; }catch(e){ return ""; } })()}${me.sp&&!fk?`<button class="secondary" data-act="pGift" data-v="${esc(id)}">🎁 送禮</button><button class="secondary" data-act="pPull" data-v="${esc(id)}">${pulled?"✋ 放開":"🧲 拉過來"}</button>${JAIL.list[id]?`<button class="secondary" data-act="pUnjail" data-v="${esc(id)}">🔓 解除禁閉</button>`:`<button class="secondary" data-act="pJail" data-v="${esc(id)}">🧱 關禁閉</button>`}${chairExtra(id,nm)}`:""}</div>
+    <p class="note">${PEER.follow===id?"你正跟著他走，自己一移動就會停。":"跟隨：你的人物會自動跟著他走。"}${me.sp&&fk?"<br>（只有主委看得到：這是假人，主委送禮、拉過來、關禁閉對他沒有用）":""}${me.sp&&!fk?`<br>拉過來：把他帶到你身後，你走到哪、飛到哪他都跟著，可以一次帶好幾個排成一列；按「放開」他就留在當下的位置。`:""}</p>
+    ${me.sp&&!fk&&!(av.vr>=MZ_VER)?`<p class="note" style="color:#ffcf7a">⚠️ 他開的還是舊版網頁，拉過來、跟隨他都收不到。請他重新整理一次（新版之後會自己更新）。</p>`:""}
     ${me.sp&&PEER.pulled.length?`<div class="row"><button class="secondary" data-act="pPullAll">✋ 全部放開（現在帶著 ${PEER.pulled.length} 個人）</button></div>`:""}`); }
-HANDLERS.pSnow=v=>{ const av=remotes.get(v); if(!av||!av.root) return; const d=Math.hypot(av.root.position.x-meAv.pos.x,av.root.position.z-meAv.pos.y); if(d>14){ toast("太遠了，走近一點再丟",2000); return; } closeSheet(); try{ ensureAudio(); }catch(e){} if(window.MZ_SBTHROW) window.MZ_SBTHROW(av); };
+HANDLERS.pSnow=v=>{ const av=peerAv(v); if(!av||!av.root) return; const d=Math.hypot(av.root.position.x-meAv.pos.x,av.root.position.z-meAv.pos.y); if(d>14){ toast("太遠了，走近一點再丟",2000); return; } closeSheet(); try{ ensureAudio(); }catch(e){} if(window.MZ_SBTHROW) window.MZ_SBTHROW(av); };
 HANDLERS.pGift=v=>{ const av=remotes.get(v); if(av) openGift(v,av.name||"香客"); };
-HANDLERS.pPGift=v=>{ const av=remotes.get(v); try{ LIFE.pgOpen(v,av&&av.name||"香客"); }catch(e){ console.warn(e); } }; /* (12/7 玩家送禮: insects, fish, things dug up — see 🎁 玩家送禮 in the town life part) */
+HANDLERS.pPGift=v=>{ const av=peerAv(v); try{ LIFE.pgOpen(v,av?(isFake(v)?fakeName(av):av.name||"香客"):"香客"); }catch(e){ console.warn(e); } }; /* (12/7 玩家送禮: insects, fish, things dug up — see 🎁 玩家送禮 in the town life part) */
 /* 跟隨 */
-function followChip(){ let c=document.getElementById("followChip"); const av=PEER.follow&&remotes.get(PEER.follow);
+function followChip(){ let c=document.getElementById("followChip"); const av=PEER.follow&&peerAv(PEER.follow);
   if(!av){ if(c) c.remove(); return; } if(!c){ c=document.createElement("button"); c.id="followChip"; c.className="near-chip side-act glass"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 320px)"; c.onclick=()=>stopFollow(true); document.body.appendChild(c); } c.textContent=`⏹ 停止跟隨 ${String(av.name||"香客").slice(0,6)}`; }
 function stopFollow(say){ if(!PEER.follow) return; PEER.follow=null; PEER.crumbs=null; PEER.fHead=null; PEER.fPlan=0; followChip(); if(say) toast("不跟了",1400); }
-HANDLERS.pFollow=v=>{ closeSheet(); if(PEER.follow===v){ stopFollow(true); return; } if(PEER.pull){ toast("主委正帶著你，現在不能跟別人",2200); return; } const av=remotes.get(v); if(!av) return; if(av.sp&&!me.sp){ toast("主委不能被跟隨",1800); return; } /* (12/3 主委「我也不能被跟隨」) */ PEER.follow=v; followChip(); toast(`🚶 跟著 ${av.name||"香客"} 走（自己一動就會停）`,2400); };
-setInterval(()=>{ try{ if(!PEER.follow) return; const av=remotes.get(PEER.follow); if(!av||!av.root.visible){ stopFollow(); toast("跟丟了……",1800); return; } if(av.sp&&!me.sp){ stopFollow(); return; }
+HANDLERS.pFollow=v=>{ closeSheet(); if(PEER.follow===v){ stopFollow(true); return; } if(PEER.pull){ toast("主委正帶著你，現在不能跟別人",2200); return; } const av=peerAv(v); if(!av) return; if(av.sp&&!me.sp){ toast("主委不能被跟隨",1800); return; } /* (12/3 主委「我也不能被跟隨」) */ PEER.follow=v; followChip(); toast(`🚶 跟著 ${isFake(v)?fakeName(av):av.name||"香客"} 走（自己一動就會停）`,2400); };
+setInterval(()=>{ try{ if(!PEER.follow) return; const av=peerAv(PEER.follow); if(!av||!av.root.visible){ stopFollow(); toast("跟丟了……",1800); return; } if(av.sp&&!me.sp){ stopFollow(); return; }
     if((typeof keys!=="undefined"&&keys.size)||(typeof joy!=="undefined"&&joy.on)){ stopFollow(true); return; }
     const d=Math.hypot(av.pos.x-meAv.pos.x,av.pos.y-meAv.pos.y); if(d<2.2) return; if(d>60){ stopFollow(); toast("他走太遠了，跟丟了",1800); return; }
     if(myFly){ const k=1.6/d, tx=av.pos.x+(meAv.pos.x-av.pos.x)*k, tz=av.pos.y+(meAv.pos.y-av.pos.y)*k; const q=flyClamp(tx,tz); meAv.moveTo(q[0],q[1]); meAv.path=[]; meAv.faceGoal=null; markDirty(); return; }
@@ -5698,7 +5710,7 @@ setInterval(()=>{ try{ if(!PEER.follow) return; const av=remotes.get(PEER.follow
 /* the trail as he is drawn may cut a doorway corner (his position arrives in steps): any stretch that would cross a wall is replaced by a planned way round */
 function fRoute(P){ try{ if(typeof colClear!=="function") return P; const out=[]; let ax=meAv.pos.x, az=meAv.pos.y; for(let i=0;i<P.length;i++){ const [bx,bz]=P[i]; if(i<12&&!colClear(ax,az,bx,bz)){ const sub=planPath(ax,az,bx,bz,meAv.gy||0,0); if(sub&&sub.length) out.push(...sub); else out.push(P[i]); } else out.push(P[i]); ax=bx; az=bz; } return out; }catch(e){ return P; } }
 /* his trail: a point every half metre he walks (kept 120 points, about 60 m); a jump of more than 6 m (a door that loads, a teleport) starts a new trail */
-setInterval(()=>{ try{ if(!PEER.follow){ PEER.crumbs=null; return; } const av=remotes.get(PEER.follow); if(!av) return; const C=PEER.crumbs||(PEER.crumbs=[]), x=av.pos.x, z=av.pos.y, L=C[C.length-1];
+setInterval(()=>{ try{ if(!PEER.follow){ PEER.crumbs=null; return; } const av=peerAv(PEER.follow); if(!av) return; const C=PEER.crumbs||(PEER.crumbs=[]), x=av.pos.x, z=av.pos.y, L=C[C.length-1];
   if(!L){ C.push([x,z]); return; } const e=Math.hypot(x-L[0],z-L[1]); if(e>6){ C.length=0; C.push([x,z]); return; } if(e>=.5){ C.push([x,z]); if(C.length>120) C.splice(0,C.length-120); } }catch(e){} },100);
 /* 主委拉人 — the chair's side */
 async function pullSend(id,on){ const key=ck(); if(!key){ toast("先在主委工具輸入密碼",2200); return false; }
@@ -19843,7 +19855,7 @@ function pgHave(){ const g=GI(), d=LF();
     d:Object.keys(g).filter(k=>k.startsWith("dig:")&&g[k]>0&&pgDigOk(k.slice(4))).map(k=>({c:"d",k:k.slice(4),n:g[k]})),
     f:d.inv.map(([id,sz],i)=>FBY[id]?{c:"f",k:id,i,s:sz}:null).filter(Boolean) }; }
 function pgFix(H){ PG.sel=PG.sel.filter(s=>{ if(s.c==="f") return H.f.some(q=>q.i===s.i&&q.k===s.k&&q.s===s.s); const q=H[s.c].find(z=>z.k===s.k); if(!q) return false; s.n=Math.min(s.n,q.n,20); return s.n>0; }); }
-function pgWho(){ PG.to=null; const mine=myPid(); const here=[...remotes.entries()].filter(([id])=>PG_OK(id)&&id!==mine).map(([id,av])=>[id,av.name||"香客"]);
+function pgWho(){ PG.to=null; const mine=myPid(); const here=[...remotes.entries()].filter(([id])=>PG_OK(id)&&id!==mine).map(([id,av])=>[id,av.name||"香客"]); try{ const F=window.MZ_FAKE; if(F) F.list().forEach(av=>here.push([F.id(av),F.name(av)])); }catch(e){} here.sort((a,b)=>String(a[1]).localeCompare(String(b[1]),"zh-Hant")); /* (12/8: the make-believe players are listed with the real ones) */
   const met=pgMet().filter(q=>q[0]!==mine&&!here.some(h=>h[0]===q[0])).slice(0,12);
   const row=(id,nm,sub)=>`<button class="good" data-act="pgTo" data-v="${esc(id)}"><span class="name">${esc(nm)}</span><span class="meta">${sub}</span></button>`;
   openSheet("pgift","🎁 送禮給玩家",`<p class="lead">把昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。</p>
@@ -19865,8 +19877,8 @@ function pgDraw(){ const el=document.getElementById("pgB"); if(!el||!PG.to) retu
   el.innerHTML=`<div class="chips">${tabs.map(([k,n,c])=>`<button class="chip" data-act="pgTab" data-v="${k}" aria-pressed="${PG.tab===k}">${n} ${c}</button>`).join("")}</div>${tiles}
     <div class="group" style="margin-top:10px"><span class="group-label">要送的東西（${PG.sel.length} / 10 樣）・點一下拿掉</span><div class="chips">${sum}</div></div>
     <div class="row"><button class="secondary" data-act="pgWhoBtn">← 換人</button><button class="primary" data-act="pgSend" ${PG.sel.length&&!PG.busy?"":"disabled"}>${PG.busy?"送出中…":"🎁 送出"}</button></div>
-    <p class="note">每天可以送 20 次，每次最多 10 樣。送出去就收不回來囉。${remotes.has(PG.to[0])?"":"對方現在不在這一殿，他上線時就會收到通知。"}</p>`; }
-HANDLERS.pgTo=v=>{ const av=remotes.get(v), q=pgMet().find(z=>z[0]===v); pgSetTo(v,av&&av.name||(q&&q[1])||"香客"); };
+    <p class="note">每天可以送 20 次，每次最多 10 樣。送出去就收不回來囉。${remotes.has(PG.to[0])||(window.MZ_FAKE&&MZ_FAKE.av(PG.to[0]))?"":"對方現在不在這一殿，他上線時就會收到通知。"}</p>`; }
+HANDLERS.pgTo=v=>{ const av=remotes.get(v)||(window.MZ_FAKE&&MZ_FAKE.av(v)), q=pgMet().find(z=>z[0]===v); pgSetTo(v,av&&av.name||(q&&q[1])||"香客"); };
 HANDLERS.pgWhoBtn=()=>pgWho();
 HANDLERS.pgTab=v=>{ if(["b","f","d"].includes(v)){ PG.tab=v; pgDraw(); } };
 HANDLERS.pgDel=v=>{ PG.sel.splice(+v,1); pgDraw(); };
@@ -19881,9 +19893,11 @@ HANDLERS.pgIdGo=async()=>{ const v=((document.getElementById("pgId")||{}).value|
 HANDLERS.pgSend=async()=>{ if(PG.busy||!PG.to) return; pgFix(pgHave()); if(!PG.sel.length){ pgDraw(); return; }
   const sel=PG.sel.slice(), to=PG.to.slice(), it=sel.map(s=>s.c==="f"?["f",s.k,1,s.s]:[s.c,s.k,s.n]);
   const take=()=>{ const d=LF(); sel.filter(s=>s.c!=="f").forEach(s=>giAdd((s.c==="b"?"bug:":"dig:")+s.k,-s.n)); sel.filter(s=>s.c==="f").map(s=>s.i).sort((a,b)=>b-a).forEach(i=>d.inv.splice(i,1)); PG.sel=[]; save(); try{ profSave(true); }catch(e){} };
+  { const F=window.MZ_FAKE; if(F&&F.isFake(to[0])){ const d=LF(), td=today(); if(!d.pgN||d.pgN.d!==td) d.pgN={d:td,n:0}; if(d.pgN.n>=20){ toast("今天送禮的次數用完了（每天 20 次），明天再送",3000); return; }
+    PG.busy=true; pgDraw(); setTimeout(()=>{ PG.busy=false; pgFix(pgHave()); take(); d.pgN.n++; save(); try{ [784,988,1319].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){} toast(`🎁 已送給 ${to[1]}`,3000); try{ const av=F.av(to[0]); if(av) F.afk(av); }catch(e){} pgDraw(); },500+Math.random()*500); return; } } /* (12/8: a make-believe player — see MZ_FAKE) */
   if(!USE_CF){ take(); toast("單機測試：送給自己預覽",2400); pgDraw(); setTimeout(()=>{ try{ L.pgGot([{g:"t"+Date.now(),kind:"pk",it,from:me.name||"你",fid:""}]); }catch(e){ console.warn(e); } },1200); return; }
   PG.busy=true; pgDraw(); let j={}; try{ const r=await fetch("/pgift",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({to:to[0],it})}); j=await r.json().catch(()=>({})); }catch(e){ j={net:1}; } PG.busy=false;
-  if(j.ok){ pgFix(pgHave()); take(); pgMetAdd(to[0],j.name||to[1]); try{ [784,988,1319].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){} toast(remotes.has(to[0])?`🎁 已送給 ${to[1]}`:`🎁 已送出！${to[1]} 上線時就會收到`,3000); }
+  if(j.ok){ pgFix(pgHave()); take(); try{ const d=LF(), td=today(); if(!d.pgN||d.pgN.d!==td) d.pgN={d:td,n:0}; d.pgN.n++; save(); }catch(e){} pgMetAdd(to[0],j.name||to[1]); try{ [784,988,1319].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){} toast(remotes.has(to[0])?`🎁 已送給 ${to[1]}`:`🎁 已送出！${to[1]} 上線時就會收到`,3000); }
   else toast(j.limit?"今天送禮的次數用完了（每天 20 次），明天再送":j.full?"對方還有很多禮物沒收，等他上線收完再送":j.nosave?"你的角色還沒存檔，玩一下再送":j.nouser?"找不到這位玩家":j.self?"不能送給自己喔":j.slow?"慢一點，再按一次":"沒有送出，請稍後再試",3000);
   pgDraw(); };
 /* receiving (from giftFetch): every line checked again here, then one card for all of them */
@@ -20785,6 +20799,7 @@ function tcSpawn(){ const S=tcSpots(); let x=44, z=-86; for(let t=0;t<40;t++){ c
 function tcTick(dt){ const out=document.body.classList.contains("out-temple")&&!(typeof SHOPX!=="undefined"&&SHOPX.on); if(!TC.on||!out){ if(TC.list.length){ TC.list.forEach(T=>{ try{ scene.remove(T.av.root); AV_ALL.delete(T.av); }catch(e){} }); TC.list=[]; } return; }
   TC.t-=dt; if(TC.list.length<TC.N&&TC.t<=0){ TC.t=.7; try{ tcSpawn(); }catch(e){ console.warn("crowd",e); } }
   for(const T of TC.list){ const av=T.av; T.t+=dt; try{ av.update(dt); }catch(e){}
+    if(av.gAfk>Date.now()){ T.t=0; continue; } /* (12/8: given a present — standing still a while, like someone away from the phone) */
     if(T.ph==="go"){ const g=av._net?av._net.g:av.pos, arrived=!(av.path&&av.path.length)&&g.distanceTo(av.target)<.06&&av.pos.distanceTo(av.target)<.4; if(arrived||T.t>150){ T.ph="stay"; T.t=0; if(T.dst&&T.dst.f!=null){ av.rotY=T.dst.f; } } }
     else if(T.ph==="stay"){ if(Math.random()<dt*.05) av.rotY+=(Math.random()-.5)*1.2; /* (now and then they look round) */ if(T.t>(T.dst?T.dst.stay:30)) tcGo(T); } } }
 L.crowd=TC;
