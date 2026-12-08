@@ -1161,20 +1161,13 @@ function crSend(k,info){ try{ if(typeof USE_CF==="undefined"||!USE_CF) return; c
 /* 人物減量: when the game was closed by the phone (out of memory), the next visit draws fewer other people — half after one, none after a
    second within 3 days — and says why first. Three days without it closing steps back up by one. 設定 → 畫面上的人物 changes it by hand. */
 const CUT=(()=>{ const c=load("mz.cut",null)||{}; return {lv:c.lv|0,at:c.at||0,man:!!c.man,say:0}; })();
+const CRUI={on:0,safe:0,view:0,prev:null,ctx:0}; /* (12/8: what the one card after a crash has to say — see crashCard) */
 const cutSave=()=>save("mz.cut",{lv:CUT.lv,at:CUT.at,man:CUT.man});
 { const prev=load("mz.alive",null); if(prev&&!prev.bye&&Date.now()-prev.t<15*60e3){ const ctx=Date.now()-(+load("mz.crash",0)||0)<60e3; setTimeout(()=>crSend(ctx?"ctx":"kill",prev),6000);
-    /* (11/22 晚 主委「如果玩家第一次黑畫面閃退了 再上線時 顯示要不要調整視野的選項 讓他可以先調整為最近視野」): after a crash, ask once
-       (not again for 6 hours, and not when the view is already 很近) whether to bring the view in — 很近 first */
-    if(VIEW.k<2&&Date.now()-(+load("mz.viewAsk",0)||0)>6*3600e3){ save("mz.viewAsk",Date.now()); const ask=()=>{ try{ if(document.getElementById("viewAsk")) return; const d=document.createElement("div"); d.id="viewAsk";
-      d.style.cssText="position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);width:min(92vw,380px);z-index:100000;background:#1d1410f5;color:#f5e6c8;border:1px solid #c9a24a;border-radius:16px;padding:16px;font:15px/1.5 system-ui;box-shadow:0 8px 30px #000a;text-align:center";
-      const b=(v,t,main)=>`<button data-v="${v}" style="flex:1;border:0;border-radius:999px;padding:11px 8px;font:800 15px system-ui;${main?"background:linear-gradient(#f2a64a,#d9782a);color:#fff":"background:#ffffff1a;color:#f5e6c8"}">${t}</button>`;
-      d.innerHTML=`<div style="font-weight:800;font-size:17px;margin-bottom:6px">上次畫面閃退了</div><div style="margin-bottom:12px">要不要把視野調近？只蓋你附近的東西，遠的地方變成霧，手機比較不會再閃退。之後可以在「設定 → 視野範圍」改回來。</div><div style="display:flex;gap:8px">${b(2,"很近（建議）",1)}${b(1,"近")}${b(0,"不用")}</div>`;
-      d.querySelectorAll("button").forEach(x=>x.onclick=()=>{ const v=+x.dataset.v; d.remove(); if(v>0&&v!==VIEW.k){ save("mz.view",v); try{ toast("視野已調近，重新載入中…",1500); }catch(e){} setTimeout(()=>location.reload(),600); } }); document.body.appendChild(d); }catch(e){} };
-      document.readyState==="loading"?addEventListener("DOMContentLoaded",()=>setTimeout(ask,3500)):setTimeout(ask,3500); }
-    { const show=()=>{ try{ if(USE_CF) return; }catch(e){ return; } try{ const P=prev, zn={t:"天后宮",v:"天后小鎮",f:"森林",vf:"山頂全景"}[P.zn]||P.zn||"（還沒分區）", E2=x=>String(x==null?"":x).replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c])), row=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid #ffffff22"><span>${a}</span><b style="text-align:right">${E2(b)}</b></div>`;
-      const d=document.createElement("div"); d.id="crashNote"; d.style.cssText="position:fixed;left:12px;right:12px;top:70px;z-index:99999;background:#1d1410f2;color:#f5e6c8;border:1px solid #c9a24a;border-radius:14px;padding:14px 16px;font:14px/1.4 system-ui;max-height:75vh;overflow:auto;box-shadow:0 8px 30px #000a";
-      d.innerHTML=`<div style="font-weight:700;font-size:16px;margin-bottom:6px">📋 上次掛掉前的狀態</div><div style="margin-bottom:8px">${ctx?"畫面（3D）被手機收走":"整個頁面被手機關掉"}。請把這張截圖給 Claude。</div>`+row("掛掉前",Math.round((Date.now()-P.t)/1000)+" 秒前")+row("位置",P.pos)+row("在做",P.w)+row("區域",zn)+(P.zs?row("換區（次數/幾秒前/讀取中）",P.zs):"")+(P.zm?row("上次換區釋放（前→後）",P.zm):"")+row("載入區塊",P.live)+row("畫質",P.q+(P.md?"（"+P.md+"）":""))+(P.lost?row("3D 被收走",Math.round((P.t-P.lost)/1000)+" 秒後頁面才關"):"")+row("貼圖",P.tex)+row("模型",P.geo)+row("三角形",P.tri)+row("繪製次數",P.calls)+row("著色程式",P.prog)+row("最後新增的著色",P.pg)+row("水・鏡面",P.wx)+row("人物",P.npc)+row("玩了幾分鐘",P.min)+(P.err&&P.err.length?row("錯誤",P.err.join(" / ")):"")+`<button style="margin-top:10px;width:100%;padding:10px;border-radius:10px;border:0;background:#c9a24a;color:#1d1410;font-weight:700">知道了</button>`;
-      d.querySelector("button").onclick=()=>d.remove(); document.body.appendChild(d); }catch(e){} }; document.readyState==="loading"?addEventListener("DOMContentLoaded",()=>setTimeout(show,1500)):setTimeout(show,1500); }
+    /* (11/22 晚 主委「如果玩家第一次黑畫面閃退了 再上線時 顯示要不要調整視野的選項」: offer to bring the view in — once in 6 hours, not when
+       it is already 很近. 12/8 主委「統整一下因為閃退重登後 出現的降效能面板…全部統一成一個」: no panel of its own any more — it is one row
+       of the one card after loading (crashCard), with the 畫質 / 人物 / 圖片 steps taken this time; the test page's note goes in there too) */
+    CRUI.on=1; CRUI.safe=ctx?1:0; CRUI.view=VIEW.k<2&&Date.now()-(+load("mz.viewAsk",0)||0)>6*3600e3?1:0; CRUI.prev=prev; CRUI.ctx=ctx;
     if(CUT.lv<2&&!(CUT.man&&CUT.lv===0&&Date.now()-CUT.at<6*3600e3)){ CUT.lv=CUT.lv===1&&Date.now()-CUT.at<3*864e5?2:Math.max(1,CUT.lv); CUT.at=Date.now(); CUT.man=false; CUT.say=CUT.lv; cutSave(); } }
   else if(CUT.lv>0&&!CUT.man&&Date.now()-CUT.at>3*864e5){ CUT.lv--; CUT.at=Date.now(); cutSave(); } }
 setInterval(()=>{ try{ const ps=renderer.info.programs||[]; if(ps.length!==CRB.np){ if(ps.length>(CRB.np||0)) for(let i=CRB.np||0;i<ps.length;i++){ const n=String(ps[i].name||"?").replace(/Material$/,""); (CRB.pg||(CRB.pg=[])).push(n); } CRB.np=ps.length; if(CRB.pg&&CRB.pg.length>12) CRB.pg.splice(0,CRB.pg.length-12); } }catch(e){} if(document.visibilityState==="visible"){ if(typeof CTXL!=="undefined"&&(CTXL.lost||CTXL.gone)){ const p=load("mz.alive",{})||{}; if(!p.lost) p.lost=CTXL.gone||Date.now(); p.t=Date.now(); save("mz.alive",p); } else save("mz.alive",crInfo()); } },1000); /* (after the 3D is lost the numbers drop to nothing — keep the last ones from before, and when it was lost) */ /* (every second now, with the area, the shader count and the last new shaders — 11/18 「一樣出去就掛了 根本也還沒跳讀取畫面」: the test page shows this note after a crash) */
@@ -11796,20 +11789,59 @@ HANDLERS.paperReroll=async()=>{ if(PAPER.rr) return; PAPER.rr=1; try{
   PAPER.p=j.paper; toast("換好了！之後打開報紙的人看到的就是新的",2600); closeSheet(); paperOpen(false); }
   catch(e){ toast("網路不穩，請再按一次",2000); } finally{ PAPER.rr=0; } };
 HANDLERS.paperOpen=async()=>{ closeSheet(); if(!(await paperFetch())){ toast("今天的報紙還沒送來",2200); return; } paperOpen(false); };
-/* 人物減量: say why before anything else (see CUT) */
-function cutCard(){ const lv=CUT.say; if(!lv) return; CUT.say=0; const d=document.createElement("div"); d.className="gift-card"; d.style.zIndex="9500";
-  d.innerHTML=`<div class="gc-in"><b>${lv===1?"📱 剛剛遊戲被手機關掉了":"📱 遊戲又被手機關掉了"}</b><p style="margin:12px 0;line-height:1.7;text-align:left">${lv===1?"這通常是手機記憶體不夠（廟裡人多的時候比較容易發生）。<br>為了讓你玩得順，這次先幫你把畫面上的<b>其他人物減少一半</b>，遊戲比較不會再被關掉。":"這次先幫你把畫面上的<b>其他人物全部關掉</b>（看不到其他香客，只留下你和廟裡的工作人員），讓手機少用一點記憶體。<br>聊天、參拜、小遊戲都照常可以玩。"}</p><p class="gc-sub">之後不會再當掉的話，過幾天會自動恢復；也可以到「設定 → 畫面上的人物」自己調整。</p><div class="row"><button class="secondary" data-x="undo">維持原本</button><button class="primary" data-x="ok">好，就這樣</button></div></div>`;
-  document.body.appendChild(d); d.querySelector('[data-x="ok"]').onclick=()=>d.remove(); d.querySelector('[data-x="undo"]').onclick=()=>{ d.remove(); CUT.lv=0; CUT.man=true; CUT.at=Date.now(); cutSave(); toast("好的，人物全部顯示（如果又被關掉，建議改回來）",3600); setTimeout(()=>location.reload(),1800); }; }
-/* the 閃退後省電 card: says why the picture is plainer this time (it replaces the people card, and says both) */
-function kqCard(){ const lv=KQ.say; if(!lv) return; KQ.say=0; const d=document.createElement("div"); d.className="gift-card"; d.style.zIndex="9500";
-  d.innerHTML=`<div class="gc-in"><b>📱 剛剛遊戲被手機關掉了</b><p style="margin:12px 0;line-height:1.7;text-align:left">這通常是手機記憶體不夠。為了不要一直被關掉，這次先幫你改用<b>${lv>=2?"低配畫質":"省電畫質"}</b>${lv>=2?"（畫面會比較簡單、比較糊）":"（畫面會稍微不那麼細緻）"}${CUT.lv?"，畫面上的其他人物也先減少":""}。<br>參拜、聊天、小遊戲都照常可以玩。</p><p class="gc-sub">之後三天都沒有再被關掉，會自動一步一步恢復；也可以到「設定 → 畫質」自己改。</p><div class="row"><button class="secondary" data-x="undo">維持原本</button><button class="primary" data-x="ok">好，就這樣</button></div></div>`;
-  document.body.appendChild(d); d.querySelector('[data-x="ok"]').onclick=()=>d.remove(); d.querySelector('[data-x="undo"]').onclick=()=>{ d.remove(); KQ.lv=0; KQ.man=Date.now(); kqSave(); CUT.lv=0; CUT.man=true; CUT.at=Date.now(); cutSave(); toast("好的，改回原本的畫面（如果又被關掉，建議改回省電）",3600); setTimeout(()=>location.reload(),1800); }; }
-if(KQ.say){ CUT.say=0; const w=()=>{ const ld=$("#loading"); if(!ld||ld.hasAttribute("data-done")) setTimeout(kqCard,600); else setTimeout(w,200); }; w(); }
-if(CUT.say){ const w=()=>{ const ld=$("#loading"); if(!ld||ld.hasAttribute("data-done")) setTimeout(cutCard,600); else setTimeout(w,200); }; w(); }
+/* ---------- 閃退後的調整 (12/8 主委「統整一下因為閃退重登後 出現的降效能面板 目前我知道的就有跳出兩個 能不能全部統一成一個 並且小字寫上調整原因
+   及調整後差別」): after the phone closed the game, ONE card once loading is done — every step taken this time (畫質 KQ, 其他人物 CUT,
+   圖片 Q.safe after the 3D was taken away) and the 視野 suggestion, each a row with why and what changes, and its own choice. 好 applies the
+   choices (reloading only if something has to change). On the test page the old 「上次掛掉前的狀態」 is folded in at the bottom. ---------- */
+function crNote(){ const P=CRUI.prev; if(!P) return ""; try{ if(USE_CF) return ""; }catch(e){ return ""; }
+  const zn={t:"天后宮",v:"天后小鎮",f:"森林",vf:"山頂全景"}[P.zn]||P.zn||"（還沒分區）", row=(a,b)=>`<div class="crc-kv"><span>${a}</span><b>${esc(b==null?"":String(b))}</b></div>`;
+  return `<details class="crc-note"><summary>📋 上次關掉前的狀態（測試版才有，截圖給 Claude）</summary><div>${CRUI.ctx?"畫面（3D）被手機收走":"整個頁面被手機關掉"}</div>`+row("關掉前",Math.round((Date.now()-P.t)/1000)+" 秒前")+row("位置",P.pos)+row("在做",P.w)+row("區域",zn)+(P.zs?row("換區（次數/幾秒前/讀取中）",P.zs):"")+(P.zm?row("上次換區釋放（前→後）",P.zm):"")+row("載入區塊",P.live)+row("畫質",P.q+(P.md?"（"+P.md+"）":""))+(P.lost?row("3D 被收走",Math.round((P.t-P.lost)/1000)+" 秒後頁面才關"):"")+row("貼圖",P.tex)+row("模型",P.geo)+row("三角形",P.tri)+row("繪製次數",P.calls)+row("著色程式",P.prog)+row("最後新增的著色",P.pg)+row("水・鏡面",P.wx)+row("人物",P.npc)+row("玩了幾分鐘",P.min)+(P.err&&P.err.length?row("錯誤",P.err.join(" / ")):"")+`</details>`; }
+function crashCard(){ const kq=KQ.say, cut=CUT.say, safe=CRUI.on&&CRUI.safe, view=CRUI.on&&CRUI.view, note=CRUI.on?crNote():""; KQ.say=0; CUT.say=0; CRUI.on=0;
+  if(!kq&&!cut&&!safe&&!view&&!note) return; if(view) save("mz.viewAsk",Date.now());
+  const vNow=VIEW.k, R=[];
+  if(kq) R.push({k:"q",t:"🎨 畫質",v:kq,opts:kq>=2?[[2,"低配"],[1,"省電"],[0,"原本"]]:[[1,"省電"],[0,"原本"]],
+    why:"遊戲剛打開不久就被關掉，或 10 分鐘內被關了兩次，多半是手機記憶體不夠。",
+    diff:{2:"低配：模型和圖片換成簡單的版本、邊緣會有一點鋸齒，影子和反光也關掉，最省記憶體。",1:"省電：影子、反光和遠處的細節少一點，畫面稍微不那麼細緻，手機比較不吃力。",0:"原本：照你原來的畫質，畫面最漂亮，但可能又被關掉。"},
+    back:"三天都沒有再被關掉，會自動一步一步調回來。"});
+  if(cut) R.push({k:"p",t:"👥 其他人物",v:cut,opts:cut>=2?[[2,"全部關掉"],[1,"減少一半"],[0,"全部顯示"]]:[[1,"減少一半"],[0,"全部顯示"]],
+    why:"畫面上每位香客的衣服、帽子都要佔手機記憶體，人多的時候最容易被關掉。",
+    diff:{2:"全部關掉：看不到其他香客，只留下你和廟裡、鎮上的工作人員；聊天、送禮、參拜都照常。",1:"減少一半：其他香客只顯示一半，遠的先不畫；聊天、送禮照常。",0:"全部顯示：每位香客都看得到，人多時最吃記憶體。"},
+    back:"三天都沒有再被關掉，會自動恢復。"});
+  if(safe) R.push({k:"s",t:"🖼️ 圖片大小",v:1,opts:[[1,"先縮小"],[0,"不用"]],
+    why:"上次是畫面（3D）被手機收走，代表手機給畫面用的記憶體不夠了。",
+    diff:{1:"先縮小：接下來兩小時，圖片縮小、遠處的地區少載一點、森林裡的小東西先不放，近看會比較糊。",0:"不用：圖片照原本大小，畫面比較清楚。"},
+    back:"兩小時後自動恢復。"});
+  if(view) R.push({k:"v",t:"🔭 視野範圍",v:vNow,opts:[[2,"很近（建議）"],[1,"近"],[vNow===1?1:0,vNow===1?"不變（近）":"不變"]].filter((o,i,a)=>a.findIndex(z=>z[0]===o[0])===i),
+    why:"看得越遠，遠處的房子、樹、店家都要先蓋好，越佔記憶體。",
+    diff:{2:"很近：只蓋你附近的東西，遠的地方變成霧，走過去才出現；最不容易再被關掉。",1:"近：看得到附近幾條街，更遠的變成霧。",0:"不變：看得最遠，最吃記憶體。"},
+    back:"這項不會自動改回，之後可以在「設定 → 視野範圍」改。"});
+  const sel={}; R.forEach(r=>sel[r.k]=r.v);
+  const need=()=>R.some(r=>sel[r.k]!==r.v);
+  const d=document.createElement("div"); d.className="gift-card crc"; d.style.zIndex="9500";
+  const draw=()=>{ d.innerHTML=`<div class="gc-in crc-in"><b class="crc-h">📱 剛剛遊戲被手機關掉了</b>${R.length?`<p class="crc-lead">這通常是手機記憶體不夠。為了不要再被關掉，這次先幫你調整了下面${R.length>1?"幾項":"這項"}，每一項都可以自己選。</p>`:`<p class="crc-lead">這次沒有需要調整的地方。</p>`}
+      ${R.map(r=>`<div class="crc-row"><div class="crc-t">${r.t}</div><div class="crc-ch">${r.opts.map(([v,n])=>`<button data-k="${r.k}" data-v="${v}" aria-pressed="${sel[r.k]===v}">${n}</button>`).join("")}</div>
+        <p class="crc-s">原因：${r.why}</p><p class="crc-s">調整後：${r.diff[sel[r.k]]||""}${sel[r.k]>0&&r.k!=="v"?" "+r.back:r.k==="v"?" "+r.back:""}</p></div>`).join("")}
+      ${R.length?`<p class="crc-s crc-foot">之後也可以到「設定」的畫質、畫面上的人物、視野範圍自己改。</p>`:""}${note}
+      <div class="row"><button class="primary" data-x="ok">${need()?"好，套用（會重新載入）":"好"}</button></div></div>`;
+    d.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ sel[b.dataset.k]=+b.dataset.v; try{ tone(880,.05,.03,"triangle"); }catch(e){} draw(); });
+    d.querySelector('[data-x="ok"]').onclick=()=>{ const now=Date.now(); let re=false;
+      if(kq&&sel.q!==kq){ KQ.lv=sel.q; KQ.man=now; KQ.at=now; kqSave(); re=true; }
+      if(cut&&sel.p!==cut){ CUT.lv=sel.p; CUT.man=true; CUT.at=now; cutSave(); re=true; }
+      if(safe&&sel.s===0){ save("mz.crash",0); re=true; }
+      if(view&&sel.v!==vNow){ save("mz.view",sel.v); re=true; }
+      d.remove(); if(re){ try{ toast("改好了，重新載入中…",1600); }catch(e){} setTimeout(()=>location.reload(),700); } }; };
+  if(!document.getElementById("crcCss")){ const st=document.createElement("style"); st.id="crcCss"; st.textContent=`.crc .crc-in{max-height:86vh;overflow:auto;text-align:left;width:min(92vw,420px)}.crc .crc-h{display:block;text-align:center;font-size:18px}.crc .crc-lead{margin:8px 0 10px;line-height:1.6;font-size:14px}
+.crc .crc-row{background:rgba(255,255,255,.07);border:1px solid rgba(255,220,150,.22);border-radius:12px;padding:9px 11px;margin:8px 0}.crc .crc-t{font-weight:900;font-size:15px;margin-bottom:6px}
+.crc .crc-ch{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.crc .crc-ch button{border-radius:999px;padding:6px 12px;font:800 13.5px system-ui;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff3da}
+.crc .crc-ch button[aria-pressed="true"]{background:linear-gradient(#f2a64a,#d9782a);border-color:#f2a64a;color:#fff}.crc .crc-s{margin:3px 0 0;font-size:12px;line-height:1.55;color:#e9d9b8}.crc .crc-foot{margin:8px 0 4px;text-align:center}
+.crc .crc-in>.row{position:sticky;bottom:-22px;margin:8px -6px -22px;padding:12px 6px 22px;background:linear-gradient(rgba(42,9,6,0),rgba(42,9,6,.97) 30%)}.crc .crc-note{margin:8px 0;font-size:12px;color:#e9d9b8}.crc .crc-note summary{font-weight:800;cursor:pointer}.crc .crc-kv{display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-bottom:1px solid #ffffff1f}.crc .crc-kv b{text-align:right;word-break:break-all}`; document.head.appendChild(st); }
+  draw(); document.body.appendChild(d); }
+{ const w=()=>{ const ld=$("#loading"); if(!ld||ld.hasAttribute("data-done")) setTimeout(crashCard,600); else setTimeout(w,200); }; if(KQ.say||CUT.say||CRUI.on) w(); }
 /* once a day, when the page has loaded (not on someone's very first visit, while they make their character) */
 setTimeout(async()=>{ if(firstVisitPending) return; const p=await paperFetch(); if(!p) return; const seen=load("mz.paperSeen","")===p.d+(p.rev?"#"+p.rev:"");
   if(seen) return; /* already read today: get the photos ready in the background for when it is opened again */
-  await new Promise(r=>{ const w=()=>{ const ld=$("#loading"); if(!ld||ld.hasAttribute("data-done")) setTimeout(r,1200); else setTimeout(w,200); }; w(); }); /* after the loading screen has gone */ await paperPrepare(p); save("mz.paperSeen",p.d+(p.rev?"#"+p.rev:"")); paperOpen(true); },300); /* (a re-issue with sponsors pops up again) */
+  await new Promise(r=>{ const w=()=>{ const ld=$("#loading"); if(!ld||ld.hasAttribute("data-done")) setTimeout(r,1200); else setTimeout(w,200); }; w(); }); /* after the loading screen has gone */
+  while(document.querySelector(".crc")||KQ.say||CUT.say||CRUI.on) await new Promise(r=>setTimeout(r,600)); /* (12/8: after the 閃退 card, never on top of it) */ await paperPrepare(p); save("mz.paperSeen",p.d+(p.rev?"#"+p.rev:"")); paperOpen(true); },300); /* (a re-issue with sponsors pops up again) */
 
 if(firstVisit) setTimeout(async()=>{ if(await profRestore()){ firstVisitPending=false; toast("歡迎回來！已自動找回你的角色",3600); return; } openLook(true); },600); else setTimeout(()=>toast(guideStep().n===1?"先到大殿入口右手邊的服務處，請清香、金紙和供品":(matchMedia("(pointer:fine)").matches?"WASD 走動・拖曳滑鼠轉視角":"點地板走動・拖曳畫面轉視角"),4200),900);
 // ---- in-app browser hint (Threads / Instagram / Facebook / LINE / other app web views) ----
@@ -12499,6 +12531,37 @@ const MMAP=(()=>{
     ready=true; img=null; };
   setTimeout(sample,4000);
   const px=(x)=>(x-B[0])/ST, pz=(z)=>(z-B[2])/ST;
+  /* (12/8 主委「小地圖上標示一下什麼東部溪谷 公園等所有地名 並在進入該區域時短暫顯示區域名稱」): every part of the grounds and the town has
+     a name (the game's own: 老街, 河濱公園, 東村小溪…) — written on the small and the big map, and shown for a moment in the middle of the
+     screen when you walk into it. x, z in world metres; the first area that matches wins. */
+  const AREAS=[["廟前沙灘",(x,z)=>z>45.2],["廟埕",(x,z)=>z>-50.5&&Math.abs(x)<=23.3&&z>=14],["正殿",(x,z)=>z>-50.5&&Math.abs(x)<=23.3&&z>-15],["後殿",(x,z)=>z>-50.5&&Math.abs(x)<=23.3],
+    ["禪院",(x,z)=>z>-50.5&&x<0],["商店街",(x,z)=>z>-50.5&&z>=-14],["禪房・溫泉",(x,z)=>z>-50.5],
+    ["天后山頂",(x,z)=>Math.hypot(x-66,z+208)<10],["女神泉",(x,z)=>Math.hypot(x-87,z+246)<15],["天后山",(x,z)=>z<-150&&Math.hypot(x-66,z+212)<44],["西山",(x,z)=>z<-143.6&&x<14],
+    ["女神谷",(x,z)=>(z<-176&&x>84)||(z<-140&&x>118)],["南岸森林",(x,z)=>z<-143.6],["大河",(x,z)=>z<-136],["東村小溪",(x,z)=>x>=134],["天后東村",(x,z)=>x>=87],["天后新村",(x,z)=>x<-14],
+    ["西公園",(x,z)=>z<-114&&x<33],["河濱公園",(x,z)=>z<-114],["鎮口",(x,z)=>z>-62&&x>=14&&x<45],["巨像廣場",(x,z)=>x<18&&z>-102],["大街",(x,z)=>x<34&&z>-102],["住宅巷",(x,z)=>z<=-102],["美食廣場",(x,z)=>z<=-86],["老街",()=>true]];
+  const areaAt=(x,z)=>{ if(!(x>-110&&x<190&&z>-305&&z<125)) return null; for(const a of AREAS) if(a[1](x,z)) return a[0]; return null; }; window.MZ_AREA=areaAt;
+  const ALBL=[["天后宮",0,-2],["禪院",-48,-20],["商店街",40,2],["禪房・溫泉",48,-40],["廟前沙灘",-40,78],["鎮口",31,-57],["巨像廣場",0,-66],["大街",27,-88],["老街",62,-77],["美食廣場",62,-93],["住宅巷",58,-108],["天后新村",-58,-92],
+    ["西公園",6,-124],["河濱公園",60,-130],["大河",-45,-140],["天后東村",110,-82],["東村小溪",162,-96],["南岸森林",48,-160],["天后山",66,-178],["女神泉",87,-256],["女神谷",132,-222],["西山",-45,-228]];
+  const drawAreas=(g,X,Y,fs,w,h,skip)=>{ g.save(); g.font=`900 ${fs}px "LXGW WenKai TC",sans-serif`; g.textAlign="center"; g.textBaseline="middle"; g.lineJoin="round"; g.lineWidth=fs*.3; g.strokeStyle="rgba(26,15,9,.9)"; g.fillStyle="#fff1c8";
+    for(const [n,x,z] of ALBL){ const sx=X(x), sy=Y(z); if(sx<-fs*4||sy<-fs||sx>w+fs*4||sy>h+fs||(skip&&skip(sx,sy))) continue; g.strokeText(n,sx,sy); g.fillText(n,sx,sy); } g.restore(); };
+  { const css=document.createElement("style"); css.textContent=`#areaBan{position:fixed;left:50%;top:34vh;z-index:12;transform:translate(-50%,10px);pointer-events:none;text-align:center;opacity:0;transition:opacity .7s ease,transform .7s ease;white-space:nowrap}
+#areaBan.on{opacity:1;transform:translate(-50%,0)}#areaBan small{display:block;font:800 12px/1.2 sans-serif;letter-spacing:.35em;padding-left:.35em;color:#ffe2a0;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7);margin-bottom:5px}
+#areaBan b{display:flex;align-items:center;justify-content:center;gap:12px;font:900 29px/1.15 "LXGW WenKai TC",serif;color:#fff7e2;text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 16px rgba(0,0,0,.5)}#areaBan b span{letter-spacing:.2em;margin-right:-.2em}
+#areaBan b::before,#areaBan b::after{content:"";width:40px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#ffd98a)}#areaBan b::after{background:linear-gradient(270deg,transparent,#ffd98a)}`; document.head.appendChild(css); }
+  const areaShow=(a,top)=>{ let el=document.getElementById("areaBan"); if(!el){ el=document.createElement("div"); el.id="areaBan"; document.body.appendChild(el); }
+    el.innerHTML=`<small>${top}</small><b><span>${a}</span></b>`; el.classList.remove("on");
+    /* (never on top of a button or card: from a third of the way down, step lower until the strip is clear — on a phone that is under the right-hand buttons) */
+    try{ const ui=e=>e&&e.closest&&e.closest("button,.glass,[role=button],.toast,.card"); const H=innerHeight; let y0=Math.round(H*.3);
+      let pb=null; try{ const p=meAv.root.position, v=new THREE.Vector3(p.x,p.y,p.z).project(camera), u=new THREE.Vector3(p.x,p.y+2.3,p.z).project(camera); const sy=q=>(1-q.y)/2*H, sx=(v.x+1)/2*innerWidth; pb=[sx-60,Math.min(sy(u),sy(v))-6,sx+60,Math.max(sy(u),sy(v))+6]; }catch(e){} /* (and not over your own character and name) */
+      for(let y=y0;y<H*.72;y+=8){ el.style.top=y+"px"; const r=el.getBoundingClientRect(); let hit=!!(pb&&r.right>pb[0]&&r.left<pb[2]&&r.bottom>pb[1]&&r.top<pb[3]);
+        for(let i=0;i<=6&&!hit;i++) for(let j=0;j<=2&&!hit;j++){ const q=document.elementsFromPoint(r.left+r.width*i/6,r.top+r.height*j/2); if(q.some(ui)) hit=true; } if(!hit){ y0=y; break; } }
+      el.style.top=y0+"px"; }catch(e){}
+    void el.offsetWidth; el.classList.add("on"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("on"),2700); };
+  window.MZ_AREASHOW=areaShow;
+  { let cur, cand, n=0; const seen={}, t0=performance.now(); /* (a new area must hold for two checks — no flicker on a border — and the same name is not shown again within 30 s; the first one after loading is not shown) */
+    setInterval(()=>{ try{ if(document.hidden||document.body.classList.contains("shopmode")||typeof meAv==="undefined"||!meAv) return; { const zp=document.getElementById("zonePack"); if(zp&&!zp.hidden) return; } /* (not under the 「正在前往…」 cover — it shows once that lifts) */ const x=meAv.pos.x, z=meAv.pos.y, a=areaAt(x,z);
+      if(a===cur){ cand=undefined; return; } if(a!==cand){ cand=a; n=1; return; } if(++n<2) return; cur=a; cand=undefined; if(!a) return;
+      const now=performance.now(); if(now-t0<9000||now-(seen[a]||-1e9)<30000||sheetKind){ seen[a]=now; return; } seen[a]=now; areaShow(a,z>-50.5?"天后宮":"天后小鎮"); }catch(e){} },400); }
   /* (11/22 主委「小地圖上顯示森林路的位置」: the paths the chair paints with the map editor, kept on their own layer and redrawn when the painting changes) */
   const pathL=document.createElement("canvas"); let pathSig="", pathT=0; const paths=()=>{ const t=performance.now(); if(t<pathT) return pathL; pathT=t+3000; const M=window.MZ_MD; if(!M||!ready) return pathL; let n=0, sig=""; for(const [k,c] of M.ch){ if(!c.p) continue; let m=0; for(let i=0;i<256;i++) if(c.p[i]) m++; if(m){ n+=m; sig+=k+":"+m+";"; } } sig=W+"x"+H+"|"+sig; if(sig===pathSig) return pathL; pathSig=sig;
     pathL.width=W; pathL.height=H; const g=pathL.getContext("2d"); g.clearRect(0,0,W,H); g.fillStyle="#9a6a3a"; const sz=Math.max(1,1/ST+.3);
@@ -12528,6 +12591,7 @@ const MMAP=(()=>{
   const drawMini=()=>{ const w=cv.width, h=cv.height, k=2.2*DPR*ST; /* px per sample */ cx.fillStyle="#2a1a12"; cx.fillRect(0,0,w,h); if(!ready){ return; }
     const mx=meAv.pos.x, mz=meAv.pos.y; cx.imageSmoothingEnabled=true; cx.drawImage(base,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); try{ const pl=paths(); if(pl.width>1) cx.drawImage(pl,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); }catch(e){}
     for(const p of pois()){ const x=w/2+(p.x-mx)/ST*k, y=h/2+(p.z-mz)/ST*k; if(x<-4||y<-4||x>w+4||y>h+4) continue; cx.fillStyle=p.c[2]; cx.beginPath(); cx.arc(x,y,2.6*DPR,0,7); cx.fill(); }
+    try{ drawAreas(cx,x=>w/2+(x-mx)/ST*k,z=>h/2+(z-mz)/ST*k,9*DPR,w,h,(sx,sy)=>sy>h-17*DPR||(sy<15*DPR&&sx>w*.3)); }catch(e){} /* (not under the 地圖・導航 caption or the clock) */
     arrow(cx,w/2,h/2,Math.PI-meAv.rotY,6*DPR,"#ffe14a"); };
   /* (11/26 主委「增加一個遊戲內時間顯示 小小的就好」: the game's own clock in the corner of the map, a 24-minute day — 0 is 8 in the morning) */
   const gameClock=()=>{ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; const m=Math.floor(((8+p*24)%24)*60), h=Math.floor(m/60), mm=m%60; return (h<5?"凌晨":h<11?"上午":h<13?"中午":h<18?"下午":"晚上")+" "+(h%12||12)+":"+String(mm).padStart(2,"0"); };
@@ -12542,7 +12606,7 @@ const MMAP=(()=>{
     const draw=()=>{ const r=box.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1); mc.width=Math.round(r.width*d); mc.height=Math.round(r.height*d); const g=mc.getContext("2d");
       const P=pois(), sel=P.filter(p=>p.c[0]===cat); /* fit the whole grounds, centred */ const s=Math.min(mc.width/W,mc.height/H)*.96, ox=(mc.width-W*s)/2, oy=(mc.height-H*s)/2; fit={s,ox,oy,d};
       g.fillStyle="#22160f"; g.fillRect(0,0,mc.width,mc.height); if(ready){ g.drawImage(base,ox,oy,W*s,H*s); try{ const pl=paths(); if(pl.width>1) g.drawImage(pl,ox,oy,W*s,H*s); }catch(e){} } else { g.fillStyle="#e9d9b8"; g.font=`${14*d}px sans-serif`; g.textAlign="center"; g.fillText("地圖準備中…",mc.width/2,mc.height/2); }
-      const X=x=>ox+px(x)*s, Y=z=>oy+pz(z)*s;
+      const X=x=>ox+px(x)*s, Y=z=>oy+pz(z)*s; if(ready) try{ drawAreas(g,X,Y,12*d,mc.width,mc.height); }catch(e){}
       for(const p of P){ if(p.c[0]===cat) continue; g.fillStyle="rgba(255,255,255,.35)"; g.beginPath(); g.arc(X(p.x),Y(p.z),2.2*d,0,7); g.fill(); }
       g.font=`900 ${11*d}px sans-serif`; g.textAlign="center"; g.lineJoin="round";
       for(const p of sel){ const x=X(p.x), y=Y(p.z); g.fillStyle=p.c[2]; g.strokeStyle="#1a0f08"; g.lineWidth=2*d; g.beginPath(); g.arc(x,y,5*d,0,7); g.fill(); g.stroke(); g.lineWidth=3*d; g.strokeText(p.n,x,y-8*d); g.fillStyle="#fff"; g.fillText(p.n,x,y-8*d); }
@@ -16415,7 +16479,8 @@ function baitFor(kind){ if(kind==="isl"&&ISL.on&&bag.isl&&bag.isl.tool&&bag.isl.
    sooner; a rod widens the green zone, reels faster, holds big fish against their pull, lifts the rare ones and grows the catch.
    rodFx() turns a rod into those numbers (the shop and the picker show them), odds() the chances right here, right now. */
 const BAIT_X=6;
-function fishW(f,rod,bait){ return (window.MZ_EVT&&MZ_EVT.fish>Date.now()&&f.r>=3?2:1)*RW[f.r]*(f.r>=3&&rod?rod.luck:1)*(bait&&bait.t.includes(f.id)?BAIT_X:1)*(f.r>=3&&L.luck?1+L.luck()/50:1)*(f.r>=3&&LF().bmg>Date.now()?1.2:1); } /* (12/2 芒果冰: the rare ones a little likelier — ×1.2 — for 30 minutes) */ /* (鹹粥 luck: up to ×2 for the rare ones) */
+/* (12/8 主委「冰之錦鯉 改大概30條出一條」: legendary AND only while it snows — was about 1 ice fish in 80 on a snowy day; ×2.86 makes it 1 in 30 with a plain rod) */
+function fishW(f,rod,bait){ return (f.id==="icekoi"?2.86:1)*(window.MZ_EVT&&MZ_EVT.fish>Date.now()&&f.r>=3?2:1)*RW[f.r]*(f.r>=3&&rod?rod.luck:1)*(bait&&bait.t.includes(f.id)?BAIT_X:1)*(f.r>=3&&L.luck?1+L.luck()/50:1)*(f.r>=3&&LF().bmg>Date.now()?1.2:1); } /* (12/2 芒果冰: the rare ones a little likelier — ×1.2 — for 30 minutes) */ /* (鹹粥 luck: up to ×2 for the rare ones) */
 function odds(kind,rod,bait){ const P=pool(kind); let tot=0; P.forEach(f=>tot+=fishW(f,rod,bait)); return P.map(f=>({f,p:fishW(f,rod,bait)/tot})).sort((a,b)=>b.p-a.p); }
 function rodFx(r){ return {zone:Math.round(r.ctl*2/.34*100), reel:Math.round((Math.pow(r.pow,1.8)-1)*100), rare:r.luck, size:Math.round(((1/(1.6/(1+(r.pow-1)*1.6)+1))/(1/2.6)-1)*100), react:r.win}; }
 function rodFxTxt(r){ const x=rodFx(r); return x.zone||x.reel?`綠色區 +${x.zone}%・收線快 ${x.reel}%・稀有魚 ×${x.rare}・釣到大隻 +${x.size}%・上鉤反應 +${x.react} 秒`:"基本款，沒有加成"; }
@@ -16577,7 +16642,7 @@ function startFight(){ const f=F.fish, R=F.R; F.tn=.35; F.prog=F.good?.25:.12; F
 function fightOff(){ F.ov.querySelectorAll(".lf-prog,.lf-bar").forEach(e=>e.remove()); F.ov.querySelector("#lfB").textContent="拉竿！"; }
 function endFish(){ if(!F) return; const o=F; F=null; [o.bob,o.sh,o.ring,o.line].forEach(m=>{ scene.remove(m); m.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); q.material.dispose(); } }); }); if(o.rod.parent) o.rod.parent.remove(o.rod); rodDispose(o.rod); o.ov.remove(); meAv.faceGoal=null; }
 function caught(){ try{ if(F.fish&&F.fish.id==="springkoi"){ LF().koiD=today(); statInc("koi"); } }catch(e){} try{ spotUse(F.w.w.k,F.w.x,F.w.z); catchFx(F.bob.position.clone(),F.fish); }catch(e){ console.warn("fx",e); } const f=F.fish, d=LF(), kz=1.6/(1+((F.R?F.R.pow:1)-1)*1.6+(F.bm?.25:0)), size=Math.round((f.sz[0]+(f.sz[1]-f.sz[0])*Math.pow(Math.random(),kz))*10)/10; /* (a strong rod / the right bait: bigger fish, worth more) */ const e=d.fish[f.id]||(d.fish[f.id]=[0,0,Date.now()]); const first=!e[0]; e[0]++; e[1]=Math.max(e[1],size);
-  d.inv.push([f.id,size]); fishDay().n++; save(); try{ if(F.w&&F.w.w&&F.w.w.k==="i"){ xqAdd("ifish",1); xqAdd("ikind",FISH.filter(q=>q.w==="i"&&d.fish[q.id]&&d.fish[q.id][0]).length,true); if(!XQ().d.stocking&&Math.random()<.03) setTimeout(()=>xqGive("stocking","冰洞裡還釣起一隻聖誕襪"),3200); } }catch(e3){} /* (聖誕任務: 冰釣) */ try{ rankPost("fish",fishDay().n); }catch(e){} /* (11/21: the first-time present for a rare or legendary fish now comes from 阿財伯 when you show it to him — fishFirst) */ try{ statInc("lfFish"); statInc("lfR"+f.r); window.MZ_DY("fish",1,{n:f.n,r:f.r}); }catch(e2){}
+  d.inv.push([f.id,size]); fishDay().n++; save(); try{ if(F.w&&F.w.w&&F.w.w.k==="i"){ xqAdd("ifish",1); xqAdd("ikind",FISH.filter(q=>q.w==="i"&&d.fish[q.id]&&d.fish[q.id][0]).length,true); if(!XQ().d.stocking){ const Xc=XQ().c; Xc.stk=(Xc.stk|0)+1; save(); if(Math.random()<.05||Xc.stk>25) setTimeout(()=>xqGive("stocking","冰洞裡還釣起一隻聖誕襪"),3200); } /* (12/8 主委「聖誕襪改成5% 累積超過25條沒釣到 下次就會釣到 更新後開始計算」: c.stk counts the ice fish from this version on; the 26th is sure) */ } }catch(e3){} /* (聖誕任務: 冰釣) */ try{ rankPost("fish",fishDay().n); }catch(e){} /* (11/21: the first-time present for a rare or legendary fish now comes from 阿財伯 when you show it to him — fishFirst) */ try{ statInc("lfFish"); statInc("lfR"+f.r); window.MZ_DY("fish",1,{n:f.n,r:f.r}); }catch(e2){}
   /* the fish leaps out of the water to your hand and hangs there, thrashing */
   const hold=fishMesh(f), len=Math.max(.08,size/100) /* (11/21 主委「魚也是 鯊魚應該要很大」: the fish in your hand is its real length — a 3 m shark is 3 m; only the tiniest are shown at 8 cm) */, from=F.bob.position.clone(); hold.scale.setScalar(len); scene.add(hold); HELD={g:hold,t:0,from,len};
   try{ /* a little fanfare, two seconds: a run up, three bright notes, a held chord */ [[392,0,.12],[523,.11,.12],[659,.22,.12],[784,.33,.2],[784,.6,.1],[880,.72,.1],[1047,.86,.9]].forEach(([q,at,du])=>tone(q,du,.06,"triangle",at)); [[523,.86],[659,.86],[1319,1.1]].forEach(([q,at])=>tone(q,.85,.03,"sine",at)); [[196,0],[262,.33],[262,.86]].forEach(([q,at])=>tone(q,.3,.045,"sine",at)); if(f.r>=3) [1568,2093].forEach((q,k)=>tone(q,.5,.03,"sine",1.2+k*.15)); }catch(e2){}
@@ -17046,7 +17111,7 @@ const TEMPLE_L={tu:["我每個月初一十五都來跟媽祖說說話，種田�
   kai:["我騎車出門前都會來拜一下，求個行車平安。","廟會的時候這裡超熱鬧的，鞭炮放不完。","我阿公說，以前出海的人都會帶媽祖的香火。"],
   yu:["我來許願，希望畫畫比賽得獎！","廟裡的燈籠晚上好漂亮。","我每次來都會摸一下石獅子的頭，說會變聰明。"]},
   TEMPLE_G=["拜拜的時候要專心，跟媽祖說說心裡的話。","今天香客好多，媽祖一定很忙。","拜完去求個籤吧，看看最近運勢。","記得添香油錢，也是一份心意。","聽說初一十五來拜，平安幣會多一點。"];
-function talk(n){ const R=NR(n.id), day=today(); let gain=0; if(R.d!==day){ R.d=day; R.a=Math.min(100,R.a+1); gain=1; } const t=tier(R.a), inTemple=!!(n.tv&&!(TOWNX&&TOWNX.on)), pool=inTemple?(TEMPLE_L[n.id]||[]).concat(TEMPLE_G):n.L[t].concat(t?n.L[t-1]:[]); let line=pool[(Math.random()*pool.length)|0];
+function talk(n){ const R=NR(n.id), day=today(); let gain=0; if(R.d!==day){ R.d=day; R.a=Math.min(100,R.a+1); gain=1; } const t=tier(R.a), inTemple=!!(n.tv&&!(TOWNX&&TOWNX.on)), pool=inTemple?(TEMPLE_L[n.id]||[]).concat(TEMPLE_G):n.L[t].concat(t?n.L[t-1]:[]); let line=pool[(Math.random()*pool.length)|0]; if(typeof line==="function") line=line(); /* (12/8: a line can depend on the hour — the shop people on their break) */
   for(const k of [10,30,60]) if(R.a>=k&&!(R.r&GF[k])){ R.r|=GF[k]; const G=GIFTS[k]; bag.coins+=G[0]; if(G[1]) bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+G[1]); let fu=""; if(G[2]&&typeof ROOMX!=="undefined"&&ROOMX) try{ fu=ROOMX.grant(G[2]); }catch(e){}
     line+=`……對了，這個送你。`; setTimeout(()=>toast(`🎁 ${n.n}送你：${[G[0]?G[0]+" 平安幣":"",G[1]?G[1]+" 枚扭蛋幣":"",fu?"「"+fu+"」":""].filter(Boolean).join("、")}`,3600),600); try{ profSave(true); }catch(e){} }
   save(); if(gain) try{ tone(880,.08,.04,"triangle"); }catch(e){} npcSheet(n,line); }
@@ -17133,10 +17198,14 @@ function npcTick(dt){ const p=meAv.pos, inTown=TOWNX&&TOWNX.on; let best=null, b
   for(const n of NPCS.concat(keeperNpcs())){ if(n.off) continue; /* (博士: 11/21 主委「博士npc先拔掉」) */ if(n.shop){ if(!n.home){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf(n.shop); if(!st) continue; n.home=[st[0],st[1]]; } const shut=!L.isOpen(n.shop); if(!shut){ if(NL[n.id]){ try{ scene.remove(NL[n.id].av.root); NL[n.id].av.dispose&&NL[n.id].av.dispose(); }catch(e){} delete NL[n.id]; } continue; } }
     const d=Math.hypot(p.x-n.home[0],p.y-n.home[1]); let o=NL[n.id];
     if(n.tv&&!n.shop) continue; /* (gone to the temple to pray) */
+    const wk=!!n.shop&&!TM.on&&brkHome(); /* (12/8: the break is nearly over — back to the shop) */
+    if(!o&&wk) continue;
     if(!o&&(inTown||n.front)&&d<55){ if(made++) continue; try{ o=NL[n.id]={av:npcMake(n),t:2+Math.random()*4}; if(n.back){ n.back=0; const E=tvGate(); o.av.pos.set(E[0],E[1]); o.av.target.copy(o.av.pos); npcGo(o.av,n.home[0],n.home[1]); o.t=40; } }catch(e){ console.warn("npc",e); continue; } }
     if(o&&((!inTown&&!n.front)||d>75)){ try{ scene.remove(o.av.root); o.av.dispose&&o.av.dispose(); }catch(e){} delete NL[n.id]; continue; } if(!o) continue;
     const av=o.av; o.t-=dt; const talking=sheetKind&&sheetKind.indexOf("lfNpc")===0&&talkN===n;
     if(talking){ av.target.copy(av.pos); av.path=[]; av.faceGoal=Math.atan2(p.x-av.pos.x,p.y-av.pos.y); }
+    else if(wk){ if(o.go!=="work"){ o.go="work"; o.t=0; av.faceGoal=null; npcGo(av,n.home[0],n.home[1]); if(Math.random()<.6) try{ av.say(["要回去上班了！","休息時間結束囉～","回店裡囉，等等見！"][(Math.random()*3)|0],"#ffe2a0",2.4); }catch(e){} }
+      if(Math.hypot(av.pos.x-n.home[0],av.pos.y-n.home[1])<1.3||o.t<-75){ try{ scene.remove(av.root); av.dispose&&av.dispose(); }catch(e){} delete NL[n.id]; continue; } }
     else if(o.go==="temple"){ if(av.pos.y>-51.5||o.t<-60){ try{ scene.remove(av.root); av.dispose&&av.dispose(); }catch(e){} delete NL[n.id]; n.tv={until:Date.now()+(80+Math.random()*70)*1e3}; continue; } }
     else if(o.t<=0&&plans++){ o.t=.15+Math.random()*.4; }
     else if(o.t<=0){ /* 到處走 (11/16 主委「NPC 會到處走，不會固定在原地，偶爾會去廟裡拜拜」): now a stroll near home, now a walk somewhere
@@ -17445,7 +17514,7 @@ const NPC_NEUTRAL=["謝謝你，我收下了！","哦，送我的嗎？謝謝！
 /* 店員下班 (11/16 主委): when a shop is shut its people come out and walk round the front; tapping them is talking and giving, never the shop */
 let KNPC=null; function keeperNpcs(){ if(KNPC) return KNPC; KNPC=[]; for(const k in KEEP){ if(KEEP[k].soon) continue; KEEP[k].ppl.forEach((p,i)=>{ const id="k_"+k.slice(3)+"_"+i, shopN=(()=>{ try{ return String(STATION_LABEL[k]||"").split("・")[0]||"店裡"; }catch(e){ return "店裡"; } })();
     KNPC.push({id,n:p.n.replace(/^設計師 /,""),look:p.look,sh:p.sh,home:null,rad:2.6,sp:.7,likes:(NPC_P[id]||{}).like||[],kind:"keeper",shop:k,
-      L:[[`今天店休息，出來散散步。`,`${shopN}明天見喔！`],[`又是你啊，來散步嗎？`,`店裡的事明天再說，今天放鬆一下。`],[`跟你聊天很開心。`,`下次來店裡，我算你便宜一點。`],[`你是我們店最好的客人了。`,`有你在，小鎮變得好熱鬧。`]],tip:""}); }); }
+      L:[[()=>brkNow()?`休息時間，出來走走透透氣。`:`今天店休息，出來散散步。`,()=>brkNow()?`等一下就回${shopN}上班囉。`:`${shopN}明天見喔！`],[`又是你啊，來散步嗎？`,`店裡的事明天再說，今天放鬆一下。`],[`跟你聊天很開心。`,`下次來店裡，我算你便宜一點。`],[`你是我們店最好的客人了。`,`有你在，小鎮變得好熱鬧。`]],tip:""}); }); }
   KNPC.forEach(n=>NB[n.id]=n); return KNPC; }
 /* 好感打折: the better the shop's people know you, the cheaper (10 −5%, 30 −10%, 60 −15%, 100 −20%) */
 function shopDisc(k){ let a=0; (KEEP[k]?KEEP[k].ppl:[]).forEach((p,i)=>{ a=Math.max(a,NR("k_"+k.slice(3)+"_"+i).a); }); return a>=100?.2:a>=60?.15:a>=30?.1:a>=10?.05:0; }
@@ -17630,8 +17699,9 @@ function ivLine(who,text){ const K=KEEP[IV.k]; if(!K) return; text=text.replace(
   (who===-1?IV.avs:[IV.avs[who]]).filter(Boolean).forEach((av,j)=>{ const V=KV[(av._P||{}).v]||KV.man, ex=/[！!]/.test(text), q=/[？?]$/.test(text); setTimeout(()=>{ try{ babble(Math.min(2.6,.4+text.length*.08/V.r),V.p*(ex?1.12:1)); if(q){ const f=420*V.p; setTimeout(()=>{ try{ tone(f,.12,.06,"triangle"); tone(f*1.3,.14,.06,"triangle",.1); }catch(e){} },Math.min(2400,text.length*70)); } }catch(e){} },j*60); }); }
 L.keeper=(k,open)=>{ const K=KEEP[k]; if(!K) return false; if(K.soon&&!me.sp){ toast("照相館還在準備中",2400); return true; } try{ kpVisit(k); }catch(e){} if(IV.scene&&IV.k===k){ open&&open(); return true; }
   if(typeof isOpen==="function"&&!isOpen(k)&&!TM.on){ /* (11/23 主委「每間店如果沒有營業 玩家點了會顯示營業時間」: a card, not a passing toast) */
-    const nm=(TP_SHOPS.find(q=>q[0]===k)||[0,""])[1]||"這間店", h=HOURS[k], now=twHour(), wait=((h[0]-now)%24+24)%24, wh=Math.floor(wait), wm=Math.round((wait-wh)*60), nowS=String(Math.floor(now)).padStart(2,"0")+":"+String(Math.floor((now%1)*60)).padStart(2,"0");
-    try{ openSheet("shut",`🕒 ${nm}休息中`,`<p class="lead" style="text-align:center;font-size:20px;margin:6px 0">營業時間<br><b style="font-size:26px;color:#ffd76a">${hrs(k)}</b></p><p class="note" style="text-align:center">現在 ${nowS}・${K.ppl.map(p=>esc(p.n)).join("和")}不在店裡<br>${wh?wh+" 小時 ":""}${wm?wm+" 分鐘":""}後開門</p>`); }catch(e){ toast(`🕒 ${nm}休息中（營業時間 ${hrs(k)}）`,3600); } return true; }
+    const nm=(TP_SHOPS.find(q=>q[0]===k)||[0,""])[1]||"這間店", h=HOURS[k], now=twHour(), bk=brkNow(), wait=bk?bk[1]-now:((h[0]-now)%24+24)%24, wh=Math.floor(wait), wm=Math.max(1,Math.round((wait-wh)*60)), nowS=String(Math.floor(now)).padStart(2,"0")+":"+String(Math.floor((now%1)*60)).padStart(2,"0"), who=K.ppl.map(p=>esc(p.n)).join("和");
+    const bks=BREAKS.map(b=>`${String(b[0]).padStart(2,"0")}:00–${String(b[1]).padStart(2,"0")}:00`).join("、");
+    try{ openSheet("shut",`🕒 ${nm}${bk?"休息時間":"休息中"}`,`<p class="lead" style="text-align:center;font-size:20px;margin:6px 0">營業時間<br><b style="font-size:26px;color:#ffd76a">${hrs(k)}</b></p><p class="note" style="text-align:center">休息時間：每天 ${bks}${bk?"":"（店員會出來散步）"}</p><p class="note" style="text-align:center">現在 ${nowS}・${bk?`${who}出來散步了，在附近找找看，可以跟他們聊天、送東西<br>${wh?wh+" 小時 ":""}${wm} 分鐘後回來上班`:`${who}不在店裡<br>${wh?wh+" 小時 ":""}${wm?wm+" 分鐘":""}後開門`}</p>`); }catch(e){ toast(`🕒 ${nm}休息中（營業時間 ${hrs(k)}）`,3600); } return true; }
   try{ if(typeof KA==="function"){ const A=KA(k); if(A.d!==today()){ A.d=today(); A.a=Math.min(100,A.a+1); save(); } } }catch(e){}
   ivOpen(k,open); const go=()=>{ if(IV.opened) return; IV.opened=true; const run=()=>{ try{ (K.go||(()=>open&&open()))(); }catch(e){ console.warn(e); } }; try{ const er=erAt(k); if(er){ erSheet(er,run); return; } }catch(e){ console.warn("errand",e); } run(); };
   const S=KS[k]; const full=Date.now()-(K._last||0)>180e3; K._last=Date.now(); let lines=full?(K.fights?[...K.fights[(Math.random()*K.fights.length)|0],...K.end]:K.lines):K.quick; const openAt=full&&K.openAt!=null?K.openAt:lines.length;
@@ -18696,7 +18766,13 @@ async function chairSetSpot(close,say,pose){ pose=pose||"front"; const key=ck()|
    (+1, up to 100); at 10, 30 and 60 they start telling you things — gossip about the others, a secret, a request. ---------- */
 const HOURS={"tw:bfast":[6,26.5],"tw:congee":[18,26.5],"tw:drink":[10,26.5],"tw:ice":[11,26.5],"tw:herb":[9,26.5],"tw:book":[10,26.5],"tw:flower":[9,26.5],"tw:beauty":[10,26.5],"tw:photo":[10,26.5],"tw:tackle":[5,26.5],"tw:furn":[10,26.5]}; /* (11/23 主委「所有店面營業時間都延長到02:30」) */
 const twHour=()=>{ if(typeof TM.hour==="number") return TM.hour; const d=new Date(Date.now()+8*3600e3); return d.getUTCHours()+d.getUTCMinutes()/60; }; /* (主委測試模式 can set the clock) */
-const isOpen=k=>{ const h=HOURS[k]; if(!h) return true; const t=twHour(); return h[1]>24?(t>=h[0]||t<h[1]-24):(t>=h[0]&&t<h[1]); };
+/* (12/8 主委「因為有玩家反應 很多NPC只有半夜才會下班出現 這樣他們沒辦法互動 幫我做休息時間 中午12-1300一個小時 下午17-1800一個小時 晚上20-2100
+   一個小時的休息時間 店家會休息 全部NPC會休息出來散步 時間快到時再走回去上班」): the town shops close for these hours (Taiwan time); their
+   people come out of the door and stroll round town like after closing, and in the last 4 minutes walk back in (npcTick). */
+const BREAKS=[[12,13],[17,18],[20,21]], BRK_BACK=4/60;
+const brkNow=()=>{ const t=twHour(); return BREAKS.find(b=>t>=b[0]&&t<b[1])||null; };
+const brkHome=()=>{ const b=brkNow(); return !!b&&twHour()>=b[1]-BRK_BACK; }; /* (time to walk back to work) */
+const isOpen=k=>{ const h=HOURS[k]; if(!h) return true; const t=twHour(); if(BREAKS.some(b=>t>=b[0]&&t<b[1])) return false; return h[1]>24?(t>=h[0]||t<h[1]-24):(t>=h[0]&&t<h[1]); };
 const hrs=k=>{ const h=HOURS[k], f=v=>String(Math.floor(v)%24).padStart(2,"0")+":"+String(Math.round((v%1)*60)).padStart(2,"0"); return `${f(h[0])}–${f(h[1])}`; };
 const GOSSIP={
  "tw:bfast":[["阿龍：「其實……我們每天吵，是因為她記性比我好，我不想輸啦。」"],["秀琴：「偷偷跟你說，阿龍年輕時追我，每天送我一份蘿蔔糕。」"],["兩個人一起：「你可以幫我們找一張『結婚那天』的照片嗎？聽說照相館阿光的爸爸有拍……」（隱藏任務）"]],
@@ -18830,7 +18906,7 @@ const BUG_BY={}; BUGS.forEach(b=>{ BUG_BY[b[0]]=b; });
 const BUG_RN=["","常見","少見","稀有","傳說"], BUG_RW={1:10,2:3,3:.6,4:.15};
 const BUG_AREA={pond:[[16,28,-133,-122]],plaza:[[37,51,-98,-83]],park:[[-6,21,-130,-118],[35,64,-130,-118]],valley:[[135.6,147,-104,-46]],forest:[[18,114,-172,-147]],mount:[[26,106,-248,-180]],beach:[[-104,104,69,97]]};
 const NETS=[null,{n:"普通捕蟲網",u:20,c:"#c9a26a",ring:"#9a7a4a"},{n:"高級捕蟲網",u:30,c:"#5a8fc8",ring:"#3a5a8a"},{n:"黃金捕蟲網",u:40,c:"#e8c24a",ring:"#c89a2a"}];
-const NET_RATE=[null,[.85,.55,.25,.08],[.95,.78,.5,.25],[1,.92,.75,.5]];
+const NET_RATE=[null,[.85,.55,.25,.18],[.95,.78,.5,.4],[1,.92,.75,.65]]; /* (12/8 主委「有人說黃金鍬形蟲一直抓不到」: the legendary ones were 8% with the plain net — two tries, 15% — now 18 / 40 / 65%) */
 const NETD=()=>{ const d=LF(); d.net=d.net||{t:0,u:0}; const N=d.net; if(!N.st||typeof N.st!=="object") N.st={}; return N; };
 /* (11/25 主委「買了捕蟲網 進階高級捕蟲網舊的就會不見 我想要他們能夠保留 自己選用什麼網子抓」): every net you have stays; you pick which one is in your hand */
 const netLeft=t=>{ const N=NETD(); return t===N.t?N.u:(N.st[t]|0); };
@@ -18879,8 +18955,8 @@ function surfPose(o){ const S=o.surf; let n,t; if(S.type==="trunk"){ n=[Math.cos
 L.bugTest={LF:()=>LF(),giAdd:(k,n)=>giAdd(k,n),spawn:f=>bugSpawn(f),why:()=>BG2.why,list:()=>BG2.list.map(o=>[o.b[0],o.kind,o.surf&&o.surf.type,+o.s.toFixed(2),+o.m.position.x.toFixed(2),+o.m.position.z.toFixed(2),+o.m.position.y.toFixed(2),o.surf&&o.surf.x,o.surf&&o.surf.z])}; /* (for the tests) */
 function bugSpawn(force,any,at){ const me0=meAv.pos, p=at?{x:at[0],y:at[1]}:me0, night=(s=>s===3||s===0)(L.slot()), areas=[]; /* (11/29 主委「螢火蟲 獨角仙 蜜蜂有實裝嗎 怎麼大家都找不到」: slot 0 is 清晨, not 夜晚 — night bugs only came in the 2½ min of dawn; now 夜晚 (3) and the dark 清晨 (0)) */ if(at) areas.push(["ev",[p.x-3.5,p.x+3.5,p.y-3.5,p.y+3.5]]); else for(const k in BUG_AREA) for(const r of BUG_AREA[k]){ const cx=Math.max(r[0],Math.min(r[1],p.x)), cz=Math.max(r[2],Math.min(r[3],p.y)); if(Math.hypot(cx-p.x,cz-p.y)<30) areas.push([k,r]); } if(!areas.length&&any) areas.push(["ev",[p.x-24,p.x+24,p.y-24,p.y+24]]); /* (11/25 活動: the chair's bugs come anywhere in town, or round the spot the chair put them) */ if(!areas.length){ BG2.why='area'; return; }
   const [k,r]=areas[(Math.random()*areas.length)|0]; if(k==="plaza"&&!force&&Math.random()>.12){ BG2.why="rare"; return; } /* (聖誕光螢: very rare) */ let x,z,ok=false,wk=false; for(let t=0;t<20&&!ok;t++){ const a=Math.random()*6.283, d=at?.4+Math.random()*3:6+Math.random()*16; x=Math.max(r[0],Math.min(r[1],p.x+Math.sin(a)*d)); z=Math.max(r[2],Math.min(r[3],p.y+Math.cos(a)*d)); const fw=bugWalk(x,z); ok=(fw||(!bugSand(x,z)&&!(TOWNX.water&&TOWNX.water(x,z))))&&(at?true:Math.hypot(x-p.x,z-p.y)>4); wk=fw; } if(!ok){ BG2.why='spot:'+k; return; } /* (11/30 主委「螢火蟲還是沒看到 完全沒有」: a spot had to be walkable, and in the forest only the trails are — so nothing that flies or crawls on the ground ever came there, only bugs on tree trunks. Fliers may be over any dry ground now) */
-  const pool=BUGS.filter(b=>b[5].split(" ").includes(k)&&(!b[6]||(b[6]==="n")===night)&&(b[0]!=="starbug"||L.starNight)&&(b[10]!=="w"||WINTER.on)); if(!pool.length&&!force) return; if(!pool.length) pool.push(BUGS[0]); const bw=c=>BUG_RW[c[4]]*(c[2]==="🦋"?.35:c[4]===1?1.5:1)*(c[0]==="firefly"?4:1); /* (11/29 主委「螢火蟲還是沒看到 完全沒有 請把位置放回森林」: many more of them at night in the forest) */ /* (11/22 晚 主委「蝴蝶數量少一點 常見昆蟲多一點」) */ let tot=0; pool.forEach(c=>tot+=bw(c)); let q=Math.random()*tot, b=pool[0]; for(const c of pool){ q-=bw(c); if(q<=0){ b=c; break; } } if(force&&BUG_BY[force]) b=BUG_BY[force];
-  let kind=BUGK[b[0]]||"flat", surf=null; if(kind==="wall"||kind==="perch"){ surf=bugSurface(x,z); if(!surf&&(b[0]==="stick"||kind==="perch")){ surf=bugSurface(p.x,p.y,30); if(surf){ x=surf.type==="trunk"?surf.x:surf.ox; z=surf.type==="trunk"?surf.z:surf.oz; } else return; } /* (11/21 主委「竹節蟲是爬樹上或是牆壁」: it is never on the ground — a tree or wall near you, or none this time) */ if(!surf) kind=kind==="wall"?"flat":"walk"; } if(!wk&&kind!=="fly"&&kind!=="hover"&&!surf){ BG2.why='ground'; return; } /* (a bug on the ground stays where you can walk up to it) */
+  const pool=BUGS.filter(b=>b[5].split(" ").includes(k)&&(!b[6]||(b[6]==="n")===night)&&(b[0]!=="starbug"||L.starNight)&&(b[10]!=="w"||WINTER.on)); if(!pool.length&&!force) return; if(!pool.length) pool.push(BUGS[0]); const bw0=c=>BUG_RW[c[4]]*(c[2]==="🦋"?.35:c[4]===1?1.5:1)*(c[0]==="firefly"?4:1), LEGB=c=>c[0]==="golden"||c[0]==="goldcicada", oth=pool.reduce((a,c)=>a+(LEGB(c)?0:bw0(c)),0), bw=c=>LEGB(c)?oth/149:bw0(c); /* (12/8 主委「150隻出一隻就好」: 黃金鍬形蟲 (forest, night) and 金蟬 (forest, day) are 1 in 150 of the bugs there — was ~1 in 300 / 500) */ /* (11/29 主委「螢火蟲還是沒看到 完全沒有 請把位置放回森林」: many more of them at night in the forest) */ /* (11/22 晚 主委「蝴蝶數量少一點 常見昆蟲多一點」) */ let tot=0; pool.forEach(c=>tot+=bw(c)); let q=Math.random()*tot, b=pool[0]; for(const c of pool){ q-=bw(c); if(q<=0){ b=c; break; } } if(force&&BUG_BY[force]) b=BUG_BY[force];
+  let kind=BUGK[b[0]]||"flat", surf=null; if(kind==="wall"||kind==="perch"){ surf=bugSurface(x,z); if(!surf&&k==="forest"&&!bugWalk(x,z)&&b[0]!=="stick"&&kind!=="perch"){ const s2=bugSurface(p.x,p.y,30); if(s2){ surf=s2; x=s2.type==="trunk"?s2.x:s2.ox; z=s2.type==="trunk"?s2.z:s2.oz; } } /* (12/8: in the forest off the trails a climbing bug with no tree in reach was dropped — 黃金鍬形蟲 among them; now it finds a tree near you) */ if(!surf&&(b[0]==="stick"||kind==="perch")){ surf=bugSurface(p.x,p.y,30); if(surf){ x=surf.type==="trunk"?surf.x:surf.ox; z=surf.type==="trunk"?surf.z:surf.oz; } else return; } /* (11/21 主委「竹節蟲是爬樹上或是牆壁」: it is never on the ground — a tree or wall near you, or none this time) */ if(!surf) kind=kind==="wall"?"flat":"walk"; } if(!wk&&kind!=="fly"&&kind!=="hover"&&!surf){ BG2.why='ground'; return; } /* (a bug on the ground stays where you can walk up to it) */
   const s=(BUG_SZ[b[0]]||BUG_SZ[kind])*(kind==="fly"||kind==="hover"?2:2.4), m=bugMesh(b,kind,s); /* (11/22 晚 主委「昆蟲太小了 放大一倍 怎麼都只看到蝴蝶」: twice the size — the ones on the ground, a wall or a trunk a little more, they were the ones nobody saw) */ const gy=bugGround(x,z);
   const o={b,kind,sp:m,m,x,z,gy,h:0,ph:Math.random()*6,age:0,esc:0,tx:null,s0:1,s,th:Math.random()*6.283,mv:0,st:Math.random()*2,face:1,vx:0,vz:0,surf,u:0,y:0,base:[x,z]};
   if(kind==="fly"){ o.h=.9+Math.random()*.7; } else if(kind==="hover"){ o.h=.7+Math.random()*.8; o.hx=x; o.hz=z; m.position.set(x,gy+o.h,z); } /* (11/30 主委「螢火蟲 … 蜜蜂 … 怎麼大家都找不到」: a hovering bug started at the map's centre and drifted toward its spot — more than 45 m from you, so it was taken away the next moment. 螢火蟲、蜜蜂、熊蜂、紅蜻蜓、豆娘 never stayed) */
