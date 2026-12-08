@@ -557,7 +557,7 @@ export class Lobby extends DurableObject {
     /* 主委拉人 (11/26): the chair takes a player along behind them (on) or lets them go (off) — sent to that one player wherever they are */
     if (url.pathname === "/pull" && req.method === "POST") { const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       let b = {}; try { b = await req.json(); } catch {} const to = String(b.to || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!to) return json({ ok: false });
-      const m = { t: "pull", on: b.on ? 1 : 0, by: String(b.by || "").replace(/[^a-z0-9]/g, "").slice(0, 16), slot: Math.max(0, Math.min(20, b.slot | 0)), ah: String(b.ah || "").replace(/[^a-z0-9]/g, "").slice(0, 16), x: +b.x || 0, z: +b.z || 0, sm: b.sm ? 1 : 0, fz: b.fz == null ? -1 : (b.fz ? 1 : 0) }; /* (fz: 定身 on/off, 12/3) */ /* (sm: 召喚 — come to the chair once, 12/3) */
+      const m = { t: "pull", on: b.on ? 1 : 0, by: String(b.by || "").replace(/[^a-z0-9]/g, "").slice(0, 16), slot: Math.max(0, Math.min(20, b.slot | 0)), ah: String(b.ah || "").replace(/[^a-z0-9]/g, "").slice(0, 16), x: +b.x || 0, z: +b.z || 0, sm: b.sm ? 1 : 0, fz: b.fz == null ? -1 : (b.fz ? 1 : 0), mo: b.mo == null ? -1 : Math.max(0, Math.min(3, b.mo | 0)) }; /* (mo: 變身 0 人 1 狗屎 2 冰淇淋便便 3 肉粽, 12/9) */ /* (fz: 定身 on/off, 12/3) */ /* (sm: 召喚 — come to the chair once, 12/3) */
       const ns = await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/h1", { method: "POST", body: JSON.stringify({ to, m }) }).then(r => r.text()).then(t => parseInt(t, 10) || 0).catch(() => 0))); return json({ ok: true, n: ns.reduce((a, b) => a + b, 0) }); } /* (n: how many open pages got it — 0 means that player is offline) */
     /* 密語 (12/3 主委「密語只有該玩家看的到 他也能點密語對我私密回覆」): the chair whispers to one player; that player may answer the chair who whispered to them (for 6 hours) */
     if (url.pathname === "/wsp" && req.method === "POST") { let b = {}; try { b = await req.json(); } catch {}
@@ -936,7 +936,12 @@ export class Lobby extends DurableObject {
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
         return json({ ok: true, name: clean(toName, 16), left: 20 - D.n });
       }
-      if (url.pathname === "/gifts") { const G = (await this.ctx.storage.get("G:" + uid)) || []; if (G.length) await this.ctx.storage.delete("G:" + uid); const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(g => now - g.at < 14 * 86400000); return json({ ok: true, gifts: G.concat(GA) }); } /* server-wide gifts ride along; the page remembers which it already took */
+      if (url.pathname === "/gifts") { let G = (await this.ctx.storage.get("G:" + uid)) || []; if (G.length) await this.ctx.storage.delete("G:" + uid);
+        /* (12/9 00:35 主委「現在玩家送我東西我收不到」: the chair's page never saves a character (profSave skips 主委), so the browser it plays on
+           may not be the one its player ID was given to — gifts sent to that ID sat in another box. With the chair's key, the box behind the
+           page's own player ID is emptied too) */
+        const pp = String(url.searchParams.get("pid") || "").replace(/[^a-z0-9]/g, "").slice(0, 16);
+        if (pp && req.headers.get("x-key")) { const auth = await this.checkKey(req); if (auth.ok) { const o = await this.ctx.storage.get("I:" + pp); if (o && o !== uid) { const G2 = (await this.ctx.storage.get("G:" + o)) || []; if (G2.length) { await this.ctx.storage.delete("G:" + o); G = G.concat(G2); } } } } const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(g => now - g.at < 14 * 86400000); return json({ ok: true, gifts: G.concat(GA) }); } /* server-wide gifts ride along; the page remembers which it already took */
       return json({ ok: false });
     }
     // 流星 (天后小鎮): the first player to reach a fallen meteor gets the special prize; later finders are told who it was. Meteor ids are game days (24-minute days).
