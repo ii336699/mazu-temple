@@ -1615,11 +1615,11 @@ function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||na
 function lqRun(){ while(LQ.act<3&&LQ.q.length){ LQ.q.sort((a,b)=>a.p-b.p||a.n-b.n); if(LQ.q[0].p>=3&&!LQ.ready) return; /* stages and stalls wait for the temple itself */
     const j=LQ.q.shift(); LQ.act++; let done=false; const fin=()=>{ if(done) return; done=true; LQ.act--; if(j.p<=1){ LQ.essD++; LQ.essAt=performance.now(); } lqRun(); }; setTimeout(fin,30000); j.go(fin); } }
 function loadRaw(name,lite,cb){ if(!T.GLTFLoader) return; const pr=lqPri(name,lite); if(pr<=1){ LQ.essT++; LQ.essAt=performance.now(); } LQ.q.push({p:pr,n:LQ.q.length+LQ.act,go:fin=>loadRaw0(name,lite,cb,fin)}); lqRun(); }
-const LITE_SAME=["hats","weiqiangfar","ghprops","xmas","husky","sled","hats4","reindeer","santaw"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
+const LITE_SAME=["hats","weiqiangfar","ghprops","xmas","husky","sled","hats4","reindeer","santaw","isltrees","islship","isltemple"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
 function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const fix=g=>{ fin(); g.scene.traverse(o=>{ if(o.isMesh){ if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.envMapIntensity=.9; if(o.material.map) o.material.map.anisotropy=4; } }); cb(g.scene); };
   const viaScript=()=>{ { const key0="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite?"_LITE":""); if(window[key0]){ try{ const b=atob(window[key0]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } return; } } // already on the page
-    const RH={sleepbag:"tent",ghprops:"ghostpet",xmas:"mazu",husky:"mazu",sled:"mazu",fish3:"fish",hats4:"hats3",reindeer:"mazu",santaw:"mazu"}[name]; /* (test page: these ride inside another model's file — tools/test/publish_prep.py RIDE) */
+    const RH={sleepbag:"tent",ghprops:"ghostpet",xmas:"mazu",husky:"mazu",sled:"mazu",fish3:"fish",hats4:"hats3",reindeer:"mazu",santaw:"mazu",isltrees:"mazu",islship:"mazu",isltemple:"mazu"}[name]; /* (test page: these ride inside another model's file — tools/test/publish_prep.py RIDE) */
     const sc=document.createElement("script"); sc.src=RH?RH+"-model.js":name+(lite?"-lite":"")+"-model.js"; sc.async=true; const key="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite&&!RH?"_LITE":"");
     sc.onerror=()=>{ sc.remove(); const n=(loadRaw.tries[name]=(loadRaw.tries[name]||0)+1); if(n<5) setTimeout(viaScript,1500*n); else fin(); };
     sc.onload=()=>{ if(!window[key]){ sc.onerror(); return; } try{ const b=atob(window[key]||""); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); window[key]=null; try{ sc.remove(); }catch(_){ } /* (drop the script element too, so the page does not keep the model's text — 11/20) */ gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } }; document.head.appendChild(sc); };
@@ -15718,41 +15718,90 @@ TW.edOpen=edOpen;
 const IS=(()=>{
   const cx=ISL.cx, cz=ISL.cz, S=64;
   const Rc=a=>72+9*Math.sin(3*a+.7)+6*Math.sin(5*a+2.1)+3.5*Math.sin(8*a+.4); /* the coast: radius by bearing */
-  const HILL=[24,-30], POND=[-30,-22,6.5], BROOK=[[-30,-22],[-40,-13],[-50,-4],[-60,5],[-72,11],[-86,15]];
+  /* 地形 v4 (12/8 14:32 主委「地形根本就亂做…那個湖我真的從一開始就討厭…河流一定要蓋一條圖層在上面…流進大海還不一樣顏色…那算什麼瀑布 山根本不夠高…請參考本島瀑布跟山…
+     那個山洞…根本也沒有在山裡面」, 14:38「燈塔通常是在山頂」): the island is made the way the town's falls' mountain and 女神泉 are made. A broad dome, 31 m high on a
+     50 × 46 m footing, its west side cut off by a curved cliff with a dip in its lip; the falls come over the dip and drop about 24 m into the lake at its foot
+     (the lake is the falls' pool now); the brook leaves the lake for the sea in a channel dug to its own water; a trail climbs round the east side at a steady grade
+     to the flat top, where the lighthouse stands; the cave is a passage dug into the cliff south of the lake, under a roof of the mountain's own rock.
+     All the water — lake, brook, falls, sea — is the town's water (水面 v3): one colour, fading out up the bank by its depth, so it meets the ground instead of
+     lying on it, and the brook runs into the sea in the same colour. */
+  const MC=[20,-38], MH=28, MRX=28, MRZ=26, GV=-37, HILL=MC; /* the mountain: middle, height, half widths; GV = the line the falls come down */
+  const cliffU=v=>MC[0]-8+4.5*((v-GV)/11)**2; /* the cliff (an east–west position by north–south): it wraps round the lake */
   const segD=(P,u,v)=>{ let best=1e9; for(let i=0;i<P.length-1;i++){ const [ax,az]=P[i],[bx,bz]=P[i+1], dx=bx-ax, dz=bz-az, t=Math.max(0,Math.min(1,((u-ax)*dx+(v-az)*dz)/(dx*dx+dz*dz))); best=Math.min(best,Math.hypot(u-ax-dx*t,v-az-dz*t)); } return best; };
-  function base(u,v){ const r=Math.hypot(u,v), d=r/Rc(Math.atan2(v,u)), b=1-d;
+  const segN=(P,u,v)=>{ let best=[1e9,0,0,0], acc=0; for(let i=0;i<P.length-1;i++){ const [ax,az]=P[i],[bx,bz]=P[i+1], dx=bx-ax, dz=bz-az, L=Math.hypot(dx,dz), t=Math.max(0,Math.min(1,((u-ax)*dx+(v-az)*dz)/(dx*dx+dz*dz))), d=Math.hypot(u-ax-dx*t,v-az-dz*t); if(d<best[0]) best=[d,i,t,acc+L*t]; acc+=L; } return best; }; /* [distance, segment, t, metres along] */
+  function base0(u,v){ const r=Math.hypot(u,v), d=r/Rc(Math.atan2(v,u)), b=1-d;
     if(d>=1) return .05-2.4*sstep(1,1.2,d);
-    return .05+.45*sstep(0,.16,b)+3*sstep(.14,.62,b)*(.75+.25*nz(u*.6,v*.6))+13*Math.exp(-((u-HILL[0])**2+(v-HILL[1])**2)/520)*sstep(.05,.35,b); }
-  const PONDY=(()=>{ let m=1e9; for(let i=0;i<64;i++){ const a=i/64*Math.PI*2; for(const r of [POND[2]+.8,POND[2]+1.8,POND[2]+3]) m=Math.min(m,base(POND[0]+Math.cos(a)*r*1.1,POND[1]+Math.sin(a)*r*1.1)); } return m-.4; })(); /* (11/25 23:25 主委「那片湖怪怪的 水面高度在半空中」: the water was set from the middle of a slope, above the low side of its own bank — now from the lowest point of the rim) */
-  const pondD=(u,v)=>Math.hypot(u-POND[0],v-POND[1])*(1+.08*Math.sin(Math.atan2(v-POND[1],u-POND[0])*3));
-  function hL(u,v){ let h=base(u,v); const pd=pondD(u,v); if(pd<POND[2]+3) h=Math.min(h,h*(1-sstep(POND[2]+3,POND[2],pd))+(PONDY-1.1)*sstep(POND[2]+3,POND[2],pd)); const bd=segD(BROOK,u,v); if(bd<3) h-=.8*sstep(2.6,.8,bd)*sstep(-.1,.4,h); return h; }
-  const brookY=(u,v)=>base(u,v)-.42;
+    return .05+.45*sstep(0,.16,b)+3*sstep(.14,.62,b)*(.75+.25*nz(u*.6,v*.6)); }
+  const domeD=(u,v)=>Math.hypot((u-MC[0])/MRX,(v-MC[1])/MRZ)*(1+.06*nz(u*.09+3,v*.09));
+  const mountRaw=(u,v)=>{ const d=domeD(u,v); if(d>=1) return 0; const h=MH*sstep(1,0,d)*(1+.04*nz(u*.15,v*.15)); return h+(MH*.97-h)*sstep(6.5,4.2,Math.hypot(u-MC[0],v-MC[1])); }; /* (a rounded mountain — gentle at its foot, steep in the middle, round at the top — with a small level yard on the top for the lighthouse) */
+  const mount=(u,v)=>{ let b=mountRaw(u,v); if(b<=0) return 0; const xc=cliffU(v), ck=sstep(GV+12.5,GV+8.5,v)*sstep(GV-19,GV-14,v); b*=1-ck+ck*sstep(xc-1.2,xc+1.8,u); /* (the cliff wraps round the lake and fades out to the south, where the trail comes down) */ b-=3.2*sstep(3,1.2,Math.abs(v-GV))*sstep(xc+5.5,xc+1.5,u)*sstep(xc-1,xc+1,u); return Math.max(0,b); };
+  const natural=(u,v)=>base0(u,v)+mount(u,v)*sstep(.02,.2,1-Math.hypot(u,v)/Rc(Math.atan2(v,u)));
+  const base=natural;
+  /* the trail: worked out once, 45 cm up for every metre, from the top round the east side down to the south foot */
+  const TRAIL=(()=>{ const P=[], g=.45, at=(th,R)=>[MC[0]+R*Math.cos(th),MC[1]+R*Math.sin(th)]; let th=-2.2, R=3.4, [u,v]=at(th,R), y=natural(u,v); P.push([u,v,y]);
+    for(let k=0;k<600;k++){ const th2=th+.02; let R2=R; for(let it=0;it<30;it++){ const [u2,v2]=at(th2,R2), want=y-g*Math.hypot(u2-u,v2-v); let lo=R, hi=R+25; for(let b=0;b<34;b++){ const m=(lo+hi)/2, [a1,a2]=at(th2,m); if(natural(a1,a2)>want) lo=m; else hi=m; } const nr=(lo+hi)/2; if(Math.abs(nr-R2)<1e-3){ R2=nr; break; } R2=nr; }
+      const q=at(th2,R2); th=th2; R=R2; u=q[0]; v=q[1]; y=natural(u,v); if(k%2===0) P.push([u,v,y]); if(mountRaw(u,v)<.6||mount(u,v)<mountRaw(u,v)*.5) break; }
+    return P; })();
+  const trailAt=(u,v)=>{ let best=[1e9,0]; if(domeD(u,v)>1.3) return best; for(let i=0;i<TRAIL.length-1;i++){ const [ax,az,ay]=TRAIL[i],[bx,bz,by]=TRAIL[i+1], dx=bx-ax, dz=bz-az, t=Math.max(0,Math.min(1,((u-ax)*dx+(v-az)*dz)/(dx*dx+dz*dz||1))), d=Math.hypot(u-ax-dx*t,v-az-dz*t); if(d<best[0]) best=[d,ay+(by-ay)*t]; } return best; };
+  /* the lake: the falls' pool, against the foot of the cliff */
+  const POND=[5,-39.5,7.5];
+  const pondD=(u,v)=>Math.hypot(u-POND[0],v-POND[1])*(1+.07*Math.sin(Math.atan2(v-POND[1],u-POND[0])*3+.8));
+  const PONDY=(()=>{ let m=1e9; for(let i=0;i<72;i++){ const a=i/72*Math.PI*2; for(const r of [POND[2]+1,POND[2]+2,POND[2]+3]){ const u=POND[0]+Math.cos(a)*r, v=POND[1]+Math.sin(a)*r; if(pondD(u,v)<POND[2]+.5) continue; m=Math.min(m,natural(u,v)); } } return m-.45; })(); /* (a little under the lowest point of its rim) */
+  /* the brook: out of the lake on the west side, down to the sea; its water level with the lake where it leaves, then only ever down */
+  const BROOK=[[-1.5,-38],[-13,-31.5],[-21,-26.5],[-30,-21],[-40,-13],[-50,-4],[-60,5],[-72,11],[-86,15]];
+  const BW=(()=>{ const P=[]; let acc=0; for(let i=0;i<BROOK.length-1;i++){ const [ax,az]=BROOK[i],[bx,bz]=BROOK[i+1], L=Math.hypot(bx-ax,bz-az), n=Math.ceil(L); for(let k=0;k<n;k++){ const f=k/n; P.push([ax+(bx-ax)*f,az+(bz-az)*f,acc+L*f]); } acc+=L; } P.push([...BROOK[BROOK.length-1],acc]);
+    let w=PONDY; const W=P.map(p=>{ const g=natural(p[0],p[1])-.35; if(p[2]>3) w=Math.min(w,g); return w; });
+    const Sm=W.map((x,i)=>{ let s=0; for(let k=-4;k<=4;k++) s+=W[Math.max(0,Math.min(W.length-1,i+k))]; return s/9; }); for(let i=0;i<Sm.length;i++){ Sm[i]=Math.min(Sm[i],W[i]); if(i) Sm[i]=Math.min(Sm[i],Sm[i-1]); } return {P,W:Sm,len:acc}; })(); /* (never above the ground it runs through — on the flat sand by the sea it used to spread out over the beach like a sheet) */
+  const brookY=s=>{ const P=BW.P; let k=Math.max(0,Math.min(P.length-2,Math.floor(s))); while(k<P.length-2&&P[k+1][2]<s) k++; while(k>0&&P[k][2]>s) k--; const f=Math.max(0,Math.min(1,(s-P[k][2])/((P[k+1][2]-P[k][2])||1))); return BW.W[k]+(BW.W[k+1]-BW.W[k])*f; };
+  const brookAt=(u,v)=>{ const b=segN(BROOK,u,v); return [b[0],brookY(b[3])]; }; /* [distance, its water] */
+  /* the cave: a passage dug into the cliff beside the falls, south of where they come down; CV.a0 is where its rock roof starts */
+  const lakeCut=(u,v,h)=>{ const pd=pondD(u,v); if(pd<POND[2]+7){ const bw=7-3.6*sstep(.3,3,mount(u,v)), bed=PONDY-.45-1.1*sstep(POND[2],POND[2]*.4,pd); if(pd<POND[2]+bw) h=Math.min(h,bed+(h-bed)*sstep(POND[2],POND[2]+bw,pd)); } return h; }; /* (a long gentle bank you can walk down to the water; a short one against the cliff) */
+  const CV=(()=>{ const v=-30, xc=cliffU(v), d=9*(v-GV)/121, n=Math.hypot(1,d), A=[1/n,-d/n], E=[xc-.8,v], C={E,A,W:2.0,L:5.4,F:0,a0:0}; { const q=[E[0]-A[0]*2.6,E[1]-A[1]*2.6]; C.F=Math.min(base0(E[0],E[1]),lakeCut(q[0],q[1],natural(q[0],q[1])))+.04; } /* (its floor level with the ground in front of it) */
+    for(let a=-1;a<3;a+=.05){ if(natural(E[0]+A[0]*a,E[1]+A[1]*a)-C.F>=3.9){ C.a0=a; break; } } return C; })();
+  const cvAW=(u,v)=>{ const du=u-CV.E[0], dv=v-CV.E[1]; return [du*CV.A[0]+dv*CV.A[1], -du*CV.A[1]+dv*CV.A[0]]; }; /* [into the mountain, across] */
+  const cvHW=a=>CV.W*(a>CV.L-1.6?Math.sqrt(Math.max(0,1-((a-(CV.L-1.6))/1.6)**2)):1); /* (round at the back) */
+  const cvCeil=(a,w)=>CV.F+2.6+.55*(1-(w/CV.W)**2); /* the roof inside, a low vault */
+  /* flat ground under the places (the little temple, 明叔's house, the wreck): [u, v, half length, half width, turn] */
+  const PADS=[[-3,-56.5,4.8,3.2,0],[-6,-18.5,2.6,2.1,-.4]].map(p=>[...p,natural(p[0],p[1])]); /* (the little temple faces the lake; the house at the foot of the trail) */
+  const padAt=(u,v)=>{ for(const p of PADS){ const c=Math.cos(p[4]), s=Math.sin(p[4]), du=u-p[0], dv=v-p[1], a=Math.abs(du*c-dv*s), b=Math.abs(du*s+dv*c); if(a<p[2]+2.5&&b<p[3]+2.5) return [p,sstep(p[2]+2.5,p[2]+.3,a)*sstep(p[3]+2.5,p[3]+.3,b)]; } return null; };
+  function hL(u,v){ let h=natural(u,v);
+    { const p=padAt(u,v); if(p) h+=(p[0][5]-h)*p[1]; }
+    { const [td,ty]=trailAt(u,v); if(td<4.8) h+=(ty-h)*sstep(4.8,2.3,td); } /* (a level path 4.5 m wide) */
+    h=lakeCut(u,v,h); const pd=pondD(u,v);
+    { const bn=segN(BROOK,u,v); if(bn[0]<4.6){ const d=bn[0], W=brookY(bn[3]); const t=d<1.8?W-.5+.5*sstep(.3,1.4,d)+.3*sstep(1.2,1.8,d):W+.3+.35*(d-1.8); let k=sstep(4.6,2.2,d); if(t>h) k*=sstep(.1,.8,h); if(pd<POND[2]+1.5) k*=sstep(POND[2]+.5,POND[2]+1.5,pd); h+=(t-h)*k; } }
+    { const [a,w]=cvAW(u,v); if(a>-2.5&&a<CV.L+1.2&&Math.abs(w)<CV.W+1.4){ const hw=cvHW(Math.max(0,a)), k=sstep(hw+1.1,hw+.15,Math.abs(w))*sstep(-2.5,-1,a)*(a>CV.L-1.6?sstep(CV.L+.9,CV.L,a):1); h+=(CV.F-h)*k; const pq=Math.hypot(a-(CV.L-2.4),w-.5); if(pq<1) h-=.2*sstep(1,.3,pq); } } /* (and a puddle where it drips, at the back) */
+    return h; }
+  const waterAt=(u,v)=>{ const h=hL(u,v); if(pondD(u,v)<POND[2]+3.4&&h<PONDY) return PONDY; const b=brookAt(u,v); if(b[0]<2.4&&h<b[1]) return b[1]; if(h<ISL.seaY) return ISL.seaY; return null; };
+  const slopeAt=(u,v)=>{ const e=.7; return Math.hypot(hL(u+e,v)-hL(u-e,v),hL(u,v+e)-hL(u,v-e))/(2*e); };
   const loc=(x,z)=>[x-cx,z-cz];
   const LAND=[cx+4,cz+Rc(Math.PI/2)-8]; /* 沉船灘: where you wake up, on the south shore */
   ISL.land=LAND;
   /* trees: one fixed list for everybody (企劃: the island is the same shape for all; what you cut is yours) */
   const TREES=[], PALMS=[];
-  { const r=krng(20261125); const PH=typeof Q!=="undefined"&&Q.phone; for(let t=0;t<9000&&TREES.length<(PH?150:260);t++){ const u=(r()*2-1)*95, v=(r()*2-1)*95, R=Math.hypot(u,v), b=1-R/Rc(Math.atan2(v,u)); if(b<.2) continue; const h=hL(u,v); if(h<.6||h>11) continue; if(pondD(u,v)<POND[2]+3||segD(BROOK,u,v)<3.2) continue; if(Math.hypot(u+cx-LAND[0],v+cz-LAND[1])<16) continue; if(TREES.some(q=>Math.hypot(q[0]-u,q[1]-v)<4.2)) continue; TREES.push([u,v,.9+r()*.5,r()]); }
-    for(let t=0;t<6000&&PALMS.length<(PH?22:70);t++){ const a=r()*6.2832, R=Rc(a), b=.03+r()*.17, u=Math.cos(a)*R*(1-b), v=Math.sin(a)*R*(1-b); if(base(u,v)<.2) continue; if(Math.hypot(u+cx-LAND[0],v+cz-LAND[1])<7) continue; if(PALMS.some(q=>Math.hypot(q[0]-u,q[1]-v)<3.6)) continue; PALMS.push([u,v,6+r()*3.5,.85+r()*.35,r()*6.283]); } }
+  { const r=krng(20261125); const PH=typeof Q!=="undefined"&&Q.phone; for(let t=0;t<9000&&TREES.length<(PH?110:240);t++){ const u=(r()*2-1)*95, v=(r()*2-1)*95, R=Math.hypot(u,v), b=1-R/Rc(Math.atan2(v,u)); if(b<.2) continue; const h=hL(u,v); if(h<.6||h>25) continue; if(pondD(u,v)<POND[2]+4||segD(BROOK,u,v)<3.2||trailAt(u,v)[0]<5||slopeAt(u,v)>2||natural(u,v)-h>.5||Math.hypot(u-MC[0],v-MC[1])<8) continue; { const [ca,cw]=cvAW(u,v); if(ca>-3.5&&ca<CV.L+2&&Math.abs(cw)<CV.W+2.5) continue; } /* (地形 v4: trees up the mountain's flanks too, not on the cliff or the trail) */ if(Math.hypot(u+cx-LAND[0],v+cz-LAND[1])<16) continue; if(TREES.some(q=>Math.hypot(q[0]-u,q[1]-v)<4.2)) continue; TREES.push([u,v,.9+r()*.5,r()]); }
+    for(let t=0;t<6000&&PALMS.length<(PH?22:70);t++){ const a=r()*6.2832, R=Rc(a), b=.03+r()*.17, u=Math.cos(a)*R*(1-b), v=Math.sin(a)*R*(1-b); if(base(u,v)<.2||mount(u,v)>1) continue; if(Math.hypot(u+cx-LAND[0],v+cz-LAND[1])<7) continue; if(PALMS.some(q=>Math.hypot(q[0]-u,q[1]-v)<3.6)) continue; PALMS.push([u,v,6+r()*3.5,.85+r()*.35,r()*6.283]); } }
   /* 大岩石 (11/27 生存 v2: the rocks you strike 石片 off with the 石錘): one fixed list, a few near the wreck */
-  const ROCKS=[]; { const r=krng(5150), PH=typeof Q!=="undefined"&&Q.phone; const okR=(u,v)=>{ const R=Math.hypot(u,v), b=1-R/Rc(Math.atan2(v,u)); if(b<.06||b>.88) return false; const h=hL(u,v); if(h<.35||h>9) return false; if(pondD(u,v)<POND[2]+4||segD(BROOK,u,v)<4) return false; if(Math.hypot(u+cx-LAND[0],v+cz-LAND[1])<6) return false; if(TREES.some(q=>Math.hypot(q[0]-u,q[1]-v)<3)||PALMS.some(q=>Math.hypot(q[0]-u,q[1]-v)<3)||ROCKS.some(q=>Math.hypot(q[0]-u,q[1]-v)<9)) return false; return true; };
+  const ROCKS=[]; { const r=krng(5150), PH=typeof Q!=="undefined"&&Q.phone; const okR=(u,v)=>{ const R=Math.hypot(u,v), b=1-R/Rc(Math.atan2(v,u)); if(b<.06||b>.88) return false; const h=hL(u,v); if(h<.35||h>9) return false; if(pondD(u,v)<POND[2]+6||segD(BROOK,u,v)<4||trailAt(u,v)[0]<4||slopeAt(u,v)>.5) return false; if(Math.hypot(u+cx-LAND[0],v+cz-LAND[1])<6) return false; if(TREES.some(q=>Math.hypot(q[0]-u,q[1]-v)<3)||PALMS.some(q=>Math.hypot(q[0]-u,q[1]-v)<3)||ROCKS.some(q=>Math.hypot(q[0]-u,q[1]-v)<9)) return false; return true; };
     for(let t=0;t<400&&ROCKS.length<2;t++){ const a=r()*6.283, d=9+r()*10, u=LAND[0]-cx+Math.cos(a)*d, v=LAND[1]-cz-Math.abs(Math.sin(a))*d; if(okR(u,v)) ROCKS.push([u,v,.8+r()*.4,r()*6.28]); }
     for(let t=0;t<4000&&ROCKS.length<(PH?12:18);t++){ const u=(r()*2-1)*85, v=(r()*2-1)*85; if(okR(u,v)) ROCKS.push([u,v,.8+r()*.5,r()*6.28]); } }
   /* (12/8: 明叔's places — the lighthouse, the little temple, his house, the lookout, the cave, the waterfall, the carved stones — stand in clearings; the same spots as ISL2.PL) */
-  const CLEAR=[[6,-70,9],[-9,-63,6],[18,-61,6.5],[22,-30,5],[26,-13,5.5],[1,-28.5,5.5],[10,44,3.5],[-21,-17,3.5]], clr=(u,v)=>CLEAR.some(c=>Math.hypot(u-c[0],v-c[1])<c[2]);
+  const CLEAR=[[22,-39.5,6],[19.5,-34.2,3],[-3,-56.5,8],[-6,-18.5,5.5],[CV.E[0]-CV.A[0]*2,CV.E[1]-CV.A[1]*2,5],[10.4,-30.4,3],[10,44,3.5],[-6,-28.5,3.5],[...TRAIL[TRAIL.length-1].slice(0,2),4]], clr=(u,v)=>CLEAR.some(c=>Math.hypot(u-c[0],v-c[1])<c[2]);
   for(const L of [TREES,PALMS,ROCKS]) for(let i=L.length-1;i>=0;i--) if(clr(L[i][0],L[i][1])) L.splice(i,1);
   const SOLID=[...TREES.map(t=>[t[0],t[1],.45*t[2]]),...PALMS.map(p=>[p[0],p[1],.38]),...ROCKS.map(k=>[k[0],k[1],.78*k[2],k])], SG=new Map(); /* (trunks you walk round; a 4 m grid so a step looks at a handful) */
   for(const s of SOLID){ const k=Math.floor(s[0]/4)+","+Math.floor(s[1]/4); (SG.get(k)||SG.set(k,[]).get(k)).push(s); }
   const solidAt=(u,v)=>{ const gx=Math.floor(u/4), gz=Math.floor(v/4); for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const L=SG.get((gx+a)+","+(gz+b)); if(L) for(const s of L) if(Math.hypot(s[0]-u,s[1]-v)<s[2]&&!(s[3]&&ROCKGONE&&ROCKGONE(s[3]))) return true; } return false; };
-  function walkI(x,z){ const [u,v]=loc(x,z), h=hL(u,v); if(h<-.32) return false; if(pondD(u,v)<POND[2]+.3) return false;
+  let BLK=[]; const blockAt=(u,v)=>{ for(const b of BLK){ if(b.length===3){ if(Math.hypot(u-b[0],v-b[1])<b[2]) return true; continue; } const c=Math.cos(b[4]), s=Math.sin(b[4]), du=u-b[0], dv=v-b[1]; if(Math.abs(du*c-dv*s)<b[2]&&Math.abs(du*s+dv*c)<b[3]) return true; } return false; }; /* (the story's buildings: [u,v,r] or [u,v,half length,half width,turn]) */
+  function walkI(x,z){ const [u,v]=loc(x,z), h=hL(u,v); if(h<-.32) return false; if(BLK.length&&blockAt(u,v)) return false; if(h<PONDY-.3&&pondD(u,v)<POND[2]+3) return false; /* (the lake: as far as the water is up to your knees) */
     if(solidAt(u,v)) return false;
-    const a=hL(u+.5,v), b=hL(u-.5,v), c=hL(u,v+.5), d=hL(u,v-.5); if(Math.hypot(a-b,c-d)>TW.maxSlope) return false; return true; }
-  function waterI(x,z){ const [u,v]=loc(x,z), h=hL(u,v); if(pondD(u,v)<POND[2]+.2) return {k:"isl",y:PONDY,w:"pond"}; if(segD(BROOK,u,v)<1.1&&h<brookY(u,v)) return {k:"isl",y:brookY(u,v),w:"brook"}; if(h<-.15) return {k:"isl",y:ISL.seaY,w:"sea"}; return null; }
+    const a=hL(u+.5,v), b=hL(u-.5,v), c=hL(u,v+.5), d=hL(u,v-.5); if(Math.hypot(a-b,c-d)>(trailAt(u,v)[0]<2.6?.8:TW.maxSlope)) return false; return true; } /* (on the trail a little steeper is fine — it is a path) */
+  function waterI(x,z){ const [u,v]=loc(x,z), h=hL(u,v); if(pondD(u,v)<POND[2]+3.4&&h<PONDY-.03) return {k:"isl",y:PONDY,w:"pond"}; const b=brookAt(u,v); if(b[0]<2.4&&h<b[1]-.03&&b[1]>ISL.seaY+.06) return {k:"isl",y:b[1],w:"brook"}; if(h<ISL.seaY-.03) return {k:"isl",y:ISL.seaY,w:"sea"}; return null; }
+  /* inside the cave's rock (its roof): the camera may not go there */
+  const inCaveRock=(u,v,y)=>{ const [a,w]=cvAW(u,v); return a>CV.a0-.3&&a<CV.L+1.4&&Math.abs(w)<CV.W+1.3&&y>CV.F+2.25&&y<natural(u,v)+.4; };
   { const g0=TW.ground, w0=TW.walk, wa0=TW.water, c0=TW.camOK;
     TW.ground=(x,z)=>islIn(x,z)?(()=>{ const [u,v]=loc(x,z); return hL(u,v); })():g0(x,z);
     TW.walk=(x,z)=>islIn(x,z)?walkI(x,z):w0(x,z);
     TW.water=(x,z)=>islIn(x,z)?waterI(x,z):wa0(x,z);
-    TW.camOK=(x,y,z)=>{ if(!islIn(x,z)) return c0(x,y,z); const [u,v]=loc(x,z); if(y<hL(u,v)+6&&solidAt(u,v)) return false; try{ const px=meAv.pos.x-cx, pz=meAv.pos.y-cz, L=Math.hypot(u-px,v-pz), n=Math.floor(L/.8); for(let k=1;k<n;k++){ const f=k/n, qu=px+(u-px)*f, qv=pz+(v-pz)*f; if(solidAt(qu,qv)&&L*f>1.2) return false; } }catch(e){} /* (a trunk between you and the camera: the camera comes closer) */ return y>Math.max(hL(u,v),ISL.seaY)+.35&&y<60; }; }
+    TW.camOK=(x,y,z)=>{ if(!islIn(x,z)) return c0(x,y,z); const [u,v]=loc(x,z); if(y<hL(u,v)+6&&solidAt(u,v)) return false; if(inCaveRock(u,v,y)) return false; /* (in the cave the camera stays under its roof) */ try{ const px=meAv.pos.x-cx, pz=meAv.pos.y-cz, L=Math.hypot(u-px,v-pz), n=Math.floor(L/.8); for(let k=1;k<n;k++){ const f=k/n, qu=px+(u-px)*f, qv=pz+(v-pz)*f; if(solidAt(qu,qv)&&L*f>1.2) return false; } }catch(e){} /* (a trunk between you and the camera: the camera comes closer) */ return y>Math.max(hL(u,v),ISL.seaY)+.35&&y<60; }; }
   /* finding a way on the island: A* on a 1.5 m grid, then straightened (you tap somewhere and walk round the pond and the trees) */
   const GC=1.5, GN=Math.ceil(200/GC), OK=new Uint8Array(GN*GN); let okDone=false;
   const okAt=i=>{ if(!okDone){ okDone=true; for(let k=0;k<GN*GN;k++){ const u=-100+(k%GN+.5)*GC, v=-100+((k/GN|0)+.5)*GC; OK[k]=walkI(u+cx,v+cz)?1:0; } } return OK[i]; };
@@ -15762,30 +15811,82 @@ const IS=(()=>{
   function route(fx,fz,tx,tz){ if(clearLine(fx,fz,tx,tz)) return [[tx,tz]]; let s=cellOf(fx,fz), e=cellOf(tx,tz); if(s<0||e<0) return [[tx,tz]];
     if(!okAt(e)){ /* the nearest open cell to where you tapped */ let best=-1, bd=1e9; const ex=e%GN, ez=e/GN|0; for(let a=-6;a<=6;a++) for(let b=-6;b<=6;b++){ const X=ex+a, Z=ez+b; if(X<0||Z<0||X>=GN||Z>=GN) continue; const k=Z*GN+X; if(okAt(k)&&a*a+b*b<bd){ bd=a*a+b*b; best=k; } } if(best<0) return []; e=best; const c=ctr(e); tx=c[0]; tz=c[1]; }
     const G=new Float32Array(GN*GN).fill(1e9), P=new Int32Array(GN*GN).fill(-1), H=[]; const ex=e%GN, ez=e/GN|0, hh=k=>Math.hypot(k%GN-ex,(k/GN|0)-ez);
-    const push=(k,f)=>{ H.push([f,k]); let i=H.length-1; while(i>0){ const p=(i-1)>>1; if(H[p][0]<=H[i][0]) break; [H[p],H[i]]=[H[i],H[p]]; i=p; } };
+    const push=(f,k)=>{ H.push([f,k]); let i=H.length-1; /* (12/8: the two were the wrong way round — the way round the lake and up the mountain was never found, only straight lines) */ while(i>0){ const p=(i-1)>>1; if(H[p][0]<=H[i][0]) break; [H[p],H[i]]=[H[i],H[p]]; i=p; } };
     const pop=()=>{ const top=H[0], last=H.pop(); if(H.length){ H[0]=last; let i=0; for(;;){ const l=2*i+1, r=l+1; let m=i; if(l<H.length&&H[l][0]<H[m][0]) m=l; if(r<H.length&&H[r][0]<H[m][0]) m=r; if(m===i) break; [H[m],H[i]]=[H[i],H[m]]; i=m; } } return top; };
-    G[s]=0; push(hh(s),s); let n=0, found=false;
-    while(H.length&&n<30000){ n++; const [,k]=pop(); if(k===e){ found=true; break; } const X=k%GN, Z=k/GN|0;
+    G[s]=0; push(hh(s),s); let n=0, found=false; const DN=new Uint8Array(GN*GN);
+    while(H.length&&n<30000){ const [,k]=pop(); if(DN[k]) continue; DN[k]=1; n++; if(k===e){ found=true; break; } const X=k%GN, Z=k/GN|0;
       for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ if(!a&&!b) continue; const X2=X+a, Z2=Z+b; if(X2<0||Z2<0||X2>=GN||Z2>=GN) continue; const k2=Z2*GN+X2; if(!okAt(k2)&&k2!==s) continue; if(a&&b&&(!okAt(Z*GN+X2)||!okAt(Z2*GN+X))) continue; const g=G[k]+(a&&b?1.414:1); if(g<G[k2]){ G[k2]=g; P[k2]=k; push(g+hh(k2),k2); } } }
     if(!found) return [];
     const cells=[]; for(let k=e;k>=0&&k!==s;k=P[k]) cells.push(ctr(k)); cells.reverse(); cells[cells.length-1]=[tx,tz];
     const out=[]; let ax=fx, az=fz, i=0; while(i<cells.length){ let j=cells.length-1; while(j>i&&!clearLine(ax,az,cells[j][0],cells[j][1])) j--; out.push(cells[j]); [ax,az]=cells[j]; i=j+1; } return out; }
   { const r0=TW.route; TW.route=(fx,fz,tx,tz,fg,tg)=>(islIn(fx,fz)||islIn(tx,tz))?(islIn(fx,fz)&&islIn(tx,tz)?route(fx,fz,tx,tz):[]):r0(fx,fz,tx,tz,fg,tg); }
   /* ground colour */
-  const SAND=VC.sand, WET=VC.wet, JG=LAWN.clone().multiplyScalar(.8).lerp(VC.moss,.18), ROCK=CL("#8e958c"), MUD=CL("#9a8a66");
+  const SAND=VC.sand, WET=VC.wet, JG=LAWN.clone().multiplyScalar(.8).lerp(VC.moss,.18), ROCK=CL("#8e958c"), MUD=CL("#9a8a66"), PATHC=CL("#b49a6c"), CAVEC=CL("#3a3631");
   function cf(x,z,h,c){ const [u,v]=loc(x,z), R=Math.hypot(u,v), b=1-R/Rc(Math.atan2(v,u)), n=.5+.5*nz(u*1.3,v*1.3);
-    c.copy(JG).multiplyScalar(.92+.16*n); c.lerp(SAND,sstep(.15+n*.04,.08,b)); c.lerp(WET,sstep(.45,.05,h)*sstep(.1,.02,b)*.8); c.lerp(ROCK,sstep(8,11,h)*.75);
-    const bd=segD(BROOK,u,v); c.lerp(MUD,sstep(3,1.4,bd)*.7); c.lerp(MUD,sstep(POND[2]+3,POND[2]+.8,pondD(u,v))*.7); }
+    c.copy(JG).multiplyScalar(.92+.16*n); c.lerp(SAND,sstep(.15+n*.04,.08,b)); c.lerp(WET,sstep(.45,.05,h)*sstep(.1,.02,b)*.8);
+    if(domeD(u,v)<1.3){ c.lerp(ROCK,sstep(1.05,2.3,slopeAt(u,v))*.9); c.lerp(PATHC,sstep(2.4,1.5,trailAt(u,v)[0])*.85); } /* (地形 v4: bare rock where it is steep — the cliff; the trail a worn path) */
+    const bd=segD(BROOK,u,v); c.lerp(MUD,sstep(3,1.4,bd)*.7); c.lerp(MUD,sstep(POND[2]+3.5,POND[2]+.8,pondD(u,v))*.7);
+    { const p=padAt(u,v); if(p) c.lerp(PATHC,p[1]*.45); }
+    { const [a,w]=cvAW(u,v); if(a>CV.a0-2&&a<CV.L+1.5&&Math.abs(w)<CV.W+1.4&&h<CV.F+3) c.lerp(CAVEC,.55+.45*sstep(CV.a0-2,CV.a0+2,a)); } } /* (dark stone floor in the cave, darker the deeper in) */
   /* one material for every island water and the wreck's wood: vertex colours, Lambert (the forest props' program) */
   let WM=null; const wmI=()=>WM||(WM=new T.MeshLambertMaterial({vertexColors:true}));
   const tint=(g,f)=>{ const P=g.attributes.position, col=new Float32Array(P.count*3), c=new T.Color(); for(let i=0;i<P.count;i++){ f(P.getX(i),P.getY(i),P.getZ(i),c); col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b; } g.setAttribute("color",new T.BufferAttribute(col,3)); return g; };
   const WSH=CL("#8fdcd2"), WMI=CL("#4fb8c8"), WDE=CL("#2c78ac"), WFR=CL("#5ab6c4");
-  function pondMesh(C){ const g=new T.CircleGeometry(POND[2]+.9,40); g.rotateX(-Math.PI/2); tint(g,(x,y,z,c)=>c.copy(WFR).lerp(WSH,sstep(POND[2]*.4,POND[2]+.9,Math.hypot(x,z))*.6)); const m=new T.Mesh(g,wmI()); m.position.set(cx+POND[0],PONDY,cz+POND[1]); m.userData.keep=1; C.g.add(m); }
-  function brookMesh(C,x0,x1,z0,z1){ const pts=[]; for(let i=0;i<BROOK.length-1;i++){ const [ax,az]=BROOK[i],[bx,bz]=BROOK[i+1], L=Math.hypot(bx-ax,bz-az), n=Math.ceil(L); for(let k=0;k<n;k++) pts.push([ax+(bx-ax)*k/n,az+(bz-az)*k/n]); } pts.push(BROOK[BROOK.length-1]);
-    const pos=[], col=[], idx=[], c=new T.Color(); let first=-1;
-    for(let i=0;i<pts.length;i++){ const [u,v]=pts[i], wx=u+cx, wz=v+cz; if(wx<x0-2||wx>x1+2||wz<z0-2||wz>z1+2) continue; const [pu,pv]=pts[Math.max(0,i-1)], [nu,nv]=pts[Math.min(pts.length-1,i+1)], dx=nu-pu, dz=nv-pv, L=Math.hypot(dx,dz)||1, ox=-dz/L*1.05, oz=dx/L*1.05, y=Math.max(brookY(u,v),ISL.seaY+.02);
-      const k=pos.length/3; pos.push(wx+ox,y,wz+oz,wx-ox,y,wz-oz); c.copy(WFR); col.push(c.r,c.g,c.b,c.r,c.g,c.b); if(first>=0&&k>=2) idx.push(k-2,k-1,k,k-1,k+1,k); first=k; }
-    if(pos.length<12) return; const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(pos,3)); g.setAttribute("color",new T.Float32BufferAttribute(col,3)); g.setIndex(idx); g.computeVertexNormals(); const m=new T.Mesh(g,BRM||(BRM=(()=>{ const q=wmI().clone(); q.side=T.DoubleSide; return q; })())); m.userData.keep=1; C.g.add(m); } let BRM=null; /* (11/28 主委「那個水池的河流沒水」: the strip faced down — seen from above, nothing; both sides drawn now) */
+  /* 水 (地形 v4): the town's water everywhere — a fine sheet wider than the lake, the brook's strip, both knowing their depth at every vertex (wFix),
+     so they fade out up the bank by themselves; where the brook meets the lake or the sea it hands over in the same colour */
+  const SEA0=-.12;
+  function islReeds(C,r,x,y,z){ for(let k=0;k<6;k++){ const a=r()*6.28, d=r()*.35, h=.8+r()*.7; put(C,gcone(),NM.reed,x+Math.cos(a)*d,y+h/2,z+Math.sin(a)*d,.04,h,.04,0,(r()-.5)*.25,(r()-.5)*.25); } }
+  const shoreAt=(a,from)=>{ for(let d=from;d<POND[2]+7;d+=.2){ const u=POND[0]+Math.cos(a)*d, v=POND[1]+Math.sin(a)*d; if(hL(u,v)>PONDY+.04) return [u,v]; } return null; };
+  function lakeWater(C){ const R=POND[2]+5, n=Math.ceil(R*2/.8), g=new T.PlaneGeometry(R*2,R*2,n,n); g.rotateX(-Math.PI/2); const m=wMesh(C,g,()=>[.05,.03]); m.position.set(POND[0]+cx,PONDY,POND[1]+cz);
+    m.userData.wclip=(qx,qz)=>{ const u=qx-cx, v=qz-cz, pd=pondD(u,v); return pd>POND[2]+4.8||(pd>POND[2]+1.2&&segD(BROOK,u,v)<3.2); }; /* (the brook takes over where it leaves the lake) */
+    try{ nmat(); const r=krng(4401); for(let k=0;k<11;k++){ const a=k/11*6.283+r()*.35; if(Math.cos(a)>.45&&Math.abs(Math.sin(a))<.75) continue; /* (not under the falls) */ if(Math.abs(Math.atan2(Math.sin(a-2.75),Math.cos(a-2.75)))<.35) continue; /* (nor in the outlet) */ const p=shoreAt(a,POND[2]*.7); if(!p) continue; mossRock(C,r,p[0]+cx+Math.cos(a)*.35,hL(p[0],p[1])-.25,p[1]+cz+Math.sin(a)*.35,.7+r()*.55,false); }
+      for(let k=0;k<8;k++){ const a=r()*6.283; if(Math.cos(a)>.4) continue; const p=shoreAt(a,POND[2]*.7); if(p) islReeds(C,r,p[0]+cx-Math.cos(a)*.5,PONDY-.1,p[1]+cz-Math.sin(a)*.5); }
+      for(let k=0;k<6;k++){ const a=r()*6.283, d=2+r()*POND[2]*.5, u=POND[0]+Math.cos(a)*d-2, v=POND[1]+Math.sin(a)*d; const pad=put(C,GEO.pad||(GEO.pad=new T.CircleGeometry(1,12).rotateX(-Math.PI/2)),NM.pad,u+cx,PONDY+.02,v+cz,.3+r()*.15); pad.userData.keep=1; } }catch(e){ console.warn("isl lake",e); } }
+  function brookWater(C,x0,x1,z0,z1){ const P=BW.P, n=P.length, pos=[], uvs=[], idx=[], fl=[]; let k0=-1;
+    for(let i=0;i<n;i++){ const [u,v,s]=P[i], wx=u+cx, wz=v+cz; if(wx<x0-3||wx>x1+3||wz<z0-3||wz>z1+3){ k0=-1; continue; } const a=P[Math.max(0,i-1)], b=P[Math.min(n-1,i+1)], dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1, px=-dz/L*2.3, pz=dx/L*2.3, y=BW.W[i];
+      const k=pos.length/3; pos.push(wx+px,y,wz+pz,wx-px,y,wz-pz); uvs.push(0,s,1,s); fl.push(dx/L*.6,dz/L*.6,dx/L*.6,dz/L*.6); if(k0>=0) idx.push(k0,k0+1,k,k0+1,k+1,k); k0=k; }
+    if(idx.length<6) return; const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(pos,3)); g.setAttribute("uv",new T.Float32BufferAttribute(uvs,2)); g.setIndex(idx); g.computeBoundingSphere();
+    const m=wMesh(C,g,i=>[fl[i*2],fl[i*2+1]]); m.userData.wclip=(qx,qz)=>{ const u=qx-cx, v=qz-cz; if(pondD(u,v)<POND[2]+1.2) return true; if(hL(u,v)<SEA0+.02) return true; return brookAt(u,v)[1]<SEA0+.06; }; } /* (and where the sea is over it, the sea is the water) */
+  /* 瀑布 (地形 v4 — the town's falls, 瀑布 v3): the water starts at the head of the gorge on the mountain's top, runs to the lip, and drops down the
+     cliff into the lake, always a little in front of the rock; churning foam, spray and a fine mist where it lands */
+  const FALL={foot:null};
+  function islFall(C){ const G=new T.Group(); G.userData.noMerge=1; C.g.add(G); const v0=GV, P=[]; let pu=cliffU(v0)+5.2, py=hL(pu,v0), acc=0; P.push([pu,py]);
+    for(let u=pu-.05;u>cliffU(v0)-8;u-=.05){ const y=hL(u,v0); acc+=Math.hypot(u-pu,y-py); pu=u; py=y; if(acc>=.55||y<PONDY+.03){ P.push([u,y]); acc=0; } if(y<PONDY+.03) break; }
+    const n=P.length, Ls=[0]; for(let i=1;i<n;i++) Ls.push(Ls[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])); const LEN=Ls[n-1]||1, cols=[-1,-.5,0,.5,1], pos=[], uv=[], idx=[];
+    for(let i=0;i<n;i++){ const [px,py2]=P[i], a=P[Math.max(0,i-1)], b=P[Math.min(n-1,i+1)]; let tx=b[0]-a[0], ty=b[1]-a[1]; const tl=Math.hypot(tx,ty)||1; tx/=tl; ty/=tl; let nx=ty, ny=-tx; if(ny<0){ nx=-nx; ny=-ny; }
+      const f=1-Ls[i]/LEN, hw=.55+1.05*Math.pow(f,.7), off=.36+.8*sstep(.32,0,f);
+      for(const c of cols){ const vv=v0+c*hw; let X=px+nx*off, Y=py2+ny*off; const gs=hL(X,vv); if(gs+.18>Y) Y=gs+.18; pos.push(X+cx,Y,vv+cz); uv.push(c*.5+.5,f); }
+      if(i) for(let k=0;k<cols.length-1;k++){ const a0=(i-1)*cols.length+k, b0=i*cols.length+k; idx.push(a0,b0,a0+1,a0+1,b0,b0+1); } }
+    const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(pos,3)); g.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeBoundingSphere();
+    const m=new T.Mesh(g,fallMat(LEN)); m.userData.keep=1; m.userData.own=1; m.raycast=()=>{}; m.renderOrder=2; G.add(m);
+    const ft=P[n-1]; FALL.foot=[ft[0]-1.3+cx,v0+cz]; fallFoot(G,ft[0]-1.4+cx,PONDY-.05,v0+cz,2.8);
+    for(let k=0;k<6;k++){ const sp=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:"#ffffff",transparent:true,opacity:.17,depthWrite:false})); const q=k/5; sp.scale.set(3.6+q*3.4,2.6+q*2.6,1); sp.position.set(ft[0]-1.2-q*1.1+cx,PONDY+.8+q*2.6,v0+cz+(k%3-1)*1.2); sp.userData.keep=1; sp.userData.own=1; sp.raycast=()=>{}; G.add(sp); } /* (the mist hanging in front of the drop) */
+    try{ nmat(); const r=krng(4471); for(const [du,dv,sz] of [[1.2,2.4,.9],[1.6,-2.6,1.0],[.4,3.1,.7],[2.4,1.6,.6]]) mossRock(C,r,cliffU(v0)+5+du+cx,hL(cliffU(v0)+5+du,v0+dv)-.25,v0+dv+cz,sz,false); }catch(e){} } /* (moss-covered stones where the spring comes out at the head of the gorge) */
+  /* 山洞 (地形 v4): the passage is dug into the ground; over it a roof — the mountain's own surface on top (the same ground, the same paint), a low
+     dark vault underneath and a rock face over the mouth — so you walk into the mountain. A few stalactites, a puddle where it drips at the back */
+  const natSlope=(u,v)=>{ const e=.7; return Math.hypot(natural(u+e,v)-natural(u-e,v),natural(u,v+e)-natural(u,v-e))/(2*e); };
+  function caveRoof(C,tm){ const {E,A,W,L,F,a0}=CV, Pp=[-A[1],A[0]], at=(a,w)=>[E[0]+A[0]*a+Pp[0]*w,E[1]+A[1]*a+Pp[1]*w], col=new T.Color();
+    const grid=(a1,a2,w1,w2,st,fy,fc,uvf)=>{ const na=Math.max(1,Math.round((a2-a1)/st)), nw=Math.max(1,Math.round((w2-w1)/st)), P=[], Cc=[], U=[], I=[];
+      for(let i=0;i<=na;i++) for(let j=0;j<=nw;j++){ const a=a1+(a2-a1)*i/na, w=w1+(w2-w1)*j/nw, [u,v]=at(a,w), y=fy(a,w,u,v); P.push(u+cx,y,v+cz); fc(a,w,u,v,y,col); Cc.push(col.r,col.g,col.b); U.push(...uvf(a,w,u,v,y)); if(i&&j){ const p=(i-1)*(nw+1)+j-1, q=i*(nw+1)+j-1; I.push(p,q,p+1,p+1,q,q+1); } }
+      const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(P,3)); g.setAttribute("color",new T.Float32BufferAttribute(Cc,3)); g.setAttribute("uv",new T.Float32BufferAttribute(U,2)); g.setIndex(I); g.computeVertexNormals(); return g; };
+    /* the top: the mountain's ground where the passage was dug out of it */
+    const top=new T.Mesh(grid(a0,L+1.1,-W-1.05,W+1.05,.45,(a,w,u,v)=>natural(u,v)+.03,(a,w,u,v,y,c)=>{ cf(u+cx,v+cz,y,c); c.lerp(ROCK,sstep(1.05,2.3,natSlope(u,v))*.9); },(a,w,u,v)=>[(u+cx)/3.4,(v+cz)/3.4]),tm); top.userData.keep=1; top.userData.own=1; top.castShadow=true; top.receiveShadow=true; C.g.add(top);
+    nmat(); const rm=new T.MeshStandardMaterial({map:NM.rock[0].map,vertexColors:true,roughness:.95,metalness:0,side:T.DoubleSide});
+    /* the vault */ const DK=CL("#57524a"), DK2=CL("#2a2723");
+    const vault=new T.Mesh(grid(a0,L+.35,-W-.95,W+.95,.4,a=>0,(a,w,u,v,y,c)=>c.copy(DK).lerp(DK2,sstep(a0,L,a)),(a,w)=>[a*.45,w*.45]),rm);
+    { const Pv=vault.geometry.attributes.position; for(let i=0;i<Pv.count;i++){ const [a,w]=cvAW(Pv.getX(i)-cx,Pv.getZ(i)-cz); Pv.setY(i,cvCeil(a,w)+.08*nz(a*2.1,w*2.3)); } vault.geometry.computeVertexNormals(); }
+    vault.userData.keep=1; vault.userData.own=1; vault.castShadow=true; C.g.add(vault);
+    /* the rock face over the mouth: the cliff's own ground and paint, hanging down to the vault */ { const N=14, P=[], Cc=[], U=[], I=[]; for(let j=0;j<=N;j++){ const w=-W-.7+(2*W+1.4)*j/N, [u,v]=at(a0-.02,w), yb=cvCeil(a0,w)-.04, yt=natural(u,v)+.03; for(const y of [yb,yt]){ P.push(u+cx,y,v+cz); col.copy(ROCK).multiplyScalar(y===yb?.62:.95); Cc.push(col.r,col.g,col.b); U.push((u+cx)/3.4+(y/3.4)*.3,(v+cz)/3.4+y/3.4); } if(j){ const p=(j-1)*2; I.push(p,p+2,p+1,p+1,p+2,p+3); } }
+      const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(P,3)); g.setAttribute("color",new T.Float32BufferAttribute(Cc,3)); g.setAttribute("uv",new T.Float32BufferAttribute(U,2)); g.setIndex(I); g.computeVertexNormals(); const m=new T.Mesh(g,tm.clone()); m.material.side=T.DoubleSide; m.userData.keep=1; m.userData.own=1; m.castShadow=true; C.g.add(m); }
+    /* stalactites */ { const r=krng(711), parts=[]; for(let k=0;k<10;k++){ const a=a0+.8+r()*(L-a0-1.6), w=(r()*2-1)*(cvHW(a)-.5), s=.5+r()*.6, q=new T.ConeGeometry(.09*s+.04,.7*s,5); q.rotateX(Math.PI); const [u,v]=at(a,w); q.translate(u+cx,cvCeil(a,w)-.33*s,v+cz); parts.push([q,CL("#5a554c"),.2]); } const m=new T.Mesh(itMerge(parts),itMat()); m.userData.keep=1; m.userData.own=1; C.g.add(m); }
+    /* the puddle */ { const [u,v]=at(CV.L-2.4,.5), g=new T.PlaneGeometry(2.4,2.4,6,6); g.rotateX(-Math.PI/2); const m=wMesh(C,g,()=>[0,0]); m.position.set(u+cx,F-.06,v+cz); }
+    try{ const r=krng(733); for(const s of [-1,1]){ const [u,v]=at(a0-.9,s*(W+.55)); mossRock(C,r,u+cx,F-.2,v+cz,.85+r()*.3,false); } }catch(e){} }
+  /* the trail's posts and rope, on its outer side */
+  function trailPosts(C,x0,x1,z0,z1){ const parts=[], wood=CL("#7a5a3c"), rope=CL("#c9b48a"); let prev=null, acc=99;
+    for(let i=0;i<TRAIL.length;i++){ const [u,v]=TRAIL[i]; if(i){ acc+=Math.hypot(u-TRAIL[i-1][0],v-TRAIL[i-1][1]); } if(acc<4&&i<TRAIL.length-1) continue; acc=0; const ou=u-MC[0], ov=v-MC[1], ol=Math.hypot(ou,ov)||1, pu=u+ou/ol*2.15, pv=v+ov/ol*2.15, y=hL(pu,pv), x=pu+cx, z=pv+cz;
+      if(x>=x0-4&&x<x1+4&&z>=z0-4&&z<z1+4){ const q=new T.CylinderGeometry(.055,.07,1.0,5); q.translate(x,y+.45,z); if(x>=x0&&x<x1&&z>=z0&&z<z1) parts.push([q,wood,.2]); if(prev&&prev[0]>=x0&&prev[0]<x1&&prev[2]>=z0&&prev[2]<z1){ const dx=x-prev[0], dy=y-prev[1], dz=z-prev[2], L=Math.hypot(dx,dy,dz), rg=new T.CylinderGeometry(.018,.018,L,4); rg.translate(0,L/2,0); rg.applyMatrix4(new T.Matrix4().lookAt(new T.Vector3(0,0,0),new T.Vector3(dx,dy,dz),new T.Vector3(0,1,0)).multiply(new T.Matrix4().makeRotationX(Math.PI/2))); rg.translate(prev[0],prev[1]+.82,prev[2]); parts.push([rg,rope,.1]); } }
+      prev=[x,y,z]; }
+    if(!parts.length) return; const m=new T.Mesh(itMerge(parts),itMat()); m.userData.keep=1; m.userData.own=1; m.castShadow=true; C.g.add(m); }
   const WOOD=CL("#7a5a3c"), WOOD2=CL("#5e4630");
   function wreck(C){ const g=new T.Group(); g.position.set(LAND[0]+3.5,0,LAND[1]+5.5); g.rotation.y=.5; const bx=(w,h,d,x,y,z,ry,rz,col)=>{ const q=tint(new T.BoxGeometry(w,h,d),(a,b,c2,c)=>c.copy(col).multiplyScalar(.9+.2*Math.abs(Math.sin(a*7+c2*3)))); const m=new T.Mesh(q,wmI()); m.position.set(x,y,z); m.rotation.set(0,ry||0,rz||0); g.add(m); };
     const gy=x=>hL(LAND[0]+3.5-cx,LAND[1]+5.5-cz);
@@ -15822,35 +15923,59 @@ const IS=(()=>{
       for(let i=0;i<7;i++){ const a=i*.9, c=Math.cos(a), s=Math.sin(a), up=i%2?0:.15; P.push([strip([[c*.05,1.55+up,s*.05],[c*.55,1.95+up,s*.55],[c*1.05,1.9+up,s*1.05],[c*1.5,1.5+up,s*1.5]],[.06,.24,.22,.04]),CLR(i%3?"#5fa64a":"#79b85a"),.15]); } }
     else if(k==="f"){ for(let i=0;i<7;i++){ const a=i*.9+.2, c=Math.cos(a), s=Math.sin(a); P.push([strip([[c*.04,.04,s*.04],[c*.32,.34,s*.32],[c*.62,.32,s*.62],[c*.82,.12,s*.82]],[.05,.11,.08,.01]),CLR(i%2?"#4c8c3e":"#5e9e48"),.15]); } }
     return ITS[k]=itMerge(P); }
-  function itBuild(C){ const by={b:[],y:[],a:C.iban||[],f:C.ifern||[]}; for(const t of C.itr||[]) (t[4]<.06?by.y:by.b).push(t);
+  function itBuild(C){ const by={f:C.ifern||[]}; { const TR=C.itr||[], PA=C.ipalm||[]; setTimeout(()=>{ try{ islModelTrees(C,TR,PA); }catch(e){ console.warn("isl model trees",e); } },0); } C.ipalm=null; /* (after the district is in the scene) */
     const M=new T.Matrix4(), q=new T.Quaternion(), e=new T.Euler(), p=new T.Vector3(), sc=new T.Vector3();
     for(const k in by){ const L=by[k]; if(!L.length) continue; const im=new T.InstancedMesh(itGeo(k),k==="a"||k==="f"?itMat2():itMat(),L.length); const xz=[];
       L.forEach((t,i)=>{ const s=k==="y"?t[3]*1.3:t[3], ry=k==="a"||k==="f"?t[4]:t[4]*40; e.set(Math.sin(i*12.9)*.04,ry,Math.cos(i*7.3)*.04); q.setFromEuler(e); M.compose(p.set(t[0],t[1]-.05,t[2]),q,sc.set(s*(.92+.016*((i*37)%10)),s,s)); im.setMatrixAt(i,M); xz.push([t[0],t[2]]); });
       im.instanceMatrix.needsUpdate=true; im.userData.keep=1; im.userData.noMerge=1; im.userData.shared=1; im.userData.islTree=k; if(k==="b"||k==="y"){ im.userData.xz=xz; im.castShadow=true; } im.raycast=()=>{}; im.frustumCulled=false; C.g.add(im); }
     C.itr=C.iban=C.ifern=null; }
+  /* 島上的樹 (12/8 14:52 主委「島上的樹換前面三種 及椰子樹」): the chair's models — three round-crowned trees from the stylized set and the coconut palm
+     from the tree collection (public/isltrees.glb, split apart and each made 1 m tall); one instanced draw per kind per district, put in once the file is there */
+  const ITK=["t1","t2","t3"], ITH={t1:3.9,t2:4.5,t3:4.3}; /* (heights a tree of size 1 grows to; on a phone each is the lighter copy in the same file, 300–570 triangles) */
+  function islModelTrees(C,TR,PA){ if(!TR.length&&!PA.length) return; loadShared("isltrees",M=>{ if(!C.g.parent) return; const G={}; M.traverse(o=>{ if(o.isMesh){ G[o.name]=o; o.material.userData.noSnow=1; } });
+    const mx=new T.Matrix4(), q=new T.Quaternion(), e=new T.Euler(), p=new T.Vector3(), sc=new T.Vector3(), by={t1:[],t2:[],t3:[]};
+    for(const t of TR) by[t[4]<.38?"t1":t[4]<.66?"t2":"t3"].push(t);
+    const PHL=typeof Q!=="undefined"&&Q.phone; const put=(k,L,f)=>{ const src=G[k+(PHL?"L":"")]||G[k]; if(!src||!L.length) return; const im=new T.InstancedMesh(src.geometry,src.material,L.length), xz=[]; L.forEach((t,i)=>{ f(t,i,e,sc); q.setFromEuler(e); mx.compose(p.set(t[0],t[1],t[2]),q,sc); im.setMatrixAt(i,mx); xz.push([t[0],t[2]]); });
+      im.instanceMatrix.needsUpdate=true; im.frustumCulled=false; im.castShadow=true; im.userData.keep=1; im.userData.noMerge=1; im.userData.shared=1; im.raycast=()=>{}; if(k!=="palm"){ im.userData.xz=xz; im.userData.islTree=k; } C.g.add(im); };
+    for(const k of ITK) put(k,by[k],(t,i,e,sc)=>{ const s=t[3]*ITH[k]; e.set(Math.sin(i*12.9)*.03,t[4]*40,Math.cos(i*7.3)*.03); sc.set(s*(.92+.016*((i*37)%10)),s,s); });
+    put("palm",PA,(t,i,e,sc)=>{ const h=t[3]*.95; e.set(Math.sin(i*12.9)*.08,t[5],Math.cos(i*7.3)*.08); sc.set(h*.82*t[4],h,h*.82*t[4]); });
+    try{ markDirty(); }catch(_){} }); }
   /* nine districts, 64 m each */
   for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){ const dx=cx+i*S, dz=cz+j*S, x0=dx-S/2, x1=dx+S/2, z0=dz-S/2, z1=dz+S/2;
     CH.push({id:"isl"+(i+1)+(j+1),c:[dx,dz],r:S*.72,isl:1,build:C=>{
-      C.ts=(typeof Q!=="undefined"&&Q.phone)?1.6:1; /* (12/8 — 效能: the island's ground on a phone in 1.6 m squares, 8k → 3k triangles a district) */ terrain(C,x0,x1,z0,z1,(x,z)=>{ const [u,v]=loc(x,z); return hL(u,v); },cf);
+      const inB=(u,v)=>u+cx>=x0&&u+cx<x1&&v+cz>=z0&&v+cz<z1, fine=inB(POND[0],POND[1])||inB(CV.E[0],CV.E[1]); /* (the lake, the cliff and the cave keep 1 m squares on a phone too) */
+      C.ts=(typeof Q!=="undefined"&&Q.phone&&!fine)?1.6:1; /* (12/8 — 效能: the island's ground on a phone in 1.6 m squares, 8k → 3k triangles a district) */ const TM=terrain(C,x0,x1,z0,z1,(x,z)=>{ const [u,v]=loc(x,z); return hL(u,v); },cf);
       for(const t of TREES){ const x=t[0]+cx, z=t[1]+cz; if(x<x0||x>=x1||z<z0||z>=z1) continue; if(CUTF&&CUTF(t[0],t[1])){ const m=new T.Mesh(STUMPG||(STUMPG=new T.CylinderGeometry(.42,.55,.5,10)),STUMPM||(STUMPM=new T.MeshLambertMaterial({color:"#6b4c30"}))); m.position.set(x,hL(t[0],t[1])+.23,z); m.scale.set(t[2],1,t[2]); m.userData.keep=1; C.g.add(m); continue; } /* (a felled tree leaves its stump until it grows back) */ (C.itr||(C.itr=[])).push([x,hL(t[0],t[1]),z,t[2]*1.05,t[3]]); }
-      for(const p of PALMS){ const x=p[0]+cx, z=p[1]+cz; if(x<x0||x>=x1||z<z0||z>=z1) continue; (C.palm||(C.palm=[])).push([x,hL(p[0],p[1])-.05,z,p[2],p[3],p[4]]); }
-      for(const b of BAN){ const x=b[0]+cx, z=b[1]+cz; if(x<x0||x>=x1||z<z0||z>=z1) continue; (C.iban||(C.iban=[])).push([x,hL(b[0],b[1]),z,b[2],b[3]]); }
+      for(const p of PALMS){ const x=p[0]+cx, z=p[1]+cz; if(x<x0||x>=x1||z<z0||z>=z1) continue; (C.ipalm||(C.ipalm=[])).push([x,hL(p[0],p[1])-.05,z,p[2],p[3],p[4]]); }
       for(const f of FERN){ const x=f[0]+cx, z=f[1]+cz; if(x<x0||x>=x1||z<z0||z>=z1) continue; (C.ifern||(C.ifern=[])).push([x,hL(f[0],f[1]),z,f[2],f[3]]); }
       try{ itBuild(C); }catch(e){ console.warn("isl trees",e); }
-      if(Math.abs(POND[0]+cx-dx)<S/2+POND[2]&&Math.abs(POND[1]+cz-dz)<S/2+POND[2]&&POND[0]+cx>=x0&&POND[0]+cx<x1&&POND[1]+cz>=z0&&POND[1]+cz<z1) pondMesh(C);
-      brookMesh(C,x0,x1,z0,z1);
-      if(LAND[0]>=x0&&LAND[0]<x1&&LAND[1]>=z0&&LAND[1]<z1) wreck(C);
+      if(inB(POND[0],POND[1])){ try{ lakeWater(C); }catch(e){ console.warn("isl lake",e); } try{ islFall(C); }catch(e){ console.warn("isl falls",e); } }
+      try{ brookWater(C,x0,x1,z0,z1); }catch(e){ console.warn("isl brook",e); }
+      if(inB(CV.E[0],CV.E[1])) try{ caveRoof(C,TM.material); }catch(e){ console.warn("isl cave",e); }
+      try{ trailPosts(C,x0,x1,z0,z1); }catch(e){ console.warn("isl trail",e); }
       for(const k of ROCKS){ const x=k[0]+cx, z=k[1]+cz; if(x<x0||x>=x1||z<z0||z>=z1) continue; /* (11/28 主委「石頭請用森林那種有紋路的石頭 並且敲破後會消失」: the forest's textured rocks; a broken one is gone until it is back) */
         try{ nmat(); }catch(e){} const g=new T.Group(); g.userData.keep=1; g.userData.rock=k; const rr=krng(((k[0]*73+k[1]*31)|0)+999); mossRock({g},rr,x,hL(k[0],k[1])-.1*k[2],z,1.25*k[2],false); g.children.forEach(q=>{ q.castShadow=true; q.userData.keep=1; }); if(ROCKGONE&&ROCKGONE(k)) g.visible=false; RKG.set(k,g); C.g.add(g); }
       if(!(typeof Q!=="undefined"&&Q.phone)) try{ propsScatter(C,x0,x1,z0,z1,(i+5)*31+(j+5)*7,(x,z)=>{ const [u,v]=loc(x,z); return hL(u,v)>.5&&Math.hypot(x-LAND[0],z-LAND[1])>9; }); }catch(e){} /* (12/8 — 效能: the town's forest props (rocks, mushrooms, flowers, logs; 2–4k triangles each) were 15–19萬 of the island's 35–44萬 on a phone; phones go without them — the island's own ferns and bananas are there) */ }}); }
-  /* the sea: one wide sheet round the island, shallow turquoise to deep blue; it rises and falls a little (the tide on the wet sand) */
-  let SEA=null; ISL.seaY=-.12;
-  function seaOn(on){ if(on&&!SEA){ const g=new T.PlaneGeometry(760,760,64,64); /* (12/8: 95→64 squares, 18k → 8k triangles) */ g.rotateX(-Math.PI/2); tint(g,(x,y,z,c)=>{ const d=Math.hypot(x,z)/Rc(Math.atan2(z,x)); c.copy(WSH).lerp(WMI,sstep(1,1.12,d)).lerp(WDE,sstep(1.1,1.6,d)); }); SEA=new T.Mesh(g,wmI()); SEA.position.set(cx,ISL.seaY,cz); SEA.userData.keep=1; SEA.raycast=()=>{}; scene.add(SEA); }
+  /* the sea (地形 v4): the town's water again — the same colour as the lake and the brook where it is shallow, so the brook runs into it without a seam;
+     deeper blue and opaque further out, a line of surf on the sand, a slow swell out at sea. Rings round the coast, fine near the shore; its depth from the ground */
+  let SEA=null, SEAM=null; ISL.seaY=SEA0;
+  function seaMatI(){ if(SEAM) return SEAM; if(typeof Q!=="undefined"&&Q.off&&Q.off("water")) return SEAM=SIMPLEW("#4aa6c0");
+    const vs="uniform float uT;\n"+W_VS.replace("vec4 w=modelMatrix*vec4(position,1.);","vec4 w=modelMatrix*vec4(position,1.); w.y+=(sin(w.x*.16+uT*.8)*.13+sin(w.z*.21-uT*.62+w.x*.05)*.1)*smoothstep(3.,12.,aW.z);");
+    const fs=W_FS.replace("vec3 body=mix(uShal,uDeep,dk)*(.88+.24*hh);","vec3 body=mix(uShal,uDeep,dk)*(.88+.24*hh); body=mix(body,uDeep*vec3(.6,.78,1.)*(.9+.2*hh),smoothstep(2.5,18.,D));")
+      .replace("c=mix(c,uFoamC,foam);","{ float sw=.42+.3*sin(uT*.55+vW.x*.045+vW.z*.035); foam=max(foam,smoothstep(sw+.3,sw,D)*smoothstep(sw-.25,sw,D)*.55*uWP2.z); } c=mix(c,uFoamC,foam);")
+      .replace("al*=smoothstep(-.03,.015,D);","al=max(al,smoothstep(1.,4.,D)); al*=smoothstep(-.03,.015,D);");
+    SEAM=new T.ShaderMaterial({uniforms:W_UNI(),vertexShader:FOGV+mzCurveVS(vs),fragmentShader:FOGF+fs,defines:{WQ:wQ()},transparent:true,depthWrite:false,fog:true,side:T.DoubleSide}); W_MATS.push(SEAM); return SEAM; }
+  function seaOn(on){ if(on&&!SEA){ const PH=typeof Q!=="undefined"&&Q.phone, NA=PH?128:176, F=[]; for(let f=.88;f<1.245;f+=.012) F.push(f); F.push(1.3,1.4,1.55,1.75,2,2.4,3,3.8,4.8);
+      const NR=F.length, P=new Float32Array(NA*NR*3), A=new Float32Array(NA*NR*3), I=[];
+      for(let i=0;i<NA;i++){ const a=i/NA*Math.PI*2, R=Rc(a), ca=Math.cos(a), sa=Math.sin(a); for(let j=0;j<NR;j++){ const r=Math.min(F[j]*R,420), u=ca*r, v=sa*r, k=i*NR+j; P[k*3]=u; P[k*3+2]=v; let D=Math.max(SEA0-hL(u,v),(F[j]-1.05)*45); if(Math.max(Math.abs(u),Math.abs(v))>93) D=Math.max(D,6); A[k*3]=.05; A[k*3+1]=.03; A[k*3+2]=Math.min(30,D); } }
+      for(let i=0;i<NA;i++){ const i2=(i+1)%NA; for(let j=0;j<NR-1;j++){ const a0=i*NR+j, b0=i2*NR+j; I.push(a0,a0+1,b0,a0+1,b0+1,b0); } }
+      const g=new T.BufferGeometry(); g.setAttribute("position",new T.BufferAttribute(P,3)); g.setAttribute("aW",new T.BufferAttribute(A,3)); g.setIndex(I); g.computeBoundingSphere();
+      SEA=new T.Mesh(g,seaMatI()); SEA.position.set(cx,ISL.seaY,cz); SEA.renderOrder=1; SEA.userData.keep=1; SEA.raycast=()=>{}; SEA.frustumCulled=false; scene.add(SEA); }
     if(!on&&SEA){ scene.remove(SEA); SEA.geometry.dispose(); SEA=null; } }
-  let t=0; function tick(dt){ t+=dt; if(SEA){ ISL.seaY=-.12+.06*Math.sin(t*.45); SEA.position.y=ISL.seaY; } }
+  let t=0, rip=0; function tick(dt){ t+=dt; if(SEA){ ISL.seaY=SEA0+.06*Math.sin(t*.45); SEA.position.y=ISL.seaY; } if(FALL.foot&&(rip-=dt)<=0){ rip=.9; try{ if(Math.hypot(camera.position.x-FALL.foot[0],camera.position.z-FALL.foot[1])<70) TW.ripple(FALL.foot[0]-Math.random()*1.4,FALL.foot[1]+(Math.random()-.5)*2.6,.8); }catch(e){} } } /* (rings spreading from where the falls land) */
   let CUTF=null, STUMPG=null, STUMPM=null, ROCKGONE=null; const RKG=new Map();
-  return {seaOn,tick,hL,loc,base,LAND,TREES,PALMS,ROCKS,POND,BROOK,HILL,Rc,BAN,pondD,brookD:(u,v)=>segD(BROOK,u,v),cx,cz,phone:()=>typeof Q!=="undefined"&&!!Q.phone,
-    setCut(f){ CUTF=f; }, setRockGone(f){ ROCKGONE=f; }, rockShow(k,on){ const g=RKG.get(k); if(g) g.visible=!!on; },
+  return {seaOn,tick,hL,loc,base,LAND,TREES,PALMS,ROCKS,POND,BROOK,HILL,Rc,BAN,pondD,brookD:(u,v)=>segD(BROOK,u,v),cx,cz,MC,GV,CV,TRAIL,PONDY,waterAt,cliffU,natural,slopeAt,trailAt,cvAW,FALL,route:(a,b,c,d)=>TW.route(a,b,c,d),why:(u,v)=>{ const a=hL(u+.5,v), b=hL(u-.5,v), c=hL(u,v+.5), d=hL(u,v-.5); return [+hL(u,v).toFixed(2),+Math.hypot(a-b,c-d).toFixed(2),solidAt(u,v)?1:0,blockAt(u,v)?1:0,+trailAt(u,v)[0].toFixed(2),+trailAt(u,v)[1].toFixed(2)]; },walk:(x,z)=>TW.walk(x,z),water:(x,z)=>TW.water(x,z),phone:()=>typeof Q!=="undefined"&&!!Q.phone,
+    setCut(f){ CUTF=f; }, setBlocks(L){ BLK=L||[]; okDone=false; }, setRockGone(f){ ROCKGONE=f; }, rockShow(k,on){ const g=RKG.get(k); if(g) g.visible=!!on; },
     /* (11/27 主委「砍樹畫面會閃白色 加上卡頓」: a felled tree used to rebuild its whole 64 m district — the ground vanished for half a second
        (the white flash) while every shader was prepared again (the stutter). Now only that tree's trunk and crown are hidden, and its stump is put down) */
     fell(u,v,s){ const x=u+cx, z=v+cz; let hit=false; for(const id in LIVE){ if(!id.startsWith("isl")) continue; const C=LIVE[id]; C.g.traverse(o=>{ if(!o.isInstancedMesh||!o.userData.xz) return; const L=o.userData.xz; for(let i=0;i<L.length;i++){ if(Math.abs(L[i][0]-x)<.05&&Math.abs(L[i][1]-z)<.05){ const M=new T.Matrix4(); o.getMatrixAt(i,M); M.scale(new T.Vector3(1e-4,1e-4,1e-4)); o.setMatrixAt(i,M); o.instanceMatrix.needsUpdate=true; hit=true; } } });
@@ -16463,9 +16588,9 @@ const ISL2=(()=>{
   let BASE=null;
   function baseMap(){ if(BASE) return BASE; const L=I(), N=200, c=document.createElement("canvas"); c.width=c.height=N; const x=c.getContext("2d"), im=x.createImageData(N,N);
     for(let j=0;j<N;j++) for(let i=0;i<N;i++){ const u=-100+i, w=-100+j, h=L.hL(u,w), k=(j*N+i)*4; let r,g,b;
-      if(L.pondD(u,w)<L.POND[2]+.3||(L.brookD(u,w)<1.2&&h<L.base(u,w)-.3)){ r=110; g=170; b=185; } else if(h<-.15){ const d=Math.min(1,-h/2.4); r=150-60*d; g=190-50*d; b=196-30*d; } else if(h<.75){ r=226; g=208; b=160; } else if(h>8.5){ r=168; g=160; b=140; } else { const t=Math.min(1,h/9); r=126-30*t; g=160-30*t; b=96-20*t; }
+      const wa=L.waterAt?L.waterAt(u,w):null; if(wa!=null&&wa>-.05){ r=110; g=170; b=185; } else if(h<-.15){ const d=Math.min(1,-h/2.4); r=150-60*d; g=190-50*d; b=196-30*d; } else if(h<.75){ r=226; g=208; b=160; } else if(L.slopeAt&&h>3&&L.slopeAt(u,w)>1.6){ r=150; g=144; b=130; } else { const t=Math.min(1,h/30); r=126-40*t; g=160-45*t; b=96-30*t; } { const td=L.trailAt?L.trailAt(u,w)[0]:9; if(td<1.2){ r=196; g=170; b=120; } }
       const n=(Math.sin(i*1.7+j*.9)+Math.sin(i*.37-j*1.3))*4; im.data[k]=r+n; im.data[k+1]=g+n; im.data[k+2]=b+n; im.data[k+3]=255; }
-    x.putImageData(im,0,0); /* contour of the hill */ x.strokeStyle="rgba(90,70,40,.35)"; x.lineWidth=1; for(const hh of [3,6,9,12]){ for(let j=0;j<N;j+=2) for(let i=0;i<N;i+=2){ const a=L.hL(-100+i,-100+j), b2=L.hL(-98+i,-100+j), c2=L.hL(-100+i,-98+j); if((a-hh)*(b2-hh)<0||(a-hh)*(c2-hh)<0) x.fillStyle="rgba(90,70,40,.32)", x.fillRect(i,j,1.4,1.4); } }
+    x.putImageData(im,0,0); /* contour of the hill */ x.strokeStyle="rgba(90,70,40,.35)"; x.lineWidth=1; for(const hh of [4,8,12,16,20,24,28]){ for(let j=0;j<N;j+=2) for(let i=0;i<N;i+=2){ const a=L.hL(-100+i,-100+j), b2=L.hL(-98+i,-100+j), c2=L.hL(-100+i,-98+j); if((a-hh)*(b2-hh)<0||(a-hh)*(c2-hh)<0) x.fillStyle="rgba(90,70,40,.32)", x.fillRect(i,j,1.4,1.4); } }
     return BASE=c; }
   const MARKS=[]; /* [id, emoji, name, u, v, shown?(S)] — the story's places add themselves here */
   function mapOpen(){ const S=st(); reveal(); openSheet("islMap","🗺️ 島的地圖",`<p class="note" style="margin:0 0 6px">走過的地方才會畫出來。北邊在上面。</p><div style="position:relative;width:min(84vw,340px);aspect-ratio:1;margin:0 auto"><canvas id="islMapC" style="width:100%;height:100%;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.25)"></canvas></div><div class="note" id="islMapK" style="margin-top:8px;line-height:1.9"></div>`);
@@ -16489,7 +16614,7 @@ const ISL2=(()=>{
      幫你挖出燈塔的零件。修好燈塔、在晚上點亮它，就是這座島的結局。
      All drawn in code (the chair's models can take their place later); built when you land, put away when you leave. */
   const P2=(u,v)=>{ const L=I(); return [u+L.cx,v+L.cz,L.hL(u,v)]; };
-  const PL={ lh:[6,-70], tp:[-9,-63], hs:[18,-61], lk:[22,-30], cv:[26,-13], fallT:[5,-30], fallB:[-4,-27], k1:[10,44], k2:[-21,-17] };
+  const PL={ lh:[22,-39.5], tp:[-3,-56.5], hs:[-6,-18.5], lk:[19.5,-34.2], cv:[15.8,-27], fallT:[15,-37], fallB:[10.4,-30.4], k1:[10,44], k2:[-6,-28.5] }; /* (地形 v4, 12/8: the lighthouse on the mountain's top, the lookout at the edge of it, the cave in the cliff, the little temple facing the lake, the house at the foot of the trail) */
   const PAGES=[ /* where each page is, and what 明叔 wrote */
     ["k1","沙灘上半埋著一個生鏽的鐵盒，裡面有一張折得很小的紙。","今天又有一艘漁船在霧裡迷了方向。我把燈調亮一點，它就找到路回家了。小黑一直對著海叫，好像在幫忙指路。"],
     ["k2","水潭邊的石頭底下，壓著一張用油紙包著的紙。","島上水潭的水很清，可是一定要煮過再喝。這是我來的第一年學到的，肚子痛了三天。"],
@@ -16505,12 +16630,12 @@ const ISL2=(()=>{
     ["k2","🪨","水潭邊的石頭",PL.k2,"這塊石頭上也刻著字。",["這裡的水可以喝，要煮過。——明"]],
     ["lk","⛰️","山頂瞭望點",PL.lk,"整座島都在腳下。",["明叔　小黑","在這裡看過一千次日落"]],
     ["cv","🕳️","山腳的洞",PL.cv,"洞裡涼涼的，有滴水的聲音。",["颱風天躲這裡。"]],
-    ["fall","💦","小瀑布",PL.fallB,"水從山坡上流下來，嘩啦嘩啦。",null],
+    ["fall","💦","大瀑布",PL.fallB,"水從山頂衝下來，打在湖面上，水花噴得好高。",null],
     ["hs","🏚️","明叔的舊屋",PL.hs,"一間倒了一半的木屋。",null],
-    ["tp","🙏","小黑的小廟",PL.tp,"一座小小的廟，門口開滿了花。",null],
+    ["tp","🙏","小黑的小廟",PL.tp,"一座好舊的廟，屋頂長滿了草，門口開滿了花。",null],
     ["lh","🗼","燈塔",PL.lh,"好高的燈塔……燈是暗的。",null]];
   const DIGS=[ /* id, u, v, what (gear/lens/handle are the lighthouse's; page; the rest go in your island collection) */
-    ["gear",24,-56],["lens",-17,-65],["handle",-3,-57],["page",12,-50],["fossil",-40,8],["float",34,18],["coin",-52,-30],["ticket",40,-4],["card",-18,30],["shell2",-8,58]];
+    ["gear",-24,-48],["lens",-17,-65],["handle",-14,-58],["page",12,-50],["fossil",-40,8],["float",34,18],["coin",-52,-30],["ticket",40,-4],["card",-18,30],["shell2",-8,58]];
   const COL={fossil:["🐚","貝殼化石","石頭裡面嵌著一枚貝殼，很久很久以前的。"],float:["🫧","玻璃浮球","以前漁網上綁的綠色玻璃球，還閃著光。"],coin:["🪙","老硬幣","一枚磨得很平的舊硬幣，看不清楚年份。"],ticket:["🎫","舊船票","「往本島・單程」，日期被水泡掉了。"],card:["💌","寫給明叔的感謝卡","「明叔，謝謝你每天晚上幫我們點燈。——三年二班」"],shell2:["🌀","大法螺","好大一顆海螺，放在耳邊聽得到海的聲音。"]};
   const PARTN={gear:["⚙️","燈塔齒輪"],lens:["🔷","燈罩碎片"],handle:["🔧","銅把手"]};
   const LH=()=>{ const S=st(); S.lh=S.lh&&typeof S.lh==="object"?S.lh:{}; const H=S.lh; H.pg=H.pg|0; H.dg=H.dg|0; H.disc=H.disc||{}; return H; };
@@ -16524,7 +16649,7 @@ const ISL2=(()=>{
   function cyl(g,r1,r2,h,n,c,x,y,z,o){ const m=new T.Mesh(new T.CylinderGeometry(r1,r2,h,n,1,!!(o&&o.open)),mat(c,o&&o.m)); m.position.set(x,y,z); m.castShadow=true; g.add(m); return m; }
   function rock(g,s,c,x,y,z){ const m=new T.Mesh(new T.DodecahedronGeometry(s,0),mat(c||"#8a877e")); m.position.set(x,y,z); m.rotation.set(x*1.3,z*.7,y); m.scale.y=.75; m.castShadow=true; g.add(m); return m; }
   function at(id,u,v,ry){ const g=new T.Group(), [x,z,y]=P2(u,v); g.position.set(x,y,z); g.rotation.y=ry||0; g.userData.islKeep=1; g.userData.noMerge=1; SG.add(g); SM[id]=g; return g; }
-  function lighthouse(){ const [u,v]=PL.lh, g=at("lh",u,v,0); const H=LH();
+  function lighthouse(){ const [u,v]=PL.lh, g=at("lh",u,v,-2.17); const H=LH(); /* (its door toward where the trail comes up) */
     /* the tower: white with two red bands (the colour is in the faces), a gallery, the lamp room, a red cap */
     const tg=new T.CylinderGeometry(1.45,2.2,11,14,6,true), P=tg.attributes.position, C=new Float32Array(P.count*3); for(let i=0;i<P.count;i++){ const y=P.getY(i)+5.5, red=(y>3.4&&y<5.3)||(y>7.6&&y<9.5); const c=red?[.72,.16,.13]:[.93,.92,.88]; C.set(c,i*3); } tg.setAttribute("color",new T.BufferAttribute(C,3));
     const tw=new T.Mesh(tg,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})); tw.position.y=5.5; tw.castShadow=true; g.add(tw);
@@ -16540,20 +16665,23 @@ const ISL2=(()=>{
     const bm=new T.Group(); bm.position.y=12.05; for(const s of [1,-1]){ const cg=new T.CylinderGeometry(.3,4.2,60,12,1,true); cg.translate(0,30,0); cg.rotateZ(-s*Math.PI/2); const c=new T.Mesh(cg,new T.MeshBasicMaterial({color:"#fff2c0",transparent:true,opacity:.16,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,fog:false})); bm.add(c); } g.add(bm); SM.lhBeam=bm;
     lhLit(!!H.lit); }
   function lhLit(on){ if(!SM.lh) return; SM.lhGlow.visible=on; SM.lhBeam.visible=on; SM.lhGlass.material.color.set(on?"#fff0b0":"#2c3c46"); SM.lhGlass.material.emissive=new T.Color(on?"#ffd060":"#000000"); }
-  function temple(){ const [u,v]=PL.tp, g=at("tp",u,v,.25);
-    box(g,3.2,.35,2.6,"#9a958a",0,.17,0); box(g,2.2,1.7,1.7,"#c8402e",0,1.2,-.2); box(g,1.0,1.3,.08,"#2a1a14",0,1.0,.66); /* walls, the doorway */
-    for(const s of [-1,1]){ const r=box(g,2.9,.12,1.35,"#b4552e",0,2.35,s*.5,0,0,s*.55); } box(g,2.9,.14,.16,"#d8a040",0,2.62,0); /* roof, ridge */
-    for(const s of [-1,1]){ const e=new T.Mesh(new T.ConeGeometry(.12,.5,5),mat("#d8a040")); e.position.set(s*1.5,2.75,0); e.rotation.z=-s*.7; g.add(e); } /* the curled ends */
-    box(g,1.1,.5,.45,"#7a4a2a",0,.6,1.05); box(g,.45,.25,.06,"#f4e2b0",-.7,1.6,.67); box(g,.45,.25,.06,"#f4e2b0",.7,1.6,.67); box(g,.6,.3,.06,"#f4e2b0",0,2.05,.67); /* the offering table, three little wooden boards */
-    const fl=new T.InstancedMesh(new T.SphereGeometry(.09,6,4),new T.MeshLambertMaterial({vertexColors:false}),40), M=new T.Matrix4(), cc=["#ffe25a","#ffffff","#ff9ac0","#f07a3a"]; const L=I(); const cols=new Float32Array(120);
-    for(let i=0;i<40;i++){ const a=i/40*Math.PI*2+Math.sin(i)*.2, r=1.9+Math.sin(i*2.3)*.5, x=Math.cos(a)*r, z=Math.sin(a)*r; M.makeTranslation(x,.15+.05*Math.sin(i),z); fl.setMatrixAt(i,M); const c=new T.Color(cc[i%4]); cols.set([c.r,c.g,c.b],i*3); }
-    fl.instanceColor=new T.InstancedBufferAttribute(cols,3); fl.userData.islKeep=1; g.add(fl); }
+  /* 小黑的小廟 (12/8 14:38 主委's model, ancient_temple): an old temple gone to ruin, facing the lake and the falls, flowers out in front */
+  function temple(){ const [u,v]=PL.tp, g=at("tp",u,v,0);
+    loadShared("isltemple",m=>{ if(!SG||SM.tp!==g) return; const c=m.clone(true); c.scale.setScalar(8); c.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; o.material.userData.noSnow=1; } }); g.add(c); });
+    const fl=new T.InstancedMesh(new T.SphereGeometry(.09,6,4),new T.MeshLambertMaterial({vertexColors:false}),46), M=new T.Matrix4(), cc=["#ffe25a","#ffffff","#ff9ac0","#f07a3a"]; const cols=new Float32Array(138);
+    for(let i=0;i<46;i++){ const side=i%2?1:-1, k=(i>>1)/23, x=side*(1.6+k*3.2)+Math.sin(i*2.1)*.3, z=3.2+Math.sin(i*1.7)*.9+k*1.2; M.makeTranslation(x,.12+.05*Math.sin(i),z); fl.setMatrixAt(i,M); const c=new T.Color(cc[i%4]); cols.set([c.r,c.g,c.b],i*3); }
+    fl.instanceColor=new T.InstancedBufferAttribute(cols,3); fl.userData.islKeep=1; fl.userData.keepApart=1; g.add(fl); }
+  /* 沉船 (12/8 14:38 主委's model, pirate_ship): the ship you washed up from, lying on the sand at the water's edge */
+  function wreckShip(){ const L=I(), u=L.LAND[0]-L.cx+10, v=L.LAND[1]-L.cz+5.5, g=at("ship",u,v,.32); g.position.y=Math.max(L.hL(u,v),ISL.seaY)-.75; g.rotation.z=.16;
+    loadShared("islship",m=>{ if(!SG||SM.ship!==g) return; const c=m.clone(true); c.scale.setScalar(16); c.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; o.material.userData.noSnow=1; } }); g.add(c); }); }
+  const SHIPAT=()=>{ const L=I(); return [L.LAND[0]-L.cx+10,L.LAND[1]-L.cz+5.5]; };
   function house(){ const [u,v]=PL.hs, g=at("hs",u,v,-.4);
     box(g,4.2,.3,3.2,"#8a857a",0,.15,0); for(const [x,z,h] of [[-1.9,-1.4,2.2],[1.9,-1.4,1.4],[-1.9,1.4,1.7]]) box(g,.18,h,.18,"#6a5034",x,h/2+.3,z);
     box(g,3.6,.08,2.0,"#7a5a3c",.4,1.2,-.3,.1,.35,.15); box(g,2.4,.08,1.6,"#6a5034",-.6,.7,.8,-.2,-.25,.05); box(g,1.0,.5,.6,"#6a4a30",.9,.55,.9,.5,.3); /* the fallen roof, a table on its side */
     box(g,.4,.4,.4,"#8a6a4a",-1.2,.5,.2,.3); }
   function lookout(){ const [u,v]=PL.lk, g=at("lk",u,v,0); [[0,.3,0,.6],[.3,.8,.1,.45],[-.2,1.2,0,.35],[.05,1.55,.05,.25]].forEach(([x,y,z,s])=>rock(g,s,"#8f8b82",x,y,z)); cyl(g,.05,.06,3.2,5,"#7a5a3c",.9,1.6,.2); const fl=new T.Mesh(new T.PlaneGeometry(.9,.55),mat("#d8cdb0",{side:T.DoubleSide})); fl.position.set(1.36,2.9,.2); g.add(fl); SM.flag=fl; }
-  function cave(){ const [u,v]=PL.cv, g=at("cv",u,v,0); for(let i=0;i<9;i++){ const a=Math.PI*(i/8), x=Math.cos(a)*2.1, y=Math.sin(a)*2.1; rock(g,.7+.25*(i%3),"#6f6b63",x,y+.2,-.3); } const hole=new T.Mesh(new T.CircleGeometry(1.75,18,0,Math.PI),new T.MeshBasicMaterial({color:"#0c0b0a"})); hole.position.set(0,.2,-.5); g.add(hole); box(g,4.6,3.2,1.2,"#6f6b63",0,1.2,-1.3); }
+  /* the cave is in the ground now (地形 v4); inside, what 明叔 kept there for the typhoon nights: a straw mat, a blanket, a crate, an oil lamp */
+  function cave(){ const L=I(), C=L.CV, ry=Math.atan2(C.A[0],C.A[1]), P=[-C.A[1],C.A[0]], u=C.E[0]+C.A[0]*3.4+P[0]*-.8, v=C.E[1]+C.A[1]*3.4+P[1]*-.8, g=at("cv",u,v,ry); box(g,1.1,.05,1.9,"#b8a26a",0,.03,0); box(g,.9,.08,.8,"#7a4a3a",.05,.08,-.35,.1); box(g,.6,.45,.45,"#7a5a3c",-.2,.23,1.35,.3); cyl(g,.09,.11,.22,8,"#5a5a52",.35,.11,1.2); box(g,.04,.04,.04,"#e0b050",.35,.25,1.2); }
   let FALLM=null;
   function fall(){ const L=I(), [ut,vt]=PL.fallT, [ub,vb]=PL.fallB, n=10, pos=[], uv=[]; for(let i=0;i<=n;i++){ const f=i/n, u=ut+(ub-ut)*f, v=vt+(vb-vt)*f, y=L.hL(u,v)+.12, dx=-(vb-vt), dz=ub-ut, l=Math.hypot(dx,dz), ox=dx/l*.85, oz=dz/l*.85; pos.push(u+L.cx+ox,y,v+L.cz+oz, u+L.cx-ox,y,v+L.cz-oz); uv.push(0,f*4,1,f*4); }
     const idx=[]; for(let i=0;i<n;i++){ const a=i*2; idx.push(a,a+1,a+2,a+1,a+3,a+2); } const geo=new T.BufferGeometry(); geo.setAttribute("position",new T.Float32BufferAttribute(pos,3)); geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); geo.setIndex(idx); geo.computeVertexNormals();
@@ -16564,7 +16692,7 @@ const ISL2=(()=>{
   /* the pages lying where they are (a sheet of paper, glowing a little) */
   const PGM={}; let PAPER=null;
   function pageMarks(){ for(const k in PGM){ SG.remove(PGM[k]); delete PGM[k]; } PAPER=PAPER||new T.MeshLambertMaterial({color:"#f4e8c8",side:T.DoubleSide});
-    PAGES.forEach((p,i)=>{ if(pgHave(i)||p[0]==="dig"||p[0]==="lit") return; const pl=p[0]==="fall"?[PL.fallB[0]+1.6,PL.fallB[1]-.5]:p[0]==="k1"?[PL.k1[0]+1.4,PL.k1[1]+.6]:p[0]==="k2"?[PL.k2[0]+1.2,PL.k2[1]+.4]:p[0]==="lk"?[PL.lk[0]-1,PL.lk[1]+1]:p[0]==="cv"?[PL.cv[0]+1.6,PL.cv[1]+1.4]:p[0]==="hs"?[PL.hs[0]+.8,PL.hs[1]+1.6]:p[0]==="tp"?[PL.tp[0]+.2,PL.tp[1]+1.6]:null; if(!pl) return;
+    PAGES.forEach((p,i)=>{ if(pgHave(i)||p[0]==="dig"||p[0]==="lit") return; const pl=p[0]==="fall"?[PL.fallB[0]+1.6,PL.fallB[1]-.5]:p[0]==="k1"?[PL.k1[0]+1.4,PL.k1[1]+.6]:p[0]==="k2"?[PL.k2[0]+1.2,PL.k2[1]+.4]:p[0]==="lk"?[PL.lk[0]-1,PL.lk[1]+1]:p[0]==="cv"?(()=>{ const C=I().CV; return [C.E[0]+C.A[0]*4.1+C.A[1]*1.0,C.E[1]+C.A[1]*4.1-C.A[0]*1.0]; })():p[0]==="hs"?[PL.hs[0]+.8,PL.hs[1]+1.6]:null; if(!pl) return; /* (小廟的那一頁在廟裡面的供桌下) */
       const g=new T.Group(); const [x,z,y]=P2(pl[0],pl[1]); g.position.set(x,y+.08,z); const m=new T.Mesh(new T.PlaneGeometry(.32,.42),PAPER); m.rotation.x=-Math.PI/2+.15; m.rotation.z=i; g.add(m); const s=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:"#fff0c0",transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending})); s.scale.set(1.1,1.1,1); s.position.y=.25; g.add(s); g.userData.pi=i; g.userData.pl=pl; SG.add(g); PGM[i]=g; }); }
   /* the mounds 小小黑 finds */
   const DGM={}; let MOUND=null;
@@ -16573,8 +16701,9 @@ const ISL2=(()=>{
   function build(){ if(SG) return; SG=new T.Group(); SG.userData.islKeep=1; SG.userData.noMerge=1; scene.add(SG);
     /* each spot settles on land (a little toward the middle if it came out in the water) */
     const L=I(); for(const d of DIGS){ for(let k=0;k<20&&L.hL(d[1],d[2])<.35;k++){ d[1]*=.95; d[2]*=.95; } }
-    try{ lighthouse(); temple(); house(); lookout(); cave(); fall(); carved("k1s",...PL.k1); carved("k2s",...PL.k2); pageMarks(); }catch(e){ console.warn("isl story build",e); }
-    try{ if(SM.lhRubble) SM.lhRubble.traverse(o=>o.userData.keepApart=1); if(SM.flag) SM.flag.userData.keepApart=1; for(const k of ["lh","tp","hs","lk","cv","k1s","k2s"]) if(SM[k]) mergeG(SM[k]); }catch(e){ console.warn("isl merge",e); } }
+    try{ { const L=I(); if(L.CV){ PL.cv=[L.CV.E[0]+L.CV.A[0]*3.2,L.CV.E[1]+L.CV.A[1]*3.2]; } } lighthouse(); temple(); wreckShip(); house(); lookout(); cave(); carved("k1s",...PL.k1); carved("k2s",...PL.k2); pageMarks(); }catch(e){ console.warn("isl story build",e); }
+    try{ const sh=SHIPAT(); L.setBlocks&&L.setBlocks([[PL.lh[0],PL.lh[1],2.5],[PL.tp[0],PL.tp[1]-.6,3.9,1.9,0],[PL.tp[0]-3.9,PL.tp[1]+2.1,.7],[PL.tp[0]+3.9,PL.tp[1]+2.1,.7],[sh[0],sh[1],7.4,2.3,.32]]); }catch(e){ console.warn("isl blocks",e); } /* (the lighthouse, the temple's walls and its two lions, the ship) */
+    try{ if(SM.lhRubble) SM.lhRubble.traverse(o=>o.userData.keepApart=1); if(SM.flag) SM.flag.userData.keepApart=1; for(const k of ["lh","hs","lk","cv","k1s","k2s"]) if(SM[k]) mergeG(SM[k]); }catch(e){ console.warn("isl merge",e); } }
   /* (12/8 — 效能: every plain piece of a place in one draw, its colour in the vertices; the glass, the light, the flag and the rubble stay apart) */
   function mergeG(g){ const parts=[]; g.updateMatrixWorld(true); const inv=new T.Matrix4().copy(g.matrixWorld).invert(), M=new T.Matrix4(), c=new T.Color();
     g.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||o.userData.keepApart) return; const m=o.material; if(Array.isArray(m)||!m.isMeshLambertMaterial||m.transparent||m.map) return; const q=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone(); M.multiplyMatrices(inv,o.matrixWorld); q.applyMatrix4(M); if(!q.attributes.normal) q.computeVertexNormals(); const n=q.attributes.position.count; let col=m.vertexColors?q.attributes.color:null; if(!col){ const a=new Float32Array(n*3); c.copy(m.color); for(let i=0;i<n;i++){ a[i*3]=c.r; a[i*3+1]=c.g; a[i*3+2]=c.b; } col=new T.BufferAttribute(a,3); } parts.push([q,col,o]); });
@@ -16597,7 +16726,7 @@ const ISL2=(()=>{
       const qi=S.q|0; const want=DOG.dig>=0&&digOpen(DOG.dig)?DOG.dig:-1; if(want<0) DOG.dig=-1;
       if(DOG.dig<0){ for(let i=0;i<DIGS.length;i++){ if(!digOpen(i)) continue; const [x,z]=P2(DIGS[i][1],DIGS[i][2]); if(Math.hypot(x-DOG.x,z-DOG.z)<11&&Math.hypot(x-me0.x,z-me0.y)<14){ DOG.dig=i; DOG.bark=0; break; } } }
       if(DOG.dig>=0){ const [x,z]=P2(DIGS[DOG.dig][1],DIGS[DOG.dig][2]); tx=x+.7; tz=z+.4; sp=3.2; DOG.mode="dig"; digMark(DOG.dig,true); if((DOG.bark-=dt)<=0&&Math.hypot(tx-DOG.x,tz-DOG.z)<.8){ DOG.bark=4; bark(2); } }
-      else if(qi===12&&!H.seen){ /* it leads you to the lighthouse */ const [lx,lz]=P2(PL.lh[0],PL.lh[1]+5); const dx=lx-me0.x, dz=lz-me0.y, dl=Math.hypot(dx,dz)||1; const ahead=Math.min(dl,7); tx=me0.x+dx/dl*ahead; tz=me0.y+dz/dl*ahead; sp=3; DOG.mode="lead"; if((DOG.bark-=dt)<=0&&Math.hypot(tx-DOG.x,tz-DOG.z)<1){ DOG.bark=5; bark(1); } }
+      else if(qi===12&&!H.seen){ /* it leads you to the lighthouse — up the trail (地形 v4: the lighthouse is on the mountain's top) */ const [lx,lz]=P2(PL.lh[0],PL.lh[1]+3); if(!(DOG.rt&&(DOG.rtT-=dt)>0)){ DOG.rtT=2; try{ DOG.rt=TW.route(me0.x,me0.y,lx,lz); }catch(e){ DOG.rt=null; } } let px=me0.x, pz=me0.y, left=7; tx=lx; tz=lz; for(const q of (DOG.rt&&DOG.rt.length?DOG.rt:[[lx,lz]])){ const L=Math.hypot(q[0]-px,q[1]-pz); if(L>=left){ tx=px+(q[0]-px)/L*left; tz=pz+(q[1]-pz)/L*left; left=0; break; } left-=L; px=q[0]; pz=q[1]; tx=px; tz=pz; } sp=3; DOG.mode="lead"; if((DOG.bark-=dt)<=0&&Math.hypot(tx-DOG.x,tz-DOG.z)<1){ DOG.bark=5; bark(1); } }
       else { const bx=me0.x-Math.sin(meAv.rotY)*1.8+Math.cos(meAv.rotY)*1.1, bz=me0.y-Math.cos(meAv.rotY)*1.8-Math.sin(meAv.rotY)*1.1; tx=bx; tz=bz; sp=Math.hypot(tx-DOG.x,tz-DOG.z)>3?3.6:1.6; DOG.mode="follow"; } }
     const dx=tx-DOG.x, dz=tz-DOG.z, d=Math.hypot(dx,dz); let moving=false;
     if(d>.35){ const st0=Math.min(d,sp*dt); let nx=DOG.x+dx/d*st0, nz=DOG.z+dz/d*st0; let ok=true; try{ ok=TOWNX.walk(nx,nz); }catch(e){} if(!ok){ for(const a of [.7,-.7,1.4,-1.4]){ const ca=Math.cos(a), sa=Math.sin(a), vx=(dx/d)*ca-(dz/d)*sa, vz=(dx/d)*sa+(dz/d)*ca; const qx=DOG.x+vx*st0, qz=DOG.z+vz*st0; let k=true; try{ k=TOWNX.walk(qx,qz); }catch(e){} if(k){ nx=qx; nz=qz; ok=true; break; } } } if(ok){ DOG.x=nx; DOG.z=nz; moving=true; } const want=Math.atan2(dx,dz); let da=want-DOG.ry; while(da>Math.PI) da-=6.283; while(da<-Math.PI) da+=6.283; DOG.ry+=da*Math.min(1,dt*8); }
@@ -16614,12 +16743,91 @@ const ISL2=(()=>{
     if(H.dog===1&&dogNear(3)) A.push(["isl2:dogmeet","🐕 黑色的小狗"]);
     if(DOG.dig>=0&&DOG.g){ const [x,z]=P2(DIGS[DOG.dig][1],DIGS[DOG.dig][2]); if(Math.hypot(x-meAv.pos.x,z-meAv.pos.y)<2.4) A.push(["isl2:dig","⛏️ 跟小小黑一起挖"]); }
     for(const p of PLACES){ if(!p[5]) continue; if(dist(p[3])<2.6&&!A.length) A.push(["isl2:read:"+p[0],"✍️ 看石頭上的字"]); }
-    if(dist(PL.tp)<3.2) A.push(["isl2:temple","🙏 小黑的小廟"]);
+    if(dist([PL.tp[0],PL.tp[1]+3.4])<2.6) A.push(["isl2:in:temple","🚪 走進小廟"]);
+    { const sh=SHIPAT(), L=I(); if(Math.hypot(meAv.pos.x-(sh[0]+L.cx),meAv.pos.y-(sh[1]+L.cz))<7.5) A.push(["isl2:in:ship","🚢 爬進破船艙"]); }
     if(dist(PL.hs)<3.4) A.push(["isl2:house","🏚️ 明叔的舊屋"]);
     if(dist(PL.lh)<5.2){ if(!H.door) A.push(S.tool.hammer?["isl2:door",`🔨 敲開門口的石塊（${5-(H.db|0)}）`]:["x","🪨 門口被石塊堵住了：要石錘"]); else A.push(["isl2:climb",H.lit?"🗼 燈塔（燈亮著）":"🪜 爬上燈塔"]); }
-    if(dist(PL.fallB)<3&&(S.inv.cshell|0)>0) A.push(["isl2:fallw","💦 用空椰殼接瀑布的水"]);
+    if(dist(PL.fallB)<3.6&&(S.inv.cshell|0)>0) A.push(["isl2:fallw","💦 用空椰殼接瀑布的水"]);
     if(H.dog>=2&&dogNear(1.8)&&A.length<2) A.push(["isl2:pet","🐕 摸摸小小黑"]);
     return A; }
+  /* ---------- 室內 (12/8 14:38 主委「破廟跟沈船…這兩個都可以進入 開啟另一個地圖空間 分別是破船倉內部 跟破敗小廟」) ----------
+     Each is a small scene of its own, drawn on the shop layer like 我的房間 (the island is not drawn meanwhile): you walk about by tapping the floor,
+     drag to turn round, and a few things answer when you stand by them. Leaving, you are back outside at the door. */
+  const INX={};
+  const repT=(t,a,b)=>{ t.wrapS=t.wrapT=T.RepeatWrapping; t.repeat.set(a,b); return t; };
+  const plankC=(x,w,h,tone)=>{ for(let i=0;i<8;i++){ const l=(tone||95)+Math.random()*30|0; x.fillStyle=`rgb(${l+42},${l+12},${l-22})`; x.fillRect(0,i*h/8,w,h/8); x.fillStyle="rgba(40,22,10,.6)"; x.fillRect(0,i*h/8,w,2); for(let k=0;k<4;k++){ x.fillStyle="rgba(50,30,15,.22)"; x.fillRect(Math.random()*w,i*h/8+4+Math.random()*(h/8-8),40+Math.random()*90,1.5); } x.fillStyle="rgba(30,18,8,.6)"; x.fillRect((i*67+31)%w,i*h/8,2,h/8); } };
+  function inside(kind){ if(!SHOPX||!SHOPX.enter){ toast("等一下再進去",1800); return; } closeSheet();
+    const sc=new T.Scene(), dark=kind==="ship"?"#120d09":"#14100c"; sc.background=new T.Color(dark); sc.fog=new T.Fog(dark,9,22);
+    const tmp=kind==="temple"; sc.add(new T.AmbientLight("#ffe6c8",tmp?.2:.42)); sc.add(new T.HemisphereLight("#a9bccb","#3b2a1c",tmp?.26:.5)); const sun=new T.DirectionalLight("#fff0cf",tmp?.38:.85); sun.position.set(2,8,1); sc.add(sun);
+    const M=(c,o)=>new T.MeshLambertMaterial(Object.assign({color:c},o||{})), add=(g,m,x,y,z,ry,rx,rz)=>{ const o=new T.Mesh(g,m); o.position.set(x,y,z); o.rotation.set(rx||0,ry||0,rz||0); sc.add(o); return o; };
+    const glow=(x,y,z,s,c,op)=>{ const sp=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:c||"#ffd38a",transparent:true,opacity:op||.8,depthWrite:false,blending:T.AdditiveBlending})); sp.scale.set(s,s,1); sp.position.set(x,y,z); sc.add(sp); return sp; };
+    const shaft=(x,z,w,d,h)=>{ const t=cvs(16,128,(c,W,H)=>{ const g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,"rgba(255,244,210,.36)"); g.addColorStop(1,"rgba(255,244,210,0)"); c.fillStyle=g; c.fillRect(0,0,W,H); }); const m=new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}); for(const r of [0,Math.PI/2]){ const p=add(new T.PlaneGeometry(r?d:w,h),m,x,h/2,z,r); p.rotation.y=r+.15; } const spot=add(new T.CircleGeometry(Math.max(w,d)*.6,20),new T.MeshBasicMaterial({color:"#ffe9b8",transparent:true,opacity:.28,depthWrite:false,blending:T.AdditiveBlending}),x,.02,z,0,-Math.PI/2); return spot; };
+    let W=[-5,5,-2,2], OB=[], spots=[], door=[0,0], title="", outAt=null;
+    if(kind==="ship"){ title="🚢 破船艙"; W=[-5.9,5.6,-2.15,2.15]; door=[-5.3,0]; const pk=repT(cvs(256,256,(x,w,h)=>plankC(x,w,h,90)),4,1.4), pkW=repT(cvs(256,256,(x,w,h)=>{ plankC(x,w,h,70); x.fillStyle="rgba(40,24,12,.85)"; x.fillRect(w*.45,0,w*.1,h); x.fillStyle="rgba(255,220,170,.08)"; x.fillRect(w*.45,0,w*.025,h); }),8,2), mW=M("#ffffff",{map:pkW,side:T.BackSide}); /* (the ribs are painted on the planks: nothing stands between you and the camera) */
+      add(new T.PlaneGeometry(13,5.4),M("#ffffff",{map:pk}),0,0,0,0,-Math.PI/2);
+      const hull=add(new T.CylinderGeometry(3.15,3.15,13,18,1,true),mW,0,1.05,0,0,0,Math.PI/2);
+      for(const s of [-1,1]) add(new T.PlaneGeometry(6.4,4),M("#ffffff",{map:repT(cvs(256,256,(x,w,h)=>plankC(x,w,h,65)),3,2)}),s*6.4,1.4,0,-s*Math.PI/2);
+      const deck=M("#ffffff",{map:repT(cvs(256,256,(x,w,h)=>plankC(x,w,h,85)),1,3)}); for(const [x0,x1] of [[-6.5,-2.6],[-1.2,2.2],[3.4,6.5]]){ const p=add(new T.PlaneGeometry(x1-x0,5.6),deck,(x0+x1)/2,2.9,0,0,Math.PI/2); }
+      spots.push(shaft(-1.9,.2,1.2,1.2,2.9),shaft(2.8,-.3,1.1,1.1,2.9));
+      const crate=(x,z,s,ry)=>{ add(new T.BoxGeometry(s,s,s),M("#ffffff",{map:repT(cvs(64,64,(c,w,h)=>plankC(c,w,h,100)),1,1)}),x,s/2,z,ry); OB.push([x,z,s*.75]); };
+      const barrel=(x,z,ry,lie)=>{ const g=new T.CylinderGeometry(.36,.36,.92,14); const b=add(g,M("#8a5a32"),x,lie?.36:.46,z,ry,0,lie?Math.PI/2:0); for(const k of [-.3,.3]){ const r=add(new T.TorusGeometry(.37,.03,4,16),M("#3e3a36"),0,k,0,0,Math.PI/2); b.add(r); sc.remove(r); r.position.set(0,k,0); } OB.push([x,z,.5]); };
+      crate(4.6,-1.4,.9,.2); crate(4.9,-.45,.7,-.3); crate(4.3,-1.35,.55,.6); crate(-3.6,1.5,.8,.1); barrel(-4.5,-1.4,0); barrel(-3.8,-1.6,0); barrel(1.1,1.6,.4,true); barrel(.4,-1.65,0);
+      add(new T.TorusGeometry(.32,.09,6,18),M("#b39a6a"),2.2,.09,1.6,0,Math.PI/2); add(new T.TorusGeometry(.22,.08,6,16),M("#b39a6a"),2.2,.24,1.6,0,Math.PI/2);
+      /* the captain's table, his chart and log; the chest */
+      add(new T.BoxGeometry(1.4,.08,.8),M("#6e4526"),-.6,.78,-1.55); for(const [a,b] of [[-1.2,-1.85],[0,-1.85],[-1.2,-1.25],[0,-1.25]]) add(new T.BoxGeometry(.08,.76,.08),M("#5a381e"),a,.38,b);
+      add(new T.PlaneGeometry(.9,.6),M("#ffffff",{map:cvs(128,96,(x,w,h)=>{ x.fillStyle="#e6d2a0"; x.fillRect(0,0,w,h); x.strokeStyle="#8a6a3a"; x.lineWidth=2; x.beginPath(); x.ellipse(70,48,26,18,.3,0,6.3); x.stroke(); x.fillStyle="#b04a2a"; x.fillRect(78,36,6,6); x.strokeStyle="rgba(120,90,50,.5)"; for(let i=0;i<6;i++){ x.beginPath(); x.moveTo(0,i*18); x.lineTo(w,i*18+6); x.stroke(); } })}),-.7,.83,-1.55,0,-Math.PI/2,.15); OB.push([-.6,-1.55,.8]);
+      const chest=add(new T.BoxGeometry(.95,.55,.6),M("#7a4a26"),5.1,.28,1.4,-.3); add(new T.BoxGeometry(.97,.08,.62),M("#c8a040"),5.1,.5,1.4,-.3); glow(5.1,.7,1.4,1.1,"#ffd27a",.5); OB.push([5.1,1.4,.7]);
+      const lan=add(new T.CylinderGeometry(.13,.16,.32,8),M("#3a3430"),.8,2.35,.6); glow(.8,2.33,.6,1.6,"#ffb860",.95); const pl=new T.PointLight("#ffb05a",1.3,9,1.6); pl.position.set(.8,2.2,.6); sc.add(pl);
+      add(new T.CylinderGeometry(.03,.03,.5,4),M("#2a2420"),.8,2.66,.6);
+      add(new T.CircleGeometry(.9,18),new T.MeshBasicMaterial({color:"#3f7f92",transparent:true,opacity:.55,depthWrite:false}),3.2,.015,1.2,0,-Math.PI/2); glow(5.95,.8,-1.6,1.8,"#7fd0e8",.55); /* (sea water come in at the bow, and light through a split in the hull) */
+      add(new T.BoxGeometry(.1,2.9,.5),M("#6a4426"),-5.6,1.45,0); for(let i=0;i<7;i++) add(new T.BoxGeometry(.12,.06,.5),M("#7a5030"),-5.5,.3+i*.38,0); /* the ladder up to the hatch */
+      spots.push(glow(-5.5,2.9,0,2.2,"#fff4d8",.6));
+      INX.acts=[ [()=>Math.hypot(INX.av.pos.x-5.1,INX.av.pos.y-1.4)<1.5,"🧰 打開船長的箱子",()=>{ document.body.classList.add("sheet-top"); sheetLog(); }], [()=>Math.hypot(INX.av.pos.x+.6,INX.av.pos.y+1.55)<1.5,"🗺️ 看桌上的海圖",()=>{ document.body.classList.add("sheet-top"); try{ mapOpen(); }catch(e){} toast("一張這座島的舊海圖，北邊的山上畫著一座燈塔",2600); }] ];
+      const sh=SHIPAT(), L=I(); outAt=[sh[0]+L.cx,sh[1]+L.cz-4.2]; }
+    else { title="🙏 小黑的小廟"; W=[-3.2,3.2,-1.55,2.5]; door=[0,2.6]; const stone=repT(cvs(256,256,(x,w,h)=>{ x.fillStyle="#9a9286"; x.fillRect(0,0,w,h); for(let i=0;i<4;i++) for(let j=0;j<4;j++){ const l=135+Math.random()*35|0; x.fillStyle=`rgb(${l},${l-6},${l-16})`; x.fillRect(i*64+2,j*64+2,60,60); } for(let k=0;k<14;k++){ x.strokeStyle="rgba(60,50,40,.35)"; x.beginPath(); const a=Math.random()*w, b=Math.random()*h; x.moveTo(a,b); x.lineTo(a+Math.random()*40-20,b+Math.random()*40); x.stroke(); } }),4,3);
+      const wall=repT(cvs(256,256,(x,w,h)=>{ x.fillStyle="#7e3a2c"; x.fillRect(0,0,w,h); for(let k=0;k<18;k++){ x.fillStyle=`rgba(${150+Math.random()*40|0},${120+Math.random()*30|0},100,${.08+Math.random()*.14})`; x.beginPath(); x.ellipse(Math.random()*w,Math.random()*h,8+Math.random()*30,6+Math.random()*20,Math.random()*3,0,6.3); x.fill(); } x.fillStyle="rgba(40,25,15,.35)"; x.fillRect(0,h-34,w,34); for(let k=0;k<8;k++){ x.strokeStyle="rgba(50,30,20,.5)"; x.beginPath(); let a=Math.random()*w, b=Math.random()*h*.6; x.moveTo(a,b); for(let s=0;s<5;s++){ a+=Math.random()*14-7; b+=8+Math.random()*10; x.lineTo(a,b); } x.stroke(); } }),3,1);
+      add(new T.PlaneGeometry(7.6,5.8),M("#ffffff",{map:stone}),0,0,.4,0,-Math.PI/2);
+      add(new T.PlaneGeometry(7.6,3.9),M("#ffffff",{map:wall}),0,1.95,-2.5); for(const s of [-1,1]) add(new T.PlaneGeometry(5.8,3.9),M("#ffffff",{map:wall}),s*3.8,1.95,.4,-s*Math.PI/2);
+      for(const s of [-1,1]) add(new T.PlaneGeometry(2.9,3.9),M("#ffffff",{map:wall,side:T.BackSide}),s*2.35,1.95,3.3);
+      const beams=M("#4a2e1e"); for(let i=0;i<4;i++) add(new T.BoxGeometry(7.6,.22,.22),beams,0,3.75,-1.9+i*1.6); add(new T.BoxGeometry(.22,.22,5.8),beams,-1.2,3.62,.4); spots.push(shaft(1.3,.9,.7,.8,3.8));
+      for(const [x,z] of [[-2.6,-1.6],[2.6,-1.6],[-2.6,2.7],[2.6,2.7]]){ add(new T.CylinderGeometry(.2,.22,3.8,12),M("#8e2f24"),x,1.9,z); OB.push([x,z,.4]); }
+      /* the altar: a little statue of 媽祖 in her red robe, two candles, the incense burner, fruit; the tablet over it */
+      add(new T.BoxGeometry(3.2,1.0,1.0),M("#7a2a20"),0,.5,-2.0); add(new T.BoxGeometry(3.3,.08,1.1),M("#c9a040"),0,1.02,-2.0); OB.push([0,-2,1.3],[-1,-2,1],[1,-2,1]);
+      const mz=new T.Group(); mz.position.set(0,1.06,-2.15); sc.add(mz); const mm=(g,c,x,y,z)=>{ const o=new T.Mesh(g,M(c)); o.position.set(x,y,z); mz.add(o); return o; };
+      mm(new T.BoxGeometry(.7,.14,.5),"#5a2a1a",0,.07,0); mm(new T.LatheGeometry([[0,0],[.27,0],[.26,.12],[.21,.4],[.16,.58],[.13,.66],[.07,.7],[0,.7]].map(p=>new T.Vector2(p[0],p[1])),16),"#a8281f",0,.14,0); { const t=mm(new T.TorusGeometry(.215,.018,4,18),"#d8a838",0,.54,0); t.rotation.x=Math.PI/2; } mm(new T.SphereGeometry(.11,14,12),"#d9b07c",0,.93,0); mm(new T.CylinderGeometry(.14,.12,.16,12),"#d8a838",0,1.07,0); mm(new T.BoxGeometry(.3,.04,.04),"#d8a838",0,1.16,0); for(let i=0;i<5;i++) mm(new T.SphereGeometry(.018,5,4),"#f0e0a0",-.08+i*.04,.99,.13); mm(new T.BoxGeometry(.05,.24,.025),"#e6d2a0",0,.62,.19); for(const s of [-1,1]) mm(new T.SphereGeometry(.045,6,5),"#d9b07c",s*.05,.55,.2);
+      glow(0,2.05,-2.2,1.2,"#ffd88a",.25);
+      for(const s of [-1,1]){ add(new T.CylinderGeometry(.05,.05,.32,8),M("#e8e2d0"),s*1.1,1.22,-1.85); glow(s*1.1,1.45,-1.85,.6,"#ffc060",.95); }
+      add(new T.CylinderGeometry(.2,.16,.24,12),M("#6b5a3a"),0,1.18,-1.7); for(let i=0;i<3;i++) add(new T.CylinderGeometry(.008,.008,.35,3),M("#7a3020"),-.06+i*.06,1.42,-1.7);
+      for(const [x,c] of [[-.65,"#f0a030"],[-.5,"#e04a30"],[.55,"#f0d040"],[.7,"#e88a30"]]) add(new T.SphereGeometry(.08,8,6),M(c),x,1.14,-1.65);
+      add(new T.BoxGeometry(1.8,.5,.06),M("#2a1a12"),0,3.15,-2.45); add(new T.PlaneGeometry(1.6,.4),M("#ffffff",{map:cvs(256,64,(x,w,h)=>{ x.fillStyle="#1e140e"; x.fillRect(0,0,w,h); x.fillStyle="#d8b048"; x.font="bold 44px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("恩澤四海",w/2,h/2+2); })}),0,3.15,-2.41);
+      const pl=new T.PointLight("#ffb060",1.5,7.5,1.5); pl.position.set(0,1.7,-1.2); sc.add(pl); glow(0,1.4,-1.7,.9,"#ffffff",.18); /* (incense smoke) */
+      /* time has been at it: a fallen beam, broken tiles, vines, a lantern on the floor */
+      add(new T.BoxGeometry(3.4,.2,.2),beams,1.4,.35,.9,.5,0,.18); OB.push([1.4,.9,.8],[2.3,.4,.5]); for(let i=0;i<9;i++) add(new T.BoxGeometry(.22,.04,.16),M("#b8643a"),-2+Math.sin(i*2.3)*1.2,.02,1.2+Math.cos(i*1.7)*.9,i);
+      for(let i=0;i<7;i++){ const v=add(new T.PlaneGeometry(.2,1.2+i%3*.5),M("#4f7f3a",{side:T.DoubleSide}),-3.75,2.9-(i%3)*.3,-1.5+i*.6,Math.PI/2); }
+      add(new T.SphereGeometry(.24,12,10),M("#c0362a"),-2.2,.22,1.8); INX.acts=[ [()=>INX.av.pos.y<-.6,"🙏 拜拜・供東西給小黑",()=>{ leaveIn(true); setTimeout(()=>{ try{ templeSheet(); }catch(e){} },200); }], [()=>INX.av.pos.y<-.6&&!pgHave(PAGES.findIndex(p=>p[0]==="tp")),"📜 撿起供桌下的紙",()=>{ const i=PAGES.findIndex(p=>p[0]==="tp"); leaveIn(true); setTimeout(()=>gotPage(i),200); }] ];
+      const L=I(); outAt=[PL.tp[0]+L.cx,PL.tp[1]+L.cz+3.8]; }
+    const o={exposure:1.05}; const el=SHOPX.enter("isl-"+kind,o); INX.on=kind; INX.outAt=outAt;
+    const cam=new T.PerspectiveCamera(52,innerWidth/innerHeight,.1,60);
+    const av=new Avatar(me.look.slice(),{npc:true,x:door[0]+(kind==="ship"?.9:0),z:door[1]-(kind==="ship"?0:.9)}); scene.remove(av.root); sc.add(av.root); av.isMe=true; try{ av.setLook(me.look.slice()); }finally{ av.isMe=false; } av.moveSpeed=2; av.path=[]; try{ av.setAcc(myEq()); }catch(e){} av.rotY=kind==="ship"?Math.PI/2:Math.PI; INX.av=av;
+    el.insertAdjacentHTML("beforeend",`<div class="shx-top"><span class="shx-title">${title}</span><button class="shx-x" id="inX">離開</button></div><div id="inActs" style="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:3"></div><div id="inTip" style="position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 60px);text-align:center;color:#f4e6c8;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none">點地板走過去・拖曳可以轉視角</div>`);
+    el.querySelector("#inX").onclick=()=>leaveIn();
+    let yaw=kind==="ship"?.55:.0, drag=null, actKey="", tip=4; const ray=new T.Raycaster(), v2=new T.Vector2(), fl=new T.Plane(new T.Vector3(0,1,0),0), hp=new T.Vector3();
+    const clampP=(x,z)=>{ x=Math.max(W[0],Math.min(W[1],x)); z=Math.max(W[2],Math.min(W[3],z)); for(const b of OB){ const dx=x-b[0], dz=z-b[1], d=Math.hypot(dx,dz); if(d<b[2]){ x=b[0]+dx/(d||1)*b[2]; z=b[1]+dz/(d||1)*b[2]; } } return [Math.max(W[0],Math.min(W[1],x)),Math.max(W[2],Math.min(W[3],z))]; };
+    const tl=el.querySelector(".shx-touch");
+    tl.addEventListener("pointerdown",e=>{ drag={x:e.clientX,y:e.clientY,yaw,mv:0}; });
+    tl.addEventListener("pointermove",e=>{ if(!drag) return; drag.mv=Math.max(drag.mv,Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)); if(drag.mv>8) yaw=drag.yaw-(e.clientX-drag.x)*.008; });
+    tl.addEventListener("pointerup",e=>{ const d=drag; drag=null; if(!d||d.mv>8) return; v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1); ray.setFromCamera(v2,cam); if(ray.ray.intersectPlane(fl,hp)){ const [x,z]=clampP(hp.x,hp.z); av.moveTo(x,z); try{ tone(620,.04,.03,"triangle"); }catch(e){} } });
+    const acts=el.querySelector("#inActs");
+    o.update=dt=>{ av.update(dt); { const [x,z]=clampP(av.pos.x,av.pos.y); if(Math.abs(x-av.pos.x)+Math.abs(z-av.pos.y)>1e-4){ av.pos.set(x,z); av.target.set(x,z); } } av.root.position.set(av.pos.x,0,av.pos.y);
+      if((tip-=dt)<0){ const t=el.querySelector("#inTip"); if(t) t.style.opacity="0"; }
+      for(const s of spots) if(s.material) s.material.opacity=(s.isSprite?.5:.24)+.06*Math.sin(performance.now()/900);
+      const A=(INX.acts||[]).filter(a=>{ try{ return a[0](); }catch(e){ return false; } }), key=A.map(a=>a[1]).join("|");
+      if(key!==actKey){ actKey=key; acts.innerHTML=A.map((a,i)=>`<button class="shx-btn" data-i="${i}" style="min-width:200px">${a[1]}</button>`).join(""); acts.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ try{ A[+b.dataset.i][2](); }catch(e){ console.warn("isl in",e); } }); } };
+    o.render=dt=>{ cam.aspect=innerWidth/innerHeight; const d=kind==="ship"?6.6:6.2, pit=.62, tx=av.pos.x, tz=av.pos.y; cam.position.set(tx+Math.sin(yaw)*Math.cos(pit)*d,1+Math.sin(pit)*d,tz+Math.cos(yaw)*Math.cos(pit)*d); cam.lookAt(tx,.9,tz); cam.updateProjectionMatrix(); renderer.render(sc,cam); };
+    o.dispose=()=>{ INX.on=null; INX.av=null; INX.acts=null; try{ sc.remove(av.root); av.dispose(); }catch(e){} sc.traverse(q=>{ if(q.geometry) q.geometry.dispose(); if(q.material){ if(q.material.map&&q.material.map!==glowTex) q.material.map.dispose(); q.material.dispose(); } }); const p=INX.outAt; if(p&&meAv){ meAv.pos.set(p[0],p[1]); meAv.target.set(p[0],p[1]); meAv.path=[]; } };
+    try{ tone(330,.18,.05,"sine"); tone(494,.22,.04,"sine",.12); }catch(e){} }
+  function leaveIn(quiet){ if(!INX.on) return; try{ SHOPX.leave(); }catch(e){ console.warn("isl in leave",e); } }
+  function sheetLog(){ openSheet("islLog","📕 船長的航海日誌",`<div class="isl-page" style="font-size:16px">三月十二日　起大霧，看不到星星。<br>三月十三日　風浪太大，船撞上礁石，底下破了一個洞。<br>三月十四日　半夜看到北邊的山上有一道光，一圈一圈地轉。我們跟著那道光划，全船的人都上了岸。<br>那個島上的守燈人，帶著一隻黑狗，煮了一大鍋熱湯給我們喝。<small>——船長　記</small></div><div class="row" style="margin-top:10px"><button class="primary" data-act="closeSheet">闔上</button></div>`); if(!document.getElementById("islPgCss")){ const s=document.createElement("style"); s.id="islPgCss"; s.textContent=PAPERCSS; document.head.appendChild(s); } }
   /* ---------- what happens ---------- */
   const PAPERCSS=`.isl-page{background:#f3e6c4 radial-gradient(circle at 20% 15%,rgba(160,120,60,.18),transparent 40%) ;border-radius:6px;padding:18px 18px 14px;box-shadow:0 2px 10px rgba(0,0,0,.25);transform:rotate(-.6deg);color:#4a3a28;font-family:var(--f-display);font-size:17px;line-height:2;letter-spacing:.06em}.isl-page small{display:block;text-align:right;font-size:13px;color:#8a7458;margin-top:6px}`;
   function pageSheet(i,fresh){ if(!document.getElementById("islPgCss")){ const s=document.createElement("style"); s.id="islPgCss"; s.textContent=PAPERCSS; document.head.appendChild(s); } const p=PAGES[i], n=[0,1,2,3,4,5,6,7,8].filter(pgHave).length;
@@ -16627,6 +16835,7 @@ const ISL2=(()=>{
   HANDLERS.isl2Pages=()=>{ const ps=PAGES.map((p,i)=>pgHave(i)?`<div class="isl-page" style="margin:8px 0;font-size:15px">${p[2]}</div>`:`<p class="note" style="margin:8px 0">（第 ${i+1} 張還沒找到）</p>`).join(""); openSheet("islPages","📖 明叔的日記",`${ps}<p class="note">${(LH().pg&255)===255?"":"日記散在島上：刻字的石頭、水潭、山頂、山腳的洞、瀑布、舊屋、小廟……還有一張，也許要請小小黑幫忙找。"}</p>`); };
   function gotPage(i,why){ const H=LH(); if(H.pg&(1<<i)) return; H.pg|=1<<i; saveBag(); try{ [523,659,784].forEach((f,k)=>tone(f,.12,.04,"triangle",k*.08)); }catch(e){} if(PGM[i]){ SG.remove(PGM[i]); delete PGM[i]; } pageSheet(i,true); }
   function act(k){ if(!String(k).startsWith("isl2:")) return false; const a=k.split(":"), H=LH(), S=st(), T5=ISLE._t;
+    if(a[1]==="in"){ inside(a[2]); return true; }
     if(a[1]==="page"){ const i=+a[2]; T5.work("pick",.8,()=>gotPage(i)); return true; }
     if(a[1]==="read"){ const p=PLACES.find(q=>q[0]===a[2]); if(p) openSheet("islCarve","✍️ "+p[2],`<p class="note">石頭上刻著字，刻得很深，邊邊被風吹得圓圓的。</p><div class="isl-page" style="text-align:center;transform:none">${p[5].join("<br>")}</div>`); if(!document.getElementById("islPgCss")){ const s=document.createElement("style"); s.id="islPgCss"; s.textContent=PAPERCSS; document.head.appendChild(s); } return true; }
     if(a[1]==="dogmeet"){ const fish=(S.inv.cfish|0)>0?"cfish":(S.inv.fish|0)>0?"fish":null; openSheet("islDog","🐕 黑色的小狗",`<p class="lead">一隻黑色的小狗，脖子上沒有項圈，尾巴搖個不停。牠盯著你，又盯著營火。</p>${fish?`<div class="row"><button class="primary" data-act="isl2Feed" data-v="${fish}">${fish==="cfish"?"🍢 分牠一塊烤魚":"🐟 分牠一條生魚"}</button><button class="secondary" data-act="closeSheet">摸摸頭</button></div>`:`<p class="note">牠好像餓了。手上有魚的話，分牠一點吧。</p>`}`); return true; }
@@ -16662,7 +16871,7 @@ const ISL2=(()=>{
     if(v==="wait"){ ISLE.veil(["坐在燈室的窗邊……","太陽慢慢沉進海裡。"],()=>{ S.tod=.56; window.MZ_TOD=S.tod; },()=>lampRoom()); return; }
     if(v==="light"){ if(!(H.fix&&H.fuel)||H.lit) return; ending(); } };
   /* ---------- 結局：點燈 ---------- */
-  function ending(){ const S=st(), H=LH(); const [x,z]=P2(PL.lh[0],PL.lh[1]+9); ISLE.veil(["火柴劃了三次，才點著。","燈芯慢慢燒起來……"],()=>{ ISLE.place(x,z,Math.PI); DOG.x=x+1.2; DOG.z=z-.6; try{ window.MZ_CAMTURN&&MZ_CAMTURN(0,-.42); }catch(e){} },()=>{
+  function ending(){ const S=st(), H=LH(); const [x,z]=P2(PL.lh[0],PL.lh[1]+6); ISLE.veil(["火柴劃了三次，才點著。","燈芯慢慢燒起來……"],()=>{ ISLE.place(x,z,Math.PI); DOG.x=x+1.2; DOG.z=z-.6; try{ window.MZ_CAMTURN&&MZ_CAMTURN(0,-.42); }catch(e){} },()=>{
       H.lit=1; lhLit(true); saveBag(); try{ window.MZ_ISLEND&&MZ_ISLEND(); }catch(e){ console.warn("isl end",e); } try{ [392,523,659,784,1047].forEach((f,k)=>tone(f,.5,.05,"triangle",k*.18)); [262,392].forEach((f,k)=>tone(f,1.6,.035,"sine",.9+k*.1)); }catch(e){}
       setTimeout(()=>{ bark(3); try{ ISLE.islLine("小小黑坐在燈塔下，對著海開心地叫。",4200); }catch(e){} },1800);
       setTimeout(()=>{ try{ ISLE.islLine("你一個人，也可以過得很好。",4600); }catch(e){} },7200);
