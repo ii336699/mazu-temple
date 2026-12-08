@@ -5646,13 +5646,14 @@ HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return; if(v==="gacha"){ const
   if(kind==="coins"&&n>100000){ toast("一次最多 100000"); return; } if(kind==="item"&&n>99){ toast("一次最多 99 個"); return; }
   return giftGo({kind,k:kind==="item"?GIFT_K:"",n,from:SP_NAME}); };
 async function giftGo(g){
-  if(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM)){ giftApply(g); toast("單機測試：送給自己預覽",2600); return; }
+  if(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM)){ giftApply(g); try{ profSave(true); }catch(e){} toast(GIFT_TO[0]==="me"?"🎁 已放進你的背包":"單機測試：送給自己預覽",2600); return; }
   const key=ck(); if(!key){ toast("請先在主委工具輸入密碼"); return; }
   try{ const r=await fetch("/gift",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({to:GIFT_TO[0],...g,online:GIFT_TO[0]==="all"&&GIFT_ONLINE})}); const j=await r.json().catch(()=>({})); forgetKey(r,j);
     if(j.ok){ save("mz.rk",key); toast(GIFT_TO[0]==="all"?(GIFT_ONLINE?"🎁 已送給現在線上的所有玩家":"🎁 已送給全伺服器所有玩家"):`🎁 已送給 ${GIFT_TO[1]}`,2600); if(window.MZ_SIM) setTimeout(giftFetch,900); /* no hall to ping in the test page */ } else toast(j.nouser?"這位香客還沒有存檔（剛進來的話等一分鐘再送）":j.locked?"嘗試次數過多，今天先鎖住了":j.unset?"伺服器讀不到密碼設定（不是你打錯）":"密碼不對，沒有送出",3200); }catch(e){ toast("沒有送出，請稍後再試"); } };
 HANDLERS.giftList=()=>{ if(!me.sp) return; const list=[...remotes.entries()].filter(([id,av])=>!av.sp).map(([id,av])=>[id,av.name||"香客"]);
-  const rows=list.length?list.map(([id,n])=>`<button class="good" data-act="giftPick" data-v="${esc(id)}"><span class="name">${esc(n)}</span><span class="meta">點這位送禮</span></button>`).join(""):`<p class="note">這一殿現在沒有其他真人玩家（假香客不能收禮）。${USE_CF?"":"單機測試版可以送給自己預覽。"}</p>`;
-  openSheet("gift","送禮",`<p class="lead">選一位這一殿的玩家，也可以直接在畫面上點他。</p><div class="goods"><button class="good" data-act="giftPick" data-v="all" style="border-color:var(--gold)"><span class="name">🌐 送給全伺服器</span><span class="meta">每位玩家各一份（平安幣・道具・飾品）</span></button>${rows}${USE_CF?"":`<button class="good" data-act="giftPick" data-v="me"><span class="name">送給自己（預覽字卡）</span></button>`}</div>${backBtn}`); };
+  const rows=list.length?list.map(([id,n])=>`<button class="good" data-act="giftPick" data-v="${esc(id)}"><span class="name">${esc(n)}</span><span class="meta">點這位送禮</span></button>`).join(""):`<p class="note">這一殿現在沒有其他真人玩家（假香客不能收主委的禮）。</p>`;
+  openSheet("gift","送禮",`<p class="lead">選一位這一殿的玩家（也可以直接在畫面上點他），或送給自己、或用玩家 ID 送給不在線上的人。</p><div class="goods"><button class="good" data-act="giftPick" data-v="all" style="border-color:var(--gold)"><span class="name">🌐 送給全伺服器</span><span class="meta">每位玩家各一份（平安幣・道具・飾品）</span></button><button class="good" data-act="giftPick" data-v="me"><span class="name">🙋 送給自己</span><span class="meta">直接放進你的背包</span></button>${rows}</div>
+    <div class="group"><span class="group-label">不在線上的玩家</span><div class="mail-row"><input class="mail-box" id="pidIn" placeholder="輸入玩家 ID" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="16"><button class="good mail-copy" data-act="pidGift"><span class="name">送禮</span></button></div><p class="note">輸入對方的玩家 ID 就能送，他下次上線會收到。玩家 ID 在對方「造型」的「名字」裡，也可以在「線上玩家」名單看到。</p></div>${backBtn}`); }; /* (12/8 20:55 主委「送禮怎麼送給離線玩家? 還有主委要能送自己道具」: 送給自己 on the real site too, and the ID box here as well as in 線上玩家) */
 HANDLERS.giftPick=v=>{ if(v==="all"){ openGift("all","全伺服器所有玩家"); return; } if(v==="me"){ openGift("me",me.name||"自己"); return; } const av=remotes.get(v); if(av) openGift(v,av.name||"香客"); };
 // tapping a real player opens the gift sheet for the 主委
 /* (12/3 主委「被關…我點不到他 解不開了」): tapping a tetrapod, its sign or the figure in it opens that prisoner's card — the chair gets
@@ -8848,7 +8849,7 @@ ACC.jtgfu={name:"姜太公護符",cat:"裝飾品",slot:"charm",note:"叮噹的�
    Added LAST (after 姜太公護符): the order is part of saved codes — from the 79th piece on they are in their own part at the end of the code. ---- */
 const HAT5=[["h_mecha","機甲頭盔"],["h_hero","大俠頭套"],["h_racer","賽車安全帽"],["h_spaceman","太空頭盔"],["h_diver","潛水頭盔"],["h_luckycat","招財貓頭套"],["h_jackolant","南瓜頭套"],["h_liondance","醒獅頭"],["h_alien","外星人頭套"],["h_mimic","寶箱怪頭套"]];
 const HAT5_FIT={h_mecha:{w:.9,y:-.46},h_hero:{w:.86,y:-.44},h_racer:{w:.9,y:-.46},h_spaceman:{w:.92,y:-.46},h_diver:{w:.96,y:-.5},h_luckycat:{w:.92,y:-.46},h_jackolant:{w:.92,y:-.46},h_liondance:{w:.98,y:-.46},h_alien:{w:.9,y:-.46},h_mimic:{w:.96,y:-.5}}; /* (whole-head pieces, sat over the head like 太空人頭盔; the chair fits them by eye in 頭飾定位) */
-HAT5.forEach(([id,name])=>{ ACC[id]={name,cat:"頭飾",slot:"head"}; HAT_FIT[id]=Object.assign({m:"hats5"},HAT5_FIT[id]); });
+HAT5.forEach(([id,name])=>{ ACC[id]={name,cat:"頭飾",slot:"head"}; HAT_FIT[id]=Object.assign({m:"hats5",full:1},HAT5_FIT[id]); }); /* full:1 = 全罩式: the person's own head (face, hair, ears) is taken away while it is worn (12/8 20:51 主委「全罩式頭飾戴上去時 把人物的頭消除掉 目前就這十頂」) */
 const ACC_IDS=Object.keys(ACC);
 function accState(){ if(!bag.acc||typeof bag.acc!=="object") bag.acc={owned:{},head:0,hand:0,mouth:0,pet:0}; bag.acc.owned=bag.acc.owned||{}; if(bag.acc.mouth===undefined) bag.acc.mouth=0; if(bag.acc.pet===undefined) bag.acc.pet=0; if(bag.redThread&&!bag.acc.owned.redthread){ bag.acc.owned.redthread=1; if(!bag.acc.wrist) bag.acc.wrist="redthread"; } if(bag.acc.wrist===undefined) bag.acc.wrist=0; if(bag.acc.charm===undefined) bag.acc.charm=0; try{ if(me&&me.sp) Object.keys(ACC).forEach(id=>{ if(!bag.acc.owned[id]) bag.acc.owned[id]=1; }); }catch(e){} /* the chair always has one of every accessory, new ones included */ return bag.acc; }
 function threadOn(){ return accState().wrist==="redthread"; }
@@ -8863,7 +8864,7 @@ function payStall(price){ if(!price) return true; if((bag.coins||0)<price){ toas
 const NMT={}; function nmTex(n){ if(!NMT[n]){ NMT[n]=new T.TextureLoader().load(nmSrc(n)); NMT[n].encoding=T.sRGBEncoding; } return NMT[n]; }
 const ACC_MAT={}; const accMat=(c,o={})=>ACC_MAT[c+JSON.stringify(o)]||(ACC_MAT[c+JSON.stringify(o)]=new T.MeshStandardMaterial({color:new T.Color(c),roughness:o.r??.6,metalness:o.m??0,emissive:new T.Color(o.e||"#000"),emissiveIntensity:o.ei??0}));
 function buildAccHead(id){ const g=new T.Group();
-  if(HAT_FIT[id]){ const F=HAT_FIT[id]; if(HFX[id]) g.userData.hfx=id; loadShared(F.m||"hats",m=>{ let src=null; m.traverse(q=>{ if(q.name===id&&!src) src=q; }); if(!src) return; const o=src.clone(); o.position.set(0,0,0); o.rotation.set(0,0,0);
+  if(HAT_FIT[id]){ const F=HAT_FIT[id]; if(HFX[id]) g.userData.hfx=id; if(F.full){ g.userData.bald=1; g.userData.full=1; } loadShared(F.m||"hats",m=>{ let src=null; m.traverse(q=>{ if(q.name===id&&!src) src=q; }); if(!src) return; const o=src.clone(); o.position.set(0,0,0); o.rotation.set(0,0,0);
       const w=new T.Group(); w.add(o); w.updateMatrixWorld(true); const bb=new T.Box3().setFromObject(o), sz=bb.getSize(new T.Vector3()), c=bb.getCenter(new T.Vector3()); const k=F.w/Math.max(.001,sz.x);
       o.position.set(-c.x-(F.ox||0)*sz.x,-bb.min.y,-c.z-(F.oz||0)*sz.x); w.scale.set(k*(F.xs||1),k,k*(F.zs||1)); /* (hats2: the bottom rim is centred on the head and stretched front-to-back to go round it) */ w.position.set(F.x||0,F.y,F.z||0); w.rotation.set(F.rx||0,F.ry||0,F.rz||0);
       o.traverse(q=>{ if(q.isMesh){ q.castShadow=false; q.userData.noMerge=1; if(q.material) q.material.envMapIntensity=.6; } }); g.add(w); if(g.userData.onReady) g.userData.onReady(); });
@@ -8997,7 +8998,7 @@ Avatar.prototype.setAcc=function(eq){ eq=[...(eq||[]),0,0,0,0].slice(0,4).map(v=
           if(q.userData.h2) return; /* (cut by hairCutApply instead) */
           if(q.userData.hatHide!=null?q.userData.hatHide:(bb.min.y>.12||bb.max.y>.4)){ q.visible=false; this.baldHid.push(q); } }); }); } }
   try{ hairCutApply(this); if(this.accHead&&HAT_FIT[eq[0]]) this.accHead.userData.onReady=()=>{ try{ hairCutApply(this); }catch(e){ console.warn('hcut',e); } }; }catch(e){ console.warn('hcut',e); }
-  { const top=!!(eq[0]&&HAT_FIT[eq[0]]); if(this.autoBake&&!this._relook&&top!==!!this._bakeTop){ this._bakeTop=top; this._relook=1; try{ this.setLook(this.look); }finally{ this._relook=0; } return; } this._bakeTop=top; } /* a baked person: rebuild so the hidden hair stays hidden */
+  { const top=eq[0]&&HAT_FIT[eq[0]]?(HAT_FIT[eq[0]].full?2:1):0; if(this.autoBake&&!this._relook&&top!==(this._bakeTop||0)){ this._bakeTop=top; this._relook=1; try{ this.setLook(this.look); }finally{ this._relook=0; } return; } this._bakeTop=top; } /* a baked person: rebuild so the hidden hair stays hidden */
   if(eq[1]&&this.hands&&this.hands[0]){ this.accHand=buildAccHand(eq[1]); this.hands[0].add(this.accHand); }
   if(eq[2]&&this.head){ this.accMouth=buildAccMouth(eq[2]); this.accMouth.position.set(0,-.15,.215); /* at the mouth (it sat up by the nose before) */ this.head.add(this.accMouth); }
   // tall head pieces push the name tag and speech bubble up so they stay readable
