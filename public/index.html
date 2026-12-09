@@ -13247,13 +13247,26 @@ function freeSpot(t){ clampIt(t); if(!blocked(t)) return true; const F=FURN[t[0]
   for(let r=0;r<4;r+=.1){ const n=Math.max(1,Math.round(r*20)); for(let k=0;k<n;k++){ const a=k/n*Math.PI*2; t[1]=Math.cos(a)*r; t[2]=.6+Math.sin(a)*r; clampIt(t); if(!blocked(t)) return true; } } return false; }
 function furnDraw(sel){ const D=R, s=ST(); while(D.fg.children.length) D.fg.remove(D.fg.children[0]);
   s.it.forEach(t=>{ const F=FURN[t[0]], g=new T.Group(); D.fg.add(g); if(!F) return; const ph=new T.Mesh(new T.BoxGeometry(F.w,F.h,F.d),fm("#d9c9a8",{transparent:true,opacity:.35,depthWrite:false})); ph.position.set(0,F.wall?0:F.h/2,F.wall?F.d/2:0); g.add(ph); place(g,t);
-    model(F,sc=>{ if(g.parent!==D.fg) return; g.remove(ph); ph.geometry.dispose(); g.add(sc.clone()); g.userData.ready=1; try{ lampsApply(); }catch(e){} if(CATBED[F.id]) try{ iglooCat(g,D.fg,F); }catch(e){ console.warn("igloo cat",e); } }); }); furnSel(sel); }
+    model(F,sc=>{ if(g.parent!==D.fg) return; g.remove(ph); ph.geometry.dispose(); g.add(sc.clone()); g.userData.ready=1; try{ lampsApply(); }catch(e){} if(CATBED[F.id]) try{ iglooCat(g,D.fg,F); }catch(e){ console.warn("igloo cat",e); } if(F.id==="appl07") try{ vacRun(g,D,t); }catch(e){ console.warn("vacuum",e); } }); }); furnSel(sel); }
 /* (12/2 主委「家具大雪屋擺上去後 貓咪會跑進去睡覺」): a cat (your own, if you have one) trots in from beside the big igloo, goes in through
    the door and curls up asleep inside, breathing slowly */
 /* (12/2 主委「玩具雪橇也是貓咪的床 貓咪會跑上去睡覺」「小雪屋也是貓窩」): the cat beds — how big the cat is, and its way in: points in the piece's own
    size (x × width, z × depth, y × height) */
 const CATBED={xmas02:{s:.42,P:[[.55,1],[.02,.6],[0,.13,0]]},xmas36:{s:.3,P:[[.6,1],[0,.62],[0,.1,0]]},xmas04:{s:.3,P:[[.9,.9],[.15,.55],[0,.05,.42]]}};
 let CATBED_N=0;
+/* (12/9 主委「貓咪掃地機器人 放在家裡時會像掃地機器人一樣運行」): it drives straight across the floor, and at a wall or a piece of furniture
+   stops, turns on the spot and sets off another way — like the real thing. Only the picture moves; where you put it stays where it is kept
+   (it goes back there whenever you pick something to move). Paused while you are moving furniture. */
+function vacRun(g,D,u){ const r=.16; let st="go", tt=0, turn=0, last=performance.now(), hd=Math.random()*Math.PI*2;
+  const hit=(x,z)=>{ if(Math.abs(x)>RW/2-r||Math.abs(z)>RD/2-r) return true; return ST().it.some(q=>{ if(q===u) return false; const F=FURN[q[0]]; if(!F||F.wall||F.h<.06) return false; const [hw,hd2]=foot(q); return Math.abs(x-q[1])<hw+r&&Math.abs(z-q[2])<hd2+r; }); };
+  const step=()=>{ if(g.parent!==D.fg) return; const now=performance.now(), dt=Math.min(.05,(now-last)/1000); last=now;
+    if(D.sel&&D.sel.visible){ requestAnimationFrame(step); return; } /* (someone is arranging the room) */
+    if(g.userData.vx==null){ g.userData.vx=g.position.x; g.userData.vz=g.position.z; }
+    if(Math.abs(g.position.x-g.userData.vx)>1e-6&&!g.userData.vMoved){ g.userData.vx=g.position.x; g.userData.vz=g.position.z; } /* (put back in its place by place()) */
+    tt+=dt; if(st==="go"){ const nx=g.position.x+Math.sin(hd)*.32*dt, nz=g.position.z+Math.cos(hd)*.32*dt; if(hit(nx,nz)){ st="turn"; tt=0; turn=(Math.random()<.5?-1:1)*(Math.PI*.5+Math.random()*Math.PI*.7); } else { g.position.x=nx; g.position.z=nz; g.userData.vx=nx; g.userData.vz=nz; } }
+    else { const k=Math.min(1,dt/.9); hd+=turn*k; if(tt>.9){ st="go"; tt=0; } }
+    g.rotation.y=hd; requestAnimationFrame(step); };
+  requestAnimationFrame(step); }
 function iglooCat(g,fg,F){ if(typeof CAT==="undefined"||!CAT.src) return; const B=CATBED[F.id]; const ps=(bag.cat&&Array.isArray(bag.cat.pets))?bag.cat.pets.filter(Boolean):[], t=ps.length?petSkin(ps[(CATBED_N++)%ps.length]):((Math.random()*11)|0);
   const rig=petRig(t), c=rig.root; c.scale.setScalar(B.s); c.userData.noMerge=1; g.add(c); const P=B.P.map(q=>[q[0]*F.w,q[1]*F.d,(q[2]||0)*F.h]); c.position.set(P[0][0],0,P[0][1]); let i=1, ph=0, last=performance.now(), st="run";
   const step=()=>{ if(c.parent!==g||g.parent!==fg) return; const now=performance.now(), dt=Math.min(.05,(now-last)/1000); last=now; ph+=dt;
@@ -19970,6 +19983,14 @@ function bugFirst(){ const d=LF(); d.fb=d.fb||{}; const got=[]; let c=0, g=0;
 HANDLERS.lfBugCol=(noCheck)=>{ if(noCheck!=1&&bugFirst()) return; openSheet("lfBugCol","🔬 收藏家小潘",`<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button class="secondary" data-act="lfRank" data-v="bug">🏆 抓昆蟲排名</button><button class="secondary" data-act="lfRankAll">小鎮排行榜</button></div><p class="lead">小潘：「昆蟲、化石、古物、寶石，每一樣都是寶貝！賣給我，我會好好收藏。」</p><h4 style="margin:10px 0 4px">昆蟲</h4>${bugSellSheet()}${islBugSell()}${(()=>{ const r=digSellRows(["fossil","old","gem","treasure"],"d"); return r?`<h4 style="margin:10px 0 4px">化石・古物・寶石</h4>`+r:""; })()}${L.bikeBox?L.bikeBox():""}<h4 style="margin:10px 0 4px">✨ 星砂</h4><p class="note">8 顆星砂可以換一件星空家具（你有 ${LF().dust|0} 顆）。</p><div class="row"><button class="secondary" data-act="lfDustP" ${(LF().dust|0)>=8?"":"disabled"}>用 8 顆星砂換星空家具</button></div>`); };
 /* (11/22 主委「八顆星砂換家具換成收藏家換」: 博士 is gone; 小潘 makes the star furniture now) */
 HANDLERS.lfDustP=()=>{ const d=LF(); if((d.dust|0)<8){ toast(`星砂要 8 顆才夠（你有 ${d.dust|0} 顆）`,2400); return; } let fu=""; try{ fu=ROOMX.grant("m"); }catch(e){} if(!fu){ toast("小潘：「星空的家具你都收齊了！太了不起了。」",2800); return; } d.dust-=8; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`小潘：「8 顆星砂……完成了！這件「${fu}」送你。」`,3400); HANDLERS.lfBugCol(1); };
+/* (12/9 主委「身上或冰箱昆蟲園有的昆蟲 跟魚 都會開啟圖鑑 因為送給玩家玩家反應沒有開圖鑑」): every fish in the bag or the fridge and every bug in the bag
+   or the bug garden counts as seen in the 圖鑑 — gifts from the chair and from others included. Checked on load and every 20 s. */
+function dexSync(){ try{ const d=LF(); d.fish=d.fish||{}; let ch=0; const fs=[...(d.inv||[]),...(((d.frz||{}).it)||[])];
+    fs.forEach(q=>{ const id=q&&q[0], f=FBY[id]; if(!f||f.gone) return; const sz=+q[1]||0, e=d.fish[id]; if(!e||!e[0]){ d.fish[id]=[1,sz,Date.now()]; ch=1; } else if(sz>(e[1]||0)){ e[1]=sz; ch=1; } });
+    const dx=BUGDEX(), g=d.gi||{}, bs=Object.keys(g).filter(k=>k.startsWith("bug:")&&g[k]>0).map(k=>k.slice(4)).concat(((d.bz||{}).it)||[]);
+    bs.forEach(id=>{ if(!BUG_BY[id]) return; if(!dx[id]||!dx[id][0]){ dx[id]=[1,Date.now()]; ch=1; } });
+    if(ch) save(); }catch(e){ console.warn("dexSync",e); } }
+setTimeout(dexSync,4000); setInterval(dexSync,20000); L.dexSync=dexSync;
 L.bugs=()=>BG2; L.BUGS0=BUGS; L.bugSpawn=bugSpawn; L.fishPool=k=>pool(k).map(f=>f.id); L.fglb=()=>{ fishLoad(); return FGLB; }; /* (for the simulator) */
 /* ================= ⛏️ 地上的裂縫 (11/16 主委). Now and then a glinting crack opens in the ground round the town (up to 3 at a time, a new
    one every couple of minutes). With a 鏟子 from 威利 (15 digs) you walk up, press 「⛏️ 挖」: three bouncy digs throw up dirt, then
@@ -20215,6 +20236,9 @@ const HMD=()=>{ const d=LF(); d.hm=d.hm||{own:[],cur:-1}; if(!Array.isArray(d.hm
 const LOTS_=()=>TOWNX.LOTS||[];
 const HSV={on:false,list:{},at:0,busy:false}; /* the lobby's list: lot → {n, pub, mine} */
 async function hsFetch(force){ if(HSV.busy){ if(force){ try{ await HSV.p; }catch(e){} } else return; } if(!force&&Date.now()-HSV.at<45000) return; HSV.busy=true; HSV.at=Date.now(); let done; HSV.p=new Promise(r=>done=r); try{ const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),4000); const r=await fetch("/houses",{cache:"no-store",signal:ctl.signal}); clearTimeout(t); const j=await r.json(); if(j&&j.ok&&Array.isArray(j.list)){ HSV.on=true; HSV.list={}; j.list.forEach(h=>{ HSV.list[h.l]=h; }); HSV.at=Date.now();
+    if(j.sold&&j.sold.l!=null){ /* (12/9 主委「超過七天沒上的人 房子會出售 錢退給該玩家 家具一樣保存 但房子會讓出來給別人」: the lobby sold it while you were away — the full price back, the furniture stays in your room) */
+      const hh=HMD(), Lt=LOTS_()[j.sold.l], back=(Lt?Lt.p:0)+(j.sold.up?(hh.upP|0):0); if(back>0) bag.coins+=back; hh.own=[]; hh.cur=-1; hh.up=0; hh.upP=0; save(); try{ profSave(true); }catch(e){}
+      hsPost({op:"soldAck"}); setTimeout(()=>{ try{ openSheet("hsold","🏠 房子賣掉了",`<p class="lead">你超過 7 天沒有上線，天后新村的房子已經讓給別人了。</p><p>退給你 <b>${back.toLocaleString("en-US")}</b> 平安幣（買房子${j.sold.up?"和加蓋":""}的錢全部退回）。</p><p class="note">家具都還在，你的家回到住宅巷的小家；想要的話可以再買一間房子。</p><div class="row"><button class="primary" data-act="closeSheet">知道了</button></div>`); }catch(e){} },2500); }
     const m=j.list.find(h=>h.mine), h=HMD(); j.list.forEach(q=>{ if(q.up) try{ TOWNX.lotUp(q.l); }catch(e){} }); if(m){ h.own=[m.l]; h.cur=m.l; h.pub=!!m.pub; if(m.up) h.up=1; } else if(h.cur>=0&&HSV.list[h.cur]){ h.own=[]; h.cur=-1; } save(); lotRefreshAll(); } }catch(e){} HSV.busy=false; done(); }
 async function hsPost(b){ try{ const r=await fetch("/house",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}); return await r.json(); }catch(e){ return null; } }
 const lotOwner=i=>{ const h=HMD(); if(h.cur===i) return {mine:1,n:me.name||"我",pub:h.pub}; const s=HSV.list[i]; return s?{mine:0,n:s.n,pub:s.pub}:null; };
