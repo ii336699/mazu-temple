@@ -1112,6 +1112,14 @@ const canvas=$("#c");
 /* 手機一走到小鎮就全黑 (11/18): the shop rooms, signs and murals are 2048-pixel pictures (about 13 MB each in graphics memory); with the
    town's districts loaded a phone went past ~400 MB and iOS took the 3D away. On phones every picture is now sent to the graphics card at
    most 1024 wide (three.js shrinks anything over the card's reported limit), a quarter of the memory; it barely shows on a phone screen. */
+/* (12/10 閃退：iPhone 被系統關掉時，小鎮的圖片在手機記憶體裡大約：大圖（>1024）98 MB、中圖 106 MB、畫布 101 MB、JS 125 MB，另外顯示晶片 ~250 MB.
+   Pictures wider than the cap were already shrunk to the cap when sent to the graphics chip, but the full-size decoded copy stayed in memory as well.
+   On phones a big picture is now shrunk to the cap as soon as it arrives and the full one is let go: what you see is exactly the same, and the
+   shop windows, signs, murals… take a quarter of the memory) */
+if(Q.phone&&!Q.off("cap")) try{ const L0=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024;
+  T.ImageLoader.prototype.load=function(url,onLoad,onProgress,onError){ return L0.call(this,url,img=>{ let out=img; try{ const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height, c=CAPPX();
+      if(w>c||h>c){ const k=c/Math.max(w,h), cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(w*k)); cv.height=Math.max(1,Math.round(h*k)); cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); out=cv; try{ img.removeAttribute("src"); }catch(e){} window.MZ_SHRUNK=(window.MZ_SHRUNK|0)+1; } }catch(e){ out=img; }
+    onLoad&&onLoad(out); },onProgress,onError); }; }catch(e){}
 if(Q.phone&&!Q.off("cap")) try{ const cap=(P,o)=>{ const g=P.getParameter; P.getParameter=function(k){ const v=g.call(this,k); return k===0x0D33?Math.min(v,Q.safe?512:1024):v; /* (512 for 20 min after a crash) */ }; }; window.WebGLRenderingContext&&cap(WebGLRenderingContext.prototype); window.WebGL2RenderingContext&&cap(WebGL2RenderingContext.prototype); }catch(e){}
 /* WebGL 1 相容模式 (11/21 主委 iPhone 17 Pro, iOS 27.3: from 11/17 even the untouched 正式站 crashes; Safari 27.3's notes list a fixed
    "WebGL regression with texture uploads that specify a format and type" — that is the WebGL 2 upload path. On iOS 27 the game now starts
