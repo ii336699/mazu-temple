@@ -2236,16 +2236,16 @@ function middleBoard(cx,z,w,hb=1.0){ box(w,hb,.16,mat("#a8231a",{roughness:.4}),
   for(const s of [-1,1]) box(.3,.42,.5,mat("#5a3420",{roughness:.8}),cx+s*(w/2+.2),.21,z+.35); }
 /* roofs are not drawn inside a hall: an eave that reaches through a wall can't be seen from inside. Each roof material discards
    any point that falls inside one of these room boxes (main hall, 偏殿, garden halls, 後殿, 側殿). */
-const INT_N=12, INT_MIN=[], INT_MAX=[];
+const INT_N=12, INT_MIN=[], INT_MAX=[], INT_CEIL=[];
 { const add=(x0,y0,z0,x1,y1,z1)=>{ INT_MIN.push(new T.Vector3(x0,y0,z0)); INT_MAX.push(new T.Vector3(x1,y1,z1)); }, m=.18;
-  add(-HX+m,-1,-HZ+m,HX-m,HH-.02,HZ-m);
+  add(-HX+m,-1,-HZ+m,HX-m,HH-.02,HZ-m); INT_CEIL.push(HH);
   for(const s of [-1,1]){ const xs=(a,b)=>s>0?[a,b]:[-b,-a];
-    { const [a,b]=xs(SHX0+m,SHX1-m); add(a,-1,SHZ0+m,b,SHH+.6,SHZ1-m); } /* cut a little above the ceiling too: ridge pieces of roofs moved over the hall no longer poke through */
-    { const [a,b]=xs(HX+.02,GH.x1-m); add(a,-1,SHZ1+m,b,GH.H+.6,GH.z1-.005); } } } /* the 文昌殿／福德祠 run right up to the main hall's wall and to their front wall: roof models moved here are hidden inside it */
+    { const [a,b]=xs(SHX0+m,SHX1-m); add(a,-1,SHZ0+m,b,SHH+.6,SHZ1-m); INT_CEIL.push(SHH); } /* cut a little above the ceiling too: ridge pieces of roofs moved over the hall no longer poke through */
+    { const [a,b]=xs(HX+.02,GH.x1-m); add(a,-1,SHZ1+m,b,GH.H+.6,GH.z1-.005); INT_CEIL.push(GH.H); } } } /* the 文昌殿／福德祠 run right up to the main hall's wall and to their front wall: roof models moved here are hidden inside it */
 /* 投射燈 on the roofs: every roof is washed in warm light from below, strongest along the eaves and fading toward the ridge, brighter as night falls */
 const ROOF_FLOOD={value:.3};
 function roofClip(mat){ if(!mat||mat.userData.roofClip) return; mat.userData.roofClip=1;
-  mat.onBeforeCompile=sh=>{ sh.uniforms.uIntMin={value:INT_MIN}; sh.uniforms.uIntMax={value:INT_MAX}; sh.uniforms.uFlood=ROOF_FLOOD;
+  mat.onBeforeCompile=sh=>{ sh.uniforms.uIntMin={value:INT_MIN}; sh.uniforms.uIntMax={value:RF_MAX}; sh.uniforms.uFlood=ROOF_FLOOD;
     sh.fragmentShader="uniform float uFlood;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*uFlood*vec3(1.0,.86,.62)*clamp(1.15-(vIntW.y-4.0)/9.0,.35,1.0);");
     sh.vertexShader="varying vec3 vIntW;\n"+sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n vIntW=(modelMatrix*vec4(transformed,1.0)).xyz;");
     sh.fragmentShader="varying vec3 vIntW; uniform vec3 uIntMin["+INT_N+"]; uniform vec3 uIntMax["+INT_N+"];\n"+sh.fragmentShader.replace("void main() {","void main() {\n for(int i=0;i<"+INT_N+";i++){ if(all(greaterThan(vIntW,uIntMin[i]))&&all(lessThan(vIntW,uIntMax[i]))) discard; }"); };
@@ -2516,9 +2516,13 @@ setTimeout(()=>{ Object.assign(CENSER_INFO,{guanyin:["觀世音菩薩","後殿�
   poolLight("#ffb070",1.2,16,0,4.5,-23.5);
 }
 scene.children.slice(rearN0).forEach(o=>{ if(!o.isLight&&o!==REAR_G) REAR_G.add(o); });
-{ const m=.18; INT_MIN.push(new T.Vector3(-RH.x+m,-1,RH.z1+m)); INT_MAX.push(new T.Vector3(RH.x-m,RH.H-.02,RH.z0-m));
-  for(const s of [-1,1]){ const a=s>0?RS.x0+m:-(RS.x1-m), b=s>0?RS.x1-m:-(RS.x0+m); INT_MIN.push(new T.Vector3(a,-1,RS.z1+m)); INT_MAX.push(new T.Vector3(b,RS.H-.02,RS.z0-m)); }
+{ const m=.18; INT_MIN.push(new T.Vector3(-RH.x+m,-1,RH.z1+m)); INT_MAX.push(new T.Vector3(RH.x-m,RH.H-.02,RH.z0-m)); INT_CEIL.push(RH.H);
+  for(const s of [-1,1]){ const a=s>0?RS.x0+m:-(RS.x1-m), b=s>0?RS.x1-m:-(RS.x0+m); INT_MIN.push(new T.Vector3(a,-1,RS.z1+m)); INT_MAX.push(new T.Vector3(b,RS.H-.02,RS.z0-m)); INT_CEIL.push(RS.H); }
   while(INT_MIN.length<INT_N){ INT_MIN.push(new T.Vector3(1e9,1e9,1e9)); INT_MAX.push(new T.Vector3(-1e9,-1e9,-1e9)); } }
+/* (12/10 主委「側殿屋頂為什麼一直越破越大洞」(with a picture): the roofs were cut by the same boxes, which for the 偏殿 and 文昌福德 went .6 m ABOVE the
+   ceiling — every roof slope lower than that over the hall was cut out in a saw-tooth. Roofs now use their own boxes that stop .3 m under each
+   ceiling, so nothing seen from outside is cut; the walls keep the old boxes.) */
+const RF_MAX=INT_MAX.map((v,i)=>i<INT_CEIL.length?new T.Vector3(v.x,Math.min(v.y,INT_CEIL[i]-.3),v.z):v);
 // the whole strip on each side, from the back of the 側殿 to the front of the 廟埕, paved under everything else (halls and paths sit on top)
 /* 廟裡全部鋪磚 (11/16 主委「讓廟的範圍下草皮都挖掉，只剩下磁磚；新的門那邊都是草皮沒磁磚」): one tiled floor under the whole inside of
    the brick wall, from the back wall to the gate, and out over the little plaza in front of the gate; the lawn is cut away there
@@ -20586,10 +20590,14 @@ function sledFly(F,dt){ const cg={gy:meAv.gy||0}, G=window.MZ_GLIDE||{};
   let want=null; if(G.dir) want=Math.atan2(G.dir[0],G.dir[1]); else if(G.tap){ const dx=G.tap[0]-meAv.pos.x, dz=G.tap[1]-meAv.pos.y; if(Math.hypot(dx,dz)>1.5) want=Math.atan2(dx,dz); else G.tap=null; }
   try{ camYaw=lerpAngle(camYaw,F.h+Math.PI,Math.min(1,dt*2.2)); rotAnim=null; }catch(e){} /* (the camera swings round behind the sleigh) */
   if(want!=null){ let d=want-F.h; d=Math.atan2(Math.sin(d),Math.cos(d)); F.h+=Math.max(-1.75*dt,Math.min(1.75*dt,d)); F.bank=(F.bank||0)+((d>0?1:-1)*Math.min(1,Math.abs(d))*.35-(F.bank||0))*Math.min(1,dt*4); } else F.bank=(F.bank||0)*(1-Math.min(1,dt*4));
-  F.t+=dt; const x=meAv.pos.x+Math.sin(F.h)*F.v*dt, z=meAv.pos.y+Math.cos(F.h)*F.v*dt; F.y-=F.v/3*dt; let g; try{ g=groundAt(cg,x,z); }catch(e){ g=null; }
+  F.t+=dt; const y0=F.y; let x=meAv.pos.x+Math.sin(F.h)*F.v*dt, z=meAv.pos.y+Math.cos(F.h)*F.v*dt; F.y-=F.v/3*dt; let g; try{ g=groundAt(cg,x,z); }catch(e){ g=null; }
   if(g==null||F.t>30){ sledLand(F.last[0],F.last[1],F.last[2]); return; }
+  /* (12/10 主委「雪橇滑翔 貼著山壁 會往山上滑 請修復」: ground ahead higher than the sleigh is a wall — it never climbs it: it stays where it
+     is this moment and turns toward the lowest ground around, then glides on down) */
+  if(g>y0+.05){ let best=null, bg=1e9; for(let a2=0;a2<6.28;a2+=.52){ let gq; try{ gq=groundAt(cg,meAv.pos.x+Math.sin(a2)*2.5,meAv.pos.y+Math.cos(a2)*2.5); }catch(e){ gq=null; } if(gq!=null&&gq<bg){ bg=gq; best=a2; } }
+    if(best!=null){ let d=best-F.h; d=Math.atan2(Math.sin(d),Math.cos(d)); F.h+=Math.max(-4*dt,Math.min(4*dt,d)); } x=meAv.pos.x; z=meAv.pos.y; try{ g=groundAt(cg,x,z); }catch(e){} if(g==null) g=F.y-1; }
   if(F.y<=g+.05){ let g2; try{ g2=groundAt(cg,x+Math.sin(F.h)*2,z+Math.cos(F.h)*2); }catch(e){ g2=null; }
-    if(g2!=null&&(g2<g-.35||F.t<1.2)){ F.y=g+.05; F.slide=1; if(wk(x,z)) F.last=[x,g,z]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=F.h; meAv.root.rotation.y=F.h; meAv.root.rotation.z=F.bank||0; meAv.root.position.y=F.y; window.MZ_GLIDEY=F.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){} return; } /* (still downhill: the sleigh rides down the slope on the snow, then takes off again where it drops away faster) */
+    if(g2!=null&&(g2<g-.35||F.t<1.2)&&g<=y0+.02){ F.y=g+.05; F.slide=1; if(wk(x,z)) F.last=[x,g,z]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=F.h; meAv.root.rotation.y=F.h; meAv.root.rotation.z=F.bank||0; meAv.root.position.y=F.y; window.MZ_GLIDEY=F.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){} return; } /* (still downhill: the sleigh rides down the slope on the snow, then takes off again where it drops away faster) */
     if(wk(x,z)){ sledLand(x,g,z); return; } for(let r=1;r<=8;r++) for(let a2=0;a2<6.28;a2+=.4){ const qx=x+Math.cos(a2)*r, qz=z+Math.sin(a2)*r; if(wk(qx,qz)){ let gq; try{ gq=groundAt(cg,qx,qz); }catch(e){} if(gq!=null){ sledLand(qx,gq,qz); return; } } } sledLand(F.last[0],F.last[1],F.last[2]); return; }
   if(wk(x,z)) F.last=[x,g,z]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=F.h; meAv.root.rotation.y=F.h; meAv.root.rotation.z=F.bank||0; meAv.root.position.y=F.y; window.MZ_GLIDEY=F.y; window.MZ_HOLD=true; try{ markDirty(); }catch(e){} }
 function sledTick(dt){ if(!SLD.on) return; if(!sdOK()&&!SLD.fly){ const inT=!document.body.classList.contains("out-temple"); sledSet(false); if(inT) toast("到廟裡了，先下雪橇",2200); return; }
