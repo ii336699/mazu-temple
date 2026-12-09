@@ -407,6 +407,7 @@ export class Lobby extends DurableObject {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       const q = String(url.searchParams.get("q") || "").normalize("NFKC").trim().toLowerCase().slice(0, 16), qc = q.toUpperCase().replace(/[^0-9A-Z]/g, "");
       if (!q) return json({ ok: false, why: "q" }); const out = []; let seen = 0;
+      if (/^[0-9a-z]{10}$/.test(q)) { const owner = await this.ownerOfPid(q); const P = owner && await this.ctx.storage.get("P:" + owner); if (P) out.push({ n: snapInfo(P.snap).name || "(沒有名字)", code: P.code || "", at: P.at || 0, coins: snapInfo(P.snap).coins, id: P.pid || P.id || "", hist: histOf(P), snap: P.snap, u: owner }); } /* (12/9 玩家只給了 ID bfpqnw209c: 查取回碼 also takes the 10-letter player ID) */
       if (qc.length === 7) { const owner = await this.ctx.storage.get("C:" + qc); const P = owner && await this.ctx.storage.get("P:" + owner); if (P) { const d = snapInfo(P.snap); out.push({ n: d.name, code: P.code, at: P.at || 0, coins: d.coins, id: P.pid || P.id || "", hist: histOf(P), snap: P.snap, u: owner }); } }
       for (const [pk, P] of await this.ctx.storage.list({ prefix: "P:", limit: 20000 })) { seen++; if (!P || !P.snap || !P.code) continue; const d = snapInfo(P.snap); if (!d.name || !d.name.normalize("NFKC").toLowerCase().includes(q)) continue; if (out.some(o => o.code === P.code)) continue; out.push({ n: d.name, code: P.code, at: P.at || 0, coins: d.coins, id: P.pid || P.id || "", hist: histOf(P), snap: P.snap, u: pk.slice(2) }); }
       out.sort((a, b) => b.at - a.at); const top = out.slice(0, 40);
@@ -422,7 +423,7 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/lookup/restorecode" && req.method === "POST") { /* the chair gives a character back what one of its kept codes holds: the device applies it on its next start */
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
       const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7), snap = String(b.snap || ""); const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
-      if (!P || !/^MZ-[A-Za-z0-9_-]{10,900}$/.test(snap)) return json({ ok: false }); const SH = (await this.ctx.storage.get("SH:" + owner)) || [];
+      if (!P || !/^MZ-[A-Za-z0-9_-]{10,3000}$/.test(snap)) return json({ ok: false }); const SH = (await this.ctx.storage.get("SH:" + owner)) || [];
       if (snap !== P.snap && !SH.some(h => h.snap === snap)) return json({ ok: false, why: "not kept" });
       const F = await this.ctx.storage.get("F:" + owner); const now = Date.now();
       if (F && F.full) { const kk = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + owner + ":" + kk, F); P.fh = (Array.isArray(P.fh) ? P.fh : []).filter(h => h.k !== kk).concat([{ at: F.at || 0, c: Math.floor(Number(F.full.bag && F.full.bag.coins) || 0), k: kk, saved: now, why: "restore" }]).slice(-12); P.fk = kk + 1; }
@@ -557,7 +558,7 @@ export class Lobby extends DurableObject {
     /* 主委拉人 (11/26): the chair takes a player along behind them (on) or lets them go (off) — sent to that one player wherever they are */
     if (url.pathname === "/pull" && req.method === "POST") { const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       let b = {}; try { b = await req.json(); } catch {} const to = String(b.to || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!to) return json({ ok: false });
-      const m = { t: "pull", on: b.on ? 1 : 0, by: String(b.by || "").replace(/[^a-z0-9]/g, "").slice(0, 16), slot: Math.max(0, Math.min(20, b.slot | 0)), ah: String(b.ah || "").replace(/[^a-z0-9]/g, "").slice(0, 16), x: +b.x || 0, z: +b.z || 0, sm: b.sm ? 1 : 0, fz: b.fz == null ? -1 : (b.fz ? 1 : 0) }; /* (fz: 定身 on/off, 12/3) */ /* (sm: 召喚 — come to the chair once, 12/3) */
+      const m = { t: "pull", on: b.on ? 1 : 0, by: String(b.by || "").replace(/[^a-z0-9]/g, "").slice(0, 16), slot: Math.max(0, Math.min(20, b.slot | 0)), ah: String(b.ah || "").replace(/[^a-z0-9]/g, "").slice(0, 16), x: +b.x || 0, z: +b.z || 0, sm: b.sm ? 1 : 0, fz: b.fz == null ? -1 : (b.fz ? 1 : 0), mo: b.mo == null ? -1 : Math.max(0, Math.min(3, b.mo | 0)) }; /* (mo: 變身 0 人 1 狗屎 2 冰淇淋便便 3 肉粽, 12/9) */ /* (fz: 定身 on/off, 12/3) */ /* (sm: 召喚 — come to the chair once, 12/3) */
       const ns = await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/h1", { method: "POST", body: JSON.stringify({ to, m }) }).then(r => r.text()).then(t => parseInt(t, 10) || 0).catch(() => 0))); return json({ ok: true, n: ns.reduce((a, b) => a + b, 0) }); } /* (n: how many open pages got it — 0 means that player is offline) */
     /* 密語 (12/3 主委「密語只有該玩家看的到 他也能點密語對我私密回覆」): the chair whispers to one player; that player may answer the chair who whispered to them (for 6 hours) */
     if (url.pathname === "/wsp" && req.method === "POST") { let b = {}; try { b = await req.json(); } catch {}
@@ -872,7 +873,7 @@ export class Lobby extends DurableObject {
       if (url.pathname === "/me" && req.method === "GET") { const P = await this.ctx.storage.get("P:" + uid); let pid = ""; if (P && P.code) { const had = P.pid; pid = await this.pidFor(uid, P); if (!had && pid) await this.ctx.storage.put("P:" + uid, P); } return json({ ok: true, p: P ? { code: P.code, snap: P.snap, at: P.at || 0, dev: P.id || "", pid } : null }); }
       if (url.pathname === "/me" && req.method === "POST") {
         this.lastSave = this.lastSave || new Map(); const now = Date.now(); if (now - (this.lastSave.get(uid) || 0) < 8000) return json({ ok: false, slow: true }); this.lastSave.set(uid, now);
-        let b = {}; try { b = await req.json(); } catch {} const snap = String(b.snap || ""); if (!/^MZ-[A-Za-z0-9_-]{10,900}$/.test(snap)) return json({ ok: false });
+        let b = {}; try { b = await req.json(); } catch {} const snap = String(b.snap || ""); if (!/^MZ-[A-Za-z0-9_-]{10,3000}$/.test(snap)) return json({ ok: false });
         const P = (await this.ctx.storage.get("P:" + uid)) || {};
         if (!P.code) { const AB = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; for (let k = 0; k < 12 && !P.code; k++) { let c = ""; for (let i = 0; i < 7; i++) c += AB[(Math.random() * AB.length) | 0]; if (!(await this.ctx.storage.get("C:" + c))) P.code = c; } if (!P.code) return json({ ok: false }); await this.ctx.storage.put("C:" + P.code, uid); }
         if (P.snap && P.snap !== snap) { /* (11/23 主委「我要能查詢玩家之前造型代碼」: the code being replaced is kept — one every 30 minutes, the last 2 days whole, before that one a day, up to 80) */
@@ -894,22 +895,25 @@ export class Lobby extends DurableObject {
       }
       if (url.pathname === "/gift" && req.method === "POST") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
-        let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), kind = b.kind === "item" ? "item" : b.kind === "acc" ? "acc" : b.kind === "gacha" ? "gacha" : b.kind === "x" ? "x" : "coins"; /* x: rods, bait, furniture, 大還丹 — "<kind><index>" */
+        let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), kind = b.kind === "item" ? "item" : b.kind === "acc" ? "acc" : b.kind === "gacha" ? "gacha" : b.kind === "x" ? "x" : b.kind === "pk" ? "pk" : "coins"; /* x: rods, bait, furniture, 大還丹 — "<kind><index>" */
         const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z_]/g, "").slice(0, 16) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
         if (!to || ((kind === "item" || kind === "acc" || kind === "x") && !k)) return json({ ok: false });
+        /* (12/9 主委「為什麼我還是不能送昆蟲 魚類 跟挖掘道具??」): pk — insects, fish, things dug up, the same lines as a player's gift */
+        let it = null; if (kind === "pk") { it = []; for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" ? q[0] : "", kk = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !kk) continue; if (c === "f") it.push([c, kk, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); else it.push([c, kk, Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0)))]); } if (!it.length) return json({ ok: false }); }
+        const xt = it ? { it } : {};
         if (to === "all" && b.online) { /* 只有現在在線上的人: sent straight down every open connection, not stored */
-          const gift = { g: "n" + Math.random().toString(36).slice(2, 10), kind, k, n, from: clean(b.from, 16) || "主委", at: Date.now() };
+          const gift = { g: "n" + Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: Date.now() };
           await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ all: 1, gift }) }).catch(() => {})));
           return json({ ok: true });
         }
         if (to === "all") { /* 全伺服器: every player picks it up once (anyone who comes in within 14 days too) */
           const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(g => now - g.at < 14 * 86400000);
-          GA.push({ g: "a" + Math.random().toString(36).slice(2, 10), kind, k, n, from: clean(b.from, 16) || "主委", at: now, all: 1 }); await this.ctx.storage.put("GA", GA.slice(-20));
+          GA.push({ g: "a" + Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: now, all: 1 }); await this.ctx.storage.put("GA", GA.slice(-20));
           await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ all: 1 }) }).catch(() => {})));
           return json({ ok: true });
         }
         const owner = await this.ctx.storage.get("I:" + to); if (!owner) return json({ ok: false, nouser: true });
-        const G = (await this.ctx.storage.get("G:" + owner)) || []; G.push({ g: Math.random().toString(36).slice(2, 10), kind, k, n, from: clean(b.from, 16) || "主委", at: Date.now() }); await this.ctx.storage.put("G:" + owner, G.slice(-80));
+        const G = (await this.ctx.storage.get("G:" + owner)) || []; G.push({ g: Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: Date.now() }); await this.ctx.storage.put("G:" + owner, G.slice(-80));
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
         return json({ ok: true });
       }
@@ -936,7 +940,12 @@ export class Lobby extends DurableObject {
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
         return json({ ok: true, name: clean(toName, 16), left: 20 - D.n });
       }
-      if (url.pathname === "/gifts") { const G = (await this.ctx.storage.get("G:" + uid)) || []; if (G.length) await this.ctx.storage.delete("G:" + uid); const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(g => now - g.at < 14 * 86400000); return json({ ok: true, gifts: G.concat(GA) }); } /* server-wide gifts ride along; the page remembers which it already took */
+      if (url.pathname === "/gifts") { let G = (await this.ctx.storage.get("G:" + uid)) || []; if (G.length) await this.ctx.storage.delete("G:" + uid);
+        /* (12/9 00:35 主委「現在玩家送我東西我收不到」: the chair's page never saves a character (profSave skips 主委), so the browser it plays on
+           may not be the one its player ID was given to — gifts sent to that ID sat in another box. With the chair's key, the box behind the
+           page's own player ID is emptied too) */
+        const pp = String(url.searchParams.get("pid") || "").replace(/[^a-z0-9]/g, "").slice(0, 16);
+        if (pp && req.headers.get("x-key")) { const auth = await this.checkKey(req); if (auth.ok) { const o = await this.ctx.storage.get("I:" + pp); if (o && o !== uid) { const G2 = (await this.ctx.storage.get("G:" + o)) || []; if (G2.length) { await this.ctx.storage.delete("G:" + o); G = G.concat(G2); } } } } const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(g => now - g.at < 14 * 86400000); return json({ ok: true, gifts: G.concat(GA) }); } /* server-wide gifts ride along; the page remembers which it already took */
       return json({ ok: false });
     }
     // 流星 (天后小鎮): the first player to reach a fallen meteor gets the special prize; later finders are told who it was. Meteor ids are game days (24-minute days).
