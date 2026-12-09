@@ -10324,7 +10324,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
   botTick(dt); FMK.mk("機器人");
   FMK.mk("點地"); lodPrep(); remotes.forEach(r=>{ lodUpdate(r,dt); if((r.eq&&(r.eq[0]||r.eq[1]||r.eq[2]||r.eq[3]))||r.flies||r.hasThread) accTick(r,dt); }); /* r.flies: keep ticking once more so flies go away after the sausage is put down */ sjUpdate(dt); fwUpdate(dt); updateSkyLanterns(dt); renderSLBtn(); opTick(dt); ptTick(dt); REAR_TICK.forEach(f=>f(dt)); csTick(dt); hbTick(dt); flyCtlTick(dt); slodTick(dt); poolTick(dt); rearVis(); buildTick(); ftTick(dt); mkTick(dt);
   if(room&&dirty&&performance.now()-lastSend>((keys.size||joy.on)?800:SEND_GAP)) sendPresence();
-  FMK.mk("其他玩家"); updateFlyers(dt); updateFu(dt); updateCats(dt); try{ catTick(dt); }catch(e){} FMK.mk("飛/貓"); try{ gpuTrim(); }catch(e){} FMK.mk("整理記憶體"); updateWater(dt); FMK.mk("水");
+  FMK.mk("其他玩家"); updateFlyers(dt); updateFu(dt); updateCats(dt); try{ catTick(dt); }catch(e){} try{ petSledTick(dt); }catch(e){} FMK.mk("飛/貓"); try{ gpuTrim(); }catch(e){} FMK.mk("整理記憶體"); updateWater(dt); FMK.mk("水");
   { let best=null, bd=2.6; if(!sheetKind&&!customizing&&!pendingStation&&meAv.seat<0&&!(meAv.danceT>0)) for(const k in stations){ if(k==="cats"){ if(CATS.off) continue; const dc=Math.hypot(meAv.pos.x-CATS.c.x,meAv.pos.y-CATS.c.z); if(dc<3.6){ best=k; bd=0; } continue; } const d=meAv.pos.distanceTo(stations[k].approach); if(d<bd){ bd=d; best=k; } }
     const nc=$("#nearChip"); if(best!==nearKey){ nearKey=best; if(best){ nc.textContent=best==="cats"?"🐾 一起祈求":"點我："+(STATION_LABEL[best]||STATION_HINT[best]||best).replace(/^走(向|去)/,""); nc.hidden=false; } else nc.hidden=true; } }
   // camera
@@ -11654,6 +11654,20 @@ function catBuildHome(){ const M=CAT.mom, B=CAT.bed;
 /* ---- every frame ---- */
 /* other players' cats: each one that has a cat out with it gets that cat (its coat) trotting along behind, along the same steps */
 const RCAT=new Map();
+/* (12/10 主委「雪橇類坐騎 如果玩家有養貓跟企鵝 讓他們抓在雪橇後面飛 一隻就一隻飛 兩隻就兩隻飛 三隻就三隻抓著飛」): while someone rides the
+   husky sled or the reindeer sleigh, every cat or penguin out with them hangs on behind it in a row, flying, legs going — yours and other players' alike. */
+const PSL=new Map();
+function petSledTick(dt){ const t=performance.now()/1000;
+  const hang=(av,list)=>{ const r=av.rotY||0, bx=-Math.sin(r), bz=-Math.cos(r), sx=Math.cos(r), sz=-Math.sin(r), y0=(av.root.position.y||0)+.55;
+    list.forEach((o,i)=>{ const g=o.rig.root, d=1.7+i*.8, sd=(i%2?1:-1)*.18*(i>0?1:0), wy=Math.sin(t*5+i*1.3)*.12;
+      const tx=av.pos.x+bx*d+sx*sd, tz=av.pos.y+bz*d+sz*sd, ty=y0+i*.05+wy; g.position.set(tx,ty,tz);
+      g.rotation.y=r; g.rotation.x=-.35+Math.sin(t*6+i)*.08; g.rotation.z=Math.sin(t*3.3+i)*.12; o.flying=1; catRigPose(o.rig,"run",(o.ph=(o.ph||0)+dt*1.4),1); });
+    return list.length; };
+  const mine=(()=>{ try{ return (typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn())||!!window.MZ_RSL; }catch(e){ return !!window.MZ_RSL; } })();
+  const myPets=CAT.ents.filter(e=>e.kind==="pet"&&e.ref&&!e.ref.home);
+  if(mine&&myPets.length) hang(meAv,myPets.slice(0,3)); else myPets.forEach(e=>{ if(e.flying){ e.flying=0; e.g.rotation.x=e.g.rotation.z=0; } });
+  const by=new Map(); for(const c of RCAT.values()) (by.get(c.k)||by.set(c.k,[]).get(c.k)).push(c);
+  for(const [k,L] of by){ const av=remotes.get(k); if(!av) continue; if(av._sdOn||av._rd) hang(av,L.sort((a,b)=>a.i-b.i).slice(0,3)); else L.forEach(c=>{ if(c.flying){ c.flying=0; c.rig.root.rotation.x=c.rig.root.rotation.z=0; } }); } }
 function rcatTick(dt){ if(!CAT.src) return; let n=0;
   for(const [k,c] of RCAT){ const av=remotes.get(c.k); if(!av||(av.pcTs||[])[c.i]!==c.t||!av.root.visible||CUT.lv>=2){ scene.remove(c.rig.root); try{ c.rig.mesh.material.dispose(); }catch(e){} RCAT.delete(k); } }
   for(const [k0,av] of remotes){ const ts=av.pcTs||[]; if(!ts.length||!av.root.visible||CUT.lv>=2) continue; for(let i=0;i<ts.length;i++){ if(++n>12) break; const k=k0+"#"+i, t=ts[i]; let c=RCAT.get(k);
