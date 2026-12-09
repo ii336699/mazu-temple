@@ -2836,3 +2836,10 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/10 03:05 deploy39（main 5db7921）
 - 主委 03:02「先把剛剛閃退的修正部署」：只上手機大圖瘦身（cfccf07 的 index.html 那段，套在 deploy38 上）。跑腿點走得到、寵物抓雪橇、8 個新髮箍還在 audio-fix 沒上。**注意：main 現在不是 audio-fix 的某一版**，下次整份部署照舊 `git checkout origin/audio-fix -- .` 就會包含這段。
+
+## 12/10 早上 閃退修正 ① 圖片只留顯示晶片那份（只在 audio-fix／測試頁，未部署）
+- 主委 03:04「部署好後做一看看 自己允許」。手機限定（Q.phone，可用 Q.off("rel") 關掉；開著時舊的 cap 縮圖由新碼一起處理）。
+- 載入的圖片（檔案圖 + 3D 模型裡的圖）放進自家 canvas（MZREL.own），上傳顯示晶片 2.5 秒後縮成 1×1；只留壓縮檔（模型的 Blob／瀏覽器快取）。
+- 之後要再上傳（gpuTrim/gpuFree 還回去又看到、複製貼圖）→ 上傳時遇到 1×1 就自動解碼回來，所有用到它的貼圖 needsUpdate（Texture.copy hook 追蹤 clone）。drawImage 遇到 1×1 也會叫回來。
+- 模擬（iPhone UA，鎮上繞兩圈）：放掉約 81 MB 手機記憶體（GLTF bitmap 原本 ~90 MB → 0），無錯誤；手動 dispose 4 張近處貼圖，畫面內的 2 張自動恢復成 1024。
+- 已知：被還回去的圖再出現時，可能有一瞬間是單色，下一刻恢復。真手機未測。
