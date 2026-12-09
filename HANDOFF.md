@@ -2833,3 +2833,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
   - 修：手機上 ImageLoader 收到超過上限（1024，Q.safe 512）的圖就馬上縮到上限的畫布、放掉原圖。顯示晶片本來就只收縮過的版本，所以畫面一樣；大圖 98 MB → 0（多 32 MB 畫布），淨省 ~66 MB。模擬器 55 張被縮、0 錯誤、櫥窗照常。
   - 還能省但要主委決定：人物臉／頭髮畫布（CVS_LO，手機半尺寸，主委怕糊）；畫布 100+ MB 多半是人物。
   - 工具：tools/test/sim/run.py 多 MZ_UA（手機 UA）、MZ_INITJS（例如 tools/test/sim/gltrack.js）。
+
+## 12/10 03:05 deploy39（main 5db7921）
+- 主委 03:02「先把剛剛閃退的修正部署」：只上手機大圖瘦身（cfccf07 的 index.html 那段，套在 deploy38 上）。跑腿點走得到、寵物抓雪橇、8 個新髮箍還在 audio-fix 沒上。**注意：main 現在不是 audio-fix 的某一版**，下次整份部署照舊 `git checkout origin/audio-fix -- .` 就會包含這段。
