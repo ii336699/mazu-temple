@@ -11616,6 +11616,8 @@ const CAT_ANIM={
   curl:t=>({fl0:-1.35,fl1:.2,fr0:-1.35,fr1:.2,bl0:-1.1,bl1:2.1,br0:-1.1,br1:2.1,by:-.2,hp:.95,hy:.75,ty:2.4,tp:1.45,t2:1.3,sp:Math.sin(t*1.2)*.025}),
   yawn:t=>({bl0:-1.0,bl1:1.7,br0:-1.0,br1:1.7,fl0:.42,fr0:.42,rx:-.42,by:-.1,hp:-.55*Math.min(1,Math.sin(Math.min(Math.PI,t*1.6))*1.4),ty:.6,tp:.6}),
   flip:t=>{ const u=Math.min(1,t/1.1), sm=u*u*(3-2*u), up=Math.sin(Math.PI*u); return {rx:-Math.PI*2*sm,by:1.3*up,fl0:-.9*up,fl1:1.1*up,fr0:-.9*up,fr1:1.1*up,bl0:-.7*up,bl1:-1.1*up,br0:-.7*up,br1:-1.1*up,tp:-.5}; },
+  /* (12/10 17:14 主委「貓咪飛在後面變成奇怪的抖動了 讓他們手腳打直 像超人穩穩地飛在後面」): front legs straight out ahead, back legs straight out behind, tail straight back, head up */
+  fly:t=>({fl0:-1.55,fl1:-.05,fr0:-1.55,fr1:-.05,bl0:1.35,bl1:-.05,br0:1.35,br1:-.05,hp:-.35,tp:-1.35,t2:-.1,ty:Math.sin(t*1.6)*.08}),
 };
 function catRigPose(c,anim,t,k){ const tgt=c.pg?Object.assign(pgZero(),(PG_ANIM[anim]||PG_ANIM.idle)(t)):Object.assign(catRigZero(),(CAT_ANIM[anim]||CAT_ANIM.idle)(t)); const P=c.P; k=k==null?1:k; for(const key in tgt){ if(k>=1||key==="rx"&&anim==="flip") P[key]=tgt[key]; else { if(key==="rx"||key==="rz"||key==="ry"){ const w=Math.PI*2; P[key]=tgt[key]+(((P[key]-tgt[key]+Math.PI)%w+w)%w-Math.PI); } /* a whole turn left over from a flip or roll counts as none, so it settles the short way instead of spinning back */ P[key]+=(tgt[key]-P[key])*k; } } catRigApply(c); }
 
@@ -11668,6 +11670,7 @@ const PG_ANIM={
   yawn:t=>{ const k=Math.min(1,Math.sin(Math.min(Math.PI,t*1.6))*1.4); return {bk:.55*k,hp:-.45*k,fla:.05+.25*k,fra:.05+.25*k}; },
   flip:t=>{ const u=Math.min(1,t/1.1), sm=u*u*(3-2*u), up=Math.sin(Math.PI*u); return {rx:-Math.PI*2*sm,by:1.3*up,fla:1.2*up,fra:1.2*up,bl0:-.5*up,br0:-.5*up,hp:-.3*up}; },
   loaf:PG_SPRAWL, side:PG_SPRAWL, belly:PG_SPRAWL, curl:PG_SPRAWL,
+  fly:t=>({rx:1.5,fla:.12,fra:.12,fl0:.35,fr0:.35,bl0:.95,br0:.95,hp:-.85,ty:Math.sin(t*1.6)*.1}), /* (flat out like the cat: flippers along its sides, feet straight back, head up) */
 };
 
 /* the face is drawn on the smooth head by the shader (round eyes with a shine, a pink nose, an ω mouth, whiskers), in the model's rest
@@ -11752,9 +11755,11 @@ const RCAT=new Map();
 const PSL=new Map();
 function petSledTick(dt){ const t=performance.now()/1000;
   const hang=(av,list)=>{ const r=av.rotY||0, bx=-Math.sin(r), bz=-Math.cos(r), sx=Math.cos(r), sz=-Math.sin(r), y0=(av.root.position.y||0)+.55;
-    list.forEach((o,i)=>{ const g=o.rig.root, d=1.7+i*.8, sd=(i%2?1:-1)*.18*(i>0?1:0), wy=Math.sin(t*5+i*1.3)*.12;
-      const tx=av.pos.x+bx*d+sx*sd, tz=av.pos.y+bz*d+sz*sd, ty=y0+i*.05+wy; g.position.set(tx,ty,tz);
-      g.rotation.y=r; g.rotation.x=-.35+Math.sin(t*6+i)*.08; g.rotation.z=Math.sin(t*3.3+i)*.12; o.flying=1; catRigPose(o.rig,"run",(o.ph=(o.ph||0)+dt*1.4),1); });
+    list.forEach((o,i)=>{ const g=o.rig.root, d=1.7+i*.8, sd=(i%2?1:-1)*.22*(i>0?1:0), wy=Math.sin(t*1.3+i*1.7)*.03;
+      const tx=av.pos.x+bx*d+sx*sd, tz=av.pos.y+bz*d+sz*sd, ty=y0+i*.05+wy;
+      /* (12/10 主委「奇怪的抖動」: no more wiggling — glides smoothly into its place behind you, body level, a slow gentle float) */
+      const F=o._fp&&o.flying?o._fp:(o._fp={x:g.position.x,y:g.position.y,z:g.position.z,r}), k=1-Math.exp(-dt*10); F.x+=(tx-F.x)*k; F.y+=(ty-F.y)*k; F.z+=(tz-F.z)*k; F.r=lerpAngle(F.r,r,Math.min(1,dt*8)); /* (its own smoothed place: the walking code moving it each frame no longer shakes it) */
+      g.position.set(F.x,F.y,F.z); g.rotation.y=F.r; g.rotation.x=-.06; g.rotation.z=0; o.flying=1; catRigPose(o.rig,"fly",(o.ph=(o.ph||0)+dt),1); });
     return list.length; };
   const mine=(()=>{ try{ return (typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn())||!!window.MZ_RSL; }catch(e){ return !!window.MZ_RSL; } })();
   const myPets=CAT.ents.filter(e=>e.kind==="pet"&&e.ref&&!e.ref.home);
