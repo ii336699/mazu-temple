@@ -8,7 +8,7 @@ H=functools.partial(http.server.SimpleHTTPRequestHandler,directory=SIM); H.log_m
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',8780),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
 page=sys.argv[4] if len(sys.argv)>4 else 'index.html'
 with sync_playwright() as p:
-  b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']); pg=b.new_page(viewport={"width":430,"height":860}); errs=[]; pg.add_init_script("window.__errs=[]; window.addEventListener(\"error\",e=>window.__errs.push((e.error&&e.error.stack||e.message).slice(0,500)))")
+  b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']); pg=(b.new_page(viewport={"width":430,"height":860},user_agent=os.environ['MZ_UA'],is_mobile=True,has_touch=True,device_scale_factor=3) if os.environ.get('MZ_UA') else b.new_page(viewport={"width":430,"height":860})); [pg.add_init_script(open(f).read()) for f in os.environ.get('MZ_INITJS','').split(',') if f]; errs=[]; pg.add_init_script("window.__errs=[]; window.addEventListener(\"error\",e=>window.__errs.push((e.error&&e.error.stack||e.message).slice(0,500)))")
   pg.on('pageerror',lambda e: errs.append(str(e)[:300])); pg.on('dialog',lambda d:d.accept())
   pg.set_default_timeout(120000); pg.goto('http://127.0.0.1:8780/'+page,wait_until='domcontentloaded'); time.sleep(int(sys.argv[2]) if len(sys.argv)>2 else 40)
   E=lambda c: pg.evaluate('c=>window.__ev(c)',c)
