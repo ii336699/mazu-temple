@@ -2,6 +2,12 @@
 // Outgoing WebSocket messages are free; incoming ones are billed at 20:1, so the server only relays.
 import { DurableObject } from "cloudflare:workers";
 import { buildPaper } from "../public/paper-gen.js";
+import NPCN from "../public/npc-names.json";
+/* (12/10 20:25 主委「假人也要加入聊天室 平均三小時偶爾喊一下快捷鍵就好」): now and then (on average every 3 hours) a townsperson-pilgrim says one of the quick phrases in the 聊天室 */
+const CR_PHRASES = ["媽祖保庇", "平安順遂", "感恩", "大家好", "一起拜拜", "加油", "闔家平安", "謝謝"];
+function botName() { try { const c = NPCN, pats = c.patterns.filter(p => p.weight > 0 && p.parts.every(k => Array.isArray(c.pools[k]) && c.pools[k].length)), tot = pats.reduce((a, p) => a + p.weight, 0), pick = a => a[Math.floor(Math.random() * a.length)];
+  for (let t = 0; t < 60; t++) { let th = Math.random() * tot, pat = pats[pats.length - 1]; for (const p of pats) { th -= p.weight; if (th < 0) { pat = p; break; } } const parts = pat.parts.map(k => pick(c.pools[k])), nm = parts.join(pat.join ?? c.defaultJoin ?? "");
+    if (nm.length < 2 || nm.length > 10 || new Set(parts).size < parts.length || (c.blockedSubstrings || []).some(b => b && nm.includes(b))) continue; return nm; } } catch {} return "香客"; }
 
 const histOf = P => (Array.isArray(P.fh) ? P.fh : []).map(h => ({ at: h.at, coins: h.c, k: h.k })).reverse().concat(P.f0 ? [{ at: P.f0.at, coins: P.f0.c, k: 99, first: 1 }] : []);
 // the name and coins inside a saved character code (same layout as lookCode() in the page)
@@ -540,6 +546,9 @@ export class Lobby extends DurableObject {
       if (!CR.open || !CR.title) { CR.open = 1; CR.title = CR.title || "天后宮聊天室"; CR.at = CR.at || Date.now(); }
       const pub = () => ({ title: CR.title, open: CR.open, at: CR.at, mem: CR.mem.map(m => m.n) });
       const all = (m) => Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify(m) }).catch(() => {})));
+      { const tn = Date.now(), gap = () => Math.min(8 * 3600e3, Math.max(40 * 60e3, -Math.log(1 - Math.random()) * 3 * 3600e3));
+        if (!CR.botNext) { CR.botNext = tn + gap(); await this.ctx.storage.put("cr", CR); }
+        else if (tn >= CR.botNext) { const m = { n: botName(), t: CR_PHRASES[Math.floor(Math.random() * CR_PHRASES.length)], at: tn, sp: 0, id: "", bot: 1 }; CR.msgs.push(m); CR.msgs = CR.msgs.slice(-150); CR.botNext = tn + gap(); await this.ctx.storage.put("cr", CR); await all({ t: "crmsg", m }); } }
       if (req.method !== "POST") return json({ ok: true, cr: pub(), msgs: CR.msgs.slice(-150) });
       let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), now = Date.now();
       CR.mem = (CR.mem || []).filter(m => now - m.at < 30 * 60e3);
