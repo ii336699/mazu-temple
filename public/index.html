@@ -1116,7 +1116,37 @@ const canvas=$("#c");
    Pictures wider than the cap were already shrunk to the cap when sent to the graphics chip, but the full-size decoded copy stayed in memory as well.
    On phones a big picture is now shrunk to the cap as soon as it arrives and the full one is let go: what you see is exactly the same, and the
    shop windows, signs, murals… take a quarter of the memory) */
-if(Q.phone&&!Q.off("cap")) try{ const L0=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024;
+/* (12/10 03:04 主委「有什麼辦法可以不降畫質 但又可以不閃退嗎」→「做一看看 自己允許」): 圖片只留顯示晶片那份。
+   Every loaded picture (files, and the pictures inside the 3D models) is held in a canvas this code owns; once the graphics chip has its copy,
+   the canvas is shrunk to 1×1 and only the small compressed file (the model's own bytes, or the browser's cache for files) is kept. If the chip
+   ever needs it again (a picture given back by gpuTrim / gpuFree and coming into view again, a copy of the texture…) the upload finds the
+   1×1 canvas, the picture is decoded back into the same canvas and every texture using it is sent again a moment later. What you see is the same. */
+const MZREL={on:false,n:0,nBack:0,bytes:0};
+if(Q.phone&&!Q.off("rel")) try{ MZREL.on=true;
+  const own=(src,w,h,draw,load)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; draw(c.getContext("2d"),w,h); c.__rel={w,h,load,texs:new Set(),busy:false,t:0}; return c; };
+  /* the texture → canvas link (clones included): every texture made with one of these canvases is remembered on it */
+  const cl0=T.Texture.prototype.copy; T.Texture.prototype.copy=function(src){ const r=cl0.call(this,src); try{ if(this.image&&this.image.__rel) this.image.__rel.texs.add(this); }catch(e){} return r; };
+  const relLater=c=>{ const R=c.__rel; clearTimeout(R.t); R.t=setTimeout(()=>{ if(R.busy||c.width<=1) return; MZREL.bytes+=c.width*c.height*4; c.width=c.height=1; MZREL.n++; },2500); };
+  const back=c=>{ const R=c.__rel; if(R.busy) return; R.busy=true; MZREL.nBack++; R.load(img=>{ R.busy=false; if(!img) return; c.width=R.w; c.height=R.h; const x=c.getContext("2d"); x.clearRect(0,0,R.w,R.h); x.drawImage(img,0,0,R.w,R.h); try{ img.close&&img.close(); }catch(e){} MZREL.bytes-=R.w*R.h*4; R.texs.forEach(t=>{ t.needsUpdate=true; }); }); };
+  MZREL.own=own; MZREL.back=back;
+  /* something drawing one of our let-go pictures into another picture: bring it back (it is drawn properly next time) */
+  try{ const D0=CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage=function(im){ try{ if(im&&im.__rel&&im.width<=1) back(im); }catch(e){} return D0.apply(this,arguments); }; }catch(e){}
+  /* uploads: a 1×1 canvas of ours is being sent → fetch the picture back; a full one was just sent → let it go a little later */
+  const hookState=()=>{ const st=renderer.state, f0=st.texImage2D; st.texImage2D=function(){ const im=arguments[arguments.length-1]; const R=im&&im.__rel; if(R){ if(im.width<=1&&im.height<=1) back(im); } const r=f0.apply(this,arguments); if(R&&im.width>1) relLater(im); return r; }; };
+  MZREL.hook=hookState;
+  /* files: the decoded picture is drawn into our canvas (shrunk to the cap), the file is fetched again from the cache when needed */
+  const IL=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024;
+  const fit=(w,h)=>{ const c=CAPPX(), k=Math.min(1,c/Math.max(w,h)); return [Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))]; };
+  T.ImageLoader.prototype.load=function(url,onLoad,onProgress,onError){ const me2=this; return IL.call(this,url,img=>{ let out=img; try{ if(!/^blob:/.test(url)){ const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height, [W,H]=fit(w,h);
+        out=own(url,W,H,(x)=>x.drawImage(img,0,0,W,H),cb=>{ const im=new Image(); im.crossOrigin=me2.crossOrigin||"anonymous"; im.onload=()=>cb(im); im.onerror=()=>cb(null); im.src=url; }); if(W<w) window.MZ_SHRUNK=(window.MZ_SHRUNK|0)+1; try{ img.removeAttribute("src"); }catch(e){} } }catch(e){ out=img; }
+      onLoad&&onLoad(out); },onProgress,onError); };
+  const TL=T.TextureLoader.prototype.load; T.TextureLoader.prototype.load=function(url,onLoad,onProgress,onError){ const t=TL.call(this,url,tt=>{ try{ if(tt.image&&tt.image.__rel) tt.image.__rel.texs.add(tt); }catch(e){} onLoad&&onLoad(tt); },onProgress,onError); return t; };
+  /* the pictures inside the 3D models: their bytes (a Blob) are kept, the decoded picture lives in our canvas */
+  if(T.ImageBitmapLoader){ const BL=T.ImageBitmapLoader.prototype.load; T.ImageBitmapLoader.prototype.load=function(url,onLoad,onProgress,onError){ const me2=this, opt=Object.assign({},me2.options||{}); const man=this.manager; man&&man.itemStart(url);
+      fetch(url,me2.fetchOptions||{}).then(r=>r.blob()).then(b=>createImageBitmap(b,opt).then(bm=>{ let out=bm; try{ const [W,H]=fit(bm.width,bm.height); out=own(url,W,H,(x)=>x.drawImage(bm,0,0,W,H),cb=>{ createImageBitmap(b,opt).then(cb,()=>cb(null)); }); try{ bm.close(); }catch(e){} }catch(e){ out=bm; } onLoad&&onLoad(out); man&&man.itemEnd(url); }))
+        .catch(e=>{ onError&&onError(e); man&&(man.itemError(url),man.itemEnd(url)); }); return {}; }; }
+}catch(e){ console.warn("rel",e); MZREL.on=false; }
+if(Q.phone&&!Q.off("cap")&&!MZREL.on) try{ const L0=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024;
   T.ImageLoader.prototype.load=function(url,onLoad,onProgress,onError){ return L0.call(this,url,img=>{ let out=img; try{ const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height, c=CAPPX();
       if(w>c||h>c){ const k=c/Math.max(w,h), cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(w*k)); cv.height=Math.max(1,Math.round(h*k)); cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); out=cv; try{ img.removeAttribute("src"); }catch(e){} window.MZ_SHRUNK=(window.MZ_SHRUNK|0)+1; } }catch(e){ out=img; }
     onLoad&&onLoad(out); },onProgress,onError); }; }catch(e){}
@@ -1126,6 +1156,7 @@ if(Q.phone&&!Q.off("cap")) try{ const cap=(P,o)=>{ const g=P.getParameter; P.get
    on WebGL 1 (an older, separate path in the phone's browser engine); 設定 → 畫面濾鏡 → WebGL 1 相容模式 switches it.) */
 Q.gl1=(()=>{ const v=load("mz.gl1",null); if(v!=null) return v===1||v==="1"; return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); })(); /* (11/21 01:32 主委閃退紀錄寫 GL2: iOS no longer puts its real version in the browser's user agent, so "OS 27_" never matched — every iPhone / iPad now starts on WebGL 1) */
 const renderer=(()=>{ const o={canvas,antialias:!Q.lite,powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
+try{ if(MZREL.on) MZREL.hook(); }catch(e){ console.warn("rel hook",e); } /* (pictures kept only on the graphics chip, phones) */
 /* (12/3 主委「為什麼網頁遊戲這麼容易沒記憶體」): pictures go to the graphics chip uncompressed, 4 bytes a dot (a third more for the smaller
    copies used at a distance) — one 1024×1024 picture inside a model is 5.6 MB, and a walk through the town keeps a few hundred pictures.
    On phones and tablets every picture is now sent at most 512 dots wide (models, wall pictures) or 1024 (written signs and labels): the
