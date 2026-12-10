@@ -1128,7 +1128,7 @@ if(Q.phone&&!Q.off("rel")) try{ MZREL.on=true;
   const own=(src,w,h,draw,load)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; draw(c.getContext("2d"),w,h); c.__rel={w,h,load,texs:new Set(),busy:false,t:0}; return c; };
   /* the texture → canvas link (clones included): every texture made with one of these canvases is remembered on it */
   const cl0=T.Texture.prototype.copy; T.Texture.prototype.copy=function(src){ const r=cl0.call(this,src); try{ if(this.image&&this.image.__rel) this.image.__rel.texs.add(this); }catch(e){} return r; };
-  const relLater=c=>{ const R=c.__rel; clearTimeout(R.t); R.t=setTimeout(()=>{ if(R.busy||c.width<=1) return; MZREL.bytes+=c.width*c.height*4; c.width=c.height=1; MZREL.n++; },2500); };
+  const relLater=c=>{ const R=c.__rel; clearTimeout(R.t); R.t=setTimeout(()=>{ if(R.busy||c.width<=1) return; try{ if(!R.lo&&Math.max(c.width,c.height)>256){ const k=128/Math.max(c.width,c.height), l=document.createElement("canvas"); l.width=Math.max(1,Math.round(c.width*k)); l.height=Math.max(1,Math.round(c.height*k)); l.getContext("2d").drawImage(c,0,0,l.width,l.height); R.lo=l; } }catch(e){} MZREL.bytes+=c.width*c.height*4; c.width=c.height=1; MZREL.n++; },2500); }; /* (R.lo: a 128-px copy kept for when the thing is far away, see texFar) */
   const back=c=>{ const R=c.__rel; if(R.busy) return; R.busy=true; MZREL.nBack++; R.load(img=>{ R.busy=false; if(!img) return; c.width=R.w; c.height=R.h; const x=c.getContext("2d"); x.clearRect(0,0,R.w,R.h); x.drawImage(img,0,0,R.w,R.h); try{ img.close&&img.close(); }catch(e){} MZREL.bytes-=R.w*R.h*4; R.texs.forEach(t=>{ t.needsUpdate=true; }); }); };
   MZREL.own=own; MZREL.back=back;
   /* something drawing one of our let-go pictures into another picture: bring it back (it is drawn properly next time) */
@@ -10450,7 +10450,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
   botTick(dt); FMK.mk("機器人");
   FMK.mk("點地"); lodPrep(); remotes.forEach(r=>{ lodUpdate(r,dt); if((r.eq&&(r.eq[0]||r.eq[1]||r.eq[2]||r.eq[3]))||r.flies||r.hasThread) accTick(r,dt); }); /* r.flies: keep ticking once more so flies go away after the sausage is put down */ sjUpdate(dt); fwUpdate(dt); updateSkyLanterns(dt); renderSLBtn(); opTick(dt); ptTick(dt); REAR_TICK.forEach(f=>f(dt)); csTick(dt); hbTick(dt); flyCtlTick(dt); slodTick(dt); poolTick(dt); rearVis(); buildTick(); ftTick(dt); mkTick(dt);
   if(room&&dirty&&performance.now()-lastSend>((keys.size||joy.on)?800:SEND_GAP)) sendPresence();
-  FMK.mk("其他玩家"); updateFlyers(dt); updateFu(dt); updateCats(dt); try{ catTick(dt); }catch(e){} try{ petSledTick(dt); }catch(e){} FMK.mk("飛/貓"); try{ gpuTrim(); }catch(e){} FMK.mk("整理記憶體"); updateWater(dt); FMK.mk("水");
+  FMK.mk("其他玩家"); updateFlyers(dt); updateFu(dt); updateCats(dt); try{ catTick(dt); }catch(e){} try{ petSledTick(dt); }catch(e){} FMK.mk("飛/貓"); try{ gpuTrim(); }catch(e){} try{ texFar(); }catch(e){} FMK.mk("整理記憶體"); updateWater(dt); FMK.mk("水");
   { let best=null, bd=2.6; if(!sheetKind&&!customizing&&!pendingStation&&meAv.seat<0&&!(meAv.danceT>0)) for(const k in stations){ if(k==="cats"){ if(CATS.off) continue; const dc=Math.hypot(meAv.pos.x-CATS.c.x,meAv.pos.y-CATS.c.z); if(dc<3.6){ best=k; bd=0; } continue; } const d=meAv.pos.distanceTo(stations[k].approach); if(d<bd){ bd=d; best=k; } }
     const nc=$("#nearChip"); if(best!==nearKey){ nearKey=best; if(best){ nc.textContent=best==="cats"?"🐾 一起祈求":"點我："+(STATION_LABEL[best]||STATION_HINT[best]||best).replace(/^走(向|去)/,""); nc.hidden=false; } else nc.hidden=true; } }
   // camera
@@ -11585,7 +11585,7 @@ HANDLERS.crashOpen=async()=>{ openSheet("contact","閃退紀錄",`${backBtn}<p c
    memory — the whole temple, picked up bit by bit as you walk, is never given back. On phones, every 12 s the parts more than 50 m from
    the camera (and every picture only they use) give back their graphics copy; the data stays, so walking back brings them in again by
    itself, as on the first visit. People (skinned figures), sprites, video and drawn-into pictures (reflections) are left alone. */
-const GPUT={t:0,R:50,n:0,off:new WeakSet() /* (pictures have no userData in this three.js) */};
+const GPUT={t:0,R:40,n:0,off:new WeakSet() /* (pictures have no userData in this three.js) */};
 function gpuTrim(){ if(!Q.phone) return; const now=performance.now(); if(now-GPUT.t<12000) return; GPUT.t=now;
   const cx=camera.position.x, cz=camera.position.z, G=new Map(), X=new Map(), A=new Map() /* (a buffer two shapes share counts as near if either is) */, sp=new T.Sphere(), KEYS=["map","emissiveMap","normalMap","roughnessMap","metalnessMap","alphaMap","aoMap","bumpMap","specularMap","lightMap"];
   const note=(M,k,d)=>{ const o=M.get(k); if(o===undefined||d<o) M.set(k,d); };
@@ -11596,7 +11596,32 @@ function gpuTrim(){ if(!Q.phone) return; const now=performance.now(); if(now-GPU
   let n=0; for(const [g,d] of G) if(d>GPUT.R&&!g.userData.gpuOff&&allFar(g)){ g.dispose(); g.userData.gpuOff=1; n++; } else if(d<=GPUT.R) g.userData.gpuOff=0;
   for(const [t,d] of X){ const im=t.image; const ok=!t.isVideoTexture&&!t.isDataTexture&&!t.isCubeTexture&&im&&(im.nodeName||typeof ImageBitmap!=="undefined"&&im instanceof ImageBitmap);
     if(!ok) continue; if(d>GPUT.R&&!GPUT.off.has(t)){ t.dispose(); GPUT.off.add(t); n++; } else if(d<=GPUT.R) GPUT.off.delete(t); }
-  GPUT.n=n; }
+  /* (12/10 主委「好」→ ② 遠的小鎮收起來): districts far away were already taken down, but the pictures and shapes of their shared models
+     (kept so coming back is quick) stayed on the graphics chip — walking round the town piled them up (130 → 260 MB). Now anything seen
+     before that is no longer in the scene at all gives its graphics copy back too; the data is kept, so it comes back by itself when needed */
+  const sT=GPUT.sT||(GPUT.sT=new Set()), sG=GPUT.sG||(GPUT.sG=new Set()); let m=0;
+  for(const t of sT) if(!X.has(t)){ if(!GPUT.off.has(t)){ t.dispose(); GPUT.off.add(t); m++; } sT.delete(t); }
+  for(const g of sG) if(!G.has(g)){ if(!g.userData.gpuOff){ g.dispose(); g.userData.gpuOff=1; m++; } sG.delete(g); }
+  for(const [t] of X){ const im=t.image; if(!t.isVideoTexture&&!t.isDataTexture&&!t.isCubeTexture&&!t.isRenderTargetTexture&&im&&(im.nodeName||typeof ImageBitmap!=="undefined"&&im instanceof ImageBitmap)) sT.add(t); }
+  for(const [g] of G) sG.add(g);
+  GPUT.n=n; GPUT.m=m; }
+/* (12/10 主委「好」→ ② 遠的小鎮收起來): out in the town on a phone, a big picture whose every user is more than 65 m away (mostly the temple's
+   roofs, statues and murals seen across the town, and far shop fronts) is swapped for a 128-px copy — at that distance it looks the same —
+   and the full one comes back within 55 m. Off on the mountain top (the view from there stays whole) and on computers */
+const TEXFAR={t:0,low:new Map(),n:0,R1:65,R0:55};
+function texFarLo(t){ const im=t.image; if(!im) return null; if(im.__rel){ if(im.__rel.lo) return im.__rel.lo; if(im.width<=1) return null; }
+  const w=im.naturalWidth||im.width, h=im.naturalHeight||im.height; if(!(w*h>=512*256)) return null; try{ const k=128/Math.max(w,h), c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k)); c.getContext("2d").drawImage(im,0,0,c.width,c.height); if(im.__rel) im.__rel.lo=c; return c; }catch(e){ return null; } }
+function texFar(){ if(!Q.phone||Q.off("texfar")) return; const now=performance.now(); if(now-TEXFAR.t<3000) return; TEXFAR.t=now;
+  const on=!!(TOWNX&&TOWNX.on)&&!TOWNX.high;
+  const back=t=>{ const I=TEXFAR.low.get(t); if(!I) return; TEXFAR.low.delete(t); t.image=I; t.needsUpdate=true; };
+  if(!on){ if(TEXFAR.low.size) for(const t of [...TEXFAR.low.keys()]) back(t); return; }
+  const cx=camera.position.x, cz=camera.position.z, D=new Map(), sp=new T.Sphere(), KEYS=["map","emissiveMap"];
+  scene.traverse(o=>{ if(!(o.isMesh||o.isPoints)||o.isSkinnedMesh) return; const g=o.geometry; if(!g||!g.attributes||!g.attributes.position) return; const ms=Array.isArray(o.material)?o.material:[o.material]; let d=0;
+    if(o.frustumCulled!==false){ if(!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); d=Math.hypot(sp.center.x-cx,sp.center.z-cz)-sp.radius; if(!(d>=0)) d=0; }
+    for(const m of ms){ if(!m) continue; for(const k of KEYS){ const t=m[k]; if(!t||!t.isTexture||t.isVideoTexture||t.isDataTexture||t.isCubeTexture) continue; const o0=D.get(t); if(o0===undefined||d<o0) D.set(t,d); } } });
+  let n=0; for(const [t,d] of D){ if(TEXFAR.low.has(t)){ if(d<TEXFAR.R0) back(t); continue; } if(d>TEXFAR.R1){ const im=t.image; if(!im||im._mzLo) continue; const lo=texFarLo(t); if(!lo) continue; lo._mzLo=1; TEXFAR.low.set(t,im); t.image=lo; t.needsUpdate=true; n++; } }
+  for(const t of [...TEXFAR.low.keys()]) if(!D.has(t)) back(t); /* (no longer used anywhere: give it its own picture back) */
+  TEXFAR.n=n; }
 /* ================= 貓咪: three strays wander the courtyard, nap and come to people who are kind to them; feed and pet one until it
    trusts you and you can adopt it. Then it follows you, eats one can a day, needs its litter cleaned and loves being petted, and
    learns tricks a little each day. 愛心媽媽 by the cats sells cans (10 平安幣); 土地公 sometimes digs one up. Each cat's coat is drawn
