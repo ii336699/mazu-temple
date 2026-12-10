@@ -1041,8 +1041,9 @@ export class Lobby extends DurableObject {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       let b = {}; try { b = await req.json(); } catch {} const id = String(b.id || "").replace(/[^a-z0-9-]/g, "").slice(0, 40); if (!id) return json({ ok: false });
       if (b.on) { const num = v => Math.max(-2000, Math.min(2000, Math.round((Number(v) || 0) * 100) / 100));
-        if (b.k === "tie") { const o = J[id] || {}; J[id] = { k: "tie", x: num(b.x), z: num(b.z), r: num(b.r), n: o.n, t: o.t, l: o.l }; } /* (12/3 主委「關禁閉增加一個綁在原地」) */
-        else { if (!J[id] || J[id].k === "tie") { const used = new Set(Object.values(J).filter(v => v.k !== "tie").map(v => v.s)); let s = 0; while (used.has(s)) s++; if (s >= 27) return json({ ok: false, full: true }); const o = J[id] || {}; J[id] = { s, n: o.n, t: o.t, l: o.l }; } }
+        if (b.k === "hang") { if (!J[id] || J[id].k !== "hang") { const used = new Set(Object.values(J).filter(v => v.k === "hang").map(v => v.h)); let h = 0; while (used.has(h)) h++; if (h >= 5) return json({ ok: false, full: true }); const o = J[id] || {}; J[id] = { k: "hang", h, n: o.n, t: o.t, l: o.l }; } } /* (12/10 主委「綁繩子 吊在牌樓下」: five places under the 牌樓) */
+        else if (b.k === "tie") { const o = J[id] || {}; J[id] = { k: "tie", x: num(b.x), z: num(b.z), r: num(b.r), n: o.n, t: o.t, l: o.l }; } /* (12/3 主委「關禁閉增加一個綁在原地」) */
+        else { if (!J[id] || J[id].k) { const used = new Set(Object.values(J).filter(v => !v.k).map(v => v.s)); let s = 0; while (used.has(s)) s++; if (s >= 27) return json({ ok: false, full: true }); const o = J[id] || {}; J[id] = { s, n: o.n, t: o.t, l: o.l }; } }
         const l = Array.isArray(b.l) ? b.l.slice(0, 40).map(v => Math.max(0, Math.min(999, Math.floor(Number(v) || 0)))) : (J[id].l || null);
         Object.assign(J[id], { n: clean(b.n, 16) || J[id].n || "香客", t: clean(b.t, 48) || J[id].t || "", l, at: Date.now() }); }
       else delete J[id];
