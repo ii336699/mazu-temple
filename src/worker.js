@@ -9,7 +9,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -825,6 +825,9 @@ export class Lobby extends DurableObject {
       const i = X.list.findIndex(g => g.u !== uid); const got = i >= 0 ? X.list.splice(i, 1)[0] : null;
       X.list.push({ u: uid, n: clean(b.n, 10) || "香客", at: Date.now() }); if (X.list.length > 300) X.list = X.list.slice(-300); X.day[uid] = 1; await this.ctx.storage.put("XB", X);
       return json({ ok: true, from: got ? got.n : "", fu: got ? got.u.slice(-8) : "" }); }
+    if (url.pathname === "/housefree") { /* (12/10 主委「哪些房子釋出了 趕緊來買的廣告」: for the paper — which lots are taken (numbers only) and which went back on sale in the last 3 days; no names) */
+      const HS = (await this.ctx.storage.get("HS")) || {}, L0 = (await this.ctx.storage.get("HSLOG")) || [], tn = Date.now();
+      return json({ ok: true, taken: Object.keys(HS).map(Number), free: L0.filter(e => tn - e.at < 3 * 864e5).map(e => ({ l: e.l, at: e.at })) }); }
     if (url.pathname === "/houses" || url.pathname === "/house") { // 天后新村 (11/16): 40 houses, one owner each, one house per player; the owner decides whether others may come in
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
       const HS = (await this.ctx.storage.get("HS")) || {}; const mine = () => { for (const l in HS) if (HS[l].u === uid) return +l; return -1; };

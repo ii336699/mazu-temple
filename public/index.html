@@ -394,6 +394,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .np-item h3{margin:4px 0 4px;font-size:16px;line-height:1.3;font-weight:800} .np-item p{margin:0;font-size:13px;line-height:1.6;text-align:justify}
 .np-box{border:1.5px solid #2a2018;padding:8px} .np-box h3{margin:0 0 6px;font-size:14px;text-align:center;letter-spacing:.2em}
 .np-box div{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px dotted #b8a888;padding:2px 0} .np-box b{font-family:ui-monospace,monospace}
+.np-box .np-rk,.np-box .np-hs{display:block;border:none;padding:0} .np-rk div span:first-child{min-width:5.5em} .np-mores{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:0 0 12px} .np-more p{margin:4px 0;font-size:13.5px;line-height:1.55} .np-more .np-cd{font-size:16px;text-align:center} .np-more .np-cd b{font-size:24px;color:#a01818} .np-sm{font-size:12px!important;color:#5a4a38} .np-fort div{font-size:12.5px!important} .np-fort div span{text-align:right} .np-rk div span:last-child{min-width:3.5em;text-align:right} .np-ad2{border:2px dashed #a01818!important;background:#fff4e8} .np-ad2 h3{color:#a01818} .np-new{color:#a01818}
 .np-box .np-fcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:3px;border:none;padding:0} .np-box .np-fcg div{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;border:1px dotted #b8a888;padding:2px 0;font-size:12px;line-height:1.25} .np-fcg span{font-size:11.5px;white-space:nowrap}
 .np-ads{display:grid;grid-template-columns:.9fr 1.1fr;grid-template-rows:auto auto;gap:8px;border-top:3px double #2a2018;padding-top:8px}
 .np-ad.poster{grid-row:span 2;padding:3px} .np-ad.poster img{width:100%;display:block}
@@ -11354,6 +11355,33 @@ function paperFc(p){ try{ const pub=Date.parse(p.d+"T00:00:00+08:00")+864e5, mo=
     for(let g=gDay(t0);gStart(g)<t0+3600e3;g++){ const k=wxG(g), st=Math.max(t0,gStart(g)); if(k===last&&L.length) continue; if(k===last&&!L.length&&h>6){ L.push([0,k,1]); continue; } last=k; L.push([Math.round((st-t0)/60e3),k,0]); }
     cells.push(`<div><b>${String(h).padStart(2,"0")}:00</b>${L.map(([m,k])=>`<span>${m?":"+String(m).padStart(2,"0")+" ":""}${I[k]} ${N[k]}</span>`).join("")}</div>`); }
   return `<aside class="np-box np-fc" style="margin:4px 0 12px"><h3>今日天氣預報</h3><div class="np-fcg">${cells.join("")}</div></aside>`; }catch(e){ return ""; } }
+/* (12/10 18:58 主委 picked for the paper: 聖誕倒數與任務進度、昨日排行榜、鎮民謠傳專欄、今日運勢／生肖、「哪些房子釋出了 趕緊來買的廣告」).
+   All worked out from the paper's own date so everyone reads the same; the rankings and the houses are asked from the server after the paper opens */
+const paperRng=k=>{ let h=2166136261; for(const c of String(k)) h=Math.imul(h^c.charCodeAt(0),16777619); return ()=>{ h=Math.imul(h^(h>>>15),2246822507); h=Math.imul(h^(h>>>13),3266489909); h^=h>>>16; return (h>>>0)/4294967296; }; };
+function paperMore(p){ try{ const pub=Date.parse(p.d+"T00:00:00+08:00")+864e5, D=new Date(pub+8*3600e3), mo=D.getUTCMonth()+1, dd=D.getUTCDate(), md=String(mo).padStart(2,"0")+"-"+String(dd).padStart(2,"0"), E=esc, out=[];
+  /* 🎄 聖誕倒數 (December 1–25) */
+  if(mo===12&&dd<=25){ let L=""; try{ const X=window.MZ_XQPAPER&&MZ_XQPAPER(md); if(X) L=(X.opn.length?`<p>🔓 <b>今天新開放：</b>${X.opn.map(E).join("、")}，快到聖誕任務冊看看怎麼拿！</p>`:"")+`<p>📖 聖誕任務冊目前開放 <b>${X.all}</b> 項任務${X.nx?`，下一批在 ${+X.nx.slice(0,2)}/${+X.nx.slice(3)} 開放`:""}。</p>`; }catch(e){}
+    out.push(`<aside class="np-box np-more"><h3>🎄 聖誕倒數</h3><p class="np-cd">${dd===25?"今天就是聖誕節！聖誕快樂 🎅":`距離聖誕節還有 <b>${25-dd}</b> 天`}</p>${L}</aside>`); }
+  /* 🏆 昨日排行榜 (only on today's paper: filled in after it opens) */
+  { const tw=Math.floor((Date.now()+8*3600e3)/864e5), pd=Math.floor((pub+8*3600e3)/864e5); if(tw===pd) out.push(`<aside class="np-box np-more" id="npRank" hidden><h3>🏆 昨日排行榜</h3><div class="np-rk"></div></aside>`); }
+  /* 🗣️ 鎮民謠傳 */
+  { let T=[]; try{ T=LIFE.paperRumors(p.d); }catch(e){} if(T.length) out.push(`<aside class="np-box np-more"><h3>🗣️ 鎮民謠傳</h3>${T.map(t=>`<p>「${E(t)}」</p>`).join("")}<p class="np-sm">——消息來源：小鎮居民，準不準自己去看看</p></aside>`); }
+  /* 🔮 今日運勢 */
+  { const R=paperRng("fortune"+p.d), pick=a=>a[(R()*a.length)|0], Z="鼠牛虎兔龍蛇馬羊猴雞狗豬".split(""), ST=["大吉","中吉","小吉","吉","平"],
+      SAY=["去廟裡擲筊，容易連續聖筊","適合去河邊釣魚，可能有大魚上鉤","在森林抓蟲特別順手","打工會遇到好客人","逛夜市小遊戲手氣不錯","今天適合跟朋友聊天，好話傳千里","摸摸貓咪，貓咪會特別黏你","整理家裡、擺擺家具，心情會變好","晚上去山頂看看，說不定有流星","適合去服飾店換個新造型","點一盞光明燈，平平安安","出門走走，路上可能撿到好東西","適合幫鎮民跑腿，會被大大感謝","泡溫泉放鬆一下，精神百倍","去許願池丟一枚平安幣試試","今天適合存錢，別亂花"],
+      COL=["紅色","金色","白色","粉紅色","綠色","藍色","紫色","橘色","黃色"], SP=["廟埕","小鎮老街","美食廣場","森林","天后山頂","沙灘","河邊","溫泉","夜市","住宅巷"];
+    const rows=Z.map(z=>`<div><b>${z}</b><span>${pick(ST)}・${pick(SAY)}</span></div>`).join("");
+    out.push(`<aside class="np-box np-more np-fort"><h3>🔮 今日運勢</h3>${rows}<p class="np-sm">幸運色：<b>${pick(COL)}</b>　幸運地點：<b>${pick(SP)}</b></p></aside>`); }
+  /* 🏠 房屋廣告 (filled in after it opens) */
+  out.push(`<aside class="np-box np-more np-ad2" id="npHouse" hidden><h3>🏠 好房釋出 要買要快！</h3><div class="np-hs"></div></aside>`);
+  return out.join(""); }catch(e){ return ""; } }
+async function paperMoreFill(){ const el=$("#paper"); if(!el) return; const get=async u=>{ try{ const r=await fetch(u,{cache:"no-store"}); return r.ok?await r.json():null; }catch(e){ return null; } };
+  const rk=el.querySelector("#npRank"); if(rk){ const G=[["fish","🎣 釣魚","條"],["bug","🦋 抓昆蟲","隻"],["dish","🍽️ 洗碗","個"],["cook","🍳 廚房","道"]], rows=[];
+    for(const [g,n,u] of G){ const j=await get("/rank?g="+g+"&y=1"); const t=j&&j.ok&&j.top&&j.top[0]; if(t&&t[1]>0) rows.push(`<div><span>${n}</span><b>${esc(String(t[0]))}</b><span>${t[1]} ${u}</span></div>`); }
+    if(rows.length){ rk.querySelector(".np-rk").innerHTML=rows.join(""); rk.hidden=false; } }
+  const hs=el.querySelector("#npHouse"); const LOTS=(()=>{ try{ return TOWNX.LOTS||[]; }catch(e){ return []; } })(); if(hs){ const j=await get("/housefree"); if(j&&j.ok&&LOTS.length){ const taken=new Set(j.taken||[]), fr=(j.free||[]).filter(f=>!taken.has(f.l)&&LOTS[f.l]).map(f=>f.l), empty=LOTS.filter(L=>!taken.has(L.i));
+      if(empty.length){ const show=[...new Set(fr)].slice(0,6), rest=empty.filter(L=>!show.includes(L.i)).sort((a,b)=>a.p-b.p).slice(0,Math.max(0,4-show.length));
+        hs.querySelector(".np-hs").innerHTML=(show.length?`<p class="np-new">🔥 <b>剛剛釋出：</b>${show.map(i=>`${lotNm(i)}（${LOTS[i].p.toLocaleString()} 元）`).join("、")}</p>`:"")+(rest.length?`<p>其他好房：${rest.map(L=>`${lotNm(L.i)}（${L.p.toLocaleString()} 元）`).join("、")}</p>`:"")+`<p>目前還有 <b>${empty.length}</b> 間空屋。看中了就到房子門口按「買下」，先搶先贏！</p>`; hs.hidden=false; } } } }
 function paperHTML(p){ const E=esc, it=p.items||[], pub=new Date(Date.parse(p.d+"T12:00:00+08:00")+864e5), dt=[0,pub.getUTCMonth()+1,pub.getUTCDate()], wk="日一二三四五六"[pub.getUTCDay()]; /* (dated the morning it comes out: the stories are about the day before) */
   const art=(s,i)=>PAPER.ph&&PAPER.ph[i]?`<figure class="np-photo"><img src="${PAPER.ph[i]}" alt=""><figcaption>本報記者攝</figcaption></figure>`:`<div class="np-art" data-ph="${i}"><span>${s.art||"📰"}</span></div>`;
   return `<div class="np-page" role="document">
@@ -11361,7 +11389,7 @@ function paperHTML(p){ const E=esc, it=p.items||[], pub=new Date(Date.parse(p.d+
     <div class="np-rule"></div>
     <article class="np-head"><span class="np-tag">${E(p.head.tag)}</span><h2>${E(p.head.t)}</h2>${art(p.head,0)}<p>${E(p.head.b)}</p></article>
     <div class="np-cols">${it.map((s,k)=>`<article class="np-item"><span class="np-tag">${E(s.tag)}</span><h3>${E(s.t)}</h3>${k===0?(PAPER.ph&&PAPER.ph[1]?`<img class="np-thumb" src="${PAPER.ph[1]}" alt="">`:`<i data-ph="1" hidden></i>`):""}<p>${E(s.b)}</p></article>`).join("")}
-      <aside class="np-box"><h3>昨日數字</h3>${p.box.map(([k,v])=>`<div><span>${E(k)}</span><b>${v}</b></div>`).join("")}${p.busyHour>=0?`<div><span>最熱鬧</span><b>${String(p.busyHour).padStart(2,"0")}:00</b></div>`:""}</aside></div>${paperFc(p)}
+      <aside class="np-box"><h3>昨日數字</h3>${p.box.map(([k,v])=>`<div><span>${E(k)}</span><b>${v}</b></div>`).join("")}${p.busyHour>=0?`<div><span>最熱鬧</span><b>${String(p.busyHour).padStart(2,"0")}:00</b></div>`:""}</aside></div>${paperFc(p)}<div class="np-mores">${paperMore(p)}</div>
     <div class="np-ads">${(p.ads||[]).map(a=>a.poster?`<div class="np-ad poster"><img src="${E(a.img)}" alt="廣告"></div>`:a.img?`<div class="np-ad pic"><img src="${E(a.img)}" alt=""><div><b>${E(a.t)}</b><span>${E(a.b)}</span></div></div>`:`<div class="np-ad"><b>${E(a.t)}</b><span>${E(a.b)}</span></div>`).join("")}</div>
     <footer class="np-foot">天后宮日報社・本報內容由廟方記者（和一隻貓）採訪撰寫</footer></div>`; }
 function paperDing(){ const a=soundOn?ensureAudio():null, v=sVol(); if(!a||v<=0) return; const t0=a.currentTime+.05;
@@ -11387,7 +11415,7 @@ function paperPrepare(p){ return new Promise(res=>{ const L=paperLib(p).filter(B
 function paperPhotos(){}
 function paperOpen(intro){ const p=PAPER.p; if(!p) return; PAPER.ph=paperLib(p); let el=$("#paper"); if(!el){ el=document.createElement("div"); el.id="paper"; document.body.appendChild(el); }
   el.innerHTML=`<div class="np-call" aria-live="polite"><div class="np-icon">📰</div><div class="np-big">報紙到囉！</div></div><div class="np-wrap">${paperHTML(p)}<button class="np-close" type="button">收起報紙</button></div>`;
-  el.className=intro?"intro":"open"; el.hidden=false; PAPER.shown=true; statInc("paperOpen"); if(!intro) paperPhotos();
+  el.className=intro?"intro":"open"; el.hidden=false; PAPER.shown=true; statInc("paperOpen"); if(!intro) paperPhotos(); try{ paperMoreFill(); }catch(e){}
   const close=()=>{ el.className="closing"; setTimeout(()=>{ el.hidden=true; el.className=""; },420); };
   el.querySelector(".np-close").onclick=e=>{ e.stopPropagation(); close(); };
   if(intro){ /* no tap needed: "報紙到囉！" plays, then the paper opens by itself */ el.onclick=null; el.className="calling"; try{ paperDing(); paperCall(); }catch(e){} setTimeout(()=>{ if(el.className==="calling"){ el.className="open"; paperPhotos(); } },1700); }
@@ -14257,9 +14285,12 @@ function villageLane(C,li,zc){ street(C,-97,-26,zc-3,zc+3,"x",undefined,undefine
   for(const sd of [-1,1]){ const L2=LOTS.filter(L=>!L.lane&&(L.ry?1:-1)===sd&&(L.ry?L.f-3:L.f+3)===zc); const e=Math.max(...L2.map(L=>L.x+L.w/2)); for(let x=e+2.2;x<-28;x+=3.4) tree(C,x,zc+sd*(5+r()*2.5),.95+r()*.35); } }
 /* ---- the districts: each knows its middle and its size; build(C) puts its things into C.g ---- */
 const CH=[
+ {id:"arch",c:[29.1,-51],r:6,build:C=>{ const Z=-50.75; /* (12/10 19:00 主委「廟裡跟小鎮的傳送點 那個拱門放在那個傳送點上對準」: the 牌樓 stands right on the line where walking out loads the town and walking back loads the temple (z −49.5…−52), and it is kept in both, so you see it from either side) */
+    const red=mat("#b3261e",{roughness:.6}), gold=mat("#d9aa3d",{roughness:.4,metalness:.3}); for(const x of [25.6,32.6]){ cyl(.32,.36,6,red,x,3,Z,C.g,10); box(.9,.5,.9,mat("#8a8a86"),x,.25,Z,C.g); } box(10.6,.5,.7,red,29.1,5.6,Z,C.g); box(11.6,.35,1.3,mat("#3f6a52",{roughness:.6}),29.1,6.55,Z,C.g); box(9,.3,1.0,mat("#3f6a52",{roughness:.6}),29.1,7.1,Z,C.g); box(4.6,.14,.1,gold,29.1,5.2,Z+.4,C.g);
+   sign(C,"天后小鎮",4.2,1.0,29.1,6.0,Z+.38,0,"#8e1c14","#ffe2a0"); sign(C,"天后小鎮",4.2,1.0,29.1,6.0,Z-.38,Math.PI,"#8e1c14","#ffe2a0");
+  }},
  {id:"gate",c:[28,-62],r:16,build:C=>{ street(C,25,33.2,-73,-52,"z",ROAD_A0,ROAD_A1); ground(C,"pave",17,25,-89,-52,.008,false,2); ground(C,"grass",33.2,48,-65,-52,.006); /* west of the street stays open: the great statue stands there */ 
-   /* 牌樓 */ const red=mat("#b3261e",{roughness:.6}), gold=mat("#d9aa3d",{roughness:.4,metalness:.3}); for(const x of [25.6,32.6]){ cyl(.32,.36,6,red,x,3,-58,C.g,10); box(.9,.5,.9,mat("#8a8a86"),x,.25,-58,C.g); } box(10.6,.5,.7,red,29.1,5.6,-58,C.g); box(11.6,.35,1.3,mat("#3f6a52",{roughness:.6}),29.1,6.55,-58,C.g); box(9,.3,1.0,mat("#3f6a52",{roughness:.6}),29.1,7.1,-58,C.g); box(4.6,.14,.1,gold,29.1,5.2,-57.6,C.g);
-   sign(C,"天后小鎮",4.2,1.0,29.1,6.0,-57.62,0,"#8e1c14","#ffe2a0"); sign(C,"天后小鎮",4.2,1.0,29.1,6.0,-58.38,Math.PI,"#8e1c14","#ffe2a0");
+   /* (牌樓: its own district "arch" now, standing on the line where the temple and the town swap) */
    /* (the 公告欄 and every signpost are gone, 主委 11/14) */ 
    /* 公車站 (11/22 主委「刪除公車站」: taken away) */
    for(const z of [-54,-66]){ lamp(C,23,z); lamp(C,33,z); } for(const [x,z] of [[19,-56],[20,-66],[38,-55],[43,-61],[37,-62]]) tree(C,x,z,1.2); }},
@@ -15559,7 +15590,7 @@ const ZN={off:false,list:[],busy:0,far:[]}, ZTEX=["map","normalMap","emissiveMap
    kept (vf), so the whole village shows from up there. Phones and computers alike. */
 const ZM={cur:null,q:[],warm:0}; const ZONES=false; /* (11/23 主委: 一律開放世界，不給選) */ /* (11/22 檢查: this called the district builder `load` (the town module has its own) with a string — a "d.build is not a function" error every start, and 分區 could never be switched on) */ /* (分區 is off by default since 11/21 — 設定 → 畫面濾鏡 → 分區 switches it on) */
 const zoneOf=d=>{ const id=d.id; if(id==="front"||id==="cafe") return "t"; if(id==="riverW"||id==="riverE") return "vf"; return (d.c[1]<-140||d.c[0]>141)?"f":"v"; };
-const zoneHas=(z,d)=>{ const s=zoneOf(d); return z==="vf"?s!=="t":(s===z||(s==="vf"&&z!=="t")); };
+const zoneHas=(z,d)=>{ if(d.id==="arch") return true; const s=zoneOf(d); return z==="vf"?s!=="t":(s===z||(s==="vf"&&z!=="t")); };
 function zoneWant(px,pz,cur){ if(cur==="t"?pz>-52:pz>-49.5) return "t"; if(TW.high&&!(typeof Q!=="undefined"&&Q.tame)) return "vf"; /* (11/20 19:29 主委「到山頂有整個小鎮風景才卡」: on phones the mountain top no longer loads the whole town on top of the forest — the town view from up there will come back as a picture) */ const f=(cur==="f"||cur==="vf")?(pz<-133||px>137):(pz<-144||px>149); return f?"f":"v"; } /* (11/20: the band between the two lines is 11 m now — 3 m let a walk along the river bank switch areas back and forth, a full unload and rebuild each time; all four recent phone crashes were right there) */
 function zoneGo(z){ const from=ZM.cur; ZM.n=(ZM.n||0)+1; ZM.at=Date.now(); ZM.tq=null; ZM.sp=0; ZM.ok=0; ZM.lt=0; ZM.t0=0; ZN.busy=1; ZM.cur=z; ZM.warm=0; ZM.nx=0;
   const cb=()=>{ const mi=renderer.info.memory; ZM.mem=[mi.textures,mi.geometries]; try{ zoneFar(0); }catch(e){} if(z!=="t"&&!ZN.off){ try{ zoneForget(); }catch(e){ console.warn("zoneForget",e); } } if(z==="t"&&ZN.off){ try{ zoneBack(); }catch(e){ console.warn("zoneBack",e); } }
@@ -18051,6 +18082,7 @@ const NPCS=[
 const NB={}; NPCS.forEach(n=>NB[n.id]=n);
 const NR=id=>{ const d=LF(); d.npc=d.npc||{}; return d.npc[id]||(d.npc[id]={a:0,d:0,g:0,r:0}); };
 const tier=a=>a>=60?3:a>=30?2:a>=10?1:0, hearts=a=>{ const h=Math.min(10,Math.floor(a/6)); return "❤️".repeat(Math.ceil(h/2))+"🤍".repeat(5-Math.ceil(h/2)); };
+L.paperRumors=k=>{ const R0=Math.random, R=paperRng("rumor"+k); Math.random=R; try{ const a=tipFor({tip:"fish"}); let b=tipFor({tip:"fish"}), n=0; while(b===a&&n++<6) b=tipFor({tip:"fish"}); return [a,b]; }catch(e){ return []; } finally{ Math.random=R0; } }; /* (the paper's 鎮民謠傳: two of the same tips the townsfolk give, picked by the date) */
 function tipFor(n){ const r=FISHM.filter(f=>f.r>=2); const f=r[(Math.random()*r.length)|0]; const when=f.t?f.t.split("").map(c=>SLOTN[+c]).join("、"):"任何時候";
   const bt=BAITS.filter(b=>b.t.includes(f.id)).map(b=>b.n), fishTip=`聽說${f.w.split("").map(c=>WN[c]).join("或")}在${when}${f.need?"、"+NEEDN[f.need]:""}，會出現${f.n}${bt.length?`，用${bt[(Math.random()*bt.length)|0]}最好釣`:""}。`; /* (12/2 主委「鎮民…在什麼時間在哪裡釣什麼餌到什麼魚」: what the fish data really says, bait included) */
   const bb=BUGS.filter(b=>b[4]>=2&&b[10]!=="i"&&(b[10]!=="w"||WINTER.on)), b=bb[(Math.random()*bb.length)|0], bugTip=`聽說${b[0]==="xmasfly"?"美食廣場的大聖誕樹旁":b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("或")}${b[6]==="d"?"白天":b[6]==="n"?"晚上":""}${b[0]==="starbug"?"有流星的晚上":""}看得到${b[1]}喔。`; /* (12/2 主委「鎮民有時候會突然說什麼時間在哪裡看到什麼昆蟲」: from the bug's own data) */
@@ -20972,6 +21004,8 @@ const XQ_DAY={ /* (no day = open from the start: cocoa candycane holly poinsetti
  stocking:"12-07",bauble:"12-07",penguin:"12-07",wreath:"12-07",teddy:"12-07",train:"12-07",
  star:"12-09",giftsack:"12-09",minitree:"12-09",snowman:"12-09",
  cottage:"12-11",miniigloo:"12-11",angel:"12-20"};
+window.MZ_XQPAPER=md=>{ const nm=k=>{ try{ const id=xqId(k), i=id?FURN_IDX(id):-1; return i>=0?ROOMX.FURN[i].n:""; }catch(e){ return ""; } }; /* (for the paper's 聖誕倒數: what opens that day, how many are open, when the next lot opens) */
+  return { opn:Object.keys(XQ_DAY).filter(k=>XQ_DAY[k]===md&&xqLive(k)).map(nm).filter(Boolean), all:XQT.filter(t=>xqLive(t[0])&&(!XQ_DAY[t[0]]||XQ_DAY[t[0]]<=md)).length, nx:Object.values(XQ_DAY).filter(v=>v>md).sort()[0]||"" }; };
 const xqMD=()=>{ const d=new Date(Date.now()+288e5); return String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0"); };
 const xqLive=k=>{ const S=xqOnSet(); return !S||S.has(k); }; window.MZ_XQLIVE=k=>xqLive(k);
 const xqOnSet=()=>{ try{ const o=JSON.parse(localStorage.getItem("mz.xqlv")||"{}"); if(Array.isArray(o._on)) return new Set(o._on); }catch(e){} return XQON0?new Set(XQON0):null; };
