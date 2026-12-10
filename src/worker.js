@@ -15,7 +15,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -842,6 +842,56 @@ export class Lobby extends DurableObject {
       const i = X.list.findIndex(g => g.u !== uid); const got = i >= 0 ? X.list.splice(i, 1)[0] : null;
       X.list.push({ u: uid, n: clean(b.n, 10) || "香客", at: Date.now() }); if (X.list.length > 300) X.list = X.list.slice(-300); X.day[uid] = 1; await this.ctx.storage.put("XB", X);
       return json({ ok: true, from: got ? got.n : "", fu: got ? got.u.slice(-8) : "" }); }
+    /* ===== 12/11 鎮上評分 (/town), 博物館 (/mus), 公共佈置 (/tdeco), 煙火工坊 (/pfw). The same rules as townCore in index.html. ===== */
+    if (url.pathname === "/town") {
+      const PER = 40, wk = Math.floor((Date.now() + 8 * 3600e3 - (3 * 864e5 + 20 * 3600e3)) / (7 * 864e5));
+      let S = (await this.ctx.storage.get("town")) || { wk, un: 0, act: {}, sc: 0, pp: {} }; let ch = false, fw = false;
+      if (S.wk !== wk) { const act = Object.keys(S.act || {}).length, tg = Math.max(1, act) * PER, sc = S.sc | 0, pct = sc / tg, st = pct >= 1 ? 5 : pct >= .8 ? 4 : pct >= .6 ? 3 : pct >= .4 ? 2 : 1; const top = Object.entries(S.pp || {}).sort((a, b) => b[1][0] - a[1][0]);
+        if (st >= 4 && (S.un | 0) < 4) S.un = (S.un | 0) + 1; S.last = { wk: S.wk, th: S.wk % 4, st, pct: Math.round(pct * 100), sc, tg, top: top.slice(0, 10).map(r => [r[1][1], r[1][0]]), who: Object.fromEntries(top.map((r, i) => [r[0], [i + 1, r[1][0]]])), got: {} };
+        S.wk = wk; S.act = {}; S.sc = 0; S.pp = {}; ch = true; fw = st >= 5; }
+      let b = {}; if (req.method === "POST") { try { b = await req.json(); } catch {} } else b = { uid: url.searchParams.get("uid"), name: url.searchParams.get("name") };
+      const uid = clean(b.uid, 40), name = clean(b.name, 10) || "香客"; if (uid && !S.act[uid]) { if (Object.keys(S.act).length < 5000) { S.act[uid] = 1; ch = true; } }
+      let claim = null;
+      if (b.op === "add" && uid) { const add = Math.max(0, Math.min(300, Math.floor(Number(b.pts) || 0))), had = (S.pp[uid] || [0])[0], ok = Math.max(0, Math.min(add, 5000 - had)); if (ok) { S.pp[uid] = [had + ok, name]; S.sc = (S.sc | 0) + ok; ch = true; } }
+      if (b.op === "claim" && uid && S.last && S.last.who && S.last.who[uid] && !S.last.got[uid]) { S.last.got[uid] = 1; ch = true; claim = { st: S.last.st, rank: S.last.who[uid][0], pts: S.last.who[uid][1], n: Object.keys(S.last.who).length }; }
+      if (ch) await this.ctx.storage.put("town", S);
+      if (fw) { try { await this.runFw(0, "模範小鎮！", ""); } catch {} } /* (5 stars: fireworks for everyone, when the week turns) */
+      const act = Object.keys(S.act).length, top = Object.entries(S.pp).sort((a, b) => b[1][0] - a[1][0]);
+      return json({ ok: true, wk, th: wk % 4, sc: S.sc | 0, tg: Math.max(1, act) * PER, act, top: top.slice(0, 10).map(r => [r[1][1], r[1][0]]), me: uid && S.pp[uid] ? S.pp[uid][0] : 0, un: S.un | 0, last: S.last ? { wk: S.last.wk, th: S.last.th, st: S.last.st, pct: S.last.pct, top: S.last.top } : null, claim });
+    }
+    if (url.pathname === "/mus") { /* the museum: who gave each kind first, and how many have given it */
+      const M = (await this.ctx.storage.get("mus")) || { first: {}, n: {} };
+      if (req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} const k = String(b.k || ""), uid = clean(b.uid, 40), name = clean(b.name, 10) || "香客";
+        if (!/^[fba]:[a-z0-9_]{1,24}$/.test(k) || !uid) return json({ ok: false }); const dk = "musd:" + uid; const mine = (await this.ctx.storage.get(dk)) || {}; if (mine[k]) return json({ ok: true, first: false, by: M.first[k] || "" });
+        mine[k] = 1; await this.ctx.storage.put(dk, mine); const first = !M.first[k]; if (first) M.first[k] = name; M.n[k] = (M.n[k] | 0) + 1; await this.ctx.storage.put("mus", M); return json({ ok: true, first, by: M.first[k] }); }
+      return json({ ok: true, first: M.first, n: M.n });
+    }
+    if (url.pathname === "/tdeco") { /* public decorations: the chair sets the spots (with the key), a player fills one with a piece they own */
+      let L = (await this.ctx.storage.get("tdeco")) || [];
+      if (req.method === "POST") { let b = {}; try { b = await req.json(); } catch {}
+        if (b.op === "give") { const s = L.find(s => s.id === String(b.id || "")); if (!s || s.by) return json({ ok: false, taken: true, spots: L }); s.by = clean(b.name, 10) || "香客"; s.at = Date.now(); await this.ctx.storage.put("tdeco", L); return json({ ok: true, spots: L }); }
+        const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+        if (b.op === "set") { const x = Number(b.x), z = Number(b.z); if (!isFinite(x) || !isFinite(z) || L.length >= 120) return json({ ok: false }); L.push({ id: Math.random().toString(36).slice(2, 8), x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, ry: Math.round((Number(b.ry) || 0) * 100) / 100, f: String(b.f || "").replace(/[^a-z0-9]/g, "").slice(0, 12) }); }
+        if (b.op === "del") L = L.filter(s => s.id !== String(b.id || ""));
+        await this.ctx.storage.put("tdeco", L); return json({ ok: true, spots: L }); }
+      return json({ ok: true, spots: L });
+    }
+    if (url.pathname === "/pfw") { /* 煙火工坊: a player's own show, booked for an evening slot (20:00–23:00, every half hour, today or tomorrow); it joins the chair's timetable */
+      const list = (await this.ctx.storage.get("sched")) || [], now = Date.now(), mineOf = uid => list.find(e => e.pu === uid && e.at > now - 600e3);
+      if (req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} const uid = clean(b.uid, 40), name = clean(b.name, 10) || "香客", at = Math.floor(Number(b.at) || 0), sh = b.show || {};
+        const tw = new Date(at + 8 * 3600e3), mins = tw.getUTCHours() * 60 + tw.getUTCMinutes();
+        if (!uid || at < now + 5 * 60e3 || at > now + 2 * 864e5 || at % (30 * 60e3) !== 0 || mins < 20 * 60 || mins > 23 * 60) return json({ ok: false });
+        if (list.some(e => e.at === at && e.cu)) return json({ ok: false, taken: true }); if (mineOf(uid)) return json({ ok: false, mine: true });
+        const LENS = [218, 97, 126, 186], song = LENS[sh.song | 0] ? sh.song | 0 : 0, TY = /^(peony|chrys|willow|kamuro|kamuroPink|senrin|crossette|palm|fourcolor|multi|rainbow|tail|meteor|glitter|crackle|strobe|twinkle|bees|silkfall|giant|giantcc|giantduo|giantwillow|god|mine|fan|fanjet|wheel|skyline|spiral)$/, HEX = /^#[0-9a-f]{6}$/i;
+        const num = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v * 100) / 100)) : lo; };
+        const ev = (Array.isArray(sh.ev) ? sh.ev : []).slice(0, 600).filter(e => e && TY.test(e.ty)).map(e => { const o = { t: num(e.t, 0, LENS[song]), ty: e.ty, x: num(e.x, -60, 60), y: num(e.y, 0, 95), s: num(e.s, 0, 3) | 0 }; if (Array.isArray(e.c) && e.c.length === 2 && e.c.every(h => HEX.test(h))) o.c = [e.c[0], e.c[1]]; return o; }).sort((a, b) => a.t - b.t);
+        if (!ev.length) return json({ ok: false, empty: true });
+        const id = "p" + Math.random().toString(36).slice(2, 10); await this.ctx.storage.put("fwc:" + id, { id, name: clean(sh.name, 12) || "我的煙火", song, len: LENS[song], n: ev.length, ev, at: now, by: name });
+        list.push({ id, at, k: "fw", sh: song, txt: plain(name + "的煙火秀", 24), daily: false, cu: id, pu: uid, pn: name }); await this.ctx.storage.put("sched", list); await this.schedArm(list);
+        return json({ ok: true, at }); }
+      const uid = clean(url.searchParams.get("uid"), 40);
+      return json({ ok: true, taken: list.filter(e => e.cu && e.at > now - 600e3 && String(e.cu).startsWith("p")).map(e => ({ at: e.at, name: e.pn || "", mine: !!uid && e.pu === uid })) });
+    }
     if (url.pathname === "/housefree") { /* (12/10 主委「哪些房子釋出了 趕緊來買的廣告」: for the paper — which lots are taken (numbers only) and which went back on sale in the last 3 days; no names) */
       const HS = (await this.ctx.storage.get("HS")) || {}, L0 = (await this.ctx.storage.get("HSLOG")) || [], tn = Date.now();
       return json({ ok: true, taken: Object.keys(HS).map(Number), free: L0.filter(e => tn - e.at < 3 * 864e5).map(e => ({ l: e.l, at: e.at })) }); }

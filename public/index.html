@@ -4122,7 +4122,7 @@ function lblRender(){ lblInit(); if(!LBL.r) return; const X=LBL.x, W=LBL.r.width
   L.sort((a,b)=>b.dz-a.dz||a.s.renderOrder-b.s.renderOrder); X.imageSmoothingEnabled=true; X.imageSmoothingQuality="high";
   for(const o of L){ X.globalAlpha=Math.min(1,o.s.material.opacity)*o.a; try{ X.drawImage(o.s.material.map.image,o.x0,o.y0,o.pw,o.ph); }catch(e){} } X.globalAlpha=1; }
 function lblClear(){ if(LBL.x&&LBL.drew){ LBL.x.setTransform(1,0,0,1,0,0); LBL.x.clearRect(0,0,LBL.r.width,LBL.r.height); LBL.drew=0; } }
-const TTL_COL={"善信":"#e4e4e4","信眾":"#cdeec0","虔信":"#86e07f","居士":"#7fd6ff","護持":"#6ea6ff","護法":"#c49bff","大護法":"#ff8ed2","長老":"#ffd040","小鎮旅人":"#ff7a68","贊助者":"#ffc531","守燈人":"#ffe9a8"}; /* (11/25 主委「玩家稱號可以有不同顏色」: the higher the brighter; earned titles in 媽祖紅) */
+const TTL_COL={"善信":"#e4e4e4","信眾":"#cdeec0","虔信":"#86e07f","居士":"#7fd6ff","護持":"#6ea6ff","護法":"#c49bff","大護法":"#ff8ed2","長老":"#ffd040","小鎮旅人":"#ff7a68","贊助者":"#ffc531","守燈人":"#ffe9a8","天后鑑寶師":"#e8c05a","火眼金睛":"#ff9a3a","最佳鎮民":"#7fe0c0"}; /* (11/25 主委「玩家稱號可以有不同顏色」: the higher the brighter; earned titles in 媽祖紅) */
 function ttlPre(n){ const i=n.indexOf("・"); if(i<1) return null; const dot=n[0]==="．"?1:0, t=n.slice(dot,i); return TTL_COL[t]?{pre:n.slice(0,i+1),col:TTL_COL[t],glow:t==="贊助者"}:null; }
 function textSprite(text,o={}){ const c=document.createElement("canvas"); const fs=o.fs||34, pad=o.pad??14, S=LBL_RES; const x=c.getContext("2d"); x.font=`${o.weight||600} ${fs}px ${o.font||UI_FONT}`;
   const tw=Math.ceil(x.measureText(text).width), W=tw+pad*2, H=Math.round(fs+pad*1.3); c.width=W*S; c.height=H*S; x.scale(S,S); x.font=`${o.weight||600} ${fs}px ${o.font||UI_FONT}`; /* (drawn at twice the size so the words stay sharp up close) */
@@ -7509,9 +7509,9 @@ function fwedCheck(show){ const W=[], ev=show.ev.slice().sort((a,b)=>a.t-b.t), l
 /* ---- storage: the server keeps the chair's shows (on the single-machine test page, this phone does) ---- */
 async function fwedList(){ if(!USE_CF){ FWED.list=load("mz.fwc",[]); return FWED.list; } try{ const r=await fetch("/fwc"); const j=await r.json(); FWED.list=j.items||[]; }catch(e){ FWED.list=FWED.list||[]; } return FWED.list; }
 const FWED_CACHE={};
-async function fwedGet(id){ if(FWED_CACHE[id]) return FWED_CACHE[id]; if(!USE_CF){ const s=load("mz.fwc",[]).find(x=>x.id===id); if(s) FWED_CACHE[id]=s; return s||null; }
+async function fwedGet(id){ if(FWED_CACHE[id]) return FWED_CACHE[id]; if(!USE_CF){ const s=load("mz.fwc",[]).find(x=>x.id===id)||load("mz.pfwc",[]).find(x=>x.id===id); if(s) FWED_CACHE[id]=s; return s||null; }
   try{ const r=await fetch("/fwc?id="+encodeURIComponent(id)); const j=await r.json(); if(j.ok&&j.show){ FWED_CACHE[id]=j.show; return j.show; } }catch(e){} return null; }
-async function fwedSave(show){ show.ev.sort((a,b)=>a.t-b.t); if(!USE_CF){ const L=load("mz.fwc",[]).filter(x=>x.id!==show.id); L.unshift(show); save("mz.fwc",L.slice(0,20)); FWED_CACHE[show.id]=show; return true; }
+async function fwedSave(show){ show.ev.sort((a,b)=>a.t-b.t); if(FWED.player&&window.MZ_PFW) return MZ_PFW(show); /* (12/11 煙火工坊: a player's own show, kept with them until they book a time) */ if(!USE_CF){ const L=load("mz.fwc",[]).filter(x=>x.id!==show.id); L.unshift(show); save("mz.fwc",L.slice(0,20)); FWED_CACHE[show.id]=show; return true; }
   const key=ck(); if(!key){ toast("請先在主委工具輸入密碼"); return false; }
   try{ const r=await fetch("/fwc",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({show})}); const j=await r.json().catch(()=>({})); forgetKey(r,j); if(j.ok){ if(j.id) show.id=j.id; FWED_CACHE[show.id]=show; return true; } toast(j.locked?"嘗試次數過多，今天先鎖住了":j.full?"最多存 20 場，請先刪掉一場":"密碼不對，沒有存起來",2800); }catch(e){ toast("沒有存起來，請稍後再試"); } return false; }
 async function fwedDelete(id){ if(!USE_CF){ save("mz.fwc",load("mz.fwc",[]).filter(x=>x.id!==id)); return true; } const key=ck();
@@ -7536,7 +7536,7 @@ function fwedEnter(show){ if(FW.on||FW.pendingAt){ toast("現在正在放煙火�
     <div class="fe-row fe-acts"><button class="fe-ch" data-fe="undo">↶ 復原</button><button class="fe-ch" data-fe="del" id="fwEdDel" disabled>🗑 刪除這發</button><button class="fe-ch" data-fe="check">✔ 檢查</button><button class="fe-ch fe-save" data-fe="save">💾 存檔</button></div>
     <p class="fe-hint" id="fwEdHint">按 ▶ 播放音樂，在想要的那一拍點天空，煙火就在那裡炸開。點圓圈可以選取、拖動或刪除。</p></div>`;
   FWED.cv=$("#fwEdSky"); FWED.tl=$("#fwEdTl"); fwedResize(); el.onclick=fwedClick; fwedPointer(); }
-async function fwedExit(force){ if(FWED.dirty&&!force&&!(await fwedAsk("還沒存檔，確定離開？",{text:"離開後這次排的煙火會不見。",yes:"離開",no:"留下來"}))) return; fwedStop(); FWED.on=false; document.body.classList.remove("fwed","fwclean"); const el=$("#fwEd"); if(el) el.remove(); lakeSet(false); HANDLERS.fwedOpen(); }
+async function fwedExit(force){ if(FWED.dirty&&!force&&!(await fwedAsk("還沒存檔，確定離開？",{text:"離開後這次排的煙火會不見。",yes:"離開",no:"留下來"}))) return; fwedStop(); FWED.on=false; document.body.classList.remove("fwed","fwclean"); const el=$("#fwEd"); if(el) el.remove(); lakeSet(false); if(FWED.player){ FWED.player=0; HANDLERS.t2Fw&&HANDLERS.t2Fw(); } else HANDLERS.fwedOpen(); }
 function fwedResize(){ for(const c of [FWED.cv,FWED.tl]){ if(!c) continue; const r=c.getBoundingClientRect(), d=Math.min(2,window.devicePixelRatio||1); c.width=Math.max(1,r.width*d); c.height=Math.max(1,r.height*d); } }
 addEventListener("resize",()=>{ if(FWED.on) setTimeout(fwedResize,50); });
 /* play: the real engine runs the show from the playhead, with the song */
@@ -7588,7 +7588,7 @@ function fwedAsk(title,o={}){ return new Promise(res=>{ const host=$("#fwEd")||d
 function alertBox(title,lines){ let el=$("#fwEdMsg"); if(!el){ el=document.createElement("div"); el.id="fwEdMsg"; $("#fwEd").appendChild(el); } el.innerHTML=`<b>${esc(title)}</b>${lines.map(l=>`<p>${esc(l)}</p>`).join("")}<button class="fe-ch on" onclick="this.parentNode.remove()">知道了</button>`; }
 async function fwedSaveAsk(){ const S=FWED.show; if(!S.ev.length){ toast("還沒有放任何煙火"); return; } if(FWED.play){ FWED.t=fwedNow(); fwedStop(); }
   const name=await fwedAsk("這場煙火的名字（最多 12 字）",{input:S.name||"我的煙火",yes:"存檔"}); if(name==null) return; S.name=name.trim().slice(0,12)||"我的煙火"; if(!S.id) S.id=Math.random().toString(36).slice(2,10);
-  const W=fwedCheck(S); S.n=S.ev.length; if(await fwedSave(S)){ FWED.dirty=false; $("#fwEdName").textContent=S.name; alertBox("已存檔：「"+S.name+"」",(W.length?["存好了，不過檢查發現：",...W]:["四條規則都過關。"]).concat(["可以到「全服煙火」或「定時活動」選這一場施放。"])); } }
+  const W=fwedCheck(S); S.n=S.ev.length; if(await fwedSave(S)){ FWED.dirty=false; $("#fwEdName").textContent=S.name; alertBox("已存檔：「"+S.name+"」",(W.length?["存好了，不過檢查發現：",...W]:["四條規則都過關。"]).concat([FWED.player?"離開編排器後，在煙火工坊選一個時段施放。":"可以到「全服煙火」或「定時活動」選這一場施放。"])); } }
 /* per frame while editing: the circles on the sky and the timeline */
 function fwedTick(){ if(!FWED.on||!FWED.cv) return; const S=FWED.show, now=fwedNow(); if(FWED.play&&now>S.len+1){ FWED.t=0; fwedStop(); }
   const tm=$("#fwEdTime"); if(tm){ const m=Math.floor(now/60), s=now-m*60; tm.textContent=`${m}:${s<10?"0":""}${s.toFixed(1)} / ${Math.floor(S.len/60)}:${p2(S.len%60)}・${S.ev.length} 發`; }
@@ -11412,6 +11412,11 @@ function paperMore(p){ try{ const pub=Date.parse(p.d+"T00:00:00+08:00")+864e5, D
   /* 🗣️ 鎮民謠傳 */
   { let T=[]; try{ T=LIFE.paperRumors(p.d); }catch(e){} if(T.length) out.push(`<aside class="np-box np-more"><h3>🗣️ 鎮民謠傳</h3>${T.map(t=>`<p>「${E(t)}」</p>`).join("")}<p class="np-sm">——消息來源：小鎮居民，準不準自己去看看</p></aside>`); }
   /* (🔮 今日運勢 taken out: 12/10 20:07 主委「不要今日運勢」) */
+  /* 🧳 今日訪客・🏛️ 鎮上評分・🎆 今晚的煙火秀 (12/11) — the visitor by the paper's date; where is left for you to find */
+  { const tw=Math.floor((Date.now()+8*3600e3)/864e5), pd=Math.floor((pub+8*3600e3)/864e5); if(tw===pd){ let v="", W=null; try{ v=LIFE.vis(); W=LIFE.town(); }catch(e){} const P=[];
+    if(v) P.push(`<p>🧳 <b>${E(v)}</b>今天中午 12 點來到天后鎮，待到半夜兩點半。在哪裡？自己去找找看！</p>`);
+    if(W){ const th=["清潔美化","漁獲與化石","作物與昆蟲標本","美食"][W.th]||""; P.push(`<p>🏛️ 本週鎮上評分主題：<b>${th}</b>，目前完成 ${Math.min(100,Math.round(W.sc/W.tg*100))}%。</p>`); if(W.last&&D.getUTCDay()===1) P.push(`<p>📣 上週評分 ${"⭐".repeat(W.last.st)}${W.last.top&&W.last.top[0]?`，最佳鎮民：${E(W.last.top[0][0])}`:""}！</p>`); }
+    if(P.length) out.push(`<aside class="np-box np-more"><h3>🏛️ 鎮公所消息</h3>${P.join("")}</aside>`); } }
   /* 🏠 房屋廣告 (filled in after it opens) */
   out.push(`<aside class="np-box np-more np-ad2" id="npHouse" hidden><h3>🏠 好房釋出 要買要快！</h3><div class="np-hs"></div></aside>`);
   return out.join(""); }catch(e){ return ""; } }
@@ -12269,7 +12274,7 @@ setInterval(()=>{ const b=bag.en; try{ enDay(); }catch(e){} if(bag.en!==b) try{ 
 enDay();
 const recLeft=()=>{ enDay(); return Math.max(0,EN_REC_MAX-(bag.enRec||0)); };
 const en=()=>Math.round(bag.en);
-/* 體力上限: 100, plus one for every 大還丹 eaten (中藥行), up to 200 (11/14) */ function enMax(){ return 100+Math.min(100,(bag.lf&&bag.lf.dht)|0)+Math.max(0,(bag.lf&&bag.lf.enX)|0)+((bag.lf&&bag.lf.bcf>Date.now())?30:0); } /* (12/2 冰咖啡: +30 over the top for 30 minutes) */ /* (11/29 enX: extra 上限 the chair gives a sponsor, any amount) */ SX.enMax=enMax; /* (LIFE needs it: 鹹粥, 大還丹) */
+/* 體力上限: 100, plus one for every 大還丹 eaten (中藥行), up to 200 (11/14) */ function enMax(){ return 100+10*((window.MZ_TECH&&MZ_TECH("en"))|0)+Math.min(100,(bag.lf&&bag.lf.dht)|0)+Math.max(0,(bag.lf&&bag.lf.enX)|0)+((bag.lf&&bag.lf.bcf>Date.now())?30:0); } /* (12/2 冰咖啡: +30 over the top for 30 minutes) */ /* (11/29 enX: extra 上限 the chair gives a sponsor, any amount) */ SX.enMax=enMax; /* (LIFE needs it: 鹹粥, 大還丹) */
 SX.wallet=()=>{ let e=$("#enCap"); const cap=document.querySelector("#bagBtn .cap"); if(!e&&cap){ e=document.createElement("span"); e.id="enCap"; cap.appendChild(e); } if(e) e.textContent=`⚡${en()}`; };
 SX.bagTop=()=>`<div class="inv-top"><span class="inv-coin" style="white-space:nowrap">⚡<b>${en()}</b>體力</span><span class="inv-note">今天還能恢復 ${Math.round(recLeft())}：泡溫泉、靜坐、吃東西</span></div>`;
 SX.enAdd=v=>enAdd(v); SX.recLeft=()=>recLeft(); function enAdd(v){ const b=en(); let g=v; if(v>0){ g=Math.min(v,enMax()-bag.en,recLeft()); bag.enRec=(bag.enRec||0)+Math.max(0,g); } bag.en=Math.max(0,Math.min(enMax(),bag.en+g)); if(Math.round(bag.en)!==b){ SX.wallet(); } return g; }
@@ -13029,8 +13034,8 @@ const signBonus=st=>20*Math.min(10,Math.max(0,st-1));
 /* ---- 香火位階: from the number of days signed in; shown before your name (you can hide it) ---- */
 const TITLES=[[3,"善信"],[7,"信眾"],[14,"虔信"],[30,"居士"],[60,"護持"],[100,"護法"],[200,"大護法"],[365,"長老"]];
 const rankOf=n=>{ let r=0; TITLES.forEach((t,i)=>{ if(n>=t[0]) r=i+1; }); return r; };
-const XTITLES={50:"小鎮旅人",51:"贊助者",52:"守燈人"}; const islKeeper=()=>!!(bag.isl&&bag.isl.lh&&bag.isl.lh.lit)||!!(typeof ROOMX!=="undefined"&&ROOMX&&ROOMX.ownId&&ROOMX.ownId("isl01")); /* (12/8: 52 守燈人 — 夢見島 lit; kept with the 迷你燈塔 in the save code) */ /* (11/29 主委「贊助玩家的稱號」: 51 is given by the chair → bag.lf.spn) */ /* (11/24: titles you earn, not 位階 — numbered from 50 so the 位階 1–8 keep their numbers; bag.ttlX = the one shown) */
-const ttlOwn=i=>i===52?islKeeper():i===51?!!(bag.lf&&bag.lf.spn):i===50?!!(((bag.clo||0)>>(27-STYLEX0))&1):(i>=1&&i<=rankOf(SG().n)); /* (11/25 主委: players pick which earned title shows; bag.ttlX = the pick, 0 = the highest 位階, which still climbs on its own) */
+const XTITLES={50:"小鎮旅人",51:"贊助者",52:"守燈人",53:"天后鑑寶師",54:"火眼金睛",55:"最佳鎮民"}; /* (12/11: 53 all 20 antiques donated, 54 five different fakes, 55 first in a week's town score — in bag.lf.t2.tt) */ const islKeeper=()=>!!(bag.isl&&bag.isl.lh&&bag.isl.lh.lit)||!!(typeof ROOMX!=="undefined"&&ROOMX&&ROOMX.ownId&&ROOMX.ownId("isl01")); /* (12/8: 52 守燈人 — 夢見島 lit; kept with the 迷你燈塔 in the save code) */ /* (11/29 主委「贊助玩家的稱號」: 51 is given by the chair → bag.lf.spn) */ /* (11/24: titles you earn, not 位階 — numbered from 50 so the 位階 1–8 keep their numbers; bag.ttlX = the one shown) */
+const ttlOwn=i=>i>=53&&i<=55?!!(bag.lf&&bag.lf.t2&&bag.lf.t2.tt&&bag.lf.t2.tt[i]):i===52?islKeeper():i===51?!!(bag.lf&&bag.lf.spn):i===50?!!(((bag.clo||0)>>(27-STYLEX0))&1):(i>=1&&i<=rankOf(SG().n)); /* (11/25 主委: players pick which earned title shows; bag.ttlX = the pick, 0 = the highest 位階, which still climbs on its own) */
 D.title=()=>bag.ttlOff?0:(bag.ttlX&&ttlOwn(bag.ttlX)&&(XTITLES[bag.ttlX]||TITLES[bag.ttlX-1])?bag.ttlX:rankOf(SG().n));
 D.ttl=i=>{ i=i===undefined?D.title():(i|0); if(XTITLES[i]) return XTITLES[i]; return i>=1&&i<=TITLES.length?TITLES[i-1][1]:""; };
 function relabel(){ try{ meAv.setName(myLabel()); markDirty(); }catch(e){} } D.relabel=()=>relabel();
@@ -13230,17 +13235,20 @@ const XNODE=["bigtree", "igloo", "cottage", "toysleigh", "train", "drum", "rockh
 /* (11/17 主委「克難系列家具刪除塑膠籃置物架 紙箱桌 報紙床」: those three carry the hide mark "x" — gone from every shop, prize and list; their
    numbers stay, so nobody's saved room shifts) */
 const FURN=FD.split(";").map(r=>{ const a=r.split("|"); return {id:a[0],c:a[0].replace(/\d+$/,""),n:a[1],w:+a[2],h:+a[3],d:+a[4],p:+a[5],src:a[6],wall:a[7].includes("w"),small:a[7].includes("s"),hide:a[7].includes("x"),top:+a[8],k:parseInt(a[0].replace(/^\D+/,""),10)-1}; });
+/* (12/11 新家具, made in code — see MZ_T2F in LIFE: 鎮民的 vf, 古董 ant (21–40 are the fakes), 收舊貨阿伯的 old, 畫像 pt, 紀念 mu. ONLY ADD AT THE END) */
+const T2FD="vf01|阿土伯的斗笠|0.6|0.3|0.6|800|v|s|0;vf02|林阿姨的糖果罐|0.22|0.26|0.22|800|v|s|0;vf03|小胖的彈珠罐|0.18|0.24|0.18|800|v|s|0;vf04|阿翔的露營燈|0.16|0.24|0.16|800|v|s|0;vf05|美玲的咖啡杯組|0.28|0.1|0.28|800|v|s|0;vf06|老王的釣竿架|0.55|1.2|0.3|800|v||0;vf07|阿嬤的醃菜甕|0.38|0.4|0.38|800|v||0;vf08|阿凱的啞鈴架|0.65|0.45|0.3|800|v||0;vf09|小雨的蠟筆畫|0.44|0.33|0.02|800|v|w|0;vf10|小潘的蝴蝶標本|0.44|0.34|0.05|800|v|w|0;ant01|青花龍紋瓶|0.3|0.46|0.3|4000|a|s|0;ant02|媽祖神像|0.36|0.56|0.36|6000|a|s|0;ant03|天后小鎮古地圖|0.6|0.05|0.4|3000|a|s|0;ant04|銅錢劍|0.62|0.1|0.1|3000|a|s|0;ant05|鎏金香爐|0.3|0.24|0.3|5000|a|s|0;ant06|紅木太師椅|0.55|1|0.5|5000|a||0;ant07|古琴|0.95|0.12|0.2|4000|a||0;ant08|唐三彩馬|0.4|0.55|0.2|4000|a|s|0;ant09|古籍《天后誌》|0.26|0.05|0.32|2000|a|s|0;ant10|玉如意|0.45|0.1|0.12|4000|a|s|0;ant11|古銅鐘|0.32|0.42|0.32|5000|a|s|0;ant12|八仙彩|1|0.4|0.02|3000|a|w|0;ant13|龍紋燭台|0.4|0.38|0.14|3000|a|s|0;ant14|老算盤|0.4|0.05|0.16|2000|a|s|0;ant15|剪紙窗花|0.4|0.4|0.02|2000|a|w|0;ant16|古董座鐘|0.3|0.54|0.17|4000|a|s|0;ant17|青銅鼎|0.34|0.34|0.34|6000|a|s|0;ant18|水墨山水畫|0.42|0.75|0.03|4000|a|w|0;ant19|景泰藍花瓶|0.24|0.4|0.24|5000|a|s|0;ant20|天后通寶古錢|0.2|0.24|0.14|2000|a|s|0;ant21|仿冒的青花龍紋瓶|0.3|0.46|0.3|200|a|s|0;ant22|仿冒的媽祖神像|0.36|0.56|0.36|200|a|s|0;ant23|仿冒的天后小鎮古地圖|0.6|0.05|0.4|200|a|s|0;ant24|仿冒的銅錢劍|0.62|0.1|0.1|200|a|s|0;ant25|仿冒的鎏金香爐|0.3|0.24|0.3|200|a|s|0;ant26|仿冒的紅木太師椅|0.55|1|0.5|200|a||0;ant27|仿冒的古琴|0.95|0.12|0.2|200|a||0;ant28|仿冒的唐三彩馬|0.4|0.55|0.2|200|a|s|0;ant29|仿冒的古籍《天后誌》|0.26|0.05|0.32|200|a|s|0;ant30|仿冒的玉如意|0.45|0.1|0.12|200|a|s|0;ant31|仿冒的古銅鐘|0.32|0.42|0.32|200|a|s|0;ant32|仿冒的八仙彩|1|0.4|0.02|200|a|w|0;ant33|仿冒的龍紋燭台|0.4|0.38|0.14|200|a|s|0;ant34|仿冒的老算盤|0.4|0.05|0.16|200|a|s|0;ant35|仿冒的剪紙窗花|0.4|0.4|0.02|200|a|w|0;ant36|仿冒的古董座鐘|0.3|0.54|0.17|200|a|s|0;ant37|仿冒的青銅鼎|0.34|0.34|0.34|200|a|s|0;ant38|仿冒的水墨山水畫|0.42|0.75|0.03|200|a|w|0;ant39|仿冒的景泰藍花瓶|0.24|0.4|0.24|200|a|s|0;ant40|仿冒的天后通寶古錢|0.2|0.24|0.14|200|a|s|0;old01|老收音機|0.4|0.24|0.14|1500|o|s|0;old02|黑白電視|0.5|0.85|0.4|2500|o||0;old03|大同電鍋|0.3|0.3|0.3|1200|o|s|0;old04|古早味冰箱|0.6|1.2|0.55|3000|o||0;old05|縫紉機|0.75|1|0.4|2800|o||0;old06|紅眠床|1.65|1.75|2.05|6000|o||0;pt01|我的畫像 1|.5|.62|.04|0|p|w|0;pt02|我的畫像 2|.5|.62|.04|0|p|w|0;pt03|我的畫像 3|.5|.62|.04|0|p|w|0;mu01|贗品展示架|.8|.9|.3|0|t||0;mu02|模範小鎮紀念盃|.24|.38|.12|0|t|s|0"; FURN.push(...T2FD.split(";").map(r=>{ const a=r.split("|"); return {id:a[0],c:a[0].replace(/\d+$/,""),n:a[1],w:+a[2],h:+a[3],d:+a[4],p:+a[5],src:a[6],wall:a[7].includes("w"),small:a[7].includes("s"),hide:a[7].includes("x"),top:+a[8],k:parseInt(a[0].replace(/^\D+/,""),10)-1}; }));
 const fPrice=F=>{ try{ return LIFE.dPrice("tw:furn",F.p); }catch(e){ return F.p; } }; /* (美雲姐 gives friends a discount, 11/16) */
-const FCAT=[["isl","夢見島"],["xmas","聖誕"],["bed","床"],["chair","椅子"],["table","桌子"],["cabinet","櫃子"],["appl","家電"],["misc","克難"],["plant","盆栽"],["deco","擺飾"],["curtain","窗簾"],["wall","壁掛"],["pic","掛畫"]];
-const SRCN={i:"夢見島點亮燈塔的紀念",b:"",c:"夾娃娃機的神秘禮物盒",q:"每日功課的寶箱",f:"節日紅包",g:"簽到第 7 天",n:"鎮上的人好感變高時送的",w:"第一次釣到稀有的魚",x:"冬天的聖誕任務",d:"地上的裂縫挖出來的",m:"流星掉下來的，或拿 8 顆星砂找收藏家小潘換"}, SRCS={c:"夾娃娃",q:"功課寶箱",f:"節日紅包",g:"簽到獎勵",n:"鎮民好感",w:"釣魚",d:"挖寶",m:"流星",i:"夢見島"}; /* (11/16 主委: about 40% sold in the shop, the rest earned) */
+const FCAT=[["isl","夢見島"],["xmas","聖誕"],["vf","鎮民"],["ant","古董"],["old","老家具"],["pt","畫像"],["mu","紀念"],["bed","床"],["chair","椅子"],["table","桌子"],["cabinet","櫃子"],["appl","家電"],["misc","克難"],["plant","盆栽"],["deco","擺飾"],["curtain","窗簾"],["wall","壁掛"],["pic","掛畫"]];
+const SRCN={v:"鎮上的人寫信送的",a:"古董商老錢的攤位",o:"收舊貨的阿伯",p:"街頭畫家畫的",t:"鎮上的活動",i:"夢見島點亮燈塔的紀念",b:"",c:"夾娃娃機的神秘禮物盒",q:"每日功課的寶箱",f:"節日紅包",g:"簽到第 7 天",n:"鎮上的人好感變高時送的",w:"第一次釣到稀有的魚",x:"冬天的聖誕任務",d:"地上的裂縫挖出來的",m:"流星掉下來的，或拿 8 顆星砂找收藏家小潘換"}, SRCS={c:"夾娃娃",q:"功課寶箱",f:"節日紅包",g:"簽到獎勵",n:"鎮民好感",w:"釣魚",d:"挖寶",m:"流星",i:"夢見島"}; /* (11/16 主委: about 40% sold in the shop, the rest earned) */
 const fidx=id=>FURN.findIndex(f=>f.id===id);
 const MAXIT=50, MAXOWN=3, SHUFIT=24; /* (11/29 主委「房內家具提高到50」; 隨機擺放 still lays out up to 24) */
 /* models: fetched once per kind while you are in the room, shared by every copy, thrown away when you leave */
 let GL={};
 function model(F,cb){ let m=GL[F.id]; if(m&&m.sc){ cb(m.sc); return; } if(m){ m.w.push(cb); return; } m=GL[F.id]={w:[cb]}; if(!T.GLTFLoader) return; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const done=g=>{ if(GL[F.id]!==m){ g.scene.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); if(o.material.map&&!o.userData.xm) o.material.map.dispose(); o.material.dispose(); } }); return; }
-    const sc=g.scene; sc.traverse(o=>{ if(o.isMesh){ o.material.metalness=0; o.material.envMapIntensity=.6; if(o.material.map) o.material.map.anisotropy=4; } }); sc.updateMatrixWorld(true);
+    const sc=g.scene; sc.traverse(o=>{ if(o.isMesh){ if(!o.userData.km) o.material.metalness=0; o.material.envMapIntensity=.6; if(o.material.map) o.material.map.anisotropy=4; } }); sc.updateMatrixWorld(true);
     const bb=new T.Box3().setFromObject(sc), sz=bb.getSize(new T.Vector3()), c=bb.getCenter(new T.Vector3()), k=F.h/Math.max(sz.y,1e-6); const wrap=new T.Group(); sc.scale.multiplyScalar(k); sc.position.set(-c.x*k,F.wall?-c.y*k:-bb.min.y*k,F.wall?-bb.min.z*k:-c.z*k); wrap.add(sc); m.sc=wrap; m.w.splice(0).forEach(f=>{ try{ f(wrap); }catch(e){} }); }, fail=()=>{ if(GL[F.id]===m) delete GL[F.id]; };
+ if(window.MZ_T2F&&MZ_T2F.has(F.c)){ const sc=new T.Group(); sc.add(MZ_T2F.make(F)); done({scene:sc}); return; } /* (12/11: made in code, sized like the others) */
  if(F.c==="isl"){ const wrap=new T.Group(); wrap.add(islFurn(F)); m.sc=wrap; m.w.splice(0).forEach(f=>{ try{ f(wrap); }catch(e){} }); return; } /* (夢見島: made in code) */
  if(F.id==="xmas37"){ const wrap=new T.Group(); wrap.add(discoLamp()); m.sc=wrap; m.w.splice(0).forEach(f=>{ try{ f(wrap); }catch(e){} }); return; } /* (舞池球燈: made in code, hung from the ceiling — not stood on the floor like the rest) */
  if(F.c==="xmas"){ loadShared("xmas",X=>{ const nd=X.getObjectByName(XNODE[F.k]); if(!nd) return; const c=nd.clone(true); c.position.set(0,0,0); c.rotation.set(0,0,0); c.scale.set(1,1,1); c.traverse(o=>{ if(o.isMesh){ o.geometry=o.geometry.clone(); /* (12/2 主委「家具為什麼收不了也轉不了」: these shapes are stored as packed whole numbers; this three.js's picking reads them raw, so a tap never
@@ -13286,11 +13294,15 @@ const ST=()=>{ if(RM.visit) return RM.visit.room; if(!bag.room||typeof bag.room!
 const invN=i=>me.sp&&!RM.visit?99:ST().inv[i]|0, usedN=i=>ST().it.filter(t=>t[0]===i).length; /* (11/24 主委「主委有所有道具 包含家具等」: the chair has every piece, 99 of each) */
 RM.model=model; RM.giveF=(i,n)=>{ if(!FURN[i]) return false; const vis=RM.visit; RM.visit=null; try{ const s=ST(); s.inv[i]=(s.inv[i]|0)+Math.max(1,n|0); } finally{ RM.visit=vis; } return true; }; RM.FURN=FURN; RM.FCAT=FCAT; RM.XNODE=XNODE;
 /* a piece won somewhere else in the game: one you do not have yet if there is one */
-const fThumb=f=>f.c==="isl"?islThumb():f.c==="xmas"?((window.IMG_PACK&&IMG_PACK["room/f/thumb-xmas.webp"])||"room/f/thumb-xmas.webp"):`room/f/thumb-${f.c}.webp`; /* (the 聖誕 pictures ride in IMG_PACK on the test page) */
+const fThumb=f=>window.MZ_T2F&&MZ_T2F.has(f.c)?MZ_T2F.thumb(f.c):f.c==="isl"?islThumb():f.c==="xmas"?((window.IMG_PACK&&IMG_PACK["room/f/thumb-xmas.webp"])||"room/f/thumb-xmas.webp"):`room/f/thumb-${f.c}.webp`; /* (the 聖誕 pictures ride in IMG_PACK on the test page) */
 /* a furniture's own little picture (its square in room/f/thumb-<kind>.webp) as a picture you can show anywhere (11/16: 挖到的家具顯示那件家具) */
-RM.pic=(f,cb)=>{ try{ const im=new Image(); im.onload=()=>{ const c=document.createElement("canvas"); c.width=c.height=168; const x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,(f.k%8)*56*(im.width/448),Math.floor(f.k/8)*56*(im.width/448),56*(im.width/448),56*(im.width/448),0,0,168,168); try{ cb(c.toDataURL("image/png")); }catch(e){ cb(null); } }; im.onerror=()=>cb(null); im.src="room/f/thumb-"+f.c+".webp"; }catch(e){ cb(null); } };
+RM.pic=(f,cb)=>{ try{ const im=new Image(); im.onload=()=>{ const c=document.createElement("canvas"); c.width=c.height=168; const x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,(f.k%8)*56*(im.width/448),Math.floor(f.k/8)*56*(im.width/448),56*(im.width/448),56*(im.width/448),0,0,168,168); try{ cb(c.toDataURL("image/png")); }catch(e){ cb(null); } }; im.onerror=()=>cb(null); im.src=fThumb(f); }catch(e){ cb(null); } };
 RM.grantId=id=>{ try{ const s=ST(), i=FURN.findIndex(f=>f.id===id); if(i<0) return ""; if((s.inv[i]|0)>=MAXOWN) return FURN[i].n; s.inv[i]=(s.inv[i]|0)+1; save("mz.bag",bag); RM.lastF=FURN[i]; return FURN[i].n; }catch(e){ return ""; } }; /* (one named piece, for a quest's own prize) */
 RM.grant=src=>{ const vis=RM.visit; RM.visit=null; try{ return grant0(src); } finally{ RM.visit=vis; } };
+/* (12/11) pieces you own but have not put out, and taking one away (sold to 小潘 or 收舊貨的阿伯, donated, traded) */
+RM.freeN=id=>{ const vis=RM.visit; RM.visit=null; try{ const s=ST(), i=fidx(id); if(i<0) return 0; return Math.max(0,(s.inv[i]|0)-s.it.filter(t=>t[0]===i).length); } finally{ RM.visit=vis; } };
+RM.takeId=id=>{ const vis=RM.visit; RM.visit=null; try{ const s=ST(), i=fidx(id); if(i<0||RM.freeN(id)<=0) return false; s.inv[i]=(s.inv[i]|0)-1; if(s.inv[i]<=0) delete s.inv[i]; save("mz.bag",bag); return true; } finally{ RM.visit=vis; } };
+RM.ownList=()=>{ const vis=RM.visit; RM.visit=null; try{ const s=ST(); return FURN.map((f,i)=>({f,i,n:Math.max(0,(s.inv[i]|0)-s.it.filter(t=>t[0]===i).length)})).filter(o=>o.n>0); } finally{ RM.visit=vis; } };
 const grant0=src=>{ try{ const s=ST(); const pool=FURN.map((f,i)=>i).filter(i=>FURN[i].src===src&&!FURN[i].hide); let p=pool.filter(i=>!(s.inv[i]|0)); if(!p.length) p=pool.filter(i=>(s.inv[i]|0)<MAXOWN); if(!p.length) return ""; const i=p[(Math.random()*p.length)|0]; s.inv[i]=(s.inv[i]|0)+1; save("mz.bag",bag); RM.lastF=FURN[i]; return FURN[i].n; }catch(e){ return ""; } };
 const owned=(k,i)=>me.sp||!!(ST()[k==="f"?"of":k==="w"?"ow":"or"]&(1<<i));
 const LIST={f:FLOORS,w:WALLS};
@@ -15842,7 +15854,7 @@ function warp(x,z){ try{ if(meAv.seat>=0) meAv.seat=-1; }catch(e){} meAv.pos.set
 TW.bOf=k=>{ const b=TOWNB.find(q=>q.key===k); return b?{x:b.x,z:b.z,ry:b.ry,w:b.w}:null; };
 TW.ST=ST; window.MZ_TWST=ST; TW.stOf=k=>{ const s=ST.find(q=>q[0]===k); return s?[s[1],s[2]]:null; }; /* (where you stand to go into a shop: the keepers stroll round it when it is shut, 11/16) */
 TW.station=k=>{ if(k.indexOf("tw:")!==0) return false; try{ if(typeof LIFE!=="undefined"&&LIFE&&LIFE.keeper&&!TW._kp&&LIFE.keeper(k,()=>{ TW._kp=1; try{ TW.station(k); }finally{ TW._kp=0; } })) return true; }catch(e){ console.warn("keeper",e); }
-  if(k==="tw:board"){ try{ DQ.open(); }catch(e){} return true; }
+  if(k==="tw:board"){ try{ if(LIFE&&LIFE.boardPick) LIFE.boardPick(); else DQ.open(); }catch(e){} return true; } /* (12/11: 今日功課 or 鎮公所) */
   if(k==="tw:home"){ try{ const c=LIFE&&LIFE.homeLot?LIFE.homeLot():-1; if(c>=0) HANDLERS.lfLotIn(String(c)); else toast("你還沒有自己的家，到天后新村挑一間買下來吧",3000); }catch(e){} return true; }
   if(k==="tw:bus"){ openSheet("townBus","🚌 公車站",`<p class="lead">搭公車回天后宮，一下子就到廟埕。</p><div class="row"><button class="primary" data-act="twBus" data-v="temple">回天后宮廟埕</button><button class="secondary" data-act="twBus" data-v="inn">到禪房門口</button></div>`); return true; }
   if(k==="tw:furn"){ try{ ROOMX.furnShop(); }catch(e){ console.warn(e); } return true; }
@@ -17740,7 +17752,7 @@ function heldTick(dt){ WU.uT.value+=dt; if(!F&&!HELD){ camK=0; camL=0; return; }
   if(L.heldFreeze&&H.t>2) H.t=1.2; if(H.t>3.6||(sheetKind==="lfCard"&&H.t>3.3)){ meAv.headForce=null; meAv.tiltForce=null; scene.remove(g); if(!g.userData.model) g.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); q.material.dispose(); } }); if(g.userData.tex) g.userData.tex.dispose(); HELD=null; } }
 function card(f,size,first){ openSheet("lfCard","🎣 釣到了！",`<div class="lf-card"><img src="${fishIcon(f.id)}" alt=""><div class="nm">${f.n}</div><div class="st">${"★".repeat(f.r)}${"☆".repeat(4-f.r)}　${RN[f.r]}・${f.w==="isl"?(f.iw==="sea"?"夢見島・海水魚":"夢見島・淡水魚"):f.w.includes("o")?"海水魚":"淡水魚"}</div>
   ${first?`<div class="lf-new">第一次釣到！已登錄圖鑑</div>`:""}<p class="lead" style="margin:8px 0">${size} 公分。${f.d}</p><div class="row"><button class="primary" data-act="lfAgain">再釣一次</button><button class="secondary" data-act="lfRelease">放生</button></div><p class="note">釣到的魚收在背包裡，可以到釣具行或雜貨店賣，一條 ${price(f,size)} 平安幣左右。</p></div>`); }
-const FISH_DAY=30, fishDay=()=>{ const d=LF(); if(!d.fd||d.fd.d!==today()) d.fd={d:today(),n:0}; return d.fd; }, fishLeft=()=>me.sp?99:FISH_DAY+jtgBonus()-fishDay().n; /* (姜太公護符 worn: 20 more a day) */
+const FISH_DAY=30, fishDay=()=>{ const d=LF(); if(!d.fd||d.fd.d!==today()) d.fd={d:today(),n:0}; return d.fd; }, fishLeft=()=>me.sp?99:FISH_DAY+jtgBonus()+5*((window.MZ_TECH&&MZ_TECH("fish"))|0)-fishDay().n; /* (12/11 科技研究院: +5 a level) */ /* (姜太公護符 worn: 20 more a day) */
 /* (12/7 主委「確保姜太公一天只會增加一次 20次釣魚次數 不要被重複洗次數」): the first time today the charm is worn the day's bonus is written
    into today's count (fd.jb) — after that it is just the 20, whether you keep it on or take it off and on again */
 const jtgBonus=()=>{ const f=fishDay(); if(!f.jb&&jtgOn()){ f.jb=1; try{ save(); }catch(e){} } return f.jb?20:0; }; /* (11/16: 30 a day, about 5000 平安幣 with ordinary gear) */
@@ -18262,7 +18274,7 @@ function tvTick(dt,inTown){ const now=Date.now();
 function tvDrop(v){ try{ scene.remove(v.av.root); v.av.dispose&&v.av.dispose(); }catch(e){} const i=TV.indexOf(v); if(i>=0) TV.splice(i,1); }
 L.tv=()=>TV; L.tvGate=()=>tvGate(); L.tvSend=id=>{ const n=NB[id]; n.tvAt=Date.now(); n.tv={until:Date.now()+120e3}; }; /* (for the tests) */
 function npcTick(dt){ const p=meAv.pos, inTown=TOWNX&&TOWNX.on; let best=null, bd=2.4, made=0, plans=0; /* (11/24 閃退紀錄: 2–4 s frames in 「NPC」 on phones and computers out by the forest — new townsfolk were all built in the same frame, and each one choosing a walk could try 14 routes at once. Now one new person and one route search per frame; the others wait a moment) */ try{ junTick(dt,inTown,p); }catch(e){} try{ tvTick(dt,inTown); }catch(e){ console.warn("tv",e); }
-  for(const n of NPCS.concat(keeperNpcs())){ if(n.off) continue; /* (博士: 11/21 主委「博士npc先拔掉」) */ if(n.shop){ if(!n.home){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf(n.shop); if(!st) continue; n.home=[st[0],st[1]]; } const shut=!L.isOpen(n.shop); if(!shut){ if(NL[n.id]){ try{ scene.remove(NL[n.id].av.root); NL[n.id].av.dispose&&NL[n.id].av.dispose(); }catch(e){} delete NL[n.id]; } continue; } }
+  for(const n of NPCS.concat(keeperNpcs(),visNpcs())){ if(n.off) continue; /* (博士: 11/21 主委「博士npc先拔掉」) */ if(n.shop){ if(!n.home){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf(n.shop); if(!st) continue; n.home=[st[0],st[1]]; } const shut=!L.isOpen(n.shop); if(!shut){ if(NL[n.id]){ try{ scene.remove(NL[n.id].av.root); NL[n.id].av.dispose&&NL[n.id].av.dispose(); }catch(e){} delete NL[n.id]; } continue; } }
     const d=Math.hypot(p.x-n.home[0],p.y-n.home[1]); let o=NL[n.id];
     if(n.tv&&!n.shop) continue; /* (gone to the temple to pray) */
     const wk=!!n.shop&&!TM.on&&brkHome(); /* (12/8: the break is nearly over — back to the shop) */
@@ -18277,8 +18289,8 @@ function npcTick(dt){ const p=meAv.pos, inTown=TOWNX&&TOWNX.on; let best=null, b
     else if(o.t<=0&&plans++){ o.t=.15+Math.random()*.4; }
     else if(o.t<=0){ /* 到處走 (11/16 主委「NPC 會到處走，不會固定在原地，偶爾會去廟裡拜拜」): now a stroll near home, now a walk somewhere
          farther in town, and now and then off to the temple to pray */ av.faceGoal=null; const q=Math.random();
-      if(!n.shop&&!n.front&&q<.1&&Date.now()-(n.tvAt||0)>240e3){ n.tvAt=Date.now(); o.go="temple"; o.t=0; const E=tvGate(); npcGo(av,E[0],E[1]-1.2); }
-      else { o.go=""; const far=q<.5&&!n.front, R0=far?26:n.rad; o.t=far?14+Math.random()*14:6+Math.random()*9; for(let k=0;k<5;k++){ const a=Math.random()*6.283, rr=(far?.4+.6*Math.random():Math.random())*R0, x=n.home[0]+Math.sin(a)*rr, z=n.home[1]+Math.cos(a)*rr; if(n.front?(walkable(x,z)&&npcGoOK(av,x,z)):(z<-51.5&&TOWNX.walk(x,z)&&npcStep(x,z)&&npcGoOK(av,x,z))) break; } } }
+      if(!n.shop&&!n.front&&!n.vis&&q<.1&&Date.now()-(n.tvAt||0)>240e3){ n.tvAt=Date.now(); o.go="temple"; o.t=0; const E=tvGate(); npcGo(av,E[0],E[1]-1.2); }
+      else { o.go=""; const far=q<.5&&!n.front&&!n.vis, R0=far?26:n.rad; o.t=far?14+Math.random()*14:6+Math.random()*9; for(let k=0;k<5;k++){ const a=Math.random()*6.283, rr=(far?.4+.6*Math.random():Math.random())*R0, x=n.home[0]+Math.sin(a)*rr, z=n.home[1]+Math.cos(a)*rr; if(n.front?(walkable(x,z)&&npcGoOK(av,x,z)):(z<-51.5&&TOWNX.walk(x,z)&&npcStep(x,z)&&npcGoOK(av,x,z))) break; } } }
     av.update(dt); if(n.hunch) av.torso.rotation.x+=n.hunch; const dd=Math.hypot(p.x-av.pos.x,p.y-av.pos.y); if(dd<bd){ bd=dd; best=n; } }
   if(!inTown) for(const v of TV){ const dd=Math.hypot(p.x-v.av.pos.x,p.y-v.av.pos.y); if(dd<bd){ bd=dd; best=v.n; } const talking=sheetKind&&sheetKind.indexOf("lfNpc")===0&&talkN===v.n; if(talking&&v.av.seat<0){ v.av.target.copy(v.av.pos); v.av.path=[]; v.av.faceGoal=Math.atan2(p.x-v.av.pos.x,p.y-v.av.pos.y); if(v.ph==="out") v.t=Math.min(v.t,40); } } /* (the townsfolk who came to pray can be talked to in the temple too) */
   if(!talkChip){ talkChip=document.createElement("button"); talkChip.id="lfTalk"; talkChip.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 178px);z-index:9;border:0;border-radius:999px;padding:10px 18px;font:900 15px "+UI_FONT+";color:#3a2a10;background:linear-gradient(#ffe7a8,#f2c25a);box-shadow:0 4px 14px rgba(0,0,0,.35)"; talkChip.hidden=true; talkChip.onclick=()=>{ if(talkN) talk(talkN); }; document.body.appendChild(talkChip); }
@@ -20355,7 +20367,7 @@ function shovelMesh(){ /* (11/22 晚 主委「鏟子很怪」: a plain garden sp
   const sh=new T.Shape(); sh.moveTo(-.1,0); sh.lineTo(.1,0); sh.lineTo(.1,-.17); sh.quadraticCurveTo(.09,-.25,0,-.3); sh.quadraticCurveTo(-.09,-.25,-.1,-.17); sh.lineTo(-.1,0);
   const bl=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.008,bevelEnabled:false}),steel); bl.position.set(0,-.02,-.004); g.add(bl);
   /* (11/22 晚 主委「鏟子上下拿反了」: the hand holds it near the grip and the blade goes to the far end — the whole spade turned end over end) */ const o=new T.Group(); g.rotation.x=Math.PI; g.position.y=.72; o.add(g); return o; }
-function digStart(){ const o=digNear; if(!o||DG.act) return; if(!enHas(3)) return; /* (11/24 QA: 體力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&(dd.dgN|0)>=DIG_DAY&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!enPay(3)) return;
+function digStart(){ const o=digNear; if(!o||DG.act) return; if(!enHas(3)) return; /* (11/24 QA: 體力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&(dd.dgN|0)>=DIG_DAY+3*((window.MZ_TECH&&MZ_TECH("dig"))|0)&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!enPay(3)) return;
   meAv.path=[]; meAv.target.copy(meAv.pos); meAv.faceGoal=Math.atan2(o.x-meAv.pos.x,o.z-meAv.pos.y); const sv=shovelMesh(); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(sv); sv.position.set(0,-.1,.05); sv.rotation.set(2.6,0,0);
   DG.act={o,sv,t:0,hits:0}; }
 function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.evd={}))[o.ev]=Date.now(); } else { S.u--; const dd=LF(); dd.dgN=(dd.dgN|0)+1; } /* (11/25 活動地洞: the chair's hole costs no shovel use and no daily dig, one per player, and gives something good) */ const DP=(o.ev?DIGS.filter(c=>["fossil","gem","treasure"].includes(c[3])||c[0]==="$furn"||c[0]==="$hat"||c[0]==="$coins"):DIGS).filter(c=>!(c[6]||[]).includes("winter")||WINTER.on); /* (the winter things only come up in winter) */ const cc=LF().bcc>Date.now(), W=c=>c[5]*(cc&&c[3]==="fossil"?2:1); /* (12/2 椰子汁: fossils twice as likely for 30 minutes) */ let tot=0; DP.forEach(q=>tot+=W(q)); let r=Math.random()*tot, q=DP[0]; for(const c of DP){ r-=W(c); if(r<=0){ q=c; break; } } if(o.force) q=DIGS.find(c=>c[0]===o.force)||q;
@@ -20741,7 +20753,7 @@ window.MZ_BIKESET=(av,on)=>{ if(on){ if(!av._bkFn) av._bkFn=dt=>bikePose(av,dt);
 const bkOK=()=>document.body.classList.contains("out-temple")&&!CHUTE&&!(meAv.gliding)&&meAv.seat<0;
 function bikeSet(on){ if(on===BK.on) return; if(on&&!bkOK()){ toast("廟裡不能騎腳踏車，到外面再騎吧",2400); return; } BK.on=on; BK.climb=0; BK.pant=0; BK.lastY=null; window.MZ_BIKESET(meAv,on); if(on){ meAv.moveSpeed=bkSpd(); try{ tone(1568,.06,.05,"triangle"); tone(1976,.08,.05,"triangle",.07); }catch(e){} } else { meAv.moveSpeed=undefined; lfSpeed(); } try{ markDirty(); }catch(e){} bikeChip(); }
 function bikeChip(){ let c=document.getElementById("bikeChip"); if(!c){ c=document.createElement("button"); c.id="bikeChip"; c.className="near-chip side-act"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 204px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} bikeSet(!BK.on); }; document.body.appendChild(c); } const show=!!LF().bike&&(BK.on||bkOK()&&!SLD.on&&mtCur()==="bike"); c.hidden=!show; c.textContent=BK.on?"🚲 下車":"🚲 騎腳踏車"; }
-const bkSpd=()=>4.97*BK_X*(1+((LF().spd|0)/100));
+const bkSpd=()=>4.97*BK_X*(1+((LF().spd|0)/100))*(1+.08*((window.MZ_TECH&&MZ_TECH("bike"))|0)); /* (12/11 腳踏車變速器) */
 function bikeTick(dt){ if(!BK.on) return; if(!bkOK()){ const inT=!document.body.classList.contains("out-temple"); bikeSet(false); if(inT) toast("到廟裡了，先牽著腳踏車走",2200); return; }
   if(!BK.pant&&meAv.moveSpeed!==0&&meAv.moveSpeed!==bkSpd()) meAv.moveSpeed=bkSpd(); /* (something else reset the speed) */
   if(meAv.custPose!==meAv._bkFn) window.MZ_BIKESET(meAv,true);
@@ -21934,6 +21946,578 @@ HANDLERS.xqSwap=v=>{ const X=XQX[v], Q=XQ(); if(!X) return; if(X.c){ if((X.req||
 /* the first winter visit: a cup of hot cocoa (after the bag has loaded) */
 setTimeout(()=>{ try{ const Q=XQ(); Object.keys(XHAT).forEach(nd=>{ if(Q.d[nd]) xqHat(nd); }); if(LF().xhat&&!accState().owned.h_xsanta) giveAcc("h_xsanta"); }catch(e){} },12000); /* (pieces won before the hats came: their hats now) */
 if(WINTER.on) setTimeout(()=>{ try{ const Q=XQ(); XQT.forEach(t=>{ if(t[2]&&(Q.c[t[2]]|0)>=t[3]&&!Q.d[t[0]]) xqGive(t[0]); }); }catch(e){} try{ if(typeof bag!=="undefined"&&bag&&!XQ().d.cocoa){ xqAdd("login",1,true); setTimeout(()=>toast("🎄 冬天來了！背包裡的「聖誕任務」可以看怎麼拿聖誕家具",4200),3800); } }catch(e){} },9000);
+
+/* ================= 12/11 鎮民的信、特別訪客、鎮上評分、四棟新建築 (主委 12/11 01:16「現在開始幫我寫以上所有系統」)
+   All of it lives here, inside LIFE, so it can use the townsfolk (NPCS, NR), the bag (LF, GI) and the sheets. What is only yours
+   (letters, what you bought, research, the bank) is in bag.lf.t2; what everyone shares (the week's town score, the museum's first
+   donors, the public decorations, players' fireworks shows) goes through the server, or on the test page through this phone. ================= */
+const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+const T2=()=>{ const d=LF(); if(!d.t2||typeof d.t2!=="object") d.t2={}; return d.t2; };
+const t2n=n=>Math.round(n).toLocaleString("en-US");
+const t2pay=n=>{ if(me.sp) return true; if((bag.coins|0)<n){ try{ buzz(); }catch(e){} toast(`平安幣不夠（要 ${t2n(n)}）`,2200); return false; } bag.coins-=n; try{ renderWallet(); SHOPX&&SHOPX.wallet&&SHOPX.wallet(); }catch(e){} return true; };
+const t2give=n=>{ bag.coins=(bag.coins|0)+n; try{ renderWallet(); SHOPX&&SHOPX.wallet&&SHOPX.wallet(); }catch(e){} };
+const twNow=()=>new Date(Date.now()+8*3600e3); /* (Taiwan clock, whatever the phone's zone) */
+const t2md=(dn)=>{ const D=new Date((dn??today())*864e5); return String(D.getUTCMonth()+1).padStart(2,"0")+"-"+String(D.getUTCDate()).padStart(2,"0"); };
+const t2h=(s)=>{ let h=2166136261; for(const c of String(s)){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return (h>>>0)/4294967296; }; /* (the same for everyone: a number 0–1 from a text) */
+const heartsN=id=>{ const a=NR(id).a|0; return Math.ceil(Math.min(10,Math.floor(a/6))/2); }; /* (the hearts shown on the talk sheet, 0–5) */
+const nName=id=>(NB[id]&&NB[id].n)||id;
+const T2NPC=()=>NPCS.filter(n=>n.id!=="doc"); /* (博士 is away for now, 11/21) */
+
+/* ---- one chip near the bottom for things you walk up to (mailbox, post box, a donation spot); the nearest one wins ---- */
+let T2C=null, T2CF=null; const T2CAND=[];
+function t2chip(){ if(!T2C){ T2C=document.createElement("button"); T2C.id="t2Chip"; T2C.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 226px);z-index:9;border:0;border-radius:999px;padding:10px 18px;font:900 15px "+UI_FONT+";color:#3a2a10;background:linear-gradient(#fff1c8,#f6d27a);box-shadow:0 4px 14px rgba(0,0,0,.35)"; T2C.hidden=true; T2C.onclick=()=>{ try{ ensureAudio(); }catch(e){} if(T2CF) T2CF(); }; document.body.appendChild(T2C); }
+  const p=meAv.pos; let best=null, bd=1e9; for(const c of T2CAND){ const d=Math.hypot(p.x-c.x,p.y-c.z); if(d<c.r&&d<bd){ bd=d; best=c; } } T2CAND.length=0;
+  const show=!!best&&!busy()&&!F; if(best&&T2C.textContent!==best.t) T2C.textContent=best.t; T2CF=best?best.f:null; T2C.hidden=!show; }
+const t2near=(x,z,r,t,f)=>T2CAND.push({x,z,r,t,f});
+
+/* ---- small things made in code, for the town (a mailbox, a post box, a stall) ---- */
+const t2ns=g=>{ g.traverse(o=>{ if(o.isMesh||o.isSprite){ o.userData.noSnow=1; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m) m.userData.noSnow=1; }); } }); return g; }; /* (no snow settles on these) */
+const t2M=(c,o)=>{ const m=new T.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o||{})); m.color.convertSRGBToLinear(); return m; };
+function t2Mailbox(post){ const g=new T.Group(); g.userData.noMerge=1;
+  if(post){ const red=t2M("#1f7a3a"); const b=new T.Mesh(new T.CylinderGeometry(.32,.32,1.1,18),red); b.position.y=.55; g.add(b); const top=new T.Mesh(new T.SphereGeometry(.32,18,10,0,Math.PI*2,0,Math.PI/2),red); top.position.y=1.1; g.add(top);
+    const slot=new T.Mesh(new T.BoxGeometry(.3,.05,.05),t2M("#111")); slot.position.set(0,.9,.31); g.add(slot); const c=document.createElement("canvas"); c.width=128; c.height=64; const x=c.getContext("2d"); x.fillStyle="#1f7a3a"; x.fillRect(0,0,128,64); x.fillStyle="#fff"; x.font="bold 34px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("郵 筒",64,34);
+    const tx=new T.CanvasTexture(c); tx.encoding=T.sRGBEncoding; const pl=new T.Mesh(new T.PlaneGeometry(.42,.21),new T.MeshStandardMaterial({map:tx,roughness:.8})); pl.position.set(0,.62,.322); g.add(pl); }
+  else { const post0=new T.Mesh(new T.CylinderGeometry(.04,.04,1,8),t2M("#5a3a22")); post0.position.y=.5; g.add(post0); const box=new T.Mesh(new T.BoxGeometry(.3,.26,.42),t2M("#d6463a")); box.position.y=1.1; g.add(box);
+    const lid=new T.Mesh(new T.CylinderGeometry(.15,.15,.42,14,1,false,0,Math.PI),t2M("#d6463a")); lid.rotation.z=Math.PI/2; lid.rotation.y=Math.PI/2; lid.position.y=1.23; g.add(lid); }
+  const flag=new T.Mesh(new T.BoxGeometry(.03,.22,.1),t2M("#ffd23a",{emissive:"#ffb000",emissiveIntensity:0})); flag.position.set(post?.34:.17,post?.95:1.2,0); flag.name="flag"; g.add(flag);
+  const gl=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:"#ffe08a",transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending})); gl.scale.setScalar(.9); gl.position.copy(flag.position); gl.name="glow"; g.add(gl);
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); return t2ns(g); }
+
+/* ================= 新家具 made in code: the townsfolk's own pieces (vf), the 20 antiques and their fakes (ant), 收舊貨阿伯's old
+   furniture (old), your portraits (pt), and two for the town (mu). The rows are in ROOMX (T2FD); the shapes and pictures are here. ================= */
+const T2F_V={tu:"vf01",lin:"vf02",pang:"vf03",xiang:"vf04",ling:"vf05",wang:"vf06",po:"vf07",kai:"vf08",yu:"vf09",pan:"vf10"};
+/* the 20 antiques: name, what the real one has, what the fake gets wrong, price (主委 12/11: 2,000–6,000) */
+const ANT=[["青花龍紋瓶","龍有 5 隻爪","龍只有 3 隻爪",4000],["媽祖神像","手持如意","手拿雞腿",6000],["天后小鎮古地圖","北邊畫著天后山","少了天后山",3000],["銅錢劍","7 枚銅錢","6 枚銅錢",3000],["鎏金香爐","3 隻腳","4 隻腳",5000],["紅木太師椅","椅背雕蝙蝠","椅背雕蚊子",5000],["古琴","7 條弦","6 條弦",4000],["唐三彩馬","黃、綠、白三色","只有黃、綠兩色",4000],["古籍《天后誌》","書名直寫","書名橫寫",2000],["玉如意","頭雕靈芝","頭雕香菇",4000],["古銅鐘","鐘上刻篆字","鐘底印著英文小字",5000],["八仙彩","繡 8 位仙人","只有 7 位",3000],["龍紋燭台","一對龍","一對鯉魚",3000],["老算盤","木頭珠子","彩色塑膠珠子",2000],["剪紙窗花","大紅色","粉紅色",2000],["古董座鐘","羅馬數字","阿拉伯數字",4000],["青銅鼎","兩邊各一個耳","只有一個耳",6000],["水墨山水畫","角落有紅色印章","印章是藍色",4000],["景泰藍花瓶","藍底","紫底",5000],["天后通寶古錢","中間方孔","中間圓孔",2000]];
+const cvT=(w,h,f)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; const x=c.getContext("2d"); f(x,w,h); const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; };
+const fMat=(c,o)=>{ const m=new T.MeshStandardMaterial(Object.assign({roughness:.6},o||{})); if(c) m.color.set(c).convertSRGBToLinear(); return m; };
+function fPut(g,geo,mat,x,y,z,rx,ry,rz){ const m=new T.Mesh(geo,mat); m.position.set(x||0,y||0,z||0); if(rx) m.rotation.x=rx; if(ry) m.rotation.y=ry; if(rz) m.rotation.z=rz; g.add(m); return m; }
+const fLathe=(pts,seg)=>new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),seg||28);
+/* a dragon drawn on a vase: the claws are what tells the real one */
+const dragonTex=(claws,bg,ink)=>cvT(512,256,(x,W,H)=>{ x.fillStyle=bg; x.fillRect(0,0,W,H); x.strokeStyle=ink; x.fillStyle=ink; x.lineWidth=14; x.lineCap="round"; x.beginPath(); for(let i=0;i<=40;i++){ const t=i/40, px=40+t*420, py=128+Math.sin(t*9)*42; i?x.lineTo(px,py):x.moveTo(px,py); } x.stroke();
+  x.beginPath(); x.arc(470,128+Math.sin(9)*42,20,0,7); x.fill(); for(const k of [.3,.62]){ const px=40+k*420, py=128+Math.sin(k*9)*42; x.lineWidth=7; x.beginPath(); x.moveTo(px,py); x.lineTo(px,py+30); x.stroke(); for(let c=0;c<claws;c++){ const a=Math.PI/2+(c-(claws-1)/2)*.42; x.beginPath(); x.moveTo(px,py+30); x.lineTo(px+Math.cos(a)*30,py+30+Math.sin(a)*30); x.stroke(); } }
+  x.lineWidth=3; for(let i=0;i<12;i++){ x.beginPath(); x.arc(30+i*42,22,10,0,Math.PI); x.stroke(); x.beginPath(); x.arc(30+i*42,H-22,10,Math.PI,0); x.stroke(); } });
+function antMake(i,fake){ const g=new T.Group(); const gold=fMat("#d8ab3c",{metalness:.7,roughness:.3}), wood=fMat("#6a3a22"), bronze=fMat("#5f6b4a",{metalness:.5,roughness:.5});
+  switch(i){
+  case 0: { const v=fPut(g,fLathe([[0,0],[.09,0],[.13,.08],[.15,.2],[.11,.32],[.05,.38],[.055,.44],[.07,.46],[0,.46]]),new T.MeshStandardMaterial({map:dragonTex(fake?3:5,"#f4f6f8","#2a4fa8"),roughness:.25})); break; }
+  case 1: { const robe=fMat("#c23a2e"); fPut(g,new T.CylinderGeometry(.08,.14,.36,18),robe,0,.18); fPut(g,new T.CylinderGeometry(.1,.1,.03,18),gold,0,.37); fPut(g,new T.SphereGeometry(.06,16,12),fMat("#f2d2b0"),0,.43); const cr=fPut(g,new T.CylinderGeometry(.055,.07,.06,12),gold,0,.5);
+    for(const s of [-1,1]) fPut(g,new T.CylinderGeometry(.006,.006,.08,6),fMat("#f6e7b0"),s*.05,.48,.04);
+    if(fake){ fPut(g,new T.CylinderGeometry(.018,.012,.07,10),fMat("#c9762f"),.09,.24,.07,0,0,.4); fPut(g,new T.SphereGeometry(.03,12,10),fMat("#b8652a"),.105,.28,.07); fPut(g,new T.CylinderGeometry(.006,.006,.03,6),fMat("#fff"),.08,.2,.07,0,0,.4); }
+    else { fPut(g,new T.CylinderGeometry(.008,.008,.12,8),fMat("#7ad0a0"),.09,.24,.07,0,0,.4); fPut(g,new T.SphereGeometry(.025,12,8),fMat("#7ad0a0"),.115,.3,.07); }
+    fPut(g,new T.CylinderGeometry(.16,.18,.03,20),wood,0,.015); break; }
+  case 2: { const t=cvT(512,384,(x,W,H)=>{ x.fillStyle="#e8d4a2"; x.fillRect(0,0,W,H); x.strokeStyle="rgba(120,80,40,.5)"; x.lineWidth=3; x.strokeRect(14,14,W-28,H-28); x.fillStyle="#7aa0c8"; x.beginPath(); x.ellipse(W*.8,H*.75,90,60,0,0,7); x.fill(); x.strokeStyle="#6a4a2a"; x.lineWidth=5; x.beginPath(); x.moveTo(40,H*.55); x.bezierCurveTo(160,H*.4,300,H*.7,W-40,H*.5); x.stroke();
+      x.fillStyle="#b84a32"; for(const [a,b] of [[180,230],[240,250],[300,215]]) x.fillRect(a,b,18,14); if(!fake){ x.fillStyle="#6a7a4a"; x.beginPath(); x.moveTo(170,120); x.lineTo(240,40); x.lineTo(310,120); x.fill(); x.fillStyle="#fff"; x.beginPath(); x.moveTo(225,58); x.lineTo(240,40); x.lineTo(255,58); x.fill(); }
+      x.fillStyle="#3a2a18"; x.font="bold 30px serif"; x.fillText("北",W-60,58); x.font="bold 26px serif"; x.fillText("天后鎮",200,200); });
+    fPut(g,new T.PlaneGeometry(.5,.375),new T.MeshStandardMaterial({map:t,roughness:.9,side:T.DoubleSide}),0,.001,0,-Math.PI/2); for(const s of [-1,1]) fPut(g,new T.CylinderGeometry(.015,.015,.4,10),wood,s*.26,.015,0,Math.PI/2); break; }
+  case 3: { const red=fMat("#c0302a"); const n=fake?6:7; for(let k=0;k<n;k++){ const c=fPut(g,new T.CylinderGeometry(.04,.04,.008,16),fMat("#b8913a",{metalness:.6,roughness:.4}),0,.04+k*.07,0,Math.PI/2); fPut(g,new T.BoxGeometry(.018,.018,.012),fMat("#3a2a18"),0,.04+k*.07,0); }
+    fPut(g,new T.CylinderGeometry(.006,.006,n*.07+.05,6),red,0,(n*.07)/2+.02,-.006); fPut(g,new T.BoxGeometry(.03,.08,.02),red,0,n*.07+.06,0); g.rotation.z=Math.PI/2; const w=new T.Group(); g.position.set(-((n*.07)/2+.06),.045,0); w.add(g); return w; }
+  case 4: { const pot=fPut(g,fLathe([[0,.06],[.09,.06],[.13,.12],[.13,.2],[.1,.22],[0,.22]]),gold); const L=fake?4:3; for(let k=0;k<L;k++){ const a=k/L*Math.PI*2+.3; fPut(g,new T.CylinderGeometry(.014,.01,.07,8),gold,Math.cos(a)*.08,.035,Math.sin(a)*.08); }
+    for(const s of [-1,1]) fPut(g,new T.TorusGeometry(.03,.008,8,16),gold,s*.135,.22,0,0,Math.PI/2); break; }
+  case 5: { const rw=fMat("#5a2418",{roughness:.45}); fPut(g,new T.BoxGeometry(.5,.05,.45),rw,0,.42); for(const [x,z] of [[-.22,-.19],[.22,-.19],[-.22,.19],[.22,.19]]) fPut(g,new T.BoxGeometry(.04,.42,.04),rw,x,.21,z);
+    const back=cvT(256,256,(x,W,H)=>{ x.fillStyle="#5a2418"; x.fillRect(0,0,W,H); x.strokeStyle="#3a140c"; x.lineWidth=6; x.strokeRect(10,10,W-20,H-20); x.fillStyle="#3a140c"; if(fake){ x.beginPath(); x.ellipse(128,128,10,26,0,0,7); x.fill(); x.lineWidth=3; for(const s of [-1,1]){ x.beginPath(); x.moveTo(128,118); x.lineTo(128+s*60,90); x.stroke(); x.beginPath(); x.moveTo(128,138); x.lineTo(128+s*40,190); x.stroke(); } x.beginPath(); x.moveTo(128,100); x.lineTo(128,60); x.stroke(); }
+      else { x.beginPath(); x.moveTo(128,140); x.bezierCurveTo(90,90,40,100,30,130); x.bezierCurveTo(60,128,80,150,100,150); x.lineTo(128,170); x.lineTo(156,150); x.bezierCurveTo(176,150,196,128,226,130); x.bezierCurveTo(216,100,166,90,128,140); x.fill(); } });
+    fPut(g,new T.BoxGeometry(.5,.55,.04),[rw,rw,rw,rw,new T.MeshStandardMaterial({map:back,roughness:.5}),rw],0,.72,-.2); for(const s of [-1,1]) fPut(g,new T.BoxGeometry(.04,.22,.4),rw,s*.23,.55,0); break; }
+  case 6: { const body=fPut(g,new T.BoxGeometry(.9,.05,.18),fMat("#3a2016",{roughness:.4}),0,.06); fPut(g,new T.BoxGeometry(.06,.06,.18),wood,-.4,.03); fPut(g,new T.BoxGeometry(.06,.06,.18),wood,.38,.03); const S=fake?6:7;
+    for(let k=0;k<S;k++) fPut(g,new T.CylinderGeometry(.002,.002,.82,4),fMat("#f2e6c0",{metalness:.3}),0,.088,-.06+k*.02,0,0,Math.PI/2); for(let k=0;k<13;k++) fPut(g,new T.SphereGeometry(.006,6,4),fMat("#f6f0dc"),-.3+k*.05,.088,.08); break; }
+  case 7: { const tex=cvT(256,256,(x,W,H)=>{ const cols=fake?["#d8a62a","#3e8a4a"]:["#d8a62a","#3e8a4a","#f2ecd8"]; x.fillStyle=cols[0]; x.fillRect(0,0,W,H); let sd=3; const r=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; }; for(let i=0;i<14;i++){ x.fillStyle=cols[1+i%(cols.length-1)]; x.beginPath(); x.moveTo(r()*W,0); for(let k=0;k<5;k++) x.lineTo(r()*W,(k+1)*H/5+(r()-.5)*20); x.lineTo(r()*W,H); x.lineTo(r()*W,H); x.closePath(); x.globalAlpha=.85; x.fill(); } x.globalAlpha=1; }); const m=new T.MeshStandardMaterial({map:tex,roughness:.25});
+    fPut(g,new T.CylinderGeometry(.08,.08,.3,14),m,0,.28,0,0,0,Math.PI/2); fPut(g,new T.SphereGeometry(.08,14,10),m,.15,.28); fPut(g,new T.SphereGeometry(.08,14,10),m,-.15,.28);
+    const nk=fPut(g,new T.CylinderGeometry(.04,.055,.2,12),m,.2,.4,0,0,0,-.5); fPut(g,new T.BoxGeometry(.14,.07,.07),m,.28,.5); for(const [x,z] of [[-.13,-.05],[-.13,.05],[.13,-.05],[.13,.05]]) fPut(g,new T.CylinderGeometry(.022,.02,.22,8),m,x,.11,z); fPut(g,new T.BoxGeometry(.38,.02,.18),fMat("#8a6a3a"),0,.01); break; }
+  case 8: { const cov=cvT(256,320,(x,W,H)=>{ x.fillStyle="#2a4a6a"; x.fillRect(0,0,W,H); x.fillStyle="#efe4c4"; if(fake){ x.fillRect(30,40,196,56); x.fillStyle="#3a2a18"; x.font="bold 40px serif"; x.textAlign="center"; x.fillText("天后誌",128,82); } else { x.fillRect(170,30,56,200); x.fillStyle="#3a2a18"; x.font="bold 40px serif"; x.textAlign="center"; ["天","后","誌"].forEach((c,k)=>x.fillText(c,198,80+k*56)); }
+      x.strokeStyle="#efe4c4"; x.lineWidth=3; for(let k=0;k<5;k++){ x.beginPath(); x.moveTo(8,40+k*60); x.lineTo(24,40+k*60); x.stroke(); } });
+    const side=fMat("#efe6cc"); fPut(g,new T.BoxGeometry(.24,.04,.3),[side,side,new T.MeshStandardMaterial({map:cov,roughness:.8}),fMat("#2a4a6a"),side,side],0,.02); break; }
+  case 9: { const jade=fMat("#8fd0a8",{roughness:.2}); const c=new T.CatmullRomCurve3([new T.Vector3(-.2,.02,0),new T.Vector3(-.05,.035,0),new T.Vector3(.1,.025,0),new T.Vector3(.17,.05,0)]); fPut(g,new T.TubeGeometry(c,20,.014,8),jade);
+    if(fake){ fPut(g,new T.SphereGeometry(.05,16,8,0,Math.PI*2,0,Math.PI/2),fMat("#a07850"),.2,.06); fPut(g,new T.CylinderGeometry(.015,.018,.04,8),fMat("#f0e6d0"),.2,.04); }
+    else { for(const [x,y,r] of [[.2,.07,.045],[.16,.08,.03],[.24,.075,.03]]){ const m=fPut(g,new T.TorusGeometry(r,.012,8,16,Math.PI*1.4),jade,x,y,0,Math.PI/2); } } fPut(g,new T.SphereGeometry(.025,10,8),jade,-.21,.03); break; }
+  case 10: { const bell=fPut(g,fLathe([[0,.36],[.07,.35],[.1,.28],[.12,.12],[.15,.02],[.16,0],[.13,0],[0,.02]]),new T.MeshStandardMaterial({map:cvT(512,256,(x,W,H)=>{ x.fillStyle="#4f5f42"; x.fillRect(0,0,W,H); x.fillStyle="#2f3a26"; x.font="bold 34px serif"; for(let k=0;k<10;k++) x.fillText("篆字"[k%2],20+k*50,100+(k%2)*60); if(fake){ x.fillStyle="#e8e8e8"; x.font="bold 22px sans-serif"; x.fillText("MADE IN 2026",150,240); } }),metalness:.4,roughness:.5,side:T.DoubleSide}));
+    fPut(g,new T.TorusGeometry(.04,.012,8,14),bronze,0,.39); break; }
+  case 11: { const tex=cvT(512,192,(x,W,H)=>{ x.fillStyle="#c0262a"; x.fillRect(0,0,W,H); x.fillStyle="#f6d24a"; x.fillRect(0,0,W,22); const n=fake?7:8; for(let k=0;k<n;k++){ const cx=40+k*(440/(n-1)); x.fillStyle="#f6e7c8"; x.beginPath(); x.arc(cx,80,14,0,7); x.fill(); x.fillStyle=["#3a7ad0","#2aa05a","#f0a020","#8a3ac0"][k%4]; x.beginPath(); x.moveTo(cx-18,150); x.lineTo(cx,92); x.lineTo(cx+18,150); x.fill(); }
+      x.fillStyle="#f6d24a"; for(let k=0;k<12;k++){ x.beginPath(); x.moveTo(k*44,H); x.lineTo(k*44+22,H-26); x.lineTo(k*44+44,H); x.fill(); } });
+    fPut(g,new T.PlaneGeometry(1,.38),new T.MeshStandardMaterial({map:tex,roughness:.9,side:T.DoubleSide}),0,.19); fPut(g,new T.CylinderGeometry(.01,.01,1.04,6),wood,0,.385,0,0,0,Math.PI/2); break; }
+  case 12: { for(const s of [-1,1]){ const w=new T.Group(); w.position.x=s*.12; g.add(w); fPut(w,new T.CylinderGeometry(.05,.07,.03,14),gold,0,.015); fPut(w,new T.CylinderGeometry(.012,.012,.26,8),gold,0,.15); fPut(w,new T.CylinderGeometry(.035,.02,.03,12),gold,0,.29); fPut(w,new T.CylinderGeometry(.018,.018,.08,10),fMat("#e83a3a",{emissive:"#801010"}),0,.34);
+      if(fake){ const fish=fPut(w,new T.SphereGeometry(.04,12,8),fMat("#e8702a",{metalness:.5,roughness:.4}),0,.14,0); fish.scale.set(1.6,.7,.5); fPut(w,new T.ConeGeometry(.03,.04,6),fMat("#e8702a"),-s*.07,.14,0,0,0,s*Math.PI/2); }
+      else { const c=new T.CatmullRomCurve3([new T.Vector3(0,.05,0),new T.Vector3(.05,.1,.02),new T.Vector3(-.04,.16,0),new T.Vector3(.04,.22,-.02),new T.Vector3(.0,.26,0)]); fPut(w,new T.TubeGeometry(c,24,.012,6),gold); fPut(w,new T.SphereGeometry(.02,8,6),gold,.0,.26,.02); } } break; }
+  case 13: { const fr=fPut(g,new T.BoxGeometry(.4,.02,.16),wood,0,.01); for(const z of [-.07,.07]) fPut(g,new T.BoxGeometry(.4,.025,.015),wood,0,.025,z); fPut(g,new T.BoxGeometry(.4,.025,.012),wood,0,.025,.03); const cols=["#e83a3a","#3a8ae8","#f0c020","#2ac06a","#c03ae8"];
+    for(let r=0;r<9;r++) for(let b=0;b<6;b++){ const bd=fPut(g,new T.SphereGeometry(.014,8,6),fake?fMat(cols[(r+b)%5],{roughness:.2}):fMat("#3a1e10",{roughness:.5}),-.17+r*.042,.03,b<1?.05:b===1?.015:-.01-(b-2)*.016); bd.scale.y=.7; } break; }
+  case 14: { const tex=cvT(256,256,(x,W,H)=>{ x.fillStyle=fake?"#f49ac2":"#d01818"; x.beginPath(); x.arc(128,128,120,0,7); x.fill(); x.globalCompositeOperation="destination-out"; for(let k=0;k<8;k++){ const a=k/8*Math.PI*2; x.beginPath(); x.ellipse(128+Math.cos(a)*70,128+Math.sin(a)*70,22,10,a,0,7); x.fill(); } x.beginPath(); x.arc(128,128,26,0,7); x.fill(); x.font="bold 54px serif"; x.textAlign="center"; x.textBaseline="middle"; x.globalCompositeOperation="source-over"; x.fillStyle=fake?"#f49ac2":"#d01818"; x.fillText("福",128,130); });
+    fPut(g,new T.PlaneGeometry(.4,.4),new T.MeshBasicMaterial({map:tex,transparent:true,side:T.DoubleSide,alphaTest:.3}),0,.2,.01); break; }
+  case 15: { const face=cvT(256,256,(x,W,H)=>{ x.fillStyle="#f6eed8"; x.beginPath(); x.arc(128,128,124,0,7); x.fill(); x.fillStyle="#2a1a10"; x.font="bold 24px serif"; x.textAlign="center"; x.textBaseline="middle"; const R=["XII","I","II","III","IIII","V","VI","VII","VIII","IX","X","XI"]; for(let k=0;k<12;k++){ const a=k/12*Math.PI*2; x.fillText(fake?String(k||12):R[k],128+Math.sin(a)*98,128-Math.cos(a)*98); }
+      x.lineWidth=6; x.strokeStyle="#2a1a10"; x.beginPath(); x.moveTo(128,128); x.lineTo(128,60); x.moveTo(128,128); x.lineTo(176,140); x.stroke(); });
+    fPut(g,new T.BoxGeometry(.26,.5,.14),wood,0,.25); fPut(g,new T.CylinderGeometry(.1,.1,.01,28),new T.MeshStandardMaterial({map:face,roughness:.5}),0,.36,.071,Math.PI/2); fPut(g,new T.TorusGeometry(.1,.01,8,28),gold,0,.36,.075); fPut(g,new T.BoxGeometry(.3,.04,.17),wood,0,.52); break; }
+  case 16: { fPut(g,fLathe([[0,.08],[.14,.08],[.16,.14],[.16,.26],[.17,.28],[0,.28]]),bronze); for(let k=0;k<3;k++){ const a=k/3*Math.PI*2; fPut(g,new T.CylinderGeometry(.02,.016,.1,8),bronze,Math.cos(a)*.1,.04,Math.sin(a)*.1); }
+    const ears=fake?[1]:[-1,1]; for(const s of ears) fPut(g,new T.TorusGeometry(.04,.012,8,12,Math.PI),bronze,s*.1,.3,0,0,Math.PI/2); break; }
+  case 17: { const tex=cvT(256,512,(x,W,H)=>{ x.fillStyle="#efe8d6"; x.fillRect(0,0,W,H); x.fillStyle="rgba(30,30,30,.75)"; for(const [cx,cy,w,h] of [[80,300,90,180],[170,260,110,230],[120,380,160,90]]){ x.beginPath(); x.moveTo(cx-w/2,cy+h/2); x.quadraticCurveTo(cx,cy-h/2-20,cx+w/2,cy+h/2); x.fill(); } x.fillStyle="rgba(30,30,30,.4)"; x.fillRect(20,440,216,6);
+      x.fillStyle=fake?"#2a5ad0":"#c8241c"; x.fillRect(196,456,28,28); x.fillStyle="#2a1a10"; x.font="22px serif"; ["山","水"].forEach((c,k)=>x.fillText(c,210,80+k*26)); });
+    fPut(g,new T.PlaneGeometry(.36,.72),new T.MeshStandardMaterial({map:tex,roughness:.9}),0,.36,.012); fPut(g,new T.BoxGeometry(.42,.02,.03),wood,0,.73); fPut(g,new T.BoxGeometry(.42,.025,.03),wood,0,0); break; }
+  case 18: { const tex=cvT(512,256,(x,W,H)=>{ x.fillStyle=fake?"#6a2a9a":"#1f5aa8"; x.fillRect(0,0,W,H); x.strokeStyle="#e8c25a"; x.lineWidth=4; for(let k=0;k<14;k++){ x.beginPath(); x.arc(20+k*38,128,16,0,7); x.stroke(); x.fillStyle=["#e85a5a","#f0f0f0","#f0c040"][k%3]; x.beginPath(); x.arc(20+k*38,128,9,0,7); x.fill(); } x.beginPath(); x.moveTo(0,60); x.lineTo(W,60); x.moveTo(0,196); x.lineTo(W,196); x.stroke(); });
+    fPut(g,fLathe([[0,0],[.07,0],[.11,.1],[.12,.2],[.07,.3],[.045,.36],[.06,.4],[0,.4]]),new T.MeshStandardMaterial({map:tex,metalness:.3,roughness:.25})); break; }
+  case 19: { const coin=new T.Shape(); coin.absarc(0,0,.1,0,Math.PI*2,false); const hole=new T.Path(); if(fake) hole.absarc(0,0,.03,0,Math.PI*2,true); else { hole.moveTo(-.028,-.028); hole.lineTo(-.028,.028); hole.lineTo(.028,.028); hole.lineTo(.028,-.028); hole.lineTo(-.028,-.028); } coin.holes.push(hole);
+    const geo=new T.ExtrudeGeometry(coin,{depth:.012,bevelEnabled:true,bevelSize:.004,bevelThickness:.003,curveSegments:24}); const m=fPut(g,geo,fMat("#b58a3a",{metalness:.7,roughness:.35}),0,.12,0); const lab=cvT(256,256,(x,W,H)=>{ x.fillStyle="#b58a3a"; x.fillRect(0,0,W,H); x.fillStyle="#5a3a10"; x.font="bold 52px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("天",128,40); x.fillText("后",128,216); x.fillText("通",216,128); x.fillText("寶",40,128); x.globalCompositeOperation="destination-out"; if(fake){ x.beginPath(); x.arc(128,128,38,0,7); x.fill(); } else x.fillRect(92,92,72,72); });
+    const face=fPut(g,new T.CircleGeometry(.095,32),new T.MeshStandardMaterial({map:lab,metalness:.6,roughness:.4,alphaTest:.5}),0,.12,.016); fPut(g,new T.CylinderGeometry(.05,.07,.02,16),wood,0,.01); fPut(g,new T.BoxGeometry(.02,.03,.02),wood,0,.03); break; }
+  }
+  return g; }
+/* the townsfolk's pieces, the old furniture, the portraits */
+function vfMake(id){ const g=new T.Group(); const W=fMat("#8a5a32"), k=parseInt(id.replace(/^\D+/,""),10);
+  if(id.startsWith("vf")) switch(k){
+    case 1: { const s=fPut(g,new T.ConeGeometry(.3,.12,24,1,true),fMat("#d8b46a",{side:T.DoubleSide}),0,.2); fPut(g,new T.CylinderGeometry(.04,.06,.16,10),W,0,.08); break; }
+    case 2: { fPut(g,fLathe([[0,0],[.09,0],[.1,.04],[.1,.2],[.07,.24],[.07,.26],[0,.26]]),fMat("#d8f0ff",{transparent:true,opacity:.45,roughness:.05})); for(let i=0;i<22;i++) fPut(g,new T.SphereGeometry(.018,8,6),fMat(["#ff5a7a","#ffd23a","#5ad0ff","#7aff8a"][i%4]),(Math.random()-.5)*.13,.03+Math.random()*.14,(Math.random()-.5)*.13); break; }
+    case 3: { fPut(g,new T.CylinderGeometry(.08,.08,.2,20),fMat("#e8f6ff",{transparent:true,opacity:.4,roughness:.05}),0,.1); fPut(g,new T.CylinderGeometry(.085,.085,.03,20),fMat("#3a7ad0"),0,.215); for(let i=0;i<26;i++) fPut(g,new T.SphereGeometry(.014,10,8),fMat(["#ff4a4a","#4aa0ff","#ffe04a","#4aff7a","#ffffff"][i%5],{roughness:.1}),(Math.random()-.5)*.11,.02+Math.random()*.15,(Math.random()-.5)*.11); break; }
+    case 4: { fPut(g,new T.CylinderGeometry(.06,.07,.04,14),fMat("#2a5a3a"),0,.02); fPut(g,new T.CylinderGeometry(.05,.05,.12,14),fMat("#fff2b0",{emissive:"#ffc040",emissiveIntensity:1.2,transparent:true,opacity:.9}),0,.1); fPut(g,new T.CylinderGeometry(.04,.065,.04,14),fMat("#2a5a3a"),0,.18); fPut(g,new T.TorusGeometry(.04,.006,6,14,Math.PI),fMat("#888"),0,.21);
+      const gl=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:"#ffd070",transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.6})); gl.scale.setScalar(.4); gl.position.y=.1; g.add(gl); break; }
+    case 5: { fPut(g,new T.CylinderGeometry(.13,.13,.012,24),fMat("#f4f0e8"),0,.006); for(const [x,z] of [[-.05,0],[.06,.03]]){ fPut(g,fLathe([[0,0],[.03,0],[.04,.06],[0,.06]]),fMat("#ffffff",{roughness:.2}),x,.012,z); fPut(g,new T.CircleGeometry(.035,16),fMat("#7a4a2a"),x,.07,z,-Math.PI/2); fPut(g,new T.TorusGeometry(.015,.005,6,10),fMat("#fff"),x+.042,.045,z,0,0,Math.PI/2); } break; }
+    case 6: { fPut(g,new T.BoxGeometry(.5,.05,.2),W,0,.025); for(const s of [-1,1]) fPut(g,new T.BoxGeometry(.04,.6,.04),W,s*.22,.3,-.06); for(let i=0;i<3;i++){ const r=fPut(g,new T.CylinderGeometry(.006,.01,1.1,6),fMat(["#2a2a2a","#6a3a1a","#1a4a7a"][i]),-.12+i*.12,.6,0,.08*(i-1)); fPut(g,new T.CylinderGeometry(.02,.02,.04,10),fMat("#ccc",{metalness:.6}),-.12+i*.12,.2,.03,Math.PI/2); } break; }
+    case 7: { fPut(g,fLathe([[0,0],[.12,0],[.18,.12],[.17,.26],[.1,.32],[.1,.34],[0,.34]]),fMat("#7a4a2a",{roughness:.3})); fPut(g,new T.CylinderGeometry(.11,.11,.03,20),fMat("#5a3018"),0,.35); fPut(g,new T.SphereGeometry(.02,8,6),fMat("#5a3018"),0,.37); const lab=fPut(g,new T.PlaneGeometry(.09,.12),new T.MeshStandardMaterial({map:cvT(64,96,(x)=>{ x.fillStyle="#e83a2a"; x.fillRect(0,0,64,96); x.fillStyle="#111"; x.font="bold 34px serif"; x.fillText("醃",14,58); })}),0,.18,.175); break; }
+    case 8: { fPut(g,new T.BoxGeometry(.6,.05,.25),fMat("#2a2a2a"),0,.3); for(const s of [-1,1]) fPut(g,new T.BoxGeometry(.04,.3,.2),fMat("#2a2a2a"),s*.27,.15); for(let i=0;i<4;i++){ const x=-.2+i*.13; fPut(g,new T.CylinderGeometry(.012,.012,.12,8),fMat("#aaa",{metalness:.8}),x,.36,0,Math.PI/2); for(const s of [-1,1]) fPut(g,new T.CylinderGeometry(.035,.035,.03,12),fMat("#111"),x,.36,s*.06,Math.PI/2); } break; }
+    case 9: { const tex=cvT(256,192,(x,W,H)=>{ x.fillStyle="#fffef6"; x.fillRect(0,0,W,H); x.lineWidth=6; x.lineCap="round"; x.strokeStyle="#3ab0ff"; x.beginPath(); x.moveTo(0,40); x.quadraticCurveTo(128,10,256,40); x.stroke(); x.fillStyle="#ffd23a"; x.beginPath(); x.arc(210,40,22,0,7); x.fill(); x.strokeStyle="#ff6aa0"; x.beginPath(); x.arc(90,110,30,0,7); x.stroke(); x.fillStyle="#2a2a2a"; x.fillRect(84,100,4,4); x.fillRect(96,100,4,4); x.beginPath(); x.arc(92,116,8,0,Math.PI); x.stroke(); x.strokeStyle="#3a3a3a"; x.lineWidth=4; x.beginPath(); x.moveTo(90,140); x.lineTo(90,180); x.moveTo(60,155); x.lineTo(120,155); x.stroke(); x.strokeStyle="#4ac06a"; x.lineWidth=8; x.beginPath(); x.moveTo(0,186); x.lineTo(W,186); x.stroke(); });
+      fPut(g,new T.PlaneGeometry(.44,.33),new T.MeshStandardMaterial({map:tex,roughness:.9}),0,0,.006); fPut(g,new T.SphereGeometry(.012,8,6),fMat("#e83a3a"),0,.15,.01); break; }
+    case 10: { const tex=cvT(256,192,(x,W,H)=>{ x.fillStyle="#f6efdc"; x.fillRect(0,0,W,H); [[70,70,"#3a8ae8"],[180,70,"#f0a020"],[128,140,"#e84a8a"]].forEach(([cx,cy,c])=>{ x.fillStyle=c; for(const s of [-1,1]){ x.beginPath(); x.ellipse(cx+s*18,cy-8,18,14,s*.5,0,7); x.fill(); x.beginPath(); x.ellipse(cx+s*12,cy+12,11,9,-s*.5,0,7); x.fill(); } x.fillStyle="#2a2a2a"; x.fillRect(cx-2,cy-18,4,36); }); });
+      fPut(g,new T.BoxGeometry(.44,.34,.04),fMat("#4a2a18"),0,0,.02); fPut(g,new T.PlaneGeometry(.38,.28),new T.MeshStandardMaterial({map:tex,roughness:.8}),0,0,.041); fPut(g,new T.PlaneGeometry(.38,.28),fMat("#ffffff",{transparent:true,opacity:.12,roughness:.05}),0,0,.043); break; }
+  }
+  else if(id.startsWith("old")) switch(k){
+    case 1: { fPut(g,new T.BoxGeometry(.4,.24,.14),fMat("#6a3a22",{roughness:.4}),0,.12); fPut(g,new T.CircleGeometry(.07,20),fMat("#d8c8a0"),-.09,.12,.071); for(let i=0;i<3;i++) fPut(g,new T.CylinderGeometry(.015,.015,.02,10),fMat("#d8b46a",{metalness:.6}),.08+i*.04,.08,.075,Math.PI/2); fPut(g,new T.PlaneGeometry(.16,.06),fMat("#f2e6b0",{emissive:"#a08030",emissiveIntensity:.4}),.1,.16,.071); break; }
+    case 2: { fPut(g,new T.BoxGeometry(.5,.42,.4),fMat("#4a3a2a",{roughness:.4}),0,.41); fPut(g,new T.PlaneGeometry(.34,.28),fMat("#9aa6a0",{emissive:"#303830",roughness:.1}),-.04,.43,.201); for(let i=0;i<2;i++) fPut(g,new T.CylinderGeometry(.02,.02,.02,10),fMat("#ddd"),.19,.5-i*.08,.205,Math.PI/2); for(const [x,z] of [[-.2,-.15],[.2,-.15],[-.2,.15],[.2,.15]]) fPut(g,new T.CylinderGeometry(.015,.01,.2,6),W,x,.1,z); for(const s of [-1,1]) fPut(g,new T.CylinderGeometry(.004,.004,.3,4),fMat("#bbb",{metalness:.8}),s*.08,.75,0,0,0,s*.5); break; }
+    case 3: { fPut(g,fLathe([[0,0],[.12,0],[.13,.02],[.13,.2],[.12,.22],[0,.22]]),fMat("#e8e8e4",{roughness:.3})); fPut(g,fLathe([[0,0],[.12,0],[.1,.05],[.02,.07],[0,.07]]),fMat("#e8e8e4",{roughness:.3}),0,.22); fPut(g,new T.BoxGeometry(.04,.03,.06),fMat("#d84a3a"),0,.08,.13); for(const s of [-1,1]) fPut(g,new T.BoxGeometry(.04,.02,.05),fMat("#333"),s*.14,.18,0); break; }
+    case 4: { fPut(g,new T.BoxGeometry(.6,1.2,.55),fMat("#bfe0d4",{roughness:.35}),0,.6); fPut(g,new T.BoxGeometry(.6,.01,.01),fMat("#8aa"),0,.82,.28); for(const y of [.95,.4]) fPut(g,new T.BoxGeometry(.03,.12,.04),fMat("#dcdcdc",{metalness:.7,roughness:.2}),.24,y,.29); fPut(g,new T.PlaneGeometry(.18,.06),new T.MeshStandardMaterial({map:cvT(128,48,(x)=>{ x.fillStyle="#bfe0d4"; x.fillRect(0,0,128,48); x.fillStyle="#d82a2a"; x.font="bold 30px serif"; x.fillText("大同",22,36); })}),0,1.1,.277); break; }
+    case 5: { fPut(g,new T.BoxGeometry(.7,.04,.4),fMat("#6a3a22",{roughness:.4}),0,.72); for(const s of [-1,1]) fPut(g,new T.BoxGeometry(.04,.7,.36),fMat("#2a2a2a",{metalness:.5}),s*.3,.35); fPut(g,new T.CylinderGeometry(.18,.18,.02,20),fMat("#2a2a2a",{metalness:.5}),.33,.3,0,0,0,Math.PI/2);
+      const hd=fPut(g,new T.BoxGeometry(.38,.08,.1),fMat("#1a1a1a",{metalness:.4,roughness:.3}),0,.95); fPut(g,new T.BoxGeometry(.08,.2,.1),fMat("#1a1a1a",{metalness:.4,roughness:.3}),.15,.84); fPut(g,new T.BoxGeometry(.08,.14,.1),fMat("#1a1a1a",{metalness:.4,roughness:.3}),-.15,.81); fPut(g,new T.CylinderGeometry(.05,.05,.03,16),fMat("#bbb",{metalness:.7}),.21,.95,0,0,0,Math.PI/2); break; }
+    case 6: { const R=fMat("#8a2a1a",{roughness:.4}); fPut(g,new T.BoxGeometry(1.6,.4,2),R,0,.2); fPut(g,new T.BoxGeometry(1.5,.12,1.9),fMat("#d8c8a0"),0,.45); for(const [x,z] of [[-.78,-.98],[.78,-.98],[-.78,.98],[.78,.98]]) fPut(g,new T.BoxGeometry(.08,1.7,.08),R,x,.85,z); fPut(g,new T.BoxGeometry(1.64,.18,2.04),R,0,1.65);
+      fPut(g,new T.BoxGeometry(1.6,1.1,.05),R,0,.95,-1); for(const s of [-1,1]) fPut(g,new T.BoxGeometry(.05,.5,2),R,s*.8,.8); fPut(g,new T.BoxGeometry(1.6,.3,.04),new T.MeshStandardMaterial({map:cvT(256,64,(x)=>{ x.fillStyle="#8a2a1a"; x.fillRect(0,0,256,64); x.strokeStyle="#e8b84a"; x.lineWidth=3; for(let i=0;i<8;i++){ x.beginPath(); x.arc(16+i*32,32,12,0,7); x.stroke(); } })}),0,1.42,.98); break; }
+  }
+  else if(id.startsWith("mu")){ if(k===1){ const s=fMat("#5a3a22"); for(const y of [0,.35,.7]) fPut(g,new T.BoxGeometry(.8,.03,.3),s,0,y+.02); for(const x of [-.39,.39]) fPut(g,new T.BoxGeometry(.03,.9,.3),s,x,.45); fPut(g,new T.PlaneGeometry(.5,.12),new T.MeshStandardMaterial({map:cvT(256,64,(x)=>{ x.fillStyle="#f2e6c8"; x.fillRect(0,0,256,64); x.fillStyle="#6a2a1a"; x.font="bold 34px serif"; x.textAlign="center"; x.fillText("贗品展示架",128,44); })}),0,.82,.152); }
+    else { fPut(g,new T.BoxGeometry(.24,.06,.12),fMat("#3a2a1a"),0,.03); fPut(g,new T.CylinderGeometry(.08,.04,.14,16),fMat("#e8c040",{metalness:.8,roughness:.25}),0,.13); fPut(g,new T.CylinderGeometry(.01,.01,.04,8),fMat("#e8c040",{metalness:.8}),0,.22); const st=new T.Shape(); for(let i=0;i<10;i++){ const r=i%2?.03:.07, a=i/10*Math.PI*2+Math.PI/2; i?st.lineTo(Math.cos(a)*r,Math.sin(a)*r):st.moveTo(Math.cos(a)*r,Math.sin(a)*r); } fPut(g,new T.ExtrudeGeometry(st,{depth:.015,bevelEnabled:false}),fMat("#ffd840",{metalness:.8,roughness:.2,emissive:"#604000"}),0,.3,-.007); } }
+  return g; }
+/* your portrait (畫家畫的): the picture is yours; friends who visit see an empty gilt frame */
+const PTX={}; function ptMake(F){ const g=new T.Group(), k=+F.id.slice(2)-1, url=!ROOMX.visit&&(T2().pt||[])[k];
+  fPut(g,new T.BoxGeometry(.5,.62,.04),fMat("#c89a3a",{metalness:.6,roughness:.35}),0,0,.02); const m=new T.MeshStandardMaterial({color:"#cfc2a8",roughness:.85}); fPut(g,new T.PlaneGeometry(.42,.54),m,0,0,.041);
+  if(url){ if(!PTX[url]){ const im=new Image(); PTX[url]=new T.Texture(im); PTX[url].encoding=T.sRGBEncoding; im.onload=()=>{ PTX[url].needsUpdate=true; }; im.src=url; } m.map=PTX[url]; m.color.set("#ffffff"); m.needsUpdate=true; } return g; }
+/* the list pictures: one 56-px square each, 8 to a row, as ROOMX expects */
+const T2TH={}; const T2EMO={vf:["👒","🍬","🔮","🏮","☕","🎣","🏺","🏋️","🖍️","🦋"],old:["📻","📺","🍚","🧊","🧵","🛏️"],mu:["🗄️","🏆"],pt:["🖼️","🖼️","🖼️"]};
+const ANT_EMO=["🏺","🗿","🗺️","🗡️","🔥","🪑","🎵","🐎","📕","🍄","🔔","🎏","🕯️","🧮","🏮","🕰️","⚱️","🏞️","🏺","🪙"];
+function t2Thumb(c){ if(T2TH[c]) return T2TH[c]; const L=c==="ant"?ANT_EMO.concat(ANT_EMO):T2EMO[c]||[]; const rows=Math.max(1,Math.ceil(L.length/8)); const cv=document.createElement("canvas"); cv.width=448; cv.height=56*rows; const x=cv.getContext("2d");
+  L.forEach((e,i)=>{ const X=(i%8)*56, Y=Math.floor(i/8)*56; x.fillStyle=c==="ant"?(i>=20?"#e9dfe8":"#f2e8d0"):c==="old"?"#e6dccb":c==="vf"?"#f6ead6":"#ece6dc"; x.fillRect(X,Y,56,56); x.font="34px 'Apple Color Emoji','Noto Color Emoji',sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(e,X+28,Y+30); if(c==="ant"&&i>=20){ x.fillStyle="#b02a2a"; x.font="bold 12px sans-serif"; x.fillText("仿",X+46,Y+12); } });
+  return T2TH[c]=cv.toDataURL(); }
+window.MZ_T2F={has:c=>c==="vf"||c==="ant"||c==="old"||c==="pt"||c==="mu",make:F=>{ let g; try{ g=F.c==="ant"?antMake((+F.id.slice(3)-1)%20,+F.id.slice(3)>20):F.c==="pt"?ptMake(F):vfMake(F.id); }catch(e){ console.warn("t2 furn",F.id,e); g=new T.Group(); }
+  t2ns(g); g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; if(!Array.isArray(o.material)&&o.material.metalness>0) o.userData.km=1; } }); if(F.c==="ant"&&+F.id.slice(3)<=20){ const gl=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:"#fff0b8",transparent:true,opacity:.28,depthWrite:false,blending:T.AdditiveBlending})); gl.scale.setScalar(.9); gl.position.y=.2; gl.userData.noSnow=1; g.add(gl); } /* (真品有淡淡的光暈) */ return g; },thumb:t2Thumb};
+const antId=(i,fake)=>"ant"+String(i+1+(fake?20:0)).padStart(2,"0");
+
+/* ================= 鎮民的信 ================= */
+/* birthdays (主委「你訂」), one a month or so, spread out */
+const BDAY={tu:"03-18",lin:"05-09",pang:"07-21",xiang:"10-03",ling:"04-14",wang:"09-12",po:"01-27",kai:"08-08",yu:"06-01",pan:"11-11"};
+/* holidays by the Taiwan date (農曆 ones looked up for 2027 — check them again each year) */
+const FEST={"12-25":["xmas","聖誕節"],"01-01":["ny","新年"],"2027-02-06":["lny","過年"],"2027-02-20":["yx","元宵節"],"2027-04-29":["mazu","媽祖生"]};
+const festToday=()=>{ const D=twNow(), md=t2md(), ymd=D.toISOString().slice(0,10); return FEST[ymd]||FEST[md]||null; };
+/* what each of them does with what you gave */
+const USEOF=(nid,tags,x)=>{ const t=tags||[]; const fish=t.includes("fish"), fl=t.includes("flowers"), veg=t.includes("veg"), bug=t.includes("bug")||String(x).startsWith("bug:"), fos=t.includes("fossil"), dish=t.includes("dish")||t.includes("food");
+  const M={tu:fish?`拿來煮了一鍋${x}湯，配地瓜稀飯，吃得好飽`:veg?`跟阿伯田裡的菜一起炒了一盤`:fl?`插在神明桌旁邊，每天早上看了心情都好`:`放在客廳最顯眼的地方`,
+    lin:fish?`煎得香香的當晚餐，孩子們搶著吃`:fl?`插在店門口的花瓶裡，好多客人都問是哪裡買的`:veg?`做成一道小菜，擺在店裡請大家試吃`:`擺在收銀台旁邊`,
+    pang:fish?`拜託媽媽煮給我吃，好好吃`:dish?`一下子就吃光光了`:bug?`放在盒子裡看了一整個晚上`:`拿去學校給同學看，大家都好羨慕`,
+    xiang:fish?`帶上山用營火烤來吃，配著星星特別香`:fl?`夾在登山筆記本裡做成押花`:`放進背包，下次爬山也帶著`,
+    ling:fl?`插在咖啡廳的小桌上，客人說整間店都香香的`:fish?`做成午餐的三明治，配咖啡剛剛好`:dish?`配著咖啡吃，好幸福`:`放在吧台上當擺飾`,
+    wang:fish?`抹點鹽烤來配酒，肉很結實，是條好魚`:`收在釣具箱旁邊，看到就想到你`,
+    po:fish?`煮了一鍋${x}湯，鄰居都說好喝`:veg?`醃了一甕，過幾天就能吃了`:fl?`插在阿嬤的窗台上，曬著太陽好漂亮`:`收在抽屜裡，阿嬤捨不得用`,
+    kai:fish?`烤來當健身餐，蛋白質滿滿`:dish?`練完腿正好拿來補充體力`:`放在健身房的置物櫃上`,
+    yu:fl?`畫進我的圖畫裡了，老師說顏色好漂亮`:bug?`看了好久才放牠回去`:`放在我的床頭，每天睡前都看一下`,
+    pan:bug?`做成標本放進展示櫃，是我最得意的一件`:fos?`擦得亮亮的放進櫃子`:`登記進我的收藏冊了`};
+  return M[nid]||`好好收起來了`; };
+/* each one's way of writing: the opening, the sign-off, and the letters themselves */
+const LV={
+ tu:{o:"年輕人：",c:"阿土伯",
+  h:["阿伯年輕的時候也像你一樣，天還沒亮就出門。現在腳沒那麼勇了，看到你們年輕人到處跑，心裡很歡喜。","今年的地瓜長得特別好，挖起來一條比一條大。等收成了，阿伯烤給你吃。","你知道噴水池旁邊那棵榕樹嗎？阿伯小時候常爬上去。後來被阿母罵，才不敢再爬了，哈哈。","阿伯這輩子沒去過什麼遠的地方，但在這個小鎮過得很踏實。有你這樣的朋友，日子更好過了。","人老了話就多，你不要嫌阿伯囉唆。真的很謝謝你常常來陪我聊天。"],
+  m:["好幾天沒看到你了，阿伯有點掛心。是不是工作忙？忙歸忙，飯要記得吃。","最近噴水池旁邊少了你，阿伯坐在那裡都覺得冷清。有空回來走走吧。"],
+  t:["今天早上起霧，田裡白茫茫一片，好像在雲上面種菜。","最近天氣變化大，阿伯的膝蓋又在報天氣了。你也要多注意身體。","昨天晚上下了一場雨，今天早上空氣好清新，你有出來走走嗎？","廟口的老榕樹又長新葉子了，綠油油的，看了心情好。","鎮上越來越熱鬧，阿伯看了很高興。以前這裡晚上都暗暗的呢。"],
+  r:["謝謝阿伯，我也很喜歡跟您聊天！","阿伯也要保重身體喔","我有空再去找您"]},
+ lin:{o:"親愛的：",c:"林阿姨",
+  h:["店裡今天進了新的醬油，是南部的老字號，香到不行。下次來阿姨倒一小瓶給你。","阿姨開雜貨店二十年了，看過很多人來來去去。像你這麼有禮貌的孩子，真的不多。","我家老大最近說要去台北工作，阿姨嘴上說好，心裡其實捨不得。你們年輕人出門在外，要常常跟家裡聯絡喔。","昨天有客人說我們店裡的東西比超商便宜，阿姨聽了好開心。做生意就是要實在。","你每次來店裡，阿姨都覺得店裡亮了起來。真的很謝謝你。"],
+  m:["這幾天都沒看到你來店裡，阿姨還以為你生病了。沒事就好，要照顧好自己。","店裡進了你上次說好吃的那種餅乾，一直留著等你來拿呢。"],
+  t:["今天店裡好多人來買火鍋料，天氣一冷大家都想吃熱的。","下雨天生意比較清淡，阿姨就在店裡整理貨架，順便聽聽收音機。","最近菜價有點貴，不過阿姨店裡的價錢不會亂漲，你放心來買。","隔壁的花店換了新的盆栽，綠綠的好可愛，路過可以看看。","阿姨最近學會用手機看食譜了，昨天照著做了滷肉，還不錯吃喔。"],
+  r:["謝謝林阿姨！","阿姨的店是我最喜歡的店","下次我再去店裡坐坐"]},
+ pang:{o:"給我的好朋友：",c:"小胖",kid:1,
+  h:["我今天吃了三支冰淇淋！媽媽說不可以再吃了，可是真的好好吃。","我在學校畫了一張畫，畫的是你喔！老師說畫得很像。","我跟你說一個秘密，我長大要開冰淇淋店，第一支送給你！","昨天我自己擠冰淇淋，擠得好高好高，都沒有倒！我要給你看！","你是我最好最好的朋友，比冰淇淋還好！"],
+  m:["你去哪裡了？我好幾天都沒看到你，我還以為你搬走了……","我等你等好久喔，你快點回來陪我玩啦！"],
+  t:["今天下雨，不能出去玩，好無聊喔。","我今天看到一隻好大的狗，牠跟我一樣胖胖的。","媽媽說今天晚餐吃咖哩，耶！","我最近在練習跳繩，已經可以跳十下了！","你知道嗎？雲有時候長得像冰淇淋。"],
+  r:["謝謝小胖！你也是我的好朋友","下次一起吃冰淇淋！","要乖乖聽媽媽的話喔"]},
+ xiang:{o:"嗨，朋友：",c:"阿翔",
+  h:["昨晚在山頂看到銀河了，好清楚。那一刻覺得自己好小，煩惱也跟著變小了。","我最近在找新工作，面試了好幾間都還沒消息。不過沒關係，爬上山頂再想一想就好。","露營最喜歡的時刻，是早上拉開帳篷，看到整片雲海的那一下。","你上次跟我聊天，我回去想了很久。謝謝你，讓我覺得有人在聽。","有機會的話，真想跟你一起從山腳走到山頂，看一次日出。"],
+  m:["好幾天沒在山上碰到你，營火旁邊少了一個人聊天。","最近山上的天氣很好，你有空再上來吧，帳篷隨時歡迎你。"],
+  t:["今天山上的風好大，帳篷差點被吹走，哈哈。","最近晚上好冷，營火旁邊的位置大家都搶著坐。","山頂的楓葉開始變紅了，很美。","我在步道旁邊看到一隻好可愛的松鼠。","今天的雲好低，好像伸手就摸得到。"],
+  r:["謝謝阿翔，下次一起看日出！","山上冷，要多穿一點","工作一定會順利的，加油！"]},
+ ling:{o:"親愛的朋友：",c:"美玲",
+  h:["今天的海好藍，我在咖啡廳門口站了好久。開這家店，就是為了每天都能看到這片海。","最近在研究新的拿鐵拉花，終於拉出一顆像樣的愛心了！下次拉給你看。","你上次說我的咖啡好喝，我開心了一整天。原來被稱讚是這麼幸福的事。","有時候客人少，我就坐在窗邊聽海浪聲。這種安靜，我很喜歡。","謝謝你常常來店裡。跟你聊天，是我一天最放鬆的時候。"],
+  m:["好幾天沒看到你來喝咖啡了，你的位置我都幫你留著喔。","海邊最近風很舒服，你有空來坐坐吧，請你喝一杯。"],
+  t:["今天咖啡廳來了好多觀光客，忙到我都沒時間喝水。","下雨的海邊別有一種味道，灰灰藍藍的，好像一幅畫。","最近進了一批新的咖啡豆，有一點水果香，你會喜歡的。","今天看到夕陽把整片海染成橘色，真想讓你也看到。","我在店裡多放了一盆植物，整間店感覺更有精神了。"],
+  r:["謝謝美玲，我很快就去喝咖啡！","你的咖啡是鎮上最好喝的","美玲也要好好休息喔"]},
+ wang:{o:"小兄弟：",c:"老王",
+  h:["今天一大早就去碼頭，釣到一條三斤的吳郭魚。不算大，但手感很好。","釣魚這件事，急不得。浮標不動的時候，就看看天、看看水，也是一種享受。","我年輕的時候脾氣很急，是釣魚把我磨圓的。","你最近的手感越來越好了，我在碼頭看到了。好好練，以後一定比我強。","我釣了四十年，最得意的不是哪條大魚，是交到你這個釣友。"],
+  m:["好幾天沒在碼頭看到你，魚都問我你去哪了。","最近溪谷的魚很好釣，你有空來，我帶你去我的秘密位置。"],
+  t:["今天風浪大，沒出海，在家整理釣具。","下雨天的魚特別愛吃餌，可惜我的雨衣破了。","最近換了一種新的餌，效果還不錯。","今天碼頭來了一個小朋友，問我怎麼釣魚，讓我想到你剛開始的樣子。","天冷了，魚都躲到深水去了，要有耐心。"],
+  r:["謝謝王伯，我會好好練的！","下次帶我去秘密位置！","您也要注意保暖喔"]},
+ po:{o:"乖孫：",c:"阿嬤",
+  h:["阿嬤今天去菜園拔了一些青菜，綠油油的，好想讓你帶一點回去煮。","你小時候……咦，阿嬤是不是記錯人了？沒關係，在阿嬤心裡你就是自己的孫。","天氣冷了，阿嬤在幫你織一條圍巾，織好了再拿給你。","阿嬤年紀大了，最開心的就是看到你們年輕人健健康康的。","有你常常來看阿嬤，阿嬤每天都笑得合不攏嘴。"],
+  m:["乖孫，好幾天沒看到你了，阿嬤很掛念。有沒有好好吃飯？","阿嬤煮了一鍋湯，等你回來喝。天冷了，要多穿一點喔。"],
+  t:["天氣涼了，出門記得多穿一件喔。","今天菜園裡的高麗菜長得好大顆，阿嬤笑了一整個早上。","下雨天阿嬤就在家醃菜，醃好了分你一點。","今天早上去廟裡拜拜，有幫你跟媽祖祈求平安喔。","阿嬤最近睡得不錯，你不用擔心。"],
+  r:["謝謝阿嬤，我好想喝阿嬤煮的湯！","阿嬤也要多保重喔","我很快就回去看阿嬤"]},
+ kai:{o:"兄弟！",c:"阿凱",
+  h:["今天爬了兩趟天后山，腿超痠，但超爽！","我最近在練深蹲，已經可以蹲一百公斤了！你要不要一起練？","其實我以前很瘦，是運動讓我變得有自信。你想開始的話，我教你！","你上次說我很有精神，我開心了一整天。謝啦兄弟！","有你這個朋友，我覺得自己更有力氣了！"],
+  m:["兄弟，好幾天沒看到你了！是不是偷懶沒運動？","快回來！我新發現一條爬山路線，要帶你去！"],
+  t:["今天下雨不能跑步，在家做了一百個伏地挺身！","天氣冷正好運動，流汗超舒服。","我今天在山上看到日出，超美的！","最近在研究健身餐，雞胸肉吃到有點膩了，哈哈。","鎮上的步道最近整理得很漂亮，很適合慢跑。"],
+  r:["謝啦兄弟，一起加油！","下次帶我去新路線！","不要練太累喔"]},
+ yu:{o:"給你：",c:"小雨",kid:1,
+  h:["我今天畫了一隻蝴蝶，用了好多顏色，送給你看！","我的氣球還沒飛回來，可是我不難過了，因為我有你這個朋友。","晚上森林裡的螢火蟲好漂亮，好像星星掉下來一樣。","我跟媽媽說你是我的好朋友，媽媽說要謝謝你常常陪我玩。","我長大要跟你一樣厲害！"],
+  m:["你好久沒來找我玩了，我有點想你……","我畫了一張畫要給你，你快點回來拿喔！"],
+  t:["今天下雨，我在窗戶上畫了一個笑臉。","我今天看到一隻好大的蝴蝶，是藍色的！","媽媽說明天要帶我去海邊，好開心！","我今天自己綁頭髮了，綁得有點歪歪的。","昨天晚上我夢到我會飛耶！"],
+  r:["謝謝小雨，你畫得好漂亮！","我也很喜歡跟你玩","下次一起看螢火蟲"]},
+ pan:{o:"採集家朋友：",c:"小潘",
+  h:["今天我把展示櫃重新整理了一遍！！看著一排排的標本，太幸福了！！","你知道嗎？有一種甲蟲可以舉起自己體重八百倍的東西！！太厲害了吧！！","我的夢想是有一天能親眼看到傳說中的昆蟲！！希望我們一起找到！","我最近在學怎麼清理化石，要很小心很小心，一點一點刷。","你是我遇過最厲害的採集家！！我是說真的！！"],
+  m:["好幾天沒看到你帶東西來給我看了，好寂寞……","我又收到新的化石了！！快來看！！"],
+  t:["今天店裡來了一位客人，說他小時候也收集過昆蟲，我們聊了一個下午！","下雨天的時候，蝸牛都跑出來了，好可愛！","我最近在研究蝴蝶翅膀的花紋，每一隻都不一樣！！","昨天晚上的月亮好圓，我還看到一隻好大的蛾！","我的標本室快放不下了，嘿嘿。"],
+  r:["謝謝小潘，我會繼續努力找！","下次帶好東西給你看","你的收藏好厲害"]}};
+const BDAYL=nid=>{ const v=LV[nid]; return v.kid?`明天是我的生日！！你可以來找我嗎？我會很開心很開心！`:`明天是我的生日。不用特別準備什麼，有空來找我聊聊天，我就很高興了。`; };
+const FESTL=(nid,fn)=>{ const v=LV[nid]; return v.kid?`${fn}快樂！！今天好開心，送你一個小禮物！`:`${fn}快樂！祝你身體健康、平平安安。附上一點小心意，不成敬意。`; };
+/* what they may ask for: from what they like, things that really are in the game */
+const ASKS={tu:[["f","koi"],["f","springkoi"],["c","veg"]],lin:[["f","tilapia"],["f","carp"],["c","flowers"]],pang:[["f","puffer"],["d","dish"]],xiang:[["f","masu"],["f","ayu"]],ling:[["f","seahorse"],["c","flowers"]],wang:[["f","catfish"],["f","eel"],["f","bighead"]],po:[["f","crucian"],["f","loach"],["c","veg"]],kai:[["f","mahi"],["f","grouper"],["d","dish"]],yu:[["f","medaka"],["c","flowers"]],pan:[["b","bug"],["g","fossil"]]};
+const askName=a=>a[0]==="f"?((FBY[a[1]]||{}).n||"魚"):a[0]==="c"?(a[1]==="flowers"?"一束花（向日葵、鬱金香或玫瑰都可以）":"自己種的菜"):a[0]==="d"?"一道自己煮的菜":a[0]==="b"?"一隻昆蟲":"一塊化石";
+const ASKW={tu:"最近一直想吃{w}，如果你剛好有，可以分阿伯一點嗎？不急，有空再說就好。",lin:"店裡最近缺{w}，如果你剛好有，可以拿一些來給阿姨嗎？不用急喔。",pang:"我好想要{w}喔……如果你有的話，可以給我嗎？拜託拜託！",xiang:"下次上山想帶{w}，如果你剛好有，可以分我一份嗎？不急。",ling:"想在店裡用{w}，如果你方便的話，可以幫我留一份嗎？不急，有空再說。",wang:"我在研究{w}，你要是釣到了，可以拿來給我看看嗎？不急。",po:"乖孫，阿嬤想煮湯，缺{w}。你有的話拿一點來，沒有也沒關係喔。",kai:"兄弟，我在找{w}當健身餐，你有的話可以幫個忙嗎？不急！",yu:"我想要{w}……你有的話可以給我嗎？如果沒有也沒關係。",pan:"我的收藏還差{w}！！你如果有多的，可以讓給我嗎？不急不急！"};
+const t2ML=()=>{ const t=T2(); if(!t.ml||typeof t.ml!=="object") t.ml={box:[],arc:[],q:{},hs:{},rq:[],ack:{},d:0,seen:0}; const M=t.ml; ["box","arc","rq"].forEach(k=>{ if(!Array.isArray(M[k])) M[k]=[]; }); ["q","hs","ack"].forEach(k=>{ if(!M[k]||typeof M[k]!=="object") M[k]={}; }); return M; };
+const mlUnread=()=>t2ML().box.filter(l=>!l.read).length;
+function mlAdd(nid,kind,txt,gift){ const M=t2ML(); const l={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),n:nid,k:kind,d:today(),txt,g:gift||null,read:0,rp:-1}; M.box.unshift(l); while(M.box.length>10) M.arc.unshift(M.box.pop()); M.arc=M.arc.slice(0,40); M.d=today(); save(); try{ profSave(true); }catch(e){} mlDot(); return l; }
+/* a little present: mostly what is already in the game; at the highest heart, sometimes their own piece of furniture */
+function mlGift(nid,big){ const r=Math.random(); if(big&&r<.35){ const f=T2F_V[nid]; if(f&&!(ROOMX&&ROOMX.ownId&&ROOMX.ownId(f))) return {f}; }
+  if(r<.45) return {c:big?500:200}; if(r<.7) return {b:(Math.random()*8)|0,bn:big?3:2}; if(r<.85) return {gc:1}; return {c:big?300:100}; }
+const giftTxt=g=>!g?"":[g.c?`${g.c} 平安幣`:"",g.bn?`${(BAITS[g.b]||{}).n||"魚餌"} ×${g.bn}`:"",g.gc?`扭蛋幣 ×${g.gc}`:"",g.f?`「${(ROOMX.FURN.find(q=>q.id===g.f)||{}).n||"家具"}」`:""].filter(Boolean).join("、");
+function mlTake(l){ const g=l.g; if(!g||g.got) return ""; if(g.c) t2give(g.c); if(g.bn){ const d=LF(); d.bait[g.b]=Math.min(99,(d.bait[g.b]|0)+g.bn); } if(g.gc) bag.gacha=Math.min(GACHA_MAX,(bag.gacha|0)+g.gc); if(g.f) try{ ROOMX.grantId(g.f); }catch(e){} g.got=1; save(); try{ profSave(true); chaChing(); }catch(e){} return giftTxt(g); }
+/* once a day (at most one letter a day): thanks for yesterday's gift → a new heart → back after 3 days → a birthday tomorrow → a holiday → a favour → small talk */
+function mlDaily(){ const M=t2ML(), td=today(); if(!bag||!meAv) return; if(M.d===td) return; const best=T2NPC().map(n=>[n.id,NR(n.id).a|0]).sort((a,b)=>b[1]-a[1]);
+  const away=M.seen&&td-M.seen>=3; M.seen=td; const friends=best.filter(q=>q[1]>=10).map(q=>q[0]); let done=false; const R=t2h("ml"+td+GU());
+  for(const nid in M.q){ const g=M.q[nid]; if(!done&&g.d<td&&td-g.d<=3&&LV[nid]){ const v=LV[nid]; mlAdd(nid,"thx",`${v.o}\n\n謝謝你送我的${g.x}。我${USEOF(nid,g.t,g.x)}。${v.kid?"真的好開心！":"心意我都收到了，謝謝你。"}`); done=true; } if(g.d<td) delete M.q[nid]; }
+  if(!done) for(const n of T2NPC()){ const h=heartsN(n.id), was=M.hs[n.id]|0; if(h>was){ M.hs[n.id]=h; if(h>=1&&LV[n.id]&&!done){ const v=LV[n.id]; mlAdd(n.id,"heart",`${v.o}\n\n${v.h[Math.min(4,h-1)]}\n\n${h>=5?"這個送給你，是我很珍惜的東西。":"附上一點小東西，請收下。"}`,mlGift(n.id,h>=5)); done=true; } } else if(h<was) M.hs[n.id]=h; }
+  if(!done&&away&&friends.length){ const nid=friends[0]; if(LV[nid]){ const v=LV[nid]; mlAdd(nid,"miss",`${v.o}\n\n${v.m[(R*2)|0]}`,mlGift(nid,false)); done=true; } }
+  if(!done){ const tmr=t2md(td+1); for(const nid in BDAY) if(BDAY[nid]===tmr&&(NR(nid).a|0)>=10&&LV[nid]){ mlAdd(nid,"bday",`${LV[nid].o}\n\n${BDAYL(nid)}`); done=true; break; } }
+  if(!done){ const f=festToday(); if(f&&friends.length){ friends.slice(0,3).forEach(nid=>{ if(LV[nid]) mlAdd(nid,"fest",`${LV[nid].o}\n\n${FESTL(nid,f[1])}`,{c:f[0]==="lny"?600:200}); }); done=true; } }
+  if(!done&&M.rq.length<2&&R<.3){ const c=best.filter(q=>q[1]>=18&&ASKS[q[0]]&&!M.rq.some(r=>r.n===q[0])); if(c.length){ const nid=c[(R*100|0)%c.length][0], A=ASKS[nid], a=A[(R*1000|0)%A.length]; const rq={id:Date.now().toString(36),n:nid,a,d:td}; M.rq.push(rq); mlAdd(nid,"ask",`${LV[nid].o}\n\n${ASKW[nid].replace("{w}",askName(a))}`).rq=rq.id; done=true; } }
+  if(!done&&friends.length&&R<.55){ const nid=friends[(R*1e4|0)%friends.length]; if(LV[nid]){ const v=LV[nid]; mlAdd(nid,"chat",`${v.o}\n\n${v.t[(R*1e5|0)%v.t.length]}`); done=true; } }
+  M.d=td; save(); }
+L.onGift=(nid,k,id,tags)=>{ try{ const M=t2ML(), nm=k==="f"?((FBY[id]||{}).n||"魚"):k==="g"?((giInfo(id)||{}).n||"禮物"):(L.cropList&&((L.cropList().find(c=>c.id===id)||{}).n))||({sun:"向日葵",tulip:"鬱金香",rose:"玫瑰"}[id])||"禮物"; M.q[nid]={d:today(),x:nm,t:tags||[]};
+  if(BDAY[nid]===t2md()){ const R=NR(nid); R.a=Math.min(100,(R.a|0)+4); setTimeout(()=>toast(`🎂 今天是${nName(nid)}的生日，好感加倍！`,2600),900); } save(); }catch(e){ console.warn("ml gift",e); } };
+/* a favour asked: do you have it? */
+function rqHave(a){ const d=LF(), g=GI(); if(a[0]==="f") return d.inv.some(e=>e[0]===a[1]); if(a[0]==="c") return (L.cropList?L.cropList():[]).some(c=>a[1]==="flowers"?["sun","tulip","rose"].includes(c.id):!["sun","tulip","rose"].includes(c.id));
+  if(a[0]==="d") return Object.keys(g).some(k=>(k.startsWith("ck:")||k.startsWith("cz:"))&&g[k]>0); if(a[0]==="b") return Object.keys(g).some(k=>k.startsWith("bug:")&&g[k]>0&&BUG_BY[k.slice(4)]&&BUG_BY[k.slice(4)][10]!=="i"); return Object.keys(g).some(k=>k.startsWith("dig:")&&g[k]>0&&DIG_BY[k.slice(4)]&&DIG_BY[k.slice(4)][3]==="fossil"); }
+function rqTake(a){ const d=LF(), g=GI(); if(a[0]==="f"){ const i=d.inv.findIndex(e=>e[0]===a[1]); if(i<0) return false; d.inv.splice(i,1); return true; }
+  if(a[0]==="c"){ const c=(L.cropList?L.cropList():[]).find(c=>a[1]==="flowers"?["sun","tulip","rose"].includes(c.id):!["sun","tulip","rose"].includes(c.id)); return !!(c&&L.cropTake&&L.cropTake(c.id)); }
+  const pre=a[0]==="d"?["ck:","cz:"]:a[0]==="b"?["bug:"]:["dig:"]; const k=Object.keys(g).find(k=>pre.some(p=>k.startsWith(p))&&g[k]>0&&(a[0]!=="b"||(BUG_BY[k.slice(4)]&&BUG_BY[k.slice(4)][10]!=="i"))&&(a[0]!=="g"||(DIG_BY[k.slice(4)]&&DIG_BY[k.slice(4)][3]==="fossil"))); if(!k) return false; giAdd(k,-1); return true; }
+HANDLERS.mlGive=v=>{ const M=t2ML(), rq=M.rq.find(r=>r.id===v); if(!rq) return; if(!rqTake(rq.a)){ toast(`身上沒有${askName(rq.a)}`,2200); return; } M.rq=M.rq.filter(r=>r!==rq); const R=NR(rq.n); R.a=Math.min(100,(R.a|0)+8);
+  const v2=LV[rq.n]; mlAdd(rq.n,"rqthx",`${v2.o}\n\n收到了！真的太謝謝你了。${v2.kid?"我好開心好開心！":"你幫了我一個大忙。"}這個送給你，是我的一點謝意。`,Math.random()<.5&&T2F_V[rq.n]&&!(ROOMX.ownId&&ROOMX.ownId(T2F_V[rq.n]))?{f:T2F_V[rq.n],c:300}:{c:300+((Math.random()*5)|0)*100});
+  save(); try{ tone(988,.1,.05,"triangle"); }catch(e){} toast(`💌 把${askName(rq.a)}交給${nName(rq.n)}了，好感大幅上升！（信箱有一封謝謝信）`,3200); mlOpen(); };
+/* ---- reading ---- */
+function mlDot(){ const e=document.getElementById("mlDot"); if(e) e.hidden=!mlUnread(); const f=document.querySelectorAll(".t2-flag"); }
+function mlBtn(){ if(document.getElementById("mlBtn")) return; const bb=document.getElementById("dayBtn")||document.getElementById("boardBtn"); if(!bb) return;
+  const b=document.createElement("button"); b.className="icon-btn glass dq-tool"; b.id="mlBtn"; b.setAttribute("aria-label","信件"); b.style.position="relative"; b.innerHTML=`<span class="dq-ic" style="font-size:21px;line-height:1">✉️</span><span class="cap">信件</span><i class="dq-dot" id="mlDot" hidden></i>`; bb.parentNode.insertBefore(b,bb.nextSibling);
+  b.onclick=()=>{ try{ ensureAudio(); }catch(e){} if(sheetKind==="t2ml") closeSheet(); else mlOpen(); }; mlDot(); }
+const KN={thx:"謝謝信",heart:"",miss:"",bday:"生日",fest:"節日",ask:"請你幫忙",rqthx:"謝謝信",chat:""};
+let mlTab="box";
+function mlOpen(){ const M=t2ML(); const L2=mlTab==="arc"?M.arc:M.box;
+  const rq=M.rq.length?`<div class="group"><span class="group-label">🙏 請託（${M.rq.length}）</span>${M.rq.map(r=>`<div class="lf-row"><div class="t"><b>${nName(r.n)}</b>想要${askName(r.a)}<br><small>沒有期限，有空再拿去就好</small></div><button class="${rqHave(r.a)?"primary":"secondary"}" data-act="mlGive" data-v="${r.id}" ${rqHave(r.a)?"":"disabled"}>${rqHave(r.a)?"交給他":"還沒有"}</button></div>`).join("")}</div>`:"";
+  const rows=L2.length?L2.map(l=>`<button class="lf-row t2-ml${l.read?"":" new"}" data-act="mlRead" data-v="${l.id}" style="width:100%;text-align:left;border:0;background:${l.read?"rgba(255,255,255,.04)":"rgba(255,214,120,.16)"};border-radius:10px;margin:0 0 6px;padding:8px 10px;color:inherit;font:inherit"><span style="font-size:24px">${l.read?"📭":"💌"}</span><div class="t"><b>${nName(l.n)}</b>${KN[l.k]?`　<small>${KN[l.k]}</small>`:""}${l.g&&!l.g.got?"　🎁":""}<br><small style="opacity:.75">${esc(String(l.txt).split("\n").filter(Boolean).slice(1).join(" ").slice(0,26))}…</small></div></button>`).join(""):`<p class="note">${mlTab==="arc"?"信件盒是空的。":"還沒有信。跟鎮上的人多聊天、送禮物，感情好了他們就會寫信給你。"}</p>`;
+  openSheet("t2ml","✉️ 信件",`<div class="chips" style="margin:0 0 8px"><button class="chip" data-act="mlTab" data-v="box" aria-pressed="${mlTab==="box"}">信箱（${M.box.length}/10）</button><button class="chip" data-act="mlTab" data-v="arc" aria-pressed="${mlTab==="arc"}">信件盒（${M.arc.length}）</button></div>${mlTab==="box"?rq:""}${rows}`); }
+HANDLERS.mlTab=v=>{ mlTab=v; mlOpen(); };
+HANDLERS.mlRead=v=>{ const M=t2ML(), l=M.box.concat(M.arc).find(q=>q.id===v); if(!l) return; l.read=1; save(); mlDot(); const V=LV[l.n]||{r:["謝謝你！","我會再去找你","你也要保重喔"],c:nName(l.n)};
+  const paper=`<div style="background:#fbf4e2;color:#3a2a18;border-radius:10px;padding:14px 16px;margin:0 0 10px;font:16px/1.75 ${UI_FONT};box-shadow:inset 0 0 0 1px #e4d2a8${V.kid?";background-image:radial-gradient(circle at 92% 88%,rgba(255,150,60,.25) 0 18px,transparent 19px),radial-gradient(circle at 84% 92%,rgba(80,160,255,.22) 0 10px,transparent 11px)":""}">${esc(l.txt).replace(/\n/g,"<br>")}<div style="text-align:right;margin-top:10px">${esc(V.c||nName(l.n))}</div></div>`;
+  const gift=l.g?(l.g.got?`<p class="note">🎁 附的禮物已經收下了：${giftTxt(l.g)}</p>`:`<div class="row"><button class="primary" data-act="mlTake" data-v="${l.id}">🎁 收下附的禮物</button></div>`):"";
+  const rep=l.rp>=0?`<p class="note">你回了：「${esc(V.r[l.rp])}」</p>`:`<span class="group-label">回信</span><div style="display:flex;flex-direction:column;gap:6px">${V.r.map((r,i)=>`<button class="chip" style="width:100%;text-align:left;padding:10px 14px;font-size:15px" data-act="mlRep" data-v="${l.id}:${i}">${esc(r)}</button>`).join("")}</div>`;
+  openSheet("t2ml","💌 "+nName(l.n)+"的信",`<button class="secondary ct-back" data-act="mlBack">← 信件</button>${paper}${gift}${rep}`); };
+HANDLERS.mlBack=()=>mlOpen();
+HANDLERS.mlTake=v=>{ const M=t2ML(), l=M.box.concat(M.arc).find(q=>q.id===v); if(!l) return; const t=mlTake(l); if(t) toast(`🎁 收到了：${t}`,2600); HANDLERS.mlRead(v); };
+HANDLERS.mlRep=v=>{ const [id,i]=v.split(":"), M=t2ML(), l=M.box.concat(M.arc).find(q=>q.id===id); if(!l||l.rp>=0) return; l.rp=+i; const R=NR(l.n); R.a=Math.min(100,(R.a|0)+(+i===0?2:1)); M.ack[l.n]=1; save(); try{ tone(784,.08,.04,"triangle"); }catch(e){} toast(`📮 回信寄出去了`,1800); HANDLERS.mlRead(id); };
+/* they remember: the next time you talk, they mention your reply */
+{ const NS=npcSheet; npcSheet=(n,line)=>{ try{ const M=t2ML(); if(n&&M.ack[n.id]&&LV[n.id]&&sheetKind!=="lfNpc"){ delete M.ack[n.id]; save(); line=LV[n.id].kid?"我收到你的回信了！好開心！":"收到你的回信了，好開心。"; } }catch(e){} return NS(n,line); }; }
+
+/* ================= 特別訪客: 古董商「老錢」、街頭畫家、收舊貨的阿伯 =================
+   2–3 days a week, one of them is in town from 12:00 to 02:30 the next night. Which days, who and where come from the date, so every
+   phone agrees without asking the server. The paper says who came, not where. */
+const VIS=[{k:"qian",n:"古董商老錢",look:[1,18,5,3,2,2,0,1,1,0,0,2,0],sh:{leg:.94,tor:1,w:1.12,d:1.08,head:1,arm:.96},hunch:.12,spots:[[58.5,-77.2],[40.5,-77.4],[71.5,-77.2],[25.4,-92]],w:.45},
+  {k:"paint",n:"街頭畫家",look:[1,13,1,5,5,1,4,0,1,0,0,1,5],sh:{leg:1.1,tor:1.02,w:.9,d:.9,head:1,arm:1.06},spots:[[50,-77.3],[66,-77.3],[79,-77.3]],w:.3},
+  {k:"junk",n:"收舊貨的阿伯",look:[1,18,5,0,1,3,0,1,1,0,0,2,0],sh:{leg:.86,tor:.92,w:1.08,d:1.04,head:1,arm:.94},hunch:.26,spots:[[10,-108],[30,-108],[52,-108]],w:.25}];
+const visDays=wk=>{ const n=2+(t2h("vn"+wk)<.5?1:0), out=[]; let s=0; while(out.length<n&&s<30){ const d=Math.floor(t2h("vd"+wk+":"+s)*7); if(!out.includes(d)) out.push(d); s++; } return out; };
+let VIS_FORCE=null; /* (主委測試: call one now) */
+function visOn(dn){ if(VIS_FORCE&&VIS_FORCE.d===dn) return VIS_FORCE; const wk=Math.floor((dn+3)/7), wd=(dn+3)%7; if(!visDays(wk).includes(wd)) return null; const r=t2h("vk"+dn); let acc=0, V=VIS[0]; for(const v of VIS){ acc+=v.w; if(r<acc*(1/VIS.reduce((a,b)=>a+b.w,0))){ V=v; break; } V=v; }
+  return {d:dn,v:V,spot:V.spots[Math.floor(t2h("vs"+dn)*V.spots.length)]}; }
+const visNow=()=>{ const t=twNow(), h=t.getUTCHours()+t.getUTCMinutes()/60, dn=today(); if(VIS_FORCE&&VIS_FORCE.d===dn) return VIS_FORCE; if(h>=12) return visOn(dn); if(h<2.5) return visOn(dn-1); return null; };
+L.visToday=()=>{ const o=visOn(today()); return o?o.v.n:""; }; /* (the paper) */
+const VNPC={}; let visProp=null, visPropK="";
+function visNpcs(){ const o=visNow(); if(!o) return []; const V=o.v, id="v_"+V.k; let n=VNPC[id]; if(!n||n.home[0]!==o.spot[0]||n.home[1]!==o.spot[1]) n=VNPC[id]={id,n:V.n,vis:V.k,look:V.look,sh:V.sh,hunch:V.hunch||0,home:o.spot.slice(),rad:.4,sp:.4}; return [n]; }
+/* their stall: a table with four antiques, an easel, a cart of old things */
+function visPropMake(V,spot){ const g=new T.Group(); g.userData.noMerge=1; const W=t2M("#7a4a2a"), C=t2M("#c8402e");
+  if(V.k==="qian"){ fPut(g,new T.BoxGeometry(1.6,.06,.7),W,0,.74); for(const [x,z] of [[-.75,-.3],[.75,-.3],[-.75,.3],[.75,.3]]) fPut(g,new T.BoxGeometry(.05,.74,.05),W,x,.37,z); fPut(g,new T.BoxGeometry(1.62,.3,.72),t2M("#8a1e1e",{side:T.DoubleSide}),0,.6);
+    antToday().forEach((i,k)=>{ const a=antMake(i,false); const bb=new T.Box3().setFromObject(a), sz=bb.getSize(new T.Vector3()); const s=.28/Math.max(sz.x,sz.y,sz.z,.01); a.scale.setScalar(s); a.position.set(-.55+k*.37,.77-bb.min.y*s,0); g.add(a); });
+    const sign=cvT(256,96,(x)=>{ x.fillStyle="#2a1a10"; x.fillRect(0,0,256,96); x.strokeStyle="#d8b45a"; x.lineWidth=5; x.strokeRect(5,5,246,86); x.fillStyle="#f0d27a"; x.font="bold 44px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("老錢古董",128,50); });
+    fPut(g,new T.PlaneGeometry(.9,.34),new T.MeshStandardMaterial({map:sign,side:T.DoubleSide}),0,1.5,-.3); for(const s of [-1,1]) fPut(g,new T.CylinderGeometry(.02,.02,1.5,6),W,s*.45,.75,-.32); }
+  else if(V.k==="paint"){ for(const a of [-.35,.35,0]){ const l=fPut(g,new T.BoxGeometry(.04,1.6,.04),W,a===0?0:a*.5,.78,a===0?-.3:0,a===0?.25:0,0,a===0?0:-a*.4); } const cv=cvT(256,320,(x,w,h)=>{ x.fillStyle="#f6efe0"; x.fillRect(0,0,w,h); const gr=x.createLinearGradient(0,0,0,h); gr.addColorStop(0,"#8ac0e8"); gr.addColorStop(.6,"#f2d8a8"); gr.addColorStop(1,"#6aa060"); x.fillStyle=gr; x.fillRect(14,14,w-28,h-28); x.fillStyle="#c0302a"; x.fillRect(100,150,56,80); x.fillStyle="#7a2a1a"; x.beginPath(); x.moveTo(84,152); x.lineTo(128,110); x.lineTo(172,152); x.fill(); });
+    fPut(g,new T.BoxGeometry(.6,.75,.03),new T.MeshStandardMaterial({map:cv}),0,1.15,.03,-.12); fPut(g,new T.BoxGeometry(.7,.03,.08),W,0,.76,.06); const st=fPut(g,new T.CylinderGeometry(.18,.18,.45,12),t2M("#5a3a2a"),.9,.22,.2); }
+  else { fPut(g,new T.BoxGeometry(1.1,.5,.7),t2M("#3a6a8a"),0,.55,0); for(const s of [-1,1]) fPut(g,new T.TorusGeometry(.26,.04,8,18),t2M("#222"),s*.5,.28,.38); fPut(g,new T.TorusGeometry(.26,.04,8,18),t2M("#222"),-.9,.28,0,0,Math.PI/2); fPut(g,new T.BoxGeometry(.8,.05,.06),t2M("#555"),-.5,.55,0);
+    [["#6a3a22",.3,.25,.3,-.25,.95],["#bfe0d4",.28,.4,.26,.15,1.02],["#4a3a2a",.3,.25,.26,.3,.92],["#d8c8a0",.2,.12,.2,-.1,.86]].forEach(([c,w,h,d,x,y])=>fPut(g,new T.BoxGeometry(w,h,d),t2M(c),x,y,(Math.random()-.5)*.2));
+    const sign=cvT(256,64,(x)=>{ x.fillStyle="#f2e6c8"; x.fillRect(0,0,256,64); x.fillStyle="#2a1a10"; x.font="bold 38px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("收 舊 貨",128,34); }); fPut(g,new T.PlaneGeometry(.7,.18),new T.MeshStandardMaterial({map:sign,side:T.DoubleSide}),0,.62,.352); }
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); return t2ns(g); }
+function visTick(dt){ const o=visNow(), want=o&&TOWNX&&TOWNX.on&&Math.hypot(meAv.pos.x-o.spot[0],meAv.pos.y-o.spot[1])<70; const key=want?o.v.k+o.d+o.spot.join(","):"";
+  if(key!==visPropK){ if(visProp){ scene.remove(visProp); visProp.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); } }); visProp=null; } visPropK=key; if(want){ try{ visProp=visPropMake(o.v,o.spot); const sx=o.spot[0], sz=o.spot[1]; let y=0; try{ y=bugGround(sx,sz)||0; }catch(e){} visProp.position.set(sx+(o.v.k==="junk"?1.6:0),y,sz+(o.v.k==="qian"?-1.1:o.v.k==="paint"?-1:0)); if(o.v.k==="qian") visProp.rotation.y=0; scene.add(visProp); }catch(e){ console.warn("vis prop",e); } } }
+  for(const id in VNPC){ if(!o||id!=="v_"+o.v.k){ const q=NL[id]; if(q){ try{ scene.remove(q.av.root); q.av.dispose&&q.av.dispose(); }catch(e){} delete NL[id]; } } } }
+{ const TK=talk; talk=n=>{ if(n&&n.vis){ visOpen(n); return; } return TK(n); }; }
+function visOpen(n){ talkN=n; if(n.vis==="qian") antOpen(); else if(n.vis==="paint") paintOpen(); else junkOpen(); }
+
+/* ---- 古董: four a day from the twenty; whether each is real is different for every player ---- */
+const antToday=()=>{ const d=(visNow()||{d:today()}).d, out=[]; let s=0; while(out.length<4&&s<60){ const i=Math.floor(t2h("an"+d+":"+s)*20); if(!out.includes(i)) out.push(i); s++; } return out; };
+const antReal=(i)=>{ const d=(visNow()||{d:today()}).d; return t2h("ar"+d+":"+i+":"+GU())<.55; };
+const t2AC=()=>{ const t=T2(); if(!t.ac||typeof t.ac!=="object") t.ac={don:{},fk:{},buy:{}}; ["don","fk","buy"].forEach(k=>{ if(!t.ac[k]||typeof t.ac[k]!=="object") t.ac[k]={}; }); return t.ac; };
+/* pictures of a piece from all round, drawn once with the game's own renderer into a small picture */
+const SHOT={}; let SHS=null;
+function t2Shots(key,make,zoom){ const K=key+(zoom?"z":""); if(SHOT[K]) return SHOT[K]; if(!SHS){ SHS={s:new T.Scene(),c:new T.PerspectiveCamera(30,1,.01,20),rt:new T.WebGLRenderTarget(256,256)}; SHS.rt.texture.encoding=T.sRGBEncoding; SHS.s.background=new T.Color("#f3ead8").convertSRGBToLinear();
+    SHS.s.add(new T.HemisphereLight(0xffffff,0x806a50,.9)); const d=new T.DirectionalLight(0xffffff,1.1); d.position.set(1.5,2.5,2); SHS.s.add(d); const d2=new T.DirectionalLight(0xffeedd,.4); d2.position.set(-2,1,-1); SHS.s.add(d2); }
+  const g=make(); const bb=new T.Box3().setFromObject(g), sz=bb.getSize(new T.Vector3()), c=bb.getCenter(new T.Vector3()), R=Math.max(sz.x,sz.y,sz.z)*.5||.2; SHS.s.add(g); const out=[];
+  const px=new Uint8Array(256*256*4), cv=document.createElement("canvas"); cv.width=cv.height=256; const x=cv.getContext("2d"), im=x.createImageData(256,256);
+  const prevRT=renderer.getRenderTarget(); for(let k=0;k<8;k++){ const a=k/8*Math.PI*2+.5, dist=R/Math.tan(15*Math.PI/180)*(zoom?.55:1.05); SHS.c.position.set(c.x+Math.sin(a)*dist,c.y+dist*.45,c.z+Math.cos(a)*dist); SHS.c.lookAt(zoom?c.x:c.x,c.y,c.z);
+    renderer.setRenderTarget(SHS.rt); renderer.render(SHS.s,SHS.c); renderer.readRenderTargetPixels(SHS.rt,0,0,256,256,px); for(let y=0;y<256;y++) im.data.set(px.subarray((255-y)*1024,(256-y)*1024),y*1024); x.putImageData(im,0,0); out.push(cv.toDataURL("image/jpeg",.85)); }
+  renderer.setRenderTarget(prevRT); SHS.s.remove(g); g.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); } }); return SHOT[K]=out; }
+const antShots=(i,fake,z)=>t2Shots("a"+i+(fake?"f":""),()=>antMake(i,fake),z);
+let ANV={i:0,k:0,z:false};
+function antOpen(){ const A=t2AC(), d=(visNow()||{d:today()}).d, bought=A.buy[d]!=null; const L2=antToday();
+  openSheet("t2ant","🏺 古董商老錢",`<p class="lead">老錢：「來來來，看看我的寶貝。真的假的……自己看清楚喔，嘿嘿。」</p><p class="note">每件都可能是真品或贗品，每個人看到的不一樣。拿起來轉一圈、放大看看，跟收藏家小潘那本「古董圖鑑」比對。每人今天限買 1 件。</p>
+   ${L2.map(i=>{ const sh=antShots(i,!antReal(i)); return `<div class="lf-row"><img src="${sh[0]}" alt="" style="width:64px;height:64px;border-radius:8px"><div class="t"><b>${ANT[i][0]}</b><br><small>${t2n(ANT[i][3])} 平安幣</small></div><button class="secondary" data-act="antView" data-v="${i}">仔細看</button></div>`; }).join("")}
+   ${bought?`<p class="note">你今天已經買過一件了（${ANT[A.buy[d]][0]}）。</p>`:""}`); }
+function antView(){ const i=ANV.i, sh=antShots(i,!antReal(i),ANV.z), A=t2AC(), d=(visNow()||{d:today()}).d, bought=A.buy[d]!=null;
+  openSheet("t2ant","🔍 "+ANT[i][0],`<button class="secondary ct-back" data-act="antBack">← 老錢的攤位</button><div style="text-align:center"><img id="anImg" src="${sh[ANV.k]}" alt="" style="width:min(78vw,300px);border-radius:12px;touch-action:none"></div>
+   <div class="row" style="justify-content:center"><button class="secondary" data-act="antTurn" data-v="-1">↺ 轉</button><button class="secondary" data-act="antZoom">${ANV.z?"🔍 拉遠":"🔍 放大"}</button><button class="secondary" data-act="antTurn" data-v="1">轉 ↻</button></div>
+   <p class="note">在圖上左右滑也可以轉。${t2n(ANT[i][3])} 平安幣。</p><div class="row"><button class="primary" data-act="antBuy" data-v="${i}" ${bought?"disabled":""}>${bought?"今天買過了":"買下來"}</button></div>`);
+  const im=document.getElementById("anImg"); if(im){ let sx=null; im.onpointerdown=e=>{ sx=e.clientX; }; im.onpointermove=e=>{ if(sx==null) return; const dx=e.clientX-sx; if(Math.abs(dx)>28){ sx=e.clientX; ANV.k=(ANV.k+(dx>0?7:1))%8; im.src=antShots(i,!antReal(i),ANV.z)[ANV.k]; } }; im.onpointerup=im.onpointercancel=()=>{ sx=null; }; } }
+HANDLERS.antView=v=>{ ANV={i:+v,k:0,z:false}; antView(); };
+HANDLERS.antBack=()=>antOpen();
+HANDLERS.antTurn=v=>{ ANV.k=(ANV.k+(+v>0?1:7))%8; const im=document.getElementById("anImg"); if(im) im.src=antShots(ANV.i,!antReal(ANV.i),ANV.z)[ANV.k]; else antView(); };
+HANDLERS.antZoom=()=>{ ANV.z=!ANV.z; antView(); };
+HANDLERS.antBuy=v=>{ const i=+v, A=t2AC(), d=(visNow()||{d:today()}).d; if(A.buy[d]!=null) return; const fake=!antReal(i); if(ROOMX.freeN&&ROOMX.freeN(antId(i,fake))>=3){ toast("這件你已經有 3 件了",2200); return; } if(!t2pay(ANT[i][3])) return;
+  A.buy[d]=i; for(const k in A.buy) if(+k<d-7) delete A.buy[k]; const nm=ROOMX.grantId(antId(i,fake)); save(); try{ profSave(true); chaChing(); }catch(e){} openSheet("t2ant","🏺 古董商老錢",`<p class="lead">老錢：「好眼光！${ANT[i][0]}是你的了。」</p><p class="note">買到的古董在家具的「古董」分類裡，可以擺在家裡。是真是假？拿去給收藏家小潘鑑定吧。</p>`); };
+
+/* ---- 小潘: 古董圖鑑, 鑑定・收購, and donating to the 古董館 (a box on his sheet, through L.bikeBox) ---- */
+{ const BB=L.bikeBox; L.bikeBox=()=>{ let h=""; try{ h=BB?BB():""; }catch(e){} return h+`<h4 style="margin:10px 0 4px">🏺 古董</h4><div class="row"><button class="secondary" data-act="antBook">📖 古董圖鑑</button><button class="secondary" data-act="antSellOpen">鑑定・收購</button><button class="secondary" data-act="musOpen" data-v="a">🏛️ 古董館</button></div>`; }; }
+HANDLERS.antBook=()=>{ openSheet("t2ant","📖 古董圖鑑",`<button class="secondary ct-back" data-act="lfBugCol" data-v="1">← 小潘</button><p class="note">小潘：「真品都長這樣！買之前先記好，贗品一定有一個地方不一樣喔。」</p>${ANT.map((a,i)=>`<div class="lf-row"><img src="${antShots(i,false)[0]}" alt="" style="width:64px;height:64px;border-radius:8px"><div class="t"><b>${a[0]}</b><br><small>真品：${a[1]}</small></div></div>`).join("")}`); };
+const myAnt=()=>{ const out=[]; for(let i=0;i<20;i++) for(const f of [false,true]){ const n=ROOMX.freeN?ROOMX.freeN(antId(i,f)):0; if(n>0) out.push({i,f,n}); } return out; };
+HANDLERS.antSellOpen=()=>{ const L2=myAnt(); openSheet("t2ant","🔬 鑑定・收購",`<button class="secondary ct-back" data-act="lfBugCol" data-v="1">← 小潘</button><p class="note">小潘看一眼就知道真假。真品用 1.3 倍收，贗品……只能給一成。擺在家裡的不算，要先收起來。</p>${L2.length?L2.map(o=>`<div class="lf-row"><img src="${antShots(o.i,o.f)[0]}" alt="" style="width:56px;height:56px;border-radius:8px"><div class="t"><b>${ANT[o.i][0]}</b> ×${o.n}<br><small>${o.f?"小潘：「這是假的啦，你看，"+ANT[o.i][2]+"。」":"小潘：「真品！"+ANT[o.i][1]+"，沒錯！」"}</small></div><button class="secondary" data-act="antSell" data-v="${o.i}:${o.f?1:0}">賣 ${t2n(Math.round(ANT[o.i][3]*(o.f?.1:1.3)))}</button></div>`).join(""):`<p class="note">你身上沒有古董（擺在家裡的要先收起來）。</p>`}`);
+  L2.filter(o=>o.f).forEach(o=>{ t2AC().fk[o.i]=1; }); antTitles(); save(); };
+HANDLERS.antSell=v=>{ const [i,f]=v.split(":").map(Number); if(!ROOMX.takeId(antId(i,!!f))) return; t2give(Math.round(ANT[i][3]*(f?.1:1.3))); save(); try{ profSave(true); chaChing(); }catch(e){} HANDLERS.antSellOpen(); };
+function antTitles(){ const A=t2AC(), t=T2(); t.tt=t.tt||{}; if(!t.tt[54]&&Object.keys(A.fk).length>=5){ t.tt[54]=1; try{ ROOMX.grantId("mu01"); }catch(e){} setTimeout(()=>toast("🔥 認出 5 種贗品！得到稱號「火眼金睛」和「贗品展示架」",3600),400); }
+  if(!t.tt[53]&&Object.keys(A.don).length>=20){ t.tt[53]=1; setTimeout(()=>toast("🏺 20 件古董全部捐齊！得到稱號「天后鑑寶師」",3600),400); } save(); }
+
+/* ---- 街頭畫家: a portrait of you as you are now — the game draws you, then it is painted over in oils ---- */
+function paintOpen(){ const P=T2().pt||[]; openSheet("t2paint","🎨 街頭畫家",`<p class="lead">畫家：「要不要畫一張？就照你現在的樣子，衣服、頭飾都畫進去。」</p><p class="note">1,000 平安幣畫一幅，畫好是一件「我的畫像」家具，可以掛在家裡（最多存 3 幅，畫第 4 幅會換掉最舊的）。</p>
+  ${P.length?`<div class="row" style="gap:6px">${P.map(u=>`<img src="${u}" alt="" style="width:72px;border-radius:6px;border:3px solid #c89a3a">`).join("")}</div>`:""}<div class="row"><button class="primary" data-act="paintGo">🎨 畫一張（1,000）</button></div>`); }
+HANDLERS.paintGo=()=>{ if(!t2pay(1000)) return; closeSheet(); toast("🎨 畫家仔細看著你……不要動喔",2200); setTimeout(()=>{ let url=""; try{ url=paintShot(); }catch(e){ console.warn("paint",e); } if(!url){ t2give(1000); toast("畫到一半畫筆斷了……錢退給你",2600); return; }
+  const t=T2(); t.pt=t.pt||[]; let k=t.pt.length<3?t.pt.length:(t.ptN|0)%3; t.pt[k]=url; t.ptN=(t.ptN|0)+1; try{ ROOMX.grantId("pt0"+(k+1)); }catch(e){} for(const q in PTX) delete PTX[q]; save(); try{ profSave(true); chaChing(); }catch(e){}
+  openSheet("t2paint","🎨 畫好了！",`<div style="text-align:center"><img src="${url}" alt="" style="width:min(60vw,220px);border:8px solid #c89a3a;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.4)"></div><p class="note">「我的畫像 ${k+1}」放進家具的「畫像」分類了，可以掛在家裡的牆上。</p>`); },1400); };
+function paintShot(){ const W=160, H=200, rt=new T.WebGLRenderTarget(W*2,H*2); rt.texture.encoding=T.sRGBEncoding; const cam=new T.PerspectiveCamera(26,W/H,.1,200); const a=meAv.rotY||0, hx=meAv.pos.x, hz=meAv.pos.y; let hy=1.3; try{ const b=new T.Box3().setFromObject(meAv.root); hy=b.min.y+(b.max.y-b.min.y)*.72; }catch(e){}
+  cam.position.set(hx+Math.sin(a)*3.6,hy+.3,hz+Math.cos(a)*3.6); cam.lookAt(hx,hy-.05,hz); const lbl=[]; meAv.root.traverse(o=>{ if(o.isSprite&&o.visible){ lbl.push(o); o.visible=false; } }); const prev=renderer.getRenderTarget();
+  renderer.setRenderTarget(rt); renderer.render(scene,cam); const px=new Uint8Array(W*2*H*2*4); renderer.readRenderTargetPixels(rt,0,0,W*2,H*2,px); renderer.setRenderTarget(prev); lbl.forEach(o=>o.visible=true); rt.dispose();
+  const c0=document.createElement("canvas"); c0.width=W*2; c0.height=H*2; const x0=c0.getContext("2d"), im=x0.createImageData(W*2,H*2); for(let y=0;y<H*2;y++) im.data.set(px.subarray((H*2-1-y)*W*8,(H*2-y)*W*8),y*W*8); x0.putImageData(im,0,0);
+  /* oils: soften, fewer colours, then short strokes that follow the picture's own colours, a little canvas weave, a warm varnish */
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d"); x.filter="blur(1.2px) saturate(1.25) contrast(1.08)"; x.drawImage(c0,0,0,W,H); x.filter="none"; const d=x.getImageData(0,0,W,H), D=d.data; for(let i=0;i<D.length;i+=4){ for(let k=0;k<3;k++) D[i+k]=Math.round(D[i+k]/24)*24; } x.putImageData(d,0,0);
+  const src=x.getImageData(0,0,W,H).data; let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  for(let n=0;n<2600;n++){ const px2=(rnd()*W)|0, py=(rnd()*H)|0, o=(py*W+px2)*4; x.strokeStyle=`rgba(${src[o]},${src[o+1]},${src[o+2]},.55)`; x.lineWidth=1.6+rnd()*2.2; const an=rnd()*Math.PI, L2=2+rnd()*4; x.beginPath(); x.moveTo(px2-Math.cos(an)*L2,py-Math.sin(an)*L2); x.lineTo(px2+Math.cos(an)*L2,py+Math.sin(an)*L2); x.stroke(); }
+  x.globalAlpha=.035; for(let y=0;y<H;y+=2){ x.fillStyle=y%4?"#fff":"#000"; x.fillRect(0,y,W,1); } x.globalAlpha=1; x.fillStyle="rgba(255,200,120,.08)"; x.fillRect(0,0,W,H); const v=x.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.7); v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(40,20,0,.35)"); x.fillStyle=v; x.fillRect(0,0,W,H);
+  x.fillStyle="rgba(60,30,10,.7)"; x.font="italic 10px serif"; x.fillText("天后鎮 "+t2md().replace("-","/"),W-62,H-6); return c.toDataURL("image/jpeg",.82); }
+
+/* ---- 收舊貨的阿伯: buys furniture for a fifth more than the furniture shop would; after 3,000 worth on one visit you may pick one of his old pieces ---- */
+const JUNK_OK=f=>f&&f.p>0&&!["ant","pt","mu","isl","xmas","vf"].includes(f.c);
+const junkPay=f=>Math.round(f.p*.5*1.2);
+function junkOpen(){ const t=T2(), o=visNow(), d=o?o.d:today(); if(!t.jk||t.jk.d!==d) t.jk={d,sold:0,got:0}; const J=t.jk; const mine=(ROOMX.ownList?ROOMX.ownList():[]).filter(q=>JUNK_OK(q.f)).slice(0,30);
+  const offer=[0,1,2,3,4,5].sort((a,b)=>t2h("jo"+d+a)-t2h("jo"+d+b)).slice(0,3); const can=J.sold>=3000&&!J.got;
+  openSheet("t2junk","🛒 收舊貨的阿伯",`<p class="lead">阿伯：「有沒有不要的家具？阿伯收，價錢比家具行好一點。」</p><p class="note">賣給阿伯的錢是家具行的 1.2 倍。這次賣滿 3,000 平安幣（已賣 ${t2n(J.sold)}），可以跟阿伯換一件他帶來的老家具。擺在家裡的要先收起來。</p>
+   <span class="group-label">阿伯今天帶來的老家具</span>${offer.map(k=>{ const id="old0"+(k+1), F=ROOMX.FURN.find(f=>f.id===id); return `<div class="lf-row"><div class="t"><b>${F?F.n:id}</b></div><button class="${can?"primary":"secondary"}" data-act="junkGet" data-v="${id}" ${can?"":"disabled"}>${J.got?"這次換過了":can?"換這件":"賣滿 3,000 才能換"}</button></div>`; }).join("")}
+   <span class="group-label">賣給阿伯</span>${mine.length?mine.map(q=>`<div class="lf-row"><div class="t"><b>${q.f.n}</b> ×${q.n}</div><button class="secondary" data-act="junkSell" data-v="${q.f.id}">賣 ${t2n(junkPay(q.f))}</button></div>`).join(""):`<p class="note">沒有可以賣的家具（擺在家裡的要先收起來）。</p>`}`); }
+HANDLERS.junkSell=id=>{ const F=ROOMX.FURN.find(f=>f.id===id); if(!JUNK_OK(F)||!ROOMX.takeId(id)) return; const p=junkPay(F); t2give(p); T2().jk.sold+=p; save(); try{ profSave(true); chaChing(); }catch(e){} junkOpen(); };
+HANDLERS.junkGet=id=>{ const J=T2().jk; if(!J||J.got||J.sold<3000) return; J.got=1; const nm=ROOMX.grantId(id); save(); try{ profSave(true); }catch(e){} toast(`🛒 跟阿伯換到「${nm}」，在家具的「老家具」分類`,3200); junkOpen(); };
+
+/* ================= 鎮上評分: the whole town works on one theme a week (four, in turn); Sunday 20:00 the mayor gives 1–5 stars.
+   The goal grows with how many people played that week, so it is as reachable with few players as with many. 4 stars opens the next
+   new building (博物館 → 銀行 → 科技研究院 → 煙火工坊); 5 stars, fireworks for everyone and a 「模範小鎮」 cup for those who helped. ================= */
+const TTH=[["清潔美化","🧹","撿鎮上冒出來的垃圾、把家具捐到公共位置"],["漁獲與化石","🐟","把魚和化石交給鎮公所，越稀有分越高"],["作物與昆蟲標本","🌻","把種的作物和抓到的昆蟲交給鎮公所"],["美食","🍲","把自己煮的菜、一粥七天的菜交給鎮公所"]];
+const BLD=[["museum","博物館","🏛️"],["bank","銀行","🏦"],["tech","科技研究院","🔬"],["fwshop","煙火工坊","🎆"]];
+const TOWN_PER=40; /* (each player who played this week adds 40 to the goal) */
+const twWeek=(t)=>Math.floor(((t||Date.now())+8*3600e3-(3*864e5+20*3600e3))/(7*864e5)); /* (weeks turn over Sunday 20:00 Taiwan time) */
+/* the same rules as the server (src/worker.js /town), for the test page where this phone is the server */
+function townCore(S,op,b,now){ const wk=twWeek(now); S=S&&typeof S==="object"?S:{}; if(S.wk==null) S.wk=wk; if(S.un==null) S.un=0;
+  if(S.wk!==wk){ const act=Object.keys(S.act||{}).length, tg=Math.max(1,act)*TOWN_PER, sc=S.sc|0, pct=sc/tg, st=pct>=1?5:pct>=.8?4:pct>=.6?3:pct>=.4?2:1; const top=Object.entries(S.pp||{}).sort((a,b)=>b[1][0]-a[1][0]);
+    if(st>=4&&S.un<4) S.un++; S.last={wk:S.wk,th:S.wk%4,st,pct:Math.round(pct*100),sc,tg,top:top.slice(0,10).map(r=>[r[1][1],r[1][0]]),who:Object.fromEntries(top.map((r,i)=>[r[0],[i+1,r[1][0]]])),got:{},fw:st>=5};
+    S.wk=wk; S.act={}; S.sc=0; S.pp={}; }
+  S.act=S.act||{}; S.pp=S.pp||{}; const uid=String(b.uid||"").slice(0,40), name=String(b.name||"香客").slice(0,10); if(uid) S.act[uid]=1;
+  let claim=null; if(op==="add"&&uid){ const add=Math.max(0,Math.min(300,Math.floor(Number(b.pts)||0))), had=(S.pp[uid]||[0])[0], ok=Math.max(0,Math.min(add,5000-had)); if(ok){ S.pp[uid]=[had+ok,name]; S.sc=(S.sc|0)+ok; } }
+  if(op==="claim"&&uid&&S.last&&S.last.who&&S.last.who[uid]&&!S.last.got[uid]){ S.last.got[uid]=1; claim={st:S.last.st,rank:S.last.who[uid][0],pts:S.last.who[uid][1],n:Object.keys(S.last.who).length}; }
+  const act=Object.keys(S.act).length, top=Object.entries(S.pp).sort((a,b)=>b[1][0]-a[1][0]);
+  return {S,out:{ok:true,wk,th:(wk+(S.thOff|0))%4,sc:S.sc|0,tg:Math.max(1,act)*TOWN_PER,act,top:top.slice(0,10).map(r=>[r[1][1],r[1][0]]),me:uid&&S.pp[uid]?S.pp[uid][0]:0,un:S.un|0,last:S.last?{wk:S.last.wk,th:S.last.th,st:S.last.st,pct:S.last.pct,top:S.last.top}:null,claim}}; }
+let TOWN=null;
+async function townCall(op,b){ b=Object.assign({uid:GU()||(USE_CF?"":"local"),name:pubName()},b||{});
+  if(!USE_CF){ const r=townCore(lsGet("mz.town",null),op,b,Date.now()); lsSet("mz.town",r.S); TOWN=r.out; return TOWN; }
+  try{ const r=await fetch(op==="get"?`/town?uid=${encodeURIComponent(b.uid)}&name=${encodeURIComponent(b.name)}`:"/town",op==="get"?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({op,...b})}); const j=await r.json(); if(j&&j.ok) TOWN=j; return j; }catch(e){ return null; } }
+L.town=()=>TOWN; /* (the paper) */
+const bldOpen=k=>{ const i=BLD.findIndex(b=>b[0]===k); return me.sp||(TOWN&&(TOWN.un|0)>i); };
+const t2stars=n=>"⭐".repeat(n)+"☆".repeat(5-n);
+async function townOpen(){ await townCall("get"); const W=TOWN; if(!W){ toast("連不到鎮公所，稍後再試",2200); return; } const th=TTH[W.th], pct=Math.min(100,Math.round(W.sc/W.tg*100)), st=pct>=100?5:pct>=80?4:pct>=60?3:pct>=40?2:1;
+  const next=BLD[Math.min(3,W.un|0)]; const t=twNow(); const left=((7-((t.getUTCDay()+0)%7))%7);
+  openSheet("t2town","🏛️ 鎮公所・鎮上評分",`<p class="lead">鎮長：「這週的主題是 <b>${th[1]} ${th[0]}</b>！大家一起加油，週日晚上 8 點公布星等。」</p>
+   <div class="group"><span class="group-label">這週進度</span><div style="background:rgba(255,255,255,.12);border-radius:999px;height:14px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#f6c94a,#ffb03a)"></div></div><p class="note" style="margin:6px 0 0">${t2n(W.sc)} / ${t2n(W.tg)} 分（${pct}%）　現在 ${t2stars(st)}<br>這週有 ${W.act} 位鎮民上線，每多一位，目標加 ${TOWN_PER} 分。你這週貢獻 ${t2n(W.me)} 分。</p>
+   <p class="note">${th[2]}。40% 兩顆星、60% 三顆、80% 四顆、100% 五顆。${(W.un|0)<4?`拿到 4 顆星，鎮上就會開放「${next[2]} ${next[1]}」。`:"四棟新建築都開放了！"}</p></div>
+   <div class="row">${W.th===0?`<button class="secondary" data-act="townTrash">🧹 垃圾在哪？</button>`:`<button class="primary" data-act="townGive">📦 交東西給鎮公所</button>`}<button class="secondary" data-act="townDeco">🪑 公共佈置</button></div>
+   ${W.top.length?`<span class="group-label">本週最佳鎮民</span>${W.top.map((r,i)=>`<div class="lf-row"><div class="t">${i+1}. <b>${esc(r[0])}</b></div><small>${t2n(r[1])} 分</small></div>`).join("")}`:""}
+   ${W.last?`<span class="group-label">上週（${TTH[W.last.th][0]}）</span><p class="note">${t2stars(W.last.st)}（完成 ${W.last.pct}%）${W.last.top&&W.last.top[0]?`　第一名：${esc(W.last.top[0][0])}`:""}</p>`:""}
+   <span class="group-label">鎮上的新建築</span><div class="row">${BLD.map((b,i)=>`<button class="secondary" data-act="bldGo" data-v="${b[0]}" ${bldOpen(b[0])?"":"disabled"}>${b[2]} ${b[1]}${bldOpen(b[0])?"":"（未開放）"}</button>`).join("")}</div>
+   ${me.sp?`<span class="group-label">主委測試</span><div class="row"><button class="secondary" data-act="t2Vis" data-v="qian">叫老錢來</button><button class="secondary" data-act="t2Vis" data-v="paint">叫畫家來</button><button class="secondary" data-act="t2Vis" data-v="junk">叫阿伯來</button><button class="secondary" data-act="t2MlTest">寄一封信</button><button class="secondary" data-act="t2Week">本週主題換下一個</button></div>`:""}`);
+  townClaim(); }
+HANDLERS.t2Town=()=>townOpen();
+HANDLERS.bldGo=k=>{ if(!bldOpen(k)) return; if(k==="museum") HANDLERS.musOpen("f"); else if(k==="bank") bankOpen(); else if(k==="tech") techOpen(); else fwShopOpen(); };
+/* last week's reward, once */
+let TCL=0; async function townClaim(){ if(TCL||!TOWN||!TOWN.last) return; TCL=1; const j=await townCall("claim"); const c=j&&j.claim; if(!c) return; const coin=[0,100,300,600,1000,1500][c.st]|0; t2give(coin+(c.rank===1?2000:c.rank<=3?800:0));
+  const t=T2(); t.tt=t.tt||{}; if(c.rank===1){ t.tt[55]=1; } if(c.st>=5) try{ ROOMX.grantId("mu02"); }catch(e){} save(); try{ profSave(true); chaChing(); }catch(e){}
+  setTimeout(()=>toast(`🏛️ 上週鎮上評分 ${t2stars(c.st)}！你是第 ${c.rank} 名，拿到 ${t2n(coin+(c.rank===1?2000:c.rank<=3?800:0))} 平安幣${c.st>=5?"和「模範小鎮紀念盃」":""}${c.rank===1?"，還有稱號「最佳鎮民」":""}`,4200),300); }
+async function townAdd(pts,why){ if(!(pts>0)) return; const j=await townCall("add",{pts}); if(j) toast(`🏛️ ${why}，鎮上評分 +${pts}（這週 ${t2n(j.sc)} / ${t2n(j.tg)}）`,2400); }
+/* ---- what the town hall takes this week, and what it is worth ---- */
+function giveList(th){ const d=LF(), g=GI(), out=[];
+  if(th===1){ const c={}; d.inv.forEach(e=>c[e[0]]=(c[e[0]]||0)+1); for(const id in c){ const f=FBY[id]; if(!f) continue; out.push({k:"f:"+id,n:f.n,ic:fishIcon(id),c:c[id],p:f.r>=4?20:f.r>=3?5:1}); }
+    for(const k in g) if(k.startsWith("dig:")&&g[k]>0){ const q=DIG_BY[k.slice(4)]; if(q&&q[3]==="fossil") out.push({k,n:q[1],ic:q[2],c:g[k],p:q[4]>=2000?20:q[4]>=600?5:2}); } }
+  if(th===2){ (L.cropList?L.cropList():[]).forEach(c=>out.push({k:"c:"+c.id,n:c.n,emo:c.ic,c:c.k,p:2})); for(const k in g) if(k.startsWith("bug:")&&g[k]>0){ const b=BUG_BY[k.slice(4)]; if(b&&b[10]!=="i") out.push({k,n:b[1],ic:bugPic(b[0]),c:g[k],p:b[4]>=4?20:b[4]>=3?5:1}); } }
+  if(th===3){ for(const k in g) if((k.startsWith("ck:")||k.startsWith("cz:"))&&g[k]>0){ const I=giInfo(k)||{}; out.push({k,n:I.n||"菜",ic:I.ic,c:g[k],p:k.startsWith("ck:")?4:3}); } }
+  return out; }
+function townGive(){ const th=TOWN?TOWN.th:twWeek()%4, L2=giveList(th); openSheet("t2town","📦 交給鎮公所",`<button class="secondary ct-back" data-act="t2Town">← 鎮公所</button><p class="note">這週收：${TTH[th][0]}。每交一樣東西，拿回一點平安幣（分數 ×20）。</p>${L2.length?L2.map(o=>`<div class="lf-row">${o.ic?`<img src="${o.ic}" alt="">`:`<span style="font-size:30px;width:64px;text-align:center">${o.emo||"📦"}</span>`}<div class="t"><b>${esc(o.n)}</b> ×${o.c}<br><small>${o.p} 分</small></div><button class="primary" data-act="townGiveOne" data-v="${o.k}">交 1 個</button><button class="secondary" data-act="townGiveAll" data-v="${o.k}">全部</button></div>`).join(""):`<p class="note">身上沒有這週要的東西。</p>`}`); }
+HANDLERS.townGive=()=>townGive();
+function giveTake(k){ const d=LF(); if(k.startsWith("f:")){ const i=d.inv.findIndex(e=>e[0]===k.slice(2)); if(i<0) return false; d.inv.splice(i,1); return true; } if(k.startsWith("c:")) return !!(L.cropTake&&L.cropTake(k.slice(2))); if((GI()[k]|0)>0){ giAdd(k,-1); return true; } return false; }
+async function townGiveN(k,all){ const th=TOWN?TOWN.th:twWeek()%4, o=giveList(th).find(q=>q.k===k); if(!o) return; let n=0, pts=0; const max=all?o.c:1; while(n<max&&giveTake(k)){ n++; pts+=o.p; } if(!n) return; t2give(pts*20); save(); try{ chaChing(); }catch(e){} await townAdd(pts,`交了 ${o.n} ×${n}`); townGive(); }
+HANDLERS.townGiveOne=k=>townGiveN(k,false); HANDLERS.townGiveAll=k=>townGiveN(k,true);
+/* ---- 清潔美化 week: litter turns up round town every day — yours to pick up (everyone gets their own), 1 point each ---- */
+const TRASH_N=12; let TRS=[], TRSk="";
+function trashSpots(){ const d=today(), out=[], uid=GU(); for(let i=0;i<60&&out.length<TRASH_N;i++){ const r=t2h("tr"+d+":"+i+uid), r2=t2h("tz"+d+":"+i+uid), L2=[[34,88,-77,1.6],[20,30,-120,0],[-8,86,-108,1],[30,90,-58,1]][Math.floor(r*4)];
+    const x=L2[3]===0?(L2[0]+(L2[1]-L2[0])*r2):(L2[0]+(L2[1]-L2[0])*r2), z=L2[3]===0?(-60-60*t2h("tq"+d+i)):(L2[2]+(r2-.5)*L2[3]*2); const X=L2[3]===0?24+(r2-.5)*3:x;
+    try{ if(TOWNX.walk(X,z)) out.push([X,z,i]); }catch(e){} } return out; }
+function trashTick(){ const W=TOWN, on=W&&W.th===0&&TOWNX&&TOWNX.on, t=T2(); if(!t.tr||t.tr.d!==today()) t.tr={d:today(),g:0}; const key=on?today()+":"+t.tr.g:"";
+  if(key!==TRSk){ TRS.forEach(o=>{ scene.remove(o.m); }); TRS=[]; TRSk=key; if(on) trashSpots().forEach(([x,z,i])=>{ if(t.tr.g&(1<<i)) return; const g=new T.Group(); const c=["#e8e4d8","#c0392b","#3a7a4a","#d8d0c0"][i%4]; const m=i%3===0?new T.Mesh(new T.CylinderGeometry(.05,.05,.13,10),t2M(c,{metalness:.4})):i%3===1?new T.Mesh(new T.IcosahedronGeometry(.08,0),t2M("#efeadf")):new T.Mesh(new T.CylinderGeometry(.03,.04,.2,8),t2M("#7ab0d8",{transparent:true,opacity:.7}));
+    m.rotation.set(Math.PI/2,0,i); let y=0; try{ y=bugGround(x,z)||0; }catch(e){} m.position.set(x,y+.05,z); g.add(m); g.userData.noMerge=1; t2ns(g); scene.add(g); TRS.push({m:g,x,z,i}); }); }
+  for(const o of TRS) t2near(o.x,o.z,1.6,"🧹 撿垃圾",()=>{ const t3=T2(); if(t3.tr.g&(1<<o.i)) return; t3.tr.g|=1<<o.i; save(); TRSk=""; try{ tone(660,.06,.04,"triangle"); }catch(e){} townAdd(1,"撿了一個垃圾"); }); }
+HANDLERS.townTrash=()=>{ const n=trashSpots().filter(q=>!(T2().tr&&T2().tr.g&(1<<q[2]))).length; closeSheet(); toast(n?`🧹 今天鎮上還有 ${n} 個垃圾：老街、主街、住宅巷、東邊的巷子都找找看`:"🧹 今天的垃圾都撿完了，謝謝你！明天還會有",3400); };
+/* ---- 公共佈置: the chair sets the spots and what goes there; a player who owns that piece gives it, and it stands there with their name ---- */
+let DECO={spots:[]}, DECOat=0; const DECOM={};
+async function decoLoad(force){ if(!force&&Date.now()-DECOat<120e3) return DECO; DECOat=Date.now(); if(!USE_CF){ DECO={spots:lsGet("mz.tdeco",[])}; return DECO; } try{ const r=await fetch("/tdeco"); const j=await r.json(); if(j&&j.ok) DECO=j; }catch(e){} return DECO; }
+async function decoPost(b){ if(!USE_CF){ let L2=lsGet("mz.tdeco",[]); if(b.op==="set") L2.push({id:Math.random().toString(36).slice(2,8),x:b.x,z:b.z,ry:b.ry,f:b.f}); if(b.op==="del") L2=L2.filter(s=>s.id!==b.id); if(b.op==="give"){ const s=L2.find(s=>s.id===b.id); if(!s||s.by) return {ok:false,taken:true}; s.by=b.name; s.at=Date.now(); } lsSet("mz.tdeco",L2); DECO={spots:L2}; return {ok:true}; }
+  const key=b.op==="give"?"":ck(); try{ const r=await fetch("/tdeco",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify(Object.assign({uid:GU(),name:pubName()},b))}); const j=await r.json(); if(j&&j.spots) DECO={spots:j.spots}; return j; }catch(e){ return null; } }
+function decoTick(){ if(!(TOWNX&&TOWNX.on)) return; if(Date.now()-DECOat>120e3) decoLoad(); const p=meAv.pos;
+  for(const s of DECO.spots||[]){ const d=Math.hypot(p.x-s.x,p.y-s.z); let M=DECOM[s.id]; const F=ROOMX.FURN.find(f=>f.id===s.f); if(!F) continue;
+    if(d<60&&(!M||M.by!==(s.by||""))){ if(M){ scene.remove(M.g); } const g=new T.Group(); g.userData.noMerge=1; let y=0; try{ y=bugGround(s.x,s.z)||0; }catch(e){} g.position.set(s.x,y,s.z); g.rotation.y=s.ry||0; scene.add(g); M=DECOM[s.id]={g,by:s.by||""};
+      if(s.by){ ROOMX.model(F,sc=>{ const c=sc.clone(true); c.traverse(o=>{ if(o.isMesh){ o.geometry=o.geometry.clone(); o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone(); } }); c.scale.multiplyScalar(1.6); g.add(t2ns(c)); });
+        const lb=textSprite("🎁 "+s.by+" 捐贈",{fs:26}); lb.position.y=F.h*1.6+.35; lb.scale.multiplyScalar(.5); g.add(lb); }
+      else { const r=new T.Mesh(new T.RingGeometry(.55,.7,32),new T.MeshBasicMaterial({color:"#ffd86a",transparent:true,opacity:.7,side:T.DoubleSide})); r.rotation.x=-Math.PI/2; r.position.y=.04; g.add(r); const lb=textSprite("🪑 "+F.n,{fs:24}); lb.position.y=.8; lb.scale.multiplyScalar(.45); g.add(lb); } t2ns(g); }
+    if(M&&d>75){ scene.remove(M.g); delete DECOM[s.id]; }
+    if(!s.by&&d<2.2) t2near(s.x,s.z,2.2,`🎁 捐贈「${F.n}」`,()=>decoGive(s)); } }
+async function decoGive(s){ const F=ROOMX.FURN.find(f=>f.id===s.f); if(!F) return; if(!(ROOMX.freeN(s.f)>0||me.sp)){ toast(`要有一件「${F.n}」（沒擺在家裡的）才能捐`,2600); return; } const j=await decoPost({op:"give",id:s.id}); if(!j||!j.ok){ toast(j&&j.taken?"這個位置剛剛有人捐了":"捐不了，稍後再試",2200); decoLoad(true); return; }
+  if(!me.sp) ROOMX.takeId(s.f); s.by=pubName(); save(); try{ profSave(true); chaChing(); }catch(e){} if(TOWN&&TOWN.th===0) townAdd(10,`捐了「${F.n}」`); else toast(`🎁 「${F.n}」擺到鎮上了，上面有你的名字`,2600); }
+HANDLERS.townDeco=async()=>{ await decoLoad(true); const S=DECO.spots||[]; const open=S.filter(s=>!s.by);
+  openSheet("t2town","🪑 公共佈置",`<button class="secondary ct-back" data-act="t2Town">← 鎮公所</button><p class="note">鎮上有些位置等人捐家具，走到那個發光的圈圈旁邊，就可以把那件家具捐出來，擺上去會寫你的名字。清潔美化週捐一件 +10 分。</p>${open.length?open.map(s=>{ const F=ROOMX.FURN.find(f=>f.id===s.f); return `<div class="lf-row"><div class="t"><b>${F?F.n:s.f}</b><br><small>位置（${s.x.toFixed(0)}, ${s.z.toFixed(0)}）　${ROOMX.freeN(s.f)>0?"你有這件":"你還沒有"}</small></div></div>`; }).join(""):`<p class="note">現在沒有等人捐的位置。</p>`}
+   ${me.sp?`<span class="group-label">主委：設定位置</span><p class="note">站在要擺的地方，選家具，按「設在這裡」。</p><select id="decoF" class="mail-box">${ROOMX.FURN.filter(f=>!f.hide&&!f.wall&&f.c!=="pt").map(f=>`<option value="${f.id}">${esc(f.n)}</option>`).join("")}</select><div class="row"><button class="primary" data-act="decoSet">📍 設在這裡（面向我現在的方向）</button></div>${S.map(s=>{ const F=ROOMX.FURN.find(f=>f.id===s.f); return `<div class="lf-row"><div class="t">${F?F.n:s.f}　<small>(${s.x.toFixed(1)}, ${s.z.toFixed(1)})${s.by?"　"+esc(s.by)+" 捐了":""}</small></div><button class="secondary" data-act="decoDel" data-v="${s.id}">刪除</button></div>`; }).join("")}`:""}`); };
+HANDLERS.decoSet=async()=>{ const f=(document.getElementById("decoF")||{}).value; if(!f) return; const j=await decoPost({op:"set",x:+meAv.pos.x.toFixed(2),z:+meAv.pos.y.toFixed(2),ry:+((meAv.rotY||0)+Math.PI).toFixed(2),f}); toast(j&&j.ok!==false?"📍 設好了":"沒有設成功（密碼？）",2200); for(const k in DECOM){ scene.remove(DECOM[k].g); delete DECOM[k]; } HANDLERS.townDeco(); };
+HANDLERS.decoDel=async id=>{ await decoPost({op:"del",id}); for(const k in DECOM){ scene.remove(DECOM[k].g); delete DECOM[k]; } HANDLERS.townDeco(); };
+/* ---- 主委測試 ---- */
+HANDLERS.t2Vis=k=>{ const V=VIS.find(v=>v.k===k); VIS_FORCE={d:today(),v:V,spot:V.spots[0]}; closeSheet(); toast(`${V.n}來了：在（${V.spots[0][0]}, ${V.spots[0][1]}）`,3000); };
+HANDLERS.t2MlTest=()=>{ const M=t2ML(); M.d=0; const n=T2NPC()[(Math.random()*10)|0]; const v=LV[n.id]; mlAdd(n.id,"chat",`${v.o}\n\n${v.t[(Math.random()*v.t.length)|0]}`,mlGift(n.id,Math.random()<.5)); toast("✉️ 寄了一封測試信",1800); };
+HANDLERS.t2Week=()=>{ if(USE_CF){ toast("正式版不能換",1800); return; } const S=lsGet("mz.town",{}); S.thOff=((S.thOff|0)+1)%4; lsSet("mz.town",S); toast("測試頁：主題下一個（重開鎮公所看）",2000); };
+
+/* ================= 四棟新建築 ================= */
+/* ---- 博物館: every fish and every bug has its place; what anyone has given is on show for all, with the first giver's name. The
+   古董館 (小潘's, open from the start) becomes its third hall. Each of you can give each kind once, and is paid for it. ---- */
+let MUS={first:{},n:{}}, MUSat=0;
+async function musLoad(force){ if(!force&&Date.now()-MUSat<60e3) return MUS; MUSat=Date.now(); if(!USE_CF){ MUS=lsGet("mz.mus",{first:{},n:{}}); return MUS; } try{ const r=await fetch("/mus"); const j=await r.json(); if(j&&j.ok) MUS=j; }catch(e){} return MUS; }
+async function musPost(k){ if(!USE_CF){ const M=lsGet("mz.mus",{first:{},n:{}}); const first=!M.first[k]; if(first) M.first[k]=pubName(); M.n[k]=(M.n[k]|0)+1; lsSet("mz.mus",M); MUS=M; return {ok:true,first}; }
+  try{ const r=await fetch("/mus",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({uid:GU(),name:pubName(),k})}); const j=await r.json(); if(j&&j.first!=null){ MUS.first[k]=MUS.first[k]||(j.first?pubName():j.by); } return j; }catch(e){ return null; } }
+const t2MU=()=>{ const t=T2(); if(!t.mu||typeof t.mu!=="object") t.mu={f:{},b:{}}; t.mu.f=t.mu.f||{}; t.mu.b=t.mu.b||{}; return t.mu; };
+let musTab="f";
+HANDLERS.musOpen=async v=>{ if(v) musTab=v; if(musTab!=="a"&&!bldOpen("museum")){ toast("博物館還沒開放：鎮上評分拿到 4 顆星就會蓋好",2600); return; } await musLoad(); const M=t2MU(), A=t2AC(), d=LF(), g=GI();
+  let cells="", have=0, all=0;
+  if(musTab==="f"){ const L2=FISHM; all=L2.length; cells=L2.map(f=>{ const k="f:"+f.id, on=!!MUS.first[k], mine=!!M.f[f.id], can=!mine&&d.inv.some(e=>e[0]===f.id); if(mine) have++; return musCell(k,on?fishIcon(f.id):fishIcon(f.id,true),f.n,on,mine,can); }).join(""); }
+  else if(musTab==="b"){ const L2=BUGM; all=L2.length; cells=L2.map(b=>{ const k="b:"+b[0], on=!!MUS.first[k], mine=!!M.b[b[0]], can=!mine&&(g["bug:"+b[0]]|0)>0; if(mine) have++; return musCell(k,bugPic(b[0]),b[1],on,mine,can); }).join(""); }
+  else { all=20; cells=ANT.map((a,i)=>{ const k="a:"+i, on=!!MUS.first[k], mine=!!A.don[i], can=!mine&&ROOMX.freeN(antId(i,false))>0; if(mine) have++; return musCell(k,antShots(i,false)[0],a[0],on,mine,can); }).join(""); }
+  openSheet("t2mus",musTab==="a"?"🏺 古董館":"🏛️ 博物館",`<div class="chips" style="margin:0 0 8px">${bldOpen("museum")?`<button class="chip" data-act="musOpen" data-v="f" aria-pressed="${musTab==="f"}">🐟 魚類館</button><button class="chip" data-act="musOpen" data-v="b" aria-pressed="${musTab==="b"}">🦋 昆蟲館</button>`:""}<button class="chip" data-act="musOpen" data-v="a" aria-pressed="${musTab==="a"}">🏺 古董館</button></div>
+    <p class="note">${musTab==="a"?"把真品古董捐給古董館：第一個捐的人名字刻在櫃子的牌子上，之後捐的人寫進捐贈名冊。每人每件捐一次，捐滿 20 件得到稱號「天后鑑寶師」。":"把抓到的魚、昆蟲捐出來展示。第一個捐的人名字留在牌子上，之後捐的寫進捐贈名冊；每人每種捐一次，捐了就有謝禮。"}　你捐了 ${have} / ${all}</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${cells}</div>`); };
+function musCell(k,ic,n,on,mine,can){ const by=MUS.first[k]; return `<div style="background:${on?"rgba(255,230,160,.14)":"rgba(0,0,0,.18)"};border-radius:10px;padding:6px;text-align:center;font-size:12px;line-height:1.3"><img src="${ic}" alt="" style="width:56px;height:56px;object-fit:contain;${on?"":"filter:brightness(.15) opacity(.6)"}"><br><b>${on?esc(n):"？？？"}</b><br>${on?`<small style="opacity:.8">首位：${esc(by)}${MUS.n[k]>1?`<br>名冊 ${MUS.n[k]} 人`:""}</small>`:""}${mine?`<br><small>✅ 你捐過</small>`:can?`<br><button class="chip" data-act="musGive" data-v="${k}" style="margin-top:3px">捐贈</button>`:""}</div>`; }
+HANDLERS.musGive=async k=>{ const M=t2MU(), A=t2AC(), d=LF(); const [t,id]=[k.slice(0,1),k.slice(2)]; let ok=false, pay=0;
+  if(t==="f"&&!M.f[id]){ const i=d.inv.findIndex(e=>e[0]===id); if(i>=0){ d.inv.splice(i,1); M.f[id]=1; ok=true; const f=FBY[id]; pay=[0,50,100,300,800,1500][Math.min(5,f.r|0)]||50; } }
+  if(t==="b"&&!M.b[id]&&(GI()["bug:"+id]|0)>0){ giAdd("bug:"+id,-1); M.b[id]=1; ok=true; const b=BUG_BY[id]; pay=[0,50,100,300,800,1500][Math.min(5,b[4]|0)]||50; }
+  if(t==="a"&&!A.don[id]&&ROOMX.takeId(antId(+id,false))){ A.don[id]=1; ok=true; pay=Math.round(ANT[+id][3]*.6); }
+  if(!ok) return; t2give(pay); save(); try{ profSave(true); chaChing(); }catch(e){} const j=await musPost(k); antTitles(); toast(j&&j.first?`🏛️ 你是第一個捐的人！名字刻在牌子上了（謝禮 ${t2n(pay)}）`:`🏛️ 捐出來了，名字寫進捐贈名冊（謝禮 ${t2n(pay)}）`,3200); MUSat=0; HANDLERS.musOpen(); };
+
+/* ---- 銀行: coins earn a little each day (0.5%, at most 300 a day, at most 7 days at a time); a strongbox for things ---- */
+const t2BK=()=>{ const t=T2(); if(!t.bk||typeof t.bk!=="object") t.bk={c:0,d:today(),it:[],cap:20}; if(!Array.isArray(t.bk.it)) t.bk.it=[]; return t.bk; };
+function bankInterest(){ const B=t2BK(), td=today(); let n=Math.min(7,Math.max(0,td-(B.d|0))), got=0; while(n-->0){ const k=Math.min(300,Math.floor(B.c*.005)); B.c+=k; got+=k; } B.d=td; if(got){ save(); } return got; }
+const bkItemName=e=>e.t==="f"?((FBY[e.id]||{}).n||"魚"):((giInfo(e.id)||{}).n||e.id);
+function bankOpen(){ if(!bldOpen("bank")){ toast("銀行還沒開放",2000); return; } const got=bankInterest(), B=t2BK(); const d=LF(), g=GI(); const inv={}; d.inv.forEach(e=>inv[e[0]]=(inv[e[0]]||0)+1);
+  const putL=Object.keys(inv).map(id=>({t:"f",id,n:inv[id],nm:(FBY[id]||{}).n})).concat(Object.keys(g).filter(k=>g[k]>0&&/^(bug|dig|ck|cz):/.test(k)).map(k=>({t:"g",id:k,n:g[k],nm:(giInfo(k)||{}).n||k})));
+  openSheet("t2bank","🏦 天后鎮銀行",`<p class="lead">行員：「歡迎光臨！存款每天有利息喔。」</p>${got?`<p class="note">💰 這幾天的利息：+${t2n(got)}</p>`:""}
+   <div class="group"><span class="group-label">存款　${t2n(B.c)} 平安幣</span><p class="note">每天 0.5% 利息，一天最多 300（不在線也會算，最多補 7 天）。</p><div class="row"><button class="secondary" data-act="bankIn" data-v="1000">存 1,000</button><button class="secondary" data-act="bankIn" data-v="10000">存 10,000</button><button class="secondary" data-act="bankIn" data-v="all">全部存</button></div><div class="row"><button class="secondary" data-act="bankOut" data-v="1000">領 1,000</button><button class="secondary" data-act="bankOut" data-v="10000">領 10,000</button><button class="secondary" data-act="bankOut" data-v="all">全部領</button></div></div>
+   <div class="group"><span class="group-label">保管箱　${B.it.length} / ${B.cap} 格</span>${B.it.map((e,i)=>`<div class="lf-row"><div class="t"><b>${esc(bkItemName(e))}</b></div><button class="secondary" data-act="bankTake" data-v="${i}">領出</button></div>`).join("")||`<p class="note">還沒放東西。</p>`}
+   ${B.cap<60?`<div class="row"><button class="secondary" data-act="bankCap">加大 10 格（5,000）</button></div>`:""}
+   <span class="group-label">放進保管箱</span>${putL.map(o=>`<div class="lf-row"><div class="t">${esc(o.nm||o.id)} ×${o.n}</div><button class="secondary" data-act="bankPut" data-v="${o.t}|${o.id}">放 1 個</button></div>`).join("")||`<p class="note">身上沒有可以放的東西（魚、昆蟲、化石、菜）。</p>`}</div>`); }
+HANDLERS.bankIn=v=>{ const B=t2BK(), n=v==="all"?(bag.coins|0):Math.min(+v,bag.coins|0); if(n<=0){ toast("身上沒有平安幣",1800); return; } bag.coins-=n; B.c+=n; save(); try{ renderWallet(); SHOPX.wallet&&SHOPX.wallet(); profSave(true); }catch(e){} bankOpen(); };
+HANDLERS.bankOut=v=>{ const B=t2BK(), n=v==="all"?B.c:Math.min(+v,B.c); if(n<=0) return; B.c-=n; t2give(n); save(); try{ profSave(true); }catch(e){} bankOpen(); };
+HANDLERS.bankPut=v=>{ const B=t2BK(); if(B.it.length>=B.cap){ toast("保管箱滿了",1800); return; } const [t,id]=v.split("|"), d=LF(); if(t==="f"){ const i=d.inv.findIndex(e=>e[0]===id); if(i<0) return; B.it.push({t,id,raw:d.inv.splice(i,1)[0]}); } else { if(!(GI()[id]>0)) return; giAdd(id,-1); B.it.push({t,id}); } save(); try{ profSave(true); }catch(e){} bankOpen(); };
+HANDLERS.bankTake=v=>{ const B=t2BK(), e=B.it[+v]; if(!e) return; const d=LF(); if(e.t==="f"){ if(d.inv.length>=40){ toast("背包裡的魚滿了（40 條）",2000); return; } d.inv.push(e.raw||[e.id]); } else giAdd(e.id,1); B.it.splice(+v,1); save(); try{ profSave(true); }catch(e){} bankOpen(); };
+HANDLERS.bankCap=()=>{ const B=t2BK(); if(B.cap>=60||!t2pay(5000)) return; B.cap+=10; save(); bankOpen(); };
+
+/* ---- 科技研究院: pay and bring materials, wait (real hours), and the research is done for good ---- */
+const RES=[["en","體力強化","⚡","體力上限 +10",3,[3000,6000,12000],[["fish",5],["fish",10],["bug",10]],[12,18,24]],
+  ["fish","釣魚許可","🎣","每天可以多釣 5 次",3,[2000,5000,10000],[["crop",5],["bug",5],["fossil",3]],[8,16,24]],
+  ["dig","挖掘許可","⛏️","每天可以多挖 3 次",3,[2000,5000,10000],[["fish",5],["crop",8],["bug",8]],[8,16,24]],
+  ["bug","捕蟲網線","🕸️","研究好之後，可以用 500 平安幣和 3 個作物做「強化網線」：手上的捕蟲網多 10 次",1,[4000],[["bug",8]],[12]],
+  ["bike","腳踏車變速器","🚲","騎腳踏車快 8%",3,[3000,7000,15000],[["fossil",2],["fish",10],["bug",12]],[12,18,24]]];
+const MATN={fish:"任何魚",bug:"任何昆蟲",fossil:"化石",crop:"作物"};
+const t2RS=()=>{ const t=T2(); if(!t.rs||typeof t.rs!=="object") t.rs={}; return t.rs; };
+window.MZ_TECH=id=>{ try{ return (bag.lf&&bag.lf.t2&&bag.lf.t2.rs&&bag.lf.t2.rs[id])|0; }catch(e){ return 0; } };
+function matHave(m){ const d=LF(), g=GI(); if(m==="fish") return d.inv.length; if(m==="crop") return (L.cropList?L.cropList():[]).reduce((a,c)=>a+c.k,0); let n=0; for(const k in g){ if(m==="bug"&&k.startsWith("bug:")&&BUG_BY[k.slice(4)]&&BUG_BY[k.slice(4)][10]!=="i") n+=g[k]; if(m==="fossil"&&k.startsWith("dig:")&&DIG_BY[k.slice(4)]&&DIG_BY[k.slice(4)][3]==="fossil") n+=g[k]; } return n; }
+function matTake(m,n){ const d=LF(), g=GI(); for(let i=0;i<n;i++){ if(m==="fish"){ /* (the cheapest first) */ let b=-1, bv=1e9; d.inv.forEach((e,j)=>{ const f=FBY[e[0]]; const v=f?f.r:9; if(v<bv){ bv=v; b=j; } }); if(b<0) return false; d.inv.splice(b,1); }
+    else if(m==="crop"){ const c=(L.cropList?L.cropList():[])[0]; if(!c||!L.cropTake(c.id)) return false; } else { const k=Object.keys(g).find(k=>g[k]>0&&(m==="bug"?(k.startsWith("bug:")&&BUG_BY[k.slice(4)]&&BUG_BY[k.slice(4)][10]!=="i"):(k.startsWith("dig:")&&DIG_BY[k.slice(4)]&&DIG_BY[k.slice(4)][3]==="fossil"))); if(!k) return false; giAdd(k,-1); } } return true; }
+function techDone(){ const t=T2(), q=t.rq; if(q&&Date.now()>=q.until){ const R=t2RS(); R[q.id]=Math.max(R[q.id]|0,q.lv); t.rq=null; save(); try{ profSave(true); }catch(e){} const r=RES.find(x=>x[0]===q.id); setTimeout(()=>toast(`🔬 研究完成：${r?r[1]:""} Lv${q.lv}！`,3200),300); } }
+function techOpen(){ if(!bldOpen("tech")){ toast("科技研究院還沒開放",2000); return; } techDone(); const R=t2RS(), q=T2().rq;
+  openSheet("t2tech","🔬 科技研究院",`<p class="lead">研究員：「給我錢和材料，我就能研究出好東西。研究要花一點時間，同時只能做一項。」</p>
+   ${q?`<div class="group"><span class="group-label">研究中</span><p class="note">${RES.find(x=>x[0]===q.id)[1]} Lv${q.lv}：還要 ${Math.max(1,Math.ceil((q.until-Date.now())/3600e3))} 小時</p>${me.sp?`<button class="secondary" data-act="techNow">（主委測試）馬上完成</button>`:""}</div>`:""}
+   ${RES.map(r=>{ const lv=R[r[0]]|0, nx=lv+1, max=lv>=r[4]; const cost=max?0:r[5][lv], mat=max?null:r[6][lv], hrs=max?0:r[7][lv]; const okM=mat&&matHave(mat[0])>=mat[1];
+     return `<div class="lf-row"><span style="font-size:28px;width:44px;text-align:center">${r[2]}</span><div class="t"><b>${r[1]}</b>　Lv${lv}/${r[4]}<br><small>${r[3]}${max?"（已經研究到最高）":`<br>下一級：${t2n(cost)} 平安幣＋${MATN[mat[0]]} ×${mat[1]}（你有 ${matHave(mat[0])}）・${hrs} 小時`}</small></div>${max?"":`<button class="${okM&&!q?"primary":"secondary"}" data-act="techGo" data-v="${r[0]}" ${okM&&!q?"":"disabled"}>研究</button>`}</div>`; }).join("")}
+   ${(R.bug|0)>=1?`<span class="group-label">做道具</span><div class="lf-row"><span style="font-size:28px;width:44px;text-align:center">🕸️</span><div class="t"><b>強化網線</b><br><small>500 平安幣＋作物 ×3：手上的捕蟲網多 10 次</small></div><button class="primary" data-act="techNet">做一個</button></div>`:""}`); }
+HANDLERS.techGo=id=>{ const r=RES.find(x=>x[0]===id), R=t2RS(), lv=R[id]|0; if(!r||lv>=r[4]||T2().rq) return; const mat=r[6][lv]; if(matHave(mat[0])<mat[1]){ toast("材料不夠",1800); return; } if(!t2pay(r[5][lv])) return; matTake(mat[0],mat[1]);
+  T2().rq={id,lv:lv+1,until:Date.now()+r[7][lv]*3600e3}; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`🔬 開始研究「${r[1]}」，${r[7][lv]} 小時後完成`,2800); techOpen(); };
+HANDLERS.techNow=()=>{ const q=T2().rq; if(q){ q.until=0; techDone(); } techOpen(); };
+HANDLERS.techNet=()=>{ if(matHave("crop")<3){ toast("作物不夠（要 3 個）",1800); return; } const N=NETD(); if(!N.t){ toast("手上要先有一支捕蟲網",2000); return; } if(!t2pay(500)) return; matTake("crop",3); N.u=(N.u|0)+10; save(); try{ chaChing(); }catch(e){} toast("🕸️ 捕蟲網多了 10 次！",2200); techOpen(); };
+
+/* ---- 煙火工坊: 20,000 平安幣 for a show of your own, made with the same editor the chair uses; it goes up over the temple at a time you book ---- */
+const PFW_SLOTS=()=>{ const out=[], t=twNow(); const base=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate())-8*3600e3; for(const dd of [0,1]) for(const hm of [[20,0],[20,30],[21,0],[21,30],[22,0],[22,30],[23,0]]){ const at=base+dd*864e5+(hm[0]*60+hm[1])*60e3; if(at>Date.now()+10*60e3) out.push(at); } return out; };
+let PFW={taken:[]};
+async function pfwLoad(){ if(!USE_CF){ PFW={taken:lsGet("mz.sched",[]).filter(e=>e.cu&&String(e.cu).startsWith("p")).map(e=>({at:e.at,name:(e.txt||"").replace(/的煙火秀$/,"")}))}; return PFW; } try{ const r=await fetch("/pfw?uid="+encodeURIComponent(GU())); const j=await r.json(); if(j&&j.ok) PFW=j; }catch(e){} return PFW; }
+const fmtAt=at=>{ const d=new Date(at+8*3600e3); return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,"0")}:${String(d.getUTCMinutes()).padStart(2,"0")}`; };
+HANDLERS.t2Fw=()=>fwShopOpen();
+async function fwShopOpen(){ if(!bldOpen("fwshop")){ toast("煙火工坊還沒開放",2000); return; } await pfwLoad(); const t=T2(), S=t.pfw&&t.pfw.show; const taken=new Set((PFW.taken||[]).map(e=>e.at)); const mine=(PFW.taken||[]).filter(e=>e.mine||e.name===pubName());
+  openSheet("t2fw","🎆 煙火工坊",`<p class="lead">師傅：「自己排一場煙火給全鎮看！選一首歌，跟著音樂點天空，那一拍就在那裡炸開。」</p><p class="note">排好、存檔以後，選一個晚上的時段施放，付 20,000 平安幣。施放的時候全鎮都看得到，報紙也會登。</p>
+   ${(PFW.taken||[]).length?`<span class="group-label">已經排定的煙火秀</span>${PFW.taken.map(e=>`<p class="note" style="margin:2px 0">🎆 ${fmtAt(e.at)}　${esc(e.name||"")}的煙火秀</p>`).join("")}`:""}
+   ${S?`<div class="group"><span class="group-label">你排好的：「${esc(S.name||"我的煙火")}」（${S.ev.length} 發）</span><div class="row"><button class="secondary" data-act="pfwEdit">✏️ 再修改</button></div><span class="group-label">選施放時段（20,000）</span><div class="row" style="flex-wrap:wrap;gap:6px">${PFW_SLOTS().map(at=>`<button class="${taken.has(at)?"secondary":"primary"}" data-act="pfwBook" data-v="${at}" ${taken.has(at)||mine.length?"disabled":""}>${fmtAt(at)}${taken.has(at)?"（有人了）":""}</button>`).join("")}</div>${mine.length?`<p class="note">你已經排了一場，放完才能再排。</p>`:""}</div>`:""}
+   <span class="group-label">${S?"重新排一場":"開始排"}（選歌）</span><div class="fw-pick">${FW_SHOWS.map((s,i)=>`<button class="secondary" data-act="pfwNew" data-v="${i}">${esc(s.n)}<small>${Math.floor(s.len/60)} 分 ${s.len%60} 秒</small></button>`).join("")}</div>`); }
+HANDLERS.pfwNew=v=>{ const s=FW_SHOWS[+v]||FW_SHOWS[0]; FWED.player=1; fwedEnter({id:"",name:"",song:+v,len:s.len,ev:[]}); };
+HANDLERS.pfwEdit=()=>{ const S=T2().pfw&&T2().pfw.show; if(!S) return; FWED.player=1; fwedEnter(JSON.parse(JSON.stringify(S))); };
+window.MZ_PFW=async show=>{ const t=T2(); if(!show.id||!String(show.id).startsWith("p")) show.id="p"+Math.random().toString(36).slice(2,10); t.pfw={show:JSON.parse(JSON.stringify(show))}; save(); return true; };
+HANDLERS.pfwBook=async v=>{ const at=+v, t=T2(), S=t.pfw&&t.pfw.show; if(!S) return; if((bag.coins|0)<20000&&!me.sp){ toast("平安幣不夠（要 20,000）",2200); return; }
+  let ok=false; if(!USE_CF){ const L2=lsGet("mz.sched",[]); if(L2.some(e=>e.at===at&&e.cu)){ toast("這個時段有人了",2000); return; } const P=lsGet("mz.pfwc",[]).filter(x=>x.id!==S.id); P.unshift(S); lsSet("mz.pfwc",P.slice(0,10)); FWED_CACHE[S.id]=S; L2.push({id:S.id,at,k:"fw",sh:S.song|0,txt:pubName()+"的煙火秀",cu:S.id}); lsSet("mz.sched",L2); ok=true; }
+  else { try{ const r=await fetch("/pfw",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({uid:GU(),name:pubName(),at,show:S})}); const j=await r.json(); ok=!!(j&&j.ok); if(!ok){ toast(j&&j.taken?"這個時段剛剛有人排了":j&&j.mine?"你已經排了一場，放完才能再排":"沒有排成功，稍後再試",2600); } }catch(e){ toast("沒有排成功，稍後再試",2200); } }
+  if(!ok) return; t2pay(20000); save(); try{ profSave(true); chaChing(); }catch(e){} toast(`🎆 排好了！${fmtAt(at)} 在天后宮上空施放`,3600); fwShopOpen(); };
+
+/* ---- the mailbox in front of your house, and the 天后郵筒 at the town gate for those without one ---- */
+const POSTBOX=[31.6,-60.2]; let MB=null, MBk="", PB=null;
+function mailTick(dt){ const inTown=TOWNX&&TOWNX.on, un=mlUnread(), tt=performance.now()/1000;
+  let hm=-1; try{ hm=HMD().cur; }catch(e){} let pos=null; if(hm>=0){ try{ const Lt=TOWNX.LOTS[hm]; if(Lt) pos=[Lt.x+(Lt.w?Lt.w/2-.8:2),Lt.f+(Lt.ry?-1.1:1.1)]; }catch(e){} }
+  const key=inTown&&pos?pos.join(","):""; if(key!==MBk){ if(MB){ scene.remove(MB); MB=null; } MBk=key; if(key){ MB=t2Mailbox(false); let y=0; try{ y=bugGround(pos[0],pos[1])||0; }catch(e){} MB.position.set(pos[0],y,pos[1]); scene.add(MB); } }
+  if(inTown&&!PB){ PB=t2Mailbox(true); let y=0; try{ y=bugGround(POSTBOX[0],POSTBOX[1])||0; }catch(e){} PB.position.set(POSTBOX[0],y,POSTBOX[1]); PB.rotation.y=-Math.PI/2; scene.add(PB); } if(!inTown&&PB){ scene.remove(PB); PB=null; }
+  for(const b of [MB,PB]){ if(!b) continue; const f=b.getObjectByName("flag"), g=b.getObjectByName("glow"); if(f){ f.rotation.z=un?0:Math.PI/2; f.material.emissiveIntensity=un?.6+.4*Math.sin(tt*4):0; } if(g) g.material.opacity=un?.35+.3*Math.sin(tt*4):0; }
+  const lbl=un?`✉️ 有 ${un} 封新信！`:"✉️ 看信"; if(MB&&pos) t2near(pos[0],pos[1],2,lbl,mlOpen); if(PB) t2near(POSTBOX[0],POSTBOX[1],2,"📮 天后郵筒："+(un?`${un} 封新信`:"看信"),mlOpen); }
+/* the 公告欄 in town is also the 鎮公所's board now */
+L.boardPick=()=>openSheet("t2town","📋 公告欄",`<p class="lead">公告欄上貼著今天的功課，旁邊是鎮公所的佈告。</p><div class="row"><button class="primary" data-act="t2Daily">📅 今日功課</button><button class="primary" data-act="t2Town">🏛️ 鎮上評分</button></div>`);
+HANDLERS.t2Daily=()=>{ closeSheet(); try{ DQ.open(); }catch(e){} };
+L.vis=()=>{ const o=visNow(); return o?o.v.n:""; };
+let T2t=0, T2m=0;
+{ const T7=L.tick; L.tick=dt=>{ T7(dt); try{ T2t-=dt; if(T2t<=0){ T2t=20; mlBtn(); mlDaily(); techDone(); if(!TOWN&&T2m++%3===0) townCall("get").then(()=>townClaim()); }
+    visTick(dt); mailTick(dt); trashTick(); decoTick(); t2chip(); }catch(e){ console.warn("t2",e); } }; }
+L.t2=()=>({T2,LV,mlDaily,mlAdd,visNow,antToday,townCore,TOWN:()=>TOWN,ANT,antShots}); /* (for the tests) */
 
 return L; })();
 /*LIFE>>*/
