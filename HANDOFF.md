@@ -2843,3 +2843,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 之後要再上傳（gpuTrim/gpuFree 還回去又看到、複製貼圖）→ 上傳時遇到 1×1 就自動解碼回來，所有用到它的貼圖 needsUpdate（Texture.copy hook 追蹤 clone）。drawImage 遇到 1×1 也會叫回來。
 - 模擬（iPhone UA，鎮上繞兩圈）：放掉約 81 MB 手機記憶體（GLTF bitmap 原本 ~90 MB → 0），無錯誤；手動 dispose 4 張近處貼圖，畫面內的 2 張自動恢復成 1024。
 - 已知：被還回去的圖再出現時，可能有一瞬間是單色，下一刻恢復。真手機未測。
+- 12/10 08:52 主委「部署」→ deploy40（main 0931316）＝deploy39 + 閃退修正①（只有這一項；跑腿可達、寵物雪橇、髮箍仍未上）。此 session 的 gh API 無權限，Cloudflare 建置結果沒查到。
