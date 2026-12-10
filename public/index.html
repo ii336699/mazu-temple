@@ -685,10 +685,7 @@ if(WINTER.on){
     diffuseColor.rgb=mix(snC,vec3(.86,.88,.92),sn); /* (12/1 主委「白天的雪整天有點太白了 有點刺眼」: a softer white) */ /* (one snow white over everything: no tile pattern, no lighter grass) */
     snAmt=sn;
   #ifdef STANDARD
-    { /* (12/10 主委「試試看」: snow is not one even matte sheet — big soft patches are a little smoother, so the light catches them unevenly) */
-      float snP=sin(vSnowW.x*.21+sin(vSnowW.z*.17)*2.3)*sin(vSnowW.z*.26+sin(vSnowW.x*.13)*1.9);
-      roughnessFactor=mix(roughnessFactor,mix(.93,.62,smoothstep(.25,.85,snP)),sn); }
-    metalnessFactor=mix(metalnessFactor,0.,sn);
+    roughnessFactor=mix(roughnessFactor,.92,sn); metalnessFactor=mix(metalnessFactor,0.,sn);
   #endif
   { /* (12/2 主委「為什麼這條雪地有奇怪的紋路」: the drifts were too strong and too busy — with the sun low they showed as stripes and blotches;
      now long gentle swells, a third as strong) */ float nx=sin(vSnowW.x*.35+sin(vSnowW.z*.25)*1.3)*.5+sin(vSnowW.x*.8+vSnowW.z*.45)*.12, nz=sin(vSnowW.z*.32+sin(vSnowW.x*.22)*1.4)*.5+sin(vSnowW.z*.75-vSnowW.x*.5)*.12, k=sn*smoothstep(.93,.99,snUp); /* (12/2 「樹上奇怪的斜條紋」: only on flat ground — on the slopes of tree crowns the swells showed as diagonal bands) */
@@ -703,26 +700,14 @@ if(WINTER.on){
   #endif
   }
   #include <emissivemap_fragment>
-  #if defined(STANDARD)||defined(PHONG)
-  { /* (12/10: tiny glints — a few grains of snow catch the light, and which ones changes as you move) */
-    vec2 gc=floor(vSnowW.xz*16.); float gh=fract(sin(dot(gc,vec2(12.9898,78.233)))*43758.5453);
-    float gv=fract(gh*13.7+dot(normalize(vViewPosition),vec3(5.1,3.7,4.3)));
-    float gl=step(.972,gh)*smoothstep(.86,.97,gv)*snAmt*step(uSnowK,1.5)*(1.-.75*uSnowNt);
-    totalEmissiveRadiance+=vec3(.55,.58,.62)*gl; }
-  #endif
   totalEmissiveRadiance*=1.-snAmt; /* (the town's tiles glow their own pattern a little through emissiveMap: not under snow) */
   totalEmissiveRadiance+=vec3(.22,.13,.04)*uSnowNt*snAmt*step(2.5,uSnowK)*(.65+.35*sin(vSnowW.x*1.7+vSnowW.z*1.3+vSnowW.y*2.1)); /* (12/1 主委「晚上樹跟雪融在一起 完全看不到樹 不是讓樹因為燈串微微發黃光」: at night the snowy crowns glow a soft warm yellow from their lights) */`;
   /* two steps: the world position goes in BEFORE the material's own patch (the leaf sway replaces #include <project_vertex>), the snow colour
      AFTER it (the wet-floor sheen and others paint the floor at the same place, and the snow must come last) */
-  /* (12/10 主委「試試看」: on snow, the light from the sky (what fills the shade) is a little blue and the sunlight a little warm, like a real snowy day) */
-  const FT=`#if defined(STANDARD)||defined(PHONG)
-  reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.84,.93,1.16),snAmt);
-  reflectedLight.directDiffuse*=mix(vec3(1.),vec3(1.04,1.01,.95),snAmt);
-  #endif`;
   const injV=(m,sh)=>{ if(m.transparent&&m.opacity<.95) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
   const injF=(m,sh)=>{ if(!sh._snV||/uSnowCov/.test(sh.fragmentShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
     sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowIn=WINTER.uIn; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowNt=WINTER.uNt; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return (m.userData.noSnow||(()=>{ try{ return miniOpen; }catch(e){ return false; } })())?0:m.userData.snowTop?2:m.userData.snowAll?3:1; }});
-    sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB).replace("#include <aomap_fragment>",FT+"\n#include <aomap_fragment>"); };
+    sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB); };
   const snowy=Base=>class extends Base{ constructor(p){ super(p); const me=this; let uo=null, uk=null; this.extensions=Object.assign({},this.extensions||{},{derivatives:true});
       Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ injV(me,sh); if(u) u.call(me,sh,r); injF(me,sh); }; } /* (snow first: patches like the leaf sway replace #include <project_vertex>, which the snow looks for) */,set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
       Object.defineProperty(this,"customProgramCacheKey",{configurable:true,get(){ const k=uk, u=uo; return ()=>(k?k.call(me):u?u.toString():"")+"|snow"+(me.transparent&&me.opacity<.95?0:1); },set(f){ uk=f; }}); } };
