@@ -5839,7 +5839,10 @@ window.MZ_PULLTICK=dt=>{
 /* 聊天室 */
 const CRM={cr:{title:"",open:0,mem:[]},msgs:[],joined:false,sign:null,signFor:null};
 const crLocal=()=>{ const d=load("mz.croomL",null)||{cr:{title:"天后宮聊天室",open:1,mem:[]},msgs:[]}; if(!d.cr.open||!d.cr.title){ d.cr.open=1; d.cr.title=d.cr.title||"天后宮聊天室"; } return d; };
-async function crFetch(){ if(!USE_CF){ const d=crLocal(); CRM.cr=d.cr; CRM.msgs=d.msgs; crUI(); return; } try{ const j=await (await fetch("/croom",{cache:"no-store"})).json(); if(j.ok){ CRM.cr=j.cr; CRM.msgs=j.msgs||[]; crUI(); } }catch(e){} }
+async function crFetch(){ if(!USE_CF){ const d=crLocal(); CRM.cr=d.cr; CRM.msgs=d.msgs; crUI(); return; } try{ const j=await (await fetch("/croom?ft="+crFake(),{cache:"no-store"})).json(); if(j.ok){ CRM.cr=j.cr; CRM.msgs=j.msgs||[]; crUI(); if(document.getElementById("crLog")) crRender(); } }catch(e){} }
+/* (12/10 主委「假人要有1/3 在聊天室」: the page tells the server how many demo pilgrims there are now (all halls); a third of them sit in the room. While the chat window is open it asks every minute, which is also when their lines come) */
+const crFake=()=>{ try{ return FAKE_CROWD?fakeHalls(Date.now()).reduce((a,b)=>a+(b||0),0):0; }catch(e){ return 0; } };
+setInterval(()=>{ try{ if(USE_CF&&document.getElementById("crPanel")) crFetch(); }catch(e){} },60e3);
 async function crPost(b,key){ if(b&&b.op==="say") CRM.mine=Date.now(); if(!USE_CF){ const d=crLocal(), now=Date.now();
     if(b.op==="open"){ d.cr={title:b.title,open:1,at:now,mem:[]}; if(!b.keep) d.msgs=[]; } else if(b.op==="close") d.msgs=[]; else if(b.op==="join"){ d.cr.mem=[...new Set([...(d.cr.mem||[]),b.n])]; } else if(b.op==="leave"){ d.cr.mem=(d.cr.mem||[]).filter(q=>q!==b.n); } else if(b.op==="say"){ if(!d.cr.open) return {ok:false,closed:true}; d.msgs.push({n:b.n,t:b.t,at:now,sp:b.sp?1:0,id:b.id}); d.msgs=d.msgs.slice(-150); crBubble({t:b.t,id:b.id}); }
     save("mz.croomL",d); CRM.cr=d.cr; CRM.msgs=d.msgs; crUI(); return {ok:true}; }

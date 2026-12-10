@@ -544,11 +544,19 @@ export class Lobby extends DurableObject {
       const CR = (await this.ctx.storage.get("cr")) || { title: "", open: 0, at: 0, msgs: [], mem: [] };
       /* (12/3 主委「全服都看的到 之後不用我開 聊天室會一直開著大家隨時都能聊」): the room replaces the old chat — always open, for the whole server */
       if (!CR.open || !CR.title) { CR.open = 1; CR.title = CR.title || "天后宮聊天室"; CR.at = CR.at || Date.now(); }
-      const pub = () => ({ title: CR.title, open: CR.open, at: CR.at, mem: CR.mem.map(m => m.n) });
+      const pub = () => ({ title: CR.title, open: CR.open, at: CR.at, mem: CR.mem.map(m => m.n).concat((CR.bots || []).filter(x => x.until > Date.now()).map(x => x.n)) }); /* (the demo pilgrims in the room are listed with everyone else) */
       const all = (m) => Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify(m) }).catch(() => {})));
-      { const tn = Date.now(), gap = () => Math.min(8 * 3600e3, Math.max(40 * 60e3, -Math.log(1 - Math.random()) * 3 * 3600e3));
-        if (!CR.botNext) { CR.botNext = tn + gap(); await this.ctx.storage.put("cr", CR); }
-        else if (tn >= CR.botNext) { const m = { n: botName(), t: CR_PHRASES[Math.floor(Math.random() * CR_PHRASES.length)], at: tn, sp: 0, id: "", bot: 1 }; CR.msgs.push(m); CR.msgs = CR.msgs.slice(-150); CR.botNext = tn + gap(); await this.ctx.storage.put("cr", CR); await all({ t: "crmsg", m }); } }
+      { /* (12/10 20:36 主委「假人要有1/3 在聊天室 並且輪流換人 在聊天室的假人 每個平均3-5小時會說一次快捷鍵的話」): a third of the demo
+           pilgrims are in the room (the pages tell the server how many there are, ft); each stays 1–4 hours and is then replaced by another;
+           each has its own pace (3–5 hours on average between lines) and now and then says one of the quick phrases */
+        const tn = Date.now(), H = 3600e3, R = (a, b) => a + Math.random() * (b - a), ex = m => Math.max(20 * 60e3, -Math.log(1 - Math.random()) * m);
+        let ft = url.searchParams.has("ft") ? Number(url.searchParams.get("ft")) : NaN; if (!Number.isFinite(ft) && req.method === "POST") { try { const q = (await req.clone().json()).ft; if (q != null) ft = Number(q); } catch {} } if (Number.isFinite(ft) && ft >= 0) CR.ft = Math.min(400, Math.round(ft));
+        const K = Math.max(0, Math.min(80, Math.round((CR.ft == null ? 150 : CR.ft) / 3))); let B = (CR.bots || []).filter(x => x.until > tn), ch = B.length !== (CR.bots || []).length; delete CR.botNext;
+        if (B.length > K) { B.sort((a, b) => a.until - b.until); B = B.slice(B.length - K); ch = true; }
+        while (B.length < K) { let n = botName(), k = 0; while (B.some(x => x.n === n) && k++ < 8) n = botName(); const m = R(3, 5) * H; B.push({ n, m, until: tn + R(1, 4) * H, next: tn + ex(m) }); ch = true; }
+        const said = []; for (const x of B) if (x.next <= tn) { if (tn - x.next < 15 * 60e3) said.push({ n: x.n, t: CR_PHRASES[Math.floor(Math.random() * CR_PHRASES.length)], at: tn, sp: 0, id: "", bot: 1 }); x.next = tn + ex(x.m); ch = true; }
+        CR.bots = B; if (said.length) { CR.msgs.push(...said); CR.msgs = CR.msgs.slice(-150); }
+        if (ch) await this.ctx.storage.put("cr", CR); for (const m of said) await all({ t: "crmsg", m }); }
       if (req.method !== "POST") return json({ ok: true, cr: pub(), msgs: CR.msgs.slice(-150) });
       let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), now = Date.now();
       CR.mem = (CR.mem || []).filter(m => now - m.at < 30 * 60e3);
