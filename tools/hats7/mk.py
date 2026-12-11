@@ -1,6 +1,7 @@
 # 12/12 02:02: the chair's 虎爺元寶髮箍 (tiger_headband) and 黃金皇冠 (golden_crown) tripo glbs -> public/hats7.glb, one node each
 # (hb_tiger, hb_crown). The meshes are light already (~11k / ~10k triangles): kept as they are, pictures re-saved as 1024 JPEG.
-# usage: python3 mk.py TIGER.glb CROWN.glb OUT.glb
+# 12/12 02:13: + the chair's cute_duckling (hb_duck).
+# usage: python3 mk.py TIGER.glb CROWN.glb DUCK.glb OUT.glb
 import sys,json,struct,io,numpy as np
 from PIL import Image
 CT={5126:np.float32,5123:np.uint16,5125:np.uint32,5121:np.uint8}; NC={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4}
@@ -13,13 +14,13 @@ def rd(f):
     P=acc(at['POSITION']); N=acc(at['NORMAL']) if 'NORMAL' in at else None; U=acc(at['TEXCOORD_0']); I=acc(p['indices']).reshape(-1)
     iv=j['bufferViews'][j['images'][0]['bufferView']]; im=Image.open(io.BytesIO(B[iv.get('byteOffset',0):iv.get('byteOffset',0)+iv['byteLength']])).convert('RGB')
     return P,N,U,I,im
-tiger,crown,out=sys.argv[1:4]
+tiger,crown,duck,out=sys.argv[1:5]
 bin=b""; views=[]; accs=[]; meshes=[]; nodes=[]; mats=[]; texs=[]; imgs=[]
 def put(q):
     global bin
     while len(bin)%4: bin+=b"\0"
     views.append({"buffer":0,"byteOffset":len(bin),"byteLength":len(q)}); bin+=q; return len(views)-1
-for name,f in [("hb_tiger",tiger),("hb_crown",crown)]:
+for name,f in [("hb_tiger",tiger),("hb_crown",crown),("hb_duck",duck)]:
     P,N,U,I,im=rd(f); P=P.astype(np.float32); P[:,0]-=(P[:,0].min()+P[:,0].max())/2; P[:,2]-=(P[:,2].min()+P[:,2].max())/2; P[:,1]-=P[:,1].min()
     if N is None:
         N=np.zeros_like(P); T=I.reshape(-1,3); fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); [np.add.at(N,T[:,k],fn) for k in range(3)]
@@ -29,6 +30,7 @@ for name,f in [("hb_tiger",tiger),("hb_crown",crown)]:
     A=np.asarray(im).astype(np.float32)/255; h_,w_=A.shape[:2]; px=A[np.clip((U[:,1]*h_).astype(int),0,h_-1),np.clip((U[:,0]*w_).astype(int),0,w_-1)]
     r,g,bb=px[:,0],px[:,1],px[:,2]; H=P[:,1].max()
     if name=="hb_tiger": m=(g/np.maximum(r,1e-3)>.62)&(r>.6)&(r-bb>.35)&(N[:,2]>.25)&(P[:,1]>.22*H)&(P[:,1]<.62*H)
+    elif name=="hb_duck": m=(bb>.6)&(bb-r>.18)&(g/np.maximum(bb,1e-3)>.72)&(P[:,1]<.6*H)
     else: m=(np.minimum(np.minimum(r,g),bb)>.62)&(bb>=r-.01)&(np.maximum(np.maximum(r,g),bb)-np.minimum(np.minimum(r,g),bb)<.22)&(N[:,2]>-.2)
     idx_=np.where(m)[0]; rng=np.random.default_rng(7); idx_=rng.choice(idx_,min(80,len(idx_)),replace=False) if len(idx_) else idx_
     glint=np.round(P[idx_]+N[idx_]*.02,3).tolist(); print(name,"glint points",len(glint),"of",int(m.sum()))
