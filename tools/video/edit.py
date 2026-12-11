@@ -19,7 +19,7 @@ SEG=[
  dict(clip='s06_oldst',mid=2.4,cap=('老街商店林立','','🛍️',PINK),parts='snow',trans='flash'),
  dict(clip='s10_summit',mid=3.0,cap=('各種任務等你挑戰','','📜',GREEN),parts='sparkle',trans='star',task=True),
  dict(clip='n5_bike',a=0,d=3.0,cap=('騎上腳踏車','','🚲',BLUE),parts='snow',trans='flash',speed=True),
- dict(clip='n6_sled',a=0,d=3.0,cap=('坐上貓咪雪橇','','🛷',PINK),parts='snow',trans='heart'),
+ dict(clip='n6_sled',a=0,d=3.0,cap=('坐上哈士奇雪橇','','🛷',PINK),parts='snow',trans='heart'),
  dict(clip='s08_fish',mid=3.0,cap=('溪釣、海釣','收集你的魚類圖鑑','🎣',BLUE),parts='bubbles',trans='circle'),
  dict(clip='n3_bugs',a=0,d=3.0,cap=('森林捕蟲','','🦋',GREEN),parts='butterfly',trans='flash',net=True),
  dict(clip='n4_dig',a=0,d=3.0,cap=('挖寶、挖化石','','⛏️',ORANGE),parts='sparkle',trans='star',dig=True),
