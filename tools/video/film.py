@@ -3,7 +3,7 @@ OUT='/home/claude/work/vid/out'; os.makedirs(OUT,exist_ok=True)
 def setup(start_tw):  # start_tw: 'YYYY-MM-DDTHH:MM' Taiwan time
   E(r'''(()=>{ if(window.__FILM) return; window.__FILM=1; window.__CAM=new T.PerspectiveCamera(50,16/9,.25,900);
     const R0=renderer.render.bind(renderer); window.__R0=R0;
-    renderer.render=(s,c)=>{ if(s===scene&&renderer.getRenderTarget()===null&&window.__CAMON) return; return R0(s,c); };
+    renderer.render=(s,c)=>{ if(renderer.getRenderTarget()===null&&window.__CAMON&&s!==__FX.s){ if(s!==scene){ (window.__SL=window.__SL||[]).push({s,c}); if(__SL.length>12) __SL.shift(); const b=__SL.reduce((m,e)=>e.s.children.length>m.s.children.length?e:m,__SL[0]); window.__LASTS=b; } return; } return R0(s,c); };
     const W=1920,H=1080; window.__RT=new T.WebGLRenderTarget(W,H); __RT.texture.encoding=T.sRGBEncoding;
     const m=new T.ShaderMaterial({uniforms:{t:{value:__RT.texture},res:{value:new T.Vector2(W,H)}},depthTest:false,depthWrite:false,toneMapped:false,
       vertexShader:"varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
@@ -14,8 +14,8 @@ def setup(start_tw):  # start_tw: 'YYYY-MM-DDTHH:MM' Taiwan time
           vec3 a=.5*(texture2D(t,vUv+dir*(1./3.-.5)).rgb+texture2D(t,vUv+dir*(2./3.-.5)).rgb); vec3 b=a*.5+.25*(texture2D(t,vUv+dir*-.5).rgb+texture2D(t,vUv+dir*.5).rgb); float lb=dot(b,L);
           gl_FragColor=vec4((lb<mn||lb>mx)?a:b,1.); }`});
     window.__FX={s:new T.Scene(),c:new T.OrthographicCamera(-1,1,1,-1,0,1)}; const q=new T.Mesh(new T.PlaneGeometry(2,2),m); q.frustumCulled=false; __FX.s.add(q);
-    window.__GRAB=()=>{ scene.traverse(o=>{ if(o.isSprite&&((o.userData&&o.userData.txt)||o.renderOrder===6)) o.visible=false; }); try{ sky.position.copy(__CAM.position); }catch(e){} try{ tapMark.visible=false; }catch(e){}
-      const tm=renderer.toneMapping; renderer.setRenderTarget(__RT); R0(scene,__CAM); renderer.setRenderTarget(null); renderer.toneMapping=T.NoToneMapping; R0(__FX.s,__FX.c); renderer.toneMapping=tm; return renderer.domElement.toDataURL("image/jpeg",.92); };
+    window.__GRAB=()=>{ const SHOP=document.body.classList.contains("shopmode")&&window.__LASTS; const S=SHOP?__LASTS.s:(window.MZ_VIEW&&MZ_VIEW.scene&&MZ_VIEW.scene!==scene)?MZ_VIEW.scene:scene; const ex0=renderer.toneMappingExposure; if(SHOP) renderer.toneMappingExposure=1; S.traverse(o=>{ if(o.isSprite&&((o.userData&&o.userData.txt)||(o.renderOrder===6&&!window.__SHOWQ))) o.visible=false; }); try{ sky.position.copy(__CAM.position); MZ_FARCROWD.amt.value=0; }catch(e){} try{ tapMark.visible=false; }catch(e){}
+      const tm=renderer.toneMapping; renderer.setRenderTarget(__RT); R0(S,__CAM); renderer.setRenderTarget(null); renderer.toneMapping=T.NoToneMapping; R0(__FX.s,__FX.c); renderer.toneMapping=tm; renderer.toneMappingExposure=ex0; return renderer.domElement.toDataURL("image/jpeg",.92); };
     try{ PACE.smooth=true; }catch(e){} window.MZ_VIEW={scene,cam:__CAM}; })()''')
   E('__V.on(Date.parse("%s:00+08:00"))'%start_tw)
 def settime(start_tw): E('__V.on(Date.parse("%s:00+08:00"))'%start_tw)
