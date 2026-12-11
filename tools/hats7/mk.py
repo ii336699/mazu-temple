@@ -29,11 +29,22 @@ for name,f in [("hb_tiger",tiger),("hb_crown",crown),("hb_duck",duck)]:
     # crown — the gems (pale, bluish, not the cream pearls). A little out along the surface so the sparkle sits on top of it.
     A=np.asarray(im).astype(np.float32)/255; h_,w_=A.shape[:2]; px=A[np.clip((U[:,1]*h_).astype(int),0,h_-1),np.clip((U[:,0]*w_).astype(int),0,w_-1)]
     r,g,bb=px[:,0],px[:,1],px[:,2]; H=P[:,1].max()
-    if name=="hb_tiger": m=(g/np.maximum(r,1e-3)>.62)&(r>.6)&(r-bb>.35)&(N[:,2]>.25)&(P[:,1]>.22*H)&(P[:,1]<.62*H)
+    if name=="hb_tiger": m=(g/np.maximum(r,1e-3)>.62)&(r>.6)&(r-bb>.35)&(N[:,2]>.15)&(P[:,1]>.2*H)&(P[:,1]<.58*H)
     elif name=="hb_duck": m=(bb>.6)&(bb-r>.18)&(g/np.maximum(bb,1e-3)>.72)&(P[:,1]<.6*H)
     else: m=(np.minimum(np.minimum(r,g),bb)>.62)&(bb>=r-.01)&(np.maximum(np.maximum(r,g),bb)-np.minimum(np.minimum(r,g),bb)<.22)&(N[:,2]>-.2)
     idx_=np.where(m)[0]; rng=np.random.default_rng(7); idx_=rng.choice(idx_,min(80,len(idx_)),replace=False) if len(idx_) else idx_
     glint=np.round(P[idx_]+N[idx_]*.02,3).tolist(); print(name,"glint points",len(glint),"of",int(m.sum()))
+    gems=[]
+    if name=="hb_crown":  # (12/12 02:48 主委「各個珠寶閃耀七彩光芒」: where each gem is — its middle, a little out from the surface, and how big)
+        from scipy.cluster.vq import kmeans2
+        gm=(np.minimum(np.minimum(r,g),bb)>.62)&(bb>=r-.01)&(np.maximum(np.maximum(r,g),bb)-np.minimum(np.minimum(r,g),bb)<.22); Q=P[gm]; QN=N[gm]
+        cen,lab=kmeans2(Q.astype(np.float64),14,seed=3,minit="++")
+        for c in range(len(cen)):
+            k_=lab==c
+            if k_.sum()<6: continue
+            nn=QN[k_].mean(0); nn/=np.linalg.norm(nn)+1e-9; sz=float(np.ptp(Q[k_],0).max())
+            gems.append([*np.round(Q[k_].mean(0)+nn*.04,3).tolist(),round(sz,3)])
+        print(name,"gems",len(gems),gems)
     o=io.BytesIO(); im.resize((1024,1024),Image.LANCZOS).save(o,"JPEG",quality=88); imgs.append({"bufferView":put(o.getvalue()),"mimeType":"image/jpeg"}); texs.append({"source":len(imgs)-1})
     mats.append({"pbrMetallicRoughness":{"baseColorTexture":{"index":len(texs)-1},"metallicFactor":0,"roughnessFactor":.6},"doubleSided":True})
     ai=len(accs); idx=I.astype(np.uint16) if len(P)<65536 else I.astype(np.uint32)
@@ -41,7 +52,7 @@ for name,f in [("hb_tiger",tiger),("hb_crown",crown),("hb_duck",duck)]:
            {"bufferView":put(N.astype(np.float32).tobytes()),"componentType":5126,"count":len(P),"type":"VEC3"},
            {"bufferView":put(U.astype(np.float32).tobytes()),"componentType":5126,"count":len(P),"type":"VEC2"},
            {"bufferView":put(idx.tobytes()),"componentType":5123 if idx.dtype==np.uint16 else 5125,"count":len(I),"type":"SCALAR"}]
-    meshes.append({"primitives":[{"attributes":{"POSITION":ai,"NORMAL":ai+1,"TEXCOORD_0":ai+2},"indices":ai+3,"material":len(mats)-1}]}); nodes.append({"name":name,"mesh":len(meshes)-1,"extras":{"glint":glint}})
+    meshes.append({"primitives":[{"attributes":{"POSITION":ai,"NORMAL":ai+1,"TEXCOORD_0":ai+2},"indices":ai+3,"material":len(mats)-1}]}); nodes.append({"name":name,"mesh":len(meshes)-1,"extras":{"glint":glint,"gems":gems}})
     print(name,len(P),"verts",len(I)//3,"tris","size",(P.max(0)-P.min(0)).round(3).tolist())
 while len(bin)%4: bin+=b"\0"
 gj={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":list(range(len(nodes)))}],"nodes":nodes,"meshes":meshes,"materials":mats,"textures":texs,"images":imgs,"accessors":accs,"bufferViews":views,"buffers":[{"byteLength":len(bin)}]}
