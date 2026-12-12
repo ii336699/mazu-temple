@@ -2945,3 +2945,12 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 修：peekCard 列出每一隻貓（各自狀態），舊存檔每隻貓一顆「把○○補回去」（data-v 帶 sd）；worker catListOf／catOfSave／catPutBack：照 sd 挑貓，放進現在存檔的 pets（同一隻就換掉、最多 3 隻，滿了回 why:"full"），回到身邊、away=false、lf/ll/lp=今天（不然舊存檔的貓一載入又會跑去愛心媽媽），從流浪貓清單拿掉同一隻。
 - 測試：tools/test/unit/catback.test.js（node，6 種情況）；模擬器：新存檔兩隻貓各有按鈕、舊格式（.pet）照樣顯示、「身上有什麼」沒有按鈕、按下送出 {code,k,sd}、遊戲讀回寫好的存檔 2 隻都在身邊。改前改後截圖 /home/claude/work/cat_before_after.jpg。真的伺服器沒跑過（只有語法檢查＋拆出來的函式測試）。
 - 只部署這個（不帶 12/11 新系統）：git checkout -B deploy origin/main，再 git show <這個 commit> -- public/index.html src/worker.js | git apply。
+
+## 12/12 11:35–12:40 晶片專用圖片（只在 audio-fix／測試頁，未部署）
+- 主委 03:14「12/11的其他東西都不用上 我說上在上 先做其他的 先把KTX2做上去」、11:35「Ktx快點轉啊」、11:40 允許用 cmake 編譯 basis_universal 的 basisu（工作環境 /home/claude/ktx/basis_universal/bin/basisu，v2.50）。
+- 量測（模擬器電腦版、原尺寸）：小鎮貼圖大宗是程式畫的畫布 ~284 MB（437 張：招牌字、標示、臉、頭髮…）和圖片檔 ~172 MB；3D 模型裡的圖 <2 MB → 先轉圖片檔。
+- tools/ktx/mk.py：shop/、signs/、shopimg/、garden/、doors/、room/rug*、mural.jpg、lamps.webp、inn-art、zen-scroll、door-god-*、tex1.jpg 共 148 個 → public/ktx/<同路徑>.basis（ETC1S q200、全套縮小版、y_flip；尺寸調成 2 的次方，因為電腦晶片 BC7/DXT 每層都要 4 的倍數，不然整張黑）。原本長寬寫進 index.html 的 TEXK_LIST（mk.py 自動改），12.2 MB（原檔 8.6 MB）。
+- 用的是 Basis 檔不是 .ktx2：r128 的 KTX2Loader 只有 jsm 版，examples/js 只有 BasisTextureLoader（同一套壓縮、同一個轉碼器）。轉碼器從 jsdelivr three@0.128.0/examples/js/libs/basis/ 載。r128 轉碼器讀 basisu 2.50 的 ETC1S .basis 測過可以。
+- index.html TEXK：包住 T.TextureLoader.prototype.load，網址在清單裡就先回一個空 Texture，晶片格式載好後就地變成壓縮貼圖（isCompressedTexture、mipmaps、format、flipY=false、image={原本長寬}）再呼叫 onLoad；flipY 被改成 false、載入失敗、沒有任何壓縮格式 → 用回原圖。手機（Q.phone/Q.lite）跳過 512 以上的層；generateMipmaps=false 的（燈籠牆）只留第一層。測試頁：ktx/ 打包進 img-pack（IMG_PACK["ktx/..."]，data URL）。texFar 遇到壓縮貼圖改成只留 128 以下的縮小版。
+- 結果（模擬器）：iPhone 繞小鎮 2 圈 顯示晶片 106–107 MB → 82–90 MB；電腦 420 MB → 296–314 MB。招牌近看和原圖看不出差別（截圖 ~/work/晶片圖片_招牌近看.jpg）。iPhone 真機會轉成 ETC1（每點半個位元組），模擬器是 BC7，真機要主委試。
+- 還沒做：程式畫的畫布（最大宗）——要找出哪些是固定內容、改成事先做好的晶片圖片；3D 模型裡的圖（廟裡比較多）。
