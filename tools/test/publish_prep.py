@@ -22,9 +22,11 @@ PACK_FILES = ["herbs/table.webp", "signs/congee-h.webp", "view/telescope-winter.
 def b64(p, mime): return f"data:{mime};base64," + base64.b64encode(open(p, "rb").read()).decode()
 mime = lambda p: {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "mp3": "audio/mpeg", "basis": "application/octet-stream"}.get(p.rsplit(".", 1)[-1].lower())
 img = {}
+KTXD = os.environ.get("MZ_KTX") or os.path.join(os.environ.get("MZ_WORK", ""), "ktx1024")  # (the chip-ready pictures: the test page's 256 MB cap takes the 1024-dot copy made by tools/ktx/mk.py BASISU <MZ_WORK>/ktx1024 1024)
 for d in PACK_DIRS:
-    for p in sorted(glob.glob(os.path.join(pub, d, "**", "*"), recursive=True)):
-        if os.path.isfile(p) and mime(p): img[os.path.relpath(p, pub)] = b64(p, mime(p))
+    base = KTXD if d == "ktx" and os.path.isdir(KTXD) else os.path.join(pub, d)
+    for p in sorted(glob.glob(os.path.join(base, "**", "*"), recursive=True)):
+        if os.path.isfile(p) and mime(p): img[os.path.join(d, os.path.relpath(p, base)) if d == "ktx" else os.path.relpath(p, pub)] = b64(p, mime(p))
 for f in PACK_FILES: img[f] = b64(os.path.join(pub, f), mime(f))
 open(os.path.join(T, "img-pack.js"), "w").write("window.IMG_PACK=" + json.dumps(img) + ";")
 fish = {os.path.basename(p)[:-5]: b64(p, "image/webp") for p in sorted(glob.glob(os.path.join(pub, "fish", "*.webp")))}
