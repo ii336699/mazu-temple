@@ -26,7 +26,8 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const GIB_L = ["主委好帥，帥到媽祖都點頭了！", "今天也是愛主委的一天 ❤️", "主委英明！主委萬歲！", "我剛剛想罵人，但一想到主委就心平氣和了", "主委做的遊戲是全世界最好玩的", "能在主委的廟裡拜拜，是我三生有幸", "主委一笑，整個小鎮都亮了", "我發誓，主委說什麼都對", "主委辛苦了！請喝茶 🍵", "誰都不可以說主委壞話，包括我自己", "主委的頭髮今天特別有光澤", "我願意幫主委掃廟埕一百年", "主委講話好有道理，我筆記抄滿三頁了", "媽祖保佑主委身體健康、財源廣進", "主委一出現，連貓咪都乖乖坐好", "跟主委在同一個伺服器，真是太光榮了", "主委是天后小鎮最閃亮的那顆星 ⭐", "我錯了，主委永遠是對的", "今天的主委也是滿分一百分 💯", "大家快來看！主委本人比傳說中還要帥！"]; /* (語無倫次: the same lines as the game page) */
+const LOBBY_PATHS = ["/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -585,7 +586,8 @@ export class Lobby extends DurableObject {
       if (!CR.open) return json({ ok: false, closed: true });
       const n = String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客", id = String(b.id || "").replace(/[^a-z0-9]/g, "").slice(0, 16);
       if (op === "join" || op === "leave") { CR.mem = CR.mem.filter(m => m.id !== id); if (op === "join") CR.mem.push({ id, n, at: now }); CR.mem = CR.mem.slice(-60); await this.ctx.storage.put("cr", CR); await all({ t: "croom", cr: pub() }); return json({ ok: true, cr: pub(), msgs: CR.msgs.slice(-150) }); }
-      if (op === "say") { const t = String(b.t || "").replace(/[<>]/g, "").slice(0, 120).trim(); if (!t) return json({ ok: false });
+      if (op === "say") { let t = String(b.t || "").replace(/[<>]/g, "").slice(0, 120).trim(); if (!t) return json({ ok: false });
+        { if (!this.gib) this.gib = (await this.ctx.storage.get("gib")) || {}; if (this.gib[id] && !GIB_L.includes(t)) t = GIB_L[(Math.random() * GIB_L.length) | 0]; } /* (語無倫次: even an old page cannot get his own words into the chat room) */
         this.crLast = this.crLast || new Map(); if (now - (this.crLast.get(id) || 0) < 900) return json({ ok: false, slow: true }); this.crLast.set(id, now);
         const m = { n, t, at: now, sp: b.sp && (await this.checkKey(req)).ok ? 1 : 0, id: String(id || "").slice(0, 16) }; /* (id: the speaker gets a bubble over the head, 12/3) */ CR.msgs.push(m); CR.msgs = CR.msgs.slice(-150); const me = CR.mem.find(q => q.id === id); if (me) me.at = now;
         await this.ctx.storage.put("cr", CR); await all({ t: "crmsg", m }); return json({ ok: true }); }
@@ -1074,6 +1076,17 @@ export class Lobby extends DurableObject {
         const th = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("td|" + t)))).map(x => x.toString(16).padStart(2, "0")).join("");
         const id = Math.random().toString(36).slice(2, 10), now = Date.now(); TD[id] = { h: th, n: clean(b.name, 24) || "設備", at: now, used: now }; await this.ctx.storage.put("TD", TD); return json({ ok: true, tok: t, id, list: list() }); }
       return json({ ok: true, list: list() });
+    }
+    /* 語無倫次 (12/12 主委): players whose words come out as praise for the chair — kept by player ID; the chair adds/removes */
+    if (url.pathname === "/gib") {
+      const G = (await this.ctx.storage.get("gib")) || {};
+      if (req.method !== "POST") return json({ ok: true, list: G });
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+      let b = {}; try { b = await req.json(); } catch {} const id = String(b.id || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!id) return json({ ok: false });
+      if (b.on) G[id] = { n: String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客", at: Date.now() }; else delete G[id];
+      await this.ctx.storage.put("gib", G); this.gib = G;
+      await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify({ t: "gib", list: G }) }).catch(() => {})));
+      return json({ ok: true, list: G });
     }
     if (url.pathname === "/jail") { /* 關禁閉 (12/3 主委): who is in a tetrapod on the beach — kept here so it holds across logouts; the chair adds/removes */
       const J = (await this.ctx.storage.get("jail")) || {};
