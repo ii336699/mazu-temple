@@ -66,7 +66,9 @@ ip = os.path.join(T, "index.html"); s = open(ip, encoding="utf-8").read()
 s = s.replace(".m4a", ".mp4").replace("if(window.MZ_FPACK){", "if(1){")
 route = ("<script>(function(){var d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');Object.defineProperty(HTMLImageElement.prototype,'src',"
          "{get:function(){return d.get.call(this);},set:function(v){var k=String(v).replace(/^\\.\\//,'');d.set.call(this,(window.IMG_PACK&&window.IMG_PACK[k])||v);},configurable:true});})();</script>")
-s = s.replace("</head>", '<script src="img-pack.js"></script>' + route + '<script src="fish-pack.js" async></script></head>', 1)
+import hashlib
+IPV = hashlib.sha256(open(os.path.join(T, "img-pack.js"), "rb").read()).hexdigest()[:10]  # (12/13 主委「後面幾個頭飾的道具圖亂掉了」: a phone kept the old picture pack beside a new page — its address now changes with its contents)
+s = s.replace("</head>", f'<script src="img-pack.js?v={IPV}"></script>' + route + '<script src="fish-pack.js" async></script></head>', 1)
 open(ip, "w", encoding="utf-8").write(s)
 files = sorted(os.path.relpath(p, T) for p in glob.glob(os.path.join(T, "**", "*"), recursive=True) if os.path.isfile(p) and os.path.relpath(p, T) != "index.html")
 open(os.path.join(W, "test-files.txt"), "w").write("\n".join(files) + "\n")
