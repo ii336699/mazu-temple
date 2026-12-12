@@ -2963,4 +2963,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
   - 送他一隻新的貓：選 11 種花色（有小圖）、名字可不填（隨機）。他已經養滿 3 隻就不能送新的／送回。
 - 送出走原本的主委送禮（/gift kind:"cat"）：玩家不在線上也收得到。舊貓是伺服器自己從存檔複製（訓練過的、名字都在），新貓標 nw。玩家收到：同一隻就換掉（不會多一隻），新貓 sd 撞到就換一個；回到身邊、算今天餵過、不生病不住院、從流浪貓清單拿掉；卡片「🐈 貓咪「名字」（花色）牠已經在你身邊了」。滿 3 隻的話卡片會說帶不回家（伺服器那邊已經擋了，只有兩邊同時變動才會碰到）。
 - 測試：tools/test/unit/pcat.test.mjs（把真的 worker 載進 node、假存檔庫：查貓、送舊貓／叫回家／最早存檔的舊格式貓／新貓、找不到、送全服、沒這個人、花色超出、密碼錯、玩家領禮物、送平安幣照舊）；模擬器：玩家卡片有按鈕、送貓畫面、滿 3 隻時只剩「叫牠回家」、玩家收到 4 種情況、存檔正確。截圖 /home/claude/work/pcat_shots2.jpg。收到禮物那張卡片的內容有讀到，但模擬器截圖沒拍到卡片本身。真的伺服器沒跑過。
-- 只部署這個：git checkout -B deploy origin/main，再把 6289d81（舊存檔補貓）和這個 commit 的 public/index.html src/worker.js 依序 git apply。
+- 只部署補貓（不帶頭飾、12/11 新系統）：git checkout -B deploy origin/main；git show 6289d81 -- public/index.html src/worker.js | git apply -3；git show f9be9ad -- public/index.html src/worker.js | git apply -3。worker.js 會在 LOBBY_PATHS 那一行衝突：留正式版那一行，在 "/lookup/givecat", 後面加 "/lookup/pcats", 就好（12/12 試過：這樣兩個測試都過、語法 OK）。
