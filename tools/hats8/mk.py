@@ -36,7 +36,8 @@ def one(name,src,turn):
     else:  # (21:55 主委「前後相反了」: kept as it came) the gold above the band, the red stones; the two butterflies (wings out at the sides, upper front)
         gi=pick(gold&(P[:,1]>.55*H),70); ri=pick(red,30)
         bf=(np.abs(P[:,0])>.26)&(P[:,1]>.6*H)&(P[:,1]<.88*H)&(P[:,2]>-.1)
-        ex["spots"]=[np.round(P[bf&(np.sign(P[:,0])==sd)].mean(0)+[0,0,.04],3).tolist() for sd in (-1,1)]
+        fc=(np.abs(P[:,0])<.04)&(P[:,1]>.68)&(P[:,1]<.8)&(P[:,2]>0)  # (22:08 主委「我只要前面蝴蝶那一塊 由內而外 呼吸光 紅光」: the big butterfly on the front — its middle)
+        ex["spots"]=[[0.0,.74,round(float(P[fc][:,2].max())+.03,3)]]
         from scipy.cluster.vq import kmeans2
         Q=P[red&(P[:,1]>.45*H)]; cen,lab=kmeans2(Q.astype(np.float64),12,seed=3,minit="++"); gems=[]
         for c in range(len(cen)):
