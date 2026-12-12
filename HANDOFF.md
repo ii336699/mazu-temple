@@ -3086,3 +3086,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 遮罩改用貼圖紅色鑲片（蝴蝶範圍內 dc.r 高、g/r 低）；平時壓暗 35%，呼吸峰值加深紅自發光，從身體往外擴。
 - 拿掉 spotglow；metalness .25、roughness .4、envMapIntensity .8（之前 .85 讓整頂偏紅）。
 - 驗證：sim 三個相位截圖 /home/claude/work/金蝶鳳冠_呼吸紅光.jpg，翅膀區平均 R/G 171/49 → 192/86。
+
+## 12/12 22:52 金蝶鳳冠定位＋整頂再亮（未部署）
+- 主委 HATFIT 中新的只有 hb_bfly，寫進 CHAIR_FIT_1212（其餘項目跟原本一樣）。
+- 金色部分 metalness .25→.5、roughness .4→.3，加微弱自發光 gd*dc*.38（蝴蝶以外），讓整頂亮、有金屬感、不暗。截圖 /home/claude/work/金蝶鳳冠_金屬亮.jpg。
