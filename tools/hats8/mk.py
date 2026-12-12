@@ -3,7 +3,8 @@
 # extras: glint = where flashes may pop [x,y,z,kind] (kind 0 = red gem / cape, 1 = gold); tgt = the middle of the black tiger's
 # front, where the flying ingots go.
 # 12/12 21:24: + the chair's golden_butterfly_crown (hb_bfly): its front faced −z, turned round; tassels hang below the band.
-# usage: python3 mk.py BLACK_TIGER.glb BUTTERFLY_CROWN.glb OUT.glb
+# 12/12 23:18: + the chair's robot head (hb_mech, full cover); the loose block under its chin is dropped.
+# usage: python3 mk.py BLACK_TIGER.glb BUTTERFLY_CROWN.glb ROBOT_HEAD.glb OUT.glb
 import sys,json,struct,io,os,numpy as np
 from PIL import Image
 CT={5126:np.float32,5123:np.uint16,5125:np.uint32,5121:np.uint8}; NC={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4}
@@ -21,6 +22,9 @@ def one(name,src,turn):
     p=j['meshes'][0]['primitives'][0]; at=p['attributes']
     P=acc(at['POSITION']).astype(np.float32); N=acc(at['NORMAL']).astype(np.float32); U=acc(at['TEXCOORD_0']).astype(np.float32); I=acc(p['indices']).reshape(-1)
     iv=j['bufferViews'][j['images'][0]['bufferView']]; im=Image.open(io.BytesIO(B[iv.get('byteOffset',0):iv.get('byteOffset',0)+iv['byteLength']])).convert('RGB')
+    if name=="hb_mech":  # (12/12 23:18 主委「頭前面有一小塊方塊 根本體沒有連接的 請把他刪除」: the loose flat block under the chin, y<.07 at the front)
+        kt=~((P[I.reshape(-1,3)][:,:,1].max(1)<.07)&(P[I.reshape(-1,3)][:,:,2].min(1)>.15)); print("dropped tris",int((~kt).sum())); I=I.reshape(-1,3)[kt].reshape(-1)
+        used=np.unique(I); remap=np.full(len(P),-1); remap[used]=np.arange(len(used)); P,N,U,I=P[used],N[used],U[used],remap[I]
     if turn: P[:,0]*=-1; P[:,2]*=-1; N[:,0]*=-1; N[:,2]*=-1   # (half a turn round the vertical: same winding)
     P[:,0]-=(P[:,0].min()+P[:,0].max())/2; P[:,2]-=(P[:,2].min()+P[:,2].max())/2; P[:,1]-=P[:,1].min()
     N=N/(np.linalg.norm(N,axis=1,keepdims=True)+1e-9)
@@ -33,6 +37,9 @@ def one(name,src,turn):
     if name=="hb_btiger":
         gi=pick(gold,70); ri=pick(red,40)
         D=P[dark&(N[:,2]>.3)]; ex["tgt"]=np.round([float(np.median(D[:,0])),float(np.median(D[:,1])),float(np.percentile(D[:,2],80))],3).tolist() if len(D) else [0,.5*H,.1]
+    elif name=="hb_mech":  # the two yellow eyes on the front: where their halos go
+        ye=(r>.75)&(g/np.maximum(r,1e-3)>.78)&(bb<.35)&(N[:,2]>.2)&(P[:,2]>.1); gi=pick(ye,0); ri=gi
+        ex["eyes"]=[np.round(P[ye&(P[:,0]*sd>0)].mean(0),3).tolist() for sd in (-1,1)]; ex["ey"]=[round(float(P[ye][:,1].min()),3),round(float(P[ye][:,1].max()),3)]
     else:  # (21:55 主委「前後相反了」: kept as it came) the gold above the band, the red stones; the two butterflies (wings out at the sides, upper front)
         gi=pick(gold&(P[:,1]>.55*H),70); ri=pick(red,30)
         bf=(np.abs(P[:,0])>.26)&(P[:,1]>.6*H)&(P[:,1]<.88*H)&(P[:,2]>-.1)
@@ -57,8 +64,8 @@ def one(name,src,turn):
       {"bufferView":put(idx.tobytes()),"componentType":5123 if idx.dtype==np.uint16 else 5125,"count":len(I),"type":"SCALAR"}])
     meshes.append({"primitives":[{"attributes":{"POSITION":ai,"NORMAL":ai+1,"TEXCOORD_0":ai+2},"indices":ai+3,"material":len(mats)-1}]}); nodes.append({"name":name,"mesh":len(meshes)-1,"extras":ex})
     print(name,len(P),"verts",len(I)//3,"tris","size",(P.max(0)-P.min(0)).round(3).tolist())
-tiger,bfly,out=sys.argv[1:4]
-one("hb_btiger",tiger,False); one("hb_bfly",bfly,False)
+tiger,bfly,mech,out=sys.argv[1:5]
+one("hb_btiger",tiger,False); one("hb_bfly",bfly,False); one("hb_mech",mech,False)
 while len(bin)%4: bin+=b"\0"
 gj={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":list(range(len(nodes)))}],"nodes":nodes,"meshes":meshes,"materials":mats,"textures":texs,"images":imgs,"accessors":accs,"bufferViews":views,"buffers":[{"byteLength":len(bin)}]}
 js=json.dumps(gj).encode(); js+=b" "*((4-len(js)%4)%4)

@@ -3095,3 +3095,10 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 主委 HATFIT 只有 hb_btiger 是新的（w .78、y .125、z -.025、rx .04、zs 1.34），合併進 CHAIR_FIT_1212（x、xs、hc 照舊，因為設定碼只列跟原值不同的）。
 - deploy57 = 72c16bc（main）：金蝶鳳冠全部（71cc8a7…85c592f 的 index.html，加 hats8.glb、hat7-icons.webp v6）＋黑虎將軍新定位。Workers Builds success；sim 跑 deploy 版無錯誤。仍排除夢見島、12/11 新系統。
 - 測試伺服器（Worker Previews）：官方文件寫免費方案每個 Worker 可有 100 個預覽，沒寫收費；主委說要錢就不要，還沒開。
+
+## 12/12 23:18 新頭飾「蒼翼機神頭盔」hb_mech（未部署，名字我取的）
+- 主委 robot_head_3d_model.glb（原檔 /home/claude/work/hat10/robot_head.glb）加進 hats8.glb：`python3 tools/hats8/mk.py black_tiger.glb bfly.glb robot_head.glb public/hats8.glb`。下巴前面那塊沒連到本體的平板（322 三角形，y<.07、z>.15）刪掉。extras.eyes：兩眼中心。
+- 全罩式（full:1，戴上頭消失），fit w .78 y −.36 z −.02。圖示 hat7-icons.webp 第 6 格，網址 ?v=7。
+- 眼睛：HAT5_GLOW.hb_mech，貼圖黃色處呼吸發黃光，兩眼各一團光暈。
+- 背後翅膀：HFX keep 新型 wings（y −.5 z −.3 L 1.45），左右各七片藍色光刃扇形展開，白亮邊、藍色光暈，光從根部往尖端跑，慢慢開合，藍色小星星閃。翅膀造型是我自己畫的，沒有照主委那張圖的翅膀做。
+- 截圖 /home/claude/work/mech_v2.jpg（模擬器，正面、背面、側面、近看）。
