@@ -1,4 +1,4 @@
-exec(open('os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),'t_mem.py')').read().split("snap('廟裡 載入後')")[0])
+exec(open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),'t_mem.py')).read().split("snap('廟裡 載入後')")[0])
 snap('廟裡 載入後')
 pts=[(0,-60),(10,-90),(-20,-115),(25,-135),(-35,-150),(5,-170),(40,-105),(-10,-80)]
 for (x,z) in pts:

@@ -1,4 +1,4 @@
-exec(open('os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),'t_mem.py')').read().split("snap('廟裡 載入後')")[0])
+exec(open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),'t_mem.py')).read().split("snap('廟裡 載入後')")[0])
 snap('一般玩家 廟裡')
 E('me.sp=1; try{ renderChairBtn(); }catch(e){}'); time.sleep(2)
 E('openBag()'); time.sleep(3)
