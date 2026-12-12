@@ -3061,3 +3061,5 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 測試頁第 285 版（1797078665-4b03）：index、img-pack（圖示）、hats3(-lite)-model.js（搭 hats8）。總共 254.4 MiB，離 256 很近了，下次再加大檔案要先瘦身。
 
 ## 12/12 20:48 主委貼 HATFIT 設定碼（102 項）→ CHAIR_FIT_1212 寫進遊戲當內建位置（HAT_FIT 和 HAT_FIT0 一起改，重設回到這些；髮型 hr*、眼睛 e*、f_nose 寫進 FIT2 再 fit2Refresh）。模擬器確認載入後數值正確、沒錯誤。未部署。
+
+## 12/12 20:51 部署 deploy55（main c879b51）：從 526d8ec 套 e73058f（巨人地震、踩扁、黑虎將軍）、e5e7bea（主委定位設定碼），加 public/hats8.glb、hat7-icons.webp、tools/hats8。語法、模擬器部署版黑虎將軍載入（閃光點 110、黑虎位置）沒錯誤。
