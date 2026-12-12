@@ -3035,3 +3035,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 18:16「太大了拉 縮小2/5然後往上一點」：sc:.6（整圈 3/5 大）、y .02→.2（圍住小鴨）。
 - 18:19「小鴨有點暗 讓他微微自帶光 不要黑漆漆」：hbduck 材質 emissive .36＋emissiveMap=map（用自己的顏色微微發光）。
 - 截圖 /home/claude/work/duck_v4.jpg（彩虹圈）、duck_glow.jpg（自帶光前後）。這個帳號沒重發測試頁（測試頁的 ktx1024 打包在另一個帳號的機器）。
+- 18:36 這個帳號的測試頁重新發佈：https://claude.ai/artifact/RBTUGkpRZg1i8AWxyUH4bt 第 281 版（1797071768-9ee9）。這台也編了 basisu v2.50.0（/home/claude/ktx/basis_universal/bin/basisu），ktx1024 放 /home/claude/work/ktx1024；`MZ_KTX=/home/claude/work/ktx1024 MZ_WORK=/home/claude/work/w2 python3 tools/test/publish_prep.py` → 511 檔、258.2 MB（251.9 MiB）。跟上一版比只有 index.html、img-pack.js、hats3(-lite)-model.js 不一樣，只傳這 4 個。發佈後的頁面本身沒在模擬器開過（原始碼版本有跑過）。
