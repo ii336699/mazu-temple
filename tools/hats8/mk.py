@@ -33,8 +33,17 @@ def one(name,src,turn):
     if name=="hb_btiger":
         gi=pick(gold,70); ri=pick(red,40)
         D=P[dark&(N[:,2]>.3)]; ex["tgt"]=np.round([float(np.median(D[:,0])),float(np.median(D[:,1])),float(np.percentile(D[:,2],80))],3).tolist() if len(D) else [0,.5*H,.1]
-    else:  # butterflies: the gold on the upper front (above the band), seen from the front
-        gi=pick(gold&(P[:,1]>.58*H)&(N[:,2]>.15),60); ri=pick(red&(N[:,2]>.1),20)
+    else:  # (21:55 主委「前後相反了」: kept as it came) the gold above the band, the red stones; the two butterflies (wings out at the sides, upper front)
+        gi=pick(gold&(P[:,1]>.55*H),70); ri=pick(red,30)
+        bf=(np.abs(P[:,0])>.26)&(P[:,1]>.6*H)&(P[:,1]<.88*H)&(P[:,2]>-.1)
+        ex["spots"]=[np.round(P[bf&(np.sign(P[:,0])==sd)].mean(0)+[0,0,.04],3).tolist() for sd in (-1,1)]
+        from scipy.cluster.vq import kmeans2
+        Q=P[red&(P[:,1]>.45*H)]; cen,lab=kmeans2(Q.astype(np.float64),12,seed=3,minit="++"); gems=[]
+        for c in range(len(cen)):
+            k_=lab==c
+            if k_.sum()<4: continue
+            gems.append([*np.round(Q[k_].mean(0),3).tolist(),round(min(.12,float(np.ptp(Q[k_],0).max())),3)])
+        ex["gems"]=gems
     ex["glint"]=[[*np.round(P[i]+N[i]*.02,3).tolist(),0] for i in ri]+[[*np.round(P[i]+N[i]*.02,3).tolist(),1] for i in gi]
     print(name,"glint red",len(ri),"gold",len(gi),{k:v for k,v in ex.items() if k!="glint"},"height",round(float(H),3))
     o=io.BytesIO(); im.resize((1024,1024),Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.6,percent=90,threshold=2)).save(o,"JPEG",quality=95)
@@ -48,7 +57,7 @@ def one(name,src,turn):
     meshes.append({"primitives":[{"attributes":{"POSITION":ai,"NORMAL":ai+1,"TEXCOORD_0":ai+2},"indices":ai+3,"material":len(mats)-1}]}); nodes.append({"name":name,"mesh":len(meshes)-1,"extras":ex})
     print(name,len(P),"verts",len(I)//3,"tris","size",(P.max(0)-P.min(0)).round(3).tolist())
 tiger,bfly,out=sys.argv[1:4]
-one("hb_btiger",tiger,False); one("hb_bfly",bfly,True)
+one("hb_btiger",tiger,False); one("hb_bfly",bfly,False)
 while len(bin)%4: bin+=b"\0"
 gj={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":list(range(len(nodes)))}],"nodes":nodes,"meshes":meshes,"materials":mats,"textures":texs,"images":imgs,"accessors":accs,"bufferViews":views,"buffers":[{"byteLength":len(bin)}]}
 js=json.dumps(gj).encode(); js+=b" "*((4-len(js)%4)%4)
