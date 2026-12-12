@@ -4,7 +4,7 @@
 # front, where the flying ingots go.
 # 12/12 21:24: + the chair's golden_butterfly_crown (hb_bfly): its front faced −z, turned round; tassels hang below the band.
 # 12/12 23:18: + the chair's robot head (hb_mech, full cover); the loose block under its chin is dropped.
-# usage: python3 mk.py BLACK_TIGER.glb BUTTERFLY_CROWN.glb ROBOT_HEAD.glb OUT.glb
+# usage: python3 mk.py BLACK_TIGER.glb BUTTERFLY_CROWN.glb ROBOT_HEAD.glb CUTE_CHARACTERS.glb OUT.glb
 import sys,json,struct,io,os,numpy as np
 from PIL import Image
 CT={5126:np.float32,5123:np.uint16,5125:np.uint32,5121:np.uint8}; NC={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4}
@@ -64,8 +64,29 @@ def one(name,src,turn):
       {"bufferView":put(idx.tobytes()),"componentType":5123 if idx.dtype==np.uint16 else 5125,"count":len(I),"type":"SCALAR"}])
     meshes.append({"primitives":[{"attributes":{"POSITION":ai,"NORMAL":ai+1,"TEXCOORD_0":ai+2},"indices":ai+3,"material":len(mats)-1}]}); nodes.append({"name":name,"mesh":len(meshes)-1,"extras":ex})
     print(name,len(P),"verts",len(I)//3,"tris","size",(P.max(0)-P.min(0)).round(3).tolist())
-tiger,bfly,mech,out=sys.argv[1:5]
-one("hb_btiger",tiger,False); one("hb_bfly",bfly,False); one("hb_mech",mech,False)
+def lumi(src):  # (12/13 03:24 主委's cute_character glb: six little figures in two rows — the two poops are left out; the slime, durian, bun and
+    # piglet become 露咪's 變身 shapes lm_slime, lm_durian, lm_bun, lm_pig, each its own node, all sharing one picture)
+    b=open(src,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); B=b[20+n+8:]
+    def acc(i):
+        a=j['accessors'][i]; v=j['bufferViews'][a['bufferView']]; o=v.get('byteOffset',0)+a.get('byteOffset',0); dt=np.dtype(CT[a['componentType']]); c=NC[a['type']]
+        st=v.get('byteStride',0) or dt.itemsize*c; return np.ndarray((a['count'],c),dt,B,o,(st,dt.itemsize)).copy()
+    p=j['meshes'][0]['primitives'][0]; at=p['attributes']
+    P=acc(at['POSITION']).astype(np.float32); N=acc(at['NORMAL']).astype(np.float32); U=acc(at['TEXCOORD_0']).astype(np.float32); I=acc(p['indices']).reshape(-1,3)
+    iv=j['bufferViews'][j['images'][0]['bufferView']]; im=Image.open(io.BytesIO(B[iv.get('byteOffset',0):iv.get('byteOffset',0)+iv['byteLength']])).convert('RGB')
+    o=io.BytesIO(); im.resize((1024,1024),Image.LANCZOS).save(o,"JPEG",quality=90); imgs.append({"bufferView":put(o.getvalue()),"mimeType":"image/jpeg"}); texs.append({"source":len(imgs)-1})
+    mats.append({"pbrMetallicRoughness":{"baseColorTexture":{"index":len(texs)-1},"metallicFactor":0,"roughnessFactor":.55},"doubleSided":True}); mi=len(mats)-1
+    C=P[I].mean(1); top=C[:,1]>.32
+    for name,sel in [("lm_slime",top&(C[:,0]>.17)),("lm_durian",~top&(C[:,0]<-.17)),("lm_bun",~top&(np.abs(C[:,0])<=.17)),("lm_pig",~top&(C[:,0]>.17))]:
+        T=I[sel]; used=np.unique(T); rm=np.full(len(P),-1); rm[used]=np.arange(len(used)); Q=P[used].copy(); Q[:,0]-=(Q[:,0].min()+Q[:,0].max())/2; Q[:,2]-=(Q[:,2].min()+Q[:,2].max())/2; Q[:,1]-=Q[:,1].min()
+        Nn=N[used]; Nn=Nn/(np.linalg.norm(Nn,axis=1,keepdims=True)+1e-9); idx=rm[T].reshape(-1).astype(np.uint16); ai=len(accs)
+        accs.extend([{"bufferView":put(Q.astype(np.float32).tobytes()),"componentType":5126,"count":len(Q),"type":"VEC3","min":Q.min(0).tolist(),"max":Q.max(0).tolist()},
+          {"bufferView":put(Nn.astype(np.float32).tobytes()),"componentType":5126,"count":len(Q),"type":"VEC3"},
+          {"bufferView":put(U[used].astype(np.float32).tobytes()),"componentType":5126,"count":len(Q),"type":"VEC2"},
+          {"bufferView":put(idx.tobytes()),"componentType":5123,"count":len(idx),"type":"SCALAR"}])
+        meshes.append({"primitives":[{"attributes":{"POSITION":ai,"NORMAL":ai+1,"TEXCOORD_0":ai+2},"indices":ai+3,"material":mi}]}); nodes.append({"name":name,"mesh":len(meshes)-1})
+        print(name,len(Q),"verts",len(T),"tris","size",(Q.max(0)-Q.min(0)).round(3).tolist())
+tiger,bfly,mech,lm,out=sys.argv[1:6]
+one("hb_btiger",tiger,False); one("hb_bfly",bfly,False); one("hb_mech",mech,False); lumi(lm)
 while len(bin)%4: bin+=b"\0"
 gj={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":list(range(len(nodes)))}],"nodes":nodes,"meshes":meshes,"materials":mats,"textures":texs,"images":imgs,"accessors":accs,"bufferViews":views,"buffers":[{"byteLength":len(bin)}]}
 js=json.dumps(gj).encode(); js+=b" "*((4-len(js)%4)%4)
