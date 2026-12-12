@@ -4464,7 +4464,7 @@ class Avatar{
     this.state="stand"; this.act=-1; this.actT=0; this.seat=-1; this.bowT=-1; this.t=Math.random()*10; this.kneel=0; this.hold=0; this.burnT=-1; this.headYaw=0; this.headGoal=0; this.smokeT=Math.random();
     const sh=new T.Mesh(shadowGeo,shadowMat); sh.position.y=.015; this.root.add(sh); this.shadow=sh;
     this.parts=new T.Group(); this.root.add(this.parts); this.setLook(look); this.label=null; this.bubble=null; this.bubbleT=0; }
-  setLook(l){ const lo=!this.isMe; if(!lo) return this._setLook(l); const keep=Object.assign({},G); LOWPOLY=true; Object.assign(G,G_LO); try{ return this._setLook(l); } finally{ Object.assign(G,keep); LOWPOLY=false; } }
+  setLook(l){ this._gT=0; const lo=!this.isMe; if(!lo) return this._setLook(l); const keep=Object.assign({},G); LOWPOLY=true; Object.assign(G,G_LO); try{ return this._setLook(l); } finally{ Object.assign(G,keep); LOWPOLY=false; } }
   _setLook(l){ l=sanitizeLook(l,!!this.sp); this.shoulderPet=null; this.look=l.slice(); const p=this.parts; while(p.children.length) p.remove(p.children[0]); if(this._mg){ this._mg.forEach(g=>g.dispose()); } this._mg=[];
     /* (11/25 主委截圖「旁邊那個隱形的」= a body with no head: a pilgrim baked while their new hairstyle was still downloading got rebuilt when it
        arrived, but the old baked body stayed, tied to the bones just thrown away. Take the old baked pieces off here, and bake again after.) */
@@ -9691,7 +9691,7 @@ function hairCutApply(av){ if(av.hairCut){ av.hairCut.forEach(q=>{ if(q.userData
   const qs=[]; av.head.children.forEach(o=>{ if((o.name||"").startsWith("hair-")&&o.visible) o.traverse(q=>{ if(q.isMesh&&q.userData.h2) qs.push(q); }); }); if(!qs.length) return;
   av.head.updateMatrixWorld(true); const tex=hatDirMap(av.accHead,av.head); if(!tex) return; av.hcTex=tex; const hInv=new T.Matrix4().copy(av.head.matrixWorld).invert();
   av.hairCut=qs.map(q=>{ hairCutOn(q,tex,new T.Matrix4().multiplyMatrices(hInv,q.matrixWorld),hc); return q; }); }
-Avatar.prototype.setAcc=function(eq){ eq=[...(eq||[]),0,0,0,0].slice(0,4).map(v=>ACC[v]&&!ACC[v].gone?v:0); try{ foxTail(this,false); }catch(e){} this.eq=eq; if(this.ribbon){ this.root.remove(this.ribbon); this.ribbon=null; } if(this.pet){ this.root.remove(this.pet); this.pet=null; } if(eq[3]&&eq[3]==='ghost') this.pet=buildGhostPet(this);
+Avatar.prototype.setAcc=function(eq){ this._gT=0; eq=[...(eq||[]),0,0,0,0].slice(0,4).map(v=>ACC[v]&&!ACC[v].gone?v:0); try{ foxTail(this,false); }catch(e){} this.eq=eq; if(this.ribbon){ this.root.remove(this.ribbon); this.ribbon=null; } if(this.pet){ this.root.remove(this.pet); this.pet=null; } if(eq[3]&&eq[3]==='ghost') this.pet=buildGhostPet(this);
   if(this.accMouth){ this.accMouth.parent&&this.accMouth.parent.remove(this.accMouth); this.accMouth=null; }
   if(this.accHead){ this.accHead.parent&&this.accHead.parent.remove(this.accHead); this.accHead=null; }
   if(this.accHand){ this.accHand.parent&&this.accHand.parent.remove(this.accHand); this.accHand=null; }
@@ -9842,7 +9842,15 @@ HANDLERS.pMoGo=async(v,b)=>{ if(!me.sp) return; const [id,ks]=String(v).split("|
   const key=ck(); if(!key){ toast("先在主委工具輸入密碼",2200); return; }
   try{ const r=await fetch("/pull",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({to:id,mo:k,by:myPid()})}); const j=await r.json().catch(()=>({})); forgetKey(r,j); if(!j.ok){ toast("密碼不對或伺服器沒回應",2200); return; }
     if(j.n===0){ toast("他已經離線了",2000); return; } closeSheet(); toast(k?`💨 把「${nm}」變成${moName(k)}了`:`💨 「${nm}」變回人了`,2200); }catch(e){ toast("沒有送出，請稍後再試",2000); } };
-function accTick(av,dt){ stinkFlies(av,!!(av.accHand&&av.accHand.userData.stink&&av.root.visible)); if(!av.root.visible) return;
+/* (12/13 03:03 主委「讓服裝也會微微發亮 不要在陰暗處就整塊都黑黑的 人物的臉 及其他頭飾都是 總之就是讓玩家主角本體整個人都不會因為很暗的地方變成都看不到」)
+   every person's own surfaces — face, hair, clothes, headpieces — give off a little of their own colour, so in shade or at night they
+   never go to a black lump. Each material gets an avatar-only copy (the scenery keeps its own); things already lit from inside are left. */
+const AVG_K=.26, AVG=new WeakMap();
+function avGlowMat(m){ if(!m||!m.isMaterial||m.userData.avG||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshToonMaterial)) return m; if(m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.02&&m.emissiveIntensity>0) return m;
+  let c=AVG.get(m); if(c) return c; const prev=m.onBeforeCompile!==T.Material.prototype.onBeforeCompile?m.onBeforeCompile:null, pk=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey?m.customProgramCacheKey:null;
+  c=m.clone(); c.userData.avG=1; c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*"+AVG_K.toFixed(2)+"+vec3(.022)*diffuseColor.a;" /* (+ a faint grey floor: black clothes become very dark grey, not a hole) */); }; c.customProgramCacheKey=()=>(pk?pk.call(c):"")+"avG"; AVG.set(m,c); return c; }
+function avGlow(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.shadow) return; if(Array.isArray(o.material)) o.material=o.material.map(avGlowMat); else o.material=avGlowMat(o.material); }); }
+function accTick(av,dt){ av._gT=(av._gT??0)-dt; if(av._gT<=0){ av._gT=1.5; try{ avGlow(av); }catch(e){} } /* (new pieces — a hat that just arrived — get it within a moment) */ stinkFlies(av,!!(av.accHand&&av.accHand.userData.stink&&av.root.visible)); if(!av.root.visible) return;
   const near=Math.hypot(av.pos.x-meAv.pos.x,av.pos.y-meAv.pos.y)<25;
   try{ morphTick(av,dt,near); }catch(e){}
   try{ hfxTick(av,dt,near); }catch(e){}
