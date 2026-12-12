@@ -4908,7 +4908,7 @@ function botTick(dt){ const now=performance.now(); botFps(dt);
   // a big change in how many should be here (the chair set a new number, real players came in) is acted on within a second
   if(now>(BOT.chk||0)){ BOT.chk=now+1000; let live=0; for(const n of npcs) if(!n.leaving&&!n.classic) live++; if(Math.abs(live-botWant())>4&&BOT.nextAdjust>now+4000) BOT.nextAdjust=now+rand(500,1500); }
   if(now>BOT.nextAdjust){ const live=npcs.filter(n=>!n.leaving&&!n.classic), want=botWant(); BOT.nextAdjust=now+(Math.abs(live.length-want)>10?rand(600,1500):Math.abs(live.length-want)>4?rand(1500,4000):rand(15000,40000));
-    if(live.length<want-6){ for(let k=Math.min(4,want-live.length);k>0;k--) placeBot(); BOT.nextAdjust=now+rand(800,1600); }
+    if(live.length<want-6){ for(let k=Math.min(Q.phone?2:4,want-live.length);k>0;k--) placeBot(); BOT.nextAdjust=now+rand(800,1600); }
     else if(live.length<want){ placeBot(); }              // someone walks in from the side of the courtyard
     else if(live.length>want){ for(let k=Math.min(live.length-want,live.length-want>4?1+((Math.random()*4)|0):1);k>0;k--){ const j=(Math.random()*live.length)|0, n=live.splice(j,1)[0]; if(!n) break; if(n.gAfk>Date.now()) continue; /* (12/8: one who was just given a present stays put) */
         n.sjq=null; n.dispose(); npcs.splice(npcs.indexOf(n),1); continue; /* a pretend player just logs off: gone at once */   // logs off: gone at once, like a player closing the game
@@ -4944,8 +4944,10 @@ function buildNpcs(){ npcs.forEach(n=>n.dispose()); npcs.length=0;
   // the original demo worshippers, exactly as before: no name, always kneeling on the mats in the hall and bowing now and then
   if(showNpc) for(let i=0;i<(CUT.lv>=2?0:CUT.lv===1||Q.phone?6:12);i++){ const s=freeSeat(); if(s<0) break; const a=new Avatar(randomLook(),{npc:true,x:SEATS[s].x,z:SEATS[s].y}); /* (the nameless kneelers wear no game prizes: only the named demo players do) */ try{ bakeAvatar(a); }catch(e){}
     a.classic=true; a.seat=s; a.kneel=1; a.next=rand(2,18); a.steps=[]; a.step=null; if(customizing) a.root.visible=false; npcs.push(a); }
-  const want=Math.min(40,botWant()); for(let i=0;i<want;i++) placeBot();
-  BOT.nextAdjust=performance.now()+rand(1500,4000); }
+  /* (12/12 閃退紀錄: 8 of the iPhone crashes came in the first minute, with 23–27 people made in the very first frame — each with its own face
+     and hair pictures) phones and tablets start with 8; the others walk in a couple at a time over the next ~15 s */
+  const want=Math.min(40,botWant()), first=Q.phone?Math.min(want,8):want; for(let i=0;i<first;i++) placeBot();
+  BOT.nextAdjust=performance.now()+(first<want?rand(1500,2500):rand(1500,4000)); }
 function npcYield(i){ npcs.forEach(n=>{ if(n.seat===i){ const s=freeSeat(); if(s<0){ n.seat=-1; n.target.set(rand(-10,10),13); } else n.sitAt(s); } }); }
 
 /* ================= multiplayer (room presence) ================= */
