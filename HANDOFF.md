@@ -3037,3 +3037,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 截圖 /home/claude/work/duck_v4.jpg（彩虹圈）、duck_glow.jpg（自帶光前後）。這個帳號沒重發測試頁（測試頁的 ktx1024 打包在另一個帳號的機器）。
 - 18:36 這個帳號的測試頁重新發佈：https://claude.ai/artifact/RBTUGkpRZg1i8AWxyUH4bt 第 281 版（1797071768-9ee9）。這台也編了 basisu v2.50.0（/home/claude/ktx/basis_universal/bin/basisu），ktx1024 放 /home/claude/work/ktx1024；`MZ_KTX=/home/claude/work/ktx1024 MZ_WORK=/home/claude/work/w2 python3 tools/test/publish_prep.py` → 511 檔、258.2 MB（251.9 MiB）。跟上一版比只有 index.html、img-pack.js、hats3(-lite)-model.js 不一樣，只傳這 4 個。發佈後的頁面本身沒在模擬器開過（原始碼版本有跑過）。
 - 18:42「彩虹再大20%」：sc .6→.72。測試頁第 282 版（1797072332-75d2，只換 index.html）。截圖 /home/claude/work/小鴨_彩虹大20.jpg。
+
+## 12/12 18:51 主委「帽子定位增加 特效大小 上下厚度」（audio-fix，worker 有改，未部署）
+- 頭飾定位多兩條拉桿：上下厚度 ys（0.5–2.4，帽子模型上下拉長／壓扁，w.scale.y）、特效大小 es（0.3–3）。
+- 特效大小：hfxTick 每格先把上一格乘上去的倍數除掉（es0）、跑完各特效自己的動畫、再乘上 es → 每個常駐特效以自己的位置為中心放大縮小（有的特效每格自己設 scale，有的不設，兩種都對）；繞圈的（F.o）半徑跟著乘；冒出來的粒子（hfxPart）大小和起點圈半徑跟著乘。
+- worker /hatfit 白名單加 ys、es（不部署的話「儲存給大家」會把這兩個值丟掉）。
+- 模擬器：拉桿 15 條、小鴨特效 1.5 倍彩虹變大、上下厚度 1.6／0.6 小鴨變高／變扁、青蛙帽特效 2.2 沒錯誤。截圖 /home/claude/work/頭飾定位_新拉桿.jpg。
