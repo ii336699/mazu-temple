@@ -1705,15 +1705,17 @@ function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||na
 function lqRun(){ while(LQ.act<3&&LQ.q.length){ LQ.q.sort((a,b)=>a.p-b.p||a.n-b.n); if(LQ.q[0].p>=3&&!LQ.ready) return; /* stages and stalls wait for the temple itself */
     const j=LQ.q.shift(); LQ.act++; let done=false; const fin=()=>{ if(done) return; done=true; LQ.act--; if(j.p<=1){ LQ.essD++; LQ.essAt=performance.now(); } lqRun(); }; setTimeout(fin,30000); j.go(fin); } }
 function loadRaw(name,lite,cb){ if(!T.GLTFLoader) return; const pr=lqPri(name,lite); if(pr<=1){ LQ.essT++; LQ.essAt=performance.now(); } LQ.q.push({p:pr,n:LQ.q.length+LQ.act,go:fin=>loadRaw0(name,lite,cb,fin)}); lqRun(); }
+/* (12/13 主委「蝴蝶鳳冠跟機器人很難讀出來 都會變成沒東西」: phones kept the first hats8.glb (黑虎將軍 only) — a model file that changes gets a new ?v= here, with sw.js that now honours it) */
+const GLB_V={hats8:"1213"};
 const LITE_SAME=["hats","weiqiangfar","ghprops","xmas","husky","sled","hats4","reindeer","santaw","isltrees","islship","isltemple","hats5","hats6","hats7","hats8"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
 function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const fix=g=>{ fin(); g.scene.traverse(o=>{ if(o.isMesh){ if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.envMapIntensity=.9; if(o.material.map) o.material.map.anisotropy=4; } }); cb(g.scene); };
   const viaScript=()=>{ { const key0="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite?"_LITE":""); if(window[key0]){ try{ const b=atob(window[key0]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } return; } } // already on the page
     const RH={sleepbag:"tent",ghprops:"ghostpet",xmas:"mazu",husky:"mazu",sled:"mazu",fish3:"fish",hats4:"hats3",reindeer:"mazu",santaw:"mazu",isltrees:"mazu",islship:"mazu",isltemple:"mazu",hats5:"hats3",hats6:"hats3",hats7:"hats3",hats8:"hats3"}[name]; /* (test page: these ride inside another model's file — tools/test/publish_prep.py RIDE) */
-    const sc=document.createElement("script"); sc.src=RH?RH+"-model.js":name+(lite?"-lite":"")+"-model.js"; sc.async=true; const key="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite&&!RH?"_LITE":"");
+    const sc=document.createElement("script"); sc.src=(RH?RH+"-model.js":name+(lite?"-lite":"")+"-model.js")+(GLB_V[name]?"?v="+GLB_V[name]:""); sc.async=true; const key="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite&&!RH?"_LITE":"");
     sc.onerror=()=>{ sc.remove(); const n=(loadRaw.tries[name]=(loadRaw.tries[name]||0)+1); if(n<5) setTimeout(viaScript,1500*n); else fin(); };
     sc.onload=()=>{ if(!window[key]){ sc.onerror(); return; } try{ const b=atob(window[key]||""); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); window[key]=null; try{ sc.remove(); }catch(_){ } /* (drop the script element too, so the page does not keep the model's text — 11/20) */ gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } }; document.head.appendChild(sc); };
-  if(IN_ARTIFACT) setTimeout(viaScript,300); else gl.load(name+(lite?"-lite":"")+".glb",fix,undefined,()=>setTimeout(viaScript,100)); }
+  if(IN_ARTIFACT) setTimeout(viaScript,300); else gl.load(name+(lite?"-lite":"")+".glb"+(GLB_V[name]?"?v="+GLB_V[name]:""),fix,undefined,()=>setTimeout(viaScript,100)); }
 loadRaw.tries={};
 /* 神像遠近分級: statues arrive as their light copy first (quick to download, few triangles); when you come within ~15 m the full
    copy is fetched once and swapped in — same mesh objects, same position and materials, only the shape and picture get finer —
