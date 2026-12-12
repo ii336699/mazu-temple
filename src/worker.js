@@ -17,13 +17,16 @@ const catPutBack = (bag, pet, now) => { /* back beside the player, fed today (el
   if (!bag.cat || typeof bag.cat !== "object") bag.cat = { s: [], pets: [] }; const C = bag.cat, L = catListOf(bag); delete C.pet;
   const i = L.findIndex(p => String(p.sd) === String(pet.sd)); if (i >= 0) L[i] = back; else { if (L.length >= 3) return false; L.push(back); }
   C.pets = L; if (Array.isArray(C.s)) C.s = C.s.filter(s => s && String(s.sd) !== String(pet.sd)); return true; };
+/* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」) one player's save in use and his earlier ones, newest first (the first one kept last) */
+const catSavesOf = async (st, owner) => { const P = (await st.get("P:" + owner)) || {}, cur = await st.get("F:" + owner), hist = [];
+  for (const h of histOf(P)) { const H = await st.get(h.k === 99 ? "F0:" + owner : "FH:" + owner + ":" + h.k); if (H && H.full) hist.push({ at: h.at || 0, full: H.full }); } return { cur, hist }; };
 const histOf = P => (Array.isArray(P.fh) ? P.fh : []).map(h => ({ at: h.at, coins: h.c, k: h.k })).reverse().concat(P.f0 ? [{ at: P.f0.at, coins: P.f0.c, k: 99, first: 1 }] : []);
 // the name and coins inside a saved character code (same layout as lookCode() in the page)
 function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/g, "+").replace(/_/g, "/")); const bits = []; for (const ch of raw) { const b = ch.charCodeAt(0); for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); } let p = 0; const get = n => { let v = 0; for (let i = 0; i < n; i++) v = v * 2 + (bits[p++] || 0); return v; };
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
-const LOBBY_PATHS = ["/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -442,6 +445,14 @@ export class Lobby extends DurableObject {
       const F = await this.ctx.storage.get("F:" + owner); const now = Date.now();
       if (F && F.full) { const kk = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + owner + ":" + kk, F); P.fh = (Array.isArray(P.fh) ? P.fh : []).filter(h => h.k !== kk).concat([{ at: F.at || 0, c: Math.floor(Number(F.full.bag && F.full.bag.coins) || 0), k: kk, saved: now, why: "restore" }]).slice(-12); P.fk = kk + 1; }
       await this.ctx.storage.put("F:" + owner, { full: F ? F.full : null, at: now, play: now, pend: snap }); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true });
+    }
+    if (url.pathname === "/lookup/pcats" && req.method === "POST") { /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」): a player's cats — in his save now, and in his earlier saves but gone now — for 🐈 送貓 on his card */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
+      const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), owner = to ? await this.ctx.storage.get("I:" + to) : null; if (!owner) return json({ ok: false, nouser: true });
+      const S = await catSavesOf(this.ctx.storage, owner), brief = p => ({ sd: p.sd | 0, nm: clean(p.nm, 8), t: p.t | 0, away: !!p.away, vet: !!p.vet, sick: !!p.sick, home: !!p.home });
+      const now = catListOf(S.cur && S.cur.full && S.cur.full.bag).map(brief), seen = new Set(now.map(p => p.sd)), old = [];
+      for (const h of S.hist) for (const p of catListOf(h.full.bag)) { const c = brief(p); if (seen.has(c.sd)) continue; seen.add(c.sd); old.push({ ...c, at: h.at }); }
+      return json({ ok: true, now, old: old.slice(0, 12) });
     }
     if (url.pathname === "/lookup/givecat" && req.method === "POST") { /* (11/23 玩家的貓「五花肉」不見了): the cat from an earlier save is put back into the save in use, nothing else changes */
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
@@ -982,12 +993,16 @@ export class Lobby extends DurableObject {
       }
       if (url.pathname === "/gift" && req.method === "POST") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
-        let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), kind = b.kind === "item" ? "item" : b.kind === "acc" ? "acc" : b.kind === "gacha" ? "gacha" : b.kind === "x" ? "x" : b.kind === "pk" ? "pk" : "coins"; /* x: rods, bait, furniture, 大還丹 — "<kind><index>" */
-        const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z_]/g, "").slice(0, 16) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
+        let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), kind = b.kind === "item" ? "item" : b.kind === "acc" ? "acc" : b.kind === "gacha" ? "gacha" : b.kind === "x" ? "x" : b.kind === "pk" ? "pk" : b.kind === "cat" ? "cat" : "coins"; /* x: rods, bait, furniture, 大還丹 — "<kind><index>" */
+        const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z_]/g, "").slice(0, 16) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" || kind === "cat" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
         if (!to || ((kind === "item" || kind === "acc" || kind === "x") && !k)) return json({ ok: false });
         /* (12/9 主委「為什麼我還是不能送昆蟲 魚類 跟挖掘道具??」): pk — insects, fish, things dug up, the same lines as a player's gift */
         let it = null; if (kind === "pk") { it = []; for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" ? q[0] : "", kk = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !kk) continue; if (c === "f") it.push([c, kk, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); else it.push([c, kk, Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0)))]); } if (!it.length) return json({ ok: false }); }
-        const xt = it ? { it } : {};
+        let ct = null; if (kind === "cat") { /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」): sd = a cat from his save now or an earlier one, copied from the server's own save; otherwise a new cat of coat t */
+          if (to === "all") return json({ ok: false }); const ow = await this.ctx.storage.get("I:" + to); if (!ow) return json({ ok: false, nouser: true });
+          if (b.sd !== undefined && b.sd !== null && b.sd !== "") { const S = await catSavesOf(this.ctx.storage, ow); let p = null; for (const f of [S.cur && S.cur.full, ...S.hist.map(h => h.full)]) { p = catOfSave(f && f.bag, b.sd); if (p) break; } if (!p) return json({ ok: false, why: "no cat" }); ct = JSON.parse(JSON.stringify(p)); delete ct.nw; }
+          else { const t = Math.floor(Number(b.t)); if (!(t >= 0 && t < 40)) return json({ ok: false }); ct = { t, nm: clean(b.nm, 8), sd: (Math.random() * 65535) | 0, nw: 1 }; } }
+        const xt = it ? { it } : ct ? { cat: ct } : {};
         if (to === "all" && b.online) { /* 只有現在在線上的人: sent straight down every open connection, not stored */
           const gift = { g: "n" + Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: Date.now() };
           await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ all: 1, gift }) }).catch(() => {})));
