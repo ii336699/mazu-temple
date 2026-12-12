@@ -36,7 +36,14 @@ for p in sorted(glob.glob(os.path.join(pub, "**", "*"), recursive=True)):
     if not os.path.isfile(p): continue
     r = os.path.relpath(p, pub)
     if r == "index.html" or r.endswith(".glb") or r.split("/")[0] in skip_dirs or r in PACK_FILES or r == "room/f/catalog.json": continue
-    dst = os.path.join(T, r[:-4] + ".mp4" if r.endswith(".m4a") else r); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(p, dst)
+    dst = os.path.join(T, r[:-4] + ".mp4" if r.endswith(".m4a") else r); os.makedirs(os.path.dirname(dst), exist_ok=True)
+    # (12/12 21:30: the test page has a 256 MiB cap and was at 257.7 — its music (mp3 over 1 MB) is re-encoded at 80 kbps, cached in <MZ_WORK>/mp3cache; the real site keeps the originals)
+    if r.endswith(".mp3") and os.path.getsize(p) > 1 << 20:
+        cd = os.path.join(os.path.dirname(T), "mp3cache"); os.makedirs(cd, exist_ok=True); cp = os.path.join(cd, r.replace("/", "__"))
+        if not os.path.exists(cp) or os.path.getmtime(cp) < os.path.getmtime(p):
+            import subprocess; subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-codec:a", "libmp3lame", "-b:a", "80k", cp], check=True)
+        shutil.copy(cp if os.path.getsize(cp) < os.path.getsize(p) else p, dst)
+    else: shutil.copy(p, dst)
 RIDE = {"sleepbag": "tent", "ghprops": "ghostpet", "xmas": "mazu", "husky": "mazu", "sled": "mazu", "fish3": "fish", "hats4": "hats3", "reindeer": "mazu", "santaw": "mazu", "isltrees": "mazu", "islship": "mazu", "isltemple": "mazu", "hats5": "hats3", "hats6": "hats3", "hats7": "hats3", "hats8": "hats3"}  # (models that ride inside another's -model.js: the test page is at its 511-file limit; the page loads the host first)
 for p in sorted(glob.glob(os.path.join(pub, "*.glb"))):
     n = os.path.basename(p)[:-4]
