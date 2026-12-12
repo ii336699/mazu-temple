@@ -3317,14 +3317,14 @@ function snowFootTick(){ if(!SNFT.im){ const tx=cvs(32,64,(x,w,h)=>{ x.clearRect
     SNFT.im=new T.InstancedMesh(g,m,SNFT.N); SNFT.im.frustumCulled=false; SNFT.im.userData.noMerge=1; SNFT.im.userData.noPick=1; const Z=new T.Matrix4().makeScale(0,0,0); for(let i=0;i<SNFT.N;i++) SNFT.im.setMatrixAt(i,Z); scene.add(SNFT.im); }
   const M4=new T.Matrix4(), Q4=new T.Quaternion(), Y=new T.Vector3(0,1,0), S1=new T.Vector3(1,1,1), V=new T.Vector3(); let ch=false;
   for(const av of AV_ALL){ const r=av.root; if(!r||r.parent!==scene||!r.visible) continue; const p=r.position, L=SNFT.last.get(av);
-    if(!L){ SNFT.last.set(av,{x:p.x,z:p.z,s:1}); continue; } const dx=p.x-L.x, dz=p.z-L.z, d=Math.hypot(dx,dz); if(d<.42) continue;
-    if(d>2.5||(av.flyCur||0)>.3||p.y<-.4||!wxOutdoor(p.x,p.z)){ L.x=p.x; L.z=p.z; continue; }
+    if(!L){ SNFT.last.set(av,{x:p.x,z:p.z,s:1}); continue; } const zk=av._szCur||1, dx=p.x-L.x, dz=p.z-L.z, d=Math.hypot(dx,dz); if(d<.42*zk) continue; /* (16:33「腳印也要變大變小」: a giant's prints are as big as its feet, as far apart as its steps) */
+    if(d>2.5*Math.max(1,zk)||(av.flyCur||0)>.3||p.y<-.4||!wxOutdoor(p.x,p.z)){ L.x=p.x; L.z=p.z; continue; }
     if(av.sled&&av.sled.g.visible){ sledPrints(p,dx,dz,d,L); L.x=p.x; L.z=p.z; continue; }
     if(av.bike&&av.bike.visible){ bikePrints(p,dx,dz,d); L.x=p.x; L.z=p.z; continue; }
     { const hh=av.accHead, hid=hh&&hh.userData&&hh.userData.hfx; if(hid&&HFX[hid]&&HFX[hid].foot){ L.x=p.x; L.z=p.z; continue; } } /* (12/3 主委「有貓腳印 就不會有人腳印了 其他腳印也是 有特效腳印就不會有人腳印」: a hat that leaves its own prints (貓掌、貓鈴鐺、老虎) — no shoe prints in the snow as well) */ /* (12/2 主委「騎腳踏車腳印改成輪胎痕」: one tyre track — both wheels run in the same line) */ /* (12/1 主委「雪橇不會有腳印 只有狗腳印跟兩條線」) */
-    const a=Math.atan2(dx,dz); L.s=-L.s; V.set(p.x+Math.cos(a)*.1*L.s,p.y+.025,p.z-Math.sin(a)*.1*L.s); Q4.setFromAxisAngle(Y,a); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(SNFT.i,M4); (SNFT.P||(SNFT.P=[]))[SNFT.i]={x:V.x,y:V.y,z:V.z,a,t:performance.now()}; SNFT.i=(SNFT.i+1)%SNFT.N; ch=true; L.x=p.x; L.z=p.z; }
+    const a=Math.atan2(dx,dz); L.s=-L.s; V.set(p.x+Math.cos(a)*.1*zk*L.s,p.y+.025,p.z-Math.sin(a)*.1*zk*L.s); Q4.setFromAxisAngle(Y,a); S1.set(zk,1,zk); M4.compose(V,Q4,S1); S1.set(1,1,1); SNFT.im.setMatrixAt(SNFT.i,M4); (SNFT.P||(SNFT.P=[]))[SNFT.i]={x:V.x,y:V.y,z:V.z,a,t:performance.now(),s:zk}; SNFT.i=(SNFT.i+1)%SNFT.N; ch=true; L.x=p.x; L.z=p.z; }
   try{ snPrintFade(); }catch(e){}
-  /* (12/1 主委「腳印只停留五秒就消失」: after 4 s a print shrinks away, gone at 5) */ const now=performance.now(); if(SNFT.P) SNFT.P.forEach((q,i)=>{ if(!q) return; const age=(now-q.t)/1000; if(age<4) return; const k=Math.max(0,5-age); Q4.setFromAxisAngle(Y,q.a); V.set(q.x,q.y,q.z); S1.set(k,1,k); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(i,M4); ch=true; if(k<=0) SNFT.P[i]=null; }); S1.set(1,1,1);
+  /* (12/1 主委「腳印只停留五秒就消失」: after 4 s a print shrinks away, gone at 5) */ const now=performance.now(); if(SNFT.P) SNFT.P.forEach((q,i)=>{ if(!q) return; const age=(now-q.t)/1000; if(age<4) return; const k=Math.max(0,5-age), ks=k*(q.s||1); Q4.setFromAxisAngle(Y,q.a); V.set(q.x,q.y,q.z); S1.set(ks,1,ks); M4.compose(V,Q4,S1); SNFT.im.setMatrixAt(i,M4); ch=true; if(k<=0) SNFT.P[i]=null; }); S1.set(1,1,1);
   if(ch) SNFT.im.instanceMatrix.needsUpdate=true; for(const k of SNFT.last.keys()) if(!AV_ALL.has(k)) SNFT.last.delete(k); }
 /* the sleigh's own marks: two runner lines under it, and the huskies' paw prints ahead of it (they fade like the footprints) */
 const SNPR={};
@@ -3502,7 +3502,7 @@ function shdPlace(ux,uz){ if(!SHD.b) shdBuild(); const L=Math.min(SHD.len,SHD_MA
     if(c.round){ c.m.position.set(cx+ux*l*.5,SHD_Y,cz+uz*l*.5); c.m.rotation.y=Math.atan2(ux,uz); c.m.scale.set(w*1.1,1,d*1.1+l); continue; }
     /* the part outside the footprint, mostly: the footprint pushed along the sun direction */ const sx=w+Math.abs(ux)*l, sz=d+Math.abs(uz)*l; c.m.rotation.y=0; c.m.position.set(cx+ux*l*.5,SHD_Y,cz+uz*l*.5); c.m.scale.set(sx,1,sz); } }
 function shadowTick(dt){ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; const day=_dn.day, k=p>=.86?(()=>{ const t=Math.min(1,(p-.86)/.14); return 1-t*t*(3-2*t); })():Math.max(0,Math.min(1,p<.5?p/.42:1)); /* dawn: the sun climbs back smoothly (it used to jump from low in the evening sky to high noon at the turn of the day, and everything lit up at once) */ const el=(58-50*k*k)*Math.PI/180, az=-2.2+2.9*k;
-  SHD.dir.set(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)); SHD.len=Math.min(4,1/Math.tan(el)); SHD.op=day*(1-.6*(typeof WX!=="undefined"?WX.c:0));
+  SHD.dir.set(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)); SHD.len=0; /* (12/12 16:33 主委「現在所有影子變成在正下方就好」: every shadow sits right under its owner; the light itself still moves with the sun) */ SHD.op=day*(1-.6*(typeof WX!=="undefined"?WX.c:0));
   if(day>.02) sunLight.position.copy(SHD.dir).multiplyScalar(40).lerp(_zv.copy(SUN).multiplyScalar(40).setY(16),1-day);
   const sx=-SHD.dir.x, sz=-SHD.dir.z, sl=Math.hypot(sx,sz)||1, ux=sx/sl, uz=sz/sl, L=Math.min(SHD.len,SHD_MAXL)*SHD.op, stretch=1+L*1.1, off=L*.5; shadowMat.opacity=.75+.25*SHD.op;
   const each=av=>{ const sh=av&&av.shadow; if(!sh) return; const r=av.root.rotation.y, c=Math.cos(r), s=Math.sin(r), lx=ux*c-uz*s, lz=ux*s+uz*c; sh.rotation.y=Math.atan2(lx,lz); sh.scale.set(1,1,stretch); sh.position.x=lx*off; sh.position.z=lz*off; };
@@ -4312,8 +4312,8 @@ class Avatar{
     else if(this.seat>=0||this.faceGoal!=null){ this.rotY=lerpAngle(this.rotY,this.seat>=0?(SEATS[this.seat]&&SEATS[this.seat].face!=null?SEATS[this.seat].face:Math.PI):this.faceGoal,Math.min(1,dt*6)); }
     const kneelGoal=(!walking&&this.seat>=0)?1:0; this.kneel+= (kneelGoal-this.kneel)*Math.min(1,dt*6);
     const ST=this.seat>=0?SEATS[this.seat]:null, zenK=(ST&&ST.zen)?this.kneel:0, innK=(ST&&ST.inn)?this.kneel:0; this.root.position.set(this.pos.x,(typeof groundAt==="function"?groundAt(this,this.pos.x,this.pos.y):groundH(this.pos.x,this.pos.y))+.1*zenK+(innK?ST.lift*innK:0),this.pos.y); this.root.rotation.y=this.rotY; flyTick(this,dt);
-    const stride=walking&&!((this.flyCur||0)>.3); /* in the air on the cloud the legs stay still */ const k=this.kneel, w=stride?Math.sin(this.t*(this.walkCadence||11)):0;
-    this.hips.position.y=.3-.08*k+(stride?Math.abs(Math.cos(this.t*(this.walkCadence||11)))*.025:0)+(k>.5?.06:0)*k;
+    const stride=walking&&!((this.flyCur||0)>.3); /* in the air on the cloud the legs stay still */ const k=this.kneel, cad=(this.walkCadence||11)*szCadK(this._szCur||1), w=stride?Math.sin(this.t*cad):0;
+    this.hips.position.y=.3-.08*k+(stride?Math.abs(Math.cos(this.t*cad))*.025:0)+(k>.5?.06:0)*k;
     this.legs[0].rotation.x= w*.55*(1-k)+1.45*k; this.legs[1].rotation.x=-w*.55*(1-k)+1.45*k;
     let bowA=0, pray=0;
     if(this.bowT>=0){ this.bowT+=dt; const D=1.25, n=3; const tt=this.bowT; if(tt>D*n+.4){ this.bowT=-1; } else { pray=Math.min(1,tt*4, (D*n+.4-tt)*4); const ph=Math.min(tt/D,n)%1; bowA=tt<D*n?Math.sin(ph*Math.PI):0; } }
@@ -8936,12 +8936,14 @@ function mooSound(vol){ const a=soundOn?ensureAudio():null, v=(typeof sVol==="fu
   f1.type="bandpass"; f1.frequency.setValueAtTime(380,t0); f1.frequency.linearRampToValueAtTime(700,t0+.35); f1.frequency.linearRampToValueAtTime(330,t0+dur); f1.Q.value=3; f2.type="bandpass"; f2.frequency.value=1050; f2.Q.value=5;
   g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(.32*v,t0+.12); g.gain.setValueAtTime(.32*v,t0+dur*.7); g.gain.linearRampToValueAtTime(0,t0+dur);
   o.connect(lp); o2.connect(lp); lp.connect(f1); lp.connect(f2); f1.connect(mix); f2.connect(mix); mix.gain.value=1.6; mix.connect(g); g.connect(sfxBus(a)); o.start(t0); o2.start(t0); o.stop(t0+dur+.05); o2.stop(t0+dur+.05); }
+/* (12/12 16:33 主委「變大後 腳步要跟著移動速度調整」): a giant's legs swing slower — its stride is k times longer but it moves only √k faster, so the feet keep pace with the ground instead of pedalling */
+function szCadK(k){ if(k===1) return 1; const sk=k>1?Math.min(4,Math.sqrt(k)):Math.max(.6,k); return sk/k; }
 /* footprints: flat prints on the ground, left/right in turn, fading out after a few seconds */
 const FOOT={list:[],geo:null};
-function footStep(av,F){ const f=F.foot, ry=av.root.rotation.y, sd=(av.footSide=-(av.footSide||1)), x=av.root.position.x+Math.cos(ry)*sd*.09, z=av.root.position.z-Math.sin(ry)*sd*.09;
+function footStep(av,F){ const f=F.foot, ry=av.root.rotation.y, sd=(av.footSide=-(av.footSide||1)), zk=av._szCur||1, x=av.root.position.x+Math.cos(ry)*sd*.09*zk, z=av.root.position.z-Math.sin(ry)*sd*.09*zk; /* (16:33「腳印也要變大變小」) */
   if(!FOOT.geo){ FOOT.geo=new T.PlaneGeometry(1,1); FOOT.geo.rotateX(-Math.PI/2); }
   const m=new T.Mesh(FOOT.geo,new T.MeshBasicMaterial({map:FXT("paw"),color:new T.Color(f.c),transparent:true,depthWrite:false,opacity:.85,polygonOffset:true,polygonOffsetFactor:-2,toneMapped:false}));
-  m.scale.set(f.s,1,f.s); m.rotation.y=ry+Math.PI; m.position.set(x,(av.root.position.y||0)+.034,z); m.renderOrder=2; /* (above the town's asphalt (.012), paving (.02) and road dashes (top .028): at .012 it sat right on the asphalt and flickered, 11/16) */ scene.add(m); FOOT.list.push({m,t:0}); if(FOOT.list.length>160){ const o=FOOT.list.shift(); scene.remove(o.m); o.m.material.dispose(); } }
+  m.scale.set(f.s*zk,1,f.s*zk); m.rotation.y=ry+Math.PI; m.position.set(x,(av.root.position.y||0)+.034,z); m.renderOrder=2; /* (above the town's asphalt (.012), paving (.02) and road dashes (top .028): at .012 it sat right on the asphalt and flickered, 11/16) */ scene.add(m); FOOT.list.push({m,t:0}); if(FOOT.list.length>160){ const o=FOOT.list.shift(); scene.remove(o.m); o.m.material.dispose(); } }
 function footTick(dt){ for(let i=FOOT.list.length-1;i>=0;i--){ const o=FOOT.list[i]; o.t+=dt; if(o.t>4){ scene.remove(o.m); o.m.material.dispose(); FOOT.list.splice(i,1); continue; } o.m.material.opacity=.85*Math.min(1,(4-o.t)/1.5); } }
 /* the fox mask's long tail, on the hips, swinging */
 function foxTail(av,on){ if(!on){ if(av.foxTail){ av.foxTail.parent&&av.foxTail.parent.remove(av.foxTail); av.foxTail=null; } return; } if(av.foxTail||!av.hips) return;
