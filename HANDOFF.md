@@ -3093,3 +3093,5 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/12 23:05 黑虎將軍定位＋部署 deploy57
 - 主委 HATFIT 只有 hb_btiger 是新的（w .78、y .125、z -.025、rx .04、zs 1.34），合併進 CHAIR_FIT_1212（x、xs、hc 照舊，因為設定碼只列跟原值不同的）。
+- deploy57 = 72c16bc（main）：金蝶鳳冠全部（71cc8a7…85c592f 的 index.html，加 hats8.glb、hat7-icons.webp v6）＋黑虎將軍新定位。Workers Builds success；sim 跑 deploy 版無錯誤。仍排除夢見島、12/11 新系統。
+- 測試伺服器（Worker Previews）：官方文件寫免費方案每個 Worker 可有 100 個預覽，沒寫收費；主委說要錢就不要，還沒開。
