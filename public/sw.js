@@ -18,7 +18,10 @@ self.addEventListener("fetch", e => {
   e.respondWith(caches.open(KEEP).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => {
     // keep a copy stamped with when it was fetched; a copy older than a day is checked again in the background (at most once a day,
     // so phones don't re-download everything on every visit)
-    const get = () => fetch(e.request).then(async r => { if (r.ok && r.status === 200) { const h = new Headers(r.headers); h.set("x-mz-at", String(Date.now())); await c.put(e.request, new Response(await r.clone().blob(), { status: 200, headers: h })); } return r; });
+    // (12/13 主委「後面幾個頭飾的道具圖亂掉了」: a picture asked for with a new ?v= got the old copy — copies were matched without the ?v= part.
+    //  Each copy now remembers the address it came from; a different ?v= fetches the new one at once and replaces the old.)
+    const get = () => fetch(e.request).then(async r => { if (r.ok && r.status === 200) { const h = new Headers(r.headers); h.set("x-mz-at", String(Date.now())); h.set("x-mz-q", u.search); await c.delete(e.request, { ignoreSearch: true }); await c.put(e.request, new Response(await r.clone().blob(), { status: 200, headers: h })); } return r; });
+    if (hit && (hit.headers.get("x-mz-q") ?? "") !== u.search && (u.search || hit.headers.has("x-mz-q"))) return get().catch(() => hit);
     if (hit) { const at = +hit.headers.get("x-mz-at") || 0; if (Date.now() - at > 86400000) e.waitUntil(get().catch(() => {})); return hit; }
     return get();
   })));
