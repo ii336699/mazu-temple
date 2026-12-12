@@ -9,6 +9,14 @@ function botName() { try { const c = NPCN, pats = c.patterns.filter(p => p.weigh
   for (let t = 0; t < 60; t++) { let th = Math.random() * tot, pat = pats[pats.length - 1]; for (const p of pats) { th -= p.weight; if (th < 0) { pat = p; break; } } const parts = pat.parts.map(k => pick(c.pools[k])), nm = parts.join(pat.join ?? c.defaultJoin ?? "");
     if (nm.length < 2 || nm.length > 10 || new Set(parts).size < parts.length || (c.blockedSubstrings || []).some(b => b && nm.includes(b))) continue; return nm; } } catch {} return "香客"; }
 
+/* (12/12 主委「有人貓咪不見了 我要怎麼還給他」) since 11/25 a save keeps up to 3 cats in bag.cat.pets (bag.cat.pet is a getter the game does not save), so /lookup/givecat found no cat in new saves and wrote .pet, which the game throws away. */
+const catListOf = bag => { const c = bag && bag.cat; if (!c || typeof c !== "object") return []; return (Array.isArray(c.pets) ? c.pets : c.pet ? [c.pet] : []).filter(p => p && typeof p === "object"); };
+const catOfSave = (bag, sd) => { const L = catListOf(bag); return sd != null && sd !== "" ? L.find(p => String(p.sd) === String(sd)) || null : L[0] || null; };
+const catPutBack = (bag, pet, now) => { /* back beside the player, fed today (else a cat from an old save runs off again at once); the same cat already there is replaced; at most 3 */
+  const day = Math.floor((now + 8 * 3600e3) / 864e5), back = { ...pet, home: false, away: false, lf: day, ll: day, lp: day };
+  if (!bag.cat || typeof bag.cat !== "object") bag.cat = { s: [], pets: [] }; const C = bag.cat, L = catListOf(bag); delete C.pet;
+  const i = L.findIndex(p => String(p.sd) === String(pet.sd)); if (i >= 0) L[i] = back; else { if (L.length >= 3) return false; L.push(back); }
+  C.pets = L; if (Array.isArray(C.s)) C.s = C.s.filter(s => s && String(s.sd) !== String(pet.sd)); return true; };
 const histOf = P => (Array.isArray(P.fh) ? P.fh : []).map(h => ({ at: h.at, coins: h.c, k: h.k })).reverse().concat(P.f0 ? [{ at: P.f0.at, coins: P.f0.c, k: 99, first: 1 }] : []);
 // the name and coins inside a saved character code (same layout as lookCode() in the page)
 function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/g, "+").replace(/_/g, "/")); const bits = []; for (const ch of raw) { const b = ch.charCodeAt(0); for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); } let p = 0; const get = n => { let v = 0; for (let i = 0; i < n; i++) v = v * 2 + (bits[p++] || 0); return v; };
@@ -438,9 +446,9 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/lookup/givecat" && req.method === "POST") { /* (11/23 玩家的貓「五花肉」不見了): the cat from an earlier save is put back into the save in use, nothing else changes */
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
       const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7), k = Math.floor(Number(b.k)); const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
-      if (!P || !(k >= 0 && k < 12 || k === 99)) return json({ ok: false }); const H = await this.ctx.storage.get(k === 99 ? "F0:" + owner : "FH:" + owner + ":" + k); const pet = H && H.full && H.full.bag && H.full.bag.cat && H.full.bag.cat.pet; if (!pet) return json({ ok: false, why: "no cat" });
+      if (!P || !(k >= 0 && k < 12 || k === 99)) return json({ ok: false }); const H = await this.ctx.storage.get(k === 99 ? "F0:" + owner : "FH:" + owner + ":" + k); const pet = catOfSave(H && H.full && H.full.bag, b.sd); if (!pet) return json({ ok: false, why: "no cat" });
       const F = await this.ctx.storage.get("F:" + owner); if (!F || !F.full || !F.full.bag) return json({ ok: false, why: "no save" });
-      const bg = F.full.bag; if (!bg.cat || typeof bg.cat !== "object") bg.cat = { s: [], pet: null }; bg.cat.pet = { ...pet, home: false }; if (Array.isArray(bg.cat.s)) bg.cat.s = bg.cat.s.filter(s => s && s.sd !== pet.sd);
+      if (!catPutBack(F.full.bag, pet, Date.now())) return json({ ok: false, why: "full" });
       await this.ctx.storage.put("F:" + owner, F); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true, nm: pet.nm || "" });
     }
     if (url.pathname === "/lookup/sponsor" && req.method === "POST") { /* (11/29) the chair gives (on:1) or takes back (on:0) the 「贊助者」 title: bag.lf.spn; given = worn at once (ttlX 51) */

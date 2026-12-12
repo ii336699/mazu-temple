@@ -2940,3 +2940,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
   - 皇冠：星芒實心彩色（NormalBlending）＋中間白色星芒，大小 .1–.42 不一。
   - 小鴨：彩虹改實心七色、水珠改 DROP_TEX（藍色實心＋白色反光）。
   - 模擬器截圖：寺內（暗背景）和俯視淺色地面（亮背景）都看得到。
+## 12/12 12:13 主委「有人貓咪不見了 我要怎麼還給他」（測試頁沒有伺服器，要部署才能用；worker 有改）
+- 原因：主委工具 → 查取回碼 → 以前的存檔 → 看內容 → 「把這隻貓補回去」是 11/23 做的，只認 bag.cat.pet。11/25 改成最多養 3 隻（bag.cat.pets），pet 變成不存檔的 getter，所以 11/25 以後的存檔：看內容顯示「貓咪 沒有」、按鈕不出現；伺服器 /lookup/givecat 也找不到貓，就算找到寫進 .pet 也會被遊戲丟掉。
+- 修：peekCard 列出每一隻貓（各自狀態），舊存檔每隻貓一顆「把○○補回去」（data-v 帶 sd）；worker catListOf／catOfSave／catPutBack：照 sd 挑貓，放進現在存檔的 pets（同一隻就換掉、最多 3 隻，滿了回 why:"full"），回到身邊、away=false、lf/ll/lp=今天（不然舊存檔的貓一載入又會跑去愛心媽媽），從流浪貓清單拿掉同一隻。
+- 測試：tools/test/unit/catback.test.js（node，6 種情況）；模擬器：新存檔兩隻貓各有按鈕、舊格式（.pet）照樣顯示、「身上有什麼」沒有按鈕、按下送出 {code,k,sd}、遊戲讀回寫好的存檔 2 隻都在身邊。改前改後截圖 /home/claude/work/cat_before_after.jpg。真的伺服器沒跑過（只有語法檢查＋拆出來的函式測試）。
+- 只部署這個（不帶 12/11 新系統）：git checkout -B deploy origin/main，再 git show <這個 commit> -- public/index.html src/worker.js | git apply。
