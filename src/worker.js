@@ -1167,7 +1167,7 @@ export class Lobby extends DurableObject {
       const text = clean(b.text, 40), name = (addsLine(b.name) ? "" : clean(b.name, 10)) || "香客", id = clean(b.id, 16);
       if (!text || looksLikeAd(text)) return json({ ok: false });
       this.last = this.last || new Map(); const now = Date.now(); if (id && now - (this.last.get(id) || 0) < 10000) return json({ ok: false, slow: true }); if (id) this.last.set(id, now);
-      const w = (await this.ctx.storage.get("wishes")) || []; w.unshift({ name, text, at: now }); await this.ctx.storage.put("wishes", w.slice(0, 300)); return json({ ok: true });
+      const w = (await this.ctx.storage.get("wishes")) || []; w.unshift({ name, text, at: now, ...(id ? { id } : {}) }); /* (12/12 15:56 主委「所有的玩家名子 例如香客留言 聊天室 等 主委都可以點擊 做所有的互動 例如送東西 送貓咪 看ID內容 等所有互動」) the writer's player ID, so the chair can tap the name */ await this.ctx.storage.put("wishes", w.slice(0, 300)); return json({ ok: true });
     }
     let c = (await this.ctx.storage.get("c")) || new Array(HALLS).fill(0);
     if (url.pathname === "/set") { const h = parseInt(url.searchParams.get("h"), 10), n = parseInt(url.searchParams.get("n"), 10); if (h >= 0 && h < HALLS && n >= 0) { c[h] = n; await this.ctx.storage.put("c", c); try { const tot = c.reduce((a, v) => a + v, 0), hr = new Date(Date.now() + 8 * 3600000).getUTCHours(); await this.stMax("peak", tot); await this.stMax("h" + String(hr).padStart(2, "0"), tot); } catch {} } return new Response("ok"); }
