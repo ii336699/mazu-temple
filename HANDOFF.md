@@ -2954,3 +2954,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - index.html TEXK：包住 T.TextureLoader.prototype.load，網址在清單裡就先回一個空 Texture，晶片格式載好後就地變成壓縮貼圖（isCompressedTexture、mipmaps、format、flipY=false、image={原本長寬}）再呼叫 onLoad；flipY 被改成 false、載入失敗、沒有任何壓縮格式 → 用回原圖。手機（Q.phone/Q.lite）跳過 512 以上的層；generateMipmaps=false 的（燈籠牆）只留第一層。測試頁：ktx/ 打包進 img-pack（IMG_PACK["ktx/..."]，data URL）。texFar 遇到壓縮貼圖改成只留 128 以下的縮小版。
 - 結果（模擬器）：iPhone 繞小鎮 2 圈 顯示晶片 106–107 MB → 82–90 MB；電腦 420 MB → 296–314 MB。招牌近看和原圖看不出差別（截圖 ~/work/晶片圖片_招牌近看.jpg）。iPhone 真機會轉成 ETC1（每點半個位元組），模擬器是 BC7，真機要主委試。
 - 還沒做：程式畫的畫布（最大宗）——要找出哪些是固定內容、改成事先做好的晶片圖片；3D 模型裡的圖（廟裡比較多）。
+- 測試頁 256 MB 總容量上限：測試頁打包的是 `python3 tools/ktx/mk.py BASISU /home/claude/mz-work/ktx1024 1024` 做的最大 1024 複本（publish_prep 讀 MZ_KTX 或 <MZ_WORK>/ktx1024），正式站用 public/ktx 完整版。測試頁第 264 版（1797049913-880c）。
