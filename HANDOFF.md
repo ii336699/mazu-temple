@@ -3172,3 +3172,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 主委「部屬吧」＋選：新衣服＋改顏色、無限暢玩活動、人物微微發亮＋平安符可拔。**露咪蘑菇任務沒上。**
 - Applied a5f64f7 570b940 e38cacf 21ef523 55b612f b386c0b f155689 8f53ddf onto main (worker.js too). Conflicts: hat7 icon line (kept main's hat7-icons2 name + jxcap icon); digStart (main has no MZ_TECH — FP added to main's line).
 - Simulator: 33 outfits / 30 in shop / 12 tints, countdown OK, lookCode OK, no errors. Workers Builds success.
+
+## 12/13 21:46 女神池不算無限暢玩
+- 主委「剛剛無限活動 注意一下女神池 不可以無限釣」: in `startFish`, once the water is known, `w.w.k==="g"` turns free-play off for that cast (stamina, daily cap, bait, count all normal). `FFP` remembers it for the bait use and the day count. Panel label and start toast say 女神池除外.
