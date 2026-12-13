@@ -3178,3 +3178,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy61（3605288）
 - 593b26a 女神池不算無限暢玩 → main. Workers Builds success.
+
+## 12/13 22:34 女王加冕袍披風毛邊
+- 主委「前面的毛邊做錯方向了吧 那應該是披風底部的」: `queen-cape-edge` torus rx was +PI/2 (arc in front); now -PI/2 so it runs round the back along the cape hem. Screenshots front/side/back checked.
