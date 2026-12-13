@@ -609,18 +609,19 @@ export class Lobby extends DurableObject {
       const ns = await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/h1", { method: "POST", body: JSON.stringify({ to, m }) }).then(r => r.text()).then(v => parseInt(v, 10) || 0).catch(() => 0)));
       return json({ ok: true, n: ns.reduce((a, c) => a + c, 0) }); }
     if (url.pathname === "/evt") {
-      const now = Date.now(), clean = e => { e = e || {}; const o = { fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; return o; };
+      const now = Date.now(), clean = e => { e = e || {}; const o = { fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; return o; };
       if (req.method === "POST") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
         let b = {}; try { b = await req.json(); } catch {}
-        const e = clean(await this.ctx.storage.get("evt")), mins = Math.max(1, Math.min(240, Number(b.min) || 30)), until = now + mins * 60000;
+        const e = clean(await this.ctx.storage.get("evt")), mins = Math.max(1, Math.min(240, Number(b.min) || 30)), until = now + mins * 60000; // (12/13 21:25 主委: op "free" = 無限暢玩 — fishing, bugs and digging cost no 體力 and have no limits until then)
         const str = v => String(v || "").replace(/[^a-z0-9_]/gi, "").slice(0, 24);
         if (b.op === "fish") e.fish = b.off ? 0 : until;
         else if (b.op === "bug") e.bug = b.off ? { until: 0, ids: [] } : { until, ids: (Array.isArray(b.ids) ? b.ids : []).map(str).filter(Boolean).slice(0, 60) };
         else if (b.op === "dig") e.dig = b.off ? 0 : until;
+        else if (b.op === "free") e.free = b.off ? 0 : until;
         else if (b.op === "drop") { const x = Number(b.x), z = Number(b.z); if (!isFinite(x) || !isFinite(z)) return json({ ok: false }); e.drops.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), k: b.k === "dig" ? "dig" : "bug", b: str(b.b), n: Math.max(1, Math.min(20, Number(b.n) || 1)), x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, until }); e.drops = e.drops.slice(-40); }
         else if (b.op === "clear") { e.drops = b.k ? e.drops.filter(d => d.k !== b.k) : []; }
-        else if (b.op === "stop") { e.fish = 0; e.bug = { until: 0, ids: [] }; e.dig = 0; e.drops = []; }
+        else if (b.op === "stop") { e.fish = 0; e.bug = { until: 0, ids: [] }; e.dig = 0; e.free = 0; e.drops = []; }
         await this.ctx.storage.put("evt", e);
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/evtb", { method: "POST", body: JSON.stringify(e) }).catch(() => {})));
         return json({ ok: true, e });
