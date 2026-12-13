@@ -3184,3 +3184,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/13 22:50 主委 HATFIT
 - New vs built-in: hb_mech w 1.11 z -.02 (es/ey/ex kept), e50 w 1.09 xs 1.15 y .025, new m15 y -.02, m18 y -.09. Merged into CHAIR_FIT_1212; simulator shows the values loaded.
+
+## 12/13 22:54 頭飾、身上不積雪
+- 主委「請讓頭飾跟玩家身上的東西不會積雪」. Found: avGlowMat / styxTintMat chained the ORIGINAL material's snow-wrapped onBeforeCompile, so the clone's snow strength (uSnowK) read the original's noSnow. Snow wrapper now exposes `_obcRaw` (hook without snow); `obcOf(m)` used by both. Glow clones get noSnow=1; avGlow (every 1.5 s) marks every worn material noSnow at once.
+- Simulator with winter on: 0 player materials drawn with snow (hb_mech, hb_btiger). Could not reproduce the snow the chair saw in the old build, so not proven it was this.
