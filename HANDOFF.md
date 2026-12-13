@@ -3158,3 +3158,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 修法：新檔名，舊版快取也擋不住。thumb-deco2.webp、hat7-icons2.webp、hats8b.glb（GLB_FILE 對照）；測試頁（IN_ARTIFACT）照舊用原檔名＋?v（測試頁只能放 511 個檔）。舊檔留著給還沒更新的頁面。
 - 模擬器：三個新檔都 200，金蝶鳳冠從 hats8b.glb 讀得到。
 - 這批加上 sw.js 認 ?v、GLB_V 一起部署才完整；之後換圖或模型最好直接換檔名。
+- 20:51 主委「部屬 新衣服也不屬」→ deploy59 = 426b188（main）：只上修正——sw.js 認 ?v（b2c163b）、GLB_V（9254b02）、新檔名 thumb-deco2.webp／hat7-icons2.webp／hats8b.glb（027a7ec 的內容手動套在 main 上）。新衣服、露咪、人物自發光、平安符拿下等都沒上。Workers Builds success；模擬器部署版三個新檔 200、金蝶鳳冠讀得到。
