@@ -3181,3 +3181,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/13 22:34 女王加冕袍披風毛邊
 - 主委「前面的毛邊做錯方向了吧 那應該是披風底部的」: `queen-cape-edge` torus rx was +PI/2 (arc in front); now -PI/2 so it runs round the back along the cape hem. Screenshots front/side/back checked.
+
+## 12/13 22:50 主委 HATFIT
+- New vs built-in: hb_mech w 1.11 z -.02 (es/ey/ex kept), e50 w 1.09 xs 1.15 y .025, new m15 y -.02, m18 y -.09. Merged into CHAIR_FIT_1212; simulator shows the values loaded.
