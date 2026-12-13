@@ -3188,3 +3188,12 @@ audio-fix（測試版）另外完成、**尚未部署**：
 ## 12/13 22:54 頭飾、身上不積雪
 - 主委「請讓頭飾跟玩家身上的東西不會積雪」. Found: avGlowMat / styxTintMat chained the ORIGINAL material's snow-wrapped onBeforeCompile, so the clone's snow strength (uSnowK) read the original's noSnow. Snow wrapper now exposes `_obcRaw` (hook without snow); `obcOf(m)` used by both. Glow clones get noSnow=1; avGlow (every 1.5 s) marks every worn material noSnow at once.
 - Simulator with winter on: 0 player materials drawn with snow (hb_mech, hb_btiger). Could not reproduce the snow the chair saw in the old build, so not proven it was this.
+
+## 12/13 22:51 / 23:09 玩家自己調頭飾與五官
+- 主委「開放給玩家自己調整頭飾大小 上下 左右 前後」「讓玩家也可以自己定位五官 幅度也不要太大」.
+- `pf` = [帽大小, 左右, 上下, 前後, 眼大小, 眼間距, 眼上下, 嘴大小, 嘴上下, 鼻上下]; limits `PF_R` (hat 80–125 %, moves ±.06; eyes/mouth 85–115 %, ±.06; nose ±.025). Saved in `bag.pfit` {f:[6], h:{hatId:[4]}} on this phone (NOT in the 取回碼 / lookCode).
+- Presence field `pf` (thousandths, 0 when default); `pfSet` clamps on receipt, face change → setLook, hat change → `pfHat`. Server unchanged (relays fields as is).
+- Face: `FPF` set during setLook; `fit2C` / `fit2P` add the personal values; faceTexture key includes pf and redraws keep their own pf.
+- Hat: `pfHat` scales accHead round the hat's own seat (HAT_FIT x/y/z) and moves it.
+- UI: 背包 headpiece →「📐 調整位置」(wears it if not worn); 換造型 眼睛 tab「微調眼睛」, 嘴巴 tab「微調嘴巴和鼻子」, each with 回到預設.
+- Simulator: values, clamping (sent 2000 → 1.25), sliders, presence payload, screenshots OK.
