@@ -3167,3 +3167,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 主委活動面板: new top section 🎉 無限暢玩 with 5/10/20/30/60 分鐘 and 結束.
 - Countdown `#freeT` goes into the `.hall` column right after `.mm-row` (so 參拜指引 etc. move down), updated every second, hidden on 夢見島; toast when it starts and ends.
 - Checked in the simulator (phone): panel buttons, 5 min start → 04:55 countdown, auto-hide on expiry, layout screenshot. Not played through: a real cast/bug/dig at 0 體力.
+
+## deploy60（942df53，12/13 21:4x）
+- 主委「部屬吧」＋選：新衣服＋改顏色、無限暢玩活動、人物微微發亮＋平安符可拔。**露咪蘑菇任務沒上。**
+- Applied a5f64f7 570b940 e38cacf 21ef523 55b612f b386c0b f155689 8f53ddf onto main (worker.js too). Conflicts: hat7 icon line (kept main's hat7-icons2 name + jxcap icon); digStart (main has no MZ_TECH — FP added to main's line).
+- Simulator: 33 outfits / 30 in shop / 12 tints, countdown OK, lookCode OK, no errors. Workers Builds success.
