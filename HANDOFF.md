@@ -3175,3 +3175,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/13 21:46 女神池不算無限暢玩
 - 主委「剛剛無限活動 注意一下女神池 不可以無限釣」: in `startFish`, once the water is known, `w.w.k==="g"` turns free-play off for that cast (stamina, daily cap, bait, count all normal). `FFP` remembers it for the bait use and the day count. Panel label and start toast say 女神池除外.
+
+## deploy61（3605288）
+- 593b26a 女神池不算無限暢玩 → main. Workers Builds success.
