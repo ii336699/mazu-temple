@@ -3159,3 +3159,11 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 模擬器：三個新檔都 200，金蝶鳳冠從 hats8b.glb 讀得到。
 - 這批加上 sw.js 認 ?v、GLB_V 一起部署才完整；之後換圖或模型最好直接換檔名。
 - 20:51 主委「部屬 新衣服也不屬」→ deploy59 = 426b188（main）：只上修正——sw.js 認 ?v（b2c163b）、GLB_V（9254b02）、新檔名 thumb-deco2.webp／hat7-icons2.webp／hats8b.glb（027a7ec 的內容手動套在 main 上）。新衣服、露咪、人物自發光、平安符拿下等都沒上。Workers Builds success；模擬器部署版三個新檔 200、金蝶鳳冠讀得到。
+
+## 12/13 21:25 無限暢玩活動（audio-fix，未部署）
+- 主委「做一個活動時間 時間內無限次數釣魚 抓蟲 挖洞不限體力 次數 5 10 20 30 60分鐘可以選 開始後玩家地圖下方會顯示倒數時間」
+- Worker `/evt`: new field `free` (until-time) and op `"free"` (`off:1` ends it); `stop` clears it too. **Needs a worker deploy** together with index.html.
+- Client: `EVT.free`, `window.MZ_FREEPLAY()`. While on: fishing skips `enHas/enPay`, the daily `fishLeft` cap, bait use and `fishDay().n++`; `bugTry` skips `enPay(1)` and net wear (not on 夢見島); `digStart/digReward` skip `enHas(3)/enPay(3)`, the `DIG_DAY` cap, shovel wear and `dgN++`. You still need to own a rod/bait/net/shovel.
+- 主委活動面板: new top section 🎉 無限暢玩 with 5/10/20/30/60 分鐘 and 結束.
+- Countdown `#freeT` goes into the `.hall` column right after `.mm-row` (so 參拜指引 etc. move down), updated every second, hidden on 夢見島; toast when it starts and ends.
+- Checked in the simulator (phone): panel buttons, 5 min start → 04:55 countdown, auto-hide on expiry, layout screenshot. Not played through: a real cast/bug/dig at 0 體力.
