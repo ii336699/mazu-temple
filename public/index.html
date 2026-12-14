@@ -12993,7 +12993,7 @@ SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
   SNACKS.forEach(s=>{ const n=bag.snk[s.k]||0; if(n) out.push({id:"s:"+s.k,ic:"sn_"+s.k,n,name:s.n,desc:`便利商店買的${s.tag}。吃了體力 +${s.e}。`}); }); };
 SX.bagActs=(k,e)=>k==="wish"?(e.n?`<button class="chip" data-act="wishWrite">🌠 寫下心願送給主委</button>`:""):k.startsWith("md_")?`<button class="chip" data-act="medalShow" data-v="${k.slice(3)}">拿出來炫耀</button>`:e.n?`<button class="chip" data-act="snEat" data-v="${k}">${/drink|energy|beer/.test(k)?"喝掉":"吃掉"}（體力 +${SN[k].e}）</button>`:"";
 /* (12/14 22:50) 🏆 活動比賽: the chair picks one of four contests — 跑步大賽, 青蛙過街, 畫圖比賽 (with a topic), 數學奧林匹克 */
-const RC_G=[["quiz","🧠","遊戲知識王","15 題遊戲問答，同分加碼 5 題"],["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["jiao","🥢","擲筊連勝王","60 秒擲筊，最長連續聖筊的贏"],["mole","🔨","快手打地鼠","60 秒打地鼠，別打到主委和炸彈"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
+const RC_G=[["quiz","🧠","遊戲知識王","15 題遊戲問答，同分加碼 5 題"],["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["jiao","🥢","擲筊連勝王","60 秒擲筊，最長連續聖筊的贏"],["mole","🔨","快手打地鼠","60 秒打地鼠，別打到主委和炸彈"],["guess","🔢","猜數字大亂鬥","5 回合搶猜 1～100，提示大家共用"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
 HANDLERS.raceOpen=()=>{ const I=RACE.S.inv, on=I&&!I.off&&Date.now()<I.start+300e3&&!RACE.S.local, cur=on?RC_G.find(g=>g[0]===(I.game||"race")):null;
   openSheet("contact","🏆 活動比賽",`<p class="lead">選一個比賽開放報名，所有玩家會收到邀請，3 分鐘後開始。<br><small>🥇金牌＋1000＋許願卡・🥈銀牌＋500・🥉銅牌＋300・有參加 50</small></p>
     ${on?`<div class="group"><span class="group-label">${cur[1]} 現在這場：${cur[2]}</span><p class="note">${Date.now()<I.start?`報名中，${Math.ceil((I.start-Date.now())/1000)} 秒後開始・已報名 ${Object.keys(RACE.S.rs).length} 人`:"正在比賽中"}</p><div class="goods"><button class="good" data-act="raceGo" data-v="watch"><span class="name">👀 進去看比賽</span><span class="meta">不參加，只看大家玩</span></button><button class="good" data-act="raceGo" data-v="off"><span class="name">🛑 取消這場</span></button></div></div>`:""}
@@ -13608,6 +13608,7 @@ const RACE=(()=>{
     frog:{ic:"🐸",nm:"青蛙過街",go:"開始",how:"變成青蛙跳過馬路和小河，最先跳到廟口的前三名獲勝！小心車子和河水～",lead:20000,end:240e3},
     draw:{ic:"🎨",nm:"畫圖比賽",go:"開始",how:"照題目畫一張圖（90 秒），再一起投票選出最棒的三張！",lead:15000,end:150e3},
     quiz:{ic:"🧠",nm:"遊戲知識王",go:"開始",how:"考你對這個遊戲有多熟！15 題，答對越快分數越高，同分就加碼 5 題！",lead:15000,end:280e3},
+    guess:{ic:"🔢",nm:"猜數字大亂鬥",go:"開猜",how:"5 回合，每回合猜 1～100 的神秘數字。大家的「太大／太小」都看得到，最先猜中的三人得 3／2／1 分！",lead:15000,end:160e3},
     mole:{ic:"🔨",nm:"快手打地鼠",go:"開打",how:"60 秒點地鼠洞（或按 1–9）。金地鼠 +3，打到主委扣 2，炸彈扣 3！",lead:15000,end:90e3},
     jiao:{ic:"🥢",nm:"擲筊連勝王",go:"開始",how:"60 秒一直擲筊，連續聖筊最多次的贏！擲到笑筊會被神明敲頭喔～",lead:15000,end:90e3},
     math:{ic:"🧮",nm:"數學奧林匹克",go:"開始",how:"120 秒內一直答數學題，答對越多越強！最強的會站上中間的台子～",lead:15000,end:125e3}};
@@ -13679,6 +13680,7 @@ const RACE=(()=>{
     if(m.t==="rj"){ S.rs[m.id]=m.r; if(O) O.sync(); return; } if(m.t==="rq"){ delete S.rs[m.id]; if(O) O.sync(); return; }
     if(m.t==="rno"){ if(S.joined&&!S.rs[myId()]){ S.joined=false; toast("報名已經截止了，下次早點來！",2600); } return; }
     if(m.t==="rp"){ const r=S.rs[m.id]; if(r){ const g=S.inv&&S.inv.game; if(g==="frog") r.d=+m.d||0; else { if((+m.d||0)>(r.d||0)) r.at=Date.now(); r.d=Math.max(r.d||0,+m.d||0); } r.x=+m.x||0; r.s=m.s|0; r.ai=m.ai|0; if(O&&O.prog) O.prog(m.id); } return; }
+    if(m.t==="rgb"||m.t==="rhit"||m.t==="rrv"){ if(O&&O.dmsg) O.dmsg(m); return; }
     if(m.t==="rdw"||m.t==="rimg"||m.t==="rvt"){ if(m.t==="rvt") S.tl=m.tl||{}; if(m.t==="rdw"&&S.rs[m.id]) S.rs[m.id].dw=1; if(O&&O.dmsg) O.dmsg(m); return; }
     if(m.t==="rf"){ const r=S.rs[m.id]; if(r){ r.fin=m.rank; r.ms=m.ms; if(!S.inv||S.inv.game!=="frog") r.d=LEN; } if(O&&O.finished) O.finished(m.id,m.rank); return; }
     if(m.t==="rpush"){ if(O) O.pushed(m.id,m.to,m.n,m.tn); return; }
@@ -13693,7 +13695,7 @@ const RACE=(()=>{
   function practice(game){ if(S.o) return; game=GM[game]?game:"race"; const BOT=["阿明","小美","土地公","阿伯","大胖"]; S.local=true; S.inv={id:"p"+Date.now(),game,topic:"",start:Date.now()+4200,seed:(Math.random()*4294967295)>>>0,cl:me.look,ce:myEq()}; S.joined=true; S.g={}; S.rs={[myId()]:{n:me.name||"香客",l:me.look,eq:myEq(),d:0}};
     BOT.forEach((n,i)=>{ S.rs["bot"+i]={n,l:randomLook(),eq:[],d:0,bot:{rate:2.6+Math.random()*.75,acc:0,err:.05+Math.random()*.05,lock:0,slow:0,ai:0}}; }); startGame(); }
   setInterval(()=>{ try{ banner(); const I=S.inv; if(I&&S.joined&&!S.o&&Date.now()>=I.start-(S.local?4200:G().lead)&&Date.now()<I.start+endOf(I)) startGame(); /* (12/14 22:37 主委「太晚進去遊戲了 改成倒數20秒就先進場了」) */ if(I&&!S.o&&Date.now()>I.start+endOf(I)){ S.inv=null; S.joined=false; } }catch(e){} },300);
-  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="jiao") return jiaoGame(spec); if(g==="mole") return moleGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
+  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="jiao") return jiaoGame(spec); if(g==="mole") return moleGame(spec); if(g==="guess") return guessGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
   /* ---------- the race itself ---------- */
   function begin(spec){ if(S.o) return; if(SX.on){ try{ leaveMode(); }catch(e){} } css(); const I=S.inv, me0=spec?"__watch":myId(), o={exposure:1,spec:!!spec}; const el=enterMode("race",o); S.o=o; /* (12/14 20:37 主委「遊戲音樂用這首」: racesong.mp3 plays while the race is on — see the music picker) */
     const R=new T.Scene(); R.background=new T.Color("#9ed6ff"); R.fog=new T.Fog("#bfe6ff",40,120);
@@ -14476,6 +14478,83 @@ const RACE=(()=>{
       if(H.go&&!H.over&&!H.ending&&now>I.start+MOLE_T+1500){ H.ending=1; $r("#mCombo").textContent=""; H.results(rk.map(id=>({id,n:S.rs[id].n,score:sc(id),ok:sc(id)>0||id===me0&&P.best>0})),r=>`${r.score} 分`); } };
     o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?72:50; cam.updateProjectionMatrix(); const sh=shakes.v>0?(shakes.v-=dt,(Math.random()-.5)*shakes.v*.5):0; cam.position.set(sh,asp<1?4.9:4.4,asp<1?8.6:7.6); cam.lookAt(0,asp<1?.55:.9,.2); renderer.render(R,cam); bubTick(o,cam,dt); };
     o.P=P; o.live=()=>live(Date.now()).map(e=>({k:e.k,kind:e.kind}));
+  }
+
+  /* ======================= 🔢 猜數字大亂鬥 =======================
+     (主委 picked #7) 籤詩亭 at dusk. 5 rounds; each round the server holds a secret 1–100. Everyone's guesses and the 太大／太小 hints are
+     public, so the range on the big board shrinks for all — first three to hit it get 3/2/1 points. The secret never reaches the page until
+     the round ends (the server keeps it; practice rolls its own). */
+  const GU_R=28000, GU_A=25000, GU_N=5;
+  function guessGame(spec){ const H=shell(spec,`<div class="gu-pad" id="guPad"><div class="gu-dsp"><span id="guRg"></span><b id="guV">—</b></div><div class="gu-keys">${[1,2,3,4,5,6,7,8,9,"清",0,"猜"].map(k=>`<button data-k="${k}"${k==="猜"?' class="go"':''}>${k==="猜"?"🎯 猜":k==="清"?"⌫":k}</button>`).join("")}</div></div>`);
+    const {I,me0,o,$r}=H, R=new T.Scene(); R.background=new T.Color("#f6a46a"); R.fog=new T.Fog("#f6a46a",18,40);
+    if(!document.getElementById("guCss")){ const st=document.createElement("style"); st.id="guCss"; st.textContent=`.gu-pad{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(300px,88vw);background:#fff8eecc;border-radius:16px;padding:6px;box-shadow:0 6px 18px #0004;pointer-events:auto;font-family:${UI_FONT}}
+.gu-dsp{display:flex;justify-content:space-between;align-items:center;padding:2px 10px 6px;font-weight:900;color:#7a3a1a}.gu-dsp b{font-size:30px;color:#c4302b;min-width:70px;text-align:right}.gu-dsp span{font-size:14px}
+.gu-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.gu-keys button{height:36px;border:0;border-radius:12px;background:#ffe9c9;font:900 22px ${UI_FONT};color:#6a3014;box-shadow:0 3px 0 #d9a76a}.gu-keys button:active{transform:translateY(2px);box-shadow:none}.gu-keys button.go{background:#e8443a;color:#fff;box-shadow:0 3px 0 #a02a20;font-size:18px}.gu-pad.done .gu-keys{opacity:.35;pointer-events:none}`; document.head.appendChild(st); }
+    if(spec) $r("#guPad").style.display="none";
+    R.add(new T.HemisphereLight("#ffe0c0","#5a3a4a",.85)); const sun=new T.DirectionalLight("#ffd0a0",.7); sun.position.set(-6,8,6); R.add(sun);
+    const gr=new T.Mesh(new T.PlaneGeometry(40,30),new T.MeshStandardMaterial({map:cvT(128,128,(x,w,h)=>{ x.fillStyle="#c9a77a"; x.fillRect(0,0,w,h); for(let i=0;i<4;i++) for(let j=0;j<4;j++){ x.strokeStyle="#a8865a"; x.lineWidth=2; x.strokeRect(i*32,j*32+(i%2)*16,32,32); } }),roughness:.9})); gr.material.map.wrapS=gr.material.map.wrapT=T.RepeatWrapping; gr.material.map.repeat.set(10,8); gr.rotation.x=-Math.PI/2; R.add(gr);
+    /* the pavilion: four red posts, a curved green-tiled roof, the board hung between the back posts */
+    const pav=new T.Group(); [[-3.6,-3.4],[3.6,-3.4],[-3.6,.6],[3.6,.6]].forEach(([x,z])=>{ const p=new T.Mesh(new T.CylinderGeometry(.18,.2,4.6,12),Mt("#b3261e",{roughness:.5})); p.position.set(x,2.3,z); pav.add(p); });
+    const roof=new T.Mesh(new T.ConeGeometry(6.2,1.8,4,1,true),Mt("#2f7a5a",{roughness:.5,side:T.DoubleSide})); roof.rotation.y=Math.PI/4; roof.scale.set(1,1,.62); roof.position.set(0,5.4,-1.4); pav.add(roof);
+    const ridge=new T.Mesh(new T.SphereGeometry(.35,12,10),Mt("#ffd34a",{metalness:.5,roughness:.3})); ridge.position.set(0,6.35,-1.4); pav.add(ridge); R.add(pav);
+    const bc=document.createElement("canvas"); bc.width=1024; bc.height=420; const bx=bc.getContext("2d"), bt=new T.CanvasTexture(bc); try{ bt.encoding=T.sRGBEncoding; }catch(e){}
+    const brd=new T.Mesh(new T.PlaneGeometry(7,2.87),new T.MeshBasicMaterial({map:bt})); brd.position.set(0,3.05,-3.3); R.add(brd); const frame=new T.Mesh(new T.BoxGeometry(7.3,3.15,.12),Mt("#6a3014")); frame.position.set(0,3.05,-3.38); R.add(frame);
+    /* the 籤筒 on a table: shakes at a round start, shoots a stick on a hit */
+    const tb=new T.Mesh(new T.CylinderGeometry(.8,.7,1,20),Mt("#8a1f14")); tb.position.set(3.2,.5,-1.6); R.add(tb);
+    const tube=new T.Group(); const tc=new T.Mesh(new T.CylinderGeometry(.34,.3,.95,18),Mt("#c4302b",{roughness:.4})); tc.position.y=.47; tube.add(tc); for(let i=0;i<9;i++){ const st=new T.Mesh(new T.BoxGeometry(.05,1.1,.02),Mt("#e8c48a")); st.position.set(Math.cos(i)*.15,.8,Math.sin(i)*.15); st.rotation.z=Math.cos(i*2)*.12; tube.add(st); } tube.position.set(3.2,1,-1.6); R.add(tube);
+    const lanterns=[]; for(let i=0;i<4;i++){ const l=new T.Mesh(new T.SphereGeometry(.3,14,10),new T.MeshStandardMaterial({color:"#e0302a",emissive:"#ff5a2a",emissiveIntensity:.9})); l.scale.y=1.25; l.position.set(-3+i*2,4.6,.6); R.add(l); lanterns.push(l); }
+    /* rounds */
+    const RD=[...Array(GU_N)].map(()=>({lo:1,hi:100,hits:[],rev:null,tk:[],asked:0})), kOf=now=>Math.floor((now-I.start)/GU_R), inA=now=>{ const e=now-I.start; return e>=0&&e<GU_N*GU_R&&e%GU_R<GU_A; };
+    const LS=S.local?[...Array(GU_N)].map(()=>1+Math.floor(Math.random()*100)):null;
+    function drawBoard(now){ const k=Math.max(0,Math.min(GU_N-1,kOf(now))), D=RD[k], w=1024, h=420; bx.fillStyle="#2a3a2a"; bx.fillRect(0,0,w,h); bx.strokeStyle="#b89a5a"; bx.lineWidth=8; bx.strokeRect(6,6,w-12,h-12);
+      bx.fillStyle="#ffe9a0"; bx.font=`900 46px ${UI_FONT}`; bx.textAlign="left"; bx.textBaseline="top"; bx.fillText(H.go?`第 ${k+1} / ${GU_N} 回合`:"猜數字大亂鬥",34,26);
+      bx.textAlign="right"; bx.fillStyle="#fff"; bx.fillText(D.rev!=null?`答案 ${D.rev}`:`${D.lo} ～ ${D.hi}`,w-34,26);
+      const X=n=>60+(n-1)/99*(w-120), Y=230; bx.fillStyle="#555"; bx.fillRect(X(1)-6,Y-14,X(100)-X(1)+12,28); bx.fillStyle="#7ad06a"; bx.fillRect(X(D.lo)-6,Y-14,Math.max(12,X(D.hi)-X(D.lo)+12),28);
+      bx.fillStyle="#fff"; bx.font=`700 24px ${UI_FONT}`; bx.textAlign="center"; [1,25,50,75,100].forEach(n=>bx.fillText(String(n),X(n),Y+26));
+      D.tk.slice(-24).forEach(t=>{ bx.fillStyle=t.h>0?"#ff8a7a":t.h<0?"#7ac8ff":"#ffd34a"; bx.fillRect(X(t.n)-2,Y-40,4,26); });
+      if(D.rev!=null){ bx.fillStyle="#ffd34a"; bx.beginPath(); bx.arc(X(D.rev),Y,20,0,Math.PI*2); bx.fill(); }
+      bx.textAlign="left"; bx.font=`900 30px ${UI_FONT}`; D.hits.slice(0,3).forEach((id,i)=>{ bx.fillStyle=["#ffd34a","#e0e0e0","#e0a060"][i]; bx.fillText(`${["🥇","🥈","🥉"][i]} ${(S.rs[id]||{}).n||"?"}  +${3-i}`,40+i*320,322); });
+      if(!D.hits.length&&D.rev==null){ bx.fillStyle="#cfe8c0"; bx.font=`700 28px ${UI_FONT}`; bx.fillText("🟥 太大　🟦 太小　大家的提示都看得到！",40,330); } bt.needsUpdate=true; }
+    /* players face the camera in two rows */
+    const U={}, order=[]; function add(id){ const r=S.rs[id]; if(!r||U[id]) return; order.push(id); const a=avIn(R,r,0,0); try{ a.setName((r.n||"香客")+(id===me0?"（你）":"")); }catch(e){} U[id]={a,jump:-1,sad:0}; layout(); }
+    function layout(){ const n=order.length, per=Math.ceil(n/2); order.forEach((id,k)=>{ const u=U[id], row=k<per?0:1, i=row?k-per:k, m=row?n-per:per; u.x=(i-(m-1)/2)*Math.min(1.3,8/Math.max(1,m))+(row?.5:0); u.z=-.8+row*1.6; }); }
+    H.ids().forEach(add); o.sync=()=>{ H.ids().forEach(add); };
+    const parts=[]; function sp(map,col,x,y,z,s){ const m=new T.Sprite(new T.SpriteMaterial({map,color:new T.Color(col||"#fff"),transparent:true,depthWrite:false})); m.position.set(x,y,z); m.scale.setScalar(s||.3); R.add(m); return m; }
+    let stick=null, shakeT=0, lastK=-1;
+    function onGuess(id,k,n,h){ const D=RD[k], u=U[id], r=S.rs[id]; if(!D) return; D.tk.push({n,h}); if(h>0) D.hi=Math.min(D.hi,n-1); else if(h<0) D.lo=Math.max(D.lo,n+1); if(r) r.g=(r.g|0)+1;
+      if(u){ try{ bubble(o,u.a,h?`${n}？${h>0?"太大 ⬇":"太小 ⬆"}`:`${n}！🎯`,1.3); }catch(e){} if(h) u.sad=.5; }
+      if(id===me0&&h){ ding(h>0?300:520,.08,.04,"triangle"); $r("#guV").textContent="—"; cur=""; } }
+    function onHit(id,k,place,d){ const D=RD[k], u=U[id], r=S.rs[id]; if(!D||D.hits.includes(id)) return; D.hits.push(id); if(r) r.d=d; if(D.hits.length===1){ /* the first hit pins the answer for everyone */ }
+      if(u){ u.jump=0; for(let i=0;i<14;i++){ const a=i/14*Math.PI*2; parts.push({s:sp(STAR_CRISP(i%2),["#ffd34a","#ff7ad9","#7ad0ff"][i%3],u.x,1.6,u.z,.25),t:0,life:.9,vx:Math.cos(a)*2,vy:2+Math.random()*1.5,vz:Math.sin(a)*.8,g:5}); } }
+      if(place===1){ stick={t:0,x:u?u.x:0,z:u?u.z:0}; ding(988,.1,.06); ding(1319,.2,.05,"triangle",.1); } if(id===me0){ H.say(place<=3?`🎯 猜中了！第 ${place} 個，+${3-place+1} 分`:"🎯 猜中了！（前三名才有分）"); H.confetti(place===1?20:8); $r("#guPad").classList.add("done"); } }
+    o.dmsg=m=>{ if(m.t==="rgb") onGuess(m.id,m.k,m.n,m.h); else if(m.t==="rhit") onHit(m.id,m.k,m.place,m.d); else if(m.t==="rrv"&&RD[m.k]) RD[m.k].rev=m.n; };
+    /* practice: judge locally, as the server would */
+    const lastG={}; function judge(id,n){ const now=Date.now(), k=kOf(now); if(!inA(now)||now-(lastG[id]||0)<600) return; const D=RD[k]; if(D.hits.includes(id)) return; lastG[id]=now; const sec=LS[k], h=n===sec?0:n>sec?1:-1; onGuess(id,k,n,h); if(!h){ const r=S.rs[id]; const pl=D.hits.length+1; onHit(id,k,pl,(r.d|0)+([3,2,1][pl-1]||0)); } }
+    let cur=""; $r("#guPad").addEventListener("pointerdown",e=>{ const b=e.target.closest("button"); if(!b) return; e.preventDefault(); const k=b.dataset.k; if(k==="清") cur=cur.slice(0,-1); else if(k==="猜") return go(); else if(cur.length<3) cur=(cur+k).replace(/^0+/,""); $r("#guV").textContent=cur||"—"; ding(700,.03,.02,"triangle"); });
+    function go(){ const n=parseInt(cur,10); if(!(n>=1&&n<=100)){ H.say("請輸入 1～100"); return; } if(!H.go||!inA(Date.now())||spec) return; if(S.local) judge(me0,n); else send({t:"rgs",n}); }
+    const onKey=e=>{ if(spec) return; if(/^[0-9]$/.test(e.key)&&cur.length<3){ cur=(cur+e.key).replace(/^0+/,""); } else if(e.key==="Backspace") cur=cur.slice(0,-1); else if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); go(); return; } else return; e.preventDefault(); e.stopPropagation(); $r("#guV").textContent=cur||"—"; };
+    window.addEventListener("keydown",onKey,true); H.dispose=()=>window.removeEventListener("keydown",onKey,true);
+    const bots=bot3(); bots.forEach(id=>{ const B=S.rs[id].bot; B.next=2+Math.random()*2; });
+    const cam=new T.PerspectiveCamera(50,1,.1,80);
+    o.update=dt=>{ const now=Date.now(), k=kOf(now); H.countdown();
+      if(H.go&&k!==lastK&&k<GU_N){ lastK=k; shakeT=1.2; H.big(`第 ${k+1} 回合`); cur=""; $r("#guV").textContent="—"; $r("#guPad").classList.remove("done"); ding(523,.1,.05); ding(784,.2,.05,"triangle",.1); }
+      if(H.go&&lastK>=0&&lastK<GU_N&&!inA(now)&&!RD[lastK].asked){ RD[lastK].asked=1; if(S.local) RD[lastK].rev=LS[lastK]; else send({t:"rrv",k:lastK}); if(!RD[lastK].hits.length) setTimeout(()=>H.say(`😮 沒人猜中！答案是 ${RD[lastK].rev!=null?RD[lastK].rev:"…"}`),700); }
+      if(S.local&&H.go&&inA(now)) bots.forEach(id=>{ const B=S.rs[id].bot; B.next-=dt; if(B.next>0) return; B.next=1.4+Math.random()*2.2; const D=RD[k]; if(D.hits.includes(id)) return; const span=D.hi-D.lo; judge(id,Math.max(D.lo,Math.min(D.hi,Math.round(D.lo+span*(.25+Math.random()*.5))))); });
+      $r("#guRg").textContent=H.go&&k<GU_N?`範圍 ${RD[k].lo}～${RD[k].hi}`:"";
+      order.forEach(id=>{ const u=U[id], a=u.a; a.pos.set(u.x,u.z); a.target.copy(a.pos); a.rotY=0; a.faceGoal=0; avTick(a,dt); let y=0, arm=-.2, arm2=-.2, pitch=0;
+        if(u.jump>=0){ u.jump+=dt; const t=u.jump; y=Math.max(0,Math.sin(Math.min(1,t/.6)*Math.PI)*.8); arm=arm2=-2.8; if(t>1.4) u.jump=-1; }
+        else if(u.sad>0){ u.sad-=dt; pitch=.25; arm=-1.6; arm2=-.1; } /* (a hand up to scratch the head) */
+        a.root.rotation.order="YXZ"; a.root.rotation.set(pitch,0,0); a.root.position.set(u.x,y,u.z); limbs(a,arm,arm2,0,0); });
+      if(shakeT>0){ shakeT-=dt; tube.rotation.z=Math.sin(now/40)*.18*Math.min(1,shakeT); } else tube.rotation.z=0;
+      if(stick){ stick.t+=dt; if(!stick.m){ stick.m=new T.Mesh(new T.BoxGeometry(.12,1.2,.04),Mt("#ffd34a",{emissive:"#7a5a00"})); R.add(stick.m); } const t=Math.min(1,stick.t/.9); stick.m.position.set(3.2+(stick.x-3.2)*t,1.8+Math.sin(t*Math.PI)*2.4+t*.6,-1.6+(stick.z+.2+1.6)*t); stick.m.rotation.z=stick.t*12; if(stick.t>1.6){ R.remove(stick.m); stick=null; } }
+      parts.forEach(p=>{ p.t+=dt; p.vy-=p.g*dt; p.s.position.x+=p.vx*dt; p.s.position.y+=p.vy*dt; p.s.position.z+=p.vz*dt; p.s.material.opacity=Math.max(0,1-p.t/p.life); }); for(let i=parts.length-1;i>=0;i--) if(parts[i].t>parts[i].life){ R.remove(parts[i].s); parts.splice(i,1); }
+      lanterns.forEach((l,i)=>{ l.rotation.z=Math.sin(now/700+i)*.1; }); if(((now/120)|0)!==o._bd){ o._bd=(now/120)|0; drawBoard(now); }
+      const ids=H.ids(), sc=id=>S.rs[id].d|0, rk=ids.slice().sort((a,b)=>sc(b)-sc(a)||((S.rs[b].g|0)-(S.rs[a].g|0)));
+      const tt=$r("#rcT"), tp=$r("#rcP"); const left=H.go?(k<GU_N?(inA(now)?I.start+k*GU_R+GU_A-now:I.start+(k+1)*GU_R-now):0):I.start-now;
+      if(tt) tt.textContent=H.go?(k<GU_N?(inA(now)?`⏱ ${Math.ceil(left/1000)} 秒`:`下一回合 ${Math.ceil(left/1000)} 秒`):"結算中"):`🔢 ${Math.ceil(Math.max(0,left)/1000)} 秒後開始`; if(tp) tp.textContent=spec?`👀 觀戰中・${ids.length} 人`:`第 ${rk.indexOf(me0)+1} 名・${sc(me0)} 分`;
+      if(H.go&&!H.over&&!H.ending&&now>I.start+GU_N*GU_R+1200){ H.ending=1; $r("#guPad").style.display="none"; H.results(rk.map(id=>({id,n:S.rs[id].n,score:sc(id),ok:sc(id)>0||(S.rs[id].g|0)>0})),r=>`${r.score} 分`); } };
+    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?70:50; cam.updateProjectionMatrix(); cam.position.set(0,asp<1?3.4:3,asp<1?10.4:8.5); cam.lookAt(0,asp<1?.4:1.9,-1); renderer.render(R,cam); bubTick(o,cam,dt); };
+    o.RD=RD;
   }
 
   function watch(){ const I=S.inv; if(!I||I.off||S.o) return false; if(!S.ws) connect(); startGame(true); return true; }
