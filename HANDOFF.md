@@ -3206,3 +3206,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy62（58b4d0c，12/14 15:1x）
 - 408763c 6c33fb9 65fac18 fc5da15 e0b1abe → main (worker too). Conflicts: presence line (main has no szq — only pf added); CHAIR_FIT line (took dev). Simulator smoke OK; Workers Builds success.
+
+## 12/14 15:20 查取回碼重做
+- 主委「重新做一下這系統…看以前存檔不就應該在最下面」. Search → names only, one 打開 (`rcOpen`). Player page: 基本資料 + 👀 現在身上有什麼 on top; 以前的紀錄 at the bottom = full saves (FH/F0) and kept codes (SH) in one list, newest first, each 看內容 (`rcView`, own page with ←返回) and 還原… (`rcDo` explains the choices). Fixed「存於 [object Observable]」(rcHPeek used the global `when`).
+- Simulator with faked server answers: pages render, no errors.
