@@ -3249,3 +3249,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Test server note: a device trusted on the live server (dev: token) is NOT trusted on the test server (separate storage) → chair must type the password once there. Messages now say so (devbad).
 - 12/14 21:25: ink splats land on the arrows/pad (bottom 30–220 px), not the runners; upcoming arrows smaller and faint (.42).
 - 12/14 21:42 主委「為啥跑步都沒有跑步動作?」: positions were set directly so the avatar's walk never played. Race runners now get their own stride from the real speed (legs ±1.05, arms opposite, lean .16, bounce .07).
+
+## deploy64（12/14 21:5x）
+- c31849f 1caa533 2dde323 714cc0a 81a40a5 → main: 跑步大賽 + 主委「大家更新」 + racesong.mp3. Conflict: LOBBY_PATHS (main list + "/reload", "/race"; no /lookup/wipe). Simulator: practice race, push, ink, chair tiles OK. Multi-player over the server not yet tried by many players.
