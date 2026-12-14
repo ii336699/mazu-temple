@@ -20838,7 +20838,7 @@ const GSN=(()=>{ const nb=(d,v,f,dl)=>{ try{ noiseBurst(d,v,f,dl||0); }catch(e){
 function gOverlay(title,bg){ const ov=document.createElement("div"); ov.className="lf-ov"; ov.style.cssText=`position:fixed;inset:0;z-index:9000;background:${bg||"rgba(20,14,10,.86)"};touch-action:none;user-select:none;-webkit-user-select:none`;
   ov.innerHTML=`<div style="position:absolute;z-index:3;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 12px);text-align:center;color:${bg&&/#f|#e|#d/.test(bg)?"#7a3a1a":"#ffe2a0"};text-shadow:0 1px 0 rgba(255,255,255,.6);font:900 20px ${UI_FONT};pointer-events:none">${title}</div><button class="lf-x" id="gX">離開</button><div id="gB" style="position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 48px);bottom:0;display:flex;flex-direction:column;align-items:center"></div>`;
   document.body.appendChild(ov); window.MZ_NO3D=1; const close=()=>{ window.MZ_NO3D=0; ov.remove(); }; ov.querySelector("#gX").onclick=()=>{ ov._quit=1; close(); }; return {ov,B:ov.querySelector("#gB"),close}; }
-const GL=L.games||(L.games={});
+const GL=L.games||(L.games={}); window.MZ_GL=GL; /* (for tests) */
 
 /* ---------- 🧋 飲料店：調飲料 — pour each layer up to its line; let go too early and it is short, too late and it is over. Ice may drop in
    halfway and push the level up. 20 real Taiwanese drinks; a shift is 3 cups. ---------- */
@@ -21239,7 +21239,8 @@ HANDLERS.lfEatDht=()=>{ const d=LF(); if(!(d.dhtI>0)) return; if((d.dht|0)>=100)
 
 /* ---------- 📚 書店：推積木 — the shelf is jammed: slide the books (each only along its own direction) until 文雄老闆's red block gets out
    of the gap on the right. Every game is a new layout, checked to be solvable; the fewer moves, the higher the score. ---------- */
-GL["tw:book"]=()=>{ openSheet("lfBook","📚 書店",`<p class="lead">文雄老闆：「把書推開，讓我（紅色那塊）從右邊的缺口出去！」</p><p class="note">書只能沿著它的方向滑。步數越少分數越高；過關會拿到一本書（每天前 5 次）。</p><div class="row"><button class="primary" data-act="lfBookGo">開始整理</button><button class="secondary" data-act="lfRank" data-v="book">今日排名</button></div>`); };
+GL["tw:book"]=()=>{ openSheet("lfBook","📚 書店",`<p class="lead">文雄老闆：「把書推開，讓我（紅色那塊）從右邊的缺口出去！」</p><p class="note">書只能沿著它的方向滑。步數越少分數越高；過關會拿到一本書（每天前 5 次）。</p><div class="row"><button class="primary" data-act="lfBookGo">開始整理</button><button class="secondary" data-act="lfRank" data-v="book">今日排名</button></div>${window.MZ_LMBK&&MZ_LMBK.can()?`<div class="row" style="margin-top:8px"><button class="secondary" data-act="lmAskBook">📖 問老闆有沒有菇菇歌本</button></div>`:""}`); };
+HANDLERS.lmAskBook=()=>{ closeSheet(); try{ MZ_LMBK.ask(); }catch(e){ console.warn(e); } };
 HANDLERS.lfBookGo=()=>{ closeSheet(); const W=DAY3("bkD"); if(W.n>=3&&!me.sp){ toast("文雄：「今天的書都整理好了，明天再來吧。」",2800); return; } if(!enPay(EN_SHOP)) return; W.n++; save(); bookGame(); };
 function bkSolve(bl){ /* BFS on the 6×6 board; returns the fewest moves or -1 */ const key=b=>b.map(q=>q.x+","+q.y).join("|"); const seen=new Set([key(bl)]); let fr=[bl], d=0;
   while(fr.length&&d<40){ const nx=[]; for(const s of fr){ if(s[0].x===4) return d; const g=[]; for(let i=0;i<6;i++) g.push(Array(6).fill(-1)); s.forEach((q,i)=>{ for(let k=0;k<q.len;k++) g[q.y+(q.h?0:k)][q.x+(q.h?k:0)]=i; });
@@ -21719,7 +21720,7 @@ HANDLERS.tmLm=v=>{ if(!me.sp) return; const M=window.MZ_LM; if(!M) return; const
   const st=k=>{ try{ return TOWNX.stOf(k); }catch(e){ return null; } }, P={gM:[57.4,-155.4],gS:[87,-240],gT:[47.6,-86.4]};
   if(P[v]){ go(...P[v]); return; } if(v==="gF"){ const q=st("tw:flower"); if(q) go(q[0],q[1]); return; } if(v==="gC"){ const q=st("tw:soon:收藏家小屋"); if(q) go(q[0],q[1]); return; }
   if(v==="gP"){ const n=NL.po&&NL.po.av; if(n) go(n.pos.x+.8,n.pos.y+.8); else { go(6,-107.8); toast("阿嬤的家附近（她會走來走去）",2200); } return; }
-  if(v==="g1"||v==="g2"){ const C=v==="g1"?M.C1:M.C2, bits=v==="g1"?S.c1:S.c2, i=C.findIndex((q,j)=>!(bits&(1<<j))); if(i<0){ toast("這一批都撿完了",2000); return; } if(C[i][5]){ const q=st("tw:book"); if(q) go(q[0],q[1]); return; } go(C[i][0]+.6,C[i][1]+.6); return; }
+  if(v==="g1"||v==="g2"){ const C=v==="g1"?M.C1:M.C2, bits=v==="g1"?S.c1:S.c2, i=C.findIndex((q,j)=>!(bits&(1<<j))); if(i<0){ toast("這一批都撿完了",2000); return; } if(C[i][5]){ const q=st("tw:book"); if(q) go(q[0],q[1]); toast("進書店問文雄老闆",2000); return; } go(C[i][0]+.6,C[i][1]+.6); return; }
   if(v==="say"){ go(57.0,-155.8); setTimeout(()=>{ try{ if(S.s!==4) M.set(4); window.MZ_LMHEAR("菇菇嘎嘎"); }catch(e){} },1200); return; }
   if(v==="c1"){ S.c1=7; if(S.s<7) S.s=7; M.set(S.s); toast("✅ 收集一全拿了，回去找露咪",2200); return; } if(v==="c2"){ S.c2=31; if(S.s<8) S.s=8; M.set(S.s); toast("✅ 收集二全拿了，回去找露咪",2200); return; }
   if(v==="end"){ if(S.mu) S.mu=1; if(S.su) S.su=1; toast("⏰ 一秒內變回來",2000); return; }
@@ -23276,9 +23277,10 @@ const LM={av:null,mush:null,beams:[],chip:null,pages:null,stars:[],poofT:0,fxp:[
 const LMS=()=>{ const d=LF(); d.lm=d.lm||{s:0,c1:0,c2:0}; return d.lm; };
 const LM_M=[56.4,-156.3], LM_TOWN=[46.6,-87.4], LM_SPRING=[87,-246];
 /* (12/15 00:31 主委: 苔蘚藏在樹林裡找不到、圓石藏在橋底下、晨露沒看到 → moved into the open and the dew made bigger; 印章不要在釣具店、歌本要跟書店老闆買 2000（不要提示）、
-   孢子罐放狐狸神殿旁、彩虹傘躺在大聖誕樹下) — q[5] "shop": not on the ground, you get it from someone */
-const LM_C1=[[59.8,-162,"🌿","發光苔蘚","森林步道旁的石燈籠下面——香菇族的湯底一定要有它"],[137.3,-50.2,"🪨","圓圓的溪石","東村小溪邊、小木橋旁的草地上——放在鍋底，湯才會一直暖暖的"],[63.5,-205,"💧","山頂的晨露","天后山頂營火旁的一株小草上——是一整晚的星光凝成的"]];
-const LM_C2=[[12,-118.5,"🌰","橡實魔杖頭","西公園的大樹下——族長魔杖頂端的那顆橡實"],[6,80,"🍄","蘑菇印章","廟前的沙灘上——半埋在沙裡的蘑菇形狀印章"],[0,0,"📖","菇菇歌本","小鎮的書店裡——寫滿「菇菇嘎嘎」的歌本","shop"],[-68.4,-238.2,"🫙","星星孢子罐","森林深處的狐狸神殿旁——裝著會發光的星星孢子"],[48.6,-90.4,"☂️","彩虹蘑菇傘","美食廣場的大聖誕樹下——一把收起來的彩虹小傘"]];
+   孢子罐放狐狸神殿旁、彩虹傘躺在大聖誕樹下; 01:18 苔蘚改女神泉神社的石燈籠旁、印章改正殿供桌上、要進書店跟文雄老闆買) — q[5] "shop": not on the ground, you get it
+   from someone; q[6] a fixed height (the altar table's top); q[7] "in": inside the temple */
+const LM_C1=[[84.2,-251.95,"🌿","發光苔蘚","女神泉岸邊的石燈籠下面——香菇族的湯底一定要有它"],[137.3,-50.2,"🪨","圓圓的溪石","東村小溪邊、小木橋旁的草地上——放在鍋底，湯才會一直暖暖的"],[63.5,-205,"💧","山頂的晨露","天后山頂營火旁的一株小草上——是一整晚的星光凝成的"]];
+const LM_C2=[[12,-118.5,"🌰","橡實魔杖頭","西公園的大樹下——族長魔杖頂端的那顆橡實"],[1.7,-10.45,"🍄","蘑菇印章","天后宮正殿的供桌上——不知道是誰把它供在那裡的蘑菇印章",0,1.06,"in"],[0,0,"📖","菇菇歌本","小鎮的書店裡——寫滿「菇菇嘎嘎」的歌本","shop"],[-68.4,-238.2,"🫙","星星孢子罐","森林深處的狐狸神殿旁——裝著會發光的星星孢子"],[48.6,-90.4,"☂️","彩虹蘑菇傘","美食廣場的大聖誕樹下——一把收起來的彩虹小傘"]];
 const LM_RED=t=>`<b style="color:#e0282e">${t}</b>`;
 window.MZ_LM={LM,LMS,get set(){ return lmSetStage; },C1:LM_C1,C2:LM_C2,item:n=>lmItem(n)}; /* (for tests) */
 function lmSetStage(s){ const S=LMS(); S.s=s; save(); lmSync(); }
@@ -23304,7 +23306,7 @@ function lmMake(){ if(LM.av) return; const look=npcLook([0,6,9,STYLEX0+3,7,4,0,2
   hat.traverse(q=>{ if(q.material) q.material.userData.noSnow=1; }); hat.position.y=1.2; av.root.add(hat); LM.hat=hat; LM.av=av; LM.sit=0; } /* (on the person, just over the head — the head's own group is merged away into one body for speed) */
 function lmDrop(){ if(LM.av){ try{ scene.remove(LM.av.root); AV_ALL.delete(LM.av); }catch(e){} LM.av=null; } LM.stars.forEach(s=>{ try{ s.parent&&s.parent.remove(s); }catch(e){} }); LM.stars=[]; }
 function lmBeams(){ LM.beams.forEach(b=>scene.remove(b)); LM.beams=[]; const S=LMS(); const L0=S.s===7?LM_C1:S.s===8?LM_C2:null; if(!L0) return; const bits=S.s===7?S.c1:S.c2;
-  L0.forEach((q,i)=>{ if(bits&(1<<i)||q[5]) return; const g=new T.Group(); let y=0; try{ y=bugGround(q[0],q[1]); }catch(e){} g.position.set(q[0],y,q[1]); /* (12/14 19:44 主委「物品不要轉 放在位置上就好 也不要用光柱 淡淡發光就好」) */ const it=lmItem(q[3]); let lo=0; it.updateMatrixWorld(true); const bx=new T.Box3(); it.traverse(o=>{ if(o.isMesh){ o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); if(!bx.isEmpty()) lo=bx.min.y; it.position.y=-lo-.01; g.add(it); g.userData.sp=it; g.userData.noMerge=1; scene.add(g); LM.beams.push(g); }); }
+  L0.forEach((q,i)=>{ if(bits&(1<<i)||q[5]) return; const g=new T.Group(); let y=0; try{ y=q[6]!=null?q[6]:bugGround(q[0],q[1]); }catch(e){} g.userData.q=q; g.position.set(q[0],y,q[1]); /* (12/14 19:44 主委「物品不要轉 放在位置上就好 也不要用光柱 淡淡發光就好」) */ const it=lmItem(q[3]); let lo=0; it.updateMatrixWorld(true); const bx=new T.Box3(); it.traverse(o=>{ if(o.isMesh){ o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); if(!bx.isEmpty()) lo=bx.min.y; it.position.y=-lo-.01; g.add(it); g.userData.sp=it; g.userData.noMerge=1; scene.add(g); LM.beams.push(g); }); }
 function lmSync(){ const S=LMS(); if(S.s<5) lmDrop(); lmBeams(); if(LM.av){ const [x,z]=S.s>=9?LM_TOWN:[LM_M[0]+.6,LM_M[1]+.4]; LM.av.pos.set(x,z); LM.av.target.copy(LM.av.pos); } }
 const lmNear=(x,z,r)=>Math.hypot(meAv.pos.x-x,meAv.pos.y-z)<r;
 const lmList=(L0,bits)=>L0.map((q,i)=>`${bits&(1<<i)?"✅":"⬜"} ${q[2]} ${q[3]}：${q[4]}`).join("<br>");
@@ -23337,7 +23339,7 @@ function lmItem(nm){ const g=new T.Group(), M=(c,o)=>new T.MeshStandardMaterial(
     const cn=add(new T.ConeGeometry(.08,.46,12,1,true),new T.MeshStandardMaterial({map:rb,roughness:.6,side:T.DoubleSide}),0,.3,0); cn.rotation.x=Math.PI; add(new T.CylinderGeometry(.008,.008,.62,6),M("#ddd"),0,.34,0);
     const hd=add(new T.TorusGeometry(.04,.012,8,16,Math.PI),M("#8a5a33"),.04,.64,0); hd.rotation.z=Math.PI; add(new T.ConeGeometry(.01,.06,6),M("#ddd"),0,.03,0).rotation.x=Math.PI; g.rotation.z=.18; /* (handle on top, the folded canopy narrowing down to the tip) */ glow("#ffd9f2",.8,.3); }
   else { add(new T.SphereGeometry(.12,14,10),M("#c98bff",{emissive:"#c98bff",emissiveIntensity:.6})); }
-  g.scale.setScalar(nm==="橡實魔杖頭"?.85:nm==="山頂的晨露"?2.6:1.6); /* (12/15 主委「橡果太大顆了」; 晨露 bigger so it shows on the summit) */
+  g.scale.setScalar(nm==="蘑菇印章"?1.1:nm==="橡實魔杖頭"?.85:nm==="山頂的晨露"?2.6:1.6); /* (12/15 主委「橡果太大顆了」; 晨露 bigger so it shows on the summit) */
   if(nm==="彩虹蘑菇傘"){ const w=new T.Group(); g.rotation.set(0,0,Math.PI/2); w.add(g); g.position.y=.08; g.traverse(q=>{ if(q.material) q.material.userData.noSnow=1; }); return w; } /* (12/15 主委「放在聖誕樹下躺著」) */
   g.traverse(q=>{ if(q.material) q.material.userData.noSnow=1; }); return g; }
 /* the steps */
@@ -23381,6 +23383,7 @@ function lmFxTick(dt){ const av=LM.av; for(let i=LM.fxp.length-1;i>=0;i--){ cons
   /* her glow while the magic is in her */ if(av&&LM.glowT>0){ if(!LM.halo){ LM.halo=new T.Sprite(new T.SpriteMaterial({map:softTex,color:new T.Color("#ffc94a"),transparent:true,opacity:.0,depthWrite:false})); LM.halo.scale.setScalar(2.6); LM.halo.position.y=.9; av.root.add(LM.halo); } const g=LM.fxp.some(f=>f.k==="in")?.5:.7+.15*Math.sin(performance.now()/250); LM.halo.material.opacity+=(g-LM.halo.material.opacity)*Math.min(1,dt*3); }
   else if(LM.halo){ try{ LM.halo.parent&&LM.halo.parent.remove(LM.halo); }catch(e){} LM.halo=null; } }
 /* (12/15 主委「菇菇歌本放在書店裡 要找老闆要 老闆說要賣你2000（不要提示）」) */
+window.MZ_LMBK={ can:()=>{ const S=LMS(), bi=LM_C2.findIndex(q=>q[5]==="shop"); return S.s===8&&bi>=0&&!(S.c2&(1<<bi)); }, ask:()=>lmBook(LM_C2.findIndex(q=>q[5]==="shop")) }; /* (01:18 主委「文雄老闆要進去才能對話買書」: asked from inside the shop — the 書店 sheet) */
 function lmBook(i){ lmTalk("文雄老闆",["菇菇歌本？……你怎麼知道我有這本？","這是好多年前大水退了以後，我在河邊撿到的。封面畫著一朵紅蘑菇，裡面寫滿了「菇菇嘎嘎」，看都看不懂，可是我一直捨不得丟。","你想要啊？嗯……這本我收了好久耶。","這樣吧，2000 平安幣，就賣你。"],()=>{
   openSheet("lmBook","💬 文雄老闆",`<p style="margin:6px 0;line-height:1.7">2000 平安幣，要不要？</p><p class="note">💰 你有 ${bag.coins} 平安幣</p><div class="row" style="gap:8px;margin-top:10px"><button class="primary" data-act="lmBuyBook" data-v="${i}">買下（2000 平安幣）</button><button class="secondary" data-act="lmNoBook">再想想</button></div>`); }); }
 HANDLERS.lmBuyBook=v=>{ if(bag.coins<2000){ closeSheet(); lmTalk("文雄老闆",["錢不夠喔，存夠了再來找我吧。"]); return; } bag.coins-=2000; saveBag(); try{ renderWallet(); }catch(e){} try{ markDirty(); }catch(e){} closeSheet(); lmTalk("文雄老闆",["好，成交！拿去吧，要好好對待它喔。"],()=>lmPick(+v)); };
@@ -23407,6 +23410,7 @@ HANDLERS.lmBack=()=>{ const S=LMS(); if(S.mu>Date.now()&&MO.me===S.mk) morphMine
 function lmTimers(){ const S=LMS(), now=Date.now();
   if(S.mu){ if(MO.me!==S.mk){ S.mu=0; save(); } else if(now>S.mu){ S.mu=0; save(); morphMine(0,"self"); toast("🍄 露咪的魔法時間到了，你變回原本的樣子",3200); } }
   if(S.su){ if(SIZE.me!==S.sp){ S.su=0; SIZE.nq=0; save(); } else if(now>S.su){ S.su=0; save(); SIZE.nq=0; sizeMine(100,"self"); toast("🍄 露咪的魔法時間到了，你變回原本的大小",3200); } else SIZE.nq=1; } else if(SIZE.nq) SIZE.nq=0; }
+const q7=q=>q[7]==="in"?"拿起":"撿起";
 function lmTick(dt){ const S=LMS(); try{ lmFxTick(dt); }catch(e){} LM.tt=(LM.tt||0)-dt; if(LM.tt<=0){ LM.tt=1; try{ lmTimers(); }catch(e){} }
   const out=document.body.classList.contains("out-temple"), p=meAv.pos;
   /* the mushroom: there only before she wakes, and only made when you are near the forest */
@@ -23428,16 +23432,17 @@ function lmTick(dt){ const S=LMS(); try{ lmFxTick(dt); }catch(e){} LM.tt=(LM.tt|
     else if(S.s===2){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf("tw:soon:收藏家小屋"); if(st&&lmNear(st[0],st[1],5)){ txt="🍄 問小潘蘑菇的事"; act=lmPan; } }
     else if(S.s===3){ const n=NL.po&&NL.po.av; if(n&&Math.hypot(n.pos.x-p.x,n.pos.y-p.y)<3.2){ txt="🍄 問阿嬤蘑菇的事"; act=lmPo; } }
     else if(S.s===5&&lmNear(LM_SPRING[0],LM_SPRING[1],9)){ txt="💧 裝一筒女神泉的水"; act=lmWater; }
-    else if(S.s===8){ const bi=LM_C2.findIndex(q=>q[5]==="shop"); const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf("tw:book"); if(bi>=0&&!(S.c2&(1<<bi))&&st&&lmNear(st[0],st[1],5)){ txt="📖 問文雄老闆菇菇歌本的事"; act=()=>lmBook(bi); } }
     if(!txt&&LM.av&&!LM.fly&&!LM.glowT&&lmNear(LM.av.pos.x,LM.av.pos.y,2.6)){
       if(S.s===5){ txt="💬 露咪"; act=()=>lmTalk("露咪",["水……女神泉的水……<br><span style='font-size:13px;color:#9a8a70'>（女神泉在天后山後面）</span>"]); }
       else if(S.s===6){ txt="💧 把泉水給露咪"; act=lmDrink; }
       else if(S.s===7){ const done=LM_C1.every((q,i)=>S.c1&(1<<i)); txt=done?"🍲 把材料交給露咪":"💬 露咪"; act=done?lmSoup:()=>lmTalk("露咪",["菇菇回神湯的材料：<br>"+lmList(LM_C1,S.c1)]); }
       else if(S.s===8){ const done=LM_C2.every((q,i)=>S.c2&(1<<i)); txt=done?"🎁 把寶物交給露咪":"💬 露咪"; act=done?lmFinal:()=>lmTalk("露咪",["族裡的五樣寶物：<br>"+lmList(LM_C2,S.c2)]); }
       else if(S.s>=9){ txt="🍄 找露咪變身"; act=lmShop; } }
-    if(!txt&&(S.s===7||S.s===8)){ const L0=S.s===7?LM_C1:LM_C2, bits=S.s===7?S.c1:S.c2; const i=L0.findIndex((q,j)=>!(bits&(1<<j))&&!q[5]&&lmNear(q[0],q[1],2.4)); if(i>=0){ txt=`${L0[i][2]} 撿起${L0[i][3]}`; act=()=>lmPick(i); } } }
+  }
+  if(!txt&&(S.s===7||S.s===8)){ const L0=S.s===7?LM_C1:LM_C2, bits=S.s===7?S.c1:S.c2; const i=L0.findIndex((q,j)=>!(bits&(1<<j))&&!q[5]&&(q[7]==='in'?!out:out)&&lmNear(q[0],q[1],q[7]==='in'?1.9:2.4)); if(i>=0){ txt=`${L0[i][2]} ${q7(L0[i])}${L0[i][3]}`; act=()=>lmPick(i); } }
   let c=LM.chip; if(!c){ c=LM.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="lmChip"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 360px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} if(LM.act) LM.act(); }; document.body.appendChild(c); }
   LM.act=act; c.hidden=!txt; if(txt&&c.textContent!==txt) c.textContent=txt;
+  if(LM.tt>=.99) LM.beams.forEach(g=>{ const q=g.userData.q; if(!q||q[6]!=null) return; if(Math.hypot(p.x-q[0],p.y-q[1])>60) return; try{ const y=bugGround(q[0],q[1]); if(Math.abs(y-g.position.y)>.05) g.position.y=y; }catch(e){} }); /* (01:18 主委「山頂的晨露還是沒看到」: made while the mountain was not loaded yet, it sat at y 0 inside the hill — set it on the ground again when you come near) */
   const t=performance.now()/1000; LM.beams.forEach((g,i)=>{ const it=g.userData.sp; if(it){ (it.userData.gl||[]).forEach(sp=>{ sp.material.opacity=.22+.12*Math.sin(t*1.6+i); }); (it.userData.tw||[]).forEach((sp,k)=>{ const w=Math.max(0,Math.sin(t*3.1+k*1.7)); sp.scale.setScalar(.03+.09*w*w); }); } /* (still on the ground; only a soft breathing glow, and the dew twinkles) */ }); }
 { const T9=L.tick; L.tick=dt=>{ T9(dt); try{ lmTick(dt); }catch(e){ console.warn("lm",e); } }; }
 setTimeout(()=>{ try{ lmBeams(); }catch(e){} },3000);
