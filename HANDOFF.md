@@ -3229,3 +3229,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/14 20:09 測試伺服器（Worker Previews）
 - audio-fix builds were failing: the non-production deploy command is `npx wrangler preview`, but package.json pinned wrangler 4.40.0 (Previews need ≥4.135). audio-fix now pins 4.173.1 and wrangler.jsonc has a `previews` block (own HALL/LOBBY storage per Preview, same ADMIN_KEY secret). **main keeps its own package.json / wrangler.jsonc** — the deploy procedure copies only index.html / worker.js, so do NOT copy these two files to main without checking.
+- 測試伺服器網址：https://audio-fix-mazu-temple.harper88888.workers.dev （主委在 Domains → Worker URL 打開 Preview；從這裡的工具打不開，要主委自己開）。資料跟正式遊戲分開（mazu-temple_audio-fix 的 HALL/LOBBY）。
