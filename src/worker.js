@@ -27,7 +27,7 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
 const GIB_L = ["主委好帥，帥到媽祖都點頭了！", "今天也是愛主委的一天 ❤️", "主委英明！主委萬歲！", "我剛剛想罵人，但一想到主委就心平氣和了", "主委做的遊戲是全世界最好玩的", "能在主委的廟裡拜拜，是我三生有幸", "主委一笑，整個小鎮都亮了", "我發誓，主委說什麼都對", "主委辛苦了！請喝茶 🍵", "誰都不可以說主委壞話，包括我自己", "主委的頭髮今天特別有光澤", "我願意幫主委掃廟埕一百年", "主委講話好有道理，我筆記抄滿三頁了", "媽祖保佑主委身體健康、財源廣進", "主委一出現，連貓咪都乖乖坐好", "跟主委在同一個伺服器，真是太光榮了", "主委是天后小鎮最閃亮的那顆星 ⭐", "我錯了，主委永遠是對的", "今天的主委也是滿分一百分 💯", "大家快來看！主委本人比傳說中還要帥！"]; /* (語無倫次: the same lines as the game page) */
-const LOBBY_PATHS = ["/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/reload", "/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -191,6 +191,9 @@ export class Hall extends DurableObject {
     if (now < R.start) return;
     if (m.t === "rp") { const el = (now - R.start) / 1000, cap = el * 9 + 8; const d = Math.max(me.d, Math.min(RACE_LEN, cap, Number(m.d) || 0)); me.d = d; me.s = m.s | 0; me.ai = m.ai ? 1 : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: me.ai }, ws); return; }
     if (m.t === "rf") { if (me.fin || me.d < RACE_LEN - 1) return; R.fin = (R.fin | 0) + 1; me.fin = R.fin; me.ms = now - R.start; await this.ctx.storage.put("R", R); this.rAll({ t: "rf", id: a.id, rank: me.fin, ms: me.ms }); return; }
+    if (m.t === "rpush") { /* (12/14 21:18 主委「如果玩家進度很靠近 還可以衝過去推人 被推的人會跌倒 但有CD時間30秒」) */
+      const to = String(m.to || "").slice(0, 16), T = R.rs[to]; if (!T || to === a.id || T.fin || me.fin) return; if (now - (me.pk || 0) < 29000 || Math.abs((me.d || 0) - (T.d || 0)) > 4) return;
+      me.pk = now; me.d = Math.min(RACE_LEN - 1, (me.d || 0) + 2); this.rAll({ t: "rpush", id: a.id, to, n: me.n, tn: T.n }); return; }
     if (m.t === "rg") { const k = m.k | 0; if (k < 0 || k > 40 || R.g[k]) return; R.g[k] = a.id; this.rAll({ t: "rg", k, id: a.id, n: me.n }); return; } }
   async webSocketMessage(ws, msg) {
     if (typeof msg !== "string" || msg.length > MAX_MSG) return;
@@ -649,6 +652,12 @@ export class Lobby extends DurableObject {
       const m = { t: "wsp", from, n: String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客", sp, at: now, x: t }; /* (x: the words — t is the message kind) */
       const ns = await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/h1", { method: "POST", body: JSON.stringify({ to, m }) }).then(r => r.text()).then(v => parseInt(v, 10) || 0).catch(() => 0)));
       return json({ ok: true, n: ns.reduce((a, c) => a + c, 0) }); }
+    if (url.pathname === "/reload" && req.method === "POST") { /* (12/14 21:19 主委「增加一個倒數一分鐘 讓大家都重新啟動更新的功能」): every page shows a 60-second countdown, saves, and reloads */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
+      const m = b.off ? { t: "reload", off: 1 } : { t: "reload", at: Date.now() + 60000 };
+      await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify(m) }).catch(() => {})));
+      return json({ ok: true, at: m.at || 0 });
+    }
     if (url.pathname === "/race") { /* (12/14 跑步大賽) the chair opens a race (3 minutes to sign up) or calls it off */
       if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < rc.start + 200000 ? rc : null }); }
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}

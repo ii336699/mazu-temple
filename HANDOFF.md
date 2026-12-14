@@ -3240,3 +3240,10 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/14 21:10 跑步大賽修正
 - 主委: 巨大主委 must look like his picture → always 聖誕老公公裝 (look[3]=28, red, tint 0) + h_jackolant + peachsword, scale 4.6, closer behind the stands. Music was silent: TRK_TOP had no `race` (NaN volume) → race:.45. Fall forward with designed motion (trip/hop with flailing arms → face-first dive → bounce + dust puff → lie kicking with stars → push up), 踉蹌 rocks and windmills; root order YXZ, pitch about her own axis. Race 1/3 shorter: LEN 180 (≈60 s), END_AFTER 110 s, items until 56 s every 5–9.5 s; worker RACE_LEN 180.
+
+## 12/14 21:18–21:20 跑步大賽：影子、噴墨、推人；主委「大家更新」
+- Shadow: in the race the avatar's own shadow is hidden; a race shadow lies under the body (moves forward and stretches while lying).
+- Ink: 9 splats appear one by one (fade+grow, 170 ms apart) and fade one by one.
+- 推人: within 3 steps → 💥 推 button (Space on computers); lunge +2 steps, target falls 2 s; 30 s cooldown. Server `rpush` checks distance ≤4 and 29 s; bots in practice push too.
+- 🔄 大家更新 (主委工具): Lobby `/reload` (chair key) → every hall `/hb` {t:"reload",at:+60s}; pages show a red countdown, save (saveBag/profSave/fullSave) and reload. off:1 cancels.
+- Test server note: a device trusted on the live server (dev: token) is NOT trusted on the test server (separate storage) → chair must type the password once there. Messages now say so (devbad).
