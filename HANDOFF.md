@@ -3219,3 +3219,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/14 15:37 清空這個角色
 - 主委「就沒有清空後用這份重來阿」: this player has no clean earlier save (both full saves are the overwritten one, no older code), so the player page gets「🧹 清空這個角色」→ `/lookup/wipe` (chair key): current F kept in FH, F becomes {bag:{coins,day:"",items:{},poems:[]}, me:{name,look,no}}. Simulator: the game opens with such a bag (coins top up to the daily 300). Needs worker deploy.
+
+## 12/14 18:21 露咪任務：大蘑菇、聊天不擋、蒐集物品模型
+- 主委: mushroom too small → `lmMush` now the size of 露咪's head mushroom (cap r .36, white spots, stem .46). 菇菇嘎嘎 → chat closes at once, poof, 露咪 appears at 1.3 s with sparkles, her words at 3.7 s. Collection: `lmItem(name)` builds 8 models (發光苔蘚 moss on a stone, 溪石, leaf with dew drops, acorn, mushroom stamp, 歌本 with mushroom cover, star-spore jar, folded rainbow umbrella), ×1.6, turning and bobbing at .3; the beam stays (slimmer) as a far marker; emoji sprites gone.
+- Simulator: items rendered (screenshot), mushroom shown, sequence ran without errors.
