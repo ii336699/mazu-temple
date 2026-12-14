@@ -12993,7 +12993,7 @@ SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
   SNACKS.forEach(s=>{ const n=bag.snk[s.k]||0; if(n) out.push({id:"s:"+s.k,ic:"sn_"+s.k,n,name:s.n,desc:`便利商店買的${s.tag}。吃了體力 +${s.e}。`}); }); };
 SX.bagActs=(k,e)=>k==="wish"?(e.n?`<button class="chip" data-act="wishWrite">🌠 寫下心願送給主委</button>`:""):k.startsWith("md_")?`<button class="chip" data-act="medalShow" data-v="${k.slice(3)}">拿出來炫耀</button>`:e.n?`<button class="chip" data-act="snEat" data-v="${k}">${/drink|energy|beer/.test(k)?"喝掉":"吃掉"}（體力 +${SN[k].e}）</button>`:"";
 /* (12/14 22:50) 🏆 活動比賽: the chair picks one of four contests — 跑步大賽, 青蛙過街, 畫圖比賽 (with a topic), 數學奧林匹克 */
-const RC_G=[["quiz","🧠","遊戲知識王","15 題遊戲問答，同分加碼 5 題"],["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
+const RC_G=[["quiz","🧠","遊戲知識王","15 題遊戲問答，同分加碼 5 題"],["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["jiao","🥢","擲筊連勝王","60 秒擲筊，最長連續聖筊的贏"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
 HANDLERS.raceOpen=()=>{ const I=RACE.S.inv, on=I&&!I.off&&Date.now()<I.start+300e3&&!RACE.S.local, cur=on?RC_G.find(g=>g[0]===(I.game||"race")):null;
   openSheet("contact","🏆 活動比賽",`<p class="lead">選一個比賽開放報名，所有玩家會收到邀請，3 分鐘後開始。<br><small>🥇金牌＋1000＋許願卡・🥈銀牌＋500・🥉銅牌＋300・有參加 50</small></p>
     ${on?`<div class="group"><span class="group-label">${cur[1]} 現在這場：${cur[2]}</span><p class="note">${Date.now()<I.start?`報名中，${Math.ceil((I.start-Date.now())/1000)} 秒後開始・已報名 ${Object.keys(RACE.S.rs).length} 人`:"正在比賽中"}</p><div class="goods"><button class="good" data-act="raceGo" data-v="watch"><span class="name">👀 進去看比賽</span><span class="meta">不參加，只看大家玩</span></button><button class="good" data-act="raceGo" data-v="off"><span class="name">🛑 取消這場</span></button></div></div>`:""}
@@ -13608,6 +13608,7 @@ const RACE=(()=>{
     frog:{ic:"🐸",nm:"青蛙過街",go:"開始",how:"變成青蛙跳過馬路和小河，最先跳到廟口的前三名獲勝！小心車子和河水～",lead:20000,end:240e3},
     draw:{ic:"🎨",nm:"畫圖比賽",go:"開始",how:"照題目畫一張圖（90 秒），再一起投票選出最棒的三張！",lead:15000,end:150e3},
     quiz:{ic:"🧠",nm:"遊戲知識王",go:"開始",how:"考你對這個遊戲有多熟！15 題，答對越快分數越高，同分就加碼 5 題！",lead:15000,end:280e3},
+    jiao:{ic:"🥢",nm:"擲筊連勝王",go:"開始",how:"60 秒一直擲筊，連續聖筊最多次的贏！擲到笑筊會被神明敲頭喔～",lead:15000,end:90e3},
     math:{ic:"🧮",nm:"數學奧林匹克",go:"開始",how:"120 秒內一直答數學題，答對越多越強！最強的會站上中間的台子～",lead:15000,end:125e3}};
   const G=()=>GM[(S.inv&&S.inv.game)||"race"]||GM.race; const endOf=I=>(GM[I.game]||GM.race).end||END_AFTER;
   const S={inv:null,joined:false,ws:null,rs:{},g:{},o:null,local:false,seen:{},ban:null,inviteEl:null,decl:{}};
@@ -13691,7 +13692,7 @@ const RACE=(()=>{
   function practice(game){ if(S.o) return; game=GM[game]?game:"race"; const BOT=["阿明","小美","土地公","阿伯","大胖"]; S.local=true; S.inv={id:"p"+Date.now(),game,topic:"",start:Date.now()+4200,seed:(Math.random()*4294967295)>>>0,cl:me.look,ce:myEq()}; S.joined=true; S.g={}; S.rs={[myId()]:{n:me.name||"香客",l:me.look,eq:myEq(),d:0}};
     BOT.forEach((n,i)=>{ S.rs["bot"+i]={n,l:randomLook(),eq:[],d:0,bot:{rate:2.6+Math.random()*.75,acc:0,err:.05+Math.random()*.05,lock:0,slow:0,ai:0}}; }); startGame(); }
   setInterval(()=>{ try{ banner(); const I=S.inv; if(I&&S.joined&&!S.o&&Date.now()>=I.start-(S.local?4200:G().lead)&&Date.now()<I.start+endOf(I)) startGame(); /* (12/14 22:37 主委「太晚進去遊戲了 改成倒數20秒就先進場了」) */ if(I&&!S.o&&Date.now()>I.start+endOf(I)){ S.inv=null; S.joined=false; } }catch(e){} },300);
-  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
+  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="jiao") return jiaoGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
   /* ---------- the race itself ---------- */
   function begin(spec){ if(S.o) return; if(SX.on){ try{ leaveMode(); }catch(e){} } css(); const I=S.inv, me0=spec?"__watch":myId(), o={exposure:1,spec:!!spec}; const el=enterMode("race",o); S.o=o; /* (12/14 20:37 主委「遊戲音樂用這首」: racesong.mp3 plays while the race is on — see the music picker) */
     const R=new T.Scene(); R.background=new T.Color("#9ed6ff"); R.fog=new T.Fog("#bfe6ff",40,120);
@@ -14316,6 +14317,80 @@ const RACE=(()=>{
       const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=!H.go?`🧠 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開始`:ended?"🏁 結束":`🧠 ${P.k<QN?`第 ${Math.max(1,P.k+1)} / ${QN} 題`:"同分加碼"}`;
       const rk=H.ids().sort((a,b)=>(S.rs[b].d|0)-(S.rs[a].d|0)); if(tp) tp.textContent=spec?`👀 觀戰中・${rk.length} 人`:`第 ${rk.indexOf(me0)+1} 名・${P.score+P.tb} 分`; };
     o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?66:50; cam.updateProjectionMatrix(); cam.position.set(0,asp<1?3.3:2.8,asp<1?9.2:7.4); cam.lookAt(0,asp<1?1.5:1.25,-.4); /* (close enough to see faces and read the podium scores) */ renderer.render(R,cam); bubTick(o,cam,dt); };
+  }
+
+  /* ======================= 🥢 擲筊連勝王 =======================
+     (主委 picked #2 「擲筊連勝王（正殿）：每人一直擲筊，連續聖筊越多次越高分，擲出笑筊會被神明敲頭，比最長連勝」)
+     Inside the hall: red pillars, lanterns, the altar with a glowing golden 媽祖 and incense smoke; everyone kneels on a cushion. 60 s of
+     throwing; the longest run of 聖筊 wins (then the most 聖筊). 笑筊: a big golden hand comes down and bonks your head. 陰筊: 媽祖 shakes
+     her head and you slump. A run of 3 lights a golden pillar over you, 5 sets off fireworks. */
+  const JIAO_T=60000;
+  function jiaoGame(spec){ const H=shell(spec,`<button class="rc-push" id="jGo" style="right:auto;left:50%;transform:translateX(-50%);bottom:24px;width:120px;height:120px;font-size:24px">🙏 擲筊</button>`);
+    const {I,me0,o,$r}=H, R=new T.Scene(); R.background=new T.Color("#2a0f08"); R.fog=new T.Fog("#2a0f08",14,30);
+    R.add(new T.HemisphereLight("#ffd9a0","#3a1a0a",.75)); const lamp=new T.PointLight("#ffb860",1.3,22); lamp.position.set(0,5,-3); R.add(lamp);
+    if(spec) $r("#jGo").style.display="none";
+    const fl=new T.Mesh(new T.PlaneGeometry(30,24),new T.MeshStandardMaterial({map:cvT(256,256,(x,w,h)=>{ for(let i=0;i<4;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?"#7a3a22":"#6a3018"; x.fillRect(i*64,j*64,64,64); x.strokeStyle="#4a2010"; x.strokeRect(i*64,j*64,64,64); } }),roughness:.6})); fl.material.map.wrapS=fl.material.map.wrapT=T.RepeatWrapping; fl.material.map.repeat.set(6,5); fl.rotation.x=-Math.PI/2; R.add(fl);
+    const wall=new T.Mesh(new T.PlaneGeometry(30,12),Mt("#5a1a10")); wall.position.set(0,6,-7); R.add(wall);
+    [-6,-3.2,3.2,6].forEach(x=>{ const p=new T.Mesh(new T.CylinderGeometry(.32,.36,8,16),Mt("#b3261e",{roughness:.4})); p.position.set(x,4,-4.5); R.add(p); const b=new T.Mesh(new T.CylinderGeometry(.45,.45,.3,16),Mt("#d9a72e",{metalness:.4})); b.position.set(x,.15,-4.5); R.add(b); });
+    const alt=new T.Mesh(new T.BoxGeometry(5,1.1,1.4),Mt("#8a1f14",{roughness:.4})); alt.position.set(0,.55,-4.4); R.add(alt); const cloth=new T.Mesh(new T.PlaneGeometry(4.6,.8),new T.MeshBasicMaterial({map:cvT(512,90,(x,w,h)=>{ x.fillStyle="#c4302b"; x.fillRect(0,0,w,h); x.fillStyle="#ffd56a"; x.font=`900 60px ${UI_FONT}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText("有求必應",w/2,h/2+4); })})); cloth.position.set(0,.6,-3.69); R.add(cloth);
+    /* 媽祖: a seated golden figure with a crown of beads, glowing behind */
+    const mz=new T.Group(); const body=new T.Mesh(new T.CylinderGeometry(.55,.85,1.6,24),Mt("#d9a72e",{metalness:.5,roughness:.3})); body.position.y=.8; mz.add(body); const face=new T.Mesh(new T.SphereGeometry(.38,20,16),Mt("#f2c894",{roughness:.5})); face.position.y=1.85; mz.add(face);
+    const crown=new T.Mesh(new T.CylinderGeometry(.42,.36,.35,16),Mt("#ffd56a",{metalness:.6,roughness:.25})); crown.position.y=2.25; mz.add(crown); for(let i=0;i<9;i++){ const b=new T.Mesh(new T.SphereGeometry(.035,6,6),Mt("#ff4a4a")); b.position.set(-.32+i*.08,2.0,.33); mz.add(b); }
+    const halo=new T.Sprite(new T.SpriteMaterial({map:softTex,color:new T.Color("#ffcf6a"),transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending})); halo.scale.set(3.4,3.4,1); halo.position.set(0,1.8,-.3); mz.add(halo);
+    mz.position.set(0,1.1,-5); R.add(mz);
+    const burner=new T.Mesh(new T.CylinderGeometry(.42,.32,.45,20),Mt("#b88a2e",{metalness:.6,roughness:.3})); burner.position.set(0,1.33,-3.9); R.add(burner);
+    const smoke=[]; const lanterns=[]; for(let i=0;i<6;i++){ const l=new T.Mesh(new T.SphereGeometry(.32,16,12),new T.MeshStandardMaterial({color:"#e0302a",emissive:"#ff4a2a",emissiveIntensity:.8})); l.scale.y=1.2; l.position.set(-6+i*2.4,5.2,-1.5+(i%2)*1.2); R.add(l); lanterns.push(l); }
+    /* the kneelers */
+    const U={}, order=[]; const blockGeo=new T.CylinderGeometry(.16,.16,.07,16,1,false,0,Math.PI); blockGeo.rotateZ(Math.PI/2);
+    function add(id){ const r=S.rs[id]; if(!r||U[id]) return; order.push(id); const a=avIn(R,r,0,0); try{ a.setName((r.n||"香客")+(id===me0?"（你）":"")); }catch(e){} const cu=new T.Mesh(new T.CylinderGeometry(.34,.36,.12,16),Mt("#d9a72e",{roughness:.6})); R.add(cu);
+      const bl=[0,1].map(()=>{ const m=new T.Mesh(blockGeo,Mt("#c4302b",{roughness:.4})); m.visible=false; R.add(m); return m; }); U[id]={a,cu,bl,throwT:-1,res:0,sh:0,bonk:-1,pillar:null,lastX:-1}; layout(); }
+    function layout(){ const n=order.length; order.forEach((id,k)=>{ const u=U[id], w=Math.min(1.5,9/Math.max(1,n)); u.x=(k-(n-1)/2)*w; u.z=-.4+(k%2)*.7; u.cu.position.set(u.x,.06,u.z); }); }
+    H.ids().forEach(add); o.sync=()=>{ H.ids().forEach(add); };
+    const handTex=cvT(128,128,(x)=>{ x.font="110px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("🫳",64,70); });
+    const bonks=[], fx=[], fw=[];
+    function star(x,y,z,col){ const sp=new T.Sprite(new T.SpriteMaterial({map:STAR_CRISP(0),color:new T.Color(col),transparent:true,depthWrite:false})); sp.position.set(x,y,z); sp.scale.setScalar(.2); R.add(sp); return sp; }
+    /* a throw: both blocks fly up from the hands, spin and land in front; the outcome is decided now */
+    function throwFor(id,res){ const u=U[id]; if(!u) return; u.throwT=0; u.res=res; u.bl.forEach((m,i)=>{ m.visible=true; m.userData.sx=(i?.22:-.22); m.userData.face=res===1?(i?1:0):res===2?1:0; }); ding(500,.05,.04,"triangle"); }
+    function land(id){ const u=U[id], r=S.rs[id]; if(!u) return; const res=u.res;
+      if(res===1){ const st=(id===me0?P.cur:Math.floor((r.x|0)/100)); ding(988,.08,.05); ding(1319,.12,.05,"triangle",.08); for(let i=0;i<6;i++){ const s2=star(u.x,1.3,u.z+.6,"#ffe14a"); const a=Math.random()*Math.PI*2; fx.push({sp:s2,t:0,vx:Math.cos(a)*1.2,vy:1.6+Math.random(),vz:Math.sin(a)*.6}); }
+        try{ bubble(o,u.a,["聖筊！","媽祖點頭了","太好了！","再來！"][st%4]+(st>1?` ${st} 連！`:""),1.2); }catch(e){}
+        if(st===3||st===8){ if(!u.pillar){ u.pillar=new T.Mesh(new T.CylinderGeometry(.55,.55,9,20,1,true),new T.MeshBasicMaterial({color:"#ffd56a",transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})); R.add(u.pillar); } u.pillarT=2.2; if(id===me0) H.say(`✨ ${st} 連聖筊！金光護體`); }
+        if(st===5||st===10){ for(let i=0;i<3;i++) setTimeout(()=>{ const cx=u.x+(Math.random()-.5)*2; for(let k=0;k<18;k++){ const s2=star(cx,4.2,u.z-1,["#ff7ad9","#ffd56a","#7ad0ff","#b6ff7a"][k%4]); const a=k/18*Math.PI*2; fw.push({sp:s2,t:0,vx:Math.cos(a)*2,vy:Math.sin(a)*2}); } ding(700+Math.random()*400,.15,.05,"sine"); },i*280); if(id===me0) H.say(`🎆 ${st} 連聖筊！媽祖放煙火給你看`); } }
+      else if(res===2){ u.bonk=0; ding(330,.06,.05,"square"); try{ bubble(o,u.a,["笑筊…","神明在笑我","哈哈哈（不是我在笑）"][Math.floor(Math.random()*3)],1.3); }catch(e){} if(id===me0) H.say("😂 笑筊！神明敲你的頭"); }
+      else { u.sh=1.2; mzShake=1; ding(180,.25,.05,"sine"); try{ bubble(o,u.a,["陰筊…","媽祖搖頭了","嗚嗚","再問一次"][Math.floor(Math.random()*4)],1.3); }catch(e){} if(id===me0) H.say("😢 陰筊…媽祖搖頭"); } }
+    let mzShake=0;
+    /* me */
+    const P={cur:0,best:0,tot:0,n:0,busy:false,rng:rng((I.seed^Date.now())>>>0)};
+    function myThrow(){ if(spec||!H.go||P.busy||H.over||Date.now()>I.start+JIAO_T) return; P.busy=true; const x=P.rng(), res=x<.5?1:x<.75?2:3; throwFor(me0,res); setTimeout(()=>{ P.busy=false; },1250);
+      setTimeout(()=>{ if(res===1){ P.cur++; P.tot++; } else P.cur=0; P.best=Math.max(P.best,P.cur); P.n++; const r=S.rs[me0]; if(r){ r.d=P.best; r.x=P.cur*100+(P.n%100); r.s=res; r.tot=P.tot; r.at=Date.now(); } send({t:"rp",d:P.best*1000+P.tot,x:P.cur*100+(P.n%100),s:res}); land(me0); },1000); }
+    $r("#jGo").addEventListener("pointerdown",e=>{ e.preventDefault(); myThrow(); });
+    const onKey=e=>{ if(e.code==="Space"||e.key===" "||e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); myThrow(); } }; window.addEventListener("keydown",onKey,true); H.dispose=()=>window.removeEventListener("keydown",onKey,true);
+    /* others: a new throw shows when its count changes; d carries best*1000 + total */
+    o.prog=id=>{ if(id===me0) return; const r=S.rs[id], u=U[id]; if(!r||!u) return; const n=(r.x|0)%100; if(n!==u.lastX){ u.lastX=n; throwFor(id,r.s||1); setTimeout(()=>land(id),1000); } };
+    const bots=bot3(); bots.forEach(id=>{ const B=S.rs[id].bot; B.next=1+Math.random(); B.cur=0; B.best=0; B.tot=0; B.n=0; });
+    const cam=new T.PerspectiveCamera(50,1,.1,80); const score=id=>{ const r=S.rs[id]; return id===me0&&!spec?P.best*1000+P.tot:(r.d|0); };
+    o.update=dt=>{ const now=Date.now(); H.countdown();
+      if(S.local&&H.go&&now<I.start+JIAO_T) bots.forEach(id=>{ const r=S.rs[id], B=r.bot; B.next-=dt; if(B.next>0) return; B.next=1.3+Math.random()*.8; const x=Math.random(), res=x<.5?1:x<.75?2:3; throwFor(id,res); setTimeout(()=>{ if(res===1){ B.cur++; B.tot++; } else B.cur=0; B.best=Math.max(B.best,B.cur); r.d=B.best*1000+B.tot; r.x=B.cur*100; land(id); },1000); });
+      order.forEach(id=>{ const u=U[id], a=u.a; a.pos.set(u.x,u.z); a.target.copy(a.pos); a.rotY=Math.PI; a.faceGoal=Math.PI; avTick(a,dt); let pitch=-.05, y=-.32, arm=-.4, arm2=-.4;
+        if(u.throwT>=0){ u.throwT+=dt; const t=u.throwT; if(t<.25){ arm=arm2=-1.2-t*6; } else arm=arm2=-2.6;
+          u.bl.forEach((m,i)=>{ const k=Math.min(1,t/1), sx=m.userData.sx; m.position.set(u.x+sx*(1+k*1.5),.95+Math.sin(k*Math.PI)*1.8-(k>.9?(k-.9)*8:0)*0,u.z-.2-k*.9); if(k<1){ m.rotation.set(t*14+i,t*6,t*9); } else { m.position.y=.05; m.rotation.set(m.userData.face?0:Math.PI,i?.6:-.4,0); } });
+          if(t>3.2){ u.throwT=-1; u.bl.forEach(m=>m.visible=false); } }
+        if(u.sh>0){ u.sh-=dt; pitch=.45; arm=arm2=.2; }
+        a.root.rotation.order="YXZ"; a.root.rotation.set(pitch,Math.PI,0); a.root.position.set(u.x,y,u.z); limbs(a,arm,arm2,-1.45,-1.45);
+        /* 笑筊: the golden hand comes down and bonks */
+        if(u.bonk>=0){ u.bonk+=dt; if(!u.hand){ u.hand=new T.Sprite(new T.SpriteMaterial({map:handTex,transparent:true,depthWrite:false})); u.hand.scale.setScalar(1.1); R.add(u.hand); } const b=u.bonk; u.hand.visible=true; const yy=b<.35?4.5-b/.35*3.1:b<.5?1.4+(b-.35)*4:b<1.1?2+(b-.5)*4:9; u.hand.position.set(u.x,yy,u.z+.1);
+          if(b>=.35&&!u.bonked){ u.bonked=1; ding(120,.15,.08,"square"); for(let i=0;i<3;i++){ const s2=star(u.x,1.15,u.z,"#ffe27a"); bonks.push({sp:s2,t:0,i,u}); } } if(b>1.2){ u.bonk=-1; u.bonked=0; u.hand.visible=false; } if(b>=.35&&b<.6) a.root.position.y-=.12; }
+        if(u.pillar){ if(u.pillarT>0){ u.pillarT-=dt; u.pillar.visible=true; u.pillar.position.set(u.x,4.5,u.z); u.pillar.material.opacity=.35*Math.min(1,u.pillarT); } else u.pillar.visible=false; } });
+      bonks.forEach(p=>{ p.t+=dt; const q=now/200+p.i*2.1; p.sp.position.set(p.u.x+Math.cos(q)*.32,1.2,p.u.z+Math.sin(q)*.32); }); for(let i=bonks.length-1;i>=0;i--) if(bonks[i].t>1.4){ R.remove(bonks[i].sp); bonks.splice(i,1); }
+      fx.forEach(p=>{ p.t+=dt; p.vy-=4*dt; p.sp.position.x+=p.vx*dt; p.sp.position.y+=p.vy*dt; p.sp.position.z+=p.vz*dt; p.sp.material.opacity=Math.max(0,1-p.t*1.3); }); for(let i=fx.length-1;i>=0;i--) if(fx[i].t>.8){ R.remove(fx[i].sp); fx.splice(i,1); }
+      fw.forEach(p=>{ p.t+=dt; p.sp.position.x+=p.vx*dt; p.sp.position.y+=p.vy*dt-p.t*dt; p.sp.material.opacity=Math.max(0,1-p.t); }); for(let i=fw.length-1;i>=0;i--) if(fw[i].t>1){ R.remove(fw[i].sp); fw.splice(i,1); }
+      if(Math.random()<dt*6){ const sp=new T.Sprite(new T.SpriteMaterial({map:softTex,color:new T.Color("#d8c8b8"),transparent:true,opacity:.5,depthWrite:false})); sp.position.set((Math.random()-.5)*.3,1.6,-3.9); sp.scale.setScalar(.25); R.add(sp); smoke.push({sp,t:0}); }
+      smoke.forEach(p=>{ p.t+=dt; p.sp.position.y+=dt*.7; p.sp.position.x+=Math.sin(p.t*2)*dt*.2; p.sp.scale.setScalar(.25+p.t*.5); p.sp.material.opacity=Math.max(0,.5-p.t*.17); }); for(let i=smoke.length-1;i>=0;i--) if(smoke[i].t>3){ R.remove(smoke[i].sp); smoke.splice(i,1); }
+      if(mzShake>0){ mzShake-=dt; mz.rotation.y=Math.sin(now/60)*.2*mzShake; } else mz.rotation.y=0; halo.material.opacity=.6+Math.sin(now/400)*.15; lanterns.forEach((l,i)=>{ l.rotation.z=Math.sin(now/700+i)*.08; });
+      const ids=H.ids(), rk=ids.slice().sort((a,b)=>score(b)-score(a)||((S.rs[a].at||0)-(S.rs[b].at||0)));
+      const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=H.go?`⏱ ${Math.ceil(Math.max(0,I.start+JIAO_T-now)/1000)} 秒`:`🥢 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開始`; if(tp) tp.textContent=spec?`👀 觀戰中・${ids.length} 人`:`第 ${rk.indexOf(me0)+1} 名・最長 ${P.best} 連・現在 ${P.cur} 連`;
+      if(H.go&&!H.over&&!H.ending&&now>I.start+JIAO_T+1600){ H.ending=1; $r("#jGo").style.display="none"; const rows=rk.map(id=>{ const v=score(id); return {id,n:S.rs[id].n,score:v,ok:v>0}; }); H.results(rows,r=>`最長 ${Math.floor(r.score/1000)} 連・共 ${r.score%1000} 個聖筊`); } };
+    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?66:50; cam.updateProjectionMatrix(); cam.position.set(0,asp<1?3.6:3,asp<1?8.8:7); cam.lookAt(0,1.3,-2.2); renderer.render(R,cam); bubTick(o,cam,dt); };
   }
 
   function watch(){ const I=S.inv; if(!I||I.off||S.o) return false; if(!S.ws) connect(); startGame(true); return true; }

@@ -3282,3 +3282,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - `QZ`: 100 questions, answers checked against the live code (prices of offerings/snacks/rods/baits/outfits, limits, NPC names, fish/insect texts, quests, contests); nothing from 夢見島/露咪. Answer first in the array; the screen shuffles by seed.
 - Game "quiz": TV studio (stage, big screen canvas, spotlights, the chair as host in 南瓜頭聖誕裝), podiums with name/score (score shown only at the reveal), 15 questions from the seed, 10 s + 3 s reveal, 100 + up to 50 for speed; wrong → rain cloud, right → jump + stars, leader crown. Tie at the top after 15 → those players get 5 more (x = tie-break score), the rest watch. Server: rp for quiz capped (el/13+1)*150, x kept.
 - Simulator: questions, reveal, tie-break path and results OK.
+
+## 12/14 擲筊連勝王（測試伺服器，未部署）
+- 新比賽 `jiao`：正殿場景（紅柱、燈籠、金身媽祖＋光暈、香爐冒煙），60 秒一直擲筊（按鈕或空白鍵）。
+- 聖筊 50%、笑筊 25%（金色大手從天而降敲頭＋星星繞頭）、陰筊 25%（媽祖搖頭、人垂頭）。3 連金光柱、5 連煙火。
+- 分數 d = 最長連勝*1000 + 聖筊總數；x = 目前連勝*100 + 擲數（讓別人看到每一擲）。伺服器依時間設上限。
+- 模擬器練習賽通過；多人連線未實測。
