@@ -3197,3 +3197,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Hat: `pfHat` scales accHead round the hat's own seat (HAT_FIT x/y/z) and moves it.
 - UI: 背包 headpiece →「📐 調整位置」(wears it if not worn); 換造型 眼睛 tab「微調眼睛」, 嘴巴 tab「微調嘴巴和鼻子」, each with 回到預設.
 - Simulator: values, clamping (sent 2000 → 1.25), sliders, presence payload, screenshots OK.
+
+## 12/14 14:50 切換取回碼會繼承前一個角色的背包（玩家喜／小妹的號 69srs6iaxk）
+- Cause: `claimRc` applies the code over the CURRENT bag, then reloads. If the claimed character has no one-save (F:) on the server (it last played before 11/23), the boot keeps the browser's `mz.bag` (the other character's) and `fullSave` uploads it as this character's — from then on every device gets it.
+- Fix (client): claim → `MZ_NOBAGSAVE` (save() skips mz.bag), remove mz.bag, keep `mz.swSnap`; boot: no server save + swSnap → empty bag + pend = that code. Characters that DO have a server save are unchanged (their save replaces the bag as before).
+- Repair (chair, needs worker): 查取回碼 → 以前的造型代碼 →「清空後用這份還原」→ `/lookup/restorecode` with `fresh:1` stores F {full:null, pend, pfresh:1}; `/save` GET returns `pfresh`; boot then drops the local bag before applying pend. Pick the alt's own code from before 12/14 (SH keeps one a day).
+- Not testable in the simulator (no server); reviewed by reading. Needs a worker deploy.
