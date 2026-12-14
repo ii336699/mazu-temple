@@ -13675,14 +13675,14 @@ const RACE=(()=>{
   /* 自己練習: the same race against five computer runners, on this phone only */
   function practice(){ if(S.o) return; const BOT=["阿明","小美","土地公","阿伯","大胖"]; S.local=true; S.inv={id:"p"+Date.now(),start:Date.now()+4200,seed:(Math.random()*4294967295)>>>0,cl:me.look,ce:myEq()}; S.joined=true; S.g={}; S.rs={[myId()]:{n:me.name||"香客",l:me.look,eq:myEq(),d:0}};
     BOT.forEach((n,i)=>{ S.rs["bot"+i]={n,l:randomLook(),eq:[],d:0,bot:{rate:2.6+Math.random()*.75,acc:0,err:.05+Math.random()*.05,lock:0,slow:0,ai:0}}; }); begin(); }
-  setInterval(()=>{ try{ banner(); const I=S.inv; if(I&&S.joined&&!S.o&&Date.now()>=I.start-4200&&Date.now()<I.start+END_AFTER) begin(); if(I&&!S.o&&Date.now()>I.start+END_AFTER){ S.inv=null; S.joined=false; } }catch(e){} },300);
+  setInterval(()=>{ try{ banner(); const I=S.inv; if(I&&S.joined&&!S.o&&Date.now()>=I.start-(S.local?4200:20000)&&Date.now()<I.start+END_AFTER) begin(); /* (12/14 22:37 主委「太晚進去遊戲了 改成倒數20秒就先進場了」) */ if(I&&!S.o&&Date.now()>I.start+END_AFTER){ S.inv=null; S.joined=false; } }catch(e){} },300);
   /* ---------- the race itself ---------- */
   function begin(spec){ if(S.o) return; if(SX.on){ try{ leaveMode(); }catch(e){} } css(); const I=S.inv, me0=spec?"__watch":myId(), o={exposure:1,spec:!!spec}; const el=enterMode("race",o); S.o=o; /* (12/14 20:37 主委「遊戲音樂用這首」: racesong.mp3 plays while the race is on — see the music picker) */
     const R=new T.Scene(); R.background=new T.Color("#9ed6ff"); R.fog=new T.Fog("#bfe6ff",40,120);
     R.add(new T.HemisphereLight("#ffffff","#7fae5c",.95)); const sun=new T.DirectionalLight("#fff3dc",.9); sun.position.set(-20,30,25); R.add(sun);
     const ids=()=>Object.keys(S.rs), M=(c,o2)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o2||{}));
     const cv=(w,h,f)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; f(c.getContext("2d"),w,h); const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; };
-    let lanes=Math.max(2,ids().length); const W=lanes*LANE, end=LEN*STEP;
+    let lanes=Math.max(2,ids().length+(S.local?0:6)); const W=lanes*LANE, end=LEN*STEP; /* (in early: room for those who sign up in the last 20 s) */
     /* ground, track, lines, start and finish */
     const grass=new T.Mesh(new T.PlaneGeometry(260,120),M("#8cc768")); grass.rotation.x=-Math.PI/2; grass.position.set(end/2,-.02,-20); R.add(grass);
     const trk=new T.Mesh(new T.BoxGeometry(end+30,.04,W+.6),M("#c9653f")); trk.position.set(end/2,0,-(W-LANE)/2); R.add(trk);
@@ -13846,8 +13846,8 @@ const RACE=(()=>{
       const bar=$r("#rcBar"); if(bar&&(!bar._t||now-bar._t>200)){ bar._t=now; bar.innerHTML=order.map(id=>{ const r=S.rs[id]; return r?`<i class="${id===me0?"me":""}" style="left:${(r.d||0)/LEN*100}%">${id===me0?"你":""}</i>`:""; }).join(""); }
       if(P.go&&!P.res&&!P.ending&&(now>I.start+END_AFTER||(P.endAt&&now>=P.endAt)||ids().every(id=>S.rs[id].fin))){ P.ending=1; setTimeout(results,1400); }
       shake*=Math.pow(.02,dt); };
-    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?62:46; cam.updateProjectionMatrix(); const fx=(run[me0]?run[me0].x:(Math.max(0,...order.filter(id=>!S.rs[id]||!S.rs[id].fin).map(id=>run[id].x),...(order.every(id=>S.rs[id]&&S.rs[id].fin)?order.map(id=>run[id].x):[])))); /* (watching: follow the leader still running) */ const mid=-(lanes-1)*LANE/2;
-      const tn=Math.tan(cam.fov*Math.PI/360), dist=Math.max((lanes*LANE+3)/(2*tn)*.9, 3.6/(tn*asp)), /* (about 7 m of track across the screen, so the others show beside you) */ q=Date.now()<P.quakeUntil?.12:0, sx=(Math.random()-.5)*(shake+q), sy=(Math.random()-.5)*(shake+q);
+    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?62:46; cam.updateProjectionMatrix(); const fx=(run[me0]?run[me0].x:(Math.max(0,...order.filter(id=>!S.rs[id]||!S.rs[id].fin).map(id=>run[id].x),...(order.every(id=>S.rs[id]&&S.rs[id].fin)?order.map(id=>run[id].x):[])))); /* (watching: follow the leader still running) */ const ln=Math.max(2,order.length), mid=-(ln-1)*LANE/2;
+      const tn=Math.tan(cam.fov*Math.PI/360), dist=Math.max((ln*LANE+3)/(2*tn)*.9, 3.6/(tn*asp)), /* (about 7 m of track across the screen, so the others show beside you) */ q=Date.now()<P.quakeUntil?.12:0, sx=(Math.random()-.5)*(shake+q), sy=(Math.random()-.5)*(shake+q);
       cam.position.set(fx+2+sx,1.2+dist*.38+sy,mid+dist); cam.lookAt(fx+2,.6,mid-.4); /* (high enough that the back lanes show above the front runners) */ renderer.render(R,cam); bubTick(o,cam,dt); };
     o.dispose=()=>{ try{ renderer.domElement.style.filter=""; }catch(e){} window.removeEventListener("keydown",onKey,true); Object.values(run).forEach(U=>{ R.remove(U.a.root); if(U.shd) R.remove(U.shd); }); };
   }

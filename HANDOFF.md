@@ -3264,3 +3264,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy66
 - 6da03ef → main（前三名後倒數 20 秒）. Simulator OK.
+
+## 12/14 22:37 跑步大賽提早進場
+- 主委「太晚進去遊戲了 改成倒數20秒就先進場了」: joined runners enter the race scene 20 s before the start (practice still 4.2 s). Track drawn with 6 spare lanes for late sign-ups; camera frames the actual runners (order.length).
