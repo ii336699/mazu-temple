@@ -3213,3 +3213,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/14 15:21 主委工具：常用、去重複
 - 主委「我常用的也不會依照使用次數幫我搬到最上面」「一堆重複的」. ⭐ 常用 group on top: taps per tile counted in `mz.ctUse` (this device), the 6 most used copied there (`ctFav`). Removed the second onlineOpen tile (召喚玩家 = 線上玩家). Added 🎉 活動控制台 (evtOpen) to 表演與活動 — before it was only inside 測試模式.
+
+## deploy63
+- b0e69a8 a8c6c01 → main (查取回碼重做、主委工具常用). Workers Builds checked.
