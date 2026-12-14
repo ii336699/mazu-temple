@@ -3247,3 +3247,4 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 推人: within 3 steps → 💥 推 button (Space on computers); lunge +2 steps, target falls 2 s; 30 s cooldown. Server `rpush` checks distance ≤4 and 29 s; bots in practice push too.
 - 🔄 大家更新 (主委工具): Lobby `/reload` (chair key) → every hall `/hb` {t:"reload",at:+60s}; pages show a red countdown, save (saveBag/profSave/fullSave) and reload. off:1 cancels.
 - Test server note: a device trusted on the live server (dev: token) is NOT trusted on the test server (separate storage) → chair must type the password once there. Messages now say so (devbad).
+- 12/14 21:25: ink splats land on the arrows/pad (bottom 30–220 px), not the runners; upcoming arrows smaller and faint (.42).
