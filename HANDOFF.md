@@ -3255,3 +3255,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/14 21:54 跑步大賽觀戰
 - 主委「開始遊戲後 主委不參加也能進去看比賽」: 跑步大賽 panel →「👀 進去看比賽」(RACE.watch → begin(true)): no arrows/pad/push, items not clickable, others' ink/mushroom/quake do not hit the watcher, camera follows the leader still running, results say 觀戰結束. `info` now keeps a race that already started (so a reloaded chair page can still watch). Panel text: 約 60 秒.
+
+## deploy65
+- 72bfa62 → main（跑步大賽觀戰）. Simulator OK.
