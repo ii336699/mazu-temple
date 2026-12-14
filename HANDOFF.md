@@ -3267,3 +3267,12 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/14 22:37 跑步大賽提早進場
 - 主委「太晚進去遊戲了 改成倒數20秒就先進場了」: joined runners enter the race scene 20 s before the start (practice still 4.2 s). Track drawn with 6 spare lanes for late sign-ups; camera frames the actual runners (order.length).
+
+## 12/14 22:50 三個新活動比賽（未部署；測試伺服器可以玩）
+- 主委: 青蛙過街 / 畫圖比賽 (topic, draw, public gallery, vote, top 3 by votes) / 數學奧林匹克 (120 s, keep answering; podium, the leader stands on it, a new leader knocks the old one off), same sign-up as 跑步大賽, each its own cute scene with effects.
+- RACE now has `GM` (race/frog/draw/math: title, lead-in, end) and `startGame()`; invitation/banner/messages game-aware; `shell()` = shared HUD/countdown/results/prizes (same prizes as the race: medals, 1000/500/300, wish card, 50 for taking part). 主委工具 tile is now 🏆 活動比賽 (open any of the four, topic box for drawing, watch, cancel, practise each vs 5 computers). Medals/wish texts say 活動比賽.
+- Server (Hall "race"): R.game/topic; rp per game (math: score capped by time; frog: row + x; draw: none); rf for race/frog; drawings `rdw` (data URL ≤75 KB, each stored as its own key DW:<id> — a value must stay under 128 KB; cleared on a new contest), `rgal` (sends every drawing to the asker as `rimg`), `rvt` (one vote each, not your own, only in the vote window; tallies broadcast). Race sockets accept messages up to 80 KB.
+- 數學: seeded questions (+ − × ÷, mixed, brackets, squares, getting harder), number pad/keyboard; podium scene; king change = dash, leap, body-slam, the old king cartwheels off and lies with stars.
+- 青蛙: 13 rows (4 road, pavement, 4 river, grass, 2 road incl. a palanquin procession, temple gate); seeded traffic; squish pancake / splash + rubber ring, back to the last safe strip; first three home + 20 s, cap 4 min.
+- 畫圖: classroom with blackboard topic and easels; 12 colours, 3 sizes, eraser, undo, clear, hand in; 90 s draw, 45 s vote, drawings appear on the easels.
+- Simulator: practice of each (math answering & king change, frog hops/squish/results, draw strokes/gallery/vote/results), race still OK. NOT tested: real many-player over the server.
