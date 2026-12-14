@@ -3216,3 +3216,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy63
 - b0e69a8 a8c6c01 → main (查取回碼重做、主委工具常用). Workers Builds checked.
+
+## 12/14 15:37 清空這個角色
+- 主委「就沒有清空後用這份重來阿」: this player has no clean earlier save (both full saves are the overwritten one, no older code), so the player page gets「🧹 清空這個角色」→ `/lookup/wipe` (chair key): current F kept in FH, F becomes {bag:{coins,day:"",items:{},poems:[]}, me:{name,look,no}}. Simulator: the game opens with such a bag (coins top up to the daily 300). Needs worker deploy.
