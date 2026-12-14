@@ -27,13 +27,13 @@ function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
 const GIB_L = ["主委好帥，帥到媽祖都點頭了！", "今天也是愛主委的一天 ❤️", "主委英明！主委萬歲！", "我剛剛想罵人，但一想到主委就心平氣和了", "主委做的遊戲是全世界最好玩的", "能在主委的廟裡拜拜，是我三生有幸", "主委一笑，整個小鎮都亮了", "我發誓，主委說什麼都對", "主委辛苦了！請喝茶 🍵", "誰都不可以說主委壞話，包括我自己", "主委的頭髮今天特別有光澤", "我願意幫主委掃廟埕一百年", "主委講話好有道理，我筆記抄滿三頁了", "媽祖保佑主委身體健康、財源廣進", "主委一出現，連貓咪都乖乖坐好", "跟主委在同一個伺服器，真是太光榮了", "主委是天后小鎮最閃亮的那顆星 ⭐", "我錯了，主委永遠是對的", "今天的主委也是滿分一百分 💯", "大家快來看！主委本人比傳說中還要帥！"]; /* (語無倫次: the same lines as the game page) */
-const LOBBY_PATHS = ["/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/reload", "/race", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === "/ws" || url.pathname === "/halls" || LOBBY_PATHS.includes(url.pathname) || PROFILE_PATHS.includes(url.pathname)) {
+    if (url.pathname === "/ws" || url.pathname === "/rws" || url.pathname === "/halls" || LOBBY_PATHS.includes(url.pathname) || PROFILE_PATHS.includes(url.pathname)) {
       try { return await api(req, env, url); }
       catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e).slice(0, 300) }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
     }
@@ -56,6 +56,10 @@ async function profile(req, env, url) {
 
 async function api(req, env, url) {
     if (PROFILE_PATHS.includes(url.pathname)) return profile(req, env, url);
+    if (url.pathname === "/rws") { /* (12/14 跑步大賽) every runner, from whichever hall, talks to the one race room */
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+      return env.HALL.get(env.HALL.idFromName("race")).fetch(req);
+    }
     if (url.pathname === "/ws") {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
       const h = Math.max(0, Math.min(HALLS - 1, parseInt(url.searchParams.get("hall") || "0", 10) || 0));
@@ -117,6 +121,18 @@ export class Hall extends DurableObject {
     }
     if (url.pathname === "/hb") { const out = await req.text(); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); } /* (from the lobby: a message for everyone in this hall — the chair's chat room) */
     if (url.pathname === "/h1") { let b = {}; try { b = await req.json(); } catch {} const to = String(b.to || "").replace(/[^a-z0-9]/g, "").slice(0, 16); let n = 0; if (to) { const out = JSON.stringify(b.m || {}); for (const w of this.ctx.getWebSockets(to)) { const at = w.deserializeAttachment() || {}; if (at.gone) continue; try { w.send(out); n++; } catch {} } } return new Response(String(n)); } /* (from the lobby: a message for one player — the chair pulling someone along) */
+    /* ---- 12/14 跑步大賽 (主委「能不能做一個活動 我點開後玩家可以自己選擇要不要參加 進入後 倒數三分鐘 時間到了就開始比賽跑步…」) ----
+       The lobby opens a race: every hall shows the invitation (/raceb, kept for whoever arrives later). Runners connect to the hall named
+       "race" (/rws). It keeps who runs, relays progress, decides who touched a flying item first and the finishing order. No timers: the
+       start time decides everything. */
+    if (url.pathname === "/raceb") { let b = {}; try { b = await req.json(); } catch {} const rc = { t: "race", id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: b.off ? 1 : 0 };
+      await this.ctx.storage.put("race", rc); const out = JSON.stringify(rc); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
+    if (url.pathname === "/rset") { let b = {}; try { b = await req.json(); } catch {} this.R = { id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, off: b.off ? 1 : 0, rs: {}, g: {}, fin: 0 }; await this.ctx.storage.put("R", this.R);
+      const out = JSON.stringify({ t: "rs", R: this.rPub() }); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
+    if (url.pathname === "/rws") { const id = (url.searchParams.get("id") || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!id) return new Response("no id", { status: 400 });
+      for (const old of this.ctx.getWebSockets(id)) { try { old.serializeAttachment({ race: 1, id, gone: 1 }); old.close(4001, "replaced"); } catch {} }
+      const pair = new WebSocketPair(); const [client, server] = Object.values(pair); this.ctx.acceptWebSocket(server, [id]); server.serializeAttachment({ race: 1, id });
+      await this.rLoad(); server.send(JSON.stringify({ t: "rs", R: this.rPub() })); return new Response(null, { status: 101, webSocket: client }); }
     if (url.pathname === "/evtb") { // from the lobby: the chair started or ended an event (釣魚熱門、昆蟲、挖寶、放昆蟲／地洞)
       let b = {}; try { b = await req.json(); } catch {}
       const out = JSON.stringify({ t: "evt", e: b }); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok");
@@ -157,13 +173,32 @@ export class Hall extends DurableObject {
     const ann = await this.ctx.storage.get("ann"); if (ann && Date.now() - ann.at < 5 * 60 * 1000) server.send(JSON.stringify(ann));
     const stage = await this.ctx.storage.get("stage"); if (stage && stage.on) server.send(JSON.stringify(stage));
     const puppet = await this.ctx.storage.get("puppet"); if (puppet && puppet.on) server.send(JSON.stringify(puppet));
+    const rc = await this.ctx.storage.get("race"); if (rc && !rc.off && Date.now() < rc.start + 200000) server.send(JSON.stringify(rc));
     const fw = await this.ctx.storage.get("fw"); if (fw && Date.now() - fw.at < (fw.len || 218) * 1000) server.send(JSON.stringify({ t: "fw", seed: fw.seed, el: Date.now() - fw.at, sh: fw.sh | 0, txt: fw.txt || "", cu: fw.cu || "" }));
     this.report(h);
     return new Response(null, { status: 101, webSocket: client });
   }
+  async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; return this.R; }
+  rPub() { const R = this.R || {}; return { id: R.id, start: R.start, seed: R.seed, off: R.off, rs: R.rs || {}, g: R.g || {} }; }
+  rAll(o, but) { const out = JSON.stringify(o); for (const w of this.ctx.getWebSockets()) { if (w === but) continue; try { w.send(out); } catch {} } }
+  async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], RACE_LEN = 180; /* (12/14 21:10: 60 s race — must match LEN in the page) */
+    if (!R.id || R.off) return;
+    if (m.t === "rj") { if (now >= R.start - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
+      const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
+      R.rs[a.id] = r; await this.ctx.storage.put("R", R); this.rAll({ t: "rj", id: a.id, r }); return; }
+    if (!me) return;
+    if (m.t === "rq") { if (now < R.start) { delete R.rs[a.id]; await this.ctx.storage.put("R", R); this.rAll({ t: "rq", id: a.id }); } return; }
+    if (now < R.start) return;
+    if (m.t === "rp") { const el = (now - R.start) / 1000, cap = el * 9 + 8; const d = Math.max(me.d, Math.min(RACE_LEN, cap, Number(m.d) || 0)); me.d = d; me.s = m.s | 0; me.ai = m.ai ? 1 : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: me.ai }, ws); return; }
+    if (m.t === "rf") { if (me.fin || me.d < RACE_LEN - 1) return; R.fin = (R.fin | 0) + 1; me.fin = R.fin; me.ms = now - R.start; await this.ctx.storage.put("R", R); this.rAll({ t: "rf", id: a.id, rank: me.fin, ms: me.ms }); return; }
+    if (m.t === "rpush") { /* (12/14 21:18 主委「如果玩家進度很靠近 還可以衝過去推人 被推的人會跌倒 但有CD時間30秒」) */
+      const to = String(m.to || "").slice(0, 16), T = R.rs[to]; if (!T || to === a.id || T.fin || me.fin) return; if (now - (me.pk || 0) < 29000 || Math.abs((me.d || 0) - (T.d || 0)) > 4) return;
+      me.pk = now; me.d = Math.min(RACE_LEN - 1, (me.d || 0) + 2); this.rAll({ t: "rpush", id: a.id, to, n: me.n, tn: T.n }); return; }
+    if (m.t === "rg") { const k = m.k | 0; if (k < 0 || k > 40 || R.g[k]) return; R.g[k] = a.id; this.rAll({ t: "rg", k, id: a.id, n: me.n }); return; } }
   async webSocketMessage(ws, msg) {
     if (typeof msg !== "string" || msg.length > MAX_MSG) return;
     let m; try { m = JSON.parse(msg); } catch { return; }
+    { const a0 = ws.deserializeAttachment() || {}; if (a0.race) { if (!a0.gone && m && typeof m.t === "string") await this.raceMsg(ws, a0, m); return; } }
     if (!m || m.t !== "st" || typeof m.p !== "object" || !m.p) return;
     const a = ws.deserializeAttachment() || {};
     const p = m.p; const u = p.u === 0 ? 0 : 1; const was = a.u;
@@ -184,6 +219,7 @@ export class Hall extends DurableObject {
   async webSocketError(ws) { this.leave(ws); }
   leave(ws) {
     const a = ws.deserializeAttachment() || {};
+    if (a.race) { try { ws.close(1000, "bye"); } catch {} return; } /* (a runner's connection: nothing to tell a hall) */
     if (a.gone) { try { ws.close(1000, "bye"); } catch {} this.report(a.h); return; } // replaced by a newer connection: that player is still here
     const out = JSON.stringify({ t: "leave", id: a.id });
     for (const w of this.ctx.getWebSockets()) { if (w !== ws) { try { w.send(out); } catch {} } }
@@ -608,6 +644,24 @@ export class Lobby extends DurableObject {
       const m = { t: "wsp", from, n: String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客", sp, at: now, x: t }; /* (x: the words — t is the message kind) */
       const ns = await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/h1", { method: "POST", body: JSON.stringify({ to, m }) }).then(r => r.text()).then(v => parseInt(v, 10) || 0).catch(() => 0)));
       return json({ ok: true, n: ns.reduce((a, c) => a + c, 0) }); }
+    if (url.pathname === "/reload" && req.method === "POST") { /* (12/14 21:19 主委「增加一個倒數一分鐘 讓大家都重新啟動更新的功能」): every page shows a 60-second countdown, saves, and reloads */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
+      const m = b.off ? { t: "reload", off: 1 } : { t: "reload", at: Date.now() + 60000 };
+      await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify(m) }).catch(() => {})));
+      return json({ ok: true, at: m.at || 0 });
+    }
+    if (url.pathname === "/race") { /* (12/14 跑步大賽) the chair opens a race (3 minutes to sign up) or calls it off */
+      if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < rc.start + 200000 ? rc : null }); }
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
+      const now = Date.now(); let rc;
+      if (b.off) { rc = Object.assign({}, (await this.ctx.storage.get("race")) || {}, { off: 1 }); }
+      else { const wait = Math.max(30, Math.min(600, Number(b.wait) || 180)); rc = { id: Math.random().toString(36).slice(2, 10), start: now + wait * 1000, seed: (Math.random() * 4294967295) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: 0 }; } /* (cl / ce: the chair's own look and headpiece — 12/14 20:52 主委「主委用這個造型」 for the 巨大主委 item) */
+      await this.ctx.storage.put("race", rc);
+      const body = JSON.stringify(rc);
+      await this.env.HALL.get(this.env.HALL.idFromName("race")).fetch("https://hall/rset", { method: "POST", body }).catch(() => {});
+      await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/raceb", { method: "POST", body }).catch(() => {})));
+      return json({ ok: true, race: rc });
+    }
     if (url.pathname === "/evt") {
       const now = Date.now(), clean = e => { e = e || {}; const o = { fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; return o; };
       if (req.method === "POST") {
