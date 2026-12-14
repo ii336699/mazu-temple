@@ -1,0 +1,5275 @@
+<!doctype html><html lang="zh-TW"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, user-scalable=no"><title>雲端天后宮 · 前殿試作</title><style>*{margin:0;box-sizing:border-box}body{background:linear-gradient(#61a6df,#cde7ec 42%,#f8e7c9 60%);font:15px system-ui;overflow:hidden;color:#24443d}canvas{display:block;touch-action:none}nav{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;display:flex;transform:translateX(-50%);background:#133932e8;padding:5px;border-radius:30px;gap:1px;white-space:nowrap;box-shadow:0 6px 30px #392a2620}button{border:0;border-radius:30px;padding:10px clamp(9px,2.9vw,19px);color:#fff8e4;background:none;font:inherit}button.on{background:#ffe3a2;color:#512916}@media(max-height:550px){p{display:none}nav{bottom:5px;padding:3px}button{padding:6px 14px;font-size:13px}}p{position:absolute;top:5%;width:100%;text-align:center;pointer-events:none;color:white;text-shadow:0 1px 4px #20393855}p,nav{display:none}</style><body><p>天后宮　·　載入中</p><nav></nav><script>window.addEventListener('error',()=>parent.postMessage('unavailable','*'));window.addEventListener('webglcontextlost',()=>parent.postMessage('unavailable','*'),true);</script><script>/* three.js r128 bundle removed */</script><script>// This file is part of meshoptimizer library and is distributed under the terms of MIT License.
+// Copyright (C) 2016-2020, by Arseny Kapoulkine (arseny.kapoulkine@gmail.com)
+var MeshoptDecoder = (function() {
+	"use strict";
+
+	// Built with clang version 11.0.0 (https://github.com/llvm/llvm-project.git 0160ad802e899c2922bc9b29564080c22eb0908c)
+	// Built from meshoptimizer 0.14
+	var wasm_base = "<B64 7357 chars — see decoded_assets / MANIFEST>";
+	var wasm_simd = "<B64 10252 chars — see decoded_assets / MANIFEST>";
+
+	// Uses bulk-memory and simd extensions
+	var detector = new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,3,2,0,0,5,3,1,0,1,12,1,0,10,22,2,12,0,65,0,65,0,65,0,252,10,0,0,11,7,0,65,0,253,15,26,11]);
+
+	// Used to unpack wasm
+	var wasmpack = new Uint8Array([32,0,65,253,3,1,2,34,4,106,6,5,11,8,7,20,13,33,12,16,128,9,116,64,19,113,127,15,10,21,22,14,255,66,24,54,136,107,18,23,192,26,114,118,132,17,77,101,130,144,27,87,131,44,45,74,156,154,70,167]);
+
+	if (typeof WebAssembly !== 'object') {
+		// This module requires WebAssembly to function
+		return {
+			supported: false,
+		};
+	}
+
+	var wasm = wasm_base;
+
+	if (WebAssembly.validate(detector)) {
+		wasm = wasm_simd;
+		console.log("Warning: meshopt_decoder is using experimental SIMD support");
+	}
+
+	var instance;
+
+	var promise =
+		WebAssembly.instantiate(unpack(wasm), {})
+		.then(function(result) {
+			instance = result.instance;
+			instance.exports.__wasm_call_ctors();
+		});
+
+	function unpack(data) {
+		var result = new Uint8Array(data.length);
+		for (var i = 0; i < data.length; ++i) {
+			var ch = data.charCodeAt(i);
+			result[i] = ch > 96 ? ch - 71 : ch > 64 ? ch - 65 : ch > 47 ? ch + 4 : ch > 46 ? 63 : 62;
+		}
+		var write = 0;
+		for (var i = 0; i < data.length; ++i) {
+			result[write++] = (result[i] < 60) ? wasmpack[result[i]] : (result[i] - 60) * 64 + result[++i];
+		}
+		return result.buffer.slice(0, write);
+	}
+
+	function decode(fun, target, count, size, source, filter) {
+		var sbrk = instance.exports.sbrk;
+		var count4 = (count + 3) & ~3; // pad for SIMD filter
+		var tp = sbrk(count4 * size);
+		var sp = sbrk(source.length);
+		var heap = new Uint8Array(instance.exports.memory.buffer);
+		heap.set(source, sp);
+		var res = fun(tp, count, size, sp, source.length);
+		if (res == 0 && filter) {
+			filter(tp, count4, size);
+		}
+		target.set(heap.subarray(tp, tp + count * size));
+		sbrk(tp - sbrk(0));
+		if (res != 0) {
+			throw new Error("Malformed buffer data: " + res);
+		}
+	};
+
+	var filters = {
+		// legacy index-based enums for glTF
+		0: "",
+		1: "meshopt_decodeFilterOct",
+		2: "meshopt_decodeFilterQuat",
+		3: "meshopt_decodeFilterExp",
+		// string-based enums for glTF
+		NONE: "",
+		OCTAHEDRAL: "meshopt_decodeFilterOct",
+		QUATERNION: "meshopt_decodeFilterQuat",
+		EXPONENTIAL: "meshopt_decodeFilterExp",
+	};
+
+	var decoders = {
+		// legacy index-based enums for glTF
+		0: "meshopt_decodeVertexBuffer",
+		1: "meshopt_decodeIndexBuffer",
+		2: "meshopt_decodeIndexSequence",
+		// string-based enums for glTF
+		ATTRIBUTES: "meshopt_decodeVertexBuffer",
+		TRIANGLES: "meshopt_decodeIndexBuffer",
+		INDICES: "meshopt_decodeIndexSequence",
+	};
+
+	return {
+		ready: promise,
+		supported: true,
+		decodeVertexBuffer: function(target, count, size, source, filter) {
+			decode(instance.exports.meshopt_decodeVertexBuffer, target, count, size, source, instance.exports[filters[filter]]);
+		},
+		decodeIndexBuffer: function(target, count, size, source) {
+			decode(instance.exports.meshopt_decodeIndexBuffer, target, count, size, source);
+		},
+		decodeIndexSequence: function(target, count, size, source) {
+			decode(instance.exports.meshopt_decodeIndexSequence, target, count, size, source);
+		},
+		decodeGltfBuffer: function(target, count, size, source, mode, filter) {
+			decode(instance.exports[decoders[mode]], target, count, size, source, instance.exports[filters[filter]]);
+		}
+	};
+})();
+
+if (typeof exports === 'object' && typeof module === 'object')
+	module.exports = MeshoptDecoder;
+else if (typeof define === 'function' && define['amd'])
+	define([], function() {
+		return MeshoptDecoder;
+	});
+else if (typeof exports === 'object')
+	exports["MeshoptDecoder"] = MeshoptDecoder;
+else
+	(typeof self !== 'undefined' ? self : this).MeshoptDecoder = MeshoptDecoder;
+</script><script>( function () {
+
+	class GLTFLoader extends THREE.Loader {
+
+		constructor( manager ) {
+
+			super( manager );
+			this.dracoLoader = null;
+			this.ktx2Loader = null;
+			this.meshoptDecoder = null;
+			this.pluginCallbacks = [];
+			this.register( function ( parser ) {
+
+				return new GLTFMaterialsClearcoatExtension( parser );
+
+			} );
+			this.register( function ( parser ) {
+
+				return new GLTFTextureBasisUExtension( parser );
+
+			} );
+			this.register( function ( parser ) {
+
+				return new GLTFTextureWebPExtension( parser );
+
+			} );
+			this.register( function ( parser ) {
+
+				return new GLTFMaterialsTransmissionExtension( parser );
+
+			} );
+			this.register( function ( parser ) {
+
+				return new GLTFLightsExtension( parser );
+
+			} );
+			this.register( function ( parser ) {
+
+				return new GLTFMeshoptCompression( parser );
+
+			} );
+
+		}
+
+		load( url, onLoad, onProgress, onError ) {
+
+			const scope = this;
+			let resourcePath;
+
+			if ( this.resourcePath !== '' ) {
+
+				resourcePath = this.resourcePath;
+
+			} else if ( this.path !== '' ) {
+
+				resourcePath = this.path;
+
+			} else {
+
+				resourcePath = THREE.LoaderUtils.extractUrlBase( url );
+
+			} // Tells the LoadingManager to track an extra item, which resolves after
+			// the model is fully loaded. This means the count of items loaded will
+			// be incorrect, but ensures manager.onLoad() does not fire early.
+
+
+			this.manager.itemStart( url );
+
+			const _onError = function ( e ) {
+
+				if ( onError ) {
+
+					onError( e );
+
+				} else {
+
+					console.error( e );
+
+				}
+
+				scope.manager.itemError( url );
+				scope.manager.itemEnd( url );
+
+			};
+
+			const loader = new THREE.FileLoader( this.manager );
+			loader.setPath( this.path );
+			loader.setResponseType( 'arraybuffer' );
+			loader.setRequestHeader( this.requestHeader );
+			loader.setWithCredentials( this.withCredentials );
+			loader.load( url, function ( data ) {
+
+				try {
+
+					scope.parse( data, resourcePath, function ( gltf ) {
+
+						onLoad( gltf );
+						scope.manager.itemEnd( url );
+
+					}, _onError );
+
+				} catch ( e ) {
+
+					_onError( e );
+
+				}
+
+			}, onProgress, _onError );
+
+		}
+
+		setDRACOLoader( dracoLoader ) {
+
+			this.dracoLoader = dracoLoader;
+			return this;
+
+		}
+
+		setDDSLoader() {
+
+			throw new Error( 'THREE.GLTFLoader: "MSFT_texture_dds" no longer supported. Please update to "KHR_texture_basisu".' );
+
+		}
+
+		setKTX2Loader( ktx2Loader ) {
+
+			this.ktx2Loader = ktx2Loader;
+			return this;
+
+		}
+
+		setMeshoptDecoder( meshoptDecoder ) {
+
+			this.meshoptDecoder = meshoptDecoder;
+			return this;
+
+		}
+
+		register( callback ) {
+
+			if ( this.pluginCallbacks.indexOf( callback ) === - 1 ) {
+
+				this.pluginCallbacks.push( callback );
+
+			}
+
+			return this;
+
+		}
+
+		unregister( callback ) {
+
+			if ( this.pluginCallbacks.indexOf( callback ) !== - 1 ) {
+
+				this.pluginCallbacks.splice( this.pluginCallbacks.indexOf( callback ), 1 );
+
+			}
+
+			return this;
+
+		}
+
+		parse( data, path, onLoad, onError ) {
+
+			let content;
+			const extensions = {};
+			const plugins = {};
+
+			if ( typeof data === 'string' ) {
+
+				content = data;
+
+			} else {
+
+				const magic = THREE.LoaderUtils.decodeText( new Uint8Array( data, 0, 4 ) );
+
+				if ( magic === BINARY_EXTENSION_HEADER_MAGIC ) {
+
+					try {
+
+						extensions[ EXTENSIONS.KHR_BINARY_GLTF ] = new GLTFBinaryExtension( data );
+
+					} catch ( error ) {
+
+						if ( onError ) onError( error );
+						return;
+
+					}
+
+					content = extensions[ EXTENSIONS.KHR_BINARY_GLTF ].content;
+
+				} else {
+
+					content = THREE.LoaderUtils.decodeText( new Uint8Array( data ) );
+
+				}
+
+			}
+
+			const json = JSON.parse( content );
+
+			if ( json.asset === undefined || json.asset.version[ 0 ] < 2 ) {
+
+				if ( onError ) onError( new Error( 'THREE.GLTFLoader: Unsupported asset. glTF versions >=2.0 are supported.' ) );
+				return;
+
+			}
+
+			const parser = new GLTFParser( json, {
+				path: path || this.resourcePath || '',
+				crossOrigin: this.crossOrigin,
+				requestHeader: this.requestHeader,
+				manager: this.manager,
+				ktx2Loader: this.ktx2Loader,
+				meshoptDecoder: this.meshoptDecoder
+			} );
+			parser.fileLoader.setRequestHeader( this.requestHeader );
+
+			for ( let i = 0; i < this.pluginCallbacks.length; i ++ ) {
+
+				const plugin = this.pluginCallbacks[ i ]( parser );
+				plugins[ plugin.name ] = plugin; // Workaround to avoid determining as unknown extension
+				// in addUnknownExtensionsToUserData().
+				// Remove this workaround if we move all the existing
+				// extension handlers to plugin system
+
+				extensions[ plugin.name ] = true;
+
+			}
+
+			if ( json.extensionsUsed ) {
+
+				for ( let i = 0; i < json.extensionsUsed.length; ++ i ) {
+
+					const extensionName = json.extensionsUsed[ i ];
+					const extensionsRequired = json.extensionsRequired || [];
+
+					switch ( extensionName ) {
+
+						case EXTENSIONS.KHR_MATERIALS_UNLIT:
+							extensions[ extensionName ] = new GLTFMaterialsUnlitExtension();
+							break;
+
+						case EXTENSIONS.KHR_MATERIALS_PBR_SPECULAR_GLOSSINESS:
+							extensions[ extensionName ] = new GLTFMaterialsPbrSpecularGlossinessExtension();
+							break;
+
+						case EXTENSIONS.KHR_DRACO_MESH_COMPRESSION:
+							extensions[ extensionName ] = new GLTFDracoMeshCompressionExtension( json, this.dracoLoader );
+							break;
+
+						case EXTENSIONS.KHR_TEXTURE_TRANSFORM:
+							extensions[ extensionName ] = new GLTFTextureTransformExtension();
+							break;
+
+						case EXTENSIONS.KHR_MESH_QUANTIZATION:
+							extensions[ extensionName ] = new GLTFMeshQuantizationExtension();
+							break;
+
+						default:
+							if ( extensionsRequired.indexOf( extensionName ) >= 0 && plugins[ extensionName ] === undefined ) {
+
+								console.warn( 'THREE.GLTFLoader: Unknown extension "' + extensionName + '".' );
+
+							}
+
+					}
+
+				}
+
+			}
+
+			parser.setExtensions( extensions );
+			parser.setPlugins( plugins );
+			parser.parse( onLoad, onError );
+
+		}
+
+	}
+	/* GLTFREGISTRY */
+
+
+	function GLTFRegistry() {
+
+		let objects = {};
+		return {
+			get: function ( key ) {
+
+				return objects[ key ];
+
+			},
+			add: function ( key, object ) {
+
+				objects[ key ] = object;
+
+			},
+			remove: function ( key ) {
+
+				delete objects[ key ];
+
+			},
+			removeAll: function () {
+
+				objects = {};
+
+			}
+		};
+
+	}
+	/*********************************/
+
+	/********** EXTENSIONS ***********/
+
+	/*********************************/
+
+
+	const EXTENSIONS = {
+		KHR_BINARY_GLTF: 'KHR_binary_glTF',
+		KHR_DRACO_MESH_COMPRESSION: 'KHR_draco_mesh_compression',
+		KHR_LIGHTS_PUNCTUAL: 'KHR_lights_punctual',
+		KHR_MATERIALS_CLEARCOAT: 'KHR_materials_clearcoat',
+		KHR_MATERIALS_PBR_SPECULAR_GLOSSINESS: 'KHR_materials_pbrSpecularGlossiness',
+		KHR_MATERIALS_TRANSMISSION: 'KHR_materials_transmission',
+		KHR_MATERIALS_UNLIT: 'KHR_materials_unlit',
+		KHR_TEXTURE_BASISU: 'KHR_texture_basisu',
+		KHR_TEXTURE_TRANSFORM: 'KHR_texture_transform',
+		KHR_MESH_QUANTIZATION: 'KHR_mesh_quantization',
+		EXT_TEXTURE_WEBP: 'EXT_texture_webp',
+		EXT_MESHOPT_COMPRESSION: 'EXT_meshopt_compression'
+	};
+	/**
+	 * Punctual Lights Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_lights_punctual
+	 */
+
+	class GLTFLightsExtension {
+
+		constructor( parser ) {
+
+			this.parser = parser;
+			this.name = EXTENSIONS.KHR_LIGHTS_PUNCTUAL; // THREE.Object3D instance caches
+
+			this.cache = {
+				refs: {},
+				uses: {}
+			};
+
+		}
+
+		_markDefs() {
+
+			const parser = this.parser;
+			const nodeDefs = this.parser.json.nodes || [];
+
+			for ( let nodeIndex = 0, nodeLength = nodeDefs.length; nodeIndex < nodeLength; nodeIndex ++ ) {
+
+				const nodeDef = nodeDefs[ nodeIndex ];
+
+				if ( nodeDef.extensions && nodeDef.extensions[ this.name ] && nodeDef.extensions[ this.name ].light !== undefined ) {
+
+					parser._addNodeRef( this.cache, nodeDef.extensions[ this.name ].light );
+
+				}
+
+			}
+
+		}
+
+		_loadLight( lightIndex ) {
+
+			const parser = this.parser;
+			const cacheKey = 'light:' + lightIndex;
+			let dependency = parser.cache.get( cacheKey );
+			if ( dependency ) return dependency;
+			const json = parser.json;
+			const extensions = json.extensions && json.extensions[ this.name ] || {};
+			const lightDefs = extensions.lights || [];
+			const lightDef = lightDefs[ lightIndex ];
+			let lightNode;
+			const color = new THREE.Color( 0xffffff );
+			if ( lightDef.color !== undefined ) color.fromArray( lightDef.color );
+			const range = lightDef.range !== undefined ? lightDef.range : 0;
+
+			switch ( lightDef.type ) {
+
+				case 'directional':
+					lightNode = new THREE.DirectionalLight( color );
+					lightNode.target.position.set( 0, 0, - 1 );
+					lightNode.add( lightNode.target );
+					break;
+
+				case 'point':
+					lightNode = new THREE.PointLight( color );
+					lightNode.distance = range;
+					break;
+
+				case 'spot':
+					lightNode = new THREE.SpotLight( color );
+					lightNode.distance = range; // Handle spotlight properties.
+
+					lightDef.spot = lightDef.spot || {};
+					lightDef.spot.innerConeAngle = lightDef.spot.innerConeAngle !== undefined ? lightDef.spot.innerConeAngle : 0;
+					lightDef.spot.outerConeAngle = lightDef.spot.outerConeAngle !== undefined ? lightDef.spot.outerConeAngle : Math.PI / 4.0;
+					lightNode.angle = lightDef.spot.outerConeAngle;
+					lightNode.penumbra = 1.0 - lightDef.spot.innerConeAngle / lightDef.spot.outerConeAngle;
+					lightNode.target.position.set( 0, 0, - 1 );
+					lightNode.add( lightNode.target );
+					break;
+
+				default:
+					throw new Error( 'THREE.GLTFLoader: Unexpected light type: ' + lightDef.type );
+
+			} // Some lights (e.g. spot) default to a position other than the origin. Reset the position
+			// here, because node-level parsing will only override position if explicitly specified.
+
+
+			lightNode.position.set( 0, 0, 0 );
+			lightNode.decay = 2;
+			if ( lightDef.intensity !== undefined ) lightNode.intensity = lightDef.intensity;
+			lightNode.name = parser.createUniqueName( lightDef.name || 'light_' + lightIndex );
+			dependency = Promise.resolve( lightNode );
+			parser.cache.add( cacheKey, dependency );
+			return dependency;
+
+		}
+
+		createNodeAttachment( nodeIndex ) {
+
+			const self = this;
+			const parser = this.parser;
+			const json = parser.json;
+			const nodeDef = json.nodes[ nodeIndex ];
+			const lightDef = nodeDef.extensions && nodeDef.extensions[ this.name ] || {};
+			const lightIndex = lightDef.light;
+			if ( lightIndex === undefined ) return null;
+			return this._loadLight( lightIndex ).then( function ( light ) {
+
+				return parser._getNodeRef( self.cache, lightIndex, light );
+
+			} );
+
+		}
+
+	}
+	/**
+	 * Unlit Materials Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_materials_unlit
+	 */
+
+
+	class GLTFMaterialsUnlitExtension {
+
+		constructor() {
+
+			this.name = EXTENSIONS.KHR_MATERIALS_UNLIT;
+
+		}
+
+		getMaterialType() {
+
+			return THREE.MeshBasicMaterial;
+
+		}
+
+		extendParams( materialParams, materialDef, parser ) {
+
+			const pending = [];
+			materialParams.color = new THREE.Color( 1.0, 1.0, 1.0 );
+			materialParams.opacity = 1.0;
+			const metallicRoughness = materialDef.pbrMetallicRoughness;
+
+			if ( metallicRoughness ) {
+
+				if ( Array.isArray( metallicRoughness.baseColorFactor ) ) {
+
+					const array = metallicRoughness.baseColorFactor;
+					materialParams.color.fromArray( array );
+					materialParams.opacity = array[ 3 ];
+
+				}
+
+				if ( metallicRoughness.baseColorTexture !== undefined ) {
+
+					pending.push( parser.assignTexture( materialParams, 'map', metallicRoughness.baseColorTexture ) );
+
+				}
+
+			}
+
+			return Promise.all( pending );
+
+		}
+
+	}
+	/**
+	 * Clearcoat Materials Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_materials_clearcoat
+	 */
+
+
+	class GLTFMaterialsClearcoatExtension {
+
+		constructor( parser ) {
+
+			this.parser = parser;
+			this.name = EXTENSIONS.KHR_MATERIALS_CLEARCOAT;
+
+		}
+
+		getMaterialType( materialIndex ) {
+
+			const parser = this.parser;
+			const materialDef = parser.json.materials[ materialIndex ];
+			if ( ! materialDef.extensions || ! materialDef.extensions[ this.name ] ) return null;
+			return THREE.MeshPhysicalMaterial;
+
+		}
+
+		extendMaterialParams( materialIndex, materialParams ) {
+
+			const parser = this.parser;
+			const materialDef = parser.json.materials[ materialIndex ];
+
+			if ( ! materialDef.extensions || ! materialDef.extensions[ this.name ] ) {
+
+				return Promise.resolve();
+
+			}
+
+			const pending = [];
+			const extension = materialDef.extensions[ this.name ];
+
+			if ( extension.clearcoatFactor !== undefined ) {
+
+				materialParams.clearcoat = extension.clearcoatFactor;
+
+			}
+
+			if ( extension.clearcoatTexture !== undefined ) {
+
+				pending.push( parser.assignTexture( materialParams, 'clearcoatMap', extension.clearcoatTexture ) );
+
+			}
+
+			if ( extension.clearcoatRoughnessFactor !== undefined ) {
+
+				materialParams.clearcoatRoughness = extension.clearcoatRoughnessFactor;
+
+			}
+
+			if ( extension.clearcoatRoughnessTexture !== undefined ) {
+
+				pending.push( parser.assignTexture( materialParams, 'clearcoatRoughnessMap', extension.clearcoatRoughnessTexture ) );
+
+			}
+
+			if ( extension.clearcoatNormalTexture !== undefined ) {
+
+				pending.push( parser.assignTexture( materialParams, 'clearcoatNormalMap', extension.clearcoatNormalTexture ) );
+
+				if ( extension.clearcoatNormalTexture.scale !== undefined ) {
+
+					const scale = extension.clearcoatNormalTexture.scale; // https://github.com/mrdoob/three.js/issues/11438#issuecomment-507003995
+
+					materialParams.clearcoatNormalScale = new THREE.Vector2( scale, - scale );
+
+				}
+
+			}
+
+			return Promise.all( pending );
+
+		}
+
+	}
+	/**
+	 * Transmission Materials Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_materials_transmission
+	 * Draft: https://github.com/KhronosGroup/glTF/pull/1698
+	 */
+
+
+	class GLTFMaterialsTransmissionExtension {
+
+		constructor( parser ) {
+
+			this.parser = parser;
+			this.name = EXTENSIONS.KHR_MATERIALS_TRANSMISSION;
+
+		}
+
+		getMaterialType( materialIndex ) {
+
+			const parser = this.parser;
+			const materialDef = parser.json.materials[ materialIndex ];
+			if ( ! materialDef.extensions || ! materialDef.extensions[ this.name ] ) return null;
+			return THREE.MeshPhysicalMaterial;
+
+		}
+
+		extendMaterialParams( materialIndex, materialParams ) {
+
+			const parser = this.parser;
+			const materialDef = parser.json.materials[ materialIndex ];
+
+			if ( ! materialDef.extensions || ! materialDef.extensions[ this.name ] ) {
+
+				return Promise.resolve();
+
+			}
+
+			const pending = [];
+			const extension = materialDef.extensions[ this.name ];
+
+			if ( extension.transmissionFactor !== undefined ) {
+
+				materialParams.transmission = extension.transmissionFactor;
+
+			}
+
+			if ( extension.transmissionTexture !== undefined ) {
+
+				pending.push( parser.assignTexture( materialParams, 'transmissionMap', extension.transmissionTexture ) );
+
+			}
+
+			return Promise.all( pending );
+
+		}
+
+	}
+	/**
+	 * BasisU Texture Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_texture_basisu
+	 */
+
+
+	class GLTFTextureBasisUExtension {
+
+		constructor( parser ) {
+
+			this.parser = parser;
+			this.name = EXTENSIONS.KHR_TEXTURE_BASISU;
+
+		}
+
+		loadTexture( textureIndex ) {
+
+			const parser = this.parser;
+			const json = parser.json;
+			const textureDef = json.textures[ textureIndex ];
+
+			if ( ! textureDef.extensions || ! textureDef.extensions[ this.name ] ) {
+
+				return null;
+
+			}
+
+			const extension = textureDef.extensions[ this.name ];
+			const source = json.images[ extension.source ];
+			const loader = parser.options.ktx2Loader;
+
+			if ( ! loader ) {
+
+				if ( json.extensionsRequired && json.extensionsRequired.indexOf( this.name ) >= 0 ) {
+
+					throw new Error( 'THREE.GLTFLoader: setKTX2Loader must be called before loading KTX2 textures' );
+
+				} else {
+
+					// Assumes that the extension is optional and that a fallback texture is present
+					return null;
+
+				}
+
+			}
+
+			return parser.loadTextureImage( textureIndex, source, loader );
+
+		}
+
+	}
+	/**
+	 * WebP Texture Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/EXT_texture_webp
+	 */
+
+
+	class GLTFTextureWebPExtension {
+
+		constructor( parser ) {
+
+			this.parser = parser;
+			this.name = EXTENSIONS.EXT_TEXTURE_WEBP;
+			this.isSupported = null;
+
+		}
+
+		loadTexture( textureIndex ) {
+
+			const name = this.name;
+			const parser = this.parser;
+			const json = parser.json;
+			const textureDef = json.textures[ textureIndex ];
+
+			if ( ! textureDef.extensions || ! textureDef.extensions[ name ] ) {
+
+				return null;
+
+			}
+
+			const extension = textureDef.extensions[ name ];
+			const source = json.images[ extension.source ];
+			let loader = parser.textureLoader;
+
+			if ( source.uri ) {
+
+				const handler = parser.options.manager.getHandler( source.uri );
+				if ( handler !== null ) loader = handler;
+
+			}
+
+			return this.detectSupport().then( function ( isSupported ) {
+
+				if ( isSupported ) return parser.loadTextureImage( textureIndex, source, loader );
+
+				if ( json.extensionsRequired && json.extensionsRequired.indexOf( name ) >= 0 ) {
+
+					throw new Error( 'THREE.GLTFLoader: WebP required by asset but unsupported.' );
+
+				} // Fall back to PNG or JPEG.
+
+
+				return parser.loadTexture( textureIndex );
+
+			} );
+
+		}
+
+		detectSupport() {
+
+			if ( ! this.isSupported ) {
+
+				this.isSupported = new Promise( function ( resolve ) {
+
+					const image = new Image(); // Lossy test image. Support for lossy images doesn't guarantee support for all
+					// WebP images, unfortunately.
+
+					image.src = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
+
+					image.onload = image.onerror = function () {
+
+						resolve( image.height === 1 );
+
+					};
+
+				} );
+
+			}
+
+			return this.isSupported;
+
+		}
+
+	}
+	/**
+	* meshopt BufferView Compression Extension
+	*
+	* Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/EXT_meshopt_compression
+	*/
+
+
+	class GLTFMeshoptCompression {
+
+		constructor( parser ) {
+
+			this.name = EXTENSIONS.EXT_MESHOPT_COMPRESSION;
+			this.parser = parser;
+
+		}
+
+		loadBufferView( index ) {
+
+			const json = this.parser.json;
+			const bufferView = json.bufferViews[ index ];
+
+			if ( bufferView.extensions && bufferView.extensions[ this.name ] ) {
+
+				const extensionDef = bufferView.extensions[ this.name ];
+				const buffer = this.parser.getDependency( 'buffer', extensionDef.buffer );
+				const decoder = this.parser.options.meshoptDecoder;
+
+				if ( ! decoder || ! decoder.supported ) {
+
+					if ( json.extensionsRequired && json.extensionsRequired.indexOf( this.name ) >= 0 ) {
+
+						throw new Error( 'THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files' );
+
+					} else {
+
+						// Assumes that the extension is optional and that fallback buffer data is present
+						return null;
+
+					}
+
+				}
+
+				return Promise.all( [ buffer, decoder.ready ] ).then( function ( res ) {
+
+					const byteOffset = extensionDef.byteOffset || 0;
+					const byteLength = extensionDef.byteLength || 0;
+					const count = extensionDef.count;
+					const stride = extensionDef.byteStride;
+					const result = new ArrayBuffer( count * stride );
+					const source = new Uint8Array( res[ 0 ], byteOffset, byteLength );
+					decoder.decodeGltfBuffer( new Uint8Array( result ), count, stride, source, extensionDef.mode, extensionDef.filter );
+					return result;
+
+				} );
+
+			} else {
+
+				return null;
+
+			}
+
+		}
+
+	}
+	/* BINARY EXTENSION */
+
+
+	const BINARY_EXTENSION_HEADER_MAGIC = 'glTF';
+	const BINARY_EXTENSION_HEADER_LENGTH = 12;
+	const BINARY_EXTENSION_CHUNK_TYPES = {
+		JSON: 0x4E4F534A,
+		BIN: 0x004E4942
+	};
+
+	class GLTFBinaryExtension {
+
+		constructor( data ) {
+
+			this.name = EXTENSIONS.KHR_BINARY_GLTF;
+			this.content = null;
+			this.body = null;
+			const headerView = new DataView( data, 0, BINARY_EXTENSION_HEADER_LENGTH );
+			this.header = {
+				magic: THREE.LoaderUtils.decodeText( new Uint8Array( data.slice( 0, 4 ) ) ),
+				version: headerView.getUint32( 4, true ),
+				length: headerView.getUint32( 8, true )
+			};
+
+			if ( this.header.magic !== BINARY_EXTENSION_HEADER_MAGIC ) {
+
+				throw new Error( 'THREE.GLTFLoader: Unsupported glTF-Binary header.' );
+
+			} else if ( this.header.version < 2.0 ) {
+
+				throw new Error( 'THREE.GLTFLoader: Legacy binary file detected.' );
+
+			}
+
+			const chunkContentsLength = this.header.length - BINARY_EXTENSION_HEADER_LENGTH;
+			const chunkView = new DataView( data, BINARY_EXTENSION_HEADER_LENGTH );
+			let chunkIndex = 0;
+
+			while ( chunkIndex < chunkContentsLength ) {
+
+				const chunkLength = chunkView.getUint32( chunkIndex, true );
+				chunkIndex += 4;
+				const chunkType = chunkView.getUint32( chunkIndex, true );
+				chunkIndex += 4;
+
+				if ( chunkType === BINARY_EXTENSION_CHUNK_TYPES.JSON ) {
+
+					const contentArray = new Uint8Array( data, BINARY_EXTENSION_HEADER_LENGTH + chunkIndex, chunkLength );
+					this.content = THREE.LoaderUtils.decodeText( contentArray );
+
+				} else if ( chunkType === BINARY_EXTENSION_CHUNK_TYPES.BIN ) {
+
+					const byteOffset = BINARY_EXTENSION_HEADER_LENGTH + chunkIndex;
+					this.body = data.slice( byteOffset, byteOffset + chunkLength );
+
+				} // Clients must ignore chunks with unknown types.
+
+
+				chunkIndex += chunkLength;
+
+			}
+
+			if ( this.content === null ) {
+
+				throw new Error( 'THREE.GLTFLoader: JSON content not found.' );
+
+			}
+
+		}
+
+	}
+	/**
+	 * DRACO THREE.Mesh Compression Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_draco_mesh_compression
+	 */
+
+
+	class GLTFDracoMeshCompressionExtension {
+
+		constructor( json, dracoLoader ) {
+
+			if ( ! dracoLoader ) {
+
+				throw new Error( 'THREE.GLTFLoader: No DRACOLoader instance provided.' );
+
+			}
+
+			this.name = EXTENSIONS.KHR_DRACO_MESH_COMPRESSION;
+			this.json = json;
+			this.dracoLoader = dracoLoader;
+			this.dracoLoader.preload();
+
+		}
+
+		decodePrimitive( primitive, parser ) {
+
+			const json = this.json;
+			const dracoLoader = this.dracoLoader;
+			const bufferViewIndex = primitive.extensions[ this.name ].bufferView;
+			const gltfAttributeMap = primitive.extensions[ this.name ].attributes;
+			const threeAttributeMap = {};
+			const attributeNormalizedMap = {};
+			const attributeTypeMap = {};
+
+			for ( const attributeName in gltfAttributeMap ) {
+
+				const threeAttributeName = ATTRIBUTES[ attributeName ] || attributeName.toLowerCase();
+				threeAttributeMap[ threeAttributeName ] = gltfAttributeMap[ attributeName ];
+
+			}
+
+			for ( const attributeName in primitive.attributes ) {
+
+				const threeAttributeName = ATTRIBUTES[ attributeName ] || attributeName.toLowerCase();
+
+				if ( gltfAttributeMap[ attributeName ] !== undefined ) {
+
+					const accessorDef = json.accessors[ primitive.attributes[ attributeName ] ];
+					const componentType = WEBGL_COMPONENT_TYPES[ accessorDef.componentType ];
+					attributeTypeMap[ threeAttributeName ] = componentType;
+					attributeNormalizedMap[ threeAttributeName ] = accessorDef.normalized === true;
+
+				}
+
+			}
+
+			return parser.getDependency( 'bufferView', bufferViewIndex ).then( function ( bufferView ) {
+
+				return new Promise( function ( resolve ) {
+
+					dracoLoader.decodeDracoFile( bufferView, function ( geometry ) {
+
+						for ( const attributeName in geometry.attributes ) {
+
+							const attribute = geometry.attributes[ attributeName ];
+							const normalized = attributeNormalizedMap[ attributeName ];
+							if ( normalized !== undefined ) attribute.normalized = normalized;
+
+						}
+
+						resolve( geometry );
+
+					}, threeAttributeMap, attributeTypeMap );
+
+				} );
+
+			} );
+
+		}
+
+	}
+	/**
+	 * Texture Transform Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_texture_transform
+	 */
+
+
+	class GLTFTextureTransformExtension {
+
+		constructor() {
+
+			this.name = EXTENSIONS.KHR_TEXTURE_TRANSFORM;
+
+		}
+
+		extendTexture( texture, transform ) {
+
+			texture = texture.clone();
+
+			if ( transform.offset !== undefined ) {
+
+				texture.offset.fromArray( transform.offset );
+
+			}
+
+			if ( transform.rotation !== undefined ) {
+
+				texture.rotation = transform.rotation;
+
+			}
+
+			if ( transform.scale !== undefined ) {
+
+				texture.repeat.fromArray( transform.scale );
+
+			}
+
+			if ( transform.texCoord !== undefined ) {
+
+				console.warn( 'THREE.GLTFLoader: Custom UV sets in "' + this.name + '" extension not yet supported.' );
+
+			}
+
+			texture.needsUpdate = true;
+			return texture;
+
+		}
+
+	}
+	/**
+	 * Specular-Glossiness Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_materials_pbrSpecularGlossiness
+	 */
+
+	/**
+	 * A sub class of StandardMaterial with some of the functionality
+	 * changed via the `onBeforeCompile` callback
+	 * @pailhead
+	 */
+
+
+	class GLTFMeshStandardSGMaterial extends THREE.MeshStandardMaterial {
+
+		constructor( params ) {
+
+			super();
+			this.isGLTFSpecularGlossinessMaterial = true; //various chunks that need replacing
+
+			const specularMapParsFragmentChunk = [ '#ifdef USE_SPECULARMAP', '	uniform sampler2D specularMap;', '#endif' ].join( '\n' );
+			const glossinessMapParsFragmentChunk = [ '#ifdef USE_GLOSSINESSMAP', '	uniform sampler2D glossinessMap;', '#endif' ].join( '\n' );
+			const specularMapFragmentChunk = [ 'vec3 specularFactor = specular;', '#ifdef USE_SPECULARMAP', '	vec4 texelSpecular = texture2D( specularMap, vUv );', '	texelSpecular = sRGBToLinear( texelSpecular );', '	// reads channel RGB, compatible with a glTF Specular-Glossiness (RGBA) texture', '	specularFactor *= texelSpecular.rgb;', '#endif' ].join( '\n' );
+			const glossinessMapFragmentChunk = [ 'float glossinessFactor = glossiness;', '#ifdef USE_GLOSSINESSMAP', '	vec4 texelGlossiness = texture2D( glossinessMap, vUv );', '	// reads channel A, compatible with a glTF Specular-Glossiness (RGBA) texture', '	glossinessFactor *= texelGlossiness.a;', '#endif' ].join( '\n' );
+			const lightPhysicalFragmentChunk = [ 'PhysicalMaterial material;', 'material.diffuseColor = diffuseColor.rgb * ( 1. - max( specularFactor.r, max( specularFactor.g, specularFactor.b ) ) );', 'vec3 dxy = max( abs( dFdx( geometryNormal ) ), abs( dFdy( geometryNormal ) ) );', 'float geometryRoughness = max( max( dxy.x, dxy.y ), dxy.z );', 'material.specularRoughness = max( 1.0 - glossinessFactor, 0.0525 ); // 0.0525 corresponds to the base mip of a 256 cubemap.', 'material.specularRoughness += geometryRoughness;', 'material.specularRoughness = min( material.specularRoughness, 1.0 );', 'material.specularColor = specularFactor;' ].join( '\n' );
+			const uniforms = {
+				specular: {
+					value: new THREE.Color().setHex( 0xffffff )
+				},
+				glossiness: {
+					value: 1
+				},
+				specularMap: {
+					value: null
+				},
+				glossinessMap: {
+					value: null
+				}
+			};
+			this._extraUniforms = uniforms;
+
+			this.onBeforeCompile = function ( shader ) {
+
+				for ( const uniformName in uniforms ) {
+
+					shader.uniforms[ uniformName ] = uniforms[ uniformName ];
+
+				}
+
+				shader.fragmentShader = shader.fragmentShader.replace( 'uniform float roughness;', 'uniform vec3 specular;' ).replace( 'uniform float metalness;', 'uniform float glossiness;' ).replace( '#include <roughnessmap_pars_fragment>', specularMapParsFragmentChunk ).replace( '#include <metalnessmap_pars_fragment>', glossinessMapParsFragmentChunk ).replace( '#include <roughnessmap_fragment>', specularMapFragmentChunk ).replace( '#include <metalnessmap_fragment>', glossinessMapFragmentChunk ).replace( '#include <lights_physical_fragment>', lightPhysicalFragmentChunk );
+
+			};
+
+			Object.defineProperties( this, {
+				specular: {
+					get: function () {
+
+						return uniforms.specular.value;
+
+					},
+					set: function ( v ) {
+
+						uniforms.specular.value = v;
+
+					}
+				},
+				specularMap: {
+					get: function () {
+
+						return uniforms.specularMap.value;
+
+					},
+					set: function ( v ) {
+
+						uniforms.specularMap.value = v;
+
+						if ( v ) {
+
+							this.defines.USE_SPECULARMAP = ''; // USE_UV is set by the renderer for specular maps
+
+						} else {
+
+							delete this.defines.USE_SPECULARMAP;
+
+						}
+
+					}
+				},
+				glossiness: {
+					get: function () {
+
+						return uniforms.glossiness.value;
+
+					},
+					set: function ( v ) {
+
+						uniforms.glossiness.value = v;
+
+					}
+				},
+				glossinessMap: {
+					get: function () {
+
+						return uniforms.glossinessMap.value;
+
+					},
+					set: function ( v ) {
+
+						uniforms.glossinessMap.value = v;
+
+						if ( v ) {
+
+							this.defines.USE_GLOSSINESSMAP = '';
+							this.defines.USE_UV = '';
+
+						} else {
+
+							delete this.defines.USE_GLOSSINESSMAP;
+							delete this.defines.USE_UV;
+
+						}
+
+					}
+				}
+			} );
+			delete this.metalness;
+			delete this.roughness;
+			delete this.metalnessMap;
+			delete this.roughnessMap;
+			this.setValues( params );
+
+		}
+
+		copy( source ) {
+
+			super.copy( source );
+			this.specularMap = source.specularMap;
+			this.specular.copy( source.specular );
+			this.glossinessMap = source.glossinessMap;
+			this.glossiness = source.glossiness;
+			delete this.metalness;
+			delete this.roughness;
+			delete this.metalnessMap;
+			delete this.roughnessMap;
+			return this;
+
+		}
+
+	}
+
+	class GLTFMaterialsPbrSpecularGlossinessExtension {
+
+		constructor() {
+
+			this.name = EXTENSIONS.KHR_MATERIALS_PBR_SPECULAR_GLOSSINESS;
+			this.specularGlossinessParams = [ 'color', 'map', 'lightMap', 'lightMapIntensity', 'aoMap', 'aoMapIntensity', 'emissive', 'emissiveIntensity', 'emissiveMap', 'bumpMap', 'bumpScale', 'normalMap', 'normalMapType', 'displacementMap', 'displacementScale', 'displacementBias', 'specularMap', 'specular', 'glossinessMap', 'glossiness', 'alphaMap', 'envMap', 'envMapIntensity', 'refractionRatio' ];
+
+		}
+
+		getMaterialType() {
+
+			return GLTFMeshStandardSGMaterial;
+
+		}
+
+		extendParams( materialParams, materialDef, parser ) {
+
+			const pbrSpecularGlossiness = materialDef.extensions[ this.name ];
+			materialParams.color = new THREE.Color( 1.0, 1.0, 1.0 );
+			materialParams.opacity = 1.0;
+			const pending = [];
+
+			if ( Array.isArray( pbrSpecularGlossiness.diffuseFactor ) ) {
+
+				const array = pbrSpecularGlossiness.diffuseFactor;
+				materialParams.color.fromArray( array );
+				materialParams.opacity = array[ 3 ];
+
+			}
+
+			if ( pbrSpecularGlossiness.diffuseTexture !== undefined ) {
+
+				pending.push( parser.assignTexture( materialParams, 'map', pbrSpecularGlossiness.diffuseTexture ) );
+
+			}
+
+			materialParams.emissive = new THREE.Color( 0.0, 0.0, 0.0 );
+			materialParams.glossiness = pbrSpecularGlossiness.glossinessFactor !== undefined ? pbrSpecularGlossiness.glossinessFactor : 1.0;
+			materialParams.specular = new THREE.Color( 1.0, 1.0, 1.0 );
+
+			if ( Array.isArray( pbrSpecularGlossiness.specularFactor ) ) {
+
+				materialParams.specular.fromArray( pbrSpecularGlossiness.specularFactor );
+
+			}
+
+			if ( pbrSpecularGlossiness.specularGlossinessTexture !== undefined ) {
+
+				const specGlossMapDef = pbrSpecularGlossiness.specularGlossinessTexture;
+				pending.push( parser.assignTexture( materialParams, 'glossinessMap', specGlossMapDef ) );
+				pending.push( parser.assignTexture( materialParams, 'specularMap', specGlossMapDef ) );
+
+			}
+
+			return Promise.all( pending );
+
+		}
+
+		createMaterial( materialParams ) {
+
+			const material = new GLTFMeshStandardSGMaterial( materialParams );
+			material.fog = true;
+			material.color = materialParams.color;
+			material.map = materialParams.map === undefined ? null : materialParams.map;
+			material.lightMap = null;
+			material.lightMapIntensity = 1.0;
+			material.aoMap = materialParams.aoMap === undefined ? null : materialParams.aoMap;
+			material.aoMapIntensity = 1.0;
+			material.emissive = materialParams.emissive;
+			material.emissiveIntensity = 1.0;
+			material.emissiveMap = materialParams.emissiveMap === undefined ? null : materialParams.emissiveMap;
+			material.bumpMap = materialParams.bumpMap === undefined ? null : materialParams.bumpMap;
+			material.bumpScale = 1;
+			material.normalMap = materialParams.normalMap === undefined ? null : materialParams.normalMap;
+			material.normalMapType = THREE.TangentSpaceNormalMap;
+			if ( materialParams.normalScale ) material.normalScale = materialParams.normalScale;
+			material.displacementMap = null;
+			material.displacementScale = 1;
+			material.displacementBias = 0;
+			material.specularMap = materialParams.specularMap === undefined ? null : materialParams.specularMap;
+			material.specular = materialParams.specular;
+			material.glossinessMap = materialParams.glossinessMap === undefined ? null : materialParams.glossinessMap;
+			material.glossiness = materialParams.glossiness;
+			material.alphaMap = null;
+			material.envMap = materialParams.envMap === undefined ? null : materialParams.envMap;
+			material.envMapIntensity = 1.0;
+			material.refractionRatio = 0.98;
+			return material;
+
+		}
+
+	}
+	/**
+	 * THREE.Mesh Quantization Extension
+	 *
+	 * Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_mesh_quantization
+	 */
+
+
+	class GLTFMeshQuantizationExtension {
+
+		constructor() {
+
+			this.name = EXTENSIONS.KHR_MESH_QUANTIZATION;
+
+		}
+
+	}
+	/*********************************/
+
+	/********** INTERPOLATION ********/
+
+	/*********************************/
+	// Spline Interpolation
+	// Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#appendix-c-spline-interpolation
+
+
+	class GLTFCubicSplineInterpolant extends THREE.Interpolant {
+
+		constructor( parameterPositions, sampleValues, sampleSize, resultBuffer ) {
+
+			super( parameterPositions, sampleValues, sampleSize, resultBuffer );
+
+		}
+
+		copySampleValue_( index ) {
+
+			// Copies a sample value to the result buffer. See description of glTF
+			// CUBICSPLINE values layout in interpolate_() function below.
+			const result = this.resultBuffer,
+				values = this.sampleValues,
+				valueSize = this.valueSize,
+				offset = index * valueSize * 3 + valueSize;
+
+			for ( let i = 0; i !== valueSize; i ++ ) {
+
+				result[ i ] = values[ offset + i ];
+
+			}
+
+			return result;
+
+		}
+
+	}
+
+	GLTFCubicSplineInterpolant.prototype.beforeStart_ = GLTFCubicSplineInterpolant.prototype.copySampleValue_;
+	GLTFCubicSplineInterpolant.prototype.afterEnd_ = GLTFCubicSplineInterpolant.prototype.copySampleValue_;
+
+	GLTFCubicSplineInterpolant.prototype.interpolate_ = function ( i1, t0, t, t1 ) {
+
+		const result = this.resultBuffer;
+		const values = this.sampleValues;
+		const stride = this.valueSize;
+		const stride2 = stride * 2;
+		const stride3 = stride * 3;
+		const td = t1 - t0;
+		const p = ( t - t0 ) / td;
+		const pp = p * p;
+		const ppp = pp * p;
+		const offset1 = i1 * stride3;
+		const offset0 = offset1 - stride3;
+		const s2 = - 2 * ppp + 3 * pp;
+		const s3 = ppp - pp;
+		const s0 = 1 - s2;
+		const s1 = s3 - pp + p; // Layout of keyframe output values for CUBICSPLINE animations:
+		//   [ inTangent_1, splineVertex_1, outTangent_1, inTangent_2, splineVertex_2, ... ]
+
+		for ( let i = 0; i !== stride; i ++ ) {
+
+			const p0 = values[ offset0 + i + stride ]; // splineVertex_k
+
+			const m0 = values[ offset0 + i + stride2 ] * td; // outTangent_k * (t_k+1 - t_k)
+
+			const p1 = values[ offset1 + i + stride ]; // splineVertex_k+1
+
+			const m1 = values[ offset1 + i ] * td; // inTangent_k+1 * (t_k+1 - t_k)
+
+			result[ i ] = s0 * p0 + s1 * m0 + s2 * p1 + s3 * m1;
+
+		}
+
+		return result;
+
+	};
+	/*********************************/
+
+	/********** INTERNALS ************/
+
+	/*********************************/
+
+	/* CONSTANTS */
+
+
+	const WEBGL_CONSTANTS = {
+		FLOAT: 5126,
+		//FLOAT_MAT2: 35674,
+		FLOAT_MAT3: 35675,
+		FLOAT_MAT4: 35676,
+		FLOAT_VEC2: 35664,
+		FLOAT_VEC3: 35665,
+		FLOAT_VEC4: 35666,
+		LINEAR: 9729,
+		REPEAT: 10497,
+		SAMPLER_2D: 35678,
+		POINTS: 0,
+		LINES: 1,
+		LINE_LOOP: 2,
+		LINE_STRIP: 3,
+		TRIANGLES: 4,
+		TRIANGLE_STRIP: 5,
+		TRIANGLE_FAN: 6,
+		UNSIGNED_BYTE: 5121,
+		UNSIGNED_SHORT: 5123
+	};
+	const WEBGL_COMPONENT_TYPES = {
+		5120: Int8Array,
+		5121: Uint8Array,
+		5122: Int16Array,
+		5123: Uint16Array,
+		5125: Uint32Array,
+		5126: Float32Array
+	};
+	const WEBGL_FILTERS = {
+		9728: THREE.NearestFilter,
+		9729: THREE.LinearFilter,
+		9984: THREE.NearestMipmapNearestFilter,
+		9985: THREE.LinearMipmapNearestFilter,
+		9986: THREE.NearestMipmapLinearFilter,
+		9987: THREE.LinearMipmapLinearFilter
+	};
+	const WEBGL_WRAPPINGS = {
+		33071: THREE.ClampToEdgeWrapping,
+		33648: THREE.MirroredRepeatWrapping,
+		10497: THREE.RepeatWrapping
+	};
+	const WEBGL_TYPE_SIZES = {
+		'SCALAR': 1,
+		'VEC2': 2,
+		'VEC3': 3,
+		'VEC4': 4,
+		'MAT2': 4,
+		'MAT3': 9,
+		'MAT4': 16
+	};
+	const ATTRIBUTES = {
+		POSITION: 'position',
+		NORMAL: 'normal',
+		TANGENT: 'tangent',
+		TEXCOORD_0: 'uv',
+		TEXCOORD_1: 'uv2',
+		COLOR_0: 'color',
+		WEIGHTS_0: 'skinWeight',
+		JOINTS_0: 'skinIndex'
+	};
+	const PATH_PROPERTIES = {
+		scale: 'scale',
+		translation: 'position',
+		rotation: 'quaternion',
+		weights: 'morphTargetInfluences'
+	};
+	const INTERPOLATION = {
+		CUBICSPLINE: undefined,
+		// We use a custom interpolant (GLTFCubicSplineInterpolation) for CUBICSPLINE tracks. Each
+		// keyframe track will be initialized with a default interpolation type, then modified.
+		LINEAR: THREE.InterpolateLinear,
+		STEP: THREE.InterpolateDiscrete
+	};
+	const ALPHA_MODES = {
+		OPAQUE: 'OPAQUE',
+		MASK: 'MASK',
+		BLEND: 'BLEND'
+	};
+	/* UTILITY FUNCTIONS */
+
+	function resolveURL( url, path ) {
+
+		// Invalid URL
+		if ( typeof url !== 'string' || url === '' ) return ''; // Host Relative URL
+
+		if ( /^https?:\/\//i.test( path ) && /^\//.test( url ) ) {
+
+			path = path.replace( /(^https?:\/\/[^\/]+).*/i, '$1' );
+
+		} // Absolute URL http://,https://,//
+
+
+		if ( /^(https?:)?\/\//i.test( url ) ) return url; // Data URI
+
+		if ( /^data:.*,.*$/i.test( url ) ) return url; // Blob URL
+
+		if ( /^blob:.*$/i.test( url ) ) return url; // Relative URL
+
+		return path + url;
+
+	}
+	/**
+	 * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#default-material
+	 */
+
+
+	function createDefaultMaterial( cache ) {
+
+		if ( cache[ 'DefaultMaterial' ] === undefined ) {
+
+			cache[ 'DefaultMaterial' ] = new THREE.MeshStandardMaterial( {
+				color: 0xFFFFFF,
+				emissive: 0x000000,
+				metalness: 1,
+				roughness: 1,
+				transparent: false,
+				depthTest: true,
+				side: THREE.FrontSide
+			} );
+
+		}
+
+		return cache[ 'DefaultMaterial' ];
+
+	}
+
+	function addUnknownExtensionsToUserData( knownExtensions, object, objectDef ) {
+
+		// Add unknown glTF extensions to an object's userData.
+		for ( const name in objectDef.extensions ) {
+
+			if ( knownExtensions[ name ] === undefined ) {
+
+				object.userData.gltfExtensions = object.userData.gltfExtensions || {};
+				object.userData.gltfExtensions[ name ] = objectDef.extensions[ name ];
+
+			}
+
+		}
+
+	}
+	/**
+	 * @param {Object3D|Material|BufferGeometry} object
+	 * @param {GLTF.definition} gltfDef
+	 */
+
+
+	function assignExtrasToUserData( object, gltfDef ) {
+
+		if ( gltfDef.extras !== undefined ) {
+
+			if ( typeof gltfDef.extras === 'object' ) {
+
+				Object.assign( object.userData, gltfDef.extras );
+
+			} else {
+
+				console.warn( 'THREE.GLTFLoader: Ignoring primitive type .extras, ' + gltfDef.extras );
+
+			}
+
+		}
+
+	}
+	/**
+	 * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#morph-targets
+	 *
+	 * @param {BufferGeometry} geometry
+	 * @param {Array<GLTF.Target>} targets
+	 * @param {GLTFParser} parser
+	 * @return {Promise<BufferGeometry>}
+	 */
+
+
+	function addMorphTargets( geometry, targets, parser ) {
+
+		let hasMorphPosition = false;
+		let hasMorphNormal = false;
+
+		for ( let i = 0, il = targets.length; i < il; i ++ ) {
+
+			const target = targets[ i ];
+			if ( target.POSITION !== undefined ) hasMorphPosition = true;
+			if ( target.NORMAL !== undefined ) hasMorphNormal = true;
+			if ( hasMorphPosition && hasMorphNormal ) break;
+
+		}
+
+		if ( ! hasMorphPosition && ! hasMorphNormal ) return Promise.resolve( geometry );
+		const pendingPositionAccessors = [];
+		const pendingNormalAccessors = [];
+
+		for ( let i = 0, il = targets.length; i < il; i ++ ) {
+
+			const target = targets[ i ];
+
+			if ( hasMorphPosition ) {
+
+				const pendingAccessor = target.POSITION !== undefined ? parser.getDependency( 'accessor', target.POSITION ) : geometry.attributes.position;
+				pendingPositionAccessors.push( pendingAccessor );
+
+			}
+
+			if ( hasMorphNormal ) {
+
+				const pendingAccessor = target.NORMAL !== undefined ? parser.getDependency( 'accessor', target.NORMAL ) : geometry.attributes.normal;
+				pendingNormalAccessors.push( pendingAccessor );
+
+			}
+
+		}
+
+		return Promise.all( [ Promise.all( pendingPositionAccessors ), Promise.all( pendingNormalAccessors ) ] ).then( function ( accessors ) {
+
+			const morphPositions = accessors[ 0 ];
+			const morphNormals = accessors[ 1 ];
+			if ( hasMorphPosition ) geometry.morphAttributes.position = morphPositions;
+			if ( hasMorphNormal ) geometry.morphAttributes.normal = morphNormals;
+			geometry.morphTargetsRelative = true;
+			return geometry;
+
+		} );
+
+	}
+	/**
+	 * @param {Mesh} mesh
+	 * @param {GLTF.Mesh} meshDef
+	 */
+
+
+	function updateMorphTargets( mesh, meshDef ) {
+
+		mesh.updateMorphTargets();
+
+		if ( meshDef.weights !== undefined ) {
+
+			for ( let i = 0, il = meshDef.weights.length; i < il; i ++ ) {
+
+				mesh.morphTargetInfluences[ i ] = meshDef.weights[ i ];
+
+			}
+
+		} // .extras has user-defined data, so check that .extras.targetNames is an array.
+
+
+		if ( meshDef.extras && Array.isArray( meshDef.extras.targetNames ) ) {
+
+			const targetNames = meshDef.extras.targetNames;
+
+			if ( mesh.morphTargetInfluences.length === targetNames.length ) {
+
+				mesh.morphTargetDictionary = {};
+
+				for ( let i = 0, il = targetNames.length; i < il; i ++ ) {
+
+					mesh.morphTargetDictionary[ targetNames[ i ] ] = i;
+
+				}
+
+			} else {
+
+				console.warn( 'THREE.GLTFLoader: Invalid extras.targetNames length. Ignoring names.' );
+
+			}
+
+		}
+
+	}
+
+	function createPrimitiveKey( primitiveDef ) {
+
+		const dracoExtension = primitiveDef.extensions && primitiveDef.extensions[ EXTENSIONS.KHR_DRACO_MESH_COMPRESSION ];
+		let geometryKey;
+
+		if ( dracoExtension ) {
+
+			geometryKey = 'draco:' + dracoExtension.bufferView + ':' + dracoExtension.indices + ':' + createAttributesKey( dracoExtension.attributes );
+
+		} else {
+
+			geometryKey = primitiveDef.indices + ':' + createAttributesKey( primitiveDef.attributes ) + ':' + primitiveDef.mode;
+
+		}
+
+		return geometryKey;
+
+	}
+
+	function createAttributesKey( attributes ) {
+
+		let attributesKey = '';
+		const keys = Object.keys( attributes ).sort();
+
+		for ( let i = 0, il = keys.length; i < il; i ++ ) {
+
+			attributesKey += keys[ i ] + ':' + attributes[ keys[ i ] ] + ';';
+
+		}
+
+		return attributesKey;
+
+	}
+
+	function getNormalizedComponentScale( constructor ) {
+
+		// Reference:
+		// https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_mesh_quantization#encoding-quantized-data
+		switch ( constructor ) {
+
+			case Int8Array:
+				return 1 / 127;
+
+			case Uint8Array:
+				return 1 / 255;
+
+			case Int16Array:
+				return 1 / 32767;
+
+			case Uint16Array:
+				return 1 / 65535;
+
+			default:
+				throw new Error( 'THREE.GLTFLoader: Unsupported normalized accessor component type.' );
+
+		}
+
+	}
+	/* GLTF PARSER */
+
+
+	class GLTFParser {
+
+		constructor( json = {}, options = {} ) {
+
+			this.json = json;
+			this.extensions = {};
+			this.plugins = {};
+			this.options = options; // loader object cache
+
+			this.cache = new GLTFRegistry(); // associations between Three.js objects and glTF elements
+
+			this.associations = new Map(); // THREE.BufferGeometry caching
+
+			this.primitiveCache = {}; // THREE.Object3D instance caches
+
+			this.meshCache = {
+				refs: {},
+				uses: {}
+			};
+			this.cameraCache = {
+				refs: {},
+				uses: {}
+			};
+			this.lightCache = {
+				refs: {},
+				uses: {}
+			}; // Track node names, to ensure no duplicates
+
+			this.nodeNamesUsed = {}; // Use an THREE.ImageBitmapLoader if imageBitmaps are supported. Moves much of the
+			// expensive work of uploading a texture to the GPU off the main thread.
+
+			if ( typeof createImageBitmap !== 'undefined' && /Firefox/.test( navigator.userAgent ) === false ) {
+
+				this.textureLoader = new THREE.ImageBitmapLoader( this.options.manager );
+
+			} else {
+
+				this.textureLoader = new THREE.TextureLoader( this.options.manager );
+
+			}
+
+			this.textureLoader.setCrossOrigin( this.options.crossOrigin );
+			this.textureLoader.setRequestHeader( this.options.requestHeader );
+			this.fileLoader = new THREE.FileLoader( this.options.manager );
+			this.fileLoader.setResponseType( 'arraybuffer' );
+
+			if ( this.options.crossOrigin === 'use-credentials' ) {
+
+				this.fileLoader.setWithCredentials( true );
+
+			}
+
+		}
+
+		setExtensions( extensions ) {
+
+			this.extensions = extensions;
+
+		}
+
+		setPlugins( plugins ) {
+
+			this.plugins = plugins;
+
+		}
+
+		parse( onLoad, onError ) {
+
+			const parser = this;
+			const json = this.json;
+			const extensions = this.extensions; // Clear the loader cache
+
+			this.cache.removeAll(); // Mark the special nodes/meshes in json for efficient parse
+
+			this._invokeAll( function ( ext ) {
+
+				return ext._markDefs && ext._markDefs();
+
+			} );
+
+			Promise.all( this._invokeAll( function ( ext ) {
+
+				return ext.beforeRoot && ext.beforeRoot();
+
+			} ) ).then( function () {
+
+				return Promise.all( [ parser.getDependencies( 'scene' ), parser.getDependencies( 'animation' ), parser.getDependencies( 'camera' ) ] );
+
+			} ).then( function ( dependencies ) {
+
+				const result = {
+					scene: dependencies[ 0 ][ json.scene || 0 ],
+					scenes: dependencies[ 0 ],
+					animations: dependencies[ 1 ],
+					cameras: dependencies[ 2 ],
+					asset: json.asset,
+					parser: parser,
+					userData: {}
+				};
+				addUnknownExtensionsToUserData( extensions, result, json );
+				assignExtrasToUserData( result, json );
+				Promise.all( parser._invokeAll( function ( ext ) {
+
+					return ext.afterRoot && ext.afterRoot( result );
+
+				} ) ).then( function () {
+
+					onLoad( result );
+
+				} );
+
+			} ).catch( onError );
+
+		}
+		/**
+   * Marks the special nodes/meshes in json for efficient parse.
+   */
+
+
+		_markDefs() {
+
+			const nodeDefs = this.json.nodes || [];
+			const skinDefs = this.json.skins || [];
+			const meshDefs = this.json.meshes || []; // Nothing in the node definition indicates whether it is a THREE.Bone or an
+			// THREE.Object3D. Use the skins' joint references to mark bones.
+
+			for ( let skinIndex = 0, skinLength = skinDefs.length; skinIndex < skinLength; skinIndex ++ ) {
+
+				const joints = skinDefs[ skinIndex ].joints;
+
+				for ( let i = 0, il = joints.length; i < il; i ++ ) {
+
+					nodeDefs[ joints[ i ] ].isBone = true;
+
+				}
+
+			} // Iterate over all nodes, marking references to shared resources,
+			// as well as skeleton joints.
+
+
+			for ( let nodeIndex = 0, nodeLength = nodeDefs.length; nodeIndex < nodeLength; nodeIndex ++ ) {
+
+				const nodeDef = nodeDefs[ nodeIndex ];
+
+				if ( nodeDef.mesh !== undefined ) {
+
+					this._addNodeRef( this.meshCache, nodeDef.mesh ); // Nothing in the mesh definition indicates whether it is
+					// a THREE.SkinnedMesh or THREE.Mesh. Use the node's mesh reference
+					// to mark THREE.SkinnedMesh if node has skin.
+
+
+					if ( nodeDef.skin !== undefined ) {
+
+						meshDefs[ nodeDef.mesh ].isSkinnedMesh = true;
+
+					}
+
+				}
+
+				if ( nodeDef.camera !== undefined ) {
+
+					this._addNodeRef( this.cameraCache, nodeDef.camera );
+
+				}
+
+			}
+
+		}
+		/**
+   * Counts references to shared node / THREE.Object3D resources. These resources
+   * can be reused, or "instantiated", at multiple nodes in the scene
+   * hierarchy. THREE.Mesh, Camera, and Light instances are instantiated and must
+   * be marked. Non-scenegraph resources (like Materials, Geometries, and
+   * Textures) can be reused directly and are not marked here.
+   *
+   * Example: CesiumMilkTruck sample model reuses "Wheel" meshes.
+   */
+
+
+		_addNodeRef( cache, index ) {
+
+			if ( index === undefined ) return;
+
+			if ( cache.refs[ index ] === undefined ) {
+
+				cache.refs[ index ] = cache.uses[ index ] = 0;
+
+			}
+
+			cache.refs[ index ] ++;
+
+		}
+		/** Returns a reference to a shared resource, cloning it if necessary. */
+
+
+		_getNodeRef( cache, index, object ) {
+
+			if ( cache.refs[ index ] <= 1 ) return object;
+			const ref = object.clone();
+			ref.name += '_instance_' + cache.uses[ index ] ++;
+			return ref;
+
+		}
+
+		_invokeOne( func ) {
+
+			const extensions = Object.values( this.plugins );
+			extensions.push( this );
+
+			for ( let i = 0; i < extensions.length; i ++ ) {
+
+				const result = func( extensions[ i ] );
+				if ( result ) return result;
+
+			}
+
+			return null;
+
+		}
+
+		_invokeAll( func ) {
+
+			const extensions = Object.values( this.plugins );
+			extensions.unshift( this );
+			const pending = [];
+
+			for ( let i = 0; i < extensions.length; i ++ ) {
+
+				const result = func( extensions[ i ] );
+				if ( result ) pending.push( result );
+
+			}
+
+			return pending;
+
+		}
+		/**
+   * Requests the specified dependency asynchronously, with caching.
+   * @param {string} type
+   * @param {number} index
+   * @return {Promise<Object3D|Material|THREE.Texture|AnimationClip|ArrayBuffer|Object>}
+   */
+
+
+		getDependency( type, index ) {
+
+			const cacheKey = type + ':' + index;
+			let dependency = this.cache.get( cacheKey );
+
+			if ( ! dependency ) {
+
+				switch ( type ) {
+
+					case 'scene':
+						dependency = this.loadScene( index );
+						break;
+
+					case 'node':
+						dependency = this.loadNode( index );
+						break;
+
+					case 'mesh':
+						dependency = this._invokeOne( function ( ext ) {
+
+							return ext.loadMesh && ext.loadMesh( index );
+
+						} );
+						break;
+
+					case 'accessor':
+						dependency = this.loadAccessor( index );
+						break;
+
+					case 'bufferView':
+						dependency = this._invokeOne( function ( ext ) {
+
+							return ext.loadBufferView && ext.loadBufferView( index );
+
+						} );
+						break;
+
+					case 'buffer':
+						dependency = this.loadBuffer( index );
+						break;
+
+					case 'material':
+						dependency = this._invokeOne( function ( ext ) {
+
+							return ext.loadMaterial && ext.loadMaterial( index );
+
+						} );
+						break;
+
+					case 'texture':
+						dependency = this._invokeOne( function ( ext ) {
+
+							return ext.loadTexture && ext.loadTexture( index );
+
+						} );
+						break;
+
+					case 'skin':
+						dependency = this.loadSkin( index );
+						break;
+
+					case 'animation':
+						dependency = this.loadAnimation( index );
+						break;
+
+					case 'camera':
+						dependency = this.loadCamera( index );
+						break;
+
+					default:
+						throw new Error( 'Unknown type: ' + type );
+
+				}
+
+				this.cache.add( cacheKey, dependency );
+
+			}
+
+			return dependency;
+
+		}
+		/**
+   * Requests all dependencies of the specified type asynchronously, with caching.
+   * @param {string} type
+   * @return {Promise<Array<Object>>}
+   */
+
+
+		getDependencies( type ) {
+
+			let dependencies = this.cache.get( type );
+
+			if ( ! dependencies ) {
+
+				const parser = this;
+				const defs = this.json[ type + ( type === 'mesh' ? 'es' : 's' ) ] || [];
+				dependencies = Promise.all( defs.map( function ( def, index ) {
+
+					return parser.getDependency( type, index );
+
+				} ) );
+				this.cache.add( type, dependencies );
+
+			}
+
+			return dependencies;
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#buffers-and-buffer-views
+   * @param {number} bufferIndex
+   * @return {Promise<ArrayBuffer>}
+   */
+
+
+		loadBuffer( bufferIndex ) {
+
+			const bufferDef = this.json.buffers[ bufferIndex ];
+			const loader = this.fileLoader;
+
+			if ( bufferDef.type && bufferDef.type !== 'arraybuffer' ) {
+
+				throw new Error( 'THREE.GLTFLoader: ' + bufferDef.type + ' buffer type is not supported.' );
+
+			} // If present, GLB container is required to be the first buffer.
+
+
+			if ( bufferDef.uri === undefined && bufferIndex === 0 ) {
+
+				return Promise.resolve( this.extensions[ EXTENSIONS.KHR_BINARY_GLTF ].body );
+
+			}
+
+			const options = this.options;
+			return new Promise( function ( resolve, reject ) {
+
+				loader.load( resolveURL( bufferDef.uri, options.path ), resolve, undefined, function () {
+
+					reject( new Error( 'THREE.GLTFLoader: Failed to load buffer "' + bufferDef.uri + '".' ) );
+
+				} );
+
+			} );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#buffers-and-buffer-views
+   * @param {number} bufferViewIndex
+   * @return {Promise<ArrayBuffer>}
+   */
+
+
+		loadBufferView( bufferViewIndex ) {
+
+			const bufferViewDef = this.json.bufferViews[ bufferViewIndex ];
+			return this.getDependency( 'buffer', bufferViewDef.buffer ).then( function ( buffer ) {
+
+				const byteLength = bufferViewDef.byteLength || 0;
+				const byteOffset = bufferViewDef.byteOffset || 0;
+				return buffer.slice( byteOffset, byteOffset + byteLength );
+
+			} );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#accessors
+   * @param {number} accessorIndex
+   * @return {Promise<BufferAttribute|InterleavedBufferAttribute>}
+   */
+
+
+		loadAccessor( accessorIndex ) {
+
+			const parser = this;
+			const json = this.json;
+			const accessorDef = this.json.accessors[ accessorIndex ];
+
+			if ( accessorDef.bufferView === undefined && accessorDef.sparse === undefined ) {
+
+				// Ignore empty accessors, which may be used to declare runtime
+				// information about attributes coming from another source (e.g. Draco
+				// compression extension).
+				return Promise.resolve( null );
+
+			}
+
+			const pendingBufferViews = [];
+
+			if ( accessorDef.bufferView !== undefined ) {
+
+				pendingBufferViews.push( this.getDependency( 'bufferView', accessorDef.bufferView ) );
+
+			} else {
+
+				pendingBufferViews.push( null );
+
+			}
+
+			if ( accessorDef.sparse !== undefined ) {
+
+				pendingBufferViews.push( this.getDependency( 'bufferView', accessorDef.sparse.indices.bufferView ) );
+				pendingBufferViews.push( this.getDependency( 'bufferView', accessorDef.sparse.values.bufferView ) );
+
+			}
+
+			return Promise.all( pendingBufferViews ).then( function ( bufferViews ) {
+
+				const bufferView = bufferViews[ 0 ];
+				const itemSize = WEBGL_TYPE_SIZES[ accessorDef.type ];
+				const TypedArray = WEBGL_COMPONENT_TYPES[ accessorDef.componentType ]; // For VEC3: itemSize is 3, elementBytes is 4, itemBytes is 12.
+
+				const elementBytes = TypedArray.BYTES_PER_ELEMENT;
+				const itemBytes = elementBytes * itemSize;
+				const byteOffset = accessorDef.byteOffset || 0;
+				const byteStride = accessorDef.bufferView !== undefined ? json.bufferViews[ accessorDef.bufferView ].byteStride : undefined;
+				const normalized = accessorDef.normalized === true;
+				let array, bufferAttribute; // The buffer is not interleaved if the stride is the item size in bytes.
+
+				if ( byteStride && byteStride !== itemBytes ) {
+
+					// Each "slice" of the buffer, as defined by 'count' elements of 'byteStride' bytes, gets its own THREE.InterleavedBuffer
+					// This makes sure that IBA.count reflects accessor.count properly
+					const ibSlice = Math.floor( byteOffset / byteStride );
+					const ibCacheKey = 'InterleavedBuffer:' + accessorDef.bufferView + ':' + accessorDef.componentType + ':' + ibSlice + ':' + accessorDef.count;
+					let ib = parser.cache.get( ibCacheKey );
+
+					if ( ! ib ) {
+
+						array = new TypedArray( bufferView, ibSlice * byteStride, accessorDef.count * byteStride / elementBytes ); // Integer parameters to IB/IBA are in array elements, not bytes.
+
+						ib = new THREE.InterleavedBuffer( array, byteStride / elementBytes );
+						parser.cache.add( ibCacheKey, ib );
+
+					}
+
+					bufferAttribute = new THREE.InterleavedBufferAttribute( ib, itemSize, byteOffset % byteStride / elementBytes, normalized );
+
+				} else {
+
+					if ( bufferView === null ) {
+
+						array = new TypedArray( accessorDef.count * itemSize );
+
+					} else {
+
+						array = new TypedArray( bufferView, byteOffset, accessorDef.count * itemSize );
+
+					}
+
+					bufferAttribute = new THREE.BufferAttribute( array, itemSize, normalized );
+
+				} // https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#sparse-accessors
+
+
+				if ( accessorDef.sparse !== undefined ) {
+
+					const itemSizeIndices = WEBGL_TYPE_SIZES.SCALAR;
+					const TypedArrayIndices = WEBGL_COMPONENT_TYPES[ accessorDef.sparse.indices.componentType ];
+					const byteOffsetIndices = accessorDef.sparse.indices.byteOffset || 0;
+					const byteOffsetValues = accessorDef.sparse.values.byteOffset || 0;
+					const sparseIndices = new TypedArrayIndices( bufferViews[ 1 ], byteOffsetIndices, accessorDef.sparse.count * itemSizeIndices );
+					const sparseValues = new TypedArray( bufferViews[ 2 ], byteOffsetValues, accessorDef.sparse.count * itemSize );
+
+					if ( bufferView !== null ) {
+
+						// Avoid modifying the original ArrayBuffer, if the bufferView wasn't initialized with zeroes.
+						bufferAttribute = new THREE.BufferAttribute( bufferAttribute.array.slice(), bufferAttribute.itemSize, bufferAttribute.normalized );
+
+					}
+
+					for ( let i = 0, il = sparseIndices.length; i < il; i ++ ) {
+
+						const index = sparseIndices[ i ];
+						bufferAttribute.setX( index, sparseValues[ i * itemSize ] );
+						if ( itemSize >= 2 ) bufferAttribute.setY( index, sparseValues[ i * itemSize + 1 ] );
+						if ( itemSize >= 3 ) bufferAttribute.setZ( index, sparseValues[ i * itemSize + 2 ] );
+						if ( itemSize >= 4 ) bufferAttribute.setW( index, sparseValues[ i * itemSize + 3 ] );
+						if ( itemSize >= 5 ) throw new Error( 'THREE.GLTFLoader: Unsupported itemSize in sparse THREE.BufferAttribute.' );
+
+					}
+
+				}
+
+				return bufferAttribute;
+
+			} );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#textures
+   * @param {number} textureIndex
+   * @return {Promise<THREE.Texture>}
+   */
+
+
+		loadTexture( textureIndex ) {
+
+			const json = this.json;
+			const options = this.options;
+			const textureDef = json.textures[ textureIndex ];
+			const source = json.images[ textureDef.source ];
+			let loader = this.textureLoader;
+
+			if ( source.uri ) {
+
+				const handler = options.manager.getHandler( source.uri );
+				if ( handler !== null ) loader = handler;
+
+			}
+
+			return this.loadTextureImage( textureIndex, source, loader );
+
+		}
+
+		loadTextureImage( textureIndex, source, loader ) {
+
+			const parser = this;
+			const json = this.json;
+			const options = this.options;
+			const textureDef = json.textures[ textureIndex ];
+			const URL = self.URL || self.webkitURL;
+			let sourceURI = source.uri;
+			let isObjectURL = false;
+			let hasAlpha = true;
+			if ( source.mimeType === 'image/jpeg' ) hasAlpha = false;
+
+			if ( source.bufferView !== undefined ) {
+
+				// Load binary image data from bufferView, if provided.
+				sourceURI = parser.getDependency( 'bufferView', source.bufferView ).then( function ( bufferView ) {
+
+					if ( source.mimeType === 'image/png' ) {
+
+						// Inspect the PNG 'IHDR' chunk to determine whether the image could have an
+						// alpha channel. This check is conservative — the image could have an alpha
+						// channel with all values == 1, and the indexed type (colorType == 3) only
+						// sometimes contains alpha.
+						//
+						// https://en.wikipedia.org/wiki/Portable_Network_Graphics#File_header
+						const colorType = new DataView( bufferView, 25, 1 ).getUint8( 0, false );
+						hasAlpha = colorType === 6 || colorType === 4 || colorType === 3;
+
+					}
+
+					isObjectURL = true;
+					const blob = new Blob( [ bufferView ], {
+						type: source.mimeType
+					} );
+					sourceURI = URL.createObjectURL( blob );
+					return sourceURI;
+
+				} );
+
+			} else if ( source.uri === undefined ) {
+
+				throw new Error( 'THREE.GLTFLoader: Image ' + textureIndex + ' is missing URI and bufferView' );
+
+			}
+
+			return Promise.resolve( sourceURI ).then( function ( sourceURI ) {
+
+				return new Promise( function ( resolve, reject ) {
+
+					let onLoad = resolve;
+
+					if ( loader.isImageBitmapLoader === true ) {
+
+						onLoad = function ( imageBitmap ) {
+
+							resolve( new THREE.CanvasTexture( imageBitmap ) );
+
+						};
+
+					}
+
+					loader.load( resolveURL( sourceURI, options.path ), onLoad, undefined, reject );
+
+				} );
+
+			} ).then( function ( texture ) {
+
+				// Clean up resources and configure Texture.
+				if ( isObjectURL === true ) {
+
+					URL.revokeObjectURL( sourceURI );
+
+				}
+
+				texture.flipY = false;
+				if ( textureDef.name ) texture.name = textureDef.name; // When there is definitely no alpha channel in the texture, set THREE.RGBFormat to save space.
+
+				if ( ! hasAlpha ) texture.format = THREE.RGBFormat;
+				const samplers = json.samplers || {};
+				const sampler = samplers[ textureDef.sampler ] || {};
+				texture.magFilter = WEBGL_FILTERS[ sampler.magFilter ] || THREE.LinearFilter;
+				texture.minFilter = WEBGL_FILTERS[ sampler.minFilter ] || THREE.LinearMipmapLinearFilter;
+				texture.wrapS = WEBGL_WRAPPINGS[ sampler.wrapS ] || THREE.RepeatWrapping;
+				texture.wrapT = WEBGL_WRAPPINGS[ sampler.wrapT ] || THREE.RepeatWrapping;
+				parser.associations.set( texture, {
+					type: 'textures',
+					index: textureIndex
+				} );
+				return texture;
+
+			} );
+
+		}
+		/**
+   * Asynchronously assigns a texture to the given material parameters.
+   * @param {Object} materialParams
+   * @param {string} mapName
+   * @param {Object} mapDef
+   * @return {Promise}
+   */
+
+
+		assignTexture( materialParams, mapName, mapDef ) {
+
+			const parser = this;
+			return this.getDependency( 'texture', mapDef.index ).then( function ( texture ) {
+
+				// Materials sample aoMap from UV set 1 and other maps from UV set 0 - this can't be configured
+				// However, we will copy UV set 0 to UV set 1 on demand for aoMap
+				if ( mapDef.texCoord !== undefined && mapDef.texCoord != 0 && ! ( mapName === 'aoMap' && mapDef.texCoord == 1 ) ) {
+
+					console.warn( 'THREE.GLTFLoader: Custom UV set ' + mapDef.texCoord + ' for texture ' + mapName + ' not yet supported.' );
+
+				}
+
+				if ( parser.extensions[ EXTENSIONS.KHR_TEXTURE_TRANSFORM ] ) {
+
+					const transform = mapDef.extensions !== undefined ? mapDef.extensions[ EXTENSIONS.KHR_TEXTURE_TRANSFORM ] : undefined;
+
+					if ( transform ) {
+
+						const gltfReference = parser.associations.get( texture );
+						texture = parser.extensions[ EXTENSIONS.KHR_TEXTURE_TRANSFORM ].extendTexture( texture, transform );
+						parser.associations.set( texture, gltfReference );
+
+					}
+
+				}
+
+				materialParams[ mapName ] = texture;
+
+			} );
+
+		}
+		/**
+   * Assigns final material to a THREE.Mesh, THREE.Line, or THREE.Points instance. The instance
+   * already has a material (generated from the glTF material options alone)
+   * but reuse of the same glTF material may require multiple threejs materials
+   * to accommodate different primitive types, defines, etc. New materials will
+   * be created if necessary, and reused from a cache.
+   * @param  {Object3D} mesh THREE.Mesh, THREE.Line, or THREE.Points instance.
+   */
+
+
+		assignFinalMaterial( mesh ) {
+
+			const geometry = mesh.geometry;
+			let material = mesh.material;
+			const useVertexTangents = geometry.attributes.tangent !== undefined;
+			const useVertexColors = geometry.attributes.color !== undefined;
+			const useFlatShading = geometry.attributes.normal === undefined;
+			const useSkinning = mesh.isSkinnedMesh === true;
+			const useMorphTargets = Object.keys( geometry.morphAttributes ).length > 0;
+			const useMorphNormals = useMorphTargets && geometry.morphAttributes.normal !== undefined;
+
+			if ( mesh.isPoints ) {
+
+				const cacheKey = 'PointsMaterial:' + material.uuid;
+				let pointsMaterial = this.cache.get( cacheKey );
+
+				if ( ! pointsMaterial ) {
+
+					pointsMaterial = new THREE.PointsMaterial();
+					THREE.Material.prototype.copy.call( pointsMaterial, material );
+					pointsMaterial.color.copy( material.color );
+					pointsMaterial.map = material.map;
+					pointsMaterial.sizeAttenuation = false; // glTF spec says points should be 1px
+
+					this.cache.add( cacheKey, pointsMaterial );
+
+				}
+
+				material = pointsMaterial;
+
+			} else if ( mesh.isLine ) {
+
+				const cacheKey = 'LineBasicMaterial:' + material.uuid;
+				let lineMaterial = this.cache.get( cacheKey );
+
+				if ( ! lineMaterial ) {
+
+					lineMaterial = new THREE.LineBasicMaterial();
+					THREE.Material.prototype.copy.call( lineMaterial, material );
+					lineMaterial.color.copy( material.color );
+					this.cache.add( cacheKey, lineMaterial );
+
+				}
+
+				material = lineMaterial;
+
+			} // Clone the material if it will be modified
+
+
+			if ( useVertexTangents || useVertexColors || useFlatShading || useSkinning || useMorphTargets ) {
+
+				let cacheKey = 'ClonedMaterial:' + material.uuid + ':';
+				if ( material.isGLTFSpecularGlossinessMaterial ) cacheKey += 'specular-glossiness:';
+				if ( useSkinning ) cacheKey += 'skinning:';
+				if ( useVertexTangents ) cacheKey += 'vertex-tangents:';
+				if ( useVertexColors ) cacheKey += 'vertex-colors:';
+				if ( useFlatShading ) cacheKey += 'flat-shading:';
+				if ( useMorphTargets ) cacheKey += 'morph-targets:';
+				if ( useMorphNormals ) cacheKey += 'morph-normals:';
+				let cachedMaterial = this.cache.get( cacheKey );
+
+				if ( ! cachedMaterial ) {
+
+					cachedMaterial = material.clone();
+					if ( useSkinning ) cachedMaterial.skinning = true;
+					if ( useVertexColors ) cachedMaterial.vertexColors = true;
+					if ( useFlatShading ) cachedMaterial.flatShading = true;
+					if ( useMorphTargets ) cachedMaterial.morphTargets = true;
+					if ( useMorphNormals ) cachedMaterial.morphNormals = true;
+
+					if ( useVertexTangents ) {
+
+						cachedMaterial.vertexTangents = true; // https://github.com/mrdoob/three.js/issues/11438#issuecomment-507003995
+
+						if ( cachedMaterial.normalScale ) cachedMaterial.normalScale.y *= - 1;
+						if ( cachedMaterial.clearcoatNormalScale ) cachedMaterial.clearcoatNormalScale.y *= - 1;
+
+					}
+
+					this.cache.add( cacheKey, cachedMaterial );
+					this.associations.set( cachedMaterial, this.associations.get( material ) );
+
+				}
+
+				material = cachedMaterial;
+
+			} // workarounds for mesh and geometry
+
+
+			if ( material.aoMap && geometry.attributes.uv2 === undefined && geometry.attributes.uv !== undefined ) {
+
+				geometry.setAttribute( 'uv2', geometry.attributes.uv );
+
+			}
+
+			mesh.material = material;
+
+		}
+
+		getMaterialType( ) {
+
+			return THREE.MeshStandardMaterial;
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#materials
+   * @param {number} materialIndex
+   * @return {Promise<Material>}
+   */
+
+
+		loadMaterial( materialIndex ) {
+
+			const parser = this;
+			const json = this.json;
+			const extensions = this.extensions;
+			const materialDef = json.materials[ materialIndex ];
+			let materialType;
+			const materialParams = {};
+			const materialExtensions = materialDef.extensions || {};
+			const pending = [];
+
+			if ( materialExtensions[ EXTENSIONS.KHR_MATERIALS_PBR_SPECULAR_GLOSSINESS ] ) {
+
+				const sgExtension = extensions[ EXTENSIONS.KHR_MATERIALS_PBR_SPECULAR_GLOSSINESS ];
+				materialType = sgExtension.getMaterialType();
+				pending.push( sgExtension.extendParams( materialParams, materialDef, parser ) );
+
+			} else if ( materialExtensions[ EXTENSIONS.KHR_MATERIALS_UNLIT ] ) {
+
+				const kmuExtension = extensions[ EXTENSIONS.KHR_MATERIALS_UNLIT ];
+				materialType = kmuExtension.getMaterialType();
+				pending.push( kmuExtension.extendParams( materialParams, materialDef, parser ) );
+
+			} else {
+
+				// Specification:
+				// https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#metallic-roughness-material
+				const metallicRoughness = materialDef.pbrMetallicRoughness || {};
+				materialParams.color = new THREE.Color( 1.0, 1.0, 1.0 );
+				materialParams.opacity = 1.0;
+
+				if ( Array.isArray( metallicRoughness.baseColorFactor ) ) {
+
+					const array = metallicRoughness.baseColorFactor;
+					materialParams.color.fromArray( array );
+					materialParams.opacity = array[ 3 ];
+
+				}
+
+				if ( metallicRoughness.baseColorTexture !== undefined ) {
+
+					pending.push( parser.assignTexture( materialParams, 'map', metallicRoughness.baseColorTexture ) );
+
+				}
+
+				materialParams.metalness = metallicRoughness.metallicFactor !== undefined ? metallicRoughness.metallicFactor : 1.0;
+				materialParams.roughness = metallicRoughness.roughnessFactor !== undefined ? metallicRoughness.roughnessFactor : 1.0;
+
+				if ( metallicRoughness.metallicRoughnessTexture !== undefined ) {
+
+					pending.push( parser.assignTexture( materialParams, 'metalnessMap', metallicRoughness.metallicRoughnessTexture ) );
+					pending.push( parser.assignTexture( materialParams, 'roughnessMap', metallicRoughness.metallicRoughnessTexture ) );
+
+				}
+
+				materialType = this._invokeOne( function ( ext ) {
+
+					return ext.getMaterialType && ext.getMaterialType( materialIndex );
+
+				} );
+				pending.push( Promise.all( this._invokeAll( function ( ext ) {
+
+					return ext.extendMaterialParams && ext.extendMaterialParams( materialIndex, materialParams );
+
+				} ) ) );
+
+			}
+
+			if ( materialDef.doubleSided === true ) {
+
+				materialParams.side = THREE.DoubleSide;
+
+			}
+
+			const alphaMode = materialDef.alphaMode || ALPHA_MODES.OPAQUE;
+
+			if ( alphaMode === ALPHA_MODES.BLEND ) {
+
+				materialParams.transparent = true; // See: https://github.com/mrdoob/three.js/issues/17706
+
+				materialParams.depthWrite = false;
+
+			} else {
+
+				materialParams.transparent = false;
+
+				if ( alphaMode === ALPHA_MODES.MASK ) {
+
+					materialParams.alphaTest = materialDef.alphaCutoff !== undefined ? materialDef.alphaCutoff : 0.5;
+
+				}
+
+			}
+
+			if ( materialDef.normalTexture !== undefined && materialType !== THREE.MeshBasicMaterial ) {
+
+				pending.push( parser.assignTexture( materialParams, 'normalMap', materialDef.normalTexture ) ); // https://github.com/mrdoob/three.js/issues/11438#issuecomment-507003995
+
+				materialParams.normalScale = new THREE.Vector2( 1, - 1 );
+
+				if ( materialDef.normalTexture.scale !== undefined ) {
+
+					materialParams.normalScale.set( materialDef.normalTexture.scale, - materialDef.normalTexture.scale );
+
+				}
+
+			}
+
+			if ( materialDef.occlusionTexture !== undefined && materialType !== THREE.MeshBasicMaterial ) {
+
+				pending.push( parser.assignTexture( materialParams, 'aoMap', materialDef.occlusionTexture ) );
+
+				if ( materialDef.occlusionTexture.strength !== undefined ) {
+
+					materialParams.aoMapIntensity = materialDef.occlusionTexture.strength;
+
+				}
+
+			}
+
+			if ( materialDef.emissiveFactor !== undefined && materialType !== THREE.MeshBasicMaterial ) {
+
+				materialParams.emissive = new THREE.Color().fromArray( materialDef.emissiveFactor );
+
+			}
+
+			if ( materialDef.emissiveTexture !== undefined && materialType !== THREE.MeshBasicMaterial ) {
+
+				pending.push( parser.assignTexture( materialParams, 'emissiveMap', materialDef.emissiveTexture ) );
+
+			}
+
+			return Promise.all( pending ).then( function () {
+
+				let material;
+
+				if ( materialType === GLTFMeshStandardSGMaterial ) {
+
+					material = extensions[ EXTENSIONS.KHR_MATERIALS_PBR_SPECULAR_GLOSSINESS ].createMaterial( materialParams );
+
+				} else {
+
+					material = new materialType( materialParams );
+
+				}
+
+				if ( materialDef.name ) material.name = materialDef.name; // baseColorTexture, emissiveTexture, and specularGlossinessTexture use sRGB encoding.
+
+				if ( material.map ) material.map.encoding = THREE.sRGBEncoding;
+				if ( material.emissiveMap ) material.emissiveMap.encoding = THREE.sRGBEncoding;
+				assignExtrasToUserData( material, materialDef );
+				parser.associations.set( material, {
+					type: 'materials',
+					index: materialIndex
+				} );
+				if ( materialDef.extensions ) addUnknownExtensionsToUserData( extensions, material, materialDef );
+				return material;
+
+			} );
+
+		}
+		/** When THREE.Object3D instances are targeted by animation, they need unique names. */
+
+
+		createUniqueName( originalName ) {
+
+			const sanitizedName = THREE.PropertyBinding.sanitizeNodeName( originalName || '' );
+			let name = sanitizedName;
+
+			for ( let i = 1; this.nodeNamesUsed[ name ]; ++ i ) {
+
+				name = sanitizedName + '_' + i;
+
+			}
+
+			this.nodeNamesUsed[ name ] = true;
+			return name;
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#geometry
+   *
+   * Creates BufferGeometries from primitives.
+   *
+   * @param {Array<GLTF.Primitive>} primitives
+   * @return {Promise<Array<BufferGeometry>>}
+   */
+
+
+		loadGeometries( primitives ) {
+
+			const parser = this;
+			const extensions = this.extensions;
+			const cache = this.primitiveCache;
+
+			function createDracoPrimitive( primitive ) {
+
+				return extensions[ EXTENSIONS.KHR_DRACO_MESH_COMPRESSION ].decodePrimitive( primitive, parser ).then( function ( geometry ) {
+
+					return addPrimitiveAttributes( geometry, primitive, parser );
+
+				} );
+
+			}
+
+			const pending = [];
+
+			for ( let i = 0, il = primitives.length; i < il; i ++ ) {
+
+				const primitive = primitives[ i ];
+				const cacheKey = createPrimitiveKey( primitive ); // See if we've already created this geometry
+
+				const cached = cache[ cacheKey ];
+
+				if ( cached ) {
+
+					// Use the cached geometry if it exists
+					pending.push( cached.promise );
+
+				} else {
+
+					let geometryPromise;
+
+					if ( primitive.extensions && primitive.extensions[ EXTENSIONS.KHR_DRACO_MESH_COMPRESSION ] ) {
+
+						// Use DRACO geometry if available
+						geometryPromise = createDracoPrimitive( primitive );
+
+					} else {
+
+						// Otherwise create a new geometry
+						geometryPromise = addPrimitiveAttributes( new THREE.BufferGeometry(), primitive, parser );
+
+					} // Cache this geometry
+
+
+					cache[ cacheKey ] = {
+						primitive: primitive,
+						promise: geometryPromise
+					};
+					pending.push( geometryPromise );
+
+				}
+
+			}
+
+			return Promise.all( pending );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#meshes
+   * @param {number} meshIndex
+   * @return {Promise<Group|Mesh|SkinnedMesh>}
+   */
+
+
+		loadMesh( meshIndex ) {
+
+			const parser = this;
+			const json = this.json;
+			const extensions = this.extensions;
+			const meshDef = json.meshes[ meshIndex ];
+			const primitives = meshDef.primitives;
+			const pending = [];
+
+			for ( let i = 0, il = primitives.length; i < il; i ++ ) {
+
+				const material = primitives[ i ].material === undefined ? createDefaultMaterial( this.cache ) : this.getDependency( 'material', primitives[ i ].material );
+				pending.push( material );
+
+			}
+
+			pending.push( parser.loadGeometries( primitives ) );
+			return Promise.all( pending ).then( function ( results ) {
+
+				const materials = results.slice( 0, results.length - 1 );
+				const geometries = results[ results.length - 1 ];
+				const meshes = [];
+
+				for ( let i = 0, il = geometries.length; i < il; i ++ ) {
+
+					const geometry = geometries[ i ];
+					const primitive = primitives[ i ]; // 1. create THREE.Mesh
+
+					let mesh;
+					const material = materials[ i ];
+
+					if ( primitive.mode === WEBGL_CONSTANTS.TRIANGLES || primitive.mode === WEBGL_CONSTANTS.TRIANGLE_STRIP || primitive.mode === WEBGL_CONSTANTS.TRIANGLE_FAN || primitive.mode === undefined ) {
+
+						// .isSkinnedMesh isn't in glTF spec. See ._markDefs()
+						mesh = meshDef.isSkinnedMesh === true ? new THREE.SkinnedMesh( geometry, material ) : new THREE.Mesh( geometry, material );
+
+						if ( mesh.isSkinnedMesh === true && ! mesh.geometry.attributes.skinWeight.normalized ) {
+
+							// we normalize floating point skin weight array to fix malformed assets (see #15319)
+							// it's important to skip this for non-float32 data since normalizeSkinWeights assumes non-normalized inputs
+							mesh.normalizeSkinWeights();
+
+						}
+
+						if ( primitive.mode === WEBGL_CONSTANTS.TRIANGLE_STRIP ) {
+
+							mesh.geometry = toTrianglesDrawMode( mesh.geometry, THREE.TriangleStripDrawMode );
+
+						} else if ( primitive.mode === WEBGL_CONSTANTS.TRIANGLE_FAN ) {
+
+							mesh.geometry = toTrianglesDrawMode( mesh.geometry, THREE.TriangleFanDrawMode );
+
+						}
+
+					} else if ( primitive.mode === WEBGL_CONSTANTS.LINES ) {
+
+						mesh = new THREE.LineSegments( geometry, material );
+
+					} else if ( primitive.mode === WEBGL_CONSTANTS.LINE_STRIP ) {
+
+						mesh = new THREE.Line( geometry, material );
+
+					} else if ( primitive.mode === WEBGL_CONSTANTS.LINE_LOOP ) {
+
+						mesh = new THREE.LineLoop( geometry, material );
+
+					} else if ( primitive.mode === WEBGL_CONSTANTS.POINTS ) {
+
+						mesh = new THREE.Points( geometry, material );
+
+					} else {
+
+						throw new Error( 'THREE.GLTFLoader: Primitive mode unsupported: ' + primitive.mode );
+
+					}
+
+					if ( Object.keys( mesh.geometry.morphAttributes ).length > 0 ) {
+
+						updateMorphTargets( mesh, meshDef );
+
+					}
+
+					mesh.name = parser.createUniqueName( meshDef.name || 'mesh_' + meshIndex );
+					assignExtrasToUserData( mesh, meshDef );
+					if ( primitive.extensions ) addUnknownExtensionsToUserData( extensions, mesh, primitive );
+					parser.assignFinalMaterial( mesh );
+					meshes.push( mesh );
+
+				}
+
+				if ( meshes.length === 1 ) {
+
+					return meshes[ 0 ];
+
+				}
+
+				const group = new THREE.Group();
+
+				for ( let i = 0, il = meshes.length; i < il; i ++ ) {
+
+					group.add( meshes[ i ] );
+
+				}
+
+				return group;
+
+			} );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#cameras
+   * @param {number} cameraIndex
+   * @return {Promise<THREE.Camera>}
+   */
+
+
+		loadCamera( cameraIndex ) {
+
+			let camera;
+			const cameraDef = this.json.cameras[ cameraIndex ];
+			const params = cameraDef[ cameraDef.type ];
+
+			if ( ! params ) {
+
+				console.warn( 'THREE.GLTFLoader: Missing camera parameters.' );
+				return;
+
+			}
+
+			if ( cameraDef.type === 'perspective' ) {
+
+				camera = new THREE.PerspectiveCamera( THREE.MathUtils.radToDeg( params.yfov ), params.aspectRatio || 1, params.znear || 1, params.zfar || 2e6 );
+
+			} else if ( cameraDef.type === 'orthographic' ) {
+
+				camera = new THREE.OrthographicCamera( - params.xmag, params.xmag, params.ymag, - params.ymag, params.znear, params.zfar );
+
+			}
+
+			if ( cameraDef.name ) camera.name = this.createUniqueName( cameraDef.name );
+			assignExtrasToUserData( camera, cameraDef );
+			return Promise.resolve( camera );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#skins
+   * @param {number} skinIndex
+   * @return {Promise<Object>}
+   */
+
+
+		loadSkin( skinIndex ) {
+
+			const skinDef = this.json.skins[ skinIndex ];
+			const skinEntry = {
+				joints: skinDef.joints
+			};
+
+			if ( skinDef.inverseBindMatrices === undefined ) {
+
+				return Promise.resolve( skinEntry );
+
+			}
+
+			return this.getDependency( 'accessor', skinDef.inverseBindMatrices ).then( function ( accessor ) {
+
+				skinEntry.inverseBindMatrices = accessor;
+				return skinEntry;
+
+			} );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#animations
+   * @param {number} animationIndex
+   * @return {Promise<AnimationClip>}
+   */
+
+
+		loadAnimation( animationIndex ) {
+
+			const json = this.json;
+			const animationDef = json.animations[ animationIndex ];
+			const pendingNodes = [];
+			const pendingInputAccessors = [];
+			const pendingOutputAccessors = [];
+			const pendingSamplers = [];
+			const pendingTargets = [];
+
+			for ( let i = 0, il = animationDef.channels.length; i < il; i ++ ) {
+
+				const channel = animationDef.channels[ i ];
+				const sampler = animationDef.samplers[ channel.sampler ];
+				const target = channel.target;
+				const name = target.node !== undefined ? target.node : target.id; // NOTE: target.id is deprecated.
+
+				const input = animationDef.parameters !== undefined ? animationDef.parameters[ sampler.input ] : sampler.input;
+				const output = animationDef.parameters !== undefined ? animationDef.parameters[ sampler.output ] : sampler.output;
+				pendingNodes.push( this.getDependency( 'node', name ) );
+				pendingInputAccessors.push( this.getDependency( 'accessor', input ) );
+				pendingOutputAccessors.push( this.getDependency( 'accessor', output ) );
+				pendingSamplers.push( sampler );
+				pendingTargets.push( target );
+
+			}
+
+			return Promise.all( [ Promise.all( pendingNodes ), Promise.all( pendingInputAccessors ), Promise.all( pendingOutputAccessors ), Promise.all( pendingSamplers ), Promise.all( pendingTargets ) ] ).then( function ( dependencies ) {
+
+				const nodes = dependencies[ 0 ];
+				const inputAccessors = dependencies[ 1 ];
+				const outputAccessors = dependencies[ 2 ];
+				const samplers = dependencies[ 3 ];
+				const targets = dependencies[ 4 ];
+				const tracks = [];
+
+				for ( let i = 0, il = nodes.length; i < il; i ++ ) {
+
+					const node = nodes[ i ];
+					const inputAccessor = inputAccessors[ i ];
+					const outputAccessor = outputAccessors[ i ];
+					const sampler = samplers[ i ];
+					const target = targets[ i ];
+					if ( node === undefined ) continue;
+					node.updateMatrix();
+					node.matrixAutoUpdate = true;
+					let TypedKeyframeTrack;
+
+					switch ( PATH_PROPERTIES[ target.path ] ) {
+
+						case PATH_PROPERTIES.weights:
+							TypedKeyframeTrack = THREE.NumberKeyframeTrack;
+							break;
+
+						case PATH_PROPERTIES.rotation:
+							TypedKeyframeTrack = THREE.QuaternionKeyframeTrack;
+							break;
+
+						case PATH_PROPERTIES.position:
+						case PATH_PROPERTIES.scale:
+						default:
+							TypedKeyframeTrack = THREE.VectorKeyframeTrack;
+							break;
+
+					}
+
+					const targetName = node.name ? node.name : node.uuid;
+					const interpolation = sampler.interpolation !== undefined ? INTERPOLATION[ sampler.interpolation ] : THREE.InterpolateLinear;
+					const targetNames = [];
+
+					if ( PATH_PROPERTIES[ target.path ] === PATH_PROPERTIES.weights ) {
+
+						// Node may be a THREE.Group (glTF mesh with several primitives) or a THREE.Mesh.
+						node.traverse( function ( object ) {
+
+							if ( object.isMesh === true && object.morphTargetInfluences ) {
+
+								targetNames.push( object.name ? object.name : object.uuid );
+
+							}
+
+						} );
+
+					} else {
+
+						targetNames.push( targetName );
+
+					}
+
+					let outputArray = outputAccessor.array;
+
+					if ( outputAccessor.normalized ) {
+
+						const scale = getNormalizedComponentScale( outputArray.constructor );
+						const scaled = new Float32Array( outputArray.length );
+
+						for ( let j = 0, jl = outputArray.length; j < jl; j ++ ) {
+
+							scaled[ j ] = outputArray[ j ] * scale;
+
+						}
+
+						outputArray = scaled;
+
+					}
+
+					for ( let j = 0, jl = targetNames.length; j < jl; j ++ ) {
+
+						const track = new TypedKeyframeTrack( targetNames[ j ] + '.' + PATH_PROPERTIES[ target.path ], inputAccessor.array, outputArray, interpolation ); // Override interpolation with custom factory method.
+
+						if ( sampler.interpolation === 'CUBICSPLINE' ) {
+
+							track.createInterpolant = function InterpolantFactoryMethodGLTFCubicSpline( result ) {
+
+								// A CUBICSPLINE keyframe in glTF has three output values for each input value,
+								// representing inTangent, splineVertex, and outTangent. As a result, track.getValueSize()
+								// must be divided by three to get the interpolant's sampleSize argument.
+								return new GLTFCubicSplineInterpolant( this.times, this.values, this.getValueSize() / 3, result );
+
+							}; // Mark as CUBICSPLINE. `track.getInterpolation()` doesn't support custom interpolants.
+
+
+							track.createInterpolant.isInterpolantFactoryMethodGLTFCubicSpline = true;
+
+						}
+
+						tracks.push( track );
+
+					}
+
+				}
+
+				const name = animationDef.name ? animationDef.name : 'animation_' + animationIndex;
+				return new THREE.AnimationClip( name, undefined, tracks );
+
+			} );
+
+		}
+
+		createNodeMesh( nodeIndex ) {
+
+			const json = this.json;
+			const parser = this;
+			const nodeDef = json.nodes[ nodeIndex ];
+			if ( nodeDef.mesh === undefined ) return null;
+			return parser.getDependency( 'mesh', nodeDef.mesh ).then( function ( mesh ) {
+
+				const node = parser._getNodeRef( parser.meshCache, nodeDef.mesh, mesh ); // if weights are provided on the node, override weights on the mesh.
+
+
+				if ( nodeDef.weights !== undefined ) {
+
+					node.traverse( function ( o ) {
+
+						if ( ! o.isMesh ) return;
+
+						for ( let i = 0, il = nodeDef.weights.length; i < il; i ++ ) {
+
+							o.morphTargetInfluences[ i ] = nodeDef.weights[ i ];
+
+						}
+
+					} );
+
+				}
+
+				return node;
+
+			} );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#nodes-and-hierarchy
+   * @param {number} nodeIndex
+   * @return {Promise<Object3D>}
+   */
+
+
+		loadNode( nodeIndex ) {
+
+			const json = this.json;
+			const extensions = this.extensions;
+			const parser = this;
+			const nodeDef = json.nodes[ nodeIndex ]; // reserve node's name before its dependencies, so the root has the intended name.
+
+			const nodeName = nodeDef.name ? parser.createUniqueName( nodeDef.name ) : '';
+			return function () {
+
+				const pending = [];
+
+				const meshPromise = parser._invokeOne( function ( ext ) {
+
+					return ext.createNodeMesh && ext.createNodeMesh( nodeIndex );
+
+				} );
+
+				if ( meshPromise ) {
+
+					pending.push( meshPromise );
+
+				}
+
+				if ( nodeDef.camera !== undefined ) {
+
+					pending.push( parser.getDependency( 'camera', nodeDef.camera ).then( function ( camera ) {
+
+						return parser._getNodeRef( parser.cameraCache, nodeDef.camera, camera );
+
+					} ) );
+
+				}
+
+				parser._invokeAll( function ( ext ) {
+
+					return ext.createNodeAttachment && ext.createNodeAttachment( nodeIndex );
+
+				} ).forEach( function ( promise ) {
+
+					pending.push( promise );
+
+				} );
+
+				return Promise.all( pending );
+
+			}().then( function ( objects ) {
+
+				let node; // .isBone isn't in glTF spec. See ._markDefs
+
+				if ( nodeDef.isBone === true ) {
+
+					node = new THREE.Bone();
+
+				} else if ( objects.length > 1 ) {
+
+					node = new THREE.Group();
+
+				} else if ( objects.length === 1 ) {
+
+					node = objects[ 0 ];
+
+				} else {
+
+					node = new THREE.Object3D();
+
+				}
+
+				if ( node !== objects[ 0 ] ) {
+
+					for ( let i = 0, il = objects.length; i < il; i ++ ) {
+
+						node.add( objects[ i ] );
+
+					}
+
+				}
+
+				if ( nodeDef.name ) {
+
+					node.userData.name = nodeDef.name;
+					node.name = nodeName;
+
+				}
+
+				assignExtrasToUserData( node, nodeDef );
+				if ( nodeDef.extensions ) addUnknownExtensionsToUserData( extensions, node, nodeDef );
+
+				if ( nodeDef.matrix !== undefined ) {
+
+					const matrix = new THREE.Matrix4();
+					matrix.fromArray( nodeDef.matrix );
+					node.applyMatrix4( matrix );
+
+				} else {
+
+					if ( nodeDef.translation !== undefined ) {
+
+						node.position.fromArray( nodeDef.translation );
+
+					}
+
+					if ( nodeDef.rotation !== undefined ) {
+
+						node.quaternion.fromArray( nodeDef.rotation );
+
+					}
+
+					if ( nodeDef.scale !== undefined ) {
+
+						node.scale.fromArray( nodeDef.scale );
+
+					}
+
+				}
+
+				parser.associations.set( node, {
+					type: 'nodes',
+					index: nodeIndex
+				} );
+				return node;
+
+			} );
+
+		}
+		/**
+   * Specification: https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#scenes
+   * @param {number} sceneIndex
+   * @return {Promise<Group>}
+   */
+
+
+		loadScene( sceneIndex ) {
+
+			const json = this.json;
+			const extensions = this.extensions;
+			const sceneDef = this.json.scenes[ sceneIndex ];
+			const parser = this; // THREE.Loader returns THREE.Group, not Scene.
+			// See: https://github.com/mrdoob/three.js/issues/18342#issuecomment-578981172
+
+			const scene = new THREE.Group();
+			if ( sceneDef.name ) scene.name = parser.createUniqueName( sceneDef.name );
+			assignExtrasToUserData( scene, sceneDef );
+			if ( sceneDef.extensions ) addUnknownExtensionsToUserData( extensions, scene, sceneDef );
+			const nodeIds = sceneDef.nodes || [];
+			const pending = [];
+
+			for ( let i = 0, il = nodeIds.length; i < il; i ++ ) {
+
+				pending.push( buildNodeHierachy( nodeIds[ i ], scene, json, parser ) );
+
+			}
+
+			return Promise.all( pending ).then( function () {
+
+				return scene;
+
+			} );
+
+		}
+
+	}
+
+	function buildNodeHierachy( nodeId, parentObject, json, parser ) {
+
+		const nodeDef = json.nodes[ nodeId ];
+		return parser.getDependency( 'node', nodeId ).then( function ( node ) {
+
+			if ( nodeDef.skin === undefined ) return node; // build skeleton here as well
+
+			let skinEntry;
+			return parser.getDependency( 'skin', nodeDef.skin ).then( function ( skin ) {
+
+				skinEntry = skin;
+				const pendingJoints = [];
+
+				for ( let i = 0, il = skinEntry.joints.length; i < il; i ++ ) {
+
+					pendingJoints.push( parser.getDependency( 'node', skinEntry.joints[ i ] ) );
+
+				}
+
+				return Promise.all( pendingJoints );
+
+			} ).then( function ( jointNodes ) {
+
+				node.traverse( function ( mesh ) {
+
+					if ( ! mesh.isMesh ) return;
+					const bones = [];
+					const boneInverses = [];
+
+					for ( let j = 0, jl = jointNodes.length; j < jl; j ++ ) {
+
+						const jointNode = jointNodes[ j ];
+
+						if ( jointNode ) {
+
+							bones.push( jointNode );
+							const mat = new THREE.Matrix4();
+
+							if ( skinEntry.inverseBindMatrices !== undefined ) {
+
+								mat.fromArray( skinEntry.inverseBindMatrices.array, j * 16 );
+
+							}
+
+							boneInverses.push( mat );
+
+						} else {
+
+							console.warn( 'THREE.GLTFLoader: Joint "%s" could not be found.', skinEntry.joints[ j ] );
+
+						}
+
+					}
+
+					mesh.bind( new THREE.Skeleton( bones, boneInverses ), mesh.matrixWorld );
+
+				} );
+				return node;
+
+			} );
+
+		} ).then( function ( node ) {
+
+			// build node hierachy
+			parentObject.add( node );
+			const pending = [];
+
+			if ( nodeDef.children ) {
+
+				const children = nodeDef.children;
+
+				for ( let i = 0, il = children.length; i < il; i ++ ) {
+
+					const child = children[ i ];
+					pending.push( buildNodeHierachy( child, node, json, parser ) );
+
+				}
+
+			}
+
+			return Promise.all( pending );
+
+		} );
+
+	}
+	/**
+ * @param {BufferGeometry} geometry
+ * @param {GLTF.Primitive} primitiveDef
+ * @param {GLTFParser} parser
+ */
+
+
+	function computeBounds( geometry, primitiveDef, parser ) {
+
+		const attributes = primitiveDef.attributes;
+		const box = new THREE.Box3();
+
+		if ( attributes.POSITION !== undefined ) {
+
+			const accessor = parser.json.accessors[ attributes.POSITION ];
+			const min = accessor.min;
+			const max = accessor.max; // glTF requires 'min' and 'max', but VRM (which extends glTF) currently ignores that requirement.
+
+			if ( min !== undefined && max !== undefined ) {
+
+				box.set( new THREE.Vector3( min[ 0 ], min[ 1 ], min[ 2 ] ), new THREE.Vector3( max[ 0 ], max[ 1 ], max[ 2 ] ) );
+
+				if ( accessor.normalized ) {
+
+					const boxScale = getNormalizedComponentScale( WEBGL_COMPONENT_TYPES[ accessor.componentType ] );
+					box.min.multiplyScalar( boxScale );
+					box.max.multiplyScalar( boxScale );
+
+				}
+
+			} else {
+
+				console.warn( 'THREE.GLTFLoader: Missing min/max properties for accessor POSITION.' );
+				return;
+
+			}
+
+		} else {
+
+			return;
+
+		}
+
+		const targets = primitiveDef.targets;
+
+		if ( targets !== undefined ) {
+
+			const maxDisplacement = new THREE.Vector3();
+			const vector = new THREE.Vector3();
+
+			for ( let i = 0, il = targets.length; i < il; i ++ ) {
+
+				const target = targets[ i ];
+
+				if ( target.POSITION !== undefined ) {
+
+					const accessor = parser.json.accessors[ target.POSITION ];
+					const min = accessor.min;
+					const max = accessor.max; // glTF requires 'min' and 'max', but VRM (which extends glTF) currently ignores that requirement.
+
+					if ( min !== undefined && max !== undefined ) {
+
+						// we need to get max of absolute components because target weight is [-1,1]
+						vector.setX( Math.max( Math.abs( min[ 0 ] ), Math.abs( max[ 0 ] ) ) );
+						vector.setY( Math.max( Math.abs( min[ 1 ] ), Math.abs( max[ 1 ] ) ) );
+						vector.setZ( Math.max( Math.abs( min[ 2 ] ), Math.abs( max[ 2 ] ) ) );
+
+						if ( accessor.normalized ) {
+
+							const boxScale = getNormalizedComponentScale( WEBGL_COMPONENT_TYPES[ accessor.componentType ] );
+							vector.multiplyScalar( boxScale );
+
+						} // Note: this assumes that the sum of all weights is at most 1. This isn't quite correct - it's more conservative
+						// to assume that each target can have a max weight of 1. However, for some use cases - notably, when morph targets
+						// are used to implement key-frame animations and as such only two are active at a time - this results in very large
+						// boxes. So for now we make a box that's sometimes a touch too small but is hopefully mostly of reasonable size.
+
+
+						maxDisplacement.max( vector );
+
+					} else {
+
+						console.warn( 'THREE.GLTFLoader: Missing min/max properties for accessor POSITION.' );
+
+					}
+
+				}
+
+			} // As per comment above this box isn't conservative, but has a reasonable size for a very large number of morph targets.
+
+
+			box.expandByVector( maxDisplacement );
+
+		}
+
+		geometry.boundingBox = box;
+		const sphere = new THREE.Sphere();
+		box.getCenter( sphere.center );
+		sphere.radius = box.min.distanceTo( box.max ) / 2;
+		geometry.boundingSphere = sphere;
+
+	}
+	/**
+ * @param {BufferGeometry} geometry
+ * @param {GLTF.Primitive} primitiveDef
+ * @param {GLTFParser} parser
+ * @return {Promise<BufferGeometry>}
+ */
+
+
+	function addPrimitiveAttributes( geometry, primitiveDef, parser ) {
+
+		const attributes = primitiveDef.attributes;
+		const pending = [];
+
+		function assignAttributeAccessor( accessorIndex, attributeName ) {
+
+			return parser.getDependency( 'accessor', accessorIndex ).then( function ( accessor ) {
+
+				geometry.setAttribute( attributeName, accessor );
+
+			} );
+
+		}
+
+		for ( const gltfAttributeName in attributes ) {
+
+			const threeAttributeName = ATTRIBUTES[ gltfAttributeName ] || gltfAttributeName.toLowerCase(); // Skip attributes already provided by e.g. Draco extension.
+
+			if ( threeAttributeName in geometry.attributes ) continue;
+			pending.push( assignAttributeAccessor( attributes[ gltfAttributeName ], threeAttributeName ) );
+
+		}
+
+		if ( primitiveDef.indices !== undefined && ! geometry.index ) {
+
+			const accessor = parser.getDependency( 'accessor', primitiveDef.indices ).then( function ( accessor ) {
+
+				geometry.setIndex( accessor );
+
+			} );
+			pending.push( accessor );
+
+		}
+
+		assignExtrasToUserData( geometry, primitiveDef );
+		computeBounds( geometry, primitiveDef, parser );
+		return Promise.all( pending ).then( function () {
+
+			return primitiveDef.targets !== undefined ? addMorphTargets( geometry, primitiveDef.targets, parser ) : geometry;
+
+		} );
+
+	}
+	/**
+ * @param {BufferGeometry} geometry
+ * @param {Number} drawMode
+ * @return {BufferGeometry}
+ */
+
+
+	function toTrianglesDrawMode( geometry, drawMode ) {
+
+		let index = geometry.getIndex(); // generate index if not present
+
+		if ( index === null ) {
+
+			const indices = [];
+			const position = geometry.getAttribute( 'position' );
+
+			if ( position !== undefined ) {
+
+				for ( let i = 0; i < position.count; i ++ ) {
+
+					indices.push( i );
+
+				}
+
+				geometry.setIndex( indices );
+				index = geometry.getIndex();
+
+			} else {
+
+				console.error( 'THREE.GLTFLoader.toTrianglesDrawMode(): Undefined position attribute. Processing not possible.' );
+				return geometry;
+
+			}
+
+		} //
+
+
+		const numberOfTriangles = index.count - 2;
+		const newIndices = [];
+
+		if ( drawMode === THREE.TriangleFanDrawMode ) {
+
+			// gl.TRIANGLE_FAN
+			for ( let i = 1; i <= numberOfTriangles; i ++ ) {
+
+				newIndices.push( index.getX( 0 ) );
+				newIndices.push( index.getX( i ) );
+				newIndices.push( index.getX( i + 1 ) );
+
+			}
+
+		} else {
+
+			// gl.TRIANGLE_STRIP
+			for ( let i = 0; i < numberOfTriangles; i ++ ) {
+
+				if ( i % 2 === 0 ) {
+
+					newIndices.push( index.getX( i ) );
+					newIndices.push( index.getX( i + 1 ) );
+					newIndices.push( index.getX( i + 2 ) );
+
+				} else {
+
+					newIndices.push( index.getX( i + 2 ) );
+					newIndices.push( index.getX( i + 1 ) );
+					newIndices.push( index.getX( i ) );
+
+				}
+
+			}
+
+		}
+
+		if ( newIndices.length / 3 !== numberOfTriangles ) {
+
+			console.error( 'THREE.GLTFLoader.toTrianglesDrawMode(): Unable to generate correct amount of triangles.' );
+
+		} // build final geometry
+
+
+		const newGeometry = geometry.clone();
+		newGeometry.setIndex( newIndices );
+		return newGeometry;
+
+	}
+
+	THREE.GLTFLoader = GLTFLoader;
+
+} )();
+</script><!--The MIT License
+
+Copyright © 2010-2021 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+--><script>let binary="<B64 6741736 chars — see decoded_assets / MANIFEST>";const T=THREE,V=(...p)=>new T.Vector3(...p),scene=new T.Scene(),r=new T.WebGLRenderer({alpha:true,antialias:true}),c=new T.PerspectiveCamera(38,1,.18,185),el=r.domElement
+document.body.appendChild(el);r.setPixelRatio(Math.min(1.55,devicePixelRatio));r.outputEncoding=T.sRGBEncoding;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
+let L=new T.DirectionalLight(0xffe5c3,.85);L.position.set(-18,29,33);L.target.position.set(0,4,13);Object.assign(L.shadow.camera,{left:-26,right:26,top:22,bottom:-21,near:1,far:85});L.castShadow=true;L.shadow.mapSize.set(1024,1024);L.shadow.bias=-.00017;L.shadow.normalBias=.029;scene.add(L,L.target,new T.HemisphereLight(0xfff8f1,0xf1cfae,.695))
+let fill=new T.DirectionalLight(0xffe0af,.13);fill.position.set(1,1,9);scene.add(fill)
+function sakura(){
+let seed=31817;const Math=Object.create(window.Math);Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
+let WT={x:10.5,z:24.5};function cvs(w,h,fn){let cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);let t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;return t}
+function cyl(a,b,h,m,x,y,z,g,n){let o=new T.Mesh(new T.CylinderGeometry(a,b,h,n),m);g.add(o);o.position.set(x,y,z);return o}
+{ const g=new T.Group(); g.position.set(WT.x,0,WT.z); scene.add(g);
+  /* 許願樹: a big old cherry tree (櫻花樹). Gnarled, clearly visible branches (tapered tubes that fork again and again),
+     and clouds of pink blossom clusters at the branch ends. All bark is one mesh and all blossom one batch. */
+  const R=(a,b)=>a+Math.random()*(b-a);
+  const barkTex=cvs(64,256,(x,w,h)=>{ x.fillStyle="#3a2a26"; x.fillRect(0,0,w,h); for(let k=0;k<70;k++){ const v=30+Math.random()*40; x.fillStyle=`rgba(${v},${v*.75|0},${v*.7|0},.8)`; x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,4+Math.random()*30); }
+    for(let y=0;y<h;y+=10+Math.random()*14){ x.fillStyle="rgba(140,110,100,.35)"; x.fillRect(0,y,w,1.5); } }); barkTex.wrapS=barkTex.wrapT=T.RepeatWrapping;
+  const bark=new T.MeshStandardMaterial({map:barkTex,roughness:.95});
+  const parts=[], tips=[];
+  const branch=(p0,dir,len,r0,r1,depth)=>{ const pts=[p0.clone()]; let d=dir.clone(), p=p0.clone(); for(let k=1;k<=4;k++){ d.add(new T.Vector3(R(-.28,.28),R(-.12,.16),R(-.28,.28))).normalize(); p=p.clone().addScaledVector(d,len/4); pts.push(p); }
+    const curve=new T.CatmullRomCurve3(pts), seg=depth<2?10:6, rad=depth<2?9:6, tg=new T.TubeGeometry(curve,seg,1,rad,false), P=tg.attributes.position, c=new T.Vector3(), v=new T.Vector3();
+    for(let si=0;si<=seg;si++){ curve.getPointAt(si/seg,c); const rr=r0+(r1-r0)*(si/seg); for(let k=0;k<=rad;k++){ const idx=si*(rad+1)+k; v.fromBufferAttribute(P,idx).sub(c).multiplyScalar(rr).add(c); P.setXYZ(idx,v.x,v.y,v.z); } }
+    tg.computeVertexNormals(); parts.push(tg.toNonIndexed());
+    const end=pts[4], endDir=end.clone().sub(pts[3]).normalize();
+    if(depth>=4){ tips.push(end); tips.push(pts[3]); return; }
+    const kids=depth===0?4:depth<3?3:2;
+    for(let k=0;k<kids;k++){ const a=(k/kids)*Math.PI*2+R(-.5,.5), spread=depth===0?R(.75,1.05):R(.5,.85);
+      const nd=endDir.clone().multiplyScalar(Math.cos(spread)).add(new T.Vector3(Math.cos(a),R(.05,.35),Math.sin(a)).normalize().multiplyScalar(Math.sin(spread))).normalize();
+      if(depth>=1) nd.y=Math.max(nd.y,-.15)+ (depth>=2?-.05:.05);   // older cherries spread wide and a little drooping
+      branch(end,nd,len*R(.62,.78),r1,r1*.6,depth+1); }
+    if(depth>=2) tips.push(pts[2]); };
+  branch(new T.Vector3(0,0,0),new T.Vector3(.08,1,0).normalize(),3.4,.62,.4,0);
+  // merge every piece of bark into one geometry
+  { let n=0; parts.forEach(q=>n+=q.attributes.position.count); const pos=new Float32Array(n*3), nor=new Float32Array(n*3), uv=new Float32Array(n*2); let o=0;
+    parts.forEach(q=>{ pos.set(q.attributes.position.array,o*3); nor.set(q.attributes.normal.array,o*3); uv.set(q.attributes.uv.array,o*2); o+=q.attributes.position.count; q.dispose(); });
+    const bg=new T.BufferGeometry(); bg.setAttribute("position",new T.BufferAttribute(pos,3)); bg.setAttribute("normal",new T.BufferAttribute(nor,3)); bg.setAttribute("uv",new T.BufferAttribute(uv,2)); barkTex.repeat.set(2,3);
+    g.add(new T.Mesh(bg,bark)); }
+  // flared roots at the foot of the trunk
+  for(let k=0;k<6;k++){ const a=k/6*Math.PI*2+R(-.2,.2), rt=cyl(.08,.26,1.3,bark,Math.cos(a)*.55,.12,Math.sin(a)*.55,g,6); rt.rotation.z=Math.cos(a)*1.25; rt.rotation.x=-Math.sin(a)*1.25; }
+  
+   /* 花圃 on the stone base, round the trunk of the cherry tree */
+  // blossom: little five-petal flowers drawn on a card, many cards per branch end, facing every way
+  const bloomTex=cvs(128,128,(x,w,h)=>{ x.clearRect(0,0,w,h); for(let k=0;k<26;k++){ const cx=16+Math.random()*96, cy=16+Math.random()*96, r=5+Math.random()*7; const pk=["#ffd3e2","#ffb8d0","#ffc6da","#fbe7ef","#ff9fc0"][k%5];
+      for(let q=0;q<5;q++){ const a=q/5*Math.PI*2; x.fillStyle=pk; x.beginPath(); x.ellipse(cx+Math.cos(a)*r*.55,cy+Math.sin(a)*r*.55,r*.55,r*.4,a,0,7); x.fill(); } x.fillStyle="#d4567c"; x.beginPath(); x.arc(cx,cy,r*.22,0,7); x.fill(); } });
+  const bloomMat=new T.MeshStandardMaterial({map:bloomTex,alphaTest:.45,side:T.DoubleSide,roughness:.8,emissive:new T.Color("#5a2236"),emissiveMap:bloomTex}); bloomMat.onBeforeCompile=sh=>{ if(typeof swayPatch==="function") swayPatch(sh,1.5,.035); }; bloomMat.customProgramCacheKey=()=>"wishsway";
+  const N=Math.min(1400,tips.length*14), bl=new T.InstancedMesh(new T.PlaneGeometry(.95,.95),bloomMat,N), m4=new T.Matrix4(), q=new T.Quaternion(), e=new T.Euler(), sc=new T.Vector3();
+  for(let k=0;k<N;k++){ const t=tips[k%tips.length]; e.set(R(0,6.3),R(0,6.3),R(0,6.3)); q.setFromEuler(e); const z=R(.7,1.25); m4.compose(new T.Vector3(t.x+R(-.75,.75),t.y+R(-.45,.55),t.z+R(-.75,.75)),q,sc.set(z,z,z)); bl.setMatrixAt(k,m4); }
+g.add(bl);g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})}}
+function signs(){
+ const cv=document.createElement('canvas');cv.width=256;cv.height=128
+ const ctx=cv.getContext('2d');ctx.fillStyle='#42272a';ctx.fillRect(0,0,256,128)
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 58px "Noto Serif CJK TC","Songti TC",serif'
+ for(let k=0;k<2;k++){
+ const text=k?'殿昌文':'祠德福';ctx.fillStyle='#ffe297'
+ for(let j=0;j<3;j++)ctx.fillText(text[j],49+79*j,31+64*k,120)
+ }
+ const tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
+ const mat=new T.MeshBasicMaterial({map:tex})
+ for(let k=0;k<2;k++){let g=new T.PlaneGeometry(2.04,.523),uv=g.attributes.uv;for(let j=0;j<4;j++)uv.setY(j,(uv.getY(j)+1-k)*.5)
+ let m=new T.Mesh(g,mat);m.position.set(k?15.2:-15.2,3.438,10.962);scene.add(m)}
+}
+
+function remake(root){
+const cuts={"Art_peach_46122": [180, 22446, 27354, 32850, 37620, 41334], "Art_red_32244": [16005, 16257], "Art_gold_77922": [24876, 25146, 25728, 25962, 33846, 34254, 47910, 48498, 48672, 49260, 61140, 61740, 61920, 62508, 66606, 66966, 70416, 70488, 72882, 72990, 77226, 77514, 77634, 77922], "Art_jade_38640": [5730, 7530, 9486, 11868, 12108, 12708, 18588, 20712, 35184, 37308], "Art_butter_22872": [0, 10434, 16608, 18498, 20070, 21312], "Art_sand_66774": [0, 1224, 1332, 2424, 2526, 4470, 5844, 6936, 7038, 8976, 24810, 26040, 29166, 31560, 32556, 35430, 38184, 41448, 42354, 45246, 48474, 48762, 48996, 49284, 58806, 59094, 63978, 64518], "Art_foam_17772": [0, 2412, 4002, 5886, 7410, 10590], "Art_sea_5412": [0, 714], "Art_coral_8934": [4794, 5394, 6180, 6798, 7566, 8172], "ochre wall_54": [0, 54], "celadon_54": [0, 54], "Art_ox_25665": [1332, 1386, 2124, 2178, 3462, 3516, 4266, 4320, 6024, 6144, 7158, 7212, 8238, 8295, 9159, 9279, 10305, 10362, 11376, 11433, 12363, 12483, 24555, 24591]}
+root.traverse(o=>{
+ if(!o.isMesh||!o.geometry.index)return
+ let g=o.geometry,k=o.material.name+'_'+g.index.count,cut=cuts[k];if(!cut)return
+ let idx=g.index.array,start=0,out=[]
+ for(let j=0;j<cut.length;j+=2){
+ for(let i=start;i<cut[j];i++)out.push(idx[i]);start=cut[j+1]}
+ for(let i=start;i<idx.length;i++)out.push(idx[i])
+ if(out.length)g.setIndex(out);else o.visible=false
+})
+const red=0xa33321,lac=0x752923,ink=0x243b39,sand=0xf6d7a1,ivory=0xffe4ac,brass=0xd39139,clay=0xb65a39,slate=0x604133,wood=0x9a4d29
+const verts=[],norms=[],colors=[],indices=[]
+function add(g,c){
+ let n=verts.length/3,C=new T.Color(c).convertSRGBToLinear()
+ if(g.index){for(let j of g.index.array)indices.push(n+j)}
+ else for(let j=0;j<g.attributes.position.count;j++)indices.push(n+j)
+ verts.push(...g.attributes.position.array);norms.push(...g.attributes.normal.array)
+ for(let j=0;j<g.attributes.position.count;j++)colors.push(C.r,C.g,C.b)
+}
+function B(c,x,y,z,w,h,d,a=0){add(new T.BoxBufferGeometry(w,h,d).rotateZ(a).translate(x,y,z),c)}
+function rod(c,p,q,r,n=10){
+ let v=V(...p),u=V(...q),m=u.clone().lerp(v,.5),g=new T.CylinderBufferGeometry(r,r,v.distanceTo(u),n)
+ g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),u.sub(v).normalize())));g.translate(...m.toArray());add(g,c)
+}
+function beam(c,p,q,w,d){
+ let v=V(...p),u=V(...q),m=u.clone().lerp(v,.5),g=new T.BoxBufferGeometry(w,v.distanceTo(u),d)
+ g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),u.sub(v).normalize())));g.translate(...m.toArray());add(g,c)
+}
+function panel(c,x,y,z,w,h){
+ B(red,x,y,z,w,h,.07)
+ for(let s of [-1,1]){
+ B(brass,x,y+s*h*.455,z+.045,w,.039,.041)
+ B(brass,x+s*w*.48,y,z+.045,.044,h,.041)
+ }
+}
+function bamboo(x,y,z,R){
+ for(let t=-3;t<=3;t++){
+ let xx=x+t*R*.256,h=R*Math.sqrt(1-(t*.256)**2)
+ rod(wood,[xx,y-h,z],[xx,y+h,z],R*.046)
+ for(let j of [-1,1]){
+ let cy=y+j*(t%2?.405:.265)*R
+ rod(brass,[xx,cy-.036,z],[xx,cy+.036,z],R*.058)
+ }}
+ for(let j of [-1,1])B(brass,x,y+j*R*.548,z-.052,1.674*R,.059,.073)
+}
+for(let s of [-1,1]){
+ bamboo(19.987*s,2.472,11.022,1.205)
+ bamboo(9.675*s,3.413,15.674,1.24)
+ // relief panels with staggered brick and stepped border
+ let xx=s*3.425
+ for(let j of [-1,1]){
+  B(red,xx+j*1.112,3.41,15.484,.058,2.987,.086)
+  B(red,xx,3.41+j*1.466,15.484,2.21,.059,.086)
+  for(let k of [-1,1]){
+   B(brass,xx+j*.84,3.41+k*1.15,15.525,.072,.46,.042)
+   B(brass,xx+j*.647,3.41+k*.956,15.525,.45,.066,.042)
+  }
+ }
+ B(lac,xx,3.407,15.474,1.13,1.13,.1,Math.PI/4)
+ B(brass,xx,3.407,15.538,1.026,1.026,.055,Math.PI/4)
+ B(red,xx,3.407,15.579,.926,.926,.039,Math.PI/4)
+ for(let j of [-1,1]){
+  B(brass,xx+j*.223,3.405,15.621,.052,.504,.04)
+  B(brass,xx,3.405+j*.223,15.621,.5,.059,.042)
+ }
+ B(brass,xx,3.405,15.62,.14,.14,.048,Math.PI/4)
+ for(let upper of [false,true]){
+  let Y=upper?8.55:7.05,W=upper?7.55:13.84,l=upper?0:6.26
+  let width=W-l-.66,mid=s*(width/2+l)
+  for(let [dy,col,h,depth] of [[-.4,lac,.425,2.49],[-.685,red,.158,2.36],[-.798,brass,.068,2.32],[-.932,ink,.23,2.26],[-1.111,red,.126,2.19],[-1.234,brass,.067,2.1]]){
+   B(col,mid,Y+dy,16.41,width,h,depth)
+  }
+  for(let j=0;j<4;j++){
+   let y=Y-1.30+j*.229,dep=1.53+j*.391
+   B([lac,ink,red,lac][j],s*(W-1.147+j*.143),y,16.327,.495+j*.166,.213,dep)
+   for(let f of [-1,1])B(brass,s*(W-.881+j*.222),y,16.327+f*(dep*.5-.246),.06,.116,.123)
+  }
+  for(let i=0;i<5;i++){
+   let z=15.465+i*.489,x=s*(W-.424)
+   B(lac,x,Y-.457,z,.947,.193,.175)
+   B(brass,s*(W+.054),Y-.457,z,.047,.12,.12)
+  }
+ }
+ // sloping gable cut back to the wall, exposed timber beyond it
+ for(let upper of [false,true]){
+  let W=upper?7.55:13.84,U=upper?0:6.26,L=upper?11.65:10.22,H=upper?5.39:4.39,Y=upper?8.55:7.05,X=upper?6.91:12.28,mid=8.13
+  function roof(x,d){let u=(x-U)/(W-U),t=Math.min(1,Math.abs(d)/(L+.24*u**5));return Y+H*(1-t)**1.49+(.17*u**2+.59*u**5+.91*u**10)*(1-.74*t)}
+  let limit=upper?8.28:6.92,floor=upper?8.16:6.53
+  let P=[],N=28
+  for(let k=0;k<=N;k++){
+   let d=(2*k/N-1)*limit
+   P.push([X*s,roof(X,d)-.094,mid+d])
+  }
+  let g=new T.BufferGeometry(),a=[]
+  for(let j=0;j<N;j++){
+   let p=P[j],q=P[j+1],b=[s*X,floor,p[2]],c=[s*X,floor,q[2]]
+   a.push(...p,...q,...b,...q,...c,...b)
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.computeVertexNormals();add(g,sand)
+  for(let k=0;k<N;k++){
+   let p=P[k],q=P[k+1]
+   beam(red,[s*(X+.038),p[1]-.148,p[2]],[s*(X+.038),q[1]-.148,q[2]],.17,.237)
+  }
+  for(let k=-4;k<=4;k++){
+   let d=k*limit/4,zz=mid+d,h=roof(X,d)-.19
+   B(lac,s*(X+.064),(h+floor)/2,zz,.172,h-floor,.183)
+   let len=W-X+.039
+   rod(wood,[s*(X-.04),h-.26,zz],[s*(W+.06),h-.26,zz],.135)
+   rod(brass,[s*(W+.05),h-.26,zz],[s*(W+.102),h-.26,zz],.102)
+  }
+  for(let j=0;j<3;j++){
+   let y=floor+.18+j*1.26,end=limit
+   while(end>0&&roof(X,end)<y+.23)end-=.05
+   if(end>.12)B(j?red:lac,s*(X+.079),y,mid,.226,.185,end*2)
+  }
+  for(let k=0;k<6;k++){
+   let d=limit-.05+k*(L-limit+.12)/5
+   let h=roof(X,d)-.31
+   beam(wood,[s*(X-1.41),h-.2,mid+d],[s*(W-.061),roof(W,d)-.34,mid+d],.129,.142)
+  }
+  for(let j=0;j<4;j++){
+   let x=W-.41-j*.391
+   for(let k=0;k<8;k++){
+    let d=limit-1.34+(L-limit+1.32)*k/8,e=d+(L-limit+1.32)/8
+    beam(lac,[s*x,roof(x,d)-.224,mid+d],[s*x,roof(x,e)-.224,mid+e],.116,.13)
+   }
+  }
+  // short staggered runs below the eaves
+  for(let k=-4;k<4;k++){
+   let step=limit/4,zz=mid+(k+.5)*step
+   if(roof(X,Math.max(Math.abs(k),Math.abs(k+1))*step)<floor+1.42)continue
+   for(let j=0;j<3;j++){
+    let spans=j===1?[.25,.5,.25]:[.5,.5],start=zz-step/2+.128
+    for(let v of spans){
+     let width=(step-.256)*v
+     B(j===1?0xb7573c:0xc46a4b,s*(X+.022),floor+.469+j*.237,start+width*.5,.051,.214,width-.029)
+     start+=width
+    }
+   }
+  }
+  let x=s*(X-.17),z=mid+limit
+  B(red,x,floor-.236,z,.31,.903,.394)
+  for(let k=0;k<4;k++){
+   B(k%2?red:ink,x,floor-.07+.191*k,z+.146*k,.57+.246*k,.158,.645+.328*k)
+  }
+ }
+ for(let x of [3.9,8.6]){
+  for(let i of [-1,1])B(brass,s*x+i*.36,6.238,18.215,.49,.07,.077,i*.39)
+ }
+}
+// Cut the former ridge sculptures from the batched surfaces.
+root.updateMatrixWorld(true)
+root.traverse(o=>{
+ if(!o.isMesh)return
+ let g=o.geometry,p=g.attributes.position,N=o.material.name
+ if(N==="Material_184"){const bronze=o.material.clone();bronze.onBeforeCompile=h=>{h.fragmentShader=h.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\nfloat patina=dot(diffuseColor.rgb,vec3(.333));diffuseColor.rgb=vec3(.126,.067,.028)+min(patina,.32)*vec3(.55,.39,.21);")};bronze.roughness=.59;o.material=bronze}
+ if(N==="Material_213"||o.name==="M1140"||N==="Material_214"){o.visible=false;return}
+ if(N==='pine'||N==='Art_sea'||N==='Art_jade'){
+ let m=o.material.clone()
+ if(N==='pine')m.color.setHex(0xb45731).convertSRGBToLinear()
+ else{
+ m.onBeforeCompile=h=>{h.vertexShader='varying vec3 aw15;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n aw15=(modelMatrix*vec4(position,1.)).xyz;')
+ h.fragmentShader='varying vec3 aw15;\n'+h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(aw15.x>11.65 && aw15.y>5.12 && aw15.z<12.5)diffuseColor.rgb=vec3(.74,.181,.058);')}
+ }
+ o.material=m
+ }
+ if(!g.index||['flame','fired','apricot','Cloud','Art_nut'].includes(N))return
+ let a=g.index.array,b=[],q=new T.Vector3(),c=q.clone()
+ for(let i=0;i<a.length;i+=3){
+ c.set(0,0,0)
+ for(let j=0;j<3;j++)c.add(q.fromBufferAttribute(p,a[i+j]))
+ c.multiplyScalar(1/3).applyMatrix4(o.matrixWorld)
+ let x=Math.abs(c.x)
+ if(N==='Art_red'&&Math.abs(c.z+7)<.18&&c.y>.075&&x>11.94&&[0,1,2].every(j=>Math.abs(q.fromBufferAttribute(p,a[i+j]).applyMatrix4(o.matrixWorld).z+7)<.18))continue
+ if(x>12&&x<23.4&&Math.abs(c.z+11.06)<.31&&c.y<5.49&&[0,1,2].every(j=>Math.abs(q.fromBufferAttribute(p,a[i+j]).applyMatrix4(o.matrixWorld).z+11.06)<.36))continue
+ if((N==="Art_leaf"||N==="grass")&&x<2.3&&c.y>14.8&&Math.abs(c.z-8.13)<1.2) continue
+ if(x<2.6&&c.y>14.148&&Math.abs(c.z-8.14)<.95)continue
+ if(x<7.53&&Math.abs(c.z-8.14)<1.25&&c.y>14.55+1.1*(x/7.55)**5)continue
+ b.push(a[i],a[i+1],a[i+2])
+ }
+ if(!b.length)o.visible=false
+ else if(b.length<a.length)g.setIndex(b)
+})
+{
+let X=0,Y=0,s=1,Z=8.13
+const gold=0xe5ab47,black=0x32212a,skin=0xe7ad81,white=0xffe4bb,jade=0x18746b,ochre=0xda8421,red=0xab3226,blue=0x223445
+function bead(c,x,y,z,w,h=w,d=w,a=0,n=9){
+ add(new T.SphereGeometry(1,n,Math.max(5,n>>1)).scale(w,h,d).rotateZ(a*s).translate(X+x*s,Y+y,Z+z),c)
+}
+function line(c,r,v,n=6){
+ let path=new T.CatmullRomCurve3(v.map(([x,y,z])=>V(X+x*s,Y+y,Z+z)))
+ add(new T.TubeGeometry(path,Math.max(4,v.length*2),r,n,false),c)
+}
+function turn(c,profile,k=1){
+ add(new T.LatheGeometry(profile.map(([y,x])=>new T.Vector2(x,y)),20).scale(1,1,k).translate(X,Y,Z),c)
+}
+for(let i=-1;i<=1;i++){
+ X=i*1.329-.048;Y=15.61;
+ turn(0x235452,[[-.25,.29],[-.14,.385],[-.089,.498],[-.053,.501],[.01,.414],[.063,.399]])
+ turn(gold,[[-.111,.468],[-.084,.507],[-.064,.507]])
+ let robe=[0xd88a21,0xa3291d,0x17645d][i+1],edge=[0x953621,0x492034,0x142f3b][i+1],hair=i<0?white:black
+ turn(edge,[[0,.015],[.09,.455],[.18,.48],[.235,.44],[.24,0]])
+ turn(gold,[[.125,.46],[.17,.49],[.184,.489],[.21,.46]])
+ turn(robe,[[.21,.41],[.325,.42],[.87,.285],[1.12,.32],[1.23,.352],[1.35,.162],[1.36,0]],.76)
+ turn(edge,[[.23,.411],[.29,.432],[.333,.423]],.77)
+ turn(gold,[[.311,.425],[.34,.421]],.78)
+ turn(edge,[[.82,.31],[.879,.312],[.917,.298]],.85)
+ for(let j=-2;j<=2;j++){
+ let a=j*.134
+ line(gold,.009,[[a,.335,.31-.64*a*a],[a*.8,.51,.28-.53*a*a],[a*.45,.836,.232-.35*a*a]])
+ bead(gold,a*.83,.873,.267-.72*a*a,.038,.029,.017)
+ }
+ for(let j of [-1,1]){
+ line(gold,.026,[[.19*j,1.332,.052],[.208*j,1.258,.175],[-.055*j,1.021,.26]])
+ bead(robe,j*.342,1.042,.075,.154,.307,.159,.21*j)
+ bead(robe,j*.323,.945,.213,.183,.234,.152,-j*.55)
+ line(edge,.075,[[.346*j,.85,.28],[.322*j,1.04,.343],[.203*j,1.137,.337]])
+ line(gold,.022,[[.333*j,.817,.344],[.291*j,1.041,.413],[.209*j,1.12,.393]])
+ bead(skin,j*.185,1.079,.399,.106,.075,.065,-j*.1)
+ bead(skin,j*.214,1.507,0,.048,.077,.048)
+ }
+ bead(skin,0,1.57,0,.228,i<0?.344:.257,.207,0,18)
+ bead(skin,0,1.515,.196,.035,.048,.034)
+ for(let j of [-1,1]){
+ line(hair,.017,[[.029*j,1.61,.207],[.102*j,1.637,.188],[.188*j,1.593,.129]])
+ line(black,.0095,[[.041*j,1.572,.209],[.092*j,1.562,.198],[.14*j,1.579,.168]])
+ bead(hair,.119*j,1.393,.128,.086,.161,.077,-j*.39)
+ bead(hair,.082*j,1.447,.204,.101,.034,.039,-j*.34)
+ bead(0x8f4227,0,1.422,.209,.04,.013,.016)
+ }
+ for(let j=-2;j<=2;j++){
+ bead(hair,j*.044,1.267+Math.abs(j)*.043,.216-j*j*.009,.056,.146+.043*(i===1),.069,-.07*j)
+ }
+ if(i===-1){
+ bead(0xec6c62,0,1.073,.462,.149,.127,.119)
+ bead(0xcf3544,.031,1.161,.452,.085,.087,.082,-.36)
+ for(let j of [-1,1])bead(jade,.087*j,1.01,.517,.103,.031,.035,.35*j)
+ line(0x763620,.029,[[-.462,.019,.26],[-.461,1.03,.196],[-.56,1.591,.24],[-.475,1.66,.21],[-.451,1.585,.214]])
+ }else{
+ turn(edge,[[1.655,.23],[1.723,.263],[1.78,.22],[1.933,.213],[1.97,.156],[1.974,0]])
+ turn(gold,[[1.701,.257],[1.726,.267],[1.747,.246]])
+ bead(gold,0,1.801,.232,.065,.08,.037)
+ bead(jade,0,1.801,.257,.046,.054,.024)
+ for(let j of [-1,1]){
+ if(i===0){
+ for(let k=0;k<3;k++)bead(ochre,j*(.093+k*.093),1.948-k*.061,.061,.061,.177-k*.015,.052,-j*(.28+k*.29))
+ line(gold,.021,[[.18*j,1.692,.17],[.281*j,1.79,.135],[.335*j,1.898,.093]])
+ bead(gold,.249*j,1.59,.078,.019,.116,.019)
+ }else bead(blue,j*.322,1.783,.01,.206,.047,.032,j*.21)
+ }
+ if(i===0){
+ bead(gold,0,1.059,.454,.151,.078,.09)
+ for(let j of [-1,1])bead(gold,.108*j,1.07,.441,.067,.101,.052,-j*.705)
+ }else B(white,X,Y+1.115,Z+.472,.13,.307,.034,-.071)
+ }
+}
+}
+function ceramics19(root){
+ // Positions are temple-local. Each carved assembly shares one indexed mesh.
+ const pi=Math.PI,TA=2*pi,{sin,cos,pow}=Math,iv=0xffefce,gild=0xe3a643,deep=0x192e32,cel=0x1b8184,lap=0x1c4d81,az=0x3da4c2,lac=0x95271a,rust=0xc7512a,leaf=0x217045,mint=0x74b581
+ let pos=[],norm=[],col=[],ix=[],matrix=new T.Matrix4(),batches=[]
+ const palette=new Map(),color=c=>{if(!palette.has(c))palette.set(c,new T.Color(c).convertSRGBToLinear());return palette.get(c)}
+ function frame(x,y,z,scale=1,yaw=0,sign=1,pitch=0){
+  matrix.makeRotationFromEuler(new T.Euler(0,yaw,pitch,'YXZ')).scale(V(scale,scale,scale)).setPosition(x,y,z)
+  matrix.premultiply(new T.Matrix4().makeScale(sign,1,1))
+ }
+ function put(g,tone){
+  const base=pos.length/3,cc=color(tone),p=g.attributes.position,q=g.attributes.normal,flip=matrix.determinant()<0
+  g.applyMatrix4(matrix)
+  for(let i=0;i<p.count;i++){
+   pos.push(p.getX(i),p.getY(i),p.getZ(i));norm.push(q.getX(i),q.getY(i),q.getZ(i))
+   const l=.87+.13*q.getY(i);col.push(cc.r*l,cc.g*l,cc.b*l)
+  }
+  let a=g.index.array
+  for(let j=0;j<a.length;j+=3)ix.push(base+a[j],base+a[j+(flip?2:1)],base+a[j+(flip?1:2)])
+ }
+ function finish(name){
+  let g=new T.BufferGeometry()
+  for(let [id,arr] of [['position',pos],['normal',norm],['color',col]])g.setAttribute(id,new T.Float32BufferAttribute(arr,3))
+  g.setIndex(ix);g.computeBoundingSphere()
+  let obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:name==='龍柱'?.79:.54,side:T.DoubleSide}))
+  obj.name=name;obj.userData.noPick=1;obj.receiveShadow=true;obj.castShadow=false;scene.add(obj);batches.push(obj)
+  pos=[];norm=[];col=[];ix=[]
+ }
+ function oval(c,x,y,z,w,h=w,d=w,a=0,n=10){put(new T.SphereGeometry(1,n,Math.max(5,n>>1)).scale(w,h,d).rotateZ(a).translate(x,y,z),c)}
+ function sweep(c,points,r,n=7,steps=0){
+  let path=new T.CatmullRomCurve3(points.map(p=>V(...p))),g=new T.TubeGeometry(path,steps||Math.max(3,points.length*2-2),1,n,false)
+  let p=g.attributes.position,nn=g.attributes.normal,radii=typeof r==='number'?[r,r]:r,rows=p.count/(n+1)
+  for(let j=0;j<rows;j++){
+   let t=j/(rows-1),a=t*(radii.length-1),k=Math.min(radii.length-2,Math.floor(a)),r0=radii[k]+(radii[k+1]-radii[k])*(a-k)
+   let u=path.getPointAt(t)
+   for(let m=j*(n+1);m<(j+1)*(n+1);m++)p.setXYZ(m,u.x+r0*nn.getX(m),u.y+r0*nn.getY(m),u.z+r0*nn.getZ(m))
+  }
+  put(g,c);return path
+ }
+ function spike(c,a,b,r,n=6){
+  let p=V(...a),q=V(...b),v=q.clone().sub(p),g=new T.ConeGeometry(r,v.length(),n,1,true)
+  g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),v.normalize()))).translate(...p.lerp(q,.5).toArray());put(g,c)
+ }
+ function collar(c,y,r,h,d=r,n=24){put(new T.CylinderGeometry(d,r,h,n).translate(0,y,0),c)}
+ function ribbon(c,pts,h,d){
+  const a=[],indices=[]
+  for(let [x,y,z] of pts){
+   let k=a.length/3
+   for(let [dy,dz] of [[0,d],[h,d],[h,-d],[0,-d]])a.push(x,y+dy,z+dz)
+   if(k)for(let i=0;i<4;i++){let u=k+i,v=k+(i+1)%4;indices.push(u-4,u,v,v,v-4,u-4)}
+  }
+  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setIndex(indices);g.computeVertexNormals();put(g,c)
+ }
+ // Overlapping scales with curved edges and raised tips on a parallel-transport frame.
+ function scales(path,radius,stone,count,around){
+  const axes=path.computeFrenetFrames(count,false),p=[],colors=[],ids=[]
+  for(let j=1;j<count;j++){
+   const u=j/count,center=path.getPointAt(u),n=axes.normals[j],b=axes.binormals[j],v=axes.tangents[j],r=radius(u)
+   const len=path.getLength()/count
+   for(let k=0;k<around;k++){
+    let a=TA*(k+.5*(j%2))/around,d=pi*1.12/around,base=p.length/3
+    let cc=color((stone?[0xa9aaa1,0x8d9590,0xabb1a6,0x99a29c]:[0x3d9647,0x5cb84b,0x247541,0x89b443,0x3da658])[(j*13+k*23+j*k)% (stone?4:5)])
+    for(let [da,along,l,brightness] of [[0,-.66,.96,.47],[-1,-.18,1,.62],[-.78,.39,1.04,.85],[0,.76,1.08,1.26],[.78,.39,1.04,.85],[1,-.18,1,.62],[0,.08,1.13,1]]){
+     let t=a+d*da
+     p.push(...center.clone().addScaledVector(n,cos(t)*r*l).addScaledVector(b,sin(t)*r*l).addScaledVector(v,len*along).toArray())
+     colors.push(cc.r*brightness,cc.g*brightness,cc.b*brightness)
+    }
+    for(let i=0;i<6;i++)ids.push(base+6,base+i,base+(i+1)%6)
+   }
+  }
+  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ids);g.computeVertexNormals()
+  let offset=col.length;put(g,iv)
+  for(let i=0;i<colors.length;i++)col[offset+i]=colors[i]
+ }
+ // Local muzzle points towards -X, both faces and antlers have depth.
+ function head(st){
+  const green=st?0x87938e:0x238058,shadow=st?0x39474b:0x123d36,lime=st?0xbac1af:0x80b951,lip=st?0xc4c4ae:0xffddac,flame=st?0x75837f:0xde5122,fire=st?0xa0a99f:0xffb431,teeth=st?0xd0cbb5:iv
+  oval(green,.09,.07,0,.5,.45,.406,.05,16)
+  oval(shadow,-.25,-.062,0,.456,.244,.317,.1,14)
+  oval(st?0x303c40:0x742224,-.555,-.052,0,.47,.168,.262,.05)
+  oval(green,-.557,.169,0,.51,.149,.265,-.127,14)
+  oval(green,-.984,.262,0,.181,.155,.238,.12,12)
+  oval(green,-.524,-.268,0,.499,.117,.257,.16)
+  oval(st?0x858f87:0xda5032,-.625,-.159,0,.345,.048,.146,.13)
+  for(let e of [-1,1]){
+   const t=(c,a,r,n=6)=>sweep(c,a.map(([x,y,z])=>[x,y,z*e]),r,n)
+   oval(lime,-.955,.307,e*.17,.118,.085,.078,-.37)
+   oval(shadow,-.998,.33,e*.211,.051,.037,.036)
+   oval(shadow,-.156,.24,.348*e,.193,.185,.105,.22)
+   oval(teeth,-.19,.255,.404*e,.128,.125,.087)
+   oval(st?0x647067:0xcb8e20,-.236,.248,.472*e,.079,.083,.034)
+   oval(0x112128,-.257,.25,.501*e,.047,.059,.018)
+   oval(iv,-.27,.274,.519*e,.014)
+   t(lime,[[-.52,.235,.214],[-.307,.373,.377],[-.062,.431,.408],[.246,.358,.381],[.491,.55,.319]],[.038,.095,.076,.002])
+   t(lip,[[-1.128,.231,.127],[-.96,.136,.231],[-.685,.058,.263],[-.436,.055,.302],[-.238,-.058,.336],[.132,-.089,.39],[.272,.056,.427]],[.032,.046,.052,.013])
+   t(lip,[[-.986,-.277,.135],[-.798,-.25,.226],[-.511,-.221,.271],[-.24,-.107,.319]],[.033,.045,.02])
+   for(let j=0;j<6;j++){
+    let x=-.919+j*.104
+    spike(teeth,[x,.091,.21*e],[x+.036,j===0?-.156:-.008,.225*e],j===0?.052:.029)
+    spike(teeth,[x+.018,-.231,.206*e],[x+.042,j===1?-.083:-.155,.217*e],.029)
+   }
+   t(fire,[[.075,.344,.163],[.24,.632,.22],[.568,.773,.333],[.666,1.014,.395]],[.084,.061,.044,.004])
+   t(fire,[[.358,.702,.278],[.35,.885,.308],[.437,.982,.314]],[.049,.039,.003])
+   t(fire,[[.493,.735,.3],[.734,.728,.344],[.895,.862,.38]],[.048,.038,.002])
+   for(let j=0;j<7;j++){
+    let y=.317-.116*j
+    t(j%2?fire:flame,[[.096,y,.319],[.43,y*.88,.345],[.68+.066*cos(j),y*1.37+.099,.278],[.912+.167*sin(j),y*1.9+.035,.16]],[.046,.105,.065,.002])
+   }
+   for(let j=0;j<4;j++)t(j%2?lime:lip,[[-.104,.109-.06*j,.36],[.208,.17-.095*j,.417],[.40,.28-.167*j,.326]],[.037,.04,.002])
+   t(st?lip:0xf0c370,[[-.936,.148,.21],[-1.164,.103,.376],[-1.352,.303,.421],[-1.24,.597,.432],[-1.337,.814,.359]],[.021,.016,.013,.004],5)
+  }
+  for(let j=-3;j<=3;j++)sweep(j%2?flame:fire,[[-.738,-.292,j*.053],[-.706,-.465,j*.073],[-.526+j*.05,-.639+.023*j*j,j*.096],[-.58+j*.064,-.738+.031*j*j,j*.096]],[.046,.063,.038,.001],5)
+ }
+ function paw(st,x,y,z,dx,dy){
+  const a=st?0x87938e:leaf,b=st?0xb8b9ad:mint,c=st?0xd6d1bf:iv
+  sweep(a,[[x,y,z],[x+.34*dx,y+.18*dy,z+.17],[x+.64*dx,y+.88*dy,z+.26],[x+dx,y+dy,z+.32]],[.14,.103,.078,.069])
+  oval(b,x+dx,y+dy,z+.31,.146,.106,.109)
+  for(let j=-1;j<=1;j++){
+   let X=x+dx+j*.106,Y=y+dy+.041*j
+   sweep(b,[[x+dx,y+dy,z+.345],[X-.086,Y-.064,z+.435],[X-.076,Y-.165,z+.447]],[.053,.04,.02],5)
+   spike(c,[X-.078,Y-.155,z+.447],[X+.003,Y-.225,z+.441],.029)
+  }
+ }
+ function cloud(x,y,z,k,c=az,hi=iv){
+  let map=pts=>pts.map(([i,j])=>[x+k*i,y+k*j,z])
+  sweep(c,map([[-.54,-.02],[-.31,.02],[-.19,.15],[.04,.12],[.26,.22],[.47,.32]]),[.012*k,.118*k,.144*k,.077*k,.002],7)
+  sweep(hi,map([[-.42,.038],[-.245,.162],[-.04,.202],[.039,.107],[-.046,.078]]).map(([X,Y,Z])=>[X,Y,Z+.119*k]),[.007*k,.027*k,.011*k],5)
+ }
+ for(let side of [-1,1]){
+  frame(0,0,0,1,0,side)
+  function curve(t){return [7.38*(1-(1-t)**1.46),14.11+.36*t+.78*t*t+3.88*t**4,8.13]}
+  const rail=Array.from({length:47},(_,i)=>curve(i/46))
+  ribbon(lac,rail,.632,.341)
+  ribbon(0xb54b27,rail.map(([x,y,z])=>[x,y+.18,z+.338]),.325,.023)
+  for(let [y,z,c,r] of [[0,.35,deep,.12],[.096,.39,mint,.072],[.555,.356,gild,.067],[.688,.154,cel,.159],[.81,.179,iv,.043],[.865,.179,lac,.048]]){
+   sweep(c,rail.map(([X,Y,Z])=>[X,Y+y,Z+z]),[r,r,r,r,r*.84,r*.44],8,50)
+  }
+  for(let i=1;i<=38;i++){
+   let t=i/39,[x,y,z]=curve(t)
+   if(t<.893)B(brass,side*x,y+.346,z+.368,.021,.284,.025,-side*Math.atan2(.36+1.56*t+15.52*t**3,10.775*(1-t)**.46))
+  }
+  // Stepped polychrome swallowtail ribs on the descending roll of the gable.
+  for(let j=0;j<3;j++)sweep([deep,cel,rust][j],[[4.95,14.42,8.53+j*.15],[5.95,14.93,8.62+j*.16],[6.87,15.99,8.63+j*.184],[7.425,17.49,8.45+j*.2],[7.71+j*.079,19.06-j*.39,8.39+j*.23]],[.109,.128,.089,.014],8)
+  for(let i=0;i<7;i++){
+   let t=.164+i*.073,[x,y,z]=curve(t)
+   cloud(x,y+.824,z+.236,.72-.026*i,[az,cel,0xd25e29][i%3])
+  }
+  for(let i=0;i<16;i++){
+   let x=.25+i*.429,y=13.86+1.52*(x/7.55)**6
+   oval(deep,x,y,8.986,.201,.19,.145,0,8);oval(cel,x,y,9.066,.164,.148,.112,0,8)
+   oval(i%2?gild:mint,x,y,9.168,.071,.061,.021,0,7)
+  }
+  // Head, neck, folded spine and returning tail rising from the ridge.
+  // Paired glazed carp and breaking waves along the lower ridge.
+  for(let i=0;i<4;i++){
+   const x=.81+i*1.31,y=14.27+.36*(x/5.1)**3
+   cloud(x-.12,y-.09,8.85,1.25,i%2?lap:cel,iv)
+   oval(0xb62f17,x,y+.18,8.97,.405,.18,.126,-.23)
+   oval(0xef7324,x-.056,y+.164,9.012,.319,.147,.119,-.23)
+   oval(gild,x-.076,y+.095,9.079,.233,.061,.05,-.19,8)
+   for(let h of [-1,1])sweep(h>0?rust:gild,[[x+.256,y+.12,8.98],[x+.402,y+.119,9],[x+.532,y+.147+h*.134,9.033],[x+.599,y+.19+h*.165,9.06]],[.033,.073,.066,.002],6)
+   oval(iv,x-.236,y+.266,9.095,.063,.063,.034,0,8)
+   oval(deep,x-.246,y+.266,9.12,.034,.034,.02,0,7)
+   oval(rust,x+.023,y+.194,9.131,.134,.056,.025,.38,8)
+   for(let j=0;j<4;j++)spike(gild,[x+j*.052,y+.297,8.998],[x+j*.052+.087,y+.419-j*.028,8.998],.039)
+  }
+  cloud(3.51,15.39,8.47,1.43,cel,mint)
+  cloud(4.41,15.7,8.526,1.64,lap,iv)
+  const pts=[[3.963,18.432,8.35],[4.667,18.535,8.174],[5.18,19.084,8.123],[5.698,19.012,8.135],[5.87,18.559,8.19],[5.694,17.735,8.098],[5.153,17.33,8.046],[4.12,17.16,8.373],[3.612,16.897,8.45],[3.693,16.39,8.266],[4.136,16.03,8.09],[3.72,15.73,8.15],[2.937,15.682,8.295],[2.446,15.815,8.36]]
+  let radii=[.315,.353,.364,.354,.35,.333,.307,.257,.207,.147,.096,.03]
+  const radius=t=>{let f=t*(radii.length-1),i=Math.floor(f);return radii[i]+(radii[i+1]-radii[i]||0)*(f-i)}
+  let spline=sweep(0x134931,pts,radii,12,89);scales(spline,radius,false,72,12)
+  let belly=[],rim=[]
+  for(let j=0;j<=64;j++){
+   let t=j/64,q=spline.getPointAt(t),v=spline.getTangentAt(t),out=V(-v.y,v.x,.11).normalize(),R=radius(t)
+   let edge=q.clone().addScaledVector(out,R*.982);rim.push(edge.toArray())
+   belly.push(q.clone().addScaledVector(out,-.82*R).add(V(0,0,.58*R)).toArray())
+   if(j<59){
+    let fin=edge.clone().addScaledVector(out,R*(.89+.26*sin(t*17))).addScaledVector(v,.119)
+    spike(j%3?gild:0xf0ca64,edge.toArray(),fin.toArray(),R*.118,5)
+   }
+  }
+  sweep(0xbd3824,rim,[.064,.079,.067,.037,.001],6,86)
+  sweep(0xe5a137,belly,[.086,.099,.074,.038,.003],6,81)
+  paw(false,5.65,17.87,8.255,-.965,.044);paw(false,4.13,17.07,8.412,.734,-.554)
+  for(let q=0;q<4;q++)sweep(q%2?rust:gild,[[2.942,15.68,8.28],[2.611,15.76+q*.056,8.22],[2.347,15.615+q*.15,8.23],[2.15,15.816+q*.22,8.252]],[.077,.093,.043,.001])
+  frame(3.924,18.492,8.34,.945,.156,side,-.09)
+  head(false)
+  frame(0,0,0,1,0,side)
+  // Second register of the ridge. A relief of leaping carp and breaking waves.
+  for(let j=0;j<5;j++)cloud(1.954+j*.992,14.111+.81*(j/5)**4,8.713,.844,j%2?lap:cel)
+  for(let j=0;j<3;j++){
+   let x=2.39+1.47*j,y=14.328+.337*(j/2)**4
+   oval(j===1?rust:gild,x,y,8.833,.39,.151,.121,.19,12)
+   oval(lac,x-.188,y+.019,8.916,.026,.027,.024)
+   for(let e of [-1,1])oval(j===1?gild:rust,x+.389,y+.064+e*.087,8.824,.188,.059,.048,e*.65)
+  }
+ }
+ frame(0,0,0)
+ B(deep,0,15.033,8.13,4.09,.477,1.165)
+ B(lac,0,15.317,8.13,4.37,.129,1.24)
+ B(brass,0,15.406,8.13,4.39,.054,1.262)
+ for(let i=-3;i<=3;i++)cloud(i*.558,14.93,8.747,.697,i%2?az:cel)
+ finish('剪黏雙龍')
+ for(let side of [-1,1]){
+  // Stone plinth, fluted drum and narrow collars, centred on the existing post.
+  frame(3.9,0,17.2,1,0,side)
+  const stone=0x737f7c,light=0xb7b6a9,edge=0x425455,soft=0x99a49e
+  collar(edge,3.134,.357,5.51)
+  for(let [y,r,h,d,c] of [[.112,.546,.185,.546,edge],[.23,.528,.09,.484,soft],[.366,.452,.182,.459,stone],[.518,.446,.129,.53,light],[.62,.527,.077,.508,edge],[.713,.492,.126,.398,stone],[.808,.427,.064,.426,light],[5.236,.405,.137,.453,stone],[5.33,.49,.081,.49,light],[5.439,.485,.134,.585,edge],[5.573,.582,.12,.611,soft]]){
+   collar(c,y,r,h,d)
+  }
+  for(let j=0;j<18;j++){
+   let a=TA*j/18
+   for(let y of [.394,5.446])oval(j%2?soft:light,(y>1?.519:.44)*sin(a),y,(y>1?.519:.44)*cos(a),.068,.133,.067,0,7)
+  }
+  let path=[]
+  for(let j=0;j<=50;j++){
+   let u=j/50,a=.024+u*TA*1.63-.266
+   path.push([.456*sin(a),4.165-3.334*u,.456*cos(a)])
+  }
+  let spine=sweep(stone,path,[.222,.213,.198,.185,.162,.131,.089,.015],11,78)
+  scales(spine,t=>.221-.055*t-.156*t**4,true,64,10)
+  for(let j=1;j<48;j++){
+   let [x,y,z]=path[j],f=1-j/54
+   spike(soft,[x*1.22,y+.072*f,z*1.22],[x*1.55,y+.317*f,z*1.55],.065*f+.022)
+  }
+  for(let j=0;j<11;j++){
+   let a=j*2.93+.81
+   frame(3.9+.36*sin(a),.98+j*.371,17.2+.36*cos(a),.733,a,side,.12)
+   cloud(0,0,0,.87,stone,soft)
+  }
+  frame(3.9,0,17.2,1,0,side)
+  paw(true,.38,3.713,.306,-.54,-.651);paw(true,-.326,2.565,.278,.613,-.612)
+  for(let k of [-1,1])cloud(k*.311,4.896,.316,.571,stone,light)
+  frame(3.805,4.217,17.785,.757,.697,side,.193);head(true)
+ }
+ finish('龍柱')
+}
+
+{
+// Curved underlay, tile rolls and fascia follow a single profile.
+const dk=0x56201a,ver=0xab3922,och=0xecab4c,blue=0x254744,jade=0x337569
+function sheet(col,rows){
+ const g=new T.BufferGeometry(),p=[],a=[],n=rows[0].length
+ for(let r of rows)for(let v of r){
+  let i=p.length/3;p.push(...v)
+  if(i>=n&&i%n)a.push(i-n-1,i-n,i,i-n-1,i,i-1)
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(a);g.computeVertexNormals();add(g,col)
+}
+function seq(n,fn){return Array.from({length:n+1},(_,i)=>fn(i/n))}
+function cord(c,pts,r,n=7){add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),pts.length-1,r,n,false),c)}
+function strip(c,pts,h){sheet(c,[pts,pts.map(([x,y,z])=>[x,y-h,z])])}
+function bead(c,x,y,z,r){add(new T.SphereGeometry(r,9,6).translate(x,y,z),c)}
+// Seal the open gables and the edge between the two front tiers, without lowering the door lintel.
+for(let s of [-1,1]){
+ for(let high of [false,true]){
+  const W=high?7.55:13.84,U=high?0:6.26,L=high?11.65:10.22,H=high?5.39:4.39,Y=high?8.55:7.05
+  function at(u,v,drop=0){
+   let d=v*(L+.24*u**5)
+   return [s*(U+(W-U)*u),Y+H*(1-v)**1.49+(.17*u**2+.59*u**5+.91*u**10)*(1-.74*v)-drop,8.13+d]
+  }
+  sheet(dk,seq(22,v=>seq(16,u=>at(u,v,.248))))
+  strip(ver,seq(32,u=>at(u,.984,.086)),.38)
+  strip(dk,seq(24,v=>at(.981,v,.052)),.37)
+  strip(dk,seq(24,v=>at(.003,v,.095)),.44)
+  const end=8.13+L
+  B(lac,s*(W+U)*.5,Y-.58,(end+15.02)/2,W-U,.27,end-15.02)
+  B(dk,s*(W+U)*.5,Y-.95,15.18,W-U-.62,1.54,.28)
+  for(let i=0;i<18;i++){
+   let x=s*(U+(i+.5)*(W-U)/18)
+   B(i%3?wood:red,x,Y-.755,(end+15.09)/2,.108,.145,end-15.06)
+  }
+  if(high){
+   let edge=seq(24,v=>at(.883,v,.17))
+   sheet(lac,[edge,edge.map(([x,y,z])=>[x,Math.min(y-.1,7.39),z])])
+  }
+ }
+ // Side shrine return eaves.
+ B(lac,s*18.25,5.39,10.79,10.16,.29,2.04)
+ B(wood,s*18.25,5.52,10.53,9.91,.48,.37)
+}
+function roof20(X,Z,W,L,Y,H,lift,count,kind){
+ const body=(u,t)=>[X+u*W,Y+H*(1-Math.abs(t))**1.54+lift*(.16*u*u+.84*u**8)*(1-.67*Math.abs(t)),Z+t*(L+.28*u**6)]
+ for(let s of [-1,1]){
+  let edge=seq(40,t=>body(t*2-1,s))
+  sheet(0xbd502c,seq(14,t=>seq(40,u=>body(u*2-1,t*s))))
+  strip(dk,edge,.47)
+  for(let [dh,r,c] of [[-.38,.083,blue],[-.242,.055,och],[-.105,.087,ver]])
+   cord(c,edge.map(([x,y,z])=>[x,y+dh,z+.022*s]),r)
+  for(let i=0;i<=count;i++){
+   let u=i/count*2-1,[x,y,z]=body(u,s),rad=W/count*.67
+   cord(i%3?0xe47839:0xd86630,seq(11,t=>{let [x,y,z]=body(u,t*s);return [x,y+.021,z]}),rad,7)
+   rod(jade,[x,y,z],[x,y,z+s*.132],rad*1.13,10)
+   rod(och,[x,y,z+s*.13],[x,y,z+s*.15],rad*.53,8)
+  }
+  let wing=seq(28,v=>body(s,2*v-1))
+  strip(lac,wing,.59)
+  for(let [offset,r,c] of [[0,.156,blue],[.163,.087,och],[.24,.099,ver]])cord(c,wing.map(([x,y,z])=>[x,y+offset,z]),r)
+  const sideX=X+s*(W-1.41),side=seq(28,v=>body(s*(1-1.41/W),2*v-1))
+  sheet(ver,[side,side.map(([x,y,z])=>[x,Y-.28,z])])
+  for(let j=-4;j<=4;j++){
+   const [x,y,z]=body(s*(1-1.41/W),j*.18)
+   B(dk,x+s*.066,(Y+y)/2-.14,z,.156,y-Y+.28,.164)
+  }
+  B(lac,X,Y-.496,Z+s*(L-1.08),W*2-.54,.199,2.18)
+  B(dk,X,Y-.621,Z+s*(L-1.839),2*W-2.82,.479,.41)
+  for(let u=-W+1.75;u<=W-1.71;u+=.62)B(wood,X+u,Y-.641,Z+s*(L-.968),.14,.134,1.92)
+  for(let k of [-1,1]){
+   let wingEdge=seq(16,t=>body(k*(1-t*.123),s))
+   sheet(dk,[wingEdge,wingEdge.map(([x,y,z])=>[x,Y-.528,z])])
+  }
+ }
+ const ridge=seq(72,t=>{let u=2*t-1;return [X+u*W,Y+H+.49+lift*(.2*u*u+.8*u**8)+.97*u**16,Z]})
+ strip(ver,ridge,1.02)
+ for(let [y,r,c] of [[.05,.167,jade],[.207,.068,och],[-.371,.166,dk]])cord(c,ridge.map(([x,h,z])=>[x,h+y,z]),r,9)
+ for(let s of [-1,1]){
+  let tips=seq(18,t=>[X+s*W*(.76+.254*t-.021*t**4),Y+H+.67+lift*(.2*(.76+.24*t)**2+.8*(.76+.24*t)**8)+1.48*t**5,Z])
+  cord(ver,tips,.113);cord(och,tips.map(([x,y,z])=>[x,y+.105,z]),.044)
+  for(let j=0;j<8;j++){
+   let u=.32+j*.075,[x,y,z]=body(u*s,0)
+   cord(j%2?jade:blue,seq(10,t=>[x+s*(t-.5)*W*.084,y+.53+.16*Math.sin(t*5)+.18*t*t,z-.175]),.079)
+  }
+ }
+ if(kind){
+  let y=Y+H+.52
+  for(let s of [-1,1]){
+   cord(jade,seq(20,t=>[X+s*(.43+3.45*t),y+.69*(1-t)+.266*Math.sin(8*t),Z]),.139)
+   for(let j=0;j<6;j++)bead(och,X+s*(.6+j*.53),y+.6*(1-j/6)+.257*Math.sin(8*(j+.3)/6),Z-.106,.081)
+  }
+  rod(blue,[X,y,Z],[X,y+.43,Z],.42,16);bead(och,X,y+.643,Z,.411);bead(ver,X,y+1.047,Z,.144)
+ }
+}
+roof20(0,-8.15,13.86,9.74,10.28,3.07,1.87,68,true)
+for(let s of [-1,1])roof20(18.38*s,-7.91,5.98,4.86,5.96,2.55,1.08,29,false)
+// A lower pitched return covers the rear gallery. Connect it to the side halls.
+for(let s of [-1,1]){
+ 
+ B(red,s*12.25,8.04,-7.76,.23,3.96,15.23)
+ B(lac,s*12.39,9.48,-7.76,.18,.34,15.29)
+ B(brass,s*12.49,9.32,-7.76,.076,.068,15.29)
+ for(let z of [-14.9,-11,-7,-3])B(lac,s*12.43,8.01,z,.19,3.78,.235)
+}
+for(let [y,h,col] of [[.48,.96,0x766253],[1.04,.14,slate],[5.91,.22,dk],[8.115,3.93,ver],[9.43,.24,lac],[9.63,.086,brass]]){
+ B(col,0,y,-15.269,24.46,h,.168)
+}
+B(0xf2cf98,0,3.478,-15.26,24.44,4.72,.146)
+for(let i=-3;i<=3;i++){
+ let x=i*3.44
+ B(lac,x,3.53,-15.367,3.064,3.772,.142)
+ B(0xd07a4b,x,3.53,-15.453,2.842,3.535,.049)
+ B(0xecc587,x,3.53,-15.488,2.69,3.39,.035)
+ B(ink,x,3.69,-15.538,2.017,2.018,.089,Math.PI/4)
+ for(let s of [-1,1]){
+  B(brass,x+s*.714,3.69+s*.714,-15.601,.052,2.015,.042,-s*Math.PI/4)
+  B(brass,x+s*.714,3.69-s*.714,-15.601,.052,2.015,.042,s*Math.PI/4)
+ }
+ for(let j=-3;j<=3;j++)B(wood,x+j*.316,3.69,-15.609,.078,2.745-Math.abs(j)*.626,.071)
+ B(dk,x,8.62,-15.412,2.73,1.16,.135)
+ for(let j=-5;j<=5;j++)B(wood,x+j*.233,8.62,-15.502,.092,1.114,.102)
+}
+for(let i=-4;i<=3;i++){
+ let x=(i+.5)*3.44
+ B(red,x,3.32,-15.56,.309,6.53,.356)
+ for(let y of [.87,5.44,5.81])B(brass,x,y,-15.56,.364,.092,.398)
+ for(let j=0;j<3;j++)B(j===1?jade:lac,x,5.72+j*.19,-15.75-j*.217,.52+j*.38,.193,.71+j*.47)
+}
+function porch20(u,t){return [u*13.61,7.88-2.51*t+.97*t*t+.65*u**8,-15.18-t*2.921]}
+sheet(0xb44b2c,seq(9,t=>seq(36,u=>porch20(u*2-1,t))))
+for(let j=-33;j<=33;j++){
+ let u=j/33,[x,y,z]=porch20(u,1)
+ cord(0xe47639,seq(7,t=>porch20(u,t)),.135)
+ rod(jade,[x,y,z],[x,y,z-.159],.148)
+}
+strip(lac,seq(36,u=>porch20(2*u-1,1)),.36)
+B(lac,0,6.1,-16.643,26.9,.19,2.955)
+for(let s of [-1,1])sheet(lac,[seq(10,t=>porch20(s,t)),seq(10,t=>[s*13.61,6.04,-15.18-2.921*t])])
+for(let s of [-1,1]){
+ // Continue the plaster, sill and timber bays along the outer faces.
+ for(let [x,z,d,h] of [[12.23,-10.84,8.63,6.24],[12.23,-1.29,2.42,6.24],[23.235,-5.67,10.84,5.44]]){
+  B(0xf1cf98,x*s,h/2,z,.108,h,d)
+  for(let [y,c,k] of [[.49,0x8b6950,.98],[1.03,dk,.11],[1.119,och,.048],[h-.25,ver,.37],[h-.46,brass,.056]])B(c,(x+.09)*s,y,z,.099,k,d)
+  for(let j=0;j<=2;j++)B(red,(x+.113)*s,h/2,z+(d-.16)*(j/2-.5),.143,h,.183)
+  if(d>5)for(let j of [-1,1]){
+   let a=z+j*d/4
+   B(dk,(x+.092)*s,3.254,a,.116,2.56,2.19)
+   B(ink,(x+.154)*s,3.254,a,.051,2.33,1.97)
+   for(let k=-3;k<=3;k++)B(wood,(x+.194)*s,3.254,a+.254*k,.076,2.36,.076)
+   for(let k of [-1,1])B(och,(x+.228)*s,3.254+.794*k,a,.063,.076,2.043)
+  }
+ }
+ for(let z of [-14.82,-11.26,-7.36,-3.28]){
+  for(let j=0;j<4;j++)B(j===2?blue:lac,s*(12.41+.17*j),8.99+.181*j,z,.35+.299*j,.204,.328+.118*j)
+ }
+ B(lac,23.147*s,5.539,-7.91,.239,.66,9.37)
+ B(wood,23.277*s,5.344,-7.91,.098,.093,9.34)
+ B(dk,18.32*s,5.13,-11.45,10.17,.34,.95)
+ for(let j=0;j<13;j++)B(red,(13.58+.79*j)*s,5.253,-11.86,.178,.279,2.095)
+}
+}
+
+ceramics19(root)
+let G=new T.BufferGeometry()
+for(let [key,v] of [['position',verts],['color',colors],['normal',norms]])G.setAttribute(key,new T.Float32BufferAttribute(v,3))
+G.setIndex(indices)
+let m=new T.Mesh(G,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91}));m.castShadow=m.receiveShadow=true;scene.add(m)
+}
+
+const sun=L,sky=new T.Mesh(new T.SphereGeometry(148,24,18),new T.MeshBasicMaterial());scene.add(sky)
+// Color response after output encoding, shared by all lit surfaces.
+// No extra fullscreen framebuffer. Use the existing fog uniform as palette key.
+T.ShaderChunk.fog_fragment+=`
+#ifdef USE_FOG
+{
+ vec3 filmBase14=max(gl_FragColor.rgb,vec3(0.));
+ float light14=dot(filmBase14,vec3(.239,.685,.076));
+ float night14=1.-smoothstep(.24,.56,fogColor.r);
+ float evening14=smoothstep(.045,.25,fogColor.r-fogColor.b);
+ float shadow14=(1.-smoothstep(.08,.48,light14));
+ vec3 cool14=mix(vec3(.02,.032,.047),vec3(.035,.025,.066),evening14);
+ vec3 film14=filmBase14+cool14*shadow14;
+ film14=mix(vec3(light14),film14,1.04-.07*evening14+.036*night14);
+ film14+=evening14*vec3(.05,.023,.003)*smoothstep(.36,.85,light14);
+ film14-=.44*max(film14-.86,vec3(0.));
+ gl_FragColor.rgb=film14;
+}
+#endif
+`
+
+const phase7={value:0},horizon7={value:new T.Vector3(-.7,.14,.7)},emit7={value:0}
+sky.material.dispose()
+sky.frustumCulled=false
+sky.material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{phase:phase7,orb:horizon7},vertexShader:`
+varying vec3 ray;
+void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,fragmentShader:`
+varying vec3 ray;uniform float phase;uniform vec3 orb;
+float hash(vec2 a){vec3 b=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+float pile(vec2 p){return n(p)*.59+n(p*2.12)*.26+n(p*4.46)*.11+n(p*9.4)*.04;}
+void main(){
+ vec3 v=normalize(ray);
+ float h=max(0.,v.y),d=length(v-orb),e=1.-abs(phase-1.),m=max(phase-1.,0.);
+ vec3 horizon=mix(mix(vec3(.991,.954,.822),vec3(1.,.652,.498),e),vec3(.234,.308,.513),m);
+ vec3 high=mix(mix(vec3(.083,.47,.835),vec3(.147,.197,.47),e),vec3(.024,.048,.143),m);
+ vec3 c=mix(horizon,high,1.-exp(-3.34*h));
+ c+=vec3(.216,.004,.034)*e*exp(-pow(abs(h-.195)*5.8,2.));
+ float along=pow(max(0.,dot(v,orb)),4.);
+ vec3 gold=mix(vec3(1.,.74,.357),vec3(.28,.525,1.),m);
+ c+=gold*(along*(.067+.092*e)+.19*exp(-d*6.2));
+ if(m>.5){
+  vec2 star=vec2(atan(v.x,v.z),asin(clamp(v.y,-1.,1.)))*92.;
+  float a=hash(floor(star)),b=length(fract(star)-.5);
+  c+=vec3(.96,.946,.82)*smoothstep(.935,.998,a)*exp(-b*12.)*smoothstep(.016,.23,h);
+ }
+ vec2 p=v.xz/(h+.04)*vec2(1.38,1.62)+vec2(7.84,1.54);
+ float mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
+ float veil=smoothstep(.55,.668,mass)*smoothstep(.012,.137,h);
+ vec3 edge=mix(vec3(1.,.997,.949),vec3(1.,.718,.509)+along*vec3(.2,.15,.065),e);
+ vec3 shade=mix(vec3(.686,.802,.938),vec3(.556,.368,.561),e);
+ vec3 vapor=mix(edge,shade,smoothstep(.61,.84,mass)*.84);
+ c=mix(c,mix(vapor,vec3(.116,.156,.309)+along*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d));
+ float ribbon=smoothstep(.52,.74,pile(p*vec2(.61,2.2)+1.41));
+ c=mix(c,edge,.21*ribbon*(1.-m)*smoothstep(.01,.22,h));
+ float radius=mix(.044,.037,m);
+ c+=gold*(.14*exp(-d*12.)+.18*exp(-d*29.));
+ c=mix(c,mix(vec3(1.,1.,.88),vec3(.936,.98,1.),m),1.-smoothstep(radius-.002,radius+.002,d));
+ gl_FragColor=vec4(c,1.);
+}
+`})
+const ambient7=scene.children.find(m=>m.isHemisphereLight), halos7=[]
+function glow7(x,y,z,k,c=0xffac48){
+ let m=new T.Sprite(new T.SpriteMaterial({transparent:true,map:aura7,color:c,blending:T.AdditiveBlending,depthWrite:false}))
+ m.position.set(x,y,z);m.scale.set(k,k,1);halos7.push(m);scene.add(m);m.visible=false;return m
+}
+let aura7=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);aura7.needsUpdate=true
+;(()=>{const prior=T.Material.prototype.onBeforeCompile
+T.Material.prototype.onBeforeCompile=function(h,...args){
+ prior.call(this,h,...args)
+ if(this.map===aura7)h.fragmentShader=h.fragmentShader.replace('#include <map_fragment>', 'float rad15=length(vUv-.5)*2.;diffuseColor.a*=pow(max(0.,1.-rad15),3.2);')
+}
+const key=T.Material.prototype.customProgramCacheKey
+T.Material.prototype.customProgramCacheKey=function(){return key.call(this)+(this.map===aura7?'halo15':'')}
+})()
+function hue7(){
+ let t=phase7.value,x=[0,5,39,0,5,13],d=V(x[3]-x[0],0,x[5]-x[2]).normalize().applyAxisAngle(V(0,1,0),.37)
+ let direction14=V(...[-.254,0,-1]).normalize()
+ direction14.y=[.87,.155,.284][t]
+ horizon7.value.copy(direction14.normalize())
+ ambient7.color.setHex([0xe2f3ff,0xffe2e5,0x94b3ef][t]).convertSRGBToLinear()
+ ambient7.groundColor.setHex([0xffdec0,0xb394ae,0x4e5581][t]).convertSRGBToLinear()
+ ambient7.intensity=[1.05,.91,.72][t]
+ sun.color.setHex([0xffedbf,0xffae5b,0xa2cfff][t]).convertSRGBToLinear()
+ sun.intensity=[1.05,1.34,.44][t]
+ sun.position.copy(sun.target.position).addScaledVector(horizon7.value,44)
+ if(!scene.fog)scene.fog=new T.Fog(0xffffff,23,126)
+ let far14=scene.fog.far>150
+ scene.fog.near=32
+ scene.fog.far=147
+ scene.fog.color.setHex([0xb7e0ee,0xeeab91,0x293e6b][t])
+ for(let o of halos7){o.material.opacity=[0,.47,.82][t];o.visible=t>0}
+ emit7.value=[0,.51,1][t]
+ if(typeof shiny!=='undefined'){shiny.emissive.setHex([0x000000,0xff9134,0xffaf43][t]).convertSRGBToLinear();shiny.emissiveIntensity=[0,.46,.91][t];shiny.reflectivity=[.34,.23,.12][t]}
+ window.extraPhase?.(t);r.shadowMap.needsUpdate=true
+}
+window.setTime7=t=>{phase7.value=t;hue7();if(typeof capture==='function')capture(idx);draw()}
+const fixtureM9=[new T.MeshStandardMaterial({color:0xdd3616,emissive:0xff480c}),new T.MeshStandardMaterial({color:0xffe49b,emissive:0xffad47})]
+let fixtureShape9=[new T.SphereGeometry(1,16,10),new T.CylinderGeometry(1,1,1,16),new T.BoxGeometry(1,1,1)]
+function lit9(x,y,z,w,h,d,form){
+ let o=new T.Mesh(fixtureShape9[form],fixtureM9[form?1:0])
+ o.scale.set(w,h,d);o.position.set(x,y,z);scene.add(o)
+ let g=glow7(x,y,z+d*.78,w*(form?6:7),form?0xffad43:0xff6337)
+}
+const poolsLit9=[]
+function wash9(x,y,z,k,orientation=0,strength=.5){
+ let o=new T.Mesh(new T.PlaneGeometry(k,k),new T.MeshBasicMaterial({map:aura7,color:0xffab4e,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0}))
+ if(!orientation)o.rotation.x=-Math.PI/2
+ o.position.set(x,y,z);scene.add(o);poolsLit9.push([o,strength])
+}
+const oldPhase9=window.extraPhase
+window.extraPhase=t=>{
+ oldPhase9?.(t)
+ for(let o of fixtureM9)o.emissiveIntensity=[.055,.76,1.68][t]
+ for(let [o,k] of poolsLit9){o.material.opacity=k*[0,.62,1][t];o.visible=t!==0}
+}
+
+;(()=>{
+// Shared stone courses. Lower bedding, two sloped shoulders and an inset face.
+const P=[],N=[],C=[],I=[],bed=[],bi=[]
+function court(x0,x1,z0,z1){
+ let n=Math.round((x1-x0)/1.29),m=Math.round((z1-z0)/1.29),w=(x1-x0)/n,d=(z1-z0)/m
+ let q=bed.length/3;bed.push(x0,.045,z0,x0,.045,z1,x1,.045,z1,x1,.045,z0);bi.push(q,q+1,q+2,q,q+2,q+3)
+ for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+ let x=x0+(i+.5)*w,z=z0+(j+.5)*d,k=Math.sin(118.715*x+31.27*z)*7917.115,u=k-Math.floor(k)
+ let color=new T.Color([0xc9ad92,0xbca795,0xc8b39e,0xc2ae98,0xc6af96,0xbda792,0xc8af98][Math.floor(7*u)]).convertSRGBToLinear().multiplyScalar(.84)
+ const start=P.length/3
+ for(let [gap,h,bend,brightness] of [[.009,.044,.68,.29],[.028,.071,.39,.78],[.055,.082,0,1]]){
+ for(let [a,b] of [[-1,-1],[-1,1],[1,1],[1,-1]]){
+ P.push(x+a*(w*.5-gap),h+u*.004,z+b*(d*.5-gap))
+ N.push(a*bend,Math.sqrt(1-2*bend*bend),b*bend)
+ C.push(color.r*brightness,color.g*brightness,color.b*brightness)
+ }}
+ for(let a=start;a<start+8;a++){let b=a+(a%4===3?-3:1);I.push(a,b,a+4,b,b+4,a+4)}
+ let e=start+8;I.push(e,e+1,e+2,e,e+2,e+3)
+ }}
+if(true){court(-25.41,25.41,-50.6,-48);for(let s of [-1,1]){court(s<0?-25.41:10.2,s<0?-10.2:25.41,-48,-41.5);court(s<0?-25.41:23.2,s<0?-23.2:25.41,-41.5,-31.5)}}
+court(-25.41,25.41,-31.5,-15.21)
+if(true)court(-25.41,25.41,15.185,66.4)
+for(let s of [-1,1]){
+ court(s<0?-25.41:12.21,s<0?-12.21:25.41,-15.21,-11.6)
+ if(true){
+ court(s<0?-25.41:23.19,s<0?-23.19:25.41,-11.6,10.4)
+ court(s<0?-25.41:12.21,s<0?-12.21:25.41,10.4,15.185)
+ }}
+const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.49})
+mat.onBeforeCompile=h=>{
+ h.uniforms.heat23=emit7;h.vertexShader='varying vec3 slabPos;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nslabPos=position;')
+ h.fragmentShader=`uniform float heat23; varying vec3 slabPos;
+ float rand22(vec2 p){vec3 t=fract(p.xyx*vec3(.1031,.103,.0973));t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);}
+ float rock22(vec2 p){vec2 i=floor(p),t=fract(p);t=t*t*(3.-2.*t);return mix(mix(rand22(i),rand22(i+vec2(1.,0.)),t.x),mix(rand22(i+vec2(0.,1.)),rand22(i+1.),t.x),t.y)-.5;}
+ `+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 pt22=slabPos.xz;
+ float pixel22=length(fwidth(pt22));
+ float grain22=rock22(pt22*87.)*(1.-smoothstep(.005,.035,pixel22));
+ float cloudy22=rock22(pt22*2.2)+.51*rock22(pt22*6.8)+.4*rock22(pt22*26.)*(1.-smoothstep(.022,.085,pixel22));
+ diffuseColor.rgb*=1.+.207*cloudy22+.28*grain22;
+ `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ roughnessFactor=clamp(.455+.14*cloudy22+.32*grain22,.33,.74);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ vec3 micro22=vec3(.085*cloudy22+.19*grain22,0.,.062*rock22(pt22*8.)-.136*grain22);
+ normal=normalize(normal+mat3(viewMatrix)*micro22);
+ vec3 v22=normalize(cameraPosition-slabPos);
+ vec2 t23=vec2(abs(slabPos.x),slabPos.z+30.25);
+ float e23=min(abs(t23.x-3.2),min(abs(t23.x-7.4),min(abs(t23.x-12.5),abs(t23.x-20.76))));
+ float soft23=exp(-.149*e23*e23-.086*t23.y*t23.y);
+ float yard23=exp(-.16*(t23.x-7.3)*(t23.x-7.3)-.018*(t23.y-7.)*(t23.y-7.));
+ totalEmissiveRadiance+=vec3(1.,.41,.12)*heat23*(.75*soft23+.29*yard23)*(.85+.26*cloudy22+.16*grain22);
+ 
+ float sky22=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+ float warm22=pow(max(0.,dot(reflect(-v22,normalize(vec3(0.,1.,0.)+micro22)),normalize(vec3(-.42,.48,-.78)))),7.);
+ totalEmissiveRadiance+=(vec3(.19,.22,.25)*sky22+vec3(.203,.186,.142)*warm22)*(1.-roughnessFactor)*smoothstep(.052,.074,slabPos.y);
+ `)
+}
+for(let [p,i,m] of [[P,I,mat],[bed,bi,new T.MeshStandardMaterial({color:0x65544a,roughness:1})]]){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(i)
+ if(p===P){g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3))}else g.computeVertexNormals()
+ const o=new T.Mesh(g,m);o.receiveShadow=true;o.userData.noPick=true;scene.add(o)
+}
+})()
+;(()=>{const zone22=0
+const red=0xa33321,lac=0x752923,ink=0x243b39,sand=0xf6d7a1,ivory=0xffe4ac,brass=0xd39139,clay=0xb65a39,slate=0x604133,wood=0x9a4d29
+const verts=[],norms=[],colors=[],indices=[]
+function add(g,c){
+ let n=verts.length/3,C=new T.Color(c).convertSRGBToLinear()
+ if(g.index){for(let j of g.index.array)indices.push(n+j)}
+ else for(let j=0;j<g.attributes.position.count;j++)indices.push(n+j)
+ verts.push(...g.attributes.position.array);norms.push(...g.attributes.normal.array)
+ for(let j=0;j<g.attributes.position.count;j++)colors.push(C.r,C.g,C.b)
+}
+function B(c,x,y,z,w,h,d,a=0){add(new T.BoxBufferGeometry(w,h,d).rotateZ(a).translate(x,y,z),c)}
+function rod(c,p,q,r,n=10){
+ let v=V(...p),u=V(...q),m=u.clone().lerp(v,.5),g=new T.CylinderBufferGeometry(r,r,v.distanceTo(u),n)
+ g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),u.sub(v).normalize())));g.translate(...m.toArray());add(g,c)
+}
+function beam(c,p,q,w,d){
+ let v=V(...p),u=V(...q),m=u.clone().lerp(v,.5),g=new T.BoxBufferGeometry(w,v.distanceTo(u),d)
+ g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),u.sub(v).normalize())));g.translate(...m.toArray());add(g,c)
+}
+// Curved underlay, tile rolls and fascia follow a single profile.
+const dk=0x56201a,ver=0xab3922,och=0xecab4c,blue=0x254744,jade=0x337569
+function sheet(col,rows){
+ const g=new T.BufferGeometry(),p=[],a=[],n=rows[0].length
+ for(let r of rows)for(let v of r){
+  let i=p.length/3;p.push(...v)
+  if(i>=n&&i%n)a.push(i-n-1,i-n,i,i-n-1,i,i-1)
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(a);g.computeVertexNormals();add(g,col)
+}
+function seq(n,fn){return Array.from({length:n+1},(_,i)=>fn(i/n))}
+function cord(c,pts,r,n=7){add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),pts.length-1,r,n,false),c)}
+function strip(c,pts,h){sheet(c,[pts,pts.map(([x,y,z])=>[x,y-h,z])])}
+function bead(c,x,y,z,r){add(new T.SphereGeometry(r,9,6).translate(x,y,z),c)}
+function roof20(X,Z,W,L,Y,H,lift,count,kind){
+ const body=(u,t)=>[X+u*W,Y+H*(1-Math.abs(t))**1.54+lift*(.16*u*u+.84*u**8)*(1-.67*Math.abs(t)),Z+t*(L+.28*u**6)]
+ for(let s of [-1,1]){
+  let edge=seq(40,t=>body(t*2-1,s))
+  sheet(0xbd502c,seq(14,t=>seq(40,u=>body(u*2-1,t*s))))
+  strip(dk,edge,.47)
+  for(let [dh,r,c] of [[-.38,.083,blue],[-.242,.055,och],[-.105,.087,ver]])
+   cord(c,edge.map(([x,y,z])=>[x,y+dh,z+.022*s]),r)
+  for(let i=0;i<=count;i++){
+   let u=i/count*2-1,[x,y,z]=body(u,s),rad=W/count*.67
+   cord(i%3?0xe47839:0xd86630,seq(11,t=>{let [x,y,z]=body(u,t*s);return [x,y+.021,z]}),rad,7)
+   rod(jade,[x,y,z],[x,y,z+s*.132],rad*1.13,10)
+   rod(och,[x,y,z+s*.13],[x,y,z+s*.15],rad*.53,8)
+  }
+  let wing=seq(28,v=>body(s,2*v-1))
+  strip(lac,wing,.59)
+  for(let [offset,r,c] of [[0,.156,blue],[.163,.087,och],[.24,.099,ver]])cord(c,wing.map(([x,y,z])=>[x,y+offset,z]),r)
+  const sideX=X+s*(W-1.41),side=seq(28,v=>body(s*(1-1.41/W),2*v-1))
+  sheet(ver,[side,side.map(([x,y,z])=>[x,Y-.28,z])])
+  for(let j=-4;j<=4;j++){
+   const [x,y,z]=body(s*(1-1.41/W),j*.18)
+   B(dk,x+s*.066,(Y+y)/2-.14,z,.156,y-Y+.28,.164)
+  }
+  B(lac,X,Y-.496,Z+s*(L-1.08),W*2-.54,.199,2.18)
+  B(dk,X,Y-.621,Z+s*(L-1.839),2*W-2.82,.479,.41)
+  for(let u=-W+1.75;u<=W-1.71;u+=.62)B(wood,X+u,Y-.641,Z+s*(L-.968),.14,.134,1.92)
+  for(let k of [-1,1]){
+   let wingEdge=seq(16,t=>body(k*(1-t*.123),s))
+   sheet(dk,[wingEdge,wingEdge.map(([x,y,z])=>[x,Y-.528,z])])
+  }
+ }
+ const ridge=seq(72,t=>{let u=2*t-1;return [X+u*W,Y+H+.49+lift*(.2*u*u+.8*u**8)+.97*u**16,Z]})
+ strip(ver,ridge,1.02)
+ for(let [y,r,c] of [[.05,.167,jade],[.207,.068,och],[-.371,.166,dk]])cord(c,ridge.map(([x,h,z])=>[x,h+y,z]),r,9)
+ for(let s of [-1,1]){
+  let tips=seq(18,t=>[X+s*W*(.76+.254*t-.021*t**4),Y+H+.67+lift*(.2*(.76+.24*t)**2+.8*(.76+.24*t)**8)+1.48*t**5,Z])
+  cord(ver,tips,.113);cord(och,tips.map(([x,y,z])=>[x,y+.105,z]),.044)
+  for(let j=0;j<8;j++){
+   let u=.32+j*.075,[x,y,z]=body(u*s,0)
+   cord(j%2?jade:blue,seq(10,t=>[x+s*(t-.5)*W*.084,y+.53+.16*Math.sin(t*5)+.18*t*t,z-.175]),.079)
+  }
+ }
+ if(kind){
+  let y=Y+H+.52
+  for(let s of [-1,1]){
+   cord(jade,seq(20,t=>[X+s*(.43+3.45*t),y+.69*(1-t)+.266*Math.sin(8*t),Z]),.139)
+   for(let j=0;j<6;j++)bead(och,X+s*(.6+j*.53),y+.6*(1-j/6)+.257*Math.sin(8*(j+.3)/6),Z-.106,.081)
+  }
+  rod(blue,[X,y,Z],[X,y+.43,Z],.42,16);bead(och,X,y+.643,Z,.411);bead(ver,X,y+1.047,Z,.144)
+ }
+}
+function moon(X,Z,left,right,H,r=1.6,cy=1.05){
+ let shape=new T.Shape(),a=Math.asin(cy/r),path=seq(52,t=>{let h=Math.PI+a-(Math.PI+2*a)*t;return [X+r*Math.cos(h),cy+r*Math.sin(h)]})
+ shape.moveTo(left,0);for(let p of path)shape.lineTo(...p)
+ shape.lineTo(right,0);shape.lineTo(right,H);shape.lineTo(left,H);shape.closePath()
+ add(new T.ExtrudeGeometry(shape,{depth:.36,bevelEnabled:false}).translate(0,0,Z-.18),0x8e271e)
+ for(let sign of [-1,1]){
+  for(let [w,c,d] of [[.139,dk,.19],[.055,och,.312]])cord(c,path.map(([x,y])=>[x,y,Z+sign*d]),w)
+  for(let [x0,x1] of [[left,X-r-.15],[X+r+.15,right]]){
+   if(x1<=x0)continue
+   let x=(x0+x1)/2,w=x1-x0
+   B(lac,x,.43,Z+.203*sign,w,.86,.065);B(och,x,.867,Z+sign*.213,w,.057,.08)
+   for(let j=0;j<Math.floor(w/1.56);j++){
+    let u=x0+.85+1.56*j
+    B(dk,u,2.28,Z+.2*sign,1.27,2.14,.09)
+    B(ink,u,2.28,Z+.26*sign,1.095,1.95,.041)
+    for(let t=-3;t<=3;t++)B(wood,u+t*.148,2.28,Z+.302*sign,.049,1.96,.059)
+    for(let t of [-1,1])B(brass,u,2.28+t*.609,Z+.338*sign,1.1,.055,.053)
+   }
+  }
+ }
+ for(let [y,c,h,w] of [[H-.42,lac,.48,.58],[H-.67,och,.053,.6],[H-.097,jade,.17,.57]])B(c,(left+right)/2,y,Z,right-left,h,w)
+}
+function dark(x0,x1,z0,z1,y){
+ let n=Math.round((x1-x0)/1.44),m=Math.round((z1-z0)/1.44),w=(x1-x0)/n,d=(z1-z0)/m
+ B(0x121015,(x0+x1)/2,y-.036,(z0+z1)/2,x1-x0,.045,z1-z0)
+ for(let i=0;i<n;i++)for(let j=0;j<m;j++)B([0x22252b,0x24262c,0x222328,0x202228][(i*7+j+i*j)%4],x0+(i+.5)*w,y-.01,z0+(j+.5)*d,w-.016,.02,d-.016)
+}
+function emit22(){let G=new T.BufferGeometry()
+for(let [key,v] of [['position',verts],['color',colors],['normal',norms]])G.setAttribute(key,new T.Float32BufferAttribute(v,3))
+G.setIndex(indices)
+let m=new T.Mesh(G,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91}));m.castShadow=m.receiveShadow=true;scene.add(m);verts.length=norms.length=indices.length=colors.length=0;return m}
+// The upper eave sits over the continuous lower hip.
+roof20(0,-39.75,11.75,10.19,7.93,3.86,1.61,56,false)
+roof20(0,-39.75,6.47,10.86,9.74,3.82,1.67,32,false)
+for(let s of [-1,1]){
+ B(lac,0,8.46,-39.75+s*9.92,11.88,1.69,.44)
+ for(let j=-14;j<=14;j++){
+  B(wood,j*.399,8.51,-39.75+s*10.17,.106,1.47,.139)
+  B(j%2?jade:och,j*.399,8.57,-39.75+s*10.273,.188,.188,.056,Math.PI/4)
+ }
+ for(let y of [8.15,8.97])B(brass,0,y,-39.75+s*10.24,11.83,.076,.139)
+}
+const ry23=13.56,rz23=-39.75
+function pagoda(){
+ const tier=(c,y,h,r,q,n=8)=>add(new T.CylinderGeometry(q,r,h,n).rotateY(Math.PI/n).translate(0,y+h/2,rz23),c)
+ let y=ry23+1.136
+ tier(lac,y-.18,.22,1.33,1.18);tier(och,y,.116,1.23,1.23)
+ for(let k=0;k<3;k++){
+  let R=1.28-.194*k,h=.68-.096*k
+  tier(dk,y+.115,h,R*.54,R*.53)
+  for(let j=0;j<8;j++){
+   let a=j*Math.PI/4,b=a+Math.PI/8
+   const at=(r,y,t=a)=>[r*Math.sin(t),y,rz23+r*Math.cos(t)]
+   rod(ver,at(.553*R,y+.109,b),at(.553*R,y+h+.14,b),.058)
+   add(new T.BoxGeometry(R*.216,h*.62,.057).rotateY(a).translate(...at(.512*R,y+.111+h*.5)),och)
+   const lip=t=>at(R,y+h+.128+.166*(2*t-1)**4,b+t*Math.PI/4)
+   sheet(jade,seq(4,q=>seq(8,t=>{let u=lip(t),v=at(.38*R,y+h+.557,b+t*Math.PI/4);return u.map((a,i)=>a+(v[i]-a)*(i===1?q*q:q))})))
+   cord(och,seq(8,lip),.045,6)
+   cord(0x679987,[lip(0),at(.73*R,y+h+.268,b),at(.38*R,y+h+.573,b)],.054)
+   bead(brass,...at(R,y+h+.147,b),.064)
+  }
+  y+=h+.51;tier(och,y,.118,.434*R,.45*R)
+ }
+ tier(ver,y+.084,.37,.41,.153)
+ tier(och,y+.4,.88,.149,.009,12)
+ for(let j=0;j<4;j++)tier(brass,y+.45+j*.148,.063,.246-j*.038,.231-j*.038,12)
+ bead(och,0,y+1.117,rz23,.129)
+}
+pagoda()
+for(let s of [-1,1])roof20(s*16.7,-36.5,7.35,6.58,5.66,2.56,1.04,32,false)
+const roof22=emit22()
+ paint23(roof22.material)
+ window.copy23=()=>{
+  for(let name of ['剪黏雙龍','龍柱']){
+   const original=scene.getObjectByName(name);if(!original)continue
+   let obj=original.clone();obj.material=original.material.clone();paint23(obj.material)
+   if(name==='龍柱'){obj.scale.set(.881,1.169,.881);obj.position.set(0,0,-29.53-17.2*.881);scene.add(obj)}else{obj.scale.setScalar(.82);obj.position.set(0,13.56-.82*14.11,-39.75-.82*8.13);roof22.add(obj)}
+  }
+ }
+ 
+if(zone22!==0)window.roof22=roof22
+for(let s of [-1,1]){
+ let X=16.7*s
+ if(zone22!==5){
+  dark(X-6.5,X+6.5,-41.5,-31.5,.03)
+  moon(X,-31.5,X-6.5,X+6.5,5.2,1.45,1.2)
+  B(red,X,2.6,-41.5,13,5.2,.36);B(red,s*23.2,2.6,-36.5,.36,5.2,10)
+  B(lac,X,5.16,-36.5,13,.16,10)
+  dark(s*17.695-5.485,s*17.695+5.485,-11.6,10.4,zone22===0?.108:.028)
+  for(let z of (zone22===0?[-11.6,-1.3]:[-11.6,-1.3,10.4]))moon(15.2*s,z,s*17.6-5.4,s*17.6+5.4,5.6)
+  if(zone22===4){
+   B(red,23*s,2.8,-.6,.32,5.6,22);B(lac,s*17.6,5.61,-.6,10.9,.14,22)
+  }
+ }
+ if(zone22!==4){
+  for(let [a,b] of [[1.5,4.45],[6.35,10.2]])B(ver,s*(a+b)/2,3.9,-31.5,b-a,7.8,.4)
+  B(ver,s*5.4,5.55,-31.5,1.9,4.5,.4)
+  if(zone22===0)B(ver,s*10.2,3.9,-39.75,.38,7.8,16.5)
+  else B(ver,s*10.2,6.48,-39.75,.38,2.61,16.5)
+
+ }
+ for(let x of [1.76,4.22,6.55,9.96,11.03,14.56,18.84,22.99]){
+  let h=x<10?7.48:4.91
+  rod(red,[s*x,.41,-31.18],[s*x,h,-31.18],.178,14)
+  for(let [y,c,r,d] of [[0,slate,.294,.46],[.43,och,.217,.096],[h-.95,och,.202,.075],[h-.54,dk,.25,.23]])rod(c,[s*x,y,-31.18],[s*x,y+d,-31.18],r,12)
+  for(let j=0;j<3;j++)B([jade,dk,och][j],s*x,h-.393+j*.165,-31.11-j*-.194,.44+.239*j,.179,.74+.291*j)
+ }
+ for(let x of [2.94,8.22]){
+  B(dk,x*s,2.67,-31.246,1.87,3.06,.121)
+  B(ink,x*s,2.67,-31.17,1.6,2.81,.077)
+  for(let j=-4;j<=4;j++)B(wood,x*s+.174*j,2.67,-31.095,.06,2.83,.083)
+  for(let j of [-1,1])B(och,x*s,2.67+j*.846,-31.04,1.6,.064,.05)
+ }
+
+}
+if(zone22!==4){
+ B(red,0,5.9,-31.5,3,3.8,.4)
+ B(red,0,3.9,-48,20.4,7.8,.4);B(lac,0,7.78,-39.75,20.4,.15,16.5)
+}
+for(let [y,c,h] of [[4.64,dk,.29],[4.83,och,.069],[6.85,jade,.22],[7.07,och,.076],[7.3,dk,.39]])B(c,0,y,-31.17,20.5,h,.39)
+for(let j=-11;j<=11;j++)B(wood,j*.86,5.85,-31.26,.129,1.79,.195)
+for(let [X,Z,W,H,n] of [[0,-48,20.4,7.8,5],[-16.7,-41.5,13,5.2,3],[16.7,-41.5,13,5.2,3]]){
+ for(let [y,c,h] of [[.45,slate,.9],[.99,wood,.18],[1.11,och,.066],[H-.42,dk,.48],[H-.69,och,.081]])B(c,X,y,Z-.26,W,h,.27)
+ for(let j=0;j<=n;j++){
+  let x=X+W*(j/n-.5)
+  B(lac,x,H/2,Z-.33,.254,H,.299)
+  for(let t=0;t<3;t++)B([jade,dk,och][t],x,H-.94+.197*t,Z-.42-.15*t,.458+.28*t,.209,.53+t*.25)
+  if(j===n)continue
+  x+=W/(2*n)
+  let y=H*.48
+  B(0xefd091,x,y,Z-.244,W/n-.412,H*.565,.13)
+  add(new T.CylinderGeometry(1.08,1.08,.15,8).rotateX(Math.PI/2).translate(x,y,Z-.35),ink)
+  for(let k=-3;k<=3;k++)B(wood,x+.238*k,y,Z-.45,.071,2*Math.sqrt(1.04-.0566*k*k),.081)
+  for(let k=0;k<8;k++){
+   let p=a=>[x+1.073*Math.sin(a*Math.PI/4),y+1.073*Math.cos(a*Math.PI/4),Z-.495]
+   rod(lac,p(k),p(k+1),.12);rod(och,p(k).map((v,i)=>i===2?v-.108:v),p(k+1).map((v,i)=>i===2?v-.108:v),.039)
+  }
+  if(n===5)for(let k=-5;k<=5;k++)B(wood,x+.245*k,6.19,Z-.27,.086,1.021,.168)
+ }
+}
+function paint23(m){
+ const previous=m.onBeforeCompile
+ m.onBeforeCompile=function(h,...a){
+ previous.call(this,h,...a)
+ h.uniforms.lantern23=emit7
+ h.vertexShader='varying vec3 portal23;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nportal23=(modelMatrix*vec4(position,1.)).xyz;')
+ h.fragmentShader='varying vec3 portal23; uniform float lantern23;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ vec3 q23=vec3(abs(portal23.x),portal23.y,portal23.z+30.5);
+ float dx23=min(abs(q23.x-2.51),min(abs(q23.x-7.42),abs(q23.x-5.4)));
+ vec3 d23=vec3(dx23,q23.y-5.19,q23.z);
+ vec3 a23=vec3(min(abs(q23.x-12.48),abs(q23.x-20.76)),q23.y-3.71,q23.z);
+ float light23=1.94*exp(-dot(d23,d23)*.318)+1.8*exp(-dot(a23,a23)*.31);
+ light23+=.93*exp(-.052*(q23.y-15.)*(q23.y-15.)-.031*(q23.z+9.25)*(q23.z+9.25));light23+=.72*exp(-.036*pow(abs(q23.y-9.),2.)-.024*q23.z*q23.z);
+ totalEmissiveRadiance+=lantern23*(diffuseColor.rgb+vec3(.028))*vec3(1.,.48,.156)*light23;`)
+ }
+ m.customProgramCacheKey=()=> 'rear23'+m.type
+}
+function entry23(){
+ for(let [x,w,h] of [[0,3,4],[5.4,1.9,3.3],[-5.4,1.9,3.3]]){
+  for(let sign of [-1,1]){
+   let u=x+sign*(w*.5+.139)
+   B(lac,u,h*.5,-31.205,.253,h,.257)
+   for(let y of [.12,.47,h-.215])B(och,u,y,-31.199,.299,.067,.314)
+   if(zone22!==4){
+    B(lac,x+sign*(w*.5-.08),h/2,-31.72-w/4,.121,h,w/2)
+    for(let y of [.116,h-.116])B(och,x+sign*(w*.5-.08),y,-31.72-w/4,.142,.06,w/2)
+   }
+  }
+  for(let [c,y,d,k] of [[dk,.18,.53,.35],[och,.034,.56,.067],[och,.34,.59,.056],[jade,.441,.72,.127]])B(c,x,h+y,-31.16,w+.75,k,d)
+  for(let j=-3;j<=3;j++)B(brass,x+j*w/7,h+.18,-30.873,.133,.133,.051,Math.PI*.25)
+ }
+ if(zone22!==4)dark(-10.2,10.2,-48,-31.5,.036)
+ for(let s of [-1,1]){
+  for(let x of [2.51,5.4,7.42,9.14,12.48,20.76]){
+   let y=x>10?3.76:5.22,z=x>10?-30.48:-30.24,X=x*s
+   rod(dk,[X,y+.35,z],[X,x<10?7.43:4.97,z],.026)
+   lit9(X,y,z,.369,.447,.369,0)
+   for(let j of [-1,1])rod(och,[X,y+j*.385,z],[X,y+j*.476,z],.213)
+   for(let j=-2;j<=2;j++){
+    let a=j*.581
+    cord(och,seq(9,t=>{let r=.374*Math.cos((t-.5)*2.17);return [X+Math.sin(a)*r,y+.447*Math.sin((t-.5)*2.17),z+Math.cos(a)*r]}),.009,4)
+   }
+   rod(och,[X,y-.443,z],[X,y-.78,z],.047)
+   bead(ver,X,y-.82,z,.069)
+  }
+  for(let x of [3.37,7.95,12.9,20.7]){
+   let h=x>10?4.88:7.19
+   for(let j=0;j<4;j++)B([lac,och,jade,ver][j],s*x,h-.57+j*.17,-30.91+j*.192,.71+j*.37,.177,.56+j*.21)
+  }
+  for(let x of [2.94,8.22]){
+   let X=s*x
+   B(0xf1ce8e,X,2.64,-31.008,2.01,3.489,.098)
+   add(new T.CylinderGeometry(.952,.952,.13,8).rotateX(Math.PI/2).translate(X,2.78,-30.884),ink)
+   for(let j=-3;j<=3;j++)B(wood,X+j*.205,2.78,-30.805,.053,Math.sqrt(.84-.042*j*j)*2,.067)
+   for(let j=0;j<8;j++){
+    const p=a=>[X+.956*Math.sin(a*Math.PI/4),2.78+.956*Math.cos(a*Math.PI/4),-30.786]
+    rod(dk,p(j),p(j+1),.104);rod(och,p(j).map((v,i)=>i===2?v+.096:v),p(j+1).map((v,i)=>i===2?v+.096:v),.032)
+   }
+   for(let j of [-1,1])B(brass,X,2.78+j*.39,-30.758,1.51,.047,.061)
+  }
+ }
+ for(let j=-12;j<=12;j++){
+  let x=j*.782
+  B(ink,x,6.29,-31.104,.728,.95,.143)
+  for(let t of [-1,1])B(wood,x+t*.224,6.29,-31.014,.058,.942,.087)
+  B(brass,x,6.29,-30.965,.291,.291,.076,Math.PI/4)
+  B(jade,x,6.29,-30.917,.187,.187,.054,Math.PI/4)
+ }
+ for(let y of [5.776,6.806])B(och,0,y,-30.959,20.43,.065,.106)
+ // Vertical strokes are drawn into one small sign shared across the façade.
+ let canvas=document.createElement('canvas');canvas.width=512;canvas.height=128
+ let ctx=canvas.getContext('2d')
+ ctx.fillStyle='#211c1b';ctx.fillRect(0,0,512,128);ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.font='bold 103px "Noto Serif CJK TC","Songti TC",serif'
+ ctx.fillStyle='#ffd586';ctx.strokeStyle='#ffce64';ctx.lineWidth=1.6
+ Array.from('殿音觀').forEach((t,j)=>{ctx.strokeText(t,116+140*j,64);ctx.fillText(t,116+140*j,64)})
+ const label23=document.createElement('canvas');label23.width=256;label23.height=64;label23.getContext('2d').drawImage(canvas,0,0,256,64)
+ const tex=new T.CanvasTexture(label23);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
+ const plaque=new T.Mesh(new T.PlaneGeometry(3.63,1.019),new T.MeshBasicMaterial({map:tex}))
+ plaque.position.set(0,5.478,-30.389);scene.add(plaque)
+ B(dk,0,5.478,-30.64,4.13,1.428,.48)
+ for(let t of [-1,1]){
+  B(och,0,5.478+t*.553,-30.353,3.877,.067,.083)
+  B(och,1.903*t,5.478,-30.353,.067,1.119,.083)
+  B(ver,0,5.478+t*.673,-30.41,4.36,.111,.246)
+  for(let j of [-1,1])B(brass,1.987*t,5.478+j*.469,-30.318,.18,.18,.097,Math.PI/4)
+ }
+}
+entry23()
+for(let s of [-1,1]){
+ let point=t=>[s*(7.5-.4*t),5.9-.45*Math.sin(t*Math.PI),-15.7-14.9*t]
+ cord(dk,seq(18,point),.022)
+ for(let i=0;i<8;i++){
+  let [x,y,z]=point((i+.5)/8)
+  lit9(x,y-.33,z,.23,.283,.23,0)
+  rod(brass,[x,y-.551,z],[x,y-.638,z],.119)
+  rod(och,[x,y-.62,z],[x,y-.832,z],.037)
+ }
+}
+paint23(emit22().material)
+}
+
+)()
+let lights9=[]
+for(let x of [-8.6,-3.9,3.9,8.6,-18.1,18.1]){
+ let y=Math.abs(x)>10?3.72:5.18,z=Math.abs(x)>10?11.16:18.13
+ let lamp=new T.Mesh(new T.SphereGeometry(.31,16,10),new T.MeshStandardMaterial({color:0xb7240f,emissive:0xff4812}))
+ lamp.position.set(x,y,z);lamp.scale.y=1.26;scene.add(lamp);lights9.push(lamp)
+ for(let k of [-1,1]){let rim=new T.Mesh(new T.CylinderGeometry(.158,.158,.083,16),new T.MeshStandardMaterial({color:0xd59849}));rim.position.set(x,y+.367*k,z);scene.add(rim)}
+ let chain=new T.Mesh(new T.CylinderGeometry(.018,.018,1.02,6),new T.MeshStandardMaterial({color:0x722a1c}));chain.position.set(x,y+.86,z);scene.add(chain)
+ glow7(x,y,z+.32,3.35,0xff8b3c)
+ wash9(x,.058,z+1.46,6.4,0,.55)
+ wash9(x,y-1.2,z+.73,6.6,1,.25)
+}
+const beforeCourt9=window.extraPhase;window.extraPhase=t=>{beforeCourt9(t);fill.intensity=[.13,.14,.052][t];for(let o of lights9)o.material.emissiveIntensity=[.05,.54,1.52][t]}
+
+let aim,dist,az,pitch,view=0
+const spots=[[0,9.54,15,38,-.055,-.036,56],[0,17.29,8.13,10.7,0,-.021,45],[0,7.75,13,42,0,.115,42],[-18.1,4.2,10.6,15.8,-.255,.07,42],[18,4.32,10.4,16.6,.395,.155,42],[-3.9,3.03,17.2,7.5,.39,-.04,30],[0,16.44,8.13,18,0,.035,51],[0,4.28,18,14,0,-.09,52],[0,7,-14,14.7,3.14159,.27,90],[0,3.12,0,16.97,0,-.035,28],[5,7.82,16.6,10,.93,-.53,54],[0,7,-10,25,2.27,.55,88],[14,1,8,18,.44,.49,56],[-.24,.06,21.8,4.36,.31,.295,60],[0,5.58,-32,14.7,0,.167,78],[15.2,1.61,-11.6,5.85,3.14159,.31,62],[0,6,-44,22,3.14159,.28,71]]
+function draw(){
+ let p=V(Math.sin(az)*Math.cos(pitch),Math.sin(pitch),Math.cos(az)).multiplyScalar(dist).add(aim);p.y=Math.max(p.y,.72)
+ c.position.copy(p);c.lookAt(aim);;r.render(scene,c)}
+function go(i){view=i;let [x,y,z,d,a,v,f]=spots[i];aim=V(x,y-(innerHeight<550?(i==0?1.22:i==1?0:i==2?.58:i>=8?0:i>2?.22:.33):0),z);az=a;pitch=v;dist=d;r.setSize(innerWidth,innerHeight);c.aspect=innerWidth/innerHeight
+ c.fov=Math.max(2*Math.atan(Math.tan(f*Math.PI/360)/c.aspect)*180/Math.PI,42)
+ if(i===14||i===16)c.fov=c.aspect>1?64:87;c.fov=Math.min(87,c.fov);if(c.aspect<.59&&(i<3||i===8||i===11))dist*=Math.max(1,.605/c.aspect)
+ c.updateProjectionMatrix();hue7();document.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',j===i));draw()}
+let fingers=new Map
+function zoom(n){dist=Math.max(view>2?2.16:view==2?11:view==1?4.45:14,Math.min(view>=8?75:view>2?32:52,n));draw()}
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)}
+el.onpointerup=el.onpointercancel=e=>fingers.delete(e.pointerId)
+el.onwheel=e=>zoom(dist*Math.exp(e.deltaY*.001))
+el.onpointermove=e=>{let p=fingers.get(e.pointerId);if(!p)return
+ if(fingers.size==1){let max=view>2?.96:.54;az=Math.min(max,Math.max(-max,az-(e.clientX-p.clientX)*.005));pitch=Math.min(.45,Math.max(-.26,pitch+(e.clientY-p.clientY)*.004));draw()}
+ else {let q=[...fingers.values()].find(v=>v!==p),delta=t=>Math.hypot(t.clientX-q.clientX,t.clientY-q.clientY);zoom(dist*delta(p)/Math.max(1,delta(e)))}fingers.set(e.pointerId,e)}
+new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(Uint8Array.from(atob(binary),v=>v.charCodeAt()).buffer,'',async g=>{
+ const raw20=await new Promise((ok,fail)=>new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(Uint8Array.from(atob('<B64 644360 chars — see decoded_assets / MANIFEST>'),v=>v.charCodeAt()).buffer,'',ok,fail))
+ let statue=raw20.scene,box20=new T.Box3().setFromObject(statue),origin20=box20.getCenter(V()),holder20=new T.Group()
+ statue.position.sub(V(origin20.x,box20.min.y,origin20.z));holder20.add(statue);holder20.scale.setScalar(3.75/(box20.max.y-box20.min.y))
+ holder20.position.set(0,1.55,-13.15);scene.add(holder20)
+ g.scene.traverse(o=>{if(o.material?.name==='Material_225')o.visible=false})
+ 
+ let root=g.scene;root.traverse(o=>{if(o.material?.name==="Cloud"){o.visible=false;return}if(o.isMesh){o.castShadow=o.receiveShadow=true}});remake(root);window.copy23();scene.add(root);sakura();signs()
+ root.traverse(o=>{if(o.material&&/^Art_(gold|red|wall|sand|peach|ox|cream)$/.test(o.material.name)){
+ o.material.onBeforeCompile=h=>{
+ h.uniforms.E9=emit7
+ h.vertexShader='varying vec3 wallP;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwallP=(modelMatrix*vec4(position,1.)).xyz;')
+ h.fragmentShader='uniform float E9;varying vec3 wallP;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ vec3 p9=vec3(abs(wallP.x),wallP.y,wallP.z);
+ if(wallP.y<.018 && wallP.z>18.9){diffuseColor.rgb*=vec3(.48,.51,.53);}
+ vec3 off=p9-vec3(p9.x<6.25?3.9:8.6,4.8,18.1);
+ vec3 side=p9-vec3(18.,4.,11.);
+ vec3 window9=p9-vec3(0.,3.3,15.);
+ float hot=exp(-.18*dot(off,off))+exp(-.135*dot(side,side))+.77*exp(-.073*dot(window9,window9));
+ totalEmissiveRadiance+=diffuseColor.rgb*E9*vec3(1.,.395,.096)*hot*1.55;`)
+ }}});
+ document.querySelector('p').textContent='拖曳轉動　·　雙指縮放';['正殿','三仙','廟埕','福德祠','文昌殿','龍柱','屋脊','前廊','後簷','望殿','簷下','後坡','側廊','石磚','後殿外','後門','後殿背簷'].forEach((t,i)=>{let b=document.createElement('button');b.textContent=t;b.onclick=()=>go(i);document.querySelector('nav').appendChild(b)})
+ r.shadowMap.needsUpdate=true;go(0);window.ready=true;parent.postMessage('loaded','*');window.onresize=()=>go(view)},e=>{document.querySelector('p').textContent='無法載入模型';console.error(e)});binary=''
+
+;(()=>{
+ const zone=0,C=c,canvas=r.domElement,orbit=draw,jump=go,clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
+ let active=false,yaw=0,tilt=0,p=V(),limits,level=0,slot=0,held=new Set(),joy=[0,0],look=null,anim=0,prev=0,grid,anchor
+ const poses=()=>aim
+ function ground(x,z){
+ if(zone===2)return sand(x,z)
+ if(zone===3&&[4,5,8].includes(slot)){
+ let dx=x-66,dz=z+212,R=Math.hypot(dx,dz),a=Math.atan2(dx,dz)/TAU,t=a+Math.floor((40-R)/step-a)
+ return point(t,40-step*t-R)[1]}
+ if(zone===7&&slot>=5)return gridHeight(x,z)
+ return level
+ }
+ let elevation=new Map()
+ function gridHeight(x,z){return elevation.get(Math.round(x*2)*8192+Math.round(z*2))??level}
+ const key=(x,z)=>Math.round(x*8)*16384+Math.round(z*8)
+ function walls(){
+ grid=new Set();elevation.clear()
+ if(zone===1||zone===3)return
+ scene.updateMatrixWorld(true)
+ let a=V(),b=V(),c=V(),matrix=new T.Matrix4(),height=level+.91
+ function segment(a,b,c){
+ let t=(height-a.y)/(b.y-a.y),u=(height-a.y)/(c.y-a.y),x=a.x+t*(b.x-a.x),z=a.z+t*(b.z-a.z),dx=a.x+u*(c.x-a.x)-x,dz=a.z+u*(c.z-a.z)-z
+ let n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))*10)||1
+ for(let i=0;i<=n;i++)grid.add(key(x+dx*i/n,z+dz*i/n))
+ }
+ scene.traverseVisible(o=>{
+ if(!o.isMesh||o.userData?.noPick||o===C||o.material?.isShaderMaterial||o.material?.transparent&&o.material.opacity<.65)return
+ let g=o.geometry,att=g.attributes.position,ix=g.index;if(!att)return
+ if(!g.boundingBox)g.computeBoundingBox()
+ let box=new T.Box3()
+ for(let m=0;m<(o.isInstancedMesh?o.count:1);m++){
+ if(o.isInstancedMesh){o.getMatrixAt(m,matrix);matrix.premultiply(o.matrixWorld)}else matrix.copy(o.matrixWorld)
+ box.copy(g.boundingBox).applyMatrix4(matrix)
+ let terrain=zone===7&&slot>=5&&box.max.x-box.min.x>30
+ if(!terrain&&(box.min.y>height||box.max.y<height))continue
+ if(box.min.x>limits[1]||box.max.x<limits[0]||box.min.z>limits[3]||box.max.z<limits[2])continue
+ function read(v,i){v.fromBufferAttribute(att,ix?ix.getX(i):i).applyMatrix4(matrix)}
+ for(let i=0;i<(ix?ix.count:att.count);i+=3){
+ read(a,i);read(b,i+1);read(c,i+2)
+ if(terrain){
+ let dx=b.x-a.x,dz=b.z-a.z,ex=c.x-a.x,ez=c.z-a.z,det=dx*ez-dz*ex
+ if(Math.abs(det)<.00001)continue
+ for(let X=Math.ceil(2*Math.min(a.x,b.x,c.x));X<=2*Math.max(a.x,b.x,c.x);X++)for(let Z=Math.ceil(2*Math.min(a.z,b.z,c.z));Z<=2*Math.max(a.z,b.z,c.z);Z++){
+ let u=((X/2-a.x)*ez-(Z/2-a.z)*ex)/det,v=((Z/2-a.z)*dx-(X/2-a.x)*dz)/det
+ if(u>=0&&v>=0&&u+v<=1.0001)elevation.set(X*8192+Z,a.y+u*(b.y-a.y)+v*(c.y-a.y))}
+ continue}
+ let A=a.y<height,B=b.y<height,D=c.y<height
+ if(A===B&&B===D)continue
+ if(A===B)segment(c,a,b);else if(A===D)segment(b,a,c);else segment(a,b,c)
+ }} })
+ }
+ function allowed(x,z){
+ if(x<limits[0]||x>limits[1]||z<limits[2]||z>limits[3])return false
+ if(zone===1){
+ for(let l of lots){if(!l.kind)continue
+ let a=l.ry||0,u=x-l.x,v=z-l.z,X=u*Math.cos(a)-v*Math.sin(a),Z=u*Math.sin(a)+v*Math.cos(a)
+ if(Math.abs(X)<l.w/2+.23&&Z>-(l.d||7)-.23&&Z<(l.kind==='shop'?.75:.55))return false}
+ return true}
+ if(zone===2&&z>shore(x)+1.25)return false
+ if(zone===3){
+ if(land.springs.some(([X,Z,K])=>Math.hypot(x-X,z-Z)<K-.28))return false
+ if([4,5,8].includes(slot)&&Math.hypot(x-66,z+212)<1.24)return false
+ return true}
+ if(zone===7&&slot>=5&&gridHeight(x,z)<-.42)return false
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(grid.has(key(x+i*.125,z+j*.125)))return false
+ return true
+ }
+ function start(){
+ slot=view;let i=slot
+ p.copy(C.position);let dir=V();C.getWorldDirection(dir);yaw=Math.atan2(-dir.x,-dir.z);tilt=clamp(Math.asin(dir.y),-.23,.24)
+ level=0
+ if(zone===0&&[8,11,14,15,16].includes(i)){limits=[-22,22,-30.7,-16.6];p.set(i===15?15.2:0,0,i===15?-17:-22);yaw=i===14?0:Math.PI;tilt=.1}else if(zone===0){limits=[-21,21,16.2,44];p.z=i>2?22:30;p.x=i===9||i===10||i===8||i===11?0:i>2?(i===3?-17:17):0;yaw=0;tilt=.19}
+ if(zone===1){limits=[-102,139,-129,-53];if(i===5){p.set(30,0,-77);yaw=-Math.PI/2;tilt=.05}}
+ if(zone===2){limits=[-55,56,68,110];if(i===3){p.set(0,0,78);yaw=Math.PI;tilt=-.08}p.z=Math.min(p.z,shore(p.x)-.86)}
+ if(zone===3){limits=i===9?[-101,15,-262,-146]:[4,5,8].includes(i)?[12,119,-262,-146]:[6,7,10].includes(i)?[22,119,-264,-182]:[-30,119,-182,-145]
+ if(i===4){p.set(66,0,-171);yaw=0;tilt=.29}if(i===7){p.set(87.7,0,-251.4);yaw=-2.03}if(i===10){p.set(95,0,-257);yaw=-2.54}}
+ if(zone===4){
+ limits=[-11,11,-9.5,14.4]
+ if(i===2)limits=[-9.65,9.65,-43.4,-32.05]
+ if(i===3){limits=[-61.65,-46.35,-34.25,-20.95];level=.55}
+ if([4,5,10,11,12,13,14].includes(i)){limits=[37.3,60.7,-39.65,-15.35];if([5,10,11].includes(i))level=5.96}
+ }
+ if(zone===5){let [,,,,,,,a,b,c,d]=rooms[i];limits=[a+.48,b-.48,i===2||i===3?-1:c+.46,i<2?-1.75:d-.46]}
+ if(zone===6)limits=[-14,17,16,44]
+ if(zone===7){limits=i<5?[0,76,-143,-36]:[p.x-22,p.x+22,p.z-26,p.z+15];if(i>=5)tilt=-.09}
+ walls()
+ p.x=clamp(p.x,limits[0],limits[1]);p.z=clamp(p.z,limits[2],limits[3])
+ if(!allowed(p.x,p.z)){scan:for(let j=1;j<50;j++)for(let k=0;k<24;k++){
+ let X=p.x+j*.15*Math.cos(k*Math.PI/12),Z=p.z+j*.15*Math.sin(k*Math.PI/12)
+ if(allowed(X,Z)){p.x=X;p.z=Z;break scan}}}
+ p.y=ground(p.x,p.z)+1.56;anchor=p.clone()
+ C.fov=C.aspect<1?83:68;C.updateProjectionMatrix();draw()
+ }
+ function paint(){
+ let d=V(-Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt))
+ C.position.copy(p);let aim8=poses();aim8.copy(p).addScaledVector(d,4);C.lookAt(aim8);
+ 
+ r.render(scene,C)
+ }
+ draw=()=>active?paint():orbit()
+ go=i=>{let restore=active;active=false;jump(i);active=restore;if(active)start()}
+ function move(dt){
+ let x=joy[0]+Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft')),z=joy[1]+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown')),s=dt*(zone===4||zone===5?2.5:4.5)/Math.max(1,Math.hypot(x,z))
+ yaw+=(Number(held.has('KeyQ'))-Number(held.has('KeyE')))*dt*1.8
+ let dx=s*(Math.cos(yaw)*x-Math.sin(yaw)*z),dz=s*(-Math.sin(yaw)*x-Math.cos(yaw)*z),n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.09))
+ for(let j=0;j<n;j++){if(allowed(p.x+dx/n,p.z))p.x+=dx/n;if(allowed(p.x,p.z+dz/n))p.z+=dz/n}
+ p.y+=(ground(p.x,p.z)+1.56-p.y)*Math.min(1,dt*15)
+ draw()
+ }
+ function tick(t){anim=0;if(!active||!(held.size||joy[0]||joy[1]))return
+ if(t-prev>=30){move(Math.min(.082,(t-prev)*.001));prev=t}
+ anim=requestAnimationFrame(tick)}
+ function wake8(){if(!anim){prev=performance.now()-20;anim=requestAnimationFrame(tick)}}
+ function stop(){held.clear();joy=[0,0];look=null;cancelAnimationFrame(anim);anim=0}
+ window.walk8=on=>{stop();active=on
+ if(zone!==0)r.setPixelRatio(Math.min(on?1:1.25,devicePixelRatio))
+ if(on)start();else go(view)}
+ window.joy8=(x,z)=>{joy=[x,z];wake8()}
+ window.key8=(code,on)=>{if(!active||!['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(code))return;on?held.add(code):held.delete(code);wake8()}
+ window.addEventListener('keydown',e=>window.key8(e.code,true));window.addEventListener('keyup',e=>window.key8(e.code,false))
+ window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop)
+ for(let type of ['pointerdown','pointermove','pointerup','pointercancel','wheel'])canvas.addEventListener(type,e=>{
+ if(!active)return
+ e.stopImmediatePropagation();e.preventDefault()
+ if(type==='pointerdown'){canvas.setPointerCapture(e.pointerId);look=e}
+ else if(type==='pointermove'&&look&&e.pointerId===look.pointerId){yaw-=(e.clientX-look.clientX)*.005;tilt=clamp(tilt-(e.clientY-look.clientY)*.004,-1.27,1.27);look=e;draw()}
+ else if(type!=='pointermove')look=null
+ },{capture:true,passive:false})
+})()
+
+</script></body></html><script>;(function(){const area11=0,camera11=c;
+const snow={value:0},tm={value:0},seen=new WeakSet()
+let flakes,stamp=0,tick,walking=false
+const outdoor=[0,1,2,3,6,7].includes(area11)
+// Local light spill fixed to practical fixtures. No camera-dependent switching.
+{
+ const places16=[[0, 4.27, 19, 12, 3.8], [9.1, 4, 18, 8, 2.6]].map(([x,y,z,range,k])=>{
+  let l=new T.PointLight(new T.Color(0xffb563).convertSRGBToLinear(),0,range*1.115,2.3)
+  l.position.set(x,y,z);scene.add(l);return [l,k]})
+ const before16=window.extraPhase
+ window.extraPhase=t=>{before16?.(t);for(const [l,k] of places16)l.intensity=k*[.04,.48,.84][t]}
+}
+
+function frost(){
+ scene.traverse(o=>{
+  let m=o.material
+  if(!o.isMesh||!m||m.userData?.festive||m.userData?.snowCap16||seen.has(m)||m.transparent||m.isShaderMaterial||m.isMeshBasicMaterial||o.userData.actor||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial))return
+  seen.add(m)
+  let old=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.customProgramCacheKey=()=>key+'-winter11'
+  m.onBeforeCompile=function(h,...args){
+   old.call(this,h,...args)
+   h.uniforms.winter11=snow;h.uniforms.dusk18=emit7
+   h.vertexShader='uniform float winter11; varying vec3 place11; varying float up11;\n'+h.vertexShader.replace('#include <project_vertex>',`
+    vec4 pt11=vec4(transformed,1.);
+    #ifdef USE_INSTANCING
+      pt11=instanceMatrix*pt11;
+    #endif
+    place11=(modelMatrix*pt11).xyz;
+    up11=inverseTransformDirection(transformedNormal,viewMatrix).y;
+    #include <project_vertex>`)
+   h.fragmentShader='uniform float dusk18;varying vec3 place11; varying float up11;uniform float winter11;\n'+h.fragmentShader.replace('#include <alphatest_fragment>',`
+     #include <alphatest_fragment>
+     if(winter11>.5){
+      float plant=step(diffuseColor.r*1.19,diffuseColor.g);
+      float top=mix(up11,abs(up11),plant);
+      float cover=smoothstep(.09,.67,top+.19*plant);
+      float weight=mix(.966,.991,plant)*cover;
+      if(place11.y<-.39 || max(diffuseColor.r,diffuseColor.b)>1.1)weight=0.;
+      vec3 frost16=mix(vec3(.257,.381,.571),mix(vec3(.556,.665,.804),vec3(.793,.851,.932),dusk18),smoothstep(.04,.98,top));
+      float rim18=1.-smoothstep(.27,.96,top);
+      frost16*=1.-.096*rim18;
+      diffuseColor.rgb=mix(diffuseColor.rgb,frost16,weight);
+     }`)
+  }
+  m.needsUpdate=true
+ })
+}
+function snowflakes(){
+ let g=new T.BufferGeometry(),pts=[],seed=134
+ function rand(){return (seed=seed*16807%2147483647)/2147483647}
+ for(let i=0;i<1850;i++)pts.push(rand()*26,rand()*16,rand()*26)
+ g.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+ let m=new T.ShaderMaterial({uniforms:{tm},transparent:true,depthWrite:false,vertexShader:`
+ uniform float tm;varying float fade;
+ void main(){
+ vec3 p=position;
+ p.x+=.55*sin(tm*.75+p.y)+tm*.24;p.z+=.46*cos(tm*.56+p.x);
+ p.y-=tm*(.57+.44*fract(position.x*.84));
+ p=mod(p-cameraPosition+vec3(13.,8.,13.),vec3(26.,16.,26.))-vec3(13.,8.,13.);
+ float d=length(p);
+ fade=.89*smoothstep(.76,1.8,d)*(1.-smoothstep(9.,12.8,d))*(1.-smoothstep(6.,8.,abs(p.y)));
+ gl_PointSize=clamp(24./max(d,.5),1.8,7.5);
+ gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
+ }`,fragmentShader:`varying float fade; void main(){float t=length(gl_PointCoord-.5);gl_FragColor=vec4(.96,.986,1.,fade*(1.-smoothstep(.16,.5,t)));}`})
+ flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes)
+}
+function cycle(t){
+ if(!snow.value||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ if(t-stamp>65){tm.value=t*.001;draw();stamp=t}
+ tick=requestAnimationFrame(cycle)
+}
+window.art11=(on,avatar=0)=>{
+ let yes=outdoor&&!!on
+ if(yes&&!flakes){frost();snowflakes()}
+ window.snow11=yes;snow.value=+yes
+ if(flakes)flakes.visible=yes
+ if(typeof last!=='undefined')last=''
+ if(typeof riverKey!=='undefined')riverKey=''
+ r.shadowMap.needsUpdate=true
+ cancelAnimationFrame(tick)
+ if(yes)tick=requestAnimationFrame(cycle)
+ window.person11?.(avatar)
+ draw()
+}
+document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(tick);if(!document.hidden&&snow.value)tick=requestAnimationFrame(cycle)})
+
+})();</script>

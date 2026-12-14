@@ -3342,3 +3342,15 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 蘑菇印章 → 正殿供桌上 (1.7,−10.45)，高度固定 1.06（q[6]），q[7]="in" 表示在殿內才撿得到（按鈕「拿起」）。
 - 菇菇歌本：進書店（書店的面板）才有「📖 問老闆有沒有菇菇歌本」按鈕（window.MZ_LMBK），外面不再出現。加了 window.MZ_GL 給測試用。
 - 模擬器：四項都測過、有截圖。
+
+## 12/15 02:23 新版場景 v24 整合（分支 v24-scene，不是 audio-fix）
+- 主委給了 ChatGPT「山海漫遊 v24」網站回收包（Tianhou_v24_RECOVERED_Claude.zip）＋補充包（Tianhou_Routes.zip：禪堂拱橋、禪房前路、濱海道路 routes.js）。
+- 備份：分支 `backup-before-v24` = audio-fix 85aa7fe；完整 ZIP 在 Claude 工作區 /home/claude/work/backup/（195 MB，沒放 GitHub）。
+- 整合分支：`v24-scene`（從 85aa7fe 開）。audio-fix、main 不動。
+- 原始素材放 `art/v24/`（不在 public，不會部署）：README、MANIFEST、decoded_assets（28 個 GLB、42 張貼圖）、previews（網站截圖）、code/*.stripped.html（各區場景程式，拿掉了內附的 three.js 和 base64 大資料，資料對應看 MANIFEST）、routes/。原始完整 HTML 在 Claude 工作區 /home/claude/work/v24/src/site_original。
+- 已確認：
+  - v24 用的是**遊戲原本的座標**（許願樹 WT=(10.5, 24.5) 跟遊戲 HZ+9.5 一樣；俯視疊圖 temple-exterior.glb 跟遊戲廟的大殿、偏殿、前門位置對得上）。
+  - 神像、戲台、xmas、攤位都是遊戲原本的 -lite 模型（雜湊相同）。真正新的是 temple-exterior.glb（5 MB、124 材質、44 貼圖、meshopt），再加上各區程式（0.html 的 remake() 會切掉部分三角形、加程式做的屋脊／欄杆／彩繪，Art_* 材質有自訂 shader）。
+  - 遊戲已有 MeshoptDecoder，r128 GLTFLoader 讀得了 temple-exterior.glb（模擬器載入成功，範圍 x −55～61、z −42.6～64.5）。
+- 計畫：分區做。第一批廟外觀：遊戲裡載入 temple-exterior.glb（套 v24 的 remake／材質處理），隱藏遊戲原本畫的廟建築，保留所有 setAct 互動物件、神像、NPC、walkable／WALLS／SEATS。之後殿內（4）、偏殿（5）、村莊夜市（1、6）、海灘（2）、女神泉森林（3、7）、聖誕（x1、x3）、routes.js。
+- 風險：記憶體（新廟 5 MB、44 張貼圖），每批都要量手機貼圖 MB。
