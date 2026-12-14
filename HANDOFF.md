@@ -3223,3 +3223,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 ## 12/14 18:21 露咪任務：大蘑菇、聊天不擋、蒐集物品模型
 - 主委: mushroom too small → `lmMush` now the size of 露咪's head mushroom (cap r .36, white spots, stem .46). 菇菇嘎嘎 → chat closes at once, poof, 露咪 appears at 1.3 s with sparkles, her words at 3.7 s. Collection: `lmItem(name)` builds 8 models (發光苔蘚 moss on a stone, 溪石, leaf with dew drops, acorn, mushroom stamp, 歌本 with mushroom cover, star-spore jar, folded rainbow umbrella), ×1.6, turning and bobbing at .3; the beam stays (slimmer) as a far marker; emoji sprites gone.
 - Simulator: items rendered (screenshot), mushroom shown, sequence ran without errors.
+
+## 12/14 19:44 露咪蒐集物品：不轉、無光柱
+- 主委「山頂晨露 直接在山頂放一株草 然後做閃亮的特效」「石頭…是馬卡龍嗎」「物品不要轉…不要用光柱 淡淡發光就好」. 晨露 = grass tuft + 6 twinkling stars; 溪石 = lumpy flat-bottomed icosahedron with mottled vertex colours; items sit on the ground (bounding-box lift), no turning/bobbing, no beam; glow sprites breathe .22–.34. Moss and grass greener. Hint text: 地上淡淡發光的就是.
