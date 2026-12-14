@@ -3226,3 +3226,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/14 19:44 露咪蒐集物品：不轉、無光柱
 - 主委「山頂晨露 直接在山頂放一株草 然後做閃亮的特效」「石頭…是馬卡龍嗎」「物品不要轉…不要用光柱 淡淡發光就好」. 晨露 = grass tuft + 6 twinkling stars; 溪石 = lumpy flat-bottomed icosahedron with mottled vertex colours; items sit on the ground (bounding-box lift), no turning/bobbing, no beam; glow sprites breathe .22–.34. Moss and grass greener. Hint text: 地上淡淡發光的就是.
+
+## 12/14 20:09 測試伺服器（Worker Previews）
+- audio-fix builds were failing: the non-production deploy command is `npx wrangler preview`, but package.json pinned wrangler 4.40.0 (Previews need ≥4.135). audio-fix now pins 4.173.1 and wrangler.jsonc has a `previews` block (own HALL/LOBBY storage per Preview, same ADMIN_KEY secret). **main keeps its own package.json / wrangler.jsonc** — the deploy procedure copies only index.html / worker.js, so do NOT copy these two files to main without checking.
