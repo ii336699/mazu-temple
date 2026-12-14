@@ -3322,3 +3322,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 出拳只送 rpk{h}，伺服器只廣播「誰出了」(rpkd)。7 秒後頁面送 rrs{k}，伺服器算出結果並廣播 rres{k,r:{p:[[a,b,ha,hb,勝者,平手]],bye}}。沒出拳的隨機；平手比誰先出。
 - 揭曉：先「剪刀石頭布」搖手，再頭上亮手勢；輸的被打飛到台下長椅坐著看，贏的跳起來；平手顯示「⚡比快！」。
 - 名次 = 越晚淘汰越前面，冠軍第一。模擬器練習賽通過；伺服器配對邏輯用 node 單獨測過；多人連線未實測。
+
+## 12/15 00:34 測試伺服器網址不見（error 1042）
+- audio-fix 的 build 都成功，但 https://audio-fix-mazu-temple.harper88888.workers.dev 回 error 1042（Preview URLs 被關掉）；正式網址 mazu-temple.harper88888.workers.dev 正常。
+- 推測：從 main 部署正式版時，main 的 wrangler.jsonc 沒寫 preview_urls，部署把 Preview URLs 設定蓋掉（未證實）。
+- audio-fix 的 wrangler.jsonc 加了 "workers_dev": true、"preview_urls": true。下次部署 main 時建議也只加這兩行（其他照舊，wrangler 版本不要動）。
+- 現在要主委到 Cloudflare：Workers → mazu-temple → Settings → Domains & Routes → Preview URLs → Enable。
