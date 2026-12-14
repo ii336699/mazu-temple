@@ -1500,6 +1500,7 @@ plight("#ff8a3a",1.6,20,0,5.8,8);
 const furnaceLight=plight("#ff6a20",1.6,7,-10.2,1.2,27);
 const spot=new T.SpotLight("#ffd7a0",1.5,22,.36,.7,1.5); spot.position.set(0,8.5,-5.5); spot.target.position.set(0,3.2,-13.1); scene.add(spot,spot.target);
 
+const V24_N0=scene.children.length; /* (12/15 v24 場景整合: everything the temple code below adds to the scene is marked, so the new art can stand in for it) */
 /* ================= the hall ================= */
 const HX=12, HZ=15, HH=10, YX=8; // YX: extra depth of the 廟埕, so the opera stage fits between the 天公爐 and the Guanyin fountain
 const floor=mesh(new T.PlaneGeometry(HX*2,HZ*2),new T.MeshStandardMaterial({map:floorTex,roughness:.3,metalness:0,envMapIntensity:.8}));
@@ -3280,6 +3281,21 @@ function zenMirror(){ const Rf=ZEN.refl; if(!Rf) return; const cam=camera, y=ZEN
   Rf.mp.visible=false; const rt0=renderer.getRenderTarget();
   renderer.setRenderTarget(Rf.rt); renderer.clear(); renderer.render(scene,mc); renderer.setRenderTarget(rt0); Rf.mp.visible=true; }
 /* per frame: show the garden only when you are near it, keep the build-mode trees that used to stand there out of it, light it for the time of day */
+/* ================= v24 場景 (12/15 主委：ChatGPT「山海漫遊 v24」的新版場景整合進遊戲；分支 v24-scene). The temple's own buildings made above
+   are kept in the scene but hidden (zoneOff: still solid for colBuild, so walking and collisions stay exactly as they were); the v24
+   temple model stands in for them. Anything with an act (參拜、擲筊、香爐…), every light, and what the v24 model doesn't have (the hall's
+   inside) stay. ?v24=0 turns it off for comparing. ================= */
+const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
+{ const tagged=scene.children.slice(V24_N0); tagged.forEach(o=>{ o.userData.v24t=1; }); window.MZ_V24N=[V24_N0,scene.children.length];
+  if(V24.on){ const bb=new T.Box3(), sz=new T.Vector3(); tagged.forEach(o=>{ if(o.isLight||o.userData.v24keep) return; let a=0; o.traverse(c=>{ if(c.isLight||(c.userData&&(c.userData.act||c.userData.floor))) a=1; }); if(a) return;
+      bb.setFromObject(o); if(!bb.isEmpty()){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } /* (ground slabs stay: v24 has no floor in some yards) */ o.visible=false; o.userData.zoneOff=1; V24.hid.push(o); });
+    /* the roofs placed in 建築模式 (roof1/2/3 models, loaded later) are part of the old look too */
+    V24.roofs=()=>{ try{ const adds=(BUILD.layout&&BUILD.layout.adds)||[]; BUILD.items.forEach((it,id)=>{ const ad=adds.find(q=>q.id===id); if(!(/^roof-/.test(id)||(ad&&/^roof/.test(ad.m||"")))) return; const o=it.obj; if(o&&o.visible&&!o.userData.v24h){ o.visible=false; o.userData.zoneOff=1; o.userData.v24h=1; V24.hid.push(o); } }); }catch(e){} };
+    let n=0; const iv=setInterval(()=>{ V24.roofs(); if(++n>60) clearInterval(iv); },2000);
+    try{ const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
+      gl.load("v24/temple-ext.glb",g=>{ const root=g.scene; root.traverse(o=>{ if(o.material&&(o.material.name==="Cloud"||o.material.name==="Material_225")) o.visible=false; }); /* (v24 hides its sky clouds and one stand-in piece the same way) */
+        root.userData.noCol=1; root.userData.noMerge=1; root.name="v24-temple"; scene.add(root); V24.model=root; },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); }); }catch(e){ console.warn("v24",e); } } }
+window.MZ_V24=V24;
 /* ================= 天氣: 晴 / 陰天 / 雨天 / 風大 / 雷雨. Everyone sees the same weather: it follows a fixed 6-minute timetable worked out
    from the clock (no server traffic), unless the chair has set one (the server passes it to every hall). Everything here is cheap:
    one line mesh of raindrops and one point cloud of petals around the camera, a little paper or rubbish now and then, lighting and

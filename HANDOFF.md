@@ -3354,3 +3354,19 @@ audio-fix（測試版）另外完成、**尚未部署**：
   - 遊戲已有 MeshoptDecoder，r128 GLTFLoader 讀得了 temple-exterior.glb（模擬器載入成功，範圍 x −55～61、z −42.6～64.5）。
 - 計畫：分區做。第一批廟外觀：遊戲裡載入 temple-exterior.glb（套 v24 的 remake／材質處理），隱藏遊戲原本畫的廟建築，保留所有 setAct 互動物件、神像、NPC、walkable／WALLS／SEATS。之後殿內（4）、偏殿（5）、村莊夜市（1、6）、海灘（2）、女神泉森林（3、7）、聖誕（x1、x3）、routes.js。
 - 風險：記憶體（新廟 5 MB、44 張貼圖），每批都要量手機貼圖 MB。
+
+### 12/15 02:50 v24 第一段：廟外觀（分支 v24-scene，已推）
+- 做法（public/index.html，搜尋「v24 場景」）：
+  - `const V24_N0=scene.children.length` 放在「the hall」段之前；天氣段之前把 V24_N0 之後加進 scene 的東西都標 `userData.v24t`（= 廟、廟埕、偏殿、後殿、禪院、欄杆外草地和樹那幾段做的東西）。
+  - `V24.on`（網址加 `?v24=0` 可關掉比較）：標記的東西裡，**沒有 act、不是燈、沒有 floor、不是大片地面**的就隱藏，並設 `zoneOff=1`（colBuild 把 zoneOff 當成還在，碰撞照舊）。
+  - 載入 `public/v24/temple-ext.glb`（= v24 decoded_assets 的 temple-exterior，5 MB），跟 v24 一樣藏掉 Cloud 和 Material_225 材質，標 noCol、noMerge。
+  - 建築模式放的屋頂（BUILD.items 裡 id 是 roof-* 或 layout.adds 的 m 是 roof*，是晚一點才載入的）每 2 秒檢查一次、共 2 分鐘，也一起藏起來。
+- 模擬器結果（截圖 art/v24/shots/）：廟正面、側面已經是 v24 的廟；互動物件（香爐、石獅、燈）、神像、NPC 都在；小鎮不受影響。
+- **還沒做／已知問題**：
+  1. v24 的 0.html 還有大量程式做的部分沒移植：`remake(root)`（切三角形 cuts、屋脊彩繪 ceramics19、roof20 屋頂、porch20 迴廊、court() 石階地面、雙龍寶塔 pagoda、paint23/entry23），以及 Art_* 材質 shader、天空、fog_fragment 調色（會影響全部材質，要小心）。程式在 art/v24/code/0.stripped.html 的第 5 段 script。
+  2. 後殿從後面看還是舊的紅牆（後殿／殿內／禪堂是 4.html，第二段做）。
+  3. 碰撞格子數：v24=0 時 7939、v24 開 7175～7609，**少了**，還沒查原因（可能有些隱藏物件在 colBuild 前被別的邏輯改了）。要查清楚，不然可能穿牆。
+  4. 冬天雪會蓋到 v24 屋頂（雪景 shader 對新材質也有效），要不要保留看主委。
+  5. 手機記憶體還沒量；temple-ext.glb 沒有 lite 版。
+  6. 測試頁（artifact）已滿 511 個檔，放不下新 glb；測試網址要用 Cloudflare 預覽（v24-scene 分支的 Preview URL，主委要先在 Cloudflare 打開 Preview URLs）。
+- 下一步：查碰撞 → 移植 remake() 等程式 → 量手機記憶體 → 第二段 4.html。
