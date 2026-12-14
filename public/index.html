@@ -12993,10 +12993,10 @@ SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
   SNACKS.forEach(s=>{ const n=bag.snk[s.k]||0; if(n) out.push({id:"s:"+s.k,ic:"sn_"+s.k,n,name:s.n,desc:`便利商店買的${s.tag}。吃了體力 +${s.e}。`}); }); };
 SX.bagActs=(k,e)=>k==="wish"?(e.n?`<button class="chip" data-act="wishWrite">🌠 寫下心願送給主委</button>`:""):k.startsWith("md_")?`<button class="chip" data-act="medalShow" data-v="${k.slice(3)}">拿出來炫耀</button>`:e.n?`<button class="chip" data-act="snEat" data-v="${k}">${/drink|energy|beer/.test(k)?"喝掉":"吃掉"}（體力 +${SN[k].e}）</button>`:"";
 HANDLERS.raceOpen=()=>{ const I=RACE.S.inv, on=I&&!I.off&&Date.now()<I.start+150e3;
-  openSheet("contact","🏃 跑步大賽",`<p class="lead">開放報名後，所有玩家會收到邀請，3 分鐘後一起開跑（約 90 秒跑完）。<br><small>巨大主委道具會穿主委現在身上的造型</small></p>${on?`<p class="note">這場${Date.now()<I.start?`報名中，${Math.ceil((I.start-Date.now())/1000)} 秒後開跑・已報名 ${Object.keys(RACE.S.rs).length} 人`:"正在比賽中"}</p>`:""}
+  openSheet("contact","🏃 跑步大賽",`<p class="lead">開放報名後，所有玩家會收到邀請，3 分鐘後一起開跑（約 60 秒跑完）。<br><small>開跑後主委不參加也可以按「進去看比賽」</small></p>${on?`<p class="note">這場${Date.now()<I.start?`報名中，${Math.ceil((I.start-Date.now())/1000)} 秒後開跑・已報名 ${Object.keys(RACE.S.rs).length} 人`:"正在比賽中"}</p>`:""}
     <div class="goods"><button class="good" data-act="raceGo" data-v="open"><span class="name">📣 開放報名（3 分鐘後開跑）</span><span class="meta">🥇金牌＋1000＋許願卡・🥈銀牌＋500・🥉銅牌＋300・跑完 50</span></button>
-    ${on?`<button class="good" data-act="raceGo" data-v="off"><span class="name">🛑 取消這場</span></button>`:""}<button class="good" data-act="raceGo" data-v="try"><span class="name">🤖 自己練習（跟 5 個電腦跑）</span><span class="meta">只在主委自己的畫面，沒有獎品</span></button></div>`); };
-HANDLERS.raceGo=async v=>{ if(v==="try"){ closeSheet(); RACE.practice(); return; } const key=ck();
+    ${on?`<button class="good" data-act="raceGo" data-v="watch"><span class="name">👀 進去看比賽</span><span class="meta">不參加，只看大家跑${Date.now()<I.start?"（開跑後才看得到人在跑）":""}</span></button><button class="good" data-act="raceGo" data-v="off"><span class="name">🛑 取消這場</span></button>`:""}<button class="good" data-act="raceGo" data-v="try"><span class="name">🤖 自己練習（跟 5 個電腦跑）</span><span class="meta">只在主委自己的畫面，沒有獎品</span></button></div>`); };
+HANDLERS.raceGo=async v=>{ if(v==="try"){ closeSheet(); RACE.practice(); return; } if(v==="watch"){ closeSheet(); if(!RACE.watch()) toast("現在沒有比賽",1800); return; } const key=ck();
   if(typeof USE_CF==="undefined"||!USE_CF){ toast("測試頁沒有伺服器，先用「自己練習」試玩",2600); return; }
   try{ const r=await fetch("/race",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify(v==="off"?{off:1}:{cl:me.look,ce:myEq()})}); const j=await r.json().catch(()=>null);
     if(j&&j.ok){ closeSheet(); if(v==="off") toast("取消了",1800); else { toast("📣 跑步大賽開放報名了！",2400); try{ RACE.info(j.race); }catch(e){} } } else toast(j&&j.devbad?"這台設備在這個伺服器還沒被信任：請在主委工具輸入一次主委密碼":j&&j.unset?"這個伺服器還沒設定主委密碼":j&&j.ok===false?"主委密碼不對":"沒成功，請再試一次",4200); }catch(e){ toast("沒成功，請再試一次",2400); } };
@@ -13671,13 +13671,13 @@ const RACE=(()=>{
   function quit(){ S.joined=false; send({t:"rq"}); delete S.rs[myId()]; banner(); toast("取消報名了",1600); }
   /* the chair's invitation arriving from the hall (also on arriving late) */
   function info(m){ if(!m||!m.id) return; if(m.off){ if(S.inv&&S.inv.id===m.id){ if(S.o) S.o.cancel(); S.inv=null; S.joined=false; if(S.inviteEl){ S.inviteEl.remove(); S.inviteEl=null; } banner(); toast("主委取消了這場跑步大賽",2600); } return; }
-    if(S.inv&&S.inv.id===m.id) return; if(Date.now()>=m.start-3000) return; S.inv={id:m.id,start:+m.start,seed:m.seed>>>0,cl:m.cl,ce:m.ce}; S.joined=false; S.rs={}; S.g={}; S.local=false; connect(); invite(); banner(); }
+    if(S.inv&&S.inv.id===m.id) return; if(Date.now()>=m.start+END_AFTER) return; S.inv={id:m.id,start:+m.start,seed:m.seed>>>0,cl:m.cl,ce:m.ce}; S.joined=false; S.rs={}; S.g={}; S.local=false; connect(); if(Date.now()<m.start-3000){ invite(); banner(); } } /* (a race already running is kept too, so the chair can go in and watch) */
   /* 自己練習: the same race against five computer runners, on this phone only */
   function practice(){ if(S.o) return; const BOT=["阿明","小美","土地公","阿伯","大胖"]; S.local=true; S.inv={id:"p"+Date.now(),start:Date.now()+4200,seed:(Math.random()*4294967295)>>>0,cl:me.look,ce:myEq()}; S.joined=true; S.g={}; S.rs={[myId()]:{n:me.name||"香客",l:me.look,eq:myEq(),d:0}};
     BOT.forEach((n,i)=>{ S.rs["bot"+i]={n,l:randomLook(),eq:[],d:0,bot:{rate:2.6+Math.random()*.75,acc:0,err:.05+Math.random()*.05,lock:0,slow:0,ai:0}}; }); begin(); }
   setInterval(()=>{ try{ banner(); const I=S.inv; if(I&&S.joined&&!S.o&&Date.now()>=I.start-4200&&Date.now()<I.start+END_AFTER) begin(); if(I&&!S.o&&Date.now()>I.start+END_AFTER){ S.inv=null; S.joined=false; } }catch(e){} },300);
   /* ---------- the race itself ---------- */
-  function begin(){ if(S.o) return; if(SX.on){ try{ leaveMode(); }catch(e){} } css(); const I=S.inv, me0=myId(), o={exposure:1}; const el=enterMode("race",o); S.o=o; /* (12/14 20:37 主委「遊戲音樂用這首」: racesong.mp3 plays while the race is on — see the music picker) */
+  function begin(spec){ if(S.o) return; if(SX.on){ try{ leaveMode(); }catch(e){} } css(); const I=S.inv, me0=spec?"__watch":myId(), o={exposure:1,spec:!!spec}; const el=enterMode("race",o); S.o=o; /* (12/14 20:37 主委「遊戲音樂用這首」: racesong.mp3 plays while the race is on — see the music picker) */
     const R=new T.Scene(); R.background=new T.Color("#9ed6ff"); R.fog=new T.Fog("#bfe6ff",40,120);
     R.add(new T.HemisphereLight("#ffffff","#7fae5c",.95)); const sun=new T.DirectionalLight("#fff3dc",.9); sun.position.set(-20,30,25); R.add(sun);
     const ids=()=>Object.keys(S.rs), M=(c,o2)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o2||{}));
@@ -13730,6 +13730,7 @@ const RACE=(()=>{
     for(let i=0;i<6;i++) P.q.push(DIRS[(Math.random()*4)|0]);
     const drawQ=()=>{ const mush=Date.now()<P.mushUntil; QE.className="rc-q"+(mush?" mush":"")+(Date.now()<P.quakeUntil?" quake":""); QE.innerHTML=P.q.slice(0,5).map((d,i)=>`<span class="${i?"":"c"}">${ARW[mush?OPP[d]:d]}</span>`).join(""); };
     drawQ(); o.P=P; /* (for tests) */
+    if(spec){ ['.rc-q','.rc-pad','#rcPush'].forEach(q=>{ const x=el.querySelector(q); if(x) x.style.display='none'; }); } /* (12/14 21:54 主委「開始遊戲後 主委不參加也能進去看比賽」: watching — no arrows, no buttons) */
     const flash=(cls)=>{ QE.classList.remove("ok","bad"); void QE.offsetWidth; QE.classList.add(cls); };
     function press(d,auto){ const now=Date.now(); if(!P.go||P.fin||now<P.lock||now<P.fall) return; const need=P.q[0];
       if(d===need){ P.q.shift(); P.q.push(DIRS[(Math.random()*4)|0]); P.d=Math.min(LEN,P.d+1); P.err=0; P.taps.push(now); if(!auto) ding(520+((P.d%4)*90),.05,.035,"square"); flash("ok"); drawQ();
@@ -13747,10 +13748,10 @@ const RACE=(()=>{
     window.addEventListener("keydown",onKey,true);
     $r("#rcPush").addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); pushGo(); });
     $r("#rcPad").addEventListener("pointerdown",e=>{ const b=e.target.closest("button"); if(!b) return; e.preventDefault(); press(b.dataset.d); });
-    $r("#rcX").onclick=()=>{ if(!P.fin&&Date.now()>=I.start&&Date.now()<I.start+END_AFTER&&!confirm("比賽還沒結束，確定要離開？（這場就不算名次了）")) return; close(); };
+    $r("#rcX").onclick=()=>{ if(!spec&&!P.fin&&Date.now()>=I.start&&Date.now()<I.start+END_AFTER&&!confirm("比賽還沒結束，確定要離開？（這場就不算名次了）")) return; close(); };
     /* flying items */
     function spawnItem(it){ P.spawned[it.k]=1; const d=document.createElement("div"); d.className="rc-item"; d.textContent=it.it.ic; d.dataset.k=it.k; IT.appendChild(d); it.el=d; it.t0=performance.now();
-      d.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); if(S.g[it.k]) return; d.style.transform="scale(1.4)"; ding(1200,.06,.05); if(S.local){ localGrab(it.k,me0); } else send({t:"rg",k:it.k}); });
+      if(o.spec) d.style.pointerEvents="none"; d.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); if(o.spec||S.g[it.k]) return; d.style.transform="scale(1.4)"; ding(1200,.06,.05); if(S.local){ localGrab(it.k,me0); } else send({t:"rg",k:it.k}); });
       /* computers in practice: some of them try to grab it */
       if(S.local) ids().filter(id=>S.rs[id].bot).forEach(id=>{ if(Math.random()<.35) setTimeout(()=>{ if(!S.g[it.k]&&it.el) localGrab(it.k,id); },600+Math.random()*1800); }); }
     function localGrab(k,id){ if(S.g[k]) return; S.g[k]=id; o.grabbed(k,id,S.rs[id]?S.rs[id].n:"?"); }
@@ -13759,7 +13760,7 @@ const RACE=(()=>{
       if(I2.k==="ai"){ if(mine) P.aiUntil=now+10000; else if(S.rs[id]&&S.rs[id].bot) S.rs[id].bot.ai=now+10000; if(run[id]) run[id].aiT=now+10000; return; }
       if(I2.k==="giant") giant(id);
       if(S.local) ids().forEach(b=>{ const B=S.rs[b].bot; if(B&&b!==id) B.slow=now+(I2.k==="oct"?5000:6000); });
-      if(mine){ return; }
+      if(mine||o.spec){ return; }
       if(I2.k==="oct") ink(); else if(I2.k==="giant") P.quakeUntil=now+6000; else if(I2.k==="mush"){ P.mushUntil=now+7000; drawQ(); } };
     function ink(){ /* (12/14 21:18 主委「噴墨請一塊一塊噴 漸顯漸消」): the octopus pops up, then splats land one by one, each fading in; they fade away one by one */
       const now=Date.now(); P.inkUntil=now+6500; ding(220,.25,.07,"sine"); const box=document.createElement("div"); box.style.cssText="position:absolute;inset:0;pointer-events:none"; FX.appendChild(box);
@@ -13783,6 +13784,7 @@ const RACE=(()=>{
         if(rank===1){ try{ bag.wish=(bag.wish|0)+1; extra+="、🌠 許願卡"; }catch(e){} }
         saveBag(); markDirty(); try{ profSave(true); }catch(e){} rw=`<div class="rw">🎁 你得到 ${coins} 平安幣${extra}！<br><span style="font-size:12px;color:#9a6a30">${rank===1?"許願卡在背包裡，點開寫下心願送給主委":"東西都放進背包了"}</span></div>`; try{ sfx.coin(); }catch(e){} }
       else if(rank&&S.local) rw=`<div class="rw">練習賽第 ${rank} 名！正式比賽才有獎品喔</div>`;
+      else if(spec) rw=`<div class="rw">👀 觀戰結束</div>`;
       else if(!rank) rw=`<div class="rw">這次沒跑完…下次加油！</div>`;
       const nm=r=>(r.n||"香客")+(r.id===me0?"（你）":""), md=["🥇","🥈","🥉"];
       const box=document.createElement("div"); box.className="rc-res"; box.innerHTML=`<h3>🏁 跑步大賽結果</h3><ol>${fin.map(r=>`<li class="${r.id===me0?"me":""}"><b style="width:30px">${md[r.fin-1]||r.fin}</b><span style="flex:1">${esc(nm(r))}</span><span>${(r.ms/1000).toFixed(1)} 秒</span></li>`).join("")}${dnf.map(r=>`<li class="${r.id===me0?"me":""}"><b style="width:30px">—</b><span style="flex:1">${esc(nm(r))}</span><span>沒跑完（${Math.round((r.d||0)*STEP)} m）</span></li>`).join("")}</ol>${rw}<button id="rcOut">離開</button>`;
@@ -13803,7 +13805,7 @@ const RACE=(()=>{
       if(S.local&&P.go) ids().forEach(id=>{ const r=S.rs[id], B=r.bot; if(!B||r.fin||now<B.lock) return; B.pk=B.pk||0; if(now-B.pk<PUSH_CD) return; ids().forEach(t=>{ if(t===id||now-B.pk<PUSH_CD) return; const q=S.rs[t]; if(!q||q.fin||q.s===2) return; if(Math.abs((q.d||0)-(r.d||0))<=PUSH_R&&Math.random()<dt*.12){ B.pk=now; r.d=Math.min(LEN-1,(r.d||0)+2); o.pushed(id,t,r.n,q.n); } }); });
       /* my progress to the room, four times a second */
       const myS=now<P.fall?2:now<P.lock?1:0, ai=now<P.aiUntil?1:0; if(S.rs[me0]){ S.rs[me0].d=P.d; S.rs[me0].s=myS; S.rs[me0].ai=ai; }
-      if(P.go&&!P.fin&&now-P.sent>250&&(P.d!==P.lastD||myS!==P.lastS)){ P.sent=now; P.lastD=P.d; P.lastS=myS; send({t:"rp",d:P.d,s:myS,ai}); }
+      if(!o.spec&&P.go&&!P.fin&&now-P.sent>250&&(P.d!==P.lastD||myS!==P.lastS)){ P.sent=now; P.lastD=P.d; P.lastS=myS; send({t:"rp",d:P.d,s:myS,ai}); }
       /* items fly by */
       if(P.go&&!P.res) P.items.forEach(it=>{ if(!P.spawned[it.k]&&el2>=it.at&&!S.g[it.k]) spawnItem(it); if(it.el){ const f=(performance.now()-it.t0)/1000/it.dur; if(f>1){ it.el.remove(); it.el=null; return; } const x=it.dir>0?-8+f*116:108-f*116; it.el.style.left=x+"%"; it.el.style.top=(it.y*100+Math.sin(f*9)*4)+"%"; it.el.style.transform=`rotate(${Math.sin(f*12)*20}deg)`; } });
       /* the runners */
@@ -13839,16 +13841,17 @@ const RACE=(()=>{
       const mush=now<P.mushUntil; renderer.domElement.style.filter=mush?`hue-rotate(${(now/6)%360}deg) saturate(2)`:""; if(QE._m!==(mush?1:0)+(now<P.quakeUntil?2:0)){ QE._m=(mush?1:0)+(now<P.quakeUntil?2:0); drawQ(); }
       /* top bar */
       const mine=S.rs[me0], places=ids().map(id=>S.rs[id]).sort((a,b)=>(a.fin||999)-(b.fin||999)||(b.d||0)-(a.d||0)), pl=places.indexOf(mine)+1;
-      const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=P.go?`⏱ ${fmt(Math.max(0,I.start+END_AFTER-now))}`:`🏃 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開跑`; if(tp) tp.textContent=mine?`第 ${pl} 名・${Math.round(P.d*STEP)} / ${Math.round(LEN*STEP)} m`:"";
+      const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=P.go?`⏱ ${fmt(Math.max(0,I.start+END_AFTER-now))}`:`🏃 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開跑`; if(tp) tp.textContent=mine?`第 ${pl} 名・${Math.round(P.d*STEP)} / ${Math.round(LEN*STEP)} m`:spec?`👀 觀戰中・${ids().length} 人比賽`:"";
       const bar=$r("#rcBar"); if(bar&&(!bar._t||now-bar._t>200)){ bar._t=now; bar.innerHTML=order.map(id=>{ const r=S.rs[id]; return r?`<i class="${id===me0?"me":""}" style="left:${(r.d||0)/LEN*100}%">${id===me0?"你":""}</i>`:""; }).join(""); }
       if(P.go&&!P.res&&!P.ending&&(now>I.start+END_AFTER||ids().every(id=>S.rs[id].fin))){ P.ending=1; setTimeout(results,1400); }
       shake*=Math.pow(.02,dt); };
-    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?62:46; cam.updateProjectionMatrix(); const fx=(run[me0]?run[me0].x:(Math.max(0,...order.map(id=>run[id].x)))); const mid=-(lanes-1)*LANE/2;
+    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?62:46; cam.updateProjectionMatrix(); const fx=(run[me0]?run[me0].x:(Math.max(0,...order.filter(id=>!S.rs[id]||!S.rs[id].fin).map(id=>run[id].x),...(order.every(id=>S.rs[id]&&S.rs[id].fin)?order.map(id=>run[id].x):[])))); /* (watching: follow the leader still running) */ const mid=-(lanes-1)*LANE/2;
       const tn=Math.tan(cam.fov*Math.PI/360), dist=Math.max((lanes*LANE+3)/(2*tn)*.9, 3.6/(tn*asp)), /* (about 7 m of track across the screen, so the others show beside you) */ q=Date.now()<P.quakeUntil?.12:0, sx=(Math.random()-.5)*(shake+q), sy=(Math.random()-.5)*(shake+q);
       cam.position.set(fx+2+sx,1.2+dist*.38+sy,mid+dist); cam.lookAt(fx+2,.6,mid-.4); /* (high enough that the back lanes show above the front runners) */ renderer.render(R,cam); bubTick(o,cam,dt); };
     o.dispose=()=>{ try{ renderer.domElement.style.filter=""; }catch(e){} window.removeEventListener("keydown",onKey,true); Object.values(run).forEach(U=>{ R.remove(U.a.root); if(U.shd) R.remove(U.shd); }); };
   }
-  return {info,join,quit,practice,get S(){ return S; },open:()=>{ if(S.inv&&!S.joined) invite(); }};
+  function watch(){ const I=S.inv; if(!I||I.off||S.o) return false; if(!S.ws) connect(); begin(true); return true; }
+  return {watch,info,join,quit,practice,get S(){ return S; },open:()=>{ if(S.inv&&!S.joined) invite(); }};
 })();
 window.MZ_RACE=RACE;
 
