@@ -3258,3 +3258,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## deploy65
 - 72bfa62 → main（跑步大賽觀戰）. Simulator OK.
+
+## 12/14 22:14 跑步大賽結束時間
+- 主委「我剛剛給大家玩了 沒半個跑完 請修正一下 至少要等到前三名出來 才開始倒數20秒」: no fixed 110 s end. When the top 3 (or all, if fewer) have finished → 20 s countdown (⏳), then results; or when everyone finished; 5 min safety net (END_AFTER 300 s). Timer counts up until then. Worker: race info kept 320 s for latecomers. Simulator: 3 fast bots in at 22 s → results 20 s later.

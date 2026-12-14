@@ -173,7 +173,7 @@ export class Hall extends DurableObject {
     const ann = await this.ctx.storage.get("ann"); if (ann && Date.now() - ann.at < 5 * 60 * 1000) server.send(JSON.stringify(ann));
     const stage = await this.ctx.storage.get("stage"); if (stage && stage.on) server.send(JSON.stringify(stage));
     const puppet = await this.ctx.storage.get("puppet"); if (puppet && puppet.on) server.send(JSON.stringify(puppet));
-    const rc = await this.ctx.storage.get("race"); if (rc && !rc.off && Date.now() < rc.start + 200000) server.send(JSON.stringify(rc));
+    const rc = await this.ctx.storage.get("race"); if (rc && !rc.off && Date.now() < rc.start + 320000) server.send(JSON.stringify(rc));
     const fw = await this.ctx.storage.get("fw"); if (fw && Date.now() - fw.at < (fw.len || 218) * 1000) server.send(JSON.stringify({ t: "fw", seed: fw.seed, el: Date.now() - fw.at, sh: fw.sh | 0, txt: fw.txt || "", cu: fw.cu || "" }));
     this.report(h);
     return new Response(null, { status: 101, webSocket: client });
@@ -659,7 +659,7 @@ export class Lobby extends DurableObject {
       return json({ ok: true, at: m.at || 0 });
     }
     if (url.pathname === "/race") { /* (12/14 跑步大賽) the chair opens a race (3 minutes to sign up) or calls it off */
-      if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < rc.start + 200000 ? rc : null }); }
+      if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < rc.start + 320000 ? rc : null }); }
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
       const now = Date.now(); let rc;
       if (b.off) { rc = Object.assign({}, (await this.ctx.storage.get("race")) || {}, { off: 1 }); }

@@ -13593,7 +13593,7 @@ SX.asphaltTex=asphaltTex; SX.paverTex=paverTex; /* (the town's streets use the s
    settles who touched a flying item first and the finishing order; the timings all come from the one start time. With no server (the
    test page) or from 「自己練習」 the same race runs against five computer runners. */
 const RACE=(()=>{
-  const PUSH_R=3, PUSH_CD=30000, LEN=180, STEP=.25, LANE=1.15, END_AFTER=110e3, /* (12/14 21:10 主委「遊戲有點太長 減少1/3長度」: 180 steps ≈ 60 s) */ ARW={up:"⬆",down:"⬇",left:"⬅",right:"➡"}, OPP={up:"down",down:"up",left:"right",right:"left"}, DIRS=["up","down","left","right"];
+  const PUSH_R=3, PUSH_CD=30000, LEN=180, STEP=.25, LANE=1.15, END_AFTER=300e3, LAST=20e3, /* (12/14 22:14 主委「沒半個跑完 請修正一下 至少要等到前三名出來 才開始倒數20秒」: no fixed end — once the top three (or everyone, if fewer) are in, 20 s more; 5 minutes is only a safety net) */ /* (12/14 21:10 主委「遊戲有點太長 減少1/3長度」: 180 steps ≈ 60 s) */ ARW={up:"⬆",down:"⬇",left:"⬅",right:"➡"}, OPP={up:"down",down:"up",left:"right",right:"left"}, DIRS=["up","down","left","right"];
   const ITEMS=[{k:"ai",ic:"🤖",nm:"AI 人工智慧",say:"自動幫你按 10 秒！"},{k:"oct",ic:"🐙",nm:"章魚",say:"把大家的螢幕噴黑！"},{k:"giant",ic:"👑",nm:"巨大主委",say:"主委降臨，地震啦！"},{k:"mush",ic:"🍄",nm:"迷幻蘑菇",say:"大家的提示都反了！"}];
   const REWARD=[1000,500,300], MEDAL=["gold","silver","bronze"];
   const S={inv:null,joined:false,ws:null,rs:{},g:{},o:null,local:false,seen:{},ban:null,inviteEl:null,decl:{}};
@@ -13841,9 +13841,10 @@ const RACE=(()=>{
       const mush=now<P.mushUntil; renderer.domElement.style.filter=mush?`hue-rotate(${(now/6)%360}deg) saturate(2)`:""; if(QE._m!==(mush?1:0)+(now<P.quakeUntil?2:0)){ QE._m=(mush?1:0)+(now<P.quakeUntil?2:0); drawQ(); }
       /* top bar */
       const mine=S.rs[me0], places=ids().map(id=>S.rs[id]).sort((a,b)=>(a.fin||999)-(b.fin||999)||(b.d||0)-(a.d||0)), pl=places.indexOf(mine)+1;
-      const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=P.go?`⏱ ${fmt(Math.max(0,I.start+END_AFTER-now))}`:`🏃 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開跑`; if(tp) tp.textContent=mine?`第 ${pl} 名・${Math.round(P.d*STEP)} / ${Math.round(LEN*STEP)} m`:spec?`👀 觀戰中・${ids().length} 人比賽`:"";
+      const tt=$r("#rcT"), tp=$r("#rcP"); const nf=ids().filter(id=>S.rs[id]&&S.rs[id].fin).length, need=Math.min(3,ids().length); if(P.go&&!P.endAt&&need>0&&nf>=need&&nf<ids().length){ P.endAt=now+LAST; say(`🏁 前${need===3?"三":need}名出爐！${LAST/1000} 秒後結束`); ding(988,.12,.05); }
+      if(tt) tt.textContent=P.go?(P.endAt?`⏳ ${Math.ceil(Math.max(0,P.endAt-now)/1000)} 秒後結束`:`⏱ ${fmt(now-I.start)}`):`🏃 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開跑`; if(tp) tp.textContent=mine?`第 ${pl} 名・${Math.round(P.d*STEP)} / ${Math.round(LEN*STEP)} m`:spec?`👀 觀戰中・${ids().length} 人比賽`:"";
       const bar=$r("#rcBar"); if(bar&&(!bar._t||now-bar._t>200)){ bar._t=now; bar.innerHTML=order.map(id=>{ const r=S.rs[id]; return r?`<i class="${id===me0?"me":""}" style="left:${(r.d||0)/LEN*100}%">${id===me0?"你":""}</i>`:""; }).join(""); }
-      if(P.go&&!P.res&&!P.ending&&(now>I.start+END_AFTER||ids().every(id=>S.rs[id].fin))){ P.ending=1; setTimeout(results,1400); }
+      if(P.go&&!P.res&&!P.ending&&(now>I.start+END_AFTER||(P.endAt&&now>=P.endAt)||ids().every(id=>S.rs[id].fin))){ P.ending=1; setTimeout(results,1400); }
       shake*=Math.pow(.02,dt); };
     o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?62:46; cam.updateProjectionMatrix(); const fx=(run[me0]?run[me0].x:(Math.max(0,...order.filter(id=>!S.rs[id]||!S.rs[id].fin).map(id=>run[id].x),...(order.every(id=>S.rs[id]&&S.rs[id].fin)?order.map(id=>run[id].x):[])))); /* (watching: follow the leader still running) */ const mid=-(lanes-1)*LANE/2;
       const tn=Math.tan(cam.fov*Math.PI/360), dist=Math.max((lanes*LANE+3)/(2*tn)*.9, 3.6/(tn*asp)), /* (about 7 m of track across the screen, so the others show beside you) */ q=Date.now()<P.quakeUntil?.12:0, sx=(Math.random()-.5)*(shake+q), sy=(Math.random()-.5)*(shake+q);
