@@ -181,7 +181,7 @@ export class Hall extends DurableObject {
   async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; return this.R; }
   rPub() { const R = this.R || {}; return { id: R.id, start: R.start, seed: R.seed, off: R.off, rs: R.rs || {}, g: R.g || {} }; }
   rAll(o, but) { const out = JSON.stringify(o); for (const w of this.ctx.getWebSockets()) { if (w === but) continue; try { w.send(out); } catch {} } }
-  async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], RACE_LEN = 270;
+  async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], RACE_LEN = 180; /* (12/14 21:10: 60 s race — must match LEN in the page) */
     if (!R.id || R.off) return;
     if (m.t === "rj") { if (now >= R.start - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
       const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
