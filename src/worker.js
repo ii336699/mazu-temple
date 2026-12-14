@@ -445,7 +445,7 @@ export class Lobby extends DurableObject {
       if (snap !== P.snap && !SH.some(h => h.snap === snap)) return json({ ok: false, why: "not kept" });
       const F = await this.ctx.storage.get("F:" + owner); const now = Date.now();
       if (F && F.full) { const kk = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + owner + ":" + kk, F); P.fh = (Array.isArray(P.fh) ? P.fh : []).filter(h => h.k !== kk).concat([{ at: F.at || 0, c: Math.floor(Number(F.full.bag && F.full.bag.coins) || 0), k: kk, saved: now, why: "restore" }]).slice(-12); P.fk = kk + 1; }
-      await this.ctx.storage.put("F:" + owner, { full: F ? F.full : null, at: now, play: now, pend: snap }); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true });
+      await this.ctx.storage.put("F:" + owner, b.fresh ? { full: null, at: now, play: now, pend: snap, pfresh: 1 } : { full: F ? F.full : null, at: now, play: now, pend: snap }); P.sid = "restored"; /* (12/14 fresh: the current bag was someone else's — start from only this code) */ await this.ctx.storage.put("P:" + owner, P); return json({ ok: true });
     }
     if (url.pathname === "/lookup/pcats" && req.method === "POST") { /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」): a player's cats — in his save now, and in his earlier saves but gone now — for 🐈 送貓 on his card */
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
@@ -904,7 +904,7 @@ export class Lobby extends DurableObject {
           let first = F; const old = H.slice().sort((a, b) => (a.saved || 0) - (b.saved || 0))[0]; if (old) { const O = await this.ctx.storage.get("FH:" + uid + ":" + old.k); if (O && O.full) first = O; }
           await this.ctx.storage.put("F0:" + uid, first); P.f0 = { at: first.at || 0, c: coinsOf(first.full) }; } const last = H[H.length - 1]; if (why !== "force" && last && now - last.saved < 30 * 60e3) return;
         const k = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + uid + ":" + k, F); P.fh = H.filter(h => h.k !== k).concat([{ at: F.at || 0, c: coinsOf(F.full), k, saved: now, why: why || "" }]).slice(-12); P.fk = k + 1; };
-      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid; const pid = P.code ? await this.pidFor(uid, P) : ""; await this.ctx.storage.put("P:" + uid, P); const F = await this.ctx.storage.get("F:" + uid); return json({ ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "", pid }); }
+      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid; const pid = P.code ? await this.pidFor(uid, P) : ""; await this.ctx.storage.put("P:" + uid, P); const F = await this.ctx.storage.get("F:" + uid); return json({ ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "", pfresh: F && F.pfresh ? 1 : 0, pid }); }
       let b = {}; let raw = ""; try { raw = await req.text(); if (raw.length > 1600000) return json({ ok: false, big: true }); /* (11/24: was 120 KB — a full bag stopped saving; this store holds up to 2 MB a value) */ b = JSON.parse(raw); } catch { return json({ ok: false }); }
       if (!b.sid || b.sid !== P.sid) return json({ ok: false, other: true });
       const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });
