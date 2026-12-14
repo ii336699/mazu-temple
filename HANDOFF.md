@@ -3370,3 +3370,12 @@ audio-fix（測試版）另外完成、**尚未部署**：
   5. 手機記憶體還沒量；temple-ext.glb 沒有 lite 版。
   6. 測試頁（artifact）已滿 511 個檔，放不下新 glb；測試網址要用 Cloudflare 預覽（v24-scene 分支的 Preview URL，主委要先在 Cloudflare 打開 Preview URLs）。
 - 下一步：查碰撞 → 移植 remake() 等程式 → 量手機記憶體 → 第二段 4.html。
+
+### 12/15 07:15 v24 第一段續：搬入 0.html 的程式
+- 碰撞查過了：等模型都載完後，v24 開／關的 COL.n 是 7934／7932（差的是 NPC 走動），**沒有少**。之前的差距是量太早。
+- 新檔 `public/v24/v24-temple.js`（`window.V24T(T,scene,root)`）：從 0.html script 5 原樣搬過來。內容有 signs、remake（cuts、屋脊陶瓷、roof20、porch20）、glow7／lit9／wash9 燈具、court 石階、後殿屋頂／寶塔／copy23／paint23／entry23、六盞大燈籠，以及 Art_* 牆面夜晚發光 shader。
+  - **刻意沒搬**：renderer、camera、天空、fog_fragment 全域調色、sakura、大媽祖像、雪的 script 6。
+  - 回傳 `{added, phase(t)}`：t 0 白天／1 黃昏／2 晚上。shadowTick 每 0.5 秒用 todPhase() 餵進去。
+- index.html：GLB 載入後動態載 v24-temple.js 再呼叫 V24T，加進來的東西都標 noCol、noMerge。
+- 模擬器：正面已有龍柱、福德祠／文昌殿匾、石板廟埕；後殿外牆是 v24 八角窗（art/v24/shots/03）。
+- 待做：跟 v24 網站同角度對照；夜晚效果在模擬器還沒看清楚；全域調色要不要搬（會影響整個遊戲，要先問主委）；量手機記憶體。

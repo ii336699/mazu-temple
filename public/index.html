@@ -3294,7 +3294,10 @@ const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
     let n=0; const iv=setInterval(()=>{ V24.roofs(); if(++n>60) clearInterval(iv); },2000);
     try{ const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
       gl.load("v24/temple-ext.glb",g=>{ const root=g.scene; root.traverse(o=>{ if(o.material&&(o.material.name==="Cloud"||o.material.name==="Material_225")) o.visible=false; }); /* (v24 hides its sky clouds and one stand-in piece the same way) */
-        root.userData.noCol=1; root.userData.noMerge=1; root.name="v24-temple"; scene.add(root); V24.model=root; },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); }); }catch(e){ console.warn("v24",e); } } }
+        root.userData.noCol=1; root.userData.noMerge=1; root.name="v24-temple";
+        /* the v24 code that goes with the model (public/v24/v24-temple.js): cuts, ridge ceramics, roofs, stone courses, lamps */
+        const go=()=>{ try{ V24.T=window.V24T(T,scene,root); V24.T.added.forEach(o=>{ o.userData.noMerge=1; }); }catch(e){ console.warn("v24 temple code",e); } scene.add(root); V24.model=root; };
+        if(window.V24T) go(); else { const sc=document.createElement("script"); sc.src="v24/v24-temple.js"; sc.onload=go; sc.onerror=()=>{ scene.add(root); V24.model=root; }; document.head.appendChild(sc); } },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); }); }catch(e){ console.warn("v24",e); } } }
 window.MZ_V24=V24;
 /* ================= 天氣: 晴 / 陰天 / 雨天 / 風大 / 雷雨. Everyone sees the same weather: it follows a fixed 6-minute timetable worked out
    from the clock (no server traffic), unless the chair has set one (the server passes it to every hall). Everything here is cheap:
@@ -3525,7 +3528,7 @@ function shdPlace(ux,uz){ if(!SHD.b) shdBuild(); const L=Math.min(SHD.len,SHD_MA
   for(const c of SHD.b){ const w=c.x1-c.x0, d=c.z1-c.z0, cx=(c.x0+c.x1)/2, cz=(c.z0+c.z1)/2, l=c.h*L;
     if(c.round){ c.m.position.set(cx+ux*l*.5,SHD_Y,cz+uz*l*.5); c.m.rotation.y=Math.atan2(ux,uz); c.m.scale.set(w*1.1,1,d*1.1+l); continue; }
     /* the part outside the footprint, mostly: the footprint pushed along the sun direction */ const sx=w+Math.abs(ux)*l, sz=d+Math.abs(uz)*l; c.m.rotation.y=0; c.m.position.set(cx+ux*l*.5,SHD_Y,cz+uz*l*.5); c.m.scale.set(sx,1,sz); } }
-function shadowTick(dt){ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; const day=_dn.day, k=p>=.86?(()=>{ const t=Math.min(1,(p-.86)/.14); return 1-t*t*(3-2*t); })():Math.max(0,Math.min(1,p<.5?p/.42:1)); /* dawn: the sun climbs back smoothly (it used to jump from low in the evening sky to high noon at the turn of the day, and everything lit up at once) */ const el=(58-50*k*k)*Math.PI/180, az=-2.2+2.9*k;
+function shadowTick(dt){ if(V24.T&&(V24.pt=(V24.pt||0)+dt)>.5){ V24.pt=0; try{ const q=todPhase(); V24.T.phase(q.night>.5?2:q.day<.5?1:0); }catch(e){} } /* (v24 lamps / wall glow follow the game clock: day 0, dusk 1, night 2) */ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; const day=_dn.day, k=p>=.86?(()=>{ const t=Math.min(1,(p-.86)/.14); return 1-t*t*(3-2*t); })():Math.max(0,Math.min(1,p<.5?p/.42:1)); /* dawn: the sun climbs back smoothly (it used to jump from low in the evening sky to high noon at the turn of the day, and everything lit up at once) */ const el=(58-50*k*k)*Math.PI/180, az=-2.2+2.9*k;
   SHD.dir.set(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)); SHD.len=0; /* (12/12 16:33 主委「現在所有影子變成在正下方就好」: every shadow sits right under its owner; the light itself still moves with the sun) */ SHD.op=day*(1-.6*(typeof WX!=="undefined"?WX.c:0));
   if(day>.02) sunLight.position.copy(SHD.dir).multiplyScalar(40).lerp(_zv.copy(SUN).multiplyScalar(40).setY(16),1-day);
   const sx=-SHD.dir.x, sz=-SHD.dir.z, sl=Math.hypot(sx,sz)||1, ux=sx/sl, uz=sz/sl, L=Math.min(SHD.len,SHD_MAXL)*SHD.op, stretch=1+L*1.1, off=L*.5; shadowMat.opacity=.75+.25*SHD.op;
