@@ -3210,3 +3210,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 ## 12/14 15:20 查取回碼重做
 - 主委「重新做一下這系統…看以前存檔不就應該在最下面」. Search → names only, one 打開 (`rcOpen`). Player page: 基本資料 + 👀 現在身上有什麼 on top; 以前的紀錄 at the bottom = full saves (FH/F0) and kept codes (SH) in one list, newest first, each 看內容 (`rcView`, own page with ←返回) and 還原… (`rcDo` explains the choices). Fixed「存於 [object Observable]」(rcHPeek used the global `when`).
 - Simulator with faked server answers: pages render, no errors.
+
+## 12/14 15:21 主委工具：常用、去重複
+- 主委「我常用的也不會依照使用次數幫我搬到最上面」「一堆重複的」. ⭐ 常用 group on top: taps per tile counted in `mz.ctUse` (this device), the 6 most used copied there (`ctFav`). Removed the second onlineOpen tile (召喚玩家 = 線上玩家). Added 🎉 活動控制台 (evtOpen) to 表演與活動 — before it was only inside 測試模式.
