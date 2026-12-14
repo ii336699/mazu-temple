@@ -3276,3 +3276,9 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 青蛙: 13 rows (4 road, pavement, 4 river, grass, 2 road incl. a palanquin procession, temple gate); seeded traffic; squish pancake / splash + rubber ring, back to the last safe strip; first three home + 20 s, cap 4 min.
 - 畫圖: classroom with blackboard topic and easels; 12 colours, 3 sizes, eraser, undo, clear, hand in; 90 s draw, 45 s vote, drawings appear on the easels.
 - Simulator: practice of each (math answering & king change, frog hops/squish/results, draw strokes/gallery/vote/results), race still OK. NOT tested: real many-player over the server.
+
+## 12/14 23:34 遊戲知識王（未部署；測試伺服器）
+- 主委「先做遊戲知識王 都問遊戲裡的問題 先準備100題 每次問15題 取最高分 如果同分就加碼五題」 + later 2,4,7,8,13,15 from my list (擲筊連勝王, 打地鼠, 猜數字, 划龍舟, 拔河, 猜拳淘汰賽).
+- `QZ`: 100 questions, answers checked against the live code (prices of offerings/snacks/rods/baits/outfits, limits, NPC names, fish/insect texts, quests, contests); nothing from 夢見島/露咪. Answer first in the array; the screen shuffles by seed.
+- Game "quiz": TV studio (stage, big screen canvas, spotlights, the chair as host in 南瓜頭聖誕裝), podiums with name/score (score shown only at the reveal), 15 questions from the seed, 10 s + 3 s reveal, 100 + up to 50 for speed; wrong → rain cloud, right → jump + stars, leader crown. Tie at the top after 15 → those players get 5 more (x = tie-break score), the rest watch. Server: rp for quiz capped (el/13+1)*150, x kept.
+- Simulator: questions, reveal, tie-break path and results OK.

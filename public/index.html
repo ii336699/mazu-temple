@@ -12993,7 +12993,7 @@ SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
   SNACKS.forEach(s=>{ const n=bag.snk[s.k]||0; if(n) out.push({id:"s:"+s.k,ic:"sn_"+s.k,n,name:s.n,desc:`便利商店買的${s.tag}。吃了體力 +${s.e}。`}); }); };
 SX.bagActs=(k,e)=>k==="wish"?(e.n?`<button class="chip" data-act="wishWrite">🌠 寫下心願送給主委</button>`:""):k.startsWith("md_")?`<button class="chip" data-act="medalShow" data-v="${k.slice(3)}">拿出來炫耀</button>`:e.n?`<button class="chip" data-act="snEat" data-v="${k}">${/drink|energy|beer/.test(k)?"喝掉":"吃掉"}（體力 +${SN[k].e}）</button>`:"";
 /* (12/14 22:50) 🏆 活動比賽: the chair picks one of four contests — 跑步大賽, 青蛙過街, 畫圖比賽 (with a topic), 數學奧林匹克 */
-const RC_G=[["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
+const RC_G=[["quiz","🧠","遊戲知識王","15 題遊戲問答，同分加碼 5 題"],["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
 HANDLERS.raceOpen=()=>{ const I=RACE.S.inv, on=I&&!I.off&&Date.now()<I.start+300e3&&!RACE.S.local, cur=on?RC_G.find(g=>g[0]===(I.game||"race")):null;
   openSheet("contact","🏆 活動比賽",`<p class="lead">選一個比賽開放報名，所有玩家會收到邀請，3 分鐘後開始。<br><small>🥇金牌＋1000＋許願卡・🥈銀牌＋500・🥉銅牌＋300・有參加 50</small></p>
     ${on?`<div class="group"><span class="group-label">${cur[1]} 現在這場：${cur[2]}</span><p class="note">${Date.now()<I.start?`報名中，${Math.ceil((I.start-Date.now())/1000)} 秒後開始・已報名 ${Object.keys(RACE.S.rs).length} 人`:"正在比賽中"}</p><div class="goods"><button class="good" data-act="raceGo" data-v="watch"><span class="name">👀 進去看比賽</span><span class="meta">不參加，只看大家玩</span></button><button class="good" data-act="raceGo" data-v="off"><span class="name">🛑 取消這場</span></button></div></div>`:""}
@@ -13607,6 +13607,7 @@ const RACE=(()=>{
   const GM={race:{ic:"🏃",nm:"跑步大賽",go:"開跑",how:"照螢幕上的箭頭按，按越快跑越快；路上還會飛過搗蛋道具！",lead:20000},
     frog:{ic:"🐸",nm:"青蛙過街",go:"開始",how:"變成青蛙跳過馬路和小河，最先跳到廟口的前三名獲勝！小心車子和河水～",lead:20000,end:240e3},
     draw:{ic:"🎨",nm:"畫圖比賽",go:"開始",how:"照題目畫一張圖（90 秒），再一起投票選出最棒的三張！",lead:15000,end:150e3},
+    quiz:{ic:"🧠",nm:"遊戲知識王",go:"開始",how:"考你對這個遊戲有多熟！15 題，答對越快分數越高，同分就加碼 5 題！",lead:15000,end:280e3},
     math:{ic:"🧮",nm:"數學奧林匹克",go:"開始",how:"120 秒內一直答數學題，答對越多越強！最強的會站上中間的台子～",lead:15000,end:125e3}};
   const G=()=>GM[(S.inv&&S.inv.game)||"race"]||GM.race; const endOf=I=>(GM[I.game]||GM.race).end||END_AFTER;
   const S={inv:null,joined:false,ws:null,rs:{},g:{},o:null,local:false,seen:{},ban:null,inviteEl:null,decl:{}};
@@ -13690,7 +13691,7 @@ const RACE=(()=>{
   function practice(game){ if(S.o) return; game=GM[game]?game:"race"; const BOT=["阿明","小美","土地公","阿伯","大胖"]; S.local=true; S.inv={id:"p"+Date.now(),game,topic:"",start:Date.now()+4200,seed:(Math.random()*4294967295)>>>0,cl:me.look,ce:myEq()}; S.joined=true; S.g={}; S.rs={[myId()]:{n:me.name||"香客",l:me.look,eq:myEq(),d:0}};
     BOT.forEach((n,i)=>{ S.rs["bot"+i]={n,l:randomLook(),eq:[],d:0,bot:{rate:2.6+Math.random()*.75,acc:0,err:.05+Math.random()*.05,lock:0,slow:0,ai:0}}; }); startGame(); }
   setInterval(()=>{ try{ banner(); const I=S.inv; if(I&&S.joined&&!S.o&&Date.now()>=I.start-(S.local?4200:G().lead)&&Date.now()<I.start+endOf(I)) startGame(); /* (12/14 22:37 主委「太晚進去遊戲了 改成倒數20秒就先進場了」) */ if(I&&!S.o&&Date.now()>I.start+endOf(I)){ S.inv=null; S.joined=false; } }catch(e){} },300);
-  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; if(g==="math") return mathGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
+  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
   /* ---------- the race itself ---------- */
   function begin(spec){ if(S.o) return; if(SX.on){ try{ leaveMode(); }catch(e){} } css(); const I=S.inv, me0=spec?"__watch":myId(), o={exposure:1,spec:!!spec}; const el=enterMode("race",o); S.o=o; /* (12/14 20:37 主委「遊戲音樂用這首」: racesong.mp3 plays while the race is on — see the music picker) */
     const R=new T.Scene(); R.background=new T.Color("#9ed6ff"); R.fog=new T.Fog("#bfe6ff",40,120);
@@ -14179,6 +14180,142 @@ const RACE=(()=>{
     o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?66:50; cam.updateProjectionMatrix(); const drawing=!spec&&!sent&&H.go&&Date.now()<I.start+DRAW_T; const yOff=drawing||galOn?1.6:0;
       cam.position.set(0,3.6+yOff*.6,asp<1?9.5:7.6); cam.lookAt(0,1.6+yOff,-1.5); renderer.render(R,cam); bubTick(o,cam,dt); };
     H.dispose=()=>{};
+  }
+
+  /* the 100 questions of 遊戲知識王 — every answer checked against the game itself (12/14); the right answer is always first here, the
+     screen shuffles the four. Nothing from things not yet open to players (夢見島, 露咪). */
+  const QZ=[
+["一份清香要多少平安幣？",["10","20","5","30"]],["買一份清香有幾支香？",["14 支","3 支","7 支","10 支"]],["金紙一份多少平安幣？",["20","10","30","60"]],
+["平安符一個多少平安幣？",["60","20","100","40"]],["供桌上的鮮花一份多少平安幣？",["30","10","40","60"]],["供桌上的水果一份多少平安幣？",["40","30","20","60"]],
+["糕餅一份多少平安幣？",["30","40","10","20"]],["拜完的金紙要拿去哪裡？",["金爐焚化","天公爐裡插","放在供桌","帶回家"]],["廟裡求的籤是哪一種籤？",["六十甲子籤","百首觀音籤","月老紅線籤","財神發財籤"]],
+["籤詩櫃在媽祖的哪一邊？",["右前方","左前方","正後方","廟門外"]],["平安符過爐完成後會怎樣？",["掛回身上保佑平安","變成金紙","變成扭蛋幣","被收走"]],["廟埕最大的那個香爐叫什麼？",["天公爐","金爐","土地爐","財神爐"]],
+["以下哪一位在廟裡有自己的香爐？",["虎爺","招財貓","灶神","門神"]],["廟裡祭拜的財神是哪一位？",["武財神","財神奶奶","招財貓","金元寶公"]],["九天玄女送給玩家的是哪一個寶物？",["桃木七星劍","星星法杖","文昌筆","竹葉"]],
+["廟裡幫人收驚的是誰？",["收驚阿嬤","廟公","雅琪店長","主委"]],["金爐旁邊的收驚阿嬤有幾位？",["兩位","一位","三位","四位"]],["聖誕任務要連續幾個聖筊，媽祖才指點雪橇鈴在哪？",["3 個","2 個","5 個","1 個"]],
+["想求姻緣，最常去拜哪一位？",["月老","虎爺","玄天上帝","地藏王"]],
+["平安幣每天會補到多少？",["300","100","500","1000"]],["一枚扭蛋幣要多少平安幣？",["1000","100","500","300"]],["轉一次扭蛋要幾枚扭蛋幣？",["10 枚","1 枚","5 枚","3 枚"]],
+["扭蛋機在哪裡？",["廟埕小貓旁邊","小鎮廣場","海邊沙灘","夜市入口"]],["超商打工一班要花多少體力？",["20","10","33","50"]],["超商打工一天最多幾班？",["5 班","3 班","10 班","1 班"]],
+["超商打工一班多久？",["100 秒","60 秒","30 秒","5 分鐘"]],["夾娃娃一次多少平安幣？",["50","10","100","20"]],["夾娃娃一天最多能夾到幾次？",["5 次","3 次","10 次","沒有限制"]],
+["一天最多可以恢復多少體力？",["100","50","200","300"]],["以下哪個方法不會回體力？",["睡覺","泡溫泉","禪堂靜坐","吃東西"]],["旅館通鋪睡一覺要多少平安幣？",["50","10","100","免費"]],
+["超商的草莓汽水多少平安幣？",["35","30","45","99"]],["超商的柳橙汁回多少體力？",["33","10","15","50"]],["超商最便宜的零食是哪一個？",["奶油餅乾","礦泉水","水果糖","洋芋片"]],
+["洋芋片可以回多少體力？",["15","5","10","33"]],["超商的礦泉水多少平安幣？",["20","15","30","35"]],["遊戲裡的便利商店叫什麼？",["M超商","媽祖超商","廟口超商","小鎮超市"]],
+["超商最貴的零食是哪一個？",["柳橙汁","草莓汽水","洋芋片","水果糖"]],["奶油餅乾回多少體力？",["5","10","15","3"]],
+["一天最多可以釣幾次魚？",["30 次","10 次","50 次","100 次"]],["戴上姜太公護符，一天可以多釣幾次？",["20 次","10 次","5 次","30 次"]],["竹製手竿多少平安幣？",["300","500","1500","100"]],
+["玻纖溪流竿多少平安幣？",["1500","300","4000","2500"]],["釣具行賣的和竿多少平安幣？",["22000","9000","30000","15000"]],["女神竿是怎麼來的？",["女神泉裡升起的","釣具行買的","轉扭蛋","主委送的"]],
+["海釣的第一支竿叫什麼？",["岸拋入門竿","磯釣竿","船釣竿","竹製手竿"]],["石鯛竿多少平安幣？",["30000","14000","22000","6000"]],["釣具行老闆是誰？",["阿財伯","阿龍老闆","許伯","文雄老闆"]],
+["練餌多少平安幣？",["40","60","20","100"]],["蚯蚓餌多少平安幣？",["60","40","90","120"]],["鱒魚的天然食物是哪一種餌？",["川蟲","紅蟲","練餌","雞肝"]],
+["夜裡的鯰魚聞到就來的是哪一種餌？",["雞肝","鮮花","練餌","毛鉤"]],["下雨天會從泥巴裡鑽出來的是哪種魚？",["泥鰍","錦鯉","香魚","孔雀魚"]],["被叫做「國寶魚」的是？",["櫻花鉤吻鮭","吳郭魚","鯽魚","大頭鰱"]],
+["帶著西瓜香的溪魚是？",["香魚","苦花","溪哥","鱔魚"]],["晚上才出來覓食、鬍鬚很長的是？",["鯰魚","鯉魚","孔雀魚","香魚"]],["河邊最常見的魚是？",["吳郭魚","鱘龍魚","櫻花鉤吻鮭","錦鯉"]],
+["尾巴像一把彩色小扇子的魚是？",["孔雀魚","泥鰍","鯰魚","苦花"]],["下雨的夜晚、大河深處的古老大魚是？",["鱘龍魚","溪哥","鯽魚","吳郭魚"]],["河裡的錦鯉聽說會帶來什麼？",["好運","颱風","下雪","錢雨"]],
+["愛在急流的石頭邊刮青苔吃的魚是？",["苦花","鯉魚","大頭鰱","孔雀魚"]],["公魚身上有漂亮紅綠條紋的是？",["溪哥","鯽魚","鯰魚","吳郭魚"]],
+["背上有七個黑點的昆蟲是？",["七星瓢蟲","獨角仙","蟋蟀","蟬"]],["屁股會發光的昆蟲是？",["螢火蟲","紅蜻蜓","小蜜蜂","紋白蝶"]],["晚上唧唧叫的是？",["蟋蟀","螢火蟲","鳳蝶","七星瓢蟲"]],
+["被說是「夏天的聲音」的昆蟲是？",["蟬","小蜜蜂","紋白蝶","獨角仙"]],["花圃最常見的白色小蝴蝶是？",["紋白蝶","鳳蝶","紅蜻蜓","螢火蟲"]],["翅膀大大的、飛得很優雅的蝴蝶是？",["鳳蝶","紋白蝶","小蜜蜂","蟬"]],
+["心語花店的店長是誰？",["雅琪店長","美雲姐","玲姊","小安"]],["元氣早餐店的老闆是誰？",["阿龍老闆","阿財伯","許伯","文雄老闆"]],["中藥行的打工遊戲叫什麼？",["中藥對對碰","擠冰淇淋","烤棉花糖","包花束"]],
+["書店老闆是誰？",["文雄老闆","阿龍老闆","阿財伯","設計師 Kevin"]],["美容院的設計師是誰？",["設計師 Kevin","雅琪店長","美雲姐","小安"]],["家具行是誰開的？",["美雲姐","玲姊","雅琪店長","冰淇淋奶奶"]],
+["粥店「一粥七天」的老闆是誰？",["玲姊","美雲姐","小安","雅琪店長"]],["照相館的老闆叫什麼？",["阿光","阿龍","阿財","阿明"]],["飲料店打工找的是誰？",["小安","小潘","阿光","許伯"]],
+["賣冰淇淋的是哪一位？",["冰淇淋奶奶","收驚阿嬤","雅琪店長","玲姊"]],["收藏家的名字是？",["小潘","小安","阿光","文雄"]],["幫小潘找什麼可以拿到腳踏車？",["5 種昆蟲和 1 件化石","10 條魚","3 朵花","100 平安幣"]],
+["幾顆星砂可以找小潘換流星石？",["8 顆","5 顆","10 顆","3 顆"]],["完成聖誕老公公任務可以拿到哪個坐騎？",["哈士奇雪橇","腳踏車","麋鹿","飛毯"]],["聖誕任務要把禮物送到鎮上幾個地方？",["10 個","5 個","3 個","20 個"]],
+["收成幾格之後會開啟溫室二號？",["120 格","50 格","600 格","12 格"]],["收成幾格之後會開啟溫室三號？",["600 格","120 格","300 格","1000 格"]],["每一間溫室有幾格花圃？",["12 格","6 格","20 格","9 格"]],
+["聖誕老人送的種子是什麼？",["香香的蘿蔔","聖誕樹","草莓","向日葵"]],
+["服飾店最貴的衣服是哪一套？",["蒼翼機甲戰鎧","女王加冕袍","鳳冠霞帔紅嫁衣","賽博霓虹裝"]],["蒼翼機甲戰鎧多少平安幣？",["20000","18000","16800","12000"]],["女王加冕袍多少平安幣？",["18000","20000","15500","13000"]],
+["服飾店最便宜的新衣服是哪一套？",["夏威夷度假裝","星星睡衣","籃球球衣","雪花毛衣"]],["哪一套衣服不在服飾店賣、是任務獎勵？",["聖誕老公公裝","海盜船長裝","法老王裝","偵探風衣"]],["以下哪一個頭飾會從扭蛋機轉到？",["拉麵碗帽","黑虎將軍","金蝶鳳冠","蒼翼機神頭盔"]],
+["黑虎將軍頭飾上發光的三個字是？",["福、財、興","福、祿、壽","平、安、喜","吉、祥、如"]],
+["跑步大賽第一名可以拿到什麼？",["金牌、1000 平安幣和許願卡","銀牌","一碗拉麵","主委的簽名"]],["許願卡可以做什麼？",["寫下心願送給主委","換 1000 平安幣","轉一次扭蛋","當作門票"]],["跑步大賽連續按錯兩次會怎樣？",["跌倒","變快","飛起來","變成青蛙"]],
+["跑步大賽的「迷幻蘑菇」道具會讓別人怎樣？",["看到的提示都相反","螢幕變黑","被撞飛","速度變快"]],["跑步大賽的「章魚」道具會做什麼？",["把別人的按鈕噴黑","讓自己變快","讓大家跌倒","召喚主委"]],["「無限暢玩」活動時，哪裡釣魚還是要扣體力？",["女神泉","海邊","河邊","溪邊"]]
+  ];
+  /* ======================= 🧠 遊戲知識王 =======================
+     (12/14 23:34 主委「先做遊戲知識王 都問遊戲裡的問題 先準備100題 每次問15題 取最高分 如果同分就加碼五題」)
+     A TV quiz studio: everyone at a podium with name and score, the big screen with the question number, sweeping spotlights, the chair
+     as host. 15 questions from the 100 (same for everybody, from the seed), 10 s to answer, 3 s to see the answer; right = 100 + up to 50 for
+     speed. If the top score is shared, those players get 5 more questions (the others watch); the most of those wins. */
+  const QT=13000, QA=10000, QN=15, QTB=5;
+  const qOrder=seed=>{ const r=rng(seed^0x9e3779b9), a=QZ.map((_,i)=>i); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  const QCSS=`.qz-q{top:50px;width:min(92vw,440px);padding:10px 14px 12px;text-align:center}.qz-q small{display:block;font:800 13px ${UI_FONT};color:#a06a28}.qz-q b{display:block;font:900 21px/1.35 ${UI_FONT};margin:4px 0 8px}
+.qz-bar{height:8px;border-radius:5px;background:#eadcc4;overflow:hidden}.qz-bar i{display:block;height:100%;background:linear-gradient(90deg,#2f9e44,#f7b32b,#e03030);transition:width .1s linear}
+.qz-ans{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(94vw,460px);display:grid;grid-template-columns:1fr 1fr;gap:8px;pointer-events:auto}
+.qz-ans button{min-height:62px;border-radius:14px;border:3px solid rgba(255,255,255,.85);color:#fff;font:900 17px/1.25 ${UI_FONT};text-shadow:0 1px 2px rgba(0,0,0,.4);padding:6px 8px;touch-action:manipulation;transition:transform .12s,opacity .2s}
+.qz-ans button:nth-child(1){background:#e03b4f}.qz-ans button:nth-child(2){background:#2a7bd6}.qz-ans button:nth-child(3){background:#e0a21b}.qz-ans button:nth-child(4){background:#2f9e44}
+.qz-ans button.pick{transform:scale(1.05);box-shadow:0 0 0 4px #fff,0 0 18px #fff}.qz-ans.locked button:not(.pick){opacity:.45}.qz-ans button.right{opacity:1!important;box-shadow:0 0 0 4px #fff59a,0 0 22px #fff59a;animation:rcOk .4s}.qz-ans button.wrong{opacity:.35!important;filter:grayscale(.7)}`;
+  function quizGame(spec){ if(!document.getElementById("qzCss")){ const st=document.createElement("style"); st.id="qzCss"; st.textContent=QCSS; document.head.appendChild(st); }
+    const H=shell(spec,`<div class="gm-card gm-q qz-q" id="qQ"><small id="qN"></small><b id="qT"></b><div class="qz-bar"><i id="qB"></i></div></div><div class="qz-ans" id="qA"></div>`);
+    const {I,me0,o,$r}=H, ORD=qOrder(I.seed), R=new T.Scene(); R.background=new T.Color("#1b1240"); R.fog=new T.Fog("#1b1240",18,40);
+    R.add(new T.HemisphereLight("#c9b8ff","#2a1a4a",.75)); const key=new T.DirectionalLight("#fff1dc",.8); key.position.set(3,9,8); R.add(key);
+    /* the studio: a glowing round stage, a big screen, light strips, spotlights, a host's lectern */
+    const stage=new T.Mesh(new T.CylinderGeometry(7,7.3,.4,48),Mt("#3a2a7a",{roughness:.35,metalness:.2})); stage.position.y=-.2; R.add(stage);
+    const rim=new T.Mesh(new T.TorusGeometry(7.05,.06,8,96),new T.MeshBasicMaterial({color:"#ff7ad9"})); rim.rotation.x=Math.PI/2; rim.position.y=.01; R.add(rim);
+    const inner=new T.Mesh(new T.RingGeometry(2.2,2.35,64),new T.MeshBasicMaterial({color:"#7ad0ff",side:T.DoubleSide})); inner.rotation.x=-Math.PI/2; inner.position.y=.02; R.add(inner);
+    const scrC=document.createElement("canvas"); scrC.width=1024; scrC.height=440; const scrX=scrC.getContext("2d"), scrT=new T.CanvasTexture(scrC); scrT.encoding=T.sRGBEncoding;
+    const scr=new T.Mesh(new T.PlaneGeometry(8,3.44),new T.MeshBasicMaterial({map:scrT})); scr.position.set(0,3.6,-5.6); R.add(scr); const frame=new T.Mesh(new T.BoxGeometry(8.4,3.8,.2),Mt("#141022")); frame.position.set(0,3.6,-5.75); R.add(frame);
+    for(let i=0;i<12;i++){ const b=new T.Mesh(new T.BoxGeometry(.12,4.6,.12),new T.MeshBasicMaterial({color:i%2?"#ff7ad9":"#7ad0ff"})); b.position.set(-9+i*1.64,2.3,-6.2); R.add(b); }
+    const beams=[]; for(let i=0;i<4;i++){ const c=new T.Mesh(new T.ConeGeometry(1.4,9,24,1,true),new T.MeshBasicMaterial({color:["#ffd56a","#ff7ad9","#7ad0ff","#b6ff7a"][i],transparent:true,opacity:.12,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})); c.position.set(-6+i*4,8.5,-2); R.add(c); beams.push(c); }
+    const lect=new T.Mesh(new T.BoxGeometry(.9,1.1,.6),Mt("#d9a72e",{metalness:.4,roughness:.35})); lect.position.set(-5.2,.55,1.2); R.add(lect);
+    let host=null; try{ const gl=sanitizeLook(I.cl&&I.cl.length?I.cl:[],true); gl[3]=28; gl[4]=3; gl[14]=0; host=shopAv(R,gl,-5.2,.6,2); try{ host.setAcc(["h_jackolant","peachsword",0,0]); }catch(e){} try{ host.setName("主持人・主委"); }catch(e){} }catch(e){}
+    const crowd=[]; for(let i=0;i<40;i++){ const p=new T.Mesh(new T.SphereGeometry(.18,8,6),new T.MeshBasicMaterial({color:["#ff7ad9","#7ad0ff","#ffd56a","#b6ff7a"][i%4]})); p.position.set(-10+i*.52,.5+(i%3)*.3,7.4+(i%2)*.6); R.add(p); crowd.push({p,ph:Math.random()*6}); }
+    /* the contestants at their podiums */
+    const U={}, order=[];
+    function desk(){ const g=new T.Group(); const b=new T.Mesh(new T.BoxGeometry(1.1,.72,.5),Mt("#2a1d5a",{roughness:.4})); b.position.y=.36; g.add(b);
+      const c=document.createElement("canvas"); c.width=256; c.height=160; const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; const f=new T.Mesh(new T.PlaneGeometry(1,.62),new T.MeshBasicMaterial({map:t})); f.position.set(0,.38,.26); g.add(f);
+      const lt=new T.Mesh(new T.BoxGeometry(1.14,.07,.54),new T.MeshBasicMaterial({color:"#7ad0ff"})); lt.position.y=.74; g.add(lt); return {g,c,t,lt}; }
+    function paint(u,r,st){ const x=u.d.c.getContext("2d"); x.fillStyle=st===1?"#1f7a3a":st===2?"#8a1f2a":"#1b1240"; x.fillRect(0,0,256,160); x.fillStyle="#fff"; x.font=`800 34px ${UI_FONT}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText((r.n||"香客").slice(0,6),128,44); x.fillStyle="#ffd56a"; x.font=`900 58px ${UI_FONT}`; x.fillText(String(r.d|0),128,110); u.d.t.needsUpdate=true; }
+    function add(id){ const r=S.rs[id]; if(!r||U[id]) return; order.push(id); const d=desk(); R.add(d.g); const a=avIn(R,r,0,0); try{ a.setName((r.n||"香客")+(id===me0?"（你）":"")); }catch(e){} U[id]={a,d,st:0,jump:0,cloud:null,crown:null}; layout(); }
+    function layout(){ const n=order.length; order.forEach((id,k)=>{ const u=U[id], a0=(k-(n-1)/2)*Math.min(.32,2.6/Math.max(1,n)); u.x=Math.sin(a0)*4.6; u.z=-Math.cos(a0)*2+1.4; u.ry=-a0; u.d.g.position.set(u.x+Math.sin(a0)*.0,0,u.z+.55); u.d.g.rotation.y=-a0; paint(u,S.rs[id],u.st); }); }
+    H.ids().forEach(add); o.sync=()=>{ H.ids().forEach(add); };
+    /* little clouds that rain on a wrong answer, a crown over the leader */
+    const cloudTex=cvT(128,96,(x)=>{ x.fillStyle="#7d8594"; [[40,52,26],[64,40,30],[88,52,26],[64,60,26]].forEach(([a,b,r])=>{ x.beginPath(); x.arc(a,b,r,0,7); x.fill(); }); });
+    const drops=[]; const crownTex=cvT(96,96,(x)=>{ x.font="72px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("👑",48,52); });
+    function rainOn(u){ if(!u.cloud){ u.cloud=new T.Sprite(new T.SpriteMaterial({map:cloudTex,transparent:true,depthWrite:false})); u.cloud.scale.set(.9,.68,1); R.add(u.cloud); } u.cloud.visible=true; u.rainT=2.4; }
+    const confs=[]; function burst(x,y,z){ for(let i=0;i<14;i++){ const sp=new T.Sprite(new T.SpriteMaterial({map:STAR_CRISP(i%2),color:new T.Color(["#ffd56a","#ff7ad9","#7ad0ff","#b6ff7a"][i%4]),transparent:true,depthWrite:false})); sp.position.set(x,y,z); sp.scale.setScalar(.18); R.add(sp); const a=Math.random()*Math.PI*2; confs.push({sp,t:0,vx:Math.cos(a)*1.8,vy:2+Math.random()*1.8,vz:Math.sin(a)*1.2}); } }
+    /* the questions */
+    const P={k:-1,pick:-1,ans:-1,t0:0,score:0,tb:0,rev:false,base:{}}; let tbSet=null, tbStart=0, ended=false; o.P=P; /* (for tests) */
+    const qAt=k=>k<QN?I.start+k*QT:tbStart+(k-QN)*QT, qEnd=()=>tbSet?tbStart+QTB*QT:I.start+QN*QT;
+    function opts(k){ const q=QZ[ORD[k%ORD.length]], r=rng((I.seed+k*7919)>>>0), idx=[0,1,2,3]; for(let i=3;i>0;i--){ const j=Math.floor(r()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]; } return {q:q[0],o:idx.map(i=>q[1][i]),right:idx.indexOf(0)}; }
+    const canPlay=()=>!spec&&(!tbSet||tbSet.includes(me0));
+    function showQ(k){ const Q=opts(k); P.k=k; P.pick=-1; P.rev=false; P.Q=Q; P.base={}; H.ids().forEach(id=>{ P.base[id]=S.rs[id].d|0; const u=U[id]; if(u){ u.st=0; paint(u,S.rs[id],0); } });
+      $r("#qN").textContent=k<QN?`第 ${k+1} / ${QN} 題`:`🔥 同分加碼 第 ${k-QN+1} / ${QTB} 題`; $r("#qT").textContent=Q.q; const A=$r("#qA"); A.className="qz-ans"; A.innerHTML=Q.o.map((t,i)=>`<button data-i="${i}">${["▲","◆","●","■"][i]} ${esc(t)}</button>`).join(""); A.style.display=canPlay()?"":"none";
+      try{ if(host) bubble(o,host,k<QN?["第 "+(k+1)+" 題來囉！","注意聽題！","這題簡單啦～","這題有點難喔"][k%4]:"加碼題！",1.6); }catch(e){} ding(660,.08,.05); }
+    $r("#qA").addEventListener("pointerdown",e=>{ const b=e.target.closest("button"); if(!b||P.pick>=0||P.rev||!canPlay()) return; e.preventDefault(); const i=+b.dataset.i, now=Date.now(), left=Math.max(0,qAt(P.k)+QA-now); if(left<=0) return; P.pick=i; b.classList.add("pick"); $r("#qA").classList.add("locked"); ding(880,.05,.04);
+      if(i===P.Q.right){ const pts=100+Math.round(50*left/QA); if(P.k<QN) P.score+=pts; else P.tb+=pts; if(S.rs[me0]){ S.rs[me0].d=P.score+P.tb; S.rs[me0].x=P.tb; S.rs[me0].at=now; } send({t:"rp",d:P.score+P.tb,x:P.tb}); } });
+    /* (the podium shows the old score until the answer is shown, so nobody can tell who is right early) */
+    function reveal(){ P.rev=true; const A=$r("#qA"); [...A.children].forEach((b,i)=>{ b.classList.toggle("right",i===P.Q.right); b.classList.toggle("wrong",i!==P.Q.right); }); let n=0;
+      H.ids().forEach(id=>{ const u=U[id], r=S.rs[id]; if(!u||!r) return; if(tbSet&&!tbSet.includes(id)) return; const ok=(r.d|0)>(P.base[id]|0); u.st=ok?1:2; paint(u,r,u.st); if(ok){ n++; u.jump=.6; burst(u.x,2.1,u.z); } else rainOn(u); });
+      if(canPlay()){ if(P.pick===P.Q.right){ H.say(["🎉 答對了！","太強了！","答對！觀眾瘋狂鼓掌","正確！"][P.k%4]); ding(988,.1,.06); ding(1319,.16,.06,"triangle",.1); } else { H.say(P.pick<0?"⏰ 來不及作答…":"❌ 答錯了…頭上下雨了"); ding(160,.3,.06,"sawtooth"); } }
+      try{ if(host) bubble(o,host,`答對的有 ${n} 位！`,1.8); }catch(e){} }
+    o.prog=id=>{ const u=U[id]; if(u&&!P.rev) paint(u,S.rs[id],0); };
+    /* computers in practice */
+    const bots=bot3(); bots.forEach(id=>{ S.rs[id].bot.smart=.45+Math.random()*.4; S.rs[id].x=0; });
+    const cam=new T.PerspectiveCamera(50,1,.1,100);
+    function drawScreen(now){ const x=scrX; const g=x.createLinearGradient(0,0,1024,440); g.addColorStop(0,"#3a1a7a"); g.addColorStop(1,"#1a3a8a"); x.fillStyle=g; x.fillRect(0,0,1024,440);
+      x.fillStyle="#ffd56a"; x.font=`900 74px ${UI_FONT}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText("🧠 遊戲知識王",512,90);
+      const k=P.k, left=k>=0?Math.max(0,qAt(k)+QA-now):0; x.fillStyle="#fff"; x.font=`900 64px ${UI_FONT}`; x.fillText(!H.go?`${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開始`:ended?"🏆 比賽結束":k<0?"準備…":k<QN?`第 ${k+1} 題`:`同分加碼 ${k-QN+1}`,512,210);
+      if(H.go&&!ended&&k>=0){ x.fillStyle="rgba(255,255,255,.2)"; x.fillRect(212,300,600,40); x.fillStyle=left>3000?"#7ad0ff":"#ff5a5a"; x.fillRect(212,300,600*left/QA,40); x.fillStyle="#fff"; x.font=`800 40px ${UI_FONT}`; x.fillText(P.rev?"✨ 公布答案":`${Math.ceil(left/1000)} 秒`,512,385); } scrT.needsUpdate=true; }
+    o.update=dt=>{ const now=Date.now(); H.countdown();
+      /* which question now */
+      if(H.go&&!ended){ let k=-1; if(now<I.start+QN*QT) k=Math.floor((now-I.start)/QT); else if(tbSet&&now>=tbStart&&now<qEnd()) k=QN+Math.floor((now-tbStart)/QT);
+        if(k>=0&&k!==P.k) showQ(k); if(k>=0&&!P.rev&&now>=qAt(k)+QA) reveal();
+        if(k>=0&&!P.rev){ const left=Math.max(0,qAt(k)+QA-now); $r("#qB").style.width=(left/QA*100)+"%"; }
+        if(S.local&&k>=0) bots.forEach(id=>{ const r=S.rs[id], B=r.bot; if(tbSet&&!tbSet.includes(id)) return; if(B.lastK!==k){ B.lastK=k; B.when=qAt(k)+1500+Math.random()*7000; B.done=0; } if(!B.done&&now>=B.when){ B.done=1; if(Math.random()<B.smart){ const pts=100+Math.round(50*Math.max(0,qAt(k)+QA-B.when)/QA); r.d=(r.d|0)+pts; if(k>=QN) r.x=(r.x|0)+pts; } } });
+        /* after the 15th: a tie at the top → 5 more for those */
+        if(!tbSet&&now>=I.start+QN*QT+1500&&!P.tbDone){ P.tbDone=1; const ids=H.ids(), best=Math.max(0,...ids.map(id=>S.rs[id].d|0)), top=ids.filter(id=>(S.rs[id].d|0)===best);
+          if(best>0&&top.length>1){ tbSet=top; tbStart=I.start+QN*QT+5000; H.big("同分加碼！"); H.say(`🔥 ${top.map(id=>S.rs[id].n).join("、")} 同分！加碼 ${QTB} 題`); try{ if(host) bubble(o,host,"同分！加碼五題！",2.4); }catch(e){} ding(523,.15,.06); ding(784,.2,.06,"triangle",.15); if(!canPlay()) $r("#qA").style.display="none"; }
+          else ended=true; }
+        if(tbSet&&now>=qEnd()+1500) ended=true; }
+      if(ended&&!H.over&&!H.ending){ H.ending=1; ["#qA","#qQ"].forEach(q=>{ const x=$r(q); if(x) x.style.display="none"; });
+        const rows=H.ids().map(id=>({id,n:S.rs[id].n,score:S.rs[id].d|0,tb:S.rs[id].x|0,ok:(S.rs[id].d|0)>0})).sort((a,b)=>b.score-a.score||b.tb-a.tb);
+        if(tbSet){ rows.sort((a,b)=>{ const A=tbSet.includes(a.id), B=tbSet.includes(b.id); if(A&&B) return b.tb-a.tb; if(A) return -1; if(B) return 1; return b.score-a.score; }); }
+        setTimeout(()=>H.results(rows,r=>`${r.score} 分${tbSet&&tbSet.includes(r.id)?`（加碼 ${r.tb}）`:""}`),1200); }
+      /* everyone's moves */
+      const lead=H.ids().reduce((m,id)=>((S.rs[id].d|0)>(m?S.rs[m].d|0:0)?id:m),null);
+      order.forEach(id=>{ const u=U[id], a=u.a; a.pos.set(u.x,u.z); a.target.copy(a.pos); a.rotY=u.ry; a.faceGoal=u.ry; avTick(a,dt); let y=0; if(u.jump>0){ u.jump-=dt; y=Math.sin((.6-u.jump)/.6*Math.PI)*.5; limbs(a,-2.9,-2.9,null,null); } else if(u.st===2){ limbs(a,.25,.25,null,null); } a.root.position.set(u.x,y,u.z); a.root.rotation.set(u.st===2?.25:0,u.ry,0);
+        u.d.lt.material.color.set(u.st===1?"#7dff9a":u.st===2?"#ff5a6a":"#7ad0ff");
+        if(u.cloud){ if(u.rainT>0){ u.rainT-=dt; u.cloud.position.set(u.x,2.45+Math.sin(now/300)*.04,u.z); if(Math.random()<dt*14){ const d=new T.Sprite(new T.SpriteMaterial({map:softTex,color:new T.Color("#9fd4ff"),transparent:true,depthWrite:false})); d.scale.set(.05,.14,1); d.position.set(u.x+(Math.random()-.5)*.6,2.25,u.z); R.add(d); drops.push({d,t:0}); } } else u.cloud.visible=false; }
+        if(id===lead&&(S.rs[id].d|0)>0){ if(!u.crown){ u.crown=new T.Sprite(new T.SpriteMaterial({map:crownTex,transparent:true,depthWrite:false})); u.crown.scale.setScalar(.5); R.add(u.crown); } u.crown.visible=true; u.crown.position.set(u.x,2.05+Math.sin(now/250)*.06,u.z); } else if(u.crown) u.crown.visible=false; });
+      drops.forEach(p=>{ p.t+=dt; p.d.position.y-=dt*3.2; p.d.material.opacity=Math.max(0,1-p.t*1.6); }); for(let i=drops.length-1;i>=0;i--) if(drops[i].t>.6){ R.remove(drops[i].d); drops.splice(i,1); }
+      confs.forEach(p=>{ p.t+=dt; p.vy-=5*dt; p.sp.position.x+=p.vx*dt; p.sp.position.y+=p.vy*dt; p.sp.position.z+=p.vz*dt; p.sp.material.opacity=Math.max(0,1-p.t*1.2); }); for(let i=confs.length-1;i>=0;i--) if(confs[i].t>.9){ R.remove(confs[i].sp); confs.splice(i,1); }
+      beams.forEach((b,i)=>{ b.rotation.z=Math.sin(now/900+i*1.7)*.45; b.rotation.x=Math.cos(now/1100+i)*.25; }); crowd.forEach(c=>{ c.p.position.y=.5+Math.max(0,Math.sin(now/170+c.ph))*.2; });
+      if(host){ host.pos.set(-5.2,.6); host.target.copy(host.pos); host.rotY=.5; host.faceGoal=.5; avTick(host,dt); host.root.position.set(-5.2,0,.6); limbs(host,-1.2+Math.sin(now/400)*.2,null,null,null); }
+      if(!H._s||now-H._s>220){ H._s=now; drawScreen(now); }
+      const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=!H.go?`🧠 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開始`:ended?"🏁 結束":`🧠 ${P.k<QN?`第 ${Math.max(1,P.k+1)} / ${QN} 題`:"同分加碼"}`;
+      const rk=H.ids().sort((a,b)=>(S.rs[b].d|0)-(S.rs[a].d|0)); if(tp) tp.textContent=spec?`👀 觀戰中・${rk.length} 人`:`第 ${rk.indexOf(me0)+1} 名・${P.score+P.tb} 分`; };
+    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?66:50; cam.updateProjectionMatrix(); cam.position.set(0,asp<1?3.3:2.8,asp<1?9.2:7.4); cam.lookAt(0,asp<1?1.5:1.25,-.4); /* (close enough to see faces and read the podium scores) */ renderer.render(R,cam); bubTick(o,cam,dt); };
   }
 
   function watch(){ const I=S.inv; if(!I||I.off||S.o) return false; if(!S.ws) connect(); startGame(true); return true; }
