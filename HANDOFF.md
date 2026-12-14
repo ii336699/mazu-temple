@@ -3203,3 +3203,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - Fix (client): claim → `MZ_NOBAGSAVE` (save() skips mz.bag), remove mz.bag, keep `mz.swSnap`; boot: no server save + swSnap → empty bag + pend = that code. Characters that DO have a server save are unchanged (their save replaces the bag as before).
 - Repair (chair, needs worker): 查取回碼 → 以前的造型代碼 →「清空後用這份還原」→ `/lookup/restorecode` with `fresh:1` stores F {full:null, pend, pfresh:1}; `/save` GET returns `pfresh`; boot then drops the local bag before applying pend. Pick the alt's own code from before 12/14 (SH keeps one a day).
 - Not testable in the simulator (no server); reviewed by reading. Needs a worker deploy.
+
+## deploy62（58b4d0c，12/14 15:1x）
+- 408763c 6c33fb9 65fac18 fc5da15 e0b1abe → main (worker too). Conflicts: presence line (main has no szq — only pf added); CHAIR_FIT line (took dev). Simulator smoke OK; Workers Builds success.
