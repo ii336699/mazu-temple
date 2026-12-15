@@ -3288,10 +3288,12 @@ function zenMirror(){ const Rf=ZEN.refl; if(!Rf) return; const cam=camera, y=ZEN
 const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
 { const tagged=scene.children.slice(V24_N0); tagged.forEach(o=>{ o.userData.v24t=1; }); window.MZ_V24N=[V24_N0,scene.children.length];
   if(V24.on){ /* hide the old building mesh by mesh, never whole groups: groups that stay "shown" still get their statues loaded (the loader skips
-       hidden ones), and what loads into them later (statues, offering spots) has an act and stays. Only opaque meshes go: smoke,
-       flames and glows (transparent) stay too. Ground slabs and floors stay (v24 has none in some yards). */
+       hidden ones). (08:14 主委「你新的上去舊的要拆掉啊」) Every old opaque mesh goes, the ones you tap too: hidden meshes still take taps
+       (the tap ray uses the pickables list, which does not look at visibility) and stay solid (zoneOff). What stays in view: the game's
+       deity statues (userData.deity), smoke / flames / glows (transparent), floors and big ground slabs. */
     const bb=new T.Box3(), sz=new T.Vector3();
-    V24.hideIn=root=>{ root.traverse(c=>{ if(!c.isMesh||c.userData.v24h||c.userData.act||c.userData.floor||c.userData.v24keep) return; const m=c.material; if(!m||(Array.isArray(m)?m.some(q=>q.transparent):m.transparent)) return;
+    const isDeity=c=>{ for(let p=c;p&&p!==scene;p=p.parent) if(p.userData&&p.userData.deity) return true; return false; };
+    V24.hideIn=root=>{ root.traverse(c=>{ if(!c.isMesh||c.userData.v24h||c.userData.floor||c.userData.v24keep||isDeity(c)) return; const m=c.material; if(!m||(Array.isArray(m)?m.some(q=>q.transparent):m.transparent)) return;
         if(!c.visible) return; bb.setFromObject(c); if(!bb.isEmpty()){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } c.visible=false; c.userData.zoneOff=1; c.userData.v24h=1; V24.hid.push(c); }); };
     V24.roots=tagged.filter(o=>!o.isLight&&!o.userData.v24keep); V24.roots.forEach(V24.hideIn);
     /* the roofs placed in 建築模式 (roof1/2/3 models, loaded later) are part of the old look too */
@@ -3305,14 +3307,15 @@ const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
         if(window.V24T) go(); else { const sc=document.createElement("script"); sc.src="v24/v24-temple.js"; sc.onload=go; sc.onerror=()=>{ scene.add(root); V24.model=root; }; document.head.appendChild(sc); } },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); }); }catch(e){ console.warn("v24",e); } } }
 window.MZ_V24=V24;
 /* which v24 world pages are in (each one done and checked before the next is added) */
-V24.ZONES=["4"]; V24.zw=[];
+V24.ZONES=["4","5"]; V24.zw=[];
 V24.loadZones=()=>{ V24.ZONES.forEach(z=>V24.zone(z,(g,x)=>{ V24.place(g); V24.zw.push(x.own); })); };
 V24.phase=t=>{ if(V24.T) V24.T.phase(t); if(V24.zt===t) return; V24.zt=t; V24.zw.forEach(w=>{ try{ if(w.extraPhase) w.extraPhase(t); }catch(e){} }); };
 /* put a v24 zone into the game: drop its sky dome / far terrain / lights (the game has its own), and cut out of its batched meshes the
    triangles that sit where the game keeps a working object (anything with an act, every seat) so nothing is doubled. Its pieces are
    not solid (noCol): walking stays as the game had it. */
 V24.place=(g,opt={})=>{ const R=T, bb=new R.Box3(), keepBoxes=[]; scene.updateMatrixWorld(true);
-  scene.traverse(o=>{ if(!o.isMesh||!o.visible) return; let a=null; for(let p=o;p&&p!==scene;p=p.parent){ if(!p.visible){ a=null; break; } if(p.userData&&p.userData.act) a=p; } if(!a) return; bb.setFromObject(o); if(!bb.isEmpty()) keepBoxes.push(bb.clone().expandByScalar(.06)); });
+  scene.traverse(o=>{ if(!o.isMesh||!o.visible) return; let a=null; for(let p=o;p&&p!==scene;p=p.parent){ if(!p.visible){ a=null; break; } if(p.userData&&p.userData.deity) a=p; } if(!a) return; bb.setFromObject(o); if(!bb.isEmpty()) keepBoxes.push(bb.clone().expandByScalar(.06)); }); /* (only the game's statues: the v24 copy of a statue is cut out; everything else of v24 shows) */
+  g.traverse(o=>{ if(o.userData&&typeof o.userData.accept==="function") o.visible=true; }); /* (v24 pages show one room at a time — regions with accept(view); in the game every room is there) */
   const drop=[]; g.updateMatrixWorld(true);
   g.traverse(o=>{ if(o.isLight){ drop.push(o); return; } if(!o.isMesh&&!o.isPoints&&!o.isSprite) return; bb.setFromObject(o); if(bb.isEmpty()) return; const sz=bb.getSize(new R.Vector3()); if(sz.x>(opt.maxSpan||110)||sz.z>(opt.maxSpan||110)){ drop.push(o); return; }
     if(!o.isMesh||!o.geometry||!o.geometry.attributes.position) return; const hit=keepBoxes.filter(k=>k.intersectsBox(bb)); if(!hit.length) return;
