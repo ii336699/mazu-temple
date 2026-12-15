@@ -25,12 +25,17 @@ const histOf = P => (Array.isArray(P.fh) ? P.fh : []).map(h => ({ at: h.at, coin
 function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/g, "+").replace(/_/g, "/")); const bits = []; for (const ch of raw) { const b = ch.charCodeAt(0); for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); } let p = 0; const get = n => { let v = 0; for (let i = 0; i < n; i++) v = v * 2 + (bits[p++] || 0); return v; };
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
-const GU_R = 28000, GU_A = 25000, RPS_R = 12000, RPS_P = 7000; /* (猜拳淘汰賽: a round every 12 s, picks for the first 7 — must match the page) */
+const GU_R = 28000, GU_A = 25000, RPS_R = 10000, RPS_P = 6000; /* (猜拳淘汰賽: a round every 12 s, picks for the first 7 — must match the page) */
 /* 猜拳: pairs = the sorted alive ids rotated by the round number, taken two by two; odd one out gets a bye. Must match rpsPairs() in the page. */
-function rpsRound(R, j) { const a = (R.alive || []).slice().sort(), n = a.length, r = n ? j % n : 0, rot = a.slice(r).concat(a.slice(0, r)), pk = (R.pk || {})[j] || {}, p = [];
-  for (let i = 0; i + 1 < n; i += 2) { const x = rot[i], y = rot[i + 1], A = pk[x] || { h: Math.floor(Math.random() * 3), at: 9e15 }, B = pk[y] || { h: Math.floor(Math.random() * 3), at: 9e15 }, tie = A.h === B.h;
-    const w = tie ? (A.at <= B.at ? x : y) : ((B.h - A.h + 3) % 3 === 1 ? x : y); p.push([x, y, A.h, B.h, w, tie ? 1 : 0]); }
-  const bye = n % 2 ? rot[n - 1] : null; R.alive = p.map(q => q[4]).concat(bye ? [bye] : []); return { p, bye }; }
+/* (12/15 19:50 主委「猜拳比賽 三戰兩勝制」) each pairing is a match of up to 3 throws: 2 wins goes through; a tie scores nobody; after 3
+   throws still level, the one who picked faster overall goes through. Only undecided pairs throw; alive changes when all matches of the
+   round are decided. Must match rpsStep() in the page. */
+function rpsStep(M, j, pk, rnd) { if (!M.m || M.m.p.every(q => q.done)) { const a = (M.alive || []).slice().sort(), n = a.length, r = n ? (M.mi | 0) % n : 0, rot = a.slice(r).concat(a.slice(0, r)), p = []; for (let i = 0; i + 1 < n; i += 2) p.push({ a: rot[i], b: rot[i + 1], wa: 0, wb: 0, ta: 0, tb: 0, n: 0, done: null, fast: 0 }); M.mi = (M.mi | 0) + 1; M.m = { p, bye: n % 2 ? rot[n - 1] : null, nw: 1 }; } else M.m.nw = 0;
+  const out = []; for (const q of M.m.p) { if (q.done) continue; const A = pk[q.a] || { h: rnd(), at: 9e15 }, B = pk[q.b] || { h: rnd(), at: 9e15 }, tie = A.h === B.h; const w = tie ? null : ((B.h - A.h + 3) % 3 === 1 ? q.a : q.b); q.n++; q.ta += Math.min(A.at, 9e15) / 1e6; q.tb += Math.min(B.at, 9e15) / 1e6; if (w === q.a) q.wa++; else if (w === q.b) q.wb++;
+    if (q.wa >= 2) q.done = q.a; else if (q.wb >= 2) q.done = q.b; else if (q.n >= 3) { q.done = q.wa > q.wb ? q.a : q.wb > q.wa ? q.b : (q.ta <= q.tb ? q.a : q.b); q.fast = q.wa === q.wb ? 1 : 0; }
+    out.push([q.a, q.b, A.h, B.h, w, tie ? 1 : 0, q.wa, q.wb, q.done, q.fast]); }
+  const bye = M.m.nw ? M.m.bye : null; if (M.m.p.every(q => q.done)) M.alive = M.m.p.map(q => q.done).concat(M.m.bye ? [M.m.bye] : []); return { p: out, bye, nw: M.m.nw, ms: M.m.p.map(q => [q.a, q.b]) }; }
+function rpsRound(R, j) { const M = R.rm || (R.rm = { alive: R.alive, m: null, mi: 0 }); M.alive = R.alive; const r = rpsStep(M, j, (R.pk || {})[j] || {}, () => Math.floor(Math.random() * 3)); R.alive = M.alive; return r; }
 function rpsUpTo(R, k) { R.res = R.res || {}; if (!R.alive) R.alive = Object.keys(R.rs).sort(); const done = []; for (let j = 0; j < k; j++) if (!R.res[j]) { if (R.alive.length <= 1) break; R.res[j] = rpsRound(R, j); done.push(j); } return done; } /* (猜數字大亂鬥: a round every 28 s, guesses for the first 25 — must match the page) */
 const GAMES = ["race", "frog", "draw", "math", "quiz", "jiao", "mole", "guess", "tug", "boat", "rps"], FROG_ROWS = 13, MATH_T = 120000, DRAW_T = 90000, VOTE_T = 45000; /* (12/14 22:50 主委 the four contests — the page uses the same numbers) */
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
@@ -1247,7 +1252,7 @@ export class Lobby extends DurableObject {
         else if (b.k === "tie") { const o = J[id] || {}; J[id] = { k: "tie", x: num(b.x), z: num(b.z), r: num(b.r), n: o.n, t: o.t, l: o.l }; } /* (12/3 主委「關禁閉增加一個綁在原地」) */
         else { if (!J[id] || J[id].k) { const used = new Set(Object.values(J).filter(v => !v.k).map(v => v.s)); let s = 0; while (used.has(s)) s++; if (s >= 27) return json({ ok: false, full: true }); const o = J[id] || {}; J[id] = { s, n: o.n, t: o.t, l: o.l }; } }
         const l = Array.isArray(b.l) ? b.l.slice(0, 40).map(v => Math.max(0, Math.min(999, Math.floor(Number(v) || 0)))) : (J[id].l || null);
-        Object.assign(J[id], { n: clean(b.n, 16) || J[id].n || "香客", t: clean(b.t, 48) || J[id].t || "", l, at: Date.now() }); }
+        Object.assign(J[id], { n: clean(b.n, 16) || J[id].n || "香客", t: typeof b.t === "string" ? clean(b.t, 48) : (J[id].t || ""), l, at: Date.now() }); }
       else delete J[id];
       await this.ctx.storage.put("jail", J);
       await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify({ t: "jail", list: J }) }).catch(() => {})));
