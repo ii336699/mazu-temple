@@ -3380,3 +3380,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 划龍舟：口令改用 NPC 講話聲（babble），一聲一個數，「三」比較高比較長，不用手機語音。
 - 猜拳：大家都出拳了就馬上開獎（server rpk 檢查這次要出拳的人都出了就 rpsUpTo；練習賽也一樣）；開獎後不能再出拳；自己頭上有跳動的「你在這 ⬇」。被淘汰的人在練習賽模擬器有飛下台坐到台前（「輸了沒被踢下台」沒在模擬器重現）。
 - 音樂預先下載：比賽公布（單場或組合賽決定好關卡）時就 fetch 每關的歌。
+
+## 12/15 22:40 部署 deploy67（main aacf54a，Cloudflare 建置 success）
+- 主委 21:56「部屬」：audio-fix 整包上 main（package.json、wrangler.jsonc 保留 main 的；main 的 wrangler 只加 "workers_dev": true、"preview_urls": true 兩行）。ISL_OPEN=false、chk、worker 語法都過。
+- 內容：12/14 小遊戲比賽 7 種、露咪任務修正、炫耀、組合賽／頒獎台、友誼賽、參加獎 500、團隊獎牌、擲筊時機條、猜拳三戰兩勝與即開獎、划龍舟口令、青蛙加長、可愛字體、比賽音樂、斷線重回、關禁閉可不寫罪狀等（見 12/15 各條）。
+- v24-scene（GPT 場景）沒有上。
