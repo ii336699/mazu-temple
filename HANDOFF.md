@@ -3540,3 +3540,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 缺口草地降到 y −0.75（在河水 −0.55 下面）。
 - V24.orchard()：狐狸神社旁 GPT 櫻花樹（枝幹 1764 三角形＋588 張花瓣）照舊地圖 SAKURA.spots（298 棵）種在廟兩側。模擬器截圖：廟兩側整片 GPT 櫻花林。
 - V24.copyBox／V24.fills()：東邊街（便利商店、夾娃娃機、服飾店）用 GPT 小鎮 z −54.4 那排三間住宅轉 90° 蓋上去——還沒看到截圖確認。
+
+## 12/15 18:55 主委「停止吧」— 停在這裡
+- 未解決（重要）：模擬器俯視全圖時 three.js 報錯 `Cannot read properties of null (reading 'isInterleavedBufferAttribute')`——某個 v24 網格的 geometry.attributes 裡有 null（V24.clean 在 swap 時找不到，所以是 swap 之後才出現的，可能是 cullAdd 切塊、V24.fills 複製、或頁面晚到的東西）。平常遊戲畫面只畫 120 m 內，不一定會碰到，但走到那個網格附近可能整個畫面停住。下一步：在 render 前找出哪個網格（traverse 檢查 attributes 有 null 的、印出所屬 zone 名稱）。
+- 已加：copyBox／切塊只複製非 null 的 attribute；V24.clean() 在 swap 時刪掉 null attribute。
+- 東邊街（GPT 住宅三間）還沒截圖確認；西北森林燈籠步道沒做；分區（areaOn）關著。
