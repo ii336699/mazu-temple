@@ -3288,27 +3288,51 @@ function zenMirror(){ const Rf=ZEN.refl; if(!Rf) return; const cam=camera, y=ZEN
 const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
 { const tagged=scene.children.slice(V24_N0); tagged.forEach(o=>{ o.userData.v24t=1; }); window.MZ_V24N=[V24_N0,scene.children.length];
   if(V24.on){ /* hide the old building mesh by mesh, never whole groups: groups that stay "shown" still get their statues loaded (the loader skips
-       hidden ones). (08:14 主委「你新的上去舊的要拆掉啊」) Every old opaque mesh goes, the ones you tap too: hidden meshes still take taps
+       hidden ones). (08:14 主委「你新的上去舊的要拆掉啊」; 08:40「櫻花樹呢 金爐呢」) An old opaque mesh goes when the v24 art has
+       something in the same place (V24.covered: most of its points lie within ~0.6 m of v24 surfaces) — the ones you tap too: hidden meshes still take taps
        (the tap ray uses the pickables list, which does not look at visibility) and stay solid (zoneOff). What stays in view: the game's
        deity statues (userData.deity), smoke / flames / glows (transparent), floors and big ground slabs. */
     const bb=new T.Box3(), sz=new T.Vector3();
     const isDeity=c=>{ for(let p=c;p&&p!==scene;p=p.parent) if(p.userData&&p.userData.deity) return true; return false; };
     V24.hideIn=root=>{ root.traverse(c=>{ if(!c.isMesh||c.userData.v24h||c.userData.floor||c.userData.v24keep||isDeity(c)) return; const m=c.material; if(!m||(Array.isArray(m)?m.some(q=>q.transparent):m.transparent)) return;
-        if(!c.visible) return; bb.setFromObject(c); if(!bb.isEmpty()){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } c.visible=false; c.userData.zoneOff=1; c.userData.v24h=1; V24.hid.push(c); }); };
-    V24.roots=tagged.filter(o=>!o.isLight&&!o.userData.v24keep); V24.roots.forEach(V24.hideIn);
+        if(!c.visible&&!c.userData.mergedOff) return; bb.setFromObject(c); if(!bb.isEmpty()){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } if(!V24.covered(c)) return; c.visible=false; c.userData.zoneOff=1; c.userData.v24h=1; V24.hid.push(c); }); };
+    V24.roots=tagged.filter(o=>!o.isLight&&!o.userData.v24keep); /* (hidden once the v24 art is in: see V24.swap) */
     /* the roofs placed in 建築模式 (roof1/2/3 models, loaded later) are part of the old look too */
     V24.roofs=()=>{ try{ const adds=(BUILD.layout&&BUILD.layout.adds)||[]; BUILD.items.forEach((it,id)=>{ const ad=adds.find(q=>q.id===id); if(!(/^roof-/.test(id)||(ad&&/^roof/.test(ad.m||"")))) return; const o=it.obj; if(o&&o.visible&&!o.userData.v24h){ o.visible=false; o.userData.zoneOff=1; o.userData.v24h=1; V24.hid.push(o); } }); }catch(e){} };
-    let n=0; const iv=setInterval(()=>{ V24.roofs(); V24.roots.forEach(V24.hideIn); if(++n>300) clearInterval(iv); },2000); /* (10 minutes: what loads late into the old buildings, minus anything with an act) */
+    let n=0; const iv=setInterval(()=>{ if(!V24.occ) return; V24.roofs(); V24.roots.forEach(V24.hideIn); if(++n>300) clearInterval(iv); },2000); /* (10 minutes: what loads late into the old buildings) */
     try{ const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
       gl.load("v24/temple-ext.glb",g=>{ const root=g.scene; root.traverse(o=>{ if(o.material&&(o.material.name==="Cloud"||o.material.name==="Material_225")) o.visible=false; }); /* (v24 hides its sky clouds and one stand-in piece the same way) */
         root.userData.noCol=1; root.userData.noMerge=1; root.name="v24-temple";
         /* the v24 code that goes with the model (public/v24/v24-temple.js): cuts, ridge ceramics, roofs, stone courses, lamps */
-        const go=()=>{ try{ V24.T=window.V24T(T,scene,root); V24.T.added.forEach(o=>{ o.userData.noMerge=1; }); }catch(e){ console.warn("v24 temple code",e); } scene.add(root); V24.model=root; V24.loadZones(); };
-        if(window.V24T) go(); else { const sc=document.createElement("script"); sc.src="v24/v24-temple.js"; sc.onload=go; sc.onerror=()=>{ scene.add(root); V24.model=root; }; document.head.appendChild(sc); } },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); }); }catch(e){ console.warn("v24",e); } } }
+        const go=()=>{ try{ V24.T=window.V24T(T,scene,root); V24.T.added.forEach(o=>{ o.userData.noMerge=1; }); }catch(e){ console.warn("v24 temple code",e); } scene.add(root); V24.model=root; [root,...(V24.T?V24.T.added:[])].forEach(r=>r.traverse(o=>{ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData){ m.userData.noSnow=1; m.needsUpdate=true; } }); })); V24.loadZones(); }; /* (v24 art: no winter snow on it, like the v24 site) */
+        if(window.V24T) go(); else { const sc=document.createElement("script"); sc.src="v24/v24-temple.js"; sc.onload=go; sc.onerror=()=>{ scene.add(root); V24.model=root; }; document.head.appendChild(sc); } },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); if(V24.mergeLater){ V24.mergeLater=0; try{ mergeStatic(); }catch(q){} } }); }catch(e){ console.warn("v24",e); } } }
 window.MZ_V24=V24;
+/* where the v24 art is: a set of 0.6 m cells touched by its surfaces (triangles sampled about every 0.4 m) */
+V24.occBuild=roots=>{ const C=.6, occ=new Set(), A=new T.Vector3(), B=new T.Vector3(), Cc=new T.Vector3(), P=new T.Vector3(); scene.updateMatrixWorld(true);
+  const k3=(x,y,z)=>(Math.floor(x/C)+600)*2e6+(Math.floor(y/C)+50)*1e4+(Math.floor(z/C)+5000);
+  roots.forEach(r=>r.traverse(o=>{ if(!o.isMesh||!o.geometry||!o.geometry.attributes.position) return; for(let p=o;p;p=p.parent) if(p.visible===false) return; const g=o.geometry, pa=g.attributes.position, ix=g.index, n=ix?ix.count:pa.count, M=o.matrixWorld;
+    for(let i=0;i+2<n;i+=3){ A.fromBufferAttribute(pa,ix?ix.getX(i):i).applyMatrix4(M); B.fromBufferAttribute(pa,ix?ix.getX(i+1):i+1).applyMatrix4(M); Cc.fromBufferAttribute(pa,ix?ix.getX(i+2):i+2).applyMatrix4(M);
+      const e=Math.max(A.distanceTo(B),B.distanceTo(Cc),Cc.distanceTo(A)), st=Math.max(1,Math.min(40,Math.ceil(e/.4)));
+      for(let a=0;a<=st;a++) for(let b=0;b<=st-a;b++){ const u=a/st, v=b/st, w=1-u-v; P.set(A.x*u+B.x*v+Cc.x*w,A.y*u+B.y*v+Cc.y*w,A.z*u+B.z*v+Cc.z*w); occ.add(k3(P.x,P.y,P.z)); } } }));
+  V24.k3=k3; return occ; };
+V24.covered=o=>{ const occ=V24.occ; if(!occ) return false; const g=o.geometry, pa=g&&g.attributes&&g.attributes.position; if(!pa) return false; o.updateMatrixWorld(true); const M=o.matrixWorld, P=new T.Vector3(), C=.6, k3=V24.k3;
+  const n=pa.count, step=Math.max(1,Math.floor(n/160)); let tot=0, hit=0;
+  for(let i=0;i<n;i+=step){ P.fromBufferAttribute(pa,i).applyMatrix4(M); tot++; const cx=Math.floor(P.x/C), cy=Math.floor(P.y/C), cz=Math.floor(P.z/C); let f=false;
+    for(let dx=-1;dx<=1&&!f;dx++) for(let dy=-1;dy<=1&&!f;dy++) for(let dz=-1;dz<=1&&!f;dz++) if(occ.has(k3((cx+dx+.5)*C,(cy+dy+.5)*C,(cz+dz+.5)*C))) f=true; if(f) hit++; }
+  return tot>0&&hit/tot>=.6; };
+/* swap: once the v24 temple and its code are in — unmerge, hide the old where v24 covers it, merge again */
+V24.swap=()=>{ if(V24.swapped) return; try{ const roots=[V24.model,...(V24.T?V24.T.added:[]),...scene.children.filter(o=>/^v24-zone/.test(o.name))].filter(Boolean);
+    V24.occ=V24.occBuild(roots); if(!V24.mergeLater){ try{ unmergeAll(); }catch(e){} } V24.roofs(); V24.roots.forEach(V24.hideIn);
+    /* the old floors that stay sit a hair under the v24 paving, so the two don't flicker */
+    V24.roots.forEach(r=>r.traverse(c=>{ if(c.isMesh&&c.visible&&c.material&&!Array.isArray(c.material)){ const b=new T.Box3().setFromObject(c), z=b.getSize(new T.Vector3()); if(c.userData.floor||(z.y<.35&&b.max.y<.6)){ c.material.polygonOffset=true; c.material.polygonOffsetFactor=2; c.material.polygonOffsetUnits=4; } } }));
+    V24.swapped=1; if(V24.mergeLater){ V24.mergeLater=0; try{ window.__merged=mergeStatic(); }catch(e){ console.warn(e); } } else { try{ remerge(); }catch(e){ console.warn(e); } } }catch(e){ console.warn("v24 swap",e); } };
 /* which v24 world pages are in (each one done and checked before the next is added) */
-V24.ZONES=["4","5"]; V24.zw=[];
-V24.loadZones=()=>{ V24.ZONES.forEach(z=>V24.zone(z,(g,x)=>{ V24.place(g); V24.zw.push(x.own); })); };
+/* 4.html is the insides: only what lies inside a room is kept (08:40 主委「屋頂多了兩個方體」: its ceilings and garden trees stuck out
+   of the v24 roofs). Boxes: [x0,x1,y0,y1,z0,z1]. */
+V24.ZONES=["4"];
+V24.ROOMS={"4":[[-12.1,12.1,-1,9.3,-15.2,15.1],[-10.1,10.1,-1,7.9,-47.9,-31.6],[-66,-44,-1,8,-40,-17],[36,58,-1,12,-36,-18]]}; V24.zw=[];
+V24.loadZones=()=>{ let left=V24.ZONES.length; const one=()=>{ if(--left<=0) setTimeout(V24.swap,500); }; if(!left){ setTimeout(V24.swap,1500); return; } setTimeout(()=>{ if(!V24.swapped) V24.swap(); },60000);
+  V24.ZONES.forEach(z=>{ try{ V24.zone(z,(g,x)=>{ try{ V24.place(g,{rooms:V24.ROOMS[z]}); V24.zw.push(x.own); }catch(e){ console.warn(e); } one(); }); }catch(e){ one(); } }); }; /* (the swap waits for every zone, so the old pieces they cover are hidden before anything is merged) */
 V24.phase=t=>{ if(V24.T) V24.T.phase(t); if(V24.zt===t) return; V24.zt=t; V24.zw.forEach(w=>{ try{ if(w.extraPhase) w.extraPhase(t); }catch(e){} }); };
 /* put a v24 zone into the game: drop its sky dome / far terrain / lights (the game has its own), and cut out of its batched meshes the
    triangles that sit where the game keeps a working object (anything with an act, every seat) so nothing is doubled. Its pieces are
@@ -3317,10 +3341,12 @@ V24.place=(g,opt={})=>{ const R=T, bb=new R.Box3(), keepBoxes=[]; scene.updateMa
   scene.traverse(o=>{ if(!o.isMesh||!o.visible) return; let a=null; for(let p=o;p&&p!==scene;p=p.parent){ if(!p.visible){ a=null; break; } if(p.userData&&p.userData.deity) a=p; } if(!a) return; bb.setFromObject(o); if(!bb.isEmpty()) keepBoxes.push(bb.clone().expandByScalar(.06)); }); /* (only the game's statues: the v24 copy of a statue is cut out; everything else of v24 shows) */
   g.traverse(o=>{ if(o.userData&&typeof o.userData.accept==="function") o.visible=true; }); /* (v24 pages show one room at a time — regions with accept(view); in the game every room is there) */
   const drop=[]; g.updateMatrixWorld(true);
-  g.traverse(o=>{ if(o.isLight){ drop.push(o); return; } if(!o.isMesh&&!o.isPoints&&!o.isSprite) return; bb.setFromObject(o); if(bb.isEmpty()) return; const sz=bb.getSize(new R.Vector3()); if(sz.x>(opt.maxSpan||110)||sz.z>(opt.maxSpan||110)){ drop.push(o); return; }
-    if(!o.isMesh||!o.geometry||!o.geometry.attributes.position) return; const hit=keepBoxes.filter(k=>k.intersectsBox(bb)); if(!hit.length) return;
+  g.traverse(o=>{ if(o.isLight){ drop.push(o); return; } if(!o.isMesh&&!o.isPoints&&!o.isSprite) return; if(opt.rooms&&(o.isSprite||o.isPoints)){ const w=o.getWorldPosition(new R.Vector3()); if(!opt.rooms.some(r=>w.x>r[0]&&w.x<r[1]&&w.y>r[2]&&w.y<r[3]&&w.z>r[4]&&w.z<r[5])){ drop.push(o); return; } } bb.setFromObject(o); if(bb.isEmpty()) return; const sz=bb.getSize(new R.Vector3()); if(sz.x>(opt.maxSpan||110)||sz.z>(opt.maxSpan||110)){ drop.push(o); return; }
+    if(o.isInstancedMesh&&opt.rooms){ const m=new R.Matrix4(), w=new R.Vector3(), keep=[]; for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m); w.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld); if(opt.rooms.some(r=>w.x>r[0]&&w.x<r[1]&&w.y>r[2]&&w.y<r[3]&&w.z>r[4]&&w.z<r[5])) keep.push(m.clone()); }
+      if(!keep.length){ drop.push(o); return; } keep.forEach((q,i)=>o.setMatrixAt(i,q)); o.count=keep.length; o.instanceMatrix.needsUpdate=true; return; } /* (instanced leaves: each copy is checked, not the shared shape) */
+    if(!o.isMesh||!o.geometry||!o.geometry.attributes.position) return; const hit=keepBoxes.filter(k=>k.intersectsBox(bb)); const rooms=opt.rooms; if(!hit.length&&!rooms) return;
     const G=o.geometry, pa=G.attributes.position, ix=G.index, n=ix?ix.count:pa.count, M=o.matrixWorld, q=new R.Vector3(), c=new R.Vector3(), out=[]; let cut=0;
-    for(let i=0;i<n;i+=3){ c.set(0,0,0); for(let j=0;j<3;j++) c.add(q.fromBufferAttribute(pa,ix?ix.getX(i+j):i+j)); c.multiplyScalar(1/3).applyMatrix4(M); if(hit.some(k=>k.containsPoint(c))){ cut++; continue; } for(let j=0;j<3;j++) out.push(ix?ix.getX(i+j):i+j); }
+    for(let i=0;i<n;i+=3){ c.set(0,0,0); for(let j=0;j<3;j++) c.add(q.fromBufferAttribute(pa,ix?ix.getX(i+j):i+j)); c.multiplyScalar(1/3).applyMatrix4(M); if(hit.some(k=>k.containsPoint(c))||(rooms&&!rooms.some(r=>c.x>r[0]&&c.x<r[1]&&c.y>r[2]&&c.y<r[3]&&c.z>r[4]&&c.z<r[5]))){ cut++; continue; } for(let j=0;j<3;j++) out.push(ix?ix.getX(i+j):i+j); }
     if(cut){ if(!out.length) drop.push(o); else G.setIndex(out); } });
   drop.forEach(o=>{ if(o.parent) o.parent.remove(o); });
   g.traverse(o=>{ o.userData.noCol=1; o.userData.noMerge=1; o.userData.v24new=1; }); scene.add(g); return g; };
@@ -11946,7 +11972,7 @@ function buildMirror(it){ if(!BUILD.sym||!it||!it.pair) return; const tw=BUILD.i
   const d=it.def, e=tw.def; t.position.set(e.p[0]-(o.position.x-d.p[0]),e.p[1]+(o.position.y-d.p[1]),e.p[2]+(o.position.z-d.p[2])); t.rotation.y=e.r-(o.rotation.y-d.r);
   t.scale.set(e.s[0]*(o.scale.x/d.s[0]),e.s[1]*(o.scale.y/d.s[1]),e.s[2]*(o.scale.z/d.s[2])); t.visible=o.visible; }
 try{ buildUnits(); }catch(e){ window.__unitErr=String(e); }
-try{ wallBricks(); }catch(e){} try{ scene.traverse(o=>{ const m=o.material; if(m&&!Array.isArray(m)&&m.map&&m.map.image===goldCarvedTex.image&&!m.bumpMap){ m.bumpMap=GOLD_BUMP; m.bumpScale=.05; m.needsUpdate=true; } }); }catch(e){} /* gold tiles get their carved relief */ try{ unifyBricks(); }catch(e){} try{ floorLayers(); }catch(e){} try{ window.__merged=mergeStatic(); }catch(e){ window.__mergeErr=String(e); }
+try{ wallBricks(); }catch(e){} try{ scene.traverse(o=>{ const m=o.material; if(m&&!Array.isArray(m)&&m.map&&m.map.image===goldCarvedTex.image&&!m.bumpMap){ m.bumpMap=GOLD_BUMP; m.bumpScale=.05; m.needsUpdate=true; } }); }catch(e){} /* gold tiles get their carved relief */ try{ unifyBricks(); }catch(e){} try{ floorLayers(); }catch(e){} try{ if(V24.on&&!V24.swapped){ V24.mergeLater=1; setTimeout(()=>{ if(V24.mergeLater){ V24.mergeLater=0; try{ window.__merged=mergeStatic(); }catch(e){} } },90000); } else window.__merged=mergeStatic(); }catch(e){ window.__mergeErr=String(e); } /* (v24: the first merge waits for V24.swap, so the old buildings it hides are not already baked into merged meshes) */
 buildNpcs();
 if(document.fonts&&document.fonts.load){ Promise.all([document.fonts.load(`700 64px "LXGW WenKai TC"`,"母聖上天邊德護千家海慈航庇萬眾香油籤詩服務處金爐"),document.fonts.load(`500 30px "Noto Sans TC"`,"你香客")]).then(()=>{ fontTextures.forEach(redraw); meAv.setName(myLabel()); }).catch(()=>{}); }
 requestAnimationFrame(()=>{ tick(); setTimeout(()=>$("#loading").setAttribute("data-done",""),250); });
