@@ -3414,3 +3414,7 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 少三層：FL 12→9，2–10 樓、72 戶（lot 1000–1071，worker 也改），高約 38 m。房號提示改成 803、空房列表 10 樓起。
 - 噴水池的文字：集章點「噴水池廣場」→「天后大廈前」、提示「小鎮最高那棟大樓的門口」、小語、阿土伯兩句、阿伯信件兩句都改掉。
 - 模擬器截圖：俯視、門口白天／晚上、遠景白天／晚上。
+
+## 12/16 01:00 deploy69：天后大廈（main 6f4285f，Cloudflare 建置 success，worker 一起上）
+- 主委 00:55「先部屬天后大廈」：只套 a4211af、e3d441f（大廈、噴水池拿掉、兩排樹、玻璃門、少三層、worker /house 1000–1071）。露咪下架（c54cb55、de21af3）沒有上（主委只說大廈）。
+- 部署法：`git checkout -B deploy origin/main` → `git show <c> -- public/index.html src/worker.js | git apply -3`；chk.sh 從 audio-fix 拿來跑完還原，main 的 tools/test 沒動。正式網址已有「天后大廈」。
