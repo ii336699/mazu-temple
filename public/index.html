@@ -3297,7 +3297,7 @@ const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
     /* (13:02 主委「先把場景換過去 之後我們再處理要補回去的東西」) REGION RULE: inside the areas GPT made (V24.REG), every old opaque piece is
        hidden — no more guessing piece by piece. Hidden pieces still take taps and stay solid (zoneOff). What stays in view there: people
        and NPCs, deity statues, smoke / flames / glows (transparent), and the few things on the keep list (許願樹, 金爐 — asked for). */
-    V24.REG=[[-25.7,25.7,-51,66.6],[ZEN.X0,ZEN.X1,ZEN.Z0,ZEN.Z1],[36,58,-36,-18],[-340,340,57.5,420],[-140,190,-165,-51]]; /* 廟（含偏殿、後殿）、靜思禪院、東邊客棧、海邊（2.html）、村莊商店街（1／x1.html） */
+    V24.REG=[[-25.7,25.7,-51,66.6],[ZEN.X0,ZEN.X1,ZEN.Z0,ZEN.Z1],[36,58,-36,-18],[-340,340,57.5,420],[-400,400,-400,-51]]; /* 廟（含偏殿、後殿）、靜思禪院、東邊客棧、海邊（2.html）、廟後面整片北邊：村莊商店街（1／x1）、女神泉森林天后山（3／x3）、河流山嶺（7） */
     V24.inReg=(x,z)=>V24.REG.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]);
     const keepIt=c=>{ for(let p=c;p&&p!==scene;p=p.parent){ const u=p.userData||{}; if(u.deity||u.isAvatar||u.v24keep) return true; if(u.act==="burn") return true; } const w=c.getWorldPosition(new T.Vector3()); if(Math.hypot(w.x-WT.x,w.z-WT.z)<4.2) return true; return false; }; /* (keep list: 許願樹 and its ring, 金爐) */
     const inYard=c=>{ bb.setFromObject(c); if(bb.isEmpty()) return false; const m=bb.getCenter(new T.Vector3()); return V24.inReg(m.x,m.z)&&bb.min.y<30; };
@@ -3373,14 +3373,14 @@ void main(){
  c=mix(c,mix(vec3(1.,1.,.88),vec3(.936,.98,1.),m),1.-smoothstep(radius-.002,radius+.002,d));
  gl_FragColor=vec4(c,1.);
 }`}));
-  gsky.frustumCulled=false; gsky.renderOrder=-1; gsky.userData.noMerge=1; gsky.userData.noCol=1; scene.add(gsky);
+  gsky.frustumCulled=false; gsky.renderOrder=-1; gsky.userData.noMerge=1; gsky.userData.noCol=1; gsky.userData.v24keep=1; gsky.userData.v24new=1; gsky.name="v24-sky"; /* (14:20 主委「天空怎麼沒上去」: the region rule was hiding the GPT sky itself — it sits at the camera, inside the temple area) */ scene.add(gsky);
   const hemi=scene.children.find(o=>o.isHemisphereLight), amb=scene.children.find(o=>o.isAmbientLight);
   const fill=new T.DirectionalLight(0xffe0af,.13); fill.position.set(1,1,9); scene.add(fill);
   const C=h=>new T.Color(h).convertSRGBToLinear(), A={hc:[0xe2f3ff,0xffe2e5,0x94b3ef].map(C),hg:[0xffdec0,0xb394ae,0x4e5581].map(C),hi:[1.05,.91,.72],sc:[0xffedbf,0xffae5b,0xa2cfff].map(C),si:[1.05,1.34,.44],fc:[0xb7e0ee,0xeeab91,0x293e6b].map(C),fi:[.13,.14,.052],oy:[.87,.155,.284]};
   const lerp3=(arr,t)=>{ const i=Math.min(1,Math.floor(t)), f=Math.min(1,t-i); return arr[i].clone().lerp(arr[i+1],f); }, lerp1=(arr,t)=>{ const i=Math.min(1,Math.floor(t)), f=Math.min(1,t-i); return arr[i]+(arr[i+1]-arr[i])*f; };
   const dir=new T.Vector3(-.254,0,-1).normalize(), tgt=new T.Vector3();
   V24.light=()=>{ let t=0; try{ const q=todPhase(); t=q.night>0?1+q.night:1-q.day; }catch(e){} t=Math.max(0,Math.min(2,t)); V24.lt=t;
-    if(sky&&sky.visible) sky.visible=false; phase.value=t; gsky.material.uniforms.rad.value=Math.min(1,(camera.far*.9)/148); /* (the view can end at 90 m) */ const oy=lerp1(A.oy,t); orb.value.set(dir.x,oy,dir.z).normalize();
+    if(sky&&sky.visible) sky.visible=false; if(!gsky.visible){ gsky.visible=true; } phase.value=t; gsky.material.uniforms.rad.value=Math.min(1,(camera.far*.9)/148); /* (the view can end at 90 m) */ const oy=lerp1(A.oy,t); orb.value.set(dir.x,oy,dir.z).normalize();
     if(hemi){ hemi.color.copy(lerp3(A.hc,t)); hemi.groundColor.copy(lerp3(A.hg,t)); hemi.intensity=lerp1(A.hi,t); }
     if(amb) amb.intensity=0;
     if(typeof sunLight!=="undefined"){ sunLight.color.copy(lerp3(A.sc,t)); sunLight.intensity=lerp1(A.si,t); tgt.set(meAv?meAv.pos.x:0,4,meAv?meAv.pos.y:0); sunLight.target.position.copy(tgt); sunLight.position.copy(tgt).addScaledVector(orb.value,44); sunLight.target.updateMatrixWorld(); }
@@ -3463,24 +3463,32 @@ V24.swap=()=>{ if(V24.swapped) return; const _t0=performance.now(), _ts={}; V24.
 /* which v24 world pages are in (each one done and checked before the next is added) */
 /* 4.html is the insides: only what lies inside a room is kept (08:40 主委「屋頂多了兩個方體」: its ceilings and garden trees stuck out
    of the v24 roofs). Boxes: [x0,x1,y0,y1,z0,z1]. */
-V24.ZONES=["4","2","V"]; /* (13:55 主委「天空海海邊呢 海邊的樹呢」: 2.html 海邊整區) */
-V24.ROOMS={"4":[[-12.1,12.1,-1,9.3,-15.2,15.1],[-10.1,10.1,-1,7.9,-47.9,-31.6],[ZEN.X0,ZEN.X1,-2,25,ZEN.Z0,ZEN.Z1],[36,58,-2,25,-36,-18]],"2":[[-340,340,-6,28,57.5,420]],"V":[[-140,190,-6,40,-165,-51]]}; /* (main hall and 觀音殿 insides; the zen garden and the inn whole, ground included) */ V24.zw=[];
-V24.loadZones=()=>{ let left=V24.ZONES.length; const one=()=>{ if(--left<=0) setTimeout(V24.swap,500); }; if(!left){ setTimeout(V24.swap,1500); return; } setTimeout(()=>{ if(!V24.swapped) V24.swap(); },60000);
-  V24.ZONES.forEach(z=>{ const file=z==="V"?((typeof WINTER!=="undefined"&&WINTER.on)?"x1":"1"):z; /* (村莊: 冬天用 GPT 的聖誕版) */ try{ V24.zone(file,(g,x)=>{ try{ V24.place(g,{rooms:V24.ROOMS[z]}); V24.zw.push(x.own); }catch(e){ console.warn(e); } one(); }); }catch(e){ one(); } }); }; /* (the swap waits for every zone, so the old pieces they cover are hidden before anything is merged) */
+V24.ZONES=["4","2","V","F","7"]; /* (order = priority: where an earlier page has something, a later page is cut there) */ /* (13:55 主委「天空海海邊呢 海邊的樹呢」: 2.html 海邊整區) */
+V24.ROOMS={"4":[[-12.1,12.1,-1,9.3,-15.2,15.1],[-10.1,10.1,-1,7.9,-47.9,-31.6],[ZEN.X0,ZEN.X1,-2,25,ZEN.Z0,ZEN.Z1],[36,58,-2,25,-36,-18]],"2":[[-340,340,-6,28,57.5,420]],"V":[[-140,190,-6,40,-165,-51]],"F":[[-400,400,-30,120,-400,-51]],"7":[[-400,400,-30,120,-400,-51]]}; /* (main hall and 觀音殿 insides; the zen garden and the inn whole, ground included) */ V24.zw=[];
+V24.loadZones=()=>{ let left=V24.ZONES.length; const got={}, cells=new Set(), W=typeof WINTER!=="undefined"&&WINTER.on;
+  const all=()=>{ V24.ZONES.forEach(z=>{ const r=got[z]; if(!r) return; try{ const world=z==="V"||z==="F"||z==="7"; V24.place(r[0],{rooms:V24.ROOMS[z],cells:world&&cells.size?cells:null}); if(world) V24.mark(r[0],cells); V24.zw.push(r[1].own); }catch(e){ console.warn("v24 place "+z,e); } }); setTimeout(V24.swap,500); };
+  const one=()=>{ if(--left<=0) all(); }; if(!left){ setTimeout(V24.swap,1500); return; } setTimeout(()=>{ if(!V24.swapped&&left>0){ left=-1; all(); } },120000);
+  V24.ZONES.forEach(z=>{ const file=z==="V"?(W?"x1":"1"):z==="F"?(W?"x3":"3"):z; /* (村莊、森林: 冬天用 GPT 的聖誕版 x1、x3) */ try{ V24.zone(file,(g,x)=>{ got[z]=[g,x]; one(); }); }catch(e){ one(); } }); }; /* (the swap waits for every zone, so the old pieces they cover are hidden before anything is merged) */
 V24.phase=t=>{ if(V24.T) V24.T.phase(t); if(V24.zt===t) return; V24.zt=t; V24.zw.forEach(w=>{ try{ if(w.extraPhase) w.extraPhase(t); }catch(e){} }); };
 /* put a v24 zone into the game: drop its sky dome / far terrain / lights (the game has its own), and cut out of its batched meshes the
    triangles that sit where the game keeps a working object (anything with an act, every seat) so nothing is doubled. Its pieces are
    not solid (noCol): walking stays as the game had it. */
+V24.ck=(x,z)=>(Math.floor(x/3)+2000)*8192+Math.floor(z/3)+2000; /* 3 m ground cells */
+V24.mark=(g,cells)=>{ const q=new T.Vector3(), m=new T.Matrix4(), bx=new T.Box3(); g.updateMatrixWorld(true); g.traverse(o=>{ if(!o.isMesh||!o.geometry||!o.geometry.attributes.position) return;
+    if(o.isInstancedMesh){ for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m); q.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld); cells.add(V24.ck(q.x,q.z)); } return; }
+    const G=o.geometry, pa=G.attributes.position, ix=G.index, n=ix?ix.count:pa.count, M=o.matrixWorld;
+    for(let i=0;i<n;i+=3){ bx.makeEmpty(); for(let j=0;j<3;j++) bx.expandByPoint(q.fromBufferAttribute(pa,ix?ix.getX(i+j):i+j).applyMatrix4(M)); if(bx.max.x-bx.min.x>60||bx.max.z-bx.min.z>60) continue;
+      for(let x=Math.floor(bx.min.x/3);x<=Math.floor(bx.max.x/3);x++) for(let z=Math.floor(bx.min.z/3);z<=Math.floor(bx.max.z/3);z++) cells.add((x+2000)*8192+z+2000); } }); }; /* (what a higher page covers: a lower page's triangles there are cut, so two pages never lie on top of each other) */
 V24.place=(g,opt={})=>{ const R=T, bb=new R.Box3(), keepBoxes=[]; scene.updateMatrixWorld(true);
   scene.traverse(o=>{ if(!o.isMesh||!o.visible) return; let a=null; for(let p=o;p&&p!==scene;p=p.parent){ if(!p.visible){ a=null; break; } if(p.userData&&p.userData.deity) a=p; } if(!a) return; bb.setFromObject(o); if(!bb.isEmpty()) keepBoxes.push(bb.clone().expandByScalar(.06)); }); /* (only the game's statues: the v24 copy of a statue is cut out; everything else of v24 shows) */
   g.traverse(o=>{ if(o.userData&&typeof o.userData.accept==="function") o.visible=true; }); /* (v24 pages show one room at a time — regions with accept(view); in the game every room is there) */
   const drop=[]; g.updateMatrixWorld(true);
   g.traverse(o=>{ if(o.isLight){ drop.push(o); return; } if(!o.isMesh&&!o.isPoints&&!o.isSprite) return; if(opt.rooms&&(o.isSprite||o.isPoints)){ const w=o.getWorldPosition(new R.Vector3()); if(!opt.rooms.some(r=>w.x>r[0]&&w.x<r[1]&&w.y>r[2]&&w.y<r[3]&&w.z>r[4]&&w.z<r[5])){ drop.push(o); return; } } bb.setFromObject(o); if(bb.isEmpty()) return; const sz=bb.getSize(new R.Vector3()); if(sz.y>200){ drop.push(o); return; } /* (each page's own sky dome) */ if(!opt.rooms&&(sz.x>(opt.maxSpan||110)||sz.z>(opt.maxSpan||110))){ drop.push(o); return; } /* (with room boxes the big ground is clipped to them instead of dropped) */
-    if(o.isInstancedMesh&&opt.rooms){ const m=new R.Matrix4(), w=new R.Vector3(), keep=[]; for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m); w.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld); if(opt.rooms.some(r=>w.x>r[0]&&w.x<r[1]&&w.y>r[2]&&w.y<r[3]&&w.z>r[4]&&w.z<r[5])) keep.push(m.clone()); }
+    if(o.isInstancedMesh&&opt.rooms){ const m=new R.Matrix4(), w=new R.Vector3(), keep=[]; for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m); w.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld); if(opt.cells&&opt.cells.has(V24.ck(w.x,w.z))) continue; if(opt.rooms.some(r=>w.x>r[0]&&w.x<r[1]&&w.y>r[2]&&w.y<r[3]&&w.z>r[4]&&w.z<r[5])) keep.push(m.clone()); }
       if(!keep.length){ drop.push(o); return; } keep.forEach((q,i)=>o.setMatrixAt(i,q)); o.count=keep.length; o.instanceMatrix.needsUpdate=true; return; } /* (instanced leaves: each copy is checked, not the shared shape) */
     if(!o.isMesh||!o.geometry||!o.geometry.attributes.position) return; const hit=keepBoxes.filter(k=>k.intersectsBox(bb)); const rooms=opt.rooms; if(!hit.length&&!rooms) return;
     const G=o.geometry, pa=G.attributes.position, ix=G.index, n=ix?ix.count:pa.count, M=o.matrixWorld, q=new R.Vector3(), c=new R.Vector3(), out=[]; let cut=0;
-    for(let i=0;i<n;i+=3){ c.set(0,0,0); for(let j=0;j<3;j++) c.add(q.fromBufferAttribute(pa,ix?ix.getX(i+j):i+j)); c.multiplyScalar(1/3).applyMatrix4(M); if(hit.some(k=>k.containsPoint(c))||(rooms&&!rooms.some(r=>c.x>r[0]&&c.x<r[1]&&c.y>r[2]&&c.y<r[3]&&c.z>r[4]&&c.z<r[5]))){ cut++; continue; } for(let j=0;j<3;j++) out.push(ix?ix.getX(i+j):i+j); }
+    for(let i=0;i<n;i+=3){ c.set(0,0,0); for(let j=0;j<3;j++) c.add(q.fromBufferAttribute(pa,ix?ix.getX(i+j):i+j)); c.multiplyScalar(1/3).applyMatrix4(M); if(hit.some(k=>k.containsPoint(c))||(rooms&&!rooms.some(r=>c.x>r[0]&&c.x<r[1]&&c.y>r[2]&&c.y<r[3]&&c.z>r[4]&&c.z<r[5]))||(opt.cells&&opt.cells.has(V24.ck(c.x,c.z)))){ cut++; continue; } for(let j=0;j<3;j++) out.push(ix?ix.getX(i+j):i+j); }
     if(cut){ if(!out.length) drop.push(o); else G.setIndex(out); } });
   drop.forEach(o=>{ if(o.parent) o.parent.remove(o); });
   g.traverse(o=>{ o.userData.noCol=1; o.userData.noMerge=1; o.userData.v24new=1; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData){ m.userData.noSnow=1; m.needsUpdate=true; } }); }); scene.add(g); return g; }; /* (no snow on the v24 pieces — the white in the zen garden was the game's snow on them) */
