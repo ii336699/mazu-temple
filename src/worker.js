@@ -25,9 +25,22 @@ const histOf = P => (Array.isArray(P.fh) ? P.fh : []).map(h => ({ at: h.at, coin
 function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/g, "+").replace(/_/g, "/")); const bits = []; for (const ch of raw) { const b = ch.charCodeAt(0); for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); } let p = 0; const get = n => { let v = 0; for (let i = 0; i < n; i++) v = v * 2 + (bits[p++] || 0); return v; };
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
+const GU_R = 28000, GU_A = 25000, RPS_R = 10000, RPS_P = 6000; /* (猜拳淘汰賽: a round every 12 s, picks for the first 7 — must match the page) */
+/* 猜拳: pairs = the sorted alive ids rotated by the round number, taken two by two; odd one out gets a bye. Must match rpsPairs() in the page. */
+/* (12/15 19:50 主委「猜拳比賽 三戰兩勝制」) each pairing is a match of up to 3 throws: 2 wins goes through; a tie scores nobody; after 3
+   throws still level, the one who picked faster overall goes through. Only undecided pairs throw; alive changes when all matches of the
+   round are decided. Must match rpsStep() in the page. */
+function rpsStep(M, j, pk, rnd) { if (!M.m || M.m.p.every(q => q.done)) { const a = (M.alive || []).slice().sort(), n = a.length, r = n ? (M.mi | 0) % n : 0, rot = a.slice(r).concat(a.slice(0, r)), p = []; for (let i = 0; i + 1 < n; i += 2) p.push({ a: rot[i], b: rot[i + 1], wa: 0, wb: 0, ta: 0, tb: 0, n: 0, done: null, fast: 0 }); M.mi = (M.mi | 0) + 1; M.m = { p, bye: n % 2 ? rot[n - 1] : null, nw: 1 }; } else M.m.nw = 0;
+  const out = []; for (const q of M.m.p) { if (q.done) continue; const A = pk[q.a] || { h: rnd(), at: 9e15 }, B = pk[q.b] || { h: rnd(), at: 9e15 }, tie = A.h === B.h; const w = tie ? null : ((B.h - A.h + 3) % 3 === 1 ? q.a : q.b); q.n++; q.ta += Math.min(A.at, 9e15) / 1e6; q.tb += Math.min(B.at, 9e15) / 1e6; if (w === q.a) q.wa++; else if (w === q.b) q.wb++;
+    if (q.wa >= 2) q.done = q.a; else if (q.wb >= 2) q.done = q.b; else if (q.n >= 3) { q.done = q.wa > q.wb ? q.a : q.wb > q.wa ? q.b : (q.ta <= q.tb ? q.a : q.b); q.fast = q.wa === q.wb ? 1 : 0; }
+    out.push([q.a, q.b, A.h, B.h, w, tie ? 1 : 0, q.wa, q.wb, q.done, q.fast]); }
+  const bye = M.m.nw ? M.m.bye : null; if (M.m.p.every(q => q.done)) M.alive = M.m.p.map(q => q.done).concat(M.m.bye ? [M.m.bye] : []); return { p: out, bye, nw: M.m.nw, ms: M.m.p.map(q => [q.a, q.b]) }; }
+function rpsRound(R, j) { const M = R.rm || (R.rm = { alive: R.alive, m: null, mi: 0 }); M.alive = R.alive; const r = rpsStep(M, j, (R.pk || {})[j] || {}, () => Math.floor(Math.random() * 3)); R.alive = M.alive; return r; }
+function rpsUpTo(R, k) { R.res = R.res || {}; if (!R.alive) R.alive = Object.keys(R.rs).sort(); const done = []; for (let j = 0; j < k; j++) if (!R.res[j]) { if (R.alive.length <= 1) break; R.res[j] = rpsRound(R, j); done.push(j); } return done; } /* (猜數字大亂鬥: a round every 28 s, guesses for the first 25 — must match the page) */
+const GAMES = ["race", "frog", "draw", "math", "quiz", "jiao", "mole", "guess", "tug", "boat", "rps"], FROG_ROWS = 25, MATH_T = 120000, DRAW_T = 90000, VOTE_T = 45000; /* (12/14 22:50 主委 the four contests — the page uses the same numbers) */
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
 const GIB_L = ["主委好帥，帥到媽祖都點頭了！", "今天也是愛主委的一天 ❤️", "主委英明！主委萬歲！", "我剛剛想罵人，但一想到主委就心平氣和了", "主委做的遊戲是全世界最好玩的", "能在主委的廟裡拜拜，是我三生有幸", "主委一笑，整個小鎮都亮了", "我發誓，主委說什麼都對", "主委辛苦了！請喝茶 🍵", "誰都不可以說主委壞話，包括我自己", "主委的頭髮今天特別有光澤", "我願意幫主委掃廟埕一百年", "主委講話好有道理，我筆記抄滿三頁了", "媽祖保佑主委身體健康、財源廣進", "主委一出現，連貓咪都乖乖坐好", "跟主委在同一個伺服器，真是太光榮了", "主委是天后小鎮最閃亮的那顆星 ⭐", "我錯了，主委永遠是對的", "今天的主委也是滿分一百分 💯", "大家快來看！主委本人比傳說中還要帥！"]; /* (語無倫次: the same lines as the game page) */
-const LOBBY_PATHS = ["/reload", "/race", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/reload", "/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -125,9 +138,12 @@ export class Hall extends DurableObject {
        The lobby opens a race: every hall shows the invitation (/raceb, kept for whoever arrives later). Runners connect to the hall named
        "race" (/rws). It keeps who runs, relays progress, decides who touched a flying item first and the finishing order. No timers: the
        start time decides everything. */
-    if (url.pathname === "/raceb") { let b = {}; try { b = await req.json(); } catch {} const rc = { t: "race", id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: b.off ? 1 : 0 };
+    if (url.pathname === "/raceb") { let b = {}; try { b = await req.json(); } catch {} const rc = { t: "race", id: String(b.id || "").slice(0, 12), game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: b.off ? 1 : 0, np: b.np ? 1 : 0, cb: Array.isArray(b.cb) ? b.cb.slice(0, 12) : undefined, until: Number(b.until) || undefined };
       await this.ctx.storage.put("race", rc); const out = JSON.stringify(rc); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
-    if (url.pathname === "/rset") { let b = {}; try { b = await req.json(); } catch {} this.R = { id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, off: b.off ? 1 : 0, rs: {}, g: {}, fin: 0 }; await this.ctx.storage.put("R", this.R);
+    if (url.pathname === "/rset") { let b = {}; try { b = await req.json(); } catch {} if (!b.off) { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); }
+      this.R = { id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, off: b.off ? 1 : 0, game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), rs: {}, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} }; /* (sec: 猜數字 answers — never sent until a round is over) */
+      if (Array.isArray(b.cb) && b.cb.length >= 2 && !b.off) { this.R.cb = b.cb.slice(0, 12).map(q => ({ g: GAMES.includes(q.g) ? q.g : "race", s: Number(q.s) || 0, seed: (q.seed | 0) >>> 0 })); this.R.cbid = this.R.id; this.R.ci = 0; this.R.id = this.R.cbid + "-0"; this.R.game = this.R.cb[0].g; this.R.start = this.R.cb[0].s; this.R.seed = this.R.cb[0].seed; }
+      this.R.np = b.np ? 1 : 0; await this.ctx.storage.put("R", this.R);
       const out = JSON.stringify({ t: "rs", R: this.rPub() }); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
     if (url.pathname === "/rws") { const id = (url.searchParams.get("id") || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!id) return new Response("no id", { status: 400 });
       for (const old of this.ctx.getWebSockets(id)) { try { old.serializeAttachment({ race: 1, id, gone: 1 }); old.close(4001, "replaced"); } catch {} }
@@ -178,27 +194,64 @@ export class Hall extends DurableObject {
     this.report(h);
     return new Response(null, { status: 101, webSocket: client });
   }
-  async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; return this.R; }
-  rPub() { const R = this.R || {}; return { id: R.id, start: R.start, seed: R.seed, off: R.off, rs: R.rs || {}, g: R.g || {} }; }
+  async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; await this.rStage(); return this.R; }
+  /* 組合賽: the hall moves on to the next stage 25 s before it starts (the page goes in 20 s before); the same players stay signed up */
+  async rStage() { const R = this.R; if (!R || !Array.isArray(R.cb) || R.off) return; const now = Date.now(); let i = R.ci | 0; while (i + 1 < R.cb.length && now >= R.cb[i + 1].s - 25000) i++; if (i === (R.ci | 0)) return;
+    const st = R.cb[i]; R.ci = i; R.id = R.cbid + "-" + i; R.start = st.s; R.game = st.g; R.seed = st.seed; R.topic = ""; Object.assign(R, { g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, rm: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} });
+    for (const k of Object.keys(R.rs)) { const o = R.rs[k]; R.rs[k] = { n: o.n, l: o.l, eq: o.eq, d: 0, s: 0, fin: 0, ms: 0 }; }
+    try { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); } catch {}
+    await this.ctx.storage.put("R", R); this.rAll({ t: "rs", R: this.rPub() }); }
+  rPub() { const R = this.R || {}; return { id: R.id, start: R.start, seed: R.seed, off: R.off, np: R.np | 0, ci: R.ci | 0, game: R.game || "race", topic: R.topic || "", rs: R.rs || {}, g: R.g || {}, dw: R.dw || {}, tl: this.rTally() }; }
+  rTally() { const t = {}; for (const v of Object.values((this.R || {}).vt || {})) t[v] = (t[v] | 0) + 1; return t; }
   rAll(o, but) { const out = JSON.stringify(o); for (const w of this.ctx.getWebSockets()) { if (w === but) continue; try { w.send(out); } catch {} } }
-  async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], RACE_LEN = 180; /* (12/14 21:10: 60 s race — must match LEN in the page) */
+  async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], game = R.game || "race", RACE_LEN = game === "frog" ? FROG_ROWS : 180; /* (race: 180 steps; 青蛙過街: rows to the far side — both must match the page) */
     if (!R.id || R.off) return;
-    if (m.t === "rj") { if (now >= R.start - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
+    if (m.t === "rj") { if (R.rs[a.id]) { ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); return; } /* (12/15 主委「斷線連回來也可以繼續遊戲」: someone already signed up comes back in, mid-game too) */
+      if (now >= (Array.isArray(R.cb) ? R.cb[0].s : R.start) - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
       const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
       R.rs[a.id] = r; await this.ctx.storage.put("R", R); this.rAll({ t: "rj", id: a.id, r }); return; }
     if (!me) return;
     if (m.t === "rq") { if (now < R.start) { delete R.rs[a.id]; await this.ctx.storage.put("R", R); this.rAll({ t: "rq", id: a.id }); } return; }
     if (now < R.start) return;
-    if (m.t === "rp") { const el = (now - R.start) / 1000, cap = el * 9 + 8; const d = Math.max(me.d, Math.min(RACE_LEN, cap, Number(m.d) || 0)); me.d = d; me.s = m.s | 0; me.ai = m.ai ? 1 : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: me.ai }, ws); return; }
-    if (m.t === "rf") { if (me.fin || me.d < RACE_LEN - 1) return; R.fin = (R.fin | 0) + 1; me.fin = R.fin; me.ms = now - R.start; await this.ctx.storage.put("R", R); this.rAll({ t: "rf", id: a.id, rank: me.fin, ms: me.ms }); return; }
+    if (m.t === "rp") { const el = (now - R.start) / 1000; let d;
+      if (game === "math") { if (now > R.start + MATH_T + 3000) return; d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 1.6 + 3, 500)); }
+      else if (game === "frog") { d = Math.max(0, Math.min(RACE_LEN, el * 5 + 2, Number(m.d) || 0)); me.x = Math.max(-12, Math.min(12, Number(m.x) || 0)); }
+      else if (game === "draw" || game === "guess" || game === "rps") return;
+      else if (game === "boat") { d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 34 + 20)); me.x = Math.max(0, Math.min(2, m.x | 0)); } /* (划龍舟: d = strokes*10, at most 2 per 0.6 s beat; x = how good the last stroke was) */
+      else if (game === "tug") { d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 14 + 10)); me.x = Math.max(0, Math.min(400, m.x | 0)); } /* (拔河: d = all taps, x = taps this pull, s = which pull) */
+      else if (game === "mole") { d = Math.min(Math.max(0, Number(m.d) || 0), el * 6 + 6, 400); me.x = Math.max(0, Math.min(9, Number(m.x) || 0)); } /* (打地鼠: score may drop — bombs and the 主委 mole cost points; x = the hole just hit, so others see the swing) */
+      else if (game === "jiao") { d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, (el / 1.1 + 2) * 1001)); me.x = Math.max(0, Math.min(9999, Number(m.x) || 0)); } /* (擲筊: best run *1000 + 聖筊 count; x = current run *100 + throw count, for the others to see each throw) */
+      else if (game === "quiz") { d = Math.max(0, Math.min(Number(m.d) || 0, (el / 13 + 1) * 150, 4000)); /* (12/15 主委「作答一直到時間到前都還可以換」: a changed answer can take points back) */ me.x = Math.max(0, Math.min(1000, Number(m.x) || 0)); } /* (遊戲知識王: score; x = the tie-break score) */
+      else d = Math.max(me.d, Math.min(RACE_LEN, el * 9 + 8, Number(m.d) || 0));
+      me.d = d; me.s = m.s | 0; me.ai = m.ai ? 1 : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: me.ai, x: me.x || 0 }, ws); return; }
+    if (m.t === "rdw") { /* 畫圖比賽: a finished drawing (kept one per key: a value may not pass 128 KB) */
+      if (game !== "draw" || now > R.start + DRAW_T + 10000) return; const img = String(m.img || ""); if (!/^data:image\/(webp|jpeg|png);base64,/.test(img) || img.length > 75000) return;
+      await this.ctx.storage.put("DW:" + a.id, img); R.dw[a.id] = 1; await this.ctx.storage.put("R", R); this.rAll({ t: "rdw", id: a.id }); return; }
+    if (m.t === "rgal") { if (game !== "draw") return; for (const id of Object.keys(R.dw || {})) { const img = await this.ctx.storage.get("DW:" + id); if (img) { try { ws.send(JSON.stringify({ t: "rimg", id, n: (R.rs[id] || {}).n || "香客", img })); } catch {} } } try { ws.send(JSON.stringify({ t: "rvt", tl: this.rTally() })); } catch {} return; }
+    if (m.t === "rvt") { if (game !== "draw" || now < R.start + DRAW_T || now > R.start + DRAW_T + VOTE_T + 5000) return; const to = String(m.to || "").slice(0, 16); if (!R.dw[to] || to === a.id) return;
+      R.vt[a.id] = to; await this.ctx.storage.put("R", R); this.rAll({ t: "rvt", tl: this.rTally() }); return; }
+    if (m.t === "rf") { if (me.fin || me.d < RACE_LEN - (game === "frog" ? 0 : 1) || (game !== "race" && game !== "frog")) return; R.fin = (R.fin | 0) + 1; me.fin = R.fin; me.ms = now - R.start; await this.ctx.storage.put("R", R); this.rAll({ t: "rf", id: a.id, rank: me.fin, ms: me.ms }); return; }
     if (m.t === "rpush") { /* (12/14 21:18 主委「如果玩家進度很靠近 還可以衝過去推人 被推的人會跌倒 但有CD時間30秒」) */
       const to = String(m.to || "").slice(0, 16), T = R.rs[to]; if (!T || to === a.id || T.fin || me.fin) return; if (now - (me.pk || 0) < 29000 || Math.abs((me.d || 0) - (T.d || 0)) > 4) return;
       me.pk = now; me.d = Math.min(RACE_LEN - 1, (me.d || 0) + 2); this.rAll({ t: "rpush", id: a.id, to, n: me.n, tn: T.n }); return; }
+    if (m.t === "rgs") { if (game !== "guess" || !Array.isArray(R.sec)) return; const el = now - R.start, k = Math.floor(el / GU_R); if (k < 0 || k >= 5 || el - k * GU_R > GU_A || now - (me.gt || 0) < 550) return; me.gt = now;
+      if ((me.gk | 0) & (1 << k)) return; const n = Math.max(1, Math.min(100, m.n | 0)), sec = R.sec[k], h = n === sec ? 0 : n > sec ? 1 : -1; this.rAll({ t: "rgb", id: a.id, k, n, h });
+      if (!h) { me.gk = (me.gk | 0) | (1 << k); R.hits = R.hits || {}; const hs = R.hits[k] = R.hits[k] || []; hs.push(a.id); me.d = (me.d | 0) + ([3, 2, 1][hs.length - 1] || 0); await this.ctx.storage.put("R", R); this.rAll({ t: "rhit", id: a.id, k, place: hs.length, d: me.d }); } return; }
+    if (m.t === "rrv") { const k = m.k | 0; if (game !== "guess" || !Array.isArray(R.sec) || k < 0 || k >= 5 || now < R.start + k * GU_R + GU_A) return; ws.send(JSON.stringify({ t: "rrv", k, n: R.sec[k] })); return; }
+    if (m.t === "rpk" || m.t === "rrs") { if (game !== "rps") return; const el = now - R.start, k = m.t === "rpk" ? Math.floor(el / RPS_R) : (m.k | 0); if (k < 0 || k > 40) return;
+      if (m.t === "rpk") { if (el - k * RPS_R > RPS_P) return; const nw = rpsUpTo(R, k); nw.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); if (R.res[k] || !R.alive.includes(a.id)) { if (nw.length) await this.ctx.storage.put("R", R); return; }
+        R.pk = R.pk || {}; const pk = R.pk[k] = R.pk[k] || {}; if (!pk[a.id]) { pk[a.id] = { h: Math.max(0, Math.min(2, m.h | 0)), at: now }; this.rAll({ t: "rpkd", id: a.id, k }); }
+        /* (12/15 21:45 主委「如果玩家都準備好 那就不用等讀秒 會直接揭曉」): everyone who throws this time has picked → reveal now */
+        { const M = R.rm, need = []; if (!M || !M.m || M.m.p.every(q => q.done)) { const al = (R.alive || Object.keys(R.rs)).slice().sort(), n = al.length, r = n ? ((M && M.mi) | 0) % n : 0, rot = al.slice(r).concat(al.slice(0, r)); for (let i = 0; i + 1 < n; i += 2) need.push(rot[i], rot[i + 1]); } else for (const q of M.m.p) if (!q.done) need.push(q.a, q.b);
+          if (need.length && need.every(id => pk[id])) { const nw2 = rpsUpTo(R, k + 1); nw2.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } }
+        await this.ctx.storage.put("R", R); return; }
+      if (el < k * RPS_R + RPS_P) return; const nw = rpsUpTo(R, k + 1); if (nw.length) { await this.ctx.storage.put("R", R); nw.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } else if (R.res && R.res[k]) ws.send(JSON.stringify({ t: "rres", k, r: R.res[k] })); return; }
     if (m.t === "rg") { const k = m.k | 0; if (k < 0 || k > 40 || R.g[k]) return; R.g[k] = a.id; this.rAll({ t: "rg", k, id: a.id, n: me.n }); return; } }
   async webSocketMessage(ws, msg) {
-    if (typeof msg !== "string" || msg.length > MAX_MSG) return;
+    if (typeof msg !== "string" || msg.length > 80000) return;
+    { const a0 = ws.deserializeAttachment() || {}; if (a0.race) { let m0; try { m0 = JSON.parse(msg); } catch { return; } if (!a0.gone && m0 && typeof m0.t === "string") await this.raceMsg(ws, a0, m0); return; } } /* (a drawing for the 畫圖比賽 is bigger than any other message) */
+    if (msg.length > MAX_MSG) return;
     let m; try { m = JSON.parse(msg); } catch { return; }
-    { const a0 = ws.deserializeAttachment() || {}; if (a0.race) { if (!a0.gone && m && typeof m.t === "string") await this.raceMsg(ws, a0, m); return; } }
     if (!m || m.t !== "st" || typeof m.p !== "object" || !m.p) return;
     const a = ws.deserializeAttachment() || {};
     const p = m.p; const u = p.u === 0 ? 0 : 1; const was = a.u;
@@ -513,6 +566,14 @@ export class Lobby extends DurableObject {
       const bg = F.full.bag; if (!add) { const lf = bg.lf || {}; return json({ ok: true, peek: 1, en: Math.round(Number(bg.en) || 0), enX: lf.enX | 0, dht: lf.dht | 0, max: 100 + Math.min(100, lf.dht | 0) + (lf.enX | 0), spn: lf.spn ? 1 : 0 }); } /* (11/29: add 0 = just look — 線上玩家 shows it before the chair decides) */ if (!bg.lf || typeof bg.lf !== "object") bg.lf = {}; bg.lf.enX = Math.max(0, Math.min(999999, (bg.lf.enX | 0) + add));
       await this.ctx.storage.put("F:" + owner, F); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true, enX: bg.lf.enX, max: 100 + Math.min(100, bg.lf.dht | 0) + bg.lf.enX });
     }
+    if (url.pathname === "/lookup/wipe" && req.method === "POST") { /* (12/14 15:37 主委「就沒有清空後用這份重來阿」: 玩家喜的小妹的號 had its bag overwritten by another character and no clean earlier save — the chair empties it: name, look and 平安幣 stay, bag / book / quests start again. The current save is kept among the old ones.) */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
+      const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7); const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
+      if (!P) return json({ ok: false }); const F = await this.ctx.storage.get("F:" + owner); if (!F || !F.full || !F.full.me) return json({ ok: false, why: "no save" }); const now = Date.now();
+      const kk = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + owner + ":" + kk, F); P.fh = (Array.isArray(P.fh) ? P.fh : []).filter(h => h.k !== kk).concat([{ at: F.at || 0, c: Math.floor(Number(F.full.bag && F.full.bag.coins) || 0), k: kk, saved: now, why: "wipe" }]).slice(-12); P.fk = kk + 1;
+      const me = { name: F.full.me.name, look: F.full.me.look, no: F.full.me.no }, coins = Math.max(0, Math.floor(Number(F.full.bag && F.full.bag.coins) || 0));
+      await this.ctx.storage.put("F:" + owner, { full: { bag: { coins, day: "", items: {}, poems: [] }, me }, at: now, play: now }); P.sid = "restored"; await this.ctx.storage.put("P:" + owner, P); return json({ ok: true, coins });
+    }
     if (url.pathname === "/lookup/restore" && req.method === "POST") { /* the chair brings an earlier save back: it becomes the character's one save (the current one is kept among the old ones); a device that is open is stopped and reloads it */
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
       const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7), k = Math.floor(Number(b.k)); const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
@@ -651,11 +712,13 @@ export class Lobby extends DurableObject {
       return json({ ok: true, at: m.at || 0 });
     }
     if (url.pathname === "/race") { /* (12/14 跑步大賽) the chair opens a race (3 minutes to sign up) or calls it off */
-      if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < rc.start + 320000 ? rc : null }); }
+      if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < (rc.until || rc.start + 420000) ? rc : null }); }
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
       const now = Date.now(); let rc;
       if (b.off) { rc = Object.assign({}, (await this.ctx.storage.get("race")) || {}, { off: 1 }); }
-      else { const wait = Math.max(30, Math.min(600, Number(b.wait) || 180)); rc = { id: Math.random().toString(36).slice(2, 10), start: now + wait * 1000, seed: (Math.random() * 4294967295) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: 0 }; } /* (cl / ce: the chair's own look and headpiece — 12/14 20:52 主委「主委用這個造型」 for the 巨大主委 item) */
+      else { const wait = Math.max(30, Math.min(600, Number(b.wait) || 180)); rc = { id: Math.random().toString(36).slice(2, 10), game: GAMES.includes(b.game) ? b.game : "race", topic: clean(b.topic, 20), start: now + wait * 1000, seed: (Math.random() * 4294967295) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: 0, np: b.np ? 1 : 0 }; /* (12/15 主委「無獎品獎牌的版本」: np = 友誼賽) */
+        /* (12/15 主委「組合賽 三關一組 跟五關一組 跟全部小遊戲」: cb = the stages, each with its own start (offsets worked out by the page from each game's length) */
+        if (Array.isArray(b.cb) && b.cb.length >= 2) { let last = -1; const cb = []; for (const q of b.cb.slice(0, 12)) { const o = Math.max(0, Math.min(3600e3, Number(q && q.o) || 0)), g = q && GAMES.includes(q.g) ? q.g : null; if (!g || o <= last) continue; last = o; cb.push({ g, s: rc.start + o, seed: (Math.random() * 4294967295) >>> 0 }); } if (cb.length >= 2) { rc.cb = cb; rc.game = cb[0].g; rc.until = cb[cb.length - 1].s + 480000; } } } /* (cl / ce: the chair's own look and headpiece — 12/14 20:52 主委「主委用這個造型」 for the 巨大主委 item) */
       await this.ctx.storage.put("race", rc);
       const body = JSON.stringify(rc);
       await this.env.HALL.get(this.env.HALL.idFromName("race")).fetch("https://hall/rset", { method: "POST", body }).catch(() => {});
@@ -918,6 +981,56 @@ export class Lobby extends DurableObject {
       const i = X.list.findIndex(g => g.u !== uid); const got = i >= 0 ? X.list.splice(i, 1)[0] : null;
       X.list.push({ u: uid, n: clean(b.n, 10) || "香客", at: Date.now() }); if (X.list.length > 300) X.list = X.list.slice(-300); X.day[uid] = 1; await this.ctx.storage.put("XB", X);
       return json({ ok: true, from: got ? got.n : "", fu: got ? got.u.slice(-8) : "" }); }
+    /* ===== 12/11 鎮上評分 (/town), 博物館 (/mus), 公共佈置 (/tdeco), 煙火工坊 (/pfw). The same rules as townCore in index.html. ===== */
+    if (url.pathname === "/town") {
+      const PER = 40, wk = Math.floor((Date.now() + 8 * 3600e3 - (3 * 864e5 + 20 * 3600e3)) / (7 * 864e5));
+      let S = (await this.ctx.storage.get("town")) || { wk, un: 0, act: {}, sc: 0, pp: {} }; let ch = false, fw = false;
+      if (S.wk !== wk) { const act = Object.keys(S.act || {}).length, tg = Math.max(1, act) * PER, sc = S.sc | 0, pct = sc / tg, st = pct >= 1 ? 5 : pct >= .8 ? 4 : pct >= .6 ? 3 : pct >= .4 ? 2 : 1; const top = Object.entries(S.pp || {}).sort((a, b) => b[1][0] - a[1][0]);
+        if (st >= 4 && (S.un | 0) < 4) S.un = (S.un | 0) + 1; S.last = { wk: S.wk, th: S.wk % 4, st, pct: Math.round(pct * 100), sc, tg, top: top.slice(0, 10).map(r => [r[1][1], r[1][0]]), who: Object.fromEntries(top.map((r, i) => [r[0], [i + 1, r[1][0]]])), got: {} };
+        S.wk = wk; S.act = {}; S.sc = 0; S.pp = {}; ch = true; fw = st >= 5; }
+      let b = {}; if (req.method === "POST") { try { b = await req.json(); } catch {} } else b = { uid: url.searchParams.get("uid"), name: url.searchParams.get("name") };
+      const uid = clean(b.uid, 40), name = clean(b.name, 10) || "香客"; if (uid && !S.act[uid]) { if (Object.keys(S.act).length < 5000) { S.act[uid] = 1; ch = true; } }
+      let claim = null;
+      if (b.op === "add" && uid) { const add = Math.max(0, Math.min(300, Math.floor(Number(b.pts) || 0))), had = (S.pp[uid] || [0])[0], ok = Math.max(0, Math.min(add, 5000 - had)); if (ok) { S.pp[uid] = [had + ok, name]; S.sc = (S.sc | 0) + ok; ch = true; } }
+      if (b.op === "claim" && uid && S.last && S.last.who && S.last.who[uid] && !S.last.got[uid]) { S.last.got[uid] = 1; ch = true; claim = { st: S.last.st, rank: S.last.who[uid][0], pts: S.last.who[uid][1], n: Object.keys(S.last.who).length }; }
+      if (ch) await this.ctx.storage.put("town", S);
+      if (fw) { try { await this.runFw(0, "模範小鎮！", ""); } catch {} } /* (5 stars: fireworks for everyone, when the week turns) */
+      const act = Object.keys(S.act).length, top = Object.entries(S.pp).sort((a, b) => b[1][0] - a[1][0]);
+      return json({ ok: true, wk, th: wk % 4, sc: S.sc | 0, tg: Math.max(1, act) * PER, act, top: top.slice(0, 10).map(r => [r[1][1], r[1][0]]), me: uid && S.pp[uid] ? S.pp[uid][0] : 0, un: S.un | 0, last: S.last ? { wk: S.last.wk, th: S.last.th, st: S.last.st, pct: S.last.pct, top: S.last.top } : null, claim });
+    }
+    if (url.pathname === "/mus") { /* the museum: who gave each kind first, and how many have given it */
+      const M = (await this.ctx.storage.get("mus")) || { first: {}, n: {} };
+      if (req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} const k = String(b.k || ""), uid = clean(b.uid, 40), name = clean(b.name, 10) || "香客";
+        if (!/^[fba]:[a-z0-9_]{1,24}$/.test(k) || !uid) return json({ ok: false }); const dk = "musd:" + uid; const mine = (await this.ctx.storage.get(dk)) || {}; if (mine[k]) return json({ ok: true, first: false, by: M.first[k] || "" });
+        mine[k] = 1; await this.ctx.storage.put(dk, mine); const first = !M.first[k]; if (first) M.first[k] = name; M.n[k] = (M.n[k] | 0) + 1; await this.ctx.storage.put("mus", M); return json({ ok: true, first, by: M.first[k] }); }
+      return json({ ok: true, first: M.first, n: M.n });
+    }
+    if (url.pathname === "/tdeco") { /* public decorations: the chair sets the spots (with the key), a player fills one with a piece they own */
+      let L = (await this.ctx.storage.get("tdeco")) || [];
+      if (req.method === "POST") { let b = {}; try { b = await req.json(); } catch {}
+        if (b.op === "give") { const s = L.find(s => s.id === String(b.id || "")); if (!s || s.by) return json({ ok: false, taken: true, spots: L }); s.by = clean(b.name, 10) || "香客"; s.at = Date.now(); await this.ctx.storage.put("tdeco", L); return json({ ok: true, spots: L }); }
+        const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
+        if (b.op === "set") { const x = Number(b.x), z = Number(b.z); if (!isFinite(x) || !isFinite(z) || L.length >= 120) return json({ ok: false }); L.push({ id: Math.random().toString(36).slice(2, 8), x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, ry: Math.round((Number(b.ry) || 0) * 100) / 100, f: String(b.f || "").replace(/[^a-z0-9]/g, "").slice(0, 12) }); }
+        if (b.op === "del") L = L.filter(s => s.id !== String(b.id || ""));
+        await this.ctx.storage.put("tdeco", L); return json({ ok: true, spots: L }); }
+      return json({ ok: true, spots: L });
+    }
+    if (url.pathname === "/pfw") { /* 煙火工坊: a player's own show, booked for an evening slot (20:00–23:00, every half hour, today or tomorrow); it joins the chair's timetable */
+      const list = (await this.ctx.storage.get("sched")) || [], now = Date.now(), mineOf = uid => list.find(e => e.pu === uid && e.at > now - 600e3);
+      if (req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} const uid = clean(b.uid, 40), name = clean(b.name, 10) || "香客", at = Math.floor(Number(b.at) || 0), sh = b.show || {};
+        const tw = new Date(at + 8 * 3600e3), mins = tw.getUTCHours() * 60 + tw.getUTCMinutes();
+        if (!uid || at < now + 5 * 60e3 || at > now + 2 * 864e5 || at % (30 * 60e3) !== 0 || mins < 20 * 60 || mins > 23 * 60) return json({ ok: false });
+        if (list.some(e => e.at === at && e.cu)) return json({ ok: false, taken: true }); if (mineOf(uid)) return json({ ok: false, mine: true });
+        const LENS = [218, 97, 126, 186], song = LENS[sh.song | 0] ? sh.song | 0 : 0, TY = /^(peony|chrys|willow|kamuro|kamuroPink|senrin|crossette|palm|fourcolor|multi|rainbow|tail|meteor|glitter|crackle|strobe|twinkle|bees|silkfall|giant|giantcc|giantduo|giantwillow|god|mine|fan|fanjet|wheel|skyline|spiral)$/, HEX = /^#[0-9a-f]{6}$/i;
+        const num = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v * 100) / 100)) : lo; };
+        const ev = (Array.isArray(sh.ev) ? sh.ev : []).slice(0, 600).filter(e => e && TY.test(e.ty)).map(e => { const o = { t: num(e.t, 0, LENS[song]), ty: e.ty, x: num(e.x, -60, 60), y: num(e.y, 0, 95), s: num(e.s, 0, 3) | 0 }; if (Array.isArray(e.c) && e.c.length === 2 && e.c.every(h => HEX.test(h))) o.c = [e.c[0], e.c[1]]; return o; }).sort((a, b) => a.t - b.t);
+        if (!ev.length) return json({ ok: false, empty: true });
+        const id = "p" + Math.random().toString(36).slice(2, 10); await this.ctx.storage.put("fwc:" + id, { id, name: clean(sh.name, 12) || "我的煙火", song, len: LENS[song], n: ev.length, ev, at: now, by: name });
+        list.push({ id, at, k: "fw", sh: song, txt: plain(name + "的煙火秀", 24), daily: false, cu: id, pu: uid, pn: name }); await this.ctx.storage.put("sched", list); await this.schedArm(list);
+        return json({ ok: true, at }); }
+      const uid = clean(url.searchParams.get("uid"), 40);
+      return json({ ok: true, taken: list.filter(e => e.cu && e.at > now - 600e3 && String(e.cu).startsWith("p")).map(e => ({ at: e.at, name: e.pn || "", mine: !!uid && e.pu === uid })) });
+    }
     if (url.pathname === "/housefree") { /* (12/10 主委「哪些房子釋出了 趕緊來買的廣告」: for the paper — which lots are taken (numbers only) and which went back on sale in the last 3 days; no names) */
       const HS = (await this.ctx.storage.get("HS")) || {}, L0 = (await this.ctx.storage.get("HSLOG")) || [], tn = Date.now();
       return json({ ok: true, taken: Object.keys(HS).map(Number), free: L0.filter(e => tn - e.at < 3 * 864e5).map(e => ({ l: e.l, at: e.at })) }); }
@@ -1154,7 +1267,7 @@ export class Lobby extends DurableObject {
         else if (b.k === "tie") { const o = J[id] || {}; J[id] = { k: "tie", x: num(b.x), z: num(b.z), r: num(b.r), n: o.n, t: o.t, l: o.l }; } /* (12/3 主委「關禁閉增加一個綁在原地」) */
         else { if (!J[id] || J[id].k) { const used = new Set(Object.values(J).filter(v => !v.k).map(v => v.s)); let s = 0; while (used.has(s)) s++; if (s >= 27) return json({ ok: false, full: true }); const o = J[id] || {}; J[id] = { s, n: o.n, t: o.t, l: o.l }; } }
         const l = Array.isArray(b.l) ? b.l.slice(0, 40).map(v => Math.max(0, Math.min(999, Math.floor(Number(v) || 0)))) : (J[id].l || null);
-        Object.assign(J[id], { n: clean(b.n, 16) || J[id].n || "香客", t: clean(b.t, 48) || J[id].t || "", l, at: Date.now() }); }
+        Object.assign(J[id], { n: clean(b.n, 16) || J[id].n || "香客", t: typeof b.t === "string" ? clean(b.t, 48) : (J[id].t || ""), l, at: Date.now() }); }
       else delete J[id];
       await this.ctx.storage.put("jail", J);
       await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify({ t: "jail", list: J }) }).catch(() => {})));

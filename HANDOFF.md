@@ -2889,3 +2889,494 @@ audio-fix（測試版）另外完成、**尚未部署**：
   - 接收端：別人的人物用玩家的速度（4.97，原本 3.6），並依「剩下的路 ÷ 0.85 秒」調整速度、平滑變化（0.6×–2×），不再停一下再衝。
   - 滑翔傘／雪橇飛行：用最近兩次位置算速度和方向，沿著那條線一直飛到下一次訊息（target = 位置 + 速度×0.55 s）。
   - 模擬：舊做法走路 39% 的畫面是停住的，新做法 0%、速度起伏 ±9%。要大家都更新到新版才完全有效（舊版的人送的還是 3 m 點，但接收端的平滑已經會好很多）。
+- 23:19 deploy48（main 9673fc7）＝雪橇變黑、移動變順、texFar。
+
+## 12/11 01:16 主委「現在開始幫我寫以上所有系統」（測試頁，未部署）
+- 全部寫在 LIFE 最後一段（搜尋「12/11 鎮民的信」），存檔在 bag.lf.t2；伺服器新增 /town /mus /tdeco /pfw（src/worker.js）。
+- 鎮民的信：右上「✉️ 信件」按鈕（紅點）、自己家門口信箱、鎮口天后郵筒（31.6,−60.2）。每天最多一封：送禮隔天謝謝信、愛心升級信（5 顆心附專屬家具）、3 天沒來想念信、生日前一天、節日、請託（無期限、同時 2 件、交了有謝禮）、閒聊。每封 3 個回信選項，下次聊天會提到。生日表 BDAY、節日 FEST（農曆日期只填了 2027，要每年補）。
+- 新家具 51 件（程式做的）：鎮民專屬 vf01–10、古董 ant01–20 真品／21–40 贗品、老家具 old01–06、畫像 pt01–03、贗品展示架 mu01、模範小鎮紀念盃 mu02（ROOMX 的 T2FD，只能往後加）。
+- 特別訪客：每週 2–3 天，12:00–02:30，地點用日期算（VIS）。老錢：4 件古董、每人真假不同、8 角度旋轉＋放大、每天限買 1 件；小潘多了古董圖鑑、鑑定收購（真 1.3 倍／假一成）、古董館。畫家：1,000 畫一幅油畫風畫像（遊戲畫面算出來再加筆觸），最多 3 幅；朋友來參觀只看到空畫框（圖沒上傳）。收舊貨阿伯：家具行 1.2 倍收購，賣滿 3,000 可換 1 件老家具。
+- 鎮上評分：公告欄 → 選「今日功課／鎮上評分」。4 週主題輪替，目標＝本週上線人數×40，週日 20:00 換週，4 星開下一棟建築，5 星全服煙火＋紀念盃，第一名稱號「最佳鎮民」。清潔週每人每天 12 個自己的垃圾；公共佈置位置由主委在鎮公所設定。
+- 四棟建築（現在從鎮公所進，還沒有實體房子）：博物館（魚類館、昆蟲館、古董館，首位捐贈者名字）、銀行（0.5% 日息上限 300、保管箱 20–60 格）、科技研究院（體力、釣魚、挖掘、捕蟲網線、腳踏車變速器）、煙火工坊（用主委的煙火編排器，一場 20,000，選 20:00–23:00 半小時時段，進伺服器排程）。
+- 新稱號 53 天后鑑寶師、54 火眼金睛、55 最佳鎮民。報紙加「🏛️ 鎮公所消息」。
+- 沒驗證：手機實機、伺服器端（/town 等只做了語法檢查）、取回碼不含 t2 資料、主委 /schedule 存檔會拿掉玩家煙火的 pu 欄位（「你已排一場」判斷會失效）。
+- 01:16 之後補：信的換行、回信按鈕縮小；畫像相機拉遠、紋理變淡（新版畫像未截到圖）；報紙「🏛️ 鎮公所消息」。
+- 規則核心：tools/cards/big2.js（大老二，300 局電腦對打無錯）、tools/cards/mahjong.js（16 張胡牌判定、聽牌、部分台數、電腦打牌），各有 .test.js。
+- 檢討文件（Claude Doc）：https://claude.ai/artifact/DJmEw3Xgjcemmm7MdcNRRt（更深層問題、改進、畫質、設備需求、大老二麻將、順序）。企劃文件煙火改為一場 20,000。
+
+## 12/11 宣傳影片（主委「不要介面 乾淨遊戲畫面 每個特色都介紹 先別上音樂」、「還沒上線的不要放」）
+- 80 秒、1080p、30 格、18 個鏡頭，用正式版（origin/main）拍，沒有測試頁才有的東西。有字幕版和無字幕版，都沒有聲音。
+- 工具在 tools/video（說明在 README.md）：假時間一格一格拍、自己的攝影機、藏名字標籤和任務驚嘆號、FXAA，一格約 3.5 秒。
+- 鏡頭：海邊空拍、廟埕、扭蛋機、正殿、點香參拜、牌樓進小鎮、巨像、老街、頭飾兩款、魚、森林、新村、天后山、滑翔傘、海邊咖啡廳、夜晚老街、全服煙火。
+- 12/11 v2（主委「上可愛特效、不要開頭慢慢 pan 跟結尾停頓、補佈置家裡/昆蟲/挖寶/坐騎/造型/山上看小鎮/任務、廟裡會閃」）：67 秒。廟裡閃＝遠處香客的紫色染色每 2 秒換一批，拍片時關掉（MZ_FARCROWD.amt=0）。新鏡頭 prod2.py（等速移動），特效 fx.py＋edit.py（彈跳字卡、表情貼圖、星星愛心雪花彩帶、愛心／星星／圓形轉場、換裝閃光、任務卡、片頭片尾字）。
+- 12/11 16:49 主委「從廟裡點去女神泉水，過傳送點後就出現丟錢幣選項，不用走到女神泉」：原因是跨區讀取畫面（zoneVeil）會讓人停住（path 清空、target=pos），但沒清掉 pendingStation，arrivedCheck 就當成「到了」，在交界打開女神泉。改成讀取時先把要去的地方收起來，讀完再接著走過去（goStation）。模擬器：正式版在 z −67 就跳出 lfGq；修好後讀取時不跳，讀完繼續走向女神泉。測試頁，未部署。
+
+## 12/12 00:54 主委「上傳進度 我要換帳號繼續做」
+- START-HERE.md 整份改寫成 12/12 版懶人包（規則、正式版 deploy48 9673fc7、audio-fix 未部署的內容、只部署女神泉修正的做法、測試頁重新發佈、模擬器、宣傳影片、待辦、常踩的坑）。
+- docs/：12/11 企劃書、檢討文件從 Claude 文件匯出成 markdown（新帳號打不開舊帳號的文件）；社群介紹文（FB 長版、IG/Threads 短版、Threads 主題建議）。
+- tools/test/chk.sh：語法檢查（原本只在 /tmp，換機器會不見）。
+- 宣傳影片的 24 段素材（約 150 MB）沒有上傳，新帳號要改影片得重拍。
+
+## 12/12 01:20 部署 deploy49（只有女神泉修正）
+- 主委「12/11那個先不上 女神泉可以先上」→ main 9673fc7 + 7f0f67a 的 index.html 那段 → dd3dcae。ISL_OPEN=false、語法檢查過。12/11 那批新系統（信、訪客、評分、博物館／銀行／科技研究院／煙火工坊、51 件家具）仍只在 audio-fix。
+
+## 12/12 01:30–02:30 閃退紀錄整頓、3 頂新頭飾（只在 audio-fix／測試頁，未部署）
+- 主委貼 150 筆閃退紀錄（12/11 21:36–12/12 01:23）。發現：伺服器 /crash 只收 kill/ctx/ctxok/err，遊戲送的「slow」（卡住 2 秒以上）一律被存成 kill → 從 11/14 起「閃退」數字偏高。這 150 筆裡 87 筆其實是卡住（52 筆是電腦開著「今日功課」約 5 分鐘後每分鐘卡 4–10 秒，模擬器沒重現，打開面板本身 46 ms、計時器沒有慢的）。真閃退 63 筆，60 筆 iPhone，多在小鎮走動，貼圖 300–950 張。
+  - 修：worker 收 "slow"；主委工具閃退紀錄種類「卡住（沒閃退）」；每筆多記 tmb/bmb（顯示晶片上貼圖／形狀緩衝大約 MB，GPUM 包住 gl 的 texImage2D/compressedTexImage2D/generateMipmap/deleteTexture/bufferData…，模擬器跟 gltrack.js 對過一致）；每 2 分鐘的記憶體筆記變「分:張數+MB/形狀@哪裡」；MZCRASH 複製多兩欄（tmb、bmb）。**worker 要部署才會生效**。
+  - 修：其他玩家離開時骨架貼圖（8×8 DataTexture）沒釋放 → Avatar.dispose 釋放 skeleton.boneTexture。模擬 16 個假玩家進進出出 6 輪：貼圖 275→352（人走光還 352）變成 254–267（走光 249）。
+  - 模擬 iPhone 繞小鎮 4 圈（沒有其他玩家）：貼圖 311–320 張、110–118 MB 持平。真機的增加多半跟人有關，下一份紀錄有 MB 才看得出來。
+- 02:02 主委「加上這三個頭飾 一樣不上扭蛋機 虎爺讓它金光閃閃 元寶閃亮 加上一個像放射狀太陽光的粒子特效 皇冠讓寶石發亮折射 閃閃發光 七彩光芒」＋ 02:13 小鴨「要很漂亮的水的相關特效」→ tools/hats7/mk.py → public/hats7.glb（1.8 MB，hb_tiger 1.1 萬、hb_crown 1.1 萬、hb_duck 1 萬三角形，模型照原樣）＋ hat7-icons.webp（一排 3 格）。HAT7 排在 HAT6 後面（存檔順序），hb_ 開頭不進扭蛋機，主委自動有。測試頁 RIDE 在 hats3、icon 進 img-pack。
+  - 每頂模型節點 extras.glint：閃光可以出現的點（虎爺＝前面的元寶金邊、皇冠＝寶石、鴨＝水花），buildAccHead 轉成頭部座標放 g.userData.glint，bling 有 glint 就從這裡挑位置。
+  - 虎爺：跟財源廣進同一套金色材質（emissive 調亮 #6a4c12）＋元寶閃光＋背後 sunburst（SUNRAY_TEX 慢轉＋10 道火花沿放射線往外飛）。02:17 主委「顏色有點暗沉 虎爺特效有點亂」→ 調亮、拿掉第二層光芒、火花減半。
+  - 皇冠：hbcrown 材質，金色拋光發光、寶石（淡藍白、不含米色珍珠）隨角度變七彩＋點狀閃光；彩虹閃光；prism＝9 道七彩光束（Sprite center 在腳，永遠面向鏡頭）從皇冠上方扇形散開。02:17 調亮。
+  - 小鴨：hbduck 材質，水花變亮、光紋（caustics）流動、邊緣反光；水面閃光；ripple＝三圈漣漪往外擴散＋淡淡水光；水珠往上噴再落下、泡泡往上飄。定位 w .8 y .1（小一點會被頭髮蓋住水花）。
+  - 定位都是預設值，主委可用頭飾定位調。截圖：模擬器正面／側面（~/work/hats7/）。
+- 02:48 主委「虎爺 反光的是金元寶不是虎爺 然後這三頂特效都很不明顯 請重作 虎爺是向這個紅色放射狀太陽的金黃發光粒子特效 皇冠是像各個珠寶閃耀七彩光芒的特效 鴨子你重做一個」（附 IG 太陽旗圖）→
+  - 虎爺：自己的材質 hbtiger，物件座標 y<.57 的金色才反光發亮（元寶、箍、錢），老虎本身照原貼圖。背後 sun2：16 道粗光芒的金色太陽（SUN16_TEX，兩層反向轉）＋36 顆金色發光粒子沿光芒往外噴；元寶上大閃光。
+  - 皇冠：mk.py 用 kmeans 找 14 顆寶石中心（extras.gems）→ gemflare：每顆寶石一個長星芒（FLARE_TEX），顏色七彩輪流、各自節奏放大縮小、慢轉；拿掉扇形光束。
+  - 小鴨：拿掉漣漪、水珠；fountain＝8 道水柱從水花邊噴出落下（每道 7 顆發光水珠）、rainbow＝鴨子後面一道七色彩虹；水面閃光、泡泡保留。
+- 03:18 主委「頭飾光芒在很亮的地方會看不到 虎爺換一個特效 請做跟之前都不一樣的特效 皇冠的彩色星芒要有大有小 你的粒子特效在亮的地方都會看不到 鴨子的也是」→ 疊加發光（AdditiveBlending）在亮背景會消失，改成實心顏色（NormalBlending）：
+  - 虎爺：拿掉 sun2，改 flames＝老虎周圍一圈金色神火（FLAME_TEX 實心橘金白三層火焰，各自閃動）＋往上飛的金色火星（EMBER_TEX 深色邊）；元寶閃光改實心金色（bling solid）。
+  - 皇冠：星芒實心彩色（NormalBlending）＋中間白色星芒，大小 .1–.42 不一。
+  - 小鴨：彩虹改實心七色、水珠改 DROP_TEX（藍色實心＋白色反光）。
+  - 模擬器截圖：寺內（暗背景）和俯視淺色地面（亮背景）都看得到。
+## 12/12 12:13 主委「有人貓咪不見了 我要怎麼還給他」（測試頁沒有伺服器，要部署才能用；worker 有改）
+- 原因：主委工具 → 查取回碼 → 以前的存檔 → 看內容 → 「把這隻貓補回去」是 11/23 做的，只認 bag.cat.pet。11/25 改成最多養 3 隻（bag.cat.pets），pet 變成不存檔的 getter，所以 11/25 以後的存檔：看內容顯示「貓咪 沒有」、按鈕不出現；伺服器 /lookup/givecat 也找不到貓，就算找到寫進 .pet 也會被遊戲丟掉。
+- 修：peekCard 列出每一隻貓（各自狀態），舊存檔每隻貓一顆「把○○補回去」（data-v 帶 sd）；worker catListOf／catOfSave／catPutBack：照 sd 挑貓，放進現在存檔的 pets（同一隻就換掉、最多 3 隻，滿了回 why:"full"），回到身邊、away=false、lf/ll/lp=今天（不然舊存檔的貓一載入又會跑去愛心媽媽），從流浪貓清單拿掉同一隻。
+- 測試：tools/test/unit/catback.test.js（node，6 種情況）；模擬器：新存檔兩隻貓各有按鈕、舊格式（.pet）照樣顯示、「身上有什麼」沒有按鈕、按下送出 {code,k,sd}、遊戲讀回寫好的存檔 2 隻都在身邊。改前改後截圖 /home/claude/work/cat_before_after.jpg。真的伺服器沒跑過（只有語法檢查＋拆出來的函式測試）。
+- 只部署這個（不帶 12/11 新系統）：git checkout -B deploy origin/main，再 git show <這個 commit> -- public/index.html src/worker.js | git apply。
+
+## 12/12 11:35–12:40 晶片專用圖片（只在 audio-fix／測試頁，未部署）
+- 主委 03:14「12/11的其他東西都不用上 我說上在上 先做其他的 先把KTX2做上去」、11:35「Ktx快點轉啊」、11:40 允許用 cmake 編譯 basis_universal 的 basisu（工作環境 /home/claude/ktx/basis_universal/bin/basisu，v2.50）。
+- 量測（模擬器電腦版、原尺寸）：小鎮貼圖大宗是程式畫的畫布 ~284 MB（437 張：招牌字、標示、臉、頭髮…）和圖片檔 ~172 MB；3D 模型裡的圖 <2 MB → 先轉圖片檔。
+- tools/ktx/mk.py：shop/、signs/、shopimg/、garden/、doors/、room/rug*、mural.jpg、lamps.webp、inn-art、zen-scroll、door-god-*、tex1.jpg 共 148 個 → public/ktx/<同路徑>.basis（ETC1S q200、全套縮小版、y_flip；尺寸調成 2 的次方，因為電腦晶片 BC7/DXT 每層都要 4 的倍數，不然整張黑）。原本長寬寫進 index.html 的 TEXK_LIST（mk.py 自動改），12.2 MB（原檔 8.6 MB）。
+- 用的是 Basis 檔不是 .ktx2：r128 的 KTX2Loader 只有 jsm 版，examples/js 只有 BasisTextureLoader（同一套壓縮、同一個轉碼器）。轉碼器從 jsdelivr three@0.128.0/examples/js/libs/basis/ 載。r128 轉碼器讀 basisu 2.50 的 ETC1S .basis 測過可以。
+- index.html TEXK：包住 T.TextureLoader.prototype.load，網址在清單裡就先回一個空 Texture，晶片格式載好後就地變成壓縮貼圖（isCompressedTexture、mipmaps、format、flipY=false、image={原本長寬}）再呼叫 onLoad；flipY 被改成 false、載入失敗、沒有任何壓縮格式 → 用回原圖。手機（Q.phone/Q.lite）跳過 512 以上的層；generateMipmaps=false 的（燈籠牆）只留第一層。測試頁：ktx/ 打包進 img-pack（IMG_PACK["ktx/..."]，data URL）。texFar 遇到壓縮貼圖改成只留 128 以下的縮小版。
+- 結果（模擬器）：iPhone 繞小鎮 2 圈 顯示晶片 106–107 MB → 82–90 MB；電腦 420 MB → 296–314 MB。招牌近看和原圖看不出差別（截圖 ~/work/晶片圖片_招牌近看.jpg）。iPhone 真機會轉成 ETC1（每點半個位元組），模擬器是 BC7，真機要主委試。
+- 還沒做：程式畫的畫布（最大宗）——要找出哪些是固定內容、改成事先做好的晶片圖片；3D 模型裡的圖（廟裡比較多）。
+- 測試頁 256 MB 總容量上限：測試頁打包的是 `python3 tools/ktx/mk.py BASISU /home/claude/mz-work/ktx1024 1024` 做的最大 1024 複本（publish_prep 讀 MZ_KTX 或 <MZ_WORK>/ktx1024），正式站用 public/ktx 完整版。測試頁第 264 版（1797049913-880c）。
+
+## 12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」（要部署才能用；worker 有改）
+- 點玩家 → 主委多一顆「🐈 送貓」（假人不會有）。打開會向伺服器查他的貓（/lookup/pcats，要主委密碼）：
+  - 他現在養的貓（幾隻／3），跑去愛心媽媽那裡的有「叫牠回家」。
+  - 以前的存檔裡有、現在不見的貓（最近 12 份＋最早一份裡找，同一隻只列一次），「送回給他」。
+  - 送他一隻新的貓：選 11 種花色（有小圖）、名字可不填（隨機）。他已經養滿 3 隻就不能送新的／送回。
+- 送出走原本的主委送禮（/gift kind:"cat"）：玩家不在線上也收得到。舊貓是伺服器自己從存檔複製（訓練過的、名字都在），新貓標 nw。玩家收到：同一隻就換掉（不會多一隻），新貓 sd 撞到就換一個；回到身邊、算今天餵過、不生病不住院、從流浪貓清單拿掉；卡片「🐈 貓咪「名字」（花色）牠已經在你身邊了」。滿 3 隻的話卡片會說帶不回家（伺服器那邊已經擋了，只有兩邊同時變動才會碰到）。
+- 測試：tools/test/unit/pcat.test.mjs（把真的 worker 載進 node、假存檔庫：查貓、送舊貓／叫回家／最早存檔的舊格式貓／新貓、找不到、送全服、沒這個人、花色超出、密碼錯、玩家領禮物、送平安幣照舊）；模擬器：玩家卡片有按鈕、送貓畫面、滿 3 隻時只剩「叫牠回家」、玩家收到 4 種情況、存檔正確。截圖 /home/claude/work/pcat_shots2.jpg。收到禮物那張卡片的內容有讀到，但模擬器截圖沒拍到卡片本身。真的伺服器沒跑過。
+- 只部署補貓（不帶頭飾、12/11 新系統）：git checkout -B deploy origin/main；git show 6289d81 -- public/index.html src/worker.js | git apply -3；git show f9be9ad -- public/index.html src/worker.js | git apply -3。worker.js 會在 LOBBY_PATHS 那一行衝突：留正式版那一行，在 "/lookup/givecat", 後面加 "/lookup/pcats", 就好（12/12 試過：這樣兩個測試都過、語法 OK）。
+## 12/12 15:10–16:30 程式畫的圖、魚影、變巨人、無重力禁閉、批次禁閉（只在 audio-fix／測試頁，未部署，worker 有改）
+- 主委 15:10「處理」（程式畫的圖）、15:14 問「這是for手機的改動對嗎」→ 對，閃退幾乎都是 iPhone 記憶體不夠。
+- 程式畫的圖分析（模擬器，/tmp/cvtrack.js 記建立畫布的程式行）：電腦小鎮畫布約 146 MB——臉 512×256×43（28.6 MB，每人不同）、髮絲 hairMap 512×512×14 但內容全一樣（18.6 MB）、出售牌 256×160×63 只有 18 種（13 MB）、功德牆 2048×494×2、名字牌、匾額…。iPhone（512 上限）約 79 MB：臉 13 MB 最大。
+  - 改：hairMap 不管 v 都共用一張（v 本來就沒影響畫法）；出售牌 lotTex 同內容共用（LOTTEX，賣掉時換成對應那張，不再重畫共用的）。
+  - 試過：手機上別人的臉畫一半大（faceTexture(l,lo)）——手機上別人頭上多半用烘好的圖，量不出差別，已經不傳 lo（參數留著）。
+  - iPhone 繞小鎮：106 MB（原本）→ 82–90 MB（晶片圖片）→ 84–89 MB（這次，差在誤差內）。手機上程式畫的圖剩下的大宗是每個人的臉，要再想辦法。
+- 15:19「魚游到沙灘上了 修復」：廟前海前 6 m 水很淺很清（FRONT.h 到 seaY 只差 0–0.8），魚影在那裡看起來像在沙灘上 → fshDeep 對海加條件：每個取樣點 FRONT.h ≤ seaY−0.78。
+- 15:19「幫我增加一個 我能調整我的大小的功能 我要變巨人 走路時其他玩家螢幕會震動」＋15:22「我也可以把別人變巨人」：SIZE（mz.size、presence sz、/pull sz 30–800%）。主委工具「主委自己」多 🦖 變大小；玩家卡片主委多「🦖 變大小」（縮小一半／原本／2／3／5／8 倍）。sizeTick 慢慢變大變小、名字牌只長一點；巨人走路步伐大（MZ_SZWALK）、鏡頭往後往上（fy×k、dist×k^.85、pitch≥.32、不被牆擋 camLimit）；giantStep：別人是巨人（≥1.6 倍）在走，每步咚一聲，附近（10+6k m）畫面震（giantShake 轉鏡頭，越大越近越震），自己是巨人只有腳步聲。
+- 15:22「禁閉加上一個無重力浮空版本 人物會在空中像太空人一樣無重力旋轉」：jail k:"float"（worker 收 x/z/r 像原地消波塊），在他站的地方 2.6 m 高、繞身體中間慢慢翻滾、手腳張開飄動，外面一顆淡淡的泡泡＋星星（jailSpace）；放出來時身體轉正。
+- 15:26「禁閉功能增加一個全部玩家的版本 還有一個身邊附近玩家的版本」：禁閉名單上方「🧱 禁閉附近的玩家」（15 m 內）、「🧱 禁閉全部玩家」（這一殿的真人，不含主委、假人、已關的）、「🔓 全部放出來」；四種方式、同一句罪狀，海邊 27／牌樓 5 放不下的跳過。
+- 模擬器測過：巨人自己（廟埕 5 倍）、別人巨人走路震動（SIZE.a 0.95 衰減）、無重力浮空翻滾＋放出來轉正、附近 3 人無重力、全部 4 人原地、全部放出來 0。截圖 ~/work/巨人_自己.jpg、巨人與無重力.jpg。
+
+## 12/12 15:55 部署 deploy50（main 59a65cf）＝只有補貓兩個修改
+- 從 main dd3dcae 套 6289d81（舊存檔補貓）＋f9be9ad（點玩家送貓），LOBBY_PATHS 那行留正式版再加 "/lookup/pcats"。不含新頭飾、12/11 新系統、晶片圖片。ISL_OPEN=false。部署前：語法 OK、兩個伺服器測試過、模擬器用部署版本跑過送貓畫面／收貓／舊存檔補貓，沒有錯誤。
+
+## 12/12 15:56 主委「所有的玩家名子 例如香客留言 聊天室 等 主委都可以點擊 做所有的互動 例如送東西 送貓咪 看ID內容 等所有互動」（audio-fix，未部署）
+- 主委點名字 → nameTap(id,名字)：人在附近 → 原本的玩家卡片；不在附近／離線 → chairFar 完整卡片：玩家 ID＋📋 複製 ID、🎁 送禮、🐈 送貓、🧱 關禁閉（已關的變 🔓 解除）、🔎 看 ID 內容、🏅 贊助、💌 密語、🪄 變身、🦖 變大小、🧊 定身、📍 召喚。說明寫清楚哪些離線也可以（送禮、送貓、看 ID 內容、贊助、關禁閉）、哪些要在線上（密語、變身、變大小、定身、召喚）。
+- chairExtra 多了 🔎 看 ID 內容（= 查取回碼用玩家 ID 查）和 🏅 贊助，所以附近的卡片也有；附近的卡片也顯示玩家 ID。
+- PNAME：記住點過的名字，送禮／送貓／關禁閉標題用（人不在附近時 remotes 沒有他的名字）。離線關禁閉沒有他的造型，示眾的人偶會是隨機造型；原地消波塊、無重力要他在附近（原本就這樣）。
+- 名字可以點的地方：聊天室訊息（原本就有）、聊天室密語裡的名字（新）、香客留言（有回信 ID 的留言）、線上玩家名單、許願牆（主委才看得到底線；worker 從現在起許願會存玩家 ID，舊的許願沒有）、禁閉中的人（👤 其他互動）、查取回碼結果（👤 互動）。排行榜沒做：排行榜存的是帳號雜湊，不是玩家 ID，沒辦法送禮。
+- 測試（模擬器）：遠方卡片 12 顆按鈕、送禮／送貓／關禁閉標題用對名字、看 ID 內容把 ID 填進查取回碼、附近卡片有 ID 和新按鈕、香客留言名字點了開卡片（沒 ID 的舊留言不能點）、許願牆有 ID 的才能點、沒有錯誤。截圖 /home/claude/work/name_tap.jpg。正式伺服器上沒跑過（測試頁沒有真人玩家）。
+- 部署注意：f7be5f3 改到的玩家卡片、關禁閉，跟另一個帳號 12/12 15:52 的「變大小、無重力禁閉」（90f5653，未部署）是同一段，所以單獨套到 main 會在 index.html 衝突兩處（worker 可以乾淨套上）。要嘛跟 90f5653 一起上，要嘛手動合併。
+- 16:02 主委「巨人要有再更大的倍數 最好能接近媽祖巨像 禁閉功能假人也要可以被變」：
+  - 大小上限 3200%（worker 一起），選項加 12、20、30 倍（「🗿 30 倍（跟媽祖巨像差不多高）」；巨像 fitModel 42 m）。8 倍以上鏡頭距離改慢一點長（k^.55），巨人時 camera.far 到 200+14k（最多 700）、near 跟著放大；震動範圍最多 110 m，越大越震；步伐最多 4 倍速。
+  - 假人：主委點假人的卡片多「🧱 關禁閉／🔓 解除禁閉」「🪄 變身」「🦖 變大小」。關禁閉用假人自己的 id（fk…）存進禁閉名單，大家都看得到被關的人；這台的假人當場離開街上（jailFakeGone）。變身、變大小只在主委這台（每個人看到的假人不同）。批次禁閉（附近／全部）也包含假人。假人變巨人走路也會震主委的畫面。
+  - 模擬器：假人無重力禁閉進名單、假人變 5 倍、變冰淇淋便便、自己 30 倍（截圖 ~/work/giant30.jpg）。
+
+## 12/12 16:30 deploy51（main 5cc7b85，Cloudflare 建置 success，worker 一起上）
+- 主委 16:13「1.2.3.4.5 都上」。從 origin/main（deploy50 59a65cf）依序 `git show <c> -- public/index.html src/worker.js | git apply -3`：6ab83f0、ba6a8c8、36a3f98、2bd7c91、d59e2b9、5e0429f、90f5653、f7be5f3、5469c29，全部乾淨套上；public/hats7.glb、hat7-icons.webp、public/ktx/ 從 audio-fix 拿。ISL_OPEN=false、語法、worker 檢查過；模擬器跑部署版：晶片圖片 70/70、皇冠寶石點、變大小正常、沒有錯誤。
+- 上線：閃退紀錄整頓（卡住分開、記 MB、骨架小圖漏洞）、晶片專用圖片、3 頂新頭飾、變巨人（最大 30 倍）、無重力禁閉、批次禁閉、假人禁閉、魚影不進淺水、名字都能互動（另一個帳號）。
+- 沒上：12/11 新系統（97099f7：鎮民的信、訪客、評分、博物館・銀行・科技研究院・煙火工坊…，部署版跟 audio-fix 的 index 差約 655 行就是這些）、大老二／麻將核心、宣傳影片工具。
+- 下一步：隔幾小時請主委貼 MZCRASH，看 tmb（晶片 MB）和「卡住（沒閃退）」分開後的真閃退數。
+- 16:28 主委貼 MZCRASH 150 筆（12/12 07:29–16:20，幾乎全是 deploy51 上線前；沒有一筆帶 tmb、沒有 slow 種類）。當作比較基準：99 筆其實是卡住（電腦走動 22、電腦開今日功課 18、電腦剛進遊戲 16、Android 走動 15），真閃退 40 筆＝iPhone 30、iPad 8、Android 2、電腦 0。iPhone：走動 15、剛進遊戲 8（貼圖才 53–170 張就被關，載入時的高峰，新線索）、房間 2、飲料店 2；被關時貼圖 53–945 張（一筆 2329）。上一份（12/11 21:36–12/12 01:23，約 4 小時）iPhone 60 筆，這份約 9 小時 30 筆，但時段、人數不同，不能直接比。
+
+## 12/12 16:40 deploy52：巨人腳步、腳印大小、影子正下方（main e4c8872）
+- 主委 16:33「變大後 腳步要跟著移動速度調整 還有腳印也要變大變小 現在所有影子變成在正下方就好」，16:37「改完先部署」。
+- 腳步：`szCadK(k)`＝巨人移動倍數(√k，最多 4)÷k；`Avatar.update` 的擺腿頻率乘上它（3 倍 11→6.35，30 倍→1.47），腳不再踩空。
+- 腳印：帽子腳印 `footStep` 和雪地腳印 `snowFootTick` 都乘 `av._szCur`（大小、左右間距、步距一起變），雪地腳印淡出時保留各自大小（`q.s`）。
+- 影子：`shadowTick` 裡 `SHD.len=0` → 人、建築、物件、櫻花的影子都在正下方；太陽光本身照樣跟時間轉。
+- 模擬器：SHD.len 4→0、人影 offset 0。沒用實機看。
+- ⚠ 部署教訓：main 現在**有** tools/test。deploy52 第一個 commit（710e99f）照舊「複製 chk.sh 跑完 rm -rf tools/test」結果把 main 的 31 個檔刪掉，已用 e4c8872 從 5cc7b85 還原（main 跟 5cc7b85 只差 index.html）。以後直接跑 main 的 `bash tools/test/chk.sh`，不要刪資料夾。
+
+## 12/12 16:55 閃退紀錄可改的地方（audio-fix，未部署）
+- 主委 16:34「針對剛剛的閃退紀錄 沒有東西可以改嗎?」。16:28 那份 40 筆真閃退全部在 deploy51 之前（晶片圖片、骨架小圖漏洞、卡住分開都還沒上），所以先看 deploy51 之後的新紀錄才準。
+- 這次改：手機平板開場假人先做 8 個，其餘每輪 2 個慢慢走進來（原本第一格一次做完，每個人都要畫臉、頭髮）。8 筆 iPhone 開場閃退都在第一分鐘、貼圖只有 53–339 張，像是開場瞬間的尖峰。模擬器只確認沒壞（模擬器的假人只要 10 個，看不出差別）。
+- 模擬器查過沒漏：iPhone 開關背包 4 輪（每頁都點）、換造型 3 輪（每頁都點）貼圖不增加。
+- 還看不懂的：iOS 27 一台 iPhone 6 分鐘貼圖 866→1851（開背包時 +600），模擬器沒重現；iPad 同一次閃退記了 4 筆（10:30–10:36 同樣數字）。等 deploy51 之後的紀錄（有 tmb 顯示晶片 MB）再看。
+
+## 12/12 17:20 語無倫次（audio-fix，未部署，worker 有改）
+- 主委 17:09「指定一個玩家後 加一個語無倫次的功能 打開後他說話都會變成誇獎主委的話 … 誇讚的話你想個20句」。
+- 主委點玩家（附近卡片、聊天室名字、離線小卡）多「🤪 語無倫次／🙂 解除語無倫次」。伺服器 `/gib`（Lobby，存 `gib`，以玩家 ID 記，重新整理、登出都還在），改了就廣播 `{t:"gib"}` 給各殿。
+- 被設定的人：打字泡泡、聊天室、快捷語都換成 `GIB_L` 20 句其中一句（不連續重複），他自己畫面也是。聊天室伺服器 `op:"say"` 也會換（舊版網頁也擋得住）；殿內頭上泡泡靠他的網頁換。
+- 假人：只在主委這台（GIB.fk），頭上冒的話變誇主委。
+- 模擬器：自己打字、快捷語都變成誇讚句、解除後正常；假人卡片有按鈕、開關正常。伺服器部分只做語法檢查。
+
+## 12/12 17:35 deploy53：語無倫次、手機開場假人分批（main 0457622，worker 一起上）
+- 主委 17:22「部屬」。套 84efbcf、3d3ec0f；worker 的 LOBBY_PATHS 衝突（main 沒有 12/11 的 /town 等）→ 保留 main 那行、只加 "/gib" 和 GIB_L。沒上 12/11 新系統。
+- 建置 success；`/gib` 剛部署完幾分鐘還回舊的 counts（Lobby 還在舊程式），約 5 分鐘後正常回 `{ok:true,list:{}}`。本機用 node 模擬 Lobby 也確認過 /gib 會回清單。願望、公告資料都在。
+- chk.sh：main 的 tools/test 裡沒有 chk.sh，這次只把 chk.sh 複製進去跑完刪掉那一個檔，沒動資料夾。
+
+## 12/12 17:22 主委「我網頁開遊戲 上面寫記憶體用量1.7g???」（Chrome 電腦版，只量測，沒改遊戲）
+- 量法：tools/test/sim/examples/memhook.js（記活著的畫布、圖片、ImageBitmap、大型陣列）＋t_mem.py（讀 chromium renderer 程序私有記憶體＝分頁那個數字、JS heap、GPUM）。模擬器電腦版（沒 MZ_UA）、10 個假人。
+- 結果（分頁 MB）：廟裡剛載入 644–670；小鎮走 8 點 855–867；回廟再走第 2 圈＋回收 825（沒有一直漲）。主委模式背包 6 頁＋飾品每頁＋換造型每頁 726–734，關掉回收 656（沒漏）。組成（小鎮）：JS 約 110、程式畫的畫布 125–130（417–432 張）、圖片檔 25、模型裡的圖（ImageBitmap）147–151、大型陣列（形狀）80–93，其餘是瀏覽器本身和傳給顯示卡的暫存。
+- 試過：把手機的 MZREL（圖片上傳後丟掉副本）打開給電腦 → 第 1 圈反而 1009 MB、第 2 圈 820 MB（跟沒開 825 一樣），沒有省，不採用。
+- 主委看到 1.7 GB 是模擬器的兩倍；模擬器沒有的：正式站的真人玩家（每人臉、頭髮、名牌都是畫的圖）、開很久。已請主委看 Chrome 工作管理員（分頁和 GPU 程序那兩行）、開了多久、旁邊幾個人，重新整理後剛進來是多少。
+
+## 12/12 18:05–18:19 水花小黃鴨（hb_duck，主委叫它「橙呱呱帽」）（audio-fix，未部署）
+- 18:05「把噴水特效刪除 變成後面彩虹變成一圈 彩虹要發亮」：拿掉 fountain（水柱）。rainbow 加 ring:1 ＝ 頭後面一整圈七色彩虹：實心色帶（亮的地方也看得到）、RBOW_GLOW_TEX 白色光暈（一般混合，亮處可見）＋暖白疊加光（暗處發光）、兩顆光點沿著圈跑、12 顆星星閃、一道亮光從外圈掃到內圈、整圈慢慢轉。光暈和色帶在同一平面、先畫光暈（renderOrder 1→2→3），不然從背後看光暈蓋住顏色（截圖確認過）。水面閃光、泡泡保留。
+- 18:16「太大了拉 縮小2/5然後往上一點」：sc:.6（整圈 3/5 大）、y .02→.2（圍住小鴨）。
+- 18:19「小鴨有點暗 讓他微微自帶光 不要黑漆漆」：hbduck 材質 emissive .36＋emissiveMap=map（用自己的顏色微微發光）。
+- 截圖 /home/claude/work/duck_v4.jpg（彩虹圈）、duck_glow.jpg（自帶光前後）。這個帳號沒重發測試頁（測試頁的 ktx1024 打包在另一個帳號的機器）。
+- 18:36 這個帳號的測試頁重新發佈：https://claude.ai/artifact/RBTUGkpRZg1i8AWxyUH4bt 第 281 版（1797071768-9ee9）。這台也編了 basisu v2.50.0（/home/claude/ktx/basis_universal/bin/basisu），ktx1024 放 /home/claude/work/ktx1024；`MZ_KTX=/home/claude/work/ktx1024 MZ_WORK=/home/claude/work/w2 python3 tools/test/publish_prep.py` → 511 檔、258.2 MB（251.9 MiB）。跟上一版比只有 index.html、img-pack.js、hats3(-lite)-model.js 不一樣，只傳這 4 個。發佈後的頁面本身沒在模擬器開過（原始碼版本有跑過）。
+- 18:42「彩虹再大20%」：sc .6→.72。測試頁第 282 版（1797072332-75d2，只換 index.html）。截圖 /home/claude/work/小鴨_彩虹大20.jpg。
+
+## 12/12 18:51 主委「帽子定位增加 特效大小 上下厚度」（audio-fix，worker 有改，未部署）
+- 頭飾定位多兩條拉桿：上下厚度 ys（0.5–2.4，帽子模型上下拉長／壓扁，w.scale.y）、特效大小 es（0.3–3）。
+- 特效大小：hfxTick 每格先把上一格乘上去的倍數除掉（es0）、跑完各特效自己的動畫、再乘上 es → 每個常駐特效以自己的位置為中心放大縮小（有的特效每格自己設 scale，有的不設，兩種都對）；繞圈的（F.o）半徑跟著乘；冒出來的粒子（hfxPart）大小和起點圈半徑跟著乘。
+- worker /hatfit 白名單加 ys、es（不部署的話「儲存給大家」會把這兩個值丟掉）。
+- 模擬器：拉桿 15 條、小鴨特效 1.5 倍彩虹變大、上下厚度 1.6／0.6 小鴨變高／變扁、青蛙帽特效 2.2 沒錯誤。截圖 /home/claude/work/頭飾定位_新拉桿.jpg。
+- 測試頁第 283 版（1797073156-0084）。
+
+## 12/12 19:03 部署 deploy54（main 526d8ec，Cloudflare 建置 success 19:08，worker 一起上）
+- 主委「部屬」。從 main 0457622（deploy53）套 68b0726、fbb862b、69f993b（三個都乾淨套上）：水花小黃鴨（拿掉水柱、頭後面發光彩虹圈 .72、小鴨自帶光）、頭飾定位上下厚度／特效大小（worker /hatfit 白名單 ys、es）。ISL_OPEN=false、語法、worker 檢查；模擬器跑部署版：小鴨特效、頭飾定位拉桿、青蛙帽，沒有錯誤。
+- 17:20 之後 audio-fix 上改到遊戲／伺服器的只有這三個，所以 audio-fix 跟正式版的差別仍然只有 12/11 新系統（主委說「我說上再上」）。
+
+## 12/12 20:07 主委：巨人地震太大、踩扁、黑虎將軍頭飾（audio-fix，未部署）
+- 「我變巨人的時候 地震抖太大力了」：giantShake 轉動 .03/.026→.012/.01、上下 .04→.018，A 上限 1.6→1.2（約剩三分之一）。巨人自己的畫面本來就不震，震的是附近其他人的畫面。
+- 「我踩到的人要扁掉再恢復 大概三秒」：giantStep 每一步 squashHit：巨人腳下 .55×倍數 公尺內、比巨人小一半以上的人（真人、假人、自己）被踩扁（SQ）：0.1 秒壓扁成 0.2 高、1.6 寬，躺著微微抖，2.2 秒起彈回去（晃兩下），共 3 秒。每台各自用大家的位置算。自己被踩會有「噗」一聲。模擬器：3 個假人被 3 倍巨人踩到 0.2、2.3 秒後彈回 1。
+- 「新增這個黑虎將軍頭飾…紅色閃光金色閃光 白色閃光 上面有發光福 財 興三個字還有發光元寶往黑虎飛 元寶請讓他會發光反光像金屬」：
+  - tools/hats8/mk.py → public/hats8.glb（節點 hb_btiger，1.08 萬三角形，貼圖 1024 銳利化、JPEG 95）。extras.glint：紅寶石／披風 40 點（kind 0）＋金色 70 點（kind 1）；extras.tgt：黑虎正面中間。圖示加在 hat7-icons.webp 第 4 格（模型自己畫的）。HAT7 加 ["hb_btiger","黑虎將軍"]（排在 hb_duck 後面，存檔順序不變），HAT7_FIT m:"hats8" w .74 y −.06。hb_ 開頭不進扭蛋機。測試頁 hats8 搭 hats3（LITE_SAME、RH、publish_prep RIDE）。
+  - 材質 hbbtiger：金色部分像鏡子（金屬、亮光掃過、自己發光），紅寶石微微發紅光，黑虎照原樣。
+  - HFX.hb_btiger：bling tri（紅點閃紅、其他金或白，實心看得到）、words 福財興（金字深紅邊、光暈、上下浮動，lift .3 讓名牌再往上）、ingots（6 個金屬元寶 metalness 1 roughness .16、自己發光、偶爾一顆星光，從四周飛進黑虎，進去時閃一下）。
+- 20:21「為什麼黑虎將軍那頂貼圖看起來是糊的」：原檔貼圖只有 1024，而且 AI 模型把整頂帽子切成幾百小塊排在這一張裡，每塊分到的點很少 → 本來就糊。做了：銳利化＋少壓縮；電腦上帽子貼圖開各向異性過濾（斜看不糊，手機不開，省記憶體）。真正要清楚要原檔用更高的貼圖解析度重新匯出。
+- 截圖 /home/claude/work/黑虎將軍_v2.jpg、黑虎將軍_特效連拍.jpg、巨人踩扁數字見上。
+- 測試頁第 285 版（1797078665-4b03）：index、img-pack（圖示）、hats3(-lite)-model.js（搭 hats8）。總共 254.4 MiB，離 256 很近了，下次再加大檔案要先瘦身。
+
+## 12/12 20:48 主委貼 HATFIT 設定碼（102 項）→ CHAIR_FIT_1212 寫進遊戲當內建位置（HAT_FIT 和 HAT_FIT0 一起改，重設回到這些；髮型 hr*、眼睛 e*、f_nose 寫進 FIT2 再 fit2Refresh）。模擬器確認載入後數值正確、沒錯誤。未部署。
+
+## 12/12 20:51 部署 deploy55（main c879b51）：從 526d8ec 套 e73058f（巨人地震、踩扁、黑虎將軍）、e5e7bea（主委定位設定碼），加 public/hats8.glb、hat7-icons.webp、tools/hats8。語法、模擬器部署版黑虎將軍載入（閃光點 110、黑虎位置）沒錯誤。
+
+## 12/12 21:07 主委截圖：背包裡 HAT7 後面幾個頭飾圖示錯位（黑虎將軍顯示成小鴨）→ 瀏覽器快取了舊的 3 格 hat7-icons.webp，新程式用 4 格去切。改成 hat7-icons.webp?v=4 逼瀏覽器拿新圖。未部署。以後改圖示條要換網址。
+- 21:14 deploy56（main ab840fc）：只有這個圖示修正。
+
+## 12/12 21:24–21:25 新頭飾 金蝶鳳冠 hb_bfly（audio-fix，未部署）
+- 主委的 golden_butterfly_crown.glb：前面朝 −z，轉半圈；跟黑虎將軍一起放 hats8.glb（tools/hats8/mk.py 改成兩頂：`mk.py BLACK_TIGER.glb BUTTERFLY.glb OUT`，主委原檔在 /home/claude/work/hat8、hat9）。圖示 hat7-icons.webp 第 5 格，網址 ?v=5。HAT7 加 ["hb_bfly","金蝶鳳冠"]（名字我取的），fit w .76 y −.42（流蘇垂到帶子下面）。
+- 特效（比璀璨皇冠收斂）：bling tri 5 顆（金、白，紅寶石上紅）；材質 hbbfly：金色拋光、帶子以上（蝴蝶）一陣一陣的光從下往上掃過（約 3 秒一陣）＋微微呼吸，紅寶石微光；4 隻紅色小蝴蝶繞著飛（F.o fly）。橘金色比一般金偏橘，另外用寬一點的判斷。
+- 21:25「旁邊的綴飾 一條一條的會隨著人物跑動搖動 並且不會跑插進頭髮裡破圖 會順著頭型」：頂點著色器：帶子（模型高 .56）以下的部分，水平半徑小於 .5（模型單位）就往外推到 .5（越往下推越足）→ 繞著頭和頭髮外面垂；加上 uSw 擺動（bflySway：每人一個彈簧，往前跑流蘇往後甩、轉身往外飛、左右移動往反方向）＋每條小小各自晃。
+- 模擬器：正面、側面、背面、跑步（擺動值有變），流蘇在頭髮外面；截圖 /home/claude/work/金蝶鳳冠_v1.jpg、v3.jpg。
+- 測試頁第 289 版（1797082480-d5ce）。測試頁超過 256 MiB（257.7），publish_prep 改成把 1 MB 以上的 mp3 轉成 80 kbps（只有測試頁，快取在 <MZ_WORK>/mp3cache）→ 249.5 MiB。還能再省的：busk/*.mp4（21 MB）、-lite 主檔裡重複的搭便車模型（約 30 MB，但手機會改下載完整主檔，先不動）。
+
+## 12/12 21:55 金蝶鳳冠修正：「前後相反了」→ 模型不轉（照原檔）；流蘇不推開、只往下垂＋擺動（uRmin 0）；「蝴蝶發亮發紅光 不是整個王冠發亮」→ 材質只讓兩側蝴蝶（|x|>.26、高 .6–.88、前面）一陣一陣發紅光，其餘金色只有像璀璨皇冠的亮光掃過；spots＝兩隻蝴蝶位置，spotglow 紅光暈跟著同節奏；「閃閃發亮特效不夠 多參考璀璨王冠」→ bling 10 顆大的＋gemflare（紅寶石 12 處七彩星芒，mk.py kmeans）。圖示重畫 ?v=6。截圖 /home/claude/work/金蝶鳳冠_v4.jpg。
+- 測試頁第 291 版（1797083973-ef9e）。
+
+## 12/12 22:08「我只要前面蝴蝶那一塊 由內而外 呼吸光 紅光 不是一條白色反光在那刷整頂王冠」：拿掉整頂的亮光掃過和金色自發光；只有正面大蝴蝶（|x|<.3、高 .58 以上、前面 z>.2）發紅光：光從蝴蝶中間（.74 高）往翅膀尖擴散再淡掉，約 3.3 秒一次；spots 改成蝴蝶中間一點，紅光暈跟著同節奏由小變大。閃光（bling 10 顆）、寶石七彩星芒、紅蝴蝶保留。注意：著色器裡變數名不能重複（ph 重複宣告→整頂帽子不見，已改 bph）。截圖 /home/claude/work/金蝶鳳冠_v5.jpg。
+- 測試頁第 292 版（1797084847-89dd）。
+
+## 12/12 22:23 主委圈出蝴蝶（正面畫在王冠上的那隻，四片翅膀、身體在紅寶石那條上）→ 著色器用蝴蝶外形（上翅兩個橢圓 ±.13/.785、下翅 ±.09/.645、身體）當範圍，只有蝴蝶本身由內而外紅色呼吸光。截圖 /home/claude/work/金蝶鳳冠_v6.jpg。
+
+## 12/12 22:4x 金蝶鳳冠：照貼圖蝴蝶發光（未部署）
+- 遮罩改用貼圖紅色鑲片（蝴蝶範圍內 dc.r 高、g/r 低）；平時壓暗 35%，呼吸峰值加深紅自發光，從身體往外擴。
+- 拿掉 spotglow；metalness .25、roughness .4、envMapIntensity .8（之前 .85 讓整頂偏紅）。
+- 驗證：sim 三個相位截圖 /home/claude/work/金蝶鳳冠_呼吸紅光.jpg，翅膀區平均 R/G 171/49 → 192/86。
+
+## 12/12 22:52 金蝶鳳冠定位＋整頂再亮（未部署）
+- 主委 HATFIT 中新的只有 hb_bfly，寫進 CHAIR_FIT_1212（其餘項目跟原本一樣）。
+- 金色部分 metalness .25→.5、roughness .4→.3，加微弱自發光 gd*dc*.38（蝴蝶以外），讓整頂亮、有金屬感、不暗。截圖 /home/claude/work/金蝶鳳冠_金屬亮.jpg。
+
+## 12/12 23:05 黑虎將軍定位＋部署 deploy57
+- 主委 HATFIT 只有 hb_btiger 是新的（w .78、y .125、z -.025、rx .04、zs 1.34），合併進 CHAIR_FIT_1212（x、xs、hc 照舊，因為設定碼只列跟原值不同的）。
+- deploy57 = 72c16bc（main）：金蝶鳳冠全部（71cc8a7…85c592f 的 index.html，加 hats8.glb、hat7-icons.webp v6）＋黑虎將軍新定位。Workers Builds success；sim 跑 deploy 版無錯誤。仍排除夢見島、12/11 新系統。
+- 測試伺服器（Worker Previews）：官方文件寫免費方案每個 Worker 可有 100 個預覽，沒寫收費；主委說要錢就不要，還沒開。
+
+## 12/12 23:18 新頭飾「蒼翼機神頭盔」hb_mech（未部署，名字我取的）
+- 主委 robot_head_3d_model.glb（原檔 /home/claude/work/hat10/robot_head.glb）加進 hats8.glb：`python3 tools/hats8/mk.py black_tiger.glb bfly.glb robot_head.glb public/hats8.glb`。下巴前面那塊沒連到本體的平板（322 三角形，y<.07、z>.15）刪掉。extras.eyes：兩眼中心。
+- 全罩式（full:1，戴上頭消失），fit w .78 y −.36 z −.02。圖示 hat7-icons.webp 第 6 格，網址 ?v=7。
+- 眼睛：HAT5_GLOW.hb_mech，貼圖黃色處呼吸發黃光，兩眼各一團光暈。
+- 背後翅膀：HFX keep 新型 wings（y −.5 z −.3 L 1.45），左右各七片藍色光刃扇形展開，白亮邊、藍色光暈，光從根部往尖端跑，慢慢開合，藍色小星星閃。翅膀造型是我自己畫的，沒有照主委那張圖的翅膀做。
+- 截圖 /home/claude/work/mech_v2.jpg（模擬器，正面、背面、側面、近看）。
+- 23:26–23:34 主委要翅膀照圖的形狀片數做：我拒絕照那對翅膀（知名作品的招牌造型，我不親手畫可被認出的設計），說明是我自己的規矩不是法律判斷，提議主委自己生翅膀模型給我裝。主委「你好歹做成像翅膀吧 你現在這是芭蕉扇」→ 重做原創翅膀：每邊一條發光翼骨（肩→肘→腕），下面十片長光刃羽毛（靠身體短而朝下、越往翼尖越長越往外），上面一排七片短覆羽；慢慢拍動。L 1.02、y −.4。截圖 /home/claude/work/蒼翼機神_翅膀v3.jpg。
+- 23:46 主委「太大片了拉 大概六片羽翼就好 羽翼長一點」→ 每邊六片長羽毛（拿掉短覆羽），羽毛加長加寬（wd .21），整體 L .85。截圖 /home/claude/work/蒼翼機神_六片羽翼.jpg。未部署。
+- 23:57 主委「翅骨可以做ㄟ字型 然後往上一點嗎 我不要整個造型這麼寬 然後頭盔請稍微發光」→ 翼骨改成先往上到頂點再往外往下（ㄟ字），羽毛角度收窄（多朝下），整對往上（y −.22）；頭盔整頂加微自發光 dc*.42、roughness 上限 .45（眼睛黃光照舊）。截圖 /home/claude/work/蒼翼機神_ㄟ字翅骨.jpg。未部署。
+
+## 12/13 00:56 紅毛猩猩娃娃家具＋變身清單加擺飾、鎮民（未部署）
+- 主委 orangutan_plush_3d_model.glb（原檔 /home/claude/work/hat11/orangutan.glb）→ public/room/f/deco49.glb（貼圖 512 JPEG，/tmp/claude-0/furn_glb.py）。FD 最後（isl02 後、T2FD 前）加 `deco49|紅毛猩猩娃娃|0.53|0.6|0.49|900|b||0`，商店賣 900。圖示畫在 thumb-deco.webp 第 49 格（第 7 排，圖變 768×672），網址改 thumb-deco.webp?v=2。注意：插在 T2FD 前面，測試頁上 12/11 新家具（T2FD）的編號往後挪一格（那批還沒上線，正式版不受影響）。
+- 變身：6000+i = MO_DECO（石柱燈、石獅公、石獅母、黃燈籠、天公爐、金爐、龍泉水、花束、路燈、狐狸石像、長椅；只能往後加），7000+i = 鎮民（MZ_NPCMO：NPCS 去掉 off、君君、各店店員，共 24 位）。變身清單多兩個分類「🦁 廟裡跟鎮上的擺飾」「🧑 鎮民」。worker 的 mo 本來就允許到 9999，不用改。
+- 石柱燈／路燈／狐狸／長椅用 MZ_MDMAKE（mdMake），鎮民用 MZ_NPCAV（npcMake 做一個不在場景裡的人）。
+- 模擬器：自己變石柱燈、石獅、天公爐、阿土伯、小胖、阿龍老闆、紅毛猩猩娃娃都出來，沒有錯誤。截圖 /home/claude/work/變身_v1.jpg。
+
+## 12/13 01:05 部署 deploy58 = fd12e0e（main）
+- 從 72c16bc 套 5f612be、d830169、5d3662f、5383559（蒼翼機神頭盔）、4d7835d（紅毛猩猩娃娃、變身加擺飾與鎮民），加 hats8.glb、hat7-icons.webp（6 格 ?v=7）、room/f/deco49.glb、thumb-deco.webp（?v=2）。fThumb 那行跟 main 衝突（main 沒有 MZ_T2F），手動合：保留 main 原樣只加 deco 的 ?v=2。main 沒有 T2FD，deco49 在兩邊都是第 276 號。
+- 模擬器跑部署版：變身（石柱燈、石獅、天公爐、阿土伯、小胖、阿龍老闆、紅毛猩猩娃娃）、蒼翼機神（全罩、眼睛、翅膀）都沒錯誤。Workers Builds success。仍排除夢見島、12/11 新系統。
+
+## 12/13 01:09 主委「後面幾個頭飾的道具圖亂掉了」
+- 程式的切法是對的（6 格、?v=7）。測試頁的圖示放在 img-pack.js，這個檔名從來不變，手機可能留著舊的 5 格圖配新頁面 → 錯位。publish_prep 改成 img-pack.js?v=<內容雜湊>，測試頁已重發（v302）。正式版的 hat7-icons.webp 本來就帶 ?v=7。沒拿到主委的截圖，不確定是測試頁還是正式版。
+- 01:22 主委正式版截圖：背包 6 頂 HAT7 的圖示兩格一組被切半＝瀏覽器用的是 12/12 早上只有 3 格的舊圖。真正原因在 public/sw.js：快取用 ignoreSearch 比對，?v= 完全沒用，舊圖最多留一天。修法：存的時候記下網址的 ?v=（x-mz-q），?v= 不同就立刻抓新的並刪舊的。只過了語法檢查，沒在真瀏覽器測（模擬器不是 https，不會裝 sw）。未部署，等主委說部署。暫時解法：電腦按 Ctrl+Shift+R 強制重新整理（略過快取）。
+- 01:59 主委「蝴蝶鳳冠跟機器人很難讀出來 都會變成沒東西」：同一個快取問題——手機留著最早只有黑虎將軍的 hats8.glb（sw.js 不看 ?v=，舊檔最多留一天），找不到 hb_bfly／hb_mech 節點就什麼都不畫。加 GLB_V={hats8:"1213"}：hats8.glb 和測試頁的 hats3-model.js 都帶 ?v=1213；配合 sw.js 修正才有用。以後改了模型檔就在 GLB_V 換數字。模擬器蒼翼機神照常。未部署。
+
+## 12/13 02:01 服飾店衣服改顏色＋20 套新衣服（未部署）
+- 新衣服 STYLEX 11–30（STYLES 29–48）：鳳冠霞帔紅嫁衣、武俠劍客裝、紅白巫女服、蘇格蘭格紋裙、海盜船長裝、白馬王子禮服、星星睡衣、法式廚師服、消防英雄裝、醫師白袍、籃球球衣、芭蕾舞衣、搖滾皮衣、法老王裝、夏威夷度假裝、雪花毛衣、女王加冕袍、賽博霓虹裝、客家藍衫、偵探風衣（6800–18000 幣）。buildStyleX2／buildSleeveX0 k≥11／legX2；新布紋 xiapei tartan pajama chefchk hawaii knit ermine jeans。只能往後加。
+- 獎勵衣服（9、10）現在夾在中間：服飾店改用 STYX_SHOPK 清單翻頁，假人模特兒也是。
+- 改顏色：look[14]（LOOK_RANGE 加第 15 格，11 種：原色＋10 色 STYX_TINTS）。styxTintMat 用 shader 把整套的主色轉到選的顏色、其他顏色一起轉，金色不變；白色系（w）衣服的白、深色系（d）衣服的深色會上色；霓虹光條不變。會串接角色材質原本的 shader（遠處人群那個）。服飾店有顏色圓點可試穿，換裝的「服裝」分頁多一排「服飾店衣服的顏色」。
+- 造型代碼：最後加 1 位旗標＋款式高 2 位＋買過的衣服第 17–31 位＋顏色 4 位；舊的 clo 欄改成只寫低 16 位（原本 >65535 會被截成全 1）。模擬器來回測過。
+- 截圖：/home/claude/work/新衣服20套.jpg、/home/claude/work/衣服換色.jpg（模擬器服飾店）。
+
+## 12/13 02:32 平安符可拿下、服飾店全部款式預覽、黑色衣服隱形修好（未部署）
+- 平安符：bag.fuOff＝拿下來（還在背包）。fuWorn() 取代原本 bag.items.fu 決定掛不掛（presence a、三處 setAmulet）。背包平安符多「拿下來／戴上」按鈕（HANDLERS.fuToggle）；重新請平安符會自動掛回。
+- 服飾店右上「👗 全部款式」：格子列出所有能買的衣服，每格是用服飾店燈光現場拍的小圖（每一格一個畫面，第一次打開會逐格出現），點一下直接試穿。
+- 黑色衣服隱形：換色 shader 的 `#define MZ_TGT 0` 是整數，GLSL 不能把 int 給 float → 編譯失敗、整套衣服不畫。改成 0.0。另外換色會串接遠處人群 shader，之前被跳過的布料現在也會變色；嫁衣拿掉自發光（換色後身體不會留紅色）。
+- 截圖 /home/claude/work/clo/v4.jpg（黑色＋全部款式格子）、v5.jpg。
+- 02:42 主委 HATFIT：hb_btiger 改回 w .56、y .225、zs 1.1（z、rx、x、xs、hc 照舊），新增 hb_mech w .96、y −.36、z .025。寫進 CHAIR_FIT_1212。未部署。
+- 02:45 主委：黑虎將軍用回 23:05 那組（w .78、y .125、zs 1.34）；蒼翼機神加特效大小 es .84、特效上下 ey −.16。未部署。
+- 02:45 主委「衣服再幫我增加一個反光材質 鋼蛋機器人風格」→ STYLEX 31「蒼翼機甲戰鎧」20000 幣（銀白金屬裝甲、深藍胸甲、青色發光核心、肩甲、分節腹甲、四片裙甲、背後推進器、重裝甲靴；原創造型，配蒼翼機神頭盔）。clo 第 31 位（1<<31 是負數，& 判斷照常）。
+- 02:47 主委「衣服請全部加上一個白色可以選」→ STYX_TINTS 加「白」（飽和度降到一成、亮度拉高，金色不變），LOOK_RANGE[14] 變 12。截圖 /home/claude/work/機甲與白色.jpg。未部署。
+- 02:50 主委貼進香團鑰匙圈圖「再加一套這個 前面一個圓圈 裡面寫著天上聖母」→ STYLEX 32「天上聖母進香服」6800 幣：鵝黃立領盤扣上衣、胸前黑圈「天上聖母」（右起直書：天上／聖母，canvas 貼片，不跟著換色）、同色長褲。
+- 第 33 套起買過的記在 bag.clo2（cloHas／cloSet）；造型代碼擴充欄位多 16 位 clo2，讀檔兩處合併 clo2。模擬器來回測過。截圖 /home/claude/work/天上聖母進香服.jpg。未部署。
+- 02:53–02:54 主委：進香服改正黃（#ffd200，滾邊 #f0b800）；背後加黑圈「勇」；新頭飾 ACC.jxcap「進香帽」（程式做的六片黃帽、帽簷、頂扣、車線，前面黑圈「勇」；圖示 JXCAP_IC 用 canvas 畫）。買進香服會一起拿到進香帽（不自動戴）。ACC 只能往後加。截圖 /home/claude/work/進香服與進香帽.jpg。未部署。
+- 02:57 主委「這套先不要上服裝店」→ 天上聖母進香服標 reward:1（不在服飾店、不上假人；主委自己照樣能穿）。進香帽也就拿不到（只有買衣服送）。未部署。
+
+## 12/13 03:03 人物整個微微自發光（未部署）
+- 主委「讓服裝也會微微發亮…讓玩家主角本體整個人都不會因為很暗的地方變成都看不到」→ avGlow/avGlowMat：每個人物身上的材質（臉、頭髮、衣服、頭飾模型）換成人物專用的複製品，shader 加 totalEmissiveRadiance += 自身顏色×0.26 ＋ 0.022 灰（黑衣變很深的灰，不是黑洞）。場景材質不受影響；原本就自發光的（emissive 非黑）不動；串接原有 shader。accTick 每 1.5 秒補新出現的零件，setLook／setAcc 會立刻補。服飾店試穿的假人不經過 accTick，不受影響。截圖 /home/claude/work/人物微亮_前後.jpg（左前右後，傍晚）。
+
+## 12/13 03:24 露咪的蘑菇任務＋露咪變身（未部署，新系統：主委說上才上）
+- 主委 cute_character_3d_model.glb（原檔 /home/claude/work/lumi/src.glb）：六隻裡拿史萊姆、榴槤、包子、小豬（兩坨大便不用），切成 lm_slime／lm_durian／lm_bun／lm_pig 放進 hats8.glb（mk.py 第四個參數），GLB_V hats8 → "1213b"。
+- 任務（LIFE 裡，狀態 bag.lf.lm {s,c1,c2,mu,mk,su,sp}，每個玩家自己的）：0 南岸森林石燈籠旁 (56.4,−156.3) 一朵跟森林一樣的紅蘑菇（會微微呼吸）→ 研究 → 1 花店雅琪店長 → 2 收藏家小潘 → 3 阿嬤（香菇族故事，「菇菇嘎嘎」紅字）→ 4 在蘑菇旁 3.2 m 內用聊天室打「菇菇嘎嘎」（sendChat 掛 MZ_LMHEAR）→ 蘑菇冒煙、露咪坐在地上頭暈（星星繞頭）要女神泉的水 → 5 女神泉 (87,−246) 9 m 內裝水 → 6 給露咪喝，自我介紹 → 7 收集一：發光苔蘚 (88,−161.5)、溪石 (138,−58)、山頂晨露 (66.5,−207.5) → 交回煮菇菇回神湯 → 8 收集二：橡實魔杖頭 (12,−118.5)、蘑菇印章 (39.7,−80.4)、菇菇歌本 (66,−76.6)、星星孢子罐 (6,80)、彩虹蘑菇傘 (46,−84.6) → 交回 → 9 露咪住美食廣場 (46.6,−87.4)，只有自己看得到。收集點紫色光柱＋圖示；按鈕在右側（lmChip，bottom 360）。座標都用之前好孩子名單測過的點。
+- 露咪：Avatar（星空魔法袍、紫髮）＋程式做的紅底白點大蘑菇帽（掛在人身上，不掛頭，頭被合併了）。
+- 變身服務（s=9）：狗屎、冰淇淋便便、消波塊、史萊姆、榴槤、包子、小豬；2 小時 500／4 小時 1000；時間到自動變回（主委改了就取消計時）。變大小 0.5–3 倍 30 分鐘 1500，SIZE.nq＝不地震不踩扁（presence 加 szq，giantStep 跳過）。變身代碼 8000+i；主委變身清單多「🍄 露咪的變身」。動作：史萊姆大彈跳壓扁、榴槤繞中心滾、包子小豬小跳。
+- 模擬器整條任務跑過一遍（每一步按鈕都對、階段 0→9）、四種變身、變大 nq=1。截圖 /home/claude/work/露咪.jpg。
+- 04:21 主委「任務測試模式呢」→ 測試模式（LIFE.testPanel）最上面加「🍄 露咪的蘑菇任務」：跳到 0–9 任一步、傳送（森林蘑菇、花店、收藏家小屋、阿嬤、女神泉、美食廣場露咪、收集一／二的下一個點）、在蘑菇旁說菇菇嘎嘎、收集一／二全拿、變身時間到、整個重來（HANDLERS.tmLm）。模擬器測過。未部署。
+
+## 12/13 20:44 紅毛猩猩娃娃圖片空白（未部署）
+- 主委「紅毛猩猩娃娃 怎麼沒有圖片 人家說看起來是空白」：正式版 sw.js 用 ignoreSearch 比對，玩家手機一直用舊的 6 排 thumb-deco.webp（第 49 格不存在）。?v= 對它沒用。
+- 修法：新檔名，舊版快取也擋不住。thumb-deco2.webp、hat7-icons2.webp、hats8b.glb（GLB_FILE 對照）；測試頁（IN_ARTIFACT）照舊用原檔名＋?v（測試頁只能放 511 個檔）。舊檔留著給還沒更新的頁面。
+- 模擬器：三個新檔都 200，金蝶鳳冠從 hats8b.glb 讀得到。
+- 這批加上 sw.js 認 ?v、GLB_V 一起部署才完整；之後換圖或模型最好直接換檔名。
+- 20:51 主委「部屬 新衣服也不屬」→ deploy59 = 426b188（main）：只上修正——sw.js 認 ?v（b2c163b）、GLB_V（9254b02）、新檔名 thumb-deco2.webp／hat7-icons2.webp／hats8b.glb（027a7ec 的內容手動套在 main 上）。新衣服、露咪、人物自發光、平安符拿下等都沒上。Workers Builds success；模擬器部署版三個新檔 200、金蝶鳳冠讀得到。
+
+## 12/13 21:25 無限暢玩活動（audio-fix，未部署）
+- 主委「做一個活動時間 時間內無限次數釣魚 抓蟲 挖洞不限體力 次數 5 10 20 30 60分鐘可以選 開始後玩家地圖下方會顯示倒數時間」
+- Worker `/evt`: new field `free` (until-time) and op `"free"` (`off:1` ends it); `stop` clears it too. **Needs a worker deploy** together with index.html.
+- Client: `EVT.free`, `window.MZ_FREEPLAY()`. While on: fishing skips `enHas/enPay`, the daily `fishLeft` cap, bait use and `fishDay().n++`; `bugTry` skips `enPay(1)` and net wear (not on 夢見島); `digStart/digReward` skip `enHas(3)/enPay(3)`, the `DIG_DAY` cap, shovel wear and `dgN++`. You still need to own a rod/bait/net/shovel.
+- 主委活動面板: new top section 🎉 無限暢玩 with 5/10/20/30/60 分鐘 and 結束.
+- Countdown `#freeT` goes into the `.hall` column right after `.mm-row` (so 參拜指引 etc. move down), updated every second, hidden on 夢見島; toast when it starts and ends.
+- Checked in the simulator (phone): panel buttons, 5 min start → 04:55 countdown, auto-hide on expiry, layout screenshot. Not played through: a real cast/bug/dig at 0 體力.
+
+## deploy60（942df53，12/13 21:4x）
+- 主委「部屬吧」＋選：新衣服＋改顏色、無限暢玩活動、人物微微發亮＋平安符可拔。**露咪蘑菇任務沒上。**
+- Applied a5f64f7 570b940 e38cacf 21ef523 55b612f b386c0b f155689 8f53ddf onto main (worker.js too). Conflicts: hat7 icon line (kept main's hat7-icons2 name + jxcap icon); digStart (main has no MZ_TECH — FP added to main's line).
+- Simulator: 33 outfits / 30 in shop / 12 tints, countdown OK, lookCode OK, no errors. Workers Builds success.
+
+## 12/13 21:46 女神池不算無限暢玩
+- 主委「剛剛無限活動 注意一下女神池 不可以無限釣」: in `startFish`, once the water is known, `w.w.k==="g"` turns free-play off for that cast (stamina, daily cap, bait, count all normal). `FFP` remembers it for the bait use and the day count. Panel label and start toast say 女神池除外.
+
+## deploy61（3605288）
+- 593b26a 女神池不算無限暢玩 → main. Workers Builds success.
+
+## 12/13 22:34 女王加冕袍披風毛邊
+- 主委「前面的毛邊做錯方向了吧 那應該是披風底部的」: `queen-cape-edge` torus rx was +PI/2 (arc in front); now -PI/2 so it runs round the back along the cape hem. Screenshots front/side/back checked.
+
+## 12/13 22:50 主委 HATFIT
+- New vs built-in: hb_mech w 1.11 z -.02 (es/ey/ex kept), e50 w 1.09 xs 1.15 y .025, new m15 y -.02, m18 y -.09. Merged into CHAIR_FIT_1212; simulator shows the values loaded.
+
+## 12/13 22:54 頭飾、身上不積雪
+- 主委「請讓頭飾跟玩家身上的東西不會積雪」. Found: avGlowMat / styxTintMat chained the ORIGINAL material's snow-wrapped onBeforeCompile, so the clone's snow strength (uSnowK) read the original's noSnow. Snow wrapper now exposes `_obcRaw` (hook without snow); `obcOf(m)` used by both. Glow clones get noSnow=1; avGlow (every 1.5 s) marks every worn material noSnow at once.
+- Simulator with winter on: 0 player materials drawn with snow (hb_mech, hb_btiger). Could not reproduce the snow the chair saw in the old build, so not proven it was this.
+
+## 12/13 22:51 / 23:09 玩家自己調頭飾與五官
+- 主委「開放給玩家自己調整頭飾大小 上下 左右 前後」「讓玩家也可以自己定位五官 幅度也不要太大」.
+- `pf` = [帽大小, 左右, 上下, 前後, 眼大小, 眼間距, 眼上下, 嘴大小, 嘴上下, 鼻上下]; limits `PF_R` (hat 80–125 %, moves ±.06; eyes/mouth 85–115 %, ±.06; nose ±.025). Saved in `bag.pfit` {f:[6], h:{hatId:[4]}} on this phone (NOT in the 取回碼 / lookCode).
+- Presence field `pf` (thousandths, 0 when default); `pfSet` clamps on receipt, face change → setLook, hat change → `pfHat`. Server unchanged (relays fields as is).
+- Face: `FPF` set during setLook; `fit2C` / `fit2P` add the personal values; faceTexture key includes pf and redraws keep their own pf.
+- Hat: `pfHat` scales accHead round the hat's own seat (HAT_FIT x/y/z) and moves it.
+- UI: 背包 headpiece →「📐 調整位置」(wears it if not worn); 換造型 眼睛 tab「微調眼睛」, 嘴巴 tab「微調嘴巴和鼻子」, each with 回到預設.
+- Simulator: values, clamping (sent 2000 → 1.25), sliders, presence payload, screenshots OK.
+
+## 12/14 14:50 切換取回碼會繼承前一個角色的背包（玩家喜／小妹的號 69srs6iaxk）
+- Cause: `claimRc` applies the code over the CURRENT bag, then reloads. If the claimed character has no one-save (F:) on the server (it last played before 11/23), the boot keeps the browser's `mz.bag` (the other character's) and `fullSave` uploads it as this character's — from then on every device gets it.
+- Fix (client): claim → `MZ_NOBAGSAVE` (save() skips mz.bag), remove mz.bag, keep `mz.swSnap`; boot: no server save + swSnap → empty bag + pend = that code. Characters that DO have a server save are unchanged (their save replaces the bag as before).
+- Repair (chair, needs worker): 查取回碼 → 以前的造型代碼 →「清空後用這份還原」→ `/lookup/restorecode` with `fresh:1` stores F {full:null, pend, pfresh:1}; `/save` GET returns `pfresh`; boot then drops the local bag before applying pend. Pick the alt's own code from before 12/14 (SH keeps one a day).
+- Not testable in the simulator (no server); reviewed by reading. Needs a worker deploy.
+
+## deploy62（58b4d0c，12/14 15:1x）
+- 408763c 6c33fb9 65fac18 fc5da15 e0b1abe → main (worker too). Conflicts: presence line (main has no szq — only pf added); CHAIR_FIT line (took dev). Simulator smoke OK; Workers Builds success.
+
+## 12/14 15:20 查取回碼重做
+- 主委「重新做一下這系統…看以前存檔不就應該在最下面」. Search → names only, one 打開 (`rcOpen`). Player page: 基本資料 + 👀 現在身上有什麼 on top; 以前的紀錄 at the bottom = full saves (FH/F0) and kept codes (SH) in one list, newest first, each 看內容 (`rcView`, own page with ←返回) and 還原… (`rcDo` explains the choices). Fixed「存於 [object Observable]」(rcHPeek used the global `when`).
+- Simulator with faked server answers: pages render, no errors.
+
+## 12/14 15:21 主委工具：常用、去重複
+- 主委「我常用的也不會依照使用次數幫我搬到最上面」「一堆重複的」. ⭐ 常用 group on top: taps per tile counted in `mz.ctUse` (this device), the 6 most used copied there (`ctFav`). Removed the second onlineOpen tile (召喚玩家 = 線上玩家). Added 🎉 活動控制台 (evtOpen) to 表演與活動 — before it was only inside 測試模式.
+
+## deploy63
+- b0e69a8 a8c6c01 → main (查取回碼重做、主委工具常用). Workers Builds checked.
+
+## 12/14 15:37 清空這個角色
+- 主委「就沒有清空後用這份重來阿」: this player has no clean earlier save (both full saves are the overwritten one, no older code), so the player page gets「🧹 清空這個角色」→ `/lookup/wipe` (chair key): current F kept in FH, F becomes {bag:{coins,day:"",items:{},poems:[]}, me:{name,look,no}}. Simulator: the game opens with such a bag (coins top up to the daily 300). Needs worker deploy.
+
+## 12/14 18:21 露咪任務：大蘑菇、聊天不擋、蒐集物品模型
+- 主委: mushroom too small → `lmMush` now the size of 露咪's head mushroom (cap r .36, white spots, stem .46). 菇菇嘎嘎 → chat closes at once, poof, 露咪 appears at 1.3 s with sparkles, her words at 3.7 s. Collection: `lmItem(name)` builds 8 models (發光苔蘚 moss on a stone, 溪石, leaf with dew drops, acorn, mushroom stamp, 歌本 with mushroom cover, star-spore jar, folded rainbow umbrella), ×1.6, turning and bobbing at .3; the beam stays (slimmer) as a far marker; emoji sprites gone.
+- Simulator: items rendered (screenshot), mushroom shown, sequence ran without errors.
+
+## 12/14 19:44 露咪蒐集物品：不轉、無光柱
+- 主委「山頂晨露 直接在山頂放一株草 然後做閃亮的特效」「石頭…是馬卡龍嗎」「物品不要轉…不要用光柱 淡淡發光就好」. 晨露 = grass tuft + 6 twinkling stars; 溪石 = lumpy flat-bottomed icosahedron with mottled vertex colours; items sit on the ground (bounding-box lift), no turning/bobbing, no beam; glow sprites breathe .22–.34. Moss and grass greener. Hint text: 地上淡淡發光的就是.
+
+## 12/14 20:09 測試伺服器（Worker Previews）
+- audio-fix builds were failing: the non-production deploy command is `npx wrangler preview`, but package.json pinned wrangler 4.40.0 (Previews need ≥4.135). audio-fix now pins 4.173.1 and wrangler.jsonc has a `previews` block (own HALL/LOBBY storage per Preview, same ADMIN_KEY secret). **main keeps its own package.json / wrangler.jsonc** — the deploy procedure copies only index.html / worker.js, so do NOT copy these two files to main without checking.
+- 測試伺服器網址：https://audio-fix-mazu-temple.harper88888.workers.dev （主委在 Domains → Worker URL 打開 Preview；從這裡的工具打不開，要主委自己開）。資料跟正式遊戲分開（mazu-temple_audio-fix 的 HALL/LOBBY）。
+
+## 12/14 20:28 跑步大賽（未部署；測試伺服器可以玩）
+- 主委 spec (90 s chosen; prizes assumed then 主委: 🥇🥈🥉 medals with icons, 1st also 🌠 許願卡 → write a wish → goes to the chair's 信箱 via /msg as「🌠【許願卡】跑步大賽冠軍的心願：…」; chair replies / gifts with the existing tools). Coins assumed 1000/500/300, finishers 50.
+- Server: Lobby `/race` (chair key) opens {id,start=now+180s,seed,cl,ce} or {off}; posts to hall "race" `/rset` and to every hall `/raceb` (stored, re-sent on hello). Runners WS `/rws?id=` → Hall named "race": messages rj (join, until start-3s, max 40), rq, rp (progress, capped by time), rf (finish order), rg (first grab of flying item k wins). No timers.
+- Client: `RACE` module inside SHOPX (uses enterMode/shopAv/bubble). Invitation card + top banner; mode "race" = side-on track scene, 270 correct arrows (0.25 m each), keyboard arrows/WASD + on-screen pad, wrong → 踉蹌 0.45 s, two wrong → 跌倒 2 s with stars. Items from the seed every 6.5–12.5 s: 🤖 AI (10 s auto 3.6/s), 🐙 ink on others' screens 6 s, 👑 巨大主委 (chair's own look+headpiece from when he opened it, stomps behind the track, others' arrows shake 6 s), 🍄 others see arrows reversed 7 s + hue shift. Results at all-finished or start+150 s; rewards once per race id (bag.rcGot), bag.medal{gold,silver,bronze}, bag.wish. Music: racesong.mp3 (主委's second song, converted from Opus m4a to mp3).
+- 主委工具 → 表演與活動 → 🏃 跑步大賽: 開放報名 / 取消 / 自己練習 (5 computer runners, no prizes; also the only mode on the test page).
+- Simulator: practice race start→countdown→running→all four items→results, bag medals/wish card, icons. NOT tested: real multi-player over the server (needs the test server / two phones).
+
+## 12/14 21:10 跑步大賽修正
+- 主委: 巨大主委 must look like his picture → always 聖誕老公公裝 (look[3]=28, red, tint 0) + h_jackolant + peachsword, scale 4.6, closer behind the stands. Music was silent: TRK_TOP had no `race` (NaN volume) → race:.45. Fall forward with designed motion (trip/hop with flailing arms → face-first dive → bounce + dust puff → lie kicking with stars → push up), 踉蹌 rocks and windmills; root order YXZ, pitch about her own axis. Race 1/3 shorter: LEN 180 (≈60 s), END_AFTER 110 s, items until 56 s every 5–9.5 s; worker RACE_LEN 180.
+
+## 12/14 21:18–21:20 跑步大賽：影子、噴墨、推人；主委「大家更新」
+- Shadow: in the race the avatar's own shadow is hidden; a race shadow lies under the body (moves forward and stretches while lying).
+- Ink: 9 splats appear one by one (fade+grow, 170 ms apart) and fade one by one.
+- 推人: within 3 steps → 💥 推 button (Space on computers); lunge +2 steps, target falls 2 s; 30 s cooldown. Server `rpush` checks distance ≤4 and 29 s; bots in practice push too.
+- 🔄 大家更新 (主委工具): Lobby `/reload` (chair key) → every hall `/hb` {t:"reload",at:+60s}; pages show a red countdown, save (saveBag/profSave/fullSave) and reload. off:1 cancels.
+- Test server note: a device trusted on the live server (dev: token) is NOT trusted on the test server (separate storage) → chair must type the password once there. Messages now say so (devbad).
+- 12/14 21:25: ink splats land on the arrows/pad (bottom 30–220 px), not the runners; upcoming arrows smaller and faint (.42).
+- 12/14 21:42 主委「為啥跑步都沒有跑步動作?」: positions were set directly so the avatar's walk never played. Race runners now get their own stride from the real speed (legs ±1.05, arms opposite, lean .16, bounce .07).
+
+## deploy64（12/14 21:5x）
+- c31849f 1caa533 2dde323 714cc0a 81a40a5 → main: 跑步大賽 + 主委「大家更新」 + racesong.mp3. Conflict: LOBBY_PATHS (main list + "/reload", "/race"; no /lookup/wipe). Simulator: practice race, push, ink, chair tiles OK. Multi-player over the server not yet tried by many players.
+
+## 12/14 21:54 跑步大賽觀戰
+- 主委「開始遊戲後 主委不參加也能進去看比賽」: 跑步大賽 panel →「👀 進去看比賽」(RACE.watch → begin(true)): no arrows/pad/push, items not clickable, others' ink/mushroom/quake do not hit the watcher, camera follows the leader still running, results say 觀戰結束. `info` now keeps a race that already started (so a reloaded chair page can still watch). Panel text: 約 60 秒.
+
+## deploy65
+- 72bfa62 → main（跑步大賽觀戰）. Simulator OK.
+
+## 12/14 22:14 跑步大賽結束時間
+- 主委「我剛剛給大家玩了 沒半個跑完 請修正一下 至少要等到前三名出來 才開始倒數20秒」: no fixed 110 s end. When the top 3 (or all, if fewer) have finished → 20 s countdown (⏳), then results; or when everyone finished; 5 min safety net (END_AFTER 300 s). Timer counts up until then. Worker: race info kept 320 s for latecomers. Simulator: 3 fast bots in at 22 s → results 20 s later.
+
+## deploy66
+- 6da03ef → main（前三名後倒數 20 秒）. Simulator OK.
+
+## 12/14 22:37 跑步大賽提早進場
+- 主委「太晚進去遊戲了 改成倒數20秒就先進場了」: joined runners enter the race scene 20 s before the start (practice still 4.2 s). Track drawn with 6 spare lanes for late sign-ups; camera frames the actual runners (order.length).
+
+## 12/14 22:50 三個新活動比賽（未部署；測試伺服器可以玩）
+- 主委: 青蛙過街 / 畫圖比賽 (topic, draw, public gallery, vote, top 3 by votes) / 數學奧林匹克 (120 s, keep answering; podium, the leader stands on it, a new leader knocks the old one off), same sign-up as 跑步大賽, each its own cute scene with effects.
+- RACE now has `GM` (race/frog/draw/math: title, lead-in, end) and `startGame()`; invitation/banner/messages game-aware; `shell()` = shared HUD/countdown/results/prizes (same prizes as the race: medals, 1000/500/300, wish card, 50 for taking part). 主委工具 tile is now 🏆 活動比賽 (open any of the four, topic box for drawing, watch, cancel, practise each vs 5 computers). Medals/wish texts say 活動比賽.
+- Server (Hall "race"): R.game/topic; rp per game (math: score capped by time; frog: row + x; draw: none); rf for race/frog; drawings `rdw` (data URL ≤75 KB, each stored as its own key DW:<id> — a value must stay under 128 KB; cleared on a new contest), `rgal` (sends every drawing to the asker as `rimg`), `rvt` (one vote each, not your own, only in the vote window; tallies broadcast). Race sockets accept messages up to 80 KB.
+- 數學: seeded questions (+ − × ÷, mixed, brackets, squares, getting harder), number pad/keyboard; podium scene; king change = dash, leap, body-slam, the old king cartwheels off and lies with stars.
+- 青蛙: 13 rows (4 road, pavement, 4 river, grass, 2 road incl. a palanquin procession, temple gate); seeded traffic; squish pancake / splash + rubber ring, back to the last safe strip; first three home + 20 s, cap 4 min.
+- 畫圖: classroom with blackboard topic and easels; 12 colours, 3 sizes, eraser, undo, clear, hand in; 90 s draw, 45 s vote, drawings appear on the easels.
+- Simulator: practice of each (math answering & king change, frog hops/squish/results, draw strokes/gallery/vote/results), race still OK. NOT tested: real many-player over the server.
+
+## 12/14 23:34 遊戲知識王（未部署；測試伺服器）
+- 主委「先做遊戲知識王 都問遊戲裡的問題 先準備100題 每次問15題 取最高分 如果同分就加碼五題」 + later 2,4,7,8,13,15 from my list (擲筊連勝王, 打地鼠, 猜數字, 划龍舟, 拔河, 猜拳淘汰賽).
+- `QZ`: 100 questions, answers checked against the live code (prices of offerings/snacks/rods/baits/outfits, limits, NPC names, fish/insect texts, quests, contests); nothing from 夢見島/露咪. Answer first in the array; the screen shuffles by seed.
+- Game "quiz": TV studio (stage, big screen canvas, spotlights, the chair as host in 南瓜頭聖誕裝), podiums with name/score (score shown only at the reveal), 15 questions from the seed, 10 s + 3 s reveal, 100 + up to 50 for speed; wrong → rain cloud, right → jump + stars, leader crown. Tie at the top after 15 → those players get 5 more (x = tie-break score), the rest watch. Server: rp for quiz capped (el/13+1)*150, x kept.
+- Simulator: questions, reveal, tie-break path and results OK.
+
+## 12/14 擲筊連勝王（測試伺服器，未部署）
+- 新比賽 `jiao`：正殿場景（紅柱、燈籠、金身媽祖＋光暈、香爐冒煙），60 秒一直擲筊（按鈕或空白鍵）。
+- 聖筊 50%、笑筊 25%（金色大手從天而降敲頭＋星星繞頭）、陰筊 25%（媽祖搖頭、人垂頭）。3 連金光柱、5 連煙火。
+- 分數 d = 最長連勝*1000 + 聖筊總數；x = 目前連勝*100 + 擲數（讓別人看到每一擲）。伺服器依時間設上限。
+- 模擬器練習賽通過；多人連線未實測。
+
+## 12/14 快手打地鼠（測試伺服器，未部署）
+- 新比賽 `mole`：夜市攤位（紅白遮棚、招牌、彩燈、遠處摩天輪），3×3 地鼠洞，所有人看到同一組（依 seed）地鼠。
+- 點洞或按 1–9。普通 +1、金地鼠 +3（金光＋皇冠）、主委地鼠（南瓜帽＋「主委」牌）−2、炸彈 −3（爆炸＋鏡頭晃）。3 連擊以上顯示 🔥。
+- 分數可下降；伺服器上限 el*6+6、最多 400。x = 剛打的洞，讓別人看到槌子揮下去。
+- 模擬器練習賽通過；多人連線未實測。
+
+## 12/15 猜數字大亂鬥（測試伺服器，未部署）
+- 新比賽 `guess`：黃昏籤詩亭（紅柱綠瓦、燈籠、黑板、籤筒）。5 回合，每回合 28 秒（前 25 秒可猜）。
+- 答案由伺服器在 /rset 產生（R.sec，不在 rPub 裡），回合結束後玩家送 rrv 才回答案。
+- 玩家送 rgs{n}；伺服器廣播 rgb{id,k,n,h}（h=1 太大、-1 太小、0 中）給所有人，大家共用範圍。猜中依順序 3/2/1 分（rhit 帶分數）。每人每 0.55 秒最多猜一次。
+- 練習賽在頁面本地判題。模擬器練習賽通過；多人連線未實測。
+
+## 12/15 拔河（測試伺服器，未部署）
+- 新比賽 `tug`：廟埕中午、中間泥巴坑、紅白加油旗。依 id 排序交替分紅白隊（每台都算得一樣）。
+- 三戰兩勝，每回合拉 20 秒、休息 5 秒；彩帶過邊線提早結束。每隊點擊數「除以隊員數」，人數不同也公平。
+- 輸的一隊往前跌進泥巴（泥巴噴濺），贏的一隊跳起來歡呼。
+- 獎勵：勝隊依出力排在前面，所以金銀銅和許願卡都給勝隊出力最多的人。回合同分時，平均出力多的一隊勝。
+- rp：d=總點擊（上限 el*14+10），x=本回合點擊，s=回合。手機直式時隊員站近一點、鏡頭自動退到看得到兩隊。
+- 模擬器練習賽通過；多人連線未實測。
+
+## 12/15 划龍舟（測試伺服器，未部署）
+- 新比賽 `boat`：黃昏河道、柳樹岸、終點牌樓。依 id 排序分 2–4 艘龍舟（紅龍／藍龍／綠龍／金龍），每艘有龍頭、龍尾、鼓、隊旗。
+- 鼓每 0.6 秒一拍（有鼓聲和縮小的金圈）。按「🥁 划！」或空白鍵：差 ≤110ms 完美 +2、≤200ms 不錯 +1、其他亂划 +0.3，每拍只算一次。
+- 船速 = 船員平均槳數（DB_LEN=100 到終點）。第一艘到了，其他船再給 12 秒；最多 75 秒。
+- 獎勵：依船名次排，勝船划最多的人拿金牌＋許願卡。rp：d=槳數*10（上限 el*34+20），x=這一槳的品質。
+- 手機直式改成從船後面追著看。模擬器練習賽通過；多人連線未實測。
+
+## 12/15 猜拳淘汰賽（測試伺服器，未部署）
+- 新比賽 `rps`：夜晚廟口戲台（紅幕、燈籠、金字招牌、台下長椅）。每 12 秒一輪，前 7 秒出拳（按鈕或 1/2/3）。
+- 配對 = 還在場的 id 排序後依輪數旋轉，兩兩一組，單數的人輪空。頁面 rpsPairs() 和伺服器 rpsRound() 必須一致。
+- 出拳只送 rpk{h}，伺服器只廣播「誰出了」(rpkd)。7 秒後頁面送 rrs{k}，伺服器算出結果並廣播 rres{k,r:{p:[[a,b,ha,hb,勝者,平手]],bye}}。沒出拳的隨機；平手比誰先出。
+- 揭曉：先「剪刀石頭布」搖手，再頭上亮手勢；輸的被打飛到台下長椅坐著看，贏的跳起來；平手顯示「⚡比快！」。
+- 名次 = 越晚淘汰越前面，冠軍第一。模擬器練習賽通過；伺服器配對邏輯用 node 單獨測過；多人連線未實測。
+
+## 12/15 00:34 測試伺服器網址不見（error 1042）
+- audio-fix 的 build 都成功，但 https://audio-fix-mazu-temple.harper88888.workers.dev 回 error 1042（Preview URLs 被關掉）；正式網址 mazu-temple.harper88888.workers.dev 正常。
+- 推測：從 main 部署正式版時，main 的 wrangler.jsonc 沒寫 preview_urls，部署把 Preview URLs 設定蓋掉（未證實）。
+- audio-fix 的 wrangler.jsonc 加了 "workers_dev": true、"preview_urls": true。下次部署 main 時建議也只加這兩行（其他照舊，wrangler 版本不要動）。
+- 現在要主委到 Cloudflare：Workers → mazu-temple → Settings → Domains & Routes → Preview URLs → Enable。
+
+## 12/15 00:31 露咪任務修改（測試伺服器，未部署）
+- 起始蘑菇白點：之前白點埋在蘑菇傘裡面（cap 會被縮 .68），改成 13 顆貼在傘表面、朝外。
+- 收集一新位置：發光苔蘚 (59.8,−162) 森林步道石燈籠旁；圓溪石 (137.3,−50.2) 小溪邊、小木橋旁草地；山頂晨露 (63.5,−205) 營火旁空地，放大到 2.6 倍。
+- 收集二：橡實縮小（.85 倍）；蘑菇印章 → 廟前沙灘 (6,80)；菇菇歌本 → 書店，靠近書店門口出現「📖 問文雄老闆菇菇歌本的事」，老闆要 2000 平安幣（露咪的清單上不寫價錢）；星星孢子罐 → 狐狸神殿旁 (−68.4,−238.2)；彩虹蘑菇傘 → 大聖誕樹下 (48.6,−90.4) 躺著。LM_C2 第 6 欄 "shop" = 不在地上。
+- 完成：交寶物時先魔力匯集（70 顆彩色光點從四周旋進她身上、金色光暈、最後爆開星星），說完話後她轉一圈飛起來、拖著光點飛往美食廣場（依時鐘 7.5 秒，慢手機也準時到），落地 s=9 變成 NPC。
+- 模擬器：每個新位置有截圖；書店對話＋買書（c2 那格有算到）；交寶物→匯集→對話→飛→s=9 都跑過。
+
+## 12/15 01:18 露咪任務再修
+- 發光苔蘚 → 女神泉西岸的石燈籠腳下 (84.2,−251.95)。（泉中間那座小神社的兩盞燈在水裡，走不到；西岸 (84.3,−252.8)、(86.6,−253.9) 有兩盞石燈籠。）
+- 晨露看不到的原因：收集物在進遊戲 3 秒／換階段時就放好，那時天后山還沒載入，高度拿到 0 → 埋在山裡。現在每秒檢查 60 m 內的收集物，重新放到地面上（模擬器：一開始 0.00，走近後 33.99）。
+- 蘑菇印章 → 正殿供桌上 (1.7,−10.45)，高度固定 1.06（q[6]），q[7]="in" 表示在殿內才撿得到（按鈕「拿起」）。
+- 菇菇歌本：進書店（書店的面板）才有「📖 問老闆有沒有菇菇歌本」按鈕（window.MZ_LMBK），外面不再出現。加了 window.MZ_GL 給測試用。
+- 模擬器：四項都測過、有截圖。
+
+## 12/15 19:50 炫耀系統（audio-fix 測試伺服器）
+- 主委 19:27：「做一個系統 玩家可以選擇物品 拿在手上炫耀 昆蟲 魚類 旁邊要有炫耀的特效」。
+- 入口：表情按鈕 → 「✨ 拿魚／昆蟲出來炫耀」→ 列出身上有的魚（背包＋冰箱）和昆蟲（稀有度高的排前面）；點了就舉在右手、頭上說「✨ 看我的〇〇！」；再點「🫳 收起來」。
+- 特效：出手時一圈星星爆開；拿著時手邊有旋轉的光圈＋一直冒的星星。顏色看稀有度：一般金色、稀有藍、很稀有紫、傳說深金。
+- 連線：presence 加 `sh`（"f:魚id"／"b:蟲id"），別人收到後用同一個模型（fishMesh／蟲的貼圖）在你手上畫出來、也有特效。拿香、仙女棒時自動不顯示。
+- 程式：LIFE 裡 L.showList／showHas／showInfo／showMake；全域 showTick（在 sparkTick 後）、showSet、openShow、HANDLERS.showOpen／showSet；CSS .show-grid。
+- 模擬器：黃金鍬形蟲舉在頭上有金色光；鯉魚也拿得出來（魚放大到 0.5 m，最後這一下沒再截圖）。
+
+## 12/15 20:40 炫耀改模型＋比賽修正＋關禁閉（audio-fix 測試伺服器）
+- 炫耀（主委 19:47、20:06）：魚用 fish/fish2/fish3.glb 的模型（最多等 30 秒，沒有模型的用圖片），各種類自己的動法（LIFE 裡 SHOWK／SHOWV／showMat：一般魚擺尾、鱔魚泥鰍白帶皇帶整條扭、比目魚波動、河豚呼吸、翻車魚拍鰭、螃蟹腳和鉗子抖、章魚捲腳、透抽擺觸手、海馬搖擺）。東西掛在 avatar.root、不跟手轉；手臂往外舉、東西放在手的外側上方，離臉一個物件半寬（userData.half）；手只微微晃。
+- 猜數字：結果公布過的比賽不再自動重開（S.doneId）；第 5 回合結束後顯示「🏁 公布名次 N 秒」而不是「下一回合」。練習賽模擬器確認 5 回合後有名次表。線上比賽「又開始一輪」沒在模擬器重現，推測是看完名次關掉後被自動再開一次，已擋。
+- 拔河：繩子 y 1.0 → 0.62，彩帶 1.35 → 0.97（模擬器看繩子在手的高度）。按鈕不再用 translateX（rcPulse 動畫的 transform 會蓋掉置中，造成抖動）。
+- 划龍舟：每 1.5 秒划一下；每 0.5 秒喊「一、二、三」（手機自己的語音調高音、加快，像小小兵；另加準時的可愛嗶聲），喊「三」時金圈剛好縮到按鈕邊上（閃白）；按鈕不再抖（同上）；畫面中間大字 1／2／3！。分數改成 完美 5、不錯 3、亂划 0.8（一樣約 30–45 秒到終點）。
+- 猜拳：三戰兩勝（server rpsStep 與頁面 rpsStep 一樣）：每局 10 秒（出拳 6 秒），先贏兩局晉級，平手不算，三局打完還平手比總出拳速度。結束時間 280 秒。練習賽模擬器：輸一局、贏一局、第三局輸被淘汰，比分顯示正常。
+- 倒數字體：public/fonts（Lilita One 數字＋jf 粉圓 Huninn 中文，SIL OFL，fontsource）。用在 3-2-1 大字（.rc-big）、計時（#rcT）、划龍舟口令。粉圓 CSS 在 fonts/huninn.css（按字分檔，只下載用到的字）。
+- 關禁閉：可以不寫罪狀；沒寫就不立牌子（server t 為空字串時清掉舊罪狀）。
+
+## 12/15 22:00 比賽大批（主委 21:09）
+- 參加獎 500（JOIN_PRIZE）；獎品集中在 rcPrize(I,place,took)：練習賽、友誼賽（I.np）、組合賽每關（I.cb）都不發；跑步大賽沒跑完也拿參加獎。
+- 團隊獎牌（主委選「改成上面這種」）：拔河 🥇勝隊出力最多、🥈勝隊第二、🥉敗隊出力最多；划龍舟 🥇🥈🥉 各給第 1、2、3 名船上划最好的人（只有兩艘船時🥈給冠軍船第二）。H.results 用 rows[].md。
+- 青蛙過街加長一倍：LANES 13 → 25 列（頁面與 worker FROG_ROWS=25），end 330 秒。
+- 打地鼠先不上：從主委開放報名／練習清單拿掉（程式還在）。
+- 畫圖比賽：主委按下去先問要不要出題；不出題電腦從簡單的東西隨機（TOPICS 換成貓咪、蘋果、房子、雨傘…）。
+- 每個遊戲都提早 20 秒進場（lead 20000）。斷線／重新整理：報名過的會記在 localStorage mz.rcJ，回來自動連上、server rj 對已報名者回傳狀態，比賽中也能回去繼續。
+- 友誼賽：主委比賽面板勾「🤝 友誼賽」→ np=1（lobby → raceb → rset → rPub），邀請、橫幅、結果都寫友誼賽、不發獎。
+- 組合賽：三關／五關／全部（10 關，打地鼠除外），隨機順序；頁面算每關開始時間（各遊戲 end＋30 秒），worker rStage() 在下一關開始前 25 秒換關（同一批報名者），頁面 cbStageAt 同規則換 S.inv（id = 組合id-關號）。每關名次給分 10/8/6/5/4/3/2/1（有參加至少 1），存在 localStorage mz.cb.<id>；最後一關結果 7 秒後 rcPodium()：2-1-3 頒獎台，左右看揮手、冠軍轉圈跳＋皇冠、亞軍狂拍手、季軍快跌下台又站穩比讚，其他人在兩旁跳；下方總成績表＋獎品（總成績前三名獎牌、其他有分的 500）。
+- 音樂：public/music/rc-*.m4a（主委給的 8 首，96k AAC）：龍舟、畢卡索＝畫圖、拔河、猜拳、擲筊、數學、猜題王＝知識王、青蛙過河。rcSong(game) 換 TRK_SRC.race；跑步和猜數字用原本的。
+- 測試：模擬器看了頒獎台（假資料 window.MZ_RCDBG.podium）。**組合賽線上換關、斷線重回沒測**（模擬器沒有伺服器），要在測試伺服器實測。
+
+## 12/15 22:30 主委 21:45 一批（測試伺服器）
+- 知識王：主持人主委站到圓台上（riser .55 m）、講台降到 .75 m；可一直換答案到時間到（換答案先扣回原本的分；server quiz 分數允許下降，頁面 quiz/mole 的 rp 直接取值）。
+- 有主委當 NPC 的遊戲（知識王主持人、跑步大賽巨大主委）都用開比賽那一刻主委的造型和配件（I.cl／I.ce），不再固定換成聖誕裝＋南瓜頭。
+- 擲筊：時機條——白線來回掃，停在金色「聖」區按下才聖筊，偏一點笑筊、再偏陰筊；連越多金區越窄、白線越快。中間神像改用廟裡的媽祖模型（window.__mazuModel 複製，2.6 m 高）。
+- 猜數字：倒數「3 2 1」後的大字不再重疊（H.big 排隊，一次一個，所有遊戲都適用）；涼亭屋頂先轉再壓扁，不再歪。
+- 划龍舟：口令改用 NPC 講話聲（babble），一聲一個數，「三」比較高比較長，不用手機語音。
+- 猜拳：大家都出拳了就馬上開獎（server rpk 檢查這次要出拳的人都出了就 rpsUpTo；練習賽也一樣）；開獎後不能再出拳；自己頭上有跳動的「你在這 ⬇」。被淘汰的人在練習賽模擬器有飛下台坐到台前（「輸了沒被踢下台」沒在模擬器重現）。
+- 音樂預先下載：比賽公布（單場或組合賽決定好關卡）時就 fetch 每關的歌。

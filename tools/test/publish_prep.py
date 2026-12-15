@@ -17,14 +17,16 @@ here = os.path.dirname(os.path.abspath(__file__)); root = os.path.normpath(os.pa
 pub = os.path.join(root, "public"); W = os.environ.get("MZ_WORK", os.path.expanduser("~/mz-work")); T = os.path.join(W, "test")
 shutil.rmtree(T, ignore_errors=True); os.makedirs(T); os.makedirs(os.path.join(W, "hook"), exist_ok=True)
 subprocess.run([sys.executable, os.path.join(here, "build_test.py")], check=True, env=dict(os.environ, MZ_WORK=W))
-PACK_DIRS = ["flw", "garden", "congee", "face", "catcoat", "doors", "dig", "cook", "bugs", "photo", "isl", "igloo"]  # (paperph/ads stay plain files: the newspaper shows them with <img src>, which the route can't catch)
-PACK_FILES = ["herbs/table.webp", "signs/congee-h.webp", "view/telescope-winter.webp", "xmassong.mp3", "room/f/thumb-xmas.webp", "hat4-icons.webp", "acc/jtgfu.webp", "hat5-icons.webp", "hat6-icons.webp"]
+PACK_DIRS = ["ktx", "flw", "garden", "congee", "face", "catcoat", "doors", "dig", "cook", "bugs", "photo", "isl", "igloo"]  # (paperph/ads stay plain files: the newspaper shows them with <img src>, which the route can't catch)
+PACK_FILES = ["herbs/table.webp", "signs/congee-h.webp", "view/telescope-winter.webp", "xmassong.mp3", "room/f/thumb-xmas.webp", "hat4-icons.webp", "acc/jtgfu.webp", "hat5-icons.webp", "hat6-icons.webp", "hat7-icons.webp"]
 def b64(p, mime): return f"data:{mime};base64," + base64.b64encode(open(p, "rb").read()).decode()
-mime = lambda p: {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "mp3": "audio/mpeg"}.get(p.rsplit(".", 1)[-1].lower())
+mime = lambda p: {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "mp3": "audio/mpeg", "basis": "application/octet-stream"}.get(p.rsplit(".", 1)[-1].lower())
 img = {}
+KTXD = os.environ.get("MZ_KTX") or os.path.join(os.environ.get("MZ_WORK", ""), "ktx1024")  # (the chip-ready pictures: the test page's 256 MB cap takes the 1024-dot copy made by tools/ktx/mk.py BASISU <MZ_WORK>/ktx1024 1024)
 for d in PACK_DIRS:
-    for p in sorted(glob.glob(os.path.join(pub, d, "**", "*"), recursive=True)):
-        if os.path.isfile(p) and mime(p): img[os.path.relpath(p, pub)] = b64(p, mime(p))
+    base = KTXD if d == "ktx" and os.path.isdir(KTXD) else os.path.join(pub, d)
+    for p in sorted(glob.glob(os.path.join(base, "**", "*"), recursive=True)):
+        if os.path.isfile(p) and mime(p): img[os.path.join(d, os.path.relpath(p, base)) if d == "ktx" else os.path.relpath(p, pub)] = b64(p, mime(p))
 for f in PACK_FILES: img[f] = b64(os.path.join(pub, f), mime(f))
 open(os.path.join(T, "img-pack.js"), "w").write("window.IMG_PACK=" + json.dumps(img) + ";")
 fish = {os.path.basename(p)[:-5]: b64(p, "image/webp") for p in sorted(glob.glob(os.path.join(pub, "fish", "*.webp")))}
@@ -34,8 +36,15 @@ for p in sorted(glob.glob(os.path.join(pub, "**", "*"), recursive=True)):
     if not os.path.isfile(p): continue
     r = os.path.relpath(p, pub)
     if r == "index.html" or r.endswith(".glb") or r.split("/")[0] in skip_dirs or r in PACK_FILES or r == "room/f/catalog.json": continue
-    dst = os.path.join(T, r[:-4] + ".mp4" if r.endswith(".m4a") else r); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(p, dst)
-RIDE = {"sleepbag": "tent", "ghprops": "ghostpet", "xmas": "mazu", "husky": "mazu", "sled": "mazu", "fish3": "fish", "hats4": "hats3", "reindeer": "mazu", "santaw": "mazu", "isltrees": "mazu", "islship": "mazu", "isltemple": "mazu", "hats5": "hats3", "hats6": "hats3"}  # (models that ride inside another's -model.js: the test page is at its 511-file limit; the page loads the host first)
+    dst = os.path.join(T, r[:-4] + ".mp4" if r.endswith(".m4a") else r); os.makedirs(os.path.dirname(dst), exist_ok=True)
+    # (12/12 21:30: the test page has a 256 MiB cap and was at 257.7 — its music (mp3 over 1 MB) is re-encoded at 80 kbps, cached in <MZ_WORK>/mp3cache; the real site keeps the originals)
+    if r.endswith(".mp3") and os.path.getsize(p) > 1 << 20:
+        cd = os.path.join(os.path.dirname(T), "mp3cache"); os.makedirs(cd, exist_ok=True); cp = os.path.join(cd, r.replace("/", "__"))
+        if not os.path.exists(cp) or os.path.getmtime(cp) < os.path.getmtime(p):
+            import subprocess; subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-codec:a", "libmp3lame", "-b:a", "80k", cp], check=True)
+        shutil.copy(cp if os.path.getsize(cp) < os.path.getsize(p) else p, dst)
+    else: shutil.copy(p, dst)
+RIDE = {"sleepbag": "tent", "ghprops": "ghostpet", "xmas": "mazu", "husky": "mazu", "sled": "mazu", "fish3": "fish", "hats4": "hats3", "reindeer": "mazu", "santaw": "mazu", "isltrees": "mazu", "islship": "mazu", "isltemple": "mazu", "hats5": "hats3", "hats6": "hats3", "hats7": "hats3", "hats8": "hats3"}  # (models that ride inside another's -model.js: the test page is at its 511-file limit; the page loads the host first)
 for p in sorted(glob.glob(os.path.join(pub, "*.glb"))):
     n = os.path.basename(p)[:-4]
     if n in RIDE: continue
@@ -57,7 +66,9 @@ ip = os.path.join(T, "index.html"); s = open(ip, encoding="utf-8").read()
 s = s.replace(".m4a", ".mp4").replace("if(window.MZ_FPACK){", "if(1){")
 route = ("<script>(function(){var d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');Object.defineProperty(HTMLImageElement.prototype,'src',"
          "{get:function(){return d.get.call(this);},set:function(v){var k=String(v).replace(/^\\.\\//,'');d.set.call(this,(window.IMG_PACK&&window.IMG_PACK[k])||v);},configurable:true});})();</script>")
-s = s.replace("</head>", '<script src="img-pack.js"></script>' + route + '<script src="fish-pack.js" async></script></head>', 1)
+import hashlib
+IPV = hashlib.sha256(open(os.path.join(T, "img-pack.js"), "rb").read()).hexdigest()[:10]  # (12/13 主委「後面幾個頭飾的道具圖亂掉了」: a phone kept the old picture pack beside a new page — its address now changes with its contents)
+s = s.replace("</head>", f'<script src="img-pack.js?v={IPV}"></script>' + route + '<script src="fish-pack.js" async></script></head>', 1)
 open(ip, "w", encoding="utf-8").write(s)
 files = sorted(os.path.relpath(p, T) for p in glob.glob(os.path.join(T, "**", "*"), recursive=True) if os.path.isfile(p) and os.path.relpath(p, T) != "index.html")
 open(os.path.join(W, "test-files.txt"), "w").write("\n".join(files) + "\n")

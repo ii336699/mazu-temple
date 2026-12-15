@@ -1,0 +1,9 @@
+(()=>{ const W=[], A=[]; let tA=0; const reg=new FinalizationRegistry(n=>{ tA-=n; });
+  const ce=Document.prototype.createElement; Document.prototype.createElement=function(t,o){ const e=ce.call(this,t,o); try{ const k=String(t).toLowerCase(); if(k==="canvas"||k==="img") W.push(new WeakRef(e)); }catch(_){} return e; };
+  const I0=window.Image; window.Image=function(w,h){ const e=new I0(w,h); W.push(new WeakRef(e)); return e; }; window.Image.prototype=I0.prototype;
+  const cib=window.createImageBitmap; window.createImageBitmap=function(...a){ return cib.apply(this,a).then(b=>{ W.push(new WeakRef(b)); return b; }); };
+  for(const N of ["Float32Array","Uint16Array","Uint32Array","Int16Array","Int8Array","Uint8Array"]){ const C=window[N]; window[N]=new Proxy(C,{construct(t,args,nt){ const r=Reflect.construct(t,args,nt); try{ const a0=args[0]; if(!(a0 instanceof ArrayBuffer)&&!(typeof SharedArrayBuffer!=="undefined"&&a0 instanceof SharedArrayBuffer)&&r.byteLength>=4096){ tA+=r.byteLength; reg.register(r,r.byteLength); } }catch(_){} return r; }}); }
+  const ab=Response.prototype.arrayBuffer; Response.prototype.arrayBuffer=function(){ return ab.call(this).then(b=>{ if(b.byteLength>=4096){ tA+=b.byteLength; reg.register(b,b.byteLength); } return b; }); };
+  window.__mem=()=>{ let cv=0,cvN=0,cvBig=0,img=0,imgN=0,bm=0,bmN=0; for(const r of W){ const e=r.deref(); if(!e) continue; if(e instanceof HTMLCanvasElement){ const b=e.width*e.height*4; if(b>4){ cv+=b; cvN++; if(b>=1<<20) cvBig++; } } else if(e instanceof HTMLImageElement){ if(e.complete&&e.naturalWidth){ img+=e.naturalWidth*e.naturalHeight*4; imgN++; } } else if(typeof ImageBitmap!=="undefined"&&e instanceof ImageBitmap){ if(e.width>1){ bm+=e.width*e.height*4; bmN++; } } }
+    const M=x=>Math.round(x/1048576); return {canvasMB:M(cv),canvasN:cvN,canvas1MB_plus:cvBig,imgMB:M(img),imgN,bitmapMB:M(bm),bitmapN:bmN,typedArraysMB:M(tA)}; };
+})();
