@@ -1746,7 +1746,7 @@ function slodTick(dt){ _slodT-=dt; if(_slodT>0||!SLOD.length) return; _slodT=.5;
    lamps are near them (the full-detail copy takes the same look over when it swaps in) */
 const DEITY=new Set(["mazu","qianli","shunfeng","guanyin","xuantian","guangong","caishen","yuelao","huye","guanyin2","zhusheng","jiutian","dizang","doumu","wenchang","tudi"]);
 function deityLook(m){ m.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.map) return; const M=o.material; M.emissiveMap=M.map; M.emissive=new T.Color("#ffffff"); M.emissiveIntensity=Q.low?.42:.3; M.envMapIntensity=1.4; M.needsUpdate=true; }); }
-function loadModel(name,cb){ const dl=DEITY.has(name)?(m=>{ cb(m); deityLook(m); }):cb; if(Q.lite||!STATUE_LOD.has(name)) return loadRaw(name,Q.lite,dl); loadRaw(name,true,m=>{ dl(m); slodRegister(name,m); }); }
+function loadModel(name,cb){ const dl=DEITY.has(name)?(m=>{ m.userData.deity=name; cb(m); deityLook(m); }):cb; if(Q.lite||!STATUE_LOD.has(name)) return loadRaw(name,Q.lite,dl); loadRaw(name,true,m=>{ dl(m); slodRegister(name,m); }); }
 const SHARED={}; /* 黃燈籠 (the chair's lantern model): lit from inside — the picture glows and a warm halo sits in the middle */
 function litLantern(m,h){ const c=m.clone(); c.traverse(q=>{ if(q.isMesh){ q.material=q.material.clone(); q.material.emissive=new T.Color("#ffb347"); q.material.emissiveMap=q.material.map; q.material.emissiveIntensity=.85; q.material.toneMapped=false; } });
   const w=fitModel(c,h); const g=new T.Group(); g.add(w); const sp=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:new T.Color("#ffc062"),transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false})); sp.position.y=h*.5; sp.scale.set(h*2.2,h*2.2,1); sp.userData.lanternGlow=1; g.add(sp); w.userData.lanternBody=1; return g; }
@@ -3287,18 +3287,61 @@ function zenMirror(){ const Rf=ZEN.refl; if(!Rf) return; const cam=camera, y=ZEN
    inside) stay. ?v24=0 turns it off for comparing. ================= */
 const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
 { const tagged=scene.children.slice(V24_N0); tagged.forEach(o=>{ o.userData.v24t=1; }); window.MZ_V24N=[V24_N0,scene.children.length];
-  if(V24.on){ const bb=new T.Box3(), sz=new T.Vector3(); tagged.forEach(o=>{ if(o.isLight||o.userData.v24keep) return; let a=0; o.traverse(c=>{ if(c.isLight||(c.userData&&(c.userData.act||c.userData.floor))) a=1; }); if(a) return;
-      bb.setFromObject(o); if(!bb.isEmpty()){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } /* (ground slabs stay: v24 has no floor in some yards) */ o.visible=false; o.userData.zoneOff=1; V24.hid.push(o); });
+  if(V24.on){ /* hide the old building mesh by mesh, never whole groups: groups that stay "shown" still get their statues loaded (the loader skips
+       hidden ones), and what loads into them later (statues, offering spots) has an act and stays. Only opaque meshes go: smoke,
+       flames and glows (transparent) stay too. Ground slabs and floors stay (v24 has none in some yards). */
+    const bb=new T.Box3(), sz=new T.Vector3();
+    V24.hideIn=root=>{ root.traverse(c=>{ if(!c.isMesh||c.userData.v24h||c.userData.act||c.userData.floor||c.userData.v24keep) return; const m=c.material; if(!m||(Array.isArray(m)?m.some(q=>q.transparent):m.transparent)) return;
+        if(!c.visible) return; bb.setFromObject(c); if(!bb.isEmpty()){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } c.visible=false; c.userData.zoneOff=1; c.userData.v24h=1; V24.hid.push(c); }); };
+    V24.roots=tagged.filter(o=>!o.isLight&&!o.userData.v24keep); V24.roots.forEach(V24.hideIn);
     /* the roofs placed in 建築模式 (roof1/2/3 models, loaded later) are part of the old look too */
     V24.roofs=()=>{ try{ const adds=(BUILD.layout&&BUILD.layout.adds)||[]; BUILD.items.forEach((it,id)=>{ const ad=adds.find(q=>q.id===id); if(!(/^roof-/.test(id)||(ad&&/^roof/.test(ad.m||"")))) return; const o=it.obj; if(o&&o.visible&&!o.userData.v24h){ o.visible=false; o.userData.zoneOff=1; o.userData.v24h=1; V24.hid.push(o); } }); }catch(e){} };
-    let n=0; const iv=setInterval(()=>{ V24.roofs(); if(++n>60) clearInterval(iv); },2000);
+    let n=0; const iv=setInterval(()=>{ V24.roofs(); V24.roots.forEach(V24.hideIn); if(++n>300) clearInterval(iv); },2000); /* (10 minutes: what loads late into the old buildings, minus anything with an act) */
     try{ const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
       gl.load("v24/temple-ext.glb",g=>{ const root=g.scene; root.traverse(o=>{ if(o.material&&(o.material.name==="Cloud"||o.material.name==="Material_225")) o.visible=false; }); /* (v24 hides its sky clouds and one stand-in piece the same way) */
         root.userData.noCol=1; root.userData.noMerge=1; root.name="v24-temple";
         /* the v24 code that goes with the model (public/v24/v24-temple.js): cuts, ridge ceramics, roofs, stone courses, lamps */
-        const go=()=>{ try{ V24.T=window.V24T(T,scene,root); V24.T.added.forEach(o=>{ o.userData.noMerge=1; }); }catch(e){ console.warn("v24 temple code",e); } scene.add(root); V24.model=root; };
+        const go=()=>{ try{ V24.T=window.V24T(T,scene,root); V24.T.added.forEach(o=>{ o.userData.noMerge=1; }); }catch(e){ console.warn("v24 temple code",e); } scene.add(root); V24.model=root; V24.loadZones(); };
         if(window.V24T) go(); else { const sc=document.createElement("script"); sc.src="v24/v24-temple.js"; sc.onload=go; sc.onerror=()=>{ scene.add(root); V24.model=root; }; document.head.appendChild(sc); } },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); }); }catch(e){ console.warn("v24",e); } } }
 window.MZ_V24=V24;
+/* which v24 world pages are in (each one done and checked before the next is added) */
+V24.ZONES=["4"]; V24.zw=[];
+V24.loadZones=()=>{ V24.ZONES.forEach(z=>V24.zone(z,(g,x)=>{ V24.place(g); V24.zw.push(x.own); })); };
+V24.phase=t=>{ if(V24.T) V24.T.phase(t); if(V24.zt===t) return; V24.zt=t; V24.zw.forEach(w=>{ try{ if(w.extraPhase) w.extraPhase(t); }catch(e){} }); };
+/* put a v24 zone into the game: drop its sky dome / far terrain / lights (the game has its own), and cut out of its batched meshes the
+   triangles that sit where the game keeps a working object (anything with an act, every seat) so nothing is doubled. Its pieces are
+   not solid (noCol): walking stays as the game had it. */
+V24.place=(g,opt={})=>{ const R=T, bb=new R.Box3(), keepBoxes=[]; scene.updateMatrixWorld(true);
+  scene.traverse(o=>{ if(!o.isMesh||!o.visible) return; let a=null; for(let p=o;p&&p!==scene;p=p.parent){ if(!p.visible){ a=null; break; } if(p.userData&&p.userData.act) a=p; } if(!a) return; bb.setFromObject(o); if(!bb.isEmpty()) keepBoxes.push(bb.clone().expandByScalar(.06)); });
+  const drop=[]; g.updateMatrixWorld(true);
+  g.traverse(o=>{ if(o.isLight){ drop.push(o); return; } if(!o.isMesh&&!o.isPoints&&!o.isSprite) return; bb.setFromObject(o); if(bb.isEmpty()) return; const sz=bb.getSize(new R.Vector3()); if(sz.x>(opt.maxSpan||110)||sz.z>(opt.maxSpan||110)){ drop.push(o); return; }
+    if(!o.isMesh||!o.geometry||!o.geometry.attributes.position) return; const hit=keepBoxes.filter(k=>k.intersectsBox(bb)); if(!hit.length) return;
+    const G=o.geometry, pa=G.attributes.position, ix=G.index, n=ix?ix.count:pa.count, M=o.matrixWorld, q=new R.Vector3(), c=new R.Vector3(), out=[]; let cut=0;
+    for(let i=0;i<n;i+=3){ c.set(0,0,0); for(let j=0;j<3;j++) c.add(q.fromBufferAttribute(pa,ix?ix.getX(i+j):i+j)); c.multiplyScalar(1/3).applyMatrix4(M); if(hit.some(k=>k.containsPoint(c))){ cut++; continue; } for(let j=0;j<3;j++) out.push(ix?ix.getX(i+j):i+j); }
+    if(cut){ if(!out.length) drop.push(o); else G.setIndex(out); } });
+  drop.forEach(o=>{ if(o.parent) o.parent.remove(o); });
+  g.traverse(o=>{ o.userData.noCol=1; o.userData.noMerge=1; o.userData.v24new=1; }); scene.add(g); return g; };
+/* v24 sandbox: each v24 world page (1–7, x1, x3) is its own generator script. tools/v24/mkzone.py wraps it unchanged in a function
+   whose globals (THREE, window, document, …) are handed in here: THREE.Scene becomes a Group we keep, the renderer is a do-nothing
+   stand-in, its DOM is a detached div, its window writes stay private and its key/pointer listeners go nowhere. What it builds ends
+   up in that Group. Its shader-chunk edits land on a private copy (so its colour grading does not touch the game). */
+V24.zone=(name,done)=>{ const run=()=>{ const R=T, made=[];
+    const nop=()=>{}, stubFn=new Proxy(function(){},{get:(t,k)=>k==="call"||k==="apply"||k==="bind"?Function.prototype[k]:stubFn,apply:()=>stubFn});
+    class Scene extends R.Group{ constructor(){ super(); this.isScene=true; made.push(this); } }
+    const canvas=document.createElement("canvas");
+    const renderer=new Proxy({domElement:canvas,shadowMap:{},capabilities:{isWebGL2:true,getMaxAnisotropy:()=>4,maxTextureSize:4096},info:{render:{},memory:{}},extensions:{get:()=>null},getPixelRatio:()=>1,getContext:()=>null,getSize:v=>v?v.set(1,1):{x:1,y:1}},{get:(t,k)=>k in t?t[k]:nop,set:(t,k,v)=>{ t[k]=v; return true; }});
+    function WebGLRenderer(){ return renderer; }
+    const chunks=Object.assign({},R.ShaderChunk);
+    const FT=new Proxy(R,{get:(t,k)=>k==="Scene"?Scene:k==="WebGLRenderer"?WebGLRenderer:k==="ShaderChunk"?chunks:t[k],set:(t,k,v)=>{ if(!(k in t)) t[k]=v; return true; }});
+    const box=document.createElement("div"); ["p","nav","main","header","footer","section","button"].forEach(t=>box.appendChild(document.createElement(t)));
+    const el=s=>{ try{ return box.querySelector(s)||document.createElement("div"); }catch(e){ return document.createElement("div"); } };
+    const doc=new Proxy(document,{get:(t,k)=>{ if(k==="body"||k==="documentElement"||k==="head") return box; if(k==="querySelector") return s=>el(s); if(k==="querySelectorAll") return s=>{ try{ return box.querySelectorAll(s); }catch(e){ return []; } }; if(k==="getElementById") return ()=>el("div"); if(k==="addEventListener"||k==="removeEventListener") return nop; const v=t[k]; return typeof v==="function"?v.bind(t):v; }});
+    const own={}; const win=new Proxy(window,{get:(t,k)=>{ if(k in own) return own[k]; if(k==="addEventListener"||k==="removeEventListener"||k==="requestAnimationFrame"||k==="postMessage") return nop; if(k==="document") return doc; if(k==="THREE") return FT; if(k==="parent"||k==="top"||k==="self"||k==="window"||k==="globalThis") return win; const v=t[k]; return typeof v==="function"&&!/^[A-Z]/.test(k)?v.bind(t):v; },set:(t,k,v)=>{ own[k]=v; return true; },has:(t,k)=>k in own||k in t});
+    const ls={getItem:()=>null,setItem:nop,removeItem:nop};
+    try{ window.V24Z[name](FT,win,doc,nop,nop,()=>0,nop,win,win,win,win,{search:"",hash:"",href:"",pathname:"/"},innerWidth,innerHeight,1,()=>({matches:false,addListener:nop,addEventListener:nop}),{replaceState:nop,pushState:nop},ls,ls); }
+    catch(e){ console.warn("v24 zone "+name,e); }
+    const g=made[0]||new R.Group(); g.name="v24-zone-"+name; done&&done(g,{own,made}); };
+  if(window.V24Z&&window.V24Z[name]) run(); else { const sc=document.createElement("script"); sc.src="v24/zone"+name+".js"; sc.onload=run; sc.onerror=e=>console.warn("v24 zone load",name,e); document.head.appendChild(sc); } };
 /* ================= 天氣: 晴 / 陰天 / 雨天 / 風大 / 雷雨. Everyone sees the same weather: it follows a fixed 6-minute timetable worked out
    from the clock (no server traffic), unless the chair has set one (the server passes it to every hall). Everything here is cheap:
    one line mesh of raindrops and one point cloud of petals around the camera, a little paper or rubbish now and then, lighting and
@@ -3528,7 +3571,7 @@ function shdPlace(ux,uz){ if(!SHD.b) shdBuild(); const L=Math.min(SHD.len,SHD_MA
   for(const c of SHD.b){ const w=c.x1-c.x0, d=c.z1-c.z0, cx=(c.x0+c.x1)/2, cz=(c.z0+c.z1)/2, l=c.h*L;
     if(c.round){ c.m.position.set(cx+ux*l*.5,SHD_Y,cz+uz*l*.5); c.m.rotation.y=Math.atan2(ux,uz); c.m.scale.set(w*1.1,1,d*1.1+l); continue; }
     /* the part outside the footprint, mostly: the footprint pushed along the sun direction */ const sx=w+Math.abs(ux)*l, sz=d+Math.abs(uz)*l; c.m.rotation.y=0; c.m.position.set(cx+ux*l*.5,SHD_Y,cz+uz*l*.5); c.m.scale.set(sx,1,sz); } }
-function shadowTick(dt){ if(V24.T&&(V24.pt=(V24.pt||0)+dt)>.5){ V24.pt=0; try{ const q=todPhase(); V24.T.phase(q.night>.5?2:q.day<.5?1:0); }catch(e){} } /* (v24 lamps / wall glow follow the game clock: day 0, dusk 1, night 2) */ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; const day=_dn.day, k=p>=.86?(()=>{ const t=Math.min(1,(p-.86)/.14); return 1-t*t*(3-2*t); })():Math.max(0,Math.min(1,p<.5?p/.42:1)); /* dawn: the sun climbs back smoothly (it used to jump from low in the evening sky to high noon at the turn of the day, and everything lit up at once) */ const el=(58-50*k*k)*Math.PI/180, az=-2.2+2.9*k;
+function shadowTick(dt){ if(V24.T&&(V24.pt=(V24.pt||0)+dt)>.5){ V24.pt=0; try{ const q=todPhase(); V24.phase(q.night>.5?2:q.day<.5?1:0); }catch(e){} } /* (v24 lamps / wall glow follow the game clock: day 0, dusk 1, night 2) */ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; const day=_dn.day, k=p>=.86?(()=>{ const t=Math.min(1,(p-.86)/.14); return 1-t*t*(3-2*t); })():Math.max(0,Math.min(1,p<.5?p/.42:1)); /* dawn: the sun climbs back smoothly (it used to jump from low in the evening sky to high noon at the turn of the day, and everything lit up at once) */ const el=(58-50*k*k)*Math.PI/180, az=-2.2+2.9*k;
   SHD.dir.set(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)); SHD.len=0; /* (12/12 16:33 主委「現在所有影子變成在正下方就好」: every shadow sits right under its owner; the light itself still moves with the sun) */ SHD.op=day*(1-.6*(typeof WX!=="undefined"?WX.c:0));
   if(day>.02) sunLight.position.copy(SHD.dir).multiplyScalar(40).lerp(_zv.copy(SUN).multiplyScalar(40).setY(16),1-day);
   const sx=-SHD.dir.x, sz=-SHD.dir.z, sl=Math.hypot(sx,sz)||1, ux=sx/sl, uz=sz/sl, L=Math.min(SHD.len,SHD_MAXL)*SHD.op, stretch=1+L*1.1, off=L*.5; shadowMat.opacity=.75+.25*SHD.op;
