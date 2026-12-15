@@ -221,7 +221,7 @@ export class Hall extends DurableObject {
       else if (game === "tug") { d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 14 + 10)); me.x = Math.max(0, Math.min(400, m.x | 0)); } /* (拔河: d = all taps, x = taps this pull, s = which pull) */
       else if (game === "mole") { d = Math.min(Math.max(0, Number(m.d) || 0), el * 6 + 6, 400); me.x = Math.max(0, Math.min(9, Number(m.x) || 0)); } /* (打地鼠: score may drop — bombs and the 主委 mole cost points; x = the hole just hit, so others see the swing) */
       else if (game === "jiao") { d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, (el / 1.1 + 2) * 1001)); me.x = Math.max(0, Math.min(9999, Number(m.x) || 0)); } /* (擲筊: best run *1000 + 聖筊 count; x = current run *100 + throw count, for the others to see each throw) */
-      else if (game === "quiz") { d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, (el / 13 + 1) * 150, 4000)); me.x = Math.max(0, Math.min(1000, Number(m.x) || 0)); } /* (遊戲知識王: score; x = the tie-break score) */
+      else if (game === "quiz") { d = Math.max(0, Math.min(Number(m.d) || 0, (el / 13 + 1) * 150, 4000)); /* (12/15 主委「作答一直到時間到前都還可以換」: a changed answer can take points back) */ me.x = Math.max(0, Math.min(1000, Number(m.x) || 0)); } /* (遊戲知識王: score; x = the tie-break score) */
       else d = Math.max(me.d, Math.min(RACE_LEN, el * 9 + 8, Number(m.d) || 0));
       me.d = d; me.s = m.s | 0; me.ai = m.ai ? 1 : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: me.ai, x: me.x || 0 }, ws); return; }
     if (m.t === "rdw") { /* 畫圖比賽: a finished drawing (kept one per key: a value may not pass 128 KB) */
@@ -240,7 +240,11 @@ export class Hall extends DurableObject {
     if (m.t === "rrv") { const k = m.k | 0; if (game !== "guess" || !Array.isArray(R.sec) || k < 0 || k >= 5 || now < R.start + k * GU_R + GU_A) return; ws.send(JSON.stringify({ t: "rrv", k, n: R.sec[k] })); return; }
     if (m.t === "rpk" || m.t === "rrs") { if (game !== "rps") return; const el = now - R.start, k = m.t === "rpk" ? Math.floor(el / RPS_R) : (m.k | 0); if (k < 0 || k > 40) return;
       if (m.t === "rpk") { if (el - k * RPS_R > RPS_P) return; const nw = rpsUpTo(R, k); nw.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); if (R.res[k] || !R.alive.includes(a.id)) { if (nw.length) await this.ctx.storage.put("R", R); return; }
-        R.pk = R.pk || {}; const pk = R.pk[k] = R.pk[k] || {}; if (!pk[a.id]) { pk[a.id] = { h: Math.max(0, Math.min(2, m.h | 0)), at: now }; this.rAll({ t: "rpkd", id: a.id, k }); } await this.ctx.storage.put("R", R); return; }
+        R.pk = R.pk || {}; const pk = R.pk[k] = R.pk[k] || {}; if (!pk[a.id]) { pk[a.id] = { h: Math.max(0, Math.min(2, m.h | 0)), at: now }; this.rAll({ t: "rpkd", id: a.id, k }); }
+        /* (12/15 21:45 主委「如果玩家都準備好 那就不用等讀秒 會直接揭曉」): everyone who throws this time has picked → reveal now */
+        { const M = R.rm, need = []; if (!M || !M.m || M.m.p.every(q => q.done)) { const al = (R.alive || Object.keys(R.rs)).slice().sort(), n = al.length, r = n ? ((M && M.mi) | 0) % n : 0, rot = al.slice(r).concat(al.slice(0, r)); for (let i = 0; i + 1 < n; i += 2) need.push(rot[i], rot[i + 1]); } else for (const q of M.m.p) if (!q.done) need.push(q.a, q.b);
+          if (need.length && need.every(id => pk[id])) { const nw2 = rpsUpTo(R, k + 1); nw2.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } }
+        await this.ctx.storage.put("R", R); return; }
       if (el < k * RPS_R + RPS_P) return; const nw = rpsUpTo(R, k + 1); if (nw.length) { await this.ctx.storage.put("R", R); nw.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } else if (R.res && R.res[k]) ws.send(JSON.stringify({ t: "rres", k, r: R.res[k] })); return; }
     if (m.t === "rg") { const k = m.k | 0; if (k < 0 || k > 40 || R.g[k]) return; R.g[k] = a.id; this.rAll({ t: "rg", k, id: a.id, n: me.n }); return; } }
   async webSocketMessage(ws, msg) {
