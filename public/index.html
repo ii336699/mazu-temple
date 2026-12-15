@@ -5427,6 +5427,9 @@ function trk(n){ let a=TRK[n]; if(!a){ a=new Audio(); a.loop=n!=="zen"||ZM.mode=
 function musicRoute(){ if(!ac) return; for(const n in TRK) trkRoute(n); }
 function trkLevel(n,v){ const a=TRK[n]; if(!a) return; v=Math.max(0,Math.min(1,v)); const g=TRG[n]; if(g&&ac){ if(g._v==null||Math.abs(g._v-v)>.004){ g._v=v; g.gain.setTargetAtTime(v,ac.currentTime,.08); } if(a.volume!==1) a.volume=1; } /* (only when it really changes: a new ramp every frame buzzed on some phones) */ else if(Math.abs(a.volume-v)>.004) a.volume=v; }
 function trkPlay(a){ if(a&&a.paused){ const p=a.play(); if(p&&p.catch) p.catch(()=>{}); } }
+/* (12/15 21:09 主委「每個音樂都給你了」): each contest has its own song (public/music/rc-*.m4a); the race and 猜數字 keep the race song */
+const RC_SONG={boat:"music/rc-boat.m4a",draw:"music/rc-draw.m4a",tug:"music/rc-tug.m4a",rps:"music/rc-rps.m4a",jiao:"music/rc-jiao.m4a",math:"music/rc-math.m4a",quiz:"music/rc-quiz.m4a",frog:"music/rc-frog.m4a"};
+function rcSong(g){ const src=RC_SONG[g]||"racesong.mp3"; if(TRK_SRC.race===src) return; TRK_SRC.race=src; const a=TRK.race; if(a){ try{ a.src=src; a.load(); if(typeof curTrack!=="undefined"&&curTrack==="race"&&audioUnlocked&&soundOn) trkPlay(a); }catch(e){} } }
 function stopAllSound(){ for(const n in TRK) try{ TRK[n].pause(); }catch(e){} if(typeof OP!=="undefined"&&OP&&OP.aud) try{ OP.aud.pause(); }catch(e){} cutSfx(); }
 /* 禪堂音樂 play mode: 單曲循環 (one), 循環播放 (loop through the category), 隨機播放 (shuffle in the category) */
 const ZM=(()=>{ try{ const v=JSON.parse(localStorage.getItem("mz.zenMode")); if(v&&["one","loop","shuffle"].includes(v.mode)) return v; }catch(e){} return {mode:"one",cat:""}; })();
@@ -13014,19 +13017,26 @@ SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
   SNACKS.forEach(s=>{ const n=bag.snk[s.k]||0; if(n) out.push({id:"s:"+s.k,ic:"sn_"+s.k,n,name:s.n,desc:`便利商店買的${s.tag}。吃了體力 +${s.e}。`}); }); };
 SX.bagActs=(k,e)=>k==="wish"?(e.n?`<button class="chip" data-act="wishWrite">🌠 寫下心願送給主委</button>`:""):k.startsWith("md_")?`<button class="chip" data-act="medalShow" data-v="${k.slice(3)}">拿出來炫耀</button>`:e.n?`<button class="chip" data-act="snEat" data-v="${k}">${/drink|energy|beer/.test(k)?"喝掉":"吃掉"}（體力 +${SN[k].e}）</button>`:"";
 /* (12/14 22:50) 🏆 活動比賽: the chair picks one of four contests — 跑步大賽, 青蛙過街, 畫圖比賽 (with a topic), 數學奧林匹克 */
-const RC_G=[["quiz","🧠","遊戲知識王","15 題遊戲問答，同分加碼 5 題"],["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["jiao","🥢","擲筊連勝王","60 秒擲筊，最長連續聖筊的贏"],["mole","🔨","快手打地鼠","60 秒打地鼠，別打到主委和炸彈"],["guess","🔢","猜數字大亂鬥","5 回合搶猜 1～100，提示大家共用"],["tug","🪢","拔河","紅白兩隊，三戰兩勝，狂按拉繩"],["boat","🐉","划龍舟","分隊划船，跟著鼓聲按才會快"],["rps","✊","猜拳淘汰賽","兩兩猜拳，輸的打飛下台"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
+const RC_G=[["quiz","🧠","遊戲知識王","15 題遊戲問答，同分加碼 5 題"],["race","🏃","跑步大賽","照箭頭按鍵賽跑，約 60 秒・有搗蛋道具和推人"],["jiao","🥢","擲筊連勝王","60 秒擲筊，最長連續聖筊的贏"],["guess","🔢","猜數字大亂鬥","5 回合搶猜 1～100，提示大家共用"],["tug","🪢","拔河","紅白兩隊，三戰兩勝，狂按拉繩"],["boat","🐉","划龍舟","分隊划船，跟著鼓聲按才會快"],["rps","✊","猜拳淘汰賽","兩兩猜拳，輸的打飛下台"],["frog","🐸","青蛙過街","跳過馬路和小河，先到廟口的前三名贏"],["draw","🎨","畫圖比賽","照題目畫 90 秒，再大家投票選前三"],["math","🧮","數學奧林匹克","120 秒一直答題，答最多的贏"]];
 HANDLERS.raceOpen=()=>{ const I=RACE.S.inv, on=I&&!I.off&&Date.now()<I.start+300e3&&!RACE.S.local, cur=on?RC_G.find(g=>g[0]===(I.game||"race")):null;
-  openSheet("contact","🏆 活動比賽",`<p class="lead">選一個比賽開放報名，所有玩家會收到邀請，3 分鐘後開始。<br><small>🥇金牌＋1000＋許願卡・🥈銀牌＋500・🥉銅牌＋300・有參加 50</small></p>
+  openSheet("contact","🏆 活動比賽",`<p class="lead">選一個比賽開放報名，所有玩家會收到邀請，3 分鐘後開始。<br><small>🥇金牌＋1000＋許願卡・🥈銀牌＋500・🥉銅牌＋300・有參加 500</small></p>
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;font-weight:700"><input type="checkbox" id="rcNp" style="width:22px;height:22px"> 🤝 友誼賽（沒有獎品、沒有獎牌，純好玩）</label>
     ${on?`<div class="group"><span class="group-label">${cur[1]} 現在這場：${cur[2]}</span><p class="note">${Date.now()<I.start?`報名中，${Math.ceil((I.start-Date.now())/1000)} 秒後開始・已報名 ${Object.keys(RACE.S.rs).length} 人`:"正在比賽中"}</p><div class="goods"><button class="good" data-act="raceGo" data-v="watch"><span class="name">👀 進去看比賽</span><span class="meta">不參加，只看大家玩</span></button><button class="good" data-act="raceGo" data-v="off"><span class="name">🛑 取消這場</span></button></div></div>`:""}
     <div class="group"><span class="group-label">📣 開放報名（3 分鐘後開始）</span><div class="goods">${RC_G.map(g=>`<button class="good" data-act="raceGo" data-v="open:${g[0]}"><span class="name">${g[1]} ${g[2]}</span><span class="meta">${g[3]}</span></button>`).join("")}</div>
-      <p class="note" style="margin-top:6px">畫圖比賽的題目（空白就隨機出）：</p><input id="rcTopic" maxlength="20" placeholder="例如：媽祖婆、珍珠奶茶" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid var(--line);font-size:15px"></div>
+</div>
+    <div class="group"><span class="group-label">🏅 組合賽（連續比好幾關，最後總分前三名上台頒獎）</span><div class="goods"><button class="good" data-act="raceGo" data-v="combo:3"><span class="name">🥉 三關一組</span><span class="meta">隨機 3 個小遊戲・約 10 分鐘</span></button><button class="good" data-act="raceGo" data-v="combo:5"><span class="name">🥈 五關一組</span><span class="meta">隨機 5 個小遊戲・約 18 分鐘</span></button><button class="good" data-act="raceGo" data-v="combo:all"><span class="name">🥇 全部小遊戲</span><span class="meta">10 關全部（打地鼠除外）・約 35 分鐘</span></button></div><p class="note">每關照名次給分（10、8、6、5、4、3、2、1，有參加至少 1 分），只有最後總成績發獎品。</p></div>
     <div class="group"><span class="group-label">🤖 自己練習（跟 5 個電腦玩，沒有獎品）</span><div class="chips">${RC_G.map(g=>`<button class="chip" data-act="raceGo" data-v="try:${g[0]}">${g[1]} ${g[2]}</button>`).join("")}</div></div>`); };
 HANDLERS.raceGo=async v=>{ v=String(v||""); if(v.startsWith("try")){ closeSheet(); RACE.practice(v.split(":")[1]||"race"); return; } if(v==="watch"){ closeSheet(); if(!RACE.watch()) toast("現在沒有比賽",1800); return; }
-  const key=ck(), game=v.startsWith("open:")?v.slice(5):"race", topic=String(($("#rcTopic")||{}).value||"").trim().slice(0,20);
+  if(document.getElementById("rcNp")) RACE.np=!!document.getElementById("rcNp").checked; /* (remembered for the draw-topic question below) */
+  /* (12/15 21:09 主委「畫圖比賽 先問主委要不要出題 不出題就給電腦隨機」) */
+  if(v==="open:draw"){ openSheet("contact","🎨 畫圖比賽題目",`<p class="lead">主委要出題嗎？不出題的話，電腦會隨機出一個簡單的東西（貓咪、蘋果、房子、雨傘…）。</p><input id="rcTopic" maxlength="20" placeholder="題目（例如：媽祖婆）" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid var(--line);font-size:15px;margin-bottom:10px"><div class="goods"><button class="good" data-act="raceGo" data-v="open:draw|ask"><span class="name">✏️ 用我出的題目</span></button><button class="good" data-act="raceGo" data-v="open:draw|rand"><span class="name">🎲 不出題，電腦隨機</span></button></div>`); return; }
+  let topic=""; if(v==="open:draw|ask"){ topic=String(($("#rcTopic")||{}).value||"").trim().slice(0,20); if(!topic){ toast("請先輸入題目，或選「電腦隨機」",2200); return; } } if(v.startsWith("open:draw|")) v="open:draw";
+  let cb=null; if(v.startsWith("combo:")){ const POOL=["race","frog","draw","math","quiz","jiao","guess","tug","boat","rps"], n=v==="combo:all"?POOL.length:+v.slice(6)||3, L=POOL.slice().sort(()=>Math.random()-.5).slice(0,n); let o=0; cb=L.map((g,i)=>{ const q={g,o}; o+=((RACE.GM[g]||{}).end||300e3)+30000; return q; }); }
+  const key=ck(), game=cb?cb[0].g:v.startsWith("open:")?v.slice(5):"race", np=!!RACE.np;
   if(typeof USE_CF==="undefined"||!USE_CF){ toast("測試頁沒有伺服器，先用「自己練習」試玩",2600); return; }
   if(v!=="off"&&RACE.S.inv&&!RACE.S.inv.off&&Date.now()<RACE.S.inv.start+120e3&&!RACE.S.local&&!confirm("現在已經有一場比賽了，要開新的一場嗎？")) return;
-  try{ const r=await fetch("/race",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify(v==="off"?{off:1}:{game,topic,cl:me.look,ce:myEq()})}); const j=await r.json().catch(()=>null);
-    if(j&&j.ok){ closeSheet(); if(v==="off") toast("取消了",1800); else { const g=RC_G.find(x=>x[0]===game)||RC_G[0]; toast(`📣 ${g[1]} ${g[2]}開放報名了！`,2400); try{ RACE.info(j.race); }catch(e){} } }
+  try{ const r=await fetch("/race",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify(v==="off"?{off:1}:{game,topic,cl:me.look,ce:myEq(),np:np?1:0,cb:cb||undefined})}); const j=await r.json().catch(()=>null);
+    if(j&&j.ok){ closeSheet(); if(v==="off") toast("取消了",1800); else { const g=RC_G.find(x=>x[0]===game)||RC_G[0]; toast(cb?`📣 組合賽（${cb.length} 關）開放報名了！`:`📣 ${g[1]} ${g[2]}${np?"（友誼賽）":""}開放報名了！`,2400); try{ RACE.info(j.race); }catch(e){} } }
     else toast(j&&j.devbad?"這台設備在這個伺服器還沒被信任：請在主委工具輸入一次主委密碼":j&&j.unset?"這個伺服器還沒設定主委密碼":j&&j.ok===false?"主委密碼不對":"沒成功，請再試一次",4200); }catch(e){ toast("沒成功，請再試一次",2400); } };
 HANDLERS.medalShow=k=>{ const t={gold:"🥇 我拿到活動比賽金牌了！",silver:"🥈 我拿到活動比賽銀牌了！",bronze:"🥉 我拿到活動比賽銅牌了！"}[k]; if(!t) return; closeSheet(); try{ sendChat(t); }catch(e){ meAv.say(t,"#ffe066",3); } };
 HANDLERS.wishWrite=()=>{ if(!(bag.wish>0)) return; openSheet("wish","🌠 許願卡",`<p class="lead">寫下一件你想要的禮物，送給主委。<br><small>一張卡只能許一個心願喔</small></p><input id="wishIn" maxlength="30" placeholder="例如：想要一頂金色的帽子" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);font-size:16px"><div class="row" style="margin-top:12px"><button class="secondary" data-act="bagBack">先不要</button><button class="primary" data-act="wishSend">送給主委</button></div>`); setTimeout(()=>{ const i=$("#wishIn"); if(i) i.focus(); },200); };
@@ -13623,20 +13633,43 @@ SX.asphaltTex=asphaltTex; SX.paverTex=paverTex; /* (the town's streets use the s
 const RACE=(()=>{
   const PUSH_R=3, PUSH_CD=30000, LEN=180, STEP=.25, LANE=1.15, END_AFTER=300e3, LAST=20e3, /* (12/14 22:14 主委「沒半個跑完 請修正一下 至少要等到前三名出來 才開始倒數20秒」: no fixed end — once the top three (or everyone, if fewer) are in, 20 s more; 5 minutes is only a safety net) */ /* (12/14 21:10 主委「遊戲有點太長 減少1/3長度」: 180 steps ≈ 60 s) */ ARW={up:"⬆",down:"⬇",left:"⬅",right:"➡"}, OPP={up:"down",down:"up",left:"right",right:"left"}, DIRS=["up","down","left","right"];
   const ITEMS=[{k:"ai",ic:"🤖",nm:"AI 人工智慧",say:"自動幫你按 10 秒！"},{k:"oct",ic:"🐙",nm:"章魚",say:"把大家的螢幕噴黑！"},{k:"giant",ic:"👑",nm:"巨大主委",say:"主委降臨，地震啦！"},{k:"mush",ic:"🍄",nm:"迷幻蘑菇",say:"大家的提示都反了！"}];
-  const REWARD=[1000,500,300], MEDAL=["gold","silver","bronze"];
+  const REWARD=[1000,500,300], MEDAL=["gold","silver","bronze"], JOIN_PRIZE=500; /* (12/15 21:09 主委「每個活動都有參加獎500元」) */
+  /* the prize for one finished contest: place 1–3 (0 = took part only). A 友誼賽 (I.np) gives nothing; a 組合賽 stage gives nothing yet —
+     the combo's own final ranking pays out at the end (rcComboEnd). Returns the line shown under the results. */
+  function rcPrize(I,place,took){ if(S.local) return `<div class="rw">練習賽${place?`第 ${place} 名`:""}！正式比賽才有獎品喔</div>`; if(!took) return `<div class="rw">這次沒有成績…下次加油！</div>`;
+    if(I.np) return `<div class="rw">🤝 友誼賽${place?`第 ${place} 名`:""}！這場沒有獎品和獎牌，玩得開心最重要～</div>`;
+    if(I.cb) return ""; if(bag.rcGot&&bag.rcGot===I.id) return "";
+    const coins=place&&place<=3?REWARD[place-1]:JOIN_PRIZE; bag.rcGot=I.id; bag.coins=(bag.coins|0)+coins; let extra="";
+    if(place&&place<=3){ bag.medal=bag.medal||{}; const k=MEDAL[place-1]; bag.medal[k]=(bag.medal[k]|0)+1; extra=` ${["🥇 金牌","🥈 銀牌","🥉 銅牌"][place-1]}`; }
+    if(place===1){ bag.wish=(bag.wish|0)+1; extra+="、🌠 許願卡"; } saveBag(); markDirty(); try{ profSave(true); }catch(e){} try{ sfx.coin(); }catch(e){}
+    return `<div class="rw">🎁 你得到 ${coins} 平安幣${extra}！<br><span style="font-size:12px;color:#9a6a30">${place===1?"許願卡在背包裡，點開寫下心願送給主委":"東西都放進背包了"}</span></div>`; }
   /* (12/14 22:50 主委「再設計一個青蛙過街的遊戲 一樣的報名形式 再一個畫圖比賽 … 再一個數學奧林匹克 …」): four contests, one sign-up */
   const GM={race:{ic:"🏃",nm:"跑步大賽",go:"開跑",how:"照螢幕上的箭頭按，按越快跑越快；路上還會飛過搗蛋道具！",lead:20000},
-    frog:{ic:"🐸",nm:"青蛙過街",go:"開始",how:"變成青蛙跳過馬路和小河，最先跳到廟口的前三名獲勝！小心車子和河水～",lead:20000,end:240e3},
-    draw:{ic:"🎨",nm:"畫圖比賽",go:"開始",how:"照題目畫一張圖（90 秒），再一起投票選出最棒的三張！",lead:15000,end:150e3},
-    quiz:{ic:"🧠",nm:"遊戲知識王",go:"開始",how:"考你對這個遊戲有多熟！15 題，答對越快分數越高，同分就加碼 5 題！",lead:15000,end:280e3},
-    rps:{ic:"✊",nm:"猜拳淘汰賽",go:"猜拳",how:"兩兩對決，三戰兩勝！每局 6 秒內出拳（或按 1／2／3）。先贏兩局的晉級，輸的會被打飛到台下！三局打完還平手，比誰出拳比較快。最後留在台上的就是冠軍～",lead:15000,end:280e3},
-    boat:{ic:"🐉",nm:"划龍舟",go:"划",how:"自動分成幾艘龍舟。大家一起喊「一、二、三」，喊到「三」、金圈剛好縮到按鈕邊上時按「🥁 划！」，越準船越快！最先衝過終點的船贏～",lead:15000,end:100e3},
-    tug:{ic:"🪢",nm:"拔河",go:"拉",how:"自動分紅白兩隊，三戰兩勝。一直按「💪 拉！」把彩帶拉過自己那邊的線！輸的一隊會跌進泥巴裡～",lead:15000,end:90e3},
-    guess:{ic:"🔢",nm:"猜數字大亂鬥",go:"開猜",how:"5 回合，每回合猜 1～100 的神秘數字。大家的「太大／太小」都看得到，最先猜中的三人得 3／2／1 分！",lead:15000,end:160e3},
-    mole:{ic:"🔨",nm:"快手打地鼠",go:"開打",how:"60 秒點地鼠洞（或按 1–9）。金地鼠 +3，打到主委扣 2，炸彈扣 3！",lead:15000,end:90e3},
-    jiao:{ic:"🥢",nm:"擲筊連勝王",go:"開始",how:"60 秒一直擲筊，連續聖筊最多次的贏！擲到笑筊會被神明敲頭喔～",lead:15000,end:90e3},
-    math:{ic:"🧮",nm:"數學奧林匹克",go:"開始",how:"120 秒內一直答數學題，答對越多越強！最強的會站上中間的台子～",lead:15000,end:125e3}};
+    frog:{ic:"🐸",nm:"青蛙過街",go:"開始",how:"變成青蛙跳過馬路和小河，最先跳到廟口的前三名獲勝！小心車子和河水～",lead:20000,end:330e3},
+    draw:{ic:"🎨",nm:"畫圖比賽",go:"開始",how:"照題目畫一張圖（90 秒），再一起投票選出最棒的三張！",lead:20000,end:150e3},
+    quiz:{ic:"🧠",nm:"遊戲知識王",go:"開始",how:"考你對這個遊戲有多熟！15 題，答對越快分數越高，同分就加碼 5 題！",lead:20000,end:280e3},
+    rps:{ic:"✊",nm:"猜拳淘汰賽",go:"猜拳",how:"兩兩對決，三戰兩勝！每局 6 秒內出拳（或按 1／2／3）。先贏兩局的晉級，輸的會被打飛到台下！三局打完還平手，比誰出拳比較快。最後留在台上的就是冠軍～",lead:20000,end:280e3},
+    boat:{ic:"🐉",nm:"划龍舟",go:"划",how:"自動分成幾艘龍舟。大家一起喊「一、二、三」，喊到「三」、金圈剛好縮到按鈕邊上時按「🥁 划！」，越準船越快！最先衝過終點的船贏～",lead:20000,end:100e3},
+    tug:{ic:"🪢",nm:"拔河",go:"拉",how:"自動分紅白兩隊，三戰兩勝。一直按「💪 拉！」把彩帶拉過自己那邊的線！輸的一隊會跌進泥巴裡～",lead:20000,end:90e3},
+    guess:{ic:"🔢",nm:"猜數字大亂鬥",go:"開猜",how:"5 回合，每回合猜 1～100 的神秘數字。大家的「太大／太小」都看得到，最先猜中的三人得 3／2／1 分！",lead:20000,end:160e3},
+    mole:{ic:"🔨",nm:"快手打地鼠",go:"開打",how:"60 秒點地鼠洞（或按 1–9）。金地鼠 +3，打到主委扣 2，炸彈扣 3！",lead:20000,end:90e3},
+    jiao:{ic:"🥢",nm:"擲筊連勝王",go:"開始",how:"60 秒一直擲筊，連續聖筊最多次的贏！擲到笑筊會被神明敲頭喔～",lead:20000,end:90e3},
+    math:{ic:"🧮",nm:"數學奧林匹克",go:"開始",how:"120 秒內一直答數學題，答對越多越強！最強的會站上中間的台子～",lead:20000,end:125e3}};
   const G=()=>GM[(S.inv&&S.inv.game)||"race"]||GM.race; const endOf=I=>(GM[I.game]||GM.race).end||END_AFTER;
+  /* ---- 組合賽 (12/15 21:09 主委「三關一組 跟五關一組 跟全部小遊戲(除了打地鼠) 最後總結總成績 取前三名 站上頒獎階梯」) ----
+     The chair's page works out each stage's start (each game's longest time + 30 s); the race hall moves to the next stage 25 s before it
+     starts and keeps everyone signed up. Every stage gives points by place (10, 8, 6, 5, 4, 3, 2, 1, then 1 for taking part), kept on
+     this phone; after the last stage the top three stand on the podium. Prizes only at the very end (the stages give none). */
+  const CB_PTS=[10,8,6,5,4,3,2,1], CB_POOL=["race","frog","draw","math","quiz","jiao","guess","tug","boat","rps"];
+  const cbStageAt=(cb,now)=>{ let i=0; while(i+1<cb.length&&now>=cb[i+1].s-25000) i++; return i; };
+  const cbInv=(m,i)=>{ const st=m.cb[i]; return {id:m.id+"-"+i,game:GM[st.g]?st.g:"race",topic:"",start:+st.s,seed:st.seed>>>0,cl:m.cl,ce:m.ce,np:m.np?1:0,cb:m.cb,cbid:m.id,ci:i}; };
+  const cbEnd=m=>{ const L=m.cb[m.cb.length-1]; return +L.s+((GM[L.g]||GM.race).end||END_AFTER)+90000; };
+  const rcJ=id=>{ try{ return localStorage.getItem("mz.rcJ")===id; }catch(e){ return false; } }, rcJset=id=>{ try{ if(id) localStorage.setItem("mz.rcJ",id); else localStorage.removeItem("mz.rcJ"); }catch(e){} };
+  function rcComboStage(order){ const I=S.inv; if(!I||!I.cb||S.local) return ""; const K="mz.cb."+I.cbid; let TB; try{ TB=JSON.parse(localStorage.getItem(K))||{}; }catch(e){ TB={}; } TB.p=TB.p||{}; TB.who=TB.who||{}; TB.st=TB.st||{};
+    if(!TB.st[I.ci]){ TB.st[I.ci]=1; order.forEach((id,k)=>{ TB.p[id]=(TB.p[id]|0)+(CB_PTS[k]||1); }); Object.keys(S.rs).forEach(id=>{ const r=S.rs[id]; if(r&&!TB.who[id]) TB.who[id]={n:r.n,l:r.l,eq:r.eq}; }); try{ localStorage.setItem(K,JSON.stringify(TB)); }catch(e){} }
+    S.cbT=TB; const me0=myId(), rk=Object.keys(TB.p).sort((a,b)=>TB.p[b]-TB.p[a]), k=order.indexOf(me0), add=k<0?0:(CB_PTS[k]||1), last=I.ci>=I.cb.length-1, nx=last?null:GM[I.cb[I.ci+1].g];
+    if(last&&!S.cbPod){ S.cbPod=I.cbid; setTimeout(()=>{ try{ rcPodium(); }catch(e){ console.warn("podium",e); } },7000); }
+    return `<div class="rw" style="background:#fff4dc">🏅 組合賽第 ${I.ci+1}／${I.cb.length} 關・你這關 +${add} 分・總分 <b>${TB.p[me0]|0}</b>（第 ${rk.indexOf(me0)+1} 名）<br><span style="font-size:12px">${last?"全部比完了！7 秒後上台頒獎 🎉":`下一關 ${nx.ic} ${nx.nm}，時間到會自動進場`}</span></div>`; }
   const S={inv:null,joined:false,ws:null,rs:{},g:{},o:null,local:false,seen:{},ban:null,inviteEl:null,decl:{}};
   const myId=()=>load("mz.id","")||"me";
   const rng=seed=>{ let s=(seed>>>0)||1; return ()=>{ s^=s<<13; s>>>=0; s^=s>>>17; s^=s<<5; s>>>=0; return s/4294967296; }; };
@@ -13687,10 +13720,11 @@ const RACE=(()=>{
 .rc-res button{width:100%;padding:11px 0;border-radius:12px;border:0;background:#e0662c;color:#fff;font:800 16px ${UI_FONT};margin-top:6px}`; document.head.appendChild(st); }
   function banner(){ const I=S.inv, now=Date.now(); if(!I||I.off||now>=I.start||S.o){ if(S.ban){ S.ban.remove(); S.ban=null; } return; }
     if(!S.ban){ css(); S.ban=document.createElement("div"); S.ban.id="rcBan"; document.body.appendChild(S.ban); S.ban.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.a==="j") join(); else quit(); }); }
-    const n=Object.keys(S.rs).length, g=G(), txt=S.joined?`${g.ic} 你報名了${g.nm}・${fmt(I.start-now)} 後${g.go}・${n} 人`:`${g.ic} ${g.nm}報名中・${fmt(I.start-now)} 後${g.go}`;
+    const n=Object.keys(S.rs).length, g=G(), gn=I.cb?`組合賽（${I.cb.length} 關）`:g.nm+(I.np?"（友誼賽）":""), txt=S.joined?`${g.ic} 你報名了${gn}・${fmt(I.start-now)} 後${g.go}・${n} 人`:`${g.ic} ${gn}報名中・${fmt(I.start-now)} 後${g.go}`;
     const h=`<span>${txt}</span><button data-a="${S.joined?"q":"j"}">${S.joined?"取消":"報名"}</button>`; if(S.ban._h!==h){ S.ban._h=h; S.ban.innerHTML=h; } }
   function invite(){ const I=S.inv; if(!I||S.joined||S.inviteEl||S.decl[I.id]) return; css(); const el=document.createElement("div"); el.id="rcInv";
-    const g=G(); el.innerHTML=`<b>${g.ic} 主委舉辦${g.nm}！</b>${fmt(I.start-Date.now())} 後${g.go}。${g.how}${I.game==="draw"&&I.topic?`<br>題目：<b style="display:inline;font-size:16px">${esc(I.topic)}</b>`:""}<br><span style="font-size:13px;color:#9a6a30">🥇 金牌＋1000 幣＋許願卡・🥈 銀牌＋500・🥉 銅牌＋300・有參加都有 50</span><div class="row"><button class="n">不了</button><button class="y">我要參加！</button></div>`;
+    const g=G(), prize=I.np?"🤝 友誼賽：沒有獎品和獎牌，純好玩！":`🥇 金牌＋1000 幣＋許願卡・🥈 銀牌＋500・🥉 銅牌＋300・有參加都有 500${I.cb?"（看最後總成績）":""}`;
+    el.innerHTML=I.cb?`<b>🏅 主委舉辦組合賽（${I.cb.length} 關）！</b>${fmt(I.cb[0].s-Date.now())} 後開始。<br>${I.cb.map((q,i)=>`${i+1}. ${(GM[q.g]||GM.race).ic} ${(GM[q.g]||GM.race).nm}`).join("<br>")}<br>每關照名次給分，最後總分前三名上台頒獎！<br><span style="font-size:13px;color:#9a6a30">${prize}</span><div class="row"><button class="n">不了</button><button class="y">我要參加！</button></div>`:`<b>${g.ic} 主委舉辦${g.nm}${I.np?"（友誼賽）":""}！</b>${fmt(I.start-Date.now())} 後${g.go}。${g.how}${I.game==="draw"&&I.topic?`<br>題目：<b style="display:inline;font-size:16px">${esc(I.topic)}</b>`:""}<br><span style="font-size:13px;color:#9a6a30">${prize}</span><div class="row"><button class="n">不了</button><button class="y">我要參加！</button></div>`;
     el.querySelector(".y").onclick=()=>{ el.remove(); S.inviteEl=null; join(); }; el.querySelector(".n").onclick=()=>{ el.remove(); S.inviteEl=null; S.decl[I.id]=1; };
     document.body.appendChild(el); S.inviteEl=el; ding(784,.12); ding(1046,.16,.05,"triangle",.12); }
   /* ---------- the race room connection ---------- */
@@ -13709,17 +13743,19 @@ const RACE=(()=>{
     if(m.t==="rf"){ const r=S.rs[m.id]; if(r){ r.fin=m.rank; r.ms=m.ms; if(!S.inv||S.inv.game!=="frog") r.d=LEN; } if(O&&O.finished) O.finished(m.id,m.rank); return; }
     if(m.t==="rpush"){ if(O) O.pushed(m.id,m.to,m.n,m.tn); return; }
     if(m.t==="rg"){ if(S.g[m.k]) return; S.g[m.k]=m.id; if(O) O.grabbed(m.k,m.id,m.n); return; } }
-  function join(){ const I=S.inv; if(!I||Date.now()>=I.start-3000){ toast("報名已經截止了",2200); return; } S.joined=true; if(S.local){ S.rs[myId()]={n:me.name||"香客",l:me.look,eq:myEq(),d:0}; } else { if(!S.ws) connect(); else send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); }
+  function join(){ const I=S.inv; if(!I||Date.now()>=(I.cb?I.cb[0].s:I.start)-3000){ toast("報名已經截止了",2200); return; } S.joined=true; if(!S.local) rcJset(I.cbid||I.id); if(S.local){ S.rs[myId()]={n:me.name||"香客",l:me.look,eq:myEq(),d:0}; } else { if(!S.ws) connect(); else send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); }
     toast(`${G().ic} 報名成功！${fmt(I.start-Date.now())} 後${G().go}，時間到會自動進場`,3000); banner(); }
-  function quit(){ S.joined=false; send({t:"rq"}); delete S.rs[myId()]; banner(); toast("取消報名了",1600); }
+  function quit(){ S.joined=false; rcJset(""); send({t:"rq"}); delete S.rs[myId()]; banner(); toast("取消報名了",1600); }
   /* the chair's invitation arriving from the hall (also on arriving late) */
   function info(m){ if(!m||!m.id) return; if(m.off){ if(S.inv&&S.inv.id===m.id){ if(S.o) S.o.cancel(); S.inv=null; S.joined=false; if(S.inviteEl){ S.inviteEl.remove(); S.inviteEl=null; } banner(); toast(`主委取消了這場${G().nm}`,2600); } return; }
-    if(S.inv&&S.inv.id===m.id) return; if(Date.now()>=m.start+((GM[m.game]||GM.race).end||END_AFTER)) return; S.inv={id:m.id,game:GM[m.game]?m.game:"race",topic:m.topic||"",start:+m.start,seed:m.seed>>>0,cl:m.cl,ce:m.ce}; S.joined=false; S.rs={}; S.g={}; S.local=false; connect(); if(Date.now()<m.start-3000){ invite(); banner(); } } /* (a race already running is kept too, so the chair can go in and watch) */
+    if(Array.isArray(m.cb)&&m.cb.length>1){ if(S.inv&&S.inv.cbid===m.id) return; if(Date.now()>=cbEnd(m)) return; S.cbm=m; S.inv=cbInv(m,cbStageAt(m.cb,Date.now())); S.joined=rcJ(m.id); S.rs={}; S.g={}; S.local=false; connect(); if(Date.now()<m.cb[0].s-3000&&!S.joined){ invite(); } banner(); return; }
+    if(S.inv&&S.inv.id===m.id) return; if(Date.now()>=m.start+((GM[m.game]||GM.race).end||END_AFTER)) return; S.cbm=null; S.inv={id:m.id,game:GM[m.game]?m.game:"race",topic:m.topic||"",start:+m.start,seed:m.seed>>>0,cl:m.cl,ce:m.ce,np:m.np?1:0}; S.joined=rcJ(m.id); S.rs={}; S.g={}; S.local=false; connect(); if(Date.now()<m.start-3000&&!S.joined){ invite(); } banner(); } /* (12/15 主委「斷線連回來也可以繼續遊戲」: signed up on this phone → back in after a reload) */ /* (a race already running is kept too, so the chair can go in and watch) */
   /* 自己練習: the same race against five computer runners, on this phone only */
   function practice(game){ if(S.o) return; game=GM[game]?game:"race"; const BOT=["阿明","小美","土地公","阿伯","大胖"]; S.local=true; S.inv={id:"p"+Date.now(),game,topic:"",start:Date.now()+4200,seed:(Math.random()*4294967295)>>>0,cl:me.look,ce:myEq()}; S.joined=true; S.g={}; S.rs={[myId()]:{n:me.name||"香客",l:me.look,eq:myEq(),d:0}};
     BOT.forEach((n,i)=>{ S.rs["bot"+i]={n,l:randomLook(),eq:[],d:0,bot:{rate:2.6+Math.random()*.75,acc:0,err:.05+Math.random()*.05,lock:0,slow:0,ai:0}}; }); startGame(); }
-  setInterval(()=>{ try{ banner(); const I=S.inv; if(I&&S.joined&&!S.o&&S.doneId!==I.id&&Date.now()>=I.start-(S.local?4200:G().lead)&&Date.now()<I.start+endOf(I)) startGame(); /* (12/15 19:50 主委「猜數字 五回合玩完沒有公布名次 直接又開始一輪」: a contest whose results were shown is never opened again) */ /* (12/14 22:37 主委「太晚進去遊戲了 改成倒數20秒就先進場了」) */ if(I&&!S.o&&Date.now()>I.start+endOf(I)){ S.inv=null; S.joined=false; } }catch(e){} },300);
-  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="jiao") return jiaoGame(spec); if(g==="mole") return moleGame(spec); if(g==="guess") return guessGame(spec); if(g==="tug") return tugGame(spec); if(g==="boat") return boatGame(spec); if(g==="rps") return rpsGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
+  setInterval(()=>{ try{ if(S.cbm&&S.inv&&S.inv.cbid===S.cbm.id){ const i=cbStageAt(S.cbm.cb,Date.now()); if(i!==S.inv.ci){ const was=S.joined; S.inv=cbInv(S.cbm,i); S.joined=was; S.g={}; for(const k in S.rs){ const r=S.rs[k]; S.rs[k]={n:r.n,l:r.l,eq:r.eq,d:0}; } if(S.o){ try{ (S.o.softClose||S.o.cancel)(); }catch(e){} S.o=null; } if(was&&!S.ws) connect(); } }
+    banner(); const I=S.inv; if(I&&S.joined&&!S.o&&S.doneId!==I.id&&Date.now()>=I.start-(S.local?4200:G().lead)&&Date.now()<I.start+endOf(I)) startGame(); /* (12/15 19:50 主委「猜數字 五回合玩完沒有公布名次 直接又開始一輪」: a contest whose results were shown is never opened again) */ /* (12/14 22:37 主委「太晚進去遊戲了 改成倒數20秒就先進場了」) */ if(I&&!S.o&&Date.now()>I.start+endOf(I)&&!(I.cb&&I.ci<I.cb.length-1)){ S.inv=null; S.joined=false; S.cbm=null; } }catch(e){} },300);
+  function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; try{ rcSong(g); }catch(e){} if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="jiao") return jiaoGame(spec); if(g==="mole") return moleGame(spec); if(g==="guess") return guessGame(spec); if(g==="tug") return tugGame(spec); if(g==="boat") return boatGame(spec); if(g==="rps") return rpsGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
   /* ---------- the race itself ---------- */
   function begin(spec){ if(S.o) return; if(SX.on){ try{ leaveMode(); }catch(e){} } css(); const I=S.inv, me0=spec?"__watch":myId(), o={exposure:1,spec:!!spec}; const el=enterMode("race",o); S.o=o; /* (12/14 20:37 主委「遊戲音樂用這首」: racesong.mp3 plays while the race is on — see the music picker) */
     const R=new T.Scene(); R.background=new T.Color("#9ed6ff"); R.fog=new T.Fog("#bfe6ff",40,120);
@@ -13819,17 +13855,13 @@ const RACE=(()=>{
     function localFinish(id){ const n=ids().filter(x=>S.rs[x].fin).length+1; S.rs[id].fin=n; S.rs[id].ms=Date.now()-I.start; o.finished(id,n); }
     o.sync=()=>{ if(Date.now()<I.start) syncRunners(); };
     o.cancel=()=>{ toast("這場跑步大賽取消了",2200); close(); };
-    function close(){ window.removeEventListener("keydown",onKey,true); try{ renderer.domElement.style.filter=""; }catch(e){} S.o=null; if(S.ws&&(!S.inv||Date.now()>S.inv.start+5000)){ try{ S.ws.close(); }catch(e){} S.ws=null; } S.joined=false; leaveMode(); }
+    o.softClose=()=>{ window.removeEventListener("keydown",onKey,true); try{ renderer.domElement.style.filter=""; }catch(e){} S.o=null; leaveMode(); };
+    function close(){ const cbOn=I&&I.cb&&I.ci<I.cb.length-1&&!spec; o.softClose(); if(cbOn) return; if(S.ws&&(!S.inv||Date.now()>S.inv.start+5000)){ try{ S.ws.close(); }catch(e){} S.ws=null; } S.joined=false; if(!spec&&!S.local) rcJset(""); }
     /* the end: everyone finished, or 150 s after the start */
     function results(){ if(P.res) return; P.res=true; const L=ids().map(id=>Object.assign({id},S.rs[id])), fin=L.filter(r=>r.fin).sort((a,b)=>a.fin-b.fin), dnf=L.filter(r=>!r.fin).sort((a,b)=>(b.d||0)-(a.d||0));
       const mine=S.rs[me0], rank=mine&&mine.fin|0; let rw="";
-      if(rank&&!S.local&&!(bag.rcGot&&bag.rcGot===I.id)){ const coins=REWARD[rank-1]||50; bag.rcGot=I.id; bag.coins=(bag.coins|0)+coins; let extra="";
-        if(rank<=3){ try{ const k=MEDAL[rank-1]; bag.medal=bag.medal||{}; bag.medal[k]=(bag.medal[k]|0)+1; extra=` ${["🥇 金牌","🥈 銀牌","🥉 銅牌"][rank-1]}`; }catch(e){} }
-        if(rank===1){ try{ bag.wish=(bag.wish|0)+1; extra+="、🌠 許願卡"; }catch(e){} }
-        saveBag(); markDirty(); try{ profSave(true); }catch(e){} rw=`<div class="rw">🎁 你得到 ${coins} 平安幣${extra}！<br><span style="font-size:12px;color:#9a6a30">${rank===1?"許願卡在背包裡，點開寫下心願送給主委":"東西都放進背包了"}</span></div>`; try{ sfx.coin(); }catch(e){} }
-      else if(rank&&S.local) rw=`<div class="rw">練習賽第 ${rank} 名！正式比賽才有獎品喔</div>`;
-      else if(spec) rw=`<div class="rw">👀 觀戰結束</div>`;
-      else if(!rank) rw=`<div class="rw">這次沒跑完…下次加油！</div>`;
+      if(spec) rw=`<div class="rw">👀 觀戰結束</div>`; else rw=rcPrize(I,rank&&rank<=3?rank:0,!!(mine&&(mine.fin||(mine.d|0)>0))); /* (沒跑完 also gets the 參加獎) */
+      try{ S.doneId=I.id; rw+=rcComboStage(fin.map(r=>r.id).concat(dnf.filter(r=>(r.d|0)>0).map(r=>r.id))); }catch(e){}
       const nm=r=>(r.n||"香客")+(r.id===me0?"（你）":""), md=["🥇","🥈","🥉"];
       const box=document.createElement("div"); box.className="rc-res"; box.innerHTML=`<h3>🏁 跑步大賽結果</h3><ol>${fin.map(r=>`<li class="${r.id===me0?"me":""}"><b style="width:30px">${md[r.fin-1]||r.fin}</b><span style="flex:1">${esc(nm(r))}</span><span>${(r.ms/1000).toFixed(1)} 秒</span></li>`).join("")}${dnf.map(r=>`<li class="${r.id===me0?"me":""}"><b style="width:30px">—</b><span style="flex:1">${esc(nm(r))}</span><span>沒跑完（${Math.round((r.d||0)*STEP)} m）</span></li>`).join("")}</ol>${rw}<button id="rcOut">離開</button>`;
       el.querySelector(".rc-hud").appendChild(box); ['.rc-q','.rc-pad'].forEach(q=>{ const x=el.querySelector(q); if(x) x.style.display='none'; }); box.querySelector("#rcOut").onclick=close; if(rank&&rank<=3) confetti(60); }
@@ -13916,19 +13948,15 @@ const RACE=(()=>{
     H.confetti=n=>{ for(let i=0;i<n;i++){ const d=document.createElement("div"); d.className="rc-conf"; d.textContent=["🎉","🎊","⭐","✨","🏅"][i%5]; d.style.left=(Math.random()*100)+"%"; d.style.top=(-5-Math.random()*20)+"%"; d.style.animationDelay=(Math.random()*.6)+"s"; FX.appendChild(d); setTimeout(()=>d.remove(),3000); } };
     H.pop=(t,x,y)=>{ const d=document.createElement("div"); d.className="gm-pop"; d.textContent=t; d.style.left=x+"px"; d.style.top=y+"px"; FX.appendChild(d); setTimeout(()=>d.remove(),1000); };
     H.countdown=()=>{ const left=Math.ceil((I.start-Date.now())/1000); H.cd=H.cd||{}; if(left<=3&&left>=1&&!H.cd[left]){ H.cd[left]=1; H.big(String(left)); ding(440,.15,.06); } if(!H.go&&Date.now()>=I.start){ H.go=true; H.big(G().go+"！"); ding(880,.3,.07); ding(1320,.35,.05,"triangle",.05); return true; } return false; };
-    H.close=()=>{ try{ H.dispose&&H.dispose(); }catch(e){} try{ renderer.domElement.style.filter=""; }catch(e){} S.o=null; if(S.ws&&(!S.inv||Date.now()>S.inv.start+5000)){ try{ S.ws.close(); }catch(e){} S.ws=null; } S.joined=false; leaveMode(); };
+    o.softClose=()=>{ try{ H.dispose&&H.dispose(); }catch(e){} try{ renderer.domElement.style.filter=""; }catch(e){} S.o=null; leaveMode(); }; /* (組合賽: on to the next stage, still signed up) */
+    H.close=()=>{ const cbOn=I&&I.cb&&I.ci<I.cb.length-1&&!spec; o.softClose(); if(cbOn) return; if(S.ws&&(!S.inv||Date.now()>S.inv.start+5000)){ try{ S.ws.close(); }catch(e){} S.ws=null; } S.joined=false; if(!spec&&!S.local) rcJset(""); };
     $r("#rcX").onclick=()=>{ if(!spec&&!H.over&&Date.now()>=I.start&&!confirm("比賽還沒結束，確定要離開？（這場就不算名次了）")) return; H.close(); };
     /* rows: [{id,n,score,ok}] best first (ok = took part); unit(r) → the score as words */
-    H.results=(rows,unit,extraTop)=>{ if(H.over) return; H.over=true; try{ S.doneId=I.id; }catch(e){} const rk=rows.filter(r=>r.ok), mine=rk.findIndex(r=>r.id===me0)+1, took=rows.some(r=>r.id===me0&&r.ok); let rw="";
-      if(spec) rw=`<div class="rw">👀 觀戰結束</div>`;
-      else if(S.local) rw=`<div class="rw">練習賽${mine?`第 ${mine} 名`:""}！正式比賽才有獎品喔</div>`;
-      else if(took&&!(bag.rcGot&&bag.rcGot===I.id)){ const coins=mine&&mine<=3?REWARD[mine-1]:50; bag.rcGot=I.id; bag.coins=(bag.coins|0)+coins; let extra="";
-        if(mine&&mine<=3){ bag.medal=bag.medal||{}; const k=MEDAL[mine-1]; bag.medal[k]=(bag.medal[k]|0)+1; extra=` ${["🥇 金牌","🥈 銀牌","🥉 銅牌"][mine-1]}`; }
-        if(mine===1){ bag.wish=(bag.wish|0)+1; extra+="、🌠 許願卡"; } saveBag(); markDirty(); try{ profSave(true); }catch(e){} try{ sfx.coin(); }catch(e){}
-        rw=`<div class="rw">🎁 你得到 ${coins} 平安幣${extra}！<br><span style="font-size:12px;color:#9a6a30">${mine===1?"許願卡在背包裡，點開寫下心願送給主委":"東西都放進背包了"}</span></div>`; }
-      else if(!took) rw=`<div class="rw">這次沒有成績…下次加油！</div>`;
+    H.results=(rows,unit,extraTop)=>{ if(H.over) return; H.over=true; try{ S.doneId=I.id; }catch(e){} const rk=rows.filter(r=>r.ok), byMd=rows.some(r=>r.md), took=rows.some(r=>r.id===me0&&r.ok);
+      /* (team games set md: 🥇🥈🥉 by team rule — 12/15 主委「我不能整船都給金牌」; otherwise the first three rows) */ const placeOf=r=>byMd?(r.md|0):(rk.indexOf(r)+1), mineR=rows.find(r=>r.id===me0), mine=mineR&&mineR.ok?placeOf(mineR):0;
+      let rw=spec?`<div class="rw">👀 觀戰結束</div>`:rcPrize(I,mine&&mine<=3?mine:0,took); try{ rw+=rcComboStage((byMd?rk.slice().sort((a,b)=>((a.md||9)-(b.md||9))||(rk.indexOf(a)-rk.indexOf(b))):rk).map(r=>r.id)); }catch(e){}
       const md=["🥇","🥈","🥉"], nm=r=>(r.n||"香客")+(r.id===me0?"（你）":"");
-      const box=document.createElement("div"); box.className="rc-res"; box.innerHTML=`<h3>${G().ic} ${G().nm}結果</h3>${extraTop||""}<ol>${rows.map((r,i)=>`<li class="${r.id===me0?"me":""}"><b style="width:30px">${r.ok?(md[i]||i+1):"—"}</b><span style="flex:1">${esc(nm(r))}</span><span>${unit(r)}</span></li>`).join("")}</ol>${rw}<button id="rcOut">離開</button>`;
+      const box=document.createElement("div"); box.className="rc-res"; box.innerHTML=`<h3>${G().ic} ${G().nm}結果</h3>${extraTop||""}<ol>${rows.map((r,i)=>`<li class="${r.id===me0?"me":""}"><b style="width:30px">${r.ok?(byMd?(md[(r.md|0)-1]||"・"):(md[rk.indexOf(r)]||rk.indexOf(r)+1)):"—"}</b><span style="flex:1">${esc(nm(r))}</span><span>${unit(r)}</span></li>`).join("")}</ol>${rw}<button id="rcOut">離開</button>`;
       el.querySelector(".rc-hud").appendChild(box); box.querySelector("#rcOut").onclick=H.close; if(mine&&mine<=3) H.confetti(60); };
     return H; }
   const bot3=()=>Object.keys(S.rs).filter(id=>S.rs[id].bot);
@@ -14030,10 +14058,12 @@ const RACE=(()=>{
      road (cars, scooters, a seafood truck), the pavement, four lanes of river (logs and lily pads to ride), grass, two more lanes (fast
      scooters and a temple palanquin procession), then the temple gate. Hit by anything → a flat frog pancake; missing the logs → a splash
      and a rubber ring; either way back to the last safe strip. The traffic comes from the seed, so every screen sees the same cars. */
-  const FROG_ROWS=13, FZ=1.25;
+  const FROG_ROWS=25, FZ=1.25; /* (must match src/worker.js FROG_ROWS) */
   const LANES=[null,{k:"road",v:2.2,d:1,c:"car"},{k:"road",v:3.6,d:-1,c:"scoot"},{k:"road",v:1.5,d:1,c:"truck"},{k:"road",v:2.8,d:-1,c:"car"},{k:"walk"},
     {k:"river",v:1.3,d:1,c:"log"},{k:"river",v:1.7,d:-1,c:"pad"},{k:"river",v:2.0,d:1,c:"log"},{k:"river",v:1.2,d:-1,c:"pad"},{k:"grass"},
-    {k:"road",v:4.4,d:1,c:"scoot"},{k:"road",v:1.1,d:-1,c:"jiao"},{k:"goal"}];
+    {k:"road",v:4.4,d:1,c:"scoot"},{k:"road",v:1.1,d:-1,c:"jiao"},{k:"grass"},
+    /* (12/15 21:09 主委「青蛙過河幫我改長一倍」: a second stretch, 13 more rows) */ {k:"road",v:3.0,d:-1,c:"truck"},{k:"road",v:2.0,d:1,c:"car"},{k:"road",v:3.8,d:-1,c:"scoot"},{k:"walk"},
+    {k:"river",v:1.5,d:1,c:"log"},{k:"river",v:2.2,d:-1,c:"pad"},{k:"river",v:1.0,d:1,c:"log"},{k:"river",v:1.9,d:-1,c:"pad"},{k:"grass"},{k:"road",v:2.5,d:1,c:"jiao"},{k:"road",v:4.0,d:-1,c:"scoot"},{k:"goal"}];
   const SPAN=26, wrapX=x=>((x+SPAN/2)%SPAN+SPAN)%SPAN-SPAN/2;
   function frogGame(spec){ const H=shell(spec,`<div class="rc-pad" id="fPad">${["left","up","down","right"].map(d=>`<button data-d="${d}">${ARW[d]}</button>`).join("")}</div>`);
     const {I,me0,o,$r}=H, R=new T.Scene(); R.background=new T.Color("#a9dcff"); R.fog=new T.Fog("#bfe6ff",22,46);
@@ -14130,7 +14160,7 @@ const RACE=(()=>{
      An art classroom: the topic on the blackboard, everyone at an easel. 90 s to draw (colours, brush sizes, eraser, undo, clear, hand in
      early), then the drawings go up on the easels and in a gallery — numbered, names hidden — and everyone has one vote (not for their own)
      for 45 s. The three with the most votes win. */
-  const DRAW_T=90000, VOTE_T=45000, TOPICS=["媽祖婆","珍珠奶茶","貓咪","廟口小吃","鳳梨","颱風天","我們的主委","外星人","恐龍","夜市","月亮","大象","火鍋","雨傘","機器人","西瓜","金魚","跳舞的香蕉","聖誕老公公","我的寵物","超級英雄","海邊","雪人","小籠包"];
+  const DRAW_T=90000, VOTE_T=45000, TOPICS=["貓咪","小狗","兔子","金魚","烏龜","小鳥","蝴蝶","蘋果","西瓜","香蕉","草莓","房子","太陽","月亮","星星","雲朵","花","大樹","汽車","雨傘","杯子","冰淇淋","蛋糕","氣球","雪人","燈籠","愛心","彩虹","船","飛機"]; /* (12/15 21:09 主委「不出題就給電腦隨機 但不要太難 什麼廟口小吃是怎麼畫」: one simple thing each) */
   const DCSS=`.dr-top{position:absolute;left:50%;top:48px;transform:translateX(-50%);padding:6px 16px;text-align:center;font:800 15px ${UI_FONT}}.dr-top b{font-size:22px;color:#d2491b}
 .dr-panel{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .dr-panel canvas{background:#fff;border-radius:10px;border:2px solid #e0c08a;touch-action:none;display:block}
@@ -14643,7 +14673,8 @@ const RACE=(()=>{
         const tot=id=>id===me0&&!spec?P.tot:(S.rs[id].d|0), sum=t=>ids.filter(id=>team(id)===t).reduce((s,id)=>s+tot(id),0)/Math.max(1,ids.filter(id=>team(id)===t).length);
         const W=wr!==ww?(wr>ww?0:1):(sum(0)>=sum(1)?0:1); /* (a draw on rounds goes to the harder-pulling side) */
         const rows=[...ids.filter(id=>team(id)===W).sort((a,b)=>tot(b)-tot(a)),...ids.filter(id=>team(id)!==W).sort((a,b)=>tot(b)-tot(a))].map(id=>({id,n:S.rs[id].n+(team(id)?" ⚪":" 🔴"),score:tot(id),ok:tot(id)>0}));
-        H.results(rows,r=>`拉了 ${r.score} 下`,`<div class="rw" style="margin:4px 0 8px">${W?"⚪ 白隊":"🔴 紅隊"}獲勝！${wr}:${ww}・勝隊出力最多的人拿許願卡</div>`); } };
+        { const wi=rows.filter(r=>r.ok&&team(r.id)===W), lo=rows.filter(r=>r.ok&&team(r.id)!==W); if(wi[0]) wi[0].md=1; if(wi[1]) wi[1].md=2; if(lo[0]) lo[0].md=3; } /* (🥇 勝隊出力最多、🥈 勝隊第二、🥉 敗隊出力最多) */
+        H.results(rows,r=>`拉了 ${r.score} 下`,`<div class="rw" style="margin:4px 0 8px">${W?"⚪ 白隊":"🔴 紅隊"}獲勝！${wr}:${ww}<br><span style="font-size:12px">🥇 勝隊出力最多・🥈 勝隊第二・🥉 敗隊出力最多</span></div>`); } };
     const ids0=()=>allIds();
     o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?70:50; cam.updateProjectionMatrix(); const nT=Math.ceil(H.ids().length/2), cx=shown*2; /* (portrait: players stand closer and the camera backs off until both teams fit across) */
       if(asp<1){ const hw=1.3+(nT-1)*.6+1.1, d=Math.max(7,hw/(Math.tan(35*Math.PI/180)*asp)); cam.position.set(cx,d*.32,d); cam.lookAt(cx,.7,0); } else { const hw=1.7+(nT-1)*.85+.8, d=Math.max(8,hw/(Math.tan(25*Math.PI/180)*asp)); cam.position.set(cx,d*.32,d); cam.lookAt(cx,1,0); } renderer.render(R,cam); bubTick(o,cam,dt); };
@@ -14713,12 +14744,52 @@ const RACE=(()=>{
       const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=H.go?`⏱ ${Math.ceil(Math.max(0,I.start+DB_CAP-now)/1000)} 秒`:`🐉 ${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開始`; if(tp) tp.textContent=spec?`👀 觀戰中・${nB} 艘船`:`你在${DB_COL[myB][1]}・第 ${rank.indexOf(myB)+1} 名`;
       if(finN>=1&&!P.endAt) P.endAt=now+12000; /* (after the first boat is in, the others get 12 s) */
       if(H.go&&!H.over&&!H.ending&&(B.every(bt=>bt.fin)||P.endAt&&now>P.endAt||e>DB_CAP+800)){ H.ending=1; $r("#bGo").style.display="none"; $r("#bRing").style.display="none";
-        const rows=[]; rank.forEach(b=>B[b].crew.filter(id=>S.rs[id]).sort((x,y)=>pts(y)-pts(x)).forEach(id=>rows.push({id,n:S.rs[id].n+" "+DB_COL[b][1],score:Math.round(pts(id)*10)/10,ok:pts(id)>0})));
-        H.results(rows,r=>`${r.score} 槳`,`<div class="rw" style="margin:4px 0 8px">🏆 ${DB_COL[rank[0]][1]}隊第一！划最多的人拿許願卡</div>`); } };
+        const rows=[]; rank.forEach((b,bi)=>B[b].crew.filter(id=>S.rs[id]).sort((x,y)=>pts(y)-pts(x)).forEach((id,k)=>rows.push({id,n:S.rs[id].n+" "+DB_COL[b][1],score:Math.round(pts(id)*10)/10,ok:pts(id)>0,boat:bi})));
+        { const mvp=[]; rank.forEach((b,bi)=>{ const r=rows.find(q=>q.boat===bi&&q.ok); if(r) mvp.push(r); }); if(rank.length===2&&mvp.length===2){ const w2=rows.filter(q=>q.boat===0&&q.ok)[1]; mvp.splice(1,0,w2||null); } mvp.slice(0,3).forEach((r,i)=>{ if(r) r.md=i+1; }); }
+        H.results(rows,r=>`${r.score} 槳`,`<div class="rw" style="margin:4px 0 8px">🏆 ${DB_COL[rank[0]][1]}隊第一！<br><span style="font-size:12px">🥇🥈🥉 各給第一、二、三名船上划最好的人${rank.length===2?"（只有兩艘船時：🥈 給冠軍船第二好的）":""}</span></div>`); } };
     o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?64:50; cam.updateProjectionMatrix(); const lead=Math.max(...B.map(bt=>bt.shown)), back=Math.min(...B.map(bt=>bt.shown));
       if(asp<1){ /* portrait: a chase view from behind — lanes go across the screen, the race runs away from you */ const f=spec?lead:B[boatOf(me0)].shown, cx=Math.min(DB_X-6,f); cam.position.set(cx-6.5,4.2+wid*.25,0); cam.lookAt(cx+4,0,0); }
       else { const cx=Math.min(DB_X-2,(lead+back)/2+1.5), d=Math.max(8,wid*1.3); cam.position.set(cx-2.5,d*.55,d); cam.lookAt(cx+1,0,-.3); } renderer.render(R,cam); bubTick(o,cam,dt); };
   }
+
+  /* ======================= 🏆 組合賽頒獎台 =======================
+     (12/15 21:09 主委「取前三名 站上頒獎階梯 左右看揮手受獎 要很可愛很好笑」) The top three of the combo on a 2-1-3 podium: they look left
+     and right and wave; 🥇 does a spinning jump under a bouncing crown, 🥈 claps like mad, 🥉 keeps nearly falling off its little step
+     and saving itself; everyone else jumps and cheers below. Prizes for the whole combo are given here (a 友誼賽 gives none). */
+  function rcPodium(){ const I=S.inv; if(!I||!I.cb) return; if(S.o){ try{ (S.o.softClose||S.o.cancel)(); }catch(e){} S.o=null; }
+    const TB=S.cbT||(()=>{ try{ return JSON.parse(localStorage.getItem("mz.cb."+I.cbid))||{}; }catch(e){ return {}; } })(), P=TB.p||{}, W=TB.who||{}, me0=myId();
+    const rk=Object.keys(P).filter(id=>W[id]||S.rs[id]).sort((a,b)=>P[b]-P[a]), top=rk.slice(0,3), mineP=rk.indexOf(me0)+1;
+    const H=shell(false,`<div id="pdList" style="position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(92vw,420px);max-height:30vh;overflow:auto;background:rgba(255,250,235,.93);border-radius:16px;padding:10px 12px;box-shadow:0 6px 20px #0005;pointer-events:auto;font:700 14px var(--cute);color:#5a3a1a"></div>`);
+    const {o,$r}=H; H.over=true; o.over=true; const R=new T.Scene(); R.background=new T.Color("#ffd9e8"); R.fog=new T.Fog("#ffd9e8",18,40);
+    R.add(new T.HemisphereLight("#ffffff","#c89a7a",1)); const sun=new T.DirectionalLight("#fff4dc",.8); sun.position.set(3,10,8); R.add(sun);
+    const gr=new T.Mesh(new T.CircleGeometry(30,40),Mt("#f7e3c4")); gr.rotation.x=-Math.PI/2; R.add(gr);
+    const numTex=(n,c)=>cvT(128,128,x=>{ x.fillStyle=c; x.fillRect(0,0,128,128); x.fillStyle="#fff"; x.font="900 96px 'Lilita One','Huninn',sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineWidth=8; x.strokeStyle="rgba(0,0,0,.25)"; x.strokeText(String(n),64,70); x.fillText(String(n),64,70); });
+    const STEP=[[0,1.25,"#f2b632",1],[-1.8,.85,"#c9d2dc",2],[1.8,.55,"#d98a4a",3]];
+    STEP.forEach(([x,h,c,n])=>{ const b=new T.Mesh(new T.BoxGeometry(1.7,h,1.4),[Mt(c),Mt(c),Mt(c),Mt(c),new T.MeshStandardMaterial({map:numTex(n,c)}),Mt(c)]); b.position.set(x,h/2,0); R.add(b); });
+    const back=new T.Mesh(new T.PlaneGeometry(14,7),new T.MeshBasicMaterial({map:cvT(512,256,x=>{ const g=x.createLinearGradient(0,0,0,256); g.addColorStop(0,"#ff9ac0"); g.addColorStop(1,"#ffd27a"); x.fillStyle=g; x.fillRect(0,0,512,256); x.fillStyle="#fff"; for(let i=0;i<40;i++){ x.globalAlpha=.5; x.beginPath(); x.arc(Math.random()*512,Math.random()*256,2+Math.random()*5,0,7); x.fill(); } x.globalAlpha=1; x.font="900 40px 'Huninn','Lilita One',sans-serif"; x.textAlign="center"; x.lineWidth=8; x.strokeStyle="#c0406a"; x.strokeText("★ 組合賽頒獎 ★",256,62); x.fillText("★ 組合賽頒獎 ★",256,62); })})); back.position.set(0,3.6,-3); R.add(back);
+    const crown=new T.Sprite(new T.SpriteMaterial({map:cvT(128,128,x=>{ x.font="96px 'Noto Color Emoji','Apple Color Emoji',serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("👑",64,64); }),transparent:true})); crown.scale.setScalar(.7); R.add(crown);
+    const U=[]; const mk=(id,x,y,z,role)=>{ const w=W[id]||S.rs[id]||{n:"香客"}; const a=avIn(R,{n:w.n,l:w.l,eq:w.eq},x,z); try{ a.setName((w.n||"香客")+(id===me0?"（你）":"")+(role<3?`・${P[id]|0} 分`:"")); }catch(e){} U.push({a,x,y,z,role,ph:Math.random()*6}); };
+    top.forEach((id,i)=>{ const st=STEP[i]; mk(id,st[0],st[1],0,i); });
+    rk.slice(3,15).forEach((id,i)=>{ const side=i%2?1:-1, k=Math.floor(i/2), x=side*(3.3+(k%3)*.95), z=.2+Math.floor(k/3)*.9; mk(id,x,0,z,9); }); /* (the others cheer on both sides of the podium, not in front of it) */
+    /* the list and the prizes */
+    const place=mineP&&mineP<=3?mineP:0, took=(P[me0]|0)>0, rw=rcPrize({id:"cb-"+I.cbid,np:I.np},place,took);
+    $r("#pdList").innerHTML=`<div style="text-align:center;font-size:18px;margin-bottom:4px">🏆 組合賽總成績（${I.cb.length} 關）</div><ol style="margin:0;padding-left:0;list-style:none">${rk.slice(0,10).map((id,i)=>`<li style="display:flex;gap:8px;padding:2px 0;${id===me0?"color:#c0406a":""}"><b style="width:28px">${["🥇","🥈","🥉"][i]||i+1}</b><span style="flex:1">${esc((W[id]||S.rs[id]||{}).n||"香客")}${id===me0?"（你）":""}</span><span>${P[id]|0} 分</span></li>`).join("")}</ol>${rw}<button id="pdOut" style="display:block;margin:8px auto 0;padding:8px 26px;border-radius:999px;border:0;background:#e8443a;color:#fff;font:900 16px var(--cute)">離開</button>`;
+    $r("#pdOut").onclick=()=>{ S.cbm=null; S.joined=false; rcJset(""); H.close(); };
+    H.big("🎉 頒獎囉！"); H.confetti(60); try{ ding(784,.15,.06); ding(988,.15,.06,"triangle",.15); ding(1319,.3,.06,"triangle",.3); }catch(e){} let cf=0; const parts=[];
+    const sp=(map,col,x,y,z,s2)=>{ const m=new T.Sprite(new T.SpriteMaterial({map,color:new T.Color(col||"#fff"),transparent:true,depthWrite:false})); m.position.set(x,y,z); m.scale.setScalar(s2||.3); R.add(m); return m; };
+    const cam=new T.PerspectiveCamera(50,1,.1,80); let t=0;
+    o.update=dt=>{ t+=dt; if((cf+=dt)>3.2){ cf=0; H.confetti(24); }
+      U.forEach(u=>{ const a=u.a, tt=t+u.ph; let y=u.y, yaw=Math.sin(tt*1.3)*.75, arm0=-.25, arm1=-2.75+Math.sin(tt*9)*.4, pitch=0, roll=0, leg=0; /* (looks left and right, waving high) */
+        if(u.role===0){ const k=tt%3.4; if(k<.7){ y+=Math.sin(k/.7*Math.PI)*1.1; yaw=k/.7*Math.PI*2; arm0=arm1=-2.9; } crown.position.set(u.x,y+1.75+Math.abs(Math.sin(t*4))*.2,u.z); crown.material.rotation=Math.sin(t*3)*.25; }
+        else if(u.role===1){ const c=Math.sin(tt*14); arm0=-1.35+c*.25; arm1=-1.35-c*.25; yaw=Math.sin(tt*1.1)*.6; if((tt%2.5)<.3) y+=.25; } /* (clap clap clap) */
+        else if(u.role===2){ const k=tt%4.2; if(k<1.3){ roll=Math.sin(k*9)*.45*(1-k/1.3); arm0=-2.4+Math.sin(k*20)*.6; arm1=-2.4-Math.sin(k*20)*.6; } else if(k<1.8){ y+=Math.sin((k-1.3)/.5*Math.PI)*.45; arm1=-3; arm0=-.2; } } /* (wobbles near the edge, then a proud fist up) */
+        else { y=Math.abs(Math.sin(tt*5))*.35; arm0=arm1=-2.8+Math.sin(tt*10)*.3; yaw=Math.sin(tt*.8)*.4; }
+        a.pos.set(u.x,u.z); a.target.copy(a.pos); a.rotY=yaw; a.faceGoal=yaw; avTick(a,dt); a.root.rotation.order="YXZ"; a.root.rotation.set(pitch,yaw,roll); a.root.position.set(u.x,y,u.z); limbs(a,arm0,arm1,leg,-leg); });
+      if(Math.random()<dt*6){ const x=(Math.random()-.5)*8; for(let i=0;i<8;i++){ const a2=Math.random()*Math.PI*2; parts.push({s:sp(STAR_CRISP(i%2),["#ffd34a","#ff7ad9","#7ad0ff","#9aff8a"][i%4],x,3.4+Math.random(),-.5,.22),t:0,life:1,vx:Math.cos(a2)*1.6,vy:1+Math.random()*1.5,vz:Math.sin(a2)*.6,g:3}); } }
+      parts.forEach(p=>{ p.t+=dt; p.vy-=p.g*dt; p.s.position.x+=p.vx*dt; p.s.position.y+=p.vy*dt; p.s.position.z+=p.vz*dt; p.s.material.opacity=Math.max(0,1-p.t/p.life); }); for(let i=parts.length-1;i>=0;i--) if(parts[i].t>parts[i].life){ R.remove(parts[i].s); parts.splice(i,1); }
+      const tt2=$r("#rcT"), tp=$r("#rcP"); if(tt2) tt2.textContent="🏆 組合賽頒獎"; if(tp) tp.textContent=mineP?`你第 ${mineP} 名・${P[me0]|0} 分`:"👀"; };
+    o.render=dt=>{ const asp=innerWidth/innerHeight; cam.aspect=asp; cam.fov=asp<1?62:46; cam.updateProjectionMatrix(); cam.position.set(0,2.3,asp<1?10.5:8.5); cam.lookAt(0,asp<1?.6:1,0); /* (the podium in the top half, the list below) */ renderer.render(R,cam); try{ bubTick(o,cam,dt); }catch(e){} };
+    o.cancel=()=>H.close(); }
 
   /* ======================= ✊ 猜拳淘汰賽 =======================
      (主委 picked #15) 廟口戲台 at night. Everyone is paired on the stage; pick ✊✌️✋ within 7 s (hidden — the server only says that you
@@ -14805,7 +14876,8 @@ const RACE=(()=>{
   }
 
   function watch(){ const I=S.inv; if(!I||I.off||S.o) return false; if(!S.ws) connect(); startGame(true); return true; }
-  return {watch,info,join,quit,practice,get S(){ return S; },open:()=>{ if(S.inv&&!S.joined) invite(); }};
+  window.MZ_RCDBG={podium:(T,inv)=>{ S.inv=inv; S.cbT=T; rcPodium(); }}; /* (test hook: the podium with made-up scores) */
+  return {watch,info,join,quit,practice,GM,np:false,get S(){ return S; },open:()=>{ if(S.inv&&!S.joined) invite(); }};
 })();
 window.MZ_RACE=RACE;
 

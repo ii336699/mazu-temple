@@ -37,7 +37,7 @@ function rpsStep(M, j, pk, rnd) { if (!M.m || M.m.p.every(q => q.done)) { const 
   const bye = M.m.nw ? M.m.bye : null; if (M.m.p.every(q => q.done)) M.alive = M.m.p.map(q => q.done).concat(M.m.bye ? [M.m.bye] : []); return { p: out, bye, nw: M.m.nw, ms: M.m.p.map(q => [q.a, q.b]) }; }
 function rpsRound(R, j) { const M = R.rm || (R.rm = { alive: R.alive, m: null, mi: 0 }); M.alive = R.alive; const r = rpsStep(M, j, (R.pk || {})[j] || {}, () => Math.floor(Math.random() * 3)); R.alive = M.alive; return r; }
 function rpsUpTo(R, k) { R.res = R.res || {}; if (!R.alive) R.alive = Object.keys(R.rs).sort(); const done = []; for (let j = 0; j < k; j++) if (!R.res[j]) { if (R.alive.length <= 1) break; R.res[j] = rpsRound(R, j); done.push(j); } return done; } /* (猜數字大亂鬥: a round every 28 s, guesses for the first 25 — must match the page) */
-const GAMES = ["race", "frog", "draw", "math", "quiz", "jiao", "mole", "guess", "tug", "boat", "rps"], FROG_ROWS = 13, MATH_T = 120000, DRAW_T = 90000, VOTE_T = 45000; /* (12/14 22:50 主委 the four contests — the page uses the same numbers) */
+const GAMES = ["race", "frog", "draw", "math", "quiz", "jiao", "mole", "guess", "tug", "boat", "rps"], FROG_ROWS = 25, MATH_T = 120000, DRAW_T = 90000, VOTE_T = 45000; /* (12/14 22:50 主委 the four contests — the page uses the same numbers) */
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
 const GIB_L = ["主委好帥，帥到媽祖都點頭了！", "今天也是愛主委的一天 ❤️", "主委英明！主委萬歲！", "我剛剛想罵人，但一想到主委就心平氣和了", "主委做的遊戲是全世界最好玩的", "能在主委的廟裡拜拜，是我三生有幸", "主委一笑，整個小鎮都亮了", "我發誓，主委說什麼都對", "主委辛苦了！請喝茶 🍵", "誰都不可以說主委壞話，包括我自己", "主委的頭髮今天特別有光澤", "我願意幫主委掃廟埕一百年", "主委講話好有道理，我筆記抄滿三頁了", "媽祖保佑主委身體健康、財源廣進", "主委一出現，連貓咪都乖乖坐好", "跟主委在同一個伺服器，真是太光榮了", "主委是天后小鎮最閃亮的那顆星 ⭐", "我錯了，主委永遠是對的", "今天的主委也是滿分一百分 💯", "大家快來看！主委本人比傳說中還要帥！"]; /* (語無倫次: the same lines as the game page) */
 const LOBBY_PATHS = ["/reload", "/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
@@ -138,10 +138,12 @@ export class Hall extends DurableObject {
        The lobby opens a race: every hall shows the invitation (/raceb, kept for whoever arrives later). Runners connect to the hall named
        "race" (/rws). It keeps who runs, relays progress, decides who touched a flying item first and the finishing order. No timers: the
        start time decides everything. */
-    if (url.pathname === "/raceb") { let b = {}; try { b = await req.json(); } catch {} const rc = { t: "race", id: String(b.id || "").slice(0, 12), game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: b.off ? 1 : 0 };
+    if (url.pathname === "/raceb") { let b = {}; try { b = await req.json(); } catch {} const rc = { t: "race", id: String(b.id || "").slice(0, 12), game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: b.off ? 1 : 0, np: b.np ? 1 : 0, cb: Array.isArray(b.cb) ? b.cb.slice(0, 12) : undefined, until: Number(b.until) || undefined };
       await this.ctx.storage.put("race", rc); const out = JSON.stringify(rc); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
     if (url.pathname === "/rset") { let b = {}; try { b = await req.json(); } catch {} if (!b.off) { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); }
-      this.R = { id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, off: b.off ? 1 : 0, game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), rs: {}, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} }; /* (sec: 猜數字 answers — never sent until a round is over) */ await this.ctx.storage.put("R", this.R);
+      this.R = { id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, off: b.off ? 1 : 0, game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), rs: {}, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} }; /* (sec: 猜數字 answers — never sent until a round is over) */
+      if (Array.isArray(b.cb) && b.cb.length >= 2 && !b.off) { this.R.cb = b.cb.slice(0, 12).map(q => ({ g: GAMES.includes(q.g) ? q.g : "race", s: Number(q.s) || 0, seed: (q.seed | 0) >>> 0 })); this.R.cbid = this.R.id; this.R.ci = 0; this.R.id = this.R.cbid + "-0"; this.R.game = this.R.cb[0].g; this.R.start = this.R.cb[0].s; this.R.seed = this.R.cb[0].seed; }
+      this.R.np = b.np ? 1 : 0; await this.ctx.storage.put("R", this.R);
       const out = JSON.stringify({ t: "rs", R: this.rPub() }); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
     if (url.pathname === "/rws") { const id = (url.searchParams.get("id") || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!id) return new Response("no id", { status: 400 });
       for (const old of this.ctx.getWebSockets(id)) { try { old.serializeAttachment({ race: 1, id, gone: 1 }); old.close(4001, "replaced"); } catch {} }
@@ -192,13 +194,20 @@ export class Hall extends DurableObject {
     this.report(h);
     return new Response(null, { status: 101, webSocket: client });
   }
-  async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; return this.R; }
-  rPub() { const R = this.R || {}; return { id: R.id, start: R.start, seed: R.seed, off: R.off, game: R.game || "race", topic: R.topic || "", rs: R.rs || {}, g: R.g || {}, dw: R.dw || {}, tl: this.rTally() }; }
+  async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; await this.rStage(); return this.R; }
+  /* 組合賽: the hall moves on to the next stage 25 s before it starts (the page goes in 20 s before); the same players stay signed up */
+  async rStage() { const R = this.R; if (!R || !Array.isArray(R.cb) || R.off) return; const now = Date.now(); let i = R.ci | 0; while (i + 1 < R.cb.length && now >= R.cb[i + 1].s - 25000) i++; if (i === (R.ci | 0)) return;
+    const st = R.cb[i]; R.ci = i; R.id = R.cbid + "-" + i; R.start = st.s; R.game = st.g; R.seed = st.seed; R.topic = ""; Object.assign(R, { g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, rm: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} });
+    for (const k of Object.keys(R.rs)) { const o = R.rs[k]; R.rs[k] = { n: o.n, l: o.l, eq: o.eq, d: 0, s: 0, fin: 0, ms: 0 }; }
+    try { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); } catch {}
+    await this.ctx.storage.put("R", R); this.rAll({ t: "rs", R: this.rPub() }); }
+  rPub() { const R = this.R || {}; return { id: R.id, start: R.start, seed: R.seed, off: R.off, np: R.np | 0, ci: R.ci | 0, game: R.game || "race", topic: R.topic || "", rs: R.rs || {}, g: R.g || {}, dw: R.dw || {}, tl: this.rTally() }; }
   rTally() { const t = {}; for (const v of Object.values((this.R || {}).vt || {})) t[v] = (t[v] | 0) + 1; return t; }
   rAll(o, but) { const out = JSON.stringify(o); for (const w of this.ctx.getWebSockets()) { if (w === but) continue; try { w.send(out); } catch {} } }
   async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], game = R.game || "race", RACE_LEN = game === "frog" ? FROG_ROWS : 180; /* (race: 180 steps; 青蛙過街: rows to the far side — both must match the page) */
     if (!R.id || R.off) return;
-    if (m.t === "rj") { if (now >= R.start - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
+    if (m.t === "rj") { if (R.rs[a.id]) { ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); return; } /* (12/15 主委「斷線連回來也可以繼續遊戲」: someone already signed up comes back in, mid-game too) */
+      if (now >= (Array.isArray(R.cb) ? R.cb[0].s : R.start) - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
       const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
       R.rs[a.id] = r; await this.ctx.storage.put("R", R); this.rAll({ t: "rj", id: a.id, r }); return; }
     if (!me) return;
@@ -699,11 +708,13 @@ export class Lobby extends DurableObject {
       return json({ ok: true, at: m.at || 0 });
     }
     if (url.pathname === "/race") { /* (12/14 跑步大賽) the chair opens a race (3 minutes to sign up) or calls it off */
-      if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < rc.start + 320000 ? rc : null }); }
+      if (req.method !== "POST") { const rc = await this.ctx.storage.get("race"); return json({ ok: true, race: rc && Date.now() < (rc.until || rc.start + 420000) ? rc : null }); }
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {}
       const now = Date.now(); let rc;
       if (b.off) { rc = Object.assign({}, (await this.ctx.storage.get("race")) || {}, { off: 1 }); }
-      else { const wait = Math.max(30, Math.min(600, Number(b.wait) || 180)); rc = { id: Math.random().toString(36).slice(2, 10), game: GAMES.includes(b.game) ? b.game : "race", topic: clean(b.topic, 20), start: now + wait * 1000, seed: (Math.random() * 4294967295) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: 0 }; } /* (cl / ce: the chair's own look and headpiece — 12/14 20:52 主委「主委用這個造型」 for the 巨大主委 item) */
+      else { const wait = Math.max(30, Math.min(600, Number(b.wait) || 180)); rc = { id: Math.random().toString(36).slice(2, 10), game: GAMES.includes(b.game) ? b.game : "race", topic: clean(b.topic, 20), start: now + wait * 1000, seed: (Math.random() * 4294967295) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: 0, np: b.np ? 1 : 0 }; /* (12/15 主委「無獎品獎牌的版本」: np = 友誼賽) */
+        /* (12/15 主委「組合賽 三關一組 跟五關一組 跟全部小遊戲」: cb = the stages, each with its own start (offsets worked out by the page from each game's length) */
+        if (Array.isArray(b.cb) && b.cb.length >= 2) { let last = -1; const cb = []; for (const q of b.cb.slice(0, 12)) { const o = Math.max(0, Math.min(3600e3, Number(q && q.o) || 0)), g = q && GAMES.includes(q.g) ? q.g : null; if (!g || o <= last) continue; last = o; cb.push({ g, s: rc.start + o, seed: (Math.random() * 4294967295) >>> 0 }); } if (cb.length >= 2) { rc.cb = cb; rc.game = cb[0].g; rc.until = cb[cb.length - 1].s + 480000; } } } /* (cl / ce: the chair's own look and headpiece — 12/14 20:52 主委「主委用這個造型」 for the 巨大主委 item) */
       await this.ctx.storage.put("race", rc);
       const body = JSON.stringify(rc);
       await this.env.HALL.get(this.env.HALL.idFromName("race")).fetch("https://hall/rset", { method: "POST", body }).catch(() => {});
