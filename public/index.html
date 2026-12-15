@@ -3297,7 +3297,7 @@ const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
     /* (13:02 主委「先把場景換過去 之後我們再處理要補回去的東西」) REGION RULE: inside the areas GPT made (V24.REG), every old opaque piece is
        hidden — no more guessing piece by piece. Hidden pieces still take taps and stay solid (zoneOff). What stays in view there: people
        and NPCs, deity statues, smoke / flames / glows (transparent), and the few things on the keep list (許願樹, 金爐 — asked for). */
-    V24.REG=[[-25.7,25.7,-51,66.6],[ZEN.X0,ZEN.X1,ZEN.Z0,ZEN.Z1],[36,58,-36,-18],[-340,340,57.5,420]]; /* 廟（含偏殿、後殿）、靜思禪院、東邊客棧、海邊（2.html） */
+    V24.REG=[[-25.7,25.7,-51,66.6],[ZEN.X0,ZEN.X1,ZEN.Z0,ZEN.Z1],[36,58,-36,-18],[-340,340,57.5,420],[-140,190,-165,-51]]; /* 廟（含偏殿、後殿）、靜思禪院、東邊客棧、海邊（2.html）、村莊商店街（1／x1.html） */
     V24.inReg=(x,z)=>V24.REG.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]);
     const keepIt=c=>{ for(let p=c;p&&p!==scene;p=p.parent){ const u=p.userData||{}; if(u.deity||u.isAvatar||u.v24keep) return true; if(u.act==="burn") return true; } const w=c.getWorldPosition(new T.Vector3()); if(Math.hypot(w.x-WT.x,w.z-WT.z)<4.2) return true; return false; }; /* (keep list: 許願樹 and its ring, 金爐) */
     const inYard=c=>{ bb.setFromObject(c); if(bb.isEmpty()) return false; const m=bb.getCenter(new T.Vector3()); return V24.inReg(m.x,m.z)&&bb.min.y<30; };
@@ -3463,10 +3463,10 @@ V24.swap=()=>{ if(V24.swapped) return; const _t0=performance.now(), _ts={}; V24.
 /* which v24 world pages are in (each one done and checked before the next is added) */
 /* 4.html is the insides: only what lies inside a room is kept (08:40 主委「屋頂多了兩個方體」: its ceilings and garden trees stuck out
    of the v24 roofs). Boxes: [x0,x1,y0,y1,z0,z1]. */
-V24.ZONES=["4","2"]; /* (13:55 主委「天空海海邊呢 海邊的樹呢」: 2.html 海邊整區) */
-V24.ROOMS={"4":[[-12.1,12.1,-1,9.3,-15.2,15.1],[-10.1,10.1,-1,7.9,-47.9,-31.6],[ZEN.X0,ZEN.X1,-2,25,ZEN.Z0,ZEN.Z1],[36,58,-2,25,-36,-18]],"2":[[-340,340,-6,28,57.5,420]]}; /* (main hall and 觀音殿 insides; the zen garden and the inn whole, ground included) */ V24.zw=[];
+V24.ZONES=["4","2","V"]; /* (13:55 主委「天空海海邊呢 海邊的樹呢」: 2.html 海邊整區) */
+V24.ROOMS={"4":[[-12.1,12.1,-1,9.3,-15.2,15.1],[-10.1,10.1,-1,7.9,-47.9,-31.6],[ZEN.X0,ZEN.X1,-2,25,ZEN.Z0,ZEN.Z1],[36,58,-2,25,-36,-18]],"2":[[-340,340,-6,28,57.5,420]],"V":[[-140,190,-6,40,-165,-51]]}; /* (main hall and 觀音殿 insides; the zen garden and the inn whole, ground included) */ V24.zw=[];
 V24.loadZones=()=>{ let left=V24.ZONES.length; const one=()=>{ if(--left<=0) setTimeout(V24.swap,500); }; if(!left){ setTimeout(V24.swap,1500); return; } setTimeout(()=>{ if(!V24.swapped) V24.swap(); },60000);
-  V24.ZONES.forEach(z=>{ try{ V24.zone(z,(g,x)=>{ try{ V24.place(g,{rooms:V24.ROOMS[z]}); V24.zw.push(x.own); }catch(e){ console.warn(e); } one(); }); }catch(e){ one(); } }); }; /* (the swap waits for every zone, so the old pieces they cover are hidden before anything is merged) */
+  V24.ZONES.forEach(z=>{ const file=z==="V"?((typeof WINTER!=="undefined"&&WINTER.on)?"x1":"1"):z; /* (村莊: 冬天用 GPT 的聖誕版) */ try{ V24.zone(file,(g,x)=>{ try{ V24.place(g,{rooms:V24.ROOMS[z]}); V24.zw.push(x.own); }catch(e){ console.warn(e); } one(); }); }catch(e){ one(); } }); }; /* (the swap waits for every zone, so the old pieces they cover are hidden before anything is merged) */
 V24.phase=t=>{ if(V24.T) V24.T.phase(t); if(V24.zt===t) return; V24.zt=t; V24.zw.forEach(w=>{ try{ if(w.extraPhase) w.extraPhase(t); }catch(e){} }); };
 /* put a v24 zone into the game: drop its sky dome / far terrain / lights (the game has its own), and cut out of its batched meshes the
    triangles that sit where the game keeps a working object (anything with an act, every seat) so nothing is doubled. Its pieces are
