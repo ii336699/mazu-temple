@@ -3294,8 +3294,9 @@ const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
        deity statues (userData.deity), smoke / flames / glows (transparent), floors and big ground slabs. */
     const bb=new T.Box3(), sz=new T.Vector3();
     const isDeity=c=>{ for(let p=c;p&&p!==scene;p=p.parent) if(p.userData&&p.userData.deity) return true; return false; };
-    V24.hideIn=root=>{ root.traverse(c=>{ if(!c.isMesh||c.userData.v24h||c.userData.floor||c.userData.v24keep||isDeity(c)) return; const m=c.material; if(!m||(Array.isArray(m)?m.some(q=>q.transparent):m.transparent)) return;
-        if(!c.visible&&!c.userData.mergedOff) return; bb.setFromObject(c); if(!bb.isEmpty()){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } if(!V24.covered(c)) return; c.visible=false; c.userData.zoneOff=1; c.userData.v24h=1; V24.hid.push(c); }); };
+    const inYard=c=>{ bb.setFromObject(c); if(bb.isEmpty()) return false; const m=bb.getCenter(new T.Vector3()); return m.x>-25.7&&m.x<25.7&&m.z>-51&&m.z<66.6&&bb.max.y<1.2; }; /* (the v24 paving covers the whole temple grounds: the old floors there go, 09:30「舊的跟新的重複壓著」) */
+    V24.hideIn=root=>{ root.traverse(c=>{ if(!c.isMesh||c.userData.v24h||c.userData.v24keep||isDeity(c)) return; if(c.userData.floor&&!inYard(c)) return; const m=c.material; if(!m||(Array.isArray(m)?m.some(q=>q.transparent):m.transparent)) return;
+        if(!c.visible&&!c.userData.mergedOff) return; const yard=inYard(c); bb.setFromObject(c); if(!bb.isEmpty()&&!yard){ bb.getSize(sz); if(sz.y<.35&&bb.max.y<.6&&sz.x*sz.z>20) return; } if(!yard&&!V24.covered(c)) return; if(yard&&!(c.userData.floor||(bb.getSize(sz).y<.35&&sz.x*sz.z>4))&&!V24.covered(c)) return; /* (small flat things — mats, cushions — stay unless v24 has its own) */ c.visible=false; c.userData.zoneOff=1; c.userData.v24h=1; V24.hid.push(c); }); };
     V24.roots=tagged.filter(o=>!o.isLight&&!o.userData.v24keep); /* (hidden once the v24 art is in: see V24.swap) */
     /* the roofs placed in 建築模式 (roof1/2/3 models, loaded later) are part of the old look too */
     V24.roofs=()=>{ try{ const adds=(BUILD.layout&&BUILD.layout.adds)||[]; BUILD.items.forEach((it,id)=>{ const ad=adds.find(q=>q.id===id); if(!(/^roof-/.test(id)||(ad&&/^roof/.test(ad.m||"")))) return; const o=it.obj; if(o&&o.visible&&!o.userData.v24h){ o.visible=false; o.userData.zoneOff=1; o.userData.v24h=1; V24.hid.push(o); } }); }catch(e){} };
@@ -3307,6 +3308,79 @@ const V24={on:!/[?&]v24=0/.test(location.search),hid:[],model:null};
         const go=()=>{ try{ V24.T=window.V24T(T,scene,root); V24.T.added.forEach(o=>{ o.userData.noMerge=1; }); }catch(e){ console.warn("v24 temple code",e); } scene.add(root); V24.model=root; [root,...(V24.T?V24.T.added:[])].forEach(r=>r.traverse(o=>{ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData){ m.userData.noSnow=1; m.needsUpdate=true; } }); })); V24.loadZones(); }; /* (v24 art: no winter snow on it, like the v24 site) */
         if(window.V24T) go(); else { const sc=document.createElement("script"); sc.src="v24/v24-temple.js"; sc.onload=go; sc.onerror=()=>{ scene.add(root); V24.model=root; }; document.head.appendChild(sc); } },undefined,e=>{ console.warn("v24 temple",e); V24.hid.forEach(o=>{ o.visible=true; delete o.userData.zoneOff; }); if(V24.mergeLater){ V24.mergeLater=0; try{ mergeStatic(); }catch(q){} } }); }catch(e){ console.warn("v24",e); } } }
 window.MZ_V24=V24;
+/* ================= GPT 的光 (09:30 主委「遊戲光線一起換成ＧＰＴ的」): v24 0.html's lights, sky and colour response, driven by the game clock.
+   Day / dusk / night are its three settings (t 0/1/2); between them it blends. Its colour response (added to fog_fragment) and no tone
+   mapping, as on the v24 site. The game's own sky dome is hidden; GPT's follows the camera. ================= */
+if(V24.on){
+  T.ShaderChunk.fog_fragment+=`
+#ifdef USE_FOG
+{
+ vec3 filmBase14=max(gl_FragColor.rgb,vec3(0.));
+ float light14=dot(filmBase14,vec3(.239,.685,.076));
+ float night14=1.-smoothstep(.24,.56,fogColor.r);
+ float evening14=smoothstep(.045,.25,fogColor.r-fogColor.b);
+ float shadow14=(1.-smoothstep(.08,.48,light14));
+ vec3 cool14=mix(vec3(.02,.032,.047),vec3(.035,.025,.066),evening14);
+ vec3 film14=filmBase14+cool14*shadow14;
+ film14=mix(vec3(light14),film14,1.04-.07*evening14+.036*night14);
+ film14+=evening14*vec3(.05,.023,.003)*smoothstep(.36,.85,light14);
+ film14-=.44*max(film14-.86,vec3(0.));
+ gl_FragColor.rgb=film14;
+}
+#endif
+`;
+  renderer.toneMapping=T.NoToneMapping; renderer.toneMappingExposure=1;
+  const phase={value:0}, orb={value:new T.Vector3(-.7,.14,.7)};
+  const gsky=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{phase,orb},vertexShader:`
+varying vec3 ray;
+void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,fragmentShader:`
+varying vec3 ray;uniform float phase;uniform vec3 orb;
+float hash(vec2 a){vec3 b=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+float pile(vec2 p){return n(p)*.59+n(p*2.12)*.26+n(p*4.46)*.11+n(p*9.4)*.04;}
+void main(){
+ vec3 v=normalize(ray);
+ float h=max(0.,v.y),d=length(v-orb),e=1.-abs(phase-1.),m=max(phase-1.,0.);
+ vec3 horizon=mix(mix(vec3(.991,.954,.822),vec3(1.,.652,.498),e),vec3(.234,.308,.513),m);
+ vec3 high=mix(mix(vec3(.083,.47,.835),vec3(.147,.197,.47),e),vec3(.024,.048,.143),m);
+ vec3 c=mix(horizon,high,1.-exp(-3.34*h));
+ c+=vec3(.216,.004,.034)*e*exp(-pow(abs(h-.195)*5.8,2.));
+ float along=pow(max(0.,dot(v,orb)),4.);
+ vec3 gold=mix(vec3(1.,.74,.357),vec3(.28,.525,1.),m);
+ c+=gold*(along*(.067+.092*e)+.19*exp(-d*6.2));
+ if(m>.5){
+  vec2 star=vec2(atan(v.x,v.z),asin(clamp(v.y,-1.,1.)))*92.;
+  float a=hash(floor(star)),b=length(fract(star)-.5);
+  c+=vec3(.96,.946,.82)*smoothstep(.935,.998,a)*exp(-b*12.)*smoothstep(.016,.23,h);
+ }
+ vec2 p=v.xz/(h+.04)*vec2(1.38,1.62)+vec2(7.84,1.54);
+ float mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
+ float veil=smoothstep(.55,.668,mass)*smoothstep(.012,.137,h);
+ vec3 edge=mix(vec3(1.,.997,.949),vec3(1.,.718,.509)+along*vec3(.2,.15,.065),e);
+ vec3 shade=mix(vec3(.686,.802,.938),vec3(.556,.368,.561),e);
+ vec3 vapor=mix(edge,shade,smoothstep(.61,.84,mass)*.84);
+ c=mix(c,mix(vapor,vec3(.116,.156,.309)+along*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d));
+ float ribbon=smoothstep(.52,.74,pile(p*vec2(.61,2.2)+1.41));
+ c=mix(c,edge,.21*ribbon*(1.-m)*smoothstep(.01,.22,h));
+ float radius=mix(.044,.037,m);
+ c+=gold*(.14*exp(-d*12.)+.18*exp(-d*29.));
+ c=mix(c,mix(vec3(1.,1.,.88),vec3(.936,.98,1.),m),1.-smoothstep(radius-.002,radius+.002,d));
+ gl_FragColor=vec4(c,1.);
+}`}));
+  gsky.frustumCulled=false; gsky.renderOrder=-1; gsky.userData.noMerge=1; gsky.userData.noCol=1; scene.add(gsky);
+  const hemi=scene.children.find(o=>o.isHemisphereLight), amb=scene.children.find(o=>o.isAmbientLight);
+  const fill=new T.DirectionalLight(0xffe0af,.13); fill.position.set(1,1,9); scene.add(fill);
+  const C=h=>new T.Color(h).convertSRGBToLinear(), A={hc:[0xe2f3ff,0xffe2e5,0x94b3ef].map(C),hg:[0xffdec0,0xb394ae,0x4e5581].map(C),hi:[1.05,.91,.72],sc:[0xffedbf,0xffae5b,0xa2cfff].map(C),si:[1.05,1.34,.44],fc:[0xb7e0ee,0xeeab91,0x293e6b].map(C),fi:[.13,.14,.052],oy:[.87,.155,.284]};
+  const lerp3=(arr,t)=>{ const i=Math.min(1,Math.floor(t)), f=Math.min(1,t-i); return arr[i].clone().lerp(arr[i+1],f); }, lerp1=(arr,t)=>{ const i=Math.min(1,Math.floor(t)), f=Math.min(1,t-i); return arr[i]+(arr[i+1]-arr[i])*f; };
+  const dir=new T.Vector3(-.254,0,-1).normalize(), tgt=new T.Vector3();
+  V24.light=()=>{ let t=0; try{ const q=todPhase(); t=q.night>0?1+q.night:1-q.day; }catch(e){} t=Math.max(0,Math.min(2,t)); V24.lt=t;
+    if(sky&&sky.visible) sky.visible=false; phase.value=t; const oy=lerp1(A.oy,t); orb.value.set(dir.x,oy,dir.z).normalize();
+    if(hemi){ hemi.color.copy(lerp3(A.hc,t)); hemi.groundColor.copy(lerp3(A.hg,t)); hemi.intensity=lerp1(A.hi,t); }
+    if(amb) amb.intensity=0;
+    if(typeof sunLight!=="undefined"){ sunLight.color.copy(lerp3(A.sc,t)); sunLight.intensity=lerp1(A.si,t); tgt.set(meAv?meAv.pos.x:0,4,meAv?meAv.pos.y:0); sunLight.target.position.copy(tgt); sunLight.position.copy(tgt).addScaledVector(orb.value,44); sunLight.target.updateMatrixWorld(); }
+    fill.intensity=lerp1(A.fi,t);
+    if(scene.fog&&scene.fog.isFog){ scene.fog.color.copy(lerp3(A.fc,t)); scene.fog.near=32; scene.fog.far=147; } };
+}
 /* where the v24 art is: a set of 0.6 m cells touched by its surfaces (triangles sampled about every 0.4 m) */
 V24.occBuild=roots=>{ const C=.6, occ=new Set(), A=new T.Vector3(), B=new T.Vector3(), Cc=new T.Vector3(), P=new T.Vector3(); scene.updateMatrixWorld(true);
   const k3=(x,y,z)=>(Math.floor(x/C)+600)*2e6+(Math.floor(y/C)+50)*1e4+(Math.floor(z/C)+5000);
@@ -3321,7 +3395,11 @@ V24.covered=o=>{ const occ=V24.occ; if(!occ) return false; const g=o.geometry, p
     for(let dx=-1;dx<=1&&!f;dx++) for(let dy=-1;dy<=1&&!f;dy++) for(let dz=-1;dz<=1&&!f;dz++) if(occ.has(k3((cx+dx+.5)*C,(cy+dy+.5)*C,(cz+dz+.5)*C))) f=true; if(f) hit++; }
   return tot>0&&hit/tot>=.6; };
 /* swap: once the v24 temple and its code are in — unmerge, hide the old where v24 covers it, merge again */
-V24.swap=()=>{ if(V24.swapped) return; try{ const roots=[V24.model,...(V24.T?V24.T.added:[]),...scene.children.filter(o=>/^v24-zone/.test(o.name))].filter(Boolean);
+V24.carveRooms=()=>{ const rooms=[].concat(...V24.ZONES.map(z=>V24.ROOMS[z]||[])); if(!rooms.length) return; const q=new T.Vector3(), c=new T.Vector3(); scene.updateMatrixWorld(true);
+  [V24.model,...(V24.T?V24.T.added:[])].filter(Boolean).forEach(r=>r.traverse(o=>{ if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||o.isInstancedMesh) return; const G=o.geometry, pa=G.attributes.position, ix=G.index, n=ix?ix.count:pa.count, M=o.matrixWorld, out=[]; let cut=0;
+    for(let i=0;i+2<n;i+=3){ c.set(0,0,0); for(let j=0;j<3;j++) c.add(q.fromBufferAttribute(pa,ix?ix.getX(i+j):i+j)); c.multiplyScalar(1/3).applyMatrix4(M); if(rooms.some(b=>c.x>b[0]+.25&&c.x<b[1]-.25&&c.y>b[2]&&c.y<b[3]-.1&&c.z>b[4]+.25&&c.z<b[5]-.25)){ cut++; continue; } for(let j=0;j<3;j++) out.push(ix?ix.getX(i+j):i+j); }
+    if(cut){ if(!out.length) o.visible=false; else G.setIndex(out); } })); }; /* (inside a room the zone's own walls, floor and ceiling are what shows — the temple model's inner faces there would fight them) */
+V24.swap=()=>{ if(V24.swapped) return; try{ V24.carveRooms(); const roots=[V24.model,...(V24.T?V24.T.added:[]),...scene.children.filter(o=>/^v24-zone/.test(o.name))].filter(Boolean);
     V24.occ=V24.occBuild(roots); if(!V24.mergeLater){ try{ unmergeAll(); }catch(e){} } V24.roofs(); V24.roots.forEach(V24.hideIn);
     /* the old floors that stay sit a hair under the v24 paving, so the two don't flicker */
     V24.roots.forEach(r=>r.traverse(c=>{ if(c.isMesh&&c.visible&&c.material&&!Array.isArray(c.material)){ const b=new T.Box3().setFromObject(c), z=b.getSize(new T.Vector3()); if(c.userData.floor||(z.y<.35&&b.max.y<.6)){ c.material.polygonOffset=true; c.material.polygonOffsetFactor=2; c.material.polygonOffsetUnits=4; } } }));
@@ -11280,7 +11358,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
   { const GU=window.MZ_GU; if(GU&&GU.gSunD){ GU.gSunD.value.copy(sunLight.position).sub(sunLight.target.position).normalize(); GU.gSunC.value.copy(sunLight.color).multiplyScalar(sunLight.intensity); GU.gCam.value.copy(camera.position); } }
   try{ if(TOWNX&&TOWNX.fcCull){ camera.updateMatrixWorld(); TOWNX.fcCull(camera); } }catch(e){}
   if(CURVE.on){ const zf=(typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.zoneNow&&TOWNX.zoneNow()==="vf")?200:90; if(camera.far!==zf){ camera.far=zf; camera.updateProjectionMatrix(); } } /* (滾筒世界: past ~90 m everything has rolled under the horizon, so it is not drawn at all) */
-  FMK.mk("前段其他"); const _f1=performance.now(); if(SHOPX){ try{ SHOPX.tick(dt); }catch(e){ crOnce("SHOPX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f2=performance.now(); if(TOWNX){ try{ TOWNX.tick(dt); }catch(e){ crOnce("TOWNX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f3=performance.now(); if(LIFE){ try{ LIFE.tick(dt); }catch(e){ crOnce("LIFE "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } if(JAIL&&JAIL.fx) try{ jailFrame(); }catch(e){} const _f4=performance.now(); if(SHOPX&&SHOPX.on){ SHOPX.render(dt); lblClear(); } else if(window.MZ_VIEW){ renderer.render(window.MZ_VIEW.scene,window.MZ_VIEW.cam); lblClear(); } /* (inside a town shop) */ else if(!miniOpen&&!window.MZ_NO3D){ renderer.render(scene,camera); lblRender(); } else lblClear(); const _f5=performance.now(); FTM.last=[_f5-_ft0,_f1-_ft0,_f2-_f1,_f3-_f2,_f4-_f3,_f5-_f4,FMK.a.concat(LPF.a)]; LPF.a=[]; if(_f5-_ft0>(FTM.worst?FTM.worst[0]:0)) FTM.worst=FTM.last; perfTick(_f5-_ft0); requestAnimationFrame(tick); }
+  FMK.mk("前段其他"); const _f1=performance.now(); if(SHOPX){ try{ SHOPX.tick(dt); }catch(e){ crOnce("SHOPX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f2=performance.now(); if(TOWNX){ try{ TOWNX.tick(dt); }catch(e){ crOnce("TOWNX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f3=performance.now(); if(LIFE){ try{ LIFE.tick(dt); }catch(e){ crOnce("LIFE "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } if(JAIL&&JAIL.fx) try{ jailFrame(); }catch(e){} const _f4=performance.now(); if(SHOPX&&SHOPX.on){ SHOPX.render(dt); lblClear(); } else if(window.MZ_VIEW){ renderer.render(window.MZ_VIEW.scene,window.MZ_VIEW.cam); lblClear(); } /* (inside a town shop) */ else if(!miniOpen&&!window.MZ_NO3D){ if(V24.light) try{ V24.light(); }catch(e){} renderer.render(scene,camera); lblRender(); } else lblClear(); const _f5=performance.now(); FTM.last=[_f5-_ft0,_f1-_ft0,_f2-_f1,_f3-_f2,_f4-_f3,_f5-_f4,FMK.a.concat(LPF.a)]; LPF.a=[]; if(_f5-_ft0>(FTM.worst?FTM.worst[0]:0)) FTM.worst=FTM.last; perfTick(_f5-_ft0); requestAnimationFrame(tick); }
 // auto: watch the first seconds in the hall and step down on slow devices
 const perf={t:0,n:0,done:false,warm:0};
 function perfSample(dt){ if(perf.done||Q.mode!=="auto"||customizing||document.hidden||MINI3D.n>0) return; perf.warm+=dt; if(perf.warm<3) return; perf.t+=dt; perf.n++;
@@ -11972,7 +12050,7 @@ function buildMirror(it){ if(!BUILD.sym||!it||!it.pair) return; const tw=BUILD.i
   const d=it.def, e=tw.def; t.position.set(e.p[0]-(o.position.x-d.p[0]),e.p[1]+(o.position.y-d.p[1]),e.p[2]+(o.position.z-d.p[2])); t.rotation.y=e.r-(o.rotation.y-d.r);
   t.scale.set(e.s[0]*(o.scale.x/d.s[0]),e.s[1]*(o.scale.y/d.s[1]),e.s[2]*(o.scale.z/d.s[2])); t.visible=o.visible; }
 try{ buildUnits(); }catch(e){ window.__unitErr=String(e); }
-try{ wallBricks(); }catch(e){} try{ scene.traverse(o=>{ const m=o.material; if(m&&!Array.isArray(m)&&m.map&&m.map.image===goldCarvedTex.image&&!m.bumpMap){ m.bumpMap=GOLD_BUMP; m.bumpScale=.05; m.needsUpdate=true; } }); }catch(e){} /* gold tiles get their carved relief */ try{ unifyBricks(); }catch(e){} try{ floorLayers(); }catch(e){} try{ if(V24.on&&!V24.swapped){ V24.mergeLater=1; setTimeout(()=>{ if(V24.mergeLater){ V24.mergeLater=0; try{ window.__merged=mergeStatic(); }catch(e){} } },90000); } else window.__merged=mergeStatic(); }catch(e){ window.__mergeErr=String(e); } /* (v24: the first merge waits for V24.swap, so the old buildings it hides are not already baked into merged meshes) */
+try{ wallBricks(); }catch(e){} try{ scene.traverse(o=>{ const m=o.material; if(m&&!Array.isArray(m)&&m.map&&m.map.image===goldCarvedTex.image&&!m.bumpMap){ m.bumpMap=GOLD_BUMP; m.bumpScale=.05; m.needsUpdate=true; } }); }catch(e){} /* gold tiles get their carved relief */ try{ unifyBricks(); }catch(e){} try{ floorLayers(); }catch(e){} try{ if(V24.on&&!V24.swapped){ V24.mergeLater=1; setTimeout(()=>{ if(V24.mergeLater){ V24.mergeLater=0; try{ window.__merged=mergeStatic(); }catch(e){} } },240000); } else window.__merged=mergeStatic(); }catch(e){ window.__mergeErr=String(e); } /* (v24: the first merge waits for V24.swap, so the old buildings it hides are not already baked into merged meshes) */
 buildNpcs();
 if(document.fonts&&document.fonts.load){ Promise.all([document.fonts.load(`700 64px "LXGW WenKai TC"`,"母聖上天邊德護千家海慈航庇萬眾香油籤詩服務處金爐"),document.fonts.load(`500 30px "Noto Sans TC"`,"你香客")]).then(()=>{ fontTextures.forEach(redraw); meAv.setName(myLabel()); }).catch(()=>{}); }
 requestAnimationFrame(()=>{ tick(); setTimeout(()=>$("#loading").setAttribute("data-done",""),250); });
