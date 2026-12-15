@@ -3385,3 +3385,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 主委 21:56「部屬」：audio-fix 整包上 main（package.json、wrangler.jsonc 保留 main 的；main 的 wrangler 只加 "workers_dev": true、"preview_urls": true 兩行）。ISL_OPEN=false、chk、worker 語法都過。
 - 內容：12/14 小遊戲比賽 7 種、露咪任務修正、炫耀、組合賽／頒獎台、友誼賽、參加獎 500、團隊獎牌、擲筊時機條、猜拳三戰兩勝與即開獎、划龍舟口令、青蛙加長、可愛字體、比賽音樂、斷線重回、關禁閉可不寫罪狀等（見 12/15 各條）。
 - v24-scene（GPT 場景）沒有上。
+
+## 12/15 23:40 deploy68（main f279c34）：12/11 那批下架
+- deploy67 整包上線的錯誤：帶上了 12/11 新系統、露咪任務、新衣服、人物自發光等主委沒同意的東西。
+- 主委「12/11那批先全下架」：`T2ON`（測試網址才 true）擋住 tick（信件按鈕、郵筒、訪客、t2chip）、visNow、onGift、小潘古董、公告欄鎮上評分（boardPick 不設定 → 回到今日功課）、L.town／visToday（報紙）、MZ_TECH。只改 index.html 18 行。
+- 露咪、新衣服、自發光等是否下架：等主委。
