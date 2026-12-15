@@ -434,12 +434,12 @@ export class Lobby extends DurableObject {
     const days = (await this.ctx.storage.get("nwDays")) || []; if (!days.includes(day)) { days.push(day); while (days.length > 30) await this.ctx.storage.delete("nw:" + days.shift()); await this.ctx.storage.put("nwDays", days); } }
   // 天后宮日報: yesterday's paper, written once (the first time anyone asks after midnight Taiwan time) and kept
   async paper(day, live) {
-    if (!live) { const got = await this.ctx.storage.get("paper:" + day); if (got) return got; }
+    let stale = null; if (!live) { const got = await this.ctx.storage.get("paper:" + day); if (got) { if (["2026-12-15", "2026-12-16", "2026-12-17"].includes(day) && (!got.head || got.head.kind !== "tower")) stale = got; else return got; } } /* (12/16 天后大廈: an issue of those three days printed before the story existed is printed again once, keeping its number) */
     await this.stSave(true); const st = (day === this.stDay() ? await this.stGet() : await this.ctx.storage.get("st:" + day)) || { c: {}, mx: {}, p: {} };
     const ev = (await this.ctx.storage.get("nw:" + day)) || [], t0 = Date.parse(day + "T00:00:00+08:00"), t1 = t0 + 864e5;
     const wishes = ((await this.ctx.storage.get("wishes")) || []).filter(w => w.at >= t0 && w.at < t1).map(w => ({ name: w.name, text: w.text }));
     const meta = (await this.ctx.storage.get("paperMeta")) || { no: 0, used: [] };
-    const old = live ? null : await this.ctx.storage.get("paperOld:" + day); /* a re-issue (sponsors added after it came out) keeps its number */
+    const old = live ? null : (stale || await this.ctx.storage.get("paperOld:" + day)); /* a re-issue (sponsors added after it came out) keeps its number */
     const recent = (meta.recent || []).flat(); const p = buildPaper({ d: day, st, ev, wishes, used: old ? old.used : meta.used, no: old ? old.no : meta.no + 1, rev: old ? old.rev : 0, recent });
     if (old) { await this.ctx.storage.delete("paperOld:" + day); await this.ctx.storage.put("paper:" + day, p); return p; }
     if (!live) { p.usedIn = meta.used; p.recentIn = recent; await this.ctx.storage.put("paper:" + day, p); await this.ctx.storage.put("paperMeta", { no: meta.no + 1, used: p.used, recent: [...(meta.recent || []).slice(-2), p.kinds || []] });
