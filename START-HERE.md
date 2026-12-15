@@ -1,8 +1,34 @@
-# 雲端天后宮：換帳號懶人包（2026-12-12 01:00 更新）
+# 雲端天后宮：換帳號懶人包（2026-12-15 23:10 更新）
 
 > 給新帳號的 Claude：**先把這份讀完**，再讀 `HANDOFF.md` 最後一段（12/7 之後；整份很長，前面是舊紀錄），需要時再看 `docs/`。
 > 讀完後回覆主委時，先用三五句話說你掌握到的進度，再開始做事。
 > 這個 repo 要用 `add_repo`（owner `ii336699`、repo `mazu-temple`、access `push`）接上，clone 後切到 `audio-fix`。
+
+
+---
+
+## ★ 12/15 交接（最新，先看這段）
+
+**部署方法**（主委說「部署／佈署／部屬」才做）：照下方「部署」步驟，但 **package.json、wrangler.jsonc 保留 main 的**（`git checkout origin/main -- package.json wrangler.jsonc`）；main 的 wrangler 已經有 `workers_dev`、`preview_urls` 兩行。檢查建置：`gh api repos/ii336699/mazu-temple/commits/<sha>/check-runs`（12/15 可用）。
+
+**模擬器**：`cd tools/test/sim && MZ_SIM=$HOME/mz-sim3 python3 mkrun.py`（**每次改完都要重跑 mkrun，才會用到新的 public**），再 `MZ_SIM=$HOME/mz-sim3 timeout N python3 -I -u run.py 腳本 30 標籤 index.html`。約 1 fps，一輪 5–10 分鐘，輸出寫檔。練習賽：`HANDLERS.raceGo("try:遊戲")`。`RACE`、`myId` 在 eval 裡拿不到；頒獎台測試用 `window.MZ_RCDBG.podium(...)`。
+
+**12/15 做完並已部署（deploy67）**：
+- 比賽：參加獎 500（rcPrize 統一發獎）；團隊獎牌（拔河 🥇勝隊最強 🥈勝隊第二 🥉敗隊最強；龍舟 🥇🥈🥉 各給第 1/2/3 名船最強的人）；友誼賽 np（不發獎）；組合賽 3／5／全部 10 關（打地鼠除外，server rStage 換關、頁面 cbStageAt、分數存 localStorage `mz.cb.<id>`、最後 rcPodium 頒獎台）；提早 20 秒進場；斷線重回（localStorage `mz.rcJ` ＋ server rj 對已報名者回狀態）；每個遊戲自己的音樂（public/music/rc-*.m4a，公布時預載）；可愛字體（public/fonts：Lilita One＋粉圓 Huninn，倒數大字 .rc-big、計時 #rcT）；大字排隊不重疊。
+- 各遊戲：知識王主委站台＋可換答案；擲筊時機條＋廟裡媽祖模型；猜數字結果後不重開；拔河繩子降低；划龍舟一二三（NPC babble 聲、金圈對準按鈕、按鈕不抖）；猜拳三戰兩勝＋全員出拳即開獎＋「你在這」；青蛙過街 25 列（server FROG_ROWS=25）；畫圖先問主委出題，不出題用簡單題目；打地鼠下架（程式還在）；主委 NPC 用開比賽當下的造型。
+- 炫耀：表情 → 「✨ 拿魚／昆蟲出來炫耀」，魚用模型、各種類動法（LIFE 裡 SHOWK／SHOWV），手往外舉離臉，光圈＋星星，presence 欄位 `sh`。
+- 關禁閉可不寫罪狀（沒寫就沒有牌子）。
+
+**沒驗證、要請主委實測的**：組合賽線上換關與頒獎、斷線重回（模擬器沒有伺服器）；知識王主持人高度（直式畫面拍不到）；帝王蟹炫耀第一次可能等模型 30 秒；猜拳「輸了沒被踢下台」練習賽沒重現（可能只在線上）。
+
+**還在等主委決定的**：
+- 有人一天賺 10 萬：已回答「正常玩可能（傳說魚／蟲、無限暢玩）也可能改手機資料」；提議伺服器記每日收入、超過門檻標紅——主委還沒回。
+- GPT 場景（v24-scene）：主委 18:51「停止吧」「我覺得你做不了」。進度和未解決的 bug（render 時 attributes 有 null）都寫在 v24-scene 的 HANDOFF 最後。
+
+**常見地雷**：
+- `public/index.html` 一行很長，改的時候用 Python 精準取代（assert 出現一次），改完 `bash tools/test/chk.sh`。
+- RACE 模組裡不要把區域變數取名 `T`（會蓋掉 THREE）。
+- `.rc-push` 有 rcPulse 動畫會蓋掉 transform，置中按鈕用 `left:calc(50% - 寬/2)`，不要用 translateX。
 
 ---
 
@@ -31,7 +57,9 @@
 |---|---|
 | 倉庫 | GitHub `ii336699/mazu-temple` |
 | 開發分支 | **`audio-fix`**（最新 commit 看 `git log -1`） |
-| 正式版 | `main` = **deploy48，`9673fc7`（12/10 23:19）**：雪橇變黑修正、其他玩家移動變順、手機遠處大圖換小圖 |
+| 正式版 | `main` = **deploy67，`aacf54a`（12/15 22:40）**：audio-fix 整包（小遊戲比賽、組合賽、炫耀…），見下方「12/15 交接」 |
+| 測試伺服器 | `audio-fix` 分支的預覽：https://audio-fix-mazu-temple.harper88888.workers.dev （push 後 1–2 分鐘自動更新） |
+| GPT 場景（未完成） | `v24-scene` 分支：https://v24-scene-mazu-temple.harper88888.workers.dev ；12/15 18:51 主委喊停，**不要拿來部署** |
 | 遊戲本體 | `public/index.html`（單一檔案，three.js r128，約 2 萬 2 千行，很多行很長） |
 | 伺服器 | `src/worker.js`（Cloudflare Worker + Durable Objects：Hall／Lobby） |
 | 正式網址 | `mazu-temple.harper88888.workers.dev` |
