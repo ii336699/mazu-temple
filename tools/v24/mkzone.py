@@ -9,7 +9,7 @@ code='\n;\n'.join(body)
 wrap='''/* v24 zone %(n)s — original code from ChatGPT「山海漫遊 v24」%(src)s, run as-is inside a sandbox (see V24Z.run in index.html). Do not edit
    by hand: rebuild with tools/v24/mkzone.py. */
 window.V24Z=window.V24Z||{};
-window.V24Z[%(nj)s]=function(THREE,window,document,addEventListener,removeEventListener,requestAnimationFrame,cancelAnimationFrame,parent,top,self,globalThis,location,innerWidth,innerHeight,devicePixelRatio,matchMedia,history,localStorage,sessionStorage){
+window.V24Z[%(nj)s]=function(THREE,window,document,addEventListener,removeEventListener,requestAnimationFrame,cancelAnimationFrame,parent,top,self,globalThis,location,innerWidth,innerHeight,devicePixelRatio,matchMedia,history,localStorage,sessionStorage,setInterval,setTimeout,clearInterval,clearTimeout){
 %(code)s
 };
 ''' % {'n':name,'nj':json.dumps(name),'src':src.split('/')[-1],'code':code}

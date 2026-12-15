@@ -1,7 +1,7 @@
 /* v24 zone x1 — original code from ChatGPT「山海漫遊 v24」x1.html, run as-is inside a sandbox (see V24Z.run in index.html). Do not edit
    by hand: rebuild with tools/v24/mkzone.py. */
 window.V24Z=window.V24Z||{};
-window.V24Z["x1"]=function(THREE,window,document,addEventListener,removeEventListener,requestAnimationFrame,cancelAnimationFrame,parent,top,self,globalThis,location,innerWidth,innerHeight,devicePixelRatio,matchMedia,history,localStorage,sessionStorage){
+window.V24Z["x1"]=function(THREE,window,document,addEventListener,removeEventListener,requestAnimationFrame,cancelAnimationFrame,parent,top,self,globalThis,location,innerWidth,innerHeight,devicePixelRatio,matchMedia,history,localStorage,sessionStorage,setInterval,setTimeout,clearInterval,clearTimeout){
 ( function () {
 
 	class GLTFLoader extends THREE.Loader {
