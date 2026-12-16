@@ -3510,3 +3510,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 加了 TXC：包住 T.Texture／CanvasTexture／DataTexture／TextureLoader.load／clone／dispose，依「做圖的函式」記活著的張數（跳過 cvs、texRep 這種共用小工具，沒名字的記「行號」）；每 2 分鐘的記憶體走勢後面加 [前兩名+增加數]，例如 [GLTF+64 faceTexture+49]。下次 iPhone 閃退就知道誰在漲。
 - 炫耀：want 不再看 root.visible（人物藏起來再出現不重做），粒子改成看不到就不噴；魚圖、挖到寶物的圖用 SHOWTX 共用。
 - 其他：電腦進出小鎮卡 2–10 秒＋新著色程式（霧／燈參數翻轉）是老問題；Android 卡住 31–73 秒但每格只有 42 ms 的是背景計時，不是真卡；MetaMask 錯誤是瀏覽器外掛。
+
+## 12/16 19:47 deploy75（main 47a76a0，建置 success）
+- 主委「部屬」。上線：方位照小地圖（9867578）、天后大廈集章桌移位（0a356ce）、閃退紀錄記下是誰在做圖＋炫耀不重做（5840310）。worker 沒改。
+- 正式網址確認：北岸森林、txcTop、ISL_OPEN=false 都在。
+- 下一步：請主委隔幾小時貼 MZCRASH，看 iPhone 記憶體走勢後面的 [誰+幾張]。
