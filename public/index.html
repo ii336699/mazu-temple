@@ -13800,7 +13800,7 @@ const RACE=(()=>{
   const cbInv=(m,i)=>{ const st=m.cb[i]; return {id:m.id+"-"+i,game:GM[st.g]?st.g:"race",topic:"",start:+st.s,seed:st.seed>>>0,cl:m.cl,ce:m.ce,np:m.np?1:0,cb:m.cb,cbid:m.id,ci:i}; };
   const cbEnd=m=>{ const L=m.cb[m.cb.length-1]; return +L.s+((GM[L.g]||GM.race).end||END_AFTER)+90000; };
   const rcJ=id=>{ try{ return localStorage.getItem("mz.rcJ")===id; }catch(e){ return false; } }, rcJset=id=>{ try{ if(id) localStorage.setItem("mz.rcJ",id); else localStorage.removeItem("mz.rcJ"); }catch(e){} };
-  function rcComboStage(order){ const I=S.inv; if(!I||!I.cb||S.local) return ""; const K="mz.cb."+I.cbid; let TB; try{ TB=JSON.parse(localStorage.getItem(K))||{}; }catch(e){ TB={}; } TB.p=TB.p||{}; TB.who=TB.who||{}; TB.st=TB.st||{};
+  function rcComboStage(order){ const I=S.inv; if(!I||!I.cb||S.local) return ""; if(S.joined&&I.ci<I.cb.length-1) send({t:"rdn",ci:I.ci}); /* (the race hall moves the next stage up once everyone has said this) */ const K="mz.cb."+I.cbid; let TB; try{ TB=JSON.parse(localStorage.getItem(K))||{}; }catch(e){ TB={}; } TB.p=TB.p||{}; TB.who=TB.who||{}; TB.st=TB.st||{};
     if(!TB.st[I.ci]){ TB.st[I.ci]=1; order.forEach((id,k)=>{ TB.p[id]=(TB.p[id]|0)+(CB_PTS[k]||1); }); Object.keys(S.rs).forEach(id=>{ const r=S.rs[id]; if(r&&!TB.who[id]) TB.who[id]={n:r.n,l:r.l,eq:r.eq}; }); try{ localStorage.setItem(K,JSON.stringify(TB)); }catch(e){} }
     S.cbT=TB; const me0=myId(), rk=Object.keys(TB.p).sort((a,b)=>TB.p[b]-TB.p[a]), k=order.indexOf(me0), add=k<0?0:(CB_PTS[k]||1), last=I.ci>=I.cb.length-1, nx=last?null:GM[I.cb[I.ci+1].g];
     if(last&&!S.cbPod){ S.cbPod=I.cbid; setTimeout(()=>{ try{ rcPodium(); }catch(e){ console.warn("podium",e); } },7000); }
@@ -13869,7 +13869,8 @@ const RACE=(()=>{
       ws.onclose=()=>{ S.ws=null; if((S.joined||S.o)&&S.inv&&Date.now()<S.inv.start+endOf(S.inv)) setTimeout(connect,1500); }; }catch(e){} }
   const send=o=>{ if(S.local) return; try{ if(S.ws&&S.ws.readyState===1) S.ws.send(JSON.stringify(o)); }catch(e){} };
   function onMsg(m){ const O=S.o;
-    if(m.t==="rs"){ const R=m.R||{}; if(S.inv&&R.id&&R.id!==S.inv.id) return; S.rs=R.rs||{}; S.g=R.g||{}; S.tl=R.tl||{}; Object.keys(R.dw||{}).forEach(k=>{ if(S.rs[k]) S.rs[k].dw=1; }); if(S.joined&&!S.rs[myId()]&&Date.now()<(S.inv?S.inv.start:0)-3000) send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); if(O) O.sync(); return; }
+    if(m.t==="rcb"){ cbTimes(m.cbid,m.cbs,true); return; }
+    if(m.t==="rs"){ const R=m.R||{}; if(R.cbid) cbTimes(R.cbid,R.cbs,false); if(S.inv&&R.id&&R.id!==S.inv.id) return; S.rs=R.rs||{}; S.g=R.g||{}; S.tl=R.tl||{}; Object.keys(R.dw||{}).forEach(k=>{ if(S.rs[k]) S.rs[k].dw=1; }); if(S.joined&&!S.rs[myId()]&&Date.now()<(S.inv?S.inv.start:0)-3000) send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); if(O) O.sync(); return; }
     if(m.t==="rj"){ S.rs[m.id]=m.r; if(O) O.sync(); return; } if(m.t==="rq"){ delete S.rs[m.id]; if(O) O.sync(); return; }
     if(m.t==="rno"){ if(S.joined&&!S.rs[myId()]){ S.joined=false; toast("報名已經截止了，下次早點來！",2600); } return; }
     if(m.t==="rp"){ const r=S.rs[m.id]; if(r){ const g=S.inv&&S.inv.game; if(g==="frog"||g==="quiz"||g==="mole") r.d=+m.d||0; else { if((+m.d||0)>(r.d||0)) r.at=Date.now(); r.d=Math.max(r.d||0,+m.d||0); } r.x=+m.x||0; r.s=m.s|0; r.ai=m.ai|0; if(O&&O.prog) O.prog(m.id); } return; }
@@ -13888,7 +13889,11 @@ const RACE=(()=>{
   /* 自己練習: the same race against five computer runners, on this phone only */
   function practice(game){ if(S.o) return; game=GM[game]?game:"race"; const BOT=["阿明","小美","土地公","阿伯","大胖"]; S.local=true; S.inv={id:"p"+Date.now(),game,topic:"",start:Date.now()+4200,seed:(Math.random()*4294967295)>>>0,cl:me.look,ce:myEq()}; S.joined=true; S.g={}; S.rs={[myId()]:{n:me.name||"香客",l:me.look,eq:myEq(),d:0}};
     BOT.forEach((n,i)=>{ S.rs["bot"+i]={n,l:randomLook(),eq:[],d:0,bot:{rate:2.6+Math.random()*.75,acc:0,err:.05+Math.random()*.05,lock:0,slow:0,ai:0}}; }); startGame(); }
-  setInterval(()=>{ try{ if(S.cbm&&S.inv&&S.inv.cbid===S.cbm.id){ const i=cbStageAt(S.cbm.cb,Date.now()); if(i!==S.inv.ci){ const was=S.joined; S.inv=cbInv(S.cbm,i); S.joined=was; S.g={}; for(const k in S.rs){ const r=S.rs[k]; S.rs[k]={n:r.n,l:r.l,eq:r.eq,d:0}; } if(S.o){ try{ (S.o.softClose||S.o.cancel)(); }catch(e){} S.o=null; } if(was&&!S.ws) connect(); } }
+  function cbGo(){ if(!(S.cbm&&S.inv&&S.inv.cbid===S.cbm.id)) return; const i=cbStageAt(S.cbm.cb,Date.now()); if(i===S.inv.ci) return; const was=S.joined; S.inv=cbInv(S.cbm,i); S.joined=was; S.g={}; for(const k in S.rs){ const r=S.rs[k]; S.rs[k]={n:r.n,l:r.l,eq:r.eq,d:0}; } if(S.o){ try{ (S.o.softClose||S.o.cancel)(); }catch(e){} S.o=null; } if(was&&!S.ws) connect(); }
+  /* (12/16 21:53 主委「兩局之間離超久」→「改」): the race hall moved the next stages up because everyone finished this one — take the new times */
+  function cbTimes(cbid,L,say){ const M=S.cbm; if(!M||M.id!==cbid||!Array.isArray(L)||L.length!==M.cb.length) return; let ch=false; L.forEach((v,i)=>{ v=+v; if(v>0&&v!==+M.cb[i].s){ M.cb[i].s=v; ch=true; } }); if(!ch) return;
+    if(say&&S.inv&&S.inv.cbid===cbid&&S.inv.ci<M.cb.length-1){ const nx=M.cb[S.inv.ci+1], g=GM[nx.g]||GM.race; toast(`🏁 大家都完成了！${Math.max(1,Math.round((nx.s-Date.now())/1000))} 秒後開始下一關：${g.ic} ${g.nm}`,3200); } cbGo(); banner(); }
+  setInterval(()=>{ try{ cbGo();
     banner(); const I=S.inv; if(I&&S.joined&&!S.o&&S.doneId!==I.id&&Date.now()>=I.start-(S.local?4200:G().lead)&&Date.now()<I.start+endOf(I)) startGame(); /* (12/15 19:50 主委「猜數字 五回合玩完沒有公布名次 直接又開始一輪」: a contest whose results were shown is never opened again) */ /* (12/14 22:37 主委「太晚進去遊戲了 改成倒數20秒就先進場了」) */ if(I&&!S.o&&Date.now()>I.start+endOf(I)&&!(I.cb&&I.ci<I.cb.length-1)){ S.inv=null; S.joined=false; S.cbm=null; } }catch(e){} },300);
   function startGame(spec){ const g=(S.inv&&S.inv.game)||"race"; try{ rcSong(g); }catch(e){} if(g==="math") return mathGame(spec); if(g==="quiz") return quizGame(spec); if(g==="jiao") return jiaoGame(spec); if(g==="mole") return moleGame(spec); if(g==="guess") return guessGame(spec); if(g==="tug") return tugGame(spec); if(g==="boat") return boatGame(spec); if(g==="rps") return rpsGame(spec); if(g==="frog") return frogGame(spec); if(g==="draw") return drawGame(spec); return begin(spec); }
   /* ---------- the race itself ---------- */
