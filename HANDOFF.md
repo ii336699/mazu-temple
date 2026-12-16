@@ -3472,3 +3472,6 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 模擬器只有約 1 fps（dt 上限 .05），花瓣看起來很少很淡是假象；驗證時用 hfxPart 一次生 55 片並推進年齡再截圖。
 - 戴上第一格畫面鳳冠會偏白，約 3 秒後正常，是載入中，非發光造成。
 - 部署時記得二進位檔：public/hats9.glb、public/spirit.glb、public/hat7-icons3.webp、public/hat7-icons.webp。
+
+## 12/16 12:18 鳳冠花瓣減量（未部署）
+- 主委「花瓣太多了吧」→ HFX.hb_phoenix 花瓣間隔 r .07 → .22（約三分之一，畫面上同時約 15 片）。
