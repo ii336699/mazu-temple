@@ -3452,3 +3452,10 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/16 10:50 deploy72（main ac05f6f，建置 success）
 - 主委 10:39「部署」：只套 e144d4d（動作修正：草裙舞、彩球、跳繩、伏地挺身、揮手）。
+
+## 12/16 11:40 新頭飾 錦繡雙鳳冠（audio-fix，未部署）
+- 主委 11:24 上傳 Spirit-Kit.zip「加入這個頭飾」：Crown.glb（錦繡雙鳳冠＋珠網）、Spirit.glb（靈鳳，2,964 面、11 根骨頭、"Spirit Flight" 動畫、unlit 頂點色）、CrownFX.js、viewer.js（鳳冠合演）。
+- `tools/hats9/mk.py`：Crown.glb → public/hats9.glb（節點 hb_phoenix，珠網是子節點 hb_phoenix_net；原本就置中、高 1、正面 +z；貼圖重存 1024 JPEG，630 KB）。Spirit.glb 原樣放 public/spirit.glb（348 KB）。
+- HAT7 第 7 頂 `hb_phoenix`「錦繡雙鳳冠」，HAT_FIT {m:"hats9",w:.8,y:-.2,hc:.6}；hb_ 開頭不進扭蛋機；主委自動擁有。圖示接在頭飾圖示列第 7 格：正式網址 hat7-icons3.webp（新檔名避開舊快取），測試頁 hat7-icons.webp?v=8。LITE_SAME、RH 加 hats9。
+- 特效（HFX hb_phoenix keep phoenix → `phxTick`，照 CrownFX.js／viewer.js）：鳳冠材質加 shader（額前紅寶石 2.09 rad/s 脈動、每 6 秒一道金光由上往下掃，珠網整片、冠身只掃兩側流蘇）；12 個星芒、紅寶石光暈、金粉往上飄；兩隻靈鳳（只對附近的人建，fetch spirit.glb 一次、每隻 GLTFLoader.parse 一份）每 6 秒從冠前飛出、繞頭畫 8 字 4.8 秒再回去，骨頭上有金／青光暈、後面一串亮點。特效掛在鳳冠 mesh 本身（帽子外層有縮放）。
+- 模擬器：戴上後正面四張（掃光、星芒、紅寶石、金粉）＋側面（靈鳳在飛）。手機效能沒實測；測試頁（artifact）沒有 spirit.glb，只有鳳冠沒有鳥。
