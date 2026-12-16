@@ -3480,3 +3480,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 - 主委「頭冠部署 一樣是限定 扭蛋扭不到」。上線：錦繡雙鳳冠（12f2142、d6bad27、126972f、01b5267）＋ hats9.glb、spirit.glb、hat7-icons3.webp、hat7-icons.webp。
 - 扭蛋機：gachaPool 排除 /^hb_/，hb_phoenix 不會出現；也不在 HAT_FIT_CHAIR。
 - 正式站確認：網頁有錦繡雙鳳冠、ISL_OPEN=false、三個檔案 200。
+
+## 12/16 16:54 主委送禮可以送服裝（8df6f65，未部署，worker 不用改）
+- 主委「讓我也能送衣服」。主委送禮「釣具・服裝・家具・其他」多一個「👘 服裝」分類：STYLEX 全部 33 套（含小鎮旅人裝、聖誕老公公裝、天上聖母進香服三套獎勵服）。
+- 走原本 kind:"x"，k="clo<序號>"（worker 本來就收 [a-z0-9]），收到時 giftXApply → cloSet(i)；卡片不顯示數量。
+- 模擬器：送給自己／一般玩家收 clo13 → cloHas、styleOwned 變 true，卡片「收到來自「主委」的禮物！紅白巫女服」。穿：換造型「服裝」或衣櫃。
