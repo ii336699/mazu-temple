@@ -406,6 +406,10 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5
 const fill = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k] != null ? String(o[k]) : "");
 
 /* data: { d:"YYYY-MM-DD", st:{c,mx,p}, ev:[{k,n,v,g,at}], wishes:[{name,text}], used:[ids], no } */
+const TOWER_B = [
+  "老街噴水池原本的位置，矗立起天后小鎮第一棟高樓「天后大廈」！大樓 2 樓到 10 樓全是套房，每層 8 戶：01 到 05 號是 6×5 公尺的小間，06 到 08 號是 10×8 公尺的大間，價錢跟天后新村一樣，小間 14,000、大間 30,000 平安幣。\n還沒有家的香客，走到大廈的玻璃大門前，按「看空房」就能一層一層挑。想去朋友家坐坐，在大廳輸入房號就到了；屋主沒開放的話，門口會說「主人沒開放參觀」。\n入夜後，大廈的窗戶一格一格亮起來。阿土伯站在門口仰頭看了好久：「這棟大樓啊，一下子就蓋好了，比阿伯年輕多囉。」",
+  "天后大廈開賣第二天，大廳的「看空房」被按個不停。有香客說要搶高樓層，晚上從窗戶看出去，整條老街的燈都在腳下；也有人專挑大間，說要把家具一次擺好擺滿。\n大廈的規矩跟一般房子一樣：一個人只能有一個家，賣掉可以拿回一半的錢，家具會跟著主人走。住戶在「我的房間設定」可以改成不公開，鄰居就進不去了。\n本報建議還在猶豫的香客：先點房號進去看看空屋，再決定要小間還是大間。",
+  "天后大廈連續三天登上本報頭版！大廈前的噴水池已經功成身退，換成一條步道和兩排小樹，從老街一路通到發光的玻璃大門，晚上走過去特別好看。\n白天的大廈是一整面藍色玻璃，天黑以後窗戶才慢慢亮燈，一格一格點起來，從小鎮很多地方都抬頭看得到。\n還沒搶到房間的香客別灰心，大廳的「看空房」隨時看得到還剩哪幾間。在小鎮有個自己的家，比什麼都踏實。"];
 export function buildPaper(data) {
   const d = data.d, dn = dayNum(d), R = rng(dn * 9973 + 17 + (data.seed || 0)), F = new Set(data.force || []), /* force: test-only story kinds (heat, stall, storm, rain) */ used = new Set(data.used || []), st = data.st || { c: {}, mx: {}, p: {} }, c = st.c || {}, mx = st.mx || {}, P = st.p || {}, ev = data.ev || [];
   const pickT = kind => { const L = T[kind], key = x => kind + ":" + x.id, fresh = L.filter(x => !used.has(key(x))), pool = fresh.length ? fresh : L, x = pool[Math.floor(R() * pool.length)]; used.delete(key(x)); used.add(key(x)); return x; }; /* (ids are only unique within a kind) */
@@ -486,6 +490,10 @@ export function buildPaper(data) {
   const spn = ev.filter(e => e.k === "sponsor" && e.n);
   if (spn.length === 1) { const e = spn[0]; add("sponsor1", 1000, { n: e.n, x: e.x || "", m: e.m ? `主委說：「${/[。！？!?~～…]$/.test(e.m) ? e.m : e.m + "。"}」` : "" }, "感謝", "🧧"); }
   else if (spn.length > 1) add("sponsorN", 1000, { v: spn.length, x: spn.map(e => `・${e.n}　${e.x || ""}${e.m ? `\n　主委：「${e.m}」` : ""}`).join("\n") }, "感謝", "🧧");
+  /* 天后大廈 (12/16 01:06 主委「用這張圖 做一下報紙 天后小鎮迎來第一棟高樓！套房全面熱賣中 並且登上頭版連續三天」): the papers for
+     12/15, 12/16 and 12/17 (out the mornings of 12/16–12/18) lead with it, with the chair's night photo; a different story each day */
+  { const TD = ["2026-12-15", "2026-12-16", "2026-12-17"], ti = TD.indexOf(String(d)); if (ti >= 0) stories.push({ pri: 5000, tag: "小鎮", art: "🏙️", kind: "tower", who: "", id: "tower" + ti, img: "news/tower-1216.webp", cap: "天后大廈夜景　本報記者攝",
+    t: "天后小鎮迎來第一棟高樓！套房全面熱賣中", b: TOWER_B[ti] }); }
   stories.sort((a, b) => b.pri - a.pri);
   /* (11/30 主委「我的隨機報紙呢 之前說的小鎮森林的報紙新聞呢」: the day's numbers filled every column — now every paper keeps a 小鎮／森林 story and two of the made-up little ones) */
   const head = stories[0], TF = new Set(["twFish", "koi", "twBug", "dish", "phShot", "chute", "cook", "townIn", "townFun", "forestFun"]), FN = new Set(["fun", "tale"]), rest = stories.slice(1), keep = [];
@@ -503,6 +511,6 @@ export function buildPaper(data) {
   const box = [["香客人次", visitors], ["參拜", (c.b_bowBtn || 0) + reg(2.4)], ["擲筊", (c.b_jiaoBtn || 0) + reg(1.1)], ["求籤", (c.b_lotBtn || 0) + reg(.5)], ["許願", (c.wish || ws.length || 0) + reg(.08)]];
   const today = dn + 1, fc = dayWx(today);
   return { v: 1, d, rev: data.rev || 0, no: data.no || 1, seed: data.seed || 0, kinds: [head, ...items].filter(Boolean).map(x => x.kind), wx, wxn: (wint ? WXNW : WXN)[wx], wxi: (wint ? WXIW : WXI)[wx], fc, fcn: (wint ? WXNW : WXN)[fc], fci: (wint ? WXIW : WXI)[fc], busyHour: hm > 0 ? hrs.indexOf(hm) : -1,
-    head: { t: head.t, b: head.b, tag: head.tag, art: head.art, kind: head.kind, who: head.who }, items: items.map(s => ({ t: s.t, b: s.b, tag: s.tag, art: s.art, kind: s.kind, who: s.who })),
+    head: { t: head.t, b: head.b, tag: head.tag, art: head.art, kind: head.kind, who: head.who, ...(head.img ? { img: head.img, cap: head.cap } : {}) }, items: items.map(s => ({ t: s.t, b: s.b, tag: s.tag, art: s.art, kind: s.kind, who: s.who })),
     box, ads, used: [...used].slice(-260) };
 }
