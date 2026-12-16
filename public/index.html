@@ -4413,10 +4413,27 @@ const ACTS=[{n:"我不依",i:"😤",d:3.2},{n:"伸懶腰",i:"🥱",d:3.2},{n:"�
   {n:"划船",i:"🚣",loop:1},{n:"打電動",i:"🎮",loop:1},{n:"害羞扭扭",i:"☺️",loop:1},{n:"運氣發功",i:"✨",loop:1},{n:"抱頭苦惱",i:"🤯",loop:1}]; /* (new ones only ever go at the end: the number is what other players receive) */
 function startAct(av,id){ av.act=id; av.actT=0; av.danceT=0; actReset(av); }
 function stopAct(av){ av.act=-1; actReset(av); }
-function actReset(av){ if(av.parts){ av.parts.rotation.set(0,0,0); av.parts.position.set(0,0,0); } if(av.legs) av.legs.forEach(l=>l.rotation.set(0,0,0)); if(av.torso) av.torso.rotation.set(0,0,0); if(av.head) av.head.rotation.set(0,0,0); } /* (the walk only swings the legs forward and back: a sideways tilt left by 坐下 or 芭蕾 used to stay, and you walked with crooked legs) */
+/* 動作的道具 (10:27 主委「加油要有彩球啊 跳繩也要有跳繩」, and a grass skirt for 草裙舞): made when the action starts, gone when it stops */
+const ACT_PROP={26:"pom",22:"rope",30:"skirt"};
+const _apA=new T.Vector3(), _apB=new T.Vector3();
+function actPropClear(av){ if(av._prop){ av._prop.forEach(o=>{ if(o.parent) o.parent.remove(o); }); av._prop=null; av._propFor=-1; } }
+function actPropMake(av,kind){ const out=[];
+  if(kind==="pom"){ const cols=["#ff4f8b","#ffd23a","#ffffff"]; for(const h of av.hands){ const g=new T.Group(); for(let i=0;i<26;i++){ const th=i*2.4, ph=Math.acos(1-2*(i+.5)/26), m=new T.Mesh(new T.CylinderGeometry(.008,.014,.13,4),new T.MeshStandardMaterial({color:cols[i%3],roughness:.5})); m.position.set(Math.sin(ph)*Math.cos(th)*.06,Math.cos(ph)*.06,Math.sin(ph)*Math.sin(th)*.06); m.lookAt(m.position.clone().multiplyScalar(3)); m.rotateX(Math.PI/2); g.add(m); } g.position.y=-.04; h.add(g); out.push(g); } }
+  if(kind==="rope"){ const pts=[]; for(let i=0;i<=24;i++){ const u=i/24*Math.PI; pts.push(new T.Vector3(-Math.cos(u),-Math.sin(u)*.74,0)); } const tube=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),40,.012,5,false),new T.MeshStandardMaterial({color:"#e8465a",roughness:.6})); const g=new T.Group(); g.add(tube); av.parts.add(g); out.push(g);
+    for(const h of av.hands){ const hd=new T.Mesh(new T.CylinderGeometry(.022,.022,.11,8),new T.MeshStandardMaterial({color:"#2f6fd6",roughness:.5})); hd.position.y=-.04; h.add(hd); out.push(hd); } }
+  if(kind==="skirt"){ const g=new T.Group(); for(let i=0;i<30;i++){ const a=i/30*Math.PI*2, m=new T.Mesh(new T.BoxGeometry(.03,.2,.008),new T.MeshStandardMaterial({color:i%2?"#5fae3a":"#8cc94a",roughness:.8})); m.position.set(Math.sin(a)*.2,-.1,Math.cos(a)*.2); m.rotation.y=a; m.rotation.x=.12; g.add(m); }
+    const lei=new T.Group(); const fc=["#ff5f8f","#ffd23a","#ff8a3d","#ffffff"]; for(let i=0;i<16;i++){ const a=i/16*Math.PI*2, f=new T.Mesh(new T.SphereGeometry(.028,6,5),new T.MeshStandardMaterial({color:fc[i%4],roughness:.6})); f.position.set(Math.sin(a)*.15,0,Math.cos(a)*.15); lei.add(f); }
+    g.position.y=.3; av.parts.add(g); out.push(g); lei.position.y=.56; av.parts.add(lei); out.push(lei); g.userData.sk=1; }
+  return out; }
+function actPropTick(av,t){ const kind=ACT_PROP[av.act]; if(av._propFor!==av.act){ actPropClear(av); if(kind){ av._prop=actPropMake(av,kind); av._propFor=av.act; } } if(!av._prop) return;
+  if(kind==="rope"){ const g=av._prop[0]; av.parts.updateMatrixWorld(true); av.hands[0].getWorldPosition(_apA); av.hands[1].getWorldPosition(_apB); av.parts.worldToLocal(_apA); av.parts.worldToLocal(_apB);
+    g.position.set((_apA.x+_apB.x)/2,(_apA.y+_apB.y)/2-.02,(_apA.z+_apB.z)/2); const w=Math.max(.15,_apA.distanceTo(_apB)/2); g.scale.set(w,1,1); g.rotation.set(t*14+Math.PI,0,0); }
+  if(kind==="skirt"){ const g=av._prop[0]; g.rotation.z=-av.parts.rotation.z*1.6; g.children.forEach((m,i)=>{ m.rotation.x=.12+Math.sin(t*5.2+i)*.08; }); } }
+function actReset(av){ actPropClear(av); if(av.parts){ av.parts.rotation.set(0,0,0); av.parts.position.set(0,0,0); } if(av.legs) av.legs.forEach(l=>l.rotation.set(0,0,0)); if(av.torso) av.torso.rotation.set(0,0,0); if(av.head) av.head.rotation.set(0,0,0); } /* (the walk only swings the legs forward and back: a sideways tilt left by 坐下 or 芭蕾 used to stay, and you walked with crooked legs) */
 function actPose(av,dt){ const a=ACTS[av.act]; av.actT+=dt; const t=av.actT; if(!a.loop&&t>a.d){ stopAct(av); return; }
   const L=av.legs, A=av.arms, P=av.parts, B=av.torso, H=av.head, s=Math.sin, cl=v=>Math.max(0,Math.min(1,v)), ez=v=>{ v=cl(v); return v*v*(3-2*v); };
   P.rotation.set(0,0,0); P.position.set(0,0,0); B.rotation.set(0,0,0); H.rotation.set(0,0,0); av.hips.position.y=.3; L[0].rotation.set(0,0,0); L[1].rotation.set(0,0,0);
+  queueMicrotask(()=>{ try{ actPropTick(av,t); }catch(e){} }); /* (after this frame's pose is set) */
   switch(av.act){
     case 0: { const w=Math.max(0,1-Math.max(0,t-2.8)/.4), st=s(t*9); L[0].rotation.x=-Math.max(0,st)*.65*w; L[1].rotation.x=-Math.max(0,-st)*.65*w;
       P.position.y=Math.abs(st)*.04*w; P.rotation.y=st*.22*w; B.rotation.z=s(t*18)*.07*w; H.rotation.y=s(t*12)*.38*w; H.rotation.x=.12*w;
@@ -4444,9 +4461,9 @@ function actPose(av,dt){ const a=ACTS[av.act]; av.actT+=dt; const t=av.actT; if(
     case 15: { /* 青蛙跳: crouch, spring up high with legs out, land and crouch again */ const u=t/1.0, air=u>.2&&u<.85?Math.sin((u-.2)/.65*Math.PI):0, sq=u<.2?Math.sin(u/.2*Math.PI/2):u>.85?Math.sin((1-u)/.15*Math.PI/2):0;
       P.position.y=air*.9-sq*.08; av.hips.position.y=.3-sq*.08; L[0].rotation.set(-sq*1.1-air*.3,0,air*.55); L[1].rotation.set(-sq*1.1-air*.3,0,-air*.55); A[0].rotation.set(-.4-air*2.2,0,air*.4); A[1].rotation.set(-.4-air*2.2,0,-air*.4); B.rotation.x=sq*.35-air*.1; break; }
     case 16: { const c=Math.abs(s(t*9)); A[0].rotation.set(-1.3,0,.1+.45*c); A[1].rotation.set(-1.3,0,-.1-.45*c); P.position.y=Math.abs(s(t*4.5))*.02; H.rotation.x=-.08; break; } // 拍手鼓掌
-    case 17: { A[1].rotation.set(-2.6,0,-.35+s(t*8)*.45); A[0].rotation.set(.08,0,-.1); H.rotation.z=s(t*4)*.08; P.rotation.y=-.15; break; } // 揮手打招呼: one hand up, waving
+    case 17: { A[1].rotation.set(-2.45,0,.6+s(t*8)*.35); /* (10:27 主委「手要往外 不要往頭內插」) */ A[0].rotation.set(.08,0,-.1); H.rotation.z=s(t*4)*.08; P.rotation.y=-.15; break; } // 揮手打招呼: one hand up, waving
     case 18: { const w=t*1.1; av.hips.position.y=.27; A[0].rotation.set(-1.15+s(w)*.5,0,-.35+s(w+1)*.55); A[1].rotation.set(-1.15-s(w)*.5,0,.35+s(w+2)*.55); P.rotation.y=s(w*.5)*.6; P.position.x=s(w*.5)*.07; B.rotation.z=s(w)*.05; H.rotation.y=s(w*.5)*.25; break; } // 打太極: slow, flowing
-    case 19: { const u=(1+s(t*3.4))/2; P.rotation.x=1.38; P.position.y=.1+u*.15; A[0].rotation.set(-1.45,0,-.28); A[1].rotation.set(-1.45,0,.28); H.rotation.x=-.3; break; } // 伏地挺身
+    case 19: { const u=(1+s(t*3.4))/2, a=.92+u*.3; P.rotation.x=a; P.position.y=.03; A[0].rotation.set(-a,0,-.3); A[1].rotation.set(-a,0,.3); H.rotation.x=-.35; break; } // 伏地挺身 (10:27 主委「腳要固定在地上 只有上半身上下」: the body turns about the toes, which stay put)
     case 20: { const o=(1-Math.cos(t*2*Math.PI/.7))/2; A[0].rotation.set(0,0,-o*2.8); A[1].rotation.set(0,0,o*2.8); L[0].rotation.z=-o*.28; L[1].rotation.z=o*.28; P.position.y=Math.abs(s(t*Math.PI/.7))*.1; break; } // 開合跳
     case 21: { const u=(1-Math.cos(t*3))/2; av.hips.position.y=.3-u*.12; P.position.y=-u*.14; L[0].rotation.x=-u*.9; L[1].rotation.x=-u*.9; B.rotation.x=u*.35; A[0].rotation.set(-1.5*u-.1,0,-.1); A[1].rotation.set(-1.5*u-.1,0,.1); break; } // 深蹲
     case 22: { P.position.y=Math.abs(s(t*7))*.12; A[0].rotation.set(-.25+s(t*7)*.25,0,-.45+Math.cos(t*7)*.15); A[1].rotation.set(-.25+s(t*7)*.25,0,.45-Math.cos(t*7)*.15); L[0].rotation.x=-.12; L[1].rotation.x=-.12; break; } // 跳繩: hop, hands circling at the sides
@@ -4457,7 +4474,8 @@ function actPose(av,dt){ const a=ACTS[av.act]; av.actT+=dt; const t=av.actT; if(
     case 27: { H.rotation.x=-.45+s(t*.5)*.05; H.rotation.y=s(t*.3)*.3; B.rotation.x=-.08; P.rotation.z=s(t*.8)*.03; A[0].rotation.set(.05,0,-.05); A[1].rotation.set(.05,0,.05); break; } // 發呆看天空
     case 28: { const u=(t%3.5)/3.5, d=u<.85?ez(u/.85)*.75:.75*(1-ez((u-.85)/.15)); H.rotation.x=d; B.rotation.x=d*.2; A[0].rotation.set(.05,0,.04); A[1].rotation.set(.05,0,-.04); P.rotation.z=s(t*.9)*.02; break; } // 站著打瞌睡: the head drops, jerks back up
     case 29: { av.hips.position.y=.28-Math.abs(s(t*5))*.05; P.rotation.y=s(t*2.5)*.35; A[0].rotation.set(-1.2+s(t*5)*.4,0,-.6); A[1].rotation.set(-.2,0,.4+s(t*5)*.2); H.rotation.x=s(t*5)*.12; break; } // 嘻哈律動
-    case 30: { P.position.x=s(t*3)*.08; P.rotation.z=s(t*3)*.08; A[0].rotation.set(-.3,0,-1.4+s(t*3+.6)*.35); A[1].rotation.set(-.3,0,1.4+s(t*3+.6)*.35); H.rotation.z=-s(t*3)*.08; break; } // 草裙舞
+    case 30: { const sw=s(t*2.6), w2=s(t*5.2), k=Math.tanh(s(t*.85)*4), u=(k+1)/2, lr=(a,b)=>a+(b-a)*u; av.hips.position.y=.27; P.position.x=sw*.09; P.rotation.z=-sw*.07; B.rotation.z=sw*.1; H.rotation.z=-k*.12; H.rotation.y=k*.2;
+      A[0].rotation.set(lr(-.3,-1.35),0,lr(-1.35-.25*w2,.75+.15*w2)); A[1].rotation.set(lr(-1.35,-.3),0,lr(-.75-.15*w2,1.35+.25*w2)); break; } // 草裙舞 (10:27 主委「動作不像」: soft knees, hips swinging side to side, both arms out to one side waving like the sea, then the other side; a grass skirt)
     case 31: { const r=s(t*2.4); P.position.y=-.27; L[0].rotation.x=-1.5; L[1].rotation.x=-1.5; B.rotation.x=r*.3; A[0].rotation.set(-1.4-r*.5,0,.15); A[1].rotation.set(-1.4-r*.5,0,-.15); break; } // 划船: sitting, pulling the oars
     case 32: { A[0].rotation.set(-1.0,0,.45+s(t*14)*.03); A[1].rotation.set(-1.0,0,-.45-s(t*13)*.03); H.rotation.x=.35; B.rotation.x=.06; P.rotation.z=s(t*1.5)*.06; break; } // 打電動: head down, thumbs busy, leaning with the game
     case 33: { A[0].rotation.set(.45,0,.25); A[1].rotation.set(.45,0,-.25); P.rotation.y=s(t*2.2)*.3; H.rotation.x=.25; H.rotation.z=s(t*2.2)*.1; L[1].rotation.x=-.2+s(t*4.4)*.12; break; } // 害羞扭扭: hands behind, swaying, toe twisting
@@ -4610,6 +4628,7 @@ class Avatar{
     this.headTilt=(this.headTilt||0)+((this.tiltForce!=null?this.tiltForce:fwLook?-.5:0)-(this.headTilt||0))*Math.min(1,dt*3); this.head.rotation.x=this.headTilt;
     const hg=this.headForce!=null?this.headForce:(this.bowT>=0||walking||fwLook)?0:this.headGoal; this.headYaw+=(hg-this.headYaw)*Math.min(1,dt*7); this.head.rotation.y=this.headYaw; this.head.rotation.z=-this.headYaw*.08;
     if(this.custPose) this.custPose(dt); /* (a story character's own moves, e.g. the busker playing) */
+    if(this.act<0&&this._prop) actPropClear(this);
     if(this.act>=0){ if(walking||this.seat>=0||this.bowT>=0){ stopAct(this); if(this.isMe){ myAct=[-1,Math.random().toString(36).slice(2,8)]; markDirty(); } } else actPose(this,dt); }
     this.walking=walking;
     { const hop=walking&&this.seat<0&&!((this.flyCur||0)>.3)&&this.eq&&this.eq[0]==="h_jiangshi"; /* 殭屍官帽: walks by hopping, feet together, arms straight out */
