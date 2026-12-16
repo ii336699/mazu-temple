@@ -3475,3 +3475,8 @@ audio-fix（測試版）另外完成、**尚未部署**：
 
 ## 12/16 12:18 鳳冠花瓣減量（未部署）
 - 主委「花瓣太多了吧」→ HFX.hb_phoenix 花瓣間隔 r .07 → .22（約三分之一，畫面上同時約 15 片）。
+
+## 12/16 12:22 deploy73（main 267406a，建置 success）
+- 主委「頭冠部署 一樣是限定 扭蛋扭不到」。上線：錦繡雙鳳冠（12f2142、d6bad27、126972f、01b5267）＋ hats9.glb、spirit.glb、hat7-icons3.webp、hat7-icons.webp。
+- 扭蛋機：gachaPool 排除 /^hb_/，hb_phoenix 不會出現；也不在 HAT_FIT_CHAIR。
+- 正式站確認：網頁有錦繡雙鳳冠、ISL_OPEN=false、三個檔案 200。
