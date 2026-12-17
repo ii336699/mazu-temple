@@ -13825,11 +13825,11 @@ const RACE=(()=>{
      starts and keeps everyone signed up. Every stage gives points by place (10, 8, 6, 5, 4, 3, 2, 1, then 1 for taking part), kept on
      this phone; after the last stage the top three stand on the podium. Prizes only at the very end (the stages give none). */
   const CB_PTS=[10,8,6,5,4,3,2,1], CB_POOL=["race","frog","draw","math","quiz","jiao","guess","tug","boat","rps"];
-  const cbStageAt=(cb,now)=>{ let i=0; while(i+1<cb.length&&now>=cb[i+1].s-25000) i++; return i; };
+  const CB_PRE=15000; const cbStageAt=(cb,now)=>{ let i=0; while(i+1<cb.length&&now>=cb[i+1].s-CB_PRE) i++; return i; }; /* (12/17 18:33 主委「每關結束後的間隔請優化 遊戲要等好久」: the next stage opens 15 s before it starts, not 25) */
   const cbInv=(m,i)=>{ const st=m.cb[i]; return {id:m.id+"-"+i,game:GM[st.g]?st.g:"race",topic:"",start:+st.s,seed:st.seed>>>0,cl:m.cl,ce:m.ce,np:m.np?1:0,cb:m.cb,cbid:m.id,ci:i}; };
   const cbEnd=m=>{ const L=m.cb[m.cb.length-1]; return +L.s+((GM[L.g]||GM.race).end||END_AFTER)+90000; };
   const rcJ=id=>{ try{ return localStorage.getItem("mz.rcJ")===id; }catch(e){ return false; } }, rcJset=id=>{ try{ if(id) localStorage.setItem("mz.rcJ",id); else localStorage.removeItem("mz.rcJ"); }catch(e){} };
-  function rcComboStage(order){ const I=S.inv; if(!I||!I.cb||S.local) return ""; if(S.joined&&I.ci<I.cb.length-1) send({t:"rdn",ci:I.ci}); /* (the race hall moves the next stage up once everyone has said this) */ const K="mz.cb."+I.cbid; let TB; try{ TB=JSON.parse(localStorage.getItem(K))||{}; }catch(e){ TB={}; } TB.p=TB.p||{}; TB.who=TB.who||{}; TB.st=TB.st||{};
+  function rcComboStage(order){ const I=S.inv; if(!I||!I.cb||S.local) return ""; if(S.joined&&I.ci<I.cb.length-1){ send({t:"rdn",ci:I.ci}); const ci=I.ci, id=I.cbid; setTimeout(()=>{ if(S.inv&&S.inv.cbid===id&&S.inv.ci===ci) send({t:"rdn",ci,w:1}); },10000); } /* (and 10 s later "still waiting": then the hall stops waiting for anyone who never got here) */ /* (the race hall moves the next stage up once everyone has said this) */ const K="mz.cb."+I.cbid; let TB; try{ TB=JSON.parse(localStorage.getItem(K))||{}; }catch(e){ TB={}; } TB.p=TB.p||{}; TB.who=TB.who||{}; TB.st=TB.st||{};
     if(!TB.st[I.ci]){ TB.st[I.ci]=1; order.forEach((id,k)=>{ TB.p[id]=(TB.p[id]|0)+(CB_PTS[k]||1); }); Object.keys(S.rs).forEach(id=>{ const r=S.rs[id]; if(r&&!TB.who[id]) TB.who[id]={n:r.n,l:r.l,eq:r.eq}; }); try{ localStorage.setItem(K,JSON.stringify(TB)); }catch(e){} }
     S.cbT=TB; const me0=myId(), rk=Object.keys(TB.p).sort((a,b)=>TB.p[b]-TB.p[a]), k=order.indexOf(me0), add=k<0?0:(CB_PTS[k]||1), last=I.ci>=I.cb.length-1, nx=last?null:GM[I.cb[I.ci+1].g];
     if(last&&!S.cbPod){ S.cbPod=I.cbid; setTimeout(()=>{ try{ rcPodium(); }catch(e){ console.warn("podium",e); } },7000); }

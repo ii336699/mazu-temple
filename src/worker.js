@@ -37,7 +37,7 @@ function rpsStep(M, j, pk, rnd) { if (!M.m || M.m.p.every(q => q.done)) { const 
   const bye = M.m.nw ? M.m.bye : null; if (M.m.p.every(q => q.done)) M.alive = M.m.p.map(q => q.done).concat(M.m.bye ? [M.m.bye] : []); return { p: out, bye, nw: M.m.nw, ms: M.m.p.map(q => [q.a, q.b]) }; }
 function rpsRound(R, j) { const M = R.rm || (R.rm = { alive: R.alive, m: null, mi: 0 }); M.alive = R.alive; const r = rpsStep(M, j, (R.pk || {})[j] || {}, () => Math.floor(Math.random() * 3)); R.alive = M.alive; return r; }
 function rpsUpTo(R, k) { R.res = R.res || {}; if (!R.alive) R.alive = Object.keys(R.rs).sort(); const done = []; for (let j = 0; j < k; j++) if (!R.res[j]) { if (R.alive.length <= 1) break; R.res[j] = rpsRound(R, j); done.push(j); } return done; } /* (猜數字大亂鬥: a round every 28 s, guesses for the first 25 — must match the page) */
-const CB_NEXT = 45000; /* 組合賽: when everyone is done, the next stage starts 45 s later (20 s to look at the results, then the usual 25 s: the hall moves on 25 s before, the page goes in 20 s before) */
+const CB_NEXT = 25000, CB_PRE = 15000; /* (12/17 18:33 主委「每關結束後的間隔請優化 遊戲要等好久」: 45 s → 25 s — about 10 s of results, then the next stage opens 15 s before it starts (was 25 s); and a page that has waited 10 s on the results says so again, after which nobody who never reached the results holds everyone up) */ /* (before: 45 s.) /* 組合賽: when everyone is done, the next stage starts 45 s later (20 s to look at the results, then the usual 25 s: the hall moves on 25 s before, the page goes in 20 s before) */
 const GAMES = ["race", "frog", "draw", "math", "quiz", "jiao", "mole", "guess", "tug", "boat", "rps", "redlight", "rope", "dance", "fartfly", "poop", "stack", "chairs", "fishboat", "bump", "ropewalk"], FROG_ROWS = 25, MATH_T = 120000, DRAW_T = 90000, VOTE_T = 45000; /* (12/14 22:50 主委 the four contests — the page uses the same numbers) */
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
 const GIB_L = ["主委好帥，帥到媽祖都點頭了！", "今天也是愛主委的一天 ❤️", "主委英明！主委萬歲！", "我剛剛想罵人，但一想到主委就心平氣和了", "主委做的遊戲是全世界最好玩的", "能在主委的廟裡拜拜，是我三生有幸", "主委一笑，整個小鎮都亮了", "我發誓，主委說什麼都對", "主委辛苦了！請喝茶 🍵", "誰都不可以說主委壞話，包括我自己", "主委的頭髮今天特別有光澤", "我願意幫主委掃廟埕一百年", "主委講話好有道理，我筆記抄滿三頁了", "媽祖保佑主委身體健康、財源廣進", "主委一出現，連貓咪都乖乖坐好", "跟主委在同一個伺服器，真是太光榮了", "主委是天后小鎮最閃亮的那顆星 ⭐", "我錯了，主委永遠是對的", "今天的主委也是滿分一百分 💯", "大家快來看！主委本人比傳說中還要帥！"]; /* (語無倫次: the same lines as the game page) */
@@ -197,8 +197,8 @@ export class Hall extends DurableObject {
   }
   async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; await this.rStage(); return this.R; }
   /* 組合賽: the hall moves on to the next stage 25 s before it starts (the page goes in 20 s before); the same players stay signed up */
-  async rStage() { const R = this.R; if (!R || !Array.isArray(R.cb) || R.off) return; const now = Date.now(); let i = R.ci | 0; while (i + 1 < R.cb.length && now >= R.cb[i + 1].s - 25000) i++; if (i === (R.ci | 0)) return;
-    const st = R.cb[i]; R.ci = i; R.id = R.cbid + "-" + i; R.start = st.s; R.game = st.g; R.seed = st.seed; R.topic = ""; Object.assign(R, { dn: {}, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, rm: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} });
+  async rStage() { const R = this.R; if (!R || !Array.isArray(R.cb) || R.off) return; const now = Date.now(); let i = R.ci | 0; while (i + 1 < R.cb.length && now >= R.cb[i + 1].s - CB_PRE) i++; if (i === (R.ci | 0)) return;
+    const st = R.cb[i]; R.ci = i; R.id = R.cbid + "-" + i; R.start = st.s; R.game = st.g; R.seed = st.seed; R.topic = ""; Object.assign(R, { dn: {}, dn0: 0, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, rm: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} });
     for (const k of Object.keys(R.rs)) { const o = R.rs[k]; R.rs[k] = { n: o.n, l: o.l, eq: o.eq, d: 0, s: 0, fin: 0, ms: 0 }; }
     try { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); } catch {}
     await this.ctx.storage.put("R", R); this.rAll({ t: "rs", R: this.rPub() }); }
@@ -216,10 +216,10 @@ export class Hall extends DurableObject {
          length, so a quick stage left everyone waiting minutes. Every page says "rdn" when it shows this stage's results; once every signed-up
          player who is still connected has, the next stage (and every one after it) moves up to start CB_NEXT from now. Never later than planned. */
       if (!Array.isArray(R.cb) || (m.ci | 0) !== (R.ci | 0) || (R.ci | 0) >= R.cb.length - 1 || now < R.start) return;
-      R.dn = R.dn || {}; if (R.dn[a.id]) return; R.dn[a.id] = 1;
+      R.dn = R.dn || {}; const ping = !!m.w; if (R.dn[a.id] && !ping) return; if (!R.dn[a.id]) { R.dn[a.id] = 1; if (!R.dn0) R.dn0 = now; }
       const on = []; for (const w of this.ctx.getWebSockets()) { const at = w.deserializeAttachment() || {}; if (at.race && !at.gone && at.id && R.rs[at.id] && !on.includes(at.id)) on.push(at.id); }
-      const nx = R.cb[(R.ci | 0) + 1], want = now + CB_NEXT;
-      if (on.every(id => R.dn[id]) && want < nx.s) { const d = nx.s - want; for (let j = (R.ci | 0) + 1; j < R.cb.length; j++) R.cb[j].s -= d; await this.ctx.storage.put("R", R); this.rAll({ t: "rcb", cbid: R.cbid, cbs: R.cb.map(q => q.s) }); return; }
+      const nx = R.cb[(R.ci | 0) + 1], want = now + (ping ? CB_PRE + 3000 : CB_NEXT);
+      if ((on.every(id => R.dn[id]) || (ping && R.dn0 && now - R.dn0 >= 9000)) && want < nx.s) { const d = nx.s - want; for (let j = (R.ci | 0) + 1; j < R.cb.length; j++) R.cb[j].s -= d; await this.ctx.storage.put("R", R); this.rAll({ t: "rcb", cbid: R.cbid, cbs: R.cb.map(q => q.s) }); return; }
       await this.ctx.storage.put("R", R); return; }
     if (m.t === "rq") { if (now < R.start) { delete R.rs[a.id]; await this.ctx.storage.put("R", R); this.rAll({ t: "rq", id: a.id }); } return; }
     if (now < R.start) return;
