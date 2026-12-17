@@ -5510,12 +5510,14 @@ HANDLERS.zenSong=v=>{ ZM.cat=zenCatOf(v); zmSave(); zenSongSet(v); ensureAudio()
 HANDLERS.zenMode=v=>{ const [m,cat]=String(v).split("|"); ZM.mode=m; ZM.cat=cat; zmSave(); ensureAudio(); const L=ZEN_SONGS.filter(q=>q[2]===cat);
   if(zenCatOf(TRK_SRC.zen)!==cat&&L.length) zenSongSet(m==="shuffle"?L[(Math.random()*L.length)|0][0]:L[0][0]); else if(TRK.zen) TRK.zen.loop=m==="one";
   HANDLERS.zenMusic(cat); toast({one:"單曲循環",loop:"循環播放",shuffle:"隨機播放"}[m]+"：「"+cat+"」",1600); }; },0);
-function setTrack(name){ if(name===curTrack) return; curTrack=name; const a=trk(name); if(audioUnlocked&&soundOn&&!document.hidden) trkPlay(a); }
+function setTrack(name){ if(name===curTrack) return; curTrack=name; const a=trk(name); if(audioUnlocked&&soundOn&&!document.hidden&&!(name==="race"&&window.MZ_RACE_HOLD)) trkPlay(a); }
 /* phones only let a player start inside a tap, so a song that is about to be needed (walking toward the 後殿 or the cats, fireworks on)
    is started silently on the next tap and parked */
 function trkPrime(){ const soon=[]; if(meAv&&meAv.pos.y<RY0+14) soon.push("rear"); if(!CATS.off&&Math.hypot(meAv.pos.x-CATS.c.x,meAv.pos.y-CATS.c.z)<12) soon.push("cat"); if(FW.on||FW.pendingAt) soon.push("fw"); if(window.MZ_IGPARTY&&meAv&&Math.hypot(meAv.pos.x+1.5,meAv.pos.y+126.6)<22) soon.push("cat"); if(meAv&&meAv.pos.x<-16&&meAv.pos.y<RY0+4&&meAv.pos.y>-50) soon.push("zen"); if(meAv&&meAv.pos.x>30&&Math.abs(meAv.pos.y+1.2)<6) soon.push("claw"); /* near the claw shop */ if(meAv&&(Math.abs(meAv.pos.x)>22||meAv.pos.y<-47)) soon.push("out"); /* near the balustrade */
   for(const n of soon){ const a=trk(n); if(a._primed) continue; a._primed=1; if(n!==curTrack){ const p=a.play(); if(p&&p.then) p.then(()=>{ if(n!==curTrack&&MIX[n]<.01) a.pause(); }).catch(()=>{ a._primed=0; }); } } }
-function playMusic(){ if(!soundOn||document.hidden) return; audioUnlocked=true; setTrack(FW.on?"fw":catMode?"cat":rearZone?"rear":"main"); trkPlay(trk(curTrack)); try{ trkPrime(); }catch(e){} }
+/* (12/17 20:18 主委「搶椅子根本沒有會停的音樂 都是背景音樂一直在播放啊」): every little sound effect went through here and started the song again,
+   and the stall check below restarted any paused song within a second — so 大風吹's pauses never stuck. MZ_RACE_HOLD keeps the contest song paused. */
+function playMusic(){ if(!soundOn||document.hidden) return; audioUnlocked=true; setTrack(FW.on?"fw":catMode?"cat":rearZone?"rear":"main"); if(!(curTrack==="race"&&window.MZ_RACE_HOLD)) trkPlay(trk(curTrack)); try{ trkPrime(); }catch(e){} }
 const MUS2={k:0};
 /* (12/7 主委「雪屋裡…兩隻企鵝動感跳舞 音樂用廟埕貓咪跳舞的歌」): by your finished igloo the cat song plays, and the party keeps time with it —
    the song is about 160 beats a minute, the first beat 0.31 s in; without the song a clock at the same speed */
@@ -5526,7 +5528,7 @@ function musicTick(dt){ const z=meAv.pos.y, isOut=Math.abs(meAv.pos.x)>25.6||z<-
   for(const n in TRK){ const a=TRK[n], on=n===curTrack; MIX[n]+=((on?1:0)-MIX[n])*Math.min(1,dt*(on?.9:1.4)); /* about a 2-second cross-fade */
     const lv=MIX[n]*TRK_TOP[n]*mv*duckF*(1-near)*(bgmHush?0:1); trkLevel(n,lv<.004?0:lv);
     if(!on&&MIX[n]<.01&&!a.paused) a.pause(); }
-  const a=TRK[curTrack]; STALL.t+=dt; if(live&&a&&STALL.t>1){ STALL.t=0; if(a.paused){ if(!(curTrack==="fw"&&a.ended)) trkPlay(a); STALL.n=0; } /* a show song that has finished stays finished */
+  const a=TRK[curTrack]; STALL.t+=dt; if(live&&a&&STALL.t>1){ STALL.t=0; if(a.paused){ if(!(curTrack==="fw"&&a.ended)&&!(curTrack==="race"&&window.MZ_RACE_HOLD)) trkPlay(a); STALL.n=0; } /* a show song that has finished stays finished */
     else if(curTrack==="fw"){ STALL.n=0; } /* the show song is never nudged or reloaded: while it is still downloading that made it stutter and jump back */
     else if(Math.abs(a.currentTime-STALL.last)<.01){ STALL.n++; if(STALL.n===3&&a.readyState>=3){ try{ a.currentTime=a.currentTime+.05; }catch(e){} trkPlay(a); } else if(STALL.n>=7){ STALL.n=0; if(a.error||a.networkState===3){ const t0=a.currentTime; try{ a.load(); a.addEventListener("loadedmetadata",()=>{ try{ a.currentTime=t0; }catch(e){} },{once:true}); }catch(e){} } trkPlay(a); } } /* (11/29 主委「常常有音樂卡住 只播前面一小段 就重複播那一段」: a song still downloading on a slow line was reloaded every 7 s, and the place set straight after load() is lost, so it began again from the top — now it waits for the download, and reloads only a song that really failed, back at its place once it is known) */
     else STALL.n=0; STALL.last=a.currentTime; } }
@@ -15080,9 +15082,9 @@ const RACE=(()=>{
       if(t<q.stop||(q.fake&&t>=q.fake&&t<q.fake+.6&&t<q.stop)){ P.stun=t+1.5; U[me0].fallT=t; H.say("音樂還沒停！坐空了！"); mgSfx("sfx_boing",.6); return; }
       if(P.press&&P.press.k===q.k) return; if(t>q.res) return; const ms=Math.min(9998,Math.round((t-q.stop)*1000)); P.press={k:q.k,ms}; (RX[q.k]=RX[q.k]||{})[me0]=ms; send({t:"rp",d:q.k*10000+ms,x:q.k,s:0}); ding(880,.06,.05,"triangle"); };
     const goEl=$r("#chGo"), msgEl=$r("#chMsg"); goEl.addEventListener("pointerdown",e=>{ e.preventDefault(); press(); }); const onKey=e=>{ const k=String(e.key||"").toLowerCase(); if([" ","enter","s"].includes(k)){ e.preventDefault(); e.stopPropagation(); if(!e.repeat) press(); } };
-    window.addEventListener("keydown",onKey,true); H.dispose=()=>{ window.removeEventListener("keydown",onKey,true); try{ if(TRK.race&&TRK.race.paused&&soundOn) trkPlay(TRK.race); }catch(e){} };
+    window.addEventListener("keydown",onKey,true); H.dispose=()=>{ window.removeEventListener("keydown",onKey,true); window.MZ_RACE_HOLD=false; try{ if(TRK.race&&TRK.race.paused&&soundOn) trkPlay(TRK.race); }catch(e){} };
     const bots=bot3(); bots.forEach(id=>{ const r=S.rs[id]; r.bp={rx:.25+Math.random()*.55}; });
-    const music=on=>{ try{ const a=TRK.race; if(!a) return; if(on){ if(a.paused&&soundOn&&typeof curTrack!=="undefined"&&curTrack==="race") trkPlay(a); } else if(!a.paused) a.pause(); }catch(e){} };
+    const music=on=>{ window.MZ_RACE_HOLD=!on; try{ const a=TRK.race; if(!a) return; if(on){ if(a.paused&&soundOn&&typeof curTrack!=="undefined"&&curTrack==="race") trkPlay(a); } else if(!a.paused) a.pause(); }catch(e){} };
     const notes=[]; const cam=new T.PerspectiveCamera(50,1,.1,100); let lastK=-1, resolved=-1, musicOn=null;
     o.update=dt=>{ const now=Date.now(), t=(now-I.start)/1000; H.countdown(); const q=H.go?roundAt(t):null, playing=q&&t<q.stop&&!(q.fake&&t>=q.fake&&t<q.fake+.6);
       if(H.go&&!H.ending){ if(playing!==musicOn){ musicOn=!!playing; music(musicOn); if(!musicOn&&q&&t<q.stop+.1) ding(220,.15,.05,"sawtooth"); } }
