@@ -7,6 +7,22 @@
 
 
 
+## 2026-12-17 22:15 deploy76 部署（main e72e385）
+- 主委 21:45「部屬」。做法：從 origin/main 開 deploy 分支，再從 audio-fix 帶入 public/index.html、src/worker.js、public/mg（不含沒用到的 public/mg/rope_walk 重複資料夾）、public/music/rc-dance.m4a、HANDOFF.md。
+- wrangler.jsonc、package.json 保留 main 的版本。`ISL_OPEN=false` 有確認。
+- Workers Builds 成功。正式站首頁確認是新版，107 個新美術和音樂檔都回 200（剛部署完有幾個暫時 404，約 1 分鐘後就正常）。
+- 這次上線的內容：
+  - 十款新小遊戲，打地鼠換新美術。
+  - 組合賽可以自選關卡，關卡間隔縮短。
+  - 組隊賽斷線判斷。
+  - 小遊戲多人閃退的優化（人物烘焙與釋放）。
+  - 數學／猜數字的輸入修正。
+  - 自己頭上的紅三角形。
+  - 小遊戲拿掉表情符號。
+  - 主委服保留。
+  - 各遊戲音樂。
+  - 每關開始前的規則卡。
+
 ## 2026-12-17 22:05 搶椅子拿掉假停（測試站，未部署）
 - 主委 21:43「不要有假停啦」：chairsPlan 每一輪的假停 fake 固定為 0，說明文字拿掉「主委偶爾會假停騙人」。
 - 音樂停時的逼逼聲只會在真的停的時候響。
