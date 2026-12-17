@@ -7,6 +7,13 @@
 
 
 
+## 2026-12-18 02:00 新地圖：馬路掃雪、海反光、順暢度第二輪
+- 主委：「你有辦法掃掉路上的雪嗎 我想要馬路沒有雪」「還是有點卡 海上的反光怎麼不見了 再找找還有什麼可以優化」。
+- 找到：頁首的 snowy()（把 MeshStandard/Lambert/Phong 換成會積雪的類別）也套在 GPT 的材質上 → GPT 的雪上又疊我們的雪，馬路因此一直白。現在新地圖所有材質 userData.noSnow=1（建好時跑一次、之後每 240 格補一次），只留 GPT 自己的雪（walker.js frost）。
+- 掃雪：roadClear() 包在 continuous_ground 材質最外層（第一次下雪、frost 裝上後才包），把 land.js street29() 的路床距離存成 bands29，frost 的 weight 在柏油（bands29.y>0）內歸零；人行道保留。
+- 海反光：GPT 的 ocean.js 在下雪時(snow27)故意關掉倒影；載入時把 ocean() 的 snow 參數換成固定 0，冬天海也有倒影（代價：多畫一次倒影，GPT 原本夏天就會畫）。
+- 順暢：(1) 藏起來的舊場景頂層物件 updateMatrixWorld 改成空函式（先算一次；每格輪流重算一個，讓點擊位置不會錯）；(2) scene.traverse/traverseVisible 走到 新地圖v35 時不往下走（texFar、zoneFar、lightState 等），GPT 自己呼叫 gw.traverse 照常；(3) GPT 的燈從 LK.L（燈光預算）移除，不會被當成多的燈關掉。模擬器主場景一次 render 5.6ms → 2.2ms。
+- 還在：gpuTrim 每次仍走舊場景 ~10ms（模擬器）；人物 47 個（含 bot）約 137 draw calls；新地圖本身老街約 51 萬面。
 ## 2026-12-18 01:35 新地圖：窗戶晚上亮燈
 - 主委：「你加燈就好」。GPT 的老街窗戶全部併成一個網格（facades.js streets() 的 glass：MeshPhongMaterial 0x588098）。
 - MAPX.winLights：用位置相同＋同一個三角形把頂點分成一扇一扇窗（模擬器約 1664 扇），每扇給 lit8 屬性：約 2/3 會亮、亮度 .55–1、其中一半黃昏也亮（負值標記）；onBeforeCompile 包在 GPT 原本的外面，加進 totalEmissiveRadiance（暖黃到淡黃）。NIGHT8 跟 phase：白天 0、黃昏 .5、晚上 1。
