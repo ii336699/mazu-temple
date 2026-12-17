@@ -1345,7 +1345,61 @@ ox=oz=0
  scene.children.at(-1).name='聖誕廣場・市集'
 }
 
+// East park from the original town (zone1). Only the houses, never its second bridge.
+{
+ const jade=0x327763,bronze=0xb97739
+ packing9=true
+ for(let x of [38.5,49.5,60.5,71.5]){
+ ox=x;oz=-123
+ // Closed frosted gables on both ends. Fit the glass and glazing bars to the roof pitch.
+ for(const sign of [-1,1]){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([-3.8,0,0,3.8,0,0,0,1.51,0],3))
+  g.computeVertexNormals()
+  piece(g,gl,0,2.58,-3+sign*2.96,0,sign===1?0:pi,0)
+  B(cream,0,2.578,-3+sign*3.01,7.64,.084,.08)
+  B(cream,0,3.31,-3+sign*3.01,.084,1.5,.086)
+ }
+ B(cream,0,4.144,-3,.15,.12,6.41)
+ for(let i=-3;i<=3;i++)B(cream,i*.95,1.51,-6,.083,2.12,.08)
+ for(let a of [-1,1]){
+  B(cream,a*3.78,2.595,-3,.121,.12,6.13)
+  B(cream,a*3.78,1.54,-3,.099,.072,6.11)
+ }
+ B(0xa75f41,0,.225,-3,7.6,.58,6)
+ B(gl,0,1.553,-3,7.53,2.09,5.92)
+ for(let a of [-1,1]){
+ B(gl,1.91*a,3.35,-3,4.19,.095,6.35,0,0,0,-a*.378)
+ for(let j=0;j<=5;j++)B(cream,1.91*a,3.421,-j*1.25+.123,4.23,.097,.094,0,0,0,-a*.378)
+ for(let j=0;j<=5;j++)B(cream,a*3.78,1.46,-j*1.2,.086,2.26,.11)
+ for(let j=1;j<=4;j++){let u=a*j*.95;B(milk,u,1.44,.015,.089,2.32,.101)
+ if(j<4){let h=1.5-.375*j;B(jade,u,2.59+h*.5,.012,.085,h,.099)}}
+ for(let j=0;j<7;j++){let u=a*(1.28+j*.369);B(wood,u,.512,.24,.36,.384,.49,.039)
+ for(let t=0;t<3;t++)S(leaf,u+.083*(t-1),.801,.235,.094,.213,.119,.46*(1-t))
+ S(x>50?0xff9167:0xffcd59,u,.957,.278,.101,.103,.088)}
+ }
+ for(let h of [.46,1.533])B(cream,0,h,.064,7.72,.083,.13)
+ B(jade,0,1.306,.108,1.876,2.612,.138,.047)
+ for(let a of [-1,1]){B(gl,a*.428,1.496,.198,.729,1.455,.062);D(bronze,a*.106,1.16,.29,.032,.032,.42)}
+ B(wood,0,2.586,.19,2.14,.49,.149,.047)
+ const label=['我的花圃','溫室二號','溫室三號','蝴蝶館'][Math.round((x-38.5)/11)]
+ mark(label,'#fff2cd',0,2.595,.278,1.83,.393)
+ scene.children.at(-1).name=label+'・門牌'
+ flush()
+ scene.children.at(-1).name='東公園・'+label
+}
+ox=oz=0
+ packing9=false
+}
 const glass=new T.MeshPhongMaterial({color:0x588098,specular:0xbceaff,shininess:80})
+// Share the town's glass capture, including its winter shutoff.
+glass.onBeforeCompile=h=>{
+ h.vertexShader='varying vec3 parkPane;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nparkPane=position;')
+ h.fragmentShader='varying vec3 parkPane;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ if(parkPane.z < -122. && parkPane.x>34. && parkPane.x<76.){
+  diffuseColor.rgb*=vec3(.60,1.24,1.03);
+ }`)
+}
 for(let g of panes){let c=new Float32Array(g.attributes.position.count*3);g.setAttribute('color',new T.BufferAttribute(c,3));group.push(g)}
 let startGlass=scene.children.length;flush()
 for(let o of scene.children.slice(startGlass))o.material=glass

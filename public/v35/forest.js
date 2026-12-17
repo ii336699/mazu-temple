@@ -1091,7 +1091,14 @@ zones.forest=async function(T,scene,options={}) {
  const [x0,x1,z0,z1]=map.bounds, [hh,ww]=map.shape,[wh,wW]=map.walkShape,heights=new Float32Array(buf),walk=new Uint8Array(walkBuf);
  if(heights.length!==hh*ww||walk.length!==Math.ceil(wh*wW/8))throw new Error('森林地形資料長度不符');
  function originalRaw(x,z){return heights[Math.round((z-z0)*2)*ww+Math.round((x-x0)*2)];}
- function canWalk(x,z){if(x<x0+.5||z<z0+.5||x>x1-.5||z>z1-.5)return false;let i=Math.round((x-x0)*4),j=Math.round((z-z0)*4),p=j*wW+i;return !!(walk[p>>3]&(1<<(p&7)));}
+ // Main Street has a 5.36 m carriageway and two 1.32 m sidewalks.
+ const streetBridge={x:29.12,z:-137.5,width:8,length:13,top:.06};
+ function onDeck(x,z,pad=0){
+  return Math.abs(z-streetBridge.z)<=streetBridge.length*.5+pad&&Math.abs(x-streetBridge.x)<=streetBridge.width*.5;
+ }
+ function canWalk(x,z){
+  if(onDeck(x,z,.12))return Math.abs(x-streetBridge.x)<=streetBridge.width*.5-.36;
+  if(x<x0+.5||z<z0+.5||x>x1-.5||z>z1-.5)return false;let i=Math.round((x-x0)*4),j=Math.round((z-z0)*4),p=j*wW+i;return !!(walk[p>>3]&(1<<(p&7)));}
 // Sculpt only the non-walkable flanks around the original 2.35-turn trail.
 // A single geometry and the original walk mask remain authoritative.
  function sculptTianhou(baseHeight){
@@ -1166,12 +1173,14 @@ zones.forest=async function(T,scene,options={}) {
  for(let x=x0;x<=x1;x+=x>=45&&x<116?.5:1)xs.push(x);
  for(let z=z0;z<=z1;z+=z>=-250&&z< -181?.5:1)zs.push(z);
  const at=(A,p)=>{let l=0,r=A.length-1;while(l+1<r){let m=(l+r)>>1;if(A[m]<=p)l=m;else r=m;}return l;};
- function ground(x,z){x=clamp(x,x0,x1);z=clamp(z,z0,z1);const i=at(xs,x),j=at(zs,z),u=(x-xs[i])/(xs[i+1]-xs[i]),v=(z-zs[j])/(zs[j+1]-zs[j]);const a=raw(xs[i],zs[j]),b=raw(xs[i+1],zs[j]),c=raw(xs[i],zs[j+1]),d=raw(xs[i+1],zs[j+1]);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
+ function ground(x,z){if(onDeck(x,z))return streetBridge.top;x=clamp(x,x0,x1);z=clamp(z,z0,z1);const i=at(xs,x),j=at(zs,z),u=(x-xs[i])/(xs[i+1]-xs[i]),v=(z-zs[j])/(zs[j+1]-zs[j]);const a=raw(xs[i],zs[j]),b=raw(xs[i+1],zs[j]),c=raw(xs[i],zs[j+1]),d=raw(xs[i+1],zs[j+1]);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
  const group=new T.Group();group.name='北岸森林・西山・女神泉';scene.add(group);
  // Keep deck heights for walking. Only the visible bed passes beneath the existing bridges.
  function bedHeight(x,z){
+  // Remove the old narrow raised footprint without replacing the river with dry ground.
+  if(x>=26&&x<=30&&z>=-143&&z<=-132)return raw(25,z)+(raw(31,z)-raw(25,z))*(x-25)/6;
   const y=raw(x,z);
-  if(Math.abs(z+137.5)<3.35&&(Math.abs(x+23)<=3||Math.abs(x-28)<=2.05||Math.abs(x-61.5)<=1.5))return Math.min(y,-1.51);
+  if(Math.abs(z+137.5)<3.35&&(Math.abs(x+23)<=3||Math.abs(x-61.5)<=1.5))return Math.min(y,-1.51);
   if(Math.abs(x+23)<=3.15&&Math.abs(z+194.25-.25*(x+23))<=1.49)return Math.min(y,-1.42);
   if(Math.abs(x-137)<=1.5&&Math.abs(z+193)<=1.35)return Math.min(y,-1.14);
   return y;
@@ -1864,7 +1873,13 @@ zones.forest=async function(T,scene,options={}) {
   // Follow the existing arched walking surface on the east town bridge.
   const deckY=d=>x===61.5?ground(x,z+d)-g.position.y:0;
   const deckRandom=seeded((x*27011+z*2131)|0);
-  for(let t=0;t<length-.002;){const board=Math.min(length-t,.32+deckRandom()*.21),a=(deckRandom()-.5)*.013;
+  if(x===streetBridge.x){
+   // Full boards and straight edges across the whole span. Recessed supports cover the gaps.
+   const n=32,d=length/n;
+   box(g,cedar,w-.08,.14,length,0,-.17,0);
+   for(let i=0;i<n;i++)box(g,[wood,grain,cedar,wood,wood][Math.floor(deckRandom()*5)],w,.116,d-.009,0,-.058,(i+.5)*d-length*.5);
+   for(const offset of [-3.65,0,3.65])box(g,cedar,.27,.32,length,offset,-.38,0);
+  }else for(let t=0;t<length-.002;){const board=Math.min(length-t,.32+deckRandom()*.21),a=(deckRandom()-.5)*.013;
    if(board<.095)break;
    box(g,[wood,grain,cedar,wood,wood][Math.floor(deckRandom()*5)],w-(deckRandom()*.035),.116,board-.012,(deckRandom()-.5)*.026,-.026+(deckRandom()-.5)*.016,t+board*.5-length*.5,a);
    const plank=g.children[g.children.length-1],mid=plank.position.z;
@@ -1887,7 +1902,7 @@ zones.forest=async function(T,scene,options={}) {
    for(let j=0;j<6;j++){const d=(j/5-.5)*(length-.2);box(g,cedar,.14,1.12,.15,s*(w*.5-.095),.52+deckY(d),d);}
   }
  }
- bridge(-23,-137.5,6.35,12.0);bridge(28,-137.5,3.5,12.7);bridge(61.5,-137.5,2.91,12.7);
+ bridge(-23,-137.5,6.35,12.0);bridge(streetBridge.x,streetBridge.z,streetBridge.width,streetBridge.length);bridge(61.5,-137.5,2.91,12.7);
  // WP2 runs twelve metres west for three metres north. Match its
  // walking strip at both banks, including the short approach over dry ground.
  bridge(map.FOOTB.x,map.FOOTB.z,2.39,10.56,Math.atan2(12,3));
@@ -2438,7 +2453,7 @@ uniform vec4 pileBounds;
  // Clip the two grass systems against the real decks and south-bank streets.
  function clearDeck(x,z){
   if(town||z< -145||z> -122.9)return false;
-  if(z> -144.05&&z< -131.03&&(Math.abs(x-28)<1.9||Math.abs(x+23)<3.28||Math.abs(x-61.5)<1.56))return true;
+  if(z> -144.05&&z< -131.03&&(Math.abs(x-streetBridge.x)<streetBridge.width*.5+.2||Math.abs(x+23)<3.28||Math.abs(x-61.5)<1.56))return true;
   // The town field owns the entire paved bank, including the western lots.
   return !!options.combined&&z>=-131&&x<146;
  }

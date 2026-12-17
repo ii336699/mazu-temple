@@ -59,7 +59,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  // share the edge at z=-123 and have no overlapping triangles.
  const surface=forest.root.getObjectByName('原版連續地形｜草皮與步道共用一張網格').children[0].material;
  const compile=surface.onBeforeCompile;
- surface.customProgramCacheKey=()=>'forest-town-bank30';
+ surface.customProgramCacheKey=()=>'forest-town-bank35';
  surface.onBeforeCompile=function(s,...args){
   compile.call(this,s,...args);
   s.uniforms.townLand={value:tex};
@@ -138,6 +138,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  }
  function canWalk(x,z){
   if(upstairs)return upstairsWalk(x,z);
+  // The park straddles both navigation masks. Leave the rear towpath and the gaps open.
+  if(z> -129.29&&z< -122.38&&x>33&&x<77&&Math.abs((x-33)%11-5.5)<4.08)return false;
   if(z<=-124)return forest.canWalk(x,z);
   if(z<=-30.4&&z>=-40.2&&x>=31.8&&x<=34.4)return x>=32.24&&x<=33.96;
   if(z< -40.2&&z>=-42.1&&x>=32.24&&x<=33.96)return false;
@@ -162,6 +164,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   ['mazutablet','媽祖巨神像・執笏',8.5,-53,2.13,-59.38,.075,17.6],
   ['mazuback','媽祖巨神像・背面',0,-123,0,-65,-.104,30.45],
   ['mazuwalk','巨神像旁・後殿西側',-23,-53,0,-65,.63],
+  ['greenhouse','東公園・溫室',36,-117.45,39,-123,.075],
+  ['eastroad','木橋回望小鎮',29.12,-142,29.12,-118,-.45,8.4],
   ['westroad','西橋・住宅街',-23,-131.7,-23,-80,-.12],
   ['rearview','後殿・北街',-23,-65.6,-11,-42,.20],
   ['salon','美容院前街',8.5,-86.35,12,-90,-.08],
@@ -183,13 +187,13 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   ['lawn','小鎮草地',5.4,-91.2,-3,-102,-.21],
   ['town','小鎮老街',62,-74.7,68,-81,.1],['temple','天后宮廟埕',1,41,0,14,.24],
   ['roof','廟頂飛覽',21,22,11,10,-.55],['main','天后宮主殿',0,11,0,-12,.04],['side','天后宮側殿',17,-3,22,-6,.04],
-  ['gate','廟前拱門',0,62,0,53.5,.23],['bridge','小鎮往北岸森林',28,-126,28,-145,0],
+  ['gate','廟前拱門',0,62,0,53.5,.23],['bridge','小鎮往北岸森林',29.12,-126,29.12,-145,0],
   ['tower','天后大廈',62,-77.8,62,-59,.52],['lobby','大廈門廳',61.5,-73.25,62,-63.6,.14],
   ['beacon','沙灘・燈塔',-14,92,-25,109.5,.207],
   ['store','一粥七天',66.4,-74.7,67.5,-81,.07],['ice','美琪冰店',44.9,-75.3,46.2,-81,.12],
   ['tea','元氣早餐店',48.5,-78.7,49.5,-73,.1],['beach','廟前沙灘',-2,70,-20,103,.04],['cafe','海邊咖啡',15,74,23,86,.01]
  ].map(([spot,name,x,z,a,b,pitch,flight])=>({spot,name,x,z,lookAt:[a,b],pitch,flight}));
- const roads=[[[-23,-87],[29,-87]],[[28,-145],[28,59],[0,59],[0,41],[6,41],[6,11],[0,11]],[[ -23,-145],[-23,-56]],[[61.5,-145],[61.5,-131]],...[-108,-77,-56].map(z=>[[-96,z],[28,z],[112,z]])];
+ const roads=[[[-23,-87],[29,-87]],[[29.12,-145],[29.12,59],[0,59],[0,41],[6,41],[6,11],[0,11]],[[ -23,-145],[-23,-56]],[[61.5,-145],[61.5,-131]],...[-108,-77,-56].map(z=>[[-96,z],[28,z],[112,z]])];
  return {...forest,combined:true,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,root:scene,bounds:[-108,166,-302,121],
   insideBounds:(x,z)=>z<=-123||x> -101&&x<137,
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],

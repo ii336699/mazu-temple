@@ -25,6 +25,19 @@ function townTurf24(T,data,meadow){
   const k=((H-1-j)*W+i)*4;
   pixels[k]=255;pixels[k+1]=pixels[k+2]=pixels[k+3]=0;
  }
+ // Keep the original main street width all the way to the bridge.
+ for(let j=0;j<82;j++)for(let i=539;i<573;i++){
+  const x=(i+.5)/4-110,k=((H-1-j)*W+i)*4;
+  pixels[k]=Math.abs(x-29.12)<=4.1?255:0;
+  pixels[k+1]=255;pixels[k+2]=pixels[k+3]=0;
+ }
+ // Original east park promenade, inter-house paths and planted thresholds.
+ for(let j=11;j<53;j++)for(let i=568;i<748;i++){
+  const x=(i+.5)/4-110,z=(j+.5)/4-132,d=Math.abs((x-33)%11-5.5);
+  if(Math.abs(z+119.5)>.75 && !(z<=-119.5 && d<(z< -122.5?3.96:1.02)))continue;
+  const k=((H-1-j)*W+i)*4;
+  pixels[k]=pixels[k+2]=255;pixels[k+1]=pixels[k+3]=0;
+ }
  const mask=new T.DataTexture(pixels,W,H,T.RGBAFormat);
  mask.flipY=false;mask.minFilter=mask.magFilter=T.LinearFilter;mask.generateMipmaps=false;mask.needsUpdate=true;
  function grass(x,z){
@@ -123,8 +136,7 @@ const streetSurface30=`
    link29(b,p.yx-vec2(-93.75,-23.),40.25,3.);
    link29(b,p.yx-vec2(-86.,113.),28.5,3.);
   }
-  float approach=1.-smoothstep(-131.15,-113.,p.y);
-  link29(b,p.yx-vec2(-35.75,29.12-1.12*approach),98.25,4.-1.02*approach);
+  link29(b,p.yx-vec2(-35.75,29.12),98.25,4.);
   link29(b,p-vec2(18.,60.65),128.,3.25);
   if(b.x<-.3)return base;
   float aa=clamp(px*.38,.003,.22);
@@ -134,7 +146,7 @@ const streetSurface30=`
   float edge=smoothstep(.235-aa,.235+aa,b.y)-smoothstep(.353-aa,.353+aa,b.y);
   float stripe=smoothstep(-aa,aa,b.z);
   float cross29=min(min(abs(p.y+108.),abs(p.y+87.)),min(abs(p.y+77.),abs(p.y-60.65)));
-  if(abs(p.x-29.12)<.4)stripe*=smoothstep(2.82,3.,cross29);
+  if(abs(p.x-29.12)<1.5)stripe*=smoothstep(2.82,3.,cross29)*smoothstep(-130.05,-129.95,p.y);
   else if(abs(p.y+77.)<.5)stripe*=smoothstep(2.75,3.,min(abs(p.x-29.12),abs(p.x-113.)));
   asphalt=mix(asphalt,vec3(.82,.81,.73),edge*.92);
   asphalt=mix(asphalt,vec3(.816,.492,.075),stripe);
