@@ -13963,7 +13963,7 @@ const RACE=(()=>{
     const puffs=[]; function puff(x,z){ for(let i=0;i<7;i++){ const sp=new T.Sprite(new T.SpriteMaterial({map:softTex,color:new T.Color("#e9dcc4"),transparent:true,opacity:.9,depthWrite:false})); sp.position.set(x+(Math.random()-.5)*.9,.15,z+(Math.random()-.5)*.4); sp.scale.setScalar(.3); R.add(sp); puffs.push({sp,t:0,vx:(Math.random()-.5)*1.4,vy:.4+Math.random()*.5}); } ding(110,.18,.07,"triangle"); }
     /* runners */
     const run={}; let order=[];
-    function addRunner(id){ const r=S.rs[id]; if(!r||run[id]) return; const k=order.length; order.push(id); let a; try{ a=shopAv(R,sanitizeLook(r.l||[]),0,-k*LANE,3); }catch(e){ a=shopAv(R,randomLook(),0,-k*LANE,3); } a.autoBake=true; try{ if(r.eq&&r.eq.length) a.setAcc(r.eq); }catch(e){} rcAv(a); if(id===myId()) meMarkAdd(a,R);
+    function addRunner(id){ const r=S.rs[id]; if(!r||run[id]) return; const k=order.length; order.push(id); let a; try{ a=shopAv(R,rcLook(r),0,-k*LANE,3); }catch(e){ a=shopAv(R,randomLook(),0,-k*LANE,3); } a.autoBake=true; try{ if(r.eq&&r.eq.length) a.setAcc(r.eq); }catch(e){} rcAv(a); if(id===myId()) meMarkAdd(a,R);
       a.isMe=id===me0; try{ a.setName((r.n||"香客")+(id===me0?"（你）":"")); }catch(e){} a.rotY=Math.PI/2; a.faceGoal=Math.PI/2;
       const robo=new T.Sprite(new T.SpriteMaterial({map:cv(96,96,(x)=>{ x.font="72px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("🤖",48,52); }),transparent:true,depthWrite:false})); robo.scale.setScalar(.6); robo.position.y=2.05; robo.visible=false; a.root.add(robo);
       const stars=[0,1,2].map(()=>{ const s=new T.Sprite(new T.SpriteMaterial({map:STAR_CRISP(0),color:new T.Color("#ffe27a"),transparent:true,depthWrite:false})); s.scale.setScalar(.22); s.visible=false; a.root.add(s); return s; });
@@ -14153,7 +14153,10 @@ const RACE=(()=>{
      empty spot. (Not you: your own taps always count.) */
   const RC_LA={}; const rcLive=(id,val,now,grace)=>{ if(id===myId()) return true; const L=RC_LA[id]||(RC_LA[id]={v:val,t:now}); if(val!==L.v){ L.v=val; L.t=now; } if(S.off&&S.off[id]) return false; return now<grace||now-L.t<6000; };
   const rcOffNote=(H,o,U,ids)=>{ const off=S.off||{}; ids.forEach(id=>{ const u=U[id], gone=!!off[id]; if(!u) return; if(gone&&!u.offSaid){ u.offSaid=1; H.say(`${(S.rs[id]||{}).n||"有人"} 斷線了，不會拖累隊伍`); try{ bubble(o,u.a,"斷線了…",3); }catch(e){} } if(!gone&&u.offSaid){ u.offSaid=0; H.say(`${(S.rs[id]||{}).n||"有人"} 連回來了！`); } }); };
-  const avIn=(R,r,x,z,sp)=>{ let a; try{ a=shopAv(R,sanitizeLook(r.l||[]),x,z,sp||3); }catch(e){ a=shopAv(R,randomLook(),x,z,sp||3); } a.autoBake=true; try{ if(r.eq&&r.eq.length) a.setAcc(r.eq); }catch(e){} if(a.shadow) a.shadow.visible=true; try{ if(S.rs&&S.rs[myId()]===r) meMarkAdd(a,R); }catch(e){} return rcAv(a); };
+  /* (12/17 21:18 主委「遊戲裡面衣服還是暗暗的 你把頭飾拔掉了??」): the chair's robe (outfit 16, with its hat) was swapped for the plain default
+     in every mini-game, because a look from the network may not wear it. The one whose look is the opener's — the chair — keeps it. */
+  const rcLook=r=>{ const l=r&&r.l||[]; let chair=false; try{ const c=S.inv&&S.inv.cl; chair=Array.isArray(c)&&c.length&&String(c.slice(0,l.length))===String(l); }catch(e){} return sanitizeLook(l,chair); };
+  const avIn=(R,r,x,z,sp)=>{ let a; try{ a=shopAv(R,rcLook(r),x,z,sp||3); }catch(e){ a=shopAv(R,randomLook(),x,z,sp||3); } a.autoBake=true; try{ if(r.eq&&r.eq.length) a.setAcc(r.eq); }catch(e){} if(a.shadow) a.shadow.visible=true; try{ if(S.rs&&S.rs[myId()]===r) meMarkAdd(a,R); }catch(e){} return rcAv(a); };
   /* ---- 小遊戲美術 (12/17 11:14 主委傳來 GPT 做的 Tianhou_Minigames_Art.zip → public/mg/<遊戲>/): models load once and are taken apart by node name
      (each part cloned, so a stage can be built again); _glow materials light up. Sounds: decoded once, played through the sound volume. Until a file
      has arrived the games keep their placeholder shapes. */
@@ -14641,7 +14644,8 @@ const RACE=(()=>{
      and you trudge off the stage. Steps come from the seed, so everyone gets the same ones. Best: most rounds right, then fewest misses,
      then the quickest fingers. Placeholder art. */
   const DC_ARW=["up","down","left","right"], DC_IC={up:"↑",down:"↓",left:"←",right:"→"}, DC_COL={up:"#ff6b6b",down:"#4dabf7",left:"#51cf66",right:"#fcc419"};
-  function danceRounds(seed){ const r=rng(seed^0xda7ce), L=[]; let t=.6; for(let k=0;k<7;k++){ const len=4+k, seq=[]; for(let i=0;i<len;i++) seq.push(DC_ARW[Math.floor(r()*4)]); const show=len*.6+1.2, inp=len*.85+2.6, dn=4.8;
+  const DC_STEP=.8;
+  function danceRounds(seed){ const r=rng(seed^0xda7ce), L=[]; let t=.6; for(let k=0;k<7;k++){ const len=4+k, seq=[]; for(let i=0;i<len;i++) seq.push(DC_ARW[Math.floor(r()*4)]); const show=len*DC_STEP+1.6, inp=len*.85+2.6, dn=4.8; /* (12/17 21:22 主委「跳舞讓大家看久一點點 多1/3時間看」: 0.6 → 0.8 s a step, 1.2 → 1.6 s at the end) */
       L.push({k,len,seq,s0:t,i0:t+show,d0:t+show+inp,e:t+show+inp+dn}); t+=show+inp+dn; } return L; }
   /* the "誒～誒～嘿！吼！嘿！" chant and the 主委's angry splutter: a buzzy voice through two vowel filters (no recordings yet) */
   function rcVox(list,base,vm){ try{ const A=ensureAudio(); if(!A) return; const v=.16*sVol()*(vm||1); if(v<=0) return; let at=A.currentTime+.02;
@@ -14683,8 +14687,9 @@ const RACE=(()=>{
     mgLoad("mg/dance/dance_stage.glb",sc=>{ if(!sc) return; const stg=mgPlace(sc,"stage"); if(!stg) return; R.add(stg); ["speaker","crowd_area"].forEach(n=>{ const p=mgPlace(sc,n); if(p) R.add(p); }); { const sp=mgPlace(sc,"speaker"); if(sp){ sp.position.x=8.47; R.add(sp); } }
       ph.visible=false; const ss=stg.getObjectByName("stage_screen"); if(ss){ R.updateMatrixWorld(true); const p=new T.Vector3(); ss.getWorldPosition(p); const m=new T.Mesh(new T.PlaneGeometry(12.3,4.9),new T.MeshBasicMaterial({map:scrT})); m.position.copy(p).add(new T.Vector3(0,0,.06)); R.add(m); } });
     mgLoad("mg/dance/dance_props.glb",sc=>{ props=sc; });
-    function drawScreen(q,t){ let key="t", L=null, lab="記憶跳舞王"; if(q){ if(t<q.i0){ const n=Math.min(q.len,Math.floor((t-q.s0)/.6)+1); L=q.seq.slice(0,n); key="s"+q.k+":"+n; lab=`第 ${q.k+1} 回・記住！`; } else if(t<q.d0){ key="i"+q.k; lab="換你按了！"; } else { L=q.seq; key="d"+q.k; lab="一起跳！"; } }
-      key+=innerWidth<innerHeight?"p":"l"; if(key===scrKey) return; scrKey=key; const x=scrC.getContext("2d"); x.fillStyle="#1b1036"; x.fillRect(0,0,1000,400); x.fillStyle="#ffe066"; x.font=`900 64px ${UI_FONT}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText(lab,500,L?70:200);
+    function drawScreen(q,t){ let key="t", L=null, lab="記憶跳舞王"; if(q){ if(t<q.i0){ const n=Math.min(q.len,Math.floor((t-q.s0)/DC_STEP)+1); L=q.seq.slice(0,n); key="s"+q.k+":"+n; lab=`第 ${q.k+1} 回・記住！`; } else if(t<q.d0){ key="i"+q.k; lab="換你按了！"; } else { L=q.seq; key="d"+q.k; lab="一起跳！"; } }
+      key+=innerWidth<innerHeight?"p":"l"; if(key===scrKey) return; const was=scrKey; scrKey=key;
+      if(L&&key[0]==="s"&&was.slice(0,-1)!==key.slice(0,-1)&&H.go) ding([660,740,830,990][DC_ARW.indexOf(L[L.length-1])]||700,.07,.035,"triangle"); /* (21:22 主委「題目出來要有音效 每一個一個音效 小小的就好」: a small note as each step appears, a different one for each direction) */ const x=scrC.getContext("2d"); x.fillStyle="#1b1036"; x.fillRect(0,0,1000,400); x.fillStyle="#ffe066"; x.font=`900 64px ${UI_FONT}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText(lab,500,L?70:200);
       if(L){ const n=L.length, sz=Math.min(150,(innerWidth<innerHeight?560:900)/n); /* (12/17 18:35 主委「超出畫面了」: on a phone only the middle of the screen is in view) */ L.forEach((d,i)=>{ const cx=500+(i-(n-1)/2)*sz; if(ARI[d]&&ARI[d].complete&&ARI[d].naturalWidth) x.drawImage(ARI[d],cx-sz*.45,250-sz*.45,sz*.9,sz*.9); else { x.font=`${Math.floor(sz*.8)}px sans-serif`; x.fillText(DC_IC[d],cx,250); } }); } scrT.needsUpdate=true; }
     mgPre(["sfx_splat"]);
     /* the audience (throws eggs and rubbish) */
@@ -14714,7 +14719,7 @@ const RACE=(()=>{
     window.addEventListener("keydown",onKey,true); H.dispose=()=>{ window.removeEventListener("keydown",onKey,true); };
     const DC_IH=d=>`<img src="mg/dance/arrow_${d}.png" alt="${DC_IC[d]}" style="width:1.2em;height:1.2em;vertical-align:-.25em;margin:0 1px">`; /* (the step card shows the stage's own arrow pictures) */
     function drawSeq(q,t){ if(!seqEl) return; if(!q){ seqEl.textContent=H.go?"結束":"準備"; return; }
-      if(t<q.i0){ const n=Math.min(q.len,Math.floor((t-q.s0)/.6)+1); seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">第 ${q.k+1} 回・記住 ${q.len} 步</small><br>`+q.seq.map((d,i)=>i<n?DC_IH(d):"□").join(""); }
+      if(t<q.i0){ const n=Math.min(q.len,Math.floor((t-q.s0)/DC_STEP)+1); seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">第 ${q.k+1} 回・記住 ${q.len} 步</small><br>`+q.seq.map((d,i)=>i<n?DC_IH(d):"□").join(""); }
       else if(t<q.d0){ const mine=P.inp; seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">輸入！還有 ${Math.ceil(q.d0-t)} 秒</small><br>`+q.seq.map((d,i)=>i<mine.length?DC_IH(mine[i]):"？").join(""); }
       else { const mine=P.inp; seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">一起跳！答案</small><br>`+q.seq.map(d=>DC_IH(d)).join("")+(spec?"":`<br><small style="font-size:13px;letter-spacing:0">你按的</small><br>`+q.seq.map((d,i)=>i<mine.length?(mine[i]===d?DC_IH(d):"×"):"＿").join("")); }
       try{ $r(".rc-hud").style.setProperty("--dcH",seqEl.offsetHeight+"px"); }catch(e){} }
