@@ -13430,10 +13430,10 @@ function bubTick(o,cam,dt){ for(let i=o.bubs.length-1;i>=0;i--){ const b=o.bubs[
 /* someone from the game's own character maker, standing in a shop scene */
 function shopAv(R,look,x,z,speed=2.2){ const a=new Avatar(look,{npc:true,x,z}); scene.remove(a.root); R.add(a.root); a.moveSpeed=speed; a.path=[]; a.update(0); a.root.position.y=0; return a; }
 function avTick(a,dt){ a.update(dt); a.root.position.y=0; if(a.meMark) meMarkTick(a,dt); }
-/* (12/17 18:14 主委「每個遊戲 玩家自己頭上會有個旋轉三角形標示」: a yellow triangle spins over your own head in every mini-game; it follows the
+/* (12/17 18:14 主委「每個遊戲 玩家自己頭上會有個旋轉三角形標示」: a red triangle spins over your own head in every mini-game; it follows the
    body (from where it stood last frame), keeps upright whatever the body does, and hides with it) */
-function meMarkAdd(a,R){ if(a.meMark||!R) return; const g=new T.Group(); const m=new T.Mesh(new T.ConeGeometry(.24,.42,3),new T.MeshBasicMaterial({color:"#ffd43b"})); m.rotation.x=Math.PI; g.add(m);
-  const e=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:"#7a4a00"})); e.rotation.x=Math.PI; g.add(e); g.renderOrder=5; R.add(g); a.meMark=g; a.meT=0; }
+function meMarkAdd(a,R){ if(a.meMark||!R) return; const g=new T.Group(); const m=new T.Mesh(new T.ConeGeometry(.24,.42,3),new T.MeshBasicMaterial({color:"#ff2a2a"})); /* (20:02 主委「三角形改紅色」) */ m.rotation.x=Math.PI; g.add(m);
+  const e=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:"#6a0000"})); e.rotation.x=Math.PI; g.add(e); g.renderOrder=5; R.add(g); a.meMark=g; a.meT=0; }
 function meMarkTick(a,dt){ const g=a.meMark, r=a.root; a.meT=(a.meT||0)+dt; let vis=r.visible; for(let p=r.parent;p&&vis;p=p.parent) if(!p.visible) vis=false; g.visible=vis; if(!vis) return;
   const w=new T.Vector3(); r.getWorldPosition(w); const sc=r.scale.y||1; g.position.set(w.x,w.y+2.55*sc+Math.sin(a.meT*3)*.08,w.z); g.rotation.y+=dt*3; g.scale.setScalar(Math.max(.8,sc)); }
 
@@ -14375,8 +14375,8 @@ const RACE=(()=>{
   function rlPlan(seed){ const r=rng(seed^0x7e11), P=[]; let t=1.2; while(t<RL_T/1000+8){ const g=2.2+r()*4.3, red=2+r()*2.2, fake=r()<.2&&g>3.6?t+g*(.35+r()*.3):0; P.push({g0:t,r0:t+g,r1:t+g+red,fake}); t+=g+red; } return P; }
   function rlFart(len){ try{ const A=ensureAudio(); if(!A) return; const v=.18*sVol(); if(v<=0) return; const o=A.createOscillator(), f=A.createBiquadFilter(), g=A.createGain(), t=A.currentTime; o.type="sawtooth"; f.type="lowpass"; f.frequency.value=420; o.frequency.setValueAtTime(95,t);
       for(let i=0;i<len*18;i++) o.frequency.linearRampToValueAtTime(70+Math.random()*60,t+i/18); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.03); g.gain.setValueAtTime(v,t+len*.7); g.gain.linearRampToValueAtTime(0,t+len); o.connect(f); f.connect(g); g.connect(A.destination); o.start(t); o.stop(t+len+.05); }catch(e){} }
-  /* (12/17 19:59 主委「不要蓋白布 這遊戲不要有任何不吉利的東西」: no white cloth, no wreath, no chalk outline, no last words — getting hit is just a silly fall) */
-  const RL_DIE=["八點檔","往前倒","往後倒","轉三圈","噴飛","大字趴"], RL_WORDS=["我腳麻了啦…","我只是想抓個癢…","剛剛那個不算啦…","我的雞排…還沒吃完…","再給我一次機會…","我還想再玩一次…"];
+  /* (12/17 19:59 主委「不要蓋白布 這遊戲不要有任何不吉利的東西」: no white cloth, no wreath, no dying words spoken; 20:02「人形框可以 文字可以留著」: the chalk outline and the lines over the head stay) */
+  const RL_DIE=["八點檔","往前倒","往後倒","轉三圈","噴飛","粉筆框"], RL_WORDS=["我…還沒繳房租…","幫我…跟媽祖說…","我的雞排…還沒吃完…","告訴她…我愛她…","不要…救我…","下輩子…再一起拜拜…"];
   const RL_URGE=[["sneeze","鼻子好癢…要打噴嚏了！","哈——啾！"],["itch","背好癢…好想抓！","抓抓抓…"],["fart","肚子咕嚕咕嚕…","噗——"],["phone","手機響了！","喂？我在玩木頭人啦"],["stumble","差點跌倒！穩住！","哇哇哇——"]];
   function redGame(spec){ const H=shell(spec,`<div id="rlLight" class="gm-card" style="top:52px;padding:6px 16px;font:900 20px ${UI_FONTA};white-space:nowrap">一 二 三</div>
       <div id="rlGo" style="position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:min(10vw,48px);pointer-events:none">${["左","右"].map((t,i)=>`<button data-f="${i}" style="width:min(36vw,150px);height:96px;border-radius:30px;border:4px solid #fff;background:#2f9e44;color:#fff;font:900 30px ${UI_FONTA};box-shadow:0 6px 0 #1d6b2c,0 10px 20px rgba(0,0,0,.3);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none">${t}</button>`).join("")}</div>
@@ -14404,7 +14404,7 @@ const RACE=(()=>{
     const gun=new T.Group(); { const b=new T.Mesh(new T.BoxGeometry(.12,.14,.62),Mt("#3a86ff",{roughness:.4})); b.position.z=.2; gun.add(b); const ba=new T.Mesh(new T.CylinderGeometry(.04,.04,.34,8),Mt("#ffbe0b")); ba.rotation.x=Math.PI/2; ba.position.z=.66; gun.add(ba); const h=new T.Mesh(new T.BoxGeometry(.09,.2,.1),Mt("#8338ec")); h.position.set(0,-.14,0); gun.add(h); }
     let muzzle=new T.Object3D(); muzzle.position.z=.84; gun.add(muzzle); gun.position.set(0,-.42,.06); gun.rotation.x=Math.PI/2; gun.scale.setScalar(1.8); if(G0.arms&&G0.arms[1]) G0.arms[1].add(gun); else G0.root.add(gun);
     /* GPT's art (mg/redlight): the field (its start line is at z 19, so it moves back 19 m), the watchers whose heads turn, the gun, the white cloth and wreath, the chalk outline */
-    let watchers=[], cloth0=null, wreath0=null; const chalkT={};
+    let watchers=[], cloth0=null, wreath0=null; const chalkT=mgTex("mg/redlight/outline_chalk.png");
     mgLoad("mg/redlight/redlight_field.glb",sc=>{ if(!sc||H.closed) return; const fld=new T.Group(); fld.position.z=-19; const ext=RL_LEN-35, kz=(44+ext)/44; ["ground","walls"].forEach(n=>{ const p=mgPlace(sc,n); if(p){ p.scale.z*=kz; p.position.z=-ext/2; fld.add(p); } }); ["stage","tree","board","watcher_l","watcher_r"].forEach(n=>{ const p=mgPlace(sc,n); if(p){ p.position.z-=ext; if(n==="tree"){ p.position.x=-8.6; p.position.z-=2; } fld.add(p); } }); /* (12/17 18:14 主委「主委被樹擋住了」: the tree goes to the left corner) */ R.add(fld); ph.visible=false;
       { const back=new T.Mesh(new T.BoxGeometry(26,.2,14),Mt("#d9b878")); back.position.set(0,-.1,9.5); R.add(back); } /* (behind the start, where the camera stands) */
       watchers=["watcher_l_head","watcher_r_head"].map(n=>fld.getObjectByName(n)).filter(Boolean);
@@ -14486,7 +14486,7 @@ const RACE=(()=>{
           else if(u.st===3){ rx=-(Math.PI/2)*ez(e(k/.45)); limbs(a,-2.8,-2.8,-.3,.2); }
           else if(u.st===4){ ry+=Math.PI*6*Math.min(1,k/1.2)*(1-.5*Math.min(1,k/1.2)); rx=k>1.2?(Math.PI/2)*ez(e((k-1.2)/.4)):0; limbs(a,-1.6,-1.6,0,0); }
           else if(u.st===5){ const q=e(k/.9); a.root.position.z=z+1.8*q; y=Math.sin(q*Math.PI)*1.4; rx=-(Math.PI/2)*q-(q<1?Math.PI*2*q:0); limbs(a,-3,-3,-.4,.4); }
-          else { rx=-(Math.PI/2)*ez(e(k/.4)); limbs(a,-2.9,-2.9,-.5,.5); if(false){ u.chalk=chalkT.image?new T.Mesh(new T.PlaneGeometry(2.2,1.1),new T.MeshBasicMaterial({map:chalkT,transparent:true,depthWrite:false})):new T.Mesh(new T.PlaneGeometry(1.2,2),new T.MeshBasicMaterial({map:cvT(128,212,(c,W,Hh)=>{ c.strokeStyle="#fff"; c.lineWidth=6; c.beginPath(); c.arc(64,36,24,0,7); c.moveTo(64,60); c.lineTo(64,140); c.moveTo(64,80); c.lineTo(16,60); c.moveTo(64,80); c.lineTo(112,100); c.moveTo(64,140); c.lineTo(30,200); c.moveTo(64,140); c.lineTo(100,200); c.stroke(); }),transparent:true,depthWrite:false})); u.chalk.rotation.x=-Math.PI/2; if(chalkT.image) u.chalk.rotation.z=Math.PI/2; u.chalk.position.set(x,.02,z+1); R.add(u.chalk); } }
+          else { rx=-(Math.PI/2)*ez(e(k/.4)); limbs(a,-2.9,-2.9,-.5,.5); if(k>.8&&!u.chalk){ u.chalk=chalkT.image?new T.Mesh(new T.PlaneGeometry(2.2,1.1),new T.MeshBasicMaterial({map:chalkT,transparent:true,depthWrite:false})):new T.Mesh(new T.PlaneGeometry(1.2,2),new T.MeshBasicMaterial({map:cvT(128,212,(c,W,Hh)=>{ c.strokeStyle="#fff"; c.lineWidth=6; c.beginPath(); c.arc(64,36,24,0,7); c.moveTo(64,60); c.lineTo(64,140); c.moveTo(64,80); c.lineTo(16,60); c.moveTo(64,80); c.lineTo(112,100); c.moveTo(64,140); c.lineTo(30,200); c.moveTo(64,140); c.lineTo(100,200); c.stroke(); }),transparent:true,depthWrite:false})); u.chalk.rotation.x=-Math.PI/2; if(chalkT.image) u.chalk.rotation.z=Math.PI/2; u.chalk.position.set(x,.02,z+1); R.add(u.chalk); } }
           if(u.tag){ u.tag.position.set(x,2.6,z); if(k>3.2){ R.remove(u.tag); u.tag=null; } } }
         else { const act=mine?P.act:0, wob=mine&&P.urge&&!P.saved&&P.urge[0]==="stumble";
           if(u.v>.2){ u.walk+=dt*u.v*3.2; const s=Math.sin(u.walk); limbs(a,s*.8,-s*.8,-s*.9,s*.9); y=Math.abs(Math.cos(u.walk))*.06; }
