@@ -7,6 +7,12 @@
 
 
 
+## 2026-12-18 01:10 新地圖：日夜跟遊戲時間、順暢度第一輪
+- 主委：「建築物怎麼都沒燈」「我不能控制天亮天黑了」「為什麼測試網頁都很順 上伺服器就這麼卡」。
+- 日夜：MAPX.phaseNow 改用遊戲自己的 TOD（24 分鐘一天，TOD_LEN）與 window.MZ_TOD（主委面板「白天黑夜」）。p<.32 或 ≥.97 白天(0)、.32–.5 與 .86–.97 黃昏(1)、.5–.86 晚上(2)。
+- 卡：新地圖好了以後 SNOWC.ok=false（snowCapture 會 traverse 整個 scene 再用正交相機重畫一次，含新地圖）；dprLadder 包一層上限 1.22（GPT walker 的 maxDpr）後 applyDPR()。
+- 主場景畫一次約 490 draw calls、58 萬面（老街）；大頭是 NPC／玩家人物。舊場景還在記憶體、舊的每格邏輯（TOWNX.tick 等）還在跑 → 下一步：開新地圖時不要蓋舊場景。
+- 建築沒燈：GPT 獨立頁晚上也一樣（窗戶不亮），是美術本身；已問主委要請 GPT 加還是我加。
 ## 2026-12-18 00:58 新地圖改用 GPT 的天空與渲染
 - 主委：「為什麼天空跟渲染沒用gpt的」。
 - MAPX 現在照 walker.js enter() 在 `新地圖v35` 群組裡放 GPT 的 HemisphereLight＋DirectionalLight（含影子設定）、background、FogExp2→zone.fog；並把 walker.js 裡 `// V24 colour response` 到 `function activeScene` 那段（installSeason27：調色、霜、雪花、聖誕燈）切出來單獨執行。
