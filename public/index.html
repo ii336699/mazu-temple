@@ -26263,7 +26263,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   let nKids=-1, fr=0, ready=false, sh=0;
   const enforce=()=>{ const ch=scene.children; if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)) M.hid.add(c); } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false; };
-  const phaseNow=()=>{ const t=new Date(Date.now()+8*3600e3), h=t.getUTCHours()+t.getUTCMinutes()/60; return h>=6&&h<17?0:(h>=17&&h<19)||(h>=5&&h<6)?1:2; }; /* (Taiwan clock: 白天／黃昏／晚上) */
+  const phaseNow=()=>{ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; return p<.32||p>=.97?0:p<.5||p>=.86?1:2; }; /* (01:00 主委「我不能控制天亮天黑了」: the game's own clock again — 24-minute days, and the chair's 白天黑夜 button (MZ_TOD) — 白天／黃昏(and dawn)／晚上) */
   const sync=()=>{ const Z=M.zone; const p=phaseNow(); if(p!==M.phase&&Z.setPhase){ M.phase=p; Z.setPhase(p); if(Z.winterLight) Z.winterLight.value=[0,.51,1][p]; sh=0; }
     const w=!!(WINTER&&WINTER.on); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); sh=0; } };
   const old={walkable,groundAt};
@@ -26300,6 +26300,9 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     if(zone.setPhase&&zone.snow27) window.__MZ_SEASON(T,renderer,gw)(gw,zone);
     walkable=(x,z)=>{ const g=zone.ground(x,z); return Number.isFinite(g)&&!(zone.collides&&zone.collides(x,z))&&(!zone.walkable||!!zone.walkable(x,z)); };
     groundAt=(av,x,z)=>{ const g=zone.ground(x,z); return Number.isFinite(g)?g:0; };
+    /* (01:00 主委「測試網頁都很順 上伺服器就這麼卡」) the GPT page draws at most 1.22 pixels per point; ours went to 1.5. And our snow-cover snapshot
+       (snowCapture) drew the whole scene from above every few seconds — with the new map in it, a stutter each time; GPT's snow does not need it */
+    try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>L0().map(v=>Math.min(v,1.22)); applyDPR(); }catch(e){}
     M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
   }catch(e){ fail(e); } })();
   return M; })(); window.MZ_MAPX=MAPX;
