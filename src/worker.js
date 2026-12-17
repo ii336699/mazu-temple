@@ -242,8 +242,8 @@ export class Hall extends DurableObject {
         d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, 7999)); me.x = Math.max(me.x | 0, Math.min(3, m.x | 0)); me.d = d; me.s = Math.max(0, Math.min(40, m.s | 0)); this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: 0, x: me.x }, ws); return; }
       if (game === "rope") { /* 全員跳繩: d = tenths of a second played, x = lives left (only ever fewer), s = 0 jumping or 1–4 how they flopped down */
         if (me.s >= 1 && me.s <= 4) return; d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 10 + 10, 950)); me.x = Math.max(0, Math.min(me.x == null ? 3 : me.x, m.x | 0)); me.d = d; me.s = me.x <= 0 ? Math.max(1, Math.min(4, m.s | 0)) : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: 0, x: me.x }, ws); return; }
-      if (game === "redlight") { /* 一二三木頭人: d = metres*10 walked (at most .95 m/s), s = 0 alive or 1–6 how they were shot; the shot stay shot */
-        if (me.s >= 1 && me.s <= 6) return; d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 14 + 20, 350)); me.x = Math.max(-12, Math.min(12, Number(m.x) || 0)); me.d = d; me.s = Math.max(0, Math.min(6, m.s | 0)); this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: 0, x: me.x }, ws); return; }
+      if (game === "redlight") { /* 一二三木頭人: d = metres*10 walked (at most 2.2 m/s, 47 m), s = 0 alive or 1–6 how they were shot; the shot stay shot */
+        if (me.s >= 1 && me.s <= 6) return; d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 24 + 20, 470)); me.x = Math.max(-12, Math.min(12, Number(m.x) || 0)); me.d = d; me.s = Math.max(0, Math.min(6, m.s | 0)); this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: 0, x: me.x }, ws); return; }
       if (game === "math") { if (now > R.start + MATH_T + 3000) return; d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, el * 1.6 + 3, 500)); }
       else if (game === "frog") { d = Math.max(0, Math.min(RACE_LEN, el * 5 + 2, Number(m.d) || 0)); me.x = Math.max(-12, Math.min(12, Number(m.x) || 0)); }
       else if (game === "draw" || game === "guess" || game === "rps") return;
@@ -260,7 +260,7 @@ export class Hall extends DurableObject {
     if (m.t === "rgal") { if (game !== "draw") return; for (const id of Object.keys(R.dw || {})) { const img = await this.ctx.storage.get("DW:" + id); if (img) { try { ws.send(JSON.stringify({ t: "rimg", id, n: (R.rs[id] || {}).n || "香客", img })); } catch {} } } try { ws.send(JSON.stringify({ t: "rvt", tl: this.rTally() })); } catch {} return; }
     if (m.t === "rvt") { if (game !== "draw" || now < R.start + DRAW_T || now > R.start + DRAW_T + VOTE_T + 5000) return; const to = String(m.to || "").slice(0, 16); if (!R.dw[to] || to === a.id) return;
       R.vt[a.id] = to; await this.ctx.storage.put("R", R); this.rAll({ t: "rvt", tl: this.rTally() }); return; }
-    if (m.t === "rf") { if (me.fin || (game === "redlight" ? (me.d < 345 || (me.s >= 1 && me.s <= 6)) : (me.d < RACE_LEN - (game === "frog" ? 0 : 1) || (game !== "race" && game !== "frog")))) return; R.fin = (R.fin | 0) + 1; me.fin = R.fin; me.ms = now - R.start; await this.ctx.storage.put("R", R); this.rAll({ t: "rf", id: a.id, rank: me.fin, ms: me.ms }); return; }
+    if (m.t === "rf") { if (me.fin || (game === "redlight" ? (me.d < 465 || (me.s >= 1 && me.s <= 6)) : (me.d < RACE_LEN - (game === "frog" ? 0 : 1) || (game !== "race" && game !== "frog")))) return; R.fin = (R.fin | 0) + 1; me.fin = R.fin; me.ms = now - R.start; await this.ctx.storage.put("R", R); this.rAll({ t: "rf", id: a.id, rank: me.fin, ms: me.ms }); return; }
     if (m.t === "rpush") { /* (12/14 21:18 主委「如果玩家進度很靠近 還可以衝過去推人 被推的人會跌倒 但有CD時間30秒」) */
       const to = String(m.to || "").slice(0, 16), T = R.rs[to]; if (!T || to === a.id || T.fin || me.fin) return; if (now - (me.pk || 0) < 29000 || Math.abs((me.d || 0) - (T.d || 0)) > 4) return;
       me.pk = now; me.d = Math.min(RACE_LEN - 1, (me.d || 0) + 2); this.rAll({ t: "rpush", id: a.id, to, n: me.n, tn: T.n }); return; }
