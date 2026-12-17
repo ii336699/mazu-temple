@@ -26252,30 +26252,52 @@ L.showMake=c=>{ const [t,id,szs]=String(c||"").split(":"), sz=+szs||0; try{
 return L; })();
 /*LIFE>>*/
 /* ── 新地圖試接（12/18 主委「我只要換地圖 資料沒有要換」）：GPT 的天后宮＋小鎮＋北岸森林（public/v35）換掉我們自己蓋的場景；人物、NPC、存檔、互動都照舊。
-   只在測試站：網址加 ?map=35 打開（會記住），?map=0 關掉。載入失敗就自動回到舊地圖。 */
-const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err:null};
+   只在測試站：網址加 ?map=35 打開（會記住），?map=0 關掉。載入失敗就自動回到舊地圖。
+   (00:46 主委「為什麼天空跟渲染沒用gpt的」: the sky, sun, fog, colour film, shadows, day/dusk/night and snow are GPT's own (walker.js), not ours) */
+const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err:null,phase:-1,win:null};
   let want=null; try{ const q=new URLSearchParams(location.search).get("map"); if(q!=null){ if(q==="0") localStorage.removeItem("mz.map"); else localStorage.setItem("mz.map",q); } want=localStorage.getItem("mz.map"); }catch(e){}
   if(!(/audio-fix|^127\.0\.0\.1$|^localhost$/.test(location.hostname)&&want==="35")) return M;
   M.on=true; M.st="load"; const B="/v35/";
-  const keep=c=>c===M.gw||c===sky||c.isLight||c.isSprite||c.isPoints||c.isCamera||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep));
-  let nKids=-1, fr=0;
-  const enforce=()=>{ if(!M.on) return; const ch=scene.children; if(ch.length!==nKids||(++fr%90)===0){ nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)) M.hid.add(c); } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
+  /* what stays of our own scene: people (players, NPCs), name tags and bubbles; until the new map is up, our sky and lights too */
+  const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||(!M.zone&&(c===sky||c.isLight||c.isPoints));
+  let nKids=-1, fr=0, ready=false, sh=0;
+  const enforce=()=>{ const ch=scene.children; if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)) M.hid.add(c); } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false; };
+  const phaseNow=()=>{ const t=new Date(Date.now()+8*3600e3), h=t.getUTCHours()+t.getUTCMinutes()/60; return h>=6&&h<17?0:(h>=17&&h<19)||(h>=5&&h<6)?1:2; }; /* (Taiwan clock: 白天／黃昏／晚上) */
+  const sync=()=>{ const Z=M.zone; const p=phaseNow(); if(p!==M.phase&&Z.setPhase){ M.phase=p; Z.setPhase(p); if(Z.winterLight) Z.winterLight.value=[0,.51,1][p]; sh=0; }
+    const w=!!(WINTER&&WINTER.on); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); sh=0; } };
   const old={walkable,groundAt};
   const R0=renderer.render.bind(renderer); let busy=0, lastU=0;
-  renderer.render=(s,c)=>{ if(s===scene&&!busy){ busy=1; try{ enforce(); const now=performance.now(); if(M.zone&&c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ M.zone.update&&M.zone.update(now/1000,dt,c,renderer); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ M.zone.onStep&&M.zone.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} } }finally{ busy=0; } } return R0(s,c); };
-  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid) c.visible=true; M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
+  renderer.render=(s,c)=>{ if(s!==scene||busy) return R0(s,c); busy=1; const Z=M.zone, gw=M.gw;
+    const keepR={bg:scene.background,fog:scene.fog,env:scene.environment,tm:renderer.toneMapping,se:renderer.shadowMap.enabled,st:renderer.shadowMap.type,sa:renderer.shadowMap.autoUpdate};
+    try{ enforce();
+      if(Z){ const now=performance.now(); if(c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.update&&Z.update(now/1000,dt,c,renderer); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} }
+        scene.background=gw.background; scene.fog=gw.fog; scene.environment=null; renderer.toneMapping=T.NoToneMapping;
+        renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false; if(c===camera&&(sh++%4)===0) renderer.shadowMap.needsUpdate=true;
+        if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
+      return R0(s,c);
+    }finally{ if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
+  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid) c.visible=true; M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
     const txt=async f=>{ const r=await fetch(B+f+"?v=35"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
-    const fix=s=>s.split("'town/").join("'"+B+"town/").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
+    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
-    const [fa,ro,fo,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
+    const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
+    /* GPT's colour film, frost, snow and Christmas lights live inside walker.js: take just that part (installSeason27) and run it on its own */
+    const a=wk.indexOf("// V24 colour response"), b=wk.indexOf("function activeScene(){return scene;}"); if(a<0||b<a) throw Error("walker.js 的季節段落找不到");
     await run(fa); await run(ro); await run(fix(fo)); await run("(function(){\n"+parts.map(fix).join("\n;\n")+"\n})();");
+    await run("window.__MZ_SEASON=function(T,renderer,scene0){ const tell=()=>{}, release=o=>{}, activeScene=()=>scene0;\n"+fix(wk.slice(a,b))+"\nreturn installSeason27; };");
     const Z=window.TianhouZones; if(!Z||!Z.forest||!Z.joinTown) throw Error("新地圖程式沒有載入");
     M.st="build"; const gw=M.gw=new T.Group(); gw.name="新地圖v35"; scene.add(gw);
+    /* walker.js enter(): GPT's own sky colour, fog, sky light and sun (the forest finds these two and sets them up itself) */
+    gw.background=new T.Color(0xabc9ca); gw.fog=new T.FogExp2(0xabc9ca,.0065);
+    const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
+    sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); gw.add(amb,sun,sun.target);
     const forest=await Z.forest(T,gw,{combined:true}); const zone=await Z.joinTown(T,gw,forest,camera,renderer);
     if(!zone||typeof zone.ground!=="function") throw Error("新地圖沒有地面資料"); if(!zone.walkable&&zone.canWalk) zone.walkable=zone.canWalk;
+    if(zone.sky!=null) gw.background=new T.Color(zone.sky); if(zone.fog&&zone.fog.length===3) gw.fog=new T.Fog(...zone.fog);
+    if(zone.setPhase&&zone.snow27) window.__MZ_SEASON(T,renderer,gw)(gw,zone);
     walkable=(x,z)=>{ const g=zone.ground(x,z); return Number.isFinite(g)&&!(zone.collides&&zone.collides(x,z))&&(!zone.walkable||!!zone.walkable(x,z)); };
     groundAt=(av,x,z)=>{ const g=zone.ground(x,z); return Number.isFinite(g)?g:0; };
     M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
