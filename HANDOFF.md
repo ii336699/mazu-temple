@@ -7,6 +7,14 @@
 
 
 
+## 2026-12-18 00:58 新地圖改用 GPT 的天空與渲染
+- 主委：「為什麼天空跟渲染沒用gpt的」。
+- MAPX 現在照 walker.js enter() 在 `新地圖v35` 群組裡放 GPT 的 HemisphereLight＋DirectionalLight（含影子設定）、background、FogExp2→zone.fog；並把 walker.js 裡 `// V24 colour response` 到 `function activeScene` 那段（installSeason27：調色、霜、雪花、聖誕燈）切出來單獨執行。
+- 畫主場景時暫時換成：scene.background/fog＝新地圖的、environment=null、NoToneMapping、影子開（PCFSoft、每 4 格更新一次）、camera.far≥420；畫完還原，所以小遊戲場景不受影響。
+- 新地圖好了以後，我們的天空 sky、燈、Points（雪／雨）也一起藏。
+- 白天／黃昏／晚上照台灣時間（6–17 白天、17–19 與 5–6 黃昏、其他晚上）呼叫 zone.setPhase；下雪跟 WINTER.on。注意：twNow 在 LIFE 裡面，MAPX 拿不到，要自己算台灣時間。
+- 模擬器：晚上、下雪、月亮都是 GPT 的樣子；沒錯誤。
+- 街頭畫家等「特別訪客」是 T2ON（只在測試站開）的功能，不是 GPT 地圖帶來的；已問主委要不要測試站也關。
 ## 2026-12-18 00:45 換地圖第一步：遊戲裡載入 GPT v35（只在測試站、要加 ?map=35）
 - 主委：「我只要換地圖啊 資料沒有要換」。做法＝保留整個遊戲本體，只換場景。
 - index.html 結尾（`/*LIFE>>*/` 後）加 `MAPX`（window.MZ_MAPX）：只在 audio-fix／127.0.0.1／localhost 且 localStorage `mz.map`=35 時啟動；網址 `?map=35` 打開並記住，`?map=0` 關掉。
