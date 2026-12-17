@@ -7,6 +7,16 @@
 
 
 
+## 2026-12-18 00:45 換地圖第一步：遊戲裡載入 GPT v35（只在測試站、要加 ?map=35）
+- 主委：「我只要換地圖啊 資料沒有要換」。做法＝保留整個遊戲本體，只換場景。
+- index.html 結尾（`/*LIFE>>*/` 後）加 `MAPX`（window.MZ_MAPX）：只在 audio-fix／127.0.0.1／localhost 且 localStorage `mz.map`=35 時啟動；網址 `?map=35` 打開並記住，`?map=0` 關掉。
+- 載入方式：fetch /v35/ 的 facades、v24/rounded、forest、town/*.js；把 `'town/` 路徑改成 `/v35/town/`、`document.currentScript.src` 換成實際網址；town 八支檔案串成一個 IIFE 執行（它們頂層有 FRONT、INN、ZEN、G… 會跟遊戲撞名）。
+- GPT 世界蓋在 `新地圖v35` 這個 Group 裡（當成它的 scene 傳進去），所以分得出哪些是它的。
+- 舊場景：renderer.render 外包一層，每次畫主場景前把 scene 底下「不是 新地圖／人物(isAvatar)／燈／Sprite／Points／天空 sky」的頂層物件全部 visible=false（之後才加進來的也會被藏）；從第一格就藏，舊場景不會上傳到 GPU。
+- 互動：pickables 是 raycast，看不見的照樣點得到，所以拜拜等互動點暫時用舊的隱形物件。地板點擊走路也還是打在舊的隱形地板上。
+- walkable／groundAt 換成 zone.ground／zone.walkable；每畫一次呼叫 zone.update(t,dt,camera,renderer) 和 zone.onStep。
+- 載入失敗 → 全部還原成舊地圖並跳提示。
+- 模擬器看過：廟埕、正殿、老街、森林都畫得出來、人物和 NPC 在、能走；沒錯誤。未驗證：iPhone 記憶體與效能（舊場景仍在記憶體）、燈光色調、各互動點位置、塔樓門口（62,-48 不能走）、樓上地板、夜市等活動。
 ## 2026-12-18 00:10 新地圖更新到 v35；換地圖的方向（測試站）
 - 主委 23:57 上傳 Tianhou-v35.patch.txt：「先修改v35 目前玩起來沒什麼大問題 還算順 先把天后宮這一段作為我們的遊戲 其他三張地圖先放著 你試著把npc放回來 互動點 互動物件 放回來」。
 - 在獨立副本套用 patch（git apply --check 通過）。它自己的檢查都過：greenhouse、bridge、combined（67 個瞬移點）。
