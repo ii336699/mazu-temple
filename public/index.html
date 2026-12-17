@@ -14044,6 +14044,7 @@ const RACE=(()=>{
     let shake=0; const cam=new T.PerspectiveCamera(48,1,.1,300);
     o.update=dt=>{ const now=Date.now(), el2=(now-I.start)/1000;
       /* the countdown */
+      if(!P.rulesDone){ if(P.rules===undefined) P.rules=rcRules(el,I,spec); P.rules=rcRulesTick(P.rules,I); if(!P.rules) P.rulesDone=1; }
       if(!P.go){ const left=Math.ceil((I.start-now)/1000); if(left<=3&&left>=1&&!P.cd[left]){ P.cd[left]=1; big(String(left)); ding(440,.15,.06); } if(now>=I.start){ P.go=true; big("開跑！"); ding(880,.3,.07); ding(1320,.35,.05,"triangle",.05); } }
       /* the AI item presses for me */
       if(P.go&&now<P.aiUntil&&!P.fin){ P.aiAcc+=dt*3.6; while(P.aiAcc>=1){ P.aiAcc-=1; const was=P.err; P.err=0; press(P.q[0],true); P.err=was; } }
@@ -14114,6 +14115,9 @@ const RACE=(()=>{
 .gm-lb .me{color:#ffd56a}
 .gm-pop{position:absolute;font:900 30px ${UI_FONT};color:#ffe14a;-webkit-text-stroke:2px #a35a00;animation:gmPop 1s ease-out forwards;pointer-events:none}
 @keyframes gmPop{0%{transform:translate(-50%,0) scale(.6);opacity:0}20%{transform:translate(-50%,-10px) scale(1.2);opacity:1}100%{transform:translate(-50%,-70px) scale(1);opacity:0}}`;
+  function rcRules(host,I,spec){ if(spec||!I||Date.now()>=I.start-3500) return null; const g=G(); const c=document.createElement("div"); c.id="rcRules"; c.style.cssText="position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(86vw,420px);box-sizing:border-box;padding:14px 16px 16px;border-radius:18px;background:rgba(255,250,238,.96);border:3px solid #e8a33c;box-shadow:0 8px 24px rgba(0,0,0,.3);color:#3a2410;font:600 16px/1.6 "+UI_FONT+";pointer-events:none;z-index:3;text-align:left";
+      c.innerHTML=`<div style="font-weight:900;font-size:20px;text-align:center;margin-bottom:6px;color:#b5531c">${esc(g.nm)}・遊戲規則</div>${esc(g.how||"")}<div id="rcRulesT" style="text-align:center;margin-top:8px;font-weight:900;color:#b5531c"></div>`; host.appendChild(c); return c; }
+  function rcRulesTick(c,I){ if(!c) return null; const left=Math.ceil((I.start-Date.now())/1000); if(left<=3){ c.remove(); return null; } const t=c.querySelector("#rcRulesT"); if(t) t.textContent=`${left} 秒後開始`; return c; }
   function shell(spec,hud){ if(SX.on){ try{ leaveMode(); }catch(e){} } css(); if(!document.getElementById("gmCss")){ const st=document.createElement("style"); st.id="gmCss"; st.textContent=GCSS; document.head.appendChild(st); }
     const I=S.inv, me0=spec?"__watch":myId(), o={exposure:1,spec:!!spec}; const el=enterMode("race",o); S.o=o;
     el.insertAdjacentHTML("beforeend",`<div class="rc-hud"><div class="rc-top"><span class="rc-pill" id="rcT"></span><span class="rc-pill" id="rcP"></span><button class="rc-x" id="rcX">離開</button></div>${hud||""}<div id="rcFx" style="position:absolute;inset:0;pointer-events:none"></div></div>`);
@@ -14122,7 +14126,9 @@ const RACE=(()=>{
     H.say=t=>{ FX.querySelectorAll(".rc-say").forEach(x=>x.remove()); const d=document.createElement("div"); d.className="rc-say"; d.textContent=t; FX.appendChild(d); setTimeout(()=>d.remove(),2700); };
     H.confetti=n=>{ for(let i=0;i<n;i++){ const d=document.createElement("div"); d.className="rc-conf"; d.textContent=["🎉","🎊","⭐","✨","🏅"][i%5]; d.style.left=(Math.random()*100)+"%"; d.style.top=(-5-Math.random()*20)+"%"; d.style.animationDelay=(Math.random()*.6)+"s"; FX.appendChild(d); setTimeout(()=>d.remove(),3000); } };
     H.pop=(t,x,y)=>{ const d=document.createElement("div"); d.className="gm-pop"; d.textContent=t; d.style.left=x+"px"; d.style.top=y+"px"; FX.appendChild(d); setTimeout(()=>d.remove(),1000); };
-    H.countdown=()=>{ const left=Math.ceil((I.start-Date.now())/1000); H.cd=H.cd||{}; if(left<=3&&left>=1&&!H.cd[left]){ H.cd[left]=1; H.big(String(left)); ding(440,.15,.06); } if(!H.go&&Date.now()>=I.start){ H.go=true; H.big(G().go+"！"); ding(880,.3,.07); ding(1320,.35,.05,"triangle",.05); return true; } return false; };
+    /* (12/17 20:25 主委「每關開始前 都會說遊戲規則 倒數三秒就關掉說明」): while waiting to start, the game's rules sit in a card in the middle; at 3 it goes */
+    H.rules=rcRules(FX.parentNode,I,spec);
+    H.countdown=()=>{ const left=Math.ceil((I.start-Date.now())/1000); H.cd=H.cd||{}; H.rules=rcRulesTick(H.rules,I); if(left<=3&&left>=1&&!H.cd[left]){ H.cd[left]=1; H.big(String(left)); ding(440,.15,.06); } if(!H.go&&Date.now()>=I.start){ H.go=true; H.big(G().go+"！"); ding(880,.3,.07); ding(1320,.35,.05,"triangle",.05); return true; } return false; };
     o.softClose=()=>{ try{ H.dispose&&H.dispose(); }catch(e){} try{ renderer.domElement.style.filter=""; }catch(e){} S.o=null; leaveMode(); rcFreeAv(); }; /* (組合賽: on to the next stage, still signed up) */
     H.close=()=>{ const cbOn=I&&I.cb&&I.ci<I.cb.length-1&&!spec; o.softClose(); if(cbOn) return; if(S.ws&&(!S.inv||Date.now()>S.inv.start+5000)){ try{ S.ws.close(); }catch(e){} S.ws=null; } S.joined=false; if(!spec&&!S.local) rcJset(""); };
     $r("#rcX").onclick=()=>{ if(!spec&&!H.over&&Date.now()>=I.start&&!confirm("比賽還沒結束，確定要離開？（這場就不算名次了）")) return; H.close(); };
@@ -15134,12 +15140,12 @@ const RACE=(()=>{
      costs 2 points each. Now and then the 主委 swims past in a rubber ring and goggles: hook him and he climbs aboard furious, stuffs that
      whole string of fish into a sack and flies off under a propeller hat. The fish come from the seed (same sea for everyone) and are the
      game's own fish models. 90 s; most points wins. */
-  const FB_T=90000, FB_DEEP=19, FB_DOWN=7, FB_UP=5.2, FB_PTS=[0,1,3,6,12];
+  const FB_T=90000, FB_DEEP=9.5, FB_DOWN=5, FB_UP=3.8, /* (20:21 主委「水深太深了 大概一半就好」: 19 → 9.5 m) */ FB_PTS=[0,1,3,6,12];
   function fishPlan(seed){ const r=rng(seed^0xf15b), LF=typeof LIFE!=="undefined"?LIFE:null, F=(LF&&LF.FISH||[]).filter(f=>!f.gone&&f.w!=="isl"&&f.w!=="i"), S=[];
     const pick=rar=>{ const L=F.filter(f=>f.r===rar); return L.length?L[Math.floor(r()*L.length)]:F[Math.floor(r()*F.length)]; };
-    for(let i=0;i<46;i++){ const roll=r(), rar=roll<.48?1:roll<.78?2:roll<.94?3:4; const f=pick(rar); if(!f) continue; const y=-(1.5+((rar-1)/3)*11+r()*6); S.push({f,rar,y:Math.max(-FB_DEEP+.6,y),dir:r()<.5?1:-1,v:.8+r()*1.8,x0:-28+r()*56,amp:.3+r()*.4,ph:r()*6}); }
-    const TR=[]; for(let i=0;i<9;i++) TR.push({k:["trash_boot","trash_tire","trash_bag","trash_can"][i%4],y:-(3+r()*15),x0:-26+r()*52,v:.25+r()*.3,dir:r()<.5?1:-1});
-    const CH=[20,44,68].map((t0,i)=>({t0:t0+r()*4,y:-(5+r()*8),dir:i%2?-1:1})); return {S,TR,CH}; }
+    for(let i=0;i<46;i++){ const roll=r(), rar=roll<.48?1:roll<.78?2:roll<.94?3:4; const f=pick(rar); if(!f) continue; const y=-(.9+((rar-1)/3)*5.4+r()*3); S.push({f,rar,y:Math.max(-FB_DEEP+.5,y),dir:r()<.5?1:-1,v:.8+r()*1.8,x0:-28+r()*56,amp:.3+r()*.4,ph:r()*6}); }
+    const TR=[]; for(let i=0;i<9;i++) TR.push({k:["trash_boot","trash_tire","trash_bag","trash_can"][i%4],y:-(1.5+r()*7.5),x0:-26+r()*52,v:.25+r()*.3,dir:r()<.5?1:-1});
+    const CH=[20,44,68].map((t0,i)=>({t0:t0+r()*4,y:-(2.5+r()*4.5),dir:i%2?-1:1})); return {S,TR,CH}; }
   const fbX=(x0,dir,v,t)=>{ let x=x0+dir*v*t; x=((x+28)%56+56)%56-28; return x; };
   function fishGame(spec){ const H=shell(spec,`<button id="fbGo" style="position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(64vw,300px);height:84px;border-radius:42px;border:4px solid #fff;background:#1971c2;color:#fff;font:900 26px ${UI_FONTA};box-shadow:0 6px 0 #0b4a85,0 10px 20px rgba(0,0,0,.3);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none">釣魚</button>`);
     const {I,me0,o,$r}=H, R=new T.Scene(); R.background=new T.Color("#8fd0ff");
@@ -15174,10 +15180,12 @@ const RACE=(()=>{
     o.update=dt=>{ const now=Date.now(), t=(now-I.start)/1000, tt=Math.max(0,t); H.countdown(); const run=H.go&&t<FB_T/1000;
       if(fishBuilt<2&&typeof LIFE!=="undefined"&&LIFE&&LIFE.fishReady&&LIFE.fishReady()) buildFish(true); else if(!fishBuilt) buildFish(false);
       /* swim */
-      SW.forEach(s=>{ if(!s.m) return; const x=fbX(s.x0,s.dir,s.v,tt); if(!s.got){ s.m.visible=true; s.m.position.set(x,s.y+Math.sin(tt*1.1+s.ph)*s.amp,0); s.m.rotation.set(0,s.dir>0?0:Math.PI,0); } s.x=x; });
+      SW.forEach(s=>{ if(!s.m) return; const x=fbX(s.x0,s.dir,s.v,tt); if(!s.got){ s.m.visible=true; s.m.position.set(x,s.y+Math.sin(tt*1.1+s.ph)*s.amp,0); s.m.rotation.set(0,s.dir>0?Math.PI:0,0); } /* (20:21 主委「魚為什麼一堆倒著游」: the fish models face −x) */ s.x=x; });
       if(props) trash.forEach(q=>{ if(!q.m){ q.m=mgPart(props,q.k); if(q.m){ q.m.scale.setScalar(1.6); R.add(q.m); } } if(q.m&&!q.got){ q.x=fbX(q.x0,q.dir,q.v,tt); q.m.position.set(q.x,q.y,.2); q.m.rotation.y=tt*.4; } });
       weeds.forEach(w=>{ w.rotation.z=Math.sin(tt*1.3+w.userData.ph)*.18; });
       /* the 主委 swimming past */
+      /* (20:21 主委「主委要出來時會先警告有不明生物游過來」) */
+      PLN.CH.forEach(c=>{ if(!c.warned&&tt>=c.t0-3&&tt<c.t0&&H.go){ c.warned=1; H.big("注意！"); H.say(`有不明生物從${c.dir>0?"左邊":"右邊"}游過來了…`); ding(300,.2,.06,"sawtooth"); ding(300,.2,.06,"sawtooth",.3); } });
       const sw=PLN.CH.find(c=>tt>=c.t0&&tt<c.t0+13&&!c.got); if(sw&&!CHboard){ const k=(tt-sw.t0)/13; sw.x=-24*sw.dir+48*sw.dir*k; CHswim.root.visible=true; avTick(CHswim,dt); CHswim.root.position.set(sw.x,sw.y,.3); CHswim.root.rotation.set(1.3,sw.dir>0?Math.PI/2:-Math.PI/2,0); const s=Math.sin(tt*6); limbs(CHswim,-2.6+s,-2.6-s,s*.8,-s*.8);
         if(props&&!chGear){ chGear=true; const ring=mgPart(props,"swim_ring"); if(ring){ ring.position.y=.75; CHswim.root.add(ring); } const gg=mgPart(props,"goggles"); if(gg&&CHswim.head){ gg.position.set(0,.05,.22); CHswim.head.add(gg); } } }
       else if(!CHboard&&P.ch&&P.st===2&&U[me0]){ /* hooked: he dangles from my line, kicking, all the way up */ CHswim.root.visible=true; avTick(CHswim,dt); CHswim.root.position.set(U[me0].x+.35,P.hy-1.6,.6); CHswim.root.rotation.set(0,0,Math.PI+Math.sin(tt*5)*.25); const s=Math.sin(tt*16); limbs(CHswim,-2.9+s*.2,-2.9-s*.2,s*.9,-s*.9); }
@@ -15194,11 +15202,11 @@ const RACE=(()=>{
             else { const pts=fish.reduce((a,s)=>a+FB_PTS[s.rar],0); P.score+=pts; P.n+=fish.length; if(fish.length) H.say(`${fish.map(s=>s.f.n).slice(0,3).join("、")}${fish.length>3?"…":""}（+${pts}）`); fish.forEach(s=>{ s.m.visible=false; }); setTimeout(()=>fish.forEach(s=>{ s.got=false; s.x0=s.x0+((Math.random()<.5)?28:-28); }),6000); }
             if(tr.length){ P.score=Math.max(0,P.score-2*tr.length); P.trash+=tr.length; H.say(`釣到垃圾 −${2*tr.length}`); tr.forEach(c=>{ c.trash.m.visible=false; setTimeout(()=>{ c.trash.got=false; c.trash.m.visible=true; },8000); }); } P.catch=[]; } }
         /* the catch hangs on the line */
-        P.catch.forEach((c,i)=>{ const m=c.trash?c.trash.m:c.m; if(m){ m.position.set(me.x+(i%2?.12:-.12),P.hy-.25-i*.35,.4); m.rotation.set(0,0,Math.PI/2); } });
+        P.catch.forEach((c,i)=>{ const m=c.trash?c.trash.m:c.m; if(m){ m.position.set(me.x+(i%2?.12:-.12),P.hy-.25-i*.35,.4); m.rotation.set(0,0,c.trash?Math.PI/2:-Math.PI/2); } /* (hooked fish hang head up) */ });
         if(H.go&&now-P.sent>250){ P.sent=now; send({t:"rp",d:P.score,x:P.n,s:P.st}); if(S.rs[me0]){ S.rs[me0].d=P.score; S.rs[me0].x=P.n; S.rs[me0].s=P.st; } } }
       /* the 主委 aboard: angry, sack, off he flies */
       if(CHboard){ const k=tt-CHboard.t; CHswim.root.visible=true; avTick(CHswim,dt); CHswim.root.rotation.set(0,0,0); const fx=CHboard.x+1.7;
-        if(k<1.2){ CHswim.root.position.set(fx,Math.min(1.4,-1+k*2.4),2.9); limbs(CHswim,-2.8,-2.8,-1,-1); CHboard.fish.forEach((s,i)=>{ if(s.m){ s.m.visible=true; s.m.position.set(fx+.5,CHswim.root.position.y+.9-i*.3,3); s.m.rotation.set(0,0,Math.PI/2); } }); }
+        if(k<1.2){ CHswim.root.position.set(fx,Math.min(1.4,-1+k*2.4),2.9); limbs(CHswim,-2.8,-2.8,-1,-1); CHboard.fish.forEach((s,i)=>{ if(s.m){ s.m.visible=true; s.m.position.set(fx+.5,CHswim.root.position.y+.9-i*.3,3); s.m.rotation.set(0,0,-Math.PI/2); } }); }
         else if(k<3.2){ CHswim.root.position.set(fx,1.4+Math.abs(Math.sin(k*9))*.15,2.9); limbs(CHswim,-1.4+Math.sin(k*11)*.5,-2.4+Math.sin(k*14)*.6,Math.sin(k*20)*.3,0); CHswim.root.rotation.y=-.5+Math.sin(k*7)*.25; if(!CHboard.sack&&props){ const s=mgPart(props,"sack"); if(s){ s.position.set(.45,-.1,.15); CHswim.root.add(s); CHboard.sack=s; } const h=mgPart(props,"propeller_hat"); if(h&&CHswim.head){ h.position.y=.32; CHswim.head.add(h); CHboard.hat=h; } } CHboard.fish.forEach(s=>{ if(s.m) s.m.visible=false; }); }
         else if(k<6.5){ const q=k-3.2; CHswim.root.position.set(fx+q*1.5,1.4+q*q*1.4,2.9); limbs(CHswim,-3,-3,-.2,.2); const pr=CHboard.hat&&CHboard.hat.getObjectByName("propeller"); if(pr) pr.rotation.y+=dt*30; }
         else { CHswim.root.visible=false; if(CHboard.sack){ CHboard.sack.parent&&CHboard.sack.parent.remove(CHboard.sack); } if(CHboard.hat){ CHboard.hat.parent&&CHboard.hat.parent.remove(CHboard.hat); } CHboard.fish.forEach(s=>setTimeout(()=>{ s.got=false; },3000)); CHboard=null; } }
