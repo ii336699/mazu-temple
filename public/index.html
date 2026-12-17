@@ -14643,6 +14643,9 @@ const RACE=(()=>{
     if(kind===0){ const a=v(); rcVox([[a[0],a[1],.3,p,1.3],[a[0],a[1],.3,p*1.12,1.3]],1.15,1.7); }
     else if(kind===1){ rcVox([[600,1800,.14,p*1.2,1.05],[450,820,.16,p*1.05,.85]],1.15,1.7); }
     else { const L=[]; for(let i=0;i<3;i++){ const a=v(); L.push([a[0],a[1],.1,p*(1+i*.12),1.1]); } rcVox(L,1.15,1.6); } };
+  /* (12/17 20:09 主委「開始跳的時候用小小兵npc的聲音喊類似嘿的聲音 跟着節拍喊」): one squeaky 嘿 on every beat while everyone dances — a little
+     higher on the first of each four, and a 嘿～ with a lift on the fourth */
+  const dcHey=(beat,k)=>{ const b=beat%4, p=(420+k*10)*(b===0?1.18:b===3?1.08:1)*(.97+Math.random()*.06); rcVox([[520,1900,b===3?.2:.13,p,b===3?1.3:1.08]],1.15,b===0?2:1.7); };
   const dcAngry=()=>{ const L=[]; for(let i=0;i<12;i++) L.push([300+Math.random()*500,900+Math.random()*1500,.07+Math.random()*.1,260+Math.random()*160,.6+Math.random()*.8]); rcVox(L,1.1,1.9); };
   const dcBoo=()=>{ rcVox([[360,820,.55,300,.7],[360,820,.5,280,.65]],1,1.3); };
   function danceGame(spec){ const H=shell(spec,`<div id="dcSeq" class="gm-card" style="top:52px;padding:6px 10px;font:900 24px ${UI_FONTA};white-space:normal;text-align:center;letter-spacing:1px;line-height:1.25;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box">準備</div>
@@ -14746,7 +14749,7 @@ const RACE=(()=>{
       if(S.local&&q&&t>=q.i0+1.2+q.len*.35) bots.forEach(id=>{ const r=S.rs[id], B=r.bot; B.res=B.res||{}; if(B.res[q.k]||(r.x|0)>=3) return; const ok=Math.random()<Math.pow(B.sk,q.len-2); B.res[q.k]=ok?1:2; if(ok) r.d=(r.d||0)+1000; else r.x=(r.x|0)+1; r.s=(q.k+1)*4+B.res[q.k]; });
       /* the dance: everyone at once, 0.5 s a step, to the chant */
       const dancing=q&&t>=q.d0, beat=dancing?Math.floor((t-q.d0)/.5):-1, bk=dancing?((t-q.d0)/.5)%1:0;
-      if(dancing&&beat!==lastBeat){ lastBeat=beat; if(beat%2===0) dcChant(beat/2|0,q.k); if(revK!==q.k){ revK=q.k; /* (the first beat this frame sees, even if a slow phone skipped beat 0) */ if(!spec&&!P.out&&P.rev!==q.k){ P.rev=q.k; P.wrS=P.wr; P.scoreS=P.score; const ok=P.res[q.k]===1; msgEl.textContent=ok?"全對！跳得好！":P.wr>=3?"第三次錯了…":`錯了！（第 ${P.wr} 次）跳錯舞了`; if(ok) ding(1318,.15,.06,"triangle"); } /* who got it wrong this round: eggs, and the third strike */ order.forEach(id=>{ const u=U[id], r=S.rs[id], mine=id===me0&&!spec, res=mine?P.res[q.k]:(((r.s|0)>>2)===q.k+1?(r.s|0)&3:0), wr=mine?P.wr:(r.x|0); if(u.out) return;
+      if(dancing&&beat!==lastBeat){ lastBeat=beat; dcHey(beat,q.k); if(revK!==q.k){ revK=q.k; /* (the first beat this frame sees, even if a slow phone skipped beat 0) */ if(!spec&&!P.out&&P.rev!==q.k){ P.rev=q.k; P.wrS=P.wr; P.scoreS=P.score; const ok=P.res[q.k]===1; msgEl.textContent=ok?"全對！跳得好！":P.wr>=3?"第三次錯了…":`錯了！（第 ${P.wr} 次）跳錯舞了`; if(ok) ding(1318,.15,.06,"triangle"); } /* who got it wrong this round: eggs, and the third strike */ order.forEach(id=>{ const u=U[id], r=S.rs[id], mine=id===me0&&!spec, res=mine?P.res[q.k]:(((r.s|0)>>2)===q.k+1?(r.s|0)&3:0), wr=mine?P.wr:(r.x|0); if(u.out) return;
             u.res[q.k]=res; if(res===2&&Math.random()<.55) setTimeout(()=>throwAt(u),300+Math.random()*900); if(res===2&&wr>=3){ u.out=1; u.outT=-2.4; angryWho=u; angryAt=now; } }); if(angryWho){ setTimeout(dcAngry,400); angryAt2=now; } if(order.some(id=>U[id].res[q.k]===2)) setTimeout(dcBoo,250); } }
       if(!dancing) lastBeat=-1;
       /* the 主委: claps along, or stamps and points at whoever got it wrong three times */
