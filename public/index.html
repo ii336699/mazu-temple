@@ -13899,8 +13899,8 @@ const RACE=(()=>{
   const send=o=>{ if(S.local) return; try{ if(S.ws&&S.ws.readyState===1) S.ws.send(JSON.stringify(o)); }catch(e){} };
   function onMsg(m){ const O=S.o;
     if(m.t==="rcb"){ cbTimes(m.cbid,m.cbs,true); return; }
-    if(m.t==="rs"){ const R=m.R||{}; if(R.cbid) cbTimes(R.cbid,R.cbs,false); if(S.inv&&R.id&&R.id!==S.inv.id) return; S.rs=R.rs||{}; S.g=R.g||{}; S.tl=R.tl||{}; Object.keys(R.dw||{}).forEach(k=>{ if(S.rs[k]) S.rs[k].dw=1; }); if(S.joined&&!S.rs[myId()]&&Date.now()<(S.inv?S.inv.start:0)-3000) send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); if(O) O.sync(); return; }
-    if(m.t==="rj"){ S.rs[m.id]=m.r; if(O) O.sync(); return; } if(m.t==="rq"){ delete S.rs[m.id]; if(O) O.sync(); return; }
+    if(m.t==="rs"){ const R=m.R||{}; if(R.cbid) cbTimes(R.cbid,R.cbs,false); if(S.inv&&R.id&&R.id!==S.inv.id) return; S.rs=R.rs||{}; if(Array.isArray(R.on)){ S.off={}; Object.keys(S.rs).forEach(id=>{ if(!R.on.includes(id)) S.off[id]=Date.now(); }); } S.g=R.g||{}; S.tl=R.tl||{}; Object.keys(R.dw||{}).forEach(k=>{ if(S.rs[k]) S.rs[k].dw=1; }); if(S.joined&&!S.rs[myId()]&&Date.now()<(S.inv?S.inv.start:0)-3000) send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); if(O) O.sync(); return; }
+    if(m.t==="rj"){ S.rs[m.id]=m.r; if(O) O.sync(); return; } if(m.t==="roff"||m.t==="ron"){ S.off=S.off||{}; if(m.t==="roff") S.off[m.id]=Date.now(); else delete S.off[m.id]; return; } if(m.t==="rq"){ delete S.rs[m.id]; if(O) O.sync(); return; }
     if(m.t==="rno"){ if(S.joined&&!S.rs[myId()]){ S.joined=false; toast("報名已經截止了，下次早點來！",2600); } return; }
     if(m.t==="rp"){ const r=S.rs[m.id]; if(r){ const g=S.inv&&S.inv.game; if(g==="frog"||g==="quiz"||g==="mole"||g==="stack"||g==="chairs"||g==="fishboat"||g==="ropewalk") r.d=+m.d||0; else { if((+m.d||0)>(r.d||0)) r.at=Date.now(); r.d=Math.max(r.d||0,+m.d||0); } r.x=+m.x||0; r.s=m.s|0; r.ai=m.ai|0; if(O&&O.prog) O.prog(m.id); } return; }
     if(m.t==="rgb"||m.t==="rhit"||m.t==="rrv"||m.t==="rpkd"||m.t==="rres"){ if(O&&O.dmsg) O.dmsg(m); return; }
@@ -14135,6 +14135,12 @@ const RACE=(()=>{
   const RCAV=new Set(); function rcAv(a){ RCAV.add(a); a.autoBake=true; try{ let p=a.root; while(p.parent) p=p.parent; if(p.isScene&&!p.environment) p.environment=scene.environment; }catch(e){} /* (12/17 14:32 主委「很多人頭飾都是暗的」: the contest stages had no reflection map, so shiny hats and crowns came out nearly black; they get the world's) */ try{ if(!a._baked) bakeAvatar(a); }catch(e){} return a; }
   function rcFreeAv(){ const L=[...RCAV]; RCAV.clear(); L.forEach(a=>AV_ALL.delete(a)); /* (people still on the contest's stage are handed back with it by leaveMode; the race takes its runners off first, so those go back here) */
     setTimeout(()=>{ L.forEach(a=>{ try{ if((Q.phone||Q.lite)&&!a.root.parent) gpuFree(a.root); a.root.traverse(q=>{ if(q.isSkinnedMesh&&q.skeleton&&q.skeleton.dispose) q.skeleton.dispose(); }); }catch(e){} }); },80); } /* (a baked person's skeleton keeps a small bone picture of its own: give it back too) */
+  /* (12/17 18:35 主委「如果有人斷線…組隊賽的很可憐…不然斷線那隊一定輸」): in team games a teammate counts toward the team only while connected and
+     playing — the race hall says when a connection drops (roff / ron), and anyone whose score has not moved for 6 s (phone asleep, wandered off)
+     stops counting too until it moves again. The team's strength is the average of those who count, so a team is never dragged down by an
+     empty spot. (Not you: your own taps always count.) */
+  const RC_LA={}; const rcLive=(id,val,now,grace)=>{ if(id===myId()) return true; const L=RC_LA[id]||(RC_LA[id]={v:val,t:now}); if(val!==L.v){ L.v=val; L.t=now; } if(S.off&&S.off[id]) return false; return now<grace||now-L.t<6000; };
+  const rcOffNote=(H,o,U,ids)=>{ const off=S.off||{}; ids.forEach(id=>{ const u=U[id], gone=!!off[id]; if(!u) return; if(gone&&!u.offSaid){ u.offSaid=1; H.say(`${(S.rs[id]||{}).n||"有人"} 斷線了，不會拖累隊伍`); try{ bubble(o,u.a,"斷線了…",3); }catch(e){} } if(!gone&&u.offSaid){ u.offSaid=0; H.say(`${(S.rs[id]||{}).n||"有人"} 連回來了！`); } }); };
   const avIn=(R,r,x,z,sp)=>{ let a; try{ a=shopAv(R,sanitizeLook(r.l||[]),x,z,sp||3); }catch(e){ a=shopAv(R,randomLook(),x,z,sp||3); } a.autoBake=true; try{ if(r.eq&&r.eq.length) a.setAcc(r.eq); }catch(e){} if(a.shadow) a.shadow.visible=true; try{ if(S.rs&&S.rs[myId()]===r) meMarkAdd(a,R); }catch(e){} return rcAv(a); };
   /* ---- 小遊戲美術 (12/17 11:14 主委傳來 GPT 做的 Tianhou_Minigames_Art.zip → public/mg/<遊戲>/): models load once and are taken apart by node name
      (each part cloned, so a stage can be built again); _glow materials light up. Sounds: decoded once, played through the sound volume. Until a file
@@ -14652,8 +14658,8 @@ const RACE=(()=>{
       ph.visible=false; const ss=stg.getObjectByName("stage_screen"); if(ss){ R.updateMatrixWorld(true); const p=new T.Vector3(); ss.getWorldPosition(p); const m=new T.Mesh(new T.PlaneGeometry(12.3,4.9),new T.MeshBasicMaterial({map:scrT})); m.position.copy(p).add(new T.Vector3(0,0,.06)); R.add(m); } });
     mgLoad("mg/dance/dance_props.glb",sc=>{ props=sc; });
     function drawScreen(q,t){ let key="t", L=null, lab="記憶跳舞王"; if(q){ if(t<q.i0){ const n=Math.min(q.len,Math.floor((t-q.s0)/.6)+1); L=q.seq.slice(0,n); key="s"+q.k+":"+n; lab=`第 ${q.k+1} 回・記住！`; } else if(t<q.d0){ key="i"+q.k; lab="換你按了！"; } else { L=q.seq; key="d"+q.k; lab="一起跳！"; } }
-      if(key===scrKey) return; scrKey=key; const x=scrC.getContext("2d"); x.fillStyle="#1b1036"; x.fillRect(0,0,1000,400); x.fillStyle="#ffe066"; x.font=`900 64px ${UI_FONT}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText(lab,500,L?70:200);
-      if(L){ const n=L.length, sz=Math.min(150,900/n); L.forEach((d,i)=>{ const cx=500+(i-(n-1)/2)*sz; if(ARI[d]&&ARI[d].complete&&ARI[d].naturalWidth) x.drawImage(ARI[d],cx-sz*.45,250-sz*.45,sz*.9,sz*.9); else { x.font=`${Math.floor(sz*.8)}px sans-serif`; x.fillText(DC_IC[d],cx,250); } }); } scrT.needsUpdate=true; }
+      key+=innerWidth<innerHeight?"p":"l"; if(key===scrKey) return; scrKey=key; const x=scrC.getContext("2d"); x.fillStyle="#1b1036"; x.fillRect(0,0,1000,400); x.fillStyle="#ffe066"; x.font=`900 64px ${UI_FONT}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText(lab,500,L?70:200);
+      if(L){ const n=L.length, sz=Math.min(150,(innerWidth<innerHeight?560:900)/n); /* (12/17 18:35 主委「超出畫面了」: on a phone only the middle of the screen is in view) */ L.forEach((d,i)=>{ const cx=500+(i-(n-1)/2)*sz; if(ARI[d]&&ARI[d].complete&&ARI[d].naturalWidth) x.drawImage(ARI[d],cx-sz*.45,250-sz*.45,sz*.9,sz*.9); else { x.font=`${Math.floor(sz*.8)}px sans-serif`; x.fillText(DC_IC[d],cx,250); } }); } scrT.needsUpdate=true; }
     mgPre(["sfx_splat"]);
     /* the audience (throws eggs and rubbish) */
     const crowd=[]; for(let i=0;i<9;i++){ const a=shopAv(R,randomLook(),-8+i*2,7.5+(i%2)*1.2,3); RCAV.add(a); a.root.rotation.order="YXZ"; crowd.push(a); }
@@ -14680,10 +14686,11 @@ const RACE=(()=>{
     padEl.addEventListener("pointerdown",e=>{ const b=e.target.closest("button"); if(!b) return; e.preventDefault(); press(b.dataset.d); });
     const onKey=e=>{ const k={arrowup:"up",arrowdown:"down",arrowleft:"left",arrowright:"right",w:"up",s:"down",a:"left",d:"right"}[String(e.key||"").toLowerCase()]; if(!k) return; e.preventDefault(); e.stopPropagation(); if(!e.repeat) press(k); };
     window.addEventListener("keydown",onKey,true); H.dispose=()=>{ window.removeEventListener("keydown",onKey,true); };
+    const DC_IH=d=>`<img src="mg/dance/arrow_${d}.png" alt="${DC_IC[d]}" style="width:1.2em;height:1.2em;vertical-align:-.25em;margin:0 1px">`; /* (the step card shows the stage's own arrow pictures) */
     function drawSeq(q,t){ if(!seqEl) return; if(!q){ seqEl.textContent=H.go?"結束":"準備"; return; }
-      if(t<q.i0){ const n=Math.min(q.len,Math.floor((t-q.s0)/.6)+1); seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">第 ${q.k+1} 回・記住 ${q.len} 步</small><br>`+q.seq.map((d,i)=>i<n?DC_IC[d]:"□").join(""); }
-      else if(t<q.d0){ const mine=P.inp; seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">輸入！還有 ${Math.ceil(q.d0-t)} 秒</small><br>`+q.seq.map((d,i)=>i<mine.length?DC_IC[mine[i]]:"？").join(""); }
-      else { const mine=P.inp; seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">一起跳！答案</small><br>`+q.seq.map(d=>DC_IC[d]).join("")+(spec?"":`<br><small style="font-size:13px;letter-spacing:0">你按的</small><br>`+q.seq.map((d,i)=>i<mine.length?(mine[i]===d?DC_IC[d]:"×"):"＿").join("")); }
+      if(t<q.i0){ const n=Math.min(q.len,Math.floor((t-q.s0)/.6)+1); seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">第 ${q.k+1} 回・記住 ${q.len} 步</small><br>`+q.seq.map((d,i)=>i<n?DC_IH(d):"□").join(""); }
+      else if(t<q.d0){ const mine=P.inp; seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">輸入！還有 ${Math.ceil(q.d0-t)} 秒</small><br>`+q.seq.map((d,i)=>i<mine.length?DC_IH(mine[i]):"？").join(""); }
+      else { const mine=P.inp; seqEl.innerHTML=`<small style="font-size:13px;letter-spacing:0">一起跳！答案</small><br>`+q.seq.map(d=>DC_IH(d)).join("")+(spec?"":`<br><small style="font-size:13px;letter-spacing:0">你按的</small><br>`+q.seq.map((d,i)=>i<mine.length?(mine[i]===d?DC_IH(d):"×"):"＿").join("")); }
       try{ $r(".rc-hud").style.setProperty("--dcH",seqEl.offsetHeight+"px"); }catch(e){} }
     /* (12/17 14:32 主委「跳舞動作要有各種舞蹈 跳錯的會跳不同舞蹈」): those who got it right dance this round's style together (each arrow its
        own move); each one who got it wrong does a different odd dance of their own */
@@ -15930,7 +15937,7 @@ const RACE=(()=>{
     function dust(x,z){ for(let i=0;i<3;i++) parts.push({s:sp(softTex,"#c8b08a",x+(Math.random()-.5)*.3,.15,z+(Math.random()-.5)*.3,.3),t:0,life:.6,vx:(Math.random()-.5),vy:.6+Math.random()*.5,vz:(Math.random()-.5)*.4,g:1,grow:1}); }
     const kOf=now=>Math.floor((now-I.start)/TUG_R), inP=now=>{ const e=now-I.start; return e>=0&&e%TUG_R<TUG_P&&kOf(now)<TUG_N&&!RW[kOf(now)]; };
     const taps=(id,k)=>{ if(id===me0&&!spec) return P.k===k?P.n:0; const r=S.rs[id]; return r&&(r.s|0)===k?(r.x|0):0; };
-    function pos(k){ const ids=allIds(); let s=[0,0], n=[0,0]; ids.forEach(id=>{ const t=team(id); s[t]+=taps(id,k); n[t]++; }); return Math.max(-TUG_WIN*1.1,Math.min(TUG_WIN*1.1,((s[1]/Math.max(1,n[1]))-(s[0]/Math.max(1,n[0])))*TUG_K)); } /* (+ = toward white's side → white winning) */
+    function pos(k){ const ids=allIds(), now=Date.now(), g0=I.start+k*TUG_R+4000; let s=[0,0], n=[0,0]; ids.forEach(id=>{ const t=team(id); if(!rcLive(id,taps(id,k)+"/"+k,now,g0)) return; s[t]+=taps(id,k); n[t]++; }); return Math.max(-TUG_WIN*1.1,Math.min(TUG_WIN*1.1,((s[1]/Math.max(1,n[1]))-(s[0]/Math.max(1,n[0])))*TUG_K)); } /* (+ = toward white's side → white winning) */
     function pull(){ if(spec||!H.go||H.over) return; const now=Date.now(); if(!inP(now)) return; const k=kOf(now); if(P.k!==k){ P.k=k; P.n=0; } P.n++; P.tot++; const u=U[me0]; if(u){ u.tug=.18; dust(u.x,u.z); } ding(220+Math.random()*60,.04,.03,"square");
       const r=S.rs[me0]; if(r){ r.d=P.tot; r.x=P.n; r.s=k; } if(now-P.sent>140){ P.sent=now; send({t:"rp",d:P.tot,x:P.n,s:k}); } else if(!P.tmr) P.tmr=setTimeout(()=>{ P.tmr=0; P.sent=Date.now(); send({t:"rp",d:P.tot,x:P.n,s:P.k}); },150); }
     $r("#tGo").addEventListener("pointerdown",e=>{ e.preventDefault(); pull(); });
@@ -15942,7 +15949,7 @@ const RACE=(()=>{
       if(w){ H.big(w===1?"紅隊贏！":"白隊贏！"); ding(784,.15,.06); ding(1046,.3,.05,"triangle",.12); for(let i=0;i<20;i++) parts.push({s:sp(softTex,"#6a4a2a",(w===1?1:-1)*.8+(Math.random()-.5),.2,(Math.random()-.5),.35),t:0,life:.9,vx:(Math.random()-.5)*3,vy:2+Math.random()*2,vz:(Math.random()-.5)*2,g:7,grow:.4}); }
       else H.big("平手！"); const [a,b]=wins(); if((a>=2||b>=2||RW.filter(Boolean).length>=TUG_N)&&!P.endAt) P.endAt=Date.now()+3500; }
     const wins=()=>[RW.filter(w=>w===1).length,RW.filter(w=>w===2).length];
-    o.update=dt=>{ const now=Date.now(), k=kOf(now); H.countdown();
+    o.update=dt=>{ const now=Date.now(), k=kOf(now); H.countdown(); rcOffNote(H,o,U,allIds());
       if(H.go&&k!==lastK&&k<TUG_N&&!H.ending&&!P.endAt){ lastK=k; ids0().forEach(id=>{ const u=U[id]; if(u){ u.fall=-1; u.cheer=0; } }); H.big(`第 ${k+1} 回合`); ding(523,.1,.05); }
       if(S.local&&H.go&&inP(now)) bots.forEach(id=>{ const r=S.rs[id], B=r.bot; if((r.s|0)!==k){ r.s=k; r.x=0; } B.acc+=dt*B.rate*(.7+Math.random()*.6); while(B.acc>=1){ B.acc--; r.x=(r.x|0)+1; B.tot++; r.d=B.tot; const u=U[id]; if(u){ u.tug=.18; if(Math.random()<.4) dust(u.x,u.z); } } });
       if(H.go&&k<TUG_N&&!RW[k]){ const p=pos(k), e=(now-I.start)%TUG_R; if(Math.abs(p)>=TUG_WIN) settle(k,p>0?2:1); else if(e>=TUG_P) settle(k,Math.abs(p)<.02?3:p>0?2:1); }
@@ -16016,13 +16023,13 @@ const RACE=(()=>{
     /* the crew's call (21:45 主委「聲音就用遊戲NPC裡面講話聲音隨便喊三聲就好 不要用真實語音」): the NPCs' own babble, one short squeaky shout per count, higher and longer on 三, with the drum on 三 */
     function chant(w,big){ try{ babble(big?.32:.2,big?1.9:1.55,1); if(big) ding(70,.15,.12,"sine"); }catch(e){} }
     const cam=new T.PerspectiveCamera(50,1,.1,120); let lastBeat=-1, finN=0;
-    o.update=dt=>{ const now=Date.now(), e=now-I.start; H.countdown(); wt.offset.x-=dt*.05;
+    o.update=dt=>{ const now=Date.now(), e=now-I.start; H.countdown(); wt.offset.x-=dt*.05; rcOffNote(H,o,U,H.ids());
       /* the beat: a drum thud and the shrinking ring */
       const ci=Math.floor((e+DB_CNT*.02)/DB_CNT), ph=((e%DB_BEAT)+DB_BEAT)%DB_BEAT/DB_BEAT; if(e>-1600&&e<DB_CAP&&ci!==lastBeat){ lastBeat=ci; const n=((ci%3)+3)%3, word=n===1?"一":n===2?"二":"三"; chant(word,n===0); const c=$r("#bCnt"); if(c&&!spec){ c.textContent=n===1?"1":n===2?"2":"3！"; c.style.color=n===0?"#ff6a3a":"#ffe14a"; c.style.transform="translateX(-50%) scale(1.35)"; setTimeout(()=>{ c.style.transform="translateX(-50%) scale(1)"; },110); } if(n===0) B.forEach(bt=>{ bt.drum.scale.set(1.18,1,1.18); }); }
       const ring=$r("#bShr"); if(ring&&!spec){ const hit=ph<.07; ring.style.transform=`scale(${hit?1:2-ph})`; ring.style.borderColor=hit?"#ffffff":"#ffd34a"; ring.style.opacity=String(hit?1:.4+ph*.6); } /* (the ring closes onto the button's edge exactly on 三) */
       B.forEach(bt=>{ bt.drum.scale.x+=(1-bt.drum.scale.x)*Math.min(1,dt*10); bt.drum.scale.z=bt.drum.scale.x; });
       if(S.local&&H.go&&e<DB_CAP) bots.forEach(id=>{ const r=S.rs[id], b=r.bot; const near=Math.round(e/DB_BEAT); if(near===b.lb||Math.abs(e-near*DB_BEAT)>90||B[boatOf(id)].fin) return; b.lb=near; const x=Math.random(), q=x<b.acc?2:x<b.acc+.25?1:0; b.pts+=[.8,3,5][q]; r.d=Math.round(b.pts*10); stroke(id,q); });
-      B.forEach((bt,b)=>{ const crew=bt.crew.filter(id=>S.rs[id]); const avg=crew.reduce((s,id)=>s+pts(id),0)/Math.max(1,crew.length); bt.x=Math.min(DB_LEN,avg)/DB_LEN*DB_X; if(!bt.fin&&bt.x>=DB_X&&H.go){ bt.fin=++finN; H.big(`${DB_COL[b][1]} 第 ${bt.fin} 名！`); ding(988,.15,.06); ding(1319,.3,.05,"triangle",.1); for(let i=0;i<24;i++){ const a=Math.random()*Math.PI*2; parts.push({s:sp(STAR_CRISP(i%2),["#ffd34a","#ff7ad9","#7ad0ff"][i%3],DB_X,2.5,laneZ(b),.3),t:0,life:1.1,vx:Math.cos(a)*2.5,vy:2+Math.random()*2,vz:Math.sin(a)*2,g:4}); } }
+      B.forEach((bt,b)=>{ const crew=bt.crew.filter(id=>S.rs[id]&&rcLive(id,pts(id),now,I.start+6000)); const avg=crew.reduce((s,id)=>s+pts(id),0)/Math.max(1,crew.length); bt.x=Math.min(DB_LEN,avg)/DB_LEN*DB_X; if(!bt.fin&&bt.x>=DB_X&&H.go){ bt.fin=++finN; H.big(`${DB_COL[b][1]} 第 ${bt.fin} 名！`); ding(988,.15,.06); ding(1319,.3,.05,"triangle",.1); for(let i=0;i<24;i++){ const a=Math.random()*Math.PI*2; parts.push({s:sp(STAR_CRISP(i%2),["#ffd34a","#ff7ad9","#7ad0ff"][i%3],DB_X,2.5,laneZ(b),.3),t:0,life:1.1,vx:Math.cos(a)*2.5,vy:2+Math.random()*2,vz:Math.sin(a)*2,g:4}); } }
         const prev=bt.shown; bt.shown+=(bt.x-bt.shown)*Math.min(1,dt*3); bt.g.position.x=bt.shown; bt.g.position.y=Math.sin(now/300+b)*.04; bt.g.rotation.z=Math.sin(now/420+b)*.02; bt.flag.rotation.y=Math.sin(now/200+b)*.3;
         if(bt.shown-prev>dt*.5&&Math.random()<dt*8) parts.push({s:sp(softTex,"#ffffff",bt.shown-bt.L/2-.3,.08,laneZ(b)+(Math.random()-.5)*.8,.4),t:0,life:1,vx:-.6,vy:0,vz:(Math.random()-.5)*.6,g:0,grow:1});
         crew.forEach((id,i)=>{ const u=U[id]; if(!u) return; const a=u.a, x=bt.shown+bt.L/2-1.2-i*.85, z=laneZ(b); a.pos.set(x,z); a.target.copy(a.pos); a.rotY=Math.PI/2; a.faceGoal=Math.PI/2; avTick(a,dt);

@@ -202,12 +202,13 @@ export class Hall extends DurableObject {
     for (const k of Object.keys(R.rs)) { const o = R.rs[k]; R.rs[k] = { n: o.n, l: o.l, eq: o.eq, d: 0, s: 0, fin: 0, ms: 0 }; }
     try { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); } catch {}
     await this.ctx.storage.put("R", R); this.rAll({ t: "rs", R: this.rPub() }); }
-  rPub() { const R = this.R || {}; return { id: R.id, start: R.start, seed: R.seed, off: R.off, np: R.np | 0, ci: R.ci | 0, cbid: R.cbid || undefined, cbs: Array.isArray(R.cb) ? R.cb.map(q => q.s) : undefined, game: R.game || "race", topic: R.topic || "", rs: R.rs || {}, g: R.g || {}, dw: R.dw || {}, tl: this.rTally() }; }
+  rOn() { const on = []; for (const w of this.ctx.getWebSockets()) { const at = w.deserializeAttachment() || {}; if (at.race && !at.gone && at.id && !on.includes(at.id)) on.push(at.id); } return on; }
+  rPub() { const R = this.R || {}; return { on: this.rOn(), id: R.id, start: R.start, seed: R.seed, off: R.off, np: R.np | 0, ci: R.ci | 0, cbid: R.cbid || undefined, cbs: Array.isArray(R.cb) ? R.cb.map(q => q.s) : undefined, game: R.game || "race", topic: R.topic || "", rs: R.rs || {}, g: R.g || {}, dw: R.dw || {}, tl: this.rTally() }; }
   rTally() { const t = {}; for (const v of Object.values((this.R || {}).vt || {})) t[v] = (t[v] | 0) + 1; return t; }
   rAll(o, but) { const out = JSON.stringify(o); for (const w of this.ctx.getWebSockets()) { if (w === but) continue; try { w.send(out); } catch {} } }
   async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], game = R.game || "race", RACE_LEN = game === "frog" ? FROG_ROWS : 180; /* (race: 180 steps; 青蛙過街: rows to the far side — both must match the page) */
     if (!R.id || R.off) return;
-    if (m.t === "rj") { if (R.rs[a.id]) { ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); return; } /* (12/15 主委「斷線連回來也可以繼續遊戲」: someone already signed up comes back in, mid-game too) */
+    if (m.t === "rj") { if (R.rs[a.id]) { ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); this.rAll({ t: "ron", id: a.id }, ws); return; } /* (12/15 主委「斷線連回來也可以繼續遊戲」: someone already signed up comes back in, mid-game too) */
       if (now >= (Array.isArray(R.cb) ? R.cb[0].s : R.start) - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
       const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
       R.rs[a.id] = r; await this.ctx.storage.put("R", R); this.rAll({ t: "rj", id: a.id, r }); return; }
@@ -302,7 +303,7 @@ export class Hall extends DurableObject {
   async webSocketError(ws) { this.leave(ws); }
   leave(ws) {
     const a = ws.deserializeAttachment() || {};
-    if (a.race) { try { ws.close(1000, "bye"); } catch {} return; } /* (a runner's connection: nothing to tell a hall) */
+    if (a.race) { try { ws.close(1000, "bye"); } catch {} if (!a.gone && a.id) this.rAll({ t: "roff", id: a.id }, ws); return; } /* (a runner's connection: nothing to tell a hall — but the other runners hear that this one dropped (12/17 18:35 主委「如果有人斷線 有沒有辦法判斷 不然有些組隊賽的很可憐」); a replaced connection is not a drop) */
     if (a.gone) { try { ws.close(1000, "bye"); } catch {} this.report(a.h); return; } // replaced by a newer connection: that player is still here
     const out = JSON.stringify({ t: "leave", id: a.id });
     for (const w of this.ctx.getWebSockets()) { if (w !== ws) { try { w.send(out); } catch {} } }
