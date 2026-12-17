@@ -14832,7 +14832,9 @@ const RACE=(()=>{
     const gate=new T.Group(); gate.position.x=FF_L; R.add(gate); { const m=new T.Mesh(new T.BoxGeometry(.4,FF_TOP,.4),Mt("#c4302b")); m.position.set(0,FF_TOP/2,-1.5); gate.add(m); const m2=m.clone(); m2.position.z=1.5; gate.add(m2); }
     let gateArt=false;
     /* the flyers */
-    const U={}, order=[]; function add(id){ const r=S.rs[id]; if(!r||U[id]) return; order.push(id); const a=avIn(R,r,0,0); a.root.scale.setScalar(.8); try{ a.setName((r.n||"香客")+(id===me0?"（你）":"")); }catch(e){} a.root.rotation.order="YXZ"; U[id]={a,x:0,y:2,vy:0,puffs:[],pt:0}; }
+    const U={}, order=[]; function add(id){ const r=S.rs[id]; if(!r||U[id]) return; order.push(id); const a=avIn(R,r,0,0); a.root.scale.setScalar(.82); try{ a.setName((r.n||"香客")+(id===me0?"（你）":"")); }catch(e){} a.root.rotation.order="YXZ"; U[id]={a,x:0,y:2,vy:0,puffs:[],pt:0};
+      /* (12/17 20:12 主委「人物太小了 根本不知道自己在哪裡 畫面放大一點 人物要有明顯分辨的辦法」): you glow gold from behind and have the red triangle (everyone stays the size of the hit box) */
+      if(id===me0){ const gl=new T.Sprite(new T.SpriteMaterial({map:softTex,color:new T.Color("#ffd43b"),transparent:true,depthWrite:false,opacity:.85,blending:T.AdditiveBlending})); gl.scale.setScalar(2.6); R.add(gl); U[id].glow=gl; } }
     H.ids().forEach(add); o.sync=()=>{ H.ids().forEach(add); };
     const P={x:0,y:2+Math.random()*3,vy:0,hold:false,st:0,coins:0,got:new Set(),acc:0,sent:0,lastFart:0,blk:0};
     const goEl=$r("#ffGo"), tipEl=$r("#ffTip"); const press=on=>{ if(spec) return; if(on&&!P.hold&&H.go&&!P.st){ const n=performance.now(); if(n-P.lastFart>260){ P.lastFart=n; if(!mgSfx("sfx_fart_short",.6,.9+Math.random()*.3)) rlFart(.18); } } P.hold=on; goEl.style.transform=`translateX(-50%) translateY(${on?4:0}px)`; };
@@ -14860,7 +14862,7 @@ const RACE=(()=>{
       bgs.forEach(b=>{ b.m.position.x=camX+5; b.t.offset.x=camX*b.f/30; });
       /* draw the flyers */
       order.forEach(id=>{ const u=U[id], r=S.rs[id], a=u.a; if(!r) return; const mine=id===me0&&!spec; let x,y,st; if(mine){ x=P.x; y=P.y; st=P.st; } else if(r.bp){ x=r.bp.x; y=r.bp.y; st=r.bp.st; } else { const tx=(r.d||0)/10, ty=((r.x||0)%1000)/90; u.x+=(tx-u.x)*Math.min(1,dt*10); u.y+=(ty-u.y)*Math.min(1,dt*10); x=u.x; y=u.y; st=r.s|0; }
-        avTick(a,dt); const fly=mine?P.hold:(r.bp?(r.bp.vy>0):((r.x%1000)/90>u.y-.01)); a.root.position.set(x,y,mine?.6:0); a.root.rotation.set(st===1?.8:-.15,Math.PI/2,0); limbs(a,fly?-.5:-2.6,fly?-.5:-2.6,fly?.4:-.2,fly?.6:-.1);
+        avTick(a,dt); const fly=mine?P.hold:(r.bp?(r.bp.vy>0):((r.x%1000)/90>u.y-.01)); a.root.position.set(x,y,mine?.6:0); if(u.glow){ u.glow.position.set(x,y+.75,.3); u.glow.visible=a.root.visible; u.glow.material.opacity=.65+Math.sin(now/180)*.2; } a.root.rotation.set(st===1?.8:-.15,Math.PI/2,0); limbs(a,fly?-.5:-2.6,fly?-.5:-2.6,fly?.4:-.2,fly?.6:-.1);
         if(st===1) a.root.visible=x>camX-6; /* (pushed off: gone from view) */
         u.pt-=dt; if(fly&&!st&&u.pt<=0&&H.go){ u.pt=.09; const tex=puffT[Math.floor(Math.random()*4)]; const sp=new T.Sprite(new T.SpriteMaterial({map:tex.image?tex:softTex,color:new T.Color(tex.image?"#ffffff":"#b2f2bb"),transparent:true,depthWrite:false,opacity:.9})); sp.scale.setScalar(.5); sp.position.set(x-.35,y+.45,a.root.position.z-.1); R.add(sp); u.puffs.push({sp,t:0}); }
         for(let i=u.puffs.length-1;i>=0;i--){ const p=u.puffs[i]; p.t+=dt; p.sp.position.x-=dt*.8; p.sp.scale.setScalar(.5+p.t*1.2); p.sp.material.opacity=Math.max(0,.9-p.t*1.5); if(p.t>.6){ R.remove(p.sp); p.sp.material.dispose(); u.puffs.splice(i,1); } } });
@@ -14870,10 +14872,12 @@ const RACE=(()=>{
       const tt=$r("#rcT"), tp=$r("#rcP"); if(tt) tt.textContent=H.go?`${Math.round(Math.min(FF_L,camX))} / ${FF_L} 公尺`:`${Math.ceil(Math.max(0,I.start-now)/1000)} 秒後開始`; if(tp) tp.textContent=spec?`觀戰中・還在飛 ${ids.filter(id=>!stOf(id)).length} 人`:`${P.coins}・第 ${myR} 名`;
       if(H.go&&!H.over&&!H.ending&&(now>I.start+GM.fartfly.end-5000||ids.every(id=>stOf(id))||camX>=FF_L&&t>FF_L/FF_V+6)){ H.ending=1; goEl.style.display="none"; const rows=rk.map(r=>({id:r.id,n:r.n,score:r.c,st:r.st,d:r.d,ok:true}));
         setTimeout(()=>H.results(rows,r=>r.st===2?`飛到終點・${r.score}`:`飛了 ${Math.round(r.d/10)} 公尺・${r.score}`),1500); }
-      cam.position.x=camX; };
-    o.render=dt=>{ const W=innerWidth, Hh=innerHeight, want=18/11; let w=W, h=W/want; if(h>Hh){ h=Hh; w=Hh*want; } const x0=(W-w)/2, y0=(Hh-h)/2;
+      cam.position.x=camX; { const my=!spec&&U[me0]?U[me0].y+.6:5.1; FFV.y+=(Math.max(FFV.h/2-.4,Math.min(10.6-FFV.h/2,my))-FFV.y)*Math.min(1,dt*4); } };
+    /* the view: 12 m across (was 18) and 16:9 for everyone — phone or computer sees exactly as far ahead; it follows you up and down */
+    const FFV={w:12,h:12*9/16,y:5.1};
+    o.render=dt=>{ const W=innerWidth, Hh=innerHeight, want=16/9; let w=W, h=W/want; if(h>Hh){ h=Hh; w=Hh*want; } const x0=(W-w)/2, y0=(Hh-h)/2;
       const pc=renderer.getClearColor(new T.Color()), pa=renderer.getClearAlpha(); renderer.setScissorTest(false); renderer.setClearColor("#14141c",1); renderer.clear(); renderer.setClearColor(pc,pa); renderer.setScissorTest(true); renderer.setScissor(x0,y0,w,h); renderer.setViewport(x0,y0,w,h);
-      cam.left=-4; cam.right=14; cam.top=10.6; cam.bottom=-.4; cam.updateProjectionMatrix(); try{ renderer.render(R,cam); } finally { renderer.setScissorTest(false); renderer.setViewport(0,0,W,Hh); } };
+      cam.left=-4; cam.right=-4+FFV.w; cam.top=FFV.y+FFV.h/2; cam.bottom=FFV.y-FFV.h/2; cam.updateProjectionMatrix(); try{ renderer.render(R,cam); } finally { renderer.setScissorTest(false); renderer.setViewport(0,0,W,Hh); } };
   }
 
   /* ======================= 主委丟大便 =======================
@@ -14884,12 +14888,17 @@ const RACE=(()=>{
      The throws come from the seed, so everyone sees the same rain; it gets thicker and thicker for 90 s. Last ones clean win; then whoever
      lasted longest; golden ones break ties. */
   const PP_T=90000, PP_HALF=12, PP_V=4.6;
+  /* (12/17 20:15 主委「大便丟下來聲音q彈一點」): a springy blop-blop — a quick falling pitch and a smaller second bounce; the bigger the poop,
+     the deeper */
+  function ppBlop(vol,size){ vol*=sVol(); if(vol<=0) return; const a=ensureAudio(); if(!a) return; const t0=a.currentTime, f0=330/Math.sqrt(size||1);
+    [[0,1,1],[.15,.55,1.35],[.26,.3,1.6]].forEach(([d,v,k])=>{ const o=a.createOscillator(), g=a.createGain(), t=t0+d; o.type="sine"; o.frequency.setValueAtTime(f0*1.9*k,t); o.frequency.exponentialRampToValueAtTime(f0*.55*k,t+.1);
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol*v,t+.008); g.gain.exponentialRampToValueAtTime(.0001,t+.14); o.connect(g).connect(a.destination); o.start(t); o.stop(t+.16); }); }
   function poopPlan(seed){ const r=rng(seed^0x9009), L=[]; let t=2;
     /* (12/17 14:32 主委「大便再多一點 後面要越來越大顆」: denser from the start, and every one grows with time — up to about 2.4× by the end) */
-    while(t<PP_T/1000-1){ const k=t/(PP_T/1000), gap=Math.max(.15,.62-.47*k); if(r()<.07&&t>12){ const z=-10+r()*20, dir=r()<.5?1:-1; for(let i=0;i<9;i++) L.push({t0:t+i*.1,x:dir*(-11+i*2.75),z,big:0,gold:0}); t+=1.4; continue; }
+    while(t<PP_T/1000-1){ const k=t/(PP_T/1000), gap=Math.max(.32,.95-.6*k); /* (20:14 主委「大便大一點 數量少一點 不然好卡」: about half as many, and bigger) */ if(r()<.07&&t>12){ const z=-10+r()*20, dir=r()<.5?1:-1; for(let i=0;i<9;i++) L.push({t0:t+i*.1,x:dir*(-11+i*2.75),z,big:0,gold:0}); t+=1.4; continue; }
       if(r()<.05+.1*k&&t>14){ L.push({t0:t,x:-9+r()*18,z:-9+r()*18,big:1,gold:0}); t+=.7; continue; }
-      L.push({t0:t,x:-11.5+r()*23,z:-11.5+r()*23,big:0,gold:r()<.035?1:0}); if(r()<.25*k*k) L.push({t0:t+.05,x:-11.5+r()*23,z:-11.5+r()*23,big:0,gold:0}); t+=gap*(.6+r()*.8); }
-    L.forEach(p=>{ p.sz=1+1.2*Math.pow(Math.min(1,p.t0/(PP_T/1000)),1.3); p.t1=p.t0+(p.big?1.5:1.1); p.rad=(p.big?2.4:.95)*(p.big?(1+(p.sz-1)*.5):p.sz); }); return L; }
+      L.push({t0:t,x:-11.5+r()*23,z:-11.5+r()*23,big:0,gold:r()<.035?1:0}); if(false) L.push({t0:t+.05,x:-11.5+r()*23,z:-11.5+r()*23,big:0,gold:0}); t+=gap*(.6+r()*.8); }
+    L.forEach(p=>{ p.sz=1.35+1.35*Math.pow(Math.min(1,p.t0/(PP_T/1000)),1.2); p.t1=p.t0+(p.big?1.5:1.1); p.rad=(p.big?2.4:.95)*(p.big?(1+(p.sz-1)*.5):p.sz); }); return L; }
   function poopGame(spec){ const H=shell(spec,`<div id="ppLives" class="gm-card" style="top:52px;padding:4px 14px;font:900 22px ${UI_FONTA};white-space:nowrap">剩 3 條命</div>
       <div id="ppStick" style="position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.22);border:3px solid rgba(255,255,255,.6);pointer-events:auto;touch-action:none"><div id="ppKnob" style="position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.3)"></div></div>`);
     const {I,me0,o,$r}=H, R=new T.Scene(); R.background=new T.Color("#bfe3ff"); R.fog=new T.Fog("#bfe3ff",40,80);
@@ -14929,13 +14938,13 @@ const RACE=(()=>{
       if(!spec&&U[me0]&&H.go&&!P.out){ let vx=P.sx||0, vz=P.sz||0; if(keys.has("l")) vx-=1; if(keys.has("r")) vx+=1; if(keys.has("u")) vz-=1; if(keys.has("d")) vz+=1; const L=Math.hypot(vx,vz); if(L>1){ vx/=L; vz/=L; } P.x=Math.max(-PP_HALF+.4,Math.min(PP_HALF-.4,P.x+vx*PP_V*dt)); P.z=Math.max(-PP_HALF+.4,Math.min(PP_HALF-.4,P.z+vz*PP_V*dt)); P.mx=vx; P.mz=vz; }
       /* the throws */
       /* aimed ones: every few seconds one comes at where you are heading (each page aims at its own player — the same number for everybody — and in practice at the computers too) */
-      if(run&&t>4){ const every=Math.max(1.1,3-t*.022), gz=1+1.2*Math.pow(Math.min(1,t/(PP_T/1000)),1.3); if(!spec&&!P.out&&t>(P.aimAt||4)){ P.aimAt=t+every; DYN.push({t0:t,t1:t+1.1,x:Math.max(-11.5,Math.min(11.5,P.x+P.mx*PP_V*.5)),z:Math.max(-11.5,Math.min(11.5,P.z+P.mz*PP_V*.5)),big:0,gold:0,sz:gz,rad:.95*gz}); }
+      if(run&&t>4){ const every=Math.max(1.1,3-t*.022), gz=1.35+1.35*Math.pow(Math.min(1,t/(PP_T/1000)),1.2); if(!spec&&!P.out&&t>(P.aimAt||4)){ P.aimAt=t+every; DYN.push({t0:t,t1:t+1.1,x:Math.max(-11.5,Math.min(11.5,P.x+P.mx*PP_V*.5)),z:Math.max(-11.5,Math.min(11.5,P.z+P.mz*PP_V*.5)),big:0,gold:0,sz:gz,rad:.95*gz}); }
         if(S.local) bots.forEach(id=>{ const B=S.rs[id].bp; if(B.out||t<(B.aimAt||4+Math.random()*2)) return; B.aimAt=t+every*1.1; DYN.push({t0:t,t1:t+1.1,x:B.x,z:B.z,big:0,gold:0,sz:gz,rad:.95*gz}); }); }
       const ALL=PL.concat(DYN); ALL.forEach(p=>{ if(!run&&t<PP_T/1000) return; const fl=flying(p,t); const i=p;
         if(fl&&!live.has(i)){ const m=poopMesh(p); R.add(m); const ring=new T.Mesh(new T.PlaneGeometry(p.rad*2.3,p.rad*2.3),ringT.image?new T.MeshBasicMaterial({map:ringT,transparent:true,depthWrite:false,color:p.gold?"#ffe066":"#ffffff"}):new T.MeshBasicMaterial({color:p.gold?"#ffd43b":"#ff3b3b",transparent:true,opacity:.45,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.set(p.x,.04,p.z); R.add(ring); live.set(i,{m,ring}); CH.throwAt=now; }
         if(live.has(i)){ const L=live.get(i), k=Math.min(1,(t-p.t0)/(p.t1-p.t0)); L.m.position.set(p.x*k,4+Math.sin(k*Math.PI)*6*(p.big?1.3:1)+(1-k)*2-k*4,(-14.1)+(p.z+14.1)*k); L.m.rotation.y=k*9; L.ring.scale.setScalar(1.15-.15*k);
           if(t>=p.t1){ R.remove(L.ring); L.m.position.set(p.x,0,p.z); L.m.rotation.set(0,0,0); ground.push({m:L.m,t}); live.delete(i);
-            const near=(x,z,rr)=>Math.hypot(x-p.x,z-p.z)<rr; if(U[me0]&&near(U[me0].x,U[me0].z,14)) { if(!mgSfx("sfx_splat",.55)) noiseBurst(.1,.25,500); }
+            const near=(x,z,rr)=>Math.hypot(x-p.x,z-p.z)<rr; if(U[me0]&&near(U[me0].x,U[me0].z,14)) ppBlop(.5,p.big?2.2:(p.sz||1));
             if(!spec&&!P.out&&!P.seen.has(i)&&near(P.x,P.z,p.rad)){ P.seen.add(i); if(p.gold){ P.gold++; H.say("金色的！不扣命還加分！"); ding(1568,.12,.05,"triangle"); } else { P.hits++; mark(U[me0]); whipYelp(.75); H.say(["被打中了！","又中了…好臭","第三坨…"][P.hits-1]||""); if(P.hits>=3){ P.out=1; P.outAt=now; goBrown(U[me0]); $r("#ppStick").style.display="none"; mgSfx("vo_crowd_boo",.5); } } showLives(); send({t:"rp",d:Math.round(Math.min(t,PP_T/1000)*10)+P.gold*1000,x:Math.round((P.x+12)*10)*1000+Math.round((P.z+12)*10),s:P.hits}); }
             if(S.local) bots.forEach(id=>{ const B=S.rs[id].bp; if(B.out||B.seen.has(i)||!near(B.x,B.z,p.rad)) return; B.seen.add(i); if(p.gold) return; B.hits++; if(U[id]) mark(U[id]); S.rs[id].s=B.hits; if(B.hits>=3){ B.out=1; S.rs[id].outAt=now; } }); } } });
       for(let i=ground.length-1;i>=0;i--){ if(t-ground[i].t>6){ R.remove(ground[i].m); ground.splice(i,1); } }
