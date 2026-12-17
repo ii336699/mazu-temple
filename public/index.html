@@ -26264,8 +26264,24 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   const enforce=()=>{ const ch=scene.children; if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)) M.hid.add(c); } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false; };
   const phaseNow=()=>{ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; return p<.32||p>=.97?0:p<.5||p>=.86?1:2; }; /* (01:00 主委「我不能控制天亮天黑了」: the game's own clock again — 24-minute days, and the chair's 白天黑夜 button (MZ_TOD) — 白天／黃昏(and dawn)／晚上) */
-  const sync=()=>{ const Z=M.zone; const p=phaseNow(); if(p!==M.phase&&Z.setPhase){ M.phase=p; Z.setPhase(p); if(Z.winterLight) Z.winterLight.value=[0,.51,1][p]; sh=0; }
+  const sync=()=>{ const Z=M.zone; const p=phaseNow(); if(p!==M.phase&&Z.setPhase){ M.phase=p; Z.setPhase(p); if(Z.winterLight) Z.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; sh=0; }
     const w=!!(WINTER&&WINTER.on); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); sh=0; } };
+  /* (01:20 主委「建築物怎麼都沒燈」「你加燈就好」): GPT's street windows are one merged glass mesh (its 0x588098 glass); every pane is found
+     (vertices at the same place or in one triangle belong together) and about two in three are lit warm at night, each a little different, half as many at dusk */
+  const NIGHT8={value:0};
+  function winLights(root){ let mesh=null; root.traverse(o=>{ if(!mesh&&o.isMesh&&o.material&&o.material.isMeshPhongMaterial&&o.material.color.getHex()===0x588098) mesh=o; }); if(!mesh) return 0;
+    const g=mesh.geometry, P=g.attributes.position, n=P.count, par=new Int32Array(n); for(let i=0;i<n;i++) par[i]=i;
+    const f=i=>{ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; }, u=(a,b)=>{ a=f(a); b=f(b); if(a!==b) par[a]=b; };
+    const key=new Map(); for(let i=0;i<n;i++){ const k=Math.round(P.getX(i)*500)+","+Math.round(P.getY(i)*500)+","+Math.round(P.getZ(i)*500); const j=key.get(k); if(j==null) key.set(k,i); else u(i,j); }
+    const I=g.index; if(I){ for(let t=0;t<I.count;t+=3){ u(I.getX(t),I.getX(t+1)); u(I.getX(t),I.getX(t+2)); } } else for(let t=0;t<n;t+=3){ u(t,t+1); u(t,t+2); }
+    const lit=new Float32Array(n), val=new Map(); let seed=91; const r=()=>(seed=seed*16807%2147483647)/2147483647; let panes=0;
+    for(let i=0;i<n;i++){ const k=f(i); let v=val.get(k); if(v==null){ panes++; const a=r(), b=r(); v=a<.66?(b<.5?.55+.45*r():-(.55+.45*r())):0; val.set(k,v); } lit[i]=v; } /* (negative = one of the half that stays on at dusk too) */
+    g.setAttribute("lit8",new T.BufferAttribute(lit,1));
+    const m=mesh.material, ob=m.onBeforeCompile, ok=m.customProgramCacheKey();
+    m.onBeforeCompile=function(h,...a){ if(ob) ob.call(this,h,...a); h.uniforms.night8=NIGHT8;
+      h.vertexShader="attribute float lit8;varying float vLit8;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvLit8=lit8;");
+      h.fragmentShader="varying float vLit8;uniform float night8;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float on8=night8>.75?abs(vLit8):(vLit8<0.?-vLit8*night8*2.:0.); totalEmissiveRadiance+=mix(vec3(1.,.66,.32),vec3(1.,.86,.62),fract(abs(vLit8)*7.31))*on8*1.5; }"); };
+    m.customProgramCacheKey=()=>ok+"-lit8"; m.needsUpdate=true; return panes; }
   const old={walkable,groundAt};
   const R0=renderer.render.bind(renderer); let busy=0, lastU=0;
   renderer.render=(s,c)=>{ if(s!==scene||busy) return R0(s,c); busy=1; const Z=M.zone, gw=M.gw;
@@ -26302,6 +26318,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     groundAt=(av,x,z)=>{ const g=zone.ground(x,z); return Number.isFinite(g)?g:0; };
     /* (01:00 主委「測試網頁都很順 上伺服器就這麼卡」) the GPT page draws at most 1.22 pixels per point; ours went to 1.5. And our snow-cover snapshot
        (snowCapture) drew the whole scene from above every few seconds — with the new map in it, a stutter each time; GPT's snow does not need it */
+    try{ M.lit=winLights(gw); }catch(e){ console.warn("窗燈",e); }
     try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>L0().map(v=>Math.min(v,1.22)); applyDPR(); }catch(e){}
     M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
   }catch(e){ fail(e); } })();
