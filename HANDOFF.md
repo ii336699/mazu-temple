@@ -7,6 +7,25 @@
 
 
 
+## 2026-12-17 23:05 新地圖試走 v33 放上測試站（只在測試站）
+- 主委 22:48 上傳 Tianhou-v33-Claude.zip，22:55 說「放上去」。
+- 這包是獨立的新地圖試走版，不是遊戲本體：
+  - 內容：小鎮、天后宮、北岸森林合併成一張地圖，可以走路、飛行、景點瞬移、切日夜、下雪。
+  - 沒有遊戲系統、伺服器、NPC、存檔。
+  - 用 three r128。SHA256SUMS 全部比對通過。
+- 把 dist 原封不動放到 public/v33/（72 個檔、33 MB），沒改任何一行。
+- 網址：https://audio-fix-mazu-temple.harper88888.workers.dev/v33/?v=33&zone=forest&world=1&spot=temple
+  - 換景點：spot=town、mazulamp&time=dusk、xmas&time=night&winter=1 等。
+- 測試站從網址實際載入：手機尺寸廟埕正常，沒有錯誤。
+- 部署注意：
+  - 正式部署只帶 index.html、worker、mg、音樂，不會把 public/v33 帶上正式站。
+  - 要上正式站或接進遊戲，等主委決定。
+  - 包裡的 CLAUDE.md 建議先做 NPC，還沒做。
+- 主要風險：
+  - 檔案大：小鎮 17 MB。
+  - 繪製量大：廟埕每格約 140～170 萬面，陰影另約 100 萬面。
+  - 要 iPhone 實測。
+
 ## 2026-12-17 22:15 deploy76 部署（main e72e385）
 - 主委 21:45「部屬」。做法：從 origin/main 開 deploy 分支，再從 audio-fix 帶入 public/index.html、src/worker.js、public/mg（不含沒用到的 public/mg/rope_walk 重複資料夾）、public/music/rc-dance.m4a、HANDOFF.md。
 - wrangler.jsonc、package.json 保留 main 的版本。`ISL_OPEN=false` 有確認。
