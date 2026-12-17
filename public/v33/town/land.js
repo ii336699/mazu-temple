@@ -1,0 +1,297 @@
+// Classification and the nap use one world grid, including the shared north bank.
+function townTurf24(T,data,meadow){
+ const W=1024,H=768,bytes=new Uint8Array(data),pixels=new Uint8Array(W*H*4);
+ let cursor=0;
+ for(let i=0;i<bytes.length;i+=3){
+  const end=cursor+bytes[i]+256*bytes[i+1],tag=bytes[i+2];
+  if(!(end>cursor&&end<=W*H&&tag<=3))throw Error('小鎮草地資料錯誤');
+  while(cursor<end){
+   const k=((H-1-(cursor>>10))*W+(cursor&1023))*4;
+   pixels[k]=tag===1?0:255;pixels[k+1]=tag===1||tag===2?255:0;
+   pixels[k+3]=tag===3?255:0;
+   cursor++;
+  }
+ }
+ if(cursor!==W*H)throw Error('小鎮草地資料不足');
+ // V24 plaza footprint. Keep only the far planter.
+ for(let j=124;j<176;j++)for(let i=572;i<676;i++){
+  const x=(i+.5)/4-110,z=(j+.5)/4-132;
+  if(Math.hypot(x-59.7,z+93.9)<1.18)continue;
+  const k=((H-1-j)*W+i)*4;
+  pixels[k]=pixels[k+2]=255;pixels[k+1]=pixels[k+3]=0;
+ }
+ // The original salon street extends from the west junction to the flower shop.
+ for(let j=168;j<192;j++)for(let i=348;i<556;i++){
+  const k=((H-1-j)*W+i)*4;
+  pixels[k]=255;pixels[k+1]=pixels[k+2]=pixels[k+3]=0;
+ }
+ const mask=new T.DataTexture(pixels,W,H,T.RGBAFormat);
+ mask.flipY=false;mask.minFilter=mask.magFilter=T.LinearFilter;mask.generateMipmaps=false;mask.needsUpdate=true;
+ function grass(x,z){
+  const i=Math.floor((x+110)*4),j=Math.floor((z+132)*4);
+  return i>=0&&i<W&&j>=0&&j<H&&!pixels[((H-1-j)*W+i)*4];
+ }
+ const glsl=`
+ uniform sampler2D townTurf;
+ vec3 townGrass24(vec3 base,vec2 pos){
+  vec4 land=texture2D(townTurf,vec2((pos.x+110.)/256.,1.-(pos.y+132.)/192.));
+  float cover=land.g+land.a;
+  float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
+  if(land.b>.01){
+   vec2 courses=pos*vec2(1.52,2.25);
+   courses.x+=.5*mod(floor(courses.y),2.);
+   vec2 edge=min(fract(courses),1.-fract(courses));
+   float joint=smoothstep(.007,.035+footprint,min(edge.x,edge.y));
+   float tile=noise10(floor(courses)*5.24)-.5;
+   vec3 sandstone=vec3(.534,.402,.276)*(1.+tile*.146+.087*(noise10(pos*8.)-.5));
+   base=mix(base,sandstone*mix(.68,1.,mix(joint,.96,smoothstep(.02,.15,footprint))),land.b);
+  }
+  if(cover<.01||pos.y>58.25)return base;
+  vec3 grassTone=softMeadow(meadow(pos));
+  float rc=noise10(pos*8.)-.5;
+  vec2 cluster=mat2(.8,.6,-.6,.8)*pos;
+  grassTone*=1.+.18*(1.-smoothstep(.06,.26,footprint))*rc+
+    (.188*(noise10(cluster*vec2(3.9,3.2))-.5)+.053*rc)*(1.-smoothstep(.14,.53,footprint));
+  vec3 porch=vec3(.53,.417,.286)*(1.+.08*rc);
+  return mix(base,mix(grassTone,porch,land.a/cover),smoothstep(.08,.65,cover));
+ }
+ `;
+ return {uniform:{value:mask},mask,grass,glsl,meadow};
+}
+// Filter the two axes separately before folding the coordinates at a joint.
+// This keeps foreshortened rows from turning into a second, moving grid.
+const stoneCourse25=`
+ float stoneHash(vec2 p){vec3 t=fract(p.xyx*vec3(.1031,.103,.0973));t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);}
+ float stoneNoise(vec2 p){
+  vec2 k=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(stoneHash(k),stoneHash(k+vec2(1.,0.)),f.x),mix(stoneHash(k+vec2(0.,1.)),stoneHash(k+1.),f.x),f.y);
+ }
+ vec3 joints25(vec2 t,vec2 width,float gap){
+  vec2 span=max(width,vec2(.0001)),f=fract(t),d=min(f,1.-f);
+  vec2 line=clamp((gap+.5*span-d)/span,0.,1.)-clamp((.5*span-gap-d)/span,0.,1.);
+  vec2 visible=1.-smoothstep(vec2(.08),vec2(.50),span);
+  line=mix(vec2(2.*gap),line,visible);
+  vec2 edge=(1.-smoothstep(vec2(gap),vec2(gap+.014)+.4*span,d))*visible*(1.-line);
+  return vec3((1.-line.x)*(1.-line.y),edge*sign(.5-f));
+ }
+ float stoneGrain25(vec2 p,float footprint){
+  return .065*(stoneNoise(p*1.85)-.5)
+       + .048*(stoneNoise(p*11.3)-.5)*(1.-smoothstep(.03,.13,footprint))
+       + .053*(stoneNoise(p*79.)-.5)*(1.-smoothstep(.004,.022,footprint));
+ }
+`;
+// R9 packed surface, including its mipmapped matte joint mask.
+function paving9(T){
+// RG = normal XZ, B = roughness, A = polished face coverage. Mipmaps smooth distant joints.
+const res=256,buf=new Uint8Array(res*res*4);
+let seed=8732;
+const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
+for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+ const x=i+.5,z=j+.5,dx=Math.min(x,res-x),dz=Math.min(z,res-z),d=Math.min(dx,dz);
+ const face=Math.min(1,Math.max(0,(d-1.9)/2.6)),rim=face*Math.max(0,1-d/8.7);
+ const k=4*(j*res+i);
+ buf[k]=Math.round(127.5+rim*Math.sign(x-128)*(dx<=dz?80:0)+rnd()*12*face);
+ buf[k+1]=Math.round(127.5+rim*Math.sign(z-128)*(dz<=dx?80:0)+rnd()*12*face);
+ buf[k+2]=Math.round(249*(1-face)+face*(122+52*rnd()));
+ buf[k+3]=Math.round(255*face);
+}
+const relief=new T.DataTexture(buf,res,res,T.RGBAFormat);
+relief.wrapS=relief.wrapT=T.RepeatWrapping;relief.generateMipmaps=true;
+relief.minFilter=T.LinearMipmapLinearFilter;relief.magFilter=T.LinearFilter;relief.anisotropy=4;relief.needsUpdate=true;
+return relief
+}
+// Shared by the forest bridge approaches and the town, in world metres.
+const streetSurface30=`
+ // Signed distances to the union of V24 road beds. Join them before painting
+ // the kerb so a white edge never cuts across a junction.
+ void link29(inout vec3 bands,vec2 q,float end,float width){
+  vec2 d=abs(q);
+  bands.x=max(bands.x,min(end-d.x,width-d.y));
+  bands.y=max(bands.y,min(end-1.32-d.x,width-1.32-d.y));
+  bands.z=max(bands.z,min(width-3.5,min(end-1.65-d.x,.067-d.y)));
+ }
+ vec3 street29(vec3 base,vec2 p,float px){
+  vec3 b=vec3(-500.);
+  if(p.y< -52.){
+   link29(b,p-vec2(-59.5,-64.),37.5,3.);
+   link29(b,p-vec2(-59.5,-84.),37.5,3.);
+   link29(b,p-vec2(-59.5,-104.),37.5,3.);
+   link29(b,p-vec2(56.,-108.),79.,3.);
+   link29(b,p-vec2(3.,-87.),27.,3.);
+   link29(b,p-vec2(81.5,-77.),53.5,4.);
+   link29(b,p-vec2(110.,-58.),23.,3.);
+   link29(b,p.yx-vec2(-93.75,-23.),40.25,3.);
+   link29(b,p.yx-vec2(-86.,113.),28.5,3.);
+  }
+  float approach=1.-smoothstep(-131.15,-113.,p.y);
+  link29(b,p.yx-vec2(-35.75,29.12-1.12*approach),98.25,4.-1.02*approach);
+  link29(b,p-vec2(18.,60.65),128.,3.25);
+  if(b.x<-.3)return base;
+  float aa=clamp(px*.38,.003,.22);
+  float grit=(stoneNoise(p*48.)-.5)*(1.-smoothstep(.02,.085,px));
+  float grit2=stoneNoise(p*9.)-.5;
+  vec3 asphalt=vec3(.127,.143,.179)*(1.+.31*grit+.134*grit2+.064*(stoneNoise(p*.68)-.5));
+  float edge=smoothstep(.235-aa,.235+aa,b.y)-smoothstep(.353-aa,.353+aa,b.y);
+  float stripe=smoothstep(-aa,aa,b.z);
+  float cross29=min(min(abs(p.y+108.),abs(p.y+87.)),min(abs(p.y+77.),abs(p.y-60.65)));
+  if(abs(p.x-29.12)<.4)stripe*=smoothstep(2.82,3.,cross29);
+  else if(abs(p.y+77.)<.5)stripe*=smoothstep(2.75,3.,min(abs(p.x-29.12),abs(p.x-113.)));
+  asphalt=mix(asphalt,vec3(.82,.81,.73),edge*.92);
+  asphalt=mix(asphalt,vec3(.816,.492,.075),stripe);
+  vec2 t=p/1.2;
+  float seam=joints25(t,vec2(px*.56),.008).x;
+  vec3 paving=vec3(.617,.476,.351)*(.99+.122*(stoneHash(floor(t))-.5)+.09*grit2+.097*grit)*mix(.67,1.,seam);
+  paving*=1.-.13*exp(-abs(b.y)*9.);
+  return mix(base,mix(paving,asphalt,smoothstep(-aa,aa,b.y)),smoothstep(-aa,aa,b.x));
+ }
+`;
+function landscape(T,scene,tex,sand,bank,field){
+ const xs=[],zs=[],p=[],uv=[],idx=[]
+ for(let i=-110;i<=146;i+=.5)xs.push(i)
+ xs.push(-2.31,-2.3,2.3,2.31);xs.sort((a,b)=>a-b)
+ zs.push(-123,-121);for(let i=-119;i<63;i+=7)zs.push(i);zs.push(63)
+ zs.push(63.8,63.815)
+ for(let j=1;j<=6;j++)zs.push(63.8+j*3.8/6-.015,63.8+j*3.8/6)
+ for(let z=68;z<=132;z+=.5)zs.push(z)
+ const n=xs.length
+ for(let j=0;j<zs.length;j++)for(let i=0;i<n;i++){
+ let x=xs[i],z=zs[j],h=-.014
+ if(z===-123)h=bank(x,z);
+ if(z>63.8&&z<=67.6)h=Math.abs(x)<=2.3?-.014-.2*Math.min(6,1+Math.floor((z-63.8)*6/3.8+.0001)):-1.21
+ if(z>67.6)h=sand(x,z)-.01
+ p.push(x,h,z);uv.push((x+110)/256,Math.max(.0002,1-(z+140)/256))
+ let k=j*n+i;if(i&&j)idx.push(k-n-1,k-1,k-n,k-1,k,k-n)
+ }
+ let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
+ let m=new T.MeshStandardMaterial({map:tex,roughness:.82})
+ // One continuous terrain. Render V24 stone courses directly on it, not on a second slab.
+ const relief=paving9(T);
+ const wet={value:0},yardMap8={value:null},yardProj8={value:new T.Matrix4()};
+ m.userData.court8={yardWet8:wet,yardMap8,yardProj8,heat23:{value:0}};
+ m.addEventListener('dispose',()=>relief.dispose());
+ m.onBeforeCompile=h=>{
+ Object.assign(h.uniforms,m.userData.court8,{relief9:{value:relief}});
+ if(field)h.uniforms.townTurf=field.uniform;
+ h.vertexShader='varying vec3 surfaceP;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsurfaceP=position;')
+ h.fragmentShader=(field?field.meadow+field.glsl:"")+`varying vec3 surfaceP;
+ #define SHORE_GROUND_28
+ uniform sampler2D relief9,yardMap8;
+ uniform float heat23,yardWet8;
+ uniform mat4 yardProj8;
+${stoneCourse25}
+${streetSurface30}
+ float rock22(vec2 p){return stoneNoise(p)-.5;}
+ `+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 pos=surfaceP.xz;
+ ${field?'diffuseColor.rgb=townGrass24(diffuseColor.rgb,pos);':''}
+ // One continuous warm stone course through the gate and around all halls.
+ bool court=(abs(pos.x)<=25.61&&pos.y>=-50.55&&pos.y<=53.75)||
+            (abs(pos.x)<=10.25&&pos.y>=53.7&&pos.y<57.5);
+ // Preserve this map's wall and street limits. Anchor the front grid at the sill.
+ vec2 tile9=vec2(pos.x*39./50.82+.5,(pos.y-15.185)*40./51.215);
+ // All outdoor tile joints share a single datum, even behind the rear halls.
+ vec3 slabPos=surfaceP;
+ vec2 pt22=pos;
+ vec4 surf9=texture2D(relief9,tile9);
+ float face8=surf9.a,grain22=0.,cloudy22=0.;
+ float pixel22=length(fwidth(pt22));
+ if(!court&&pos.y<63.8)diffuseColor.rgb=street29(diffuseColor.rgb,pos,pixel22);
+ if(court){
+  float tint9=stoneHash(floor(tile9));
+  vec3 clay9=mix(vec3(.407,.302,.237),vec3(.49,.383,.302),tint9);
+  diffuseColor.rgb=mix(vec3(.102,.076,.059),clay9,face8);
+  grain22=rock22(pt22*87.)*(1.-smoothstep(.005,.035,pixel22));
+  cloudy22=rock22(pt22*2.2)+.51*rock22(pt22*6.8)+.4*rock22(pt22*26.)*(1.-smoothstep(.022,.085,pixel22));
+  diffuseColor.rgb*=(1.+.207*cloudy22+.28*grain22)*(1.-.38*yardWet8);
+ }
+ `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ if(court)roughnessFactor=mix(.99,clamp(surf9.b+.14*cloudy22+.25*grain22-.20*yardWet8,.23,.82),face8);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ if(court){
+ vec3 micro22=vec3(.085*cloudy22+.19*grain22,0.,.062*rock22(pt22*8.)-.136*grain22);
+ micro22=micro22*face8+vec3(surf9.r-.5,0.,surf9.g-.5)*2.;
+ normal=normalize(normal+mat3(viewMatrix)*micro22);
+ vec3 v22=normalize(cameraPosition-slabPos);
+ vec2 t23=vec2(abs(slabPos.x),slabPos.z+30.25);
+ float e23=min(abs(t23.x-3.2),min(abs(t23.x-7.4),min(abs(t23.x-12.5),abs(t23.x-20.76))));
+ float soft23=exp(-.149*e23*e23-.086*t23.y*t23.y);
+ float yard23=exp(-.16*(t23.x-7.3)*(t23.x-7.3)-.018*(t23.y-7.)*(t23.y-7.));
+ totalEmissiveRadiance+=vec3(1.,.41,.12)*heat23*face8*(.75*soft23+.29*yard23)*(.85+.26*cloudy22+.16*grain22);
+
+
+ if(yardWet8>.002&&face8>0.){
+   vec4 clip8=yardProj8*vec4(slabPos,1.);
+   vec2 uv8=.5+.5*clip8.xy/max(clip8.w,.0001)+micro22.xz*.036;
+   vec2 blur8=vec2(.0024,.0042)*(1.1+.6*cloudy22);
+   vec3 ref8=.4*texture2D(yardMap8,uv8).rgb;
+   ref8+=.15*(texture2D(yardMap8,uv8+blur8).rgb+texture2D(yardMap8,uv8-blur8).rgb+texture2D(yardMap8,uv8+vec2(blur8.x,-blur8.y)).rgb+texture2D(yardMap8,uv8+vec2(-blur8.x,blur8.y)).rgb);
+   float fres8=.07+.13*pow(1.-clamp(v22.y,0.,1.),1.6);
+   totalEmissiveRadiance+=ref8*face8*yardWet8*fres8;
+ }
+ float sky22=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+ float warm22=pow(max(0.,dot(reflect(-v22,normalize(vec3(0.,1.,0.)+micro22)),normalize(vec3(-.42,.48,-.78)))),7.);
+ #ifdef V24_FROST_28
+ if(winter11<.5)
+ #endif
+ totalEmissiveRadiance+=(vec3(.19,.22,.25)*sky22+vec3(.203,.186,.142)*warm22)*(1.-roughnessFactor)*face8;
+ }
+ `)
+ }
+ let o=new T.Mesh(g,m);o.name='continuous_ground';o.receiveShadow=true;scene.add(o);return o
+}
+
+// One shared low-resolution reflection. Only the occupied room is reflective.
+// The dry court makes no reflection pass. Never render the receivers into themselves.
+function templeMirror25(T,scene,r,inside,road,omit){
+ const floor=inside.getObjectByName('殿內青石磚');
+ const glass=floor.material.userData.floor8,court=road.material.userData.court8;
+ const rooms=[[-11.76,-14.9,11.76,14.9,.018],[-10.08,-47.895,10.08,-31.505,.0305],
+  [-23,-11.6,-12,10.4,.0285],[12,-11.6,23,10.4,.0285],
+  [-23.2,-41.5,-10.2,-31.5,.0285],[10.2,-41.5,23.2,-31.5,.0285]];
+ const yard=[-25.6,-50.6,25.6,57.5,-.014];
+ let target,lastRoom,lastTime=-Infinity;
+ const last=new T.Vector3(),rot=new T.Quaternion(),projection=new T.Matrix4(),dir=new T.Vector3();
+ const receivers=[road,floor,...omit];
+ // Skip exterior ornaments behind the room walls. Retain the shell for its columns and door surrounds.
+ const roomOmissions=[...new Set([...receivers,...inside.parent.children.filter(o=>o!==inside&&o.name!=='V24 temple exterior shell'&&o.name!=='天后宮・連續外牆')])];
+ function update(t,cam,snow=false){
+  const {x,y,z}=cam.position;
+  const wet=Math.min(1,Math.max(0,Number(window.WX?.wet)||0));
+  const room=inside.visible&&y<9&&rooms.find(([a,b,c,d,h])=>y>h&&x>a-.55&&x<c+.55&&z>b-.55&&z<d+.55);
+  const active=room||(wet>.002&&y>0&&y<32&&Math.abs(x)<38&&z> -62&&z<72?yard:null);
+  glass.strength8.value=0;court.yardWet8.value=0;
+  if(snow||!active){lastRoom=null;return;}
+  const [a,b,c,d,h]=active;
+  if(!target)target=new T.WebGLRenderTarget(512,288,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});
+  const map=room?glass.env8:court.yardMap8,proj=room?glass.proj8:court.yardProj8;
+  const ds=last.distanceToSquared(cam.position),turn=1-Math.abs(rot.dot(cam.quaternion));
+  const interval=(room ? .08 : .13)*(window.innerWidth<700?1.75:1);
+  if(lastRoom!==active||ds>.36||turn>.00045||!projection.equals(cam.projectionMatrix)||
+     ((ds>.000001||turn>1e-8)&&t-lastTime>interval)){
+   const mirror=cam.clone(false);
+   cam.getWorldDirection(dir);dir.y*=-1;mirror.position.y=2*h-y;
+   mirror.up.set(0,-1,0);mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld();
+   const clipping=r.clippingPlanes,rt=r.getRenderTarget(),shadow=r.shadowMap.needsUpdate,auto=r.shadowMap.autoUpdate;
+   const hidden=room?roomOmissions:receivers,states=hidden.map(o=>o.visible);
+   try{
+    hidden.forEach(o=>o.visible=false);
+    r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=false;
+    r.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-h-.002)];
+    r.setRenderTarget(target);r.clear();r.render(scene,mirror);
+    proj.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    last.copy(cam.position);rot.copy(cam.quaternion);projection.copy(cam.projectionMatrix);
+    lastTime=t;lastRoom=active;
+   }finally{
+    r.setRenderTarget(rt);r.clippingPlanes=clipping;r.shadowMap.autoUpdate=auto;r.shadowMap.needsUpdate=shadow;
+    hidden.forEach((o,i)=>o.visible=states[i]);
+   }
+  }
+  map.value=target.texture;
+  if(room){
+   glass.bounds8.value.set(a,b,c,d);glass.plane8.value=h;
+   const distance=Math.max(a-x,b-z,x-c,z-d,0);
+   glass.strength8.value=(1-T.MathUtils.smoothstep(distance,0,.55))*(1-T.MathUtils.smoothstep(y,7,9));
+  }else court.yardWet8.value=wet;
+ }
+ floor.material.addEventListener('dispose',()=>target?.dispose());
+ return {update,invalidate(){lastRoom=null;}};
+}

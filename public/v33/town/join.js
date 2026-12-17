@@ -1,0 +1,337 @@
+// Compose the two private previews in V24 world coordinates. Never attach a
+// second renderer, camera, input handler or animation loop.
+window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
+ const file=name=>new URL('town/'+name,document.baseURI).href;
+ async function read(name,json=false){
+  const r=await fetch(file(name));if(!r.ok)throw Error(name);
+  return json?r.json():r.arrayBuffer();
+ }
+ const group=new T.Group(),city=new T.Group(),temple=new T.Group(),coast=new T.Group();
+ group.name='南岸小鎮・天后宮';city.name='老街與天后大廈';temple.name='天后宮・廟埕與殿堂';coast.name='南岸沙灘';
+ scene.add(group);group.add(city,temple,coast);
+ const [tex,mask,layout,turf]=await Promise.all([new T.TextureLoader().loadAsync(file('land.jpg')),read('walk.bin'),read('scene.json',true),read('turf.rle')]);
+ tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
+ const bits=new Uint8Array(mask),beach=strand(T,coast);
+ const field=townTurf24(T,turf,forest.meadowShader);
+ const road=landscape(T,group,tex,beach.sand,forest.ground,field);
+ outside(T,temple);
+ const [shell,inside,art,garden,statue]=await Promise.all([hall24(T,temple,read),restoreV24Interiors(T,temple),streets(T,layout.town,city),gardens24(T,temple),statue31(T,temple,read,forest.snow27)]);
+ if(!shell||!inside||!city.children.length)throw Error('小鎮或廟宇未載入');
+ const cherries=temple.children.filter(o=>o.name==='參道櫻花'||o.name==='廟埕許願櫻');
+ for(const o of cherries)o.userData.viewBounds=new T.Sphere(o.position,12);
+ const I=garden.inn;
+ garden.east.updateWorldMatrix(true,true);
+ const rooms=garden.east.children.filter(o=>o.visible).map(o=>{
+  // r128 setFromObject ignores instance matrices. Include every crown and trunk.
+  const box=new T.Box3();
+  o.traverse(m=>{
+   if(!m.geometry)return;
+   const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();
+   if(!m.isInstancedMesh){box.union(g.boundingBox.clone().applyMatrix4(m.matrixWorld));return;}
+   const mat=new T.Matrix4(),b=new T.Box3();
+   for(let i=0;i<m.count;i++){m.getMatrixAt(i,mat);box.union(b.copy(g.boundingBox).applyMatrix4(mat.premultiply(m.matrixWorld)));}
+  });
+  if(box.isEmpty())box.setFromObject(o);
+  const shell=box.min.x<37.3||box.max.x>60.6||box.min.z< -39.6||box.max.z> -15.4;
+  o.traverse(m=>{if(m.isMesh){m.receiveShadow=true;m.castShadow=shell&&!m.material.transparent;}});
+  return [o,box,shell?92:18];
+ });
+ let upstairs=false;
+ function selectFloor(loc){upstairs=loc?.spot==='suite';}
+ const onRamp=(x,z)=>x>=32&&x<=34.2&&z<=-30.4&&z>=-40.2;
+ function upstairsWalk(x,z){
+  if(z< -42.1||x<32.24||x>60.66||z> -15.28)return false;
+  if(z< -40.24)return x<49.72;
+  if(x<34.88)return onRamp(x,z)&&x<33.96;
+  if(x<36.77)return true;
+  const row=I.suites.slice(0,4).find(S=>z>S.s0+.21&&z<S.s1-.21);
+  const corridor=x>47.86&&x<49.74;
+  if(corridor)return true;
+  if(!row||Math.abs(x-47.6)<.26)return false;
+  if(Math.abs(x-37)<.26||Math.abs(x-50)<.27)return Math.abs(row.dz-z)<.408;
+  const bath=40.45+(x>49?12.6:0);
+  if(x<bath+.19&&Math.abs(z-row.s1+2.95)<.19)return false;
+  if(Math.abs(x-bath)<.19&&z>row.s1-2.95&&Math.abs(z-row.s1+1.2)>.29)return false;
+  return true;
+ }
+ const light=new T.PointLight(0xffce80,1.55,5.2);light.position.set(62,3.23,-64.76);city.add(light);
+ // Fade the bank into the very same albedo used for the town. The meshes
+ // share the edge at z=-123 and have no overlapping triangles.
+ const surface=forest.root.getObjectByName('原版連續地形｜草皮與步道共用一張網格').children[0].material;
+ const compile=surface.onBeforeCompile;
+ surface.customProgramCacheKey=()=>'forest-town-bank30';
+ surface.onBeforeCompile=function(s,...args){
+  compile.call(this,s,...args);
+  s.uniforms.townLand={value:tex};
+  s.uniforms.townTurf=field.uniform;
+  s.fragmentShader='uniform sampler2D townLand;\n'+stoneCourse25+streetSurface30+s.fragmentShader.replace(forest.meadowShader,forest.meadowShader+field.glsl).replace('diffuseColor.rgb*=col;',`
+   float roadFootprint=length(fwidth(w.xz));
+   if(w.z> -131.8 && w.x<146.){
+    vec2 townUV=vec2((w.x+110.)/256.,1.-(w.z+140.)/256.);
+    vec3 paving=sRGBToLinear(texture2D(townLand,townUV)).rgb;
+    vec3 street=street29(townGrass24(paving,w.xz),w.xz,roadFootprint);
+    col=mix(col,street,smoothstep(-131.8,-131.5,w.z));
+   }
+   diffuseColor.rgb*=col;`);
+ };
+ // The glass uses a one-time, small local reflection, as in the town viewer.
+ // Exclude the temple, forest and beach from all six views.
+ const sun=scene.getObjectByName('Preview Sun'),sky=forest.root.getObjectByName('北岸森林：晴空與月夜');
+ if(sky)scene.add(sky);
+ const env=new T.WebGLCubeRenderTarget(96,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+ const cc=new T.CubeCamera(.15,68,env);cc.position.set(65,2,-77);
+ function capture(){
+  const hidden=[temple,coast,forest.root,forest.townCanopy,lawn.root,...art.display7],show=hidden.map(o=>o.visible);
+  const bg=scene.background,shadow=renderer.shadowMap.needsUpdate;
+  try{
+   hidden.forEach(o=>o.visible=false);scene.background=new T.Color(0xacdaef);
+   renderer.shadowMap.needsUpdate=false;
+   if(sun){sun.target.position.set(65,0,-77);sun.position.copy(sun.target.position).add(lightOffset);}
+   if(sky)sky.position.copy(cc.position);
+   cc.update(renderer,scene);
+  }finally{hidden.forEach((o,i)=>o.visible=show[i]);scene.background=bg;renderer.shadowMap.needsUpdate=shadow;}
+ }
+ let needsCapture=true;
+ for(const o of art.display7){o.material.envMap=env.texture;o.material.opacity=.14;o.material.needsUpdate=true;}
+ Object.assign(art.glass,{envMap:env.texture,reflectivity:.3,combine:T.MixOperation,needsUpdate:true});
+ const panes28=[...new Set([art.glass,...art.display7.map(o=>o.material)])].map(m=>[m,m.reflectivity,m.specular?.clone()]);
+ const cleanup=road.material.dispose.bind(road.material);
+ road.material.dispose=()=>{env.dispose();field.mask.dispose();cleanup();};
+ // The sea mirror sees the shoreline, never indoor ornaments or the far forest.
+ const view=new T.Frustum(),vp=new T.Matrix4();
+ const lawn=forest.townLawn(group,field.mask,field.grass,view);
+ const sea=ocean(T,scene,camera,renderer,beach.shore,[inside,forest.root,forest.townCanopy,city,lawn.root],forest.snow27,beach);
+ const paving=templeMirror25(T,scene,renderer,inside,road,[coast,sea.surface,forest.root,city,lawn.root,garden.east,garden.west]);
+ const beachBox=new T.Box3(new T.Vector3(-130,-15,63),new T.Vector3(148,23,147));
+ const roomDetails=inside.children.filter(o=>o.userData.accept).map(o=>[o,new T.Box3().setFromObject(o)]);
+ const distant=new T.Box3(new T.Vector3(-108,-8,-303),new T.Vector3(166,52,-122.99));
+ const townBounds=new T.Box3(new T.Vector3(-110,-8,-123),new T.Vector3(147,80,125));
+ const lightOffset=forest.lightOffset;
+ // The sand grid is far denser than the streets. Submit it only near the sea.
+ const rg=road.geometry,idx=rg.index.array;
+ let cut=0;
+ while(cut<idx.length&&rg.attributes.position.getZ(idx[cut+1])<63.8)cut+=3;
+ const beachGround=new T.BufferGeometry();
+ for(const [k,attr] of Object.entries(rg.attributes))beachGround.setAttribute(k,attr);
+ beachGround.setIndex(new T.BufferAttribute(idx.slice(cut),1));
+ rg.setIndex(new T.BufferAttribute(idx.slice(0,cut),1));
+ const beachMesh=new T.Mesh(beachGround,road.material);beachMesh.name='沙灘地面';beachMesh.receiveShadow=true;coast.add(beachMesh);
+ const batches=[];
+ city.updateMatrixWorld(true);
+ for(const o of city.children){
+  if(!o.visible||!o.isMesh||!o.geometry.attributes.position.count)continue;
+  const b=new T.Box3().setFromObject(o);
+  batches.push([o,b]);
+ }
+ function ground(x,z){
+  if(z<=-123)return forest.ground(x,z);
+  if(z< -121)return forest.ground(x,-123)*(-121-z)*.5;
+  if(x>=-37.4&&x<=-25&&Math.abs(z-I.G)<1.25)return 1.25*Math.sin(Math.PI*(x+37.4)/12.4);
+  if(x< -37.4&&x>=-43.6&&Math.abs(z-I.G)<1.25)return .062;
+  if(x<=-43.6&&x>=-45.25&&Math.abs(z-I.G)<1.32)return .06+.506*(-43.6-x)/1.65;
+  if(onRamp(x,z))return I.F2*(-30.4-z)/9.8;
+  if(upstairs&&x>=32&&x<=61&&z>=-42.4&&z<=-15)return I.F2;
+  if(x<=-44.1&&x>=-62.9&&Math.abs(z+27.6)<8.61)return .566*Math.min(1,(-44.1-x)/1.05);
+  if(z<63.8)return 0;
+  if(z<67.6&&Math.abs(x)<=2.3)return -1.2*(z-63.8)/3.8;
+  return beach.sand(x,z)-.01;
+ }
+ function canWalk(x,z){
+  if(upstairs)return upstairsWalk(x,z);
+  if(z<=-124)return forest.canWalk(x,z);
+  if(z<=-30.4&&z>=-40.2&&x>=31.8&&x<=34.4)return x>=32.24&&x<=33.96;
+  if(z< -40.2&&z>=-42.1&&x>=32.24&&x<=33.96)return false;
+  // The baked navigation mask blocked the open strips beside both halls.
+  if(Math.abs(x)>23.64&&Math.abs(x)<25.02&&z> -49.85&&z<16)return true;
+  if(cherries.some(o=>Math.hypot(x-o.position.x,z-o.position.z)<o.scale.x*.53))return false;
+  if(x< -25&&x> -37.4&&Math.abs(z-I.G)<1.5)return Math.abs(z-I.G)<.86;
+  if(x<=-37.4&&x> -46.7&&Math.abs(z-I.G)<1.06)return true;
+  if(!(x> -101&&x<137&&z<121))return false;
+  // Never let a player step inside the 18.93 m plinth, even on a replacement walk mask.
+  if((x/9.69)**2+((z+65)/9.16)**2<1)return false;
+  if(z< -45&&forest.townTrees.some(([a,b,h])=>Math.hypot(x-a,z-b)<.35*h+.10))return false;
+  if(z< -89&&z> -98&&x>33&&x<61){
+   if([[36.6,-92.6],[40.6,-94.6],[53.6,-94.6],[57.8,-92.6],[44.1,-92.4],[43.2,-96.6],[59,-96.6]].some(([a,b])=>Math.hypot(x-a,z-b)<.58))return false;
+  }
+  const i=Math.round((z+305)*4)*1181+Math.round((x+110)*4);
+  return !!(bits[i>>3]&(1<<(i&7)));
+ }
+ const sites=[
+  ['mazu42','媽祖巨神像・正面',0,-8,0,-65,-.104,30.45],
+  ['mazulamp','媽祖巨神像・捧燈',-9,-53,-4.47,-60.05,.085,19.55],
+  ['mazutablet','媽祖巨神像・執笏',8.5,-53,2.13,-59.38,.075,17.6],
+  ['mazuback','媽祖巨神像・背面',0,-123,0,-65,-.104,30.45],
+  ['mazuwalk','巨神像旁・後殿西側',-23,-53,0,-65,.63],
+  ['westroad','西橋・住宅街',-23,-131.7,-23,-80,-.12],
+  ['rearview','後殿・北街',-23,-65.6,-11,-42,.20],
+  ['salon','美容院前街',8.5,-86.35,12,-90,-.08],
+  ['backyard','後殿迴廊',24.1,-27.6,24.25,-40,-.42],
+  ['aisle','東側廟牆',24.06,-13.25,24.25,9,-.12],
+  ['stairs','禪房樓梯',29.1,-30.4,32.6,-34.5,.11],
+  ['zen','禪堂',-47.4,-25.72,-56.7,-31.79,-.068],
+  ['inn','禪房・接待廳',38.68,-26.7,44.65,-28.3,.023],
+  ['suite','二樓禪房',40.95,-28.17,43.85,-32.4,-.074],
+  ['bath','禪房・溫泉',48.3,-30,55.2,-34.6,-.074],
+  ['shops','禪房旁商店街',26.92,-2.2,37,-1.1,.158],
+  ['cvs','M 超商',31.6,-9.5,37,-9.5,.105],
+  ['claw','夾鬼夾怪',32,-1.35,37,-1.35,.18],
+  ['cloth','衣漾服飾',32.59,6.4,37,6.4,.105],
+  ['innfront','靜思禪房門前',28.6,-27.6,37,-27.6,.24],
+  ['zenbridge','禪堂拱橋',-23.45,-27.6,-45,-27.6,.1],
+  ['sakura','廟埕許願櫻',5,32,10.5,24.5,.32],
+  ['xmas','小鎮・聖誕廣場',34.7,-89.25,47.2,-93.4,.171],
+  ['lawn','小鎮草地',5.4,-91.2,-3,-102,-.21],
+  ['town','小鎮老街',62,-74.7,68,-81,.1],['temple','天后宮廟埕',1,41,0,14,.24],
+  ['roof','廟頂飛覽',21,22,11,10,-.55],['main','天后宮主殿',0,11,0,-12,.04],['side','天后宮側殿',17,-3,22,-6,.04],
+  ['gate','廟前拱門',0,62,0,53.5,.23],['bridge','小鎮往北岸森林',28,-126,28,-145,0],
+  ['tower','天后大廈',62,-77.8,62,-59,.52],['lobby','大廈門廳',61.5,-73.25,62,-63.6,.14],
+  ['beacon','沙灘・燈塔',-14,92,-25,109.5,.207],
+  ['store','一粥七天',66.4,-74.7,67.5,-81,.07],['ice','美琪冰店',44.9,-75.3,46.2,-81,.12],
+  ['tea','元氣早餐店',48.5,-78.7,49.5,-73,.1],['beach','廟前沙灘',-2,70,-20,103,.04],['cafe','海邊咖啡',15,74,23,86,.01]
+ ].map(([spot,name,x,z,a,b,pitch,flight])=>({spot,name,x,z,lookAt:[a,b],pitch,flight}));
+ const roads=[[[-23,-87],[29,-87]],[[28,-145],[28,59],[0,59],[0,41],[6,41],[6,11],[0,11]],[[ -23,-145],[-23,-56]],[[61.5,-145],[61.5,-131]],...[-108,-77,-56].map(z=>[[-96,z],[28,z],[112,z]])];
+ return {...forest,combined:true,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,root:scene,bounds:[-108,166,-302,121],
+  insideBounds:(x,z)=>z<=-123||x> -101&&x<137,
+  paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
+  townLots:layout.town,
+  snowState(on){
+   for(const [m,amount,shine] of panes28){
+    m.reflectivity=on?0:amount;
+    if(shine)m.specular.copy(shine).multiplyScalar(on?0:1);
+   }
+   paving.invalidate();sea.invalidate();needsCapture=true;
+  },
+  setPhase(t){
+   this.setNight(t===2);statue.phase.value=t;
+   if(t===1){sea.setPhase(1);forest.setPhase(t);garden.street.phase(true);art.emit7.value=.51;I.scM.emissiveIntensity=.72;}
+   needsCapture=true;
+  },
+  setNight(n){statue.phase.value=n?2:0;paving.invalidate();road.material.userData.court8.heat23.value=n ? .16 : 0;forest.setNight(n);garden.street.phase(n);art.emit7.value=n?1:.32;I.scM.emissiveIntensity=n?1.2:.18;for(const s of I.scG)s.material.opacity=n?.28:0;sea.setNight(n);},
+  onContextRestored(){paving.invalidate();needsCapture=true;forest.onContextRestored?.();},
+  update(t,dt,cam,r){
+   const {x,z}=cam.position;
+   const indoors=x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&cam.position.y<10.05;
+   const inSuite=indoors&&cam.position.y>6;
+   const withinHall=Math.abs(x)<29&&z> -34&&z<55;
+   cam.updateMatrixWorld();
+   view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+   if(!forest.snow27.value&&needsCapture&&z> -174&&z<36){group.visible=city.visible=true;for(const [o] of batches)o.visible=true;capture();needsCapture=false;}
+   group.visible=z> -300&&(z> -166||view.intersectsBox(townBounds));
+   city.visible=z> -226&&z<107;
+   if(city.visible)for(const [o,b] of batches)o.visible=b.distanceToPoint(cam.position)<(indoors?41:cam.position.y>14?144:94);
+   temple.visible=z> -176;statue.update(cam);
+   garden.street.update(view,cam.position);
+   garden.east.visible=temple.visible&&Math.hypot(x-47,z+27)<119;
+   if(garden.east.visible)for(const [o,b,d] of rooms)o.visible=b.distanceToPoint(cam.position)<(indoors?Math.min(14,d):d)&&view.intersectsBox(b)
+     &&(!indoors||(inSuite?b.max.y>=5.8:b.min.y<=5.96));
+   garden.west.visible=!indoors&&temple.visible&&Math.hypot(x+54,z+27)<112;
+   for(const tree of cherries)tree.visible=tree.position.distanceToSquared(cam.position)<94**2&&view.intersectsSphere(tree.userData.viewBounds);
+
+   inside.visible=!indoors&&z> -65&&z<54&&Math.abs(x)<50;
+   if(inside.visible)for(const [detail,b] of roomDetails){
+    detail.visible=b.distanceToPoint(cam.position)<40&&view.intersectsBox(b);
+   }
+   coast.visible=z> -64&&view.intersectsBox(beachBox);
+   forest.root.visible=!indoors&&z< -4&&(z< -84||view.intersectsBox(distant));
+   forest.townCanopy.visible=!indoors&&z<74;
+   if(forest.root.visible)forest.update(t,dt,cam,r);
+   else{
+    if(forest.townCanopy.visible)forest.updateTownTrees(cam);
+    sky.position.copy(cam.position);sky.material.uniforms.forestClock.value=t%1800;
+    if(sun){
+     // A stationary shadow projection across the hall avoids crawling edges.
+     sun.target.position.set(x,ground(x,z),z);sun.position.copy(sun.target.position).add(lightOffset);}
+   }
+   if(withinHall&&sun){sun.target.position.set(0,0,9);sun.position.copy(sun.target.position).add(lightOffset);}
+   lawn.update(cam,indoors||!group.visible);
+   paving.update(t,cam,forest.snow27.value);
+   sea(t*1000);
+  }
+ };
+};
+
+// Original outdoor pedestal datum, distinct from the altar's mazu.glb.
+// Two Blender meshes share one shader. Only the active resolution is drawn.
+async function statue31(T,world,read,snow){
+ const bytes=await read('v24/mazu42-v33.glb');
+ const data=await new Promise((ok,no)=>new T.GLTFLoader().parse(bytes,'',ok,no));
+ const root=new T.Group();root.name='媽祖巨神像・天后宮後殿';root.position.set(0,0,-65);
+ const phase={value:0};
+ // Mipmapped stone grains. Keep the face and the lantern gentler than the robes.
+ const N=256,pixels=new Uint8Array(4*N*N);
+ let seed=92353;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ for(let i=0;i<N*N;i++){
+  const k=i*4,g=(rand()+rand()+rand())/3;
+  pixels[k]=Math.round(g*255);
+  pixels[k+1]=rand()<.044?Math.round(100+155*rand()):0;
+  pixels[k+2]=Math.round(255*rand());pixels[k+3]=255;
+ }
+ const grain=new T.DataTexture(pixels,N,N,T.RGBAFormat);
+ grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.generateMipmaps=true;
+ grain.minFilter=T.LinearMipmapLinearFilter;grain.magFilter=T.LinearFilter;grain.needsUpdate=true;
+ const stone=new T.ShaderMaterial({
+  uniforms:T.UniformsUtils.merge([T.UniformsLib.fog]),vertexColors:true,fog:true,
+  vertexShader:`
+   #include <fog_pars_vertex>
+   varying vec3 relief,faceNormal,localP;
+   void main(){
+    localP=position;
+    relief=color.rgb;
+    faceNormal=normal;
+    vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*mvPosition;
+    #include <fog_vertex>
+   }`,
+  fragmentShader:`
+   #include <fog_pars_fragment>
+   uniform float phase31, snow31;
+   uniform sampler2D sandstone;
+   vec3 stoneField(vec3 p,vec3 n){
+    vec3 w=n*n;w*=w;w/=max(.001,dot(w,vec3(1.)));
+    return w.x*texture2D(sandstone,p.zy).rgb+w.y*texture2D(sandstone,p.xz).rgb+w.z*texture2D(sandstone,p.xy).rgb;
+   }
+   varying vec3 relief,faceNormal,localP;
+   float flood(vec3 lamp,vec3 n){
+    vec3 d=lamp-localP;
+    return max(0.,dot(n,normalize(d)))*pow(max(0.,1.-length(d)/58.),1.3);
+   }
+   void main(){
+    vec3 N=normalize(faceNormal);
+    vec3 detail=stoneField(localP*.097,N);
+    float body=1.-.53*smoothstep(26.,27.,localP.y)*(1.-smoothstep(32.,33.,localP.y));
+    float sand=(detail.r-.5)*.46+(detail.b-.5)*.112-.38*(detail.g-.03);
+    float cloud=.043*sin(localP.y*2.3+sin(localP.x*2.9)+localP.z)*sin(dot(localP,vec3(4.5,1.8,2.4)));
+    vec3 material=relief*(vec3(1.,1.015,1.035)+vec3(.95,1.,1.08)*body*(sand+cloud));
+    float frost=snow31*smoothstep(.28,.60,N.y);
+    material=mix(material,vec3(.81,.88,.965)*(.71+.29*relief.r),frost);
+    vec3 sun=normalize(vec3(-.55,.74,.51));
+    vec3 day=vec3(.63,.60,.58)+vec3(.135,.156,.20)*N.y+vec3(.56,.51,.4)*max(0.,dot(N,sun));
+    float pool=flood(vec3(-7.,.3,11.),N)+flood(vec3(0.,.3,12.5),N)+flood(vec3(7.,.3,11.),N);
+    vec3 night=vec3(.137,.173,.272)+vec3(.11,.152,.23)*max(0.,N.y)+vec3(.78,.57,.345)*min(1.45,pool);
+    night+=vec3(.33,.20,.092)*max(0.,N.z)*smoothstep(13.,32.,localP.y);
+    vec3 dusk=vec3(.42,.36,.39)+vec3(.92,.57,.25)*max(0.,dot(N,normalize(vec3(-.89,.20,.44))))+.21*night;
+    vec3 L=phase31<.5?day:phase31<1.5?dusk:night;
+    vec3 c=material*L;
+    if(relief.g>relief.r*1.35 && localP.y>23. && localP.y<27.) c+=vec3(.058,.25,.22)*(1.-frost);
+    gl_FragColor=vec4(c,1.);
+    #include <tonemapping_fragment>
+    #include <encodings_fragment>
+    #include <fog_fragment>
+   }`
+ });
+ stone.uniforms.sandstone={value:grain};
+ stone.addEventListener('dispose',()=>grain.dispose());
+ stone.uniforms.phase31=phase;stone.uniforms.snow31=snow;
+ const levels=data.scenes.map(g=>{
+  const o=g.children[0];o.material.dispose();o.material=stone;root.add(o);
+  return o;
+ });
+ levels[0].castShadow=true;levels[1].visible=false;
+ world.add(root);
+ const target=new T.Vector3(0,21,-65);
+ return {phase,update(camera){
+  const far=camera.position.distanceToSquared(target)>(levels[1].visible?79:88)**2;
+  levels[0].visible=!far;levels[1].visible=far;
+ }};
+}
