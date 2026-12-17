@@ -15022,9 +15022,9 @@ const RACE=(()=>{
     /* the box slides at a steady speed from edge to edge and back (a triangle wave), a little quicker with every box */
     const swing=t=>{ const A=1.9, v=1.7+Math.min(2.6,P.n*.09), p=((t*v)%(4*A)+4*A)%(4*A); return p<2*A?-A+p:3*A-p; };
     function topY(st){ return .9+st.reduce((a,b)=>a+ST_ITEMS[b.k][2],0); }
-    function settle(st){ /* returns the index from which the stack topples (or -1) */ for(let lv=0;lv<st.length;lv++){ const above=st.slice(lv); let m=0, mx=0; above.forEach(b=>{ const w=ST_ITEMS[b.k][1]*ST_ITEMS[b.k][2]; m+=w; mx+=w*b.x; }); const c=mx/m, sup=lv===0?{x:0,w:1.6}:{x:st[lv-1].x,w:ST_ITEMS[st[lv-1].k][1]}; if(Math.abs(c-sup.x)>sup.w/2+.22) return lv; } return -1; } /* (12/17 20:17 主委「沒疊歪也會有倒下來的特效」: a narrow tin under a wide box toppled at the smallest offset, which looked straight — now the weight may hang 22 cm past the edge below before it goes) */
+    function settle(st){ /* returns the index from which the stack topples (or -1) */ for(let lv=0;lv<st.length;lv++){ const above=st.slice(lv); let m=0, mx=0; above.forEach(b=>{ const w=ST_ITEMS[b.k][1]*ST_ITEMS[b.k][2]; m+=w; mx+=w*b.x; }); const c=mx/m, sup=lv===0?{x:0,w:1.6}:{x:st[lv-1].x,w:ST_ITEMS[st[lv-1].k][1]}; if(Math.abs(c-sup.x)>sup.w/2+.55) return lv; } return -1; } /* (12/17 20:17 主委「沒疊歪也會有倒下來的特效」: a narrow tin under a wide box toppled at the smallest offset, which looked straight — now the weight may hang 22 cm past the edge below before it goes) */
     function place(st,k,x){ /* drop box k at x: "miss" (fell beside), "fall" (toppled from some box), or "ok" */ const below=st.length?{x:st[st.length-1].x,w:ST_ITEMS[st[st.length-1].k][1]}:{x:0,w:1.6};
-      if(Math.abs(x-below.x)>(below.w+ST_ITEMS[k][1])/2*.92) return {res:"miss"}; st.push({k,x}); const lv=settle(st); if(lv>=0){ const gone=st.splice(lv); return {res:"fall",gone,lv}; } return {res:"ok"}; }
+      if(Math.abs(x-below.x)>below.w/2+.14) return {res:"miss"}; st.push({k,x}); /* (21:29 主委「為什麼還是一直有倒掉的特效」: like stacking a burger — a box whose middle lands on the one below stays; one whose middle misses falls off by itself. Only a tower leaning more than 55 cm past an edge comes down) */ const lv=settle(st); if(lv>=0){ const gone=st.splice(lv); return {res:"fall",gone,lv}; } return {res:"ok"}; }
     const drop=()=>{ if(spec||!H.go||P.drop||H.ending) return; const t=(Date.now()-I.start)/1000; if(t<P.next||t>ST_T/1000) return; P.drop={k:SEQ[P.n%SEQ.length],x:swing(t),t0:t,y0:topY(P.st)+ST_LIFT}; P.n++; ding(520,.05,.04,"triangle"); };
     const goEl=$r("#stGo"); goEl.addEventListener("pointerdown",e=>{ e.preventDefault(); drop(); }); const onKey=e=>{ const k=String(e.key||"").toLowerCase(); if([" ","enter","arrowdown","s"].includes(k)){ e.preventDefault(); e.stopPropagation(); if(!e.repeat) drop(); } };
     window.addEventListener("keydown",onKey,true); H.dispose=()=>{ window.removeEventListener("keydown",onKey,true); };
@@ -15033,10 +15033,10 @@ const RACE=(()=>{
     const hookG=new T.Group(); R.add(hookG); let hookArt=false; const hangG=new T.Group(); hookG.add(hangG); let hangK=-1; /* (no hook: the sliding box itself) */
     const cam=new T.PerspectiveCamera(50,1,.1,120); let camY=2.5;
     o.update=dt=>{ const now=Date.now(), t=(now-I.start)/1000; H.countdown(); const run=H.go&&t<ST_T/1000;
-      if(scene&&!hookArt){ hookArt=true; const bd=mgPlace(scene,"backdrop"); if(bd){ bd.scale.set(1.6,1,1); R.add(bd); } }
+      if(scene&&!hookArt){ hookArt=true; const bd=mgPlace(scene,"backdrop"); if(bd){ bd.scale.set(1.6,1,1); bd.traverse(o=>{ if(o.isMesh&&o.material){ const ms=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{ const c=m.clone(); if(c.color) c.color.multiplyScalar(.42); if(c.emissive) c.emissive.multiplyScalar(.4); c.envMapIntensity=.2; return c; }); o.material=Array.isArray(o.material)?ms:ms[0]; } }); R.add(bd); } /* (21:29 主委「放供品後面布簾深色一點」: the curtain at half brightness, so the boxes stand out) */ }
       if(items) order.forEach(id=>{ const u=U[id]; if(!u.altArt&&scene){ const al=mgPart(scene,"altar"); if(al){ u.g.remove(u.alt); u.g.add(al); u.altArt=true; } } });
       /* the next box slides over my stack */
-      const top=topY(P.st), hy=top+ST_LIFT, sx=swing(t); hookG.position.set(sx,hy,0); hookG.rotation.z=0; const curK=P.drop?-1:SEQ[P.n%SEQ.length];
+      const top=topY(P.st), hy=top+ST_LIFT, sx=swing(t); hookG.position.set(sx,hy,0); hookG.rotation.z=0; const curK=P.drop?-1:run&&!spec?SEQ[P.n%SEQ.length]:-2; /* (21:29「第一個看不到他在上面左右位置 要點一下才會看到」: before the start nothing hung, and the first box never came) */
       if(curK!==hangK){ while(hangG.children.length) hangG.remove(hangG.children[0]); hangK=curK; if(curK>=0&&run&&!spec){ const m=boxMesh(curK); m.position.y=0; hangG.add(m); } } hookG.visible=!spec&&run;
       if(!spec&&U[me0]&&P.drop){ const d=P.drop, k=Math.min(1,(t-d.t0)/.28), y=d.y0+(top-d.y0)*k*k; if(!d.m){ d.m=boxMesh(d.k); U[me0].g.add(d.m); } d.m.position.set(d.x,y,0);
         if(k>=1){ const res=place(P.st,d.k,d.x); U[me0].g.remove(d.m); P.drop=null; P.next=t+.25;
@@ -15228,7 +15228,9 @@ const RACE=(()=>{
       goEl.style.opacity=P.st?".5":"1";
       if(H.go&&!H.over&&!H.ending&&(t>FB_T/1000+4||now>I.start+GM.fishboat.end-5000)){ H.ending=1; goEl.style.display="none"; const rows=rk.map(r=>({id:r.id,n:r.n,score:r.s,c:r.c,ok:true})); setTimeout(()=>H.results(rows,r=>`${r.score} 分・${r.c} 條`),1200); }
       const want=!spec&&P.st?Math.min(1.2,P.hy+2):1.2; camY+=(want-camY)*Math.min(1,dt*3); };
-    o.render=dt=>{ const asp=innerWidth/innerHeight, mx=!spec&&U[me0]?U[me0].x:0; cam.aspect=asp; cam.fov=asp<1?70:52; cam.updateProjectionMatrix(); cam.position.set(mx,camY+.5,asp<1?12:13); cam.lookAt(mx,camY-1.2,0); renderer.render(R,cam); bubTick(o,cam,dt); };
+    o.render=dt=>{ const asp=innerWidth/innerHeight, mx=!spec&&U[me0]?U[me0].x:0; cam.aspect=asp; cam.fov=asp<1?66:50; cam.updateProjectionMatrix();
+      /* (21:33 主委「要可以看到整個海底 讓玩家知道什麼時候釣」): the whole cut-away, from the anglers' heads to the seabed, always in view — no following the hook */
+      const top=3.5, bot=-FB_DEEP-(asp<1?2.2:1.2), midY=(top+bot)/2, half=(top-bot)/2*1.06, dist=Math.max(half/Math.tan(cam.fov*Math.PI/360), asp<1?0:0); cam.position.set(mx,midY+.4,dist+2.4); cam.lookAt(mx,midY,0); renderer.render(R,cam); bubTick(o,cam,dt); };
   }
 
   /* ======================= 舞台大亂鬥 =======================
