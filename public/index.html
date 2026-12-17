@@ -26261,11 +26261,20 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   /* what stays of our own scene: people (players, NPCs), name tags and bubbles; until the new map is up, our sky and lights too */
   const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||(!M.zone&&(c===sky||c.isLight||c.isPoints));
   let nKids=-1, fr=0, ready=false, sh=0;
-  const enforce=()=>{ const ch=scene.children; if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)) M.hid.add(c); } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
-    for(const c of M.hid) c.visible=false; };
+  /* (01:45) our own snow (the snowy() material patch at the top of the page) went onto GPT's materials too, over GPT's own snow — that is
+     why the roads stayed white. The new map keeps only GPT's snow: every material in it is marked noSnow for ours */
+  /* (01:43 主委「還是有點卡…再找找還有什麼可以優化」) the hidden old scene still had every matrix worked out again each frame (three.js walks
+     hidden things too): worked out once, then left alone. Tappable things in it (拜拜 etc.) keep their place. */
+  const UMW=T.Object3D.prototype.updateMatrixWorld, nop=function(){};
+  const freeze=c=>{ try{ UMW.call(c,true); }catch(e){} c.updateMatrixWorld=nop; };
+  const thaw=c=>{ if(c.updateMatrixWorld===nop) delete c.updateMatrixWorld; };
+  const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
+  const enforce=()=>{ const ch=scene.children; if(M.gw&&(fr%240)===0) noOurSnow(); if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
+    for(const c of M.hid) c.visible=false;
+    if(M.hid.size){ /* (one hidden piece a frame gets its place worked out again, so a tap still finds things that were moved after they were hidden) */ const A=M.hidA&&M.hidA.length===M.hid.size?M.hidA:(M.hidA=[...M.hid]); const c=A[(M.hidI=(M.hidI|0)+1)%A.length]; if(c&&c.parent===scene) try{ UMW.call(c,true); }catch(e){} } };
   const phaseNow=()=>{ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; return p<.32||p>=.97?0:p<.5||p>=.86?1:2; }; /* (01:00 主委「我不能控制天亮天黑了」: the game's own clock again — 24-minute days, and the chair's 白天黑夜 button (MZ_TOD) — 白天／黃昏(and dawn)／晚上) */
   const sync=()=>{ const Z=M.zone; const p=phaseNow(); if(p!==M.phase&&Z.setPhase){ M.phase=p; Z.setPhase(p); if(Z.winterLight) Z.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; sh=0; }
-    const w=!!(WINTER&&WINTER.on); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); sh=0; } };
+    const w=!!(WINTER&&WINTER.on); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); if(w) try{ roadClear(); }catch(e){ console.warn("掃雪",e); } sh=0; } };
   /* (01:20 主委「建築物怎麼都沒燈」「你加燈就好」): GPT's street windows are one merged glass mesh (its 0x588098 glass); every pane is found
      (vertices at the same place or in one triangle belong together) and about two in three are lit warm at night, each a little different, half as many at dusk */
   const NIGHT8={value:0};
@@ -26282,6 +26291,18 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       h.vertexShader="attribute float lit8;varying float vLit8;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvLit8=lit8;");
       h.fragmentShader="varying float vLit8;uniform float night8;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float on8=night8>.75?abs(vLit8):(vLit8<0.?-vLit8*night8*2.:0.); totalEmissiveRadiance+=mix(vec3(1.,.66,.32),vec3(1.,.86,.62),fract(abs(vLit8)*7.31))*on8*1.5; }"); };
     m.customProgramCacheKey=()=>ok+"-lit8"; m.needsUpdate=true; return panes; }
+  /* (01:37 主委「你有辦法掃掉路上的雪嗎 我想要馬路沒有雪」): GPT's town ground paints its roads in street29() (land.js) from road beds;
+     the bed distances are kept (bands29) and the snow (walker.js frost) is left off the asphalt inside the kerbs — the pavements keep theirs.
+     Wrapped outermost, after the frost is put on (it is put on the first time it snows) */
+  let roadDone=false;
+  function roadClear(){ if(roadDone||!M.gw) return; const g=M.gw.getObjectByName("continuous_ground"); if(!g||!g.material) return; roadDone=true;
+    const m=g.material, ob=m.onBeforeCompile, ok=m.customProgramCacheKey();
+    m.onBeforeCompile=function(h,...a){ if(ob) ob.call(this,h,...a); let f=h.fragmentShader;
+      if(f.includes("void link29(")&&f.includes("if(b.x<-.3)return base;")&&f.includes("float weight=mix(.966,.991,plant)*cover;")){
+        f=f.replace("void link29(","vec3 bands29=vec3(-500.);\n void link29(").replace("if(b.x<-.3)return base;","bands29=b;if(b.x<-.3)return base;")
+           .replace("float weight=mix(.966,.991,plant)*cover;","float weight=mix(.966,.991,plant)*cover;\n      weight*=1.-smoothstep(-.15,.35,bands29.y);");
+        h.fragmentShader=f; } };
+    m.customProgramCacheKey=()=>ok+"-road0"; m.needsUpdate=true; }
   const old={walkable,groundAt};
   const R0=renderer.render.bind(renderer); let busy=0, lastU=0;
   renderer.render=(s,c)=>{ if(s!==scene||busy) return R0(s,c); busy=1; const Z=M.zone, gw=M.gw;
@@ -26293,11 +26314,11 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
       return R0(s,c);
     }finally{ if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
-  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid) c.visible=true; M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
+  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid){ c.visible=true; thaw(c); } M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
     const txt=async f=>{ const r=await fetch(B+f+"?v=35"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
-    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
+    const fix=s=>s.split("function ocean(T,scene,cam,r,shore,omit,snow={value:0},beach){").join("function ocean(T,scene,cam,r,shore,omit,snow={value:0},beach){snow={value:0};").split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
     /* GPT's colour film, frost, snow and Christmas lights live inside walker.js: take just that part (installSeason27) and run it on its own */
@@ -26319,6 +26340,14 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     /* (01:00 主委「測試網頁都很順 上伺服器就這麼卡」) the GPT page draws at most 1.22 pixels per point; ours went to 1.5. And our snow-cover snapshot
        (snowCapture) drew the whole scene from above every few seconds — with the new map in it, a stutter each time; GPT's snow does not need it */
     try{ M.lit=winLights(gw); }catch(e){ console.warn("窗燈",e); }
+    noOurSnow(); /* (our light budget (LK) used to switch GPT's lamps off as 'one light too many', and our snow went on top of GPT's) */
+    /* our upkeep walks the whole scene every few seconds (texFar, gpuTrim, zoneFar, lightState, lanternPools…) — with GPT's thousands of
+       pieces in it each walk cost several ms. Those walks now pass over the new map; GPT's own code still walks it normally */
+    { const TR=T.Object3D.prototype.traverse, TV=T.Object3D.prototype.traverseVisible; let skip=0;
+      scene.traverse=function(cb){ skip++; try{ return TR.call(this,cb); }finally{ skip--; } };
+      scene.traverseVisible=function(cb){ skip++; try{ return TV.call(this,cb); }finally{ skip--; } };
+      gw.traverse=function(cb){ if(skip){ cb(this); return; } return TR.call(this,cb); };
+      gw.traverseVisible=function(cb){ if(skip){ if(this.visible) cb(this); return; } return TV.call(this,cb); }; }
     try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>L0().map(v=>Math.min(v,1.22)); applyDPR(); }catch(e){}
     M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
   }catch(e){ fail(e); } })();
