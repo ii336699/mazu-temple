@@ -26251,6 +26251,36 @@ L.showMake=c=>{ const [t,id,szs]=String(c||"").split(":"), sz=+szs||0; try{
   }catch(e){ console.warn("show model",e); } return null; };
 return L; })();
 /*LIFE>>*/
+/* ── 新地圖試接（12/18 主委「我只要換地圖 資料沒有要換」）：GPT 的天后宮＋小鎮＋北岸森林（public/v35）換掉我們自己蓋的場景；人物、NPC、存檔、互動都照舊。
+   只在測試站：網址加 ?map=35 打開（會記住），?map=0 關掉。載入失敗就自動回到舊地圖。 */
+const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err:null};
+  let want=null; try{ const q=new URLSearchParams(location.search).get("map"); if(q!=null){ if(q==="0") localStorage.removeItem("mz.map"); else localStorage.setItem("mz.map",q); } want=localStorage.getItem("mz.map"); }catch(e){}
+  if(!(/audio-fix|^127\.0\.0\.1$|^localhost$/.test(location.hostname)&&want==="35")) return M;
+  M.on=true; M.st="load"; const B="/v35/";
+  const keep=c=>c===M.gw||c===sky||c.isLight||c.isSprite||c.isPoints||c.isCamera||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep));
+  let nKids=-1, fr=0;
+  const enforce=()=>{ if(!M.on) return; const ch=scene.children; if(ch.length!==nKids||(++fr%90)===0){ nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)) M.hid.add(c); } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
+    for(const c of M.hid) c.visible=false; };
+  const old={walkable,groundAt};
+  const R0=renderer.render.bind(renderer); let busy=0, lastU=0;
+  renderer.render=(s,c)=>{ if(s===scene&&!busy){ busy=1; try{ enforce(); const now=performance.now(); if(M.zone&&c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ M.zone.update&&M.zone.update(now/1000,dt,c,renderer); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ M.zone.onStep&&M.zone.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} } }finally{ busy=0; } } return R0(s,c); };
+  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid) c.visible=true; M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
+  (async()=>{ try{
+    toast("新地圖載入中…",4000);
+    const txt=async f=>{ const r=await fetch(B+f+"?v=35"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    const fix=s=>s.split("'town/").join("'"+B+"town/").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
+    const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
+    const [fa,ro,fo,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
+    await run(fa); await run(ro); await run(fix(fo)); await run("(function(){\n"+parts.map(fix).join("\n;\n")+"\n})();");
+    const Z=window.TianhouZones; if(!Z||!Z.forest||!Z.joinTown) throw Error("新地圖程式沒有載入");
+    M.st="build"; const gw=M.gw=new T.Group(); gw.name="新地圖v35"; scene.add(gw);
+    const forest=await Z.forest(T,gw,{combined:true}); const zone=await Z.joinTown(T,gw,forest,camera,renderer);
+    if(!zone||typeof zone.ground!=="function") throw Error("新地圖沒有地面資料"); if(!zone.walkable&&zone.canWalk) zone.walkable=zone.canWalk;
+    walkable=(x,z)=>{ const g=zone.ground(x,z); return Number.isFinite(g)&&!(zone.collides&&zone.collides(x,z))&&(!zone.walkable||!!zone.walkable(x,z)); };
+    groundAt=(av,x,z)=>{ const g=zone.ground(x,z); return Number.isFinite(g)?g:0; };
+    M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
+  }catch(e){ fail(e); } })();
+  return M; })(); window.MZ_MAPX=MAPX;
 window.__mz={FT,sideMuralMat,CATS,fuAnims,passFu,walkTo,tapMark,camLimit,HZ,renderer,scene,stations,jiaoCam,flyers,sheet,meAv,openPoem,openLot,openStation,goStation,trySit,bag,camera,setYaw:v=>camYaw=v,setPitch:v=>camPitch=v,setDist:v=>camDist=v};
 })();
 </script>
