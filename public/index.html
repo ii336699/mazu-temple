@@ -26264,7 +26264,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   M.on=true; M.st="load"; const B="/v35/";
   /* what stays of our own scene: people (players, NPCs), name tags and bubbles; until the new map is up, our sky and lights too */
   const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||(!M.zone&&(c===sky||c.isLight||c.isPoints));
-  let nKids=-1, fr=0, ready=false, sh=0;
+  let nKids=-1, fr=0, ready=false, sh=0; const SHP=new T.Vector3(); /* (09:21 主委「再繼續找還有什麼可以優化」) GPT's sun follows the camera, so its shadows are drawn again only after the camera has moved 0.8 m (or the time of day or the snow changed) — not every 4th frame while standing still; that was 835 extra pieces drawn each time */
   /* (01:45) our own snow (the snowy() material patch at the top of the page) went onto GPT's materials too, over GPT's own snow — that is
      why the roads stayed white. The new map keeps only GPT's snow: every material in it is marked noSnow for ours */
   /* (01:43 主委「還是有點卡…再找找還有什麼可以優化」) the hidden old scene still had every matrix worked out again each frame (three.js walks
@@ -26298,7 +26298,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       if(o.material) texOf(o.material,t=>{ const im=t.image; if(!keepT.has(t)&&im&&im.getContext&&im.width>2&&!t.userData.mapShrunk){ t.userData.mapShrunk=1; try{ im.width=1; im.height=1; t.dispose(); M.freedC++; }catch(e){} } }); });
     for(let i=pickables.length-1;i>=0;i--){ const p=pickables[i]; if(p&&p.geometry===DG) pickables.splice(i,1); } };
   const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
-  const enforce=()=>{ const ch=scene.children; if(M.gw&&(fr%240)===0) noOurSnow(); if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
+  const enforce=()=>{ const ch=scene.children; if(M.gw&&performance.now()>(M.nsAt||0)){ M.nsN=(M.nsN|0)+1; M.nsAt=performance.now()+(M.nsN>6?3e4:M.nsN*2e3); noOurSnow(); for(const c of scene.children) if(c.userData&&c.userData.isAvatar&&!c.userData.mapNoSh){ c.userData.mapNoSh=1; c.traverse(q=>{ if(q.isMesh) q.castShadow=false; }); } } /* (the new map's materials are checked at 2, 6, 12… s, then every half minute — walking all of GPT's pieces costs a few ms; people do not throw GPT's sun shadows (they have their own round ones), so the shadows need not be drawn again each time someone moves) */ if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false;
     if(M.zone&&(fr%30)===0){ const now=performance.now(); let n=0; for(const c of M.hid){ if(!c.userData.mapFreed&&now-(c.userData.mapHidT||0)>2e4){ c.userData.mapFreed=1; try{ strip(c); }catch(e){ console.warn("舊場景釋放",e); } if(++n>=40) break; } } }
     if(M.hid.size){ /* (one hidden piece a frame gets its place worked out again, so a tap still finds things that were moved after they were hidden) */ const A=M.hidA&&M.hidA.length===M.hid.size?M.hidA:(M.hidA=[...M.hid]); const c=A[(M.hidI=(M.hidI|0)+1)%A.length]; if(c&&c.parent===scene) try{ UMW.call(c,true); }catch(e){} } };
@@ -26340,7 +26340,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     try{ enforce();
       if(Z){ const now=performance.now(); if(c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.update&&Z.update(now/1000,dt,c,renderer); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} }
         scene.background=gw.background; scene.fog=gw.fog; scene.environment=null; renderer.toneMapping=T.NoToneMapping;
-        renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false; if(c===camera&&(sh++%4)===0) renderer.shadowMap.needsUpdate=true;
+        renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false; if(c===camera&&(sh===0||camera.position.distanceToSquared(SHP)>.64)){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); sh=1; }
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
       return R0(s,c);
     }finally{ if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
