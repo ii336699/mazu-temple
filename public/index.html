@@ -9808,11 +9808,19 @@ const NMT={}; function nmTex(n){ if(!NMT[n]){ NMT[n]=new T.TextureLoader().load(
 const ACC_MAT={}; const accMat=(c,o={})=>ACC_MAT[c+JSON.stringify(o)]||(ACC_MAT[c+JSON.stringify(o)]=new T.MeshStandardMaterial({color:new T.Color(c),roughness:o.r??.6,metalness:o.m??0,emissive:new T.Color(o.e||"#000"),emissiveIntensity:o.ei??0}));
 /* 黑白雙鳥王冠: its falling feathers live in one group of the main scene that the map's region hiding never hides */
 let TRW=null; const trWorld=()=>{ if(!TRW||!TRW.parent){ TRW=new T.Group(); TRW.name="TwinRavensWorld"; TRW.userData.mzRC="g"; TRW.userData.mapKeep=1; TRW.userData.noMerge=1; scene.add(TRW); } return TRW; };
+/* (12/19 00:26 主委「讓光明與黑暗 微微發光 不要暗暗髒髒的」): every solid part glows softly in its own colour, the silver catches more of the sky and is a little less mirror-dark;
+   the see-through feather mist/shadow and the ruby halo stay as they came. three r128 skips the model's emissive-strength setting, so the rubies and sparks get theirs back by hand */
+const TR_EK={Ruby:1.05,Glints:4.7,CrimsonSpark:3.7,MoonFilament:1.02}, TR_SKIP=new Set(["FeatherMist","FeatherShadow","RubyAura"]), TR_GK={value:.26};
+function trGlow(root){ root.traverse(o=>{ if(!o.isMesh) return; for(const m of Array.isArray(o.material)?o.material:[o.material]){ if(!m||m.userData.trGlow||TR_SKIP.has(m.name)) continue; m.userData.trGlow=1;
+    if(TR_EK[m.name]) m.emissiveIntensity=TR_EK[m.name];
+    if(m.metalness>.5){ m.metalness=Math.min(m.metalness,.6); m.envMapIntensity=1.5; } else m.envMapIntensity=Math.max(m.envMapIntensity||1,1.1);
+    m.onBeforeCompile=sh=>{ sh.uniforms.uTrK=TR_GK; sh.fragmentShader="uniform float uTrK;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*uTrK;"); };
+    m.customProgramCacheKey=()=>"trglow"; m.needsUpdate=true; } }); }
 function trTick(av,dt){ const fx=window.TwinRavens.get(av.accHead); if(fx){ if(av._trFx!==fx){ av._trFx=fx; av._trN=av._trH=undefined; av._trX=null; } const p=av.pos; if(av._trX!=null&&Math.hypot(p.x-av._trX,p.y-av._trZ)>3) fx.resetTrail(); av._trX=p.x; av._trZ=p.y; /* (a teleport: the feathers left at the old spot go) */
     if(av!==meAv){ const d=Math.hypot(p.x-meAv.pos.x,p.y-meAv.pos.y), n=d<25, h=d<45; if(av._trN!==n){ av._trN=n; fx.setTrail(n); } if(av._trH!==h){ av._trH=h; fx.setHalo(h); } } } /* (someone far away: no falling feathers past 25 m, no feather ring past 45 m) */
   window.TwinRavens.update(av,dt); }
 function buildAccHead(id){ const g=new T.Group();
-  if(id==="hb_twinravens"){ if(!window.TwinRavens||!HAT_FIT[id]) return g; return window.TwinRavens.create(T,trWorld(),HAT_FIT[id]); } /* (its own loader: no Box3 grounding, no material changes, no HFX) */
+  if(id==="hb_twinravens"){ if(!window.TwinRavens||!HAT_FIT[id]) return g; const h=window.TwinRavens.create(T,trWorld(),HAT_FIT[id]); window.TwinRavens.ready(h).then(fx=>{ if(fx) try{ trGlow(fx.root); }catch(e){} }); return h; } /* (its own loader: no Box3 grounding, no material changes, no HFX) */
   if(HAT_FIT[id]){ const F=HAT_FIT[id]; if(HFX[id]) g.userData.hfx=id; if(F.full){ g.userData.bald=1; g.userData.full=1; } loadShared(F.m||"hats",m=>{ let src=null; m.traverse(q=>{ if(q.name===id&&!src) src=q; }); if(!src) return; const o=src.clone(); o.position.set(0,0,0); o.rotation.set(0,0,0);
       const w=new T.Group(); w.add(o); w.updateMatrixWorld(true); const bb=new T.Box3().setFromObject(o), sz=bb.getSize(new T.Vector3()), c=bb.getCenter(new T.Vector3()); const k=F.w/Math.max(.001,sz.x);
       o.position.set(-c.x-(F.ox||0)*sz.x,-bb.min.y,-c.z-(F.oz||0)*sz.x); w.scale.set(k*(F.xs||1),k*(F.ys||1),k*(F.zs||1)); /* (12/12 18:51 主委「帽子定位增加 特效大小 上下厚度」) ys = 上下厚度 */ /* (hats2: the bottom rim is centred on the head and stretched front-to-back to go round it) */ w.position.set(F.x||0,F.y,F.z||0); w.rotation.set(F.rx||0,F.ry||0,F.rz||0);
