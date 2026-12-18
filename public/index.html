@@ -26272,7 +26272,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   /* (12:19 逐一對照) the temple's own playable pieces that GPT's temple does not have: the 光明燈 cabinets, the 金爐, the bell and the drum, the
      籤筒 and 籤詩櫃, the 香油錢箱, the dancing cats and the 招財貓 gacha, the 觀音 fountain, 鐵口直斷's stall, the cats' mum — kept as they were
      (each is its own piece; anything that big is the old building itself and stays hidden) */
-  const PROP=/^(donate|lot|jieqian|burn|lamp|lampR|bell|drum|cats|gacha|fountain|fortune|catMom|cat:|catLitter|tudi|wenchang|innDesk)/;
+  const PROP=/^(donate|lot|jieqian|burn|lamp|lampR|bell|drum|cats|gacha|fountain|fortune|catMom|cat:|catLitter)/; /* (14:08 主委「廟裡還是在閃」: our old 土地公 and 文昌帝君 statues stood exactly where GPT's are (±21.8, 4.5) — two statues in one place flicker; and the old inn with its rooms (innDesk) is not part of the new map (14:13「客房那些 都不讀取」). Both stay hidden; tapping GPT's statues still works (their invisible hit boxes are kept)) */
   const prop=c=>{ const u=c.userData; if(u.mapProp!=null) return u.mapProp===1; if(u.mapTri==null) u.mapTri=triN(c); if(u.mapTri>=6e4){ u.mapProp=0; return false; }
     let hit=false; c.traverse(q=>{ const a=q.userData&&q.userData.act; if(!hit&&typeof a==="string"&&PROP.test(a)) hit=true; }); if(hit||(M.readyT&&performance.now()>M.readyT+6e4)) u.mapProp=hit?1:0; return hit; }; /* (a piece whose model is still arriving is asked again for a minute) */
   const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||XS.has(c)||(!!c.userData&&prop(c))||(!M.zone&&(c===sky||c.isLight||c.isPoints))||(!!M.zone&&!!c.userData&&late(c));
@@ -26497,21 +26497,24 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
      colour per piece, made in the background. People, name tags, effects, bugs, Christmas pieces and our own props in the other blocks
      are not drawn either. Crossing a border: a short dark veil while the blocks swap. (What GPT's code built stays in the phone's memory —
      its code builds all three at once.) */
-  const RB={t:"廟與海灘",w:"小鎮",f:"森林"}, regAt=(x,z)=>z>-50.5?"t":z>-137?"w":"f";
-  const regH=(x,z,cur)=>{ if(cur==="t"&&z>-53) return "t"; if(cur==="w"&&z<-48&&z>-139.5) return "w"; if(cur==="f"&&z<-134.5) return "f"; return regAt(x,z); };
+  const RB={t:"廟與海灘",w:"小鎮",f:"森林"}, regAt=(x,z)=>z>-50.75?"t":z>-143.5?"w":"f"; /* (14:11 主委「拱門之前是廟跟海灘 拱門過後是小鎮 過橋之後是森林」: GPT's 天后小鎮 arch stands at z −50.75; the three bridges over the river end at z −143.5) */
+  const regH=(x,z,cur)=>{ if(cur==="t"&&z>-52.5) return "t"; if(cur==="w"&&z<-49&&z>-145.5) return "w"; if(cur==="f"&&z<-141.5) return "f"; return regAt(x,z); };
   const RO={t:[],w:[],f:[]}, SHELL={}; M.reg=null; M.regN=0;
   const _rs=new T.Sphere(), _rv=new T.Vector3(), _rm=new T.Matrix4();
   const regOfObj=o=>{ let c, r; if(o.isInstancedMesh){ if(o.userData.sphere&&o.userData.sphere.center){ c=o.userData.sphere.center; r=o.userData.sphere.radius; } else { const n=o.count; if(!n) return "g"; let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9; for(let i=0;i<n;i+=Math.max(1,(n/400)|0)){ o.getMatrixAt(i,_rm); _rv.setFromMatrixPosition(_rm).applyMatrix4(o.matrixWorld); if(_rv.x<x0)x0=_rv.x; if(_rv.x>x1)x1=_rv.x; if(_rv.z<z0)z0=_rv.z; if(_rv.z>z1)z1=_rv.z; } c=new T.Vector3((x0+x1)/2,0,(z0+z1)/2); r=Math.hypot(x1-x0,z1-z0)/2; } }
     else { const g=o.geometry; if(!g||!g.attributes||!g.attributes.position) return "g"; if(!g.boundingSphere) g.computeBoundingSphere(); _rs.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); c=_rs.center; r=_rs.radius; }
-    if(!Number.isFinite(c.x)) return "g"; o.userData.mzZ=c.z; if(!(r<60)) return "g"; for(let q=o;q&&q!==M.gw;q=q.parent) if(/媽祖巨神像/.test(q.name||"")) return "g"; if(Math.abs(c.x-62)<13&&Math.abs(c.z+59)<13) return "g"; /* (the giant 媽祖 and 天后大廈 (GPT's tower at 62,−59 — its pieces have no names; the old street's group is called 老街與天后大廈, which made the whole street count as the tower: 13:48 主委「看到一堆東西在閃」) are seen from everywhere: always drawn in full) */ return regAt(c.x,c.z); };
-  /* (13:48 主委「看到一堆東西在閃」: the shells next to the border stood in the street right in front of you and fought with the real pieces there.
-     Now the first 30 m of the next block past a border stay real; the shell starts behind that) */
-  const BAND=30, seenFrom=(k,z,cur)=>k==="g"||!cur||k===cur||!Number.isFinite(z)||(cur==="t"&&k==="w"&&z>-50.5-BAND)||(cur==="w"&&k==="t"&&z<-50.5+BAND)||(cur==="w"&&k==="f"&&z>-137-BAND)||(cur==="f"&&k==="w"&&z<-137+BAND);
-  const regApply=(o,k)=>{ if(o.userData.lodSplit||o.userData.mzShell) return; if(seenFrom(k,o.userData.mzZ,M.reg)) o.layers.enable(0); else o.layers.disable(0); };
+    if(!Number.isFinite(c.x)) return "g"; o.userData.mzZ=c.z; o.userData.mzR=r; if(!(r<60)) return "g"; for(let q=o;q&&q!==M.gw;q=q.parent) if(/媽祖巨神像/.test(q.name||"")) return "g"; if(Math.abs(c.x-62)<13&&Math.abs(c.z+59)<13) return "g"; /* (the giant 媽祖 and 天后大廈 (GPT's tower at 62,−59 — its pieces have no names; the old street's group is called 老街與天后大廈, which made the whole street count as the tower: 13:48 主委「看到一堆東西在閃」) are seen from everywhere: always drawn in full) */ return regAt(c.x,c.z); };
+  /* (14:12 主委「我剛剛過拱門 我還看到對面的玩家跑過來 還有城鎮的ＮＰＣ」: no band any more — past the border nothing of the other block but the outside of its buildings) */
+  const seenFrom=(k,z,cur)=>k==="g"||!cur||k===cur||!Number.isFinite(z);
+  /* (14:09 主委「那些方塊是什麼啦」: no more boxes — the other blocks keep their big pieces (houses, halls, walls, trees' crowns: anything 4 m or more
+     across, drawn from the simplified copies far away), and only the small things (lamps, signs, windows, props, rooms inside) are put away) */
+  const BIG=4, inRoom=o=>{ for(let q=o;q&&q!==M.gw;q=q.parent){ if(/interior|殿內|室內|門牌/i.test(q.name||"")) return true; } return false; };
+  const regOn=o=>{ const u=o.userData; if(u.mzBig==null) u.mzBig=u.mzR>=BIG&&!inRoom(o)?1:0; return u.mzBig||seenFrom(u.mzReg,u.mzZ,M.reg); };
+  const regApply=(o,k)=>{ if(o.userData.lodSplit||o.userData.mzShell) return; if(regOn(o)) o.layers.enable(0); else o.layers.disable(0); };
   function regScan(){ if(!M.gw) return 0; M.gw.updateMatrixWorld(true); let n=0; M.gw.traverse(o=>{ if(!(o.isMesh||o.isPoints||o.isLine)||o.userData.mzReg||o.userData.mzShell) return; const k=regOfObj(o); o.userData.mzReg=k; if(k!=="g"){ RO[k].push(o); n++; } regApply(o,k); }); return n; }
   function regFree(k){ /* let the graphics card forget the shapes and pictures of a block that is switched off (they come back when it is on again) */
     const used=new Set(); const texOfM=(q,f)=>{ for(const mm of [].concat(q)) if(mm) for(const kk in mm){ const t=mm[kk]; if(t&&t.isTexture) f(t); } };
-    const off=new Set(RO[k].filter(o=>!seenFrom(k,o.userData.mzZ,M.reg)));
+    const off=new Set(RO[k].filter(o=>!regOn(o)));
     M.gw.traverse(o=>{ if(!o.material||off.has(o)) return; texOfM(o.material,t=>used.add(t)); });
     const gs=new Set(), ts=new Set(); for(const o of off){ if(o.geometry) gs.add(o.geometry); if(o.material) texOfM(o.material,t=>{ if(!used.has(t)) ts.add(t); }); }
     for(const e of M.lod) if(off.has(e.o)){ gs.add(e.g0); for(const l of e.L) if(l) gs.add(l.g); }
@@ -26521,7 +26524,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   let veilEl=null; const veil=(on,txt)=>{ if(!veilEl){ veilEl=document.createElement("div"); veilEl.style.cssText="position:fixed;inset:0;z-index:58;background:#000;opacity:0;pointer-events:none;transition:opacity .28s;display:flex;align-items:center;justify-content:center;color:#ffe9b8;font:800 20px "+UI_FONTA+";letter-spacing:.1em"; document.body.appendChild(veilEl); } if(txt!=null) veilEl.textContent=txt; veilEl.style.opacity=on?".82":"0"; };
   let regBusy=0; const regTick=()=>{ if(!M.reg||regBusy) return; const k=regH(meAv.pos.x,meAv.pos.y,M.reg); if(k===M.reg) return; regBusy=1; veil(true,"前往"+RB[k]+"…"); setTimeout(()=>{ try{ regSet(k,true); }catch(e){ console.warn("換地圖",e); } setTimeout(()=>{ veil(false); regBusy=0; },450); },300); };
   /* things of ours (people, tags, bugs, props, Christmas pieces, effects) in the other blocks: not drawn — only while drawing, so the game's own showing and hiding is untouched */
-  const RH=[]; let oZ=0; const objReg=c=>{ const u=c.userData; if(u.isAvatar||c.isSprite){ oZ=c.position.z; return regAt(c.position.x,c.position.z); } if(u.mzRC==null){ let r="g"; try{ if(c.isInstancedMesh) r=regOfObj(c); else { const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ const sz=bx.getSize(_rv); r=Math.hypot(sz.x,sz.z)>120?"g":"L"; } } }catch(e){} u.mzRC=r; } if(u.mzRC==="L"){ c.getWorldPosition(_rv); oZ=_rv.z; return regAt(_rv.x,_rv.z); } oZ=u.mzZ; return u.mzRC; };
+  const RH=[]; let oZ=0; const objReg=c=>{ const u=c.userData; if(u.isAvatar||c.isSprite){ oZ=c.position.z; return regAt(c.position.x,c.position.z); } if(u.mzRC==null){ let r="g"; try{ if(c.isInstancedMesh) r=regOfObj(c); else { const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ const sz=bx.getSize(_rv); r=Math.hypot(sz.x,sz.z)>120?"g":"L"; } } }catch(e){} u.mzRC=r; } if(u.mzRC==="L"){ if(u.mzCX==null){ try{ const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ bx.getCenter(_rv); u.mzCX=_rv.x; u.mzCZ=_rv.z; } }catch(e){} if(u.mzCX==null){ c.getWorldPosition(_rv); u.mzCX=_rv.x; u.mzCZ=_rv.z; } } oZ=u.mzCZ; return regAt(u.mzCX,u.mzCZ); } /* (a still thing counts where its middle is, not where its group starts) */ oZ=u.mzZ; return u.mzRC; };
   const regHide=()=>{ RH.length=0; if(!M.reg) return; for(const c of scene.children){ if(c===M.gw||!c.visible||c.isLight||c.isCamera||c.isPoints&&!c.userData.mapKeep) continue; if(c===meAv.root) continue; const k=objReg(c); if(!seenFrom(k,oZ,M.reg)){ c.visible=false; RH.push(c); } } };
   const regShow=()=>{ for(const c of RH) c.visible=true; RH.length=0; };
   /* the shell: each block seen from above on a 2.5 m grid — every square takes the height of the highest thing standing in it (houses, roofs,
@@ -26636,7 +26639,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       const w=!!(WINTER&&WINTER.on); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
     try{ M.reg=regAt(meAv.pos.x,meAv.pos.y); M.regObjs=regScan(); }catch(e){ console.warn("分區",e); M.reg=null; } gw.visible=true;
     M.zone=zone; M.st="ok"; M.readyT=performance.now(); toast("新地圖已載入",2000);
-    setInterval(()=>{ try{ regScan(); }catch(e){} },5e3); setTimeout(()=>shellSetup(),8e3);
+    setInterval(()=>{ try{ regScan(); }catch(e){} },5e3); /* (the box shells are no longer made) */
     /* (11:45 主委「新地圖準備中是什麼鬼 一開始就超卡」: preparing everything up front stopped the game for seconds at the start. Now the map shows at
        once and the rest is prepared slowly in the background — one small piece every few frames, never more) */
     setTimeout(()=>{ warm(gw,true).catch(e=>console.warn("新地圖預備",e)); },12e3);
