@@ -7,6 +7,10 @@
 
 
 
+## 2026-12-18 20:40 側殿柱子補拿、轉視角變縮放
+- 主委 19:13 截圖「請問這是不是柱子 他在側殿裡面 我想知道我剛剛指令是什麼」（18:44 指令「側殿為什麼會有柱子 拔掉」，上次只拿了神像正前方那根）；19:14「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」。
+- 柱子：sideHallFix 的 POST 改成每邊三根（x ±13.34／±16.8／±22.34，z ≈4.5，都在 mesh_96_5）。模擬器拿掉 6 塊。
+- 縮放：canvas 的 pointers 表裡如果有手指放開沒收到 pointerup（iOS 偶爾會），之後單指拖曳 pointers.size===2 → 當成雙指縮放。pointerdown 時 e.isPrimary（畫面上沒有別的手指）就先清空 pointers；另外 lostpointercapture 也移除該指。
 ## 2026-12-18 20:20 不載入舊神像
 - 主委 19:05「我新的圖裡面不就有雕像了嗎？ … 你互動點放著說不定都一樣 … 為什麼一定要載入舊版的」、19:06「記座標 記高度 放互動點 著要不就可以了嗎？」。
 - MAPSKIP 加上所有神像（mazu、qianli、shunfeng、guanyin、xuantian、guangong、caishen、yuelao、huye、guanyin2、zhusheng、jiutian、dizang、doumu、wenchang、tudi）和 tiangong、jinlu；主殿媽祖（loadRaw("mazu") 與 mazu-lite 那段）MAPON 時不載。
