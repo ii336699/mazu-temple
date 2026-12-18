@@ -26357,10 +26357,14 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   }catch(e){ M.lodErr=String(e&&e.message||e).slice(0,200); console.warn("新地圖簡化",e); } }
   const _lv=new T.Vector3();
   function lodTick(cam){ const H=renderer.getDrawingBufferSize(_lv).y||900; LODF=H/(2*Math.tan(cam.fov*Math.PI/360)); if(HALOM) HALOM.uniforms.fpx.value=LODF; if(!M.lod.length) return; const cp=cam.position;
+    /* (16:16 主委「最有可能的就是遠處簡化」: it was — a piece right at the edge between two versions switched back and forth while standing still
+       (10–25 switches in 6 s inside the halls in the test), the camera's tiny sway and the changing screen sharpness tipping it over the edge each time.
+       Now pieces are looked at again only after the camera has moved half a metre, and a piece keeps its version until it is clearly past the edge) */
+    if(M.lodP&&M.lodP.distanceToSquared(cp)<.25) return; (M.lodP||(M.lodP=new T.Vector3())).copy(cp);
     for(const e of M.lod){ const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
       else if(o.geometry!==e.g0&&o.geometry!==(e.L[0]&&e.L[0].g)&&o.geometry!==(e.L[1]&&e.L[1].g)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
       const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,cp.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
-      let lv=0; for(let k=1;k>=0;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<.8){ lv=k+1; break; } }
+      let lv=0; for(let k=1;k>=0;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)){ lv=k+1; break; } }
       const want=lv?e.L[lv-1].g:e.g0; if(o.geometry!==want) o.geometry=want; e.cur=lv; }
     if(M.lod.some(e=>e.dead)) M.lod=M.lod.filter(e=>!e.dead); }
   /* (10:18 主委「晚上該亮的都要亮燈籠 廟裡室內都沒亮 檢查一下 還有佛像請自己稍微發光 不要黑黑暗暗的」) GPT's temple has no light inside at night
@@ -26458,7 +26462,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
        middle and two side doors, the 後殿's three, and the two side halls' front doors (found from where the new map lets you walk through) */
     { const TL=new T.TextureLoader(), gt=["/door-god-l.webp","/door-god-r.webp"].map(u=>{ const t=TL.load(u); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; });
       const edge=new T.MeshStandardMaterial({color:0x6a140e,roughness:.5}), stud=new T.MeshStandardMaterial({color:0xd6a24a,metalness:.85,roughness:.3}), face=gt.map(t=>new T.MeshStandardMaterial({map:t,roughness:.55}));
-      const DOORS=[[0,14.9,3.2,4.0],[-6.3,14.9,1.9,3.3],[6.3,14.9,1.9,3.3]]; /* (15:47: only the main hall's three doors, where the old map had its 門神 — the 後殿 and side-hall leaves I added stood in GPT's walls) */
+      const DOORS=[]; /* (16:16 主委「門神的門跟門框不合啊 你是不是拿錯扇」: GPT's own main-hall leaves (M1144–M1161) already carry the 門神 pictures and fit GPT's door frames — ours were the wrong ones. None of ours now, and GPT's are no longer hidden) */
       for(const [cx,z,w,h] of DOORS) for(const sd of [-1,1]){ const lw=w/2, g=new T.Group(), y0=gy(cx,z-.6); const leaf=new T.Mesh(new T.BoxGeometry(lw,h,.12),[edge,edge,edge,edge,face[sd<0?0:1],face[sd<0?0:1]]); leaf.position.y=h/2; g.add(leaf);
         for(const yy of [.12,h-.12]){ const bb=new T.Mesh(new T.BoxGeometry(lw,.06,.14),stud); bb.position.y=yy; g.add(bb); }
         g.rotation.y=-sd*Math.PI/2; g.position.set(cx+sd*(w/2-.08),y0,z-.22-w/4); D.add(g); }
