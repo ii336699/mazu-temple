@@ -7,6 +7,9 @@
 
 
 
+## 12/19 00:35 光明與黑暗微微發光（185535c，只在測試伺服器，未部署）
+- 主委「讓光明與黑暗 微微發光 不要暗暗髒髒的」→ trGlow：實心材質 shader 加 diffuseColor*0.26 自發光（TR_GK）；金屬度 >0.5 的降到 0.6、envMapIntensity 1.5；FeatherMist、FeatherShadow、RubyAura 不動；r128 不吃 emissive_strength，Ruby/Glints/CrimsonSpark/MoonFilament 手動補 emissiveIntensity。沒改 twin-ravens/ 的原始檔。正式站 deploy77 還是舊樣子，部署時只套這筆 index.html。
+
 ## 12/19 00:12 deploy77（main a2e3a8d）
 - 主委「部署 衣服換色 五個動作 光明與黑暗」。只把 43378da、490c1e2、b53c803、6e28e22（爆米花眼鏡）、4a4019e 的 index.html 改動用 git apply -3 套到 origin/main，再複製 public/twin-ravens/。新地圖、側殿柱子、轉視角修正（e862586）都沒上。模擬器在 main 版本試過：頭飾載入、動作、無錯誤。ACC_IDS 一樣 97 個，hb_twinravens 第 96 個。
 
