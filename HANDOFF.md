@@ -7,6 +7,16 @@
 
 
 
+## 2026-12-18 14:00 新地圖：拿掉開場準備、逐一對照補回、木門牌、神明位置
+- 主委 11:45：「新地圖準備中是什麼鬼 一開始就超卡」「看不到昆蟲 冰池不見了 大白不見了 企鵝不見了 椅子不能坐 … 逐一檢查並放回來 門神不見了 廟裡牆壁很沒層次」；12:19：「把聖誕佈置都放回來並重新規劃位置 … 門口的誰的家牌子放回來 但做成木牌 字要清楚」「廟到小鎮的傳送點 經過後會怎樣」。
+- 開場：不再藏著等 warm；地圖直接顯示，warm(gw,true) 12 秒後在背景每 140ms 一塊、貼圖每 60ms 一張；LOD 改 30 秒後才開始。
+- 小鎮各區（load）照常建：C.g 標 mapScenery 藏起來並釋放；它們登記的座位（TW.seat／addHit iseat）、冰池、釣點都回來。backdrop、exteriorJob 仍略過。ZN 廟↔小鎮切換（owVeil/zoneGo）在 MAPON 時不跑。
+- keep 規則（MAPX）：人物、Sprite、mapKeep、聖誕（window.MZ_XMAS 的 anim/px/ims/myIg）、PROP（子物件有 act 為 donate|lot|jieqian|burn|lamp|lampR|bell|drum|cats|gacha|fountain|fortune|catMom|cat:|tudi|wenchang|innDesk 且 <6 萬面）、以及新地圖好了 20 秒後才出現、<6000 面、不是 mapScenery 的東西。mapKeep 加在：bugMesh、xmIcePond、xmMyIgloo、門口聖誕裝飾 doorDecoAll、跳舞小貓、招財貓扭蛋機、貓窩、鐵口直斷攤位。
+- 對照：模擬器在 162 個互動點舊／新各拍一張（/home/claude/work/mapx/aud，sheet_0..7.jpg）。新地圖缺的：光明燈櫃、金爐、鐘、鼓、觀音噴泉、扭蛋機、跳舞小貓、鐵口直斷攤 → 已補（n2_sheet.jpg 驗證）。土地公、文昌帝君的點在牆裡 → godSpots()：12 位神明的 station 和 addHit 改到 GPT 神像前（v24-interior.js 的 rooms／sideAltar／place 座標）。
+- 門神：nightDeco 裡在 GPT 門口放門神門扇：正殿 (0,14.9,w3.2)、(±6.3,14.9,1.9)；後殿 (0,−31.2,3)、(±5.4,−31.2,1.9)；偏殿 (±15.25,10.4,1.9)（從 zone.walkable 掃出門洞）。
+- 廟內：rooms 內 diffuseColor 往天花板漸暗到 .5（白天也有），晚上暖光 .42 且越高越弱。
+- 木門牌：lotSigns()，每個 TOWNX.LOTS 一塊（原本 laneSign 的位置），木紋＋奶油色粗字（LIFE.lotTxt，去掉表情符號），TOWNX.lotRefresh 包一層、每 30 秒重畫有變的。模擬器 103 塊。
+- 待做：聖誕布置依新地圖重新規劃位置（XMAS.P 有不少落在新地圖不能走的地方）、門口聖誕物品的位置、企鵝在冰池旁沒看到、家具行與收藏家小屋的點在新地圖建築裡。
 ## 2026-12-18 12:30 新地圖夜飾（燈籠光暈、石柱燈、吊燈籠、圍牆黃燈籠）
 - 主委：「燈籠要有光散出去吧 還有之前廟口有石柱燈 你加上去 你直接做就好 還有上面有吊燈籠 也裝一下 後殿也是 其他就圍牆也掛一整圈黃色燈籠 紅字雲端天后宮」。
 - MAPX.nightDeco(tg)：在 新地圖v35 底下加 `mz夜飾` 群組（預先準備前建好）。燈籠用 LatheGeometry＋InstancedMesh（同種一次畫完）。
