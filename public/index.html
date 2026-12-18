@@ -18735,7 +18735,7 @@ function xmPlan(){ const P=XMAS.P; P.length=0;
 /* the strings of lights: a catenary from a to b, a bulb every .55 m */
 function xmString(W,B,a,b,sag){ const n=Math.max(3,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.55)); let prev=null;
   for(let i=0;i<=n;i++){ const t=i/n, p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t]; if(prev) W.push(...prev,...p); prev=p; if(i>0&&i<n) B.push(p); } }
-function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
+function xmLights(m){ if(MAPON) return; /* (17:05 主委「把原本樹上聖誕燈飾拉掉 針對現在的樹再佈置一次」: on the new map the old map's strings and garlands (made for the old streets and the old food-court tree) are not made — the new map's own trees get theirs (MAPX treeLights)) */ const W=[], B=[], T0=[47.2,8.1,-93.4];
   /* from the top of the tree to the backs of the buildings round the food court */ const ends=[];
   TOWNB.forEach(b=>{ if(b.deco||b.axis!=="x") return; if(b.row==="oS"&&b.x>34&&b.x<60) ends.push([b.x,Math.max(3.4,Math.min(b.fl||1,3)*3.05-.35),b.z-(b.d||7)+.05]); if(b.row==="hN2"&&b.x>34&&b.x<61) ends.push([b.x,Math.max(2.6,Math.min(b.fl||1,2)*3.05-.4),b.z+(b.d||5.5)-.05]); });
   ends.push([34,3.9,-90.6],[60.2,3.9,-90.6]); ends.forEach(e=>xmString(W,B,T0,e,.9));
@@ -18791,7 +18791,7 @@ function xmMounds(){ const P=[], r=krng(1201); const add=(x,z,s)=>P.push([x,z,s*
   P.forEach(([x,z,s,a],i)=>{ Q4.setFromAxisAngle(Y,a); M4.compose(V3.set(x,0,z),Q4,S3.set(.75*s,.3*s,.5*s)); im.setMatrixAt(i,M4); }); im.frustumCulled=false; im.receiveShadow=true; im.userData.noMerge=1; im.userData.noPick=1; scene.add(im); }
 /* the lights are glowing points (12/1 主委「燈串可以做像森林螢火蟲(不能抓的那種)特效 一閃一閃 布滿整個樹 燈串也要有閃動特效」): each one pulses on its own,
    a bright core and a soft halo, stronger at night; one draw for each kind */
-function xmGlow(N,size){ const pos=new Float32Array(N*3), col=new Float32Array(N*3), ph=new Float32Array(N*2), g=new T.BufferGeometry();
+window.__xmGlow=(N,size)=>xmGlow(N,size); function xmGlow(N,size){ const pos=new Float32Array(N*3), col=new Float32Array(N*3), ph=new Float32Array(N*2), g=new T.BufferGeometry();
   g.setAttribute("position",new T.BufferAttribute(pos,3)); g.setAttribute("color",new T.BufferAttribute(col,3)); g.setAttribute("aPh",new T.BufferAttribute(ph,2)); g.setDrawRange(0,0);
   const m=new T.ShaderMaterial({uniforms:{uT:{value:0},uS:{value:400},uN:{value:0},uZ:{value:size}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`attribute vec3 color; attribute vec2 aPh; varying vec3 vC; varying float vA; uniform float uT,uS,uZ; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); float b=sin(uT*aPh.y+aPh.x)*.5+.5; vA=.18+.82*b*b; vC=color; gl_PointSize=clamp(uS*uZ*(.75+.35*vA)/max(.5,-mv.z),1.5,72.); gl_Position=projectionMatrix*mv; }`,
@@ -18812,9 +18812,10 @@ function xmTick(dt){ XMAS.bt+=dt; const t=performance.now()/1000; if(window.MZ_I
       o.rotation.z=Math.sin(q*(mv?7:3.2))*(mv?.2:.12); o.position.y=A.y+Math.abs(Math.sin(q*(mv?7:3.2)))*.05; }
     else if(A.k==="polarbear"){ if(XMAS.myIg){ const bb=XMB(); o.scale.set(1,1+Math.abs(Math.sin(Math.PI*bb))*.035,1); o.rotation.z=Math.sin(Math.PI*bb/2)*.05; } else { const b=1+Math.sin(q*1.3)*.025; o.scale.set(1,b,1); } o.rotation.y=A.ry+Math.sin(q*.35)*.25; } /* (at the party the bear nods along to the music) */
     else if(A.k==="elf"){ const hop=Math.max(0,Math.sin(q*2.4)); o.position.y=A.y+hop*hop*.18; o.rotation.z=Math.sin(q*1.2)*.08; o.rotation.y=A.ry+Math.sin(q*.5)*.4; } }); if(XMAS.myIg&&XMAS.myIg.st&&Math.hypot(camera.position.x+1.5,camera.position.z+126.6)<45) try{ xmIgStageTick(XMAS.myIg.st,Math.min(.1,dt),t); }catch(e){ console.warn("igstage",e); XMAS.myIg.st=null; } const night=typeof _dn!=="undefined"?_dn.night:0, sz=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);
-  for(const G of [XMAS.bulbs,XMAS.tl]) if(G){ G.m.uniforms.uT.value=t; G.m.uniforms.uS.value=sz; G.m.uniforms.uN.value=night; }
+  for(const G of [XMAS.bulbs,XMAS.tl,...(XMAS.tlN||[])]) if(G){ G.m.uniforms.uT.value=t; G.m.uniforms.uS.value=sz; G.m.uniforms.uN.value=night; }
   if(XMAS.bt<.12) return; XMAS.bt=0; (XMAS.stars||[]).forEach(({o,gl},j)=>{ o.rotation.y=t*.6+j; gl.material.opacity=.55+.35*night+.1*Math.sin(t*2.3+j); });
   /* warm lights all over the trees of the town and the forest: crowns come in as their districts are built (window.__xmQ) — every tree but the 櫻花, scattered over its whole crown */
+  if(MAPON&&window.__xmQ) window.__xmQ.length=0; /* (the old map's tree crowns: not lit on the new map) */
   const q=window.__xmQ; if(q&&q.length){ const L=q.splice(0,q.length), TL=XMAS.tl||(XMAS.tl=xmGlow(Q.lite?9000:32000,.38)), WARM=["#ffb02e","#ffd060","#ff8a24","#ffe08a","#fff0c0"]; TL.seen=TL.seen||new Set();
     for(const [x,y,z,r,kk] of L){ const key=Math.round(x*4)+","+Math.round(z*4); if(TL.seen.has(key)) continue; TL.seen.add(key); const n=Q.lite?12:(kk==="deep"?24:34);
       for(let k=0;k<n;k++){ let px,py,pz; if(kk==="deep"){ const h=-.75+Math.random()*3.1, rr=r*Math.max(.2,1.5-(h+.75)*.42)*(.92+Math.random()*.12), a=Math.random()*6.283; px=x+Math.cos(a)*rr; py=y+r*h; pz=z+Math.sin(a)*rr; }
@@ -24181,7 +24182,8 @@ const stpGot=()=>{ const S=STP(); if(!S.got&&S.m) S.got=1; return !!S.got; };
 const STB={g:null,near:-1,t:0}; window.MZ_STB=STB;
 /* where each stamp table stands (11/25 主委「重疊的移開」: 河濱公園 was inside the pavilion with its bench, 噴水池 under the big tree,
    女神泉 against a stone lantern, 天后新村 in a house corner — moved onto open ground nearby) */
-const STP_XY=MSPOT.map(q=>[q[0],q[1]]); STP_XY[3]=[12,-127.6]; STP_XY[4]=[55.4,-74.3]; /* (12/16 17:16 主委「天后大廈外的集章桌 往旁邊移一點 不要擋在入口」: off the walk to the door — on the old street, just west of the forecourt opening) */ STP_XY[5]=[80.5,-259]; /* (11/25 23:03 主委「女神泉的桌子不要擋在路上」: off the dirt path, onto the grass north of it) */ STP_XY[10]=[-59,-82.1]; STP_XY[1]=[59.3,-209.6]; /* (11/25 主委「放滑翔傘前面不會擋到滑翔傘嗎」「放在望遠鏡旁不行嗎」: the summit table stood 1 m in front of the 起飛台; now on the grass just west of the 望遠鏡) */
+const STP_XY=MSPOT.map(q=>[q[0],q[1]]); const STP_NEW=MAPON?{0:[64.5,-150],4:[55.79,-72.34],6:[-23.95,-169.51],8:[6.47,-83.3],10:[-57.94,-81.04],11:[-49.51,-205.45]}:null; /* (17:05 主委「蓋章的桌子都不要擋在路上 都移到路邊」: on the new map, the tables that stood on GPT's roads (V24 road beds, with their pavements) or forest paths (zone.paths) are moved to the nearest flat open spot just off them — at least 2.6 m from a path's middle, off the road bed, with a metre clear all round; the others already stood off the way. Set after the old moves below) */ STP_XY[3]=[12,-127.6]; STP_XY[4]=[55.4,-74.3]; /* (12/16 17:16 主委「天后大廈外的集章桌 往旁邊移一點 不要擋在入口」: off the walk to the door — on the old street, just west of the forecourt opening) */ STP_XY[5]=[80.5,-259]; /* (11/25 23:03 主委「女神泉的桌子不要擋在路上」: off the dirt path, onto the grass north of it) */ STP_XY[10]=[-59,-82.1]; STP_XY[1]=[59.3,-209.6]; /* (11/25 主委「放滑翔傘前面不會擋到滑翔傘嗎」「放在望遠鏡旁不行嗎」: the summit table stood 1 m in front of the 起飛台; now on the grass just west of the 望遠鏡) */
+if(STP_NEW) for(const k in STP_NEW) STP_XY[+k]=STP_NEW[k];
 function stpTableMesh(i){ const q=MSPOT[i], g=new T.Group(); const W=c=>new T.MeshStandardMaterial({color:c,roughness:.7});
   const top=new T.Mesh(new T.BoxGeometry(.9,.06,.56),W("#a8743f")); top.position.y=.78; g.add(top); const cloth=new T.Mesh(new T.BoxGeometry(.92,.012,.4),W("#c0392f")); cloth.position.y=.816; g.add(cloth);
   for(const [x,z] of [[-.4,-.24],[.4,-.24],[-.4,.24],[.4,.24]]){ const l=new T.Mesh(new T.BoxGeometry(.06,.78,.06),W("#7a4f28")); l.position.set(x,.39,z); g.add(l); }
@@ -26473,6 +26475,32 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       M.doorHid=hidN; }
     M.deco={halo:n,wall:wall.length,pools:POOL.length}; return D; }
   let HALOM=null, POOLM=null;
+  /* (17:05 主委「把原本樹上聖誕燈飾拉掉 針對現在的樹再佈置一次」) Christmas lights on the new map's own trees: GPT's crowns are instanced
+     blobs (森林植被・canopy, and the pines' needles); every blob gets a few warm twinkling bulbs scattered over its outside, more on a big one —
+     the same glowing bulbs as before (xmGlow). Pink blossom crowns are left bare, as the cherry trees were before. One set of bulbs for each of
+     the three parts of the map, so the other parts' bulbs are not drawn */
+  function treeLights(){ const XMAS=window.__xm&&window.__xm.X, xmGlow=window.__xmGlow; if(!XMAS||!xmGlow) return false; if(XMAS.tlN||!M.gw) return true; const lite=typeof Q!=="undefined"&&Q.lite, R={t:[],w:[],f:[]}, m4=new T.Matrix4(), v=new T.Vector3(), c=new T.Color();
+    let seed=7; const rnd=()=>(seed=seed*16807%2147483647)/2147483647; const WARM=["#ffb02e","#ffd060","#ff8a24","#ffe08a","#fff0c0"];
+    /* (the first try put a few bulbs on every blob, but a crown is many blobs in each other and most bulbs ended up inside the next blob, unseen:
+       now the blobs of one tree are joined into one crown and the bulbs go on its outside — out from the crown's middle to where the last blob ends) */
+    const B=[], OVC=new Map(); M.gw.updateMatrixWorld(true); M.gw.traverse(o=>{ if(!o.isInstancedMesh||!/^森林植被・(canopy|needles)$/.test(o.name)) return; const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); const R0=(g.boundingSphere.radius||1);
+      let OV=OVC.get(g); if(!OV){ const P=g.attributes.position, L=[]; let mx=0; for(let i=0;i<P.count;i++) mx=Math.max(mx,Math.hypot(P.getX(i),P.getY(i),P.getZ(i))); for(let i=0;i<P.count;i++){ const x=P.getX(i), y=P.getY(i), z=P.getZ(i); if(Math.hypot(x,y,z)>mx*.6) L.push(x,y,z); } OV=new Float32Array(L); OVC.set(g,OV); }
+      for(let i=0;i<o.count;i++){ if(o.instanceColor){ o.getColorAt(i,c); if(c.r>.45&&c.b>.18&&c.b>c.g) continue; } o.getMatrixAt(i,m4); m4.premultiply(o.matrixWorld); v.setFromMatrixPosition(m4); B.push([v.x,v.y,v.z,Math.cbrt(Math.abs(m4.determinant()))*R0,m4.clone(),OV]); } });
+    /* (blobs of neighbouring trees touch in the woods, so joining touching blobs made one crown out of a whole grove: each blob now belongs to the
+       nearest trunk instead) */
+    const TR=[]; M.gw.traverse(o=>{ if(!o.isInstancedMesh||o.name!=="森林植被・trunk") return; for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m4); m4.premultiply(o.matrixWorld); v.setFromMatrixPosition(m4); TR.push([v.x,v.z]); } });
+    const tc=new Map(), CS=6; TR.forEach((t,i)=>{ const k=Math.floor(t[0]/CS)+","+Math.floor(t[1]/CS); (tc.get(k)||tc.set(k,[]).get(k)).push(i); });
+    const crowns=new Map(); B.forEach(b=>{ const gx=Math.floor(b[0]/CS), gz=Math.floor(b[2]/CS); let best=-1, bd=5.5; for(let dx=-1;dx<=1;dx++) for(let dz=-1;dz<=1;dz++){ const L=tc.get((gx+dx)+","+(gz+dz)); if(!L) continue; for(const j of L){ const dd=Math.hypot(b[0]-TR[j][0],b[2]-TR[j][1]); if(dd<bd){ bd=dd; best=j; } } } if(best<0) return; (crowns.get(best)||crowns.set(best,[]).get(best)).push(b); });
+    const d=new T.Vector3();
+    for(const L of crowns.values()){ let cx=0,cy=0,cz=0,w=0,area=0; for(const b of L){ const ww=b[3]*b[3]; cx+=b[0]*ww; cy+=b[1]*ww; cz+=b[2]*ww; w+=ww; area+=ww; } cx/=w; cy/=w; cz/=w;
+      const inTown=regAt(cx,cz)!=="f"; let n=inTown?Math.max(40,Math.min(120,Math.round(area*7))):Math.max(20,Math.min(60,Math.round(area*4))); if(lite) n=Math.max(8,n>>1); /* (the town's and the temple's trees are few and seen up close: covered; the forest's many get fewer each) */
+      /* (the bulbs sit on the leaves themselves: a point of a leaf card of one of the tree's blobs, the one farthest out of four tries) */
+      let wsum=0; for(const b of L) wsum+=b[3]*b[3]; const pick=()=>{ let r=rnd()*wsum; for(const b of L){ r-=b[3]*b[3]; if(r<=0) return b; } return L[L.length-1]; };
+      for(let k=0;k<n;k++){ let bx=0,by=0,bz=0,bd=-1; for(let tr=0;tr<4;tr++){ const b=pick(), OV=b[5]; if(!OV||!OV.length) continue; const j=(Math.floor(rnd()*OV.length/3))*3; v.set(OV[j],OV[j+1],OV[j+2]).applyMatrix4(b[4]); if(v.y<cy-.6*Math.sqrt(area)) continue; const dd=Math.hypot(v.x-cx,v.y-cy,v.z-cz); if(dd>bd){ bd=dd; bx=v.x; by=v.y; bz=v.z; } }
+        if(bd<0) continue; const x=bx, y=by, z=bz; R[regAt(x,z)].push([x,y,z,WARM[(k+L.length)%WARM.length],.8+rnd()*2.2]); } }
+    XMAS.tlN=[]; const CZ={t:20,w:-95,f:-200};
+    for(const k in R){ const L=R[k]; if(!L.length) continue; const G=xmGlow(L.length,.42); for(const q of L) G.add(q[0],q[1],q[2],q[3],q[4]); G.m.vertexShader=G.m.vertexShader.replace("vec4 mv=modelViewMatrix*vec4(position,1.);","vec4 mv=modelViewMatrix*vec4(position,1.); mv.xyz-=normalize(mv.xyz)*min(1.1,-mv.z*.3);"); G.m.needsUpdate=true; /* (a crown's leaves are cards that stick out past its blobs: each bulb is drawn as if 0.8 m nearer, so the ones just inside the leaves still show, while a trunk or a house in front still hides them) */ const u=G.pts.userData; u.mapKeep=1; u.mzRC="L"; u.mzCX=29; u.mzCZ=CZ[k]; G.pts.name="聖誕樹燈-"+RB[k]; XMAS.tlN.push(G); }
+    M.treeLights={t:R.t.length,w:R.w.length,f:R.f.length}; return true; }
   /* (12:19 逐一對照: 土地公 and 文昌帝君's spots were inside a wall) the gods' places are GPT's (v24-interior.js: the side altars, the four corner
      rooms, the two back side rooms, 觀音 in the 後殿): each god's spot — where you walk to, which way you face, what you tap — moves to stand in
      front of GPT's statue */
@@ -26660,6 +26688,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     setTimeout(()=>{ warm(gw,true).catch(e=>console.warn("新地圖預備",e)); },12e3);
     setTimeout(()=>lodSetup(),3e4);
     try{ godSpots(); }catch(e){ console.warn("神明位置",e); }
+    { const tl=()=>{ let ok=false; if(WINTER&&WINTER.on) try{ ok=treeLights(); }catch(e){ console.warn("樹燈",e); M.tlErr=String(e&&e.message||e).slice(0,200); ok=true; } if(!ok) setTimeout(tl,5e3); }; setTimeout(tl,6e3); }
     setTimeout(lotSigns,4e3); setInterval(lotSigns,3e4); try{ const R0=TOWNX.lotRefresh; TOWNX.lotRefresh=i=>{ try{ R0&&R0(i); }catch(e){} lotSigns(); }; }catch(e){}
   }catch(e){ fail(e); } })();
   return M; })(); window.MZ_MAPX=MAPX;
