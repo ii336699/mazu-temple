@@ -26326,7 +26326,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   M.lod=[]; let LODF=900;
   async function lodSetup(){ try{
     /* (the work is done on a background thread, so the game does not stop while it runs) */
-    const W=new Worker("/mapx/lodw.js?v=2"); let seq=0; const wait=new Map(); W.onmessage=e=>{ const f=wait.get(e.data.id); if(f){ wait.delete(e.data.id); f(e.data); } };
+    const W=new Worker("/mapx/lodw.js?v=3"); let seq=0; const wait=new Map(); W.onmessage=e=>{ const f=wait.get(e.data.id); if(f){ wait.delete(e.data.id); f(e.data); } };
     const ask=(msg,tr)=>new Promise(f=>{ const id=++seq; wait.set(id,f); W.postMessage(Object.assign({id},msg),tr); });
     const OBR=T.Object3D.prototype.onBeforeRender, seen=new Map(), list=[];
     M.gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.onBeforeRender!==OBR||o.userData.lodKid) return; const g=o.geometry, P=g&&g.attributes.position; if(!P||P.isInterleavedBufferAttribute||g.morphAttributes&&Object.keys(g.morphAttributes).length||(g.groups&&g.groups.length>1)) return;
@@ -26488,6 +26488,58 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         if(LS.key[i]!==w.key){ LS.key[i]=w.key; woodDraw(LS.b[i].c,w.title,w.sub); LS.b[i].tx.needsUpdate=true; } } }catch(e){ console.warn("門牌",e); } }
 
   const nightSet=p=>{ const k0=[0,.5,1][p]; if(POOLM) POOLM.opacity=.55*k0; const k=[0,.5,1][p]; NIN.value=k; for(const [q,i0] of FIX) q.emissiveIntensity=i0+(1.5-i0)*k; for(const q of STAT) q.emissiveIntensity=.2+.25*k; for(const [q,d,nn] of LANM) q.emissiveIntensity=d+(nn-d)*k; };
+  /* ===== 三塊地圖 (12/18 13:01 主委「幫我分成三塊 廟跟海灘 小鎮 森林 每個一經過就換地圖 放掉另一邊 只留外型空殼 超級空殼那種 其他全部收掉 人物 互動點
+     特效 看不到的面 廟裡 等等 一開始進遊戲也是只讀廟跟海灘 小鎮只做空殼」) =====
+     The new map is cut in three: 廟與海灘 (z > −50.5, the temple, its east street and the beach), 小鎮 (down to z −137) and 森林 (beyond).
+     Only the block you are in is drawn. Every piece of GPT's map belongs to the block its middle is in (pieces wider than 120 m — the
+     ground, the sea, the sky — belong to all). Pieces of the other blocks are switched off (layer 0 off) and their shapes and pictures
+     are let go from the graphics card; in their place each other block shows a shell: its outside only, about half a metre rough, one
+     colour per piece, made in the background. People, name tags, effects, bugs, Christmas pieces and our own props in the other blocks
+     are not drawn either. Crossing a border: a short dark veil while the blocks swap. (What GPT's code built stays in the phone's memory —
+     its code builds all three at once.) */
+  const RB={t:"廟與海灘",w:"小鎮",f:"森林"}, regAt=(x,z)=>z>-50.5?"t":z>-137?"w":"f";
+  const regH=(x,z,cur)=>{ if(cur==="t"&&z>-53) return "t"; if(cur==="w"&&z<-48&&z>-139.5) return "w"; if(cur==="f"&&z<-134.5) return "f"; return regAt(x,z); };
+  const RO={t:[],w:[],f:[]}, SHELL={}; M.reg=null; M.regN=0;
+  const _rs=new T.Sphere(), _rv=new T.Vector3(), _rm=new T.Matrix4();
+  const regOfObj=o=>{ let c, r; if(o.isInstancedMesh){ if(o.userData.sphere&&o.userData.sphere.center){ c=o.userData.sphere.center; r=o.userData.sphere.radius; } else { const n=o.count; if(!n) return "g"; let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9; for(let i=0;i<n;i+=Math.max(1,(n/400)|0)){ o.getMatrixAt(i,_rm); _rv.setFromMatrixPosition(_rm).applyMatrix4(o.matrixWorld); if(_rv.x<x0)x0=_rv.x; if(_rv.x>x1)x1=_rv.x; if(_rv.z<z0)z0=_rv.z; if(_rv.z>z1)z1=_rv.z; } c=new T.Vector3((x0+x1)/2,0,(z0+z1)/2); r=Math.hypot(x1-x0,z1-z0)/2; } }
+    else { const g=o.geometry; if(!g||!g.attributes||!g.attributes.position) return "g"; if(!g.boundingSphere) g.computeBoundingSphere(); _rs.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); c=_rs.center; r=_rs.radius; }
+    if(!(r<60)||!Number.isFinite(c.x)) return "g"; for(let q=o;q&&q!==M.gw;q=q.parent) if(/媽祖巨神像|天后大廈/.test(q.name||"")) return "g"; /* (the giant 媽祖 and the tower are seen from everywhere: always drawn in full) */ return regAt(c.x,c.z); };
+  const regApply=(o,k)=>{ if(o.userData.lodSplit||o.userData.mzShell) return; if(k==="g"||!M.reg||k===M.reg) o.layers.enable(0); else o.layers.disable(0); };
+  function regScan(){ if(!M.gw) return 0; M.gw.updateMatrixWorld(true); let n=0; M.gw.traverse(o=>{ if(!(o.isMesh||o.isPoints||o.isLine)||o.userData.mzReg||o.userData.mzShell) return; const k=regOfObj(o); o.userData.mzReg=k; if(k!=="g"){ RO[k].push(o); n++; } regApply(o,k); }); return n; }
+  function regFree(k){ /* let the graphics card forget the shapes and pictures of a block that is switched off (they come back when it is on again) */
+    const used=new Set(); const texOfM=(q,f)=>{ for(const mm of [].concat(q)) if(mm) for(const kk in mm){ const t=mm[kk]; if(t&&t.isTexture) f(t); } };
+    M.gw.traverse(o=>{ if(!o.material) return; const r=o.userData.mzReg; if(r===k&&!o.userData.mzShell) return; texOfM(o.material,t=>used.add(t)); });
+    const gs=new Set(), ts=new Set(); for(const o of RO[k]){ if(o.geometry) gs.add(o.geometry); if(o.material) texOfM(o.material,t=>{ if(!used.has(t)) ts.add(t); }); }
+    for(const e of M.lod) if(e.o.userData.mzReg===k){ gs.add(e.g0); for(const l of e.L) if(l) gs.add(l.g); }
+    gs.forEach(g=>{ try{ g.dispose(); }catch(e){} }); ts.forEach(t=>{ try{ t.dispose(); }catch(e){} }); M.freedG=(M.freedG||0)+gs.size; }
+  function regSet(k,free){ const prev=M.reg; M.reg=k; for(const kk in RO) for(const o of RO[kk]) regApply(o,o.userData.mzReg); for(const kk in SHELL) SHELL[kk].layers[kk===k?"disable":"enable"](0);
+    if(free&&prev&&prev!==k) setTimeout(()=>{ if(M.reg!==prev) regFree(prev); },600); M.regN++; sh=0; }
+  let veilEl=null; const veil=(on,txt)=>{ if(!veilEl){ veilEl=document.createElement("div"); veilEl.style.cssText="position:fixed;inset:0;z-index:58;background:#000;opacity:0;pointer-events:none;transition:opacity .28s;display:flex;align-items:center;justify-content:center;color:#ffe9b8;font:800 20px "+UI_FONTA+";letter-spacing:.1em"; document.body.appendChild(veilEl); } if(txt!=null) veilEl.textContent=txt; veilEl.style.opacity=on?".82":"0"; };
+  let regBusy=0; const regTick=()=>{ if(!M.reg||regBusy) return; const k=regH(meAv.pos.x,meAv.pos.y,M.reg); if(k===M.reg) return; regBusy=1; veil(true,"前往"+RB[k]+"…"); setTimeout(()=>{ try{ regSet(k,true); }catch(e){ console.warn("換地圖",e); } setTimeout(()=>{ veil(false); regBusy=0; },450); },300); };
+  /* things of ours (people, tags, bugs, props, Christmas pieces, effects) in the other blocks: not drawn — only while drawing, so the game's own showing and hiding is untouched */
+  const RH=[]; const objReg=c=>{ const u=c.userData; if(u.isAvatar||c.isSprite) return regAt(c.position.x,c.position.z); if(u.mzRC==null){ let r="g"; try{ if(c.isInstancedMesh) r=regOfObj(c); else { const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ const sz=bx.getSize(_rv); r=Math.hypot(sz.x,sz.z)>120?"g":"L"; } } }catch(e){} u.mzRC=r; } if(u.mzRC==="L"){ c.getWorldPosition(_rv); return regAt(_rv.x,_rv.z); } return u.mzRC; };
+  const regHide=()=>{ RH.length=0; if(!M.reg) return; for(const c of scene.children){ if(c===M.gw||!c.visible||c.isLight||c.isCamera||c.isPoints&&!c.userData.mapKeep) continue; if(c===meAv.root) continue; const k=objReg(c); if(k!=="g"&&k!==M.reg){ c.visible=false; RH.push(c); } } };
+  const regShow=()=>{ for(const c of RH) c.visible=true; RH.length=0; };
+  /* the shell: each block seen from above on a 2.5 m grid — every square takes the height of the highest thing standing in it (houses, roofs,
+     trees) and its colour, and becomes one plain box from the ground up to there. A whole block is a few thousand boxes, one draw */
+  async function shellSetup(){ try{ const CS=2.5, Z=M.zone, inside=o=>{ for(let q=o;q&&q!==M.gw;q=q.parent){ if(/interior|殿內|室內|夜飾|門牌/i.test(q.name||"")) return true; } return false; };
+    const col=new T.Color(), cc=new T.Color(), v=new T.Vector3(), mm=new T.Matrix4(); M.shellN={};
+    for(const k of ["t","w","f"]){ const cells=new Map(); let nn=0;
+      const put=(x,y,z,c)=>{ const key=Math.floor(x/CS)+","+Math.floor(z/CS); const e=cells.get(key); if(!e||y>e[0]) cells.set(key,[y,c.r,c.g,c.b]); };
+      for(const o of RO[k]){ if(!M.on) return; if(!o.isMesh||o.isSkinnedMesh||o.userData.mzShell||inside(o)) continue; const g=o.geometry, P=g&&g.attributes&&g.attributes.position; if(!P) continue;
+        const q=Array.isArray(o.material)?o.material[0]:o.material; if(!q||(q.transparent&&q.opacity<.5)||q.isShaderMaterial&&!q.color) continue; col.copy(q.color||cc.set(0x8a8a8a)); if(q.map) col.multiplyScalar(.8);
+        if(o.isInstancedMesh){ if(!g.boundingBox) g.computeBoundingBox(); const top=g.boundingBox.max.y, n=o.count, st=Math.max(1,(n/2500)|0); for(let i=0;i<n;i+=st){ o.getMatrixAt(i,mm); mm.premultiply(o.matrixWorld); v.set(0,top,0).applyMatrix4(mm); put(v.x,v.y,v.z,col); } }
+        else { const A=g.attributes.color; if(q.vertexColors&&A){ let r=0,gg=0,bb=0,c=0; for(let i=0;i<A.count;i+=Math.max(1,(A.count/60)|0)){ r+=A.getX(i); gg+=A.getY(i); bb+=A.getZ(i); c++; } col.multiply(cc.setRGB(r/c,gg/c,bb/c)); }
+          const st=Math.max(1,(P.count/1500)|0); for(let i=0;i<P.count;i+=st){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); put(v.x,v.y,v.z,col); } }
+        if(++nn%40===0) await yieldF(); }
+      const pos=[], colA=[], nrm=[]; const face=(a,b,c,d,n,r,g2,b2)=>{ for(const p of [a,b,c,a,c,d]){ pos.push(...p); nrm.push(...n); colA.push(r,g2,b2); } };
+      for(const [key,[top,r,g2,b2]] of cells){ const [ix,iz]=key.split(",").map(Number), x0=ix*CS, z0=iz*CS, x1=x0+CS, z1=z0+CS; let gy=Z.ground(x0+CS/2,z0+CS/2); if(!Number.isFinite(gy)) gy=0; if(top-gy<.6) continue; const y0=gy-.2, y1=top;
+        face([x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[0,1,0],r,g2,b2); const sr=r*.78, sg=g2*.78, sb=b2*.78;
+        face([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1],sr,sg,sb); face([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1],sr,sg,sb);
+        face([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0],sr,sg,sb); face([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0],sr,sg,sb); }
+      if(!pos.length) continue; const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(pos,3)); g.setAttribute("normal",new T.Float32BufferAttribute(nrm,3)); g.setAttribute("color",new T.Float32BufferAttribute(colA,3)); g.computeBoundingSphere();
+      const sm=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true})); sm.name="空殼-"+RB[k]; sm.userData.mzShell=1; sm.userData.mzReg="s"; sm.castShadow=false; sm.receiveShadow=false; M.gw.add(sm); SHELL[k]=sm; sm.layers[k===M.reg?"disable":"enable"](0); M.shellN[k]=pos.length/9; await yieldF(); }
+  }catch(e){ M.shellErr=String(e&&e.message||e).slice(0,200); console.warn("空殼",e); } }
   const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
   const enforce=()=>{ const ch=scene.children; if(M.gw&&performance.now()>(M.nsAt||0)){ M.nsN=(M.nsN|0)+1; M.nsAt=performance.now()+(M.nsN>6?3e4:M.nsN*2e3); noOurSnow(); for(const c of scene.children) if(c.userData&&c.userData.isAvatar&&!c.userData.mapNoSh){ c.userData.mapNoSh=1; c.traverse(q=>{ if(q.isMesh) q.castShadow=false; }); } } /* (the new map's materials are checked at 2, 6, 12… s, then every half minute — walking all of GPT's pieces costs a few ms; people do not throw GPT's sun shadows (they have their own round ones), so the shadows need not be drawn again each time someone moves) */ if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; const now0=performance.now(); if(now0-xsT>3e3){ xsT=now0; XS=xmSet(); } for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid){ if(c.parent!==scene) M.hid.delete(c); else if(!c.userData.mapFreed&&keep(c)){ M.hid.delete(c); thaw(c); c.visible=true; } } }
     for(const c of M.hid) c.visible=false;
@@ -26533,8 +26585,9 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         scene.background=gw.background; scene.fog=gw.fog; scene.environment=null; renderer.toneMapping=T.NoToneMapping;
         renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false; if(c===camera&&(sh===0||camera.position.distanceToSquared(SHP)>.64)){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); sh=1; }
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
+      if(Z&&c===camera){ try{ regTick(); }catch(e){} try{ regHide(); }catch(e){} }
       return R0(s,c);
-    }finally{ if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
+    }finally{ if(RH.length) regShow(); if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
   const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; MAPON=false; try{ window.__mzLiveBack&&window.__mzLiveBack(); }catch(x){} walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid){ c.visible=true; thaw(c); } M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
@@ -26547,7 +26600,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     await run(fa); await run(ro); await run(fix(fo)); await run("(function(){\n"+parts.map(fix).join("\n;\n")+"\n})();");
     await run("window.__MZ_SEASON=function(T,renderer,scene0){ const tell=()=>{}, release=o=>{}, activeScene=()=>scene0;\n"+fix(wk.slice(a,b))+"\nreturn installSeason27; };");
     const Z=window.TianhouZones; if(!Z||!Z.forest||!Z.joinTown) throw Error("新地圖程式沒有載入");
-    M.st="build"; const gw=M.gw=new T.Group(); gw.name="新地圖v35"; scene.add(gw);
+    M.st="build"; const gw=M.gw=new T.Group(); gw.name="新地圖v35"; gw.visible=false; scene.add(gw); /* (not drawn while it is being built: the blocks are sorted first) */
     /* walker.js enter(): GPT's own sky colour, fog, sky light and sun (the forest finds these two and sets them up itself) */
     gw.background=new T.Color(0xabc9ca); gw.fog=new T.FogExp2(0xabc9ca,.0065);
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
@@ -26576,7 +26629,9 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
        a whole scene in one go is what closed the game on phones before). */
     try{ const p=phaseNow(); if(zone.setPhase) zone.setPhase(p); if(zone.winterLight) zone.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } nightSet(p); M.phase=p;
       const w=!!(WINTER&&WINTER.on); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
+    try{ M.reg=regAt(meAv.pos.x,meAv.pos.y); M.regObjs=regScan(); }catch(e){ console.warn("分區",e); M.reg=null; } gw.visible=true;
     M.zone=zone; M.st="ok"; M.readyT=performance.now(); toast("新地圖已載入",2000);
+    setInterval(()=>{ try{ regScan(); }catch(e){} },5e3); setTimeout(()=>shellSetup(),8e3);
     /* (11:45 主委「新地圖準備中是什麼鬼 一開始就超卡」: preparing everything up front stopped the game for seconds at the start. Now the map shows at
        once and the rest is prepared slowly in the background — one small piece every few frames, never more) */
     setTimeout(()=>{ warm(gw,true).catch(e=>console.warn("新地圖預備",e)); },12e3);
