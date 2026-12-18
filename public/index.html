@@ -26475,6 +26475,24 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       M.doorHid=hidN; }
     M.deco={halo:n,wall:wall.length,pools:POOL.length}; return D; }
   let HALOM=null, POOLM=null;
+  /* (18:44 主委「側殿為什麼會有柱子 拔掉」「然後側殿神明為什麼不同大小」) GPT's temple shell has a red post standing right in front of 福德正神 and
+     文昌帝君 (x ±16.8, z 4.5, inside mesh_96_5 with many other parts): the faces of that post alone are taken out of the shape. And the two front
+     side-hall gods (2.48 m) were smaller than 月下老人 and 財神爺 behind them (2.92 m): they are made the same height, standing where they stood */
+  function sideHallFix(){ const gw=M.gw; gw.updateMatrixWorld(true); let posts=0, gods=0;
+    const POST=[[-16.8,4.5],[16.8,4.5]];
+    gw.traverse(o=>{ if(!o.isMesh||o.name!=="mesh_96_5") return; const g=o.geometry, P=g.attributes.position; if(!P) return; const n=P.count, I=g.index?g.index.array:null, nt=(I?I.length:n)/3;
+      const par=new Int32Array(n); for(let i=0;i<n;i++) par[i]=i; const f=i=>{ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; }, u=(a,b)=>{ a=f(a); b=f(b); if(a!==b) par[a]=b; };
+      const key=new Map(); for(let i=0;i<n;i++){ const k=Math.round(P.getX(i)*200)+","+Math.round(P.getY(i)*200)+","+Math.round(P.getZ(i)*200); const j=key.get(k); if(j==null) key.set(k,i); else u(i,j); }
+      for(let t=0;t<nt;t++){ const a=I?I[3*t]:3*t, b=I?I[3*t+1]:3*t+1, c=I?I[3*t+2]:3*t+2; u(a,b); u(a,c); }
+      const bb=new Map(), v=new T.Vector3(); for(let i=0;i<n;i++){ const r=f(i); v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); let e=bb.get(r); if(!e){ e=[1e9,1e9,1e9,-1e9,-1e9,-1e9]; bb.set(r,e); } e[0]=Math.min(e[0],v.x); e[1]=Math.min(e[1],v.y); e[2]=Math.min(e[2],v.z); e[3]=Math.max(e[3],v.x); e[4]=Math.max(e[4],v.y); e[5]=Math.max(e[5],v.z); }
+      const drop=new Set(); for(const [r,e] of bb){ const cx=(e[0]+e[3])/2, cz=(e[2]+e[5])/2, wx=e[3]-e[0], wz=e[5]-e[2]; if(wx>1.3||wz>1.3||e[1]>7) continue; if(POST.some(([px,pz])=>Math.hypot(cx-px,cz-pz)<.7)) drop.add(r); }
+      if(!drop.size) return; const keep=[]; for(let t=0;t<nt;t++){ const a=I?I[3*t]:3*t, b=I?I[3*t+1]:3*t+1, c=I?I[3*t+2]:3*t+2; if(drop.has(f(a))) continue; keep.push(a,b,c); }
+      g.setIndex(keep); g.computeBoundingSphere(); posts+=drop.size; });
+    const sts=[]; gw.traverse(o=>{ if(!o.isMesh) return; const m=Array.isArray(o.material)?o.material[0]:o.material; if(!/tripo/.test(m&&m.name||"")) return; const top=o.parent; if(!top||sts.some(q=>q.top===top)) return; const b=new T.Box3().setFromObject(top), c=b.getCenter(new T.Vector3()); if(Math.abs(Math.abs(c.x)-22.1)>.8) return; if(Math.abs(c.z-4.5)<1.2||Math.abs(c.z+6.5)<1.2) sts.push({top,b,c}); });
+    const H=Math.max(0,...sts.map(q=>q.b.max.y-q.b.min.y));
+    for(const q of sts){ const h=q.b.max.y-q.b.min.y; if(!(h>0)||H/h<1.03) continue; const k=H/h, foot=new T.Vector3(q.c.x,q.b.min.y,q.c.z); q.top.scale.multiplyScalar(k); q.top.updateMatrixWorld(true); const b2=new T.Box3().setFromObject(q.top), f2=new T.Vector3((b2.min.x+b2.max.x)/2,b2.min.y,(b2.min.z+b2.max.z)/2), d=foot.sub(f2);
+      const inv=new T.Matrix4().copy(q.top.parent.matrixWorld).invert(), p0=q.top.getWorldPosition(new T.Vector3()).add(d).applyMatrix4(inv); q.top.position.copy(p0); q.top.updateMatrixWorld(true); gods++; }
+    M.sideFix={posts,gods}; }
   /* (17:05 主委「把原本樹上聖誕燈飾拉掉 針對現在的樹再佈置一次」) Christmas lights on the new map's own trees: GPT's crowns are instanced
      blobs (森林植被・canopy, and the pines' needles); every blob gets a few warm twinkling bulbs scattered over its outside, more on a big one —
      the same glowing bulbs as before (xmGlow). Pink blossom crowns are left bare, as the cherry trees were before. One set of bulbs for each of
@@ -26688,6 +26706,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     setTimeout(()=>{ warm(gw,true).catch(e=>console.warn("新地圖預備",e)); },12e3);
     setTimeout(()=>lodSetup(),3e4);
     try{ godSpots(); }catch(e){ console.warn("神明位置",e); }
+    try{ sideHallFix(); }catch(e){ console.warn("側殿",e); }
     { const tl=()=>{ let ok=false; if(WINTER&&WINTER.on) try{ ok=treeLights(); }catch(e){ console.warn("樹燈",e); M.tlErr=String(e&&e.message||e).slice(0,200); ok=true; } if(!ok) setTimeout(tl,5e3); }; setTimeout(tl,6e3); }
     setTimeout(lotSigns,4e3); setInterval(lotSigns,3e4); try{ const R0=TOWNX.lotRefresh; TOWNX.lotRefresh=i=>{ try{ R0&&R0(i); }catch(e){} lotSigns(); }; }catch(e){}
   }catch(e){ fail(e); } })();
