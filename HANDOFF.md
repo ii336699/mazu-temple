@@ -7,6 +7,9 @@
 
 
 
+## 12/19 00:07 爆米花紅藍眼鏡放大
+- 主委「爆米花動作眼睛放大一點」「眼鏡」→ 眼鏡整副寬高 1.45 倍（gl.scale），稍往前上移。只在測試伺服器。
+
 ## 12/18 23:50 新頭飾「光明與黑暗」（黑白雙鳥王冠，只在測試伺服器）
 - 主委給的 TwinRavens 包原封放在 public/twin-ravens/（TwinRavens.js、CrownFX.mjs、TwinRavens.glb、TwinRavens_Icon.png），沒改這四個檔。
 - index.html：GLTFLoader 後加 script 標籤；ACC 末尾加 hb_twinravens（名稱「光明與黑暗」，hb_ 不進扭蛋機，主委自動擁有）；HAT_FIT/HAT_FIT0 用試戴版預設。
