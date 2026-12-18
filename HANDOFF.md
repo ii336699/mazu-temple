@@ -7,6 +7,9 @@
 
 
 
+## 12/19 00:37 deploy78（main aef0831）
+- 主委「部屬」：只把 185535c（光明與黑暗微微發光）的 index.html 改動套到 main。新地圖沒上。
+
 ## 12/19 00:35 光明與黑暗微微發光（185535c，只在測試伺服器，未部署）
 - 主委「讓光明與黑暗 微微發光 不要暗暗髒髒的」→ trGlow：實心材質 shader 加 diffuseColor*0.26 自發光（TR_GK）；金屬度 >0.5 的降到 0.6、envMapIntensity 1.5；FeatherMist、FeatherShadow、RubyAura 不動；r128 不吃 emissive_strength，Ruby/Glints/CrimsonSpark/MoonFilament 手動補 emissiveIntensity。沒改 twin-ravens/ 的原始檔。正式站 deploy77 還是舊樣子，部署時只套這筆 index.html。
 
