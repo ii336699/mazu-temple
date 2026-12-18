@@ -26307,6 +26307,44 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       r.traverse(o=>{ if(o.material) texOf(o.material,t=>texs.add(t)); }); await yieldF(); }
     let k=0; for(const t of texs){ try{ renderer.initTexture(t); }catch(e){} if(++k%3===0) await yieldF(); }
     M.warmT=Math.round(performance.now()-t0); M.warmTex=texs.size; }
+  /* (09:43 主委「我要畫面影響最小的變輕」) far away, GPT's heavy pieces (8 000+ faces: the temple roofs, the dragons, the halls…) are drawn from a
+     simpler copy of themselves, made here with meshoptimizer: copy 1 moves no point more than 2 cm, copy 2 no more than 8 cm, and each copy
+     is used only from where that shift is under one screen pixel — the picture does not change, only the work. Up close the original is
+     drawn. The copies share the original's points (only a shorter list of faces), so they take little memory. Built in the background. */
+  M.lod=[]; let LODF=900;
+  async function lodSetup(){ try{
+    /* (the work is done on a background thread, so the game does not stop while it runs) */
+    const W=new Worker("/mapx/lodw.js?v=2"); let seq=0; const wait=new Map(); W.onmessage=e=>{ const f=wait.get(e.data.id); if(f){ wait.delete(e.data.id); f(e.data); } };
+    const ask=(msg,tr)=>new Promise(f=>{ const id=++seq; wait.set(id,f); W.postMessage(Object.assign({id},msg),tr); });
+    const OBR=T.Object3D.prototype.onBeforeRender, seen=new Map(), list=[];
+    M.gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.onBeforeRender!==OBR||o.userData.lodKid) return; const g=o.geometry, P=g&&g.attributes.position; if(!P||P.isInterleavedBufferAttribute||g.morphAttributes&&Object.keys(g.morphAttributes).length||(g.groups&&g.groups.length>1)) return;
+      const tri=g.index?g.index.count/3:P.count/3; if(tri>=8000) list.push(o); });
+    M.lodCand=list.length; M.lodKids=0; const t0=performance.now();
+    const f32=A=>{ if(!A||A.isInterleavedBufferAttribute) return null; if(A.array instanceof Float32Array&&A.itemSize===3&&!A.normalized) return A.array.slice(); const n=A.count, r=new Float32Array(n*3); for(let i=0;i<n;i++){ r[3*i]=A.getX(i); r[3*i+1]=A.getY(i); r[3*i+2]=A.getZ(i); } return r; };
+    const share=(g,ix,sph)=>{ const lg=new T.BufferGeometry(); for(const k in g.attributes) lg.setAttribute(k,g.attributes[k]); lg.setIndex(new T.BufferAttribute(ix,1)); lg.boundingSphere=sph; lg.boundingBox=g.boundingBox; return lg; };
+    for(const o of list){ if(!M.on) break; const g=o.geometry; let R=seen.get(g);
+      if(R===undefined){ R=null; try{ if(!g.boundingSphere) g.computeBoundingSphere(); o.updateMatrixWorld(); const sc=new T.Vector3().setFromMatrixScale(o.matrixWorld), ws=Math.max(sc.x,sc.y,sc.z)||1, errs=[.02,.08];
+          const tri=g.index?g.index.count/3:g.attributes.position.count/3, big=tri>=30000&&g.boundingSphere.radius*ws>12&&!o.material.transparent; /* (big pieces spread over a hall are cut into ~14 m blocks first: the near blocks stay sharp, the far ones get simpler, the ones behind you are skipped) */
+          const pos=f32(g.attributes.position), idx0=g.index?Uint32Array.from(g.index.array):null, nrm=idx0?null:f32(g.attributes.normal);
+          const r=await ask({pos,idx0,nrm,errs:errs.map(e=>e/ws),cell:big?14/ws:0},[pos.buffer].concat(idx0?[idx0.buffer]:[]).concat(nrm?[nrm.buffer]:[]));
+          if(r.err) R=null;
+          else if(r.chunks) R={kids:r.chunks.map(ch=>{ const sph=new T.Sphere(new T.Vector3(...ch.c),ch.r), L=ch.l.map((ix,k)=>ix?{g:share(g,ix,sph),err:errs[k]}:null); if(!L[1]&&L[0]) L[1]=L[0]; return {g0:share(g,ch.base,sph),L}; })};
+          else { const L=r.out.map((ix,k)=>ix?{g:share(g,ix,g.boundingSphere),err:errs[k]}:null); if(!L[1]&&L[0]) L[1]=L[0]; R=L[0]||L[1]?{L}:null; } }catch(e){ console.warn("簡化",e); R=null; }
+        seen.set(g,R); }
+      if(!R||o.geometry!==g) continue;
+      if(R.kids){ for(const k of R.kids){ const c=new T.Mesh(k.g0,o.material); c.castShadow=o.castShadow; c.receiveShadow=o.receiveShadow; c.renderOrder=o.renderOrder; c.frustumCulled=true; c.userData.lodKid=1; o.add(c); M.lodKids++;
+          M.lod.push({o:c,g0:k.g0,L:k.L,cur:0,c:new T.Vector3(),parent:o,pg:g}); } o.userData.lodSplit=1; o.layers.disableAll(); /* (the whole piece itself is no longer drawn — its blocks are) */ }
+      else M.lod.push({o,g0:g,L:R.L,cur:0,c:new T.Vector3()}); }
+    W.terminate(); M.lodT=Math.round(performance.now()-t0); M.lodN=M.lod.length;
+  }catch(e){ M.lodErr=String(e&&e.message||e).slice(0,200); console.warn("新地圖簡化",e); } }
+  const _lv=new T.Vector3();
+  function lodTick(cam){ if(!M.lod.length) return; const H=renderer.getDrawingBufferSize(_lv).y||900; LODF=H/(2*Math.tan(cam.fov*Math.PI/360)); const cp=cam.position;
+    for(const e of M.lod){ const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
+      else if(o.geometry!==e.g0&&o.geometry!==(e.L[0]&&e.L[0].g)&&o.geometry!==(e.L[1]&&e.L[1].g)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
+      const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,cp.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
+      let lv=0; for(let k=1;k>=0;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<.8){ lv=k+1; break; } }
+      const want=lv?e.L[lv-1].g:e.g0; if(o.geometry!==want) o.geometry=want; e.cur=lv; }
+    if(M.lod.some(e=>e.dead)) M.lod=M.lod.filter(e=>!e.dead); }
   const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
   const enforce=()=>{ const ch=scene.children; if(M.gw&&performance.now()>(M.nsAt||0)){ M.nsN=(M.nsN|0)+1; M.nsAt=performance.now()+(M.nsN>6?3e4:M.nsN*2e3); noOurSnow(); for(const c of scene.children) if(c.userData&&c.userData.isAvatar&&!c.userData.mapNoSh){ c.userData.mapNoSh=1; c.traverse(q=>{ if(q.isMesh) q.castShadow=false; }); } } /* (the new map's materials are checked at 2, 6, 12… s, then every half minute — walking all of GPT's pieces costs a few ms; people do not throw GPT's sun shadows (they have their own round ones), so the shadows need not be drawn again each time someone moves) */ if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false;
@@ -26348,7 +26386,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   renderer.render=(s,c)=>{ if(s!==scene||busy) return R0(s,c); busy=1; const Z=M.zone, gw=M.gw;
     const keepR={bg:scene.background,fog:scene.fog,env:scene.environment,tm:renderer.toneMapping,se:renderer.shadowMap.enabled,st:renderer.shadowMap.type,sa:renderer.shadowMap.autoUpdate};
     try{ enforce();
-      if(Z){ const now=performance.now(); if(c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.update&&Z.update(now/1000,dt,c,renderer); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} }
+      if(Z){ const now=performance.now(); if(c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.update&&Z.update(now/1000,dt,c,renderer); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
         scene.background=gw.background; scene.fog=gw.fog; scene.environment=null; renderer.toneMapping=T.NoToneMapping;
         renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false; if(c===camera&&(sh===0||camera.position.distanceToSquared(SHP)>.64)){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); sh=1; }
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
@@ -26397,6 +26435,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       const w=!!(WINTER&&WINTER.on); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
     M.st="warm"; toast("新地圖準備中…",3000); try{ await warm(gw); }catch(e){ console.warn("新地圖預備",e); } gw.visible=true;
     M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
+    setTimeout(()=>lodSetup(),1500);
   }catch(e){ fail(e); } })();
   return M; })(); window.MZ_MAPX=MAPX;
 window.__mz={FT,sideMuralMat,CATS,fuAnims,passFu,walkTo,tapMark,camLimit,HZ,renderer,scene,stations,jiaoCam,flyers,sheet,meAv,openPoem,openLot,openStation,goStation,trySit,bag,camera,setYaw:v=>camYaw=v,setPitch:v=>camPitch=v,setDist:v=>camDist=v};
