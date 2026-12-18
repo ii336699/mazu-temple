@@ -26297,6 +26297,16 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       try{ if(g&&g!==DG) g.dispose(); }catch(e){}
       if(o.material) texOf(o.material,t=>{ const im=t.image; if(!keepT.has(t)&&im&&im.getContext&&im.width>2&&!t.userData.mapShrunk){ t.userData.mapShrunk=1; try{ im.width=1; im.height=1; t.dispose(); M.freedC++; }catch(e){} } }); });
     for(let i=pickables.length-1;i>=0;i--){ const p=pickables[i]; if(p&&p.geometry===DG) pickables.splice(i,1); } };
+  const yieldF=()=>new Promise(f=>setTimeout(f,0));
+  async function warm(gw){ const lights=[]; const v0=gw.visible; gw.visible=true; gw.traverseVisible(o=>{ if(o.isLight) lights.push(o); }); gw.visible=v0;
+    const roots=[]; for(const c of gw.children){ if(c.isLight) continue; if(c.children.length>3) for(const d of c.children) roots.push(d); else roots.push(c); }
+    const sm=renderer.shadowMap, texs=new Set(); M.warmN=0; const t0=performance.now();
+    for(const r of roots){ const se=sm.enabled, st=sm.type, tm=renderer.toneMapping, hadF="fog" in r, f0=r.fog;
+      try{ sm.enabled=true; sm.type=T.PCFSoftShadowMap; renderer.toneMapping=T.NoToneMapping; r.traverseVisible=cb=>{ lights.forEach(cb); }; r.fog=gw.fog; r.environment=null; renderer.compile(r,camera); M.warmN++; }
+      catch(e){ console.warn("預備",e); } finally{ delete r.traverseVisible; delete r.environment; if(hadF) r.fog=f0; else delete r.fog; sm.enabled=se; sm.type=st; renderer.toneMapping=tm; }
+      r.traverse(o=>{ if(o.material) texOf(o.material,t=>texs.add(t)); }); await yieldF(); }
+    let k=0; for(const t of texs){ try{ renderer.initTexture(t); }catch(e){} if(++k%3===0) await yieldF(); }
+    M.warmT=Math.round(performance.now()-t0); M.warmTex=texs.size; }
   const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
   const enforce=()=>{ const ch=scene.children; if(M.gw&&performance.now()>(M.nsAt||0)){ M.nsN=(M.nsN|0)+1; M.nsAt=performance.now()+(M.nsN>6?3e4:M.nsN*2e3); noOurSnow(); for(const c of scene.children) if(c.userData&&c.userData.isAvatar&&!c.userData.mapNoSh){ c.userData.mapNoSh=1; c.traverse(q=>{ if(q.isMesh) q.castShadow=false; }); } } /* (the new map's materials are checked at 2, 6, 12… s, then every half minute — walking all of GPT's pieces costs a few ms; people do not throw GPT's sun shadows (they have their own round ones), so the shadows need not be drawn again each time someone moves) */ if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false;
@@ -26356,7 +26366,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     await run(fa); await run(ro); await run(fix(fo)); await run("(function(){\n"+parts.map(fix).join("\n;\n")+"\n})();");
     await run("window.__MZ_SEASON=function(T,renderer,scene0){ const tell=()=>{}, release=o=>{}, activeScene=()=>scene0;\n"+fix(wk.slice(a,b))+"\nreturn installSeason27; };");
     const Z=window.TianhouZones; if(!Z||!Z.forest||!Z.joinTown) throw Error("新地圖程式沒有載入");
-    M.st="build"; const gw=M.gw=new T.Group(); gw.name="新地圖v35"; scene.add(gw);
+    M.st="build"; const gw=M.gw=new T.Group(); gw.name="新地圖v35"; gw.visible=false; scene.add(gw); /* (hidden until it is ready to be drawn — see warm below) */
     /* walker.js enter(): GPT's own sky colour, fog, sky light and sun (the forest finds these two and sets them up itself) */
     gw.background=new T.Color(0xabc9ca); gw.fog=new T.FogExp2(0xabc9ca,.0065);
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
@@ -26379,6 +26389,13 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       gw.traverse=function(cb){ if(skip){ cb(this); return; } return TR.call(this,cb); };
       gw.traverseVisible=function(cb){ if(skip){ if(this.visible) cb(this); return; } return TV.call(this,cb); }; }
     try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>L0().map(v=>Math.min(v,1.22)); applyDPR(); }catch(e){}
+    /* (09:43 主委「載入時準備好也先做」) everything the new map needs to be drawn — its shaders and its pictures — is prepared now, a little at a
+       time behind the loading note, instead of the first time each piece comes into view (the stops while walking). The time of day and the
+       snow are put on first, since they change the shaders. Its pieces are prepared in small batches, never the whole map at once (preparing
+       a whole scene in one go is what closed the game on phones before). */
+    try{ const p=phaseNow(); if(zone.setPhase) zone.setPhase(p); if(zone.winterLight) zone.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; M.phase=p;
+      const w=!!(WINTER&&WINTER.on); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
+    M.st="warm"; toast("新地圖準備中…",3000); try{ await warm(gw); }catch(e){ console.warn("新地圖預備",e); } gw.visible=true;
     M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
   }catch(e){ fail(e); } })();
   return M; })(); window.MZ_MAPX=MAPX;
