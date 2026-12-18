@@ -4429,13 +4429,20 @@ const ACTS=[{n:"我不依",i:"😤",d:3.2},{n:"伸懶腰",i:"🥱",d:3.2},{n:"�
   {n:"拍手鼓掌",i:"👏",loop:1},{n:"揮手打招呼",i:"👋",loop:1},{n:"打太極",i:"☯️",loop:1},{n:"伏地挺身",i:"💪",loop:1},{n:"開合跳",i:"🤸",loop:1},
   {n:"深蹲",i:"🏋️",loop:1},{n:"跳繩",i:"🪢",loop:1},{n:"拜拜",i:"🙏",loop:1},{n:"聽音樂搖頭",i:"🎧",loop:1},{n:"招財招手",i:"🐱",loop:1},
   {n:"加油應援",i:"📣",loop:1},{n:"發呆看天空",i:"☁️",loop:1},{n:"站著打瞌睡",i:"😴",loop:1},{n:"嘻哈律動",i:"🎤",loop:1},{n:"草裙舞",i:"🌺",loop:1},
-  {n:"划船",i:"🚣",loop:1},{n:"打電動",i:"🎮",loop:1},{n:"害羞扭扭",i:"☺️",loop:1},{n:"運氣發功",i:"✨",loop:1},{n:"抱頭苦惱",i:"🤯",loop:1}]; /* (new ones only ever go at the end: the number is what other players receive) */
+  {n:"划船",i:"🚣",loop:1},{n:"打電動",i:"🎮",loop:1},{n:"害羞扭扭",i:"☺️",loop:1},{n:"運氣發功",i:"✨",loop:1},{n:"抱頭苦惱",i:"🤯",loop:1},
+  /* (12/18 22:34 主委「做幾個主委才能用的動作 坐在板凳吃爆米花 發射氣功要真的有氣功 飛起來展開翅膀散發光芒 劍客一閃的動作 變成神燈精靈的動作 這些動作都是連續動作
+     這些動作主委也可以送禮 算是任務獎勵 送了之後對方也可以做這動作」: 36–40, sp = only the 主委 and those he has given it to (bag.sact, one bit each)) */
+  {n:"爆米花看戲",i:"🍿",loop:1,sp:1},{n:"發射氣功波",i:"⚡",loop:1,sp:1},{n:"天使光翼",i:"😇",loop:1,sp:1},{n:"劍客一閃",i:"⚔️",loop:1,sp:1},{n:"神燈精靈",i:"🧞",loop:1,sp:1}]; /* (new ones only ever go at the end: the number is what other players receive) */
+const SACT0=36; const actOwn=i=>{ const a=ACTS[i]; if(!a||!a.sp) return true; try{ if(me&&me.sp) return true; return !!(((bag&&bag.sact)|0)&(1<<(i-SACT0))); }catch(e){ return false; } };
 function startAct(av,id){ av.act=id; av.actT=0; av.danceT=0; actReset(av); }
 function stopAct(av){ av.act=-1; actReset(av); }
 /* 動作的道具 (10:27 主委「加油要有彩球啊 跳繩也要有跳繩」, and a grass skirt for 草裙舞): made when the action starts, gone when it stops */
-const ACT_PROP={26:"pom",22:"rope",30:"skirt"};
+const ACT_PROP={26:"pom",22:"rope",30:"skirt",36:"popcorn",37:"kame",38:"wings",39:"sword",40:"genie"};
+let AGLOW=null; const aGlow=()=>AGLOW||(AGLOW=cvs(64,64,(x,w,h)=>{ const g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.35,"rgba(255,255,255,.55)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); }));
+const aAdd=(c,o={})=>new T.MeshBasicMaterial(Object.assign({color:c,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,fog:false},o));
+const aSpr=(c,s,op=1)=>{ const m=new T.Sprite(new T.SpriteMaterial({map:aGlow(),color:new T.Color(c),transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending,fog:false})); m.scale.set(s,s,1); m.userData.noMerge=1; return m; };
 const _apA=new T.Vector3(), _apB=new T.Vector3();
-function actPropClear(av){ if(av._prop){ av._prop.forEach(o=>{ if(o.parent) o.parent.remove(o); }); av._prop=null; av._propFor=-1; } }
+function actPropClear(av){ if(av._blue){ av._blue.forEach(([o,m])=>{ if(o.material!==m){ try{ o.material.dispose(); }catch(e){} o.material=m; } }); av._blue=null; } if(av._legHid){ av._legHid=0; if(av.legs) av.legs.forEach(l=>l.visible=true); } if(av._prop){ av._prop.forEach(o=>{ if(o.parent) o.parent.remove(o); }); av._prop=null; av._propFor=-1; } }
 function actPropMake(av,kind){ const out=[];
   if(kind==="pom"){ const cols=["#ff4f8b","#ffd23a","#ffffff"]; for(const h of av.hands){ const g=new T.Group(); for(let i=0;i<26;i++){ const th=i*2.4, ph=Math.acos(1-2*(i+.5)/26), m=new T.Mesh(new T.CylinderGeometry(.008,.014,.13,4),new T.MeshStandardMaterial({color:cols[i%3],roughness:.5})); m.position.set(Math.sin(ph)*Math.cos(th)*.06,Math.cos(ph)*.06,Math.sin(ph)*Math.sin(th)*.06); m.lookAt(m.position.clone().multiplyScalar(3)); m.rotateX(Math.PI/2); g.add(m); } g.position.y=-.04; h.add(g); out.push(g); } }
   if(kind==="rope"){ const pts=[]; for(let i=0;i<=24;i++){ const u=i/24*Math.PI; pts.push(new T.Vector3(-Math.cos(u),-Math.sin(u)*.74,0)); } const tube=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),40,.012,5,false),new T.MeshStandardMaterial({color:"#e8465a",roughness:.6})); const g=new T.Group(); g.add(tube); av.parts.add(g); out.push(g);
@@ -4443,11 +4450,83 @@ function actPropMake(av,kind){ const out=[];
   if(kind==="skirt"){ const g=new T.Group(); for(let i=0;i<30;i++){ const a=i/30*Math.PI*2, m=new T.Mesh(new T.BoxGeometry(.03,.2,.008),new T.MeshStandardMaterial({color:i%2?"#5fae3a":"#8cc94a",roughness:.8})); m.position.set(Math.sin(a)*.2,-.1,Math.cos(a)*.2); m.rotation.y=a; m.rotation.x=.12; g.add(m); }
     const lei=new T.Group(); const fc=["#ff5f8f","#ffd23a","#ff8a3d","#ffffff"]; for(let i=0;i<16;i++){ const a=i/16*Math.PI*2, f=new T.Mesh(new T.SphereGeometry(.028,6,5),new T.MeshStandardMaterial({color:fc[i%4],roughness:.6})); f.position.set(Math.sin(a)*.15,0,Math.cos(a)*.15); lei.add(f); }
     g.position.y=.3; av.parts.add(g); out.push(g); lei.position.y=.56; av.parts.add(lei); out.push(lei); g.userData.sk=1; }
+  const S=(c,r=.5,m=0)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+  if(kind==="popcorn"){ /* a little wooden stool (on the ground, it does not sit down with you), a red-and-white striped bucket in the lap, popcorn heaped on top, one piece in the eating hand */
+    const st=new T.Group(); const wood=S("#9b6a3c",.8); const seat=new T.Mesh(new T.CylinderGeometry(.15,.15,.035,16),wood); seat.position.y=.17; st.add(seat);
+    for(let i=0;i<3;i++){ const a=i/3*Math.PI*2+.5, l=new T.Mesh(new T.CylinderGeometry(.014,.018,.16,6),wood); l.position.set(Math.sin(a)*.1,.08,Math.cos(a)*.1); l.rotation.set(Math.cos(a)*.15,0,-Math.sin(a)*.15); st.add(l); }
+    st.position.z=-.04; av.root.add(st); out.push(st);
+    const bk=new T.Group(); const tex=cvs(64,16,(x,w,h)=>{ for(let i=0;i<8;i++){ x.fillStyle=i%2?"#ffffff":"#d8232f"; x.fillRect(i*8,0,8,h); } }); tex.wrapS=T.RepeatWrapping;
+    const cup=new T.Mesh(new T.CylinderGeometry(.14,.1,.24,18,1,true),new T.MeshStandardMaterial({map:tex,roughness:.6,side:T.DoubleSide})); bk.add(cup);
+    const pm=[S("#fff6dc",.9),S("#ffe7a3",.9),S("#ffffff",.9)]; for(let i=0;i<44;i++){ const a=i*2.4, r=Math.sqrt(i/44)*.13, k=new T.Mesh(new T.IcosahedronGeometry(.026,0),pm[i%3]); k.position.set(Math.cos(a)*r,.12+(.05-r*.3)+Math.random()*.02,Math.sin(a)*r); k.rotation.set(i,i*2,i*3); bk.add(k); }
+    bk.position.set(.04,.1,.2); av.hips.add(bk); out.push(bk); /* (22:49 主委「你爆米花桶太小了」: a big cinema bucket now) */
+    const piece=new T.Mesh(new T.IcosahedronGeometry(.022,0),pm[0]); piece.position.y=-.05; av.hands[0].add(piece); out.push(piece);
+    const pops=new T.Group(); for(let i=0;i<5;i++){ const k=new T.Mesh(new T.IcosahedronGeometry(.02,0),pm[i%3]); k.visible=false; pops.add(k); } bk.add(pops); out.push(pops);
+    /* (22:49 主委「吃爆米花要加上紅藍眼鏡」) red-and-blue 3D glasses: a white card frame, red lens on the left eye, blue on the right */
+    const gl=new T.Group(); const fr=new T.MeshStandardMaterial({color:"#f4f2ec",roughness:.7}); const top=new T.Mesh(new T.BoxGeometry(.26,.02,.012),fr); top.position.y=.045; gl.add(top);
+    for(const sd of [-1,1]){ const rim=new T.Mesh(new T.BoxGeometry(.11,.085,.01),fr); rim.position.set(sd*.068,0,-.003); rim.rotation.y=-sd*.22; gl.add(rim);
+      const ln=new T.Mesh(new T.PlaneGeometry(.085,.062),new T.MeshStandardMaterial({color:sd<0?"#ff2a3a":"#2a7dff",transparent:true,opacity:.82,roughness:.15,emissive:new T.Color(sd<0?"#7a0010":"#00246a"),emissiveIntensity:.5})); ln.position.set(sd*.068,0,.004); ln.rotation.y=-sd*.22; gl.add(ln);
+      const arm=new T.Mesh(new T.BoxGeometry(.01,.016,.2),fr); arm.position.set(sd*.135,.035,-.1); gl.add(arm); }
+    gl.position.set(0,.0,.255); av.head.add(gl); out.push(gl); }
+  if(kind==="kame"){ /* the energy: a ball growing between the cupped hands at the side, then a beam straight ahead — a bright white core inside blue glow, rings travelling out */
+    const g=new T.Group(); g.userData.noMerge=1; const ball=new T.Group(); const core=new T.Mesh(new T.SphereGeometry(.045,16,12),aAdd("#ffffff")), shell=new T.Mesh(new T.SphereGeometry(.075,16,12),aAdd("#57b8ff",{opacity:.55})); ball.add(core,shell,aSpr("#6cc6ff",.34,.9)); g.add(ball);
+    const beam=new T.Group(); const bc=new T.Mesh(new T.CylinderGeometry(1,1,1,16,1,true),aAdd("#ffffff",{opacity:.95})), bo=new T.Mesh(new T.CylinderGeometry(1,1,1,16,1,true),aAdd("#3aa4ff",{opacity:.5}));
+    for(const m of [bc,bo]){ m.geometry.translate(0,.5,0); m.rotation.x=Math.PI/2; m.frustumCulled=false; } beam.add(bc,bo); const tip=aSpr("#9fdcff",.8,.95); beam.add(tip);
+    const rings=[]; for(let i=0;i<4;i++){ const r=new T.Mesh(new T.TorusGeometry(.2,.018,6,24),aAdd("#bfe6ff",{opacity:.7})); r.frustumCulled=false; beam.add(r); rings.push(r); }
+    g.add(beam); g.userData.k={ball,core,shell,beam,bc,bo,tip,rings}; av.parts.add(g); out.push(g); }
+  if(kind==="wings"){ /* two white wings of layered feathers on the back, a golden halo, light behind and around, sparkles drifting down */
+    const fe=new T.MeshStandardMaterial({color:"#ffffff",emissive:new T.Color("#fff3c4"),emissiveIntensity:.55,roughness:.6,side:T.DoubleSide});
+    const fg=new T.PlaneGeometry(.09,.36); fg.translate(0,-.15,0);
+    const W=[]; for(const sd of [-1,1]){ const w=new T.Group(); for(let i=0;i<9;i++){ const f=new T.Mesh(fg,fe); const u=i/8; f.position.set(sd*(.04+u*.36),.05+Math.sin(u*Math.PI)*.12,0); f.rotation.z=sd*(.15+u*1.25); f.scale.setScalar(.8+Math.sin(u*Math.PI)*.55); w.add(f); }
+      w.position.set(sd*.06,.46,-.13); av.torso.add(w); out.push(w); W.push(w); }
+    const halo=new T.Mesh(new T.TorusGeometry(.13,.016,8,28),new T.MeshStandardMaterial({color:"#ffd24a",emissive:new T.Color("#ffcf3a"),emissiveIntensity:1.2,roughness:.3,metalness:.4})); halo.rotation.x=Math.PI/2; halo.position.y=.62; av.head.add(halo); out.push(halo);
+    const lg=new T.Group(); lg.userData.noMerge=1; const big=aSpr("#fff2b0",2.6,.55); big.position.set(0,.62,-.2); lg.add(big);
+    const rays=[]; for(let i=0;i<10;i++){ const r=new T.Mesh(new T.PlaneGeometry(.06,1.6),aAdd("#fff0a8",{opacity:.35})); r.geometry.translate(0,.8,0); r.position.set(0,.62,-.22); r.rotation.z=i/10*Math.PI*2; lg.add(r); rays.push(r); }
+    const sp=[]; for(let i=0;i<14;i++){ const q=aSpr(i%2?"#fff6c0":"#ffd86a",.09,.9); lg.add(q); sp.push({q,o:Math.random()*6,x:(Math.random()-.5)*1.2,z:(Math.random()-.5)*.8}); }
+    lg.userData.k={big,rays,sp}; av.parts.add(lg); out.push(lg); W[0].userData.k={W}; }
+  if(kind==="sword"){ /* a katana: black scabbard at the left hip, the blade in the hand only while drawn, and the white arc of the cut */
+    const sc=new T.Group(); const saya=new T.Mesh(new T.BoxGeometry(.03,.6,.045),S("#1c1c22",.4)); saya.position.y=-.3; const tsuba=new T.Mesh(new T.CylinderGeometry(.045,.045,.012,12),S("#c9a23a",.35,.6)); tsuba.position.y=.01;
+    const tsuka=new T.Mesh(new T.BoxGeometry(.028,.16,.034),S("#30282a",.7)); tsuka.position.y=.09; sc.add(saya,tsuba,tsuka); sc.position.set(.17,.3,.06); sc.rotation.set(1.15,0,.25); av.parts.add(sc); out.push(sc);
+    const bl=new T.Group(); const blade=new T.Mesh(new T.BoxGeometry(.012,.62,.036),new T.MeshStandardMaterial({color:"#e8eef5",emissive:new T.Color("#9fc9ff"),emissiveIntensity:.25,roughness:.15,metalness:.9})); blade.position.y=-.38;
+    const h2=new T.Mesh(new T.BoxGeometry(.028,.15,.034),S("#30282a",.7)); h2.position.y=0; const t2=new T.Mesh(new T.CylinderGeometry(.045,.045,.012,12),S("#c9a23a",.35,.6)); t2.position.y=-.07; bl.add(blade,h2,t2); bl.position.y=-.05; bl.visible=false; av.hands[0].add(bl); out.push(bl);
+    const arc=new T.Mesh(new T.RingGeometry(.55,.75,40,1,-.2,Math.PI*1.15),aAdd("#e9f6ff",{opacity:0})); arc.rotation.x=-Math.PI/2; arc.position.set(0,.55,.25); arc.frustumCulled=false; av.parts.add(arc); out.push(arc);
+    const flash=aSpr("#ffffff",1.4,0); flash.position.set(0,.6,.6); av.parts.add(flash); out.push(flash); sc.userData.k={tsuka,bl,arc,flash}; }
+  if(kind==="genie"){ /* a golden lamp on the ground; the legs are gone into a swirling purple-gold smoke tail that comes out of its spout; gold cuffs, sparkles */
+    const lp=new T.Group(); const gold=S("#d8a531",.3,.75); const body=new T.Mesh(new T.SphereGeometry(.12,16,10),gold); body.scale.set(1.25,.6,.85); body.position.y=.08; const lid=new T.Mesh(new T.ConeGeometry(.06,.07,12),gold); lid.position.y=.17;
+    const spout=new T.Mesh(new T.CylinderGeometry(.012,.04,.2,8),gold); spout.rotation.z=-1.1; spout.position.set(.19,.12,0); const hd=new T.Mesh(new T.TorusGeometry(.06,.012,6,16,Math.PI*1.3),gold); hd.position.set(-.17,.11,0); hd.rotation.z=Math.PI*.6;
+    const foot=new T.Mesh(new T.CylinderGeometry(.05,.07,.03,12),gold); foot.position.y=.015; lp.add(body,lid,spout,hd,foot); lp.rotation.y=-Math.PI/2; lp.position.set(0,0,.05); av.root.add(lp); out.push(lp);
+    const tl=new T.Group(); tl.userData.noMerge=1; const pc=[]; const cols=["#8a4fd6","#a663e8","#c27cf0","#e0a8ff","#ffd27a"]; for(let i=0;i<18;i++){ const u=i/17; const m=new T.Mesh(new T.SphereGeometry(1,12,9),new T.MeshStandardMaterial({color:cols[Math.min(4,(u*5)|0)],emissive:new T.Color(cols[Math.min(4,(u*5)|0)]),emissiveIntensity:.35,roughness:.9,transparent:true,opacity:.92})); tl.add(m); pc.push(m); }
+    const sp=[]; for(let i=0;i<10;i++){ const q=aSpr(i%2?"#ffe08a":"#d7a8ff",.08,.9); tl.add(q); sp.push({q,o:Math.random()*6}); }
+    av.root.add(tl); out.push(tl); tl.userData.k={pc,sp,lp};
+    for(const h of av.hands){ const cu=new T.Mesh(new T.TorusGeometry(.04,.012,6,14),gold); cu.rotation.x=Math.PI/2; cu.position.y=.02; h.add(cu); out.push(cu); }
+    av.legs.forEach(l=>l.visible=false); av._legHid=1;
+    /* (22:49 主委「變神燈人要變藍色」) the skin turns blue while being the genie — the face keeps its eyes and mouth (the colour is laid over its picture); everything goes back when the action stops */
+    try{ const sk=av.hands[0].material, hm=av.head.children[0], B=[]; const blue=m=>{ const c=m.clone(); c.color=new T.Color(m===hm.material?"#9cc4ff":"#7fb0ff"); c.emissive=new T.Color("#2f6fe0"); c.emissiveIntensity=.55; return c; }; /* (a light-blue over the picture plus a blue glow of its own, so it is blue on light and dark skin alike) */
+      av.parts.traverse(o=>{ if(o.isMesh&&o.material===sk) B.push([o,o.material]); }); if(hm&&hm.isMesh) B.push([hm,hm.material]); const nb=new Map(); B.forEach(([o,m])=>{ if(!nb.has(m)) nb.set(m,blue(m)); o.material=nb.get(m); }); av._blue=B; }catch(e){} }
   return out; }
 function actPropTick(av,t){ const kind=ACT_PROP[av.act]; if(av._propFor!==av.act){ actPropClear(av); if(kind){ av._prop=actPropMake(av,kind); av._propFor=av.act; } } if(!av._prop) return;
   if(kind==="rope"){ const g=av._prop[0]; av.parts.updateMatrixWorld(true); av.hands[0].getWorldPosition(_apA); av.hands[1].getWorldPosition(_apB); av.parts.worldToLocal(_apA); av.parts.worldToLocal(_apB);
     g.position.set((_apA.x+_apB.x)/2,(_apA.y+_apB.y)/2-.02,(_apA.z+_apB.z)/2); const w=Math.max(.15,_apA.distanceTo(_apB)/2); g.scale.set(w,1,1); g.rotation.set(t*14+Math.PI,0,0); }
-  if(kind==="skirt"){ const g=av._prop[0]; g.rotation.z=-av.parts.rotation.z*1.6; g.children.forEach((m,i)=>{ m.rotation.x=.12+Math.sin(t*5.2+i)*.08; }); } }
+  if(kind==="skirt"){ const g=av._prop[0]; g.rotation.z=-av.parts.rotation.z*1.6; g.children.forEach((m,i)=>{ m.rotation.x=.12+Math.sin(t*5.2+i)*.08; }); }
+  const sm=v=>{ v=Math.max(0,Math.min(1,v)); return v*v*(3-2*v); };
+  if(kind==="popcorn"){ const c=t%2.4, piece=av._prop[2], pops=av._prop[3]; piece.visible=c>.55&&c<1.35; pops.children.forEach((k,i)=>{ const u=((t*.9+i*.37)%1.6)/.5; k.visible=u<1; if(u<1){ const a=i*1.9; k.position.set(Math.cos(a)*.05*u,.08+u*.16-u*u*.14,Math.sin(a)*.05*u); } }); }
+  if(kind==="kame"){ const K=av._prop[0].userData.k, c=t%5.2; const ch=sm(c/1.6), fire=c>1.6&&c<3.8, fe=fire?sm((c-1.6)/.25):0, fo=c>=3.6?1-sm((c-3.6)/.5):1;
+    K.ball.visible=c<4.1; const bs=(c<1.6?.25+ch*.75:1)*fo*(1+Math.sin(t*40)*.06); K.ball.scale.setScalar(bs);
+    if(c<1.6) K.ball.position.set(-.24,.4,-.02); else K.ball.position.set(0,.6,.38);
+    K.beam.visible=fire||c<4.1&&c>1.6; const L=fe*9, w=(.075+Math.sin(t*34)*.01)*fo; K.beam.position.set(0,.6,.4); K.bc.scale.set(w,L,w); K.bo.scale.set(w*2.1,L,w*2.1); K.bc.material.opacity=.95*fo; K.bo.material.opacity=.5*fo; K.tip.position.set(0,0,L); K.tip.material.opacity=.95*fo;
+    K.rings.forEach((r,i)=>{ const z=((t*7+i*2.3)%9); r.position.set(0,0,Math.min(z,L)); r.scale.setScalar((.9+z*.06)*fo); r.material.opacity=.6*fo*(z<L?1:0); }); }
+  if(kind==="wings"){ const W=av._prop[0].userData.k.W, k=av._prop[3].userData.k, op=sm(t/1.4), fl=Math.sin(t*3.2);
+    W.forEach((w,i)=>{ const sd=i?1:-1; w.rotation.y=sd*(-.9+op*.75)+sd*fl*.12; w.rotation.z=sd*(.35-op*.35); w.scale.setScalar(.35+op*.65); });
+    k.big.material.opacity=(.3+.25*Math.sin(t*2))*op; k.big.scale.setScalar(2.2+.4*Math.sin(t*2));
+    k.rays.forEach((r,i)=>{ r.rotation.z=i/10*Math.PI*2+t*.25; r.material.opacity=(.18+.17*Math.sin(t*3+i))*op; r.scale.y=.8+.3*Math.sin(t*2.4+i*1.7); });
+    k.sp.forEach(e=>{ const u=((t*.35+e.o)%1); e.q.position.set(e.x+Math.sin(t+e.o)*.1,1.6-u*1.7,e.z); e.q.material.opacity=op*(1-u)*.9; }); }
+  if(kind==="sword"){ const K=av._prop[0].userData.k, c=t%3.8; const drawn=c>1.2&&c<2.9; K.bl.visible=drawn; K.tsuka.visible=!drawn;
+    const a=c>1.2?Math.max(0,1-(c-1.25)/.5):0; K.arc.material.opacity=a*.9; K.arc.scale.setScalar(1+(1-a)*.25); K.flash.material.opacity=c>1.2&&c<1.4?(1-(c-1.2)/.2):0; }
+  if(kind==="genie"){ const K=av._prop[1].userData.k, rise=sm(t/1.3); av.parts.updateMatrixWorld(true); av.hips.getWorldPosition(_apA); av.root.worldToLocal(_apA);
+    const sx=-.19*Math.sin(Math.PI/2)*0, s0=new T.Vector3(0,.16,.05+.19); /* the spout's end, in front of you (the lamp is turned to face you) */
+    K.pc.forEach((m,i)=>{ const u=i/(K.pc.length-1); const p=s0.clone().lerp(_apA,u*rise+(1-rise)*u*.3); const sw=Math.sin(t*3-u*6)*.06*(1-u)+Math.sin(t*2.1+u*4)*.03; p.x+=sw; p.z+=Math.cos(t*2.6-u*5)*.04*(1-u)-.12*Math.sin(u*Math.PI); m.position.copy(p); const r=(.025+u*u*.13)*(.4+rise*.6); m.scale.setScalar(r); m.material.opacity=.92; });
+    K.sp.forEach(e=>{ const u=((t*.5+e.o)%1); const a=e.o*3+t*1.5; e.q.position.set(Math.cos(a)*.32,.2+u*1.1,Math.sin(a)*.32+.05); e.q.material.opacity=(1-u)*.9; });
+    K.lp.rotation.z=c0(t)*.08; } }
+const c0=t=>t<1?Math.sin(t*30)*(1-t):0;
 function actReset(av){ actPropClear(av); if(av.parts){ av.parts.rotation.set(0,0,0); av.parts.position.set(0,0,0); } if(av.legs) av.legs.forEach(l=>l.rotation.set(0,0,0)); if(av.torso) av.torso.rotation.set(0,0,0); if(av.head) av.head.rotation.set(0,0,0); } /* (the walk only swings the legs forward and back: a sideways tilt left by 坐下 or 芭蕾 used to stay, and you walked with crooked legs) */
 function actPose(av,dt){ const a=ACTS[av.act]; av.actT+=dt; const t=av.actT; if(!a.loop&&t>a.d){ stopAct(av); return; }
   const L=av.legs, A=av.arms, P=av.parts, B=av.torso, H=av.head, s=Math.sin, cl=v=>Math.max(0,Math.min(1,v)), ez=v=>{ v=cl(v); return v*v*(3-2*v); };
@@ -4500,6 +4579,25 @@ function actPose(av,dt){ const a=ACTS[av.act]; av.actT+=dt; const t=av.actT; if(
     case 33: { A[0].rotation.set(.45,0,.25); A[1].rotation.set(.45,0,-.25); P.rotation.y=s(t*2.2)*.3; H.rotation.x=.25; H.rotation.z=s(t*2.2)*.1; L[1].rotation.x=-.2+s(t*4.4)*.12; break; } // 害羞扭扭: hands behind, swaying, toe twisting
     case 34: { av.hips.position.y=.25; P.position.y=-.06+Math.abs(s(t*1.2))*.01; L[0].rotation.z=-.25; L[1].rotation.z=.25; A[0].rotation.set(-1.5,0,.25+s(t*40)*.02); A[1].rotation.set(-1.5,0,-.25-s(t*40)*.02); B.rotation.x=.1; P.position.x=s(t*45)*.006; break; } // 運氣發功: low stance, palms out, trembling with effort
     case 35: { A[0].rotation.set(-2.6,0,.95); A[1].rotation.set(-2.6,0,-.95); H.rotation.z=s(t*2)*.18; B.rotation.x=.15+s(t*2)*.05; P.rotation.y=s(t*1)*.2; break; } // 抱頭苦惱
+    case 36: { const c=t%2.4, up=c<.55?ez(c/.55)*0:c<.95?ez((c-.55)/.4):c<1.35?1:1-ez((c-1.35)/.4); const dip=c<.55?ez(c/.4):c<.8?1-ez((c-.55)/.25):0; /* 爆米花看戲: on the stool, bucket in the lap, reaching in and eating, chewing, laughing now and then */
+      P.position.y=-.12; L[0].rotation.x=-1.15; L[1].rotation.x=-1.15; L[0].rotation.z=-.1; L[1].rotation.z=.1;
+      A[1].rotation.set(-.85,0,-.38); A[0].rotation.set(-.7-dip*.25-up*1.55,0,.55+up*.12); const chew=c>1.0&&c<2.2?Math.abs(s(t*16))*.05:0; H.rotation.x=-.08+chew; const lol=(t%9.6)>7.2&&(t%9.6)<8.4; B.rotation.x=lol?s(t*22)*.05:0; H.rotation.y=lol?0:s(t*.4)*.12; H.rotation.z=lol?s(t*11)*.06:0; break; }
+    case 37: { const c=t%5.2, ch=ez(c/1.2), fire=c>=1.6&&c<3.8, back=c>=3.8?ez((c-3.8)/.8):0; /* 發射氣功波: low stance, turn and gather it at the hip, then both palms forward and let it go */
+      av.hips.position.y=.25; L[0].rotation.z=-.3; L[1].rotation.z=.3;
+      if(c<1.6){ P.rotation.y=.55*ch; B.rotation.x=.1*ch; A[0].rotation.set(-.35*ch,0,-.25+.85*ch); A[1].rotation.set(-.55*ch,0,.15+.35*ch); H.rotation.y=-.45*ch; P.position.x=s(t*48)*.004*ch; }
+      else if(fire){ const f=ez((c-1.6)/.2); P.rotation.y=.55*(1-f); B.rotation.x=-.06; A[0].rotation.set(-1.55*f,0,.22*f+(1-f)*.6); A[1].rotation.set(-1.55*f,0,-.22*f+(1-f)*.5); P.position.z=-.03*f+s(t*55)*.006; P.position.x=s(t*61)*.006; H.rotation.x=-.05; }
+      else { A[0].rotation.set(-1.55*(1-back),0,.22*(1-back)); A[1].rotation.set(-1.55*(1-back),0,-.22*(1-back)); B.rotation.x=.04*(1-back); } break; }
+    case 38: { const r=ez(t/1.6), b=s(t*1.6)*.05; /* 天使光翼: lifted up, arms opening wide, the wings spread and beat slowly */
+      P.position.y=r*.85+b*r; L[0].rotation.x=.18*r; L[1].rotation.x=.3*r; L[0].rotation.z=-.05; L[1].rotation.z=.05;
+      A[0].rotation.set(-.25*r,0,-.2-r*.95+s(t*1.6)*.08); A[1].rotation.set(-.25*r,0,.2+r*.95-s(t*1.6)*.08); H.rotation.x=-.18*r; B.rotation.x=-.05*r; break; }
+    case 39: { const c=t%3.8; /* 劍客一閃: crouch with the hand on the hilt, a breath — then one flash: a lunge and a sweep, hold, and back into the scabbard */
+      av.hips.position.y=.25; L[0].rotation.x=-.35; L[1].rotation.x=.3; P.rotation.y=.35;
+      if(c<1.2){ const k=ez(c/.5); A[0].rotation.set(-.45*k,0,.95*k); A[1].rotation.set(-.3*k,0,-.15); H.rotation.x=.12*k; B.rotation.x=.12*k; P.position.x=c>.7?s(t*70)*.004:0; }
+      else if(c<1.45){ const k=ez((c-1.2)/.25); P.position.z=.45*k; P.rotation.y=.35-.85*k; A[0].rotation.set(-1.5,0,.95-2.25*k); A[1].rotation.set(-.3,0,-.15-.5*k); B.rotation.x=.12-.2*k; H.rotation.x=.12-.15*k; }
+      else if(c<2.9){ const k=c<2.4?1:1-ez((c-2.4)/.5); P.position.z=.45*k+.45*(1-k)*(1-ez((c-2.4)/.5))*0+(c<2.4?0:.45*(1-ez((c-2.4)/.5)))*0; P.position.z=c<2.4?.45:.45*(1-ez((c-2.4)/.5)); P.rotation.y=-.5+.85*(1-k); A[0].rotation.set(-1.5*k-.45*(1-k),0,-1.3*k+.95*(1-k)); A[1].rotation.set(-.3,0,-.65*k-.15*(1-k)); B.rotation.x=-.08*k+.12*(1-k); }
+      else { const k=1-ez((c-2.9)/.9); A[0].rotation.set(-.45*k,0,.95*k); A[1].rotation.set(-.3*k,0,-.15); } break; }
+    case 40: { const r=ez(t/1.3), b=s(t*1.8)*.05; /* 神燈精靈: up out of the lamp on a swirl of smoke, arms folded, floating */
+      P.position.y=(.55*r+b*r); A[0].rotation.set(-1.45*r,0,1.05*r); A[1].rotation.set(-1.25*r,0,-1.15*r); B.rotation.x=-.08*r; H.rotation.z=s(t*.9)*.08*r; P.rotation.y=s(t*.7)*.15*r; break; }
     case 9: { P.rotation.x=-1.5; P.position.y=.16; A[0].rotation.set(-3.0,0,-.5); A[1].rotation.set(-3.0,0,.5); L[0].rotation.x=-.35+s(t*1.6)*.28; L[1].rotation.x=0; H.rotation.x=.25; break; } // 躺平耍廢
   } }
 /* 合併 (11/13, for speed — the picture is exactly the same): a person is built from about 80 small pieces (every lock of hair, every
@@ -6017,20 +6115,22 @@ const GIFT_ITEMS=GOODS.map(g=>[g.k,g.name]);
 function giftXCats(){ const c=[["rod","🎣 溪釣竿",()=>LIFE.RODS.map((r,i)=>r.k==="f"?["rod"+i,r.n]:null).filter(Boolean)],["rod","🌊 海釣竿",()=>LIFE.RODS.map((r,i)=>r.k==="s"?["rod"+i,r.n]:null).filter(Boolean)],["bait","🪱 溪釣餌",()=>LIFE.BAITS.map((b,i)=>b.k==="f"?["bait"+i,b.n]:null).filter(Boolean)],["bait","🦐 海釣餌",()=>LIFE.BAITS.map((b,i)=>b.k==="s"?["bait"+i,b.n]:null).filter(Boolean)]];
   try{ const F=ROOMX.FURN; ROOMX.FCAT.forEach(([ck,cn])=>{ const l=F.map((f,i)=>f.c===ck&&!f.hide?["furn"+i,f.n]:null).filter(Boolean); if(l.length) c.push(["furn","🛋️ 家具・"+cn,()=>l]); }); }catch(e){}
   c.push(["clo","👘 服裝",()=>STYLEX.map((S,i)=>["clo"+i,S.n+(S.reward?"（獎勵）":"")])]); /* (12/16 16:49 主委「讓我也能送衣服」: the 服飾店 outfits and the reward ones, one of each) */
+  c.push(["sact","🌟 主委動作",()=>ACTS.map((a,i)=>a.sp?["sact"+i,a.i+" "+a.n+"（獎勵）"]:null).filter(Boolean)]); /* (12/18 22:34) */
   c.push(["life","✨ 其他",()=>[["dht0","大還丹"]]]); return c; }
-function giftXName(k){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return k; const i=+m[2]; try{ if(m[1]==="rod") return (LIFE.RODS[i]||{}).n||k; if(m[1]==="bait") return (LIFE.BAITS[i]||{}).n||k; if(m[1]==="furn") return (ROOMX.FURN[i]||{}).n||k; if(m[1]==="dht") return "大還丹"; if(m[1]==="clo") return (STYLEX[i]||{}).n||k; }catch(e){} return k; }
+function giftXName(k){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return k; const i=+m[2]; try{ if(m[1]==="rod") return (LIFE.RODS[i]||{}).n||k; if(m[1]==="bait") return (LIFE.BAITS[i]||{}).n||k; if(m[1]==="furn") return (ROOMX.FURN[i]||{}).n||k; if(m[1]==="dht") return "大還丹"; if(m[1]==="clo") return (STYLEX[i]||{}).n||k; if(m[1]==="sact") return "動作「"+((ACTS[i]||{}).n||k)+"」（到表情選單裡做）"; }catch(e){} return k; }
 function giftXApply(k,n){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return false; const i=+m[2]; n=Math.max(1,n|0);
   if(m[1]==="rod"){ if(!LIFE.RODS[i]) return false; const d=LIFE.LF(); d.rods=(d.rods|0)|(1<<i); return true; }
   if(m[1]==="bait"){ if(!LIFE.BAITS[i]) return false; const d=LIFE.LF(); d.bait[i]=Math.min(127,(d.bait[i]|0)+n); return true; }
   if(m[1]==="furn") return ROOMX.giveF(i,n);
   if(m[1]==="clo"){ if(!STYLEX[i]) return false; cloSet(i); return true; }
-  if(m[1]==="dht"){ const d=LIFE.LF(); d.dhtI=(d.dhtI|0)+n; return true; } return false; }
+  if(m[1]==="dht"){ const d=LIFE.LF(); d.dhtI=(d.dhtI|0)+n; return true; }
+  if(m[1]==="sact"){ if(!ACTS[i]||!ACTS[i].sp) return false; bag.sact=(bag.sact|0)|(1<<(i-SACT0)); return true; } return false; }
 const GIFTQ=[]; let giftShowing=false;
 function giftCard(g){ GIFTQ.push(g); if(!giftShowing) giftNext(); }
 function giftNext(){ const g=GIFTQ.shift(); if(!g){ giftShowing=false; return; } giftShowing=true; sfx.coin(); if(sheetKind) closeSheet();
   if(g.kind==="pk"){ let h=""; try{ h=LIFE.pgCard(g.rows); }catch(e){} if(!h){ giftNext(); return; } const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=h; document.body.appendChild(d); /* (players' gifts stay until 收下 — they may have waited a while) */
     const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; const rb=d.querySelector('[data-x="back"]'); if(rb) rb.onclick=()=>{ done(); setTimeout(()=>{ try{ LIFE.pgOpen(rb.dataset.id,rb.dataset.n); }catch(e){} },300); }; return; } /* open panels sit above everything else, so the card waits for nothing */
-  const what=g.kind==="cat"?(g.full?`你已經養滿 ${CAT_MAX} 隻貓，「${esc((g.cat&&g.cat.nm)||"貓咪")}」沒辦法帶回家，請跟主委說一聲`:`🐈 貓咪「<b>${esc((g.cat&&g.cat.nm)||"")}</b>」（${esc((CAT_COATS[(g.cat&&g.cat.t)|0]||["貓"])[0])}）<br>牠已經在你身邊了`):g.kind==="x"?`${esc(giftXName(g.k))}${/^(rod|clo)/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
+  const what=g.kind==="cat"?(g.full?`你已經養滿 ${CAT_MAX} 隻貓，「${esc((g.cat&&g.cat.nm)||"貓咪")}」沒辦法帶回家，請跟主委說一聲`:`🐈 貓咪「<b>${esc((g.cat&&g.cat.nm)||"")}</b>」（${esc((CAT_COATS[(g.cat&&g.cat.t)|0]||["貓"])[0])}）<br>牠已經在你身邊了`):g.kind==="x"?`${esc(giftXName(g.k))}${/^(rod|clo|sact)/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
   const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=`<div class="gc-in gc-pop"><div class="gc-icon">🎁</div><b>收到來自「${esc(g.from||"主委")}」的禮物！</b><div class="gc-big">${what}</div><button class="primary" data-x="ok">收下</button></div>`;
   document.body.appendChild(d); const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; setTimeout(()=>{ if(d.parentNode) done(); },9000); }
 function giftApply(g){ if(g.kind==="cat"){ /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」) a cat from the chair: one from his earlier saves (same sd — replaces the one he has, e.g. run off to 愛心媽媽) or a new one (nw) */
@@ -7320,10 +7420,12 @@ function fxFloat(av,m,size){ const s=new T.Sprite(m.clone()); s.position.set(av.
 function fxDrop(av){ for(const k of [-1,1]){ const s=new T.Sprite(tearMat.clone()); s.position.set(av.pos.x,2.0,av.pos.y); s.scale.set(.09,.09,1); scene.add(s); const a=av.rotY+k*Math.PI/2; parts.push({s,vx:Math.sin(a)*.9+rand(-.2,.2),vy:1.1+rand(0,.4),vz:Math.cos(a)*.9+rand(-.2,.2),life:0,max:.8,grow:0,op:1,g:4}); } }
 let myEmo=[-1,""], myAct=[-1,""];
 function openEmo(){ openSheet("emo","表情",`<p class="lead">選一個表情，會在你頭上跳出來，其他香客也看得到。</p><div class="row" style="margin:0 0 8px"><button class="chip" data-act="showOpen">✨ 拿魚／昆蟲出來炫耀${myShow?"（炫耀中）":""}</button></div><div class="emo-grid">${EMO_NAMES.map((n,i)=>`<button class="emo-pick" data-act="emo" data-v="${i}" aria-label="${n}"><span class="emo-img" style="background-position:${(i%5)*25}% ${Math.floor(i/5)*100/3}%"></span><span>${n}</span></button>`).join("")}</div>
-  <span class="group-label act-label">動作（持續型會做到你移動或按停止）</span><div class="act-grid">${ACTS.map((a,i)=>a.hide?"":`<button class="emo-pick act-pick" data-act="doAct" data-v="${i}" aria-pressed="${meAv.act===i}"><span class="act-ico">${a.i}</span><span>${a.n}</span>${a.loop?"<small>持續</small>":""}</button>`).join("")}</div>
+  <span class="group-label act-label">動作（持續型會做到你移動或按停止）</span><div class="act-grid">${ACTS.map((a,i)=>a.hide||a.sp?"":`<button class="emo-pick act-pick" data-act="doAct" data-v="${i}" aria-pressed="${meAv.act===i}"><span class="act-ico">${a.i}</span><span>${a.n}</span>${a.loop?"<small>持續</small>":""}</button>`).join("")}</div>
+  ${ACTS.some((a,i)=>a.sp&&actOwn(i))?`<span class="group-label act-label">${me.sp?"主委動作（可以送給玩家）":"獎勵動作"}</span><div class="act-grid">${ACTS.map((a,i)=>a.sp&&actOwn(i)?`<button class="emo-pick act-pick" data-act="doAct" data-v="${i}" aria-pressed="${meAv.act===i}"><span class="act-ico">${a.i}</span><span>${a.n}</span><small>持續</small></button>`:"").join("")}</div>`:""}
   ${meAv.act>=0&&ACTS[meAv.act].loop?`<button class="secondary" data-act="doAct" data-v="-1" style="width:100%">停止動作</button>`:""}`); }
 HANDLERS.doAct=v=>{ const i=+v; closeSheet(); const n=Math.random().toString(36).slice(2,8);
   if(i<0||!ACTS[i]){ stopAct(meAv); myAct=[-1,n]; markDirty(); return; }
+  if(!actOwn(i)){ toast("這個動作要主委送你才能用"); return; }
   if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } meAv.target.set(meAv.pos.x,meAv.pos.y); meAv.path=[]; pendingStation=null; meAv.bowT=-1;
   startAct(meAv,i); myAct=[i,n]; markDirty(); if(ACTS[i].loop) toast(`${ACTS[i].i} ${ACTS[i].n}中，走動就會停`,2400); };
 HANDLERS.emo=v=>{ const i=+v; const now=performance.now(); if(now-(HANDLERS.emo.last||0)<1200){ toast("慢一點點～"); return; } HANDLERS.emo.last=now; closeSheet(); myEmo=[i,Math.random().toString(36).slice(2,8)]; markDirty(); showEmo(meAv,i); try{ if(ROOMX&&ROOMX.av) showEmo(ROOMX.av,i); }catch(e){} };
