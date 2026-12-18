@@ -7,6 +7,11 @@
 
 
 
+## 2026-12-18 20:20 不載入舊神像
+- 主委 19:05「我新的圖裡面不就有雕像了嗎？ … 你互動點放著說不定都一樣 … 為什麼一定要載入舊版的」、19:06「記座標 記高度 放互動點 著要不就可以了嗎？」。
+- MAPSKIP 加上所有神像（mazu、qianli、shunfeng、guanyin、xuantian、guangong、caishen、yuelao、huye、guanyin2、zhusheng、jiutian、dizang、doumu、wenchang、tudi）和 tiangong、jinlu；主殿媽祖（loadRaw("mazu") 與 mazu-lite 那段）MAPON 時不載。
+- 互動：每尊神 godSpots 在 GPT 神像位置放隱形點擊柱（addHit，半徑 .9、高 3），天公爐、金爐、供桌（altar）本來就是 addHit／程序方塊。模擬器確認 26 種主要互動點都在、站在土地公前點神像中心打到「tudi」。
+- 另一處用到舊媽祖模型的是 window.__mazuModel（某個室內場景的媽祖），沒有時用原本畫的替身。
 ## 2026-12-18 20:05 新地圖不下載舊美術模型
 - 18:41（start 54,−77）、18:43（開設定 −18,−5）iPhone 又被關，都在 18:38 那版之後。
 - loadRaw 開頭：MAPON 時 MAPSKIP（statue、roof1/2/3、huachuang、huashu、props、decor、ylantern）和 stall-* 直接 return，不下載不解碼。查過：這些模型裡沒有可點的東西（props 只做小鎮散落的石頭樹叢；decor 是舊廟裝飾與建築模式擺件；stall-* 是舊夜市攤）。
