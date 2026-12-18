@@ -7,6 +7,11 @@
 
 
 
+## 2026-12-18 10:40 新地圖：載入時先準備、遠處簡化（畫面不變）
+- 主委：「載入時準備好也先做」「我要畫面影響最小的變輕」。
+- 載入時準備（warm）：新地圖建好後先藏著（gw.visible=false），先套日夜／雪（會改著色），再把 gw 底下一塊一塊 renderer.compile（每塊借用 gw 的燈和霧，shadow 開、NoToneMapping，和正式畫時一樣），然後 initTexture 全部貼圖，分批 setTimeout 讓出；完成才顯示。模擬器 384 塊、164 張貼圖；之後走一圈只新增約 30 個著色（另有海面倒影那種畫進貼圖的版本約 50 個沒先準備）。
+- 遠處簡化（LOD）：public/mapx/meshopt_simplifier.js（meshoptimizer 0.21，MIT）＋ public/mapx/lodw.js（Worker）。GPT 的網格 ≥8000 面（不含 instanced、skinned、多材質、有自訂 onBeforeRender 的）送到背景執行緒：LockBorder＋ErrorAbsolute，誤差 2cm 與 8cm 兩級；沒有 index 的先依位置＋法線焊接。≥3 萬面且半徑 >12m、非透明的件先切成約 14m 的塊（小塊合併），每塊是原件的子物件、共用原件的點，原件本身 layers.disableAll() 不畫。每格 lodTick：用到包圍球邊緣的距離換算誤差像素（畫面高/(2tan(fov/2))），<0.8px 才換簡化版。原件被 GPT 換形狀或換材質時，塊會跟著換或自動撤掉。
+- 模擬器：154 件候選、144 筆（55 個塊）；廟埕 139 萬→109 萬面（-21%）、老街遠望 -27%、老街近處 -2%、森林 0%（森林多半是 instanced 的植物）；畫面像素差只有飄雪和屋脊邊緣零星幾點。手機上背景計算第一次大概要幾十秒（不卡畫面）。
 ## 2026-12-18 09:50 新地圖順暢度第三輪
 - 主委：「好像還可以 剛剛當機一次後 後來變順了」「但我想你再繼續找還有什麼可以優化」。
 - 模擬器 CPU profile：96% 是畫圖（swiftshader），JS 熱點很小（updateMatrixWorld 0.6%）→ 瓶頸在畫圖。
