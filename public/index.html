@@ -662,6 +662,8 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
 <script>
 (function(){
 "use strict";
+/* 新地圖（GPT v35）開關，只在測試站：網址 ?map=35 打開並記住、?map=0 關掉。開著的時候舊地圖不蓋（12/18 07:59 主委「我沒有要蓋舊地圖啊」）；新地圖載入失敗會變回 false，舊地圖照常蓋回來 */
+let MAPON=(()=>{ try{ const q=new URLSearchParams(location.search).get("map"); if(q!=null){ if(q==="0") localStorage.removeItem("mz.map"); else localStorage.setItem("mz.map",q); } return /audio-fix|^127\.0\.0\.1$|^localhost$/.test(location.hostname)&&localStorage.getItem("mz.map")==="35"; }catch(e){ return false; } })();
 const T = window.THREE;
 /* ===== 冬天・下雪 (12/1 主委「我要做冬天聖誕節版本 整個遊戲要變成下雪天 地板草地變雪地 屋頂 廟簷都要積雪 樹除了櫻花都變白色」) =====
    One switch for the season. On: every lit material (standard / lambert / phong, the chair's models included, as the loader makes them
@@ -4812,7 +4814,9 @@ function onTap(cx,cy){ ensureAudio(); if(POSF.on){ POSF.tap(cx,cy); return; } if
   try{ if(window.MZ_BELLTAP&&window.MZ_BELLTAP(raycaster)) return; }catch(e){}
   if(giftTap(raycaster)) return;
   if(buildTap(raycaster)) return;
-  const hits=raycaster.intersectObjects(pickables,true); if(!hits.length) return; let h=hits[0];
+  if(MAPON&&MAPX.zone){ /* (新地圖: tapping the ground walks there — found on the new map's own ground; the old floors are not used) */ const hs=raycaster.intersectObjects(pickables,true).filter(h=>!MAPX.floorOnly(h.object)), g=MAPX.rayGround(raycaster.ray);
+    if(g&&(!hs.length||g.d<hs[0].distance)){ tapGy=0; tapGyS=-1; walkTo(g.x,g.z); return; } if(!hs.length) return; }
+  const hits=raycaster.intersectObjects(pickables,true).filter(h=>!(MAPON&&MAPX.zone&&MAPX.floorOnly(h.object))); if(!hits.length) return; let h=hits[0];
   let o=h.object, act=null; while(o){ if(o.userData&&o.userData.act){ act=o.userData.act; break; } o=o.parent; }
   if(act&&act.startsWith("sj:")){ sjTap(+act.slice(3)); return; }
   if(act&&act.startsWith("thanks:")){ openThanks(+act.split(":")[1]); return; }
@@ -19046,7 +19050,7 @@ function fcScan(){ const todo=[]; for(const C of Object.values(LIVE)) C.g.traver
 TW.fcInfo=()=>[FCL.length,FCL.filter(e=>e[0].userData.fcOff).length];
 TW.fcCull=cam=>{ if(!FCL.length) return; fcM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); fcF.setFromProjectionMatrix(fcM);
   for(let i=FCL.length-1;i>=0;i--){ const [o,sp,C]=FCL[i]; if(LIVE[C.id]!==C){ FCL.splice(i,1); if(o.userData.fcOff){ o.userData.fcOff=false; o.visible=true; } continue; } let v=fcF.intersectsSphere(sp); if(v&&scene.fog&&scene.fog.far<400&&cam.position.distanceTo(sp.center)-sp.radius>scene.fog.far+2) v=false; if(v!==!o.userData.fcOff){ o.userData.fcOff=!v; o.visible=v; } } };
-function load(d){ const C={g:new T.Group(),picks:[],baked:[],id:d.id}; C.g.userData.noMerge=1; const t0=performance.now(); try{ d.build(C); try{ wFix(C); }catch(e){ console.warn("water depth",e); } }catch(e){ console.warn("town district "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+": "+e.message); } const t1=performance.now(); try{ bake(C); }catch(e){ console.warn("town bake "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+" 合併: "+e.message); } scene.add(C.g); try{ treesFlush(C); }catch(e){ console.warn("trees",e); } (TW.loadLog||(TW.loadLog=[])).push([d.id,Math.round(t1-t0),Math.round(performance.now()-t1)]); LIVE[d.id]=C; try{ if(typeof WORLD!=="undefined") WORLD.warm=2; }catch(e){}
+function load(d){ if(MAPON){ const C={g:new T.Group(),picks:[],baked:[],id:d.id,ph:1}; C.g.userData.noMerge=1; scene.add(C.g); LIVE[d.id]=C; return; } /* (新地圖: the old town districts are not built — an empty stand-in so the town does not keep asking) */ const C={g:new T.Group(),picks:[],baked:[],id:d.id}; C.g.userData.noMerge=1; const t0=performance.now(); try{ d.build(C); try{ wFix(C); }catch(e){ console.warn("water depth",e); } }catch(e){ console.warn("town district "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+": "+e.message); } const t1=performance.now(); try{ bake(C); }catch(e){ console.warn("town bake "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+" 合併: "+e.message); } scene.add(C.g); try{ treesFlush(C); }catch(e){ console.warn("trees",e); } (TW.loadLog||(TW.loadLog=[])).push([d.id,Math.round(t1-t0),Math.round(performance.now()-t1)]); LIVE[d.id]=C; try{ if(typeof WORLD!=="undefined") WORLD.warm=2; }catch(e){}
   /* (11/23 主委 閃退紀錄: on computers a whole frame stopped 9–59 s in 「畫」 with a dozen or more new shader programs — the graphics card
      preparing how to draw things the first time they show. The new district's programs are handed to the card now, while it is still
      hidden, and it is shown a moment later — the card prepares them in the background instead of making the frame wait) */
@@ -19060,7 +19064,8 @@ function load(d){ const C={g:new T.Group(),picks:[],baked:[],id:d.id}; C.g.userD
    took away a light and the phone had to rebuild some 40 shaders at once, a few seconds after the loading picture went away. Now that
    light is made once and stays in the scene; leaving the forest only turns it down to 0. */
 let CAMPL=null; function CAMPFL(){ if(!CAMPL){ CAMPL=new T.PointLight("#ff9a4a",0,10,2); CAMPL.position.set(0,-50,0); scene.add(CAMPL); } return CAMPL; } CAMPFL();
-function unload(id){ const C=LIVE[id]; if(!C) return; if(C.fl&&C.fl===CAMPL) CAMPL.intensity=0; delete LIVE[id]; if(SOLS[id]){ delete SOLS[id]; SOLG=null; } try{ scene.remove(C.g); C.picks.forEach(m=>{ const i=pickables.indexOf(m); if(i>=0) pickables.splice(i,1); });
+window.__mzLiveBack=()=>{ for(const id in LIVE) if(LIVE[id]&&LIVE[id].ph) unload(id); }; /* (新地圖載入失敗: the empty stand-ins go, so the old districts are built again) */
+ function unload(id){ const C=LIVE[id]; if(!C) return; if(C.fl&&C.fl===CAMPL) CAMPL.intensity=0; delete LIVE[id]; if(SOLS[id]){ delete SOLS[id]; SOLG=null; } try{ scene.remove(C.g); C.picks.forEach(m=>{ const i=pickables.indexOf(m); if(i>=0) pickables.splice(i,1); });
   C.g.traverse(o=>{ if(!(o.isMesh||o.isSprite||o.isPoints)) return; if(o.userData.shared&&!o.userData.own){ if(o.isInstancedMesh&&o.dispose) o.dispose(); return; } /* (a shared model: kept for the next time) */ try{ if(o.geometry&&!o.isSprite) o.geometry.dispose(); if(o.userData.own){ for(const m of (Array.isArray(o.material)?o.material:[o.material])){ if(!m) continue; m.userData.gone=1; if(m.map&&m.map.isTexture) m.map.dispose(); if(m.emissiveMap&&m.emissiveMap!==m.map&&m.emissiveMap.isTexture) m.emissiveMap.dispose(); /* (not m.dispose(): that also throws away its compiled shader, and coming back the phone had to compile some 20–40 again at once — 11/20) */ } } }catch(e){} }); }catch(e){ console.warn("town unload",id,e); (TW.loadErr||(TW.loadErr=[])).push(id+" 收起: "+e.message); } }
 /* near enough to see through the haze: build; well out of sight: throw away. One district per look, so a step never builds two. */
 /* deep in the town the temple is behind the haze: its big merged meshes are skipped until you come back within sight of them */
@@ -19172,7 +19177,7 @@ function exteriorSet(cands){ if(ZEXT) return ZEXT; const vis=new Set(), rt=new T
   try{ extRender(cands,mats,V.views,V.C,rt,px,vis); } finally{ mats.forEach(m=>m.dispose()); rt.dispose(); } return extDone(cands,vis); }
 /* (11/21 14:29 主委 crashed the moment the temple was trimmed walking into town: doing all 34 views in one frame — tens of thousands of draws and 34 read-backs — is too much for the phone.
    On phones in the open world it is worked out ahead, one view every few frames while you are still in the temple, and the temple is only trimmed once it is ready) */
-function exteriorJob(){ if(ZEXT) return true; if(!ZEXJ){ scene.updateMatrixWorld(true); const cands=farCands(), V=extViews(); ZEXJ={cands,V,k:0,vis:new Set(),rt:new T.WebGLRenderTarget(160,160,{depthBuffer:true}),px:new Uint8Array(160*160*4),mats:extMats(cands)}; return false; }
+function exteriorJob(){ if(ZEXT||MAPON) return true; if(!ZEXJ){ scene.updateMatrixWorld(true); const cands=farCands(), V=extViews(); ZEXJ={cands,V,k:0,vis:new Set(),rt:new T.WebGLRenderTarget(160,160,{depthBuffer:true}),px:new Uint8Array(160*160*4),mats:extMats(cands)}; return false; }
   const J=ZEXJ; extRender(J.cands,J.mats,[J.V.views[J.k]],J.V.C,J.rt,J.px,J.vis); J.k++;
   if(J.k>=J.V.views.length){ J.mats.forEach(m=>m.dispose()); J.rt.dispose(); ZEXJ=null; extDone(J.cands,J.vis); return true; } return false; }
 function farCands(){ const live=new Set(Object.values(LIVE).map(C=>C.g)), bb=new T.Box3();
@@ -19230,7 +19235,7 @@ try{ whenEssential(()=>setTimeout(()=>TW.preload(),50)); }catch(e){} setTimeout(
    ground under the whole world — the real ground's shape every 4 m (taken a little low, so wherever a district is loaded its own ground
    always covers it, river beds too), rolling up into wooded hills past the edge of the map — and a few hundred simple tree crowns out there.
    Two draws, built once; districts that are not loaded no longer leave holes, and the world ends in hills, not in nothing */
-function backdrop(){ if(TW.bd) return; TW.bd=1; try{ const X0=-330, X1=360, Z0=-400, Z1=250, S=4, nx=Math.round((X1-X0)/S), NZc=Math.round((Z1-Z0)/S), B={x0:-205,x1:240,z0:-302,z1:128};
+function backdrop(){ if(TW.bd||MAPON) return; TW.bd=1; try{ const X0=-330, X1=360, Z0=-400, Z1=250, S=4, nx=Math.round((X1-X0)/S), NZc=Math.round((Z1-Z0)/S), B={x0:-205,x1:240,z0:-302,z1:128};
   const H=new Float32Array((nx+1)*(NZc+1)), out=new Float32Array((nx+1)*(NZc+1)), r=krng(2024);
   for(let j=0;j<=NZc;j++) for(let i=0;i<=nx;i++){ const x=X0+i*S, z=Z0+j*S; let h=null; try{ h=TW.ground(x,z); }catch(e){} const ox=Math.max(B.x0-x,0,x-B.x1), oz=Math.max(B.z0-z,0,z-B.z1), od=Math.hypot(ox,oz);
     if(h==null||od>0) h=(h==null?0:h)*sstep(12,0,od)+sstep(6,140,od)*(14+10*nz(x*.012,z*.012))+sstep(2,40,od)*(1.6*nz(x*.05+3,z*.05)); out[j*(nx+1)+i]=od; H[j*(nx+1)+i]=h; }
@@ -26255,8 +26260,7 @@ return L; })();
    只在測試站：網址加 ?map=35 打開（會記住），?map=0 關掉。載入失敗就自動回到舊地圖。
    (00:46 主委「為什麼天空跟渲染沒用gpt的」: the sky, sun, fog, colour film, shadows, day/dusk/night and snow are GPT's own (walker.js), not ours) */
 const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err:null,phase:-1,win:null};
-  let want=null; try{ const q=new URLSearchParams(location.search).get("map"); if(q!=null){ if(q==="0") localStorage.removeItem("mz.map"); else localStorage.setItem("mz.map",q); } want=localStorage.getItem("mz.map"); }catch(e){}
-  if(!(/audio-fix|^127\.0\.0\.1$|^localhost$/.test(location.hostname)&&want==="35")) return M;
+  if(!MAPON) return M;
   M.on=true; M.st="load"; const B="/v35/";
   /* what stays of our own scene: people (players, NPCs), name tags and bubbles; until the new map is up, our sky and lights too */
   const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||(!M.zone&&(c===sky||c.isLight||c.isPoints));
@@ -26268,9 +26272,35 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   const UMW=T.Object3D.prototype.updateMatrixWorld, nop=function(){};
   const freeze=c=>{ try{ UMW.call(c,true); }catch(e){} c.updateMatrixWorld=nop; };
   const thaw=c=>{ if(c.updateMatrixWorld===nop) delete c.updateMatrixWorld; };
+  /* a hit counts as old floor only when nothing above it can be tapped for something */
+  M.floorOnly=o=>{ let fl=false; for(let q=o;q;q=q.parent){ if(q.userData&&q.userData.act) return false; if(q.userData&&q.userData.floor) fl=true; } return fl; };
+  /* where a tap's ray meets the new map's ground (its own height data), stepping along the ray and then narrowing down */
+  M.rayGround=ray=>{ const Z=M.zone; if(!Z) return null; const o=ray.origin, d=ray.direction; let t0=0, t=.3;
+    const above=t=>{ const x=o.x+d.x*t, z=o.z+d.z*t, g=Z.ground(x,z); return Number.isFinite(g)?o.y+d.y*t-g:1; };
+    let a0=above(0); if(a0<=0) return null;
+    while(t<220){ const a=above(t); if(a<=0){ let lo=t0, hi=t; for(let i=0;i<12;i++){ const m=(lo+hi)/2; if(above(m)>0) lo=m; else hi=m; } const x=o.x+d.x*hi, z=o.z+d.z*hi; return {x,z,d:hi}; } t0=t; t+=.25+t*.03; }
+    return null; };
+  /* (07:59) the old scene that was still built and only hidden: 20 s after it is hidden (when it has finished loading), what nobody can tap
+     gives back its shapes and paints — replaced by one shared empty shape — so the phone's memory holds only the new map. Things you can
+     tap (拜拜, 擲筊, seats…) keep theirs. The old floors are no longer used for walking either. */
+  /* the shared empty shape answers any attribute the old code still asks for (waves, sway…) with a tiny one, so that code keeps running
+     harmlessly; the paints are kept as they were (old code still changes their colours at night), only drawing pictures (canvases) are shrunk */
+  const DG=new T.BufferGeometry(), DA={}; const dAttr=k=>DA[k]||(DA[k]=new T.BufferAttribute(new Float32Array(4),1));
+  DG.attributes=new Proxy({position:new T.BufferAttribute(new Float32Array(3),3)},{get:(t,k)=>typeof k!=="string"||k in t?t[k]:dAttr(k)});
+  DG.boundingSphere=new T.Sphere(new T.Vector3(),0); DG.boundingBox=new T.Box3(new T.Vector3(),new T.Vector3()); M.freed=0; M.freedC=0;
+  const texOf=(m,f)=>{ for(const q of Array.isArray(m)?m:[m]) if(q) for(const k in q){ const t=q[k]; if(t&&t.isTexture) f(t); } };
+  let KS=null; const keepSets=()=>{ if(KS&&performance.now()-KS.t<5e3) return KS; const keepM=new Set(), keepT=new Set(); for(const p of pickables){ if(p&&!M.floorOnly(p)) p.traverse(q=>keepM.add(q)); }
+    for(const r of scene.children) if(!M.hid.has(r)&&r!==M.gw) r.traverse(o=>{ if(o.material) texOf(o.material,t=>keepT.add(t)); }); keepM.forEach(o=>{ if(o.material) texOf(o.material,t=>keepT.add(t)); });
+    return KS={t:performance.now(),keepM,keepT}; };
+  const strip=c=>{ const {keepM,keepT}=keepSets();
+    c.traverse(o=>{ if(!(o.isMesh||o.isLine||o.isPoints)||keepM.has(o)||o.geometry===DG) return; const g=o.geometry; o.geometry=DG; M.freed++;
+      try{ if(g&&g!==DG) g.dispose(); }catch(e){}
+      if(o.material) texOf(o.material,t=>{ const im=t.image; if(!keepT.has(t)&&im&&im.getContext&&im.width>2&&!t.userData.mapShrunk){ t.userData.mapShrunk=1; try{ im.width=1; im.height=1; t.dispose(); M.freedC++; }catch(e){} } }); });
+    for(let i=pickables.length-1;i>=0;i--){ const p=pickables[i]; if(p&&p.geometry===DG) pickables.splice(i,1); } };
   const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
-  const enforce=()=>{ const ch=scene.children; if(M.gw&&(fr%240)===0) noOurSnow(); if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
+  const enforce=()=>{ const ch=scene.children; if(M.gw&&(fr%240)===0) noOurSnow(); if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false;
+    if(M.zone&&(fr%30)===0){ const now=performance.now(); let n=0; for(const c of M.hid){ if(!c.userData.mapFreed&&now-(c.userData.mapHidT||0)>2e4){ c.userData.mapFreed=1; try{ strip(c); }catch(e){ console.warn("舊場景釋放",e); } if(++n>=40) break; } } }
     if(M.hid.size){ /* (one hidden piece a frame gets its place worked out again, so a tap still finds things that were moved after they were hidden) */ const A=M.hidA&&M.hidA.length===M.hid.size?M.hidA:(M.hidA=[...M.hid]); const c=A[(M.hidI=(M.hidI|0)+1)%A.length]; if(c&&c.parent===scene) try{ UMW.call(c,true); }catch(e){} } };
   const phaseNow=()=>{ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; return p<.32||p>=.97?0:p<.5||p>=.86?1:2; }; /* (01:00 主委「我不能控制天亮天黑了」: the game's own clock again — 24-minute days, and the chair's 白天黑夜 button (MZ_TOD) — 白天／黃昏(and dawn)／晚上) */
   const sync=()=>{ const Z=M.zone; const p=phaseNow(); if(p!==M.phase&&Z.setPhase){ M.phase=p; Z.setPhase(p); if(Z.winterLight) Z.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; sh=0; }
@@ -26314,7 +26344,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
       return R0(s,c);
     }finally{ if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
-  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid){ c.visible=true; thaw(c); } M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
+  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; MAPON=false; try{ window.__mzLiveBack&&window.__mzLiveBack(); }catch(x){} walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid){ c.visible=true; thaw(c); } M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
     const txt=async f=>{ const r=await fetch(B+f+"?v=35"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
