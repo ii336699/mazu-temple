@@ -26281,7 +26281,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   const badSpot=c=>{ const u=c.userData; if(!u) return false; if(u.mapBad!=null) return u.mapBad===1; const Z=M.zone; if(!Z) return false; let b; try{ b=new T.Box3().setFromObject(c); }catch(e){ return false; } if(b.isEmpty()) return false;
     const cx=(b.min.x+b.max.x)/2, cz=(b.min.z+b.max.z)/2; if(Math.hypot(b.max.x-b.min.x,b.max.z-b.min.z)>40){ u.mapBad=0; return false; } const g=Z.ground(cx,cz);
     const bad=!Number.isFinite(g)||(b.min.y>g+1.2&&b.min.y<g+6)||!!(Z.collides&&Z.collides(cx,cz)); /* (up in the air at an old upstairs door; a star on top of a tree is higher and stays) */ u.mapBad=bad?1:0; return bad; };
-  const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||(XS.has(c)&&!badSpot(c))||(!!c.userData&&prop(c))||(!M.zone&&(c===sky||c.isLight||c.isPoints))||(!!M.zone&&!!c.userData&&late(c)&&!badSpot(c));
+  const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||(XS.has(c)&&!badSpot(c))||(!M.zone&&(c===sky||c.isLight||c.isPoints))||(!!M.zone&&!!c.userData&&late(c)&&!badSpot(c));
   let nKids=-1, fr=0, ready=false, sh=0; const SHP=new T.Vector3(); /* (09:21 主委「再繼續找還有什麼可以優化」) GPT's sun follows the camera, so its shadows are drawn again only after the camera has moved 0.8 m (or the time of day or the snow changed) — not every 4th frame while standing still; that was 835 extra pieces drawn each time */
   /* (01:45) our own snow (the snowy() material patch at the top of the page) went onto GPT's materials too, over GPT's own snow — that is
      why the roads stayed white. The new map keeps only GPT's snow: every material in it is marked noSnow for ours */
@@ -26453,12 +26453,12 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const qv=[], qu=[], qi=[]; POOL.forEach(([x,z,r,a],i)=>{ const y=gy(x,z)+.06, b=i*4; for(const [dx,dz,u,v] of [[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){ qv.push(x+dx*r,y,z+dz*r); qu.push(u,v); } qi.push(b,b+2,b+1,b,b+3,b+2); });
     const pg=new T.BufferGeometry(); pg.setAttribute("position",new T.Float32BufferAttribute(qv,3)); pg.setAttribute("uv",new T.Float32BufferAttribute(qu,2)); pg.setIndex(qi);
     POOLM=new T.MeshBasicMaterial({map:ptex,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}); POOLM.userData.noSnow=1;
-    const pm=new T.Mesh(pg,POOLM); pm.frustumCulled=false; pm.renderOrder=2; D.add(pm);
+    const pm=new T.Mesh(pg,POOLM); pm.frustumCulled=false; pm.renderOrder=2; /* (15:47 主委「亂加個什麼東西」: the light pools on the ground were my own addition — flat squares that cut through GPT's steps and floors; not added any more) */
     /* (11:45 主委「門神不見了」) our 門神 door leaves (the chair's door-god-l/r pictures), swung open inwards at GPT's doorways: the main hall's
        middle and two side doors, the 後殿's three, and the two side halls' front doors (found from where the new map lets you walk through) */
     { const TL=new T.TextureLoader(), gt=["/door-god-l.webp","/door-god-r.webp"].map(u=>{ const t=TL.load(u); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; });
       const edge=new T.MeshStandardMaterial({color:0x6a140e,roughness:.5}), stud=new T.MeshStandardMaterial({color:0xd6a24a,metalness:.85,roughness:.3}), face=gt.map(t=>new T.MeshStandardMaterial({map:t,roughness:.55}));
-      const DOORS=[[0,14.9,3.2,4.0],[-6.3,14.9,1.9,3.3],[6.3,14.9,1.9,3.3],[0,-31.2,3,4],[-5.4,-31.2,1.9,3.3],[5.4,-31.2,1.9,3.3],[-15.25,10.4,1.9,3.0],[15.25,10.4,1.9,3.0]];
+      const DOORS=[[0,14.9,3.2,4.0],[-6.3,14.9,1.9,3.3],[6.3,14.9,1.9,3.3]]; /* (15:47: only the main hall's three doors, where the old map had its 門神 — the 後殿 and side-hall leaves I added stood in GPT's walls) */
       for(const [cx,z,w,h] of DOORS) for(const sd of [-1,1]){ const lw=w/2, g=new T.Group(), y0=gy(cx,z-.6); const leaf=new T.Mesh(new T.BoxGeometry(lw,h,.12),[edge,edge,edge,edge,face[sd<0?0:1],face[sd<0?0:1]]); leaf.position.y=h/2; g.add(leaf);
         for(const yy of [.12,h-.12]){ const bb=new T.Mesh(new T.BoxGeometry(lw,.06,.14),stud); bb.position.y=yy; g.add(bb); }
         g.rotation.y=-sd*Math.PI/2; g.position.set(cx+sd*(w/2-.08),y0,z-.22-w/4); D.add(g); }
@@ -26654,7 +26654,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     /* (11:45 主委「新地圖準備中是什麼鬼 一開始就超卡」: preparing everything up front stopped the game for seconds at the start. Now the map shows at
        once and the rest is prepared slowly in the background — one small piece every few frames, never more) */
     setTimeout(()=>{ warm(gw,true).catch(e=>console.warn("新地圖預備",e)); },12e3);
-    setTimeout(()=>lodSetup(),3e4);
+    /* (15:47 主委「亂加個什麼東西」: the far-away simplified copies are off — simplifying moved surfaces by up to 8 cm, enough for a roof and a wall to cross and flicker) */
     try{ godSpots(); }catch(e){ console.warn("神明位置",e); }
     setTimeout(lotSigns,4e3); setInterval(lotSigns,3e4); try{ const R0=TOWNX.lotRefresh; TOWNX.lotRefresh=i=>{ try{ R0&&R0(i); }catch(e){} lotSigns(); }; }catch(e){}
   }catch(e){ fail(e); } })();
