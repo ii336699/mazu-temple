@@ -7,6 +7,14 @@
 
 
 
+## 12/18 23:50 新頭飾「光明與黑暗」（黑白雙鳥王冠，只在測試伺服器）
+- 主委給的 TwinRavens 包原封放在 public/twin-ravens/（TwinRavens.js、CrownFX.mjs、TwinRavens.glb、TwinRavens_Icon.png），沒改這四個檔。
+- index.html：GLTFLoader 後加 script 標籤；ACC 末尾加 hb_twinravens（名稱「光明與黑暗」，hb_ 不進扭蛋機，主委自動擁有）；HAT_FIT/HAT_FIT0 用試戴版預設。
+- buildAccHead 開頭攔下這個 ID 交給 TwinRavens.create；落羽放在場景裡的 TwinRavensWorld 群組（mzRC="g"，新地圖分區隱藏不會藏到它）。
+- accTick 開頭 trTick：每幀 update；位置一幀跳超過 3 m 清掉落羽；別人超過 25 m 不掉羽毛、超過 45 m 關背後羽環。
+- setAcc 換帽前、Avatar.dispose、warp() 都會清理。
+- 模擬器測過：載入、正背側畫面、走路掉羽、卸下後群組清空、再戴回。真手機幀率、兩人同時戴、房間內都還沒在手機上試。
+
 ## 2026-12-18 23:30 動作抬高時名字跟著升高
 - 主委 23:22「設定一下 人物如果變高 如神燈表情 那名子要跟著變高 不然會擋在臉上」。
 - actPose 結尾：身體沒有傾倒（parts rotation x/z 為 0）時，把 parts.position.y 的正值加到名字（label）和主委光暈（glow）的高度上（actLabelLift，記原本高度 _actY_label／_actY_glow）；actPropClear 時還原。模擬器：名字 1.42 → 神燈 1.94、天使 2.26，停止後回 1.42。
