@@ -4784,7 +4784,7 @@ const raycaster=new T.Raycaster(); const ndc=new T.Vector2();
 const pickables=[]; scene.traverse(o=>{ if(o.userData&&(o.userData.act||o.userData.seats||o.userData.floor)) pickables.push(o); }); ZEN.pick.forEach(o=>{ if(!pickables.includes(o)) pickables.push(o); });
 let pointers=new Map(), dragStart=null, pinchD=0, moved=false, camWideX=0, camTight=0; const CAMSEAT={done:-1};
 const viewLocked=()=>document.body.classList.contains("inshop"); /* (11/25 23:20 主委「點進商店後禁止滑鼠移動」: inside a shop the mouse no longer turns, zooms or walks the world behind it) */
-canvas.addEventListener("pointerdown",e=>{ if(viewLocked()) return; canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ dragStart={x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
+canvas.addEventListener("pointerdown",e=>{ if(viewLocked()) return; if(e.isPrimary) pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ dragStart={x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
 canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLocked()) return; pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===2&&fwZoomable()){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*d/Math.max(1,pinchD))); pinchD=d; return; } /* watching fireworks: two fingers zoom the lens in and out */
   if(pointers.size===2&&meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+(pinchD-d)*.12)); pinchD=d; return; } /* 禪院: two fingers widen / narrow the lens */
@@ -4793,7 +4793,7 @@ canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLo
 function endPointer(e){ const wasTap=pointers.size===1&&dragStart&&!moved&&performance.now()-dragStart.t<500; pointers.delete(e.pointerId); if(wasTap){ TAPM.mouse=e.pointerType==="mouse"; TAPM.x=e.clientX; TAPM.y=e.clientY; onTap(e.clientX,e.clientY); TAPM.mouse=false; } if(pointers.size===0) dragStart=null; }
 /* with a mouse: one click on the ground walks you there (11/30; for a while it took a double-click) */
 const TAPM={mouse:false,x:0,y:0,last:0,lx:0,ly:0,hinted:false};
-canvas.addEventListener("pointerup",endPointer); canvas.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId); dragStart=null;});
+canvas.addEventListener("pointerup",endPointer); canvas.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId); dragStart=null;}); canvas.addEventListener("lostpointercapture",e=>{ if(pointers.has(e.pointerId)){ pointers.delete(e.pointerId); if(!pointers.size) dragStart=null; } });
 canvas.addEventListener("wheel",e=>{ e.preventDefault(); if(viewLocked()) return; if(fwZoomable()){ FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*(1-e.deltaY*.0015))); return; } if(customizing){ pvMode=e.deltaY<0?"face":"full"; syncPvSeg(); return; } if(meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+e.deltaY*.03)); return; } camDist=Math.max(2.4,Math.min(13,camDist*(1+e.deltaY*.001))); },{passive:false});
 
 let pendingStation=null; let nearKey=null;
@@ -26480,7 +26480,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
      文昌帝君 (x ±16.8, z 4.5, inside mesh_96_5 with many other parts): the faces of that post alone are taken out of the shape. And the two front
      side-hall gods (2.48 m) were smaller than 月下老人 and 財神爺 behind them (2.92 m): they are made the same height, standing where they stood */
   function sideHallFix(){ const gw=M.gw; gw.updateMatrixWorld(true); let posts=0, gods=0;
-    const POST=[[-16.8,4.5],[16.8,4.5]];
+    const POST=[[-22.34,4.57],[-16.8,4.5],[-13.34,4.57],[22.34,4.57],[16.8,4.5],[13.34,4.57]]; /* (19:13 主委 screenshot「請問這是不是柱子 他在側殿裡面」: the first fix took only the post in front of each god; the hall's middle row has three — by the corridor door, in front of the god, and behind it) */
     gw.traverse(o=>{ if(!o.isMesh||o.name!=="mesh_96_5") return; const g=o.geometry, P=g.attributes.position; if(!P) return; const n=P.count, I=g.index?g.index.array:null, nt=(I?I.length:n)/3;
       const par=new Int32Array(n); for(let i=0;i<n;i++) par[i]=i; const f=i=>{ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; }, u=(a,b)=>{ a=f(a); b=f(b); if(a!==b) par[a]=b; };
       const key=new Map(); for(let i=0;i<n;i++){ const k=Math.round(P.getX(i)*200)+","+Math.round(P.getY(i)*200)+","+Math.round(P.getZ(i)*200); const j=key.get(k); if(j==null) key.set(k,i); else u(i,j); }
