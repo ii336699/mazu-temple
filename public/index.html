@@ -26338,7 +26338,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     W.terminate(); M.lodT=Math.round(performance.now()-t0); M.lodN=M.lod.length;
   }catch(e){ M.lodErr=String(e&&e.message||e).slice(0,200); console.warn("新地圖簡化",e); } }
   const _lv=new T.Vector3();
-  function lodTick(cam){ if(!M.lod.length) return; const H=renderer.getDrawingBufferSize(_lv).y||900; LODF=H/(2*Math.tan(cam.fov*Math.PI/360)); const cp=cam.position;
+  function lodTick(cam){ const H=renderer.getDrawingBufferSize(_lv).y||900; LODF=H/(2*Math.tan(cam.fov*Math.PI/360)); if(HALOM) HALOM.uniforms.fpx.value=LODF; if(!M.lod.length) return; const cp=cam.position;
     for(const e of M.lod){ const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
       else if(o.geometry!==e.g0&&o.geometry!==(e.L[0]&&e.L[0].g)&&o.geometry!==(e.L[1]&&e.L[1].g)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
       const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,cp.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
@@ -26350,9 +26350,10 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
      the rooms of the temple (the same rooms our walking map uses) glow warmly with their own colours below the ceilings; the red lanterns
      hung outside (painted into the shared temple pieces) and the lanterns inside light up; and the statues (the 15 god figures) always give
      a little light of their own, a little more at night. */
-  const NIN={value:0}, FIX=[], STAT=[];
+  const NIN={value:0}, FIX=[], STAT=[], HALO=[], POOL=[], LANM=[];
   function templeNight(){ const tg=M.gw&&M.gw.getObjectByName("天后宮・廟埕與殿堂"); if(!tg) return 0;
-    const rooms=["M","S+","S-","K+","K-","H","Q+","Q-","B"].map(k=>ZRECT[k]).filter(Boolean).map(r=>new T.Vector4(r[0]-.45,r[1]+.45,r[2]-.45,r[3]+.45)); while(rooms.length<9) rooms.push(new T.Vector4(0,0,0,0));
+    /* (the rooms are GPT's own list from land.js templeMirror25 — 正殿, 後殿, the side halls — plus our corridors between them) */
+    const rooms=[[-11.76,11.76,-14.9,14.9],[-10.08,10.08,-47.9,-31.5],[-23,-12,-11.6,10.4],[12,23,-11.6,10.4],[-23.2,-10.2,-41.5,-31.5],[10.2,23.2,-41.5,-31.5]].concat(["B","K+","K-"].map(k=>ZRECT[k]).filter(Boolean)).map(r=>new T.Vector4(r[0]-.45,r[1]+.45,r[2]-.45,r[3]+.45)); while(rooms.length<9) rooms.push(new T.Vector4(0,0,0,0)); rooms.length=9;
     const mats=new Set(); tg.traverse(o=>{ if(o.isMesh&&o.material) for(const q of [].concat(o.material)) mats.add(q); }); let n=0; M.lan=0;
     /* the lanterns that came inside GPT's temple models (the big red ones under the front eaves…) are not separate pieces: in each red or orange
        model the separate parts are found, and the round ones 0.55–1.5 m across hanging 2.5–9 m up are marked to light at night */
@@ -26361,7 +26362,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       const key=new Map(); for(let i=0;i<nv;i++){ const k=Math.round(P.getX(i)*500)+","+Math.round(P.getY(i)*500)+","+Math.round(P.getZ(i)*500); const j=key.get(k); if(j==null) key.set(k,i); else u(i,j); }
       const I=g.index; if(I){ for(let t=0;t<I.count;t+=3){ u(I.getX(t),I.getX(t+1)); u(I.getX(t),I.getX(t+2)); } } else for(let t=0;t+2<nv;t+=3){ u(t,t+1); u(t,t+2); }
       o.updateMatrixWorld(); const bb=new Map(), v=new T.Vector3(); for(let i=0;i<nv;i++){ const r=f(i); v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); let x=bb.get(r); if(!x){ x=new T.Box3(); bb.set(r,x); } x.expandByPoint(v); }
-      const lit=new Set(), sz=new T.Vector3(), c=new T.Vector3(); for(const [r,x] of bb){ x.getSize(sz); x.getCenter(c); const mx=Math.max(sz.x,sz.y,sz.z), mn=Math.min(sz.x,sz.y,sz.z); if(mx<1.5&&mn>.55&&mx/mn<1.8&&c.y>2.5&&c.y<9) lit.add(r); }
+      const lit=new Set(), sz=new T.Vector3(), c=new T.Vector3(); for(const [r,x] of bb){ x.getSize(sz); x.getCenter(c); const mx=Math.max(sz.x,sz.y,sz.z), mn=Math.min(sz.x,sz.y,sz.z); if(mx<1.5&&mn>.55&&mx/mn<1.8&&c.y>2.5&&c.y<9){ lit.add(r); HALO.push([c.x,c.y,c.z,mx*2.6,1,.42,.16]); } }
       if(!lit.size) return; const A=new Float32Array(nv); for(let i=0;i<nv;i++) if(lit.has(f(i))) A[i]=1; g.setAttribute("mzLan",new T.BufferAttribute(A,1)); q.defines=Object.assign(q.defines||{},{MZ_LAN:""}); q.needsUpdate=true; M.lan+=lit.size; });
     for(const q of mats){ if(!(q.isMeshStandardMaterial||q.isMeshLambertMaterial||q.isMeshPhongMaterial)) continue;
       if(q.name&&q.name.startsWith("tripo_mat")){ if(q.map&&!q.emissiveMap) q.emissiveMap=q.map; q.emissive.setRGB(1,.93,.82); STAT.push(q); q.needsUpdate=true; continue; }
@@ -26371,7 +26372,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         h.vertexShader="varying vec3 vMzW;\n#ifdef MZ_LAN\nattribute float mzLan; varying float vMzLan;\n#endif\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef MZ_LAN\n vMzLan=mzLan;\n#endif\n#ifdef USE_INSTANCING\n vMzW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\n vMzW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif");
         h.fragmentShader="varying vec3 vMzW; uniform float mzIn; uniform vec4 mzRoom[9];\n#ifdef MZ_LAN\nvarying float vMzLan;\n#endif\n"+h.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
         if(mzIn>0.){ float inr=0.; for(int i=0;i<9;i++){ vec4 b=mzRoom[i]; if(vMzW.x>b.x&&vMzW.x<b.y&&vMzW.z>b.z&&vMzW.z<b.w) inr=1.; } inr*=step(vMzW.y,6.4)*step(-.6,vMzW.y);
-          totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.56)*inr*mzIn*.55;
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.56)*inr*mzIn*.75;
           #ifdef MZ_LAN
           totalEmissiveRadiance+=vec3(1.,.36,.12)*vMzLan*mzIn*1.4;
           #endif
@@ -26381,7 +26382,60 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         }`); };
       q.customProgramCacheKey=()=>ok+"-mzN"; q.needsUpdate=true; n++; }
     return n; }
-  const nightSet=p=>{ const k=[0,.5,1][p]; NIN.value=k; for(const [q,i0] of FIX) q.emissiveIntensity=i0+(1.5-i0)*k; for(const q of STAT) q.emissiveIntensity=.2+.25*k; };
+  /* (10:45 主委「燈籠要有光散出去吧 還有之前廟口有石柱燈 你加上去 你直接做就好 還有上面有吊燈籠 也裝一下 後殿也是 其他就圍牆也掛一整圈黃色燈籠 紅字雲端天后宮」)
+     Our own night pieces for the new temple, all in one group inside the new map:
+     - every lantern (GPT's and ours) gets a soft glow round it — one set of glowing points for all of them (one thing to draw);
+     - stone pillar lamps: a pair inside the front gate and a pair outside it, each lighting a pool on the ground;
+     - red lanterns strung over the 廟埕 (from the main hall's eaves to the front gate) and two more strings over the 後埕;
+     - all round the temple wall, yellow lanterns with 雲端天后宮 in red, hung every 3.2 m on the inside.
+     Lanterns of one kind are drawn together (instanced), so a hundred lanterns cost about as much as one. */
+  function nightDeco(tg){ const D=new T.Group(); D.name="mz夜飾"; M.gw.add(D); const Z=M.zone||M.zone0; const gy=(x,z)=>{ const g=Z&&Z.ground(x,z); return Number.isFinite(g)?g:0; };
+    const tex=(w,h,f)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; f(c.getContext("2d"),w,h); const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; };
+    const prof=[[.06,-.3],[.15,-.27],[.22,-.18],[.25,-.06],[.25,.06],[.22,.18],[.15,.27],[.06,.3]].map(([r,y])=>new T.Vector2(r,y));
+    const body=new T.LatheGeometry(prof,18), cap=new T.CylinderGeometry(.1,.1,.06,12), tas=new T.CylinderGeometry(.025,.045,.26,6), rod=new T.CylinderGeometry(.012,.012,1,4);
+    const gold=new T.MeshStandardMaterial({color:0xd8a948,metalness:.5,roughness:.4}), cord=new T.MeshStandardMaterial({color:0x3a2416,roughness:.9}), tasM=new T.MeshStandardMaterial({color:0xc8231a,roughness:.8});
+    const yTex=tex(512,256,(x,w,h)=>{ const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,"#f3b83a"); g.addColorStop(.5,"#ffd968"); g.addColorStop(1,"#f3b83a"); x.fillStyle=g; x.fillRect(0,0,w,h); x.fillStyle="#c9302a"; x.fillRect(0,10,w,8); x.fillRect(0,h-18,w,8);
+      x.fillStyle="#c8141a"; x.textAlign="center"; x.textBaseline="middle"; x.font="900 38px 'Noto Serif TC','Songti TC',serif"; for(const u of [.25,.75]) Array.from("雲端天后宮").forEach((ch,i)=>x.fillText(ch,u*w,34+i*47)); });
+    const yM=new T.MeshStandardMaterial({map:yTex,emissiveMap:yTex,emissive:0xffffff,emissiveIntensity:.15,roughness:.7}), rM=new T.MeshStandardMaterial({color:0xd1281b,emissive:0xff3a12,emissiveIntensity:.08,roughness:.6});
+    LANM.push([yM,.15,.72],[rM,.08,1.1]); /* (the yellow ones a little less, so the red words still read) */
+    const inst=(geo,mat,list)=>{ if(!list.length) return; const im=new T.InstancedMesh(geo,mat,list.length); list.forEach((mm,i)=>im.setMatrixAt(i,mm)); im.instanceMatrix.needsUpdate=true; im.castShadow=false; im.receiveShadow=false; im.computeBoundingSphere&&im.computeBoundingSphere(); im.frustumCulled=false; D.add(im); return im; };
+    const mat4=(x,y,z,ry=0,s=1,sy)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,ry,0)),new T.Vector3(s,sy||s,s));
+    const lan={y:{b:[],c:[],t:[]},r:{b:[],c:[],t:[]}}, rods=[];
+    const hang=(kind,x,y,z,ry,s,hk)=>{ const L=lan[kind]; L.b.push(mat4(x,y,z,ry,s)); L.c.push(mat4(x,y+.31*s,z,0,s),mat4(x,y-.31*s,z,0,s)); L.t.push(mat4(x,y-.47*s,z,0,s)); HALO.push([x,y,z,1.5*s,...(kind==="y"?[1,.78,.36]:[1,.42,.16])]); if(hk) POOL.push([x,z,2.6*s,kind==="y"?.55:.45]); };
+    const seg=(a,b2)=>{ const v=new T.Vector3(b2[0]-a[0],b2[1]-a[1],b2[2]-a[2]), L=v.length(); if(L<.01) return; const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize()); rods.push(new T.Matrix4().compose(new T.Vector3((a[0]+b2[0])/2,(a[1]+b2[1])/2,(a[2]+b2[2])/2),q,new T.Vector3(1,L,1))); };
+    /* strings: from A to B at heights ha→hb, n lanterns, sagging in the middle */
+    const string=(A,B,ha,hb,n,sag,kind,s)=>{ let prev=[A[0],ha,A[1]]; for(let i=1;i<=n;i++){ const t=i/(n+1), x=A[0]+(B[0]-A[0])*t, z=A[1]+(B[1]-A[1])*t, y=ha+(hb-ha)*t-sag*4*t*(1-t); const top=[x,y,z]; seg(prev,top); prev=top; seg(top,[x,y-.12*s,z]); hang(kind,x,y-.42*s,z,0,s,false); } seg(prev,[B[0],hb,B[1]]); };
+    for(const x of [-11,-5,5,11]) string([x,17.4],[x*.8,54.6],6.4,5.6,12,.9,"r",1.15);
+    for(const x of [-3,3]) string([x,-15.8],[x,-30.6],5.6,5.6,7,.45,"r",1);
+    /* wall: x=±25.6 from z −50.5 to 57.5, back at z −50.5, front at z 57.5 except the gate (|x|<10.5) — hung 0.5 m inside, 2.75 m up */
+    const wall=[]; const edge=(x0,z0,x1,z1,ix,iz)=>{ const L=Math.hypot(x1-x0,z1-z0), n=Math.floor(L/3.2); for(let i=0;i<=n;i++){ const t=n?i/n:0, x=x0+(x1-x0)*t+ix*.5, z=z0+(z1-z0)*t+iz*.5; wall.push([x,z,Math.atan2(-iz,ix)]); /* (the two 雲端天后宮 faces look into the courtyard and out) */ } };
+    edge(-25.6,-48.9,-25.6,56,1,0); edge(25.6,-48.9,25.6,56,-1,0); edge(-24,-50.5,24,-50.5,0,1); edge(-24,57.5,-11.5,57.5,0,-1); edge(11.5,57.5,24,57.5,0,-1);
+    for(const [x,z,ry] of wall){ const y=gy(x,z)+2.75; seg([x,y+.62,z],[x,y+.32,z]); hang("y",x,y,z,ry,1.1,true); }
+    /* stone pillar lamps */
+    const stone=new T.MeshStandardMaterial({color:0xb9b2a5,roughness:.95}), fire=new T.MeshStandardMaterial({color:0xfff0c8,emissive:0xffb24a,emissiveIntensity:.25,roughness:.8}); LANM.push([fire,.25,1.6]);
+    const SL={base:[],post:[],ledge:[],box:[],roof:[],gem:[]};
+    for(const [x,z] of [[-6.4,52.2],[6.4,52.2],[-7.4,64.6],[7.4,64.6]]){ const y=gy(x,z); SL.base.push(mat4(x,y+.15,z,0,1)); SL.post.push(mat4(x,y+.95,z,0,1)); SL.ledge.push(mat4(x,y+1.62,z,0,1)); SL.box.push(mat4(x,y+1.88,z,Math.PI/4,1)); SL.roof.push(mat4(x,y+2.28,z,Math.PI/4,1)); SL.gem.push(mat4(x,y+2.55,z,0,1)); HALO.push([x,y+1.88,z,2.6,1,.75,.35]); POOL.push([x,z,4.2,.7]); }
+    inst(new T.BoxGeometry(.78,.3,.78),stone,SL.base); inst(new T.CylinderGeometry(.17,.2,1.3,8),stone,SL.post); inst(new T.BoxGeometry(.7,.12,.7),stone,SL.ledge); inst(new T.CylinderGeometry(.27,.27,.42,4),fire,SL.box); inst(new T.ConeGeometry(.6,.36,4),stone,SL.roof); inst(new T.SphereGeometry(.09,8,6),stone,SL.gem);
+    for(const k of ["y","r"]){ const L=lan[k]; inst(body,k==="y"?yM:rM,L.b); inst(cap,gold,L.c); inst(tas,tasM,L.t); } inst(rod,cord,rods);
+    /* GPT's own lanterns: the six red lamps on the front hall, the hanging ones inside and the strings over the 後埕 */
+    tg.traverse(o=>{ if(!o.isMesh||Array.isArray(o.material)||!o.material.emissive) return; const q=o.material, c=q.color.getHex(), e=q.emissive.getHex(); const wp=o.getWorldPosition(new T.Vector3()), sc=o.getWorldScale(new T.Vector3()), s=Math.max(sc.x,sc.y,sc.z);
+      if(c===0xb7240f&&e===0xff4812) HALO.push([wp.x,wp.y,wp.z,2.2,1,.45,.18]); else if(FIX.some(f=>f[0]===q)&&s<2) HALO.push([wp.x,wp.y,wp.z,Math.max(.9,s*3.2),...(c===0xdd3616?[1,.42,.16]:[1,.76,.38])]); });
+    /* the glow: points that face you, sized in metres, added light that fades out from the middle; brighter at night */
+    const n=HALO.length, P=new Float32Array(n*3), S=new Float32Array(n), C=new Float32Array(n*3); HALO.forEach((h,i)=>{ P.set(h.slice(0,3),i*3); S[i]=h[3]; C.set(h.slice(4,7),i*3); });
+    const hg=new T.BufferGeometry(); hg.setAttribute("position",new T.BufferAttribute(P,3)); hg.setAttribute("sz",new T.BufferAttribute(S,1)); hg.setAttribute("hc",new T.BufferAttribute(C,3));
+    HALOM=new T.ShaderMaterial({uniforms:{k:NIN,fpx:{value:900}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
+      vertexShader:"attribute float sz; attribute vec3 hc; uniform float fpx; varying vec3 vC; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=min(500.,sz*fpx/max(.5,-mv.z)); vC=hc; }",
+      fragmentShader:"uniform float k; varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=exp(-d*d*3.2)*(1.-smoothstep(.8,1.,d)); gl_FragColor=vec4(vC*a*k*.85,1.); }"});
+    const pts=new T.Points(hg,HALOM); pts.frustumCulled=false; pts.renderOrder=3; D.add(pts);
+    /* light on the ground under the stone lamps and along the wall */
+    const ptex=tex(128,128,(x,w,h)=>{ const g=x.createRadialGradient(64,64,0,64,64,64); g.addColorStop(0,"rgba(255,200,120,1)"); g.addColorStop(.45,"rgba(255,170,90,.45)"); g.addColorStop(1,"rgba(255,150,70,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); });
+    const qv=[], qu=[], qi=[]; POOL.forEach(([x,z,r,a],i)=>{ const y=gy(x,z)+.06, b=i*4; for(const [dx,dz,u,v] of [[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){ qv.push(x+dx*r,y,z+dz*r); qu.push(u,v); } qi.push(b,b+2,b+1,b,b+3,b+2); });
+    const pg=new T.BufferGeometry(); pg.setAttribute("position",new T.Float32BufferAttribute(qv,3)); pg.setAttribute("uv",new T.Float32BufferAttribute(qu,2)); pg.setIndex(qi);
+    POOLM=new T.MeshBasicMaterial({map:ptex,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}); POOLM.userData.noSnow=1;
+    const pm=new T.Mesh(pg,POOLM); pm.frustumCulled=false; pm.renderOrder=2; D.add(pm);
+    M.deco={halo:n,wall:wall.length,pools:POOL.length}; return D; }
+  let HALOM=null, POOLM=null;
+  const nightSet=p=>{ const k0=[0,.5,1][p]; if(POOLM) POOLM.opacity=.55*k0; const k=[0,.5,1][p]; NIN.value=k; for(const [q,i0] of FIX) q.emissiveIntensity=i0+(1.5-i0)*k; for(const q of STAT) q.emissiveIntensity=.2+.25*k; for(const [q,d,nn] of LANM) q.emissiveIntensity=d+(nn-d)*k; };
   const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
   const enforce=()=>{ const ch=scene.children; if(M.gw&&performance.now()>(M.nsAt||0)){ M.nsN=(M.nsN|0)+1; M.nsAt=performance.now()+(M.nsN>6?3e4:M.nsN*2e3); noOurSnow(); for(const c of scene.children) if(c.userData&&c.userData.isAvatar&&!c.userData.mapNoSh){ c.userData.mapNoSh=1; c.traverse(q=>{ if(q.isMesh) q.castShadow=false; }); } } /* (the new map's materials are checked at 2, 6, 12… s, then every half minute — walking all of GPT's pieces costs a few ms; people do not throw GPT's sun shadows (they have their own round ones), so the shadows need not be drawn again each time someone moves) */ if(ch.length!==nKids||(++fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid) if(c.parent!==scene) M.hid.delete(c); }
     for(const c of M.hid) c.visible=false;
@@ -26468,7 +26522,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
        time behind the loading note, instead of the first time each piece comes into view (the stops while walking). The time of day and the
        snow are put on first, since they change the shaders. Its pieces are prepared in small batches, never the whole map at once (preparing
        a whole scene in one go is what closed the game on phones before). */
-    try{ const p=phaseNow(); if(zone.setPhase) zone.setPhase(p); if(zone.winterLight) zone.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } nightSet(p); M.phase=p;
+    try{ const p=phaseNow(); if(zone.setPhase) zone.setPhase(p); if(zone.winterLight) zone.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } nightSet(p); M.phase=p;
       const w=!!(WINTER&&WINTER.on); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
     M.st="warm"; toast("新地圖準備中…",3000); try{ await warm(gw); }catch(e){ console.warn("新地圖預備",e); } gw.visible=true;
     M.zone=zone; M.st="ok"; toast("新地圖已載入",2000);
