@@ -26275,7 +26275,13 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   const PROP=/^(donate|lot|jieqian|burn|lamp|lampR|bell|drum|cats|gacha|fountain|fortune|catMom|cat:|catLitter)/; /* (14:08 主委「廟裡還是在閃」: our old 土地公 and 文昌帝君 statues stood exactly where GPT's are (±21.8, 4.5) — two statues in one place flicker; and the old inn with its rooms (innDesk) is not part of the new map (14:13「客房那些 都不讀取」). Both stay hidden; tapping GPT's statues still works (their invisible hit boxes are kept)) */
   const prop=c=>{ const u=c.userData; if(u.mapProp!=null) return u.mapProp===1; if(u.mapTri==null) u.mapTri=triN(c); if(u.mapTri>=6e4){ u.mapProp=0; return false; }
     let hit=false; c.traverse(q=>{ const a=q.userData&&q.userData.act; if(!hit&&typeof a==="string"&&PROP.test(a)) hit=true; }); if(hit||(M.readyT&&performance.now()>M.readyT+6e4)) u.mapProp=hit?1:0; return hit; }; /* (a piece whose model is still arriving is asked again for a minute) */
-  const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||XS.has(c)||(!!c.userData&&prop(c))||(!M.zone&&(c===sky||c.isLight||c.isPoints))||(!!M.zone&&!!c.userData&&late(c));
+  /* (14:44 主委「廟裡一堆東西在閃」「連服飾店都在閃」: Christmas pieces and players' door decorations still stand where the old map's houses and doors were —
+     inside GPT's buildings or up in the air at an old upstairs door, flickering through GPT's walls. Until they are placed again for the new map,
+     the ones inside a building or floating are hidden) */
+  const badSpot=c=>{ const u=c.userData; if(!u) return false; if(u.mapBad!=null) return u.mapBad===1; const Z=M.zone; if(!Z) return false; let b; try{ b=new T.Box3().setFromObject(c); }catch(e){ return false; } if(b.isEmpty()) return false;
+    const cx=(b.min.x+b.max.x)/2, cz=(b.min.z+b.max.z)/2; if(Math.hypot(b.max.x-b.min.x,b.max.z-b.min.z)>40){ u.mapBad=0; return false; } const g=Z.ground(cx,cz);
+    const bad=!Number.isFinite(g)||(b.min.y>g+1.2&&b.min.y<g+6)||!!(Z.collides&&Z.collides(cx,cz)); /* (up in the air at an old upstairs door; a star on top of a tree is higher and stays) */ u.mapBad=bad?1:0; return bad; };
+  const keep=c=>c===M.gw||c.isCamera||c.isSprite||(c.userData&&(c.userData.isAvatar||c.userData.mapKeep))||(XS.has(c)&&!badSpot(c))||(!!c.userData&&prop(c))||(!M.zone&&(c===sky||c.isLight||c.isPoints))||(!!M.zone&&!!c.userData&&late(c)&&!badSpot(c));
   let nKids=-1, fr=0, ready=false, sh=0; const SHP=new T.Vector3(); /* (09:21 主委「再繼續找還有什麼可以優化」) GPT's sun follows the camera, so its shadows are drawn again only after the camera has moved 0.8 m (or the time of day or the snow changed) — not every 4th frame while standing still; that was 835 extra pieces drawn each time */
   /* (01:45) our own snow (the snowy() material patch at the top of the page) went onto GPT's materials too, over GPT's own snow — that is
      why the roads stayed white. The new map keeps only GPT's snow: every material in it is marked noSnow for ours */
@@ -26455,7 +26461,12 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       const DOORS=[[0,14.9,3.2,4.0],[-6.3,14.9,1.9,3.3],[6.3,14.9,1.9,3.3],[0,-31.2,3,4],[-5.4,-31.2,1.9,3.3],[5.4,-31.2,1.9,3.3],[-15.25,10.4,1.9,3.0],[15.25,10.4,1.9,3.0]];
       for(const [cx,z,w,h] of DOORS) for(const sd of [-1,1]){ const lw=w/2, g=new T.Group(), y0=gy(cx,z-.6); const leaf=new T.Mesh(new T.BoxGeometry(lw,h,.12),[edge,edge,edge,edge,face[sd<0?0:1],face[sd<0?0:1]]); leaf.position.y=h/2; g.add(leaf);
         for(const yy of [.12,h-.12]){ const bb=new T.Mesh(new T.BoxGeometry(lw,.06,.14),stud); bb.position.y=yy; g.add(bb); }
-        g.rotation.y=-sd*Math.PI/2; g.position.set(cx+sd*(w/2-.08),y0,z-.22-w/4); D.add(g); } }
+        g.rotation.y=-sd*Math.PI/2; g.position.set(cx+sd*(w/2-.08),y0,z-.22-w/4); D.add(g); }
+      /* (14:44 主委「連門神的門都有兩扇」: GPT's temple has its own plain door leaves in the same doorways (e.g. M1156/M1159 at ±1.62, 13.93) — two
+         leaves in one place flicker. GPT's leaves and their rails are hidden where ours stand) */
+      const sp=new T.Sphere(); let hidN=0; M.gw.updateMatrixWorld(true); M.gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh) return; for(let q=o;q;q=q.parent) if(q===D) return; const g=o.geometry; if(!g||!g.attributes||!g.attributes.position) return; if(!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); if(!(sp.radius<3.2)) return;
+        for(const [cx,z,w,h] of DOORS){ const y0=gy(cx,z-.6), lz=z-.22-w/4; if(Math.abs(sp.center.z-lz)>.6||sp.center.y<y0-.5||sp.center.y>y0+h+1.2) continue; if(Math.abs(Math.abs(sp.center.x-cx)-(w/2-.08))<.5&&sp.radius<Math.max(h,w)*.8){ o.visible=false; hidN++; break; } } });
+      M.doorHid=hidN; }
     M.deco={halo:n,wall:wall.length,pools:POOL.length}; return D; }
   let HALOM=null, POOLM=null;
   /* (12:19 逐一對照: 土地公 and 文昌帝君's spots were inside a wall) the gods' places are GPT's (v24-interior.js: the side altars, the four corner
@@ -26509,7 +26520,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   /* (14:09 主委「那些方塊是什麼啦」: no more boxes — the other blocks keep their big pieces (houses, halls, walls, trees' crowns: anything 4 m or more
      across, drawn from the simplified copies far away), and only the small things (lamps, signs, windows, props, rooms inside) are put away) */
   const BIG=4, inRoom=o=>{ for(let q=o;q&&q!==M.gw;q=q.parent){ if(/interior|殿內|室內|門牌/i.test(q.name||"")) return true; } return false; };
-  const regOn=o=>{ const u=o.userData; if(u.mzBig==null) u.mzBig=u.mzR>=BIG&&!inRoom(o)?1:0; return u.mzBig||seenFrom(u.mzReg,u.mzZ,M.reg); };
+  const regOn=o=>{ const u=o.userData; if(u.mzBig==null) u.mzBig=inRoom(o)?0:1; return u.mzBig||seenFrom(u.mzReg,u.mzZ,M.reg); }; /* (14:46 主委「為什麼樹 葉子不見了」: the outside of the other blocks is kept whole — trees, leaves, lamps and all; what is put away is everything inside rooms and all of ours) */
   const regApply=(o,k)=>{ if(o.userData.lodSplit||o.userData.mzShell) return; if(regOn(o)) o.layers.enable(0); else o.layers.disable(0); };
   function regScan(){ if(!M.gw) return 0; M.gw.updateMatrixWorld(true); let n=0; M.gw.traverse(o=>{ if(!(o.isMesh||o.isPoints||o.isLine)||o.userData.mzReg||o.userData.mzShell) return; const k=regOfObj(o); o.userData.mzReg=k; if(k!=="g"){ RO[k].push(o); n++; } regApply(o,k); }); return n; }
   function regFree(k){ /* let the graphics card forget the shapes and pictures of a block that is switched off (they come back when it is on again) */
