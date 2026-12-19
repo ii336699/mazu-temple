@@ -9,14 +9,24 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  const group=new T.Group(),city=new T.Group(),temple=new T.Group(),coast=new T.Group();
  group.name='南岸小鎮・天后宮';city.name='老街與天后大廈';temple.name='天后宮・廟埕與殿堂';coast.name='南岸沙灘';
  scene.add(group);group.add(city,temple,coast);
- const [tex,mask,layout,turf]=await Promise.all([new T.TextureLoader().loadAsync(file('land.jpg')),read('walk.bin'),read('scene.json',true),read('turf.rle')]);
+ // grass, road markings and temple stones are shaded separately. Only
+ // choose a smaller mip of the background colour atlas on phones.
+ const quality35=new URLSearchParams(location.search).get('land');
+ const compact35=quality35==='2k'||(quality35!=='4k'&&
+   (Math.min(window.innerWidth,window.innerHeight)<=540||
+    (window.matchMedia?.('(pointer: coarse)')?.matches&&Math.min(window.innerWidth,window.innerHeight)<=900)));
+ const baseColour35=()=>new T.TextureLoader().loadAsync(file('land.jpg'));
+ const terrain35=compact35?new T.TextureLoader().loadAsync(file('land-2k.jpg')).catch(baseColour35):baseColour35();
+ const [tex,mask,layout,turf]=await Promise.all([terrain35,read('walk.bin'),read('scene.json',true),read('turf.rle')]);
  tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
  const bits=new Uint8Array(mask),beach=strand(T,coast);
  const field=townTurf24(T,turf,forest.meadowShader);
  const road=landscape(T,group,tex,beach.sand,forest.ground,field);
  outside(T,temple);
- const [shell,inside,art,garden,statue]=await Promise.all([hall24(T,temple,read),restoreV24Interiors(T,temple),streets(T,layout.town,city),gardens24(T,temple),statue31(T,temple,read,forest.snow27)]);
+ const hallReady35=hall24(T,temple,read);
+ const [shell,inside,art,garden,statue]=await Promise.all([hallReady35,restoreV24Interiors(T,temple,hallReady35),streets(T,layout.town,city),gardens24(T,temple),statue31(T,temple,read,forest.snow27)]);
  if(!shell||!inside||!city.children.length)throw Error('小鎮或廟宇未載入');
+ const sideFix35=sideHall35(T,temple);
  const cherries=temple.children.filter(o=>o.name==='參道櫻花'||o.name==='廟埕許願櫻');
  for(const o of cherries)o.userData.viewBounds=new T.Sphere(o.position,12);
  const I=garden.inn;
@@ -76,8 +86,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  };
  // The glass uses a one-time, small local reflection, as in the town viewer.
  // Exclude the temple, forest and beach from all six views.
- const sun=scene.getObjectByName('Preview Sun'),sky=forest.root.getObjectByName('北岸森林：晴空與月夜');
- if(sky)scene.add(sky);
+ const sun=scene.getObjectByName('Preview Sun'),sky=forest.skyDome;
+ if(sky.parent===forest.root)scene.add(sky);
  const env=new T.WebGLCubeRenderTarget(96,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  const cc=new T.CubeCamera(.15,68,env);cc.position.set(65,2,-77);
  function capture(){
@@ -136,8 +146,23 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   if(z<67.6&&Math.abs(x)<=2.3)return -1.2*(z-63.8)/3.8;
   return beach.sand(x,z)-.01;
  }
+ // Same footprints for the walker, the joystick and the tap-to-walk detours.
+ // [x,z,radius] or [x,z,half width,half depth], including the player's clearance.
+ const solids35=[[-10.5,27,1.65],[0,21.5,1.36],[9.6,35.2,1.12],[-13.6,23.4,.66,1.02]];
+ for(const s of [-1,1])solids35.push([s*10.6,-9.6,.51,.97],[s*11.38,5.5,.58,2.86]);
+ function propBlock35(x,z){
+  if(z< -11||z>37||x< -15||x>13)return false;
+  for(const q of solids35){const dx=x-q[0],dz=z-q[1];
+   if(q.length===3?dx*dx+dz*dz<q[2]*q[2]:Math.abs(dx)<q[2]&&Math.abs(dz)<q[3])return true;
+  }
+  return false;
+ }
  function canWalk(x,z){
   if(upstairs)return upstairsWalk(x,z);
+  if(propBlock35(x,z))return false;
+  if(z>=-11.57&&z<=-9.25&&Math.abs(Math.abs(x)-8.37)<.56)return true;
+  if(z>=-44.31&&z<=-43.05&&Math.abs(Math.abs(x)-7.9)<.56)return true;
+  if(z>=-43.42&&z<=-43.0&&Math.abs(x)<.66)return true;
   // The park straddles both navigation masks. Leave the rear towpath and the gaps open.
   if(z> -129.29&&z< -122.38&&x>33&&x<77&&Math.abs((x-33)%11-5.5)<4.08)return false;
   if(z<=-124)return forest.canWalk(x,z);
@@ -187,6 +212,14 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   ['lawn','小鎮草地',5.4,-91.2,-3,-102,-.21],
   ['town','小鎮老街',62,-74.7,68,-81,.1],['temple','天后宮廟埕',1,41,0,14,.24],
   ['roof','廟頂飛覽',21,22,11,10,-.55],['main','天后宮主殿',0,11,0,-12,.04],['side','天后宮側殿',17,-3,22,-6,.04],
+  ['mainceil','主殿・抬頭看樑架',.3,5.8,0,-8,.91],['rearhall','天后宮後殿',.25,-33,0,-45,.19],
+  ['rearceil','後殿・側牆與樑架',3.5,-35,10,-40,.61],['wing','文昌殿・月洞門',15.35,1.15,22,4.35,.24],
+  ['honor35','廟埕・功德牆',6.95,39.35,6.95,45.45,.055],
+  ['jie35','主殿・解籤處',-5.6,10.6,-8.9,11.4,-.04],
+  ['desk35','主殿・服務處',5.6,10.6,8.9,11.4,-.04],
+  ['censer35','主殿・香爐與虎爺',1.18,-8.4,0,-10.45,-.26],
+  ['lot35','主殿・求籤桌',3.52,-7.65,3.7,-10.3,-.17],
+  ['walltest','主殿・窗格與牆裙',5.45,5.65,11.9,1,.22],
   ['gate','廟前拱門',0,62,0,53.5,.23],['bridge','小鎮往北岸森林',29.12,-126,29.12,-145,0],
   ['tower','天后大廈',62,-77.8,62,-59,.52],['lobby','大廈門廳',61.5,-73.25,62,-63.6,.14],
   ['beacon','沙灘・燈塔',-14,92,-25,109.5,.207],
@@ -194,10 +227,11 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   ['tea','元氣早餐店',48.5,-78.7,49.5,-73,.1],['beach','廟前沙灘',-2,70,-20,103,.04],['cafe','海邊咖啡',15,74,23,86,.01]
  ].map(([spot,name,x,z,a,b,pitch,flight])=>({spot,name,x,z,lookAt:[a,b],pitch,flight}));
  const roads=[[[-23,-87],[29,-87]],[[29.12,-145],[29.12,59],[0,59],[0,41],[6,41],[6,11],[0,11]],[[ -23,-145],[-23,-56]],[[61.5,-145],[61.5,-131]],...[-108,-77,-56].map(z=>[[-96,z],[28,z],[112,z]])];
- return {...forest,combined:true,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,root:scene,bounds:[-108,166,-302,121],
+ return {...forest,combined:true,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
   insideBounds:(x,z)=>z<=-123||x> -101&&x<137,
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
-  townLots:layout.town,
+  townLots:layout.town,sideFix35,innControls:{tv:I.tv,curt:I.curt},
+  staticView35:staticView35(T,[city,temple,coast,road]),
   snowState(on){
    for(const [m,amount,shine] of panes28){
     m.reflectivity=on?0:amount;
@@ -211,12 +245,13 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    needsCapture=true;
   },
   setNight(n){statue.phase.value=n?2:0;paving.invalidate();road.material.userData.court8.heat23.value=n ? .16 : 0;forest.setNight(n);garden.street.phase(n);art.emit7.value=n?1:.32;I.scM.emissiveIntensity=n?1.2:.18;for(const s of I.scG)s.material.opacity=n?.28:0;sea.setNight(n);},
-  onContextRestored(){paving.invalidate();needsCapture=true;forest.onContextRestored?.();},
+  onContextRestored(){sea.invalidate();paving.invalidate();needsCapture=true;forest.onContextRestored?.();},
   update(t,dt,cam,r){
    const {x,z}=cam.position;
    const indoors=x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&cam.position.y<10.05;
    const inSuite=indoors&&cam.position.y>6;
    const withinHall=Math.abs(x)<29&&z> -34&&z<55;
+   this.fixedSun35=withinHall;
    cam.updateMatrixWorld();
    view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
    if(!forest.snow27.value&&needsCapture&&z> -174&&z<36){group.visible=city.visible=true;for(const [o] of batches)o.visible=true;capture();needsCapture=false;}
@@ -241,7 +276,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    if(forest.root.visible)forest.update(t,dt,cam,r);
    else{
     if(forest.townCanopy.visible)forest.updateTownTrees(cam);
-    sky.position.copy(cam.position);sky.material.uniforms.forestClock.value=t%1800;
+    sky.position.copy(cam.position);
     if(sun){
      // A stationary shadow projection across the hall avoids crawling edges.
      sun.target.position.set(x,ground(x,z),z);sun.position.copy(sun.target.position).add(lightOffset);}
@@ -338,4 +373,106 @@ async function statue31(T,world,read,snow){
   const far=camera.position.distanceToSquared(target)>(levels[1].visible?79:88)**2;
   levels[0].visible=!far;levels[1].visible=far;
  }};
+}
+
+  function sideHall35(T,gw){ gw.updateMatrixWorld(true); let posts=0, gods=0;
+    const POST=[[-22.34,4.57],[-16.8,4.5],[-13.34,4.57],[22.34,4.57],[16.8,4.5],[13.34,4.57]]; /* (19:13 主委 screenshot「請問這是不是柱子 他在側殿裡面」: the first fix took only the post in front of each god; the hall's middle row has three — by the corridor door, in front of the god, and behind it) */
+    gw.traverse(o=>{ if(!o.isMesh||o.name!=="mesh_96_5") return; const g=o.geometry, P=g.attributes.position; if(!P) return; const n=P.count, I=g.index?g.index.array:null, nt=(I?I.length:n)/3;
+      const par=new Int32Array(n); for(let i=0;i<n;i++) par[i]=i; const f=i=>{ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; }, u=(a,b)=>{ a=f(a); b=f(b); if(a!==b) par[a]=b; };
+      const key=new Map(); for(let i=0;i<n;i++){ const k=Math.round(P.getX(i)*200)+","+Math.round(P.getY(i)*200)+","+Math.round(P.getZ(i)*200); const j=key.get(k); if(j==null) key.set(k,i); else u(i,j); }
+      for(let t=0;t<nt;t++){ const a=I?I[3*t]:3*t, b=I?I[3*t+1]:3*t+1, c=I?I[3*t+2]:3*t+2; u(a,b); u(a,c); }
+      const bb=new Map(), v=new T.Vector3(); for(let i=0;i<n;i++){ const r=f(i); v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); let e=bb.get(r); if(!e){ e=[1e9,1e9,1e9,-1e9,-1e9,-1e9]; bb.set(r,e); } e[0]=Math.min(e[0],v.x); e[1]=Math.min(e[1],v.y); e[2]=Math.min(e[2],v.z); e[3]=Math.max(e[3],v.x); e[4]=Math.max(e[4],v.y); e[5]=Math.max(e[5],v.z); }
+      const drop=new Set(); for(const [r,e] of bb){ const cx=(e[0]+e[3])/2, cz=(e[2]+e[5])/2, wx=e[3]-e[0], wz=e[5]-e[2]; if(wx>1.3||wz>1.3||e[1]>7) continue; if(POST.some(([px,pz])=>Math.hypot(cx-px,cz-pz)<.7)) drop.add(r); }
+      if(!drop.size) return; const keep=[]; for(let t=0;t<nt;t++){ const a=I?I[3*t]:3*t, b=I?I[3*t+1]:3*t+1, c=I?I[3*t+2]:3*t+2; if(drop.has(f(a))) continue; keep.push(a,b,c); }
+      g.setIndex(keep); g.computeBoundingSphere(); posts+=drop.size; });
+    const sts=[]; gw.traverse(o=>{ if(!o.isMesh) return; const m=Array.isArray(o.material)?o.material[0]:o.material; if(!/tripo/.test(m&&m.name||"")) return; const top=o.parent; if(!top||sts.some(q=>q.top===top)) return; const b=new T.Box3().setFromObject(top), c=b.getCenter(new T.Vector3()); if(Math.abs(Math.abs(c.x)-22.1)>.8) return; if(Math.abs(c.z-4.5)<1.2||Math.abs(c.z+6.5)<1.2) sts.push({top,b,c}); });
+    const H=Math.max(0,...sts.map(q=>q.b.max.y-q.b.min.y));
+    for(const q of sts){ const h=q.b.max.y-q.b.min.y; if(!(h>0)||H/h<1.03) continue; const k=H/h, foot=new T.Vector3(q.c.x,q.b.min.y,q.c.z); q.top.scale.multiplyScalar(k); q.top.updateMatrixWorld(true); const b2=new T.Box3().setFromObject(q.top), f2=new T.Vector3((b2.min.x+b2.max.x)/2,b2.min.y,(b2.min.z+b2.max.z)/2), d=foot.sub(f2);
+      const inv=new T.Matrix4().copy(q.top.parent.matrixWorld).invert(), p0=q.top.getWorldPosition(new T.Vector3()).add(d).applyMatrix4(inv); q.top.position.copy(p0); q.top.updateMatrixWorld(true); gods++; }
+    return {posts,gods}; }
+
+// A second conservative test for long, thin batches. The r128 bounding
+// sphere includes empty space, and ordinary InstancedMesh lacks culling.
+// Only static scenery is eligible. Test each camera separately, including
+// reflections, without changing the scene used by a shadow pass.
+function staticView35(T,roots){
+ const byRoot=[],matrix=new T.Matrix4(),part=new T.Box3(),planes=new T.Frustum(),hidden=[],ray=new T.Vector3();
+ const add=root=>{
+  if(!root)return;
+  root.updateWorldMatrix(true,true);
+  const entries=[];
+  root.traverse(o=>{
+   if(!o.isMesh||o.isSkinnedMesh||o.children.length||Array.isArray(o.material)||o.material.isShaderMaterial)return;
+   const g=o.geometry,idx=g?.index,p=g?.attributes?.position;
+   if(!p||g.morphAttributes?.position||(!o.isInstancedMesh&&(idx||p).count<2700))return;
+   if(!g.boundingBox)g.computeBoundingBox();
+   const box=g.boundingBox.clone();
+   if(o.isInstancedMesh){
+    box.makeEmpty();
+    for(let i=0;i<o.count;i++){
+     o.getMatrixAt(i,matrix);
+     box.union(part.copy(g.boundingBox).applyMatrix4(matrix));
+    }
+   }else if(idx&&(o.name==='沙灘地面'||o.name==='continuous_ground')){
+    // The land and the beach each refer to only part of a shared vertex array.
+    box.makeEmpty();const v=new T.Vector3();
+    for(let i=0;i<idx.count;i++)box.expandByPoint(v.fromBufferAttribute(p,idx.getX(i)));
+   }
+   if(box.isEmpty())return;
+   box.applyMatrix4(o.matrixWorld).expandByScalar(.22);
+   entries.push({o,box,g,world:o.matrixWorld.clone(),version:o.instanceMatrix?.version,count:o.count});
+  });
+  byRoot.push({root,entries});
+ };
+ roots.forEach(add);
+ function draw(cam,sm,render){
+  if(!cam?.isPerspectiveCamera||hidden.length)return render();
+  cam.updateMatrixWorld();
+  planes.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  const shadows=sm.enabled&&(sm.autoUpdate||sm.needsUpdate);
+  const p=cam.position;
+  // The end walls have no doors. A ray below/above them meets the
+  // floor/ceiling. Do not test portals, window walls or an elevated camera.
+  const back=p.y>.25&&p.y<5.8&&Math.abs(p.x)<11.5&&p.z>-14.4&&p.z<14.5?-14.94:
+    p.y>.25&&p.y<6.7&&Math.abs(p.x)<9.65&&p.z>-47.45&&p.z<-31.9?-47.95:0;
+  const span=back===-14.94?11.58:9.77;
+  const side=p.y>.25&&p.y<4.45&&Math.abs(p.x)>12.35&&Math.abs(p.x)<22.5&&p.z>-11.2&&p.z<9.95?Math.sign(p.x):0;
+  // When all four corner rays pass through the same solid wall, even
+  // wide batches (e.g. the roof of the rear hall) can be discarded.
+  let covered=!!(back||side);
+  if(covered)for(let i=0;i<4;i++){
+   ray.set((i&1)?1:-1,(i&2)?1:-1,.5).unproject(cam).sub(p);
+   if(back){
+    if(ray.z>=-1e-5||Math.abs(p.x+(back-p.z)*ray.x/ray.z)>=span){covered=false;break;}
+   }else{
+    if(side*ray.x<=1e-5){covered=false;break;}
+    const z=p.z+(side*22.94-p.x)*ray.z/ray.x;
+    if(z<=-11.26||z>=10){covered=false;break;}
+   }
+  }
+  try{
+   for(const batch of byRoot){
+    if(!batch.root.visible)continue;
+    for(const e of batch.entries){
+     const {o,box}=e;
+     if(!o.visible||(shadows&&o.castShadow)||o.geometry!==e.g||o.children.length&&!o.userData.lodSplit||
+        e.count!==o.count||e.version!==o.instanceMatrix?.version||!e.world.equals(o.matrixWorld))continue;
+     let outside=!planes.intersectsBox(box);
+     if(!outside&&back&&box.max.z<back-.4){
+      const t=(p.z-back)/(p.z-box.max.z);
+      outside=covered||(p.x+(box.min.x-p.x)*t>-span&&p.x+(box.max.x-p.x)*t<span);
+     }else if(!outside&&side){
+      const near=side>0?box.min.x:-box.max.x;
+      if(near>23.4){
+       const t=(22.94-side*p.x)/(near-side*p.x);
+       outside=covered||(p.z+(box.min.z-p.z)*t>-11.26&&p.z+(box.max.z-p.z)*t<10);
+      }
+     }
+     if(outside){o.visible=false;hidden.push(o);}
+    }
+   }
+   return render();
+  }finally{for(const o of hidden)o.visible=true;hidden.length=0;}
+ }
+ return {add,draw};
 }

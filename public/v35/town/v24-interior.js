@@ -1,6 +1,6 @@
 // V24 temple interior geometry from the recovered site (main hall: 4.html; side halls: 5.html).
 // Uses original world coordinates so doors, models, and circulation stay in place.
-async function restoreV24Interiors(T,world){
+async function restoreV24Interiors(T,world,hallReady35){
 const scene=new T.Group(),V=(...v)=>new T.Vector3(...v),emit7={value:0};
 scene.name='V24 temple interiors';
 const mural=await new T.TextureLoader().loadAsync('town/v24/mural.jpg');mural.encoding=T.sRGBEncoding;
@@ -8,6 +8,7 @@ const assets=[],regions=[],fixtureM9=[new T.MeshStandardMaterial({color:0xdd3616
 const fixtureShape9=[new T.SphereGeometry(1,16,10),new T.CylinderGeometry(1,1,1,16),new T.BoxGeometry(1,1,1)];
 function lit9(x,y,z,w,h,d,form){const o=new T.Mesh(fixtureShape9[form],fixtureM9[form?1:0]);o.scale.set(w,h,d);o.position.set(x,y,z);scene.add(o)}
 function wash9(){}
+let basinFigure35;
 function model(name,fn){
  const loader=new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  assets.push(fetch('town/v24/'+name+'.glb').then(r=>{if(!r.ok)throw Error(name+' '+r.status);return r.arrayBuffer()}).then(bytes=>new Promise((ok,no)=>loader.parse(bytes,'',o=>{fn(o.scene);ok()},no))));
@@ -17,6 +18,102 @@ const cream=0xffebbf,milk=0xfff5db,wood=0x904729,dark=0x59353a,navy=0x1b4055,gol
 // Geometry shared with the exterior must outlive the room detail cutoff.
 const shell30=new T.Group(),wallParts=[];
 shell30.name='天后宮・連續外牆';
+// Shared wall finish for the original shell. All relief is drawn once in the
+// colour map, so no decals, extra shadow casters or coplanar faces are needed.
+const wallFinish36=(()=>{
+ const cv=document.createElement('canvas');cv.width=256;cv.height=512;
+ const c=cv.getContext('2d');
+ // A white band at the top keeps existing wood, ceiling and brass colours.
+ c.fillStyle='#fff';c.fillRect(0,0,256,512);
+ c.translate(0,504);c.scale(256/416,-.44);
+ const fill=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+ const fade=(x,y,X,Y,stops)=>{
+  const g=c.createLinearGradient(x,y,X,Y);
+  for(const [at,col] of stops)g.addColorStop(at,col);
+  return g;
+ };
+ const rail=(y,h,cols)=>fill(-2,y,420,h,fade(0,y,0,y+h,cols));
+ const line=(col,w,...points)=>{
+  c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(...points[0]);
+  for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.stroke();
+ };
+ // Warm lime plaster in shade below the lintels. The widths of both bays
+ // follow the existing 2.08 m posts. Use broad colour variation at a distance.
+ rail(-26,1050,[[0,'#b79073'],[.16,'#e6c59e'],[.25,'#f9e2bd'],[.35,'#efd1a5'],[.39,'#c59d79'],[.51,'#f3d5ac'],[.64,'#d8ad8a'],[1,'#a25a3f']]);
+ const lacquer=[[0,'#772f24'],[.32,'#9b3826'],[.78,'#ad4932'],[1,'#d66a42']];
+ const goldTrim=[[0,'#a95f32'],[.62,'#f5c878'],[1,'#ffe099']];
+ for(const x of [0,208]){
+  c.save();c.translate(x,0);
+  fill(0,110,208,520,fade(0,0,208,0,[[0,'rgba(107,49,29,.4)'],[.12,'rgba(116,61,32,.08)'],[.42,'rgba(255,238,187,.055)'],[.83,'rgba(128,69,40,.04)'],[1,'rgba(107,49,29,.4)']]));
+  // Inset border with stepped corners, kept clear of the existing framing.
+  for(let sx of [1,-1])for(let sy of [1,-1]){
+   c.save();c.translate(sx<0?208:0,sy<0?483:0);c.scale(sx,sy);
+   line('#f8e2b5',4,[19,243],[19,172],[36,172],[36,153],[105,153]);
+   line('#b6784d',3,[16,243],[16,169],[33,169],[33,150],[105,150]);
+   line('#c48a5c',3,[16,160],[16,150],[25,150],[25,160],[16,160]);
+   c.restore();
+  }
+  // Red lattice and its gilt inner edge above eye level.
+  fill(0,356,208,36,'#793323');
+  for(let j=0;j<4;j++){
+   let a=52*j;
+   line('#c8713e',4,[a,374],[a+26,356],[a+52,374],[a+26,392],[a,374]);
+   line('#e0a157',3,[a+14,374],[a+26,365],[a+38,374],[a+26,383],[a+14,374]);
+  }
+  c.restore();
+ }
+ for(let x of [0,208,416]){
+  fill(x-5.3,109,10.6,522,'#8d3425');fill(x-3,109,4,522,'#b95235');
+ }
+ for(let y of [119,344,391,625]){rail(y,12,lacquer);rail(y+7,3,goldTrim)}
+ // Three staggered courses of blue-grey stone. Centre and edge tones are
+ // close together so the joints stay light and do not shimmer on a phone.
+ fill(-2,-24,420,135,'#77716a');
+ for(let j=0;j<3;j++)for(let k=-1;k<4;k++){
+  const x=104*k+(j%2)*52,y=14+j*28;
+  fill(x+.9,y+1,102.2,26.8,fade(0,y,0,y+28,[[0,'#89837e'],[.26,'#95928a'],[.9,['#a4a198','#a19e97','#aaa59b'][(k+j+3)%3]],[1,'#c8b9a8']]));
+ }
+ rail(-22,36,[[0,'#665951'],[.85,'#766761'],[1,'#b3a293']]);
+ rail(98,14,[[0,'#73685e'],[.42,'#afa69b'],[.8,'#beb5a7'],[1,'#e0c3a2']]);
+ rail(112,9,lacquer);
+ // Bake subtle sand and lime grain once. No extra fragment texture read.
+ c.setTransform(1,0,0,1,0,0);
+ const chips=c.getImageData(0,52,256,460),pixels=chips.data;
+ let grainSeed=35401;
+ for(let i=0;i<pixels.length;i+=4){
+  grainSeed=(Math.imul(grainSeed,1664525)+1013904223)>>>0;
+  const d=((grainSeed>>>24)-127.5)*(pixels[i+1]>145 ? .032 : .019);
+  pixels[i]+=d;pixels[i+1]+=d;pixels[i+2]+=d;
+ }
+ c.putImageData(chips,0,52);
+ const tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;
+ tex.wrapS=T.RepeatWrapping;tex.anisotropy=2;tex.name='粉牆・石腰與朱漆格心';
+ const m=new T.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.55});
+ m.name='天后宮・粉牆與石腰';m.userData.noSnow=1;
+ return m;
+})();
+let wallBay36=null;
+function wallUV36(g,col,colour){
+ const P=g.attributes.position,N=g.attributes.normal,uv=new Float32Array(P.count*2);
+ const painted=colour===pl||colour===0x751f19||colour===0x553738||colour===0x471516;
+ let bay=wallBay36;
+ if(painted&&!bay){
+  g.computeBoundingBox();
+  const b=g.boundingBox,alongZ=b.max.z-b.min.z>b.max.x-b.min.x;
+  const origin=alongZ?b.min.z:b.min.x,span=(alongZ?b.max.z:b.max.x)-origin;
+  bay={alongZ,origin,pitch:span/Math.max(1,Math.round(span/2.08))};
+ }
+ for(let i=0;i<P.count;i++){
+  if(painted&&Math.abs(bay.alongZ?N.getX(i):N.getZ(i))>.9999){
+   // CanvasTexture flips vertically. The unwrapped coordinate keeps both
+   // sides of the moon gates continuous across all the existing arch strips.
+   uv[i*2]=((bay.alongZ?P.getZ(i):P.getX(i))-bay.origin)/(2*bay.pitch);
+   uv[i*2+1]=(8+44*P.getY(i))/512;
+   col[i*3]=col[i*3+1]=col[i*3+2]=1;
+  }else{uv[i*2]=.5;uv[i*2+1]=.96;}
+ }
+ g.setAttribute('uv',new T.BufferAttribute(uv,2));
+}
 let enclosing=false;
 function piece(g,c,x,y,z,a=0,b=0,d=0){
  g.rotateX(a);g.rotateY(b);g.rotateZ(d);g.translate(x,y,z);if(rot)g.rotateY(rot);g.translate(ox,0,oz)
@@ -27,27 +124,49 @@ function piece(g,c,x,y,z,a=0,b=0,d=0){
   for(let j=0;j<pos.count;j++){
    const X=Math.abs(pos.getX(j)),Y=pos.getY(j),Z=pos.getZ(j);
    if(Y<=6.85||X>12.5||Z< -15.5||Z>15.5)continue;
-   const wing=Math.min(1,Math.max(0,(X-5.1)/1.55));
-   const cap=Math.min(9.95,7.26+.25*Math.max(0,6.45-Math.abs(Z-8.13)),7.26+.52*Math.max(0,1.6-Z)+Math.max(0,Z-1.6));
-   const limit=Math.min(10-wing*(10-cap),9.98-.33*Math.max(0,Z-14.48));
-   pos.setY(j,Y-(Y-6.85)*(10-limit)/3.15);
+   // Follow the low valley between the two roof ridges. A common
+   // envelope keeps the beams, upper walls and coffer joined at the edges.
+   const wing=Math.min(1,Math.max(0,(X-4.25)/1.50));
+   const joint=Math.max(0,Math.abs(Z+.4)-2.55);
+   const centre=Math.min(10,8.62+.57*joint,9.92-.33*Math.max(0,Z-14.48));
+   const side=Math.min(8.00,7.20+.21*Math.max(0,6.86-Math.abs(Z-8.13)),6.925+.39*joint);
+   const cap=centre+(side-centre)*wing;
+   pos.setY(j,6.85+(Y-6.85)*(cap-6.85)/3.15);
   }
  }
  let n=g.attributes.position.count,col=new Float32Array(n*3),C=new T.Color(c).convertSRGBToLinear();for(let i=0;i<n;i++)C.toArray(col,i*3)
  g.setAttribute('color',new T.BufferAttribute(col,3));
- if(enclosing){wallParts.push(g);return}
- group.push(g);if(group.length>=220)flush()
+ if(enclosing){wallUV36(g,col,c);wallParts.push(g);return}
+ // A single object never spans both altars. The camera can skip an entire
+ // hall behind a wall without removing a single visible triangle.
+ const cx=ox+x*Math.cos(rot)+z*Math.sin(rot),cz=oz+z*Math.cos(rot)-x*Math.sin(rot);
+ g.batch35=(cz< -23?0:cz< -5?1:2)*4+(cx< -5?0:cx>5?1:2);
+ group.push(g);if(group.length>=2600)flush()
 }
 function flush(batch=group,parent=scene){
  if(!batch.length)return;
+ if(batch===group&&parent===scene&&batch.length>=330){
+  const cells=new Map();
+  for(const g of batch){
+   const key=g.batch35;
+   let pieces=cells.get(key);
+   if(!pieces)cells.set(key,pieces=[]);
+   pieces.push(g);
+   if(pieces.length>=650)flush(pieces,parent);
+  }
+  for(const pieces of cells.values())flush(pieces,parent);
+  batch.length=0;return;
+ }
  let N=0,I=0;for(let g of batch){N+=g.attributes.position.count;I+=g.index?g.index.count:g.attributes.position.count}
- let geo=new T.BufferGeometry(),idx=new Uint32Array(I)
- for(let k of ['position','normal','color']){
- let ar=new Float32Array(N*3),n=0;for(let g of batch){ar.set(g.attributes[k].array,n);n+=g.attributes[k].array.length}geo.setAttribute(k,new T.BufferAttribute(ar,3))}
+ let geo=new T.BufferGeometry(),idx=N<=65535?new Uint16Array(I):new Uint32Array(I)
+ const shell=parent===shell30;
+ for(let k of shell?['position','normal','color','uv']:['position','normal','color']){
+ const size=k==='uv'?2:3;
+ let ar=new Float32Array(N*size),n=0;for(let g of batch){ar.set(g.attributes[k].array,n);n+=g.attributes[k].array.length}geo.setAttribute(k,new T.BufferAttribute(ar,size))}
  let n=0,i=0;for(let g of batch){for(let j=0;j<(g.index?g.index.count:g.attributes.position.count);j++)idx[i++]=n+(g.index?g.index.array[j]:j);n+=g.attributes.position.count;g.dispose()}
- geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,base);parent.add(m);m.castShadow=m.receiveShadow=true;batch.length=0
+ geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,shell?wallFinish36:base);parent.add(m);m.castShadow=m.receiveShadow=true;batch.length=0
 }
-const B=(c,x,y,z,w,h,l,f=0,...ang)=>piece(f?new T.RoundedBoxGeometry(w,h,l,1,f):new T.BoxGeometry(w,h,l,y+h/2>6.85?Math.ceil(w/.6):1,1,y+h/2>6.85?Math.ceil(l/.6):1),c,x,y,z,...ang),
+const B=(c,x,y,z,w,h,l,f=0,...ang)=>piece(f?new T.RoundedBoxGeometry(w,h,l,1,f,true):new T.BoxGeometry(w,h,l,y+h/2>6.85?Math.ceil(w/.6):1,1,y+h/2>6.85?Math.ceil(l/.6):1),c,x,y,z,...ang),
  S=(c,x,y,z,w,h,l,a=0,q=9)=>piece(new T.SphereGeometry(1,q,q<8?4:6).scale(w,h,l),c,x,y,z,0,0,a),
  D=(c,x,y,z,t,u,h,a=0,b=0)=>piece(new T.CylinderGeometry(t,u,h,12),c,x,y,z,a,0,b)
 const labels20=document.createElement('canvas');labels20.width=1024;labels20.height=1024
@@ -178,7 +297,7 @@ for(let z of [-12.5,-7.5,-2.5,2.5,7.5,12.5]){
 for(let z of [-9.5,.5,10.5])for(let i=-3;i<=3;i++){
  B(cinn,s*11.95,2.5,z+i*.474,.13,2.7,.093);for(let y of [1.77,3.22])B(och,s*11.61,y,z+i*.474,.18,.092,.132)}
 for(let z of [-10.9,3,8,13]){let x=(z<0?6.05:9.4)*s
-for(let [y,t,u,h,c] of [[.18,.52,.55,.32,ink],[.39,.41,.52,.17,och],[4.73,.335,.345,8.58,cinn],[.69,.39,.39,.13,och],[6.9,.41,.41,.14,och],[7.15,.45,.43,.31,ink]])D(c,x,y,z,t,u,h)
+for(let [y,t,u,h,c] of [[.18,.52,.55,.32,ink],[.399,.41,.52,.19,och],[7.95,.335,.345,2.10,cinn],[.69,.39,.39,.13,och],[6.9,.41,.41,.14,och],[7.15,.45,.43,.31,ink]])D(c,x,y,z,t,u,h)
 for(let j=0;j<4;j++){B(cinn,x,7.46+j*.35,z,1.2+j*.8,.31,.72,.06);B(och,x,7.58+j*.35,z,1.25+j*.8,.065,.74)}
 }}
 for(let z=-12.5;z<=13;z+=5){
@@ -186,11 +305,41 @@ for(let z=-12.5;z<=13;z+=5){
  for(let j=-11;j<=11;j++){B(cinn,j,8.93,z+.29,.91,.39,.084);B(och,j,8.93,z+.35,.21,.21,.07,0,0,0,.785)}
 }
 for(let x=-11;x<=11;x+=.5)B(wood,x,9.61,0,.155,.24,29)
-for(let {x,y:z} of SEATS.slice(0,49)){
- B(0x844332,x,.041,z,1.36,.048,.99,.023);B(0x8a1614,x,.113,z,1.3,.16,.95,.072)
- B(0xe5a442,x,.177,z,1.31,.055,.956,.025);B(0xb12b1e,x,.226,z,1.29,.108,.935,.054)
- B(0xe9a33b,x,.281,z,1.14,.009,.787);B(0x9f2418,x,.287,z,1.10,.01,.747)
+// Single continuous cover, repeated at the 49 indexed kneeling positions.
+// The same visible surface receives taps. No hidden copy, base trim or decals.
+{
+ const pos=[],normal=[],rgb=[],index=[],N=12;
+ const profile=[
+  [.016,.603,.428,.055,-.48,0x60151c],
+  [.075,.646,.469,.086,-.12,0x82161b],
+  [.187,.650,.475,.093, .08,0x9e1d1d],
+  [.256,.626,.451,.080, .70,0xbd3327],
+  [.281,.568,.395,.066, .98,0xb62a20]
+ ];
+ for(let j=0;j<profile.length;j++){
+  const [h,w,d,r,ny,hex]=profile[j],f=Math.sqrt(1-ny*ny);
+  const col=new T.Color(hex).convertSRGBToLinear();
+  for(let k=0;k<N;k++){
+   const q=Math.floor(k/3),a=(q+(k%3)*.5)*pi*.5,cs=Math.cos(a),sn=Math.sin(a);
+   pos.push((q===0||q===3?1:-1)*(w-r)+r*cs,h,(q<2?1:-1)*(d-r)+r*sn);
+   normal.push(cs*f,ny,sn*f);rgb.push(col.r,col.g,col.b);
+   const i=j*N+k,n=j*N+(k+1)%N;
+   if(j)index.push(i-N,i,n-N,n-N,i,n);
+   if(j===profile.length-1)index.push(profile.length*N,n,i);
+  }
+ }
+ pos.push(0,.292,0);normal.push(0,1,0);
+ rgb.push(...new T.Color(0xb52b21).convertSRGBToLinear().toArray());
+ const geo=new T.BufferGeometry();
+ for(const [key,data] of [['position',pos],['normal',normal],['color',rgb]])geo.setAttribute(key,new T.Float32BufferAttribute(data,3));
+ geo.setIndex(index);geo.computeBoundingSphere();
+ const pads=new T.InstancedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.95}),49),mat=new T.Matrix4();
+ pads.name='主殿・拜墊';pads.userData.seats=true;pads.userData.noMerge=1;
+ pads.castShadow=pads.receiveShadow=true;
+ for(let i=0;i<pads.count;i++)pads.setMatrixAt(i,mat.makeTranslation(SEATS[i].x,0,SEATS[i].y));
+ scene.add(pads);
 }
+
 
 
 base.userData.noSnow=1
@@ -300,19 +449,36 @@ function screen(x,z,w,h){
 }
 const mainView=i=>[0,1,6,7,8,9,15,16,17,18,19,20].includes(i)
 const rearView22=i=>i===2||i>=19&&i!==23
-function censer(x,y,z,k){
+// The altar, its live incense and the tap target all use this local pose.
+// Side-room anchors follow the same rotations and scale as their table.
+const altarAnchors35=[];
+function censer(x,y,z,k,key){
+ if(window.__mzBindCensers35){
+  const a=new T.Group();a.name='香爐・'+key;a.position.set(x,y,z);a.scale.setScalar(k);
+  scene.add(a);altarAnchors35.push([key,a]);
+ }
  for(let a of [0,2.1,4.2])D(och,x+Math.cos(a)*.22*k,y+.064*k,z+Math.sin(a)*.22*k,.037*k,.052*k,.126*k)
- D(0x76502d,x,y+.203*k,z,.351*k,.302*k,.243*k)
- for(let v of [.12,.31])D(brass,x,y+v*k,z,.363*k,.363*k,.034*k)
+ if(key==='mazu'||key==='huye'){
+  // Original turned bronze body; keep the gilded handles, lip and foot band.
+  const profile=[[0,.06],[.3,.06],[.36,.14],[.36,.3],[.33,.345],[.3,.34],[.29,.26],[0,.26]];
+  piece(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r*k,h*k)),key==='mazu'?32:16),0x76502d,x,y,z);
+  for(let v of [.14,.3])D(brass,x,y+v*k,z,.365*k,.365*k,.026*k);
+ }else{
+  D(0x76502d,x,y+.193*k,z,.351*k,.302*k,.225*k)
+  for(let v of [.12,.3])D(brass,x,y+v*k,z,.363*k,.363*k,.026*k)
+ }
+ D(0x9d8776,x,y+.322*k,z,.30*k,.30*k,.009*k)
  for(let s of [-1,1])piece(new T.TorusGeometry(.077*k,.017*k,6,14),brass,x+s*.37*k,y+.28*k,z)
  for(let j=-1;j<=1;j++)D(cinn,x+j*.047*k,y+.514*k,z,.01*k,.011*k,.392*k,0,-j*.12)
 }
 // Lacquered wood, rubbed metal and recessed beadwork. Only the architecture uses base.
 base.roughness=.55
-base.onBeforeCompile=h=>{
+base.onBeforeCompile=h=>finishWood36(h,false)
+wallFinish36.onBeforeCompile=h=>finishWood36(h,true)
+function finishWood36(h,isShell){
  h.vertexShader='varying vec3 shrPos;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nshrPos=position;')
  h.fragmentShader='varying vec3 shrPos;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- if(abs(shrPos.x)<25.0 && shrPos.y>.07){
+ if(${isShell?'vUv.y>.93 && ':''}abs(shrPos.x)<25.0 && shrPos.y>.07){
   vec3 p=shrPos;
   float u=p.x+.58*p.z,v=p.y;
   float grain=sin(138.*u+4.*sin(8.*u+2.*v)+.9*sin(19.*u-2.*v))*.028+sin(42.*u+1.5*sin(4.*v+2.*u))*.027;
@@ -322,6 +488,9 @@ base.onBeforeCompile=h=>{
   diffuseColor.rgb*=vec3(1.,.89,.87)*(ao+grain+.044*bloom9);
   diffuseColor.rgb*=mix(.78,.86,high);
  }`)
+ // Preserve the original lacquer treatment on timber, hardware and ceilings.
+ if(isShell)h.fragmentShader=h.fragmentShader.replace('#include <roughnessmap_fragment>',
+  '#include <roughnessmap_fragment>\nif(vUv.y<.93)roughnessFactor=.81;')
 }
 function column9(x,z,lo,hi,r,sg){
  let h=hi-lo,m=(hi+lo)/2;piece(new T.CylinderGeometry(r*.98,r,h,20),0x751916,x,m,z)
@@ -447,14 +616,15 @@ for(let rear of [false,true]){
  if(rear){
  B(cinn,0,1.105,z+.0425,2.21,.425,1.445)
  B(brass,0,1.3175,z+.0425,2.3375,.051,1.547)
- model('guanyin2',m=>place(m,0,1.343,-46.2075,0,3.315,rearView22))
+ model('guanyin2',m=>{basinFigure35=m.clone(true);place(m,0,1.343,-46.2075,0,3.315,rearView22)})
  }else{
  model('mazu',m=>place(m,0,1.55,-13.15,0,3.75,mainView))
  for(let [name,x] of [['shunfeng',-3.8],['qianli',3.8]])model(name,m=>place(m,x,1.55,-12.85,x<0?.2:-.2,1.875,mainView))
  }
  let tz=rear?-44.095:-10.55,h=rear?.98:1.06
  B(teak,0,h-.06,tz,rear?10.2:5.4,.12,rear?.95:1.25)
- censer(0,h,tz+(rear?.05:-.15),1)
+ censer(0,h,tz+(rear?.05:-.15),1,rear?'guanyin':'mazu')
+ if(!rear)censer(0,.018,-9.70,.55,'huye')
  for(let s of [-1,1]){
  D(brass,s*.79,h+.056,tz,.082,.101,.107);D(cinn,s*.79,h+.324,tz,.053,.057,.45)
  S(gold,s*.79,h+.604,tz,.048,.109,.048)
@@ -507,13 +677,19 @@ for(let rear of [false,true]){
   for(let j=0;j<5;j++)for(let i=-1;i<2;i++)drawer(.1+i*.31,.967+j*.178,-.433,.293)
   plaque('求籤',.1,1.998,-.417,.906,.303)
   cornice7(.1,2.214,-.414,1.094)
+  for(let i of [-1,1])S(ruby,.239+i*.059,.883,.077,.052,.033,.116,.05)
+  flush()
+  const pivot=new T.Group()
+  pivot.name='求籤・搖筒';pivot.position.set(ox-.2,.85,oz)
   D(ruby,-.2,1.06,0,.14,.13,.42);D(black,-.2,1.276,0,.133,.133,.014)
   for(let y of [.867,.907,1.213,1.263])D(trim,-.2,y,0,.145,.145,.017)
   for(let j=0;j<24;j++){
    let a=j*2.4,l=.104*Math.sqrt((j+.5)/24),h=.163+.091*Math.sin(j*14.3)**2,ax=Math.sin(a)*l,az=Math.cos(a)*l
    for(let [t,u,c] of [[0,.89,j%2?0xe9b75d:paper],[.89,1,ruby]])bar(c,-.2+ax*(1+t*.48),1.263+t*h,az*(1+t*.48),-.2+ax*(1+u*.48),1.263+u*h,az*(1+u*.48),.011)
   }
-  for(let i of [-1,1])S(ruby,.239+i*.059,.883,.077,.052,.033,.116,.05)
+  flush(group,pivot)
+  for(const part of pivot.children)part.position.copy(pivot.position).multiplyScalar(-1)
+  scene.add(pivot)
  })
  for(let s of [-1,1])fixture(s<0?'jieqian':'shop',8.9*s,11.4,-s*pi/2,[7.4*s,11.4],()=>{
   cabinet(3.24,1.46,1.06,3)
@@ -579,7 +755,7 @@ function sideAltar(X,Z,name,label,rear){
  B(cinn,X,.45*k,t,1.5*k,.9*k,.7*k)
  for(let y of [.097,.986,1.15])B(brass,X,y,t,2,.045,.941)
  panel7(X,.536,t+.479,1.81,.707);cornice7(X,1.087,t+.45,2.04)
- censer(X,1.17,Z+1.13*k,.75*k)
+ censer(X,1.17,Z+1.13*k,.75*k,name)
  for(let s of [-1,1]){
  D(brass,X+s*.715,1.21,t,.081,.099,.08);D(cinn,X+s*.715,1.443,t,.046,.046,.39)
  S(gold,X+s*.715,1.713,t,.049,.113,.045)
@@ -610,7 +786,7 @@ for(let s of [-1,1]){
 }
 wallBlock(pl,0,5.9,-31.5,3,3.8,.4);wallBlock(pl,0,8.424,14.96,3.4,3.152,.28)
 for(let x of [-4.5,4.5])for(let z of [-9,-3.8,1.4,6.6,11.8]){
- D(0x5c231e,x,7.8,z,.036,.036,3.36)
+ D(0x5c231e,x,8.02,z,.036,.036,3.8)
  lit9(x,6.04,z,.456,.564,.456,0);wash9(x,3.35,z,6,1,.093)
  for(let s of [-1,1])D(brass,x,6.04+s*.49,z,.273,.273,.124)
  D(gold,x,5.264,z,.039,.061,.49)
@@ -640,7 +816,7 @@ function sideAltar(X,Z,name,label,rear){
  let t=Z+1.2*k
  B(cinn,X,.45*k,t,1.5*k,.9*k,.7*k)
  for(let y of [.097,.986,1.15])B(brass,X,y,t,2,.045,.941)
- censer(X,1.17,Z+1.13*k,.75*k)
+ censer(X,1.17,Z+1.13*k,.75*k,name)
  for(let s of [-1,1]){
  D(brass,X+s*.715,1.21,t,.081,.099,.08);D(cinn,X+s*.715,1.443,t,.046,.046,.39)
  S(gold,X+s*.715,1.713,t,.049,.113,.045)
@@ -691,10 +867,12 @@ rooms.forEach(([name,label,x,z,a,k,h,A,C,E,F,H],i)=>{
  let axis=vertical?z:x
  for(let [lo,hi] of radius?[[axis-len/2,gap-radius],[gap+radius,axis+len/2]]:[[axis-len/2,axis+len/2]]){
  let q=hi-lo,e=(hi+lo)/2
+ wallBay36={alongZ:vertical,origin:lo+.1,pitch:2.08}
  for(let [col,y,h,d,edge] of [[pl,H/2-.023,H+.046,.34,.024],[0x471516,.568,1.184,.42,.036],[och,1.15,.045,.46,.018],[0x60211d,H-.41,.46,.49,.024],[brass,H-.64,.045,.51,.03]])
  B(col,vertical?x:e,y,vertical?e:z,vertical?d:q-edge,h,vertical?q-edge:d)
  for(let j=lo+.1;j<hi;j+=2.08)B(0x651c17,vertical?x:j,H/2,vertical?j:z,vertical?.51:.124,H,vertical?.124:.51)
  }
+ wallBay36={alongZ:vertical,origin:gap,pitch:radius||2.08};
  if(radius>=1.45){
  let cy=radius===1.6?1.05:1.2
  for(let t of [-1,1])for(let j=0;j<32;j++){
@@ -705,6 +883,7 @@ rooms.forEach(([name,label,x,z,a,k,h,A,C,E,F,H],i)=>{
  piece(new T.TorusGeometry(radius,.062,8,64),brass,gap,cy,z-.218)
  }
  if(radius){B(pl,vertical?x:gap,(H+3.35)/2,vertical?gap:z,vertical?.34:radius*2,H-3.35,vertical?radius*2:.34)}
+ wallBay36=null;
  }
  // The adjacent main/rear hall owns the shared partition and its opening.
  // A second wall here used to overlap that surface and partly close the doorway.
@@ -748,7 +927,95 @@ rooms.forEach(([name,label,x,z,a,k,h,A,C,E,F,H],i)=>{
 }
 
 finishPavement();
+// The four inner faces beside the main doors and the lintel are baked into
+// the exterior. Transfer those exact triangles to the existing wall finish.
+function finishEntrance35(root){
+ const panel=root?.getObjectByName('mesh_69');
+ if(panel?.material?.name!=='Art_peach'||!panel.geometry.index)return;
+ root.updateMatrixWorld(true);
+ const source=panel.geometry,p=source.attributes.position,idx=source.index;
+ const keep=[],faces=[],v=new T.Vector3(),pts=[];
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i).applyMatrix4(panel.matrixWorld);
+  if(Math.abs(v.z-14.8)<.003&&Math.abs(v.x)<12.01&&v.y>=-.01&&v.y<6.9)pts[i]=v.clone();
+ }
+ for(let i=0;i<idx.count;i+=3){
+  const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
+  if(pts[a]&&pts[b]&&pts[c])faces.push([pts[a],pts[b],pts[c]]);
+  else keep.push(a,b,c);
+ }
+ // Ignore unrelated shells when updating the GLB independently.
+ if(faces.length!==10)return;
+ const parts=[];
+ for(const [a,b,c] of faces){
+  const g=new T.BufferGeometry().setFromPoints([a,b,c]);
+  g.computeVertexNormals();
+  if(g.attributes.normal.getZ(0)>-.999)return;
+  const col=new Float32Array(9).fill(1);
+  g.setAttribute('color',new T.BufferAttribute(col,3));
+  wallUV36(g,col,pl);
+  parts.push(g);
+ }
+ const replacement=source.clone();replacement.setIndex(keep);panel.geometry=replacement;
+ wallParts.push(...parts);
+}
 await Promise.all(assets);
+finishEntrance35(await hallReady35);
+// Rear court. Use the existing navigation footprint and reuse the loaded
+// Guanyin mesh and its texture. Two batches for the stonework and flowing water.
+if(basinFigure35){
+ const basin=new T.Group(),zg=-16.55,lip=-15.61;
+ basin.name='後埕・觀音甘露池';basin.userData.accept=rearView22;
+ const profile=(points,col)=>piece(new T.LatheGeometry(points.map(([r,h])=>new T.Vector2(r,h)),30,pi/2,pi),col,0,0,lip);
+ profile([[2.31,.003],[2.36,.066],[2.36,.15],[2.265,.185],[2.265,.548],[2.36,.588],[2.36,.677],[2.31,.725],[2.118,.725],[2.084,.68],[2.084,.39]],0xafaaa3);
+ profile([[2.27,.206],[2.27,.52]],0x576e77);
+ profile([[2.275,.226],[2.275,.246]],0xe9bc75);profile([[2.275,.479],[2.275,.499]],0xe9bc75);
+ for(let i=1;i<18;i++){
+  const a=i*pi/18;
+  piece(new T.BoxGeometry(.124,.124,.029).rotateZ(pi/4),0xe9bc75,Math.cos(a)*2.276,.36,lip-Math.sin(a)*2.276,0,a+pi/2);
+ }
+ B(0xafaaa3,0,.354,lip+.005,4.626,.71,.12);
+ D(0x66747b,0,.718,zg,.78,.81,.232);D(0xd5b576,0,.837,zg,.78,.78,.045);D(0xc1b9ab,0,.899,zg,.808,.764,.086);
+ const streams=[];
+ for(const side of [-1,1]){
+  const x=side*1.26;
+  D(0x827a6b,x,.872,-16.21,.21,.28,.55);
+  D(0xe9c38a,x,1.15,-16.21,.252,.251,.073);
+  D(0x677f7b,x,1.247,-16.21,.361,.22,.132);
+  for(let j=0;j<8;j++){
+   const a=j*pi/4;
+   if(j!==6)piece(new T.SphereGeometry(1,7,4).scale(.12,.085,.115),0xbcd9ce,x+.275*Math.cos(a),1.315,-16.21+.275*Math.sin(a));
+  }
+  D(0xe4bc76,x,1.26,-16.529,.081,.103,.294,pi/2);
+  streams.push([V(x,1.26,-16.582),V(x,1.225,-16.805),V(x,1.08,-17.02),V(x,.576,-17.294)]);
+ }
+ flush(group,basin);
+ piece(new T.CircleGeometry(2.12,34,0,pi),0x439eab,0,.62,lip,-pi/2);
+ for(const path of streams){
+  piece(new T.TubeGeometry(new T.CatmullRomCurve3(path),15,.054,7,false),0x96e1ed,0,0,0);
+  for(const r of [.116,.242])piece(new T.TorusGeometry(r,.012,5,22),0xb9eff4,path[0].x,.629,-17.277,pi/2);
+ }
+ flush(group,basin);
+ const water=basin.children[1],clock={value:0};
+ water.castShadow=false;water.receiveShadow=false;water.name='甘露池・雙泉';
+ const mat=water.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.035,emissive:0x0e3942,emissiveIntensity:.27});
+ mat.userData.noSnow=1;
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.timeBasin=clock;
+  shader.vertexShader='varying vec3 vBasin;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vBasin=position;');
+  shader.fragmentShader='varying vec3 vBasin;uniform float timeBasin;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float rr=length(vec2(abs(vBasin.x)-1.26,vBasin.z+17.277));
+    float pulse=sin(28.*rr-timeBasin*6.283185);
+    float glint=sin(30.*vBasin.y+timeBasin*12.56637);
+    diffuseColor.rgb+=vBasin.y>.64 ? vec3(.13,.09,.06)*glint : vec3(.124,.169,.168)*(.52+.48*pulse)*(1.-smoothstep(.075,.75,rr));`);
+ };
+ water.onBeforeRender=()=>{clock.value=(performance.now()%32000)*.001;};
+ const bounds=new T.Box3().setFromObject(basinFigure35),mid=bounds.getCenter(V()),figure=new T.Group();
+ basinFigure35.position.sub(V(mid.x,bounds.min.y,mid.z));figure.add(basinFigure35);
+ figure.rotation.y=pi;figure.position.set(0,.935,zg);figure.scale.setScalar(2.12/(bounds.max.y-bounds.min.y));basin.add(figure);scene.add(basin);
+ if(window.MZ_FOUNTAIN355)window.MZ_FOUNTAIN355(basin,water,streams[0][0]);
+}
 flush(wallParts,shell30);world.add(scene,shell30);
+if(window.__mzBindCensers35)window.__mzBindCensers35(altarAnchors35,world);
 return scene;
 }

@@ -36,7 +36,7 @@
 
 	class RoundedBoxGeometry extends THREE.BoxGeometry {
 
-		constructor( width = 1, height = 1, depth = 1, segments = 2, radius = 0.1 ) {
+		constructor( width = 1, height = 1, depth = 1, segments = 2, radius = 0.1, indexed35 = false ) {
 
 			// ensure segments is odd so we have a plane connecting the rounded corners
 			segments = segments * 2 + 1; // ensure radius isn't bigger than shortest side
@@ -45,11 +45,15 @@
 			super( 1, 1, 1, segments, segments, segments ); // if we just have one segment we're the same as a regular box
 
 			if ( segments === 1 ) return;
-			const geometry2 = this.toNonIndexed();
+			// Keep the original six face grids for merged map geometry. Leave the
+   // default for other users of the shared Three.js constructor unchanged.
+   if ( !indexed35 ) {
+   const geometry2 = this.toNonIndexed();
 			this.index = null;
 			this.attributes.position = geometry2.attributes.position;
 			this.attributes.normal = geometry2.attributes.normal;
-			this.attributes.uv = geometry2.attributes.uv; //
+			this.attributes.uv = geometry2.attributes.uv;
+   }
 
 			const position = new THREE.Vector3();
 			const normal = new THREE.Vector3();
@@ -150,13 +154,13 @@ const panes=[];function piece(g,c,x,y,z,a=0,b=0,d=0){
 }
 function flush(){
  let N=0,I=0;for(let g of group){N+=g.attributes.position.count;I+=g.index?g.index.count:g.attributes.position.count}
- let geo=new T.BufferGeometry(),idx=new Uint32Array(I)
+ let geo=new T.BufferGeometry(),idx=N<=65535?new Uint16Array(I):new Uint32Array(I)
  for(let k of ['position','normal','color']){
  let ar=new Float32Array(N*3),n=0;for(let g of group){ar.set(g.attributes[k].array,n);n+=g.attributes[k].array.length}geo.setAttribute(k,new T.BufferAttribute(ar,3))}
  let n=0,i=0;for(let g of group){for(let j=0;j<(g.index?g.index.count:g.attributes.position.count);j++)idx[i++]=n+(g.index?g.index.array[j]:j);n+=g.attributes.position.count;g.dispose()}
  geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,base);scene.add(m);m.castShadow=m.receiveShadow=true;group.length=0
 }
-const B=(c,x,y,z,w,h,l,f=0,...ang)=>piece(f?new T.RoundedBoxGeometry(w,h,l,1,f):new T.BoxGeometry(w,h,l),c,x,y,z,...ang),
+const B=(c,x,y,z,w,h,l,f=0,...ang)=>piece(f?new T.RoundedBoxGeometry(w,h,l,1,f,true):new T.BoxGeometry(w,h,l),c,x,y,z,...ang),
  S=(c,x,y,z,w,h,l,a=0,q=9)=>piece(new T.SphereGeometry(1,q,q<8?4:6).scale(w,h,l),c,x,y,z,0,0,a),
  D=(c,x,y,z,t,u,h,a=0,b=0)=>piece(new T.CylinderGeometry(t,u,h,12),c,x,y,z,a,0,b)
 function mark(txt,c,x,y,z,w,h){

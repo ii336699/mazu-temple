@@ -1,7 +1,7 @@
 async function hall24(T,scene,read){
  const V=(...p)=>new T.Vector3(...p),emit7={value:0},glow7=()=>{},wash9=()=>{}
  let copy23;const load=async f=>{const a=await read(f);return new Promise((ok,no)=>new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(a,'',ok,no))}
- const g=await load('hall0.glb')
+ const g=await load('hall0.glb?v=35.5')
 function sakura(){
 let seed=31817;const Math=Object.create(window.Math);Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
 let WT={x:10.5,z:24.5};function cvs(w,h,fn){let cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);let t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;return t}
@@ -216,7 +216,8 @@ for(let s of [-1,1]){
   let x=s*(X-.17),z=mid+limit
   B(red,x,floor-.236,z,.31,.903,.394)
   for(let k=0;k<4;k++){
-   B(k%2?red:ink,x,floor-.07+.191*k,z+.146*k,.57+.246*k,.158,.645+.328*k)
+   const d=.645+.328*k, end=z+.146*k+d/2, start=Math.max(14.95,end-d)
+   B(k%2?red:ink,x,floor-.07+.191*k,(start+end)/2,.57+.246*k,.158,end-start)
   }
  }
  for(let x of [3.9,8.6]){
@@ -623,7 +624,7 @@ for(let s of [-1,1]){
  valley(12.48,24.13,-3.48,3.82,(u,v)=>5.65+.45*(v-.47)**2+.18*(2*u-1)**6,29);
 
  // Side shrine return eaves.
- B(lac,s*18.25,5.07,10.79,10.16,.29,2.04)
+ B(lac,s*18.25,5.07,11.08,10.16,.29,1.46)
  B(wood,s*18.25,5.23,10.53,9.91,.48,.37)
 }
 function roof20(X,Z,W,L,Y,H,lift,count,kind){
@@ -741,7 +742,7 @@ for(let s of [-1,1]){
  }
  B(lac,23.147*s,5.539,-7.91,.239,.66,9.37)
  B(wood,23.277*s,5.344,-7.91,.098,.093,9.34)
- B(dk,18.32*s,5.13,-11.45,10.17,.34,.95)
+ B(dk,18.32*s,5.13,-11.75,10.17,.34,.35)
  for(let j=0;j<13;j++)B(red,(13.58+.79*j)*s,5.253,-11.86,.178,.279,2.095)
 }
 }
@@ -817,9 +818,13 @@ function roof20(X,Z,W,L,Y,H,lift,count,kind){
    const [x,y,z]=body(s*(1-1.41/W),j*.18)
    B(dk,x+s*.066,(Y+y)/2-.14,z,.156,y-Y+.28,.164)
   }
-  B(lac,X,Y-.496,Z+s*(L-1.08),W*2-.54,.199,2.18)
-  B(dk,X,Y-.621,Z+s*(L-1.839),2*W-2.82,.479,.41)
-  for(let u=-W+1.75;u<=W-1.71;u+=.62)B(wood,X+u,Y-.641,Z+s*(L-.968),.14,.134,1.92)
+  // Preserve the outer lip, stopping each soffit and tie beam inside
+  // the wall thickness. The back side halls span z = -41.5 to -31.5.
+  const isWing=Z===-36.5, depth=isWing?L+.01-4.99:2.18;
+  B(lac,X,Y-.496,Z+s*(L+.01-depth*.5),W*2-.54,.199,depth)
+  B(dk,X,Y-.621,Z+s*(isWing?5.21:L-1.839),2*W-2.82,.479,.41)
+  const run=isWing?L-.008-5:1.92;
+  for(let u=-W+1.75;u<=W-1.71;u+=.62)B(wood,X+u,Y-.641,Z+s*(L-.008-run*.5),.14,.134,run)
   for(let k of [-1,1]){
    let wingEdge=seq(16,t=>body(k*(1-t*.123),s))
    sheet(dk,[wingEdge.map(([x,y,z])=>[x,y-.061,z-s*.036]),wingEdge.map(([x,y,z])=>[x,Y-.528,z-s*.036])])
@@ -909,7 +914,7 @@ function pagoda(){
  bead(och,0,y+1.117,rz23,.129)
 }
 pagoda()
-for(let s of [-1,1])roof20(s*16.7,-36.5,7.35,6.58,5.66,2.56,1.04,32,false)
+for(let s of [-1,1])roof20(s*17.25,-36.5,6.8,6.58,5.66,2.56,1.04,32,false)
 const roof22=emit22()
  paint23(roof22.material)
  copy23=()=>{
@@ -1085,6 +1090,13 @@ for(let x of [-8.6,-3.9,3.9,8.6,-18.1,18.1]){
   sign.position.add(V(0,0,.046).applyMatrix4(inv).sub(V().applyMatrix4(inv)))
  }
  removeLegacyTempleSurfaces(T,root)
+ // All of these are retired baked props, never re-enabled by the room logic.
+ // Detach once before the shader warm-up and LOD pass. Active siblings may
+ // still own the same attributes or textures, so don't dispose shared data.
+ const obsolete=[];
+ root.traverse(o=>{if(o.isMesh&&!o.visible&&!o.children.length)obsolete.push(o)});
+ root.userData.retired35=obsolete.length;
+ for(const mesh of obsolete)mesh.parent.remove(mesh);
  return root
 }
 
@@ -1098,6 +1110,16 @@ function removeLegacyTempleSurfaces(T,root){
  // another temple instance. The restored V24 room already provides them.
  const retiredMain=new Map([['mesh_0_2','Material_4'],['mesh_56','Material_144'],
   ['mesh_6','Material_16'],['mesh_61_1','Material_148'],
+  // The baked low ceiling, its framing, duplicate hanging rods, columns
+  // and shrine canopies overlap the detailed room built in v24-interior.
+  ['mesh_50_5','Material_140'],['M118','Material_19'],['M119','Material_14'],
+  ['M413','Material_80'],['M464','Material_87'],
+  ...['M414','M465'].map(name=>[name,'Material_14']),
+  ...['M122','M123','M417','M418','M468','M469'].map(name=>[name,'Material_13']),
+  ...['M838','M839','M840','M841','M842','M843'].map(name=>[name,'Material_141']),
+  ...['M844','M845','M846','M847'].map(name=>[name,'Material_0']),
+  ...['M885','M889'].map(name=>[name,'Material_146']),
+  ...Array.from({length:10},(_,k)=>['M'+(19+k*5),'Material_12']),
   ...['M265','M270','M403','M454'].map(name=>[name,'Material_13']),
   ...['M266','M271'].map(name=>[name,'Material_4']),
   ...['M404','M455'].map(name=>[name,'Material_14']),
@@ -1123,9 +1145,30 @@ function removeLegacyTempleSurfaces(T,root){
   const room=new Uint8Array(p.count),court=new Uint8Array(p.count)
   m.copy(o.matrixWorld)
   const stoneSurface=stone.has(o.material?.name)
+  const oldBoards=o.name==='mesh_96_2'&&o.material?.name==='Art_nut'
+  const oldTie=o.name==='mesh_96_7'&&o.material?.name==='Art_dark'
+  const eave=/^(mesh_72|mesh_96_(5|6|7|9|11))$/.test(o.name)
+  const trimmed=[],inv=eave?m.clone().invert():null;
   for(let i=0;i<p.count;i++){
    v.fromBufferAttribute(p,i).applyMatrix4(m)
    if(inRoom(v.x,v.y,v.z))room[i]=1
+   // The old side boards straddle both sides of the new plaster. Remove
+   // their lower AND upper faces without touching the outward-facing tiles.
+   const ax=Math.abs(v.x)
+   if(oldBoards&&ax>12.22&&ax<23.09&&v.z>-7.3&&v.z<10.23&&v.y>5.01&&v.y<5.26)room[i]=1
+   if(oldTie&&ax>12.19&&ax<23.13&&v.z>4.33&&v.z<4.84&&v.y>4.58&&v.y<5.19)room[i]=1
+   if(eave&&ax<11.986&&(
+      (ax>11.5&&v.z>1.27&&v.z<12.42&&v.y>5.45&&v.y<8.99)||
+      (ax>9.4&&v.z>-2.46&&v.z<-1.64&&v.y>6.38&&v.y<7.48))){
+    room[i]=1
+    // Faces crossing the partition remain closed on the outside.
+    const q=v.clone();q.x=Math.sign(v.x)*11.986;q.applyMatrix4(inv)
+    trimmed.push(i,q.x,q.y,q.z)
+   }
+   if((oldTie||o.name==='mesh_96_5')&&ax>12.12&&ax<23.07&&v.z>1.35&&v.z<1.75&&v.y>4.75&&v.y<5.46){
+    const q=v.clone();q.y=5.11+(v.y-4.75)*.48;q.applyMatrix4(inv)
+    trimmed.push(i,q.x,q.y,q.z)
+   }
    // Include the undersides and the narrow walls of the old pavers.
    // Their tops are tilted and many sides reach down to -0.133 m.
    if((o.material?.name==='Art_stone'||o.material?.name==='Art_sand')&&Math.abs(v.x)>11.73&&Math.abs(v.x)<24.68
@@ -1138,9 +1181,14 @@ function removeLegacyTempleSurfaces(T,root){
    keep.push(a,b,c)
   }
   if(!keep.length)o.visible=false
-  else if(keep.length!==idx.count){
+  else if(keep.length!==idx.count||trimmed.length){
    // Clones in the imported GLB can share geometry. Never mutate another mesh's indices.
    o.geometry=g.clone();o.geometry.setIndex(keep)
+   if(trimmed.length){
+    const pos=o.geometry.attributes.position
+    for(let j=0;j<trimmed.length;j+=4)pos.setXYZ(trimmed[j],trimmed[j+1],trimmed[j+2],trimmed[j+3])
+    o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere()
+   }
   }
  })
 }

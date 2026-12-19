@@ -2278,49 +2278,10 @@ zones.forest=async function(T,scene,options={}) {
    path.geometry.dispose();path.geometry=draped;path.rotation.x=0;path.position.set(0,0,0);path.receiveShadow=true;g.add(path);
   }
  }
- // Sky dome is drawn behind the original ground. Cloud silhouettes use
- // overlapping soft banks and variable contours rather than a repeating sheet.
- const phase7={value:0},horizon7={value:new T.Vector3()};
- const skyUniform={forestClock:{value:0},forestNight:afterDark};
- // V24 sky and celestial direction. Shader emits display colour directly.
- const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{...skyUniform,phase:phase7,orb:horizon7},vertexShader:`
-varying vec3 ray;
-void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,fragmentShader:`
-varying vec3 ray;uniform float phase;uniform vec3 orb;
-float hash(vec2 a){vec3 b=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-float pile(vec2 p){return n(p)*.59+n(p*2.12)*.26+n(p*4.46)*.11+n(p*9.4)*.04;}
-void main(){
- vec3 v=normalize(ray);
- float h=max(0.,v.y),d=length(v-orb),e=1.-abs(phase-1.),m=max(phase-1.,0.);
- vec3 horizon=mix(mix(vec3(.991,.954,.822),vec3(1.,.652,.498),e),vec3(.234,.308,.513),m);
- vec3 high=mix(mix(vec3(.083,.47,.835),vec3(.147,.197,.47),e),vec3(.024,.048,.143),m);
- vec3 c=mix(horizon,high,1.-exp(-3.34*h));
- c+=vec3(.216,.004,.034)*e*exp(-pow(abs(h-.195)*5.8,2.));
- float along=pow(max(0.,dot(v,orb)),4.);
- vec3 gold=mix(vec3(1.,.74,.357),vec3(.28,.525,1.),m);
- c+=gold*(along*(.067+.092*e)+.19*exp(-d*6.2));
- if(m>.5){
-  vec2 star=vec2(atan(v.x,v.z),asin(clamp(v.y,-1.,1.)))*92.;
-  float a=hash(floor(star)),b=length(fract(star)-.5);
-  c+=vec3(.96,.946,.82)*smoothstep(.935,.998,a)*exp(-b*12.)*smoothstep(.016,.23,h);
- }
- vec2 p=v.xz/(h+.04)*vec2(1.38,1.62)+vec2(7.84,1.54);
- float mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
- float veil=smoothstep(.55,.668,mass)*smoothstep(.012,.137,h);
- vec3 edge=mix(vec3(1.,.997,.949),vec3(1.,.718,.509)+along*vec3(.2,.15,.065),e);
- vec3 shade=mix(vec3(.686,.802,.938),vec3(.556,.368,.561),e);
- vec3 vapor=mix(edge,shade,smoothstep(.61,.84,mass)*.84);
- c=mix(c,mix(vapor,vec3(.116,.156,.309)+along*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d));
- float ribbon=smoothstep(.52,.74,pile(p*vec2(.61,2.2)+1.41));
- c=mix(c,edge,.21*ribbon*(1.-m)*smoothstep(.01,.22,h));
- float radius=mix(.044,.037,m);
- c+=gold*(.14*exp(-d*12.)+.18*exp(-d*29.));
- c=mix(c,mix(vec3(1.,1.,.88),vec3(.936,.98,1.),m),1.-smoothstep(radius-.002,radius+.002,d));
- gl_FragColor=vec4(c,1.);
-}
-`}));
- skyDome.name='北岸森林：晴空與月夜';skyDome.frustumCulled=false;skyDome.renderOrder=-10000;group.add(skyDome);
+ // Reuse the game's single sky. An independent preview owns its own scene.
+ const skyDome=options.sky35||window.TianhouSky35(T);
+ const horizon7=skyDome.material.uniforms.orb;
+ if(!options.sky35)group.add(skyDome);
  // Forest and town share the exact same connected nap, rooted leaf fans,
  // distance bands and world-space colour function. Separate visibility grids
  // allow the town to stay active even when the forest itself is culled.
@@ -2743,7 +2704,7 @@ uniform sampler2D pileMask;
   geometry.setAttribute('petalTint',new T.Float32BufferAttribute(tint,3));
   geometry.setIndex(ix);geometry.instanceCount=0;
   const material=new T.ShaderMaterial({
-   uniforms:{night:skyUniform.forestNight,snow27,band:{value:new T.Vector2(inner,outer)}},
+   uniforms:{night:afterDark,snow27,band:{value:new T.Vector2(inner,outer)}},
    vertexShader:leafTone30+`attribute float mapleKind;attribute vec4 twig;attribute vec3 spread,pigment,petalTint;
    uniform float snow27;uniform vec2 band;varying float mapleLeaf;varying vec2 leaf;varying vec3 shade;varying float farMist;
    void main(){
@@ -2851,8 +2812,7 @@ uniform sampler2D pileMask;
   {spot:'maples',name:'女神泉・楓葉步道',x:57,z:-255.5,lookAt:[76,-254.4],pitch:.12}];
  function setPhase(t){
   const flag=t===2;
-  phase7.value=t;afterDark.value=[0,.29,1][t];
-  horizon7.value.set(-.254,0,-1).normalize();horizon7.value.y=[.87,.155,.284][t];horizon7.value.normalize();
+  skyDome.setSkyPhase35(t);afterDark.value=[0,.29,1][t];
   key.copy(horizon7.value).multiplyScalar(44);
   right.crossVectors(new T.Vector3(0,1,0),key).normalize();up.crossVectors(key,right).normalize();
   if(fill){
@@ -2878,7 +2838,7 @@ uniform sampler2D pileMask;
  setPhase(0);
  return {spawn:[28,-145.5],lookAt:[33,-154],ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk,portal:canWalk(portal.x,portal.z)?portal:undefined,
   townLawn,townTrees,townCanopy,updateTownTrees,meadowShader:meadowGLSL+daylightGLSL,
-  title:'北岸森林',sky:0x89c9e9,fog:[0xa6d5e8,42,186],root:group,snow27,setPhase,lightOffset:key,setNight(flag){setPhase(flag?2:0);},onContextRestored(){springWork.onContextRestored();},update(t,dt,camera,renderer){
+  title:'北岸森林',sky:0x89c9e9,fog:[0xa6d5e8,42,186],root:group,skyDome,snow27,setPhase,lightOffset:key,setNight(flag){setPhase(flag?2:0);},onContextRestored(){springWork.onContextRestored();},update(t,dt,camera,renderer){
    if(camera&&camera.position){
     // Spatial batches are visual-plant-only. No terrain, water or walk cells
     // switch here. Hysteresis keeps cells from popping at a single boundary.
@@ -2908,7 +2868,7 @@ uniform sampler2D pileMask;
     for(const tile of terrainBatches)tile.visible=vegView.intersectsBox(tile.geometry.boundingBox);
     updateCells(camera);
    }
-   skyUniform.forestClock.value=t%1800;if(camera)skyDome.position.copy(camera.position);
+   if(camera)skyDome.position.copy(camera.position);
    time.value=t;springWork.update(t,camera,renderer);
    for(let i=0;i<fire.length;i++){const o=fire[i],f=.79+.22*Math.sin(t*7.3+i*2.3);o.scale.set(.93+.17*f,f,.94);o.position.y=.25+.13*f+.06*Math.sin(t*10+i);}
   }};

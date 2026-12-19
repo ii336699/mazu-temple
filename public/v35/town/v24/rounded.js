@@ -36,7 +36,7 @@
 
 	class RoundedBoxGeometry extends THREE.BoxGeometry {
 
-		constructor( width = 1, height = 1, depth = 1, segments = 2, radius = 0.1 ) {
+		constructor( width = 1, height = 1, depth = 1, segments = 2, radius = 0.1, indexed35 = false ) {
 
 			// ensure segments is odd so we have a plane connecting the rounded corners
 			segments = segments * 2 + 1; // ensure radius isn't bigger than shortest side
@@ -45,11 +45,15 @@
 			super( 1, 1, 1, segments, segments, segments ); // if we just have one segment we're the same as a regular box
 
 			if ( segments === 1 ) return;
-			const geometry2 = this.toNonIndexed();
+			// Keep the original six face grids for merged map geometry. Leave the
+   // default for other users of the shared Three.js constructor unchanged.
+   if ( !indexed35 ) {
+   const geometry2 = this.toNonIndexed();
 			this.index = null;
 			this.attributes.position = geometry2.attributes.position;
 			this.attributes.normal = geometry2.attributes.normal;
-			this.attributes.uv = geometry2.attributes.uv; //
+			this.attributes.uv = geometry2.attributes.uv;
+   }
 
 			const position = new THREE.Vector3();
 			const normal = new THREE.Vector3();

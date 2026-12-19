@@ -9,11 +9,11 @@ let renderDpr=1,frameMean=16.7,qualityCount=0,qualityAt=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pool=new Map();
 const query=new URLSearchParams(location.search);
-const united=query.get('world')==='1'||['greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
+const united=query.get('world')==='1'||['greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','mainceil','rearhall','rearceil','wing','walltest','honor35','jie35','desk35','censer35','lot35','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
 let townReady;
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.5';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -58,7 +58,7 @@ function makeRenderer(){
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.5':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -122,6 +122,12 @@ function beginSample(){
  readout.hidden=!(profileForest&&zoneId==='forest');
  if(!readout.hidden)readout.textContent='正在量測畫面流暢度…';
 }
+function drawFrame35(){
+ if(!zone.staticView35)return renderer.render(scene,camera);
+ return zone.staticView35.draw(camera,renderer.shadowMap,()=>renderer.render(scene,camera));
+}
+const lastShadow35=new T.Vector3();
+let fixedLast35;
 function animate(t){
  frame=requestAnimationFrame(animate);
  const ms=t-(prev||t), dt=Math.min(.055,ms/1000);prev=t;
@@ -134,7 +140,13 @@ function animate(t){
  for(let i=0;i<sub;i++){if(allowed(x+dx/sub,z))x+=dx/sub;if(allowed(x,z+dz/sub))z+=dz/sub;if(!flying)zone.onStep?.(x,z);}
  if(flying){const v=k(' ')-k('c')+verticalTouch;flyHeight=clamp(flyHeight+v*dt*7*gears[speedIndex],1.6,90);}
  elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();
- if(shadowFrame++%4===0)renderer.shadowMap.needsUpdate=true;
+ if(!zone.combined){if(shadowFrame++%4===0)renderer.shadowMap.needsUpdate=true;}
+ else{
+  const {x:cx,z:cz}=camera.position,fixed=Math.abs(cx)<29&&cz> -34&&cz<55;
+  if(fixed!==fixedLast35||lastShadow35.distanceToSquared(camera.position)>(fixed?5.76:.64)){
+   renderer.shadowMap.needsUpdate=true;lastShadow35.copy(camera.position);fixedLast35=fixed;
+  }
+ }
  $('#portal').hidden=!(zone.portal&&forestNight&&Math.hypot(x-zone.portal.x,z-zone.portal.z)<4.5&&available.some(v=>v.id===zone.portal.target));
  if(profileForest&&zoneId==='forest'){
   const info=renderer.info,auto=info.autoReset;
@@ -142,7 +154,7 @@ function animate(t){
   try{
    zone.update(t/1000,dt,camera,renderer);
    const reflected=info.render.triangles;
-   renderer.render(scene,camera);
+   drawFrame35();
    if(ms>0)metrics.push([ms,info.render.calls,info.render.triangles,reflected,renderDpr]);
    if(metrics.length===120){
     const mean=k=>Math.round(metrics.reduce((a,v)=>a+v[k],0)/metrics.length*100)/100;
@@ -153,7 +165,7 @@ function animate(t){
     metrics=[];
    }
   }finally{info.autoReset=auto;}
- }else{zone.update?.(t/1000,dt,camera,renderer);renderer.render(scene,camera);}
+ }else{zone.update?.(t/1000,dt,camera,renderer);drawFrame35();}
 }
 async function enter(v,opts={}){
  if(entering)return;entering=true;const ticket=++txn;let next;
@@ -207,8 +219,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.5&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.5&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -467,7 +479,7 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
   if(snow.value){
    tm.value=t;
    const {x,y,z}=cam.position;
-   flakes.visible=!(Math.abs(x)<23&&Math.abs(z)<15&&y<7||x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&y<10);
+   flakes.visible=!(Math.abs(x)<23&&Math.abs(z)<15&&y<7||Math.abs(x)<10.08&&z< -31.5&&z> -47.89&&y<7.77||Math.abs(x)>10.2&&Math.abs(x)<23.2&&z> -41.5&&z< -31.5&&y<5.2||x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&y<10);
   }
   before.call(this,t,dt,cam,r);
  };

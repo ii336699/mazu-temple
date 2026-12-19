@@ -2,18 +2,28 @@ function ocean(T,scene,cam,r,shore,omit,snow={value:0},beach){
 const V=(...p)=>new T.Vector3(...p),horizon7={value:V(-.7,.14,.7)},focus=V(),sweep15=beach.sweep
 const waves=[],flat=[],regions=[]
 let mirror,last=''
-function reflectWater(){
- let b=flat[0]
- if(!b)return
- let key=cam.position.toArray().concat(focus.toArray(),cam.aspect,cam.fov).join(',')
- if(key===last)return
- last=key
- let h=b.position.y,c=cam.clone(),p=focus.clone()
- c.position.y=2*h-cam.position.y;p.y=2*h-p.y;c.up.set(0,-1,0);c.lookAt(p);c.updateMatrixWorld()
- let prior=flat.map(o=>o.visible);flat.forEach(o=>o.visible=false)
- let clips=r.clippingPlanes;r.clippingPlanes=[new T.Plane(V(0,1,0),-h-.01)]
- let show15=sweep15.visible;sweep15.visible=false;r.setRenderTarget(mirror);r.render(scene,c);r.setRenderTarget(null);sweep15.visible=show15;r.clippingPlanes=clips
- flat.forEach((o,i)=>{o.visible=prior[i];o.material.uniforms.proj.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)})
+const lastPos35=V(),lastRot35=new T.Quaternion(),lastProj35=new T.Matrix4();
+let reflectTime35=-Infinity;
+function reflectWater(t){
+ const b=flat[0];if(!b)return;
+ const ds=cam.position.distanceToSquared(lastPos35),turn=1-Math.abs(cam.quaternion.dot(lastRot35));
+ // Cache the image and its projection together. The wave shader still runs
+ // every frame. Fast turns and jumps always get a fresh shoreline.
+ if(last&&lastProj35.equals(cam.projectionMatrix)&&t>=reflectTime35){
+  if(ds<.000004&&turn<1e-8)return;
+  if(ds<.16&&turn<.00024&&t-reflectTime35<79)return;
+ }
+ const h=b.position.y,c=cam.clone(false),p=focus.clone();
+ c.position.y=2*h-cam.position.y;p.y=2*h-p.y;c.up.set(0,-1,0);c.lookAt(p);c.updateMatrixWorld();
+ const prior=flat.map(o=>o.visible),show=sweep15.visible;
+ try{
+  flat.forEach(o=>o.visible=false);sweep15.visible=false;
+  r.clippingPlanes=[new T.Plane(V(0,1,0),-h-.01)];
+  r.setRenderTarget(mirror);r.render(scene,c);
+  for(const o of flat)o.material.uniforms.proj.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
+  lastPos35.copy(cam.position);lastRot35.copy(cam.quaternion);lastProj35.copy(cam.projectionMatrix);
+  last='ok';reflectTime35=t;
+ }finally{sweep15.visible=show;flat.forEach((o,i)=>{o.visible=prior[i];});}
 }
 function water(x,y,z,k){
  mirror=mirror||new T.WebGLRenderTarget(640,384,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false})
@@ -138,7 +148,7 @@ const seaFrustum=new T.Frustum(),vp=new T.Matrix4();
 const seaBox=new T.Box3(V(-190,-7,89),V(190,-.9,295));
 const step=t=>{cam.getWorldDirection(focus);focus.multiplyScalar(6).add(cam.position);waves[0].uniforms.tm.value=t*.001;flat[0].visible=cam.position.z>6&&seaFrustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(seaBox);if(flat[0].visible&&!snow.value){
   const flag=r.shadowMap.needsUpdate,visible=omit.map(o=>o.visible),target=r.getRenderTarget(),clips=r.clippingPlanes;
-  try{omit.forEach(o=>o.visible=false);r.shadowMap.needsUpdate=false;reflectWater()}finally{omit.forEach((o,i)=>o.visible=visible[i]);r.shadowMap.needsUpdate=flag;r.clippingPlanes=clips;r.setRenderTarget(target);flat[0].visible=true;}
+  try{omit.forEach(o=>o.visible=false);r.shadowMap.needsUpdate=false;reflectWater(t)}finally{omit.forEach((o,i)=>o.visible=visible[i]);r.shadowMap.needsUpdate=flag;r.clippingPlanes=clips;r.setRenderTarget(target);flat[0].visible=true;}
  }}
 step.surface=flat[0];step.setPhase=t=>{waves[0].uniforms.phase.value=t;beach.phase(t);last=''};
 step.setNight=n=>step.setPhase(n?2:0);step.invalidate=()=>{last=''};return step
