@@ -18770,7 +18770,7 @@ const TOWNB=(()=>{ const out=[]; let sd=101;
   let hn=0; out.forEach(b=>{ if(b.kind==="house"&&!b.key&&!b.deco){ hn++; /* (11/23 主委「把那些裝飾房子改成玩家可以買」: every plain house of the town is now a house for sale, numbered after 天后新村's forty) */
       const i=LOTS.length, k=(b.fl|0)>=2?"M":"S", S=LOT_SZ[k], d=b.d||5.5; LOTS.push({i,k,w:b.w,d,fl:b.fl||1,p:Math.round(S.p*(.9+((hn*37)%20)/100)/500)*500,col:b.col,rcol:b.rcol,roof:b.roof,x:b.c,f:b.f,ry:b.ry,lane:1}); b.lot=i; b.key="tw:lot:"+i; } });
   /* where each one stands in the world */ out.forEach(b=>{ if(b.axis==="x"){ b.x=b.c; b.z=b.f; } else { b.x=b.f; b.z=b.c; } });
-  return out; })(); window.MZ_DOORS=()=>TOWNB.filter(b=>!b.deco&&(b.kind==="house"||b.kind==="shop")).map(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry); return b.axis==="x"?[b.c,b.f+fz*1.1]:[b.f+fx*1.1,b.c]; }); /* (12/2: in front of each house's and shop's door — the 郵差's parcels go there) */ window.MZ_WALLS=()=>TOWNB.filter(b=>!b.deco&&(b.kind==="house"||b.kind==="shop")).map(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), sd=((Math.round(b.c*7)&1)?1:-1)*1.55; return b.axis==="x"?[b.c+sd,b.f+fz*.3]:[b.f+fx*.3,b.c+sd]; }); /* (12/2: a spot on the front wall beside the door, for the elf bells) */
+  return out; })(); window.MZ_TOWNB=TOWNB; window.MZ_DOORS=()=>TOWNB.filter(b=>!b.deco&&(b.kind==="house"||b.kind==="shop")).map(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry); return b.axis==="x"?[b.c,b.f+fz*1.1]:[b.f+fx*1.1,b.c]; }); /* (12/2: in front of each house's and shop's door — the 郵差's parcels go there) */ window.MZ_WALLS=()=>TOWNB.filter(b=>!b.deco&&(b.kind==="house"||b.kind==="shop")).map(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), sd=((Math.round(b.c*7)&1)?1:-1)*1.55; return b.axis==="x"?[b.c+sd,b.f+fz*.3]:[b.f+fx*.3,b.c+sd]; }); /* (12/2: a spot on the front wall beside the door, for the elf bells) */
 /* the gaps between the buildings of each row (position along the row): poles, lantern posts and lamps go there */
 const BND={}; { const by={}; TOWNB.forEach(b=>{ if(!b.deco) (by[b.row]||(by[b.row]=[])).push(b); }); for(const id in by){ const L=by[id].sort((p,q)=>p.c-q.c), out=[]; if(!L.length) continue; out.push(L[0].c-L[0].w/2-.25); for(let i=0;i<L.length-1;i++) out.push((L[i].c+L[i].w/2+L[i+1].c-L[i+1].w/2)/2); out.push(L[L.length-1].c+L[L.length-1].w/2+.25); BND[id]=out; } }
 const BUSED=new Set(), GAPM=new Map(); function gapNear(ids,v,lo,hi){ const ck=ids.join()+"|"+v+"|"+lo+"|"+hi; if(GAPM.has(ck)) return GAPM.get(ck); const res=gapNear0(ids,v,lo,hi); GAPM.set(ck,res); return res; } /* (the same answer when a district is built again) */
@@ -28159,6 +28159,43 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   R.tick=()=>{ if(!ON) return; homeGateEnsure(); if(ARCH&&!ARCH.visible) ARCH.visible=true; /* (GPT shows its arch only by night, at the old summit spot; here it stays) */ if(R.k||homeGate) hook(); gatesTick(); const t=performance.now()/1000; for(const k in GM){ const d=GM[k].userData.disc; if(d) d.rotation.z=t*.4; } };
   setInterval(()=>{ try{ R.tick(); }catch(e){ if(!R.terr){ R.terr=1; console.warn("丘陵",e); } } },100);
   return R; })(); window.MZ_REGX=RGX;
+/* (12/20 04:39 主委「修復一下聖誕布置 櫥窗位置有變動 請讓他們到正確的牆壁上 晚上如果店還開著 讓他們櫥窗外有點光的渲染 m超商 夾娃娃 服飾店的直式招牌也要上上去」)
+   on the new map: (1) each shop's Christmas pieces (wreath on the door, poinsettia, candy cane, the things hung high on its corners, the little tree)
+   are moved onto the wall GPT actually drew — found by looking from the street straight at the shop; (2) after dark, a shop that is open spills a
+   warm light out of its windows onto the pavement; (3) the vertical signs of M超商, 夾鬼夾怪 and 衣漾服飾 hang off their new fronts on 禪房街 */
+(()=>{ if(!MAPON) return; let done=false;
+  const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); setTimeout(()=>{ try{ go(M); }catch(e){ window.MZ_SHOP35_ERR=String(e&&e.stack||e).slice(0,300); console.warn("店面",e); } },1500); },1500);
+  const glowTexW=()=>cvs(64,128,(x,w,h)=>{ const g=x.createLinearGradient(0,h,0,0); g.addColorStop(0,"rgba(255,214,150,.95)"); g.addColorStop(.55,"rgba(255,196,120,.45)"); g.addColorStop(1,"rgba(255,180,100,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); const s=x.createLinearGradient(0,0,w,0); s.addColorStop(0,"rgba(0,0,0,1)"); s.addColorStop(.15,"rgba(0,0,0,0)"); s.addColorStop(.85,"rgba(0,0,0,0)"); s.addColorStop(1,"rgba(0,0,0,1)"); x.globalCompositeOperation="destination-out"; x.fillStyle=s; x.fillRect(0,0,w,h); });
+  const glowTexG=()=>cvs(128,64,(x,w,h)=>{ const g=x.createRadialGradient(w/2,0,4,w/2,0,w*.55); g.addColorStop(0,"rgba(255,206,140,.9)"); g.addColorStop(.6,"rgba(255,190,120,.3)"); g.addColorStop(1,"rgba(255,180,100,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); });
+  function go(M){ const gw=M.gw; gw.updateMatrixWorld(true); const rc=new T.Raycaster(), O=new T.Vector3(), D=new T.Vector3(); rc.camera=camera; /* (sprites in GPT's town need a camera to be tested) */
+    const wallAt=(x,y,z,fx,fz,back=4)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=rc.intersectObject(gw,true).find(q=>q.object.isMesh&&!q.object.isSprite&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (+ = the wall stands further out than the old front) */
+    const TB=(window.MZ_TOWNB||[]).filter(b=>b.kind==="shop"&&!b.deco), G=new T.Group(); G.name="店面夜光"; G.userData.mapKeep=1; G.userData.noMerge=1; scene.add(G);
+    const tW=glowTexW(), tG=glowTexG(), lamps=[];
+    const glowFor=(key,cx,cz,ry,w,fx,fz)=>{ const mw=new T.MeshBasicMaterial({map:tW,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,side:T.DoubleSide,fog:true}), mg=new T.MeshBasicMaterial({map:tG,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,fog:true});
+      const pw=new T.Mesh(new T.PlaneGeometry(w*.86,2.4),mw); pw.position.set(cx+fx*.09,1.25,cz+fz*.09); pw.rotation.y=ry; G.add(pw);
+      const pg=new T.Mesh(new T.PlaneGeometry(w*.95,2.6),mg); pg.rotation.set(-Math.PI/2,0,ry,"YXZ"); pg.position.set(cx+fx*1.35,.04,cz+fz*1.35); G.add(pg); try{ pg.position.y=(MZ_MAPX.zone.ground(pg.position.x,pg.position.z)||0)+.04; }catch(e){}
+      [pw,pg].forEach(o=>{ o.renderOrder=3; o.userData.noMerge=1; o.raycast=()=>{}; }); lamps.push({key,mw,mg}); };
+    /* the town's shops */
+    const P=(window.MZ_XMAS&&MZ_XMAS.P)||[]; let moved=0;
+    TB.forEach(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), w=b.w||6, A=b.arcade?1.8:0; const off=[-w*.3,0,w*.3].map(l=>wallAt(b.x+l*Math.cos(b.ry),1.5,b.z-l*Math.sin(b.ry),fx,fz)).filter(v=>v!=null); if(!off.length) return; off.sort((a,c)=>a-c); const d=off[off.length>>1];
+      const fxP=b.x+fx*d, fzP=b.z+fz*d; glowFor(b.key,fxP,fzP,b.ry,w,fx,fz);
+      if(Math.abs(d)<.08) return; /* (the Christmas pieces of this shop: on its front, within its width, up to 3 m out) */
+      P.forEach(p=>{ if(!p.px) return; const rx=p.x-b.x, rz=p.z-b.z, along=rx*Math.cos(b.ry)-rz*Math.sin(b.ry), out=rx*fx+rz*fz; if(Math.abs(along)>w/2+.6||out<-A-.8||out>3.2) return; if(!/^(wreath|poinsettia|candycane|minitree|bell|bauble|star|lantern|holly|stocking)$/.test(p.k)) return; if(p._mv35) return; p._mv35=1;
+        p.px.position.x+=fx*d; p.px.position.z+=fz*d; moved++; }); });
+    if(moved&&MZ_XMAS.inst) try{ MZ_XMAS.inst(); }catch(e){}
+    /* 禪房街: M超商, 夾鬼夾怪, 衣漾服飾 — their fronts face the street (−x); the vertical sign hangs off each front at its north end */
+    const SH=[["cvs","M超商",-14.4,-4.6,"shop/cvs-vsign.webp"],["claw","夾鬼夾怪",-4.0,1.3,"shop/claw-vsign.webp"],["cloth","衣漾服飾",1.9,10.9,"shop/cloth-vsign.webp"]];
+    const TL=new T.TextureLoader();
+    SH.forEach(([k,nm,z0,z1,img])=>{ const zc=(z0+z1)/2, w=z1-z0, d=wallAt(36.1,1.5,zc,-1,0,6); const X=36.1-(d||0); glowFor(k,X,zc,-Math.PI/2,w,-1,0);
+      const t=TL.load(img); t.encoding=T.sRGBEncoding; const sm=new T.MeshStandardMaterial({map:t,emissive:new T.Color("#ffffff"),emissiveMap:t,emissiveIntensity:.12,roughness:.4}), em=new T.MeshStandardMaterial({color:"#2a2a2a",roughness:.6});
+      const vs=new T.Mesh(new T.BoxGeometry(.82,2.9,.22),[em,em,em,em,sm,sm]); vs.position.set(X-.62,5.75,z0+.55); vs.userData.noMerge=1; G.add(vs); lamps.push({sign:sm});
+      for(const yy of [4.6,6.9]){ const br=new T.Mesh(new T.BoxGeometry(.5,.05,.05),em); br.position.set(X-.22,yy,z0+.55); G.add(br); } });
+    /* after dark: lit while open; the signs glow a little more */
+    const tick=()=>{ const ph=(MZ_MAPX.phase|0), k=ph>=2?1:ph===1?.45:0; const L=(typeof LIFE!=="undefined"?LIFE:window.LIFE);
+      lamps.forEach(l=>{ if(l.sign){ l.sign.emissiveIntensity=.12+.55*k; return; } const open=!l.key||!L||!L.openNow||!String(l.key).startsWith("tw:")?true:L.openNow(l.key), v=open?k:0; l.mw.opacity=.55*v; l.mg.opacity=.42*v; l.mw.visible=l.mg.visible=v>.01; }); };
+    tick(); setInterval(tick,2000); window.MZ_SHOP35={lamps,moved}; }
+})();
+
 /* (12/20 04:20 主委「幫我金爐換成舊版 石獅換舊版 龍柱換成原本後殿的龍柱」): on the new map, GPT's 金爐, the two lions by the door and the dragon
    pillars (front porch and 後殿) give way to the old models — jinlu, shishim / shishif, and the old 後殿 dragon pillar from decor — put where GPT's stood,
    the same height. The taps (金爐 burn etc.) and the walls you bump into stay as they were. */
