@@ -7,6 +7,20 @@
 
 
 
+## 12/20 03:20 兩頂頭飾、18 款試用髮型、GPT v35.5 地圖（audio-fix，未部署）
+- 頭飾 hb_lunaria 暮星月環、hb_hanami 富士櫻夢：public/headwear/Headwear128.js 是 GPT 包（r174）逐行移植到 r128，模型用包內 Lite GLB 原檔。
+  r128 補的地方：KHR_materials_emissive_strength 手動放回 emissiveIntensity；銀河帽面的發光圖用 TEXCOORD_1（另做 emUv 屬性在 shader 取樣）；
+  vMapUv/vEmissiveMapUv→vUv；colorspace_fragment→encodings_fragment；InstancedMesh 顏色緩衝先建好；星星 shader 開 derivatives。
+  KHR_materials_specular 在 r128 沒有對應（用預設）。沒有 bloom（遊戲沒有後製），亮度靠模型自發光＋主委 03:01 要的「微微發光」（uHwGlow=.3，MZHeadwear.glow.value 可調）。
+  掛點：av.head 底下的 accHead；driver=av.root；落星／落櫻放在 trWorld()（跟光明與黑暗同一個世界群組）。預設 fit：月環 w1.08 y.2 z-.01、富士 w.84 y.17（頭飾定位可調、會存）。
+  遠方玩家 25 m 外不灑落物。瞬移（>3 m）清掉舊落物。avGlow 不碰它們的材質（avG），不積雪（noSnow）。
+- 髮型 hr46–63（🧪 A1–C6）：主委 3 張 Tripo 圖各 6 款 → tools/hair3/mk3.py → public/hair3-0…2.glb（保留原貼圖顏色，不吃髮色）。
+  造型定位 💇 列表已包含，可調大小／厚度／上下前後左右／前後傾；隨機角色不會抽到。
+- GPT v35.5（主委 03:05「優化過的地圖 放上去測試服」）：GPT 的 game/index.html 以 4e7ece8 為底 → 分支 gpt355 原樣放進去，v35/ 整包換新，再合併回 audio-fix（無衝突）。
+  內容見 public/v35/進度與驗收.md（煙火按需、新圖不建舊商店街與舊主殿多餘物件、共用新版天空 sky.js、互動補回）。
+- 模擬器：兩頂帽子正面／側面／背面／走路／停步都有截圖，走路有落星落櫻，console 無錯誤；新地圖 ?map=35 載入 ok、162 站點在、戴富士帽走路正常。
+  沒驗證：真手機效能、別人看到我的頭飾（多人）、各頭飾在白天戶外的色調。
+
 ## 12/19 23:19 觀賽、看別人的畫、看別人釣到什麼、天后大廈同房間看得到人（audio-fix，未部署）
 - 所有玩家都能觀賽：比賽報名中橫幅有「👀 觀賽」（開始時自動帶進去看）、比賽進行中也有「👀 觀賽」；邀請視窗多一顆「只看」。
 - 畫圖：參賽者每 4 秒把畫到一半的圖傳給伺服器（worker `rdp`→`rdpi`），觀眾看到「👀 觀賽中」格子；觀眾進場會要最新一批（`rdpq`）。伺服器也讓觀眾拿得到結果圖（`rgal`）。
