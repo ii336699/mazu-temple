@@ -7,6 +7,14 @@
 
 
 
+## 12/20 03:50 主委定位寫進預設、C 系列不上架、A/B 只能主委送、名字移到頭飾上面（audio-fix，未部署）
+- 主委 03:46 的 HATFIT 整包寫成 CHAIR_FIT_1220（月環 ry -2.86、富士 w.95 y.155 z-.02、hr25–57、眼睛、嘴巴、鼻子）；C1–C6 的 hr58–63 拿掉。
+- 「c1-c6不上架」：HAIRS 只到 57（A1–B6），public/hair3-2.glb 刪除，HAIR3_N=12。
+- 「a b兩系列不在美容院開放」：美容院列表不變（只有 25–45）；換造型裡 A/B 顯示 🔒，說明「A、B 系列是主委送的」；
+  送禮多一類「💇 髮型」（hst0…32 = 髮型 25…57，給的是擁有權）。存檔碼版本 9：髮型擁有 21→33 位，8 以前的碼照舊讀 21。
+- 「姓名不要擋住頭飾」：新頭飾載好後量模型頂端（月環的月亮、富士的玻璃球）重算 accLift，名字（和泡泡）放在它上面。
+- 模擬器：名字位置截圖 OK；送 A1 給一般玩家後 A1 解鎖、A2 仍鎖；console 無錯誤。
+
 ## 12/20 03:20 兩頂頭飾、18 款試用髮型、GPT v35.5 地圖（audio-fix，未部署）
 - 頭飾 hb_lunaria 暮星月環、hb_hanami 富士櫻夢：public/headwear/Headwear128.js 是 GPT 包（r174）逐行移植到 r128，模型用包內 Lite GLB 原檔。
   r128 補的地方：KHR_materials_emissive_strength 手動放回 emissiveIntensity；銀河帽面的發光圖用 TEXCOORD_1（另做 emUv 屬性在 shader 取樣）；
