@@ -9,11 +9,11 @@ let renderDpr=1,frameMean=16.7,qualityCount=0,qualityAt=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pool=new Map();
 const query=new URLSearchParams(location.search);
-const united=query.get('world')==='1'||['greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','mainceil','rearhall','rearceil','wing','walltest','honor35','jie35','desk35','censer35','lot35','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
+const united=query.get('world')==='1'||['gazebo','riverside','greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','mainceil','rearhall','rearceil','wing','walltest','honor35','jie35','desk35','censer35','lot35','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
 let townReady;
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.5';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.6';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -58,7 +58,7 @@ function makeRenderer(){
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.5':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.6':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -219,8 +219,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.5&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.5&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.6&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.6&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -331,6 +331,10 @@ function frost(){
        cover=mix(cover,smoothstep(.19,.79,top),mountain);
       #endif
       float weight=mix(.966,.991,plant)*cover;
+      #ifdef PARK_ROOF35
+       // Roof catches snow. Keep the covered bench and boards dry.
+       if(place11.y<2.86)weight=0.;
+      #endif
       if((abs(place11.x)<23.&&abs(place11.z)<15.&&place11.y<4.) ||
          (place11.x>37.26&&place11.x<60.78&&place11.z> -39.78&&place11.z< -15.24&&place11.y<7.9))weight=0.;
       if(place11.y<-.39 || max(diffuseColor.r,diffuseColor.b)>1.1)weight=0.;
@@ -372,10 +376,12 @@ function snowflakes(){
  p=mod(p-cameraPosition+vec3(13.,8.,13.),vec3(26.,16.,26.))-vec3(13.,8.,13.);
  float d=length(p);
  fade=.89*smoothstep(.76,1.8,d)*(1.-smoothstep(9.,12.8,d))*(1.-smoothstep(6.,8.,abs(p.y)));
+ vec3 underRoof35=cameraPosition+p;
+ if(underRoof35.y<3.&&all(lessThan(abs(underRoof35.xz-vec2(12.,-124.)),vec2(2.12))))fade=0.;
  gl_PointSize=clamp(24./max(d,.5),1.8,7.5);
  gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
  }`,fragmentShader:`varying float fade; void main(){float t=length(gl_PointCoord-.5);gl_FragColor=vec4(.96,.986,1.,fade*(1.-smoothstep(.16,.5,t)));}`})
- flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes)
+ flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes);zone.water35?.omit(flakes)
 }
 
  // V24 x1 festival15, separate culling for the square and the summit.
@@ -459,7 +465,7 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
    const used=new Set();
    for(const root of roots){
     root.traverse(o=>{if(o.material){o.material.userData.festive=true;used.add(o.geometry);}});
-    root.visible=false;scene.add(root);decor.push(root);
+    root.visible=false;scene.add(root);decor.push(root);zone.water35?.omit(root);
    }
    model.traverse(o=>{if(o.isMesh&&!used.has(o.geometry))o.geometry.dispose();});
    renderer.shadowMap.needsUpdate=true;

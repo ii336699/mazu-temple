@@ -51,15 +51,30 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
   }
   const g=geo(points,indices);g.setAttribute('bedDepth',new T.Float32BufferAttribute(depths,1));return g;
  }
- const RT=new T.WebGLRenderTarget(384,224,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false});
+ // One texture for all inland receivers. No per-pond camera or full-screen pass.
+ const compact35=Math.min(window.innerWidth,window.innerHeight)<=640||window.matchMedia?.('(pointer: coarse)')?.matches;
+ const long35=compact35?288:384,short35=compact35?176:224;
+ const RT=new T.WebGLRenderTarget(long35,short35,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false,generateMipmaps:false});
+ RT.texture.name='內陸水面・共用倒影';
+ const mirrorY={value:waterY},skyLight={value:V()},cloud={value:0},rain={value:0};
+ const rings={value:[new T.Vector4(),new T.Vector4(),new T.Vector4(),new T.Vector4()]},ringOn={value:0};
+ let ringIx=0,ringsUntil=-Infinity;
+ function ripple(x,z,s=1){
+   const t=performance.now()*.001;
+   rings.value[ringIx].set(x,z,t,Math.min(1.6,Math.max(0,s)));
+   ringIx=(ringIx+1)%rings.value.length;ringsUntil=t+2.75;
+ }
  const refCam=new T.PerspectiveCamera(),refProj=new T.Matrix4(),plane=new T.Plane(),cp=new T.Vector4(),clipVec=new T.Vector4();
  const bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
  const ready={value:0},night={value:0};
  const poolShader=new T.ShaderMaterial({
   transparent:true,depthWrite:false,
-  uniforms:{origin:{value:new T.Vector2(cx,cz)},phase:clock,snow28:snow,loaded:ready,pm:{value:refProj},mirror:{value:RT.texture},night,impact:{value:new T.Vector2(splashX,z0)}},
+  uniforms:{origin:{value:new T.Vector2(cx,cz)},phase:clock,snow28:snow,mirrorY,skyLight,cloud,rain,rings,ringOn,dusk:leafPhase||night,loaded:ready,pm:{value:refProj},mirror:{value:RT.texture},night,impact:{value:new T.Vector2(splashX,z0)}},
   vertexShader:`attribute float bedDepth;varying float depth;varying vec3 w;void main(){depth=bedDepth;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
   fragmentShader:`varying vec3 w;uniform vec2 origin,impact;varying float depth;uniform float phase,loaded,night,snow28;uniform sampler2D mirror;uniform mat4 pm;
+  uniform float mirrorY,cloud,rain,dusk,ringOn;
+  uniform vec3 skyLight;
+  uniform vec4 rings[4];
   ${H}
   void main(){
     vec2 p=w.xz-origin;
@@ -69,21 +84,49 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
     float stream=smoothstep(10.,18.,length(p))*smoothstep(4.,6.,pond);
     opticalDepth=mix(opticalDepth,.31+1.04*smoothstep(0.,.72,depth),stream);
     float shallow=1.-smoothstep(.09,1.72,opticalDepth);
-    float f=pow(1.-clamp(normalize(cameraPosition-w).y,0.,1.),3.);
+    vec3 eye=normalize(cameraPosition-w);
+    float f=pow(1.-clamp(eye.y,0.,1.),3.);
+    float bath=step(-60.,w.z)*step(40.,w.x);
     // V24 mint shallows to rich blue-green central pool. Depth drives transparency.
     vec3 blue=mix(vec3(.004,.116,.154),vec3(.145,.39,.31),shallow*.89);
     vec3 fogWater=mix(vec3(.301,.530,.565),vec3(.22,.43,.38),shallow);
     vec2 signal=p*.83;
     vec2 disturb=vec2(smn(signal+vec2(t,-t*.61)),smn(signal.yx*1.13+vec2(-t*.73,t)));
-    vec3 col=blue;
-    if(snow28<.5){
-    vec4 h=pm*vec4(w,1.);
-    vec2 uv=h.xy/max(.001,h.w)+(disturb-.5)*(.009+.008*f);
-    float on=step(.005,uv.x)*step(.005,uv.y)*step(uv.x,.995)*step(uv.y,.995)*step(.001,h.w);
-    vec3 reflected=texture2D(mirror,clamp(uv,.002,.998)).rgb;
-    float reflect=max(1.-smoothstep(8.,15.,length(p)),1.-smoothstep(3.6,5.6,pond))*(.10+.26*f)*loaded*on*smoothstep(.015,.39,opticalDepth);
-    col=mix(mix(blue,fogWater,f*.24),reflected,reflect);
+    vec2 rippleSlope=disturb-.5;
+    float crest=0.;
+    if(ringOn>.5){
+      for(int i=0;i<4;i++){
+        vec4 r=rings[i];float age=phase-r.z;
+        if(r.w>0.&&age>=0.&&age<2.75){
+          vec2 dv=w.xz-r.xy;float d=length(dv);
+          float u=d-(.12+age*1.06);
+          float edge=exp(-19.*u*u)*(1.-age/2.75)*r.w*sin(19.*u);
+          rippleSlope+=dv*(edge*.48/(d+.001));crest+=max(0.,edge);
+        }
+      }
     }
+    float twilight=smoothstep(.01,.26,dusk)*(1.-night);
+    float overcast=clamp(cloud*.68+rain*.32,0.,1.);
+    vec3 N=normalize(vec3(rippleSlope.x*(.12+.09*rain),1.,rippleSlope.y*(.12+.09*rain)));
+    vec3 raySky=reflect(-eye,N);
+    vec3 skyTint=mix(vec3(.57,.78,.89),vec3(.13,.43,.74),clamp(raySky.y,0.,1.));
+    skyTint=mix(skyTint,vec3(.97,.48,.29),twilight*.72);
+    skyTint=mix(skyTint,vec3(.51,.62,.70),overcast*.66);
+    skyTint=mix(skyTint,vec3(.051,.092,.21),night);
+    skyTint=mix(skyTint,vec3(.088,.17,.19),bath);
+    // Project using the last captured camera. Correct for the small change
+    // in level along the east fork instead of rendering every bend again.
+    vec4 h=pm*vec4(w.x,2.*mirrorY-w.y,w.z,1.);
+    vec2 uv=h.xy/max(.001,h.w)+rippleSlope*(.009+.008*f+.006*rain);
+    vec2 rim=min(uv,1.-uv);
+    float on=smoothstep(.001,.038,min(rim.x,rim.y))*step(.001,h.w)*loaded;
+    on*=1.-smoothstep(32.,46.,distance(cameraPosition,w));
+    vec3 image35=skyTint;
+    if(on>0.)image35=mix(skyTint,texture2D(mirror,clamp(uv,.002,.998)).rgb,on);
+    float gloss=(.195+.385*f+.05*stream)*smoothstep(.014,.37,opticalDepth);
+    gloss*=mix(.48,1.,on);
+    vec3 col=mix(blue,fogWater,f*.16);
+    col=mix(col,vec3(.018,.133,.162),bath);
     if(pond<6.)col=mix(col,vec3(.008,.159,.189),.23*smoothstep(.11,.36,depth));
     float c=smn(signal*2.7+vec2(t*.5,-t*.7)), ray=pow(1.-abs(sin((c+disturb.x*.49)*10.2)),7.)*.12;
     col+=vec3(.48,.68,.40)*ray*shallow*(1.-f)*(1.-snow28);
@@ -95,6 +138,12 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
     float foam=turbulence*(ring*.36+smoothstep(.29,.72,c)*.48);
     col=mix(col,vec3(.73,.97,.94),foam*.93);
     col*=mix(vec3(1.),vec3(.12,.29,.48),night*.83);
+    // Reflections already carry the time-of-day lighting. Do not darken twice.
+    col=mix(col,image35,gloss);
+    float lobe=max(dot(raySky,skyLight),0.);
+    float sheen=(.33*pow(lobe,165.)+.059*pow(lobe,28.))*(1.-.8*overcast)*(1.-bath);
+    vec3 shine=mix(mix(vec3(1.,.89,.61),vec3(1.,.56,.25),twilight),vec3(.60,.76,1.),night);
+    col+=shine*sheen+vec3(.29,.52,.49)*crest*(.34-.17*night);
     // Amber light from the shrine falls off into the jade shallows.
     vec2 lampDelta=w.xz-vec2(98.5,-246.9);
     float lamp=exp(-dot(lampDelta,lampDelta)*.22)*(.26+.74*c);
@@ -117,7 +166,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
  const poolBounds=new T.Sphere(V(cx,waterY,cz),13);
  // The three pools share an elevation, a depth shader and one planar reflection.
  // Small shores use the same triangle diagonals as the ground underneath.
- const smallPools=[],basins=[poolBounds];
+ const smallPools=[];
  for(const [x,z,r,kind,y] of map.springs){
   if(kind==='g')continue;
   const P=[],D=[],I=[],ids=new Map();
@@ -138,7 +187,6 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
   }
   const G=geo(P,I);G.setAttribute('bedDepth',new T.Float32BufferAttribute(D,1));
   smallPools.push(add('北岸小泉｜'+(x<60?'西池':'東池'),G,poolShader,4));
-  basins.push(new T.Sphere(V(x,y,z),r*1.43));
  }
  const poolDispose=poolShader.dispose.bind(poolShader);poolShader.dispose=()=>{RT.dispose();poolDispose();};
  // Continuous contour of the water intake, and three rock shelves, on unchanged terrain.
@@ -817,43 +865,134 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
 }`
  });
  const haze=new T.Points(mistG,mistM);haze.name='女神泉｜三段落水接觸漂沫';haze.frustumCulled=false;haze.renderOrder=5;spring.add(haze);
+ // A single bounding sphere around a long river also covers the dry hills.
+ // Build tight bounds from the actual wet vertices once, in six-metre cells.
+ const cells35=[],receivers=[pool,west,...smallPools],omissions=[[],[],[]];
+ for(const o of receivers){
+   const byCell=new Map(),P=o.geometry.attributes.position,D=o.geometry.attributes.bedDepth;
+   for(let i=0;i<P.count;i++){
+     if(D.getX(i)<=0)continue;
+     const x=P.getX(i),z=P.getZ(i),k=Math.floor(x/6)*256+Math.floor(z/6);
+     let box=byCell.get(k);
+     if(!box){box=new T.Box3();byCell.set(k,box);}
+     box.expandByPoint(V(x,P.getY(i),z));
+   }
+   for(const box of byCell.values()){
+     box.expandByVector(V(.61,.025,.61));
+     cells35.push({box,level:(box.min.y+box.max.y)*.5,kind:0,mesh:o});
+   }
+ }
+ let bank35=[];
+ function bindTown(canal,bath,omit,batches){
+   bank35=batches;
+   for(const [o,kind,depth] of [[canal,1,.84],[bath,2,1.08]]){
+     if(!o)continue;
+     o.updateWorldMatrix(true,false);
+     const box=new T.Box3().setFromObject(o),level=(box.min.y+box.max.y)*.5;
+     o.geometry.setAttribute('bedDepth',new T.BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(depth),1));
+     o.material.dispose();o.material=poolShader;o.renderOrder=4;
+     receivers.push(o);
+     cells35.push({box:box.expandByScalar(.015),level,kind,mesh:o});
+   }
+   for(let k=0;k<3;k++)omissions[k]=omit[k].filter(Boolean);
+ }
  const poolView=new T.Frustum(),poolVP=new T.Matrix4();
- const lastPos=V(),lastRotation=new T.Quaternion(),lastProjection=new T.Matrix4();
- let reflecting=false,reflectedAt=-Infinity;
+ const lastPos=V(),lastRotation=new T.Quaternion(),lastProjection=new T.Matrix4(),nearest=V(),eye35=V(),dir35=V(),up35=V(),target35=V();
+ const hidden35=[];
+ let reflecting=false,reflectedAt=-Infinity,lastKind=-1;
+ // Avoid a mirror render through the mountain. A single blocked ray is
+ // inconclusive near a bank, so only skip when both edges are behind a ridge.
+ function ridge35(p,box,level){
+   for(const t of [.25,.5,.75]){
+     const y=p.y+(level-p.y)*t+1.45;
+     const x0=p.x+(box.min.x-p.x)*t,x1=p.x+(box.max.x-p.x)*t;
+     const z0=p.z+(box.min.z-p.z)*t,z1=p.z+(box.max.z-p.z)*t;
+     if(ground(x0,z0)>y&&ground(x1,z0)>y&&ground(x1,z1)>y&&ground(x0,z1)>y&&ground((x0+x1)*.5,(z0+z1)*.5)>y)return true;
+   }
+   return false;
+ }
+ function pickSurface(cam){
+   const p=cam.position;
+   let best=null,score=Infinity;
+   for(const cell of cells35){
+     const {box,level,kind,mesh}=cell;
+     if(p.y<level+.055||!mesh.visible)continue;
+     if(kind===0){
+       if(!group.visible||p.z> -82)continue;
+     }else if(kind===1){
+       if(p.x< -52||p.x> -22||p.z>4||p.z< -59||p.y>13)continue;
+     }else if(p.x<46.7||p.x>61.2||p.z< -40.2||p.z> -27.25||p.y>5.7)continue;
+     box.clampPoint(p,nearest);
+     const d=p.distanceToSquared(nearest);
+     if(d>46*46||d>=score||!poolView.intersectsBox(box))continue;
+     if(!kind&&d>18*18&&p.z< -158&&ridge35(p,box,level))continue;
+     if(kind){let a=mesh;while(a&&a.visible)a=a.parent;if(a)continue;}
+     score=d;best=cell;
+   }
+   return best;
+ }
  function reflect(cam,renderer){
-   if(reflecting||!cam?.isPerspectiveCamera||!renderer?.setRenderTarget||cam.position.y<waterY+.08)return;
+   if(reflecting)return;
+   ringOn.value=clock.value<ringsUntil?1:0;
+   if(!cam?.isPerspectiveCamera||!renderer?.setRenderTarget){ready.value=0;return;}
+   const pos=cam.position;
+   if(pos.z> -82&&(pos.z>4||pos.z< -59||pos.x< -52||pos.x>61.2||(pos.x> -22&&pos.x<46.7))){ready.value=0;return;}
    cam.updateMatrixWorld();
    poolView.setFromProjectionMatrix(poolVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
-   if(!basins.some((b,i)=>cam.position.distanceToSquared(b.center)<(i?17*17:58*58)&&poolView.intersectsSphere(b))){
-    ready.value=0;return;
-   }
-   // Reuse only while motion stays small relative to the last rendered view.
-   const travel=cam.position.distanceToSquared(lastPos),turn=1-Math.abs(cam.quaternion.dot(lastRotation));
+   const cell=pickSurface(cam);
+   if(!cell){ready.value=0;return;}
+   const {level,kind}=cell;
+   const travel=pos.distanceToSquared(lastPos),turn=1-Math.abs(cam.quaternion.dot(lastRotation));
    const stable=travel<.0002&&turn<.000001;
-   if(ready.value&&travel<.16&&turn<.00034&&lastProjection.equals(cam.projectionMatrix)
-      &&clock.value-reflectedAt<(stable?.55:.13))return;
-   const p=cam.getWorldPosition(V()),d=cam.getWorldDirection(V()),up=V(0,1,0).transformDirection(cam.matrixWorld);
-   refCam.position.set(p.x,2*waterY-p.y,p.z);refCam.up.set(up.x,-up.y,up.z);d.y*=-1;refCam.lookAt(refCam.position.clone().add(d));
+   const interval=stable ? .65 : (compact35 ? .125 : .086);
+   // Keep the water animated every frame. Refresh scenery slowly for a
+   // still camera, at a bounded cadence while walking, immediately on cuts.
+   if(ready.value&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&travel<2.25&&turn<.0076&&lastProjection.equals(cam.projectionMatrix)
+      &&clock.value>=reflectedAt&&clock.value-reflectedAt<interval)return;
+   const p=cam.getWorldPosition(eye35),d=cam.getWorldDirection(dir35),up=up35.set(0,1,0).transformDirection(cam.matrixWorld);
+   refCam.position.set(p.x,2*level-p.y,p.z);refCam.up.set(up.x,-up.y,up.z);d.y*=-1;refCam.lookAt(target35.copy(refCam.position).add(d));
    refCam.near=cam.near;refCam.far=cam.far;refCam.updateMatrixWorld(true);refCam.projectionMatrix.copy(cam.projectionMatrix);
-   refProj.copy(bias).multiply(refCam.projectionMatrix).multiply(refCam.matrixWorldInverse);
-   plane.setFromNormalAndCoplanarPoint(V(0,1,0),V(0,waterY,0)).applyMatrix4(refCam.matrixWorldInverse);
-   cp.set(...plane.normal.toArray(),plane.constant);const e=refCam.projectionMatrix.elements;
+   plane.setFromNormalAndCoplanarPoint(up35.set(0,1,0),target35.set(0,level,0)).applyMatrix4(refCam.matrixWorldInverse);
+   cp.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);const e=refCam.projectionMatrix.elements;
    clipVec.set((Math.sign(cp.x)+e[8])/e[0],(Math.sign(cp.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
-   const dot=cp.dot(clipVec);if(Math.abs(dot)<.000001)return;cp.multiplyScalar(2/dot);e[2]=cp.x;e[6]=cp.y;e[10]=cp.z+1-.0018;e[14]=cp.w;
+   const dot=cp.dot(clipVec);if(Math.abs(dot)<.000001){ready.value=0;return;}
+   cp.multiplyScalar(2/dot);e[2]=cp.x;e[6]=cp.y;e[10]=cp.z+1-.0018;e[14]=cp.w;
    refCam.projectionMatrixInverse.copy(refCam.projectionMatrix).invert();
-   const rt=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate;
-   reflecting=true;for(const o of smallPools)o.visible=false;west.visible=pool.visible=false;haze.visible=false;renderer.shadowMap.needsUpdate=false;
-   try{renderer.setRenderTarget(RT);renderer.clear();withReflectView(refCam,()=>renderer.render(scene,refCam));
-    lastPos.copy(cam.position);lastRotation.copy(cam.quaternion);lastProjection.copy(cam.projectionMatrix);
-    reflectedAt=clock.value;ready.value=1;}
-   finally{renderer.setRenderTarget(rt);renderer.shadowMap.needsUpdate=shadow;for(const o of smallPools)o.visible=true;west.visible=pool.visible=true;haze.visible=true;reflecting=false;}
+   const rt=renderer.getRenderTarget(),sm=renderer.shadowMap,shadow=sm.needsUpdate,auto=sm.autoUpdate;
+   const portrait=cam.aspect<1;
+   RT.setSize(portrait?short35:long35,portrait?long35:short35);
+   reflecting=true;ready.value=0;
+   try{
+     const hide=o=>{if(o.visible){hidden35.push(o);o.visible=false;}};
+     for(const o of receivers)hide(o);
+     for(const o of omissions[kind])hide(o);
+     // Only the bank-facing row of houses can appear in these small mirrors.
+     // Avoid drawing several hundred far storefronts across the river or canal.
+     if(kind!==2)for(const [o,b] of bank35){
+       if(!o.visible)continue;
+       if((kind===0?b.min.z> -102:b.max.z< -65)||b.distanceToPoint(pos)>(kind===0?46:34))hide(o);
+     }
+     hide(haze);
+     sm.needsUpdate=sm.autoUpdate=false;
+     renderer.setRenderTarget(RT);renderer.clear();
+     if(kind)renderer.render(scene,refCam);
+     else withReflectView(refCam,()=>renderer.render(scene,refCam));
+     refProj.copy(bias).multiply(refCam.projectionMatrix).multiply(refCam.matrixWorldInverse);
+     lastPos.copy(pos);lastRotation.copy(cam.quaternion);lastProjection.copy(cam.projectionMatrix);
+     reflectedAt=clock.value;mirrorY.value=level;lastKind=kind;ready.value=1;
+   }finally{
+     sm.needsUpdate=shadow;sm.autoUpdate=auto;
+     for(const o of hidden35)o.visible=true;
+     hidden35.length=0;reflecting=false;renderer.setRenderTarget(rt);
+   }
  }
- return {root:spring,pool,leafFragment:petals.material.fragmentShader,falls:fallMesh,setNight(value){ready.value=0;night.value=value?1:0;},onContextRestored(){ready.value=0;},update(t,cam,renderer){clock.value=t;
+ const water35={bindTown,ripple,rain,omit(o){for(const list of omissions)list.push(o);},updateTown(t,cam,r){clock.value=t;reflect(cam,r);}};
+ return {root:spring,pool,water35,leafFragment:petals.material.fragmentShader,falls:fallMesh,setNight(value){ready.value=0;night.value=value?1:0;},onContextRestored(){ready.value=0;},update(t,cam,renderer){clock.value=t;
    const close=cam.position.distanceToSquared(poolBounds.center)<64*64;
    for(const o of nearDetails)o.visible=close;
    shower.visible=cam.position.distanceToSquared(poolBounds.center)<46*46;
    sunlight.visible=shower.visible&&!night.value;
-   if(snow.value)ready.value=0;else reflect(cam,renderer);}};
+   reflect(cam,renderer);}};
 };
 })(window);
 /* Tianhou forest art pass; the land shape, routes, landmark anchors and base
@@ -2281,6 +2420,9 @@ zones.forest=async function(T,scene,options={}) {
  // Reuse the game's single sky. An independent preview owns its own scene.
  const skyDome=options.sky35||window.TianhouSky35(T);
  const horizon7=skyDome.material.uniforms.orb;
+ const wu35=springWork.pool.material.uniforms;
+ wu35.skyLight=horizon7;
+ if(skyDome.material.uniforms.cloudCover35)wu35.cloud=skyDome.material.uniforms.cloudCover35;
  if(!options.sky35)group.add(skyDome);
  // Forest and town share the exact same connected nap, rooted leaf fans,
  // distance bands and world-space colour function. Separate visibility grids
@@ -2753,16 +2895,40 @@ uniform sampler2D pileMask;
  const mirrorOmissions=[...ivyFaces,lampGlow,motes,blades,...flowers26,...layers.map(layer=>layer.mesh),...lawn,...springWork.root.children.filter(o=>['flower','springFX'].includes(o.userData.kind))],hiddenForMirror=[];
  for(const cell of forestTiles.values())for(const o of cell.root.children)
   if(['grass','flower','fern','reed','brush'].includes(o.userData.kind))mirrorOmissions.push(o);
+ // Use the reflected camera for bank trees. Looking down can put their
+ // crowns outside the main view even though the reflection is still visible.
+ const treeViews35=[];
+ for(const cell of forestTiles.values())for(const o of cell.root.children){
+   const {kind,bounds}=o.userData;
+   if(!['grass','flower','fern','reed','brush'].includes(kind))
+    treeViews35.push({o,bounds,range:kind==='root'||kind==='bough'?30:53,was:false});
+ }
+ const mirrorsSaved35=new Uint8Array(terrainBatches.length),originalSky35=new T.Vector3();
  function reflectForest(cam,render){
-  const tiles=terrainBatches.map(o=>o.visible),pos=skyDome.position.clone();
+  originalSky35.copy(skyDome.position);
+  const p=cam.position;
+  function omit(o){if(o.visible){hiddenForMirror.push(o);o.visible=false;}}
+  if(p.distanceToSquared(sh.position)>59*59){omit(sh);omit(springWork.root);}
+  if(p.distanceToSquared(foxHouse.position)>54*54)omit(foxHouse);
   vegView.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
-  for(const tile of terrainBatches)tile.visible=vegView.intersectsBox(tile.geometry.boundingBox);
+  for(let i=0;i<terrainBatches.length;i++){
+   const tile=terrainBatches[i],b=tile.geometry.boundingBox;
+   mirrorsSaved35[i]=+tile.visible;
+   tile.visible=b.distanceToPoint(p)<69&&vegView.intersectsBox(b);
+  }
+  for(const item of treeViews35){
+   const {o,bounds,range}=item;
+   item.was=o.visible;
+   o.visible=o.parent.visible&&bounds.distanceToPoint(p)<range&&vegView.intersectsBox(bounds);
+  }
   skyDome.position.copy(cam.position);
-  for(const o of mirrorOmissions)if(o.visible){hiddenForMirror.push(o);o.visible=false;}
+  for(const o of mirrorOmissions)omit(o);
   try{return render();}finally{
    for(const o of hiddenForMirror)o.visible=true;
    hiddenForMirror.length=0;
-   for(let i=0;i<tiles.length;i++)terrainBatches[i].visible=tiles[i];skyDome.position.copy(pos);
+   for(const item of treeViews35)item.o.visible=item.was;
+   for(let i=0;i<terrainBatches.length;i++)terrainBatches[i].visible=!!mirrorsSaved35[i];
+   skyDome.position.copy(originalSky35);
   }
  }
  // Keep town vegetation independent of the terrain frustum on the north bank.
@@ -2837,7 +3003,7 @@ uniform sampler2D pileMask;
  }
  setPhase(0);
  return {spawn:[28,-145.5],lookAt:[33,-154],ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk,portal:canWalk(portal.x,portal.z)?portal:undefined,
-  townLawn,townTrees,townCanopy,updateTownTrees,meadowShader:meadowGLSL+daylightGLSL,
+  townLawn,townTrees,townCanopy,updateTownTrees,water35:springWork.water35,meadowShader:meadowGLSL+daylightGLSL,
   title:'北岸森林',sky:0x89c9e9,fog:[0xa6d5e8,42,186],root:group,skyDome,snow27,setPhase,lightOffset:key,setNight(flag){setPhase(flag?2:0);},onContextRestored(){springWork.onContextRestored();},update(t,dt,camera,renderer){
    if(camera&&camera.position){
     // Spatial batches are visual-plant-only. No terrain, water or walk cells

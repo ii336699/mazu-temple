@@ -1349,6 +1349,104 @@ ox=oz=0
  scene.children.at(-1).name='聖誕廣場・市集'
 }
 
+// West Park. The original two seats use x=12±.42, z=-125.06, facing the promenade.
+// Keep the post centres in the four gaps already punched in the two walk masks.
+{
+ const umber=0x613828,cedar=0x9f472c,lacquer=0xc34430,brass=0xefba65,green=0x215555
+ function seat(x,z,y=0){
+  for(let s of [-1,1]){
+   B(green,x+s*.63,y+.21,z,.085,.42,.35)
+   B(green,x+s*.63,y+.63,z-.213,.07,.67,.073)
+  }
+  for(let i=-1;i<=1;i++){
+   B(i?0xac5d36:0xbd7041,x,y+.45,z+i*.153,1.65,.064,.143)
+   B(i?0xbd7041:0xae5d33,x,y+.757+i*.135,z-.19,1.65,.12,.055)
+  }
+ }
+ packing9=true;ox=12;oz=-124;rot=0
+ B(0xd4be9e,0,.018,0,3.6,.132,3.6)
+ B(0x876043,0,.094,0,3.33,.024,3.33)
+ for(let i=-5;i<=5;i++)B(i%2?0xdb985e:0xcf8851,0,.112,i*.295,3.24,.016,.295)
+ seat(0,-1.1,.12)
+ for(const x of [-1.5,1.5])for(const z of [-1.5,1.5]){
+  B(0x8a8177,x,.203,z,.4,.172,.4)
+  B(0xe5cfaa,x,.318,z,.44,.065,.44)
+  D(lacquer,x,1.506,z,.137,.149,2.336)
+  for(const h of [.4,2.46])D(brass,x,h,z,.158,.158,.052)
+  B(umber,x,2.59,z,.35,.15,.35)
+  B(cedar,x,2.708,z,.47,.099,.47)
+ }
+ // Four curved hips and a closed soffit. The facing, border and inner shell
+ // share the same eave samples, so looking up between the posts is safe.
+ const P=(u,r,h=0)=>[u*r*2.2,2.93+1.38*(1-r)**1.7+.22*Math.abs(u)**3*r*r+h,2.2*r]
+ const panels=new Map()
+ function patch(c,a,b,d,e){
+  if(!panels.has(c))panels.set(c,[])
+  const v=panels.get(c)
+  v.push(...a,...b,...d,...a,...d,...e)
+ }
+ const n=16
+ for(let j=0;j<n;j++){
+  const u=2*j/n-1,v=u+2/n
+  for(let k=0;k<6;k++){
+   const a=.04+.16*k,b=.04+.16*(k+1)
+   patch([0x34776d,0x388076,0x397975][(j+k%2)%3],P(u,a),P(u,b),P(v,b),P(v,a))
+   if(k%2)patch(j%2?0x91552f:0x935130,P(v,a-.16,-.146),P(v,b,-.146),P(u,b,-.146),P(u,a-.16,-.146))
+  }
+  patch(green,P(u,1),P(u,1,-.102),P(v,1,-.102),P(v,1))
+  patch(brass,P(u,1,-.102),P(u,1,-.146),P(v,1,-.146),P(v,1,-.102))
+ }
+ for(let i=0;i<4;i++){
+  rot=i*pi/2
+  B(umber,0,2.752,1.5,3.65,.172,.205)
+  B(brass,0,2.762,1.608,3.64,.036,.022)
+  B(cedar,0,2.85,1.5,3.81,.081,.27)
+  B(umber,0,2.932,1.518,3.24,.118,.102)
+  for(const s of [-1,1])B(cedar,s*1.237,2.475,1.5,.675,.129,.124,0,0,0,-s*.772)
+  for(const [c,p] of panels){
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+   g.computeVertexNormals();piece(g,c,0,0,0)
+  }
+  const cap=new T.CylinderGeometry(.066,.066,1,6,6)
+  const p=cap.attributes.position
+  for(let j=0;j<p.count;j++){
+   const [x,y,z]=P(1,.04+.96*(p.getY(j)+.5),.025)
+   const d=p.getX(j)*Math.SQRT1_2
+   p.setXYZ(j,x+d,y-p.getZ(j),z-d)
+  }
+  cap.computeVertexNormals();piece(cap,0x26645f,0,0,0)
+ }
+ rot=0
+ B(umber,0,4.098,0,.22,.12,.22)
+ D(green,0,4.211,0,.11,.232,.164)
+ S(brass,0,4.364,0,.114,.157,.114,0,8)
+ for(const x of [-1.16,1.16]){
+  B(umber,x,2.697,1.92,.023,.308,.023)
+  S(0x1100001,x,2.466,1.92,.129,.18,.129,0,8)
+  for(const h of [-.155,.155])B(cedar,x,2.466+h,1.92,.17,.044,.17)
+  B(lacquer,x,2.196,1.92,.052,.211,.052)
+ }
+ flush()
+ const pavilion=scene.children.at(-1)
+ pavilion.name='西公園・河畔涼亭'
+ // Use the shop lighting phase for both lanterns. No lights or per-frame callbacks.
+ const shade=pavilion.material=base.clone()
+ shade.defines={...shade.defines,PARK_ROOF35:1}
+ shade.onBeforeCompile=h=>{
+  h.uniforms.parkLight=emit7
+  h.vertexShader='varying float parkGlow;\n'+h.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vec3 delta=vec3(abs(position.x-12.)-1.16,position.y-2.466,position.z+122.08);
+   parkGlow=.16/(.33+dot(delta,delta))+1.38*step(1.3,color.r);`)
+  h.fragmentShader='varying float parkGlow;uniform float parkLight;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   totalEmissiveRadiance+=parkGlow*max(0.,parkLight-.32)*vec3(1.3,.64,.21)*vColor.rgb;`)
+ }
+ ox=oz=0
+ for(const [x,z] of [[0,-121],[17,-121],[44,-120.6],[55,-120.6]])seat(x,z)
+ flush();scene.children.at(-1).name='河畔公園・步道長椅'
+ packing9=false
+}
+
 // East park from the original town (zone1). Only the houses, never its second bridge.
 {
  const jade=0x327763,bronze=0xb97739

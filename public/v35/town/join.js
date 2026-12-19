@@ -113,6 +113,12 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  const sea=ocean(T,scene,camera,renderer,beach.shore,[inside,forest.root,forest.townCanopy,city,lawn.root],forest.snow27,beach);
  const paving=templeMirror25(T,scene,renderer,inside,road,[coast,sea.surface,forest.root,city,lawn.root,garden.east,garden.west]);
  const beachBox=new T.Box3(new T.Vector3(-130,-15,63),new T.Vector3(148,23,147));
+ // The two town surfaces join the same small inland reflection. Restrict
+ // each view to the bank, bridge or bath that can be reflected from it.
+ const canal35=temple.getObjectByName('禪堂溪'),bath35=I.water;
+ bath35.name='禪房・溫泉水面';
+ const zen35=canal35.parent.parent,inn35=bath35.parent.parent;
+ const quiet35=[forest.root,forest.townCanopy,lawn.root,coast];
  const roomDetails=inside.children.filter(o=>o.userData.accept).map(o=>[o,new T.Box3().setFromObject(o)]);
  const distant=new T.Box3(new T.Vector3(-108,-8,-303),new T.Vector3(166,52,-122.99));
  const townBounds=new T.Box3(new T.Vector3(-110,-8,-123),new T.Vector3(147,80,125));
@@ -133,7 +139,16 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   const b=new T.Box3().setFromObject(o);
   batches.push([o,b]);
  }
+ forest.water35.bindTown(canal35,bath35,[
+  [temple,coast,lawn.root],
+  [...quiet35,...temple.children.filter(o=>o!==garden.west&&o!==zen35&&o.name!=='天后宮・連續外牆'&&!cherries.includes(o))],
+  [...quiet35,city,road,...temple.children.filter(o=>o!==inn35)]
+ ],batches);
+ I.waterMat=bath35.material;
  function ground(x,z){
+  // West Park crosses both walk masks. Feet and the seated pose share the deck.
+  if(z< -122.2&&z> -125.8&&Math.abs(x-12)<1.8)
+   return Math.max(Math.abs(x-12),Math.abs(z+124))<1.625?.12:.084;
   if(z<=-123)return forest.ground(x,z);
   if(z< -121)return forest.ground(x,-123)*(-121-z)*.5;
   if(x>=-37.4&&x<=-25&&Math.abs(z-I.G)<1.25)return 1.25*Math.sin(Math.PI*(x+37.4)/12.4);
@@ -189,6 +204,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   ['mazutablet','媽祖巨神像・執笏',8.5,-53,2.13,-59.38,.075,17.6],
   ['mazuback','媽祖巨神像・背面',0,-123,0,-65,-.104,30.45],
   ['mazuwalk','巨神像旁・後殿西側',-23,-53,0,-65,.63],
+  ['riverside','西公園・河面倒影',13.5,-130.3,20,-139,-.22],
+  ['gazebo','西公園・河畔涼亭',15,-117.8,12,-124,.06],
   ['greenhouse','東公園・溫室',36,-117.45,39,-123,.075],
   ['eastroad','木橋回望小鎮',29.12,-142,29.12,-118,-.45,8.4],
   ['westroad','西橋・住宅街',-23,-131.7,-23,-80,-.12],
@@ -282,6 +299,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
      sun.target.position.set(x,ground(x,z),z);sun.position.copy(sun.target.position).add(lightOffset);}
    }
    if(withinHall&&sun){sun.target.position.set(0,0,9);sun.position.copy(sun.target.position).add(lightOffset);}
+   if(!forest.root.visible)forest.water35.updateTown(t,cam,r);
    lawn.update(cam,indoors||!group.visible);
    paving.update(t,cam,forest.snow27.value);
    sea(t*1000);

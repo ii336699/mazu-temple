@@ -31,6 +31,14 @@ function townTurf24(T,data,meadow){
   pixels[k]=Math.abs(x-29.12)<=4.1?255:0;
   pixels[k+1]=255;pixels[k+2]=pixels[k+3]=0;
  }
+ // West Park promenade and the path to the covered bench. The same mask
+ // suppresses grass under the deck and paints the paving on both terrain pieces.
+ for(let j=25;j<53;j++)for(let i=408;i<540;i++){
+  const x=(i+.5)/4-110,z=(j+.5)/4-132;
+  if(Math.abs(z+119.5)>.75&&Math.abs(x-12)>(z< -122.25?1.75:.75))continue;
+  const k=((H-1-j)*W+i)*4;
+  pixels[k]=pixels[k+2]=255;pixels[k+1]=pixels[k+3]=0;
+ }
  // Original east park promenade, inter-house paths and planted thresholds.
  for(let j=11;j<53;j++)for(let i=568;i<748;i++){
   const x=(i+.5)/4-110,z=(j+.5)/4-132,d=Math.abs((x-33)%11-5.5);
