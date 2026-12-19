@@ -28166,14 +28166,19 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
 (()=>{ if(!MAPON) return; let done=false;
   const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); setTimeout(()=>{ try{ go(M); }catch(e){ window.MZ_SHOP35_ERR=String(e&&e.stack||e).slice(0,300); console.warn("店面",e); } },1500); },1500);
   const glowTexW=()=>cvs(64,128,(x,w,h)=>{ const g=x.createLinearGradient(0,h,0,0); g.addColorStop(0,"rgba(255,214,150,.95)"); g.addColorStop(.55,"rgba(255,196,120,.45)"); g.addColorStop(1,"rgba(255,180,100,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); const s=x.createLinearGradient(0,0,w,0); s.addColorStop(0,"rgba(0,0,0,1)"); s.addColorStop(.15,"rgba(0,0,0,0)"); s.addColorStop(.85,"rgba(0,0,0,0)"); s.addColorStop(1,"rgba(0,0,0,1)"); x.globalCompositeOperation="destination-out"; x.fillStyle=s; x.fillRect(0,0,w,h); });
-  const glowTexG=()=>cvs(128,64,(x,w,h)=>{ const g=x.createRadialGradient(w/2,0,4,w/2,0,w*.55); g.addColorStop(0,"rgba(255,206,140,.9)"); g.addColorStop(.6,"rgba(255,190,120,.3)"); g.addColorStop(1,"rgba(255,180,100,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); });
+  const glowTexG=()=>cvs(128,128,(x,w,h)=>{ const g=x.createRadialGradient(w/2,0,2,w/2,0,h*1.05); g.addColorStop(0,"rgba(255,206,140,1)"); g.addColorStop(.25,"rgba(255,196,128,.7)"); g.addColorStop(.6,"rgba(255,186,116,.3)"); g.addColorStop(1,"rgba(255,180,100,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); }); /* (05:08 主委「櫥窗燈要渲染出去外面路上 淡淡暖暖的」: a long soft fall-off, out across the pavement onto the road) */
   function go(M){ const gw=M.gw; gw.updateMatrixWorld(true); const rc=new T.Raycaster(), O=new T.Vector3(), D=new T.Vector3(); rc.camera=camera; /* (sprites in GPT's town need a camera to be tested) */
     const wallAt=(x,y,z,fx,fz,back=4)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=rc.intersectObject(gw,true).find(q=>q.object.isMesh&&!q.object.isSprite&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (+ = the wall stands further out than the old front) */
     const TB=(window.MZ_TOWNB||[]).filter(b=>b.kind==="shop"&&!b.deco), G=new T.Group(); G.name="店面夜光"; G.userData.mapKeep=1; G.userData.noMerge=1; scene.add(G);
     const tW=glowTexW(), tG=glowTexG(), lamps=[];
     const glowFor=(key,cx,cz,ry,w,fx,fz)=>{ const mw=new T.MeshBasicMaterial({map:tW,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,side:T.DoubleSide,fog:true}), mg=new T.MeshBasicMaterial({map:tG,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,fog:true});
       const pw=new T.Mesh(new T.PlaneGeometry(w*.86,2.4),mw); pw.position.set(cx+fx*.09,1.25,cz+fz*.09); pw.rotation.y=ry; G.add(pw);
-      const pg=new T.Mesh(new T.PlaneGeometry(w*.95,2.6),mg); pg.rotation.set(-Math.PI/2,0,ry,"YXZ"); pg.position.set(cx+fx*1.35,.04,cz+fz*1.35); G.add(pg); try{ pg.position.y=(MZ_MAPX.zone.ground(pg.position.x,pg.position.z)||0)+.04; }catch(e){}
+      /* the light on the ground: from the shop front 7.5 m out over the pavement and the road, laid on the ground itself (kerb and road heights) */
+      const L=7.5, W2=w*1.25, nx=6, nz=10, pos=[], uv=[], idx=[], rx=Math.cos(ry), rz=-Math.sin(ry);
+      for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){ const u=i/nx, v=j/nz, a=(u-.5)*W2, o=.05+v*L, X=cx+rx*a+fx*o, Z=cz+rz*a+fz*o; let Y=0; try{ Y=MZ_MAPX.zone.ground(X,Z); }catch(e){} pos.push(X,(Number.isFinite(Y)?Y:0)+.22,Z); /* (+.22: over the kerb-high pavement too; the map's ground height is the road's) */ uv.push(u,1-v); }
+      for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, b=a+1, c=a+nx+1, d=c+1; idx.push(a,c,b,b,c,d); }
+      const gg=new T.BufferGeometry(); gg.setAttribute("position",new T.Float32BufferAttribute(pos,3)); gg.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); gg.setIndex(idx); mg.side=T.DoubleSide;
+      const pg=new T.Mesh(gg,mg); pg.frustumCulled=true; G.add(pg);
       [pw,pg].forEach(o=>{ o.renderOrder=3; o.userData.noMerge=1; o.raycast=()=>{}; }); lamps.push({key,mw,mg}); };
     /* the town's shops */
     const P=(window.MZ_XMAS&&MZ_XMAS.P)||[]; let moved=0;
@@ -28191,8 +28196,8 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       const vs=new T.Mesh(new T.BoxGeometry(.82,2.9,.22),[em,em,em,em,sm,sm]); vs.position.set(X-.62,5.75,z0+.55); vs.userData.noMerge=1; G.add(vs); lamps.push({sign:sm});
       for(const yy of [4.6,6.9]){ const br=new T.Mesh(new T.BoxGeometry(.5,.05,.05),em); br.position.set(X-.22,yy,z0+.55); G.add(br); } });
     /* after dark: lit while open; the signs glow a little more */
-    const tick=()=>{ const ph=(MZ_MAPX.phase|0), k=ph>=2?1:ph===1?.45:0; const L=(typeof LIFE!=="undefined"?LIFE:window.LIFE);
-      lamps.forEach(l=>{ if(l.sign){ l.sign.emissiveIntensity=.12+.55*k; return; } const open=!l.key||!L||!L.openNow||!String(l.key).startsWith("tw:")?true:L.openNow(l.key), v=open?k:0; l.mw.opacity=.55*v; l.mg.opacity=.42*v; l.mw.visible=l.mg.visible=v>.01; }); };
+    const tick=()=>{ const ph=+MZ_MAPX.phase||0, k=Math.max(0,Math.min(1,(ph-.8)/1.2)); /* (v35.8: the time of day now slides 0→2; the light comes up with dusk) */ const L=(typeof LIFE!=="undefined"?LIFE:window.LIFE);
+      lamps.forEach(l=>{ if(l.sign){ l.sign.emissiveIntensity=.12+.55*k; return; } const open=!l.key||!L||!L.openNow||!String(l.key).startsWith("tw:")?true:L.openNow(l.key), v=open?k:0; l.mw.opacity=.5*v; l.mg.opacity=.6*v; l.mw.visible=l.mg.visible=v>.01; }); };
     tick(); setInterval(tick,2000); window.MZ_SHOP35={lamps,moved}; }
 })();
 
