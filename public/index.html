@@ -6120,21 +6120,28 @@ function giftXCats(){ const c=[["rod","🎣 溪釣竿",()=>LIFE.RODS.map((r,i)=>
   try{ const F=ROOMX.FURN; ROOMX.FCAT.forEach(([ck,cn])=>{ const l=F.map((f,i)=>f.c===ck&&!f.hide?["furn"+i,f.n]:null).filter(Boolean); if(l.length) c.push(["furn","🛋️ 家具・"+cn,()=>l]); }); }catch(e){}
   c.push(["clo","👘 服裝",()=>STYLEX.map((S,i)=>["clo"+i,S.n+(S.reward?"（獎勵）":"")])]); /* (12/16 16:49 主委「讓我也能送衣服」: the 服飾店 outfits and the reward ones, one of each) */
   c.push(["sact","🌟 主委動作",()=>ACTS.map((a,i)=>a.sp?["sact"+i,a.i+" "+a.n+"（獎勵）"]:null).filter(Boolean)]); /* (12/18 22:34) */
-  c.push(["life","✨ 其他",()=>[["dht0","大還丹"]]]); return c; }
-function giftXName(k){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return k; const i=+m[2]; try{ if(m[1]==="rod") return (LIFE.RODS[i]||{}).n||k; if(m[1]==="bait") return (LIFE.BAITS[i]||{}).n||k; if(m[1]==="furn") return (ROOMX.FURN[i]||{}).n||k; if(m[1]==="dht") return "大還丹"; if(m[1]==="clo") return (STYLEX[i]||{}).n||k; if(m[1]==="sact") return "動作「"+((ACTS[i]||{}).n||k)+"」（到表情選單裡做）"; }catch(e){} return k; }
+  c.push(["life","✨ 其他",()=>[["dht0","大還丹"]]]);
+  try{ (LIFE.giftCats&&LIFE.giftCats()||[]).forEach(x=>c.push(x)); }catch(e){} /* (12/19 20:07 主委「所有物品主委都要可以送」: quest items, dishes, ingredients, seeds, crops, nets, shovels, mounts …) */
+  try{ const S=SHOPX.snacks(); if(S&&S.length) c.push(["snk","🍙 便利商店",()=>S.map((q,i)=>["snk"+i,q.n])]); }catch(e){}
+  c.push(["bgx","🏅 獎牌・許願卡・貓食",()=>[["bgx0","活動比賽金牌"],["bgx1","活動比賽銀牌"],["bgx2","活動比賽銅牌"],["bgx3","許願卡"],["bgx4","肉泥"],["bgx5","貓罐頭"]]]); return c; }
+const BGX=[["medal","gold"],["medal","silver"],["medal","bronze"],["wish"],["items","treat"],["items","can"]];
+function giftXName(k){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return k; const i=+m[2]; try{ if(m[1]==="rod") return (LIFE.RODS[i]||{}).n||k; if(m[1]==="bait") return (LIFE.BAITS[i]||{}).n||k; if(m[1]==="furn") return (ROOMX.FURN[i]||{}).n||k; if(m[1]==="dht") return "大還丹"; if(m[1]==="clo") return (STYLEX[i]||{}).n||k; if(m[1]==="sact") return "動作「"+((ACTS[i]||{}).n||k)+"」（到表情選單裡做）"; if(m[1]==="snk") return (SHOPX.snacks()[i]||{}).n||k; if(m[1]==="bgx") return ["活動比賽金牌","活動比賽銀牌","活動比賽銅牌","許願卡","肉泥","貓罐頭"][i]||k; const n=LIFE.giftName&&LIFE.giftName(k); if(n) return n; }catch(e){} return k; }
 function giftXApply(k,n){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return false; const i=+m[2]; n=Math.max(1,n|0);
   if(m[1]==="rod"){ if(!LIFE.RODS[i]) return false; const d=LIFE.LF(); d.rods=(d.rods|0)|(1<<i); return true; }
   if(m[1]==="bait"){ if(!LIFE.BAITS[i]) return false; const d=LIFE.LF(); d.bait[i]=Math.min(127,(d.bait[i]|0)+n); return true; }
   if(m[1]==="furn") return ROOMX.giveF(i,n);
   if(m[1]==="clo"){ if(!STYLEX[i]) return false; cloSet(i); return true; }
   if(m[1]==="dht"){ const d=LIFE.LF(); d.dhtI=(d.dhtI|0)+n; return true; }
-  if(m[1]==="sact"){ if(!ACTS[i]||!ACTS[i].sp) return false; bag.sact=(bag.sact|0)|(1<<(i-SACT0)); return true; } return false; }
+  if(m[1]==="sact"){ if(!ACTS[i]||!ACTS[i].sp) return false; bag.sact=(bag.sact|0)|(1<<(i-SACT0)); return true; }
+  if(m[1]==="snk"){ const q=SHOPX.snacks()[i]; if(!q) return false; bag.snk=bag.snk||{}; bag.snk[q.k]=(bag.snk[q.k]|0)+n; return true; }
+  if(m[1]==="bgx"){ const q=BGX[i]; if(!q) return false; if(q.length===1) bag[q[0]]=(bag[q[0]]|0)+n; else { bag[q[0]]=bag[q[0]]||{}; bag[q[0]][q[1]]=(bag[q[0]][q[1]]|0)+n; } return true; }
+  try{ if(LIFE.giftApply&&LIFE.giftApply(k,n)) return true; }catch(e){} return false; }
 const GIFTQ=[]; let giftShowing=false;
 function giftCard(g){ GIFTQ.push(g); if(!giftShowing) giftNext(); }
 function giftNext(){ const g=GIFTQ.shift(); if(!g){ giftShowing=false; return; } giftShowing=true; sfx.coin(); if(sheetKind) closeSheet();
   if(g.kind==="pk"){ let h=""; try{ h=LIFE.pgCard(g.rows); }catch(e){} if(!h){ giftNext(); return; } const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=h; document.body.appendChild(d); /* (players' gifts stay until 收下 — they may have waited a while) */
     const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; const rb=d.querySelector('[data-x="back"]'); if(rb) rb.onclick=()=>{ done(); setTimeout(()=>{ try{ LIFE.pgOpen(rb.dataset.id,rb.dataset.n); }catch(e){} },300); }; return; } /* open panels sit above everything else, so the card waits for nothing */
-  const what=g.kind==="cat"?(g.full?`你已經養滿 ${CAT_MAX} 隻貓，「${esc((g.cat&&g.cat.nm)||"貓咪")}」沒辦法帶回家，請跟主委說一聲`:`🐈 貓咪「<b>${esc((g.cat&&g.cat.nm)||"")}</b>」（${esc((CAT_COATS[(g.cat&&g.cat.t)|0]||["貓"])[0])}）<br>牠已經在你身邊了`):g.kind==="x"?`${esc(giftXName(g.k))}${/^(rod|clo|sact)/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
+  const what=g.kind==="cat"?(g.full?`你已經養滿 ${CAT_MAX} 隻貓，「${esc((g.cat&&g.cat.nm)||"貓咪")}」沒辦法帶回家，請跟主委說一聲`:`🐈 貓咪「<b>${esc((g.cat&&g.cat.nm)||"")}</b>」（${esc((CAT_COATS[(g.cat&&g.cat.t)|0]||["貓"])[0])}）<br>牠已經在你身邊了`):g.kind==="x"?`${esc(giftXName(g.k))}${/^(rod|clo|sact|mt|rcp)/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
   const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=`<div class="gc-in gc-pop"><div class="gc-icon">🎁</div><b>收到來自「${esc(g.from||"主委")}」的禮物！</b><div class="gc-big">${what}</div><button class="primary" data-x="ok">收下</button></div>`;
   document.body.appendChild(d); const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; setTimeout(()=>{ if(d.parentNode) done(); },9000); }
 function giftApply(g){ if(g.kind==="cat"){ /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」) a cat from the chair: one from his earlier saves (same sd — replaces the one he has, e.g. run off to 愛心媽媽) or a new one (nw) */
@@ -6163,8 +6170,8 @@ function openGift(id,name){ if(!me.sp) return; GIFT_TO=[id,name]; const ALL=id==
       <div class="mail-row"><input class="mail-box" id="giftQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="item">送道具</button></div></div>
     <div class="group"><span class="group-label">飾品（頭飾・髮型・手持）</span><div class="chips" id="giftAccs">${ACC_IDS.filter(k=>!ACC[k].gone).map(k=>`<button class="chip" data-act="giftAcc" data-v="${k}" aria-pressed="false">${esc(ACC[k].name)}</button>`).join("")}</div>
       <button class="primary" data-act="giftSend" data-v="acc">送飾品</button><p class="note">飾品每種一件，收到後在背包「飾品」裡戴上。</p></div>
-    <div class="group"><span class="group-label">釣具・服裝・家具・其他</span><div class="chips" id="giftXC">${giftXCats().map((c,i)=>`<button class="chip" data-act="giftXCat" data-v="${i}" aria-pressed="false">${c[1]}</button>`).join("")}</div><div class="chips" id="giftXI" style="max-height:180px;overflow:auto"></div>
-      <div class="mail-row"><input class="mail-box" id="giftXQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="x">送出</button></div><p class="note">先選分類，再選東西。釣竿、服裝每樣一件，送了就有（服裝在換造型的「服裝」或衣櫃換上）；魚餌、家具、大還丹可以送多個。</p></div>
+    <div class="group"><span class="group-label">釣具・服裝・家具・任務道具・料理・其他全部</span><div class="chips" id="giftXC">${giftXCats().map((c,i)=>`<button class="chip" data-act="giftXCat" data-v="${i}" aria-pressed="false">${c[1]}</button>`).join("")}</div><div class="chips" id="giftXI" style="max-height:180px;overflow:auto"></div>
+      <div class="mail-row"><input class="mail-box" id="giftXQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="x">送出</button></div><p class="note">先選分類，再選東西。釣竿、服裝、坐騎、食譜每樣一件，送了就有（服裝在換造型的「服裝」或衣櫃換上）；其他東西可以送多個，一次最多 99。</p></div>
     <div class="group"><span class="group-label">昆蟲・魚・挖到的東西</span><div class="chips" id="giftPC">${(()=>{ try{ return LIFE.pkCats().map((c,i)=>`<button class="chip" data-act="giftPkCat" data-v="${i}" aria-pressed="false">${c[1]}</button>`).join(""); }catch(e){ return ""; } })()}</div><div class="chips" id="giftPI" style="max-height:180px;overflow:auto"></div>
       <div class="mail-row"><input class="mail-box" id="giftPQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="pk">送出</button></div><p class="note">先選分類，再選一種。昆蟲、挖到的東西一次最多 20 個；魚一次最多 10 條（標準大小）。收到的人會看到跟玩家送禮一樣的卡片。</p></div>
     <button class="secondary ct-back" data-act="giftList">← 選別人</button>`); }
@@ -6177,7 +6184,7 @@ HANDLERS.giftXItem=(v,b)=>{ GIFT_X=v; document.querySelectorAll("#giftXI .chip")
 HANDLERS.giftAmt=v=>{ const i=$("#giftCoins"); if(i) i.value=v; };
 HANDLERS.giftGachaN=v=>{ const i=$("#giftGacha"); if(i) i.value=v; };
 HANDLERS.giftItem=(v,b)=>{ GIFT_K=v; document.querySelectorAll("#giftItems .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b))); };
-HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return; if(v==="gacha"){ const n=Math.floor(Number(($("#giftGacha")||{}).value)||0); if(n<1){ toast("請輸入幾枚"); return; } if(n>999){ toast("一次最多 999 枚"); return; } return giftGo({kind:"gacha",k:"",n,from:SP_NAME}); } if(v==="acc"){ if(!GIFT_ACC){ toast("先選要送的飾品"); return; } return giftGo({kind:"acc",k:GIFT_ACC,n:1,from:SP_NAME}); } if(v==="x"){ if(!GIFT_X){ toast("先選分類和要送的東西"); return; } const n=/^(rod|clo)/.test(GIFT_X)?1:Math.floor(Number(($("#giftXQty")||{}).value)||0); if(n<1||n>99){ toast("數量 1 到 99"); return; } return giftGo({kind:"x",k:GIFT_X,n,from:SP_NAME}); } if(v==="pk"){ if(!GIFT_PK){ toast("先選分類和要送的東西"); return; } const [c,k]=GIFT_PK, n=Math.floor(Number(($("#giftPQty")||{}).value)||0); if(n<1||n>(c==="f"?10:20)){ toast(c==="f"?"魚一次 1 到 10 條":"數量 1 到 20"); return; } let it; try{ it=c==="f"?Array.from({length:n},()=>["f",k,1,LIFE.pkFishSize(k)]):[[c,k,n]]; }catch(e){ return; } return giftGo({kind:"pk",k:"",n:1,it,from:SP_NAME}); } const kind=v==="item"?"item":"coins";
+HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return; if(v==="gacha"){ const n=Math.floor(Number(($("#giftGacha")||{}).value)||0); if(n<1){ toast("請輸入幾枚"); return; } if(n>999){ toast("一次最多 999 枚"); return; } return giftGo({kind:"gacha",k:"",n,from:SP_NAME}); } if(v==="acc"){ if(!GIFT_ACC){ toast("先選要送的飾品"); return; } return giftGo({kind:"acc",k:GIFT_ACC,n:1,from:SP_NAME}); } if(v==="x"){ if(!GIFT_X){ toast("先選分類和要送的東西"); return; } const n=/^(rod|clo|mt|rcp|sact)/.test(GIFT_X)?1:Math.floor(Number(($("#giftXQty")||{}).value)||0); if(n<1||n>99){ toast("數量 1 到 99"); return; } return giftGo({kind:"x",k:GIFT_X,n,from:SP_NAME}); } if(v==="pk"){ if(!GIFT_PK){ toast("先選分類和要送的東西"); return; } const [c,k]=GIFT_PK, n=Math.floor(Number(($("#giftPQty")||{}).value)||0); if(n<1||n>(c==="f"?10:20)){ toast(c==="f"?"魚一次 1 到 10 條":"數量 1 到 20"); return; } let it; try{ it=c==="f"?Array.from({length:n},()=>["f",k,1,LIFE.pkFishSize(k)]):[[c,k,n]]; }catch(e){ return; } return giftGo({kind:"pk",k:"",n:1,it,from:SP_NAME}); } const kind=v==="item"?"item":"coins";
   const n=Math.floor(Number(kind==="coins"?($("#giftCoins")||{}).value:($("#giftQty")||{}).value)||0); if(n<1){ toast(kind==="coins"?"請輸入金額":"請輸入數量"); return; } if(kind==="item"&&!GIFT_K){ toast("先選要送的道具"); return; }
   if(kind==="coins"&&n>100000){ toast("一次最多 100000"); return; } if(kind==="item"&&n>99){ toast("一次最多 99 個"); return; }
   return giftGo({kind,k:kind==="item"?GIFT_K:"",n,from:SP_NAME}); };
@@ -13283,6 +13290,7 @@ SX.tick=dt=>{ let why=""; const enNow=performance.now(), rdt=enT?Math.min(5,Math
   if(why&&why!==enWhy&&REGEN[why]>0&&!(bag.en<enMax()&&recLeft()>0)) toast(bag.en>=enMax()?"體力已經是滿的了 ⚡":"今天的體力恢復已經到上限了（每天最多 "+EN_REC_MAX+"），明天再來",3200);
   enWhy=why; if(WINTER.on) WINTER.uSnow.value=SX.on||ISL.on?0:1; /* (12/2 主委「為什麼我的房間也有積雪」: no snow in your room or any shop scene) */ if(SX.on&&SX.cur&&SX.cur.update) SX.cur.update(dt); if(!SX.on&&WORLD.ready) worldTick(dt); };
 /* ---------- bag: snacks ---------- */
+SX.snacks=()=>SNACKS; /* (for the 主委's gift sheet) */
 SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
   /* (12/14 20:32 主委「前三名會拿到金牌銀牌銅牌 你做道具圖 第一名還會拿到許願卡 可以點擊後在上面寫下心願物品一件 可以送禮給主委 主委可以回送他的心願禮物給他」) */
   const MD=bag.medal||{}; [["gold","活動比賽金牌","活動比賽第一名的金牌。閃閃發亮，掛在胸前走路都有風。"],["silver","活動比賽銀牌","活動比賽第二名的銀牌。差一點點就是金牌了！"],["bronze","活動比賽銅牌","活動比賽第三名的銅牌。站上頒獎台的證明！"]].forEach(([k,n,d])=>{ if(MD[k]>0) out.push({id:"s:md_"+k,ic:"sn_md_"+k,n:MD[k],name:n,desc:d}); });
@@ -25243,6 +25251,27 @@ MZ_QUEST.def({id:"test_po",test:1,map:"home",name:"🧪 阿嬤的老照片",give
   reward:{c:100}});
 setTimeout(()=>{ try{ if(QON) qTrack(); }catch(e){} },2500);
 MZ_QUEST.dbg={now:()=>qNow(),npc:k=>qNpcPos(k),where:id=>{ const q=QDEF.find(o=>o.id===id), st=q&&qStep(q); return st?(st.type==="collect"?qPicks(q,st):qWhere(st)):null; },marks:()=>QV.marks.size,qv:()=>QV}; /* (for tests) */
+/* 📜 任務道具 (12/19 20:07 主委「任務道具 我也要能送」): every quest item has a line here (k = what the quest counts in bag.lf.qi) so the 主委 can send any of them */
+const QITEMS=[["photo","老照片（阿嬤）"],["bento","生鏽的便當盒（櫻花下等你）"],["chimeword","風鈴上的字（櫻花下等你）"],["memory","晴子的回憶碎片"],["lantern","月光燈籠（被偷走的影子）"],["shadow","影子碎片（被偷走的影子）"],["moonshard","月光碎片（鏡中世界）"],["glowflower","發光花"],["susuki","芒草"],["springwater","泉水"]];
+/* 🎁 主委送禮 —— everything else in the bag (12/19 20:07 主委「所有物品主委都要可以送 幫我放進去送禮裡面」). Each kind is "<prefix><index>"
+   (the server takes [a-z0-9], 12 long). Lists are read where the things live; one missing just leaves its row out. */
+const GXL=[ /* [prefix, label, list → [[i, name]], give(i,n)] */
+  ["qit","📜 任務道具",()=>QITEMS.map((q,i)=>[i,q[1]]),(i,n)=>{ const q=QITEMS[i]; if(!q) return false; QI()[q[0]]=(QI()[q[0]]|0)+n; return true; }],
+  ["ck","🍳 自己煮的料理",()=>COOK.map((c,i)=>[i,c[0]]),(i,n)=>COOK[i]?(giAdd("ck:"+i,n),true):false],
+  ["cz","🥣 一粥七天的菜",()=>CZD.map((d,i)=>[i,d[1]]),(i,n)=>CZD[i]?(giAdd("cz:"+CZD[i][0],n),true):false],
+  ["ing","🧂 食材・調味料",()=>ING.map((q,i)=>[i,q[1]]),(i,n)=>{ const q=ING[i]; if(!q) return false; INGD()[q[0]]=(INGD()[q[0]]|0)+n; return true; }],
+  ["seed","🌱 種子",()=>SEEDS.map((q,i)=>[i,q[1]+"種子"]),(i,n)=>{ const q=SEEDS[i]; if(!q) return false; const g=GD2(); g.seed[q[0]]=(g.seed[q[0]]|0)+n; return true; }],
+  ["crop","🌻 花圃收成",()=>SEEDS.map((q,i)=>[i,q[1]]),(i,n)=>{ const q=SEEDS[i]; if(!q) return false; const g=GD2(); g.crop[q[0]]=(g.crop[q[0]]|0)+n; return true; }],
+  ["pk","🌿 中藥行藥材包",()=>PACKS.map((p,i)=>[i,p[1]]),(i,n)=>{ const p=PACKS[i]; if(!p) return false; const d=LF(); d.pk=d.pk||{}; d.pk[p[0]]=(d.pk[p[0]]|0)+n; return true; }],
+  ["rcp","📖 食譜",()=>RECIPES.map((r,i)=>[i,"食譜：「"+r+"」"]),(i)=>{ const r=RECIPES[i]; if(!r) return false; const d=LF(); d.rcp=d.rcp||[]; if(!d.rcp.includes(r)) d.rcp.push(r); return true; }],
+  ["net","🦋 捕蟲網",()=>NETS.map((q,i)=>q?[i,q.n]:null).filter(Boolean),(i,n)=>{ const q=NETS[i]; if(!q) return false; netAdd(i,q.u*n); return true; }],
+  ["shv","⛏️ 鏟子",()=>[[0,"鏟子（30 次）"]],(i,n)=>{ SHOVEL().u+=30*n; return true; }],
+  ["mt","🛷 坐騎",()=>MOUNTS.map((m,i)=>[i,m[2]]),(i)=>{ const m=MOUNTS[i]; if(!m) return false; LF()[m[0]]=1; return true; }],
+  ["sky","🌠 流星石・星砂・鹹粥",()=>[[0,"流星石"],[1,"星砂"],[2,"鹹粥"],[3,"疾走之書（走路 +1%）"]],(i,n)=>{ const d=LF(); if(i===0) d.stone=(d.stone|0)+n; else if(i===1) d.dust=(d.dust|0)+n; else if(i===2) d.cg=(d.cg|0)+n; else if(i===3){ d.spd=Math.min(15,(d.spd|0)+n); try{ lfSpeed(); }catch(e){} } else return false; return true; }] ];
+L.giftCats=()=>{ const out=[]; for(const [px,lb,ls] of GXL){ try{ const l=ls(); if(l.length) out.push([px,lb,()=>l.map(([i,n])=>[px+i,n])]); }catch(e){} } return out; };
+const gxOf=k=>{ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return null; const g=GXL.find(x=>x[0]===m[1]); return g?[g,+m[2]]:null; };
+L.giftName=k=>{ const o=gxOf(k); if(!o) return null; try{ const r=o[0][2]().find(x=>x[0]===o[1]); return r?r[1]:null; }catch(e){ return null; } };
+L.giftApply=(k,n)=>{ const o=gxOf(k); if(!o) return false; try{ const ok=o[0][3](o[1],Math.max(1,n|0)); if(ok) save(); return ok; }catch(e){ console.warn("gift",k,e); return false; } };
 /* ================= 🎄 兩個大任務 (12/1): 北極熊的雪屋 and 聖誕老公公的雪橇 — one chapter a day. State in bag.lf.xq.ig / .sg:
    {ch: chapter done so far, day: the day it was done, st: step inside the chapter, n: a count}. ================= */
 const SG=()=>{ const Q=XQ(); Q.sg=Q.sg||{ch:0,day:-1,st:0,n:0}; return Q.sg; }, IG=()=>{ const Q=XQ(); Q.ig=Q.ig||{ch:0,day:-1,st:0,n:0}; return Q.ig; };
