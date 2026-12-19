@@ -7,6 +7,11 @@
 
 
 
+## 12/20 04:55 GPT v35.8（馬路質感、冰釣池、積雪與水面、日月軌跡）（audio-fix，未部署）
+- 主委 04:46 傳 Tianhou-v35.8-Claude.txt（內含 Python 差異工具）。用它的 `--diff 356` 匯出差異（我們在 v35.6），`git apply` 直接乾淨套上，沒有衝突；我們自己的改動（頭飾、髮型、丘陵、舊金爐石獅龍柱）都還在。
+- 改到：public/index.html、v35/forest.js、index.html、sky.js、town/garden.js、join.js、land.js、ocean.js、strand.js、walker.js；地圖檔 ?v=35.8。
+- 模擬器 ?map=35：載入 ok、無錯誤；廟前（舊石獅龍柱照舊）、西公園新冰釣池有截圖。
+
 ## 12/20 04:40 新地圖：金爐、石獅、龍柱換回舊版（audio-fix，未部署）
 - 主委 04:20「金爐換成舊版 石獅換舊版 龍柱換成原本後殿的龍柱」。MAPX 載好後（oldbits）：
   GPT「金爐・八角爐身」→ jinlu（FURN_H 4.7、rotation π/2，放在 GPT 爐身的中心）；GPT 的爐火／牌子留著。

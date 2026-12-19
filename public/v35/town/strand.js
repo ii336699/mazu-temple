@@ -253,7 +253,8 @@ rot=ox=oz=0
 
 flush();
 // V24 coast light. The glow remains anchored to the lantern.
-const lamp=new T.Mesh(new T.CylinderGeometry(.786,.786,1.42,18),new T.MeshBasicMaterial({color:0xffedaa}));
+const duskLamp=new T.Color(0xffdda1),nightLamp=new T.Color(0xfff2cd);
+const lamp=new T.Mesh(new T.CylinderGeometry(.786,.786,1.42,18),new T.MeshBasicMaterial({transparent:true,depthWrite:false}));
 lamp.position.set(-27.5,7.59,109.5);lamp.name='燈塔・燈室';scene.add(lamp);
 const rgba=new Uint8Array(64*64*4);
 for(let j=0;j<64;j++)for(let i=0;i<64;i++){
@@ -297,15 +298,18 @@ for(const [spread,strength] of [[4.8,.28],[2.15,.32]]){
     float k=face*face*face*(1.-smoothstep(.05,1.,dist15))*exp(-1.7*dist15);
     gl_FragColor=vec4(1.,.91,.68,strength*k*smoothstep(.4,1.8,length(view15)));
    }`})
- const cone=new T.Mesh(geo,material);sweep15.add(cone)
+ const cone=new T.Mesh(geo,material);cone.userData.strength=strength;sweep15.add(cone)
 }
 sweep15.rotation.z=-.051
 sweep15.rotation.y=-.53
 sweep15.name='燈塔・雙層光束';
 function phase(t){
- lamp.visible=t>0;lamp.material.color.setHex(t===2?0xfff2cd:0xffdda1);
- for(const o of halos){o.material.opacity=[0,.47,.82][t];o.visible=t>0;}
- sweep15.visible=t===2;
+ const dusk=Math.min(t,1),night=Math.max(t-1,0);
+ lamp.visible=dusk>0;lamp.material.opacity=dusk;
+ lamp.material.color.copy(duskLamp).lerp(nightLamp,night);
+ for(const o of halos){o.material.opacity=.47*dusk+.35*night;o.visible=dusk>0;}
+ sweep15.visible=night>0;
+ for(const o of sweep15.children)o.material.uniforms.strength.value=o.userData.strength*night;
 }
 phase(0);
 return {sand,shore,phase,sweep:sweep15};}

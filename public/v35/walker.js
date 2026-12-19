@@ -9,11 +9,11 @@ let renderDpr=1,frameMean=16.7,qualityCount=0,qualityAt=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pool=new Map();
 const query=new URLSearchParams(location.search);
-const united=query.get('world')==='1'||['gazebo','riverside','greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','mainceil','rearhall','rearceil','wing','walltest','honor35','jie35','desk35','censer35','lot35','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
+const united=query.get('world')==='1'||['icepond','gazebo','riverside','greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','mainceil','rearhall','rearceil','wing','walltest','honor35','jie35','desk35','censer35','lot35','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
 let townReady;
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.6';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.8';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -58,7 +58,7 @@ function makeRenderer(){
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.6':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.8':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -92,6 +92,7 @@ function syncFly(){
  const b=$('#fly');b.textContent=flying?'降落':'飛行';b.setAttribute('aria-pressed',String(flying));$('#flightButtons').hidden=!flying;
 }
 function teleport(loc){
+ if(loc.spot==='icepond'&&!zone.snow27.value)changeWinter(true);
  zone.selectFloor?.(loc);const dest=closestWalk(loc.x,loc.z);
  if(!dest){tell('景點附近沒有安全落點。');return;}
  beginSample();[x,z]=dest;flying=!!loc.flight||loc.spot==="roof"||loc.spot==="ivy";flyHeight=loc.flight||(loc.spot==="ivy"?15:flying?13.4:0);elev=zone.ground(x,z);syncFly();resetInput();
@@ -132,6 +133,7 @@ function animate(t){
  frame=requestAnimationFrame(animate);
  const ms=t-(prev||t), dt=Math.min(.055,ms/1000);prev=t;
  if(!zone||!atlas.hidden||contextPaused||document.hidden)return;
+ if(zoneId==='forest'&&zone.skyDome)updateSky35(t);
  forestQuality(t,ms);
  const a=jx+k('d')-k('a'),b=jy+k('w')-k('s');
  const speed=dt*(flying?6.1:pressed.has('shift')?8.25:4.3)*gears[speedIndex]/Math.max(1,Math.hypot(a,b));
@@ -196,8 +198,9 @@ async function enter(v,opts={}){
     const [a,b]=forestReturn;
     if(Number.isFinite(zone.ground(a,b))&&!zone.collides?.(a,b)&&(!zone.walkable||zone.walkable(a,b))){x=a;z=b;elev=zone.ground(x,z);}
    }
-   changePhase(opts.portalReturn||query.get('time')==='night'?2:query.get('time')==='dusk'?1:0);
-   changeWinter(query.get('winter')==='1');
+   appliedPhase35=-1;
+   changePhase(opts.portalReturn||query.get('time')==='night'?2:query.get('time')==='dusk'?1:query.get('time')==='auto'?3:0);
+   changeWinter(query.get('winter')==='1'||query.get('spot')==='icepond');
   }
   $('#returnForest').hidden=v.id!=='moon'||!forestReturn;
   $('#again').hidden=v.id!=='desert';$('#landmarks').hidden=true;const list=$('#landmarks ul');list.replaceChildren(...(zone.landmarks||[]).map(o=>{
@@ -219,8 +222,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.6&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.6&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.8&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.8&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -245,11 +248,21 @@ function drawMap(){
  const [u,v]=project(x,z);ctx.strokeStyle='#fffefa';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(u,v,4.1,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fffefa';ctx.fillText('北 ↑',W-17,12);
 }
 $('#again').onclick=()=>entry?.id==='desert'&&enter(entry);
+let phaseGoal35=0,appliedPhase35=-1;
+function updateSky35(now){
+ const sky=zone.skyDome;
+ const p=phaseGoal35===3?sky.sampleCycle35((Date.now()/1000%1440)/1440,now):sky.samplePhase35(phaseGoal35,now);
+ if(p!==appliedPhase35){
+  zone.setPhase(p,sky.clock35);appliedPhase35=p;forestNight=p>=1.75;
+  zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1);
+ }else if(sky.clock35!==sky.orbit35)zone.updateOrbit35(sky.clock35);
+ if(sky.shadowDue35(now))renderer.shadowMap.needsUpdate=true;
+}
 function changePhase(t){
  if(zoneId!=='forest')return;
- forestNight=t===2;zone.setPhase(t);zone.winterLight.value=[0,.51,1][t];
- ['day','dusk','night'].forEach((id,i)=>$('#'+id).setAttribute('aria-pressed',String(t===i)));
- renderer.shadowMap.needsUpdate=true;
+ phaseGoal35=t;
+ updateSky35(performance.now());
+ ['day','dusk','night','autoTime35'].forEach((id,i)=>$('#'+id).setAttribute('aria-pressed',String(t===i)));
 }
 function changeWinter(on){
  if(zoneId!=='forest')return;
@@ -258,10 +271,153 @@ function changeWinter(on){
  $('#winter').textContent=on?'停雪':'下雪';
  renderer.shadowMap.needsUpdate=true;
 }
-['day','dusk','night'].forEach((id,t)=>$('#'+id).onclick=()=>changePhase(t));
+['day','dusk','night','autoTime35'].forEach((id,t)=>$('#'+id).onclick=()=>changePhase(t));
 $('#winter').onclick=()=>changeWinter(!zone.snow27.value);
 
 // V24 colour response, applied only to this scene. No global chunk mutation.
+// West park. All dimensions are metres. Keep these sockets in lockstep
+// with TW.water and the nearest-hole selection in the fishing controller.
+function westIcePond35(T,phase,clock){
+ const holes=[[-.503,-.295],[.395,.197],[-.144,.525]],tau=Math.PI*2;
+ let seed=2829;
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ // The ice plate and all its inclusions are painted once, only in winter.
+ const sheet=document.createElement('canvas');sheet.width=sheet.height=512;
+ const ctx=sheet.getContext('2d');ctx.translate(256,256);ctx.scale(100,100);
+ function wash(x,z,r,stops){
+  const g=ctx.createRadialGradient(x,z,0,x,z,r);
+  stops.forEach((c,i)=>g.addColorStop(i/(stops.length-1),c));
+  ctx.fillStyle=g;ctx.fillRect(x-r,z-r,2*r,2*r);
+ }
+ wash(-.16,.05,4.1,['#499fbf','#70cad9','#abdef0','#b0dcf3','#96c1d9']);
+ for(let i=0;i<60;i++){
+  const x=rand()*4.8-2.4,z=rand()*4.4-2.2;
+  wash(x,z,.25+rand()*.73,[i%3?'rgba(210,255,247,.17)':'rgba(27,100,179,.21)','rgba(156,221,240,0)']);
+ }
+ ctx.save();ctx.rotate(-.48);
+ for(const [x,r] of [[-2,.04],[-1.74,.15],[-.54,.025],[.65,.24],[1.13,.047],[1.28,.024]]){
+  const shine=ctx.createLinearGradient(x-r,0,x+r,0);
+  shine.addColorStop(0,'rgba(218,253,252,0)');shine.addColorStop(.82,'rgba(222,255,248,.21)');shine.addColorStop(1,'rgba(239,254,255,.08)');
+  ctx.fillStyle=shine;ctx.fillRect(x-r,-3,2*r,6);
+ }
+ ctx.restore();
+ function fissure(x,z,a,len,w){
+  for(let i=0;i<6;i++){
+   const d=len*(.08+.16*rand()),b=a+(rand()-.5)*.95;
+   const X=x+d*Math.cos(b),Z=z+d*Math.sin(b);
+   ctx.lineWidth=w*(1-i*.142);ctx.strokeStyle='rgba(235,255,255,.76)';
+   ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(X,Z);ctx.stroke();x=X;z=Z;
+   if(w>.012&&i===2)fissure(x,z,b+.9,len*.33,.009);
+  }
+ }
+ for(let i=0;i<17;i++){
+  const a=tau*(i+.3*rand())/17;
+  fissure(2.03*Math.cos(a),1.86*Math.sin(a),a+Math.PI+.6*(rand()-.5),.27+.67*rand(),.011+.012*rand());
+ }
+ for(let i=0;i<31;i++){
+  const x=rand()*3.7-1.85,z=rand()*3.3-1.65;
+  for(let j=0;j<6;j++){
+   const r=.007+rand()*.032;
+   ctx.beginPath();ctx.arc(x+.22*rand(),z+.32*rand(),r,0,tau);
+   ctx.fillStyle='rgba(53,118,163,.20)';ctx.fill();
+   ctx.strokeStyle='rgba(222,254,255,.61)';ctx.lineWidth=.007;ctx.stroke();
+  }
+ }
+ for(const [x,z] of holes){
+  wash(x,z,.47,['#116081','#449fbb','rgba(177,240,245,.92)','rgba(189,238,244,.04)']);
+  for(let i=0;i<4;i++)fissure(x,z,i*1.62+rand()*.56,.37+rand()*.3,.015);
+ }
+ const art=new T.CanvasTexture(sheet);art.flipY=false;
+ const pos=[],tint=[],uv=[],kinds=[],ix=[];
+ function vertex(x,y,z,c,kind=0,u=.5,v=.5){
+  pos.push(x,y,z);uv.push(u,v);kinds.push(kind);
+  tint.push((c>>16)/255,((c>>8)&255)/255,(c&255)/255);
+  return kinds.length-1;
+ }
+ function ring(n,point){return Array.from({length:n},(_,i)=>point(i*tau/n,i));}
+ function stitch(a,b){
+  for(let i=0;i<a.length;i++){
+   const j=(i+1)%a.length;
+   ix.push(a[i],a[j],b[i],a[j],b[j],b[i]);
+  }
+ }
+ const outline=a=>1+.037*Math.sin(3*a+.2)+.024*Math.sin(5*a+1.1)+.013*Math.cos(9*a);
+ const edge=ring(80,a=>[2.11*Math.cos(a)*outline(a),1.91*Math.sin(a)*outline(a)]);
+ const mouths=holes.map(([x,z],j)=>ring(28,a=>{
+  const r=.213+.006*Math.cos(7*a+j)+.004*Math.sin(5*a);
+  return [x+r*Math.cos(a),z+r*Math.sin(a)];
+ }));
+ const contour=points=>points.map(([x,z])=>new T.Vector2(x,z));
+ for(const [x,z] of [edge,...mouths].flat())vertex(x,.227,z,0xffffff,1,.5+x/5.12,.5+z/5.12);
+ for(const tri of T.ShapeUtils.triangulateShape(contour(edge),mouths.map(contour)))ix.push(...tri);
+ // A layered lip of compacted ice and a low, irregular snowbank.
+ let prev;
+ for(const [w,h,c] of [[-.104,.229,0x9fd7e2],[-.046,.242,0x73b0c9],[.012,.268,0xabcbdc],[.102,.298,0xdee9ef],[.215,.23,0xc8daec],[.34,.086,0xacc3dc],[.43,-.025,0x91a6c2]]){
+  const r=ring(80,(a,i)=>{
+   const [x,z]=edge[i],lump=.5+.27*Math.sin(5*a+.8)+.15*Math.cos(12*a)+.08*Math.sin(19*a);
+   const u=w*(.66+.54*lump);
+   return vertex(x+u*Math.cos(a),h+(w>0?.135*(lump-.46):0),z+u*Math.sin(a),c);
+  });
+  if(prev)stitch(prev,r);prev=r;
+ }
+ for(const [j,[x,z]] of holes.entries()){
+  let last;
+  for(const [scale,h,col] of [[1.34,.228,0xbbe5eb],[1.16,.244,0xd8eff4],[1,.248,0x9cdce8],[.943,.217,0x4895b1],[.916,.188,0x256480]]){
+   const lip=ring(28,(a,i)=>{
+    const [X,Z]=mouths[j][i];
+    return vertex(x+(X-x)*scale,h+((h>.235)?.008*Math.sin(7*a+j):0),z+(Z-z)*scale,col);
+   });
+   if(last)stitch(last,lip);last=lip;
+  }
+  const center=vertex(x,.19,z,0x123e5a,2,0,0);
+  const water=ring(28,(a,i)=>{
+   const [X,Z]=mouths[j][i];
+   return vertex(x+.926*(X-x),.19,z+.926*(Z-z),0x226684,2,Math.cos(a),Math.sin(a));
+  });
+  for(let i=0;i<28;i++)ix.push(center,water[i],water[(i+1)%28]);
+ }
+ // Faceted stones with snow caps along the rear bank, away from the cast.
+ function boulder(x,y,z,w,h,d,rock){
+  let last;const n=9,rot=rand()*tau;
+  for(const [r,t,c] of [[.78,0,0x617c9b],[1,.32,rock?0x617e96:0xa0b9d3],[.88,.64,rock?0x819db1:0xb9cfe2],[.82,.72,0xc3d6e8],[.58,.94,0xdce6ed],[.08,1,0xe4ebf0],[0,1,0xe4ebf0]]){
+   const row=ring(n,a=>vertex(x+w*r*Math.cos(a+rot),y+h*(t+.054*r*Math.sin(3*a+rot)),z+d*r*Math.sin(a+rot),c));
+   if(last)stitch(last,row);last=row;
+  }
+ }
+ for(const [a,w,h] of [[3.68,.33,.27],[3.87,.37,.49],[4.14,.26,.28],[5.6,.34,.39],[5.87,.23,.25],[1.94,.19,.17]]){
+  boulder(2.27*outline(a)*Math.cos(a),.105,2.1*outline(a)*Math.sin(a),w,h,.84*w,true);
+ }
+ for(let i=0;i<24;i++){
+  const a=rand()*tau,r=.078+.13*rand();
+  boulder(2.03*outline(a)*Math.cos(a),.211,1.88*outline(a)*Math.sin(a),r,.046+.06*rand(),r*.69,false);
+ }
+ const geo=new T.BufferGeometry();
+ for(const [k,a,d] of [['position',pos,3],['ink',tint,3],['uv',uv,2],['kind',kinds,1]])geo.setAttribute(k,new T.Float32BufferAttribute(a,d));
+ geo.setIndex(ix);geo.computeBoundingSphere();
+ const mat=new T.ShaderMaterial({
+  side:T.DoubleSide,uniforms:{plate:{value:art},phase,tm:clock},
+  vertexShader:`attribute vec3 ink;attribute float kind;varying vec3 tint,local;varying vec2 tex;varying float k;
+   void main(){local=position;tint=ink;tex=uv;k=kind;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform sampler2D plate;uniform float phase,tm;varying vec3 tint,local;varying vec2 tex;varying float k;
+   void main(){
+    vec3 c=tint;
+    if(k>.5&&k<1.5)c=texture2D(plate,tex).rgb;
+    if(k>1.5){
+     float a=length(tex),wave=sin(18.*a-2.5*tm+local.x*5.);
+     float rim=smoothstep(.5,.98,a)*(.63-.33*tex.y);
+     c+=vec3(.16,.34,.36)*rim;
+     c+=vec3(.19,.36,.42)*smoothstep(.82,1.,wave)*(.23+.64*abs(tex.y))*(1.-a);
+    }
+    c*=mix(mix(vec3(1.),vec3(.97,.85,.83),min(1.,phase)),vec3(.43,.55,.76),max(0.,phase-1.));
+    gl_FragColor=vec4(c,1.);
+   }`
+ });
+ mat.userData.noSnow=1;mat.addEventListener('dispose',()=>art.dispose());
+ const pond=new T.Mesh(geo,mat);
+ pond.name='西公園・冬季冰釣池';pond.userData.noMerge=1;pond.userData.mapKeep=1;
+ return pond;
+}
+
 function installSeason27(scene,zone){
  const snow=zone.snow27,tm={value:0},emit7=zone.winterLight={value:0};
  const seen=new WeakSet(),inside=new WeakSet(),coated=new WeakSet();
@@ -283,7 +439,7 @@ function installSeason27(scene,zone){
 #endif
 `;
  const decor=[];
- let flakes,loading=false,retryAt=0;
+ let icePond35,flakes,loading=false,retryAt=0;
  scene.getObjectByName('V24 temple interiors')?.traverse(o=>inside.add(o));
  scene.getObjectByName('天后宮・連續外牆')?.traverse(o=>inside.add(o));
  scene.traverse(o=>{
@@ -346,7 +502,19 @@ function frost(){
         weight=.984*sand28*smoothstep(.08,.55,up11);
        }
       #endif
-      vec3 frost16=mix(vec3(.257,.381,.571),mix(vec3(.556,.665,.804),vec3(.793,.851,.932),dusk18),smoothstep(.04,.98,top));
+      // Snow albedo is linear. Keep headroom for sunlight before sRGB output.
+      vec3 cap35=mix(vec3(.392,.454,.559),vec3(.611,.704,.813),dusk18);
+      vec3 frost16=mix(vec3(.202,.264,.421),cap35,smoothstep(.04,.98,top));
+      // Keep the subtle value of the surface below the drift, without recolouring the snow.
+      float bed35=dot(diffuseColor.rgb,vec3(.23,.66,.11));
+      float drift35=.086*(smoothstep(.045,.50,bed35)-.5);
+      #ifdef FOREST_TRAIL_27
+       drift35+=.153*(rubble-.5)+.064*(fleck9-.5)+.047*velvetEdge;
+      #endif
+      #ifdef SHORE_GROUND_28
+       drift35+=.154*(stoneNoise(place11.xz*.48)-.5)+.045*cloudy22+.036*grain22;
+      #endif
+      frost16+=vec3(.66,.53,.35)*drift35;
       #ifdef FOREST_TRAIL_27
        weight*=1.-.49*trail;
       #endif
@@ -375,13 +543,13 @@ function snowflakes(){
  p.y-=tm*(.57+.44*fract(position.x*.84));
  p=mod(p-cameraPosition+vec3(13.,8.,13.),vec3(26.,16.,26.))-vec3(13.,8.,13.);
  float d=length(p);
- fade=.89*smoothstep(.76,1.8,d)*(1.-smoothstep(9.,12.8,d))*(1.-smoothstep(6.,8.,abs(p.y)));
+ fade=.69*smoothstep(.76,1.8,d)*(1.-smoothstep(9.,12.8,d))*(1.-smoothstep(6.,8.,abs(p.y)));
  vec3 underRoof35=cameraPosition+p;
  if(underRoof35.y<3.&&all(lessThan(abs(underRoof35.xz-vec2(12.,-124.)),vec2(2.12))))fade=0.;
  gl_PointSize=clamp(24./max(d,.5),1.8,7.5);
  gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
- }`,fragmentShader:`varying float fade; void main(){float t=length(gl_PointCoord-.5);gl_FragColor=vec4(.96,.986,1.,fade*(1.-smoothstep(.16,.5,t)));}`})
- flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes);zone.water35?.omit(flakes)
+ }`,fragmentShader:`varying float fade; void main(){float t=length(gl_PointCoord-.5);gl_FragColor=vec4(.84,.89,.96,fade*(1.-smoothstep(.16,.5,t)));}`})
+ flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes)
 }
 
  // V24 x1 festival15, separate culling for the square and the summit.
@@ -465,7 +633,7 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
    const used=new Set();
    for(const root of roots){
     root.traverse(o=>{if(o.material){o.material.userData.festive=true;used.add(o.geometry);}});
-    root.visible=false;scene.add(root);decor.push(root);zone.water35?.omit(root);
+    root.visible=false;scene.add(root);decor.push(root);
    }
    model.traverse(o=>{if(o.isMesh&&!used.has(o.geometry))o.geometry.dispose();});
    renderer.shadowMap.needsUpdate=true;
@@ -475,6 +643,12 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
   snow.value=on?1:0;zone.snowState?.(on);
   if(on&&!flakes){frost();snowflakes();}
   if(flakes)flakes.visible=on;
+  if(on&&zone.combined&&!icePond35){
+   icePond35=westIcePond35(T,zone.skyDome.material.uniforms.phase,tm);
+   icePond35.position.set(22,zone.ground(22,-127.6),-127.6);
+   scene.add(icePond35);
+  }
+  if(icePond35)icePond35.visible=on;
   zone.onContextRestored?.();
  };
  const before=zone.update;

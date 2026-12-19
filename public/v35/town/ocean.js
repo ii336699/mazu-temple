@@ -2,31 +2,42 @@ function ocean(T,scene,cam,r,shore,omit,snow={value:0},beach){
 const V=(...p)=>new T.Vector3(...p),horizon7={value:V(-.7,.14,.7)},focus=V(),sweep15=beach.sweep
 const waves=[],flat=[],regions=[]
 let mirror,last=''
-const lastPos35=V(),lastRot35=new T.Quaternion(),lastProj35=new T.Matrix4();
-let reflectTime35=-Infinity;
+const lastOrb35=V(),lastPos35=V(),lastRot35=new T.Quaternion(),lastProj35=new T.Matrix4();
+let reflectTime35=-Infinity,reflectPhase35=0;
 function reflectWater(t){
- const b=flat[0];if(!b)return;
+ const b=flat[0];if(!b||snow.value)return;
+ if(!mirror){
+  mirror=new T.WebGLRenderTarget(640,384,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});
+  waves[0].uniforms.reflection.value=mirror.texture;
+ }
  const ds=cam.position.distanceToSquared(lastPos35),turn=1-Math.abs(cam.quaternion.dot(lastRot35));
+ const phase=waves[0].uniforms.phase.value;
  // Cache the image and its projection together. The wave shader still runs
  // every frame. Fast turns and jumps always get a fresh shoreline.
  if(last&&lastProj35.equals(cam.projectionMatrix)&&t>=reflectTime35){
-  if(ds<.000004&&turn<1e-8)return;
+  const lightDelta=Math.max(Math.abs(phase-reflectPhase35),waves[0].uniforms.solar14.value.distanceTo(lastOrb35));
+  if(ds<.000004&&turn<1e-8&&(!lightDelta||t-reflectTime35<(lightDelta>.02?160:550)))return;
   if(ds<.16&&turn<.00024&&t-reflectTime35<79)return;
  }
  const h=b.position.y,c=cam.clone(false),p=focus.clone();
  c.position.y=2*h-cam.position.y;p.y=2*h-p.y;c.up.set(0,-1,0);c.lookAt(p);c.updateMatrixWorld();
  const prior=flat.map(o=>o.visible),show=sweep15.visible;
+ const flag=r.shadowMap.needsUpdate,auto=r.shadowMap.autoUpdate,visible=omit.map(o=>o.visible),target=r.getRenderTarget(),clips=r.clippingPlanes;
  try{
+  omit.forEach(o=>o.visible=false);r.shadowMap.needsUpdate=false;r.shadowMap.autoUpdate=false;
   flat.forEach(o=>o.visible=false);sweep15.visible=false;
   r.clippingPlanes=[new T.Plane(V(0,1,0),-h-.01)];
   r.setRenderTarget(mirror);r.render(scene,c);
   for(const o of flat)o.material.uniforms.proj.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
   lastPos35.copy(cam.position);lastRot35.copy(cam.quaternion);lastProj35.copy(cam.projectionMatrix);
-  last='ok';reflectTime35=t;
- }finally{sweep15.visible=show;flat.forEach((o,i)=>{o.visible=prior[i];});}
+  lastOrb35.copy(waves[0].uniforms.solar14.value);last='ok';reflectTime35=t;reflectPhase35=phase;
+ }finally{
+  sweep15.visible=show;flat.forEach((o,i)=>{o.visible=prior[i];});
+  omit.forEach((o,i)=>o.visible=visible[i]);r.shadowMap.needsUpdate=flag;r.shadowMap.autoUpdate=auto;
+  r.clippingPlanes=clips;r.setRenderTarget(target);
+ }
 }
 function water(x,y,z,k){
- mirror=mirror||new T.WebGLRenderTarget(640,384,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false})
  let geo=new T.PlaneGeometry(1,1,384,52)
  let pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
@@ -35,7 +46,7 @@ function water(x,y,z,k){
  pos.setXYZ(i,x,z-shore(x)-d,0)
  }
  geo.computeBoundingSphere()
- let mat=new T.ShaderMaterial({transparent:true,uniforms:{snow28:snow,solar14:horizon7,phase:{value:0},proj:{value:new T.Matrix4()},reflection:{value:mirror.texture},tm:{value:0},K:{value:k},O:{value:new T.Vector2(x,z)}},
+ let mat=new T.ShaderMaterial({transparent:true,uniforms:{snow28:snow,solar14:horizon7,phase:{value:0},proj:{value:new T.Matrix4()},reflection:{value:null},tm:{value:0},K:{value:k},O:{value:new T.Vector2(x,z)}},
 
  vertexShader:`
  uniform float tm;varying vec3 v;
@@ -51,7 +62,7 @@ function water(x,y,z,k){
   gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
  }`,
  fragmentShader:`
- varying vec3 v;uniform vec3 solar14;uniform float tm,phase,snow28;uniform mat4 proj;uniform sampler2D reflection;
+ varying vec3 v;uniform vec3 solar14,seaHaze35;uniform float glare35;uniform float tm,phase,snow28;uniform mat4 proj;uniform sampler2D reflection;
  float hash(vec2 a){vec3 p=fract(a.xyx*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
  float noise(vec2 a){
  vec2 i=floor(a),b=fract(a);b=b*b*(3.-2.*b);
@@ -70,9 +81,11 @@ function water(x,y,z,k){
  vec3 shallow=mix(mix(vec3(.14,.805,.732),vec3(.131,.484,.548),e),vec3(.045,.25,.338),n);
  vec3 col=mix(shallow,deep,smoothstep(1.2,21.,d));
  vec3 sunshade=mix(mix(vec3(.76,.919,.99),vec3(1.,.674,.467),e),vec3(.209,.35,.507),n);
+ // Keep sky colour, waves and sun/moon sparkle in winter. Never sample
+ // an earlier scene capture or render snow into the sea.
+ col=mix(col,sunshade,smoothstep(.65,.997,f)*.66);
  vec3 ref=col;
  if(snow28<.5){
- col=mix(col,sunshade,smoothstep(.65,.997,f)*.66);
  vec4 clip=proj*vec4(v,1.);vec2 uv=clip.xy/clip.w*.5+.5;
  vec2 drift=vec2(sin(p.y*1.7+tm*.93+p.x*.44),sin(p.x*.97+tm*.53+p.y*1.13));
  drift+=.5*vec2(sin(p.y*5.2-tm),cos(p.y*4.9+tm));
@@ -115,10 +128,10 @@ function water(x,y,z,k){
  float sun14=exp(-pow(abs(slope+.038*(cloud14-.5))/w14,2.))*max(0.,axis);
  float track14=smoothstep(.26,.9,axis)*exp(-abs(slope)*4.4);
  float glitter=smoothstep(.47,.76,noise(vec2(dot(p,vec2(source.y,-source.x))*1.4,dot(p,source)*6.8+.66*tm))+.28*(cloud14-.5));
- vec3 gleam=mix(vec3(1.,.75,.405),vec3(.52,.79,1.),n);
+ vec3 gleam=glare35*mix(vec3(1.,.75,.405),vec3(.52,.79,1.),n);
  col=mix(col,mix(vec3(.757,.83,.854),vec3(.19,.28,.49),n),smoothstep(38.,128.,d)*.55);
  float beacon=exp(-pow(abs(p.x+27.5+.23*sin(tm+p.y*2.))*.98,2.)-abs(p.y-109.5)*.178);
- if(snow28<.5){
+ {
  col+=vec3(1.,.61,.21)*beacon*glitter*e*.56;
  col+=gleam*(.098*track14+sun14*(.096+glitter*.54))*(.32+.68*e-.48*n)*smoothstep(.12,2.,b)*(1.-smoothstep(.32,.85,eye.y));
  }
@@ -134,6 +147,8 @@ function water(x,y,z,k){
    alpha=surf+film*(1.-surf);
    col=mix(reflected,col,surf/max(.001,alpha));
  }
+ float haze35=smoothstep(88.,139.,distance(cameraPosition.xz,p))*smoothstep(.15,6.,d);
+ col=mix(col,seaHaze35,haze35*.98);
  float froth=clamp(foam,0.,.97);
  alpha+=froth*(1.-alpha);
  if(alpha<.002)discard;
@@ -143,13 +158,20 @@ function water(x,y,z,k){
 }
 
 water(0,-1.62,157,0)
-flat[0].visible=false;flat[0].material.addEventListener("dispose",()=>mirror.dispose());
+flat[0].visible=false;flat[0].material.addEventListener("dispose",()=>mirror?.dispose());
 const seaFrustum=new T.Frustum(),vp=new T.Matrix4();
 const seaBox=new T.Box3(V(-190,-7,89),V(190,-.9,295));
-const step=t=>{cam.getWorldDirection(focus);focus.multiplyScalar(6).add(cam.position);waves[0].uniforms.tm.value=t*.001;flat[0].visible=cam.position.z>6&&seaFrustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(seaBox);if(flat[0].visible&&!snow.value){
-  const flag=r.shadowMap.needsUpdate,visible=omit.map(o=>o.visible),target=r.getRenderTarget(),clips=r.clippingPlanes;
-  try{omit.forEach(o=>o.visible=false);r.shadowMap.needsUpdate=false;reflectWater(t)}finally{omit.forEach((o,i)=>o.visible=visible[i]);r.shadowMap.needsUpdate=flag;r.clippingPlanes=clips;r.setRenderTarget(target);flat[0].visible=true;}
- }}
-step.surface=flat[0];step.setPhase=t=>{waves[0].uniforms.phase.value=t;beach.phase(t);last=''};
-step.setNight=n=>step.setPhase(n?2:0);step.invalidate=()=>{last=''};return step
+const step=t=>{
+ waves[0].uniforms.tm.value=t*.001;
+ flat[0].visible=cam.position.z>6&&seaFrustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(seaBox);
+ if(flat[0].visible&&!snow.value){
+  cam.getWorldDirection(focus);focus.multiplyScalar(6).add(cam.position);
+  reflectWater(t);
+ }
+}
+step.surface=flat[0];step.setPhase=t=>{waves[0].uniforms.phase.value=t;beach.phase(t)};
+step.setNight=n=>step.setPhase(n?2:0);step.invalidate=()=>{
+ last='';
+ if(snow.value&&mirror){waves[0].uniforms.reflection.value=null;mirror.dispose();mirror=null;}
+};return step
 }

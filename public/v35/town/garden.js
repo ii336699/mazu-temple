@@ -1056,7 +1056,7 @@ function legX0(lg,v,skinM){ const k=v-STYLEX0; const S=STYLEX[k];
  for(let s of [-1,1])for(let j=0;j<5;j++)garden(-38-j*1.53,G+s*2.14,1.54)
  }
  flush();
- function phase(n){for(const [m,f] of lit)m.emissiveIntensity=f*(n?1:.064)}
+ function phase(dusk){for(const [m,f] of lit)m.emissiveIntensity=f*(.064+.936*dusk)}
  phase(false);
  const parts=root.children.map(o=>{
   const bridge=o.name==='zen-bridge',road=o.name==='east-road',inn=o.name==='inn-exterior';

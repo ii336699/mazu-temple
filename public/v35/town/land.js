@@ -123,6 +123,11 @@ return relief
 }
 // Shared by the forest bridge approaches and the town, in world metres.
 const streetSurface30=`
+ #ifdef SHORE_GROUND_28
+ // Asphalt coverage, fine aggregate and stone variation. The same street
+ // function paints the forest bank, but only the town uses this finish.
+ vec3 tar35=vec3(0.);
+ #endif
  // Signed distances to the union of V24 road beds. Join them before painting
  // the kerb so a white edge never cuts across a junction.
  void link29(inout vec3 bands,vec2 q,float end,float width){
@@ -156,6 +161,10 @@ const streetSurface30=`
   float cross29=min(min(abs(p.y+108.),abs(p.y+87.)),min(abs(p.y+77.),abs(p.y-60.65)));
   if(abs(p.x-29.12)<1.5)stripe*=smoothstep(2.82,3.,cross29)*smoothstep(-130.05,-129.95,p.y);
   else if(abs(p.y+77.)<.5)stripe*=smoothstep(2.75,3.,min(abs(p.x-29.12),abs(p.x-113.)));
+  #ifdef SHORE_GROUND_28
+  float tarMask35=smoothstep(.05,.20,b.y)*(1.-max(edge,stripe))*smoothstep(-123.,-121.,p.y);
+  tar35=vec3(tarMask35,grit,grit2*(1.-smoothstep(.04,.16,px)));
+  #endif
   asphalt=mix(asphalt,vec3(.82,.81,.73),edge*.92);
   asphalt=mix(asphalt,vec3(.816,.492,.075),stripe);
   vec2 t=p/1.2;
@@ -225,7 +234,22 @@ ${streetSurface30}
   diffuseColor.rgb*=(1.+.207*cloudy22+.28*grain22)*(1.-.38*yardWet8);
  }
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ if(tar35.x>0.)roughnessFactor=mix(roughnessFactor,.665+.072*tar35.y+.066*tar35.z,tar35.x);
  if(court)roughnessFactor=mix(.99,clamp(surf9.b+.14*cloudy22+.25*grain22-.20*yardWet8,.23,.82),face8);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ if(tar35.x>0.){
+  // Reuse street29's filtered grain and existing daylight. No reflection pass.
+  vec2 fleck35=mat2(.061,-.038,.032,.051)*tar35.yz;
+  normal=normalize(normal+mat3(viewMatrix)*vec3(fleck35.x,0.,fleck35.y)*tar35.x);
+  float rim35=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+  float sheen35=tar35.x*rim35*rim35*(.90+.62*tar35.y+.34*tar35.z);
+  #ifdef V24_FROST_28
+  // Swept lanes retain a muted finish. Opaque snow stays diffuse.
+  sheen35*=1.-winter11*(.24+.76*smoothstep(.18,.32,diffuseColor.r));
+  #endif
+  #ifdef USE_FOG
+  totalEmissiveRadiance+=.063*fogColor*fogColor*sheen35;
+  #endif
+ }
  if(court){
  vec3 micro22=vec3(.085*cloudy22+.19*grain22,0.,.062*rock22(pt22*8.)-.136*grain22);
  micro22=micro22*face8+vec3(surf9.r-.5,0.,surf9.g-.5)*2.;
@@ -268,12 +292,13 @@ function templeMirror25(T,scene,r,inside,road,omit){
   [-23,-11.6,-12,10.4,.0285],[12,-11.6,23,10.4,.0285],
   [-23.2,-41.5,-10.2,-31.5,.0285],[10.2,-41.5,23.2,-31.5,.0285]];
  const yard=[-25.6,-50.6,25.6,57.5,-.014];
- let target,lastRoom,lastTime=-Infinity;
+ let target,lastRoom,lastTime=-Infinity,lastPhase=0;
+ const lastOrb35=new T.Vector3();
  const last=new T.Vector3(),rot=new T.Quaternion(),projection=new T.Matrix4(),dir=new T.Vector3();
  const receivers=[road,floor,...omit];
  // Skip exterior ornaments behind the room walls. Retain the shell for its columns and door surrounds.
  const roomOmissions=[...new Set([...receivers,...inside.parent.children.filter(o=>o!==inside&&o.name!=='V24 temple exterior shell'&&o.name!=='天后宮・連續外牆')])];
- function update(t,cam,snow=false){
+ function update(t,cam,snow=false,phase=0,orb=lastOrb35){
   const {x,y,z}=cam.position;
   const wet=Math.min(1,Math.max(0,Number(window.WX?.wet)||0));
   const room=inside.visible&&y<9&&rooms.find(([a,b,c,d,h])=>y>h&&x>a-.55&&x<c+.55&&z>b-.55&&z<d+.55);
@@ -285,7 +310,10 @@ function templeMirror25(T,scene,r,inside,road,omit){
   const map=room?glass.env8:court.yardMap8,proj=room?glass.proj8:court.yardProj8;
   const ds=last.distanceToSquared(cam.position),turn=1-Math.abs(rot.dot(cam.quaternion));
   const interval=(room ? .08 : .13)*(window.innerWidth<700?1.75:1);
-  if(lastRoom!==active||ds>.36||turn>.00045||!projection.equals(cam.projectionMatrix)||
+  // A changing sky does not invalidate a still camera every frame.
+  const lightDelta=Math.max(Math.abs(phase-lastPhase),orb.distanceTo(lastOrb35));
+  const relight=lightDelta>0&&t-lastTime>(lightDelta>.02 ? .16 : .55);
+  if(lastRoom!==active||relight||ds>.36||turn>.00045||!projection.equals(cam.projectionMatrix)||
      ((ds>.000001||turn>1e-8)&&t-lastTime>interval)){
    const mirror=cam.clone(false);
    cam.getWorldDirection(dir);dir.y*=-1;mirror.position.y=2*h-y;
@@ -299,7 +327,7 @@ function templeMirror25(T,scene,r,inside,road,omit){
     r.setRenderTarget(target);r.clear();r.render(scene,mirror);
     proj.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     last.copy(cam.position);rot.copy(cam.quaternion);projection.copy(cam.projectionMatrix);
-    lastTime=t;lastRoom=active;
+    lastTime=t;lastRoom=active;lastPhase=phase;lastOrb35.copy(orb);
    }finally{
     r.setRenderTarget(rt);r.clippingPlanes=clipping;r.shadowMap.autoUpdate=auto;r.shadowMap.needsUpdate=shadow;
     hidden.forEach((o,i)=>o.visible=states[i]);

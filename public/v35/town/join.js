@@ -84,41 +84,68 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    }
    diffuseColor.rgb*=col;`);
  };
- // The glass uses a one-time, small local reflection, as in the town viewer.
- // Exclude the temple, forest and beach from all six views.
+ // Painted storefront environment, shared by every pane. No render target,
+ // scene capture or per-frame redraw. Each 64px side uses the same panorama.
  const sun=scene.getObjectByName('Preview Sun'),sky=forest.skyDome;
  if(sky.parent===forest.root)scene.add(sky);
- const env=new T.WebGLCubeRenderTarget(96,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
- const cc=new T.CubeCamera(.15,68,env);cc.position.set(65,2,-77);
- function capture(){
-  const hidden=[temple,coast,forest.root,forest.townCanopy,lawn.root,...art.display7],show=hidden.map(o=>o.visible);
-  const bg=scene.background,shadow=renderer.shadowMap.needsUpdate;
-  try{
-   hidden.forEach(o=>o.visible=false);scene.background=new T.Color(0xacdaef);
-   renderer.shadowMap.needsUpdate=false;
-   if(sun){sun.target.position.set(65,0,-77);sun.position.copy(sun.target.position).add(lightOffset);}
-   if(sky)sky.position.copy(cc.position);
-   cc.update(renderer,scene);
-  }finally{hidden.forEach((o,i)=>o.visible=show[i]);scene.background=bg;renderer.shadowMap.needsUpdate=shadow;}
+ function paneArt35(){
+  function panel(color){
+   const c=document.createElement('canvas');c.width=c.height=64;
+   const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,64,64);
+   return c;
+  }
+  const zenith=panel('#528dc3'),ground=panel('#46545f'),wall=panel('#528dc3');
+  const g=wall.getContext('2d'),wash=g.createLinearGradient(0,0,0,64);
+  for(const [p,c] of [[0,'#528dc3'],[.18,'#71add0'],[.46,'#cbe4e8'],[.54,'#e3cdb3'],[.64,'#8a9191'],[1,'#46545f']])wash.addColorStop(p,c);
+  g.fillStyle=wash;g.fillRect(0,0,64,64);
+  // A distant roofline, soft crowns, warm window accents and diagonal sheen.
+  for(const [x,w,h] of [[0,6,4],[6,7,9],[13,5,6],[18,5,12],[23,9,8],[32,6,3],[38,8,7],[46,8,10],[54,4,6],[58,6,4]]){
+   g.fillStyle='#5f8296';g.fillRect(x,37-h,w,h+2);
+   g.fillStyle='#7798a6';g.fillRect(x,37-h,2,h);
+   g.fillStyle='#ffe0af';if(h>6)g.fillRect(x+3,39-h,1.5,1.5);
+  }
+  for(const [x,y,r] of [[6,36,4],[11,35,5],[15,37,3],[31,35,5],[36,32,6],[42,35,4],[57,36,4]]){
+   g.fillStyle='#427979';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+   g.fillStyle='#79aba0';g.beginPath();g.arc(x-1,y-r*.35,r*.55,0,Math.PI*2);g.fill();
+  }
+  for(const [x,w] of [[11,5],[19,1.4],[40,7],[50,2]]){
+   const shine=g.createLinearGradient(0,6,0,53);
+   shine.addColorStop(0,'rgba(230,248,255,0)');shine.addColorStop(.45,'rgba(230,248,255,.32)');shine.addColorStop(1,'rgba(230,248,255,0)');
+   g.fillStyle=shine;g.beginPath();g.moveTo(x+10,6);g.lineTo(x+10+w,6);
+   g.lineTo(x-8+w,53);g.lineTo(x-8,53);g.closePath();g.fill();
+  }
+  const art=new T.CubeTexture([wall,wall,zenith,ground,wall,wall]);
+  art.name='小鎮玻璃・靜態街景';art.encoding=T.sRGBEncoding;art.needsUpdate=true;
+  return art;
  }
- let needsCapture=true;
- for(const o of art.display7){o.material.envMap=env.texture;o.material.opacity=.14;o.material.needsUpdate=true;}
- Object.assign(art.glass,{envMap:env.texture,reflectivity:.3,combine:T.MixOperation,needsUpdate:true});
+ const env=paneArt35(),paneTint={value:new T.Vector3(1,1,1)};
+ for(const o of art.display7){o.material.envMap=env;o.material.opacity=.14;o.material.needsUpdate=true;}
+ Object.assign(art.glass,{envMap:env,reflectivity:.3,combine:T.MixOperation,needsUpdate:true});
  const panes28=[...new Set([art.glass,...art.display7.map(o=>o.material)])].map(m=>[m,m.reflectivity,m.specular?.clone()]);
+ const paneChunk=T.ShaderChunk.envmap_fragment.replace('#ifdef ENVMAP_BLENDING_MULTIPLY',
+   'envColor.rgb=min(vec3(1.),envColor.rgb*paneTint35);\n#ifdef ENVMAP_BLENDING_MULTIPLY');
+ for(const [m] of panes28){
+  const compile=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'-paneTint35';
+  m.onBeforeCompile=function(h,...args){
+   compile.call(this,h,...args);h.uniforms.paneTint35=paneTint;
+   h.fragmentShader='uniform vec3 paneTint35;\n'+h.fragmentShader.replace('#include <envmap_fragment>',paneChunk);
+  };
+ }
  const cleanup=road.material.dispose.bind(road.material);
  road.material.dispose=()=>{env.dispose();field.mask.dispose();cleanup();};
  // The sea mirror sees the shoreline, never indoor ornaments or the far forest.
  const view=new T.Frustum(),vp=new T.Matrix4();
  const lawn=forest.townLawn(group,field.mask,field.grass,view);
  const sea=ocean(T,scene,camera,renderer,beach.shore,[inside,forest.root,forest.townCanopy,city,lawn.root],forest.snow27,beach);
+ sea.surface.material.uniforms.seaHaze35=sky.material.uniforms.seaHaze35;
+ sea.surface.material.uniforms.solar14=sky.material.uniforms.orb;
+ sea.surface.material.uniforms.glare35=sky.material.uniforms.glare35;
  const paving=templeMirror25(T,scene,renderer,inside,road,[coast,sea.surface,forest.root,city,lawn.root,garden.east,garden.west]);
  const beachBox=new T.Box3(new T.Vector3(-130,-15,63),new T.Vector3(148,23,147));
- // The two town surfaces join the same small inland reflection. Restrict
- // each view to the bank, bridge or bath that can be reflected from it.
+ // The canal and hot spring share the same non-camera water shader.
  const canal35=temple.getObjectByName('禪堂溪'),bath35=I.water;
  bath35.name='禪房・溫泉水面';
- const zen35=canal35.parent.parent,inn35=bath35.parent.parent;
- const quiet35=[forest.root,forest.townCanopy,lawn.root,coast];
  const roomDetails=inside.children.filter(o=>o.userData.accept).map(o=>[o,new T.Box3().setFromObject(o)]);
  const distant=new T.Box3(new T.Vector3(-108,-8,-303),new T.Vector3(166,52,-122.99));
  const townBounds=new T.Box3(new T.Vector3(-110,-8,-123),new T.Vector3(147,80,125));
@@ -139,11 +166,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   const b=new T.Box3().setFromObject(o);
   batches.push([o,b]);
  }
- forest.water35.bindTown(canal35,bath35,[
-  [temple,coast,lawn.root],
-  [...quiet35,...temple.children.filter(o=>o!==garden.west&&o!==zen35&&o.name!=='天后宮・連續外牆'&&!cherries.includes(o))],
-  [...quiet35,city,road,...temple.children.filter(o=>o!==inn35)]
- ],batches);
+ forest.water35.bindTown(canal35,bath35);
  I.waterMat=bath35.material;
  function ground(x,z){
   // West Park crosses both walk masks. Feet and the seated pose share the deck.
@@ -205,6 +228,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   ['mazuback','媽祖巨神像・背面',0,-123,0,-65,-.104,30.45],
   ['mazuwalk','巨神像旁・後殿西側',-23,-53,0,-65,.63],
   ['riverside','西公園・河面倒影',13.5,-130.3,20,-139,-.22],
+  ['icepond','西公園・冬季冰釣池',22.5,-123.65,22,-127.6,-.34],
   ['gazebo','西公園・河畔涼亭',15,-117.8,12,-124,.06],
   ['greenhouse','東公園・溫室',36,-117.45,39,-123,.075],
   ['eastroad','木橋回望小鎮',29.12,-142,29.12,-118,-.45,8.4],
@@ -244,6 +268,16 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   ['tea','元氣早餐店',48.5,-78.7,49.5,-73,.1],['beach','廟前沙灘',-2,70,-20,103,.04],['cafe','海邊咖啡',15,74,23,86,.01]
  ].map(([spot,name,x,z,a,b,pitch,flight])=>({spot,name,x,z,lookAt:[a,b],pitch,flight}));
  const roads=[[[-23,-87],[29,-87]],[[29.12,-145],[29.12,59],[0,59],[0,41],[6,41],[6,11],[0,11]],[[ -23,-145],[-23,-56]],[[61.5,-145],[61.5,-131]],...[-108,-77,-56].map(z=>[[-96,z],[28,z],[112,z]])];
+ function setPhase(t,clock){
+  t=T.MathUtils.clamp(t,0,2);
+  const dusk=Math.min(t,1),night=Math.max(0,t-1);
+  forest.setPhase(t,clock);statue.phase.value=t;sea.setPhase(t);
+  road.material.userData.court8.heat23.value=.16*night;
+  garden.street.phase(dusk);art.emit7.value=.32+.19*dusk+.49*night;
+  I.scM.emissiveIntensity=.18+.54*dusk+.48*night;
+  for(const s of I.scG)s.material.opacity=.28*night;
+  paneTint.value.set(1-.08*dusk-.75*night,1-.40*dusk-.36*night,1-.52*dusk-.06*night);
+ }
  return {...forest,combined:true,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
   insideBounds:(x,z)=>z<=-123||x> -101&&x<137,
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
@@ -251,18 +285,13 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   staticView35:staticView35(T,[city,temple,coast,road]),
   snowState(on){
    for(const [m,amount,shine] of panes28){
-    m.reflectivity=on?0:amount;
-    if(shine)m.specular.copy(shine).multiplyScalar(on?0:1);
+    m.reflectivity=amount*(on?.42:1);
+    if(shine)m.specular.copy(shine).multiplyScalar(on?.12:1);
    }
-   paving.invalidate();sea.invalidate();needsCapture=true;
+   paving.invalidate();sea.invalidate();
   },
-  setPhase(t){
-   this.setNight(t===2);statue.phase.value=t;
-   if(t===1){sea.setPhase(1);forest.setPhase(t);garden.street.phase(true);art.emit7.value=.51;I.scM.emissiveIntensity=.72;}
-   needsCapture=true;
-  },
-  setNight(n){statue.phase.value=n?2:0;paving.invalidate();road.material.userData.court8.heat23.value=n ? .16 : 0;forest.setNight(n);garden.street.phase(n);art.emit7.value=n?1:.32;I.scM.emissiveIntensity=n?1.2:.18;for(const s of I.scG)s.material.opacity=n?.28:0;sea.setNight(n);},
-  onContextRestored(){sea.invalidate();paving.invalidate();needsCapture=true;forest.onContextRestored?.();},
+  setPhase,setNight(n){setPhase(n?2:0);},
+  onContextRestored(){sea.invalidate();paving.invalidate();forest.onContextRestored?.();},
   update(t,dt,cam,r){
    const {x,z}=cam.position;
    const indoors=x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&cam.position.y<10.05;
@@ -271,7 +300,6 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    this.fixedSun35=withinHall;
    cam.updateMatrixWorld();
    view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
-   if(!forest.snow27.value&&needsCapture&&z> -174&&z<36){group.visible=city.visible=true;for(const [o] of batches)o.visible=true;capture();needsCapture=false;}
    group.visible=z> -300&&(z> -166||view.intersectsBox(townBounds));
    city.visible=z> -226&&z<107;
    if(city.visible)for(const [o,b] of batches)o.visible=b.distanceToPoint(cam.position)<(indoors?41:cam.position.y>14?144:94);
@@ -301,7 +329,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    if(withinHall&&sun){sun.target.position.set(0,0,9);sun.position.copy(sun.target.position).add(lightOffset);}
    if(!forest.root.visible)forest.water35.updateTown(t,cam,r);
    lawn.update(cam,indoors||!group.visible);
-   paving.update(t,cam,forest.snow27.value);
+   paving.update(t,cam,forest.snow27.value,statue.phase.value,sky.material.uniforms.orb.value);
    sea(t*1000);
   }
  };
@@ -361,14 +389,14 @@ async function statue31(T,world,read,snow){
     float cloud=.043*sin(localP.y*2.3+sin(localP.x*2.9)+localP.z)*sin(dot(localP,vec3(4.5,1.8,2.4)));
     vec3 material=relief*(vec3(1.,1.015,1.035)+vec3(.95,1.,1.08)*body*(sand+cloud));
     float frost=snow31*smoothstep(.28,.60,N.y);
-    material=mix(material,vec3(.81,.88,.965)*(.71+.29*relief.r),frost);
+    material=mix(material,vec3(.596,.681,.787)*(.67+.28*relief.r+.08*detail.r),frost);
     vec3 sun=normalize(vec3(-.55,.74,.51));
     vec3 day=vec3(.63,.60,.58)+vec3(.135,.156,.20)*N.y+vec3(.56,.51,.4)*max(0.,dot(N,sun));
     float pool=flood(vec3(-7.,.3,11.),N)+flood(vec3(0.,.3,12.5),N)+flood(vec3(7.,.3,11.),N);
     vec3 night=vec3(.137,.173,.272)+vec3(.11,.152,.23)*max(0.,N.y)+vec3(.78,.57,.345)*min(1.45,pool);
     night+=vec3(.33,.20,.092)*max(0.,N.z)*smoothstep(13.,32.,localP.y);
     vec3 dusk=vec3(.42,.36,.39)+vec3(.92,.57,.25)*max(0.,dot(N,normalize(vec3(-.89,.20,.44))))+.21*night;
-    vec3 L=phase31<.5?day:phase31<1.5?dusk:night;
+    vec3 L=mix(mix(day,dusk,min(phase31,1.)),night,max(phase31-1.,0.));
     vec3 c=material*L;
     if(relief.g>relief.r*1.35 && localP.y>23. && localP.y<27.) c+=vec3(.058,.25,.22)*(1.-frost);
     gl_FragColor=vec4(c,1.);

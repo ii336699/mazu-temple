@@ -717,14 +717,14 @@ if(WINTER.on){
   totalEmissiveRadiance+=vec3(.22,.13,.04)*uSnowNt*snAmt*step(2.5,uSnowK)*(.65+.35*sin(vSnowW.x*1.7+vSnowW.z*1.3+vSnowW.y*2.1)); /* (12/1 主委「晚上樹跟雪融在一起 完全看不到樹 不是讓樹因為燈串微微發黃光」: at night the snowy crowns glow a soft warm yellow from their lights) */`;
   /* two steps: the world position goes in BEFORE the material's own patch (the leaf sway replaces #include <project_vertex>), the snow colour
      AFTER it (the wet-floor sheen and others paint the floor at the same place, and the snow must come last) */
-  const injV=(m,sh)=>{ if(m.transparent&&m.opacity<.95) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
+  const injV=(m,sh)=>{ if((MAPON&&m.userData.noSnow)||(m.transparent&&m.opacity<.95)) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
   const injF=(m,sh)=>{ if(!sh._snV||/uSnowCov/.test(sh.fragmentShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
     sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowIn=WINTER.uIn; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowNt=WINTER.uNt; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return (m.userData.noSnow||(()=>{ try{ return miniOpen; }catch(e){ return false; } })())?0:m.userData.snowTop?2:m.userData.snowAll?3:1; }});
     sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB); };
   const snowy=Base=>class extends Base{ constructor(p){ super(p); const me=this; let uo=null, uk=null; this.extensions=Object.assign({},this.extensions||{},{derivatives:true});
       Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ injV(me,sh); if(u) u.call(me,sh,r); injF(me,sh); }; } /* (snow first: patches like the leaf sway replace #include <project_vertex>, which the snow looks for) */,set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
       Object.defineProperty(this,"_obcRaw",{configurable:true,get(){ return uo; }}); /* (12/13 22:54 主委「請讓頭飾跟玩家身上的東西不會積雪」: the material's own hook without the snow — a CLONE that chains the original's hook must use this, or the snow inside it reads the ORIGINAL's noSnow and the clone gets snow) */
-      Object.defineProperty(this,"customProgramCacheKey",{configurable:true,get(){ const k=uk, u=uo; return ()=>(k?k.call(me):u?u.toString():"")+"|snow"+(me.transparent&&me.opacity<.95?0:1); },set(f){ uk=f; }}); } };
+      Object.defineProperty(this,"customProgramCacheKey",{configurable:true,get(){ const k=uk, u=uo; return ()=>(k?k.call(me):u?u.toString():"")+"|snow"+((MAPON&&me.userData.noSnow)||(me.transparent&&me.opacity<.95)?0:1); },set(f){ uk=f; }}); } };
   for(const k of ["MeshStandardMaterial","MeshPhysicalMaterial","MeshLambertMaterial","MeshPhongMaterial"]){ try{ T[k]=snowy(T[k]); }catch(e){} }
 }
 /* low-poly switch: while LOWPOLY is on (building other players and the demo crowd), round shapes are made with about half the segments
@@ -1451,41 +1451,62 @@ const SUN=new T.Vector3(1,.11,-.22).normalize();
 // Shared by the game, the fallback map and the standalone viewer.
 // The game bundles this file inline so offline fallback needs no map request.
 window.TianhouSky35=function(T){
- const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{phase:{value:0},orb:{value:new T.Vector3()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
+ const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
 varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}`,fragmentShader:`
-varying vec3 ray;uniform float phase;uniform vec3 orb;
+varying vec3 ray;uniform float phase;uniform vec3 sunDir35,moonDir35,seaHaze35;uniform vec2 drift35;
 uniform float cloudCover35,lightning35,island35;
 float hash(vec2 a){vec3 b=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float pile(vec2 p){return n(p)*.59+n(p*2.12)*.26+n(p*4.46)*.11+n(p*9.4)*.04;}
 void main(){
  vec3 v=normalize(ray);
- float h=max(0.,v.y),d=length(v-orb),e=1.-abs(phase-1.),m=max(phase-1.,0.);
+ float h=max(0.,v.y),ds=length(v-sunDir35),dm=length(v-moonDir35),e=min(phase,1.),m=max(phase-1.,0.);
  vec3 horizon=mix(mix(vec3(.991,.954,.822),vec3(1.,.652,.498),e),vec3(.234,.308,.513),m);
  vec3 high=mix(mix(vec3(.083,.47,.835),vec3(.147,.197,.47),e),vec3(.024,.048,.143),m);
  vec3 c=mix(horizon,high,1.-exp(-3.34*h));
- c+=vec3(.216,.004,.034)*e*exp(-pow(abs(h-.195)*5.8,2.));
- float along=pow(max(0.,dot(v,orb)),4.);
- vec3 gold=mix(vec3(1.,.74,.357),vec3(.28,.525,1.),m);
- c+=gold*(along*(.067+.092*e)+.19*exp(-d*6.2));
- if(m>.5){
+ c+=vec3(.216,.004,.034)*e*(1.-m)*exp(-pow(abs(h-.195)*5.8,2.));
+ float sunFade=smoothstep(-.17,.015,sunDir35.y),moonFade=smoothstep(-.06,.02,moonDir35.y);
+ float along=pow(max(0.,dot(v,sunDir35)),4.)*sunFade;
+ float pearl=pow(max(0.,dot(v,moonDir35)),6.)*moonFade;
+ float d=min(ds,dm);
+ vec3 gold=mix(vec3(1.,.43,.16),vec3(1.,.78,.42),smoothstep(.01,.32,sunDir35.y));
+ vec3 silver=vec3(.38,.61,1.);
+ c+=gold*(along*(.067+.092*e*(1.-m))+.19*sunFade*exp(-ds*6.2));
+ c+=silver*(.085*pearl+.16*moonFade*exp(-dm*6.2));
+ if(m>.08){
   vec2 star=vec2(atan(v.x,v.z),asin(clamp(v.y,-1.,1.)))*92.;
   float a=hash(floor(star)),b=length(fract(star)-.5);
-  c+=vec3(.96,.946,.82)*smoothstep(.935,.998,a)*exp(-b*12.)*smoothstep(.016,.23,h);
+  c+=vec3(.96,.946,.82)*smoothstep(.935,.998,a)*exp(-b*12.)*smoothstep(.016,.23,h)*smoothstep(.08,.94,m);
  }
- vec2 p=v.xz/(h+.04)*vec2(1.38,1.62)+vec2(7.84,1.54);
+ vec2 p=v.xz/(h+.04)*vec2(1.38,1.62)+vec2(7.84,1.54)+drift35;
  float mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
  float veil=smoothstep(.55,.668,mass)*smoothstep(.012,.137,h);
  vec3 edge=mix(vec3(1.,.997,.949),vec3(1.,.718,.509)+along*vec3(.2,.15,.065),e);
  vec3 shade=mix(vec3(.686,.802,.938),vec3(.556,.368,.561),e);
  vec3 vapor=mix(edge,shade,smoothstep(.61,.84,mass)*.84);
- c=mix(c,mix(vapor,vec3(.116,.156,.309)+along*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d));
+ c=mix(c,mix(vapor,vec3(.116,.156,.309)+pearl*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d));
  float ribbon=smoothstep(.52,.74,pile(p*vec2(.61,2.2)+1.41));
  c=mix(c,edge,.21*ribbon*(1.-m)*smoothstep(.01,.22,h));
- float radius=mix(.044,.037,m);
- c+=gold*(.14*exp(-d*12.)+.18*exp(-d*29.));
- c=mix(c,mix(vec3(1.,1.,.88),vec3(.936,.98,1.),m),1.-smoothstep(radius-.002,radius+.002,d));
+ // Independent discs in the existing sky pass. Clip against the true
+ // horizon, including on high viewpoints where the ground falls away.
+ float above=smoothstep(0.,.003,v.y);
+ c+=gold*sunFade*(.14*exp(-ds*12.)+.18*exp(-ds*29.));
+ c+=silver*moonFade*(.13*exp(-dm*12.)+.16*exp(-dm*29.));
+ if(ds<.047){
+  vec3 disk=mix(vec3(1.,.79,.42),vec3(1.,1.,.88),smoothstep(.0,.24,sunDir35.y));
+  c=mix(c,disk,above*(1.-smoothstep(.042,.046,ds)));
+ }
+ if(dm<.041){
+  vec3 right=normalize(vec3(-moonDir35.z,0.,moonDir35.x));
+  vec2 uv=vec2(dot(v,right),dot(v,cross(right,moonDir35)))/.038;
+  float mare=smoothstep(.43,.8,n(uv*2.3+12.)*.75+.25*n(uv*5.2));
+  vec3 disk=mix(vec3(.98,.97,.88),vec3(.88,.945,1.),smoothstep(.0,.24,moonDir35.y));
+  disk-=vec3(.112,.085,.042)*mare+vec3(.06,.04,.0)*dot(uv,uv);
+  c=mix(c,disk,above*(1.-smoothstep(.036,.040,dm)));
+ }
+ // The water mesh is finite. Extend its haze to meet the disc at the horizon.
+ if(v.y<0.&&island35<.5)c=mix(c,seaHaze35,smoothstep(.0,.003,-v.y));
  // Weather uses the existing sky pass. No second shell or moon sprites.
  if(cloudCover35>0.){
   vec3 cloud=mix(vec3(.66,.707,.774),vec3(.081,.107,.181),m);
@@ -1501,10 +1522,122 @@ void main(){
  skyDome.raycast=()=>{};
  skyDome.userData.noSnow=skyDome.material.userData.noSnow=1;
  const u=skyDome.material.uniforms;
- skyDome.setSkyPhase35=t=>{
+ // 0 noon, 1 amber horizon, 2 moonlight. Keep the chair's .38 preset
+ // exactly at dusk and make the wrap from the end to the start of a day flat.
+ const smooth=x=>x*x*(3-2*x);
+ const clampPhase=t=>Math.min(2,Math.max(0,t));
+ skyDome.phaseAt35=p=>{
+  p-=Math.floor(p);
+  if(p<=.32||p>=.97)return 0;
+  if(p<.38)return smooth((p-.32)/.06);
+  if(p<.5)return 1+smooth((p-.38)/.12);
+  if(p<=.86)return 2;
+  if(p<.925)return 2-smooth((p-.86)/.065);
+  return 1-smooth((p-.925)/.045);
+ };
+ // The in-game clock starts at 08:00. East is +X. The two inclined
+ // paths have different heights and separate rise/set times.
+ const wrap=p=>p-Math.floor(p),sat=x=>smooth(Math.min(1,Math.max(0,x)));
+ const preset=t=>t<=1?.12+.26*t:.38+.32*(t-1);
+ function orbit(v,p,rise,span,height){
+  const q=wrap(p-rise),a=Math.PI*(q<span?q/span:1+(q-span)/(1-span));
+  const s=Math.sin(a);
+  v.set(Math.cos(a),height*s,-Math.sqrt(1-height*height)*s);
+ }
+ skyDome.setOrbit35=p=>{
+  p=wrap(p);
+  if(p===skyDome.orbit35)return;
+  skyDome.orbit35=p;
+  const sun=u.sunDir35.value,moon=u.moonDir35.value,key=u.orb.value;
+  orbit(sun,p,.938,.463,.82);
+  orbit(moon,p,.432,.480,.68);
+  const lunar=moon.y>sun.y,source=lunar?moon:sun;
+  // The only directional light fades away at the horizon. Move it to
+  // the other side while dark, with no shader change or zero-length key.
+  const start=p>.7?.912:.401,span=p>.7?.026:.031;
+  if(p>start&&p<start+span){
+   const a=smooth((p-start)/span)*Math.PI;
+   key.set(-Math.cos(a),0,-Math.sin(a));
+  }else key.copy(source);
+  u.glare35.value=sat(source.y/.085);
+  skyDome.beam35=sat(source.y/.155)*(lunar?.68:1);
+  skyDome.lunar35=lunar;
+ };
+ const shadowDir=new T.Vector3();
+ let shadowAt=-Infinity,finished=false;
+ skyDome.shadowDue35=now=>{
+  const dir=u.orb.value;
+  if(finished||((now-shadowAt>=250)&&dir.distanceToSquared(shadowDir)>.000045)){
+   finished=false;shadowDir.copy(dir);shadowAt=now;return true;
+  }
+  return false;
+ };
+ // Only the shortcut animation stretches twilight. Natural time keeps
+ // moving at one turn per 1440 seconds, including midday and midnight.
+ const clock=[0,.12,.32,.38,.401,.432,.50,.70,.86,.912,.938,.97,1];
+ const dial= [0,.10,.21,.32,.38, .47, .55,.63,.71,.79, .87, .96,1];
+ function remap(p,a,b){
+  const n=Math.floor(p),x=p-n;
+  let i=1;while(x>a[i])i++;
+  return n+b[i-1]+(b[i]-b[i-1])*(x-a[i-1])/(a[i]-a[i-1]);
+ }
+ let last,goal,shown,filtered,from,elapsed=0,duration=0,wasShow=false,wind=0;
+ function publish(p){
+  shown=p;
+  skyDome.clock35=wrap(p);
+  return skyDome.phaseAt35(skyDome.clock35);
+ }
+ skyDome.sampleCycle35=(ratio,now=performance.now(),show=false)=>{
+  const target=wrap(ratio);
+  if(last===undefined){
+   last=now;wasShow=show;
+   return publish(filtered=goal=target);
+  }
+  const delta=Math.max(0,now-last);
+  const step=target-wrap(goal),diff=step-Math.round(step);
+  if(Math.abs(diff)>.002||show!==wasShow){
+   const gap=target-wrap(shown);
+   const phaseGap=Math.abs(skyDome.phaseAt35(target)-skyDome.phaseAt35(shown));
+   // Day to night goes through sunset. Night to day goes through dawn.
+   const travel=phaseGap>1.55?wrap(gap):gap-Math.round(gap);
+   goal=filtered=shown+travel;wasShow=show;last=now;elapsed=0;
+   from=remap(shown,clock,dial);
+   duration=Math.abs(travel)<1e-8?0:show?4000:Math.max(2000,5000*phaseGap,Math.abs(travel)*9000);
+   return publish(shown);
+  }
+  if(delta<15)return skyDome.phaseAt35(shown);
+  last=now;goal+=diff;
+  const dt=Math.min(delta,120);
+  wind+=dt*.000003;
+  u.drift35.value.set(1.45*Math.sin(wind),.72*(1-Math.cos(wind)));
+  if(!duration&&shown===goal)return skyDome.phaseAt35(shown);
+  filtered+=(goal-filtered)*(1-Math.exp(-dt/280));
+  if(Math.abs(filtered-goal)<1e-8)filtered=goal;
+  if(duration){
+   elapsed+=dt;
+   if(elapsed<duration){
+    const end=remap(filtered,clock,dial);
+    return publish(remap(from+(end-from)*smooth(elapsed/duration),dial,clock));
+   }
+   duration=0;finished=true;
+  }
+  return publish(filtered);
+ };
+ skyDome.samplePhase35=(t,now)=>skyDome.sampleCycle35(preset(clampPhase(t)),now);
+ skyDome.gamePhase35=(daySeconds,fw,lake,island,now=performance.now())=>{
+  const p=Number.isFinite(window.MZ_TOD)?window.MZ_TOD:(Date.now()/1000%daySeconds)/daySeconds;
+  const show=!!(lake?.on||(!island?.on&&(fw?.on||(fw?.pendingAt>0&&fw.pendingAt-now<=4500))));
+  // If the sky is already dark, never fast-forward through a sunrise.
+  const night=wasShow?wrap(goal):skyDome.clock35;
+  return skyDome.sampleCycle35(show?(night>=.5&&night<=.86?night:.68):p,now,show);
+ };
+ skyDome.setSkyPhase35=(t,p)=>{
+  t=clampPhase(t);
   u.phase.value=t;
-  const h=t<=1?.87+(.155-.87)*t:.155+(.284-.155)*(t-1);
-  const v=u.orb.value.set(-.254,0,-1).normalize();v.y=h;v.normalize();
+  const dusk=Math.min(1,t),night=Math.max(0,t-1);
+  u.seaHaze35.value.set(.55+.23*dusk-.61*night,.79-.16*dusk-.38*night,.86-.25*dusk-.19*night);
+  skyDome.setOrbit35(p??preset(t));
+  return u.orb.value;
  };
  skyDome.setSkyPhase35(0);
  return skyDome;
@@ -8127,7 +8260,7 @@ function todPhase(){ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.M
 const _dn={night:0,day:0};
 function dayNight(dt){ const want=(FW.on||LAKE.on)?{night:.6,day:0}:todPhase(); /* the show sky: a darker dusk so the colours stand out */ const k=_dn.init?Math.min(1,dt*.5):1; _dn.init=1; _dn.night+=(want.night-_dn.night)*k; _dn.day+=(want.day-_dn.day)*k;
   // Once connected, the world clock and the sun are both set by forest.setPhase.
-  if(!window.MZ_MAPX?.zone)sky.setSkyPhase35(Math.min(2,Math.max(0,1+_dn.night-_dn.day)));
+  if(!window.MZ_MAPX?.zone)sky.setSkyPhase35(sky.gamePhase35(TOD_LEN,FW,LAKE,ISL),sky.clock35);
   if(sunLight){
   sunLight.intensity=.75*(1-_dn.night)+.5*_dn.day; sunLight.color.setRGB(1,.6+.38*_dn.day,.32+.6*_dn.day);
   /* inside the 偏殿, the rear hall and the side halls the fill light comes up (no lights added, so nothing recompiles) */
@@ -19673,7 +19806,7 @@ function xmPlan(){ const P=XMAS.P; P.length=0;
   const HANG=["bell","bauble","star","lantern","holly","stocking"]; TOWNB.forEach((b,i)=>{ if(b.deco||b.kind!=="shop") return; /* (12/1 11:26 主委「不要放住宅門前 那是他們自己布置的區域 請放商店街」: shops only) */ const w=b.w||6, c=Math.cos(b.ry), sn=Math.sin(b.ry), W=(lx,lz)=>[b.x+lx*c+lz*sn,b.z-lx*sn+lz*c];
     const hy=(b.fl||1)>=2?4.15:2.75; const xs=w>7.5?[-(w/2-.5),w/2-.5]:[(i%2?1:-1)*(w/2-.5)]; xs.forEach((lx,j)=>{ const p=W(lx,.14); xmPut(HANG[(i+j*3)%HANG.length],p[0],p[1],.5,b.ry,hy-.25); });
     if(i%2===1){ const p=W(-w/2+.4,.75); xmPut("minitree",p[0],p[1],1.35,b.ry+.5); XMAS.sol.push([p[0],p[1],.35]); } });
-  /* 西公園 (the one with the 涼亭; the east park has the greenhouses): a snow park between its trees */ /* (12/1 主委: the two decorative igloos are gone — your own big igloo appears here when YOUR 雪屋大任務 is done: xmMyIgloo) */ xmIcePond(22.0,-127.6); /* (12/1 主委「冰池超奇怪 彎彎的又斜的 請重新做 請貼地面」: a flat ice sheet on the ground with a snowy rim, drawn here) */ if(xmLive("snowhill")){ xmPut("snowhill",8.4,-129.6,2.6,.3); XMAS.sol.push([8.4,-129.6,1.0]); }
+  /* 西公園 (the one with the 涼亭; the east park has the greenhouses): a snow park between its trees */ /* (12/1 主委: the two decorative igloos are gone — your own big igloo appears here when YOUR 雪屋大任務 is done: xmMyIgloo) */ if(!MAPON)xmIcePond(22.0,-127.6); /* (12/1 主委「冰池超奇怪 彎彎的又斜的 請重新做 請貼地面」: a flat ice sheet on the ground with a snowy rim, drawn here) */ if(xmLive("snowhill")){ xmPut("snowhill",8.4,-129.6,2.6,.3); XMAS.sol.push([8.4,-129.6,1.0]); }
   if(xmLive("snowpine")) for(const [x,z,h] of [[24,-123.6,2.4],[15.4,-129.9,2.8],[-7.3,-121.6,2.2],[4.6,-130.4,2.5]]){ xmPut("snowpine",x,z,h,x); XMAS.sol.push([x,z,.5]); }
   xmPut("snowman",7.4,-124.6,1.6,.3); xmPut("penguin",16.6,-124.6,.7,-.2); xmPut("penguin",17.5,-125.3,.55,.4); if(xmLive("polarbear")){ xmPut("polarbear",20.4,-125.0,1.1,-.6); XMAS.sol.push([20.4,-125,.6]); }
   XMAS.sol.push([7.4,-124.6,.5],[22,-127.6,1.2]); }
@@ -27491,15 +27624,6 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     for(let i=pickables.length-1;i>=0;i--){const p=pickables[i];if(p&&p.geometry===DG)pickables.splice(i,1);}
   };
   const yieldF=()=>new Promise(f=>setTimeout(f,0));
-  async function warm(gw,slow){ const lights=[]; const v0=gw.visible; gw.visible=true; gw.traverseVisible(o=>{ if(o.isLight) lights.push(o); }); gw.visible=v0;
-    const roots=[]; for(const c of gw.children){ if(c.isLight||c===LS.g) continue; if(c.children.length>3) for(const d of c.children) roots.push(d); else roots.push(c); }
-    const sm=renderer.shadowMap, texs=new Set(); M.warmN=0; const t0=performance.now();
-    for(const r of roots){ if(!M.on) return; if(!r.visible)continue; if(slow) await new Promise(f=>setTimeout(f,140)); const se=sm.enabled, st=sm.type, tm=renderer.toneMapping, hadF="fog" in r, f0=r.fog;
-      try{ sm.enabled=true; sm.type=T.PCFSoftShadowMap; renderer.toneMapping=T.NoToneMapping; r.traverseVisible=cb=>{ lights.forEach(cb); }; r.fog=gw.fog; r.environment=null; renderer.compile(r,camera); M.warmN++; }
-      catch(e){ console.warn("預備",e); } finally{ delete r.traverseVisible; delete r.environment; if(hadF) r.fog=f0; else delete r.fog; sm.enabled=se; sm.type=st; renderer.toneMapping=tm; }
-      r.traverseVisible(o=>{ if(o.material&&regOn(o)) texOf(o.material,t=>{if(!t.isRenderTargetTexture)texs.add(t);}); }); await yieldF(); }
-    let k=0; for(const t of texs){ try{ renderer.initTexture(t); }catch(e){} if(slow) await new Promise(f=>setTimeout(f,60)); else if(++k%3===0) await yieldF(); }
-    M.warmT=Math.round(performance.now()-t0); M.warmTex=texs.size; }
   /* (09:43 主委「我要畫面影響最小的變輕」) far away, GPT's heavy pieces (8 000+ faces: the temple roofs, the dragons, the halls…) are drawn from a
      simpler copy of themselves, made here with meshoptimizer: copy 1 moves no point more than 2 cm, copy 2 no more than 8 cm, and each copy
      is used only from where that shift is under one screen pixel — the picture does not change, only the work. Up close the original is
@@ -27754,7 +27878,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     if(added)regScan(LS.g);
     M.signTextures=boardFaces35.size;
   }catch(e){console.warn("門牌",e);}}
-  const nightSet=p=>{ const k0=[0,.5,1][p]; if(POOLM){POOLM.opacity=.55*k0;POOLM.visible=p!==0;} if(HALOM)HALOM.visible=p!==0; const k=[0,.5,1][p]; NIN.value=k; for(const [q,i0] of FIX) q.emissiveIntensity=i0+(1.5-i0)*k; for(const q of STAT) q.emissiveIntensity=.2+.25*k; for(const [q,d,nn] of LANM) q.emissiveIntensity=d+(nn-d)*k; };
+  const nightSet=p=>{ const k=.5*p; if(POOLM){POOLM.opacity=.55*k;POOLM.visible=p!==0;} if(HALOM)HALOM.visible=p!==0; NIN.value=k; for(const [q,i0] of FIX) q.emissiveIntensity=i0+(1.5-i0)*k; for(const q of STAT) q.emissiveIntensity=.2+.25*k; for(const [q,d,nn] of LANM) q.emissiveIntensity=d+(nn-d)*k; };
   /* ===== 三塊地圖 (12/18 13:01 主委「幫我分成三塊 廟跟海灘 小鎮 森林 每個一經過就換地圖 放掉另一邊 只留外型空殼 超級空殼那種 其他全部收掉 人物 互動點
      特效 看不到的面 廟裡 等等 一開始進遊戲也是只讀廟跟海灘 小鎮只做空殼」) =====
      The new map is cut in three: 廟與海灘 (z > −50.5, the temple, its east street and the beach), 小鎮 (down to z −137) and 森林 (beyond).
@@ -27820,8 +27944,14 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     for(const c of M.hid) c.visible=false;
     if(M.zone&&(fr%30)===0){ const now=performance.now(); let n=0; for(const c of M.hid){ if(!c.userData.mapFreed&&now-(c.userData.mapHidT||0)>6e3&&!keep(c)){ /* (18:31 主委「完全不建」: thrown away 6 s after it appears, not 20) */ c.userData.mapFreed=1; try{ strip(c); }catch(e){ console.warn("舊場景釋放",e); } scene.remove(c); M.hid.delete(c); M.hidA=null; M.gone=(M.gone|0)+1; /* (18:20 主委「新的就是要換掉舊的 你一直抓著不放到底是？」「只留那些互動 玩家那些」: the old map's art is taken out of the scene altogether, not kept hidden — the game no longer walks through its thousands of pieces every frame. What can be tapped keeps working: the tap test looks at the tappable pieces themselves, wherever they are) */ if(++n>=40) break; } } }
     if(M.hid.size){ /* (one hidden piece a frame gets its place worked out again, so a tap still finds things that were moved after they were hidden) */ const A=M.hidA&&M.hidA.length===M.hid.size?M.hidA:(M.hidA=[...M.hid]); const c=A[(M.hidI=(M.hidI|0)+1)%A.length]; if(c&&c.parent===scene) try{ UMW.call(c,true); }catch(e){} } };
-  const phaseNow=()=>{ if(typeof LAKE!=="undefined"){if(LAKE.on||(FW.on&&!ISL.on))return 2;} let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.MZ_TOD==="number") p=window.MZ_TOD; return p<.32||p>=.97?0:p<.5||p>=.86?1:2; }; /* (01:00 主委「我不能控制天亮天黑了」: the game's own clock again — 24-minute days, and the chair's 白天黑夜 button (MZ_TOD) — 白天／黃昏(and dawn)／晚上) */
-  const sync=()=>{ const Z=M.zone; const p=phaseNow(); if(p!==M.phase&&Z.setPhase){ M.phase=p; Z.setPhase(p); if(Z.winterLight) Z.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; nightSet(p); sh=0; }
+  const phaseNow=Z=>Z.skyDome.gamePhase35(TOD_LEN,FW,LAKE,ISL);
+  const sync=()=>{ const Z=M.zone,p=phaseNow(Z);
+    if(p!==M.phase&&Z.setPhase){
+      Z.setPhase(p,Z.skyDome.clock35); M.phase=p;
+      if(Z.winterLight)Z.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1);
+      NIGHT8.value=.5*p; nightSet(p);
+    }else if(Z.skyDome.orbit35!==Z.skyDome.clock35)Z.updateOrbit35(Z.skyDome.clock35);
+    if(Z.skyDome.shadowDue35(performance.now()))sh=0;
     const w=!!(WINTER&&WINTER.on); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); if(w) try{ roadClear(); }catch(e){ console.warn("掃雪",e); } sh=0; } };
   /* (01:20 主委「建築物怎麼都沒燈」「你加燈就好」): GPT's street windows are one merged glass mesh (its 0x588098 glass); every pane is found
      (vertices at the same place or in one triangle belong together) and about two in three are lit warm at night, each a little different, half as many at dusk */
@@ -27837,7 +27967,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const m=mesh.material, ob=m.onBeforeCompile, ok=m.customProgramCacheKey();
     m.onBeforeCompile=function(h,...a){ if(ob) ob.call(this,h,...a); h.uniforms.night8=NIGHT8;
       h.vertexShader="attribute float lit8;varying float vLit8;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvLit8=lit8;");
-      h.fragmentShader="varying float vLit8;uniform float night8;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float on8=night8>.75?abs(vLit8):(vLit8<0.?-vLit8*night8*2.:0.); totalEmissiveRadiance+=mix(vec3(1.,.66,.32),vec3(1.,.86,.62),fract(abs(vLit8)*7.31))*on8*1.5; }"); };
+      h.fragmentShader="varying float vLit8;uniform float night8;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float on8=abs(vLit8)*(vLit8<0.?smoothstep(0.,.5,night8):smoothstep(.5,1.,night8)); totalEmissiveRadiance+=mix(vec3(1.,.66,.32),vec3(1.,.86,.62),fract(abs(vLit8)*7.31))*on8*1.5; }"); };
     m.customProgramCacheKey=()=>ok+"-lit8"; m.needsUpdate=true; return panes; }
   /* (01:37 主委「你有辦法掃掉路上的雪嗎 我想要馬路沒有雪」): GPT's town ground paints its roads in street29() (land.js) from road beds;
      the bed distances are kept (bands29) and the snow (walker.js frost) is left off the asphalt inside the kerbs — the pavements keep theirs.
@@ -27866,9 +27996,14 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         return R0(s,c);
       }
       enforce();
-      if(Z){ const now=performance.now(); if(c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ if(Z.water35)Z.water35.rain.value=Math.min(1,WX.r||0); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
-        scene.background=gw.background; if(typeof LAKE==="undefined"||!LAKE.on)scene.fog=gw.fog; scene.environment=null; renderer.toneMapping=T.NoToneMapping;
-        renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false; if(c===camera&&(sh===0||fixedLast35!==Z.fixedSun35||camera.position.distanceToSquared(SHP)>(Z.fixedSun35?5.76:.64))){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); fixedLast35=Z.fixedSun35; sh=1; }
+      if(Z){
+        // Z.update also draws reflections. Use the same shader settings there
+        // as on the main view. Each mirror manages its own shadow-update flags.
+        renderer.toneMapping=T.NoToneMapping;
+        renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false;
+        const now=performance.now(); if(c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ if(Z.water35)Z.water35.rain.value=Math.min(1,WX.r||0); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
+        scene.background=gw.background; if(typeof LAKE==="undefined"||!LAKE.on)scene.fog=gw.fog; scene.environment=null;
+        if(c===camera&&(sh===0||fixedLast35!==Z.fixedSun35||camera.position.distanceToSquared(SHP)>(Z.fixedSun35?5.76:.64))){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); fixedLast35=Z.fixedSun35; sh=1; }
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
       if(Z&&c===camera){ try{ regTick(); }catch(e){} try{ regHide(); }catch(e){} }
       return Z&&c===camera?draw35(s,c):R0(s,c);
@@ -27878,8 +28013,8 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const legacyURL=new URL(location.href);legacyURL.searchParams.set("map","0");location.replace(legacyURL.href); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
-    const txt=async f=>{ const r=await fetch(B+f+"?v=35.6"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
-    const fix=s=>s.split("function ocean(T,scene,cam,r,shore,omit,snow={value:0},beach){").join("function ocean(T,scene,cam,r,shore,omit,snow={value:0},beach){snow={value:0};").split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
+    const txt=async f=>{ const r=await fetch(B+f+"?v=35.8"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
     /* GPT's colour film, frost, snow and Christmas lights live inside walker.js: take just that part (installSeason27) and run it on its own */
@@ -27888,7 +28023,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     await run(fa); await run(ro); await run(fix(fo)); await run("(function(){\n"+parts.map(fix).join("\n;\n")+"\n})();");
     await run("window.__MZ_SEASON=function(T,renderer,scene0){ const tell=()=>{}, release=o=>{}, activeScene=()=>scene0;\n"+fix(wk.slice(a,b))+"\nreturn installSeason27; };");
     const Z=window.TianhouZones; if(!Z||!Z.forest||!Z.joinTown) throw Error("新地圖程式沒有載入");
-    M.st="build"; const gw=M.gw=new T.Group(); gw.name="新地圖v35"; gw.visible=false; scene.add(gw); /* (not drawn while it is being built: the blocks are sorted first) */
+    M.st="build"; const gw=M.gw=new T.Scene(); gw.name="新地圖v35"; gw.visible=false; scene.add(gw); /* (not drawn while it is being built: the blocks are sorted first) */
     /* walker.js enter(): GPT's own sky colour, fog, sky light and sun (the forest finds these two and sets them up itself) */
     gw.background=new T.Color(0xabc9ca); gw.fog=new T.FogExp2(0xabc9ca,.0065);
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
@@ -27913,11 +28048,8 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       gw.traverse=function(cb){ if(skip){ cb(this); return; } return TR.call(this,cb); };
       gw.traverseVisible=function(cb){ if(skip){ if(this.visible) cb(this); return; } return TV.call(this,cb); }; }
     try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>Array.from(new Set(L0().map(v=>Math.min(v,1.22)))); applyDPR(); }catch(e){}
-    /* (09:43 主委「載入時準備好也先做」) everything the new map needs to be drawn — its shaders and its pictures — is prepared now, a little at a
-       time behind the loading note, instead of the first time each piece comes into view (the stops while walking). The time of day and the
-       snow are put on first, since they change the shaders. Its pieces are prepared in small batches, never the whole map at once (preparing
-       a whole scene in one go is what closed the game on phones before). */
-    try{ const p=phaseNow(); if(zone.setPhase) zone.setPhase(p); if(zone.winterLight) zone.winterLight.value=[0,.51,1][p]; NIGHT8.value=[0,.5,1][p]; M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } nightSet(p); M.phase=p;
+    // Match the current clock and season before the first visible draw.
+    try{ const p=phaseNow(zone); if(zone.setPhase) zone.setPhase(p,zone.skyDome.clock35); if(zone.winterLight) zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1); NIGHT8.value=(.5*p); M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } nightSet(p); M.phase=p;
       const w=!!(WINTER&&WINTER.on); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
     if(sky35&&!(typeof ISL!=="undefined"&&ISL.on))gw.add(sky35);
     try{ M.reg=regAt(meAv.pos.x,meAv.pos.y); M.regObjs=regScan(); }catch(e){ console.warn("分區",e); M.reg=null; } gw.visible=true;
@@ -27938,9 +28070,8 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     // are registered at creation. Do not sweep every vertex group on a timer.
     let registered35=gw.children.length;
     M.added35=()=>{while(registered35<gw.children.length)regScan(gw.children[registered35++]);};
-    /* (11:45 主委「新地圖準備中是什麼鬼 一開始就超卡」: preparing everything up front stopped the game for seconds at the start. Now the map shows at
-       once and the rest is prepared slowly in the background — one small piece every few frames, never more) */
-    setTimeout(()=>{ warm(gw,true).catch(e=>console.warn("新地圖預備",e)); },12e3);
+    // r128 uses fogless shader variants for compile() on arbitrary subgroups.
+    // Let the renderer prepare the visible material variants on demand.
     setTimeout(()=>lodSetup(),3e4);
     try{ godSpots(); }catch(e){ console.warn("神明位置",e); }
     try{ sideHallFix(); }catch(e){ console.warn("側殿",e); }
