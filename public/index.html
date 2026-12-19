@@ -24744,6 +24744,7 @@ function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="goo
   } }catch(e){ console.warn("ql winter",e); }
   try{ const g=GQ(); if(g.s>0&&g.s<GQ_N){ const st=GQ_STEP[g.s]; add("⛲","女神泉",g.d===td?tmr+"女神泉。":`帶${st?st.ask:"東西"}去女神泉。`); } }catch(e){}
   try{ for(const nid in NQ){ const c=nqCur(nid); if(!c||c.done||!c.open) continue; const have=nqItems(c.q[1]).length; add("📜",`${NB[nid]?NB[nid].n:nid}的委託`,`要 ${nqName(c.q[1])} ×${c.q[2]}（有 ${Math.min(have,c.q[2])}）${have>=c.q[2]?"——拿去給"+(NB[nid]?NB[nid].n:"他")+"。":"。"}`); } }catch(e){ console.warn("ql nq",e); }
+  try{ if(window.MZ_QUEST&&MZ_QUEST.rows) MZ_QUEST.rows(add); }catch(e){ console.warn("ql quest",e); } /* (12/19: the new quest engine's quests join the same list) */
   const bk=(()=>{ try{ return WINTER.on?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="xqBook">🎄 看聖誕任務冊</button>${me.sp?`<button class="secondary" data-act="bqTest">🧪 大任務測試</button>`:""}</div>`:""; }catch(e){ return ""; } })(); /* (12/2 主委「聖誕任務冊也放進去任務清單讓玩家檢閱」) */
   openSheet("qlist","📋 任務清單",bk+(L2.length?L2.join(""):`<p class="lead">現在身上沒有任務。</p><p class="note">跟鎮上的人多聊聊，他們有事會拜託你。</p>`)); }
 HANDLERS.qlist=()=>questList(); L.questList=questList;
@@ -25128,6 +25129,114 @@ function lmTick(dt){ const S=LMS(); if(!lmOn(S)){ if(LM.mush){ try{ scene.remove
   const t=performance.now()/1000; LM.beams.forEach((g,i)=>{ const it=g.userData.sp; if(it){ (it.userData.gl||[]).forEach(sp=>{ sp.material.opacity=.22+.12*Math.sin(t*1.6+i); }); (it.userData.tw||[]).forEach((sp,k)=>{ const w=Math.max(0,Math.sin(t*3.1+k*1.7)); sp.scale.setScalar(.03+.09*w*w); }); } /* (still on the ground; only a soft breathing glow, and the dew twinkles) */ }); }
 { const T9=L.tick; L.tick=dt=>{ T9(dt); try{ lmTick(dt); }catch(e){ console.warn("lm",e); } }; }
 setTimeout(()=>{ try{ lmBeams(); }catch(e){} },3000);
+/* ================= 📜 共用任務系統 (12/19 主委「每張地圖三大任務、十個小任務」「小任務可以先做」): one engine for every quest instead of
+   writing each one by hand like 露咪. A quest is data — who gives it, its steps, its reward — and the engine does the rest: the button by
+   you, the 「❗」 over whoever has one for you, a marker where the next step is, the tracker at the top, saving the step (bag.lf.qs), and a
+   reward that is only ever given once. Steps only count on the ground (not while flying) and only when you press the button yourself.
+   Test server only for now (QON). The new maps (望月丘陵, 曠野, 沙漠, 雲湖) are not in the game yet, so their 40 quests wait in
+   docs/quests-v67.json; what runs here is one test quest in town to try the engine.
+   Step types: talk 對話 · visit 到點確認 · hold 按住 · collect 撿東西（地上會發光）· deliver 交東西 · mini 小遊戲（還沒做的先用「過關」代替，只在測試站）. ================= */
+const QON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
+const QNPC={ po:{name:"阿嬤",nl:"po"} }; /* who a quest can talk to: a townsperson already in the game (nl = their NL id), or a fixed spot (xz) */
+const QDEF=[];
+const QMINI={}; /* QMINI[name]=(step,done)=>… — a mini game registers itself here; until then the test server shows a 「過關」 button */
+window.MZ_QUEST={def:q=>{ if(!QDEF.some(o=>o.id===q.id)) QDEF.push(q); },npc:(k,o)=>{ QNPC[k]=o; },mini:(k,f)=>{ QMINI[k]=f; },
+  get list(){ return QDEF; }, st:id=>QS()[id], reset:id=>{ const S=QS(); if(id) delete S[id]; else for(const k in S) delete S[k]; const d=LF(); d.qi={}; if(id&&d.qt===id) d.qt=""; save(); qMarkAll(); }};
+const QS=()=>{ const d=LF(); d.qs=d.qs&&typeof d.qs==="object"?d.qs:{}; return d.qs; };
+const QI=()=>{ const d=LF(); d.qi=d.qi&&typeof d.qi==="object"?d.qi:{}; return d.qi; };
+const qMap=()=>window.MZ_REGION||"home"; /* (when the new maps come in, they set MZ_REGION to their own name) */
+const qOpen=q=>q.map===qMap()&&(!q.test||QON);
+const qAvail=q=>qOpen(q)&&!QS()[q.id]&&(q.pre||[]).every(id=>QS()[id]&&QS()[id].done);
+const qNpcPos=k=>{ const n=QNPC[k]; if(!n) return null; if(n.nl){ const o=NL[n.nl]; return o&&o.av?[o.av.pos.x,o.av.pos.y]:null; } return n.xz||null; };
+const qNear=(xz,r)=>xz&&Math.hypot(meAv.pos.x-xz[0],meAv.pos.y-xz[1])<r;
+const qStep=q=>{ const s=QS()[q.id]; return s&&!s.done?q.steps[s.s]:null; };
+const qAt=st=>typeof st.at==="function"?st.at():st.at||null;
+const qWhere=st=>st.npc?qNpcPos(st.npc):qAt(st);
+const qHint=(q,st)=>st.hint||(st.type==="talk"||st.type==="deliver"?`去找${(QNPC[st.npc]||{}).name||"委託人"}`:st.label||"");
+/* a pickup on the ground for 「collect」: spread around the spot, the same places every time (seeded by the quest), each one remembered once picked */
+const qPicks=(q,st)=>{ const n=st.count||1, r=(st.r||6)*.75, P=[]; let h=0; for(const ch of q.id+st.id) h=(h*31+ch.charCodeAt(0))>>>0;
+  for(let i=0;i<n;i++){ h=(h*1103515245+12345)>>>0; const a=(h/4294967296)*Math.PI*2; h=(h*1103515245+12345)>>>0; const d=r*(.35+.65*(h/4294967296)); const c=qAt(st); let x=c[0]+Math.cos(a)*d, z=c[1]+Math.sin(a)*d; for(let k=1;k<12&&!qOk(x,z);k++){ const b=a+k*2.4, e=d*(1-k*.06); x=c[0]+Math.cos(b)*e; z=c[1]+Math.sin(b)*e; } P.push([x,z]); } return P; };
+const qOk=(x,z)=>{ try{ return !(TOWNX&&TOWNX.on&&TOWNX.walk)||!!TOWNX.walk(x,z); }catch(e){ return true; } }; /* (a pickup never lands inside a house or in the water) */
+const QV={chip:null,act:null,hold:null,holdT:0,marks:new Map(),pick:[],track:null,tt:0};
+function qAdvance(q,say){ const S=QS()[q.id]; S.s++; S.b=0; const end=S.s>=q.steps.length; save();
+  const go=()=>{ if(end) qFinish(q); else { qMarkAll(); qTrack(); toast(`📜 ${q.name}：${qHint(q,q.steps[S.s])}`,2600); } };
+  if(say&&say.length) lmTalk(say.who||"",say.pages||say,go); else go(); }
+function qFinish(q){ const S=QS()[q.id]; if(S.done) return; S.done=1; S.at=Date.now(); const r=q.reward||{}, got=[];
+  if(r.c){ bag.coins+=r.c; got.push(`平安幣 +${r.c}`); } if(r.g){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+r.g); got.push(`扭蛋幣 +${r.g}`); } if(r.t) got.push(r.t);
+  const d=LF(); if(d.qt===q.id) d.qt=""; save(); try{ profSave(true); }catch(e){} try{ [523,659,784,1047].forEach((f,k)=>tone(f,.22,.06,"triangle",k*.1)); }catch(e){}
+  openSheet("qDone","📜 任務完成",`<p class="lead" style="margin:4px 0 8px"><b>${q.name}</b></p>${got.length?`<p style="margin:6px 0">獲得：${got.join("、")}</p>`:""}<div class="row" style="margin-top:12px"><button class="primary" data-act="qClose">好</button></div>`);
+  qMarkAll(); qTrack(); }
+HANDLERS.qClose=()=>closeSheet();
+function qAccept(q){ const g=QNPC[q.giver]||{};
+  lmTalk(g.name||"",(q.intro||[`${q.name}`]).slice(),()=>{ openSheet("qAsk","📜 "+q.name,`<p style="margin:6px 0;line-height:1.7">${q.ask||"要幫忙嗎？"}</p>${q.est?`<p class="note" style="margin:4px 0">大約 ${q.est} 分鐘</p>`:""}<div class="row" style="margin-top:12px"><button class="primary" data-act="qYes" data-v="${q.id}">好，交給我</button><button class="secondary" data-act="qClose">下次再說</button></div>`); }); }
+HANDLERS.qYes=v=>{ const q=QDEF.find(o=>o.id===v); if(!q||QS()[v]) { closeSheet(); return; } QS()[v]={s:0,b:0,t:Date.now()}; LF().qt=v; save(); closeSheet(); qMarkAll(); qTrack(); toast(`📜 接下「${q.name}」`,2200); };
+/* what the button by you does right now (null = nothing here) */
+function qNow(){ if(myFly) return null; /* 飛行中不算 */
+  for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
+    if(!S&&qAvail(q)&&qNear(qNpcPos(q.giver),3)) return {t:`❗ ${(QNPC[q.giver]||{}).name}：${q.name}`,f:()=>qAccept(q)};
+    if(!S||S.done) continue; const st=q.steps[S.s]; if(!st) continue;
+    if(st.type==="talk"&&qNear(qNpcPos(st.npc),3)) return {t:`💬 ${(QNPC[st.npc]||{}).name}`,f:()=>lmTalk((QNPC[st.npc]||{}).name||"",(st.pages||["……"]).slice(),()=>qAdvance(q,st.say))};
+    if(st.type==="deliver"&&qNear(qNpcPos(st.npc),3)){ const have=QI()[st.item]|0, need=st.count||1; if(have>=need) return {t:`🎁 交給${(QNPC[st.npc]||{}).name}`,f:()=>{ QI()[st.item]=have-need; qAdvance(q,st.say); }}; return {t:`💬 ${(QNPC[st.npc]||{}).name}`,f:()=>lmTalk((QNPC[st.npc]||{}).name||"",[st.wait||`還差 ${need-have} 個${st.itemName||""}喔。`])}; }
+    if((st.type==="visit"||st.type==="mini")&&qNear(qAt(st),st.r||3)) return {t:`${st.icon||"📍"} ${st.label}`,f:()=>{ if(st.type==="visit") return qAdvance(q,st.say); const m=QMINI[st.game]; if(m) return m(st,ok=>{ if(ok) qAdvance(q,st.say); });
+      if(QON) openSheet("qMini","🎮 "+st.label,`<p style="margin:6px 0;line-height:1.7">${st.action||""}</p><p class="note">（這個小遊戲還在做，測試站先按「過關」）</p><div class="row" style="margin-top:12px"><button class="primary" data-act="qPass" data-v="${q.id}">過關</button></div>`); }};
+    if(st.type==="hold"&&qNear(qAt(st),st.r||3)) return {t:`✋ ${st.label}（按住）`,hold:st.sec||2,f:()=>qAdvance(q,st.say)};
+    if(st.type==="collect"&&qNear(qAt(st),(st.r||6)+3)){ const P=qPicks(q,st), i=P.findIndex((p,j)=>!(S.b&(1<<j))&&qNear(p,1.7)); if(i>=0) return {t:`✋ 撿起${st.itemName||""}`,f:()=>{ S.b|=1<<i; QI()[st.item]=(QI()[st.item]|0)+1; save(); try{ sfx.coin(); }catch(e){}
+        const n=P.filter((p,j)=>S.b&(1<<j)).length; toast(`${st.icon||"✨"} ${st.itemName||""} ${n}/${P.length}`,1600); qMarkAll(); if(n>=P.length) qAdvance(q,st.say); }}; }
+  } return null; }
+HANDLERS.qPass=v=>{ closeSheet(); const q=QDEF.find(o=>o.id===v), st=q&&qStep(q); if(st&&st.type==="mini") qAdvance(q,st.say); };
+/* markers: a 「❗」 over whoever has a quest for you, a soft column of light where the next step is, glowing things to pick up */
+const qSpr=(()=>{ let t=null; return ()=>t||(t=cvs(96,96,x=>{ x.beginPath(); x.arc(48,48,40,0,Math.PI*2); x.fillStyle="#ffd23a"; x.fill(); x.lineWidth=6; x.strokeStyle="#7a4a10"; x.stroke(); x.fillStyle="#5a3008"; x.fillRect(42,20,12,36); x.beginPath(); x.arc(48,69,7,0,Math.PI*2); x.fill(); })); })(); /* a round yellow 「!」 drawn by hand (no emoji font needed) */
+function qMark(key,kind,xz,y){ let m=QV.marks.get(key); if(!m){ if(kind==="beam"){ m=new T.Mesh(new T.CylinderGeometry(.7,.7,9,20,1,true),new T.MeshBasicMaterial({color:"#ffe58a",transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide})); }
+    else if(kind==="pick"){ m=new T.Sprite(new T.SpriteMaterial({map:STAR_CRISP(1),color:new T.Color("#ffe066"),transparent:true,depthWrite:false})); m.scale.setScalar(1.1); }
+    else { m=new T.Sprite(new T.SpriteMaterial({map:qSpr(),transparent:true,depthWrite:false,depthTest:false})); m.scale.setScalar(.8); m.renderOrder=9; }
+    m.userData.kind=kind; scene.add(m); QV.marks.set(key,m); }
+  m.userData.on=1; m.userData.xz=xz; m.userData.y=y; return m; }
+function qMarkAll(){ QV.tt=0; }
+function qMarksTick(dt){ const t=performance.now()/1000; QV.marks.forEach(m=>m.userData.on=0);
+  for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
+    if(!S&&qAvail(q)){ const p=qNpcPos(q.giver); if(p) qMark("g:"+q.id,"give",p); continue; }
+    if(!S||S.done) continue; const st=q.steps[S.s]; if(!st) continue; const w=qWhere(st); if(!w||!qNear(w,90)) continue;
+    if(st.npc) qMark("n:"+q.id,"give",w); else if(st.type==="collect"){ qPicks(q,st).forEach((p,j)=>{ if(!(S.b&(1<<j))) qMark(`p:${q.id}:${j}`,"pick",p); }); } else qMark("b:"+q.id,"beam",w); }
+  QV.marks.forEach((m,k)=>{ if(!m.userData.on){ scene.remove(m); try{ m.geometry&&m.geometry.dispose(); m.material.dispose(); }catch(e){} QV.marks.delete(k); return; }
+    const [x,z]=m.userData.xz; let y=m.userData.gy; if(y==null||m.userData.gk!==x+","+z){ m.userData.gk=x+","+z; try{ y=m.userData.gy=bugGround(x,z); }catch(e){ y=m.userData.gy=0; } }
+    if(m.userData.kind==="beam"){ m.position.set(x,y+4.5,z); m.material.opacity=.16+.08*Math.sin(t*2); }
+    else if(m.userData.kind==="pick"){ m.position.set(x,y+.55+.12*Math.sin(t*3+x),z); m.material.opacity=.8+.2*Math.sin(t*4+z); m.scale.setScalar(1+.15*Math.sin(t*5+x)); }
+    else { m.position.set(x,y+2.55+.1*Math.sin(t*3),z); } }); }
+/* the tracker: the quest you are on and what to do next; tap it for the list */
+function qTrack(){ let el=QV.track; if(!el){ el=QV.track=document.createElement("button"); el.id="qTrack"; el.className="glass"; el.onclick=()=>{ try{ ensureAudio(); }catch(e){} try{ if(sheetKind==="qlist") closeSheet(); else questList(); }catch(e){ HANDLERS.qList(); } };
+    const st=document.createElement("style"); st.textContent="#qTrack{position:fixed;left:max(10px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 112px);z-index:5;max-width:min(62vw,300px);text-align:left;padding:7px 12px;border-radius:12px;border:1px solid var(--gold);color:#fff;font-size:13px;line-height:1.35}#qTrack b{color:var(--gold);display:block;font-size:12px}#qTrack[hidden]{display:none!important}body.hideui #qTrack,body.inshop #qTrack{display:none!important}"; document.head.appendChild(st); document.body.appendChild(el); }
+  const d=LF(); let q=QDEF.find(o=>o.id===d.qt&&QS()[o.id]&&!QS()[o.id].done&&qOpen(o)); if(!q) q=QDEF.find(o=>qOpen(o)&&QS()[o.id]&&!QS()[o.id].done);
+  if(!q){ el.hidden=true; return; } const st=qStep(q); el.hidden=false;
+  { const g=document.getElementById("tgBtn"), r=g&&!g.hidden&&g.offsetParent?g.getBoundingClientRect():null, top=r&&r.height?Math.round(r.bottom+8)+"px":""; if(el.style.top!==top) el.style.top=top; } const h=`<b>📜 ${q.name}</b>${myFly?"先降落才能互動":qHint(q,st)}`; if(el.innerHTML!==h) el.innerHTML=h; }
+HANDLERS.qList=()=>{ const row=(q,s)=>{ const S=QS()[q.id], st=qStep(q); return `<div class="good" style="display:block;padding:8px 10px;margin:6px 0;${S&&S.done?"opacity:.55":""}"><b>${q.name}</b>${q.test?'<span class="isl-goalb">測試</span>':""}<div class="note" style="margin:3px 0 0">${S&&S.done?"✅ 完成":st?`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`:`去找${(QNPC[q.giver]||{}).name||""}`}</div>${st&&!S.done&&LF().qt!==q.id?`<button class="secondary" data-act="qTrackSet" data-v="${q.id}" style="margin-top:6px">顯示在畫面上</button>`:""}</div>`; };
+  const open=QDEF.filter(qOpen), on=open.filter(q=>QS()[q.id]&&!QS()[q.id].done), av=open.filter(qAvail), done=open.filter(q=>QS()[q.id]&&QS()[q.id].done);
+  const bagI=Object.entries(QI()).filter(([k,n])=>n>0);
+  openSheet("qList","📜 任務",(on.length?"<b>進行中</b>"+on.map(row).join(""):"")+(av.length?"<b style='display:block;margin-top:10px'>可以接的</b>"+av.map(row).join(""):"")+(done.length?"<b style='display:block;margin-top:10px'>已完成</b>"+done.map(row).join(""):"")+(!open.length?"<p class='note'>這裡還沒有任務。</p>":"")); };
+MZ_QUEST.rows=add=>{ for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
+    if(S&&!S.done){ const st=qStep(q); add("📜",q.name,`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`); } else if(qAvail(q)) add("❗",q.name,`去找${(QNPC[q.giver]||{}).name||"委託人"}接任務。`); } };
+HANDLERS.qTrackSet=v=>{ LF().qt=v; save(); qTrack(); HANDLERS.qList(); };
+function qTick(dt){ if(!QON) return; if((QV.tt-=dt)<=0){ QV.tt=.25; const n=qNow(); QV.now=n;
+    let c=QV.chip; if(!c){ c=QV.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="qChip"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 400px)";
+      const up=()=>{ QV.hold=null; QV.holdT=0; c.style.background=""; };
+      c.onpointerdown=e=>{ try{ ensureAudio(); }catch(_){} const k=QV.now; if(!k) return; if(k.hold){ QV.hold=k; QV.holdT=performance.now(); try{ c.setPointerCapture(e.pointerId); }catch(_){} } else k.f(); };
+      c.onpointerup=up; c.onpointercancel=up; c.onpointerleave=up; document.body.appendChild(c); try{ if(!ACT_IDS.includes("qChip")) ACT_IDS.push("qChip"); }catch(e){} }
+    c.hidden=!n; if(n&&c.textContent!==n.t) c.textContent=n.t; if(!n&&QV.hold){ QV.hold=null; QV.holdT=0; c.style.background=""; }
+    qTrack(); }
+  if(QV.hold){ const k=QV.hold, f=Math.min(1,(performance.now()-QV.holdT)/1000/k.hold); QV.chip.style.background=`linear-gradient(90deg,rgba(240,199,94,.55) ${f*100}%,transparent ${f*100}%)`; if(f>=1){ QV.hold=null; QV.holdT=0; QV.chip.style.background=""; k.f(); QV.tt=0; } }
+  try{ qMarksTick(dt); }catch(e){} }
+{ const T9=L.tick; L.tick=dt=>{ T9(dt); try{ qTick(dt); }catch(e){ console.warn("quest",e); } }; }
+const qHome=(id,dx,dz)=>()=>{ const n=NPCS.find(o=>o.id===id), h=n&&n.home||[6,-107.8]; return [h[0]+dx,h[1]+dz]; }; /* a spot set from where a townsperson lives, so it follows them if the map moves them */
+/* 🧪 the one quest that runs now: tries every kind of step in town, with 阿嬤 (test server only) */
+MZ_QUEST.def({id:"test_po",test:1,map:"home",name:"🧪 阿嬤的老照片",giver:"po",est:5,
+  intro:["乖孫，阿嬤剛剛在草地上整理東西，風一吹，一疊老照片飛走了……","那是阿嬤小時候的照片，很重要的。"],ask:"可以幫阿嬤找回來嗎？草地附近有三張。（這是任務系統的測試任務）",
+  steps:[
+    {id:"pick",type:"collect",at:qHome("po",0,0),r:7,count:3,item:"photo",itemName:"老照片",icon:"🖼️",hint:"在阿嬤家門前的路上撿 3 張老照片（地上會發光）"},
+    {id:"wish",type:"hold",at:qHome("po",8,6),r:3,sec:2,label:"把照片上的灰塵吹乾淨",hint:"走到發光的地方，按住按鈕 2 秒把照片吹乾淨"},
+    {id:"game",type:"mini",game:"none",at:qHome("po",-9,0),r:3,icon:"🎮",label:"把照片按順序排好",action:"照片的背面寫著年份，照順序排好。",hint:"到發光的地方把照片排好"},
+    {id:"give",type:"deliver",npc:"po",item:"photo",count:3,itemName:"老照片",hint:"把照片拿給阿嬤",say:{who:"阿嬤",pages:["就是這幾張！你看，這個綁兩條辮子的就是阿嬤喔。","謝謝乖孫，阿嬤包個紅包給你。"]}}],
+  reward:{c:100}});
+setTimeout(()=>{ try{ if(QON) qTrack(); }catch(e){} },2500);
+MZ_QUEST.dbg={now:()=>qNow(),npc:k=>qNpcPos(k),where:id=>{ const q=QDEF.find(o=>o.id===id), st=q&&qStep(q); return st?(st.type==="collect"?qPicks(q,st):qWhere(st)):null; },marks:()=>QV.marks.size}; /* (for tests) */
 /* ================= 🎄 兩個大任務 (12/1): 北極熊的雪屋 and 聖誕老公公的雪橇 — one chapter a day. State in bag.lf.xq.ig / .sg:
    {ch: chapter done so far, day: the day it was done, st: step inside the chapter, n: a count}. ================= */
 const SG=()=>{ const Q=XQ(); Q.sg=Q.sg||{ch:0,day:-1,st:0,n:0}; return Q.sg; }, IG=()=>{ const Q=XQ(); Q.ig=Q.ig||{ch:0,day:-1,st:0,n:0}; return Q.ig; };
