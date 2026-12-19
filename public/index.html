@@ -5226,6 +5226,7 @@ function onTap(cx,cy){ ensureAudio(); if(POSF.on){ POSF.tap(cx,cy); return; } if
   try{ if(window.MZ_BELLTAP&&window.MZ_BELLTAP(raycaster)) return; }catch(e){}
   if(giftTap(raycaster)) return;
   if(buildTap(raycaster)) return;
+  if(window.MZ_REGX&&MZ_REGX.k){ const g=MZ_REGX.rayGround(raycaster.ray); if(g){ tapGy=0; tapGyS=-1; walkTo(g.x,g.z); } return; } /* (望月丘陵: its own ground) */
   let hits; if(MAPON&&MAPX.zone){ /* (新地圖: tapping the ground walks there — found on the new map's own ground; the old floors are not used) */ const hs=raycaster.intersectObjects(pickables,true).filter(h=>!MAPX.floorOnly(h.object)), g=MAPX.rayGround(raycaster.ray);
     if(g&&(!hs.length||g.d<hs[0].distance)){ tapGy=innUp(g.x-INN.DX,g.z)&&MAPX.zone.ground(g.x,g.z)>2.3?INN.F2:0; tapGyS=tapGy?innSuiteAt(g.x,g.z):-1; walkTo(g.x,g.z); return; } hits=hs; }
   else hits=raycaster.intersectObjects(pickables,true); if(!hits.length) return; let h=hits[0];
@@ -9401,7 +9402,7 @@ const FLY_H=3, FLY_MAX=40; let flyDir=0, flySentAt=0;
 for(const [id,d] of [["#flyUp",1],["#flyDn",-1]]){ const b=$(id); b.addEventListener("pointerdown",e=>{ e.preventDefault(); flyDir=d; try{ b.setPointerCapture(e.pointerId); }catch(err){} }); for(const ev of ["pointerup","pointercancel","lostpointercapture"]) b.addEventListener(ev,()=>{ if(flyDir===d) flyDir=0; }); }
 function flyCtlTick(dt){ let d=flyDir; if(keys.has(" ")) d=1; else if(keys.has("shift")) d=-1; if(!myFly||!d) return; meAv.flyGoal=Math.max(.6,Math.min(FLY_MAX,(meAv.flyGoal||FLY_H)+d*dt*3.2*CHAIR_SPD)); /* the chair's speed setting also speeds up rising and sinking */
   const now=performance.now(); if(now-flySentAt>400){ flySentAt=now; markDirty(); } }
-function flyClamp(x,z){ const B=WORLD_BOX; return [Math.max(B.x0+1,Math.min(B.x1+20,x)),Math.max(B.z0+1,Math.min(B.z1-1,z))]; } /* (was ±140: flying stopped dead short of 天后山 and the coast, 11/16) — over the sea up to 20 m out */ /* flying goes anywhere, walls and closed areas included */
+function flyClamp(x,z){ if(x>2600) return [x,z]; /* (望月丘陵) */ const B=WORLD_BOX; return [Math.max(B.x0+1,Math.min(B.x1+20,x)),Math.max(B.z0+1,Math.min(B.z1-1,z))]; } /* (was ±140: flying stopped dead short of 天后山 and the coast, 11/16) — over the sea up to 20 m out */ /* flying goes anywhere, walls and closed areas included */
 /* 主委 walking speed: 1× (normal) up to 5×, remembered on this device; only ever applies while signed in as 主委 */
 const CHAIR_SPDS=[1,1.5,2,3,5,8]; let CHAIR_SPD=load("mz.spd",1); if(!CHAIR_SPDS.includes(CHAIR_SPD)) CHAIR_SPD=1;
 function applyChairSpeed(){ if(!meAv) return; const sk=window.MZ_SZWALK?window.MZ_SZWALK():1, ch=me&&me.sp&&CHAIR_SPD>1?CHAIR_SPD:1; meAv.moveSpeed=ch===1&&sk===1?undefined:4.97*ch*sk; } /* (12/12: a giant takes longer strides) */
@@ -20054,7 +20055,7 @@ function town35Tick(dt){
   TW.on=TW.in(px,pz);
   town35Register();town35IndexTrees();
   if(TW.cartHit)TW.cartHit.userData.act=typeof LIFE!=="undefined"&&LIFE&&LIFE.isOpen&&LIFE.isOpen("tw:congee")?"tw:congee":null;
-  { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&((TW.on&&(px<B.x0+m||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } }
+  { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&px<2600&&((TW.on&&(px<B.x0+m||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } }
   if(TW.on&&!greeted&&pz<-56){ greeted=true; try{ toast("🏮 歡迎來到天后小鎮",2600); statInc("townIn"); }catch(e){} } if(!TW.on&&pz>-40) greeted=false; };
 
 function load(d){ if(MAPON&&!d.isl)return; const C={g:new T.Group(),picks:[],baked:[],id:d.id}; C.g.userData.noMerge=1; if(MAPON&&d.isl)Object.assign(C.g.userData,{mapKeep:1,mzRC:"g",islKeep:1}); /* (12/18 11:45 主委「看不到昆蟲 冰池不見了 大白不見了 企鵝不見了 椅子不能坐」: on the new map the districts are built again — what they set up (the benches you sit on, the ice pond, the fishing spots, the Christmas pieces) is needed — but their own houses, ground and trees stay hidden and are let go) */ const t0=performance.now(); try{ d.build(C); try{ wFix(C); }catch(e){ console.warn("water depth",e); } }catch(e){ console.warn("town district "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+": "+e.message); } const t1=performance.now(); try{ bake(C); }catch(e){ console.warn("town bake "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+" 合併: "+e.message); } scene.add(C.g); try{ treesFlush(C); }catch(e){ console.warn("trees",e); } (TW.loadLog||(TW.loadLog=[])).push([d.id,Math.round(t1-t0),Math.round(performance.now()-t1)]); LIVE[d.id]=C; try{ if(typeof WORLD!=="undefined") WORLD.warm=2; }catch(e){}
@@ -20253,7 +20254,7 @@ function backdrop(){ if(TW.bd||MAPON) return; TW.bd=1; try{ const X0=-330, X1=36
   /* trees out past the edge */ const L=[]; for(let k=0;k<4000&&L.length<700;k++){ const x=X0+r()*(X1-X0), z=Z0+r()*(Z1-Z0), ox=Math.max(B.x0-x,0,x-B.x1), oz=Math.max(B.z0-z,0,z-B.z1), od=Math.hypot(ox,oz); if(od<4) continue; const i=Math.round((x-X0)/S), j=Math.round((z-Z0)/S); L.push([x,H[j*(nx+1)+i]-.3,z,2.2+r()*2.2]); }
   const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({color:"#3f7a42",flatShading:true}),L.length), M=new T.Matrix4(), Q=new T.Quaternion(), E=new T.Euler(); L.forEach((t,i)=>{ E.set(0,r()*6,0); Q.setFromEuler(E); M.compose(new T.Vector3(t[0],t[1]+t[3]*.9,t[2]),Q,new T.Vector3(t[3],t[3]*1.25,t[3])); im.setMatrixAt(i,M); im.setColorAt(i,c.copy(CL("#4f8a4a")).multiplyScalar(.75+r()*.4)); });
   im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; im.userData.noMerge=1; im.userData.noBuild=1; im.raycast=()=>{}; scene.add(im); TW.bdT=im; }catch(e){ TW.bdErr=String(e&&e.stack||e).slice(0,300); console.warn("backdrop",e); } }
-TW.tick=dt=>{ if(MAPON&&!ISL.on)return town35Tick(dt); if(((TW.fcN=(TW.fcN||0)+1)%4)===0) try{ fcScan(); }catch(e){} /* (11/18 主委「把遠景那次改動刪除，我的海被草皮覆蓋了」: the far backdrop ground is no longer laid) */ farMtTick(); const nowS=performance.now(); if(nowS>(TW.slT||0)&&TW.SL&&typeof LIFE!=="undefined"&&LIFE&&LIFE.openNow){ TW.slT=nowS+1000; const nN=Math.round(((NT.U&&NT.U.uNight.value)||0)*20)/20; TW.SL=TW.SL.filter(e=>!((e.M&&e.M.userData.gone)||(e.M2&&e.M2.userData.gone))); /* (12/9: signs of streets that were put away no longer kept here) */ for(const e of TW.SL){ const o=LIFE.openNow(e.k)?1:0; if(e.o===o&&e.n===nN) continue; e.o=o; e.n=nN; if(e.U) e.U.lit.value=o; if(e.M){ if(e.M.ei0==null){ e.M.ei0=e.M.emissiveIntensity; e.M.emissive.setRGB(1,1,1); } if(!e.M.emissiveMap&&e.M.map){ e.M.emissiveMap=e.M.map; e.M.needsUpdate=true; } if(!e.M.emissiveMap){ e.n=-1; continue; } e.M.emissiveIntensity=o?Math.max(e.M.ei0*(1-nN),.08)+nN*.85:0; e.M.color.setScalar(o?1-nN*.25:.55); } } /* (11/22 主委「晚上店家除了店面會亮 招牌也會發亮」: an open shop's signs light up as night falls) */ } /* 沒開的店：招牌不亮、櫥窗變暗 (checked once a second) */ try{ NT.tick(dt,LIVE); }catch(e){} try{ const bz=typeof meAv!=="undefined"&&meAv?meAv.pos.y:0, hi=TW.high=typeof meAv!=="undefined"&&meAv&&(Math.hypot(meAv.pos.x-66,bz+212)<16||!!(typeof LIFE!=="undefined"&&LIFE&&LIFE.chute&&LIFE.chute())), bx=hi?160:bz>58?128+(bz-58)*.7:0, onB=(bz>58||hi)&&!(typeof NOFOG!=="undefined"&&NOFOG.on); /* (the haze opens up over the sea, and on the top of 天后山 and in the air, so the whole village shows — 11/16) */ if(onB&&!TW.fogB){ TW.fogB=[scene.fog.near,scene.fog.far]; } if(TW.fogB){ const k=Math.max(0,Math.min(1,(bx-128)/14)); scene.fog.near=TW.fogB[0]+(160-TW.fogB[0])*k; scene.fog.far=TW.fogB[1]+(420-TW.fogB[1])*k; if(!onB&&k<=0){ scene.fog.near=TW.fogB[0]; scene.fog.far=TW.fogB[1]; TW.fogB=null; } } if(TW.sunS) TW.sunS.material.opacity=1-(typeof _dn!=="undefined"?_dn.night:0); }catch(e){} /* (no haze over the sea: it clears as you walk onto the beach) */ if(TW.cart&&(TW._ct=(TW._ct||0)+dt)>1){ TW._ct=0; try{ const o=!!(LIFE&&LIFE.isOpen&&LIFE.isOpen("tw:congee")); TW.cart.visible=o; if(TW.cartHit) TW.cartHit.userData.act=o?"tw:congee":null; }catch(e){} } /* in the town the camera never comes closer than ~1 m to anything, so the near plane can move out: the depth test gets ~2.7× finer and close-together surfaces (signs, windows, doors on walls) stop flickering on phones */ { const nn=camera.position.z<-50.5?.4:.15; if(camera.near!==nn){ camera.near=nn; camera.updateProjectionMatrix(); } } wt+=dt; for(const id in LIVE){ const w=LIVE[id].water; if(w){ w.material.map.offset.x=wt*.02; } } acc+=dt; if(acc<.4) return; acc=0; if(typeof meAv==="undefined"||!meAv) return; const px=meAv.pos.x, pz=meAv.pos.y; TW.on=TW.in(px,pz); fogCull(px,pz); { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&((TW.on&&(px<B.x0+m||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } } if(!ZONES){ /* 開放世界 (11/21 主委「開放世界…還原到最後版本 但用 webgl1 開」): districts load by distance again; only the temple's heavy inside is put away behind the 5-second loading picture at the 禪房 door, as before 分區 */
+TW.tick=dt=>{ if(MAPON&&!ISL.on)return town35Tick(dt); if(((TW.fcN=(TW.fcN||0)+1)%4)===0) try{ fcScan(); }catch(e){} /* (11/18 主委「把遠景那次改動刪除，我的海被草皮覆蓋了」: the far backdrop ground is no longer laid) */ farMtTick(); const nowS=performance.now(); if(nowS>(TW.slT||0)&&TW.SL&&typeof LIFE!=="undefined"&&LIFE&&LIFE.openNow){ TW.slT=nowS+1000; const nN=Math.round(((NT.U&&NT.U.uNight.value)||0)*20)/20; TW.SL=TW.SL.filter(e=>!((e.M&&e.M.userData.gone)||(e.M2&&e.M2.userData.gone))); /* (12/9: signs of streets that were put away no longer kept here) */ for(const e of TW.SL){ const o=LIFE.openNow(e.k)?1:0; if(e.o===o&&e.n===nN) continue; e.o=o; e.n=nN; if(e.U) e.U.lit.value=o; if(e.M){ if(e.M.ei0==null){ e.M.ei0=e.M.emissiveIntensity; e.M.emissive.setRGB(1,1,1); } if(!e.M.emissiveMap&&e.M.map){ e.M.emissiveMap=e.M.map; e.M.needsUpdate=true; } if(!e.M.emissiveMap){ e.n=-1; continue; } e.M.emissiveIntensity=o?Math.max(e.M.ei0*(1-nN),.08)+nN*.85:0; e.M.color.setScalar(o?1-nN*.25:.55); } } /* (11/22 主委「晚上店家除了店面會亮 招牌也會發亮」: an open shop's signs light up as night falls) */ } /* 沒開的店：招牌不亮、櫥窗變暗 (checked once a second) */ try{ NT.tick(dt,LIVE); }catch(e){} try{ const bz=typeof meAv!=="undefined"&&meAv?meAv.pos.y:0, hi=TW.high=typeof meAv!=="undefined"&&meAv&&(Math.hypot(meAv.pos.x-66,bz+212)<16||!!(typeof LIFE!=="undefined"&&LIFE&&LIFE.chute&&LIFE.chute())), bx=hi?160:bz>58?128+(bz-58)*.7:0, onB=(bz>58||hi)&&!(typeof NOFOG!=="undefined"&&NOFOG.on); /* (the haze opens up over the sea, and on the top of 天后山 and in the air, so the whole village shows — 11/16) */ if(onB&&!TW.fogB){ TW.fogB=[scene.fog.near,scene.fog.far]; } if(TW.fogB){ const k=Math.max(0,Math.min(1,(bx-128)/14)); scene.fog.near=TW.fogB[0]+(160-TW.fogB[0])*k; scene.fog.far=TW.fogB[1]+(420-TW.fogB[1])*k; if(!onB&&k<=0){ scene.fog.near=TW.fogB[0]; scene.fog.far=TW.fogB[1]; TW.fogB=null; } } if(TW.sunS) TW.sunS.material.opacity=1-(typeof _dn!=="undefined"?_dn.night:0); }catch(e){} /* (no haze over the sea: it clears as you walk onto the beach) */ if(TW.cart&&(TW._ct=(TW._ct||0)+dt)>1){ TW._ct=0; try{ const o=!!(LIFE&&LIFE.isOpen&&LIFE.isOpen("tw:congee")); TW.cart.visible=o; if(TW.cartHit) TW.cartHit.userData.act=o?"tw:congee":null; }catch(e){} } /* in the town the camera never comes closer than ~1 m to anything, so the near plane can move out: the depth test gets ~2.7× finer and close-together surfaces (signs, windows, doors on walls) stop flickering on phones */ { const nn=camera.position.z<-50.5?.4:.15; if(camera.near!==nn){ camera.near=nn; camera.updateProjectionMatrix(); } } wt+=dt; for(const id in LIVE){ const w=LIVE[id].water; if(w){ w.material.map.offset.x=wt*.02; } } acc+=dt; if(acc<.4) return; acc=0; if(typeof meAv==="undefined"||!meAv) return; const px=meAv.pos.x, pz=meAv.pos.y; TW.on=TW.in(px,pz); fogCull(px,pz); { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&px<2600&&((TW.on&&(px<B.x0+m||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } } if(!ZONES){ /* 開放世界 (11/21 主委「開放世界…還原到最後版本 但用 webgl1 開」): districts load by distance again; only the temple's heavy inside is put away behind the 5-second loading picture at the 禪房 door, as before 分區 */
     if(!MAPON&&!ZN.busy&&typeof MERGED!=="undefined"&&MERGED.length&&(typeof LQ==="undefined"||LQ.ready)&&!(typeof BUILD!=="undefined"&&BUILD.on)){ /* (12/18 12:19 主委「廟到小鎮的傳送點 經過後會怎樣？ 我感覺不到差異」: on the new map the temple and the town are one piece — no veil, no swapping) */ if(!ZN.off&&pz<-52&&ZN.re){ ZN.re=0; zoneForget(); } else if(!ZN.off&&pz<-52){ owVeil(true); } else if(ZN.off&&pz>-49.5){ owVeil(false); } } }
   else if(!MAPON&&!ZN.busy&&(typeof LQ==="undefined"||LQ.ready||(ZM.cur==null&&pz>-49.5))&&!(typeof BUILD!=="undefined"&&BUILD.on&&ZM.cur)){ if(ZM.cur&&ZM.cur!=="t"&&!ZN.off&&ZN.re){ ZN.re=0; try{ zoneForget(); }catch(e){} } const w=zoneWant(px,pz,ZM.cur); if(w!==ZM.cur) zoneGo(w); }
   /* 手機上路和店不見 (11/16): a phone's graphics memory runs out sooner, and when it does a district's ground or houses just are not
@@ -24470,7 +24471,7 @@ const bugTex={}; function bugPic(id){ const b=BUG_BY[id]; if(b&&b[10]==="i") ret
 BUGS.forEach(b=>{ GINFO["bug:"+b[0]]={n:b[1],get ic(){ return bugPic(b[0]); },cat:"bug",tags:b[4]>=3?["rare"]:[],d:b[9]}; });
 const BG2={list:[],t:0,net:null,swing:null,chip:null}; const _br=new T.Raycaster(), _bd=new T.Vector3(0,-1,0), _bo=new T.Vector3();
 function bugSand(x,z){ return z>FRONT.walk1-1; } function bugWalk(x,z){ if(bugSand(x,z)) return z>FRONT.stairs1+.6&&z<FRONT.shore(x)-1.2&&Math.abs(x)<108; return !!(TOWNX&&TOWNX.walk(x,z)); } /* (11/29 主委「請把螃蟹寄居蟹放到沙灘上」: the sand in front of the temple) */
-function bugGround(x,z){ if(ISL.on&&islIn(x,z)){ try{ return TOWNX.ground(x,z)||0; }catch(e){ return 0; } } if(MAPON&&window.MZ_MAPX?.zone){ const y=window.MZ_MAPX.zone.ground(x,z); if(Number.isFinite(y))return y; } if(bugSand(x,z)) return FRONT.h(x,z);  _bo.set(x,80,z); _br.set(_bo,_bd); _br.far=200; const hits=_br.intersectObjects(pickables.filter(o=>o.userData&&o.userData.floor&&o.visible!==false),false); return hits.length?hits[0].point.y:0; }
+function bugGround(x,z){ if(x>2600&&window.MZ_REGX&&MZ_REGX.zone) return MZ_REGX.ground(x,z); /* (望月丘陵) */ if(ISL.on&&islIn(x,z)){ try{ return TOWNX.ground(x,z)||0; }catch(e){ return 0; } } if(MAPON&&window.MZ_MAPX?.zone){ const y=window.MZ_MAPX.zone.ground(x,z); if(Number.isFinite(y))return y; } if(bugSand(x,z)) return FRONT.h(x,z);  _bo.set(x,80,z); _br.set(_bo,_bd); _br.far=200; const hits=_br.intersectObjects(pickables.filter(o=>o.userData&&o.userData.floor&&o.visible!==false),false); return hits.length?hits[0].point.y:0; }
 /* 昆蟲動起來 (11/16 主委: 「讓牠們動起來，要有質感、不突兀；爬得快的讓牠們爬在石頭、牆壁、樹幹上」). Each insect is the chair's
    picture on a small lit card (so it darkens at night like everything else) and moves the way that kind moves:
    fly   — butterflies and moths: a fluttering path; the wings fold and open (the card folds toward the body line), now and then a glide
@@ -25849,9 +25850,9 @@ const LM_RED=t=>`<b style="color:#e0282e">${t}</b>`;
 window.MZ_LM={LM,LMS,get set(){ return lmSetStage; },C1:LM_C1,C2:LM_C2,item:n=>lmItem(n)}; /* (for tests) */
 function lmSetStage(s){ const S=LMS(); S.s=s; save(); lmSync(); }
 function lmTalk(who,pages,done){ LM.pages=pages.slice(); LM.done=done||null; LM.who=who; lmPage(); }
-function lmPage(){ const pg=LM.pages.shift(); if(pg==null){ closeSheet(); const d=LM.done; LM.done=null; if(d) try{ d(); }catch(e){ console.warn(e); } return; }
-  try{ if(LM.who!=="你"&&window.MZ_BABBLE) window.MZ_BABBLE(Math.min(1.8,.4+String(pg).replace(/<[^>]+>/g,"").length*.03),LM.who==="露咪"?1.55:LM.who==="阿嬤"?.85:1.1,LM.who==="露咪"?1:0); }catch(e){}
-  openSheet("lmTalk",(LM.who==="你"?"🍄 ":"💬 ")+LM.who,`<p style="margin:6px 0;line-height:1.7">${pg}</p><div class="row" style="margin-top:12px"><button class="primary" data-act="lmNext">${LM.pages.length?"繼續 ▸":"好"}</button></div>`); }
+function lmPage(){ let pg=LM.pages.shift(), who=LM.who; { const m=pg!=null&&String(pg).match(/^([^｜<]{1,8})｜/); if(m){ who=m[1]; pg=String(pg).slice(m[0].length); } } /* (12/20: 「名字｜話」 = that page is said by someone else — 蒔明 and 你 taking turns) */ if(pg==null){ closeSheet(); const d=LM.done; LM.done=null; if(d) try{ d(); }catch(e){ console.warn(e); } return; }
+  try{ if(who!=="你"&&window.MZ_BABBLE) window.MZ_BABBLE(Math.min(1.8,.4+String(pg).replace(/<[^>]+>/g,"").length*.03),who==="露咪"?1.55:who==="阿嬤"?.85:1.1,who==="露咪"?1:0); }catch(e){}
+  openSheet("lmTalk",(who==="你"?"🍄 ":"💬 ")+who,`<p style="margin:6px 0;line-height:1.7">${pg}</p><div class="row" style="margin-top:12px"><button class="primary" data-act="lmNext">${LM.pages.length?"繼續 ▸":"好"}</button></div>`); }
 HANDLERS.lmNext=()=>lmPage();
 /* the mushroom: just like the forest's own (a white stem, a red cap), only it breathes */
 function lmMush(){ if(LM.mush) return; const g=new T.Group(); /* (12/14 18:21 主委「玩家根本看不出那個香菇有問題 讓他大一點吧 跟他頭上的一樣大」: as big as the one on 露咪's head, white spots and all) */
@@ -26027,12 +26028,12 @@ const QON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
 const QNPC={ po:{name:"阿嬤",nl:"po"} }; /* who a quest can talk to: a townsperson already in the game (nl = their NL id), or a fixed spot (xz) */
 const QDEF=[];
 const QMINI={}; /* QMINI[name]=(step,done)=>… — a mini game registers itself here; until then the test server shows a 「過關」 button */
-window.MZ_QUEST={def:q=>{ if(!QDEF.some(o=>o.id===q.id)) QDEF.push(q); },npc:(k,o)=>{ QNPC[k]=o; },mini:(k,f)=>{ QMINI[k]=f; },
+window.MZ_QUEST={def:q=>{ if(!QDEF.some(o=>o.id===q.id)) QDEF.push(q); },npc:(k,o)=>{ QNPC[k]=o; },mini:(k,f)=>{ QMINI[k]=f; },model:(k,f)=>{ QMODEL[k]=f; },
   get list(){ return QDEF; }, st:id=>QS()[id], reset:id=>{ const S=QS(); if(id) delete S[id]; else for(const k in S) delete S[k]; const d=LF(); d.qi={}; if(id&&d.qt===id) d.qt=""; save(); qMarkAll(); }};
 const QS=()=>{ const d=LF(); d.qs=d.qs&&typeof d.qs==="object"?d.qs:{}; return d.qs; };
 const QI=()=>{ const d=LF(); d.qi=d.qi&&typeof d.qi==="object"?d.qi:{}; return d.qi; };
 const qMap=()=>window.MZ_REGION||"home"; /* (when the new maps come in, they set MZ_REGION to their own name) */
-const qOpen=q=>q.map===qMap()&&(!q.test||QON);
+const qOpen=q=>(q.maps?q.maps.includes(qMap()):q.map===qMap())&&(!q.test||QON); /* (maps: a quest that goes between maps — 櫻花下等你 goes down to the town for 阿嬤) */
 const qAvail=q=>qOpen(q)&&!QS()[q.id]&&(q.pre||[]).every(id=>QS()[id]&&QS()[id].done);
 const qNpcPos=k=>{ const n=QNPC[k]; if(!n) return null; if(n.nl){ const o=NL[n.nl]; return o&&o.av?[o.av.pos.x,o.av.pos.y]:null; } return n.xz||null; };
 const qNear=(xz,r)=>xz&&Math.hypot(meAv.pos.x-xz[0],meAv.pos.y-xz[1])<r;
@@ -27947,6 +27948,145 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     setTimeout(lotSigns,4e3); setInterval(lotSigns,3e4); try{ const R0=TOWNX.lotRefresh; TOWNX.lotRefresh=i=>{ try{ R0&&R0(i); }catch(e){} lotSigns(i); }; }catch(e){}
   }catch(e){ fail(e); } })();
   return M; })(); window.MZ_MAPX=MAPX;
+/* ===== 新地圖（測試站）：望月丘陵 — GPT's MoonHills-Shiming package (public/moon67/: moon.js, quest.js and its models), entered through a moon gate
+   at 北岸森林・望月丘陵入口 (66,−220). (12/20 04:13 主委「把望月丘陵的任務處理一下 布置一下整個任務」; 12/18「新地圖都先不要部屬」: test server only.)
+   The hills are their own Three scene at their own origin (GPT's code is written for that: its mirror, sky and water read the camera). The players stand
+   in the main world 3000 m east (x+RGX_OX): the hills are drawn first with the camera moved back by that much, then the main scene (everyone, their
+   names, bubbles, quest marks) on top with the same depth — so several players in the hills see each other without anything else changing. ===== */
+const RGX_OX=3000;
+const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
+  const R={on:ON,k:null,st:"off",sc:null,zone:null,api:null,cam:new T.PerspectiveCamera(),err:null,shT:0,lit:null};
+  const B="/moon67/";
+  const inR=x=>x>RGX_OX-400;
+  const ground=(x,z)=>{ const Z=R.zone; if(!Z) return 0; const g=Z.ground(x-RGX_OX,z); return Number.isFinite(g)?g:0; };
+  const canWalk=(x,z)=>{ const Z=R.zone; if(!Z) return false; const lx=x-RGX_OX, g=Z.ground(lx,z); if(!Number.isFinite(g)) return false; if(Z.collides&&Z.collides(lx,z)) return false; const w=Z.walkable||Z.canWalk; return w?!!w(lx,z):true; };
+  let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):baseW(x,z), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
+  function hook(){ if(walkable!==myW){ baseW=walkable; walkable=myW; } if(groundAt!==myG){ baseG=groundAt; groundAt=myG; } }
+  /* GPT's scripts: run once, models read from /moon67/models */
+  const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
+  let loading=null;
+  function load(){ if(loading) return loading; R.st="load";
+    loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+"?v=1"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+      const [mj,qj]=await Promise.all([txt("moon.js"),txt("quest.js")]);
+      await run(mj); await run(qj.split("'models/'").join("'"+B+"models/'")+"\nwindow.__mountMoon=mountMoon;");
+      if(!window.TianhouZones||!window.TianhouZones.moon||!window.__mountMoon) throw Error("望月丘陵程式沒有載入");
+      const sc=new T.Scene(); sc.background=new T.Color(0x222c50); sc.fog=new T.FogExp2(0x222c50,.0065);
+      const amb=new T.HemisphereLight(0x9ebfea,0x273e5c,.72), sun=new T.DirectionalLight(0xa4bcfa,.88); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(26,46,-64); sun.castShadow=true;
+      sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); sc.add(amb,sun,sun.target);
+      const zone=await window.TianhouZones.moon(T,sc); if(!zone||typeof zone.ground!=="function") throw Error("望月丘陵沒有地面資料"); if(!zone.walkable&&zone.canWalk) zone.walkable=zone.canWalk;
+      if(zone.sky!=null) sc.background=new T.Color(zone.sky); if(zone.fog&&zone.fog.length===3) sc.fog=new T.Fog(...zone.fog);
+      R.sc=sc; R.zone=zone; toast("🌙 望月丘陵：擺放角色與道具…",2200);
+      R.api=await window.__mountMoon(T,sc,zone,()=>{}); try{ R.api.play("TreeWait"); }catch(e){}
+      gate(sc,"moonHome",GATES.moonHome,true);
+      R.st="ok"; try{ window.MZ_MOONX&&MZ_MOONX.ready(R); }catch(e){ console.warn("丘陵任務",e); } return R; })().catch(e=>{ R.st="fail"; R.err=String(e&&e.message||e); loading=null; console.warn("望月丘陵",e); toast("望月丘陵載入失敗："+R.err,3200); throw e; });
+    return loading; }
+  /* the main scene's own light for people while they are in the hills (the new town's lights are hidden then) */
+  function lights(on){ if(!R.lit){ const g=new T.Group(); g.userData.mapKeep=1; g.userData.noMerge=1; g.add(new T.HemisphereLight(0xb8c8ee,0x34405c,.95)); const d=new T.DirectionalLight(0xc8d4ff,.7); d.position.set(RGX_OX+26,46,-64); d.target.position.set(RGX_OX,0,0); g.add(d,d.target); g.name="丘陵人物燈"; scene.add(g); R.lit=g; } R.lit.visible=on; }
+  /* ---- the gates: a round stone moon gate, a soft disc inside, the name over it (no column of light) ---- */
+  const GATES={ moonHome:{at:[-0.2,95.6],to:"home",land:[66,-216.5],nm:"回 天后山",ry:0}, homeMoon:{at:[66,-221.5],to:"moon",land:[0,92.2],nm:"🌙 望月丘陵",ry:0} };
+  const GM={};
+  function gate(parent,key,G,local){ const g=new T.Group(); g.name="gate:"+key; g.userData.mapKeep=1; g.userData.noMerge=1;
+    const stone=new T.MeshStandardMaterial({color:"#9aa4b8",roughness:.85}), ring=new T.Mesh(new T.TorusGeometry(1.35,.16,10,40),stone); ring.position.y=1.5; g.add(ring);
+    const tex=cvs(128,128,(x,w,h)=>{ const gr=x.createRadialGradient(64,64,4,64,64,64); gr.addColorStop(0,"rgba(255,246,210,.95)"); gr.addColorStop(.45,"rgba(170,190,255,.55)"); gr.addColorStop(1,"rgba(90,110,200,0)"); x.fillStyle=gr; x.fillRect(0,0,w,h); });
+    const disc=new T.Mesh(new T.CircleGeometry(1.22,40),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide})); disc.position.y=1.5; g.add(disc);
+    const foot=new T.Mesh(new T.BoxGeometry(2.9,.18,.5),stone); foot.position.y=.09; g.add(foot);
+    const lb=textSprite(G.nm,{fs:30,h:.24,color:"#fff6d6",bg:"rgba(40,50,90,.75)",border:"#c9d4ff",pad:14}); lb.position.y=3.2; g.add(lb);
+    g.rotation.y=G.ry||0; const gy=local?R.zone.ground(G.at[0],G.at[1]):0; g.position.set(G.at[0],gy,G.at[1]); g.userData.disc=disc; parent.add(g); GM[key]=g; return g; }
+  let homeGate=null;
+  function homeGateEnsure(){ if(homeGate||!ON||!MAPON||!MAPX.zone) return; try{ homeGate=gate(scene,"homeMoon",GATES.homeMoon,false); homeGate.position.y=MAPX.zone.ground(66,-221.5)||33.9; }catch(e){ console.warn("丘陵門",e); } }
+  /* ---- going in and out ---- */
+  let fade=null; function fadeDo(mid){ if(!fade){ fade=document.createElement("div"); fade.style.cssText="position:fixed;inset:0;background:#0b1030;opacity:0;pointer-events:none;transition:opacity .35s;z-index:60"; document.body.appendChild(fade); } fade.style.opacity="1"; setTimeout(async()=>{ try{ await mid(); }catch(e){} setTimeout(()=>{ fade.style.opacity="0"; },120); },380); }
+  let armed=true, busy=false;
+  async function go(to,land){ if(busy) return; busy=true; try{ if(meAv.seat>=0) try{ standUp(); }catch(e){}
+      if(to==="moon"){ toast("🌙 前往望月丘陵…",2400); await load(); }
+      fadeDo(()=>{ const x=to==="moon"?RGX_OX+land[0]:land[0], z=land[1]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ meAv.gy=0; }catch(e){}
+        R.k=to==="moon"?"moon":null; window.MZ_REGION=R.k||undefined; armed=false; lights(!!R.k); if(MAPX.gw) MAPX.gw.visible=!R.k; try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ qMarkAll(); qTrack(); }catch(e){} markDirty(); });
+    }catch(e){} finally{ setTimeout(()=>{ busy=false; },900); } }
+  function gatesTick(){ const p=meAv.pos; let near=null;
+    for(const k in GATES){ const G=GATES[k], inside=k==="moonHome"; if(inside!==!!R.k) continue; const gx=inside?RGX_OX+G.at[0]:G.at[0]; const d=Math.hypot(p.x-gx,p.y-G.at[1]); if(d<1.3) near=G; }
+    if(!near){ armed=true; return; } if(!armed||myFly) return; armed=false; go(near.to,near.land); }
+  /* ---- drawing: the hills, then the main scene over them ---- */
+  const R0=renderer.render; let inside=0, lastT=0;
+  renderer.render=function(s,c){ if(!R.k||inside||s!==scene||c!==camera||!R.sc) return R0.call(this,s,c); inside=1;
+    const keep={bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:MAPX.zone,gv:MAPX.gw&&MAPX.gw.visible};
+    try{ { const gy=ground(camera.position.x,camera.position.z)+.7; if(camera.position.y<gy){ camera.position.y=gy; camera.updateMatrixWorld(true); } } /* (the camera never ends up under the hills) */
+      const cam=R.cam; cam.copy(camera); cam.far=Math.max(camera.far,420); cam.position.x-=RGX_OX; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+      const now=performance.now(), dt=Math.min(.1,(now-(lastT||now))/1000); lastT=now; try{ R.zone.update&&R.zone.update(now/1000,dt,cam,this); }catch(e){ if(!R.uerr) R.uerr=String(e&&e.message||e).slice(0,200); }
+      this.toneMapping=T.NoToneMapping; this.shadowMap.enabled=true; this.shadowMap.type=T.PCFSoftShadowMap; this.shadowMap.autoUpdate=false; if(now>R.shT){ R.shT=now+400; this.shadowMap.needsUpdate=true; }
+      R0.call(this,R.sc,cam); /* (r128 keeps render on the renderer itself; the map's hook passes any other scene straight through) */
+      this.toneMapping=keep.tm; this.shadowMap.enabled=keep.se; this.shadowMap.type=keep.st; this.shadowMap.autoUpdate=keep.au;
+      scene.background=null; scene.fog=R.sc.fog; this.autoClear=false; MAPX.zone=null; if(MAPX.gw) MAPX.gw.visible=false;
+      return R0.call(this,s,c);
+    } finally { scene.background=keep.bg; scene.fog=keep.fog; this.autoClear=keep.ac; MAPX.zone=keep.z; if(MAPX.gw) MAPX.gw.visible=keep.gv; inside=0; } };
+  /* tap on the hills' ground to walk there */
+  R.rayGround=ray=>{ if(!R.zone) return null; const p=new T.Vector3(); for(let t=.5;t<240;t+=.5){ ray.at(t,p); if(!inR(p.x)) continue; const g=ground(p.x,p.z); if(p.y<=g+.02){ return {x:p.x,z:p.z,d:t}; } } return null; };
+  R.ground=ground; R.canWalk=canWalk; R.go=go; R.load=load; R.inR=inR; R.gates=GATES;
+  R.tick=()=>{ if(!ON) return; homeGateEnsure(); if(R.k||homeGate) hook(); gatesTick(); const t=performance.now()/1000; for(const k in GM){ const d=GM[k].userData.disc; if(d) d.rotation.z=t*.4; } };
+  setInterval(()=>{ try{ R.tick(); }catch(e){ if(!R.terr){ R.terr=1; console.warn("丘陵",e); } } },100);
+  return R; })(); window.MZ_REGX=RGX;
+/* ===== 望月丘陵的任務（測試站）— 「望月丘陵 完整任務劇本」(主委 12/19) on the shared quest engine. Phase 1: 櫻花下等你（主線） and the ten small quests.
+   Mini games that are not built yet show 「過關」 on the test server. 被偷走的影子 and 鏡中世界 come next. Positions are the hills' own, +RGX_OX east. ===== */
+(()=>{ const W=(x,z)=>[RGX_OX+x,z], MQ=window.MZ_QUEST; if(!MQ) return;
+  const N=(k,name,x,z)=>MQ.npc(k,{name,xz:W(x,z)});
+  N("shiming","蒔明",0,3.65); N("xiaoli","小栗",-81,-38.85); N("hulu","呼嚕",-66,-17.85); N("yueya","月芽",-2.5,-2.35); N("tuzhang","兔掌櫃",-22,79.6); N("xingguan","星官爺爺",62,-26.2);
+  const T_=(npc,pages,say)=>({type:"talk",npc,pages,say});
+  MQ.def({id:"moon_main",name:"櫻花下等你",maps:["moon","home"],map:"moon",test:1,giver:"shiming",est:70,
+    intro:["蒔明｜……晴子？","蒔明｜……不是。走開。","你｜你在等人嗎？","蒔明｜關你什麼事。我在等的人答應過我，一定會來。","蒔明｜我們說好要一起翻過山，去看山的另一邊的海。她只是……遲到了。","蒔明｜你看什麼看？這裡的晚上是我留住的。她最喜歡晚上了，只要一直是晚上，她就會來。","（月芽在樹枝間飄著，光很淡，一閃一閃的。）","蒔明｜……不要煩我。"],
+    ask:"蒔明好像在等一個很重要的人。要不要去問問丘陵的其他人？",
+    reward:{c:2000,t:"蒔明的鹿角頭飾（限定，之後補上）"},
+    steps:[
+      T_("xiaoli",["小栗｜蒔明？那傢伙最近脾氣超差的，我跟他講話他都不理我……啊，你身上有吃的嗎？我肚子好餓。","（你分了小栗一個梅子飯糰。）","小栗｜好吃！……咦，這個味道……","小栗｜以前有一個人類小女生，每天都帶飯糰來，就是這種，鹹鹹的、裡面包梅子。","小栗｜她每天下課就從月見石階跑上來，跟蒔明玩到月亮升得好高才回家。她都叫蒔明「小鹿」，蒔明每次都說不准叫，可是每次都在笑。","小栗｜後來她就沒來了。好久好久了。我也不知道為什麼。"]),
+      {type:"hold",at:W(-65.5,-20),r:4,sec:3,label:"在風鈴廊下聆聽",hint:"線索二：去風鈴林的風鈴廊下面，按住「聆聽」，找出聲音比較低、比較暖的那一枚",say:["你｜上面刻著字……「晴子・小鹿　永遠是好朋友」。旁邊還畫了一隻長角的小鹿，跟一個綁辮子的女孩。"]},
+      {type:"hold",at:W(-35,-70),r:3,sec:3,label:"在流螢繞圈的地方挖",icon:"⛏️",hint:"線索三：螢火谷有一小群流螢一直繞著同一個地方飛，去那裡挖挖看",say:["你｜一個鐵便當盒，鏽得好厲害。蓋子上刻著「天后公學校　三年　晴子」。","你｜打開來……裡面用紙包著一朵壓乾的櫻花。"]},
+      T_("hulu",["呼嚕｜呼……那個女孩啊……呼～啊（打了一個好大的呵欠）……","呼嚕｜她最後一次來，是月亮最圓的那一晚。那晚蒔明玩得太開心了，偷偷把時間拉長了一點、又一點……","呼嚕｜她回家的時候，已經半夜了。山坡下有人提著燈，一直喊她的名字……喊了一整夜……呼～","呼嚕｜後來啊，丘陵上就再也沒有人喊那個名字了。"]),
+      T_("shiming",["蒔明｜……你去翻我的東西？","蒔明｜（看到便當盒，聲音變小）那天……我只是想多玩一下下。只有一下下而已。","蒔明｜她生氣了，說我每次都這樣，說再也不要來了。","蒔明｜可是那是氣話啊！朋友吵架都會和好的！所以我把晚上留住，等她氣消了，她就會回來……","蒔明｜……她為什麼還不來？"]),
+      T_("xingguan",["星官爺爺｜便當盒？讓我看看……嗯，這是很久以前的樣式了。","星官爺爺｜要知道過了多久，問星星最準。呼嚕說，那女孩最後一次來的那晚是滿月，北斗七星的斗柄正好指著月崖。","星官爺爺｜來，你轉轉看，把天空轉回那一晚。"]),
+      {type:"mini",game:"starDial",at:W(62.1,-24.8),r:3,label:"望遠鏡：把北斗七星轉回那一晚",icon:"🔭",action:"在望遠鏡裡轉星盤，把北斗七星的斗柄轉回「指著月崖」的位置。每轉一圈年份往回跳一年。",
+        say:["星官爺爺｜……八十三年。","星官爺爺｜丘陵的晚上被留住了，可是山下的時間一直在走。孩子，那個小女孩現在已經是個老奶奶了。","星官爺爺｜如果她還在的話……也許還住在山下的小鎮。"]},
+      T_("shiming",["蒔明｜騙人！明明才過了一下子！","蒔明｜……","蒔明｜……如果你找得到她，不要跟她說我在等。"]),
+      {type:"talk",npc:"po",hint:"帶著便當盒回小鎮，問問小鎮上最懂以前事情的人",pages:["阿嬤｜乖孫，吃飽沒？咦，這是什麼？好舊的便當盒喔……","阿嬤｜天后公學校……三年……晴子。","（阿嬤拿著便當盒，愣了很久。）","阿嬤｜這是……阿嬤的名字啊。阿嬤小時候叫晴子。這個便當盒，阿嬤以為早就弄丟了。","你｜還有這個，風鈴上刻的字。","阿嬤｜小鹿……","阿嬤｜阿嬤想起來了。山上有一個長角的小孩，阿嬤都叫他小鹿。他好調皮，會把時間弄得亂七八糟，一下子就天黑，一下子又天亮。","阿嬤｜那天晚上回家已經半夜了。阿嬤的媽媽提著燈上山找我，在山坡跌倒……好險只是擦傷。可是阿嬤嚇壞了，也好生氣，就跟他說再也不要見面了。","阿嬤｜後來搬家、讀書、嫁人……阿嬤一直以為那是小時候作的夢。","你｜他還在等你。在山上的櫻花樹那裡，一直在等。","阿嬤｜……還在等？八十幾年了……那個傻孩子。","阿嬤｜乖孫，帶阿嬤去。阿嬤要跟他說對不起。"]},
+      {type:"visit",at:[45,-158],r:5,label:"北岸森林（陪阿嬤休息）",hint:"帶阿嬤上山：先到北岸森林的林道",say:["阿嬤｜這條路……阿嬤小時候每天跑，那時候腳好快喔。"]},
+      {type:"visit",at:[66,-217],r:4,label:"傳送門前（陪阿嬤休息）",hint:"帶阿嬤上山：天后山頂的望月丘陵入口",say:["阿嬤｜這個門以前沒有……可是阿嬤記得這種感覺，涼涼的。"]},
+      {type:"visit",at:W(0,88),r:5,label:"月見石階（陪阿嬤休息）",hint:"帶阿嬤上山：穿過門，到月見石階",say:["阿嬤｜一階、兩階……阿嬤以前都用跳的。"]},
+      T_("shiming",["蒔明｜……你是誰？","阿嬤｜小鹿，是我啦。晴子。","蒔明｜騙人……晴子才不是老奶奶……","阿嬤｜（從口袋拿出一個飯糰）你看，梅子的。一粒分兩半，你一半，我一半。","蒔明｜……晴子？","蒔明｜（哭出來）晴子！你好慢！你好慢好慢好慢……","阿嬤｜對不起，阿嬤來晚了。那天不是你一個人的錯，阿嬤只是嚇到了。是阿嬤不好，讓你一個人等這麼久。","蒔明｜我也對不起……我不應該把你的時間弄亂。我一直把晚上留住，留到我都快沒力氣了。","蒔明｜晴子，能不能再陪我在櫻花樹上看一次月亮？像以前那樣，唱那首歌。"]),
+      {type:"mini",game:"moonSong",at:W(0,3.65),r:4,label:"敲風鈴伴奏晴子的歌",icon:"🎐",action:"阿嬤和蒔明坐上樹枝，阿嬤開始唱。照節拍敲風鈴伴奏，四句、每句 8 拍。<br>月娘彎彎掛山頭，風鈴叮噹等阮來；飯糰一粒分兩半，你一半來我一半。櫻花若開免驚惶，阮會記得這條路；天光了後各自去，月娘出來再相找。"},
+      T_("shiming",["蒔明｜……好溫暖。","蒔明｜晴子，謝謝你回來。我現在可以去山的另一邊了。","（蒔明化成一片一片花瓣飛散。枯枝一節一節冒出花苞，整棵老櫻開滿花。東邊的天空第一次亮起來。）","阿嬤｜（擦眼淚）小鹿……一路好走。","阿嬤｜乖孫，謝謝你。阿嬤這輩子，沒有遺憾了。"])
+    ]});
+  /* the ten small ones */
+  const S=(id,name,giver,est,intro,ask,steps,reward,pre)=>MQ.def({id,name,map:"moon",test:1,giver,est,intro,ask,steps,reward,pre});
+  S("moon_s01","小栗的飯糰","xiaoli",6,["小栗｜你是新來的嗎？歡迎歡迎！……啊你有吃的嗎？我想吃飯糰，包梅子的那種！"],"做一個梅子飯糰給小栗（月光茶亭的爐子可以用）。",
+    [{type:"mini",game:"cook",at:W(-21,77.5),r:4,label:"在茶亭做梅子飯糰",icon:"🍙",action:"捏一個包梅子的飯糰。"},T_("xiaoli",["小栗｜嗚嗚好吃！你人太好了。這個給你，是我換毛掉下來的，最蓬的一撮喔！"])],{c:100,t:"狐狸尾巴裝飾（之後補上）"});
+  S("moon_s02","呼嚕睡不著","hulu",6,["呼嚕｜呼……風鈴太吵了……有三枚特別吵……呼～啊……幫我讓它們安靜一下……"],"在風鈴林找出搖得最厲害的三枚風鈴，按住 2 秒讓它停下來。",
+    [{type:"hold",at:W(-69,-22),r:2.5,sec:2,label:"按住這枚風鈴",icon:"🎐"},{type:"hold",at:W(-63,-16),r:2.5,sec:2,label:"按住這枚風鈴",icon:"🎐"},{type:"hold",at:W(-71,-14),r:2.5,sec:2,label:"按住這枚風鈴",icon:"🎐"},T_("hulu",["呼嚕｜……好安靜……謝謝……羽毛給你……呼……（睡著了）"])],{c:150,t:"貓頭鷹羽毛頭飾（之後補上）"},["moon_main"]);
+  S("moon_s03","風鈴調音","tuzhang",6,["兔掌櫃｜本掌櫃最近聽風鈴覺得怪怪的，音不準了。你去風鈴林聽聽，幫我把五枚小風鈴照音高排好。"],"到風鈴林，從低音到高音依序敲五枚風鈴。敲錯會從頭來。",
+    [{type:"mini",game:"tune",at:W(-66,-20),r:4,label:"從低到高敲五枚風鈴",icon:"🎐",action:"Do、Re、Mi、Sol、La，從低音敲到高音。"},T_("tuzhang",["兔掌櫃｜這樣才對嘛！聽起來就像小時候那樣。這串小風鈴送你，掛在房間裡。"])],{c:200,t:"風鈴家具（之後補上）"});
+  S("moon_s04","螢火燈","tuzhang",8,["兔掌櫃｜茶亭晚上有點暗，客人都抱怨看不到茶杯。螢火谷的流螢很亮，幫我抓十隻回來好嗎？本掌櫃會好好照顧它們的。"],"到螢火谷抓 10 隻流螢。",
+    [{type:"collect",at:W(-32,-66),r:8,count:10,item:"m_firefly",itemName:"流螢",icon:"✨",model:"firefly",label:"抓流螢"},{type:"deliver",npc:"tuzhang",item:"m_firefly",count:10,itemName:"流螢",say:["兔掌櫃｜哇，好亮！這盞給你，提著走夜路就不怕了。"]}],{c:150,t:"螢火燈籠（之後補上）"});
+  S("moon_s05","花語","tuzhang",8,["兔掌櫃｜花語坡的花都有自己的意思喔。本掌櫃出三個謎語，你去摘對的花回來。第一題：五片花瓣對著月亮，是『想念』。"],"在花語坡摘下謎底那一朵花，連續三題。",
+    [{type:"mini",game:"flowers",at:W(-52,37),r:5,label:"想念：五瓣月花",icon:"🌸",action:"第一題：五片花瓣對著月亮，是『想念』。"},{type:"mini",game:"flowers",at:W(-52,37),r:5,label:"等待：窄瓣夜丁香",icon:"🌸",action:"第二題：細長的花瓣，是『等待』。"},{type:"mini",game:"flowers",at:W(-52,37),r:5,label:"重逢：星雛菊",icon:"🌸",action:"第三題：像小星星的，是『重逢』。"},T_("tuzhang",["兔掌櫃｜三題全對，你比本掌櫃的孫子聰明多了。這本花語圖鑑拿去。"])],{c:150,t:"花語圖鑑（之後補上）"});
+  S("moon_s06","鏡湖的月光魚","xingguan",8,["星官爺爺｜滿月的時候，鏡湖會出現一種鱗片會發光的魚。老頭子我看了一輩子星星，就是沒看過它。"],"在鏡湖北岸釣起一條月光魚。",
+    [{type:"mini",game:"moonFish",at:W(55,39.45),r:4,label:"在鏡湖釣月光魚",icon:"🎣",action:"拋竿，等湖面亮起來再收線。"},T_("xingguan",["星官爺爺｜哦……原來長這樣。你留著吧，讓大家也看看。"])],{c:200,t:"月光魚（之後補上）"},["moon_main"]);
+  S("moon_s07","連星座","xingguan",6,["星官爺爺｜老頭子眼睛不太好了。你幫我用望遠鏡看看，這張星圖上的星座還在不在。"],"在觀星台用望遠鏡，照星圖依序點星星，連出星座。",
+    [{type:"mini",game:"stars",at:W(62.1,-24.8),r:3,label:"用望遠鏡連星座",icon:"🔭",action:"照星圖依序點星星。"},T_("xingguan",["星官爺爺｜還在，都還在。星星啊，是最守信用的。"])],{c:150,t:"稱號「數星星的人」（之後補上）"},["moon_main"]);
+  S("moon_s08","月崖的十二響","xingguan",6,["星官爺爺｜月崖的銅鐘以前每天午夜都會響十二下，後來就沒人敲了。你去敲敲看，節奏要穩喔。"],"到月崖銅鐘下，指針走到中間時按，敲 12 下。",
+    [{type:"mini",game:"bell",at:W(-0.85,-84.8),r:4,label:"敲十二響",icon:"🔔",action:"指針走到中間時按，敲 12 下。"},T_("xingguan",["星官爺爺｜聽到了，從這裡都聽得到。好久沒聽到這個聲音了。"])],{c:200,t:"銅鐘音效收藏（之後補上）"},["moon_main"]);
+  S("moon_s09","月芽捉迷藏","yueya",6,["月芽｜叮叮——（月芽繞著你轉一圈，指指自己、摀住眼睛，然後咻一下不見了。）"],"月芽躲起來了！跟著地上淡淡的小腳印找到它（三次）。",
+    [{type:"visit",at:W(1.2,55.5),r:3,label:"找到月芽了！",icon:"🌙",hint:"月芽躲起來了，往祭典草原找找",say:["月芽｜叮！（又咻一下不見了）"]},{type:"visit",at:W(-52,37),r:3,label:"找到月芽了！",icon:"🌙",hint:"再找找看——花語坡那邊亮亮的",say:["月芽｜叮叮！（又咻一下不見了）"]},{type:"visit",at:W(-71.6,-12.7),r:3,label:"找到月芽了！",icon:"🌙",hint:"最後一次——風鈴林好像有叮叮聲",say:["月芽｜叮叮叮！（開心得在你頭頂轉圈圈，留下一盞小月燈）"]}],{c:150,t:"頭頂小月燈（之後補上）"});
+  S("moon_s10","月見祭","tuzhang",10,["兔掌櫃｜以前每到滿月，祭典草原都會擺祭台賞月。本掌櫃想再辦一次，要月見糰子、芒草，還有你那盞螢火燈籠。"],"做月見糰子、在祭典草原採 3 根芒草，把三樣東西擺上祭台。",
+    [{type:"mini",game:"cook",at:W(-21,77.5),r:4,label:"在茶亭做月見糰子",icon:"🍡",action:"揉糰子、疊成小山。"},{type:"collect",at:W(4,52),r:6,count:3,item:"m_susuki",itemName:"芒草",icon:"🌾",model:"susuki",label:"採芒草"},{type:"mini",game:"altar",at:W(0,47.5),r:3,label:"把三樣擺上祭台",icon:"🏮",action:"月見糰子、芒草、螢火燈籠，一樣一樣擺好。"},T_("tuzhang",["兔掌櫃｜好美……好久沒看到這樣的月見祭了。以後滿月一起來賞月吧！"])],{c:300,t:"月見糰子食譜、祭典音樂（之後補上）"},["moon_s04"]);
+  /* little models for what you pick up here: a firefly, a stalk of silver grass (faint glow, lying still) */
+  try{ const QMODEL={}; setTimeout(()=>{ for(const k in QMODEL) MQ.model(k,QMODEL[k]); },0); QMODEL.firefly=()=>{ const g=new T.Group(); const b=new T.Mesh(new T.SphereGeometry(.06,10,8),new T.MeshBasicMaterial({color:"#fff3a0"})); b.position.y=.5; g.add(b); const w=new T.Mesh(new T.SphereGeometry(.04,8,6),new T.MeshBasicMaterial({color:"#cfe8ff",transparent:true,opacity:.6})); w.scale.set(1.6,.3,1); w.position.set(0,.53,0); g.add(w); return g; };
+    QMODEL.susuki=()=>{ const g=new T.Group(); const st=new T.Mesh(new T.CylinderGeometry(.008,.012,.9,5),new T.MeshStandardMaterial({color:"#b9a873",roughness:.8})); st.position.y=.45; g.add(st); const h=new T.Mesh(new T.ConeGeometry(.05,.3,6),new T.MeshStandardMaterial({color:"#efe6cf",roughness:.9,emissive:new T.Color("#3a3428")})); h.position.y=.95; h.rotation.z=.25; g.add(h); return g; }; }catch(e){}
+  /* 蒔明 follows the story: in the tree waiting, guarded, remembering, crying at the reunion, singing, gone as petals once it is done (only for you) */
+  const CLIP=s=>s==null?"TreeWait":s<4?"Guarded":s<7?"Recall":s<12?"Weak":s===12?"Recognize":s===13?"MoonDuet":"Cry";
+  let api=null, last=null;
+  window.MZ_MOONX={ready:R=>{ api=R.api; last=null; sync(); }};
+  function sync(){ if(!api) return; const S=MQ.st("moon_main"); if(S&&S.done){ if(last!=="done"){ last="done"; try{ api.play("Farewell"); }catch(e){} setTimeout(()=>{ try{ api.setComplete(true); }catch(e){} },last===null?0:4200); } return; }
+    const c=CLIP(S?S.s:null); if(c!==last){ last=c; try{ api.setComplete(false); api.play(c); }catch(e){} } }
+  setInterval(()=>{ try{ if(window.MZ_REGX&&MZ_REGX.k==="moon") sync(); }catch(e){} },1000);
+})();
+
+
 window.__mz={FT,sideMuralMat,CATS,fuAnims,passFu,walkTo,tapMark,camLimit,HZ,renderer,scene,stations,jiaoCam,flyers,sheet,meAv,openPoem,openLot,openStation,goStation,trySit,bag,camera,setYaw:v=>camYaw=v,setPitch:v=>camPitch=v,setDist:v=>camDist=v};
 })();
 </script>
