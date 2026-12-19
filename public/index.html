@@ -28091,7 +28091,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   const inR=x=>x>RGX_OX-400;
   const ground=(x,z)=>{ const Z=R.zone; if(!Z) return 0; const g=Z.ground(x-RGX_OX,z); return Number.isFinite(g)?g:0; };
   const canWalk=(x,z)=>{ const Z=R.zone; if(!Z) return false; const lx=x-RGX_OX, g=Z.ground(lx,z); if(!Number.isFinite(g)) return false; if(Z.collides&&Z.collides(lx,z)) return false; const w=Z.walkable||Z.canWalk; return w?!!w(lx,z):true; };
-  let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):baseW(x,z), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
+  let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):(baseW(x,z)||(homeGate&&lane(x,z)&&Number.isFinite(MAPX.zone&&MAPX.zone.ground(x,z)))), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
   function hook(){ if(walkable!==myW){ baseW=walkable; walkable=myW; } if(groundAt!==myG){ baseG=groundAt; groundAt=myG; } }
   /* GPT's scripts: run once, models read from /moon67/models */
   const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
@@ -28114,17 +28114,21 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   /* the main scene's own light for people while they are in the hills (the new town's lights are hidden then) */
   function lights(on){ if(!R.lit){ const g=new T.Group(); g.userData.mapKeep=1; g.userData.noMerge=1; g.add(new T.HemisphereLight(0xb8c8ee,0x34405c,.95)); const d=new T.DirectionalLight(0xc8d4ff,.7); d.position.set(RGX_OX+26,46,-64); d.target.position.set(RGX_OX,0,0); g.add(d,d.target); g.name="丘陵人物燈"; scene.add(g); R.lit=g; } R.lit.visible=on; }
   /* ---- the gates: a round stone moon gate, a soft disc inside, the name over it (no column of light) ---- */
-  const GATES={ moonHome:{at:[-0.2,95.6],to:"home",land:[66,-216.5],nm:"回 天后山",ry:0}, homeMoon:{at:[66,-221.5],to:"moon",land:[0,92.2],nm:"🌙 望月丘陵",ry:0} };
+  const GATES={ moonHome:{at:[-0.2,95.6],to:"home",land:[67,-277.4],nm:"回 天后山",ry:0}, homeMoon:{at:[67,-280.4],to:"moon",land:[0,92.2],nm:"🌙 望月丘陵",ry:0,arch:1} }; /* (04:43 主委「山頂上 忘卻丘陵傳送點改到（67.0, -280.4） 把拱門跟石磚移下來 並且讓這你的邊界開出一條路」: the gate is down north of 天后山, in GPT's own moon arch moved there) */
   const GM={};
   function gate(parent,key,G,local){ const g=new T.Group(); g.name="gate:"+key; g.userData.mapKeep=1; g.userData.noMerge=1;
-    const stone=new T.MeshStandardMaterial({color:"#9aa4b8",roughness:.85}), ring=new T.Mesh(new T.TorusGeometry(1.35,.16,10,40),stone); ring.position.y=1.5; g.add(ring);
+    const stone=new T.MeshStandardMaterial({color:"#9aa4b8",roughness:.85}); if(!G.arch){ const ring=new T.Mesh(new T.TorusGeometry(1.35,.16,10,40),stone); ring.position.y=1.5; g.add(ring); } /* (at home GPT's stone moon arch is the frame) */
     const tex=cvs(128,128,(x,w,h)=>{ const gr=x.createRadialGradient(64,64,4,64,64,64); gr.addColorStop(0,"rgba(255,246,210,.95)"); gr.addColorStop(.45,"rgba(170,190,255,.55)"); gr.addColorStop(1,"rgba(90,110,200,0)"); x.fillStyle=gr; x.fillRect(0,0,w,h); });
-    const disc=new T.Mesh(new T.CircleGeometry(1.22,40),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide})); disc.position.y=1.5; g.add(disc);
-    const foot=new T.Mesh(new T.BoxGeometry(2.9,.18,.5),stone); foot.position.y=.09; g.add(foot);
-    const lb=textSprite(G.nm,{fs:30,h:.24,color:"#fff6d6",bg:"rgba(40,50,90,.75)",border:"#c9d4ff",pad:14}); lb.position.y=3.2; g.add(lb);
+    const disc=new T.Mesh(new T.CircleGeometry(G.arch?1.02:1.22,40),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide})); disc.position.y=1.5; g.add(disc);
+    if(!G.arch){ const foot=new T.Mesh(new T.BoxGeometry(2.9,.18,.5),stone); foot.position.y=.09; g.add(foot); }
+    const lb=textSprite(G.nm,{fs:30,h:.24,color:"#fff6d6",bg:"rgba(40,50,90,.75)",border:"#c9d4ff",pad:14}); lb.position.y=G.arch?4.1:3.2; g.add(lb);
     g.rotation.y=G.ry||0; const gy=local?R.zone.ground(G.at[0],G.at[1]):0; g.position.set(G.at[0],gy,G.at[1]); g.userData.disc=disc; parent.add(g); GM[key]=g; return g; }
   let homeGate=null;
-  function homeGateEnsure(){ if(homeGate||!ON||!MAPON||!MAPX.zone) return; try{ homeGate=gate(scene,"homeMoon",GATES.homeMoon,false); homeGate.position.y=MAPX.zone.ground(66,-221.5)||33.9; }catch(e){ console.warn("丘陵門",e); } }
+  /* GPT's 「望月丘陵入口」 arch and its paving stones, moved from the summit (66,−220) down to the new spot; a clear strip to it through the edge of the forest */
+  let ARCH=null; function archMove(){ const A=MAPX.gw&&MAPX.gw.getObjectByName("望月丘陵入口｜測試版"); if(!A||A.userData.moved) return; A.userData.moved=1; ARCH=A; const [x,z]=GATES.homeMoon.at, y=MAPX.zone.ground(x,z);
+    A.updateMatrixWorld(true); const c=new T.Box3().setFromObject(A).getCenter(new T.Vector3()); const d=new T.Vector3(x-c.x,(Number.isFinite(y)?y:0)-33.9,z-(-220)); if(A.parent) A.parent.worldToLocal(d.add(A.parent.getWorldPosition(new T.Vector3()))); A.position.add(d); A.updateMatrixWorld(true); }
+  const lane=(x,z)=>Math.abs(x-GATES.homeMoon.at[0])<1.7&&z<-244&&z>GATES.homeMoon.at[1]-2.2;
+  function homeGateEnsure(){ if(homeGate||!ON||!MAPON||!MAPX.zone) return; try{ archMove(); homeGate=gate(scene,"homeMoon",GATES.homeMoon,false); const [x,z]=GATES.homeMoon.at; homeGate.position.y=MAPX.zone.ground(x,z)||0; }catch(e){ console.warn("丘陵門",e); } }
   /* ---- going in and out ---- */
   let fade=null; function fadeDo(mid){ if(!fade){ fade=document.createElement("div"); fade.style.cssText="position:fixed;inset:0;background:#0b1030;opacity:0;pointer-events:none;transition:opacity .35s;z-index:60"; document.body.appendChild(fade); } fade.style.opacity="1"; setTimeout(async()=>{ try{ await mid(); }catch(e){} setTimeout(()=>{ fade.style.opacity="0"; },120); },380); }
   let armed=true, busy=false;
@@ -28152,7 +28156,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   /* tap on the hills' ground to walk there */
   R.rayGround=ray=>{ if(!R.zone) return null; const p=new T.Vector3(); for(let t=.5;t<240;t+=.5){ ray.at(t,p); if(!inR(p.x)) continue; const g=ground(p.x,p.z); if(p.y<=g+.02){ return {x:p.x,z:p.z,d:t}; } } return null; };
   R.ground=ground; R.canWalk=canWalk; R.go=go; R.load=load; R.inR=inR; R.gates=GATES;
-  R.tick=()=>{ if(!ON) return; homeGateEnsure(); if(R.k||homeGate) hook(); gatesTick(); const t=performance.now()/1000; for(const k in GM){ const d=GM[k].userData.disc; if(d) d.rotation.z=t*.4; } };
+  R.tick=()=>{ if(!ON) return; homeGateEnsure(); if(ARCH&&!ARCH.visible) ARCH.visible=true; /* (GPT shows its arch only by night, at the old summit spot; here it stays) */ if(R.k||homeGate) hook(); gatesTick(); const t=performance.now()/1000; for(const k in GM){ const d=GM[k].userData.disc; if(d) d.rotation.z=t*.4; } };
   setInterval(()=>{ try{ R.tick(); }catch(e){ if(!R.terr){ R.terr=1; console.warn("丘陵",e); } } },100);
   return R; })(); window.MZ_REGX=RGX;
 /* (12/20 04:20 主委「幫我金爐換成舊版 石獅換舊版 龍柱換成原本後殿的龍柱」): on the new map, GPT's 金爐, the two lions by the door and the dragon
@@ -28203,7 +28207,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       T_("shiming",["蒔明｜騙人！明明才過了一下子！","蒔明｜……","蒔明｜……如果你找得到她，不要跟她說我在等。"]),
       {type:"talk",npc:"po",hint:"帶著便當盒回小鎮，問問小鎮上最懂以前事情的人",pages:["阿嬤｜乖孫，吃飽沒？咦，這是什麼？好舊的便當盒喔……","阿嬤｜天后公學校……三年……晴子。","（阿嬤拿著便當盒，愣了很久。）","阿嬤｜這是……阿嬤的名字啊。阿嬤小時候叫晴子。這個便當盒，阿嬤以為早就弄丟了。","你｜還有這個，風鈴上刻的字。","阿嬤｜小鹿……","阿嬤｜阿嬤想起來了。山上有一個長角的小孩，阿嬤都叫他小鹿。他好調皮，會把時間弄得亂七八糟，一下子就天黑，一下子又天亮。","阿嬤｜那天晚上回家已經半夜了。阿嬤的媽媽提著燈上山找我，在山坡跌倒……好險只是擦傷。可是阿嬤嚇壞了，也好生氣，就跟他說再也不要見面了。","阿嬤｜後來搬家、讀書、嫁人……阿嬤一直以為那是小時候作的夢。","你｜他還在等你。在山上的櫻花樹那裡，一直在等。","阿嬤｜……還在等？八十幾年了……那個傻孩子。","阿嬤｜乖孫，帶阿嬤去。阿嬤要跟他說對不起。"]},
       {type:"visit",at:[45,-158],r:5,label:"北岸森林（陪阿嬤休息）",hint:"帶阿嬤上山：先到北岸森林的林道",say:["阿嬤｜這條路……阿嬤小時候每天跑，那時候腳好快喔。"]},
-      {type:"visit",at:[66,-217],r:4,label:"傳送門前（陪阿嬤休息）",hint:"帶阿嬤上山：天后山頂的望月丘陵入口",say:["阿嬤｜這個門以前沒有……可是阿嬤記得這種感覺，涼涼的。"]},
+      {type:"visit",at:[67,-277.4],r:4,label:"傳送門前（陪阿嬤休息）",hint:"帶阿嬤上山：天后山北邊的望月丘陵入口",say:["阿嬤｜這個門以前沒有……可是阿嬤記得這種感覺，涼涼的。"]},
       {type:"visit",at:W(0,88),r:5,label:"月見石階（陪阿嬤休息）",hint:"帶阿嬤上山：穿過門，到月見石階",say:["阿嬤｜一階、兩階……阿嬤以前都用跳的。"]},
       T_("shiming",["蒔明｜……你是誰？","阿嬤｜小鹿，是我啦。晴子。","蒔明｜騙人……晴子才不是老奶奶……","阿嬤｜（從口袋拿出一個飯糰）你看，梅子的。一粒分兩半，你一半，我一半。","蒔明｜……晴子？","蒔明｜（哭出來）晴子！你好慢！你好慢好慢好慢……","阿嬤｜對不起，阿嬤來晚了。那天不是你一個人的錯，阿嬤只是嚇到了。是阿嬤不好，讓你一個人等這麼久。","蒔明｜我也對不起……我不應該把你的時間弄亂。我一直把晚上留住，留到我都快沒力氣了。","蒔明｜晴子，能不能再陪我在櫻花樹上看一次月亮？像以前那樣，唱那首歌。"]),
       {type:"mini",game:"moonSong",at:W(0,3.65),r:4,label:"敲風鈴伴奏晴子的歌",icon:"🎐",action:"阿嬤和蒔明坐上樹枝，阿嬤開始唱。照節拍敲風鈴伴奏，四句、每句 8 拍。<br>月娘彎彎掛山頭，風鈴叮噹等阮來；飯糰一粒分兩半，你一半來我一半。櫻花若開免驚惶，阮會記得這條路；天光了後各自去，月娘出來再相找。"},
