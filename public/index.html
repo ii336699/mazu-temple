@@ -36,6 +36,7 @@
 #fzUI .fz-cpic{position:relative;width:86px;height:52px}
 #fzUI .fz-none{color:#4a6c7e;font-size:13px}
 #fzMsg{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:87;background:#14303f;color:#fff;border-radius:999px;padding:8px 16px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+.ah-step{border-left:3px solid var(--gold);padding-left:10px}.ah-off{opacity:.45;border-left-color:rgba(255,255,255,.25)}.ah-n{display:inline-block;min-width:1.6em;color:var(--gold);font-size:17px}.ah-g{margin:8px 0 4px;font-size:12px;opacity:.75;font-weight:700}.ah-sum{margin:10px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(240,199,94,.14);border:1px solid var(--gold);line-height:1.5}
 </style><!-- (11/27 玩家「手機平板不小心點兩下畫面就放大 變不回來」: no double-tap zoom anywhere) -->
 <script>(function(){ document.addEventListener("gesturestart",function(e){ e.preventDefault(); },{passive:false}); /* iPad/iPhone pinch on the page itself */
   var vv=window.visualViewport, m=document.querySelector('meta[name="viewport"]'), busy=0; if(!vv||!m) return;
@@ -4883,7 +4884,7 @@ const raycaster=new T.Raycaster(); const ndc=new T.Vector2();
 const pickables=[]; scene.traverse(o=>{ if(o.userData&&(o.userData.act||o.userData.seats||o.userData.floor)) pickables.push(o); }); ZEN.pick.forEach(o=>{ if(!pickables.includes(o)) pickables.push(o); });
 let pointers=new Map(), dragStart=null, pinchD=0, moved=false, camWideX=0, camTight=0; const CAMSEAT={done:-1};
 const viewLocked=()=>document.body.classList.contains("inshop"); /* (11/25 23:20 主委「點進商店後禁止滑鼠移動」: inside a shop the mouse no longer turns, zooms or walks the world behind it) */
-canvas.addEventListener("pointerdown",e=>{ if(viewLocked()) return; canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ dragStart={x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
+canvas.addEventListener("pointerdown",e=>{ if(viewLocked()) return; if(e.isPrimary) pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ dragStart={x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
 canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLocked()) return; pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===2&&fwZoomable()){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*d/Math.max(1,pinchD))); pinchD=d; return; } /* watching fireworks: two fingers zoom the lens in and out */
   if(pointers.size===2&&meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+(pinchD-d)*.12)); pinchD=d; return; } /* 禪院: two fingers widen / narrow the lens */
@@ -4892,7 +4893,7 @@ canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLo
 function endPointer(e){ const wasTap=pointers.size===1&&dragStart&&!moved&&performance.now()-dragStart.t<500; pointers.delete(e.pointerId); if(wasTap){ TAPM.mouse=e.pointerType==="mouse"; TAPM.x=e.clientX; TAPM.y=e.clientY; onTap(e.clientX,e.clientY); TAPM.mouse=false; } if(pointers.size===0) dragStart=null; }
 /* with a mouse: one click on the ground walks you there (11/30; for a while it took a double-click) */
 const TAPM={mouse:false,x:0,y:0,last:0,lx:0,ly:0,hinted:false};
-canvas.addEventListener("pointerup",endPointer); canvas.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId); dragStart=null;});
+canvas.addEventListener("pointerup",endPointer); canvas.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId); dragStart=null;}); canvas.addEventListener("lostpointercapture",e=>{ if(pointers.has(e.pointerId)){ pointers.delete(e.pointerId); if(!pointers.size) dragStart=null; } });
 canvas.addEventListener("wheel",e=>{ e.preventDefault(); if(viewLocked()) return; if(fwZoomable()){ FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*(1-e.deltaY*.0015))); return; } if(customizing){ pvMode=e.deltaY<0?"face":"full"; syncPvSeg(); return; } if(meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+e.deltaY*.03)); return; } camDist=Math.max(2.4,Math.min(13,camDist*(1+e.deltaY*.001))); },{passive:false});
 
 let pendingStation=null; let nearKey=null;
@@ -5849,7 +5850,7 @@ function openChair(){ if(!me.sp) return;
   <div class="ct-group"><span class="group-label">玩家</span><div class="ct-grid">${ctTile("onlineOpen","👥","線上玩家","看誰在哪、瞬移過去")}${ctTile("jailList","🧱","禁閉名單","關在海邊的人、放人")}${ctTile("rcFind","🔑","查取回碼","幫玩家找回角色")}</div></div>
   <div class="ct-group"><span class="group-label">頭飾</span><div class="ct-grid">${ctTile("hatFitOpen","🎩","頭飾定位","調整每頂帽子戴的位置")}${ctTile("faceFitOpen","💇","造型定位","髮型、眼睛、鼻子、嘴巴的位置與大小")}</div></div>
   <div class="ct-group"><span class="group-label">報紙與統計</span><div class="ct-grid">${ctTile("sponsorOpen","🧧","贊助登報","登上報紙頭版")}${ctTile("paperReroll","🔄","換報紙內容","今天的報紙換別的新聞")}${ctTile("honorEdit","🪨","榮譽功德榜","新增・修改・刪除")}${ctTile("paperTest","📰","報紙測試","開場・範例・預覽")}${ctTile("statOpen","📊","每日統計","今天・近 14 天")}</div></div>
-  <div class="ct-group"><span class="group-label">表演與活動</span><div class="ct-grid">${ctTile("evtOpen","🎉","活動控制台","無限暢玩・釣魚熱門・昆蟲・挖寶")}${ctTile("raceOpen","🏆","活動比賽","跑步・青蛙過街・畫圖・數學，報名後一起比")}${ctTile("reloadAll","🔄","大家更新","倒數 1 分鐘，所有人自動重新整理")}${ctTile("askFw","🎆","全服煙火","4 場可選")}${ctTile("fwedOpen","🎼","煙火編排器","自己排")}${ctTile("schedOpen","⏰","定時活動","煙火・夜市")}${ctTile("askSL","🏮","50 盞天燈")}${ctTile("stageChair","🎭","歌仔戲台",OP.on?"演出中":"")}${ctTile("puppetChair","🎎","布袋戲台",PT.on?"演出中":"")}${ctTile("marketOpen","🏮","夜市",Object.keys(MK.open).length?`${Object.keys(MK.open).length} 攤營業中`:"")}</div></div>
+  <div class="ct-group"><span class="group-label">表演與活動</span><div class="ct-grid">${ctTile("ahOpen","🎉","活動中心","全部活動在這裡：選活動、時長、日期、時間")}${ctTile("fwedOpen","🎼","煙火編排器","自己排")}${ctTile("marketOpen","🏮","夜市攤位","一攤一攤開關"+(Object.keys(MK.open).length?`・${Object.keys(MK.open).length} 攤營業中`:""))}${ctTile("reloadAll","🔄","大家更新","倒數 1 分鐘，所有人自動重新整理")}</div></div>
   <div class="ct-group"><span class="group-label">聖誕任務</span><div class="ct-grid">${ctTile("bqTest","🧪","大任務測試","跳步驟・傳送・不用等明天")}</div></div>
   <div class="ct-group"><span class="group-label">環境</span><div class="ct-grid">${ctTile("wxOpen","🌦️","天氣",WX_KINDS[wxNow()].n)}${ctTile("noFog","🌫️",NOFOG.on?"恢復霧氣":"除霧",NOFOG.on?"目前無霧":"看清遠方")}${ctTile("toggleCats","🐱",CATS.off?"放出貓咪":"收起貓咪",CATS.off?"已收起":"跳舞中")}</div></div>
   <div class="ct-group"><span class="group-label">線上人數</span><div class="crowd-row"><span class="crowd-now"><span>全廟 <b>${shownTotal()}</b> 人</span><small>這殿 ${hallShown(HALLS.current(),Date.now())} 人・${CROWD.real?"真實人數":CROWD.at&&CROWD.target!=null?`目標 ${CROWD.target}`:"自動"}</small></span><input id="crowdIn" type="text" inputmode="numeric" maxlength="3" placeholder="目標"><button class="chip" data-act="crowdSet">設定</button><button class="chip" data-act="crowdAuto">自動</button><button class="chip" data-act="crowdReal" aria-pressed="${!!CROWD.real}">真實人數</button></div>
@@ -5973,11 +5974,11 @@ renderOthersBtn();
 function syncPvSeg(){ sheetBody.querySelectorAll("[data-act=pv]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===pvMode))); }
 function picRow(label,idx,names){ const E=idx===7, im=FACE_AT[E?"eyes":"mouths"], base=E?EYE_PIC:MOUTH_PIC; if(!im) return chipRow(label,idx,names.map(n=>n.replace("💄 ",""))); const tw=E?88:66, th=44, src=im.src, rows=Math.ceil((names.length-base)/8), skin=SKIN[draftLook[0]]||SKIN[0];
   return `<div class="group"><span class="group-label">${label}</span><div class="chips">${names.map((n,i)=>{ const lock=!premOwned(idx,i), nm=esc(n.replace("💄 ","")); if(E&&EYE_DROP(i)) return ""; if(i<base) return `<button class="chip" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}" style="${lock?"opacity:.55;":""}">${lock?"🔒 ":""}${nm}</button>`; const t=i-base; return `<button class="chip fpic" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}" aria-label="${nm}" title="${nm}" style="width:${tw+6}px;height:${th+6}px;background:${skin} url(${src}) ${3-(t%8)*tw}px ${3-Math.floor(t/8)*th}px / ${tw*8}px ${th*rows}px no-repeat;${lock?"opacity:.5;":""}">${lock?"<i>🔒</i>":""}</button>`; }).join("")}</div><p class="note">🔒 的款式到小鎮西側巷弄的美容院購買。</p></div>`; }
-function chipRow(label,idx,names){ return `<div class="group"><span class="group-label">${label}</span><div class="chips">${names.map((n,i)=>(idx===7&&EYE_DROP(i))||(idx===3&&i===16&&!me.sp)?"":`<button class="chip" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}">${(idx===3&&isStyleX(i)&&!styleOwned(i))||!premOwned(idx,i)?"🔒 ":""}${n}</button>`).join("")}</div>${idx===3?`<p class="note">🔒 的款式到禪房旁的服飾店購買。服飾店的衣服用下面的「服飾店衣服的顏色」換色。</p>`:""}</div>`; }
+function chipRow(label,idx,names){ return `<div class="group"><span class="group-label">${label}</span><div class="chips">${names.map((n,i)=>(idx===7&&EYE_DROP(i))||(idx===3&&i===16&&!me.sp)?"":`<button class="chip" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}">${(idx===3&&isStyleX(i)&&!styleOwned(i))||!premOwned(idx,i)?"🔒 ":""}${n}</button>`).join("")}</div>${idx===3?`<p class="note">🔒 的款式到禪房旁的服飾店購買。買了以後顏色在上面的「🎨 衣服顏色」隨時換。</p>`:""}</div>`; }
 const ownHas=(b,k,j)=>{ const c=Math.floor(j/30), v=+(b[k+(c||"")])||0; return Math.floor(v/2**(j%30))%2===1; }; /* (30 to a number: h, h1, e, e1, e2 …) */ function premOwned(i,n){ if(me.sp) return true; const b=(bag.lf&&bag.lf.own)||{}; if(i===1) return n<25||ownHas(b,"h",n-25); if(i===7) return n<15||ownHas(b,"e",n-15); if(i===9) return n<4||ownHas(b,"m",n-4); if(i===13) return n<1||ownHas(b,"n",n-1); return true; }
 function cloHas(k){ return k<32?!!((bag.clo||0)&(1<<k)):!!((bag.clo2||0)&(1<<(k-32))); } function cloSet(k){ if(k<32) bag.clo=(bag.clo||0)|(1<<k); else bag.clo2=(bag.clo2||0)|(1<<(k-32)); } /* (12/13: past the 32nd outfit the bits go on in bag.clo2) */
 function styleOwned(v){ return !isStyleX(v)||!!me.sp||cloHas(v-STYLEX0); }
-function styxTintRow(){ return `<div class="group"><span class="group-label">服飾店衣服的顏色</span><div class="chips">${STYX_TINTS.map(([n,c],i)=>i?`<button class="sw" style="background:${c}" data-act="look" data-v="14:${i}" aria-pressed="${(draftLook[14]|0)===i}" aria-label="${n}"></button>`:`<button class="chip" data-act="look" data-v="14:0" aria-pressed="${!(draftLook[14]|0)}">原色</button>`).join("")}</div><p class="note">穿服飾店的衣服時，整套換成這個顏色（金色的地方維持金色）。</p></div>`; } /* (12/13 主委「之前商店賣的衣服 請增加玩家自己改顏色的功能」) */
+function styxTintRow(){ return `<div class="group"><span class="group-label">🎨 衣服顏色</span><div class="chips">${STYX_TINTS.map(([n,c],i)=>i?`<button class="sw" style="background:${c}" data-act="look" data-v="14:${i}" aria-pressed="${(draftLook[14]|0)===i}" aria-label="${n}"></button>`:`<button class="chip" data-act="look" data-v="14:0" aria-pressed="${!(draftLook[14]|0)}">原色</button>`).join("")}</div><p class="note">隨時都可以在這裡換，不用去服飾店。整套換成這個顏色，金色的地方維持金色。</p></div>`; } /* (12/13 主委「之前商店賣的衣服 請增加玩家自己改顏色的功能」) */
 function swRow(label,idx,cols){ return `<div class="group"><span class="group-label">${label}</span><div class="chips">${cols.map((c,i)=>`<button class="sw" style="background:${c}" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}" aria-label="${label} ${i+1}"></button>`).join("")}</div></div>`; }
 // ---- 造型代碼: name, look and bag packed into a self-contained code (no server needed) ----
 const SNACK_KEYS=["drink","cookie","noodle","energy","beer","bread"]; /* 便利商店 snacks, in save-code order */
@@ -6115,21 +6116,28 @@ function giftXCats(){ const c=[["rod","🎣 溪釣竿",()=>LIFE.RODS.map((r,i)=>
   try{ const F=ROOMX.FURN; ROOMX.FCAT.forEach(([ck,cn])=>{ const l=F.map((f,i)=>f.c===ck&&!f.hide?["furn"+i,f.n]:null).filter(Boolean); if(l.length) c.push(["furn","🛋️ 家具・"+cn,()=>l]); }); }catch(e){}
   c.push(["clo","👘 服裝",()=>STYLEX.map((S,i)=>["clo"+i,S.n+(S.reward?"（獎勵）":"")])]); /* (12/16 16:49 主委「讓我也能送衣服」: the 服飾店 outfits and the reward ones, one of each) */
   c.push(["sact","🌟 主委動作",()=>ACTS.map((a,i)=>a.sp?["sact"+i,a.i+" "+a.n+"（獎勵）"]:null).filter(Boolean)]); /* (12/18 22:34) */
-  c.push(["life","✨ 其他",()=>[["dht0","大還丹"]]]); return c; }
-function giftXName(k){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return k; const i=+m[2]; try{ if(m[1]==="rod") return (LIFE.RODS[i]||{}).n||k; if(m[1]==="bait") return (LIFE.BAITS[i]||{}).n||k; if(m[1]==="furn") return (ROOMX.FURN[i]||{}).n||k; if(m[1]==="dht") return "大還丹"; if(m[1]==="clo") return (STYLEX[i]||{}).n||k; if(m[1]==="sact") return "動作「"+((ACTS[i]||{}).n||k)+"」（到表情選單裡做）"; }catch(e){} return k; }
+  c.push(["life","✨ 其他",()=>[["dht0","大還丹"]]]);
+  try{ (LIFE.giftCats&&LIFE.giftCats()||[]).forEach(x=>c.push(x)); }catch(e){} /* (12/19 20:07 主委「所有物品主委都要可以送」: quest items, dishes, ingredients, seeds, crops, nets, shovels, mounts …) */
+  try{ const S=SHOPX.snacks(); if(S&&S.length) c.push(["snk","🍙 便利商店",()=>S.map((q,i)=>["snk"+i,q.n])]); }catch(e){}
+  c.push(["bgx","🏅 獎牌・許願卡・貓食",()=>[["bgx0","活動比賽金牌"],["bgx1","活動比賽銀牌"],["bgx2","活動比賽銅牌"],["bgx3","許願卡"],["bgx4","肉泥"],["bgx5","貓罐頭"]]]); return c; }
+const BGX=[["medal","gold"],["medal","silver"],["medal","bronze"],["wish"],["items","treat"],["items","can"]];
+function giftXName(k){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return k; const i=+m[2]; try{ if(m[1]==="rod") return (LIFE.RODS[i]||{}).n||k; if(m[1]==="bait") return (LIFE.BAITS[i]||{}).n||k; if(m[1]==="furn") return (ROOMX.FURN[i]||{}).n||k; if(m[1]==="dht") return "大還丹"; if(m[1]==="clo") return (STYLEX[i]||{}).n||k; if(m[1]==="sact") return "動作「"+((ACTS[i]||{}).n||k)+"」（到表情選單裡做）"; if(m[1]==="snk") return (SHOPX.snacks()[i]||{}).n||k; if(m[1]==="bgx") return ["活動比賽金牌","活動比賽銀牌","活動比賽銅牌","許願卡","肉泥","貓罐頭"][i]||k; const n=LIFE.giftName&&LIFE.giftName(k); if(n) return n; }catch(e){} return k; }
 function giftXApply(k,n){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return false; const i=+m[2]; n=Math.max(1,n|0);
   if(m[1]==="rod"){ if(!LIFE.RODS[i]) return false; const d=LIFE.LF(); d.rods=(d.rods|0)|(1<<i); return true; }
   if(m[1]==="bait"){ if(!LIFE.BAITS[i]) return false; const d=LIFE.LF(); d.bait[i]=Math.min(127,(d.bait[i]|0)+n); return true; }
   if(m[1]==="furn") return ROOMX.giveF(i,n);
   if(m[1]==="clo"){ if(!STYLEX[i]) return false; cloSet(i); return true; }
   if(m[1]==="dht"){ const d=LIFE.LF(); d.dhtI=(d.dhtI|0)+n; return true; }
-  if(m[1]==="sact"){ if(!ACTS[i]||!ACTS[i].sp) return false; bag.sact=(bag.sact|0)|(1<<(i-SACT0)); return true; } return false; }
+  if(m[1]==="sact"){ if(!ACTS[i]||!ACTS[i].sp) return false; bag.sact=(bag.sact|0)|(1<<(i-SACT0)); return true; }
+  if(m[1]==="snk"){ const q=SHOPX.snacks()[i]; if(!q) return false; bag.snk=bag.snk||{}; bag.snk[q.k]=(bag.snk[q.k]|0)+n; return true; }
+  if(m[1]==="bgx"){ const q=BGX[i]; if(!q) return false; if(q.length===1) bag[q[0]]=(bag[q[0]]|0)+n; else { bag[q[0]]=bag[q[0]]||{}; bag[q[0]][q[1]]=(bag[q[0]][q[1]]|0)+n; } return true; }
+  try{ if(LIFE.giftApply&&LIFE.giftApply(k,n)) return true; }catch(e){} return false; }
 const GIFTQ=[]; let giftShowing=false;
 function giftCard(g){ GIFTQ.push(g); if(!giftShowing) giftNext(); }
 function giftNext(){ const g=GIFTQ.shift(); if(!g){ giftShowing=false; return; } giftShowing=true; sfx.coin(); if(sheetKind) closeSheet();
   if(g.kind==="pk"){ let h=""; try{ h=LIFE.pgCard(g.rows); }catch(e){} if(!h){ giftNext(); return; } const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=h; document.body.appendChild(d); /* (players' gifts stay until 收下 — they may have waited a while) */
     const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; const rb=d.querySelector('[data-x="back"]'); if(rb) rb.onclick=()=>{ done(); setTimeout(()=>{ try{ LIFE.pgOpen(rb.dataset.id,rb.dataset.n); }catch(e){} },300); }; return; } /* open panels sit above everything else, so the card waits for nothing */
-  const what=g.kind==="cat"?(g.full?`你已經養滿 ${CAT_MAX} 隻貓，「${esc((g.cat&&g.cat.nm)||"貓咪")}」沒辦法帶回家，請跟主委說一聲`:`🐈 貓咪「<b>${esc((g.cat&&g.cat.nm)||"")}</b>」（${esc((CAT_COATS[(g.cat&&g.cat.t)|0]||["貓"])[0])}）<br>牠已經在你身邊了`):g.kind==="x"?`${esc(giftXName(g.k))}${/^(rod|clo|sact)/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
+  const what=g.kind==="cat"?(g.full?`你已經養滿 ${CAT_MAX} 隻貓，「${esc((g.cat&&g.cat.nm)||"貓咪")}」沒辦法帶回家，請跟主委說一聲`:`🐈 貓咪「<b>${esc((g.cat&&g.cat.nm)||"")}</b>」（${esc((CAT_COATS[(g.cat&&g.cat.t)|0]||["貓"])[0])}）<br>牠已經在你身邊了`):g.kind==="x"?`${esc(giftXName(g.k))}${/^(rod|clo|sact|mt|rcp)/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
   const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=`<div class="gc-in gc-pop"><div class="gc-icon">🎁</div><b>收到來自「${esc(g.from||"主委")}」的禮物！</b><div class="gc-big">${what}</div><button class="primary" data-x="ok">收下</button></div>`;
   document.body.appendChild(d); const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; setTimeout(()=>{ if(d.parentNode) done(); },9000); }
 function giftApply(g){ if(g.kind==="cat"){ /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」) a cat from the chair: one from his earlier saves (same sd — replaces the one he has, e.g. run off to 愛心媽媽) or a new one (nw) */
@@ -6149,7 +6157,9 @@ let GIFT_TO=null; // [peer id, name]
 let GIFT_ONLINE=false;
 HANDLERS.giftWho=v=>{ GIFT_ONLINE=v==="1"; openGift("all","全伺服器所有玩家"); };
 function openGift(id,name){ if(!me.sp) return; GIFT_TO=[id,name]; const ALL=id==="all"; const it=GIFT_ITEMS.map(([k,n])=>`<button class="chip" data-act="giftItem" data-v="${k}" aria-pressed="false">${n}</button>`).join("");
-  openSheet("gift","送禮",`<p class="lead">送給：<b>${esc(name)}</b></p>${ALL?`<div class="chips"><button class="chip" data-act="giftWho" data-v="0" aria-pressed="${!GIFT_ONLINE}">🌐 所有玩家（14 天內進來的也有）</button><button class="chip" data-act="giftWho" data-v="1" aria-pressed="${GIFT_ONLINE}">🟢 只有現在線上的人</button></div><p class="note">${GIFT_ONLINE?"只有按下送出這一刻線上的玩家會收到，之後才進來的人不會有。":"每一位玩家都會收到一份，現在不在線上的人（14 天內進來）也會收到，每人只領一次。"}</p>`:""}
+  openSheet("gift","送禮",`<p class="lead">送給：<b>${esc(name)}</b></p>
+    <div class="group"><span class="group-label">🔍 搜尋（打幾個字，找任何能送的東西）</span><input class="mail-box" id="giftQ" type="search" placeholder="例如：便當、金牌、雪橇、鍬形蟲、鮪魚" autocomplete="off"><div class="chips" id="giftQR" style="max-height:210px;overflow:auto;margin-top:6px"></div>
+      <div class="mail-row" id="giftSRow" hidden><input class="mail-box" id="giftSQty" type="text" inputmode="numeric" maxlength="3" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="s">送出</button></div></div>${ALL?`<div class="chips"><button class="chip" data-act="giftWho" data-v="0" aria-pressed="${!GIFT_ONLINE}">🌐 所有玩家（14 天內進來的也有）</button><button class="chip" data-act="giftWho" data-v="1" aria-pressed="${GIFT_ONLINE}">🟢 只有現在線上的人</button></div><p class="note">${GIFT_ONLINE?"只有按下送出這一刻線上的玩家會收到，之後才進來的人不會有。":"每一位玩家都會收到一份，現在不在線上的人（14 天內進來）也會收到，每人只領一次。"}</p>`:""}
     <div class="group"><span class="group-label">平安幣</span><div class="chips">${[50,100,500,1000].map(v=>`<button class="chip" data-act="giftAmt" data-v="${v}">${v}</button>`).join("")}</div>
       <div class="mail-row"><input class="mail-box" id="giftCoins" type="text" inputmode="numeric" maxlength="6" placeholder="輸入金額"><button class="primary" data-act="giftSend" data-v="coins">送平安幣</button></div></div>
     <div class="group"><span class="group-label">扭蛋幣</span><div class="chips">${[1,5,10,20,50].map(v=>`<button class="chip" data-act="giftGachaN" data-v="${v}">${v} 枚</button>`).join("")}</div>
@@ -6158,11 +6168,23 @@ function openGift(id,name){ if(!me.sp) return; GIFT_TO=[id,name]; const ALL=id==
       <div class="mail-row"><input class="mail-box" id="giftQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="item">送道具</button></div></div>
     <div class="group"><span class="group-label">飾品（頭飾・髮型・手持）</span><div class="chips" id="giftAccs">${ACC_IDS.filter(k=>!ACC[k].gone).map(k=>`<button class="chip" data-act="giftAcc" data-v="${k}" aria-pressed="false">${esc(ACC[k].name)}</button>`).join("")}</div>
       <button class="primary" data-act="giftSend" data-v="acc">送飾品</button><p class="note">飾品每種一件，收到後在背包「飾品」裡戴上。</p></div>
-    <div class="group"><span class="group-label">釣具・服裝・家具・其他</span><div class="chips" id="giftXC">${giftXCats().map((c,i)=>`<button class="chip" data-act="giftXCat" data-v="${i}" aria-pressed="false">${c[1]}</button>`).join("")}</div><div class="chips" id="giftXI" style="max-height:180px;overflow:auto"></div>
-      <div class="mail-row"><input class="mail-box" id="giftXQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="x">送出</button></div><p class="note">先選分類，再選東西。釣竿、服裝每樣一件，送了就有（服裝在換造型的「服裝」或衣櫃換上）；魚餌、家具、大還丹可以送多個。</p></div>
+    <div class="group"><span class="group-label">釣具・服裝・家具・任務道具・料理・其他全部</span><div class="chips" id="giftXC">${giftXCats().map((c,i)=>`<button class="chip" data-act="giftXCat" data-v="${i}" aria-pressed="false">${c[1]}</button>`).join("")}</div><div class="chips" id="giftXI" style="max-height:180px;overflow:auto"></div>
+      <div class="mail-row"><input class="mail-box" id="giftXQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="x">送出</button></div><p class="note">先選分類，再選東西。釣竿、服裝、坐騎、食譜每樣一件，送了就有（服裝在換造型的「服裝」或衣櫃換上）；其他東西可以送多個，一次最多 99。</p></div>
     <div class="group"><span class="group-label">昆蟲・魚・挖到的東西</span><div class="chips" id="giftPC">${(()=>{ try{ return LIFE.pkCats().map((c,i)=>`<button class="chip" data-act="giftPkCat" data-v="${i}" aria-pressed="false">${c[1]}</button>`).join(""); }catch(e){ return ""; } })()}</div><div class="chips" id="giftPI" style="max-height:180px;overflow:auto"></div>
       <div class="mail-row"><input class="mail-box" id="giftPQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="pk">送出</button></div><p class="note">先選分類，再選一種。昆蟲、挖到的東西一次最多 20 個；魚一次最多 10 條（標準大小）。收到的人會看到跟玩家送禮一樣的卡片。</p></div>
-    <button class="secondary ct-back" data-act="giftList">← 選別人</button>`); }
+    <button class="secondary ct-back" data-act="giftList">← 選別人</button>`); const q=$("#giftQ"); if(q) q.oninput=giftSearch; }
+/* 🔍 送禮搜尋 (12/19 20:16 主委「幫我做可以搜尋的功能」): one box over everything the gift sheet can send — 道具, 飾品, every 「其他」 category, 昆蟲・魚・挖到的東西 */
+let GIFT_S=null, GIFT_IX=null;
+function giftIndex(){ const L=[]; const add=(t,k,n,cat,c)=>L.push({t,k,n:String(n),cat,c});
+  GIFT_ITEMS.forEach(([k,n])=>add("item",k,n,"道具"));
+  ACC_IDS.filter(k=>!ACC[k].gone).forEach(k=>add("acc",k,ACC[k].name,"飾品"));
+  try{ giftXCats().forEach(c=>c[2]().forEach(([k,n])=>add("x",k,n,c[1]))); }catch(e){}
+  try{ LIFE.pkCats().forEach(c=>c[2].forEach(([k,n])=>add("pk",k,n,c[1],c[0]))); }catch(e){}
+  return L; }
+function giftSearch(){ const q=(($("#giftQ")||{}).value||"").trim().toLowerCase(), el=$("#giftQR"); if(!el) return; GIFT_S=null; const row=$("#giftSRow"); if(row) row.hidden=true;
+  if(!q){ el.innerHTML=""; return; } GIFT_IX=giftIndex(); const hit=GIFT_IX.map((e,i)=>[e,i]).filter(([e])=>e.n.toLowerCase().includes(q)||e.cat.toLowerCase().includes(q));
+  el.innerHTML=hit.length?hit.slice(0,60).map(([e,i])=>`<button class="chip" data-act="giftSPick" data-v="${i}" aria-pressed="false">${esc(e.n)}<small style="opacity:.65;margin-left:4px">${esc(e.cat.replace(/^\S+\s/,""))}</small></button>`).join("")+(hit.length>60?`<p class="note">還有 ${hit.length-60} 個，多打幾個字縮小範圍。</p>`:""):`<p class="note">找不到「${esc(q)}」。</p>`; }
+HANDLERS.giftSPick=(v,b)=>{ GIFT_S=GIFT_IX&&GIFT_IX[+v]; document.querySelectorAll("#giftQR .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b))); const row=$("#giftSRow"); if(row) row.hidden=!GIFT_S; const one=GIFT_S&&(GIFT_S.t==="acc"||(GIFT_S.t==="x"&&/^(rod|clo|mt|rcp|sact)/.test(GIFT_S.k))), qi=$("#giftSQty"); if(qi){ qi.disabled=!!one; if(one) qi.value="1"; } };
 let GIFT_K=null;
 let GIFT_ACC=null; HANDLERS.giftAcc=(v,b)=>{ GIFT_ACC=v; document.querySelectorAll("#giftAccs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b))); };
 let GIFT_X=null; HANDLERS.giftXCat=(v,b)=>{ document.querySelectorAll("#giftXC .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b))); const c=giftXCats()[+v]; GIFT_X=null; const el=$("#giftXI"); if(el&&c) el.innerHTML=c[2]().map(([k,n])=>`<button class="chip" data-act="giftXItem" data-v="${k}" aria-pressed="false">${esc(n)}</button>`).join(""); };
@@ -6172,7 +6194,10 @@ HANDLERS.giftXItem=(v,b)=>{ GIFT_X=v; document.querySelectorAll("#giftXI .chip")
 HANDLERS.giftAmt=v=>{ const i=$("#giftCoins"); if(i) i.value=v; };
 HANDLERS.giftGachaN=v=>{ const i=$("#giftGacha"); if(i) i.value=v; };
 HANDLERS.giftItem=(v,b)=>{ GIFT_K=v; document.querySelectorAll("#giftItems .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b))); };
-HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return; if(v==="gacha"){ const n=Math.floor(Number(($("#giftGacha")||{}).value)||0); if(n<1){ toast("請輸入幾枚"); return; } if(n>999){ toast("一次最多 999 枚"); return; } return giftGo({kind:"gacha",k:"",n,from:SP_NAME}); } if(v==="acc"){ if(!GIFT_ACC){ toast("先選要送的飾品"); return; } return giftGo({kind:"acc",k:GIFT_ACC,n:1,from:SP_NAME}); } if(v==="x"){ if(!GIFT_X){ toast("先選分類和要送的東西"); return; } const n=/^(rod|clo)/.test(GIFT_X)?1:Math.floor(Number(($("#giftXQty")||{}).value)||0); if(n<1||n>99){ toast("數量 1 到 99"); return; } return giftGo({kind:"x",k:GIFT_X,n,from:SP_NAME}); } if(v==="pk"){ if(!GIFT_PK){ toast("先選分類和要送的東西"); return; } const [c,k]=GIFT_PK, n=Math.floor(Number(($("#giftPQty")||{}).value)||0); if(n<1||n>(c==="f"?10:20)){ toast(c==="f"?"魚一次 1 到 10 條":"數量 1 到 20"); return; } let it; try{ it=c==="f"?Array.from({length:n},()=>["f",k,1,LIFE.pkFishSize(k)]):[[c,k,n]]; }catch(e){ return; } return giftGo({kind:"pk",k:"",n:1,it,from:SP_NAME}); } const kind=v==="item"?"item":"coins";
+HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return;
+  if(v==="s"){ const e=GIFT_S; if(!e){ toast("先在搜尋結果裡點一樣"); return; } const n=(($("#giftSQty")||{}).value||"1"), set=(id,val)=>{ const i=$(id); if(i) i.value=val; };
+    if(e.t==="item"){ GIFT_K=e.k; set("#giftQty",n); return HANDLERS.giftSend("item"); } if(e.t==="acc"){ GIFT_ACC=e.k; return HANDLERS.giftSend("acc"); }
+    if(e.t==="x"){ GIFT_X=e.k; set("#giftXQty",n); return HANDLERS.giftSend("x"); } if(e.t==="pk"){ GIFT_PK=[e.c,e.k]; set("#giftPQty",n); return HANDLERS.giftSend("pk"); } return; } if(v==="gacha"){ const n=Math.floor(Number(($("#giftGacha")||{}).value)||0); if(n<1){ toast("請輸入幾枚"); return; } if(n>999){ toast("一次最多 999 枚"); return; } return giftGo({kind:"gacha",k:"",n,from:SP_NAME}); } if(v==="acc"){ if(!GIFT_ACC){ toast("先選要送的飾品"); return; } return giftGo({kind:"acc",k:GIFT_ACC,n:1,from:SP_NAME}); } if(v==="x"){ if(!GIFT_X){ toast("先選分類和要送的東西"); return; } const n=/^(rod|clo|mt|rcp|sact)/.test(GIFT_X)?1:Math.floor(Number(($("#giftXQty")||{}).value)||0); if(n<1||n>99){ toast("數量 1 到 99"); return; } return giftGo({kind:"x",k:GIFT_X,n,from:SP_NAME}); } if(v==="pk"){ if(!GIFT_PK){ toast("先選分類和要送的東西"); return; } const [c,k]=GIFT_PK, n=Math.floor(Number(($("#giftPQty")||{}).value)||0); if(n<1||n>(c==="f"?10:20)){ toast(c==="f"?"魚一次 1 到 10 條":"數量 1 到 20"); return; } let it; try{ it=c==="f"?Array.from({length:n},()=>["f",k,1,LIFE.pkFishSize(k)]):[[c,k,n]]; }catch(e){ return; } return giftGo({kind:"pk",k:"",n:1,it,from:SP_NAME}); } const kind=v==="item"?"item":"coins";
   const n=Math.floor(Number(kind==="coins"?($("#giftCoins")||{}).value:($("#giftQty")||{}).value)||0); if(n<1){ toast(kind==="coins"?"請輸入金額":"請輸入數量"); return; } if(kind==="item"&&!GIFT_K){ toast("先選要送的道具"); return; }
   if(kind==="coins"&&n>100000){ toast("一次最多 100000"); return; } if(kind==="item"&&n>99){ toast("一次最多 99 個"); return; }
   return giftGo({kind,k:kind==="item"?GIFT_K:"",n,from:SP_NAME}); };
@@ -6582,7 +6607,7 @@ function renderLook(first){ if(lookTab==="hat") lookTab="face"; if(draftLook&&dr
   if(lookTab==="face") body+=swRow("膚色",0,SKIN)+chipRow("眉毛",8,BROWS)+chipRow("腮紅",10,BLUSH)+chipRow("臉部配件",11,EXTRA);
   if(lookTab==="eyes") body+=picRow("眼睛",7,EYES)+pfRows("微調眼睛",[[4,"大小"],[5,"間距"],[6,"上下"]],"face"); if(lookTab==="mouth") body+=picRow("嘴巴",9,MOUTHS)+pfRows("微調嘴巴和鼻子",[[7,"嘴巴大小"],[8,"嘴巴上下"],[9,"鼻子上下"]],"face");
   if(lookTab==="hair") body+=chipRow("髮型",1,HAIRS)+swRow("髮色",2,HAIRC)+`<p class="note">✂️ 的款式到美容院剪。</p>`;
-  if(lookTab==="wear") body+=chipRow("款式",3,STYLES)+(isStyleX(draftLook[3]|0)?styxTintRow():swRow("衣服顏色",4,OUTFIT)+swRow("配色",5,ACCENT)) /* (12/18 21:58 主委「他這件風衣 他說他設定黑色 但出來便卡其色」: with a 服飾店 outfit on, the 「衣服顏色」 and 「配色」 rows did nothing — a player picked black there and the coat stayed khaki. Now only the row that works is shown: 服飾店衣服的顏色 for a 服飾店 outfit, 衣服顏色 and 配色 for the others) */+chipRow("身上配件",12,GEAR);
+  if(lookTab==="wear") body+=(isStyleX(draftLook[3]|0)?styxTintRow():swRow("🎨 衣服顏色",4,OUTFIT)+swRow("🎨 配色",5,ACCENT))+chipRow("款式",3,STYLES) /* (12/19 21:21 主委「調整衣服顏色 改成自己的變裝系統也可以 不用跑到商店才可以」: the colour rows sit on top now, and change with the outfit you pick — before, picking a 服飾店 outfit left the plain-outfit swatches showing, which do nothing on it, so players thought colours were only in the shop) */ /* (12/18 21:58 主委「他這件風衣 他說他設定黑色 但出來便卡其色」: with a 服飾店 outfit on, the 「衣服顏色」 and 「配色」 rows did nothing — a player picked black there and the coat stayed khaki. Now only the row that works is shown: 服飾店衣服的顏色 for a 服飾店 outfit, 衣服顏色 and 配色 for the others) */+chipRow("身上配件",12,GEAR);
   body+=`<div class="row"><button class="secondary" data-act="randomLook">隨機一套</button><button class="primary" data-act="saveLook">${first?"進入大殿":"完成"}</button></div>`;
   openSheet("look",first?"打扮一下再進殿":"換造型",body); pfWire(); }
 /* (造型代碼 removed 11/22 主委「刪除造型代碼」— the 取回碼 does the same job through the server) */
@@ -6591,7 +6616,7 @@ HANDLERS.pv=v=>{ if(v==="turn"){ pvSpin=Math.PI*2; return; } pvMode=v; syncPvSeg
 HANDLERS.spHide=v=>{ if(!me.sp) return; if(v==="off"){ save("mz.sphide",""); toast("已經恢復主委名字",2000); } else if(v==="name"){ let n=cleanName(((document.getElementById("sphName")||{}).value||"").trim()); if(!n||[SP_NAME,SP_OLD].includes(n)||/主委/.test(n)) n=randomName(); save("mz.sphide",n); toast(`🙈 別人現在看到你是「${n}」`,2600); } else { save("mz.sphide",1); toast("🙈 名字隱藏了，別人看不到你的名字",2400); } try{ meAv.setName(myLabel()); markDirty(); }catch(e){} try{ openChair(); }catch(e){} };
 HANDLERS.rollName=()=>{ const el=$("#nameInput"); if(el){ el.value=randomName(); el.focus(); } };
 HANDLERS.tab=v=>{ { const n=$("#nameInput"); if(n) me.name=n.value; } lookTab=v; renderLook(firstVisitPending); sheetBody.scrollTop=0; };
-HANDLERS.look=v=>{ const [i,n]=v.split(":").map(Number); if(i===3&&n===16&&!me.sp){ toast("這是主委專屬背心"); return; } if(!premOwned(i,n)){ toast(i===1?"這款髮型要到小鎮西側巷弄的理髮廳購買":"這款要到小鎮西側巷弄的美容院購買",3000); return; } if(i===3&&!styleOwned(n)){ toast(`「${STYLES[n]}」要到禪房旁的服飾店購買`,2800); return; } if(!Number.isInteger(i)||i<0||i>=LOOK_RANGE.length||!Number.isInteger(n)||n<0||n>=LOOK_RANGE[i]) return; draftLook[i]=n; if(i===1&&n>0){ draftLook[2]=HAIR_PRESET_COLOR[n]; } draftLook=sanitizeLook(draftLook,!!me.sp); meAv.setLook(draftLook); if(i===1) sheetBody.querySelectorAll(`[data-v^="2:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===`2:${draftLook[2]}`))); sheetBody.querySelectorAll(`[data-v^="${i}:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v))); };
+HANDLERS.look=v=>{ const [i,n]=v.split(":").map(Number); if(i===3&&n===16&&!me.sp){ toast("這是主委專屬背心"); return; } if(!premOwned(i,n)){ toast(i===1?"這款髮型要到小鎮西側巷弄的理髮廳購買":"這款要到小鎮西側巷弄的美容院購買",3000); return; } if(i===3&&!styleOwned(n)){ toast(`「${STYLES[n]}」要到禪房旁的服飾店購買`,2800); return; } if(!Number.isInteger(i)||i<0||i>=LOOK_RANGE.length||!Number.isInteger(n)||n<0||n>=LOOK_RANGE[i]) return; const wasX=i===3&&isStyleX(draftLook[3]|0); draftLook[i]=n; if(i===1&&n>0){ draftLook[2]=HAIR_PRESET_COLOR[n]; } if(i===3&&wasX!==isStyleX(n)){ draftLook=sanitizeLook(draftLook,!!me.sp); meAv.setLook(draftLook); const st=sheetBody.scrollTop; renderLook(firstVisitPending); sheetBody.scrollTop=st; return; } draftLook=sanitizeLook(draftLook,!!me.sp); meAv.setLook(draftLook); if(i===1) sheetBody.querySelectorAll(`[data-v^="2:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===`2:${draftLook[2]}`))); sheetBody.querySelectorAll(`[data-v^="${i}:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v))); };
 HANDLERS.randomLook=()=>{ draftLook=randomLook(!!me.sp); draftLook[6]=0; if(!premOwned(1,draftLook[1])) draftLook[1]=1+Math.floor(Math.random()*24); if(!premOwned(7,draftLook[7])) draftLook[7]=Math.floor(Math.random()*15); if(!premOwned(9,draftLook[9])) draftLook[9]=Math.floor(Math.random()*4); if(!premOwned(13,draftLook[13])) draftLook[13]=0; if(!styleOwned(draftLook[3])) draftLook[3]=Math.floor(Math.random()*16); meAv.setLook(draftLook); renderLook(firstVisitPending); };
 HANDLERS.saveLook=async()=>{ setTimeout(()=>{ if(NET_ME()) profSave(false); },2500); const raw=$("#nameInput").value.trim(); if(hasAddLine(raw)){ toast("名字不能寫加賴",2800); return; } const ok=await _chk(raw);
   if(ok){ me.sp=1; me.name=SP_NAME; } else if(raw===SP_NAME&&me.sp){ me.name=SP_NAME; } else { me.sp=0; me.name=[SP_NAME,SP_OLD].includes(cleanName(raw))?"":cleanName(raw); }
@@ -7986,7 +8011,7 @@ HANDLERS.sendSL=async()=>{ const key=(ck())||slKeyHold; closeSheet();
 const SCHED={items:[],loaded:false};
 const SCHED_K={fw:"煙火",mkOpen:"夜市開張",mkClose:"夜市收攤"};
 const p2=n=>String(n).padStart(2,"0");
-function schedLabel(e){ const d=new Date(e.at); const cs=e.cu&&FWED.list.find(c=>c.id===e.cu); return `${e.daily?"每天":`${d.getMonth()+1}/${d.getDate()}`} ${p2(d.getHours())}:${p2(d.getMinutes())}　${e.k==="fw"?`🎆 ${cs?"🎼 "+esc(cs.name):e.cu?"自己排的煙火":FW_SHOWS[e.sh]?FW_SHOWS[e.sh].n:"煙火"}${e.txt?`「${esc(e.txt)}」`:""}`:e.k==="mkOpen"?"🏮 夜市開張":"🌙 夜市收攤"}`; }
+function schedLabel(e){ if(e.k==="ev"||e.k==="sl") return ahLabel(e); const d=new Date(e.at); const cs=e.cu&&FWED.list.find(c=>c.id===e.cu); return `${e.daily?"每天":`${d.getMonth()+1}/${d.getDate()}`} ${p2(d.getHours())}:${p2(d.getMinutes())}　${e.k==="fw"?`🎆 ${cs?"🎼 "+esc(cs.name):e.cu?"自己排的煙火":FW_SHOWS[e.sh]?FW_SHOWS[e.sh].n:"煙火"}${e.txt?`「${esc(e.txt)}」`:""}`:e.k==="mkOpen"?"🏮 夜市開張":"🌙 夜市收攤"}`; }
 async function schedLoad(){ if(!USE_CF){ SCHED.items=load("mz.sched",[]); SCHED.loaded=true; return; } const key=ck(); if(!key){ toast("請先在主委工具輸入密碼"); return; }
   try{ const r=await fetch("/schedule",{headers:{"x-key":key}}); const j=await r.json().catch(()=>({})); forgetKey(r,j); if(j.ok){ SCHED.items=j.items||[]; SCHED.loaded=true; } else toast(j.locked?"嘗試次數過多，今天先鎖住了":"密碼不對，讀不到排程",2600); }catch(e){ toast("讀不到排程，請稍後再試"); } }
 async function schedSave(){ SCHED.items.sort((a,b)=>a.at-b.at); if(!USE_CF){ save("mz.sched",SCHED.items); return true; } const key=ck();
@@ -8006,12 +8031,99 @@ HANDLERS.schedAdd=async()=>{ const k=$("#schK").value, d=$("#schD").value, t=$("
   const e={id:Math.random().toString(36).slice(2,10),at,k:k.startsWith("fw")?"fw":k,sh:cs?cs.song|0:k.startsWith("fw:")?+k.split(":")[1]:0,txt:k.startsWith("fw")?($("#schTxt").value||"").trim().slice(0,24):"",daily}; if(cu) e.cu=cu;
   SCHED.items.push(e); if(await schedSave()){ toast("已加入：" + schedLabel(e).replace(/<[^>]+>/g,""),2600); HANDLERS.schedOpen(); } else SCHED.items=SCHED.items.filter(x=>x!==e); };
 HANDLERS.schedDel=async id=>{ const keep=SCHED.items; SCHED.items=SCHED.items.filter(e=>e.id!==id); if(await schedSave()) HANDLERS.schedOpen(); else SCHED.items=keep; };
+/* ================= 🎉 活動中心 (12/19 20:16 主委「活動都放在同一個地方 整理一下UI 並請依照順序 選擇活動 選擇活動時長 選擇或輸入活動日期 選擇活動時間
+   不要亂七八糟的」): every event the chair can start is in one sheet, chosen in four steps in that order — ① 活動 ② 時長 ③ 日期 ④ 時間 —
+   then 確定. 「現在」 starts it right away; a later time goes into the server's timetable (it runs with nobody on, like 定時活動 always did).
+   Below: what is on now and what is set for later, each with its own stop / delete. The old separate tiles (活動控制台, 活動比賽, 全服煙火,
+   定時活動, 天燈, 夜市, 歌仔戲, 布袋戲) are this one tile now. Things that need someone there (戲台、比賽、在我身邊放) can only start now. ================= */
+const AH={a:"",min:0,day:"",tm:"",ids:new Set(),n:5,txt:"",daily:false};
+/* [id, group, icon+name, note, duration? (minutes list or 0 = 一場), can be set for later?] */
+const AH_LIST=()=>{ const L=[
+  ["free","玩樂加倍","🎉 無限暢玩","釣魚、抓蟲、挖寶不用體力、沒有次數限制",[5,10,20,30,60],1],
+  ["fish","玩樂加倍","🎣 釣魚熱門時間","稀有、傳說的魚機率 ×2",[15,30,60,120],1],
+  ["bug","玩樂加倍","🦋 昆蟲大量出現","小鎮到處都有、出現快兩倍，可以指定哪幾種",[15,30,60,120],1],
+  ["dig","玩樂加倍","⛏️ 挖寶熱門時間","裂縫每 10–20 秒冒一條",[15,30,60,120],1],
+  ["mk","表演","🏮 夜市","全部攤位一起擺出來，時間到自動收攤",[60,120,180,240,360],1]];
+  FW_SHOWS.forEach((S,i)=>L.push(["fw:"+i,"表演","🎆 煙火：「"+S.n+"」",S.d,0,1]));
+  try{ FWED.list.forEach(c=>L.push(["fwc:"+c.id,"表演","🎼 自己排的煙火：「"+c.name+"」","",0,1])); }catch(e){}
+  L.push(["sl","表演","🏮 50 盞天燈","每一殿的廟埕同時升起天燈",0,1],
+    ["stage","表演","🎭 歌仔戲台","擺出戲台、寫團名，戲班就開演",0,0],["puppet","表演","🎎 布袋戲台","擺出戲台、寫團名和紅布條",0,0],
+    ["race","比賽","🏆 活動比賽・組合賽","開放報名，3 分鐘後開始",0,0],
+    ["dropbug","在我身邊放","🦋 在我身邊放昆蟲","每位玩家走過來都看得到",[30,60,120],0],["dropdig","在我身邊放","⛏️ 在我腳下放活動地洞","每人挖一次、一定挖到好東西",[30,60,120],0]);
+  return L; };
+const ahGet=()=>AH_LIST().find(x=>x[0]===AH.a);
+const ahDay=n=>{ const d=new Date(Date.now()+n*864e5); return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`; };
+const ahAt=()=>AH.tm==="now"?Date.now():new Date(`${AH.day}T${AH.tm}:00`).getTime();
+function ahLabel(e){ const d=new Date(e.at), when=`${e.daily?"每天":`${d.getMonth()+1}/${d.getDate()}`} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  if(e.k==="ev"){ const n={free:"🎉 無限暢玩",fish:"🎣 釣魚熱門時間",bug:"🦋 昆蟲大量出現",dig:"⛏️ 挖寶熱門時間"}[e.op]||e.op; return `${when}　${n}（${e.min} 分鐘）`; }
+  if(e.k==="sl") return `${when}　🏮 50 盞天燈`; return schedLabel(e); }
+HANDLERS.ahOpen=async()=>{ if(!me.sp) return; try{ if(!SCHED.loaded) await schedLoad(); }catch(e){} try{ if(!HANDLERS.ahOpen.fw){ HANDLERS.ahOpen.fw=1; await fwedList(); } }catch(e){} ahDraw(); };
+function ahDraw(){ const L=AH_LIST(), cur=ahGet(), now=Date.now(), EV=window.MZ_EVT||{}, step=(n,t,on,body)=>`<div class="ct-group ah-step${on?"":" ah-off"}"><span class="group-label"><b class="ah-n">${n}</b> ${t}</span>${on?body:`<p class="note">先完成上一步</p>`}</div>`;
+  const pick=(act,v,lab,on)=>`<button class="chip" data-act="${act}" data-v="${v}" aria-pressed="${!!on}">${lab}</button>`;
+  /* ① 活動 */
+  let s1=""; for(const g of ["玩樂加倍","表演","比賽","在我身邊放"]) s1+=`<p class="ah-g">${g}</p><div class="chips">${L.filter(x=>x[1]===g).map(x=>pick("ahA",x[0],x[2],AH.a===x[0])).join("")}</div>`;
+  if(cur) s1+=`<p class="note" style="margin-top:6px">${esc(cur[3]||"")}</p>`;
+  if(AH.a==="bug"||AH.a==="dropbug"){ let B=[]; try{ B=window.MZ_EVTX.bugs(); }catch(e){} s1+=`<p class="note">${AH.a==="bug"?"要出現哪幾種（不選＝全部隨機）":"放哪一種（不選＝隨機）"}：</p><div class="chips" style="max-height:140px;overflow:auto">${B.map(b=>`<button class="chip" style="font-size:12px" data-act="ahBug" data-v="${b[0]}" aria-pressed="${AH.ids.has(b[0])}">${b[2]} ${esc(b[1])}</button>`).join("")}</div>`; }
+  if(AH.a==="dropbug") s1+=`<p class="note">數量：</p><div class="chips">${[1,3,5,10].map(n=>pick("ahN",n,n+" 隻",AH.n===n)).join("")}</div>`;
+  if(/^fwc?:/.test(AH.a)) s1+=`<label class="group-label" for="fwTxt" style="margin-top:6px">煙火結束後天空出現的字（可空白）</label><input id="fwTxt" class="mail-box" maxlength="24" placeholder="${esc(typeof FW_END0!=="undefined"?FW_END0:"")}" value="${esc(AH.txt)}">`;
+  /* ② 時長 */
+  const durs=cur&&cur[4]; const done1=!!cur, done2=done1&&(!durs||AH.min>0);
+  const s2=!durs?`<p class="note">${cur&&/^(stage|puppet|race)$/.test(cur[0])?"這個在打開後自己設定。":"一場放完就結束，不用選時長。"}</p>`:`<div class="chips">${durs.map(m=>pick("ahMin",m,m>=60&&m%60===0?(m/60)+" 小時":m+" 分鐘",AH.min===m)).join("")}</div><div class="mail-row"><input class="mail-box" id="ahMinIn" type="text" inputmode="numeric" maxlength="3" placeholder="或輸入分鐘（最多 ${AH.a==="mk"?720:240}）" value="${AH.min&&!durs.includes(AH.min)?AH.min:""}"><button class="secondary" data-act="ahMinSet">用這個</button></div>`;
+  /* ③ 日期 */
+  const later=cur&&cur[5], done3=done2&&(!later||!!AH.day);
+  const s3=!later?`<p class="note">這個只能現在馬上開始。</p>`:`<div class="chips">${pick("ahDay",ahDay(0),"今天",AH.day===ahDay(0))}${pick("ahDay",ahDay(1),"明天",AH.day===ahDay(1))}${pick("ahDay",ahDay(2),"後天",AH.day===ahDay(2))}</div><div class="mail-row"><input class="mail-box" id="ahDayIn" type="date" value="${AH.day||ahDay(0)}"><button class="secondary" data-act="ahDaySet">用這天</button></div>`;
+  /* ④ 時間 */
+  const today=AH.day===ahDay(0), hrs=[9,12,15,18,19,20,21,22].filter(h=>!today||h>new Date().getHours());
+  const s4=!later?`<p class="note">按下確定就開始。</p>`:`<div class="chips">${today?pick("ahTm","now","⚡ 現在",AH.tm==="now"):""}${hrs.map(h=>pick("ahTm",p2(h)+":00",p2(h)+":00",AH.tm===p2(h)+":00")).join("")}</div><div class="mail-row"><input class="mail-box" id="ahTmIn" type="time" value="${AH.tm&&AH.tm!=="now"?AH.tm:""}"><button class="secondary" data-act="ahTmSet">用這個時間</button></div>${AH.tm&&AH.tm!=="now"?`<label class="sched-daily"><input id="ahDaily" type="checkbox"${AH.daily?" checked":""} onchange="AH.daily=this.checked"> 每天這個時間都做</label>`:""}`;
+  const done4=done3&&(!later||!!AH.tm);
+  /* summary */
+  let sum=""; if(done4){ const when=!later||AH.tm==="now"?"現在馬上開始":(()=>{ const d=new Date(ahAt()); return `${AH.daily?"每天":`${d.getMonth()+1}/${d.getDate()}`} ${AH.tm} 開始`; })(); sum=`<div class="ah-sum"><b>${cur[2]}</b>${AH.min?`・${AH.min>=60&&AH.min%60===0?AH.min/60+" 小時":AH.min+" 分鐘"}`:""}・${when}</div><button class="primary wide" data-act="ahGo">確定</button>`; }
+  /* on now / set for later */
+  const on=[]; const ev=k=>k==="bug"?+((EV.bug||{}).until||0):+(EV[k]||0);
+  [["free","🎉 無限暢玩"],["fish","🎣 釣魚熱門時間"],["bug","🦋 昆蟲大量出現"],["dig","⛏️ 挖寶熱門時間"]].forEach(([k,n])=>{ if(ev(k)>now) on.push(`<div class="sched-row"><span>${n}　到 ${p2(new Date(ev(k)).getHours())}:${p2(new Date(ev(k)).getMinutes())}</span><button class="chip" data-act="ahStop" data-v="${k}">結束</button></div>`); });
+  try{ const n=Object.keys(MK.open).length; if(n) on.push(`<div class="sched-row"><span>🏮 夜市 ${n} 攤營業中</span><button class="chip" data-act="ahStop" data-v="mk">收攤</button></div>`); }catch(e){}
+  try{ if(OP.on) on.push(`<div class="sched-row"><span>🎭 歌仔戲台演出中</span><button class="chip" data-act="stageChair">打開</button></div>`); if(PT.on) on.push(`<div class="sched-row"><span>🎎 布袋戲台演出中</span><button class="chip" data-act="puppetChair">打開</button></div>`); }catch(e){}
+  const dr=(EV.drops||[]).filter(d=>+d.until>now); if(dr.length) on.push(`<div class="sched-row"><span>📍 放著的昆蟲 ${dr.filter(d=>d.k==="bug").length} 處、地洞 ${dr.filter(d=>d.k==="dig").length} 處</span><button class="chip" data-act="ahStop" data-v="clear">收回</button></div>`);
+  const sch=(SCHED.items||[]).slice().sort((a,b)=>a.at-b.at).map(e=>`<div class="sched-row"><span>${ahLabel(e)}</span><button class="chip" data-act="schedDelA" data-v="${e.id}">刪除</button></div>`).join("");
+  openSheet("ah","🎉 活動中心",`${backBtn}<p class="lead" style="margin-bottom:8px">照順序選：① 活動 → ② 時長 → ③ 日期 → ④ 時間，最後按「確定」。</p>
+    ${step("①","選擇活動",true,s1)}${step("②","選擇活動時長",done1,done1?s2:"")}${step("③","選擇或輸入活動日期",done2,done2?s3:"")}${step("④","選擇活動時間",done3,done3?s4:"")}${sum}
+    <div class="ct-group"><span class="group-label">現在進行中</span>${on.join("")||`<p class="note">沒有進行中的活動。</p>`}${on.length?`<div class="row" style="margin-top:6px"><button class="secondary" data-act="ahStop" data-v="all">結束全部活動</button></div>`:""}</div>
+    <div class="ct-group"><span class="group-label">已排定</span>${sch||`<p class="note">還沒有排定的活動。</p>`}</div>`);
+  const t=$("#fwTxt"); if(t) t.oninput=()=>{ AH.txt=t.value; }; }
+HANDLERS.ahA=v=>{ if(AH.a!==v){ AH.a=v; AH.min=0; AH.day=""; AH.tm=""; AH.ids.clear(); AH.daily=false; } const c=ahGet(); if(c&&!c[4]) AH.min=0; if(c&&!c[5]){ AH.day=ahDay(0); AH.tm="now"; } ahDraw(); };
+HANDLERS.ahBug=v=>{ if(AH.a==="dropbug"){ const on=AH.ids.has(v); AH.ids.clear(); if(!on) AH.ids.add(v); } else if(AH.ids.has(v)) AH.ids.delete(v); else AH.ids.add(v); ahDraw(); };
+HANDLERS.ahN=v=>{ AH.n=+v||5; ahDraw(); };
+HANDLERS.ahMin=v=>{ AH.min=+v; ahDraw(); };
+HANDLERS.ahMinSet=()=>{ const n=Math.floor(Number(($("#ahMinIn")||{}).value)||0), mx=AH.a==="mk"?720:240; if(n<1||n>mx){ toast(`請輸入 1 到 ${mx} 分鐘`); return; } AH.min=n; ahDraw(); };
+HANDLERS.ahDay=v=>{ AH.day=v; if(AH.tm==="now"&&v!==ahDay(0)) AH.tm=""; ahDraw(); };
+HANDLERS.ahDaySet=()=>{ const v=($("#ahDayIn")||{}).value; if(!v){ toast("請選日期"); return; } if(v<ahDay(0)){ toast("這天已經過了"); return; } HANDLERS.ahDay(v); };
+HANDLERS.ahTm=v=>{ AH.tm=v; ahDraw(); };
+HANDLERS.ahTmSet=()=>{ const v=($("#ahTmIn")||{}).value; if(!v){ toast("請選時間"); return; } AH.tm=v; if(ahAt()<Date.now()-30000){ AH.tm=""; toast("這個時間已經過了"); ahDraw(); return; } ahDraw(); };
+HANDLERS.ahStop=v=>{ if(v==="mk"){ HANDLERS.mkAll("0"); setTimeout(ahDraw,800); return; } try{ window.MZ_EVTX.send(v==="all"?{op:"stop"}:v==="clear"?{op:"clear"}:{op:v,off:1}); }catch(e){} if(v==="all") try{ HANDLERS.mkAll("0"); }catch(e){} };
+HANDLERS.schedDelA=async id=>{ const keep=SCHED.items; SCHED.items=SCHED.items.filter(e=>e.id!==id); if(!(await schedSave())) SCHED.items=keep; ahDraw(); };
+HANDLERS.ahGo=async()=>{ const c=ahGet(); if(!c) return; const a=AH.a, now=!c[5]||AH.tm==="now";
+  if(now){ /* start it now, through the same calls the old tiles used */
+    if(/^(free|fish|bug|dig)$/.test(a)) return window.MZ_EVTX.send({op:a,min:AH.min,ids:a==="bug"?[...AH.ids]:undefined});
+    if(a==="dropbug"||a==="dropdig"){ if(!(TOWNX&&TOWNX.on)){ toast("要在小鎮裡才能放",2200); return; } const p=meAv.pos; return window.MZ_EVTX.send({op:"drop",k:a==="dropdig"?"dig":"bug",b:[...AH.ids][0]||"",n:AH.n,x:+p.x.toFixed(1),z:+p.y.toFixed(1),min:AH.min}); }
+    if(a==="mk"){ HANDLERS.mkAll("1"); SCHED.items.push({id:Math.random().toString(36).slice(2,10),at:Date.now()+AH.min*60000,k:"mkClose",daily:false}); await schedSave(); toast(`🏮 夜市開張，${AH.min>=60&&AH.min%60===0?AH.min/60+" 小時":AH.min+" 分鐘"}後自動收攤`,2800); setTimeout(ahDraw,800); return; }
+    if(/^fwc?:/.test(a)){ if(a.startsWith("fwc:")){ fwPickCu=a.slice(4); } else { fwPickSh=+a.slice(3); fwPickCu=""; } return HANDLERS.sendFw(); }
+    if(a==="sl") return HANDLERS.sendSL();
+    if(a==="stage") return HANDLERS.stageChair(); if(a==="puppet") return HANDLERS.puppetChair(); if(a==="race") return HANDLERS.raceOpen(); return; }
+  /* later: the server's timetable */
+  const at=ahAt(); if(!(at>Date.now()-30000)){ toast("這個時間已經過了"); return; } const id=()=>Math.random().toString(36).slice(2,10), daily=!!AH.daily, add=[];
+  if(/^(free|fish|bug|dig)$/.test(a)) add.push({id:id(),at,k:"ev",op:a,min:AH.min,ids:a==="bug"?[...AH.ids]:[],daily});
+  else if(a==="mk") add.push({id:id(),at,k:"mkOpen",daily},{id:id(),at:at+AH.min*60000,k:"mkClose",daily});
+  else if(/^fwc?:/.test(a)){ const cu=a.startsWith("fwc:")?a.slice(4):"", cs=cu&&FWED.list.find(x=>x.id===cu); const e={id:id(),at,k:"fw",sh:cs?cs.song|0:cu?0:+a.slice(3),txt:(AH.txt||"").trim().slice(0,24),daily}; if(cu) e.cu=cu; add.push(e); }
+  else if(a==="sl") add.push({id:id(),at,k:"sl",daily});
+  if(!add.length) return; SCHED.items.push(...add);
+  if(await schedSave()){ toast("✅ 已排定："+ahLabel(add[0]).replace(/<[^>]+>/g,""),3000); AH.a=""; AH.min=0; AH.day=""; AH.tm=""; AH.ids.clear(); AH.daily=false; ahDraw(); }
+  else { SCHED.items=SCHED.items.filter(e=>!add.includes(e)); ahDraw(); } };
 /* test page only: the default daily night market (17:00 open, midnight close), set once; the chair can change it under 定時活動 */
 setTimeout(()=>{ if(USE_CF||load("mz.schedSeed1",0)) return; const L=load("mz.sched",[]), nx=h=>{ const d=new Date(); d.setHours(h,0,0,0); let t=d.getTime(); while(t<=Date.now()) t+=86400000; return t; };
   L.push({id:"mkdo",at:nx(17),k:"mkOpen",daily:true},{id:"mkdc",at:nx(24),k:"mkClose",daily:true}); save("mz.sched",L); save("mz.schedSeed1",1); try{ const h=new Date().getHours(); mkSet(h>=17?Object.fromEntries(NM_STALLS.map((s,i)=>[s.k,Date.now()+i])):{}); }catch(e){} },4000);
 /* test page only: run the timetable on this phone */
 setInterval(()=>{ if(USE_CF) return; const L=load("mz.sched",[]); if(!L.length) return; const now=Date.now(); let ch=false; const keep=[];
-  for(const e of L){ if(e.at>now){ keep.push(e); continue; } ch=true; if(now-e.at<120000){ if(e.k==="fw"){ const seed=(Math.random()*1e9)|0; myFwShow=[seed,now+10000,e.sh,e.txt]; markDirty(); fwStart(seed,-10000,e.sh,e.txt,e.cu); toast("⏰ 定時煙火開始了",2600); } else mkSet(e.k==="mkOpen"?Object.fromEntries(NM_STALLS.map((s,i)=>[s.k,now+i])):{}); }
+  for(const e of L){ if(e.at>now){ keep.push(e); continue; } ch=true; if(now-e.at<120000){ if(e.k==="fw"){ const seed=(Math.random()*1e9)|0; myFwShow=[seed,now+10000,e.sh,e.txt]; markDirty(); fwStart(seed,-10000,e.sh,e.txt,e.cu); toast("⏰ 定時煙火開始了",2600); } else if(e.k==="ev"){ try{ window.MZ_EVTX.send({op:e.op,min:e.min,ids:e.ids},2); }catch(_){} } else if(e.k==="sl"){ const sd=(Math.random()*1e9)|0; myMassSL=[sd,now]; markDirty(); massLanterns(sd); } else mkSet(e.k==="mkOpen"?Object.fromEntries(NM_STALLS.map((s,i)=>[s.k,now+i])):{}); }
     if(e.daily){ let a=e.at; while(a<=now) a+=86400000; keep.push({...e,at:a}); } }
   if(ch){ save("mz.sched",keep); SCHED.items=keep; } },5000);
 /* ================= 🎼 煙火編排器: the chair builds a show of their own. Pick a song, play it, and tap the sky where and when each shell
@@ -13278,6 +13390,7 @@ SX.tick=dt=>{ let why=""; const enNow=performance.now(), rdt=enT?Math.min(5,Math
   if(why&&why!==enWhy&&REGEN[why]>0&&!(bag.en<enMax()&&recLeft()>0)) toast(bag.en>=enMax()?"體力已經是滿的了 ⚡":"今天的體力恢復已經到上限了（每天最多 "+EN_REC_MAX+"），明天再來",3200);
   enWhy=why; if(WINTER.on) WINTER.uSnow.value=SX.on||ISL.on?0:1; /* (12/2 主委「為什麼我的房間也有積雪」: no snow in your room or any shop scene) */ if(SX.on&&SX.cur&&SX.cur.update) SX.cur.update(dt); if(!SX.on&&WORLD.ready) worldTick(dt); };
 /* ---------- bag: snacks ---------- */
+SX.snacks=()=>SNACKS; /* (for the 主委's gift sheet) */
 SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
   /* (12/14 20:32 主委「前三名會拿到金牌銀牌銅牌 你做道具圖 第一名還會拿到許願卡 可以點擊後在上面寫下心願物品一件 可以送禮給主委 主委可以回送他的心願禮物給他」) */
   const MD=bag.medal||{}; [["gold","活動比賽金牌","活動比賽第一名的金牌。閃閃發亮，掛在胸前走路都有風。"],["silver","活動比賽銀牌","活動比賽第二名的銀牌。差一點點就是金牌了！"],["bronze","活動比賽銅牌","活動比賽第三名的銅牌。站上頒獎台的證明！"]].forEach(([k,n,d])=>{ if(MD[k]>0) out.push({id:"s:md_"+k,ic:"sn_md_"+k,n:MD[k],name:n,desc:d}); });
@@ -23970,7 +24083,7 @@ function digTick(dt){ const inTown=TOWNX&&TOWNX.on&&!ISL.on, p=meAv.pos, c=digCh
    挖寶熱門時間 (cracks every 10–20 s), and drops at the chair's own feet: a few bugs of one kind, or an 活動地洞 (pink glow; every player can dig
    it once, it costs no shovel use nor a daily dig, and gives something good). Kept by the server (/evt) and pushed to every hall; on the test
    page (no server) it only happens on this phone. */
-const EVT={fish:0,bug:{until:0,ids:[]},dig:0,free:0,drops:[]}; window.MZ_EVT=EVT;
+const EVT={fish:0,bug:{until:0,ids:[]},dig:0,free:0,drops:[]}; window.MZ_EVT=EVT; window.MZ_EVTX={send:(b,h)=>evtSend(b,h||1),bugs:()=>BUGM.filter(b=>b[0]!=="starbug").map(b=>[b[0],b[1],b[2]])};
 /* (12/13 21:25 主委「做一個活動時間 時間內無限次數釣魚 抓蟲 挖洞不限體力 次數 5 10 20 30 60分鐘可以選 開始後玩家地圖下方會顯示倒數時間」)
    🎉 無限暢玩: until EVT.free, fishing, catching bugs and digging cost no 體力, have no daily limit and wear out no bait, net or shovel
    (you still need to have them). A countdown sits under the little map. */
@@ -24017,12 +24130,13 @@ function evDigDrops(){ const p=meAv.pos, now=Date.now(), got=(LF().evd||{}); for
   for(const d of EVT.drops){ if(d.k!=="dig"||+d.until<now||got[d.id]) continue; if(DG.list.some(o=>o.ev===d.id)) continue; if(Math.hypot(p.x-d.x,p.y-d.z)>45) continue; digSpawn([d.x,d.z],d.id); } }
 /* 主委：活動控制台 */
 let EVSEL=new Set(), EVN=5, EVMIN=30;
-function evApply(b){ const now=Date.now(), until=now+(b.min||30)*60000, e={fish:EVT.fish,bug:{...EVT.bug},dig:EVT.dig,drops:EVT.drops.slice()};
+function evApply(b){ const now=Date.now(), until=now+(b.min||30)*60000, e={fish:EVT.fish,bug:{...EVT.bug},dig:EVT.dig,free:EVT.free,drops:EVT.drops.slice()};
   if(b.op==="free") e.free=b.off?0:until; else if(b.op==="fish") e.fish=b.off?0:until; else if(b.op==="bug") e.bug=b.off?{until:0,ids:[]}:{until,ids:b.ids||[]}; else if(b.op==="dig") e.dig=b.off?0:until;
   else if(b.op==="drop") e.drops.push({id:now.toString(36)+Math.random().toString(36).slice(2,6),k:b.k,b:b.b||"",n:b.n||1,x:b.x,z:b.z,until});
   else if(b.op==="clear") e.drops=b.k?e.drops.filter(d=>d.k!==b.k):[]; else if(b.op==="stop"){ e.fish=0; e.bug={until:0,ids:[]}; e.dig=0; e.free=0; e.drops=[]; } return e; }
-async function evtSend(b){ if(typeof USE_CF==="undefined"||!USE_CF){ evtSet(evApply(b)); evtOpen(); return; } const key=ck(); if(!key){ toast("請先在主委工具輸入密碼",2400); return; }
-  try{ const r=await fetch("/evt",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify(b)}); const j=await r.json().catch(()=>({})); try{ forgetKey(r,j); }catch(e){} if(j.ok){ evtSet(j.e); evtOpen(); } else toast(j.locked?"嘗試次數過多，今天先鎖住了":"沒有成功，請確認密碼",2600); }catch(e){ toast("連不上伺服器，請稍後再試",2400); } }
+const evtRe=hub=>{ if(hub===2) return; if(hub){ try{ if(sheetKind==="ah") HANDLERS.ahOpen(); }catch(e){} return; } evtOpen(); };
+async function evtSend(b,hub){ if(typeof USE_CF==="undefined"||!USE_CF){ evtSet(evApply(b)); evtRe(hub); return; } const key=ck(); if(!key){ toast("請先在主委工具輸入密碼",2400); return; }
+  try{ const r=await fetch("/evt",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify(b)}); const j=await r.json().catch(()=>({})); try{ forgetKey(r,j); }catch(e){} if(j.ok){ evtSet(j.e); evtRe(hub); if(hub===1) toast("✅ 活動已開始",2000); } else toast(j.locked?"嘗試次數過多，今天先鎖住了":"沒有成功，請確認密碼",2600); }catch(e){ toast("連不上伺服器，請稍後再試",2400); } }
 function evtOpen(){ const now=Date.now(), left=t=>t>now?`進行中，到 ${evHM(t)}`:"沒有進行", mins=[15,30,60,120];
   const minRow=`<div class="chips">${mins.map(m=>`<button class="chip" data-act="evMin" data-v="${m}" aria-pressed="${EVMIN===m}">${m} 分鐘</button>`).join("")}</div>`;
   const bugChips=BUGM.filter(b=>b[0]!=="starbug").map(b=>`<button class="chip" data-act="evSel" data-v="${b[0]}" aria-pressed="${EVSEL.has(b[0])}" style="font-size:12px">${b[2]} ${b[1]}</button>`).join("");
@@ -24736,6 +24850,7 @@ function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="goo
   } }catch(e){ console.warn("ql winter",e); }
   try{ const g=GQ(); if(g.s>0&&g.s<GQ_N){ const st=GQ_STEP[g.s]; add("⛲","女神泉",g.d===td?tmr+"女神泉。":`帶${st?st.ask:"東西"}去女神泉。`); } }catch(e){}
   try{ for(const nid in NQ){ const c=nqCur(nid); if(!c||c.done||!c.open) continue; const have=nqItems(c.q[1]).length; add("📜",`${NB[nid]?NB[nid].n:nid}的委託`,`要 ${nqName(c.q[1])} ×${c.q[2]}（有 ${Math.min(have,c.q[2])}）${have>=c.q[2]?"——拿去給"+(NB[nid]?NB[nid].n:"他")+"。":"。"}`); } }catch(e){ console.warn("ql nq",e); }
+  try{ if(window.MZ_QUEST&&MZ_QUEST.rows) MZ_QUEST.rows(add); }catch(e){ console.warn("ql quest",e); } /* (12/19: the new quest engine's quests join the same list) */
   const bk=(()=>{ try{ return WINTER.on?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="xqBook">🎄 看聖誕任務冊</button>${me.sp?`<button class="secondary" data-act="bqTest">🧪 大任務測試</button>`:""}</div>`:""; }catch(e){ return ""; } })(); /* (12/2 主委「聖誕任務冊也放進去任務清單讓玩家檢閱」) */
   openSheet("qlist","📋 任務清單",bk+(L2.length?L2.join(""):`<p class="lead">現在身上沒有任務。</p><p class="note">跟鎮上的人多聊聊，他們有事會拜託你。</p>`)); }
 HANDLERS.qlist=()=>questList(); L.questList=questList;
@@ -25120,6 +25235,141 @@ function lmTick(dt){ const S=LMS(); if(!lmOn(S)){ if(LM.mush){ try{ scene.remove
   const t=performance.now()/1000; LM.beams.forEach((g,i)=>{ const it=g.userData.sp; if(it){ (it.userData.gl||[]).forEach(sp=>{ sp.material.opacity=.22+.12*Math.sin(t*1.6+i); }); (it.userData.tw||[]).forEach((sp,k)=>{ const w=Math.max(0,Math.sin(t*3.1+k*1.7)); sp.scale.setScalar(.03+.09*w*w); }); } /* (still on the ground; only a soft breathing glow, and the dew twinkles) */ }); }
 { const T9=L.tick; L.tick=dt=>{ T9(dt); try{ lmTick(dt); }catch(e){ console.warn("lm",e); } }; }
 setTimeout(()=>{ try{ lmBeams(); }catch(e){} },3000);
+/* ================= 📜 共用任務系統 (12/19 主委「每張地圖三大任務、十個小任務」「小任務可以先做」): one engine for every quest instead of
+   writing each one by hand like 露咪. A quest is data — who gives it, its steps, its reward — and the engine does the rest: the button by
+   you, the 「❗」 over whoever has one for you, the tracker at the top, saving the step (bag.lf.qs), and a
+   reward that is only ever given once. Steps only count on the ground (not while flying) and only when you press the button yourself.
+   Test server only for now (QON). The new maps (望月丘陵, 曠野, 沙漠, 雲湖) are not in the game yet, so their 40 quests wait in
+   docs/quests-v67.json; what runs here is one test quest in town to try the engine.
+   Step types: talk 對話 · visit 到點確認 · hold 按住 · collect 撿東西（地上會發光）· deliver 交東西 · mini 小遊戲（還沒做的先用「過關」代替，只在測試站）. ================= */
+const QON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
+const QNPC={ po:{name:"阿嬤",nl:"po"} }; /* who a quest can talk to: a townsperson already in the game (nl = their NL id), or a fixed spot (xz) */
+const QDEF=[];
+const QMINI={}; /* QMINI[name]=(step,done)=>… — a mini game registers itself here; until then the test server shows a 「過關」 button */
+window.MZ_QUEST={def:q=>{ if(!QDEF.some(o=>o.id===q.id)) QDEF.push(q); },npc:(k,o)=>{ QNPC[k]=o; },mini:(k,f)=>{ QMINI[k]=f; },
+  get list(){ return QDEF; }, st:id=>QS()[id], reset:id=>{ const S=QS(); if(id) delete S[id]; else for(const k in S) delete S[k]; const d=LF(); d.qi={}; if(id&&d.qt===id) d.qt=""; save(); qMarkAll(); }};
+const QS=()=>{ const d=LF(); d.qs=d.qs&&typeof d.qs==="object"?d.qs:{}; return d.qs; };
+const QI=()=>{ const d=LF(); d.qi=d.qi&&typeof d.qi==="object"?d.qi:{}; return d.qi; };
+const qMap=()=>window.MZ_REGION||"home"; /* (when the new maps come in, they set MZ_REGION to their own name) */
+const qOpen=q=>q.map===qMap()&&(!q.test||QON);
+const qAvail=q=>qOpen(q)&&!QS()[q.id]&&(q.pre||[]).every(id=>QS()[id]&&QS()[id].done);
+const qNpcPos=k=>{ const n=QNPC[k]; if(!n) return null; if(n.nl){ const o=NL[n.nl]; return o&&o.av?[o.av.pos.x,o.av.pos.y]:null; } return n.xz||null; };
+const qNear=(xz,r)=>xz&&Math.hypot(meAv.pos.x-xz[0],meAv.pos.y-xz[1])<r;
+const qStep=q=>{ const s=QS()[q.id]; return s&&!s.done?q.steps[s.s]:null; };
+const qAt=st=>typeof st.at==="function"?st.at():st.at||null;
+const qWhere=st=>st.npc?qNpcPos(st.npc):qAt(st);
+const qHint=(q,st)=>st.hint||(st.type==="talk"||st.type==="deliver"?`去找${(QNPC[st.npc]||{}).name||"委託人"}`:st.label||"");
+/* a pickup on the ground for 「collect」: spread around the spot, the same places every time (seeded by the quest), each one remembered once picked */
+const qPicks=(q,st)=>{ const n=st.count||1, r=(st.r||6)*.75, P=[]; let h=0; for(const ch of q.id+st.id) h=(h*31+ch.charCodeAt(0))>>>0;
+  for(let i=0;i<n;i++){ h=(h*1103515245+12345)>>>0; const a=(h/4294967296)*Math.PI*2; h=(h*1103515245+12345)>>>0; const d=r*(.35+.65*(h/4294967296)); const c=qAt(st); let x=c[0]+Math.cos(a)*d, z=c[1]+Math.sin(a)*d; for(let k=1;k<12&&!qOk(x,z);k++){ const b=a+k*2.4, e=d*(1-k*.06); x=c[0]+Math.cos(b)*e; z=c[1]+Math.sin(b)*e; } P.push([x,z]); } return P; };
+const qOk=(x,z)=>{ try{ return !(TOWNX&&TOWNX.on&&TOWNX.walk)||!!TOWNX.walk(x,z); }catch(e){ return true; } }; /* (a pickup never lands inside a house or in the water) */
+const QV={chip:null,act:null,hold:null,holdT:0,marks:new Map(),pick:[],track:null,tt:0};
+function qAdvance(q,say){ const S=QS()[q.id]; S.s++; S.b=0; const end=S.s>=q.steps.length; save();
+  const go=()=>{ if(end) qFinish(q); else { qMarkAll(); qTrack(); toast(`📜 ${q.name}：${qHint(q,q.steps[S.s])}`,2600); } };
+  if(say&&say.length) lmTalk(say.who||"",say.pages||say,go); else go(); }
+function qFinish(q){ const S=QS()[q.id]; if(S.done) return; S.done=1; S.at=Date.now(); const r=q.reward||{}, got=[];
+  if(r.c){ bag.coins+=r.c; got.push(`平安幣 +${r.c}`); } if(r.g){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+r.g); got.push(`扭蛋幣 +${r.g}`); } if(r.t) got.push(r.t);
+  const d=LF(); if(d.qt===q.id) d.qt=""; save(); try{ profSave(true); }catch(e){} try{ [523,659,784,1047].forEach((f,k)=>tone(f,.22,.06,"triangle",k*.1)); }catch(e){}
+  openSheet("qDone","📜 任務完成",`<p class="lead" style="margin:4px 0 8px"><b>${q.name}</b></p>${got.length?`<p style="margin:6px 0">獲得：${got.join("、")}</p>`:""}<div class="row" style="margin-top:12px"><button class="primary" data-act="qClose">好</button></div>`);
+  qMarkAll(); qTrack(); }
+HANDLERS.qClose=()=>closeSheet();
+function qAccept(q){ const g=QNPC[q.giver]||{};
+  lmTalk(g.name||"",(q.intro||[`${q.name}`]).slice(),()=>{ openSheet("qAsk","📜 "+q.name,`<p style="margin:6px 0;line-height:1.7">${q.ask||"要幫忙嗎？"}</p>${q.est?`<p class="note" style="margin:4px 0">大約 ${q.est} 分鐘</p>`:""}<div class="row" style="margin-top:12px"><button class="primary" data-act="qYes" data-v="${q.id}">好，交給我</button><button class="secondary" data-act="qClose">下次再說</button></div>`); }); }
+HANDLERS.qYes=v=>{ const q=QDEF.find(o=>o.id===v); if(!q||QS()[v]) { closeSheet(); return; } QS()[v]={s:0,b:0,t:Date.now()}; LF().qt=v; save(); closeSheet(); qMarkAll(); qTrack(); toast(`📜 接下「${q.name}」`,2200); };
+/* what the button by you does right now (null = nothing here) */
+function qNow(){ if(myFly) return null; /* 飛行中不算 */
+  for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
+    if(!S&&qAvail(q)&&qNear(qNpcPos(q.giver),3)) return {t:`❗ ${(QNPC[q.giver]||{}).name}：${q.name}`,f:()=>qAccept(q)};
+    if(!S||S.done) continue; const st=q.steps[S.s]; if(!st) continue;
+    if(st.type==="talk"&&qNear(qNpcPos(st.npc),3)) return {t:`💬 ${(QNPC[st.npc]||{}).name}`,f:()=>lmTalk((QNPC[st.npc]||{}).name||"",(st.pages||["……"]).slice(),()=>qAdvance(q,st.say))};
+    if(st.type==="deliver"&&qNear(qNpcPos(st.npc),3)){ const have=QI()[st.item]|0, need=st.count||1; if(have>=need) return {t:`🎁 交給${(QNPC[st.npc]||{}).name}`,f:()=>{ QI()[st.item]=have-need; qAdvance(q,st.say); }}; return {t:`💬 ${(QNPC[st.npc]||{}).name}`,f:()=>lmTalk((QNPC[st.npc]||{}).name||"",[st.wait||`還差 ${need-have} 個${st.itemName||""}喔。`])}; }
+    if((st.type==="visit"||st.type==="mini")&&qNear(qAt(st),st.r||3)) return {t:`${st.icon||"📍"} ${st.label}`,f:()=>{ if(st.type==="visit") return qAdvance(q,st.say); const m=QMINI[st.game]; if(m) return m(st,ok=>{ if(ok) qAdvance(q,st.say); });
+      if(QON) openSheet("qMini","🎮 "+st.label,`<p style="margin:6px 0;line-height:1.7">${st.action||""}</p><p class="note">（這個小遊戲還在做，測試站先按「過關」）</p><div class="row" style="margin-top:12px"><button class="primary" data-act="qPass" data-v="${q.id}">過關</button></div>`); }};
+    if(st.type==="hold"&&qNear(qAt(st),st.r||3)) return {t:`✋ ${st.label}（按住）`,hold:st.sec||2,f:()=>qAdvance(q,st.say)};
+    if(st.type==="collect"&&qNear(qAt(st),(st.r||6)+3)){ const P=qPicks(q,st), i=P.findIndex((p,j)=>!(S.b&(1<<j))&&qNear(p,1.7)); if(i>=0) return {t:`✋ 撿起${st.itemName||""}`,f:()=>{ S.b|=1<<i; QI()[st.item]=(QI()[st.item]|0)+1; save(); try{ sfx.coin(); }catch(e){}
+        const n=P.filter((p,j)=>S.b&(1<<j)).length; toast(`${st.icon||"✨"} ${st.itemName||""} ${n}/${P.length}`,1600); qMarkAll(); if(n>=P.length) qAdvance(q,st.say); }}; }
+  } return null; }
+HANDLERS.qPass=v=>{ closeSheet(); const q=QDEF.find(o=>o.id===v), st=q&&qStep(q); if(st&&st.type==="mini") qAdvance(q,st.say); };
+/* markers: a 「❗」 over whoever has a quest for you, a soft column of light where the next step is, glowing things to pick up */
+const qSpr=(()=>{ let t=null; return ()=>t||(t=cvs(96,96,x=>{ x.beginPath(); x.arc(48,48,40,0,Math.PI*2); x.fillStyle="#ffd23a"; x.fill(); x.lineWidth=6; x.strokeStyle="#7a4a10"; x.stroke(); x.fillStyle="#5a3008"; x.fillRect(42,20,12,36); x.beginPath(); x.arc(48,69,7,0,Math.PI*2); x.fill(); })); })(); /* a round yellow 「!」 drawn by hand (no emoji font needed) */
+/* (12/14 主委「蒐集任務 你要做出來啊 … 發光青苔你就要做發光青苔出來」「物品不要轉 放在位置上就好 … 淡淡發光就好」): what you pick up is a little model of the thing, lying still, faintly glowing */
+const qHalo=(()=>{ let t=null; return ()=>t||(t=cvs(64,64,x=>{ const g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.35,"rgba(255,255,255,.45)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,64,64); })); })(); /* a soft round glow */
+const QMODEL={
+  box:()=>new T.Mesh(new T.BoxGeometry(.22,.16,.22),new T.MeshStandardMaterial({color:"#c89a5a",roughness:.8})),
+  photo:()=>{ const g=new T.Group(), tex=cvs(64,80,(x,w,h)=>{ x.fillStyle="#f4efe2"; x.fillRect(0,0,w,h); x.fillStyle="#8a6a48"; x.fillRect(6,6,w-12,h-26); x.fillStyle="#b89470"; x.beginPath(); x.arc(w/2,30,10,0,Math.PI*2); x.fill(); x.fillRect(w/2-14,42,28,14); });
+    const c=new T.Mesh(new T.PlaneGeometry(.26,.32),new T.MeshBasicMaterial({map:tex,color:new T.Color("#e6dfd2"),side:T.DoubleSide})); c.rotation.x=-Math.PI/2+.12; /* (faintly glowing, so it shows at night too) */ c.position.y=.05; g.add(c); return g; } };
+function qMark(key,kind,xz,y,model){ let m=QV.marks.get(key); if(!m){ if(kind==="beam"){ m=new T.Mesh(new T.CylinderGeometry(.7,.7,9,20,1,true),new T.MeshBasicMaterial({color:"#ffe58a",transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide})); }
+    else if(kind==="pick"){ m=new T.Group(); const it=(QMODEL[model]||QMODEL.box)(); m.add(it); const gl=new T.Sprite(new T.SpriteMaterial({map:qHalo(),color:new T.Color("#fff1b0"),transparent:true,opacity:.3,depthWrite:false})); gl.scale.setScalar(.8); gl.position.y=.1; m.add(gl); m.userData.gl=gl; m.rotation.y=(xz[0]*7.3+xz[1]*3.1)%6.28; }
+    else { m=new T.Sprite(new T.SpriteMaterial({map:qSpr(),transparent:true,depthWrite:false,depthTest:false})); m.scale.setScalar(.8); m.renderOrder=9; }
+    m.userData.kind=kind; m.userData.noMerge=1; m.traverse(o=>{ o.userData.noMerge=1; }); scene.add(m); QV.marks.set(key,m); } /* (kept out of the town's mesh merging, which would bake it into the street) */
+  m.userData.on=1; m.userData.xz=xz; m.userData.y=y; return m; }
+function qMarkAll(){ QV.tt=0; }
+function qMarksTick(dt){ const t=performance.now()/1000; QV.marks.forEach(m=>m.userData.on=0);
+  for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
+    if(!S&&qAvail(q)){ const p=qNpcPos(q.giver); if(p) qMark("g:"+q.id,"give",p); continue; }
+    if(!S||S.done) continue; const st=q.steps[S.s]; if(!st) continue; const w=qWhere(st); if(!w||!qNear(w,90)) continue;
+    if(st.npc) qMark("n:"+q.id,"give",w); else if(st.type==="collect"){ qPicks(q,st).forEach((p,j)=>{ if(!(S.b&(1<<j))) qMark(`p:${q.id}:${j}`,"pick",p,0,st.model||st.item); }); } else if(st.beam) qMark("b:"+q.id,"beam",w); } /* (12/19 11:10 主委「不是很喜歡光柱 探險感都沒了」: no column of light unless a step asks for one (beam:1); the tracker says where in words) */
+  QV.marks.forEach((m,k)=>{ if(!m.userData.on){ scene.remove(m); try{ m.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); }); }catch(e){} QV.marks.delete(k); return; }
+    const [x,z]=m.userData.xz; let y=m.userData.gy; if(y==null||m.userData.gk!==x+","+z){ m.userData.gk=x+","+z; try{ y=m.userData.gy=bugGround(x,z); }catch(e){ y=m.userData.gy=0; } }
+    if(m.userData.kind==="beam"){ m.position.set(x,y+4.5,z); m.material.opacity=.16+.08*Math.sin(t*2); }
+    else if(m.userData.kind==="pick"){ m.position.set(x,y,z); m.userData.gl.material.opacity=.22+.1*Math.sin(t*1.6+x); }
+    else { m.position.set(x,y+2.55+.1*Math.sin(t*3),z); } }); }
+/* the tracker: the quest you are on and what to do next; tap it for the list */
+function qTrack(){ let el=QV.track; if(!el){ el=QV.track=document.createElement("button"); el.id="qTrack"; el.className="glass"; el.onclick=()=>{ try{ ensureAudio(); }catch(e){} try{ if(sheetKind==="qlist") closeSheet(); else questList(); }catch(e){ HANDLERS.qList(); } };
+    const st=document.createElement("style"); st.textContent="#qTrack{position:fixed;left:max(10px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 112px);z-index:5;max-width:min(62vw,300px);text-align:left;padding:7px 12px;border-radius:12px;border:1px solid var(--gold);color:#fff;font-size:13px;line-height:1.35}#qTrack b{color:var(--gold);display:block;font-size:12px}#qTrack[hidden]{display:none!important}body.hideui #qTrack,body.inshop #qTrack{display:none!important}"; document.head.appendChild(st); document.body.appendChild(el); }
+  const d=LF(); let q=QDEF.find(o=>o.id===d.qt&&QS()[o.id]&&!QS()[o.id].done&&qOpen(o)); if(!q) q=QDEF.find(o=>qOpen(o)&&QS()[o.id]&&!QS()[o.id].done);
+  if(!q){ el.hidden=true; return; } const st=qStep(q); el.hidden=false;
+  { const g=document.getElementById("tgBtn"), r=g&&!g.hidden&&g.offsetParent?g.getBoundingClientRect():null, top=r&&r.height?Math.round(r.bottom+8)+"px":""; if(el.style.top!==top) el.style.top=top; } const h=`<b>📜 ${q.name}</b>${myFly?"先降落才能互動":qHint(q,st)}`; if(el.innerHTML!==h) el.innerHTML=h; }
+HANDLERS.qList=()=>{ const row=(q,s)=>{ const S=QS()[q.id], st=qStep(q); return `<div class="good" style="display:block;padding:8px 10px;margin:6px 0;${S&&S.done?"opacity:.55":""}"><b>${q.name}</b>${q.test?'<span class="isl-goalb">測試</span>':""}<div class="note" style="margin:3px 0 0">${S&&S.done?"✅ 完成":st?`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`:`去找${(QNPC[q.giver]||{}).name||""}`}</div>${st&&!S.done&&LF().qt!==q.id?`<button class="secondary" data-act="qTrackSet" data-v="${q.id}" style="margin-top:6px">顯示在畫面上</button>`:""}</div>`; };
+  const open=QDEF.filter(qOpen), on=open.filter(q=>QS()[q.id]&&!QS()[q.id].done), av=open.filter(qAvail), done=open.filter(q=>QS()[q.id]&&QS()[q.id].done);
+  const bagI=Object.entries(QI()).filter(([k,n])=>n>0);
+  openSheet("qList","📜 任務",(on.length?"<b>進行中</b>"+on.map(row).join(""):"")+(av.length?"<b style='display:block;margin-top:10px'>可以接的</b>"+av.map(row).join(""):"")+(done.length?"<b style='display:block;margin-top:10px'>已完成</b>"+done.map(row).join(""):"")+(!open.length?"<p class='note'>這裡還沒有任務。</p>":"")); };
+MZ_QUEST.rows=add=>{ for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
+    if(S&&!S.done){ const st=qStep(q); add("📜",q.name,`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`); } else if(qAvail(q)) add("❗",q.name,`去找${(QNPC[q.giver]||{}).name||"委託人"}接任務。`); } };
+HANDLERS.qTrackSet=v=>{ LF().qt=v; save(); qTrack(); HANDLERS.qList(); };
+function qTick(dt){ if(!QON) return; if((QV.tt-=dt)<=0){ QV.tt=.25; const n=qNow(); QV.now=n;
+    let c=QV.chip; if(!c){ c=QV.chip=document.createElement("button"); c.className="near-chip side-act"; c.id="qChip"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 400px)";
+      const up=()=>{ QV.hold=null; QV.holdT=0; c.style.background=""; };
+      c.onpointerdown=e=>{ try{ ensureAudio(); }catch(_){} const k=QV.now; if(!k) return; if(k.hold){ QV.hold=k; QV.holdT=performance.now(); try{ c.setPointerCapture(e.pointerId); }catch(_){} } else k.f(); };
+      c.onpointerup=up; c.onpointercancel=up; c.onpointerleave=up; document.body.appendChild(c); try{ if(!ACT_IDS.includes("qChip")) ACT_IDS.push("qChip"); }catch(e){} }
+    c.hidden=!n; if(n&&c.textContent!==n.t) c.textContent=n.t; if(!n&&QV.hold){ QV.hold=null; QV.holdT=0; c.style.background=""; }
+    qTrack(); }
+  if(QV.hold){ const k=QV.hold, f=Math.min(1,(performance.now()-QV.holdT)/1000/k.hold); QV.chip.style.background=`linear-gradient(90deg,rgba(240,199,94,.55) ${f*100}%,transparent ${f*100}%)`; if(f>=1){ QV.hold=null; QV.holdT=0; QV.chip.style.background=""; k.f(); QV.tt=0; } }
+  try{ qMarksTick(dt); }catch(e){} }
+{ const T9=L.tick; L.tick=dt=>{ T9(dt); try{ qTick(dt); }catch(e){ console.warn("quest",e); } }; }
+const qHome=(id,dx,dz)=>()=>{ const n=NPCS.find(o=>o.id===id), h=n&&n.home||[6,-107.8]; return [h[0]+dx,h[1]+dz]; }; /* a spot set from where a townsperson lives, so it follows them if the map moves them */
+/* 🧪 the one quest that runs now: tries every kind of step in town, with 阿嬤 (test server only) */
+MZ_QUEST.def({id:"test_po",test:1,map:"home",name:"🧪 阿嬤的老照片",giver:"po",est:5,
+  intro:["乖孫，阿嬤剛剛在草地上整理東西，風一吹，一疊老照片飛走了……","那是阿嬤小時候的照片，很重要的。"],ask:"可以幫阿嬤找回來嗎？草地附近有三張。（這是任務系統的測試任務）",
+  steps:[
+    {id:"pick",type:"collect",at:qHome("po",0,0),r:7,count:3,item:"photo",itemName:"老照片",icon:"🖼️",hint:"照片被風吹到阿嬤家門前的路上了，找找看有 3 張"},
+    {id:"wish",type:"hold",at:qHome("po",8,6),r:3,sec:2,label:"把照片上的灰塵吹乾淨",hint:"找個安靜的角落把照片吹乾淨——阿嬤說她家東邊的小巷子沒什麼風"},
+    {id:"game",type:"mini",game:"none",at:qHome("po",-9,0),r:3,icon:"🎮",label:"把照片按順序排好",action:"照片的背面寫著年份，照順序排好。",hint:"阿嬤家西邊的路口有張長椅，去那裡把照片排好"},
+    {id:"give",type:"deliver",npc:"po",item:"photo",count:3,itemName:"老照片",hint:"把照片拿給阿嬤",say:{who:"阿嬤",pages:["就是這幾張！你看，這個綁兩條辮子的就是阿嬤喔。","謝謝乖孫，阿嬤包個紅包給你。"]}}],
+  reward:{c:100}});
+setTimeout(()=>{ try{ if(QON) qTrack(); }catch(e){} },2500);
+MZ_QUEST.dbg={now:()=>qNow(),npc:k=>qNpcPos(k),where:id=>{ const q=QDEF.find(o=>o.id===id), st=q&&qStep(q); return st?(st.type==="collect"?qPicks(q,st):qWhere(st)):null; },marks:()=>QV.marks.size,qv:()=>QV}; /* (for tests) */
+/* 📜 任務道具 (12/19 20:07 主委「任務道具 我也要能送」): every quest item has a line here (k = what the quest counts in bag.lf.qi) so the 主委 can send any of them */
+const QITEMS=[["photo","老照片（阿嬤）"],["bento","生鏽的便當盒（櫻花下等你）"],["chimeword","風鈴上的字（櫻花下等你）"],["memory","晴子的回憶碎片"],["lantern","月光燈籠（被偷走的影子）"],["shadow","影子碎片（被偷走的影子）"],["moonshard","月光碎片（鏡中世界）"],["glowflower","發光花"],["susuki","芒草"],["springwater","泉水"]];
+/* 🎁 主委送禮 —— everything else in the bag (12/19 20:07 主委「所有物品主委都要可以送 幫我放進去送禮裡面」). Each kind is "<prefix><index>"
+   (the server takes [a-z0-9], 12 long). Lists are read where the things live; one missing just leaves its row out. */
+const GXL=[ /* [prefix, label, list → [[i, name]], give(i,n)] */
+  ["qit","📜 任務道具",()=>QITEMS.map((q,i)=>[i,q[1]]),(i,n)=>{ const q=QITEMS[i]; if(!q) return false; QI()[q[0]]=(QI()[q[0]]|0)+n; return true; }],
+  ["ck","🍳 自己煮的料理",()=>COOK.map((c,i)=>[i,c[0]]),(i,n)=>COOK[i]?(giAdd("ck:"+i,n),true):false],
+  ["cz","🥣 一粥七天的菜",()=>CZD.map((d,i)=>[i,d[1]]),(i,n)=>CZD[i]?(giAdd("cz:"+CZD[i][0],n),true):false],
+  ["ing","🧂 食材・調味料",()=>ING.map((q,i)=>[i,q[1]]),(i,n)=>{ const q=ING[i]; if(!q) return false; INGD()[q[0]]=(INGD()[q[0]]|0)+n; return true; }],
+  ["seed","🌱 種子",()=>SEEDS.map((q,i)=>[i,q[1]+"種子"]),(i,n)=>{ const q=SEEDS[i]; if(!q) return false; const g=GD2(); g.seed[q[0]]=(g.seed[q[0]]|0)+n; return true; }],
+  ["crop","🌻 花圃收成",()=>SEEDS.map((q,i)=>[i,q[1]]),(i,n)=>{ const q=SEEDS[i]; if(!q) return false; const g=GD2(); g.crop[q[0]]=(g.crop[q[0]]|0)+n; return true; }],
+  ["pk","🌿 中藥行藥材包",()=>PACKS.map((p,i)=>[i,p[1]]),(i,n)=>{ const p=PACKS[i]; if(!p) return false; const d=LF(); d.pk=d.pk||{}; d.pk[p[0]]=(d.pk[p[0]]|0)+n; return true; }],
+  ["rcp","📖 食譜",()=>RECIPES.map((r,i)=>[i,"食譜：「"+r+"」"]),(i)=>{ const r=RECIPES[i]; if(!r) return false; const d=LF(); d.rcp=d.rcp||[]; if(!d.rcp.includes(r)) d.rcp.push(r); return true; }],
+  ["net","🦋 捕蟲網",()=>NETS.map((q,i)=>q?[i,q.n]:null).filter(Boolean),(i,n)=>{ const q=NETS[i]; if(!q) return false; netAdd(i,q.u*n); return true; }],
+  ["shv","⛏️ 鏟子",()=>[[0,"鏟子（30 次）"]],(i,n)=>{ SHOVEL().u+=30*n; return true; }],
+  ["mt","🛷 坐騎",()=>MOUNTS.map((m,i)=>[i,m[2]]),(i)=>{ const m=MOUNTS[i]; if(!m) return false; LF()[m[0]]=1; return true; }],
+  ["sky","🌠 流星石・星砂・鹹粥",()=>[[0,"流星石"],[1,"星砂"],[2,"鹹粥"],[3,"疾走之書（走路 +1%）"]],(i,n)=>{ const d=LF(); if(i===0) d.stone=(d.stone|0)+n; else if(i===1) d.dust=(d.dust|0)+n; else if(i===2) d.cg=(d.cg|0)+n; else if(i===3){ d.spd=Math.min(15,(d.spd|0)+n); try{ lfSpeed(); }catch(e){} } else return false; return true; }] ];
+L.giftCats=()=>{ const out=[]; for(const [px,lb,ls] of GXL){ try{ const l=ls(); if(l.length) out.push([px,lb,()=>l.map(([i,n])=>[px+i,n])]); }catch(e){} } return out; };
+const gxOf=k=>{ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return null; const g=GXL.find(x=>x[0]===m[1]); return g?[g,+m[2]]:null; };
+L.giftName=k=>{ const o=gxOf(k); if(!o) return null; try{ const r=o[0][2]().find(x=>x[0]===o[1]); return r?r[1]:null; }catch(e){ return null; } };
+L.giftApply=(k,n)=>{ const o=gxOf(k); if(!o) return false; try{ const ok=o[0][3](o[1],Math.max(1,n|0)); if(ok) save(); return ok; }catch(e){ console.warn("gift",k,e); return false; } };
 /* ================= 🎄 兩個大任務 (12/1): 北極熊的雪屋 and 聖誕老公公的雪橇 — one chapter a day. State in bag.lf.xq.ig / .sg:
    {ch: chapter done so far, day: the day it was done, st: step inside the chapter, n: a count}. ================= */
 const SG=()=>{ const Q=XQ(); Q.sg=Q.sg||{ch:0,day:-1,st:0,n:0}; return Q.sg; }, IG=()=>{ const Q=XQ(); Q.ig=Q.ig||{ch:0,day:-1,st:0,n:0}; return Q.ig; };
