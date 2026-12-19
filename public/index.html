@@ -25131,7 +25131,7 @@ function lmTick(dt){ const S=LMS(); if(!lmOn(S)){ if(LM.mush){ try{ scene.remove
 setTimeout(()=>{ try{ lmBeams(); }catch(e){} },3000);
 /* ================= 📜 共用任務系統 (12/19 主委「每張地圖三大任務、十個小任務」「小任務可以先做」): one engine for every quest instead of
    writing each one by hand like 露咪. A quest is data — who gives it, its steps, its reward — and the engine does the rest: the button by
-   you, the 「❗」 over whoever has one for you, a marker where the next step is, the tracker at the top, saving the step (bag.lf.qs), and a
+   you, the 「❗」 over whoever has one for you, the tracker at the top, saving the step (bag.lf.qs), and a
    reward that is only ever given once. Steps only count on the ground (not while flying) and only when you press the button yourself.
    Test server only for now (QON). The new maps (望月丘陵, 曠野, 沙漠, 雲湖) are not in the game yet, so their 40 quests wait in
    docs/quests-v67.json; what runs here is one test quest in town to try the engine.
@@ -25186,21 +25186,27 @@ function qNow(){ if(myFly) return null; /* 飛行中不算 */
 HANDLERS.qPass=v=>{ closeSheet(); const q=QDEF.find(o=>o.id===v), st=q&&qStep(q); if(st&&st.type==="mini") qAdvance(q,st.say); };
 /* markers: a 「❗」 over whoever has a quest for you, a soft column of light where the next step is, glowing things to pick up */
 const qSpr=(()=>{ let t=null; return ()=>t||(t=cvs(96,96,x=>{ x.beginPath(); x.arc(48,48,40,0,Math.PI*2); x.fillStyle="#ffd23a"; x.fill(); x.lineWidth=6; x.strokeStyle="#7a4a10"; x.stroke(); x.fillStyle="#5a3008"; x.fillRect(42,20,12,36); x.beginPath(); x.arc(48,69,7,0,Math.PI*2); x.fill(); })); })(); /* a round yellow 「!」 drawn by hand (no emoji font needed) */
-function qMark(key,kind,xz,y){ let m=QV.marks.get(key); if(!m){ if(kind==="beam"){ m=new T.Mesh(new T.CylinderGeometry(.7,.7,9,20,1,true),new T.MeshBasicMaterial({color:"#ffe58a",transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide})); }
-    else if(kind==="pick"){ m=new T.Sprite(new T.SpriteMaterial({map:STAR_CRISP(1),color:new T.Color("#ffe066"),transparent:true,depthWrite:false})); m.scale.setScalar(1.1); }
+/* (12/14 主委「蒐集任務 你要做出來啊 … 發光青苔你就要做發光青苔出來」「物品不要轉 放在位置上就好 … 淡淡發光就好」): what you pick up is a little model of the thing, lying still, faintly glowing */
+const qHalo=(()=>{ let t=null; return ()=>t||(t=cvs(64,64,x=>{ const g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.35,"rgba(255,255,255,.45)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,64,64); })); })(); /* a soft round glow */
+const QMODEL={
+  box:()=>new T.Mesh(new T.BoxGeometry(.22,.16,.22),new T.MeshStandardMaterial({color:"#c89a5a",roughness:.8})),
+  photo:()=>{ const g=new T.Group(), tex=cvs(64,80,(x,w,h)=>{ x.fillStyle="#f4efe2"; x.fillRect(0,0,w,h); x.fillStyle="#8a6a48"; x.fillRect(6,6,w-12,h-26); x.fillStyle="#b89470"; x.beginPath(); x.arc(w/2,30,10,0,Math.PI*2); x.fill(); x.fillRect(w/2-14,42,28,14); });
+    const c=new T.Mesh(new T.PlaneGeometry(.26,.32),new T.MeshBasicMaterial({map:tex,color:new T.Color("#e6dfd2"),side:T.DoubleSide})); c.rotation.x=-Math.PI/2+.12; /* (faintly glowing, so it shows at night too) */ c.position.y=.05; g.add(c); return g; } };
+function qMark(key,kind,xz,y,model){ let m=QV.marks.get(key); if(!m){ if(kind==="beam"){ m=new T.Mesh(new T.CylinderGeometry(.7,.7,9,20,1,true),new T.MeshBasicMaterial({color:"#ffe58a",transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide})); }
+    else if(kind==="pick"){ m=new T.Group(); const it=(QMODEL[model]||QMODEL.box)(); m.add(it); const gl=new T.Sprite(new T.SpriteMaterial({map:qHalo(),color:new T.Color("#fff1b0"),transparent:true,opacity:.3,depthWrite:false})); gl.scale.setScalar(.8); gl.position.y=.1; m.add(gl); m.userData.gl=gl; m.rotation.y=(xz[0]*7.3+xz[1]*3.1)%6.28; }
     else { m=new T.Sprite(new T.SpriteMaterial({map:qSpr(),transparent:true,depthWrite:false,depthTest:false})); m.scale.setScalar(.8); m.renderOrder=9; }
-    m.userData.kind=kind; scene.add(m); QV.marks.set(key,m); }
+    m.userData.kind=kind; m.userData.noMerge=1; m.traverse(o=>{ o.userData.noMerge=1; }); scene.add(m); QV.marks.set(key,m); } /* (kept out of the town's mesh merging, which would bake it into the street) */
   m.userData.on=1; m.userData.xz=xz; m.userData.y=y; return m; }
 function qMarkAll(){ QV.tt=0; }
 function qMarksTick(dt){ const t=performance.now()/1000; QV.marks.forEach(m=>m.userData.on=0);
   for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
     if(!S&&qAvail(q)){ const p=qNpcPos(q.giver); if(p) qMark("g:"+q.id,"give",p); continue; }
     if(!S||S.done) continue; const st=q.steps[S.s]; if(!st) continue; const w=qWhere(st); if(!w||!qNear(w,90)) continue;
-    if(st.npc) qMark("n:"+q.id,"give",w); else if(st.type==="collect"){ qPicks(q,st).forEach((p,j)=>{ if(!(S.b&(1<<j))) qMark(`p:${q.id}:${j}`,"pick",p); }); } else qMark("b:"+q.id,"beam",w); }
-  QV.marks.forEach((m,k)=>{ if(!m.userData.on){ scene.remove(m); try{ m.geometry&&m.geometry.dispose(); m.material.dispose(); }catch(e){} QV.marks.delete(k); return; }
+    if(st.npc) qMark("n:"+q.id,"give",w); else if(st.type==="collect"){ qPicks(q,st).forEach((p,j)=>{ if(!(S.b&(1<<j))) qMark(`p:${q.id}:${j}`,"pick",p,0,st.model||st.item); }); } else if(st.beam) qMark("b:"+q.id,"beam",w); } /* (12/19 11:10 主委「不是很喜歡光柱 探險感都沒了」: no column of light unless a step asks for one (beam:1); the tracker says where in words) */
+  QV.marks.forEach((m,k)=>{ if(!m.userData.on){ scene.remove(m); try{ m.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); }); }catch(e){} QV.marks.delete(k); return; }
     const [x,z]=m.userData.xz; let y=m.userData.gy; if(y==null||m.userData.gk!==x+","+z){ m.userData.gk=x+","+z; try{ y=m.userData.gy=bugGround(x,z); }catch(e){ y=m.userData.gy=0; } }
     if(m.userData.kind==="beam"){ m.position.set(x,y+4.5,z); m.material.opacity=.16+.08*Math.sin(t*2); }
-    else if(m.userData.kind==="pick"){ m.position.set(x,y+.55+.12*Math.sin(t*3+x),z); m.material.opacity=.8+.2*Math.sin(t*4+z); m.scale.setScalar(1+.15*Math.sin(t*5+x)); }
+    else if(m.userData.kind==="pick"){ m.position.set(x,y,z); m.userData.gl.material.opacity=.22+.1*Math.sin(t*1.6+x); }
     else { m.position.set(x,y+2.55+.1*Math.sin(t*3),z); } }); }
 /* the tracker: the quest you are on and what to do next; tap it for the list */
 function qTrack(){ let el=QV.track; if(!el){ el=QV.track=document.createElement("button"); el.id="qTrack"; el.className="glass"; el.onclick=()=>{ try{ ensureAudio(); }catch(e){} try{ if(sheetKind==="qlist") closeSheet(); else questList(); }catch(e){ HANDLERS.qList(); } };
@@ -25230,13 +25236,13 @@ const qHome=(id,dx,dz)=>()=>{ const n=NPCS.find(o=>o.id===id), h=n&&n.home||[6,-
 MZ_QUEST.def({id:"test_po",test:1,map:"home",name:"🧪 阿嬤的老照片",giver:"po",est:5,
   intro:["乖孫，阿嬤剛剛在草地上整理東西，風一吹，一疊老照片飛走了……","那是阿嬤小時候的照片，很重要的。"],ask:"可以幫阿嬤找回來嗎？草地附近有三張。（這是任務系統的測試任務）",
   steps:[
-    {id:"pick",type:"collect",at:qHome("po",0,0),r:7,count:3,item:"photo",itemName:"老照片",icon:"🖼️",hint:"在阿嬤家門前的路上撿 3 張老照片（地上會發光）"},
-    {id:"wish",type:"hold",at:qHome("po",8,6),r:3,sec:2,label:"把照片上的灰塵吹乾淨",hint:"走到發光的地方，按住按鈕 2 秒把照片吹乾淨"},
-    {id:"game",type:"mini",game:"none",at:qHome("po",-9,0),r:3,icon:"🎮",label:"把照片按順序排好",action:"照片的背面寫著年份，照順序排好。",hint:"到發光的地方把照片排好"},
+    {id:"pick",type:"collect",at:qHome("po",0,0),r:7,count:3,item:"photo",itemName:"老照片",icon:"🖼️",hint:"照片被風吹到阿嬤家門前的路上了，找找看有 3 張"},
+    {id:"wish",type:"hold",at:qHome("po",8,6),r:3,sec:2,label:"把照片上的灰塵吹乾淨",hint:"找個安靜的角落把照片吹乾淨——阿嬤說她家東邊的小巷子沒什麼風"},
+    {id:"game",type:"mini",game:"none",at:qHome("po",-9,0),r:3,icon:"🎮",label:"把照片按順序排好",action:"照片的背面寫著年份，照順序排好。",hint:"阿嬤家西邊的路口有張長椅，去那裡把照片排好"},
     {id:"give",type:"deliver",npc:"po",item:"photo",count:3,itemName:"老照片",hint:"把照片拿給阿嬤",say:{who:"阿嬤",pages:["就是這幾張！你看，這個綁兩條辮子的就是阿嬤喔。","謝謝乖孫，阿嬤包個紅包給你。"]}}],
   reward:{c:100}});
 setTimeout(()=>{ try{ if(QON) qTrack(); }catch(e){} },2500);
-MZ_QUEST.dbg={now:()=>qNow(),npc:k=>qNpcPos(k),where:id=>{ const q=QDEF.find(o=>o.id===id), st=q&&qStep(q); return st?(st.type==="collect"?qPicks(q,st):qWhere(st)):null; },marks:()=>QV.marks.size}; /* (for tests) */
+MZ_QUEST.dbg={now:()=>qNow(),npc:k=>qNpcPos(k),where:id=>{ const q=QDEF.find(o=>o.id===id), st=q&&qStep(q); return st?(st.type==="collect"?qPicks(q,st):qWhere(st)):null; },marks:()=>QV.marks.size,qv:()=>QV}; /* (for tests) */
 /* ================= 🎄 兩個大任務 (12/1): 北極熊的雪屋 and 聖誕老公公的雪橇 — one chapter a day. State in bag.lf.xq.ig / .sg:
    {ch: chapter done so far, day: the day it was done, st: step inside the chapter, n: a count}. ================= */
 const SG=()=>{ const Q=XQ(); Q.sg=Q.sg||{ch:0,day:-1,st:0,n:0}; return Q.sg; }, IG=()=>{ const Q=XQ(); Q.ig=Q.ig||{ch:0,day:-1,st:0,n:0}; return Q.ig; };
