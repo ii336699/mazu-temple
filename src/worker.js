@@ -213,7 +213,18 @@ export class Hall extends DurableObject {
       if (now >= (Array.isArray(R.cb) ? R.cb[0].s : R.start) - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
       const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
       R.rs[a.id] = r; await this.ctx.storage.put("R", R); this.rAll({ t: "rj", id: a.id, r }); return; }
+    /* (12/19 23:19 主委「小遊戲賽增加觀賽功能 還有觀賽畫畫為什麼看不到參賽者的圖」: someone only watching is not in R.rs, and everything below
+       stopped at "if (!me) return" — so a watcher asking for the drawings (rgal) got nothing. These two answer anyone in the room.) */
+    if (m.t === "rgal" && !me) { if (game !== "draw") return; for (const id of Object.keys(R.dw || {})) { const img = await this.ctx.storage.get("DW:" + id); if (img) { try { ws.send(JSON.stringify({ t: "rimg", id, n: (R.rs[id] || {}).n || "香客", img })); } catch {} } } try { ws.send(JSON.stringify({ t: "rvt", tl: this.rTally() })); } catch {} return; }
+    if (m.t === "rdpq") { if (game !== "draw") return; const D = this.DP && this.DP.id === R.id ? this.DP.m : {}; for (const id of Object.keys(D)) { try { ws.send(JSON.stringify({ t: "rdpi", id, img: D[id].img })); } catch {} } return; }
     if (!me) return;
+    /* 畫圖比賽: while drawing, each painter sends a small picture of their board every few seconds; everyone watching (and the others) see it on the easels. Kept in memory only. */
+    if (m.t === "rdp") { if (game !== "draw" || now < R.start || now > R.start + DRAW_T + 2000) return; const img = String(m.img || ""); if (!/^data:image\/(webp|jpeg);base64,/.test(img) || img.length > 24000) return;
+      if (!this.DP || this.DP.id !== R.id) this.DP = { id: R.id, m: {} }; const o = this.DP.m[a.id]; if (o && now - o.at < 3500) return; this.DP.m[a.id] = { at: now, img }; this.rAll({ t: "rdpi", id: a.id, img }, ws); return; }
+    /* 釣魚大賽: what someone just pulled up, so the others (and anyone watching) see it */
+    if (m.t === "rct") { if (game !== "fishboat" || now < R.start) return; if (me.ctAt && now - me.ctAt < 700) return; me.ctAt = now;
+      const f = (Array.isArray(m.f) ? m.f : []).slice(0, 6).map(v => String(v || "").replace(/[<>]/g, "").slice(0, 12)).filter(Boolean); const p = Math.max(-50, Math.min(500, m.p | 0)), tr = Math.max(0, Math.min(9, m.tr | 0)), ch = m.ch ? 1 : 0;
+      if (!f.length && !tr && !ch) return; this.rAll({ t: "rct", id: a.id, f, p, tr, ch }, ws); return; }
     if (m.t === "rdn") { /* (12/16 21:53 主委「那個小遊戲 為什麼有時候兩局之間離超久」→「改」): 組合賽 — each stage was timed by its game's longest possible
          length, so a quick stage left everyone waiting minutes. Every page says "rdn" when it shows this stage's results; once every signed-up
          player who is still connected has, the next stage (and every one after it) moves up to start CB_NEXT from now. Never later than planned. */
