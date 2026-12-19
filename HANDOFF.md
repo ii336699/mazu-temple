@@ -7,6 +7,14 @@
 
 
 
+## 12/20 04:40 新地圖：金爐、石獅、龍柱換回舊版（audio-fix，未部署）
+- 主委 04:20「金爐換成舊版 石獅換舊版 龍柱換成原本後殿的龍柱」。MAPX 載好後（oldbits）：
+  GPT「金爐・八角爐身」→ jinlu（FURN_H 4.7、rotation π/2，放在 GPT 爐身的中心）；GPT 的爐火／牌子留著。
+  GPT「Mazu_|_Tide_guardian／001」（門口兩隻）→ shishim（龍邊 +x）／shishif（虎邊），2.1 m，跟舊版一樣斜 0.18。
+  GPT 兩組「龍柱」（前殿 z≈17.6、後殿 z≈−29.2）→ decor 的 pillar（舊後殿龍柱），左右對稱、寬 0.72、高度跟 GPT 的一樣。
+  用 loadRaw0 直接讀（略過新地圖不讀舊模型的 MAPSKIP）；GPT 的網格從場景拿掉。碰撞、點擊區不變。
+- 模擬器截圖：廟前石獅與龍柱、金爐 OK。後殿龍柱沒有近拍確認。
+
 ## 12/20 04:45 望月丘陵接進遊戲＋任務第一批（audio-fix 測試站限定，未部署；12/18「新地圖都先不要部屬」）
 - GPT 的 MoonHills-Shiming 包 → public/moon67/（moon.js、quest.js、moon.json、models/*.glb、audio/*.mp3〔wav 轉 96k mp3〕）。
 - RGX（MZ_REGX，接在 MAPX 後面）：丘陵是自己的 Three 場景、自己的原點；玩家站在主世界 x+3000（RGX_OX）。

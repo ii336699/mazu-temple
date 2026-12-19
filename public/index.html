@@ -28024,6 +28024,32 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   R.tick=()=>{ if(!ON) return; homeGateEnsure(); if(R.k||homeGate) hook(); gatesTick(); const t=performance.now()/1000; for(const k in GM){ const d=GM[k].userData.disc; if(d) d.rotation.z=t*.4; } };
   setInterval(()=>{ try{ R.tick(); }catch(e){ if(!R.terr){ R.terr=1; console.warn("丘陵",e); } } },100);
   return R; })(); window.MZ_REGX=RGX;
+/* (12/20 04:20 主委「幫我金爐換成舊版 石獅換舊版 龍柱換成原本後殿的龍柱」): on the new map, GPT's 金爐, the two lions by the door and the dragon
+   pillars (front porch and 後殿) give way to the old models — jinlu, shishim / shishif, and the old 後殿 dragon pillar from decor — put where GPT's stood,
+   the same height. The taps (金爐 burn etc.) and the walls you bump into stay as they were. */
+(()=>{ if(!MAPON) return; let done=false;
+  const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); try{ swap(M.gw); }catch(e){ console.warn("舊擺設",e); } },1500);
+  function swap(gw){ gw.updateMatrixWorld(true); const G=new T.Group(); G.name="舊擺設"; G.userData.mapKeep=1; G.userData.noMerge=1; scene.add(G);
+    const all=n=>{ const a=[]; gw.traverse(o=>{ if(o.name===n) a.push(o); }); return a; }, bx=o=>new T.Box3().setFromObject(o);
+    const put=(o,x,y,z,ry)=>{ o.position.set(x,y,z); o.rotation.y=ry||0; o.traverse(q=>{ q.userData.noMerge=1; if(q.isMesh){ q.castShadow=true; q.receiveShadow=true; } }); G.add(o); };
+    const off=o=>{ if(o&&o.parent) o.parent.remove(o); };
+    const lite=!!(typeof Q!=="undefined"&&Q.lite);
+    /* 金爐 */
+    const fb=all("金爐・八角爐身")[0]; if(fb){ const b=bx(fb), c=b.getCenter(new T.Vector3());
+      loadRaw0("jinlu",lite,m=>{ const w=fitModel(m,FURN_H); put(w,c.x,b.min.y,c.z,Math.PI/2); off(fb); },()=>{}); }
+    /* 石獅：龍邊（右，+x）公、虎邊（左）母 */
+    for(const n of ["Mazu_|_Tide_guardian","Mazu_|_Tide_guardian001"]) all(n).forEach(o=>{ const b=bx(o), c=b.getCenter(new T.Vector3()), s=c.x>0?1:-1;
+      loadRaw0(s>0?"shishim":"shishif",lite,m=>{ const w=fitModel(m,2.1); put(w,c.x,b.min.y,c.z,-s*.18); off(o); },()=>{}); });
+    /* 龍柱 → 舊後殿的龍柱（decor 的 pillar，一對左右對稱） */
+    const pil=all("龍柱"); if(pil.length) loadRaw0("decor",lite,m=>{ const src=m.getObjectByName("pillar"); if(!src) return;
+      pil.forEach(o=>{ const b=bx(o), c=b.getCenter(new T.Vector3()), sz=b.getSize(new T.Vector3()), h=sz.y, dx=Math.max(.5,sz.x/2-.6);
+        for(const s of [-1,1]){ const p=src.clone(); p.position.set(0,0,0); p.rotation.set(0,0,0); const w=fitModel(p,h); w.scale.set(.72*(s<0?-1:1),1,.72);
+          if(s<0) w.traverse(q=>{ if(q.isMesh){ q.material=q.material.clone(); q.material.side=T.DoubleSide; } });
+          put(w,c.x+s*dx,b.min.y,c.z,0); }
+        off(o); }); },()=>{});
+  }
+})();
+
 /* ===== 望月丘陵的任務（測試站）— 「望月丘陵 完整任務劇本」(主委 12/19) on the shared quest engine. Phase 1: 櫻花下等你（主線） and the ten small quests.
    Mini games that are not built yet show 「過關」 on the test server. 被偷走的影子 and 鏡中世界 come next. Positions are the hills' own, +RGX_OX east. ===== */
 (()=>{ const W=(x,z)=>[RGX_OX+x,z], MQ=window.MZ_QUEST; if(!MQ) return;
