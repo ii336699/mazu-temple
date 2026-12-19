@@ -7,6 +7,11 @@
 
 
 
+## 12/20 04:15 GPT v35.6（西公園涼亭、泉池與河面全年倒影）（audio-fix，未部署）
+- 主委 04:10「大致上都一樣 修復涼亭 跟泉水 河水反射」。GPT 包以 v35.5 為底：gpt355 分支加一個 commit，cherry-pick 到 audio-fix（無衝突）。
+  index.html 只改 4 行（水波 ripple 交給新水面、涼亭座位地面高度 gy、雨量傳給水面、地圖檔 ?v=35.6）；v35/ 換 forest.js、walker.js、town/facades.js、join.js、land.js。
+- 模擬器 ?map=35：載入 ok、water35 在、涼亭（12,−124）和大河倒影有截圖，無錯誤。手機幀率沒測。
+
 ## 12/20 03:50 主委定位寫進預設、C 系列不上架、A/B 只能主委送、名字移到頭飾上面（audio-fix，未部署）
 - 主委 03:46 的 HATFIT 整包寫成 CHAIR_FIT_1220（月環 ry -2.86、富士 w.95 y.155 z-.02、hr25–57、眼睛、嘴巴、鼻子）；C1–C6 的 hr58–63 拿掉。
 - 「c1-c6不上架」：HAIRS 只到 57（A1–B6），public/hair3-2.glb 刪除，HAIR3_N=12。
