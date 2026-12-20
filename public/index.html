@@ -28223,6 +28223,14 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
         /* (14:15 「金爐外面怎麼有一張金爐貼圖沒刪除」: GPT's fire box, its 金爐 sign and the rest of its furnace — everything standing within 3 m of it, not the ground) */
         const gone=[]; gw.traverse(q=>{ if(!q.isMesh||q===fb) return; const qb=bx(q); if(qb.isEmpty()) return; const qc=qb.getCenter(new T.Vector3()), qs=qb.getSize(new T.Vector3()); if(Math.hypot(qc.x-c.x,qc.z-c.z)<3&&qs.y>.12&&Math.max(qs.x,qs.z)<5&&qb.min.y>b.min.y-.3&&qb.max.y<b.max.y+1.2) gone.push(q); });
         all("爐火").forEach(q=>gone.push(q)); gone.forEach(off); },()=>{}); }
+    /* (15:01 主委「那就不是舊的那隻石獅」: GPT's own Q lions are baked into its big merged temple pieces — the triangles standing inside each lion's
+       space by the door (|x| 1.8–3.8, up to 2.7 m, z 17.2–19.7) are taken out of those shapes, so only the old stone lions are left there) */
+    { const box=[new T.Box3(new T.Vector3(-3.8,-.05,17.2),new T.Vector3(-1.8,2.7,19.7)),new T.Box3(new T.Vector3(1.8,-.05,17.2),new T.Vector3(3.8,2.7,19.7))], v=new T.Vector3(); let cut=0;
+      gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const ob=bx(o); if(!box.some(b=>b.intersectsBox(ob))) return; const g=o.geometry, P=g.attributes.position, I=g.index, n=I?I.count:P.count;
+        const inBox=i=>{ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); return box.some(b=>b.containsPoint(v)); };
+        if(I){ const a=I.array; let ch=0; for(let t=0;t<n;t+=3){ if(inBox(a[t])&&inBox(a[t+1])&&inBox(a[t+2])){ a[t+1]=a[t]; a[t+2]=a[t]; ch++; } } if(ch){ I.needsUpdate=true; cut+=ch; } }
+        else { let ch=0; for(let t=0;t<n;t+=3){ if(inBox(t)&&inBox(t+1)&&inBox(t+2)){ for(const k of [1,2]){ P.setXYZ(t+k,P.getX(t),P.getY(t),P.getZ(t)); } ch++; } } if(ch){ P.needsUpdate=true; cut+=ch; } } });
+      window.MZ_LIONCUT=cut; }
     /* 石獅：龍邊（右，+x）公、虎邊（左）母 */
     for(const n of ["Mazu_|_Tide_guardian","Mazu_|_Tide_guardian001"]) all(n).forEach(o=>{ const b=bx(o), c=b.getCenter(new T.Vector3()), s=c.x>0?1:-1;
       loadRaw0(s>0?"shishim":"shishif",lite,m=>{ const w=fitModel(m,2.1); put(w,c.x,b.min.y,c.z,-s*.18); off(o); },()=>{}); });
