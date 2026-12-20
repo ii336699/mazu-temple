@@ -531,7 +531,8 @@ function frost(){
        if(place11.y<2.86)weight=0.;
       #endif
       if((abs(place11.x)<23.&&abs(place11.z)<15.&&place11.y<4.) ||
-         (place11.x>37.26&&place11.x<60.78&&place11.z> -39.78&&place11.z< -15.24&&place11.y<7.9))weight=0.;
+         (place11.x>37.26&&place11.x<60.78&&place11.z> -39.78&&place11.z< -15.24&&place11.y<7.9) ||
+         (abs(place11.x-29.12)<4.1&&place11.z> -133.&&place11.z< -100.&&place11.y<1.2))weight=0.; // (12/20 主委「為什麼只有這段路還有雪」: the main street's last stretch to the bridge is swept like the rest)
       if(place11.y<-.39 || max(diffuseColor.r,diffuseColor.b)>1.1)weight=0.;
       #ifdef SHORE_GROUND_28
        if(place11.z>63.8){
