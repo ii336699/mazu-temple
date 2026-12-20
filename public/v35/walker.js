@@ -13,7 +13,7 @@ const united=query.get('world')==='1'||['icepond','gazebo','riverside','greenhou
 let townReady;
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.8';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -58,7 +58,7 @@ function makeRenderer(){
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.8':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -222,8 +222,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.8&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.8&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -549,7 +549,7 @@ function snowflakes(){
  gl_PointSize=clamp(24./max(d,.5),1.8,7.5);
  gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
  }`,fragmentShader:`varying float fade; void main(){float t=length(gl_PointCoord-.5);gl_FragColor=vec4(.84,.89,.96,fade*(1.-smoothstep(.16,.5,t)));}`})
- flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes)
+ flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes);zone.water35?.omit(flakes)
 }
 
  // V24 x1 festival15, separate culling for the square and the summit.
@@ -633,7 +633,7 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
    const used=new Set();
    for(const root of roots){
     root.traverse(o=>{if(o.material){o.material.userData.festive=true;used.add(o.geometry);}});
-    root.visible=false;scene.add(root);decor.push(root);
+    root.visible=false;scene.add(root);decor.push(root);zone.water35?.omit(root);
    }
    model.traverse(o=>{if(o.isMesh&&!used.has(o.geometry))o.geometry.dispose();});
    renderer.shadowMap.needsUpdate=true;
@@ -646,7 +646,7 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
   if(on&&zone.combined&&!icePond35){
    icePond35=westIcePond35(T,zone.skyDome.material.uniforms.phase,tm);
    icePond35.position.set(22,zone.ground(22,-127.6),-127.6);
-   scene.add(icePond35);
+   scene.add(icePond35);zone.water35?.omit(icePond35);
   }
   if(icePond35)icePond35.visible=on;
   zone.onContextRestored?.();

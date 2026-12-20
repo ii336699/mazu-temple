@@ -143,9 +143,11 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  sea.surface.material.uniforms.glare35=sky.material.uniforms.glare35;
  const paving=templeMirror25(T,scene,renderer,inside,road,[coast,sea.surface,forest.root,city,lawn.root,garden.east,garden.west]);
  const beachBox=new T.Box3(new T.Vector3(-130,-15,63),new T.Vector3(148,23,147));
- // The canal and hot spring share the same non-camera water shader.
+ // Share one softened reflection with the river and ponds.
  const canal35=temple.getObjectByName('禪堂溪'),bath35=I.water;
  bath35.name='禪房・溫泉水面';
+ const zen35=canal35.parent.parent,inn35=bath35.parent.parent;
+ const quiet35=[forest.root,forest.townCanopy,lawn.root,coast];
  const roomDetails=inside.children.filter(o=>o.userData.accept).map(o=>[o,new T.Box3().setFromObject(o)]);
  const distant=new T.Box3(new T.Vector3(-108,-8,-303),new T.Vector3(166,52,-122.99));
  const townBounds=new T.Box3(new T.Vector3(-110,-8,-123),new T.Vector3(147,80,125));
@@ -166,7 +168,11 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   const b=new T.Box3().setFromObject(o);
   batches.push([o,b]);
  }
- forest.water35.bindTown(canal35,bath35);
+ forest.water35.bindTown(canal35,bath35,[
+  [temple,coast,lawn.root],
+  [...quiet35,...temple.children.filter(o=>o!==garden.west&&o!==zen35&&o.name!=='天后宮・連續外牆'&&!cherries.includes(o))],
+  [...quiet35,city,road,...temple.children.filter(o=>o!==inn35)]
+ ],batches);
  I.waterMat=bath35.material;
  function ground(x,z){
   // West Park crosses both walk masks. Feet and the seated pose share the deck.
