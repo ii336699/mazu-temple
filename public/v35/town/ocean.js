@@ -59,7 +59,7 @@ function water(x,y,z,k){
  pos.setXYZ(i,x,z-shore(x)-d,0)
  }
  geo.computeBoundingSphere()
- let mat=new T.ShaderMaterial({transparent:true,uniforms:{...mirrorInputs35(T),snow28:snow,solar14:horizon7,phase:{value:0},proj:{value:new T.Matrix4()},reflection:{value:null},tm:{value:0},K:{value:k},O:{value:new T.Vector2(x,z)}},
+ let mat=new T.ShaderMaterial({transparent:true,uniforms:{...mirrorInputs35(T),beam22:{value:new T.Vector4()},lamp22:{value:new T.Vector3()},snow28:snow,solar14:horizon7,phase:{value:0},proj:{value:new T.Matrix4()},reflection:{value:null},tm:{value:0},K:{value:k},O:{value:new T.Vector2(x,z)}},
 
  vertexShader:`
  uniform float tm;varying vec3 v;
@@ -75,7 +75,7 @@ function water(x,y,z,k){
   gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
  }`,
  fragmentShader:`
- varying vec3 v;uniform vec3 solar14,seaHaze35;uniform float glare35;uniform float tm,phase,snow28;uniform mat4 proj;uniform sampler2D reflection;
+ uniform vec4 beam22;uniform vec3 lamp22;varying vec3 v;uniform vec3 solar14,seaHaze35;uniform float glare35;uniform float tm,phase,snow28;uniform mat4 proj;uniform sampler2D reflection;
  ${mirrorLookup35}
  float hash(vec2 a){vec3 p=fract(a.xyx*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
  float noise(vec2 a){
@@ -148,9 +148,29 @@ function water(x,y,z,k){
  float glitter=smoothstep(.47,.76,noise(vec2(dot(p,vec2(source.y,-source.x))*1.4,dot(p,source)*6.8+.66*tm))+.28*(cloud14-.5));
  vec3 gleam=glare35*mix(vec3(1.,.75,.405),vec3(.52,.79,1.),n);
  col=mix(col,mix(vec3(.757,.83,.854),vec3(.19,.28,.49),n),smoothstep(38.,128.,d)*.55);
- float beacon=exp(-pow(abs(p.x+27.5+.23*sin(tm+p.y*2.))*.98,2.)-abs(p.y-109.5)*.178);
  {
- col+=vec3(1.,.61,.21)*beacon*glitter*e*.56;
+ // Project the lamp and its rotating cone onto the water from the current
+ // viewpoint. Existing wave noise breaks the track into warm, uneven bands.
+ vec2 off22=p-lamp22.xz;
+ if(beam22.z>.001&&dot(off22,off22)<2601.&&b>0.){
+  float h22=max(.25,cameraPosition.y-beam22.w);
+  // At a low angle the ideal mirror point is on dry sand. Keep the
+  // broadened reflection on the waves just off the lighthouse rocks.
+  float factor22=max(h22/(h22+lamp22.y-beam22.w),1.-7.6/max(7.6,length(cameraPosition.xz-lamp22.xz)));
+  vec2 delta22=p-mix(cameraPosition.xz,lamp22.xz,factor22);
+  vec2 side22=vec2(-beam22.y,beam22.x);
+  float along22=dot(delta22,beam22.xy);
+  float rip22=(cloud14-.5)*.96+(glitter-.45)*.26;
+  float width22=.52+.075*max(0.,along22);
+  float cross22=(dot(delta22,side22)+rip22)/width22;
+  float span22=clamp(46.*factor22,7.,30.);
+  float fan22=exp(-cross22*cross22)*smoothstep(-.85,.68,along22)*(1.-smoothstep(.0,span22,along22));
+  vec2 view22=normalize(cameraPosition.xz-lamp22.xz+vec2(.0001));
+  float lateral22=dot(delta22,vec2(-view22.y,view22.x))+rip22;
+  float lampTrack22=exp(-lateral22*lateral22*1.04-.32*abs(dot(delta22,view22)));
+  float wave22=.12+.4*cloud14+.83*glitter;
+  col+=vec3(1.,.708,.32)*wave22*(.79*lampTrack22+.82*fan22)*beam22.z*(.28+.72*e)*smoothstep(0.,1.6,b);
+ }
  col+=gleam*(.098*track14+sun14*(.096+glitter*.54))*(.32+.68*e-.48*n)*smoothstep(.12,2.,b)*(1.-smoothstep(.32,.85,eye.y));
  }
  vec3 white=mix(mix(vec3(.985,1.,.97),vec3(1.,.912,.788),e),vec3(.55,.83,.923),n);
@@ -183,6 +203,10 @@ const step=(t,defer=false)=>{
  waves[0].uniforms.tm.value=t*.001;
  flat[0].visible=cam.position.z>6&&seaFrustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(seaBox);
  if(flat[0].visible){
+  // Same yaw as the real beam, independent of the throttled scene mirror.
+  const beam=waves[0].uniforms,angle=sweep15.rotation.y;
+  beam.lamp22.value.copy(sweep15.position);
+  beam.beam22.value.set(Math.cos(angle),-Math.sin(angle),sweep15.visible?sweep15.children[0].material.uniforms.strength.value/.28:0,flat[0].position.y);
   cam.getWorldDirection(focus);focus.multiplyScalar(6).add(cam.position);
   reflectWater(t,defer);history35.tick(waves[0].uniforms,t*.001);
  }

@@ -674,7 +674,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v=35.9.21";document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v=35.9.22";document.head.appendChild(l);
   }
 }
 const T = window.THREE;
@@ -5533,16 +5533,35 @@ const raycaster=new T.Raycaster(); const ndc=new T.Vector2();
 const pickables=tableHits35.slice(); scene.traverse(o=>{ if(o.userData&&(o.userData.act||o.userData.seats||o.userData.floor)) pickables.push(o); }); ZEN.pick.forEach(o=>{ if(!pickables.includes(o)) pickables.push(o); });
 let pointers=new Map(), dragStart=null, pinchD=0, moved=false, camWideX=0, camTight=0; const CAMSEAT={done:-1};
 const viewLocked=()=>document.body.classList.contains("inshop"); /* (11/25 23:20 主委「點進商店後禁止滑鼠移動」: inside a shop the mouse no longer turns, zooms or walks the world behind it) */
-canvas.addEventListener("pointerdown",e=>{ if(viewLocked()) return; if(e.isPrimary) pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ dragStart={x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
-canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLocked()) return; pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+canvas.addEventListener("pointerdown",e=>{ if(viewLocked()||e.pointerType==="mouse"&&e.button!==0)return; if(e.isPrimary)pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ dragStart={x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw,manual:e.pointerType==="mouse"&&(navigating35()||performance.now()-lastRelease22<130)}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
+canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLocked()) return;
+  if(e.pointerType==="mouse"&&(!(e.buttons&1)||e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight)){
+    releaseInput35();return;
+  }
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===2&&fwZoomable()){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*d/Math.max(1,pinchD))); pinchD=d; return; } /* watching fireworks: two fingers zoom the lens in and out */
   if(pointers.size===2&&meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+(pinchD-d)*.12)); pinchD=d; return; } /* 禪院: two fingers widen / narrow the lens */
   if(pointers.size===2){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); camDist=Math.max(2.4,Math.min(13,camDist*pinchD/d)); pinchD=d; return; }
   if(dragStart){ const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y; if(Math.hypot(dx,dy)>7) moved=true; if(moved){ if(customizing){ pvYaw=dragStart.pv-dx*.012; } else { camYaw=dragStart.yaw-dx*.006; camPitch=Math.max(-.9,Math.min(1.15,dragStart.pitch+dy*.004)); /* below .06: the camera stays put and tilts up to look at the sky */ } } } });
-function endPointer(e){ const wasTap=pointers.size===1&&dragStart&&!moved&&performance.now()-dragStart.t<500; pointers.delete(e.pointerId); if(wasTap){ TAPM.mouse=e.pointerType==="mouse"; TAPM.x=e.clientX; TAPM.y=e.clientY; onTap(e.clientX,e.clientY); TAPM.mouse=false; } if(pointers.size===0) dragStart=null; }
-/* with a mouse: one click on the ground walks you there (11/30; for a while it took a double-click) */
-const TAPM={mouse:false,x:0,y:0,last:0,lx:0,ly:0,hinted:false};
-canvas.addEventListener("pointerup",endPointer); canvas.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId); dragStart=null;}); canvas.addEventListener("lostpointercapture",e=>{ if(pointers.has(e.pointerId)){ pointers.delete(e.pointerId); if(!pointers.size) dragStart=null; } });
+function endPointer(e){
+  if(!pointers.has(e.pointerId))return;
+  const start=dragStart, mouse=e.pointerType==="mouse";
+  const tap=pointers.size===1&&start&&!moved&&!viewLocked()&&performance.now()-start.t<500&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7;
+  pointers.delete(e.pointerId);if(!pointers.size)dragStart=null;
+  // A WASD look gesture must never enter the tap handler. Station taps can
+  // start a route directly, before the ordinary ground-click check runs.
+  if(!tap||mouse&&(start.manual||navigating35()||e.button!==0))return;
+  onTap(e.clientX,e.clientY);
+}
+function cancelView22(e){
+  if(!pointers.has(e.pointerId))return;
+  if(e.pointerType==="mouse")releaseInput35();
+  else{pointers.delete(e.pointerId);dragStart=null;pinchD=0;}
+}
+canvas.addEventListener("pointerup",endPointer);
+canvas.addEventListener("pointercancel",cancelView22);
+canvas.addEventListener("lostpointercapture",cancelView22);
+window.addEventListener("contextmenu",()=>{if(dragStart||navigating35())releaseInput35();},true);
 canvas.addEventListener("wheel",e=>{ e.preventDefault(); if(viewLocked()) return; if(fwZoomable()){ FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*(1-e.deltaY*.0015))); return; } if(customizing){ pvMode=e.deltaY<0?"face":"full"; syncPvSeg(); return; } if(meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+e.deltaY*.03)); return; } camDist=Math.max(2.4,Math.min(13,camDist*(1+e.deltaY*.001))); },{passive:false});
 
 let pendingStation=null; let nearKey=null;
@@ -5673,7 +5692,7 @@ function opDetour(start,pts){ if(!OP||!OP.on) return pts; const o=opRect(), out=
   for(const q of pts){ const zl=Math.min(p[1],q[1]), zh=Math.max(p[1],q[1]); if(zl<o.z1&&zh>o.z0){ const xm=(p[0]+q[0])/2; if(xm>o.x0-1&&xm<o.x1+1&&!(opInside(p[0],p[1])||opInside(q[0],q[1]))){ const sx=xm<OP.x?o.x0-.5:o.x1+.5; const n=p[1]<q[1]; out.push([sx,n?o.z0-.3:o.z1+.3],[sx,n?o.z1+.3:o.z0-.3]); } } out.push(q); p=q; } return out; }
 station("altar",[0,-9.35],Math.PI);
 let tapGy=0, tapGyS=-1;
-function walkTo(x,z,stationKey){ if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0; if(!myFly&&zoneOf(x,z)==="R"){ const si=tapGyS; tapGyS=-1; if(si>=0&&innLockedBy(si)==="other"&&innSuiteAt(meAv.pos.x,meAv.pos.y)!==si){ toast("這間套房有人鎖門了",2400); return; } } meAv.moveTo(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); meAv.faceGoal=null; pendingStation=stationKey||null; meAv.hold=meAv.hold&&!stationKey?meAv.hold:meAv.hold; markDirty(); updateStandBtn(); }
+function walkTo(x,z,stationKey){ keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0; if(!myFly&&zoneOf(x,z)==="R"){ const si=tapGyS; tapGyS=-1; if(si>=0&&innLockedBy(si)==="other"&&innSuiteAt(meAv.pos.x,meAv.pos.y)!==si){ toast("這間套房有人鎖門了",2400); return; } } meAv.moveTo(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); meAv.faceGoal=null; pendingStation=stationKey||null; meAv.hold=meAv.hold&&!stationKey?meAv.hold:meAv.hold; markDirty(); updateStandBtn(); }
 function goStation(k){ const s=stations[k]; walkTo(s.approach.x,s.approach.y,k); const h=STATION_HINT[k]||(STATION_LABEL[k]?"走向"+STATION_LABEL[k]:""); if(h) toast(h); } /* (11/17 晚 主委「黑點…在跳出對話框之前會先跳」: the town's spots have no 走向… line, so an empty toast showed as a dark dot) */
 const STATION_HINT={gacha:"走向扭蛋機",innDesk:"走向禪房櫃台",xuantian:"走向玄天上帝",guangong:"走向關聖帝君",cats:"走向小貓",fountain:"走向觀音噴泉",wish:"走向許願樹",jieqian:"走向解籤處",tiangong:"走向天公爐",caishen:"走向財神爺",yuelao:"走向月老",huye:"走向虎爺",lamp:"走向光明燈",lampR:"走向光明燈",bell:"走去敲鐘",drum:"走去擊鼓",altar:"走向供桌",lot:"走向籤詩櫃",shop:"走向服務處",burn:"走向金爐",donate:"走向香油錢箱"};
 function trySit(i){ if(sjGuard(()=>trySit(i))) return; { const S0=SEATS[i]; statInc("sit_"+(S0&&(S0.kind||(S0.zen?"zen":""))||"mat")); } { const S=SEATS[i]; if(S&&S.kind==="futon"&&!(bag.gd&&bag.gd.bedding)){ toast("先到櫃台跟阿姨領床具，才能鋪床睡覺喔",3000); return; } if(S&&S.suite!=null&&innLockedBy(S.suite)==="other"){ toast("這間套房有人鎖門了",2400); return; } } if(seatTakenByPeer(i)){ toast("這個拜墊已經有人了"); return; } closeSheet(); showTap(SEATS[i].x,SEATS[i].y); pendingStation=null; meAv.sitAt(i); { const pth=planPath(meAv.pos.x,meAv.pos.y,SEATS[i].x,SEATS[i].y,meAv.gy||0,SEATS[i].gy||0); meAv.target.set(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); } meAv.faceGoal=null; npcYield(i); markDirty(); updateStandBtn(); }
@@ -6430,9 +6449,48 @@ const joy={x:0,y:0,on:false,reset(){}};
   document.addEventListener("touchend",e=>{ if(pid!=null&&e.touches.length===0) joy.reset(); },true); document.addEventListener("touchcancel",e=>{ if(pid!=null&&e.touches.length===0) joy.reset(); },true);
   document.addEventListener("visibilitychange",()=>{ if(document.hidden){ joy.reset(); try{ keys.clear(); }catch(err){} } }); }
 const keys=new Set(); const MOVE_KEYS=["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","q","e"," ","shift"]; // space / shift: fly up / down (chair, while flying)
-window.addEventListener("keydown",e=>{ if(e.target&&e.target.closest&&e.target.closest("input,textarea")) return; const k=String(e.key||"").toLowerCase(); if(MOVE_KEYS.includes(k)){ keys.add(k); e.preventDefault(); ensureAudio(); } if(k==="escape") closeSheet(); });
-window.addEventListener("keyup",e=>keys.delete(String(e.key||"").toLowerCase()));
-window.addEventListener("blur",()=>keys.clear());
+const keyStep35={active:false,x:0,z:0};
+const directionHeld35=()=>keys.has("w")||keys.has("a")||keys.has("s")||keys.has("d")||keys.has("arrowup")||keys.has("arrowdown");
+const navigating35=()=>directionHeld35()||keys.has("q")||keys.has("e")||keys.has("arrowleft")||keys.has("arrowright");
+const editing35=t=>t?.isContentEditable||t?.closest?.("input,textarea,select");
+const movementCodes35={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",KeyQ:"q",KeyE:"e",ArrowUp:"arrowup",ArrowDown:"arrowdown",ArrowLeft:"arrowleft",ArrowRight:"arrowright",Space:" ",ShiftLeft:"shift",ShiftRight:"shift"};
+let lastRelease22=-Infinity;
+const movementKey35=e=>movementCodes35[e.code]||String(e.key||"").toLowerCase();
+function finishKeyStep35(){
+  if(!keyStep35.active||directionHeld35()||joy.on)return;
+  keyStep35.active=false;
+  // A tap, quest route or seat can take over the target while a key is held.
+  if(!meAv.path?.length&&!pendingStation&&meAv.target.x===keyStep35.x&&meAv.target.y===keyStep35.z){
+    meAv.target.copy(meAv.pos);markDirty();
+  }
+}
+function releaseInput35(){
+  keys.clear();joy.reset();finishKeyStep35();
+  dragStart=null;pinchD=0;
+  for(const id of pointers.keys())try{canvas.releasePointerCapture(id);}catch{}
+  pointers.clear();
+}
+window.addEventListener("keydown",e=>{
+  if(editing35(e.target)||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
+  const k=movementKey35(e);
+  if(MOVE_KEYS.includes(k)){
+    if(e.repeat&&!keys.has(k))return;
+    keys.add(k);e.preventDefault();
+    if(dragStart&&navigating35())dragStart.manual=true;
+    if(!e.repeat)ensureAudio();
+  }
+  if(k==="escape")closeSheet();
+});
+// Release in capture phase, including when an input consumes keyup or the IME changes e.key.
+window.addEventListener("keyup",e=>{
+  if(!keys.delete(movementKey35(e)))return;
+  if(!navigating35())lastRelease22=performance.now();
+  finishKeyStep35();
+},true);
+window.addEventListener("focusin",e=>{if(editing35(e.target))releaseInput35();},true);
+window.addEventListener("blur",releaseInput35);
+window.addEventListener("pagehide",releaseInput35);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseInput35();});
 $("#lookBtn").onclick=()=>openLook(false);
 $("#sayBtn").onclick=()=>{ if(USE_CF||window.MZ_SIM||true) crOpen(); else openSay(); }; /* (12/3 主委: the chat room replaces the old chat) */
 
@@ -7921,7 +7979,7 @@ $("#slBtn").onclick=()=>{ if(!myLantern) return; ensureAudio(); const img=myLant
 /* ================= 玄天上帝：畫北斗七星消災解厄 ／ 關聖帝君：斬小人 ================= */
 /* after a mini-game closes (often with a finger still on the screen) nothing of its touches may linger: joystick, keys, camera drag/pinch
    and any pointer capture are cleared, now and again a moment later when that finger has lifted */
-function inputReset(){ const go=()=>{ try{ joy.reset(); }catch(e){} try{ keys.clear(); }catch(e){} try{ pointers.forEach((_,id)=>{ try{ canvas.releasePointerCapture(id); }catch(e){} }); pointers.clear(); dragStart=null; pinchD=0; }catch(e){} PACE.touch=performance.now(); };
+function inputReset(){ const go=()=>{ releaseInput35(); PACE.touch=performance.now(); };
   go(); setTimeout(go,300); setTimeout(go,1200); }
 let miniOpen=false, bgmHush=false; // bgmHush: the background music fades out (the rhythm game needs quiet)
 function gameLayer(title,hint){ closeSheet(); miniOpen=true; crumb("遊戲:"+String(title||"").replace(/<[^>]*>/g,"").slice(0,14)); const el=document.createElement("div"); el.className="mini"; el.innerHTML=`<div class="mini-top"><b>${title}</b><span class="mini-hint">${hint}</span><button class="mini-x" aria-label="離開">✕</button></div><canvas></canvas>`; document.body.appendChild(el);
@@ -12395,7 +12453,9 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     if(keys.has("q")||keys.has("arrowleft")){ camYaw+=dt*1.8; rotAnim=null; } if(keys.has("e")||keys.has("arrowright")){ camYaw-=dt*1.8; rotAnim=null; }
     if(f||r){ const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
       if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } pendingStation=null; meAv.faceGoal=null; tapMark.visible=false;
-      { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; meAv.target.set(nx,nz); } markDirty(); } }
+      { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; meAv.target.set(nx,nz);
+        keyStep35.active=!joy.on;keyStep35.x=nx;keyStep35.z=nz;
+      } markDirty(); } }
   if(rotAnim){ camYaw+=(rotAnim.to-camYaw)*Math.min(1,dt*7); if(Math.abs(rotAnim.to-camYaw)<.005){ camYaw=rotAnim.to; rotAnim=null; } }
   // head follows where the camera looks
   // head follows where the camera looks; when the camera swings round in front, the character looks into the lens instead (with hysteresis so it doesn't flip-flop)
@@ -28121,7 +28181,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         for(const [cx,z,w,h] of DOORS){ const y0=gy(cx,z-.6), lz=z-.22-w/4; if(Math.abs(sp.center.z-lz)>.6||sp.center.y<y0-.5||sp.center.y>y0+h+1.2) continue; if(Math.abs(Math.abs(sp.center.x-cx)-(w/2-.08))<.5&&sp.radius<Math.max(h,w)*.8){ o.visible=false; hidN++; break; } } });
       M.doorHid=hidN; }
     Z?.staticView35?.add(D);
-    M.deco={halo:n,wall:wall.length,pools:POOL.length}; return D; }
+    M.deco={halo:n,wall:lan.y.b.length,pools:POOL.length}; return D; }
   let HALOM=null, POOLM=null;
   /* (18:44 主委「側殿為什麼會有柱子 拔掉」「然後側殿神明為什麼不同大小」) GPT's temple shell has a red post standing right in front of 福德正神 and
      文昌帝君 (x ±16.8, z 4.5, inside mesh_96_5 with many other parts): the faces of that post alone are taken out of the shape. And the two front
@@ -28324,7 +28384,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const m=mesh.material, ob=m.onBeforeCompile, ok=m.customProgramCacheKey();
     m.onBeforeCompile=function(h,...a){ if(ob) ob.call(this,h,...a); h.uniforms.night8=NIGHT8;
       h.vertexShader="attribute float lit8;varying float vLit8;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvLit8=lit8;");
-      h.fragmentShader="varying float vLit8;uniform float night8;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float on8=abs(vLit8)*(vLit8<0.?smoothstep(0.,.5,night8):smoothstep(.5,1.,night8)); totalEmissiveRadiance+=mix(vec3(1.,.66,.32),vec3(1.,.86,.62),fract(abs(vLit8)*7.31))*on8*1.5; }"); };
+      h.fragmentShader="varying float vLit8;uniform float night8;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float on8=abs(vLit8)*(vLit8<0.?smoothstep(0.,.5,night8):smoothstep(.5,1.,night8)); totalEmissiveRadiance+=mix(vec3(1.,.48,.116),vec3(1.,.72,.30),fract(abs(vLit8)*7.31))*on8*1.26; }"); };
     m.customProgramCacheKey=()=>ok+"-lit8"; m.needsUpdate=true; return panes; }
   /* (01:37 主委「你有辦法掃掉路上的雪嗎 我想要馬路沒有雪」): GPT's town ground paints its roads in street29() (land.js) from road beds;
      the bed distances are kept (bands29) and the snow (walker.js frost) is left off the asphalt inside the kerbs — the pavements keep theirs.
@@ -28467,7 +28527,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const legacyURL=new URL(location.href);legacyURL.searchParams.set("map","0");location.replace(legacyURL.href); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
-    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.21"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.22"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
@@ -28620,26 +28680,34 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
    warm light out of its windows onto the pavement; (3) the vertical signs of M超商, 夾鬼夾怪 and 衣漾服飾 hang off their new fronts on 禪房街 */
 (()=>{ if(!MAPON) return; let done=false;
   const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); setTimeout(()=>{ try{ go(M); }catch(e){ window.MZ_SHOP35_ERR=String(e&&e.stack||e).slice(0,300); console.warn("店面",e); } },1500); },1500);
-  /* (14:05 主委「外面的光還是很怪 想像整個櫥窗是個光源 散射出去的光只有一個光源 而且柔和」): the whole shop window is one light, a bar of light
-     as wide as the window at the foot of the wall; on the ground one single pool, its brightness worked out for each spot from its distance to that bar
-     (strongest straight out, softer to the sides, gone smoothly well before the edge of the piece). Nothing else — no halo, no separate patches. */
-  const SPRD=4.2, REACH=6.2, POOL={};
-  const poolTex=w=>{ const k=Math.round(w*2)/2; if(POOL[k]) return POOL[k]; const Wt=k+2*SPRD;
-    return POOL[k]=cvs(256,128,(x,W,H)=>{ const im=x.createImageData(W,H), D=im.data;
-      for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const a=(i+.5)/W*Wt-Wt/2, o=(j+.5)/H*REACH, dx=Math.max(0,Math.abs(a)-k/2), d=Math.hypot(dx,o);
-        let v=Math.exp(-(d*d)/(2*2.1*2.1))*(.35+.65*(o+.25)/(d+.25)); const e=Math.min(1,Math.max(0,(Math.min(SPRD,REACH)-d)/(Math.min(SPRD,REACH)*.45))); v*=e*e*(3-2*e);
-        const q=(j*W+i)*4; D[q]=255; D[q+1]=200; D[q+2]=135; D[q+3]=Math.round(255*Math.min(1,v)); }
-      x.putImageData(im,0,0); }); };
+  // Two diffuse lobes, a brighter door and a softer off-centre window.
+  const SPRD=1.22, REACH=4.65, POOL={};
+  function poolTex(variant){
+    return POOL[variant] ||= cvs(128,96,(x,W,H)=>{
+      const img=x.createImageData(W,H),data=img.data;
+      for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+        const t=(j+.5)/H, u=2*(i+.5)/W-1, flip=(variant&1)?1:-1;
+        const v=t*(variant===2?1.17:1), across=flip*u+.041*v, spread=.245+.15*v;
+        const door=Math.exp(-1*((across+.21)/spread)**2-4.2*v*v);
+        const pane=Math.exp(-1*((across-.22)/(.33+.12*v))**2-6.4*v*v);
+        const a=(.88*door+(variant===1 ? .39 : .62)*pane+.13*Math.exp(-3*u*u-4*v*v))*(1-u**6)*(1-t*t);
+        const q=(j*W+i)*4;data[q]=255;data[q+1]=177;data[q+2]=76;data[q+3]=Math.round(255*Math.min(1,a));
+      }
+      x.putImageData(img,0,0);
+    });
+  }
   function go(M){ const gw=M.gw; gw.updateMatrixWorld(true); const rc=new T.Raycaster(), O=new T.Vector3(), D=new T.Vector3(); rc.camera=camera; /* (sprites in GPT's town need a camera to be tested) */
     const wallAt=(x,y,z,fx,fz,back=4)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=rc.intersectObject(gw,true).find(q=>q.object.isMesh&&!q.object.isSprite&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (+ = the wall stands further out than the old front) */
     const TB=(window.MZ_TOWNB||[]).filter(b=>b.kind==="shop"&&!b.deco), G=new T.Group(); G.name="店面夜光"; G.userData.mapKeep=1; G.userData.noMerge=1; scene.add(G);
     const lamps=[];
-    const glowFor=(key,cx,cz,ry,w,fx,fz)=>{ const mg=new T.MeshBasicMaterial({map:poolTex(w*.9),transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,side:T.DoubleSide,fog:true});
-      const rx=Math.cos(ry), rz=-Math.sin(ry), k=Math.round(w*.9*2)/2, Wt=k+2*SPRD, nx=14, nz=10, pos=[], uv=[], idx=[];
-      for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){ const u=i/nx, v=j/nz, a=(u-.5)*Wt, o=.04+v*REACH, X=cx+rx*a+fx*o, Z=cz+rz*a+fz*o; let Y=0; try{ Y=MZ_MAPX.zone.ground(X,Z); }catch(e){} pos.push(X,(Number.isFinite(Y)?Y:0)+.22,Z); uv.push(u,1-v); }
+    const glowFor=(key,cx,cz,ry,w,fx,fz)=>{
+      const seed=Math.abs(Math.round(cx*13+cz*7)),variant=seed%3;
+      const mg=new T.MeshBasicMaterial({map:poolTex(variant),transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,side:T.FrontSide,fog:false,toneMapped:false});
+      const rx=Math.cos(ry), rz=-Math.sin(ry), Wt=Math.min(6.6,w*.78)+2*SPRD, nx=12,nz=8,pos=[],uv=[],idx=[];
+      for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){ const u=i/nx, v=j/nz, a=(u-.5)*Wt, o=.04+v*REACH, X=cx+rx*a+fx*o, Z=cz+rz*a+fz*o; let Y=0; try{ Y=MZ_MAPX.zone.ground(X,Z); }catch(e){} pos.push(X,(Number.isFinite(Y)?Y:0)+.065,Z); uv.push(u,1-v); }
       for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, b=a+1, c=a+nx+1, d=c+1; idx.push(a,c,b,b,c,d); }
       const gg=new T.BufferGeometry(); gg.setAttribute("position",new T.Float32BufferAttribute(pos,3)); gg.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); gg.setIndex(idx);
-      const pg=new T.Mesh(gg,mg); pg.renderOrder=3; pg.userData.noMerge=1; pg.raycast=()=>{}; G.add(pg); lamps.push({key,mg}); };
+      const pg=new T.Mesh(gg,mg); pg.renderOrder=3; pg.userData.noMerge=1; pg.raycast=()=>{}; G.add(pg); lamps.push({key,mg,spill: [.21,.16,.235,.128,.178][seed%5]}); };
     /* the town's shops */
     const P=(window.MZ_XMAS&&MZ_XMAS.P)||[]; let moved=0;
     TB.forEach(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), w=b.w||6, A=b.arcade?1.8:0; const off=[-w*.3,0,w*.3].map(l=>wallAt(b.x+l*Math.cos(b.ry),1.5,b.z-l*Math.sin(b.ry),fx,fz)).filter(v=>v!=null); if(!off.length) return; off.sort((a,c)=>a-c); const d=off[off.length>>1];
@@ -28657,7 +28725,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       for(const yy of [4.6,6.9]){ const br=new T.Mesh(new T.BoxGeometry(.5,.05,.05),em); br.position.set(X-.22,yy,z0+.55); G.add(br); } });
     /* after dark: lit while open; the signs glow a little more */
     const tick=()=>{ const ph=+MZ_MAPX.phase||0, k=Math.max(0,Math.min(1,(ph-.8)/1.2)); /* (v35.8: the time of day now slides 0→2; the light comes up with dusk) */ const L=(typeof LIFE!=="undefined"?LIFE:window.LIFE);
-      lamps.forEach(l=>{ if(l.sign){ l.sign.emissiveIntensity=.12+.55*k; return; } if(!l.mg) return; const open=!l.key||!L||!L.openNow||!String(l.key).startsWith("tw:")?true:L.openNow(l.key), v=open?k:0; l.mg.opacity=.5*v; l.mg.visible=v>.01; }); };
+      lamps.forEach(l=>{ if(l.sign){ l.sign.emissiveIntensity=.12+.55*k; return; } if(!l.mg) return; const open=!l.key||!L||!L.openNow||!String(l.key).startsWith("tw:")?true:L.openNow(l.key), v=open?k:0; l.mg.opacity=l.spill*v; l.mg.visible=v>.01; }); };
     tick(); setInterval(tick,2000); window.MZ_SHOP35={lamps,moved}; }
 })();
 
@@ -28723,6 +28791,9 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
     const rad=cvs(64,64,(x,W,H)=>{ const g=x.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2); g.addColorStop(0,"rgba(255,255,255,.9)"); g.addColorStop(.12,"rgba(255,255,255,.45)"); g.addColorStop(.4,"rgba(255,255,255,.12)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,W,H); });
     const HL=[]; gw.traverse(o=>{ if(!o.isSprite) return; const m=o.material, im=m&&m.map&&m.map.image; if(!im||im.width!==1) return; m.map=rad; m.opacity=0; m.needsUpdate=true; m.toneMapped=false; o.userData.mzHalo=1; HL.push([o,m.color.r>.9&&m.color.g<.5?.6:.55]); });
     R.halos=HL.length;
+    for(const h of HL)if(h[0].material.color.getHex()===0xff5a22){
+      h[1]=.92;h[0].scale.set(2.85,2.85,1);
+    }
     /* (1b) the red lanterns themselves: their bright red cores glow from within after dark */
     /* (2) windows */
     const WIN={value:0}; let glassN=0; const seenM=new Set(); gw.traverse(o=>{ if(!o.isMesh) return; for(const q of [].concat(o.material)){ if(!q||seenM.has(q)||!q.isMeshPhongMaterial||!q.color||q.color.getHex()!==0x588098) continue; seenM.add(q); glassN++;
@@ -28731,7 +28802,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
         h.vertexShader="varying vec3 vMzWp;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n vMzWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\n vMzWp=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif");
         h.fragmentShader="varying vec3 vMzWp; uniform float mzWin;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
         if(mzWin>0.){ vec3 cl=floor(vMzWp*vec3(.85,.33,.85)); float hs=fract(sin(dot(cl,vec3(12.9898,78.233,37.719)))*43758.5453); float on=step(.26,hs);
-          float gy=fract(vMzWp.y*.33); totalEmissiveRadiance+=vec3(1.,.70,.36)*mzWin*on*(.75+.5*hs)*(.8+.35*smoothstep(.1,.6,gy)); }`); };
+          float gy=fract(vMzWp.y*.33); totalEmissiveRadiance+=vec3(1.,.475,.112)*mzWin*on*(.75+.5*hs)*(.8+.35*smoothstep(.1,.6,gy)); }`); };
       q.customProgramCacheKey=()=>ok+"-mzWin"; q.needsUpdate=true; } });
     R.glass=glassN;
     /* (3) a warm room light while you are inside 禪房 or one of the three shops on 禪房街 */
@@ -28805,14 +28876,55 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
        between houses along every row, about every 15 m, kept clear of the lantern posts */
     const LAMP=[]; for(const k in rows){ const L=rows[k]; if(L.length<2) continue; const f=[Math.sin(L[0].ry||0),Math.cos(L[0].ry||0)], ax=[f[1],-f[0]], along=l=>l.x*ax[0]+l.z*ax[1]; let last=-1e9;
       for(const g of gaps(L,along)){ if(g.u-last<15) continue; const t=g.u-along(g.a), x=g.a.x+ax[0]*t+f[0]*1.25, z=g.a.z+ax[1]*t+f[1]*1.25; if(POSTS.some(q=>Math.hypot(q[0]-x,q[1]-z)<3)||LAMP.some(q=>Math.hypot(q[0]-x,q[1]-z)<8)) continue; let ok=true; try{ ok=!!walkable(x,z); }catch(e){} if(!ok) continue; LAMP.push([x,z,gy(x,z)]); last=g.u; } }
-    R.lamps=LAMP.length; const LP={mg:null,bm:null,hm:[]};
-    if(LAMP.length){ const postM=new T.MeshStandardMaterial({color:"#34343a",roughness:.6}); LP.bm=new T.MeshStandardMaterial({color:"#fff3d6",emissive:new T.Color("#ffc46a"),emissiveIntensity:.1,roughness:.4}); LP.bm.userData.noSnow=1;
-      const poolT=cvs(128,128,(x,W,H)=>{ const g=x.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2); g.addColorStop(0,"rgba(255,214,150,1)"); g.addColorStop(.35,"rgba(255,200,130,.55)"); g.addColorStop(.7,"rgba(255,190,120,.16)"); g.addColorStop(1,"rgba(255,190,120,0)"); x.fillStyle=g; x.fillRect(0,0,W,H); });
+    // Keep the paths through the plaza and the central tree clear.
+    const square22=[[35.6,-89.45],[35.6,-99.55],[46.8,-99.55],[55.8,-99.55],[55.8,-89.45]];
+    for(const [x,z] of square22)LAMP.push([x,z,gy(x,z)]);
+    R.lamps=LAMP.length;R.plazaLamps=square22.length;const LP={mg:null,bm:null,hm:[]};
+    if(LAMP.length){
+      const postM=new T.MeshStandardMaterial({color:"#403537",roughness:.6});
+      LP.bm=new T.MeshStandardMaterial({color:"#ffe8ad",emissive:new T.Color("#ffae35"),emissiveIntensity:.1,roughness:.4});
+      LP.bm.userData.noSnow=1;
+      const poolT=cvs(96,96,(x,W,H)=>{const g=x.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2);
+        for(const [r,a] of [[0,.98],[.32,.52],[.68,.135],[1,0]])g.addColorStop(r,"rgba(255,177,73,"+a+")");
+        x.fillStyle=g;x.fillRect(0,0,W,H);});
       LP.mg=new T.MeshBasicMaterial({map:poolT,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
-      for(const [x,z,y] of LAMP){ const po=new T.Mesh(new T.CylinderGeometry(.05,.07,3.4,8),postM); po.position.set(x,y+1.7,z); po.castShadow=true; G.add(po); const hat=new T.Mesh(new T.ConeGeometry(.3,.18,8),postM); hat.position.set(x,y+3.72,z); G.add(hat);
-        const b=new T.Mesh(new T.SphereGeometry(.2,10,8),LP.bm); b.position.set(x,y+3.5,z); G.add(b); const hm=new T.SpriteMaterial({map:rad,color:new T.Color("#ffd08a"),transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}); const h=new T.Sprite(hm); h.scale.set(1.8,1.8,1); h.position.set(x,y+3.5,z); G.add(h); LP.hm.push(hm);
-        const n=12, Rr=3.6, pos=[], uv=[], idx=[]; for(let j=0;j<=n;j++) for(let i=0;i<=n;i++){ const X=x+(i/n-.5)*2*Rr, Zz=z+(j/n-.5)*2*Rr; pos.push(X,gy(X,Zz)+.06,Zz); uv.push(i/n,1-j/n); } for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const a=j*(n+1)+i; idx.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2); }
-        const pg=new T.BufferGeometry(); pg.setAttribute("position",new T.Float32BufferAttribute(pos,3)); pg.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); pg.setIndex(idx); const pm=new T.Mesh(pg,LP.mg); pm.renderOrder=3; pm.raycast=()=>{}; G.add(pm); } }
+      const unit=new T.Matrix4();
+      for(const [geo,mat,dy,name] of [[new T.CylinderGeometry(.052,.078,3.4,8),postM,1.7,"燈桿"],
+          [new T.ConeGeometry(.31,.18,8),postM,3.72,"燈帽"],[new T.SphereGeometry(.206,10,8),LP.bm,3.5,"燈球"]]){
+        const im=new T.InstancedMesh(geo,mat,LAMP.length);
+        LAMP.forEach(([x,z,y],i)=>im.setMatrixAt(i,unit.makeTranslation(x,y+dy,z)));
+        im.name="街燈・"+name;im.castShadow=dy===1.7;im.userData.noMerge=1;im.raycast=()=>{};G.add(im);
+      }
+      const hm=new T.SpriteMaterial({map:rad,color:0xffb54d,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
+      LP.hm.push(hm);
+      const pos=[], uv=[], idx=[], tint=[];
+      for(const [x,z,y] of LAMP){
+        const h=new T.Sprite(hm);h.scale.set(1.8,1.8,1);h.position.set(x,y+3.5,z);h.raycast=()=>{};G.add(h);
+      }
+      // Tint one shared ground mesh, with much softer light below the strings.
+      function patch22(x,z,w,n,r,g,b){
+        const start=pos.length/3;
+        for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+          const X=x+(i/n-.5)*w,Zz=z+(j/n-.5)*w;
+          tint.push(r,g,b);
+          pos.push(X,gy(X,Zz)+.06,Zz);uv.push(i/n,j/n);
+          if(i<n&&j<n){const a=start+j*(n+1)+i;idx.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2);}
+        }
+      }
+      for(const [x,z] of LAMP)patch22(x,z,6.9,10,1,1,1);
+      for(const [x,,z] of LN)patch22(x,z,4.8,4,.24,.163,.106);
+      let red=0;
+      for(const [o] of HL){
+        if(o.material.color.getHex()!==0xff5a22)continue;
+        const p=o.getWorldPosition(new T.Vector3());
+        patch22(p.x,p.z,3.45,6,.38,.22,.12);red++;
+      }
+      R.shopLanterns=red;
+      const pg=new T.BufferGeometry();pg.setAttribute("position",new T.Float32BufferAttribute(pos,3));pg.setAttribute("uv",new T.Float32BufferAttribute(uv,2));pg.setIndex(idx);
+      pg.setAttribute("color",new T.Float32BufferAttribute(tint,3));LP.mg.vertexColors=true;
+      const pm=new T.Mesh(pg,LP.mg);pm.name="街燈・地面暖光";pm.renderOrder=3;pm.raycast=()=>{};G.add(pm);
+    }
+    if(typeof staticLamps35!=="undefined")window.TianhouZones?.packScenery35?.(T,G,staticLamps35,32,'燈籠支柱');
     R.strings=nStr; R.bulbs=BL.length; R.lanterns=LN.length;
     LN.forEach(p=>W2.push(p[0],p[1],p[2],p[0],p[1]-.12,p[2]));
     if(W2.length){ const lg=new T.BufferGeometry(); lg.setAttribute("position",new T.Float32BufferAttribute(W2,3)); const ln=new T.LineSegments(lg,new T.LineBasicMaterial({color:"#2b2620"})); ln.frustumCulled=false; ln.userData.noMerge=1; ln.raycast=()=>{}; G.add(ln); }
@@ -28826,12 +28938,12 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
        at the back of each window, behind the things on show */
     const DOORT=cvs(64,128,(x,W,H)=>{ const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,"#fff1d2"); g.addColorStop(.55,"#ffd99a"); g.addColorStop(1,"#e8b26a"); x.fillStyle=g; x.fillRect(0,0,W,H); x.fillStyle="rgba(120,80,40,.18)"; x.fillRect(0,H*.62,W,H*.38); }); const DOORM=new T.MeshBasicMaterial({map:DOORT,transparent:true,opacity:.75,toneMapped:false}); DOORM.userData.noSnow=1;
     const BK=[]; { const bt=cvs(64,128,(x,W,H)=>{ const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,"rgba(255,255,255,.55)"); g.addColorStop(.25,"rgba(255,255,255,1)"); g.addColorStop(.85,"rgba(255,255,255,.9)"); g.addColorStop(1,"rgba(255,255,255,.35)"); x.fillStyle=g; x.fillRect(0,0,W,H); const h=x.createLinearGradient(0,0,W,0); h.addColorStop(0,"rgba(0,0,0,1)"); h.addColorStop(.12,"rgba(0,0,0,0)"); h.addColorStop(.88,"rgba(0,0,0,0)"); h.addColorStop(1,"rgba(0,0,0,1)"); x.globalCompositeOperation="destination-out"; x.fillStyle=h; x.fillRect(0,0,W,H); });
-      for(const [zc,w] of [[-9.5,9.8],[-1.35,5.3],[6.4,9.0]]){ const d=hitAt(36.6,1.3,zc,-1,0,5); const fx=d==null?37:36.6-d; const m=new T.MeshBasicMaterial({map:bt,color:new T.Color("#ffcf8f"),transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false});
+      for(const [zc,w] of [[-9.5,9.8],[-1.35,5.3],[6.4,9.0]]){ const d=hitAt(36.6,1.3,zc,-1,0,5); const fx=d==null?37:36.6-d; const m=new T.MeshBasicMaterial({map:bt,color:new T.Color("#ffbc69"),transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false});
         const pl=new T.Mesh(new T.PlaneGeometry(w-.4,2.6),m); pl.position.set(fx-.05,gy(fx,zc)+1.45,zc); pl.rotation.y=-Math.PI/2; pl.userData.noMerge=1; pl.raycast=()=>{}; pl.renderOrder=2; G.add(pl); BK.push(m);
         /* (17:33 主委「禪房旁邊三間店 門為什麼是暗的」: the two glass leaves of each door look into a lit shop, day and night) */
         for(const s2 of [-1,1]){ const dl=new T.Mesh(new T.PlaneGeometry(.64,1.62),DOORM); dl.position.set(36.94,gy(36.9,zc)+1.47,zc+s2*.404); dl.rotation.y=-Math.PI/2; dl.userData.noMerge=1; dl.raycast=()=>{}; G.add(dl); } } }
     /* each frame-ish: the night level */
-    const tick=()=>{ const k=NK(); for(const [o,a] of HL){ o.material.opacity=a*k; o.visible=k>.02; } WIN.value=.85*k; if(lanM) lanM.emissiveIntensity=.12+.75*k; if(LP.bm){ LP.bm.emissiveIntensity=.1+1.5*k; LP.mg.opacity=.42*k; LP.mg.visible=k>.02; for(const m of LP.hm) m.opacity=.7*k; } for(const m of BK){ m.opacity=.42*k; } DOORM.opacity=.62+.33*k;
+    const tick=()=>{ const k=NK(); for(const [o,a] of HL){ o.material.opacity=a*k; o.visible=k>.02; } WIN.value=.85*k; if(lanM) lanM.emissiveIntensity=.12+.75*k; if(LP.bm){ LP.bm.emissiveIntensity=.1+1.5*k; LP.mg.opacity=.31*k; LP.mg.visible=k>.02; for(const m of LP.hm) m.opacity=.55*k; } for(const m of BK){ m.opacity=.42*k; } DOORM.opacity=.62+.33*k;
       INNL.value=.3+.3*k; INNW.value=1.1*k; SHJ.opacity=.9*k; SHJ.visible=k>.02; for(const q of INNG) q.emissiveIntensity=.05+.95*k; };
     /* (17:44 主委「我燈塔的燈為什麼沒有出來」: GPT's lighthouse showed its beam only at night and never turned. As on the old map: the lamp is always lit,
        the two beams turn slowly over the sea all day — faint by day, full at night) */

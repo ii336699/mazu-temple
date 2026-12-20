@@ -294,8 +294,8 @@ ${streetSurface30}
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
  diffuseColor.rgb*=1.-.26*rainFilm35*tar35.x;
  if(tar35.x>0.)roughnessFactor=mix(roughnessFactor,.665-.17*rainFilm35+.072*tar35.y+.066*tar35.z,tar35.x);
- if(court)roughnessFactor=mix(.99,clamp(surf9.b+.14*cloudy22+.25*grain22-.20*yardWet8,.23,.82),face8);`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
- if(court||tar35.x>0.)reflectedLight.directSpecular*=.06+.94*clearSky35;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ if(court)roughnessFactor=mix(.99,clamp(surf9.b+.14*cloudy22+.25*grain22+.15-.34*rainFilm35,.30,.91),face8);`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+ if(court||tar35.x>0.)reflectedLight.directSpecular*=(.06+.94*clearSky35)*(court?mix(.22,.71,rainFilm35):1.);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  if(tar35.x>0.){
   // Reuse street29's filtered grain and existing daylight. No reflection pass.
   vec2 fleck35=mat2(.061,-.038,.032,.051)*tar35.yz;
@@ -332,15 +332,15 @@ ${streetSurface30}
  #ifdef V24_FROST_28
  if(winter11<.5)
  #endif
- totalEmissiveRadiance+=(vec3(.19,.22,.25)*sky22*(.35+.65*clearSky35)+vec3(.203,.186,.142)*warm22*clearSky35*(1.-smoothstep(.0,.45,rainFilm35)))*(1.-roughnessFactor)*face8;
+ totalEmissiveRadiance+=(vec3(.115,.132,.15)*sky22*(.35+.65*clearSky35)+vec3(.068,.062,.047)*warm22*clearSky35*(1.-smoothstep(.0,.45,rainFilm35)))*(1.-roughnessFactor)*face8;
  }
  `)
  }
  let o=new T.Mesh(g,m);o.name='continuous_ground';o.receiveShadow=true;scene.add(o);return o
 }
 
-// One shared low-resolution reflection. Only the occupied room is reflective.
-// The dry court makes no reflection pass. Never render the receivers into themselves.
+// One shared low-resolution reflection. Give the approaching hall priority over the courtyard.
+// The dry court uses only a faint sheen. Never render the receivers into themselves.
 function templeMirror25(T,scene,r,inside,road,omit){
  const floor=inside.getObjectByName('殿內青石磚');
  const glass=floor.material.userData.floor8,court=road.material.userData.court8;
@@ -355,13 +355,20 @@ function templeMirror25(T,scene,r,inside,road,omit){
  const receivers=[road,floor,...omit];
  // Skip exterior ornaments behind the room walls. Retain the shell for its columns and door surrounds.
  const roomOmissions=[...new Set([...receivers,...inside.parent.children.filter(o=>o!==inside&&o.name!=='V24 temple exterior shell'&&o.name!=='天后宮・連續外牆')])];
+ // Camera boom length varies with zoom and door occlusion. Use the walker
+ // for the threshold, but keep the real camera for the mirror projection.
+ function floorDistance35(cam,box){
+  const game=window.__mz, feet=game?.camera===cam&&game.meAv?.pos;
+  const px=feet?feet.x:cam.position.x, pz=feet?feet.y:cam.position.z;
+  return Math.max(box[0]-px,box[1]-pz,px-box[2],pz-box[3],0);
+ }
  function roomAt(cam){
   const {x,y,z}=cam.position;
-  if(!inside.visible||y>=9)return null;
-  let best=null,dist=3.5;
+  if(!inside.visible||y>=12)return null;
+  let best=null,dist=8;
   for(const r of rooms){
    if(y<=r[4])continue;
-   const d=Math.max(r[0]-x,r[1]-z,x-r[2],z-r[3],0);
+   const d=floorDistance35(cam,r);
    if(!d)return r;
    if(d<dist){best=r;dist=d;}
   }
@@ -369,7 +376,8 @@ function templeMirror25(T,scene,r,inside,road,omit){
  }
  function surfaceAt(cam,room,wet){
   const {x,y,z}=cam.position;
-  return room||(wet>.002&&y>0&&y<32&&Math.abs(x)<38&&z> -62&&z<72?yard:null);
+  if(!room&&wet<.002&&window.innerWidth<700)return null;
+  return room||(y>0&&y<16&&Math.abs(x)<38&&z> -62&&z<72?yard:null);
  }
  function reflectedCamera(cam,h){
   const y=cam.position.y;
@@ -389,10 +397,10 @@ function templeMirror25(T,scene,r,inside,road,omit){
  }
  function update(t,cam,snow=false,phase=0,orb=lastOrb35,wet=0){
   const {x,y,z}=cam.position;
-  court.rainFilm35.value=snow?0:wet;
+  court.rainFilm35.value=wet*(1-snow);
   const room=roomAt(cam),active=surfaceAt(cam,room,wet);
   glass.strength8.value=0;court.yardWet8.value=0;
-  if(snow||!active){lastRoom=null;return;}
+  if(!active){lastRoom=null;return;}
   const [a,b,c,d,h]=active;
   if(!target)target=new T.WebGLRenderTarget(512,288,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});
   const map=room?glass.env8:court.yardMap8,proj=room?glass.proj8:court.yardProj8;
@@ -428,9 +436,9 @@ function templeMirror25(T,scene,r,inside,road,omit){
   map.value=target.texture;
   if(room){
    glass.bounds8.value.set(a,b,c,d);glass.plane8.value=h;
-   const distance=Math.max(a-x,b-z,x-c,z-d,0);
-   glass.strength8.value=(1-T.MathUtils.smoothstep(distance,0,3.5))*(1-T.MathUtils.smoothstep(y,7,9));
-  }else court.yardWet8.value=wet;
+   const distance=floorDistance35(cam,room);
+   glass.strength8.value=(1-T.MathUtils.smoothstep(distance,0,8))*(1-T.MathUtils.smoothstep(y,7,12));
+  }else court.yardWet8.value=(.085+.56*Math.min(1,wet))*(1-.84*snow);
   return due;
  }
  floor.material.addEventListener('dispose',()=>{target?.dispose();history35.dispose();});

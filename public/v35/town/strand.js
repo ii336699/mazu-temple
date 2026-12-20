@@ -1,15 +1,51 @@
 function strand(T,scene){const V=(...p)=>new T.Vector3(...p)
 let rot=0,ox=0,oz=0,seed=2817,rand=()=>((seed=seed*16807%2147483647)/2147483647),pi=Math.PI
 const cream=0xffebbf,milk=0xfff5db,wood=0x904729,dark=0x59353a,navy=0x1b4055,gold=0xf3ad3c,leaf=0x559741,red=0xdc4731,gl=0x325063,base=new T.MeshStandardMaterial({vertexColors:true,roughness:.88}),group=[]
+// Only the cafe batches carry baked light. No extra dynamic lights or
+// per-frame vertex updates, even when the cafe is seen in the sea mirror.
+const cafeNight={value:0},cafeMat=base.clone(),seats=[[18.6,81.8],[26.4,81.8],[18.4,90.6]];
+const bulb=0xffedba;
+let lightingCafe=false;
+cafeMat.customProgramCacheKey=()=>'strandCafe17';
+cafeMat.onBeforeCompile=h=>{
+ h.uniforms.cafeNight17=cafeNight;
+ h.vertexShader='attribute vec3 cafeGlow; varying vec3 warm17;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n warm17=cafeGlow;');
+ h.fragmentShader='uniform float cafeNight17; varying vec3 warm17;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=warm17*cafeNight17;');
+};
+function bakeCafe(g,c,C){
+ const p=g.attributes.position,light=new Float32Array(p.count*3);
+ const isWindow=c===0x254454||c===0x426778;
+ const table=seats.some(([x,z])=>x===ox&&z===oz);
+ const lampY=table?sand(ox,oz)+1.4:0;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  if(isWindow){
+   const high=Math.max(0,Math.min(1,(y+.17)*.57));
+   light.set([1.32-.32*high,.72-.32*high,.235-.15*high],3*i);
+  }else if(c===bulb)light.set([1.45,.91,.48],3*i);
+  else{
+   // Incidental amber light fades across the original blue-and-white walls.
+   const dx=Math.abs(x-23.2);
+   let power=table ? .59*Math.exp(-.92*((x-ox)**2+(z-oz)**2)-.83*(y-lampY)**2)
+    :1.03*Math.exp(-.64*(y-.56)**2-.56*(z-85.54)**2-.2*dx*dx)
+     +.38*Math.exp(-.87*(x-20.91)**2-.88*(y-.47)**2-.49*(z-87.7)**2);
+   if(!table&&z<85.3&&y<-.72)power+=.67*Math.exp(-.18*dx*dx-.23*(z-85.24)**2);
+   light.set([power*(.07+.84*C.r),power*(.035+.39*C.g),power*(.012+.13*C.b)],3*i);
+  }
+ }
+ g.setAttribute('cafeGlow',new T.BufferAttribute(light,3));
+}
 function piece(g,c,x,y,z,a=0,b=0,d=0){
  g.rotateX(a);g.rotateY(b);g.rotateZ(d);g.translate(x,y,z);if(rot)g.rotateY(rot);g.translate(ox,0,oz)
  let n=g.attributes.position.count,col=new Float32Array(n*3),C=new T.Color(c).convertSRGBToLinear();for(let i=0;i<n;i++)C.toArray(col,i*3)
+ if(lightingCafe)bakeCafe(g,c,C);
  g.setAttribute('color',new T.BufferAttribute(col,3));group.push(g);if(group.length>=220)flush()
 }
-function flush(batch=group,mat=base){
+function flush(batch=group,mat=lightingCafe?cafeMat:base){
+ if(!batch.length)return;
  let N=0,I=0;for(let g of batch){N+=g.attributes.position.count;I+=g.index?g.index.count:g.attributes.position.count}
  let geo=new T.BufferGeometry(),idx=N<=65535?new Uint16Array(I):new Uint32Array(I)
- for(let k of ['position','normal','color']){
+ for(let k of (mat===cafeMat?['position','normal','color','cafeGlow']:['position','normal','color'])){
  let ar=new Float32Array(N*3),n=0;for(let g of batch){ar.set(g.attributes[k].array,n);n+=g.attributes[k].array.length}geo.setAttribute(k,new T.BufferAttribute(ar,3))}
  let n=0,i=0;for(let g of batch){for(let j=0;j<(g.index?g.index.count:g.attributes.position.count);j++)idx[i++]=n+(g.index?g.index.array[j]:j);n+=g.attributes.position.count;g.dispose()}
  geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,mat);scene.add(m);m.castShadow=m.receiveShadow=true;batch.length=0
@@ -176,6 +212,7 @@ for(let i=0;i<440;i++){
 }
 for(let x of [-.6,.6])for(let z of [90.4,91.6])D(0xd69c53,x,-.96,z,.28,.41,.95)
 B(0xe3ae68,0,-1.07,91,1.13,.68,1.33)
+flush();lightingCafe=true;
 ox=23.2;oz=86;rot=pi
 const blue=0x256bb8,white=0xfff9ec,skyblue=0x4fa4dd
 function cafe(){
@@ -209,6 +246,13 @@ function cafe(){
  B(0xb47243,0,.046,.455,3.92,.107,.95,.04)
  for(let x of [-1.3,-1,.89]){D(milk,x,.188,.56,.101,.074,.174);D(dark,x,.277,.56,.081,.082,.01)}
  B(blue,0,1.99,.228,2.52,.57,.17,.08)
+ for(const x of [-.97,.97]){
+  bar(navy,x,1.685,.1,x,1.685,.456,.028);
+  D(navy,x,1.575,.456,.018,.018,.23);
+  D(gold,x,1.456,.456,.058,.159,.102);
+  S(bulb,x,1.318,.456,.115,.142,.115);
+  D(navy,x,1.183,.456,.096,.058,.047);
+ }
  mark('海邊咖啡','#fffaf0',0,1.99,.319,2.15,.46)
  for(let s of [-1,1]){
  let x=2.19*s
@@ -223,9 +267,12 @@ function cafe(){
  }
 }
 cafe();rot=0
-for(let [x,z] of [[18.6,81.8],[26.4,81.8],[18.4,90.6]]){
+for(let [x,z] of seats){
  ox=x;oz=z;let y=sand(x,z)-.05
  D(white,0,y+1.3,0,.04,.048,2.67)
+ D(gold,0,y+1.798,0,.07,.155,.103);
+ D(bulb,0,y+1.644,0,.101,.104,.216);
+ D(navy,0,y+1.522,0,.113,.076,.043);
  D(blue,0,y+.774,0,.559,.56,.091);D(white,0,y+.826,0,.56,.56,.048)
  for(let i=0;i<10;i++){
  let u=i*pi/5,c=i%2?white:blue
@@ -251,7 +298,7 @@ for(let x of [2.42,.96]){
 rot=ox=oz=0
 
 
-flush();
+flush();lightingCafe=false;
 // V24 coast light. The glow remains anchored to the lantern.
 const duskLamp=new T.Color(0xffdda1),nightLamp=new T.Color(0xfff2cd);
 const lamp=new T.Mesh(new T.CylinderGeometry(.786,.786,1.42,18),new T.MeshBasicMaterial({transparent:true,depthWrite:false}));
@@ -264,6 +311,43 @@ for(let j=0;j<64;j++)for(let i=0;i<64;i++){
 }
 const aura=new T.DataTexture(rgba,64,64,T.RGBAFormat);
 aura.minFilter=aura.magFilter=T.LinearFilter;aura.needsUpdate=true;
+// All warm halos and pools share the lighthouse falloff and a single draw.
+const lightPos=[],lightUV=[],lightColors=[],lightIndex=[];
+function patch17(x,y,z,a,b,up,tint){
+ const k=lightPos.length/3;
+ for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+  const X=x+a*u,Z=up?z+b*v:z;
+  lightPos.push(X,up?sand(X,Z)+.032:y+b*v,Z);
+  lightUV.push(.5+.5*u,.5+.5*v);lightColors.push(...tint);
+ }
+ lightIndex.push(k,k+1,k+2,k,k+2,k+3);
+}
+for(const x of [22.23,24.17])patch17(x,1.318,85.39,1.26,1.29,false,[1.,.68,.31]);
+// Small ground-conforming patches use the same texture and cafe draw as the lamps.
+function spill22(cx,cz,rx,rz,tint,deck=false){
+ const first=lightPos.length/3,n=10;
+ for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+  const x=cx+rx*(2*i/n-1),z=cz+rz*(2*j/n-1);
+  lightPos.push(x,deck?-.965:sand(x,z)+.035,z);
+  lightUV.push(i/n,j/n);lightColors.push(...tint);
+  if(i<n&&j<n){const a=first+j*(n+1)+i;lightIndex.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2);}
+ }
+}
+spill22(23.2,85.05,2.93,1.02,[.68,.39,.13],true);
+spill22(23.2,83.87,4.32,3.48,[.66,.385,.128]);
+spill22(20.98,87.68,3.7,2.9,[.46,.23,.074]);
+spill22(25.54,87.55,3.05,2.7,[.34,.175,.052]);
+for(const [x,z] of seats){
+ patch17(x,sand(x,z)+1.594,z-.12,1.08,1.08,false,[.73,.44,.17]);
+ patch17(x,0,z,2.68,2.68,true,[.27,.132,.034]);
+}
+const glowGeo=new T.BufferGeometry();
+for(const [k,a,size] of [['position',lightPos,3],['color',lightColors,3],['uv',lightUV,2]])
+ glowGeo.setAttribute(k,new T.Float32BufferAttribute(a,size));
+glowGeo.setIndex(lightIndex);
+const cafeGlow=new T.Mesh(glowGeo,new T.MeshBasicMaterial({map:aura,vertexColors:true,transparent:true,
+ side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));
+cafeGlow.name='海邊咖啡・暖光';cafeGlow.raycast=()=>{};scene.add(cafeGlow);
 const halos=[];
 function glow7(x,y,z,k,c){
  const o=new T.Sprite(new T.SpriteMaterial({transparent:true,map:aura,color:c,blending:T.AdditiveBlending,depthWrite:false}));
@@ -305,6 +389,8 @@ sweep15.rotation.y=-.53
 sweep15.name='燈塔・雙層光束';
 function phase(t){
  const dusk=Math.min(t,1),night=Math.max(t-1,0);
+ cafeNight.value=T.MathUtils.smoothstep(t,.48,1.43);
+ cafeGlow.visible=cafeNight.value>0;cafeGlow.material.opacity=cafeNight.value*.96;
  lamp.visible=dusk>0;lamp.material.opacity=dusk;
  lamp.material.color.copy(duskLamp).lerp(nightLamp,night);
  for(const o of halos){o.material.opacity=.47*dusk+.35*night;o.visible=dusk>0;}

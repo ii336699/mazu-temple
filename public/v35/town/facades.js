@@ -147,7 +147,18 @@ async function streets(THREE,input,scene){
 const T=THREE,V=(...a)=>new T.Vector3(...a),emit7={value:.32},lots=input.map(x=>({...x}))
 let rot=0,ox=0,oz=0,seed=2817,rand=()=>((seed=seed*16807%2147483647)/2147483647),pi=Math.PI
 const cream=0xffebbf,milk=0xfff5db,wood=0x904729,dark=0x59353a,navy=0x1b4055,gold=0xf3ad3c,leaf=0x559741,red=0xdc4731,gl=0x325063,base=new T.MeshStandardMaterial({vertexColors:true,roughness:.88}),group=[]
+const redPaper22=base.clone()
+let hasRed22=false
+redPaper22.defines={...redPaper22.defines,RED_PAPER22:1}
+redPaper22.onBeforeCompile=h=>{
+ h.uniforms.paperLight22=emit7
+ h.vertexShader='varying float paper22;\n'+h.vertexShader.replace('#include <begin_vertex>',
+  '#include <begin_vertex>\n paper22=step(1.12,color.r)*(1.-step(.16,color.g))*(1.-.72*normal.y*normal.y);')
+ h.fragmentShader='varying float paper22;uniform float paperLight22;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>',
+  '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.75,.20,.036)*paper22*smoothstep(.435,.94,paperLight22);')
+}
 const panes=[];function piece(g,c,x,y,z,a=0,b=0,d=0){
+ if(c===0x1100002)hasRed22=true
  g.rotateX(a);g.rotateY(b);g.rotateZ(d);g.translate(x,y,z);if(rot)g.rotateY(rot);g.translate(ox,0,oz)
  if(c===gl||c===0x537988){panes.push(g);return}let n=g.attributes.position.count,col=new Float32Array(n*3),C=c===0x1100001?new T.Color(1.5,.85,.37):c===0x1100002?new T.Color(1.25,.074,.018):new T.Color(c).convertSRGBToLinear();for(let i=0;i<n;i++)C.toArray(col,i*3)
  g.setAttribute('color',new T.BufferAttribute(col,3));group.push(g);if(group.length>=220&&!packing9)flush()
@@ -158,7 +169,7 @@ function flush(){
  for(let k of ['position','normal','color']){
  let ar=new Float32Array(N*3),n=0;for(let g of group){ar.set(g.attributes[k].array,n);n+=g.attributes[k].array.length}geo.setAttribute(k,new T.BufferAttribute(ar,3))}
  let n=0,i=0;for(let g of group){for(let j=0;j<(g.index?g.index.count:g.attributes.position.count);j++)idx[i++]=n+(g.index?g.index.array[j]:j);n+=g.attributes.position.count;g.dispose()}
- geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,base);scene.add(m);m.castShadow=m.receiveShadow=true;group.length=0
+ geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,hasRed22?redPaper22:base);hasRed22=false;scene.add(m);m.castShadow=m.receiveShadow=true;group.length=0
 }
 const B=(c,x,y,z,w,h,l,f=0,...ang)=>piece(f?new T.RoundedBoxGeometry(w,h,l,1,f,true):new T.BoxGeometry(w,h,l),c,x,y,z,...ang),
  S=(c,x,y,z,w,h,l,a=0,q=9)=>piece(new T.SphereGeometry(1,q,q<8?4:6).scale(w,h,l),c,x,y,z,0,0,a),
@@ -348,7 +359,8 @@ shop8mat.onBeforeCompile=h=>{
  float fill=(.37+.25*n8.y+.10*n8.x+.04*n8.z+.51*lamp)*(.7+.3*smoothstep(.24,.57,loc8.y))*ao;
  diffuseColor.rgb*=ao*(.42+.27*lamp);
  
- totalEmissiveRadiance+=vColor.rgb*vec3(1.,.814,.569)*fill*(.83+light8*.82);
+ vec3 shopTint35=mix(vec3(1.,.814,.569),vec3(1.,.704,.354),smoothstep(.32,1.,light8));
+ totalEmissiveRadiance+=vColor.rgb*shopTint35*fill*(.83+light8*.82);
  if(vColor.r>.97&&vColor.g>.70&&loc8.y>2.1)totalEmissiveRadiance+=vec3(.61,.42,.18);`)
 }
 function shopRoom8(id,x,z,w,trim){
