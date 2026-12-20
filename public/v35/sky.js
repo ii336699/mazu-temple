@@ -122,6 +122,86 @@ void main(){
   }
   return false;
  };
+ // Keep two depth targets, but only render one on a refresh. Compare depths
+ // in their respective light spaces; blending packed depth bytes is invalid.
+ skyDome.installMotion35=(root,sun,renderer,compact)=>{
+  const caps=renderer.capabilities;
+  if(!sun||new URLSearchParams(location.search).get('shadow')==='old'||
+     caps.maxTextures<16||caps.maxVaryings<12||!T.ShaderChunk.lights_fragment_begin.includes('getShadow( directionalShadowMap'))return;
+  const previous={value:null},matrix={value:new T.Matrix4()},fade={value:1};
+  const seen=new Set(),guard='#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS == 1';
+  const patch=chunk=>T.ShaderChunk[chunk].replace(/getShadow\( directionalShadowMap\[ i \], ([^\n;]*?), vDirectionalShadowCoord\[ i \] \)/g,
+    'shadowBlend35( directionalShadowMap[ i ], $1, vDirectionalShadowCoord[ i ] )');
+  const body=patch('lights_fragment_begin'),mask=patch('shadowmask_pars_fragment');
+  root.traverse(o=>{
+   if(!o.receiveShadow)return;
+   for(const m of Array.isArray(o.material)?o.material:[o.material]){
+    if(!m||seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshPhongMaterial||m.isMeshLambertMaterial))continue;
+    seen.add(m);
+    const before=m.onBeforeCompile,key=m.customProgramCacheKey();
+    m.customProgramCacheKey=()=>key+'-shadowBlend35';
+    m.onBeforeCompile=function(h,...args){
+     before.call(this,h,...args);
+     if(!h.vertexShader.includes('#include <shadowmap_vertex>')||!h.fragmentShader.includes('#include <shadowmap_pars_fragment>'))return;
+     Object.assign(h.uniforms,{previous35:previous,previousMatrix35:matrix,fade35:fade});
+     h.vertexShader=guard+'\nuniform mat4 previousMatrix35; varying vec4 previousCoord35;\n#endif\n'+h.vertexShader.replace('#include <shadowmap_vertex>',
+      '#include <shadowmap_vertex>\n'+guard+'\npreviousCoord35=previousMatrix35*(worldPosition+vec4(shadowWorldNormal*directionalLightShadows[0].shadowNormalBias,0.));\n#endif\n');
+     h.fragmentShader=h.fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
+${guard}
+uniform sampler2D previous35;
+uniform float fade35;
+varying vec4 previousCoord35;
+float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
+ float current=getShadow(tex,size,bias,radius,pos);
+ if(fade35>=1.)return current;
+ return mix(getShadow(previous35,size,bias,radius,previousCoord35),current,fade35);
+}
+#else
+#define shadowBlend35 getShadow
+#endif
+`).replace('#include <lights_fragment_begin>',body).replace('#include <shadowmask_pars_fragment>',mask);
+    };
+    m.needsUpdate=true;
+   }
+  });
+  const shadow=sun.shadow,at=new T.Vector3(),dir=new T.Vector3();
+  let spare=null,start=-Infinity,span=1,stamp=0,mean=22,reset=true,interval=500;
+  let frames=0,progress=1;
+  skyDome.resetMotion35=()=>{reset=true;fade.value=1;previous.value=null;};
+  skyDome.disposeMotion35=()=>{spare?.dispose();spare=null;previous.value=null;};
+  skyDome.shadowDue35=now=>{
+   const dt=now-stamp;stamp=now;
+   if(dt>5&&dt<1000)mean+=.08*(Math.min(100,dt)-mean);
+   const low=mean>35||compact,oblique=u.orb.value.y<.5;
+   interval=duration?(low?160:95):skyDome.lunar35?(low?950:750):oblique?(low?420:245):(low?690:470);
+   interval=Math.max(interval,mean*5);
+   const changed=dir.distanceToSquared(u.orb.value)>1e-9;
+   const due=reset||finished||(frames>=(low?5:3)&&progress>=.96&&
+    now-shadowAt>=interval&&changed&&skyDome.beam35>.005);
+   finished=false;
+   return due;
+  };
+  skyDome.beforeDraw35=(cam,sm,now)=>{
+   if(!sm.enabled)return;
+   frames++;
+   progress=Math.min(1,progress+.34,Math.max(0,(now-start)/span));
+   fade.value=progress;
+   if(!sm.needsUpdate)return;
+   const delta=dir.distanceToSquared(u.orb.value);
+   const jump=reset||!shadow.map||at.distanceToSquared(cam.position)>25||delta>.04;
+   if(!jump&&(delta>1e-10||fade.value<1)){
+    // Keep blending through a walking refresh without overwriting history.
+    if(fade.value>=.92){
+     spare??=shadow.map.clone();
+     matrix.value.copy(shadow.matrix);
+     const old=shadow.map;shadow.map=spare;spare=old;previous.value=old.texture;
+     start=now;span=duration?Math.min(95,interval*.7):interval*.96;
+     progress=fade.value=0;
+    }
+   }else if(jump){start=-Infinity;progress=fade.value=1;previous.value=null;}
+   frames=0;reset=false;shadowAt=now;at.copy(cam.position);dir.copy(u.orb.value);
+  };
+ };
  // Only the shortcut animation stretches twilight. Natural time keeps
  // moving at one turn per 1440 seconds, including midday and midnight.
  const clock=[0,.12,.32,.38,.401,.432,.50,.70,.86,.912,.938,.97,1];

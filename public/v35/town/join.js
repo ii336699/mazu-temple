@@ -6,6 +6,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   const r=await fetch(file(name));if(!r.ok)throw Error(name);
   return json?r.json():r.arrayBuffer();
  }
+ const pause35=()=>new Promise(done=>setTimeout(done,0));
  const group=new T.Group(),city=new T.Group(),temple=new T.Group(),coast=new T.Group();
  group.name='南岸小鎮・天后宮';city.name='老街與天后大廈';temple.name='天后宮・廟埕與殿堂';coast.name='南岸沙灘';
  scene.add(group);group.add(city,temple,coast);
@@ -22,9 +23,16 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  const bits=new Uint8Array(mask),beach=strand(T,coast);
  const field=townTurf24(T,turf,forest.meadowShader);
  const road=landscape(T,group,tex,beach.sand,forest.ground,field);
+ await pause35();
  outside(T,temple);
  const hallReady35=hall24(T,temple,read);
- const [shell,inside,art,garden,statue]=await Promise.all([hallReady35,restoreV24Interiors(T,temple,hallReady35),streets(T,layout.town,city),gardens24(T,temple),statue31(T,temple,read,forest.snow27)]);
+ const later35=async work=>{await pause35();return work();};
+ const [shell,inside,art,garden,statue]=await Promise.all([
+  hallReady35,restoreV24Interiors(T,temple,hallReady35),
+  later35(()=>streets(T,layout.town,city)),later35(()=>gardens24(T,temple)),
+  statue31(T,temple,read,forest.snow27)
+ ]);
+ await pause35();
  if(!shell||!inside||!city.children.length)throw Error('小鎮或廟宇未載入');
  const sideFix35=sideHall35(T,temple);
  const cherries=temple.children.filter(o=>o.name==='參道櫻花'||o.name==='廟埕許願櫻');
@@ -284,11 +292,13 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   for(const s of I.scG)s.material.opacity=.28*night;
   paneTint.value.set(1-.08*dusk-.75*night,1-.40*dusk-.36*night,1-.52*dusk-.06*night);
  }
+ await pause35();
+ sky.installMotion35?.(scene,sun,renderer,compact35);
  return {...forest,combined:true,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
   insideBounds:(x,z)=>z<=-123||x> -101&&x<137,
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
   townLots:layout.town,sideFix35,innControls:{tv:I.tv,curt:I.curt},
-  staticView35:staticView35(T,[city,temple,coast,road]),
+  staticView35:staticView35(T,[city,temple,coast,road],sky,sun),
   snowState(on){
    for(const [m,amount,shine] of panes28){
     m.reflectivity=amount*(on?.42:1);
@@ -330,7 +340,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
     sky.position.copy(cam.position);
     if(sun){
      // A stationary shadow projection across the hall avoids crawling edges.
-     sun.target.position.set(x,ground(x,z),z);sun.position.copy(sun.target.position).add(lightOffset);}
+     forest.snapTarget35(x,z,ground(x,z));}
    }
    if(withinHall&&sun){sun.target.position.set(0,0,9);sun.position.copy(sun.target.position).add(lightOffset);}
    if(!forest.root.visible)forest.water35.updateTown(t,cam,r);
@@ -447,7 +457,8 @@ async function statue31(T,world,read,snow){
 // sphere includes empty space, and ordinary InstancedMesh lacks culling.
 // Only static scenery is eligible. Test each camera separately, including
 // reflections, without changing the scene used by a shadow pass.
-function staticView35(T,roots){
+function staticView35(T,roots,sky,sun){
+ const lightPlanes=new T.Frustum();
  const byRoot=[],matrix=new T.Matrix4(),part=new T.Box3(),planes=new T.Frustum(),hidden=[],ray=new T.Vector3();
  const add=root=>{
   if(!root)return;
@@ -481,7 +492,13 @@ function staticView35(T,roots){
   if(!cam?.isPerspectiveCamera||hidden.length)return render();
   cam.updateMatrixWorld();
   planes.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  sky.beforeDraw35?.(cam,sm,performance.now());
   const shadows=sm.enabled&&(sm.autoUpdate||sm.needsUpdate);
+  if(shadows&&sun){
+   sun.updateWorldMatrix(true,false);sun.target.updateWorldMatrix(true,false);
+   sun.shadow.updateMatrices(sun);
+   lightPlanes.copy(sun.shadow.getFrustum());
+  }
   const p=cam.position;
   // The end walls have no doors. A ray below/above them meets the
   // floor/ceiling. Do not test portals, window walls or an elevated camera.
@@ -507,7 +524,7 @@ function staticView35(T,roots){
     if(!batch.root.visible)continue;
     for(const e of batch.entries){
      const {o,box}=e;
-     if(!o.visible||(shadows&&o.castShadow)||o.geometry!==e.g||o.children.length&&!o.userData.lodSplit||
+     if(!o.visible||(shadows&&o.castShadow&&(!sun||lightPlanes.intersectsBox(box)))||o.geometry!==e.g||o.children.length&&!o.userData.lodSplit||
         e.count!==o.count||e.version!==o.instanceMatrix?.version||!e.world.equals(o.matrixWorld))continue;
      let outside=!planes.intersectsBox(box);
      if(!outside&&back&&box.max.z<back-.4){

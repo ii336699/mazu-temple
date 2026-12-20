@@ -13,7 +13,7 @@ const united=query.get('world')==='1'||['icepond','gazebo','riverside','greenhou
 let townReady;
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9.3';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -53,12 +53,12 @@ function makeRenderer(){
  onLook.addEventListener('pointermove',e=>{if(!look||e.pointerId!==look[0])return;yaw+=(e.clientX-look[1])*.006;pitch=clamp(pitch-(e.clientY-look[2])*.0055,-1.33,1.15);look=[e.pointerId,e.clientX,e.clientY]});
  onLook.addEventListener('lostpointercapture',()=>look=null);
  onLook.addEventListener('webglcontextlost',e=>{e.preventDefault();contextPaused=true;look=null;resetInput();tell('3D 畫面暫停，等待瀏覽器恢復。',false);});
- onLook.addEventListener('webglcontextrestored',()=>{contextPaused=false;prev=0;renderer.shadowMap.needsUpdate=true;zone?.onContextRestored?.();tell('畫面已恢復。');});
+ onLook.addEventListener('webglcontextrestored',()=>{contextPaused=false;zone?.skyDome?.resetMotion35?.();prev=0;renderer.shadowMap.needsUpdate=true;zone?.onContextRestored?.();tell('畫面已恢復。');});
  if(!controlsBound){window.addEventListener('resize',resize);controlsBound=true;}
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9.3':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -92,6 +92,7 @@ function syncFly(){
  const b=$('#fly');b.textContent=flying?'降落':'飛行';b.setAttribute('aria-pressed',String(flying));$('#flightButtons').hidden=!flying;
 }
 function teleport(loc){
+ zone.skyDome?.resetMotion35?.();
  if(loc.spot==='icepond'&&!zone.snow27.value)changeWinter(true);
  zone.selectFloor?.(loc);const dest=closestWalk(loc.x,loc.z);
  if(!dest){tell('景點附近沒有安全落點。');return;}
@@ -132,7 +133,7 @@ let fixedLast35;
 function animate(t){
  frame=requestAnimationFrame(animate);
  const ms=t-(prev||t), dt=Math.min(.055,ms/1000);prev=t;
- if(!zone||!atlas.hidden||contextPaused||document.hidden)return;
+ if(entering||!zone||!atlas.hidden||contextPaused||document.hidden)return;
  if(zoneId==='forest'&&zone.skyDome)updateSky35(t);
  forestQuality(t,ms);
  const a=jx+k('d')-k('a'),b=jy+k('w')-k('s');
@@ -173,7 +174,8 @@ async function enter(v,opts={}){
  if(entering)return;entering=true;const ticket=++txn;let next;
  tell('正在載入：'+v.title,false);
  try {
-  makeRenderer();const build=await load(v);next=new T.Scene();
+  makeRenderer();
+  const [build]=await Promise.all([load(v),united&&v.id==='forest'?townScripts():null]);next=new T.Scene();
   next.background=new T.Color(0xabc9ca);next.fog=new T.FogExp2(0xabc9ca,.0065);
   const ambient=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85),sun=new T.DirectionalLight(0xffe2ba,1.18);
   ambient.name='Preview Ambient';sun.name='Preview Sun';sun.position.set(-45,75,35);sun.castShadow=true;
@@ -184,12 +186,12 @@ async function enter(v,opts={}){
   let result=await build(T,next,united&&v.id==='forest'?{...opts,combined:true}:opts);
   if(united&&v.id==='forest'){
    tell('正在接上小鎮、天后宮與海岸…',false);
-   await townScripts();
+   await new Promise(done=>requestAnimationFrame(done));
    result=await window.TianhouZones.joinTown(T,next,result,camera,renderer);
   }
   if(result&&!result.walkable&&result.canWalk)result.walkable=result.canWalk;if(result?.sky!=null)next.background=new T.Color(result.sky);if(result?.fog?.length===3)next.fog=new T.Fog(...result.fog);if(ticket!==txn){release(next);return;}
   if(!result||!Array.isArray(result.spawn)||!Array.isArray(result.bounds)||typeof result.ground!=='function'||!result.spawn.every(Number.isFinite)||!Number.isFinite(result.ground(...result.spawn)))throw Error('地形或出生點尚未完成');
-  release(scene);scene=next;zone=result;zoneId=v.id;entry=v;frameMean=16.7;qualityCount=0;qualityAt=0;if(zoneId!=='forest'&&renderDpr!==maxDpr()){renderDpr=maxDpr();renderer.setPixelRatio(renderDpr);resize();}describe(result.combined?{title:'小鎮・天后宮・北岸森林'}:v);setSpawn();resetInput();
+  zone?.skyDome?.disposeMotion35?.();release(scene);scene=next;zone=result;zoneId=v.id;entry=v;frameMean=16.7;qualityCount=0;qualityAt=0;if(zoneId!=='forest'&&renderDpr!==maxDpr()){renderDpr=maxDpr();renderer.setPixelRatio(renderDpr);resize();}describe(result.combined?{title:'小鎮・天后宮・北岸森林'}:v);setSpawn();resetInput();
   forestNight=false;
   $('#phases').hidden=$('#winter').hidden=zoneId!=='forest';
   if(zoneId==='forest'&&zone.setPhase&&zone.snow27){
@@ -208,12 +210,41 @@ async function enter(v,opts={}){
     button.disabled=!Number.isFinite(o.x)||!Number.isFinite(o.z);
     button.onclick=()=>teleport(o);row.append(button);return row;
   }));
-  $('#portal').hidden=true;closeAtlas();renderer.shadowMap.needsUpdate=true;if(!frame)frame=requestAnimationFrame(animate);
+  $('#portal').hidden=true;renderer.shadowMap.needsUpdate=true;
   tell(v.id==='desert'&&zone.seed!=null?'本次沙漠地圖：'+zone.seed:'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
   if(v.id==='forest'&&opts.spot){
    const view=zone.landmarks.find(o=>o.spot===opts.spot||o.name===({meadow:'女神泉北草甸',wall:'天后山岩壁',river:'東側河口木橋',leaves:'金葉樹下',spring:'女神泉・對岸觀瀑',summit:'天后山頂營火',west:'北岸西泉池',east:'北岸東泉池',ramp:'滑翔傘跳台',trail:'楓林道・往女神泉'})[opts.spot]);
-   if(view)teleport(view);
+   if(opts.spot==='tacklewall'&&zone.combined){
+    teleport({name:'順流釣具・側牆',x:29.8,z:-82.4,lookAt:[34.2,-85.57],pitch:.024});
+   }else if(view){
+    teleport(view);
+    if(query.get('demo')==='shadow'&&opts.spot==='temple'){
+     pitch=-.135;setCamera();
+    }
+   }
   }
+  if(zone.combined){
+   tell('正在準備第一個畫面…',false);
+   await new Promise(done=>requestAnimationFrame(done));
+   const now=performance.now();
+   zone.update(now/1000,0,camera,renderer);
+   drawFrame35();
+   lastShadow35.copy(camera.position);fixedLast35=zone.fixedSun35;
+   // Let the first GPU submission finish without blocking the UI thread.
+   const gl=renderer.getContext();
+   if(gl.fenceSync){
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    if(fence){
+     gl.flush();const limit=performance.now()+3000;
+     while(performance.now()<limit&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)
+      await new Promise(done=>requestAnimationFrame(done));
+     gl.deleteSync(fence);
+    }
+   }
+   tell(query.get('demo')==='shadow'?'':'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
+  }
+  if(zone.combined&&phaseGoal35===3&&query.get('demo')==='shadow')demoLast35=0;
+  prev=0;closeAtlas();if(!frame)frame=requestAnimationFrame(animate);
  }catch(e){
   console.error(e);release(next);openAtlas();
   tell(renderer?v.title+'無法載入，其他地圖仍能選。':'這個瀏覽器不支援 WebGL，請換 Safari 或 Chrome。',false);
@@ -222,8 +253,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9.3&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9.3&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -249,9 +280,17 @@ function drawMap(){
 }
 $('#again').onclick=()=>entry?.id==='desert'&&enter(entry);
 let phaseGoal35=0,appliedPhase35=-1;
+let demoElapsed35=0,demoLast35=0;
+function cycle35(now){
+ if(query.get('demo')!=='shadow')return (Date.now()/1000%1440)/1440;
+ if(demoLast35)demoElapsed35+=clamp(now-demoLast35,0,100);
+ demoLast35=now;
+ // Preview only. Sweep the afternoon in both directions without a time jump.
+ return .258+.11*(1-Math.abs(1-(demoElapsed35/46000)%2));
+}
 function updateSky35(now){
  const sky=zone.skyDome;
- const p=phaseGoal35===3?sky.sampleCycle35((Date.now()/1000%1440)/1440,now):sky.samplePhase35(phaseGoal35,now);
+ const p=phaseGoal35===3?sky.sampleCycle35(cycle35(now),now):sky.samplePhase35(phaseGoal35,now);
  if(p!==appliedPhase35){
   zone.setPhase(p,sky.clock35);appliedPhase35=p;forestNight=p>=1.75;
   zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1);
@@ -260,7 +299,7 @@ function updateSky35(now){
 }
 function changePhase(t){
  if(zoneId!=='forest')return;
- phaseGoal35=t;
+ phaseGoal35=t;demoLast35=0;
  updateSky35(performance.now());
  ['day','dusk','night','autoTime35'].forEach((id,i)=>$('#'+id).setAttribute('aria-pressed',String(t===i)));
 }

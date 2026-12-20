@@ -596,6 +596,7 @@ function plaque(label,x,y,z,w,h){
  for(let s of [-1,1]){B(brass,x,y+s*(h*.5-.035),z+.068,w,.044,.028);B(brass,x+s*(w*.5-.034),y,z+.069,.044,h,.026)}
  mark(label,'#ffdc88',x,y-h*.08,z+.088,Math.min(w*.87,h*.6*384/84),h*.6) /* (Claude 12/20: the letters keep their own shape and sit a little lower, clear of the beam in front — 主委「神龕上的字壓縮到了」) */
 }
+await new Promise(done=>setTimeout(done,0));
 for(let rear of [false,true]){
  let z=rear?-46.25:-13.05,k=rear?.85:1,W=rear?13:10.4,Y=rear?0:.5,F=Y+k*(1.05+(rear?5.2:4.4))
  wallBlock(pl,0,rear?3.88:4.98,rear?-48:-15,rear?20.4:24,rear?7.84:10.04,.4)
@@ -635,6 +636,7 @@ for(let rear of [false,true]){
  S(gold,x,h+.321,tz,.12,.116,.115)
  }}
 }
+await new Promise(done=>setTimeout(done,0));
 // Original counter centres and approach points, in hall coordinates.
 {
  const plum=0x641e17,ruby=0x982d1f,trim=0xce903e,black=0x38211d,paper=0xffe0a6

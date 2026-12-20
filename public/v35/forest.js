@@ -1509,6 +1509,7 @@ zones.forest=async function(T,scene,options={}) {
  const [gx,gz]=map.GTREE;
  const cloth=new T.Mesh(new T.CylinderGeometry(.535,.59,.52,12,1,true),flat(0xb44e36));cloth.position.set(gx,ground(gx,gz)+1.23,gz);group.add(cloth);
  const plants=[0x76a346,0x78a44c,0xa7bd58,0x487944,0x8db34a];
+ await new Promise(done=>setTimeout(done,0));
  const stones=[0x879289,0x899587,0x778578,0xa39e8c,0x7c8685];
  function rock(x,z,s){const y=ground(x,z),a=rng()*TAU;add('boulder',x,y+s*.20,z,s,s*(.42+rng()*.31),s*.81,stones[Math.floor(rng()*stones.length)],rng()*.15,a,.09);
   if(rng()>.38)add('fern',x+s*.68,y+.02,z+s*.23,s*.44,s*.57,s*.49,plants[2],0,a,0);}
@@ -1859,6 +1860,7 @@ zones.forest=async function(T,scene,options={}) {
   [102.6,-232.5,1.19],[106.7,-229.3,1.34],[93,-231.1,1.25],[109.3,-257.8,.86]];
  for(const [x,z,h] of mapleRows)tree(x,z,h,false,false,false,mapleSeed);
  // Stagger the rows across the last bend, keeping the lamp line open.
+ await new Promise(done=>setTimeout(done,0));
  const trailSeed=seeded(270451);
  for(const [x,z,h] of [
   [30,-254,.94],[35,-258,1.29],[39,-255,.89],[43,-247,1.14],[45,-261,1.37],
@@ -3003,6 +3005,7 @@ uniform sampler2D pileMask;
   {spot:'snowhill',name:'天后山・環山飛覽',x:12,z:-226,lookAt:[66,-212],flight:36,pitch:-.455},
   {spot:'maples',name:'女神泉・楓葉步道',x:57,z:-255.5,lookAt:[76,-254.4],pitch:.12}];
  // The clock eases the shared phase. Keep all lighting on that same curve.
+ await new Promise(done=>setTimeout(done,0));
  const worldUp35=new T.Vector3(0,1,0);
  const linear35=hex=>new T.Color(hex).convertSRGBToLinear();
  const skyFill35=[0xe2f3ff,0xffe2e5,0x94b3ef].map(linear35);
@@ -3013,6 +3016,11 @@ uniform sampler2D pileMask;
   return t<1?blend(day,dusk,t):t<2?blend(dusk,night,t-1):night;
  }
  // Track the orbit even when the palette is constant at noon or midnight.
+ function snapTarget35(x,z,y=ground(x,z)){
+  const target=sun.target.position.set(x,y,z),texel=78/sun.shadow.mapSize.x;
+     for(const axis of [right,up]){const v=target.dot(axis);target.addScaledVector(axis,Math.round(v/texel)*texel-v);}
+     sun.position.copy(target).add(key);
+ }
  function updateOrbit35(clock){
   skyDome.setOrbit35(clock);
   const t=skyDome.material.uniforms.phase.value;
@@ -3060,15 +3068,13 @@ uniform sampler2D pileMask;
  setPhase(skyDome.material.uniforms.phase?.value??0,skyDome.orbit35);
  return {spawn:[28,-145.5],lookAt:[33,-154],ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk,portal:canWalk(portal.x,portal.z)?portal:undefined,
   townLawn,townTrees,townCanopy,updateTownTrees,water35:springWork.water35,meadowShader:meadowGLSL+daylightGLSL,
-  title:'北岸森林',sky:0x89c9e9,fog:[0xa6d5e8,42,186],root:group,skyDome,snow27,setPhase,updateOrbit35,lightOffset:key,setNight(flag){setPhase(flag?2:0);},onContextRestored(){springWork.onContextRestored();},update(t,dt,camera,renderer){
+  title:'北岸森林',sky:0x89c9e9,fog:[0xa6d5e8,42,186],root:group,skyDome,snow27,setPhase,updateOrbit35,snapTarget35,lightOffset:key,setNight(flag){setPhase(flag?2:0);},onContextRestored(){springWork.onContextRestored();},update(t,dt,camera,renderer){
    if(camera&&camera.position){
     // Spatial batches are visual-plant-only. No terrain, water or walk cells
     // switch here. Hysteresis keeps cells from popping at a single boundary.
     const x=camera.position.x,z=camera.position.z;
     if(sun){
-     const target=sun.target.position.set(x,ground(x,z),z),texel=78/sun.shadow.mapSize.x;
-     for(const axis of [right,up]){const v=target.dot(axis);target.addScaledVector(axis,Math.round(v/texel)*texel-v);}
-     sun.position.copy(target).add(key);
+     snapTarget35(x,z);
     }
     camera.updateMatrixWorld();vegView.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     foxHouse.visible=(x+71.51)**2+(z+245.17)**2<144**2;

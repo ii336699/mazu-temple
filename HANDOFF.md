@@ -7,6 +7,11 @@
 
 
 
+## 12/20 15:50 GPT v35.9.3（陰影平滑、進場分段、順流釣具紅板）→ audio-fix
+- 主委 15:40 給 a904782b-1.txt（附錄 A 累積補丁）。路徑對應 game/index.html→public/index.html、v35/→public/v35/；game-adapter-MAPX.js 不在 repo（MAPX 內嵌在 index.html），跳過。
+- 兩處跟我之前的修改衝突，手動合併：MAPX 讀檔版號 35.9c→35.9.3；v24-interior.js 神龕字（我的 plaque 改法保留）之後加他們的 await 讓步。
+- 模擬器：MAPX ok、無錯誤；釣具行側牆紅板邊緣乾淨。陰影平滑（installMotion35）與卡頓改善模擬器太慢無法驗，需主委真機看。未部署。
+
 ## 12/20 15:30 deploy80（正式站）＋ 縮圖、測試任務、後殿門擋（audio-fix）
 - 主委 15:19「1.2.3.4」→ deploy80（main 516c2f8）：4e7ece8（觀賽）、928e0f0＋51b9e31（兩頂頭飾、髮型 A1–B6、主委定位、送禮💇髮型、存檔碼 v9、名字在頭飾上）、
   a4631cc 只取假人動作那一段；另外帶 public/headwear/*、public/hair3-0/1.glb。新地圖相關一律沒帶（MZ_REGX／oldbits／SHOP35 都不在 main）。部署前模擬器：頭飾載入、走路落櫻、58 款髮型、送禮有髮型，無錯誤。

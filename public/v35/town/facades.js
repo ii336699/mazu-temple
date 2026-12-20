@@ -920,7 +920,10 @@ shops.forEach(([xx,w,f,name,wall,c,awning],i)=>{
  const lot=south[i];if(lot===home21)return;let skip6=lot.kind==='house';if(skip6)flush();let first6=scene.children.length,panes6=panes.length
  xx=lot.x;w=lot.w;f=lot.fl;const entry=entries.get(lot.key??null)
  ox=xx;oz=lot.z;let h=f*3.05+.93,L=w/2,A=i===2||i===4
- B(wall,0,(h+3.15)/2,-3.56,w,h-3.15,7,.14);B(wood,0,1.6,-5.79,w,3.2,2.54)
+ B(wall,0,(h+3.15)/2,-3.56,w,h-3.15,7,.14);
+ // 順流釣具的木板與圓角側牆交疊。讓兩側木面各突出 2 cm，避免共面閃爍。
+ const trimWidth35=lot.key==='tw:tackle'?w+.04:w
+ B(wood,0,1.6,-5.79,trimWidth35,3.2,2.54)
  for(let k of [-1,1]){
  B(wall,k*(L-.19),1.68,-2.32,.38,3.36,4.63,.06);B(c,k*(L-.2),.38,-1,.48,.76,2.22,.06)
  B(cream,k*(L-.19),(h+3.32)/2,-.05,.29,h-3.32,.23,.06)
@@ -992,7 +995,12 @@ function hues19(n,t){
  return paint[(n*3+t+Math.floor(n/11))%paint.length]
 }
 const colors=[[0xffe8c2,0xa84430,0x347472],[0xffd8b0,0x546277,0x96583d],[0xffecce,0x387472,0x9c4233],[0xf6c397,0xb95237,0x7e3a28],[0xf8eddb,0x625069,0x457677]]
+let buildSlice35=performance.now();
 for(let l of [...lots.filter(t=>t!==south[6]),south[6]]){
+ if(performance.now()-buildSlice35>22){
+  await new Promise(done=>setTimeout(done,0));
+  buildSlice35=performance.now();
+ }
  if(l.row==='oS'&&l.kind==='shop')continue
  flush()
  ox=l.x;oz=l.z;rot=l.ry||0
