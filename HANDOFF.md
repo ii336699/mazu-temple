@@ -7,6 +7,9 @@
 
 
 
+## 12/20 15:55 設定裡可選新／舊地圖（audio-fix）
+- 主委 15:47「有辦法讓玩家 可以自己選要用新地圖還舊地圖玩嗎」：設定 → 「地圖」兩顆鈕（🏮 新地圖／🏯 舊地圖），寫 localStorage mz.map 後重新載入（沿用原本 ?map=35/?map=0 的記憶）。MAPPICK() 只在測試站／本機出現（新地圖沒上正式站）。新地圖載入失敗時會註明暫用舊地圖。模擬器：按舊地圖 → mz.map 清掉、重新載入，無錯誤。
+
 ## 12/20 15:50 GPT v35.9.3（陰影平滑、進場分段、順流釣具紅板）→ audio-fix
 - 主委 15:40 給 a904782b-1.txt（附錄 A 累積補丁）。路徑對應 game/index.html→public/index.html、v35/→public/v35/；game-adapter-MAPX.js 不在 repo（MAPX 內嵌在 index.html），跳過。
 - 兩處跟我之前的修改衝突，手動合併：MAPX 讀檔版號 35.9c→35.9.3；v24-interior.js 神龕字（我的 plaque 改法保留）之後加他們的 await 讓步。
