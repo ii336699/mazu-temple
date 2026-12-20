@@ -266,10 +266,10 @@ float glints(vec2 p){
     vec3 world8=vec3(pos8.x,plane8,pos8.y);
     vec4 clip8=proj8*vec4(world8,1.);
     vec2 u=.5+.5*clip8.xy/max(.0001,clip8.w);
-    vec2 b=vec2(.0017,.0035);
+    vec2 b=vec2(.0042,.0084); /* (12/20 主委「反光再霧面一點點」: a softer, more frosted reflection) */
     vec3 c=texture2D(env8,u).rgb*.36;
     for(int i=0;i<4;i++){vec2 d=vec2(i<2?1.:-1.,mod(float(i),2.)*2.-1.);c+=.16*texture2D(env8,u+b*d).rgb;}
-    float a8=.18+.056*pow(1.-abs(normalize(cameraPosition-world8).y),2.);
+    float a8=.155+.048*pow(1.-abs(normalize(cameraPosition-world8).y),2.);
     vec3 tone=pow(max(vec3(0.),c),vec3(.455));
     gl_FragColor.rgb=mix(gl_FragColor.rgb,tone,clamp(mask8*glint8*a8,0.,.42));
    }

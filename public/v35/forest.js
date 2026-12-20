@@ -3010,7 +3010,7 @@ uniform sampler2D pileMask;
  const linear35=hex=>new T.Color(hex).convertSRGBToLinear();
  const skyFill35=[0xe2f3ff,0xffe2e5,0x94b3ef].map(linear35);
  const groundFill35=[0xffdec0,0xb394ae,0x4e5581].map(linear35);
- const sunlight35=[0xffedbf,0xffae5b,0xa2cfff].map(linear35);
+ const sunlight35=[0xffedbf,0xffae5b,0xe6d8b4].map(linear35); /* (12/20 主委「光線太硬 光也要再黃一點」: moonlight a soft pale yellow, not blue-white) */
  const fog35=[0xb7e0ee,0xeeab91,0x293e6b].map(C);
  function tone35(t,day,dusk,night){
   return t<1?blend(day,dusk,t):t<2?blend(dusk,night,t-1):night;
@@ -3027,11 +3027,11 @@ uniform sampler2D pileMask;
   const beam=skyDome.beam35;
   key.copy(horizon7.value);key.y=Math.max(.17,key.y);key.setLength(44);
   right.crossVectors(worldUp35,key).normalize();up.crossVectors(key,right).normalize();
-  if(fill)fill.intensity=tone35(t,1.05,.91,.72)+.19*(1-beam);
+  if(fill)fill.intensity=tone35(t,1.05,.91,.82)+.19*(1-beam);
   if(sun){
    if(skyDome.lunar35)sun.color.copy(sunlight35[2]);
    else sun.color.copy(sunlight35[0]).lerp(sunlight35[1],Math.min(1,t));
-   sun.intensity=skyDome.lunar35?.65*beam:tone35(t,1.05,1.34,.44)*beam;
+   sun.intensity=skyDome.lunar35?.4*beam:tone35(t,1.05,1.34,.3)*beam; /* (12/20: softer moon — its sharp shadows read as a light cut flat across the road) */
    sun.position.copy(sun.target.position).add(key);
   }
  }

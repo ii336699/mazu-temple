@@ -301,7 +301,9 @@ function templeMirror25(T,scene,r,inside,road,omit){
  function update(t,cam,snow=false,phase=0,orb=lastOrb35){
   const {x,y,z}=cam.position;
   const wet=Math.min(1,Math.max(0,Number(window.WX?.wet)||0));
-  const room=inside.visible&&y<9&&rooms.find(([a,b,c,d,h])=>y>h&&x>a-.55&&x<c+.55&&z>b-.55&&z<d+.55);
+  // (12/20 主委「廟裡地板反光靠近時就要慢慢出現 不要進去突然打開」: the room's reflection starts 3.5 m before its door and fades in as you come closer)
+  const near35=R=>Math.max(R[0]-x,R[1]-z,x-R[2],z-R[3],0);
+  const room=inside.visible&&y<9&&(rooms.find(R=>y>R[4]&&near35(R)===0)||rooms.filter(R=>y>R[4]&&near35(R)<3.5).sort((p,q)=>near35(p)-near35(q))[0]);
   const active=room||(wet>.002&&y>0&&y<32&&Math.abs(x)<38&&z> -62&&z<72?yard:null);
   glass.strength8.value=0;court.yardWet8.value=0;
   if(snow||!active){lastRoom=null;return;}
@@ -337,7 +339,7 @@ function templeMirror25(T,scene,r,inside,road,omit){
   if(room){
    glass.bounds8.value.set(a,b,c,d);glass.plane8.value=h;
    const distance=Math.max(a-x,b-z,x-c,z-d,0);
-   glass.strength8.value=(1-T.MathUtils.smoothstep(distance,0,.55))*(1-T.MathUtils.smoothstep(y,7,9));
+   glass.strength8.value=(1-T.MathUtils.smoothstep(distance,0,3.5))*(1-T.MathUtils.smoothstep(y,7,9));
   }else court.yardWet8.value=wet;
  }
  floor.material.addEventListener('dispose',()=>target?.dispose());
