@@ -594,7 +594,7 @@ function bagua9(s){
 function plaque(label,x,y,z,w,h){
  B(ebony,x,y,z,w,h,.123,.034)
  for(let s of [-1,1]){B(brass,x,y+s*(h*.5-.035),z+.068,w,.044,.028);B(brass,x+s*(w*.5-.034),y,z+.069,.044,h,.026)}
- mark(label,'#ffdc88',x,y,z+.088,w*.87,h*.696)
+ mark(label,'#ffdc88',x,y-h*.08,z+.088,Math.min(w*.87,h*.6*384/84),h*.6) /* (Claude 12/20: the letters keep their own shape and sit a little lower, clear of the beam in front — 主委「神龕上的字壓縮到了」) */
 }
 for(let rear of [false,true]){
  let z=rear?-46.25:-13.05,k=rear?.85:1,W=rear?13:10.4,Y=rear?0:.5,F=Y+k*(1.05+(rear?5.2:4.4))
