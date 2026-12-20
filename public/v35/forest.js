@@ -2021,6 +2021,10 @@ zones.forest=async function(T,scene,options={}) {
     townTrees.push([x,z,.79+.23*rnd()]);
   }
   for(const [x,z,h] of townTrees)tree(x,z,h,false,false,false,rnd,0);
+  const bankRng28=seeded(2871);
+  for(const [x,z,h] of [[137.4,-51,.83],[145,-54,.93],[144,-66,1.11],[154,-61,.84],[160,-68,.97],[156,-82,.91],[156,-86,.68],[149,-92,.87],[138,-84,.76],[137.2,-91,.74],[151,-97,.89],[142,-107,.95],[144,-109,.68],[159,-108,.85],[177,-93,1.04],[176,-105,.94],[152,-119,1],[177,-121,.82],[144,-121,.77]]){
+   tree(x,z,h,false,false,false,bankRng28,0);
+  }
  }
  // Submerged slate in pockets, using the existing forest boulder instances.
  // A local seed leaves the tree layout and every other water body untouched.
@@ -2588,10 +2592,12 @@ zones.forest=async function(T,scene,options={}) {
  pileMat.customProgramCacheKey=()=>'forest-pile12';
  pileMat.onBeforeCompile=(h,renderer)=>{
   const trim=renderer?.capabilities?.vertexTextures?'#define PILE_VERTEX_MASK\n':'';
+  h.uniforms.lawnSnow35=snow27;
   h.uniforms.pileMask={value:mask};
   h.uniforms.pileBounds={value:new T.Vector4(...field.bounds)};
   const vary='varying vec3 pileTone;varying vec3 pilePoint;\n';
   h.vertexShader=trim+meadowGLSL+daylightGLSL+TRI_GLSL+vary+`
+uniform float lawnSnow35;
 attribute vec4 knotA,knotB,knotC,knotD;
 attribute vec2 originXZ;
 #ifdef PILE_VERTEX_MASK
@@ -2633,7 +2639,7 @@ uniform vec4 pileBounds;
    pilePoint=foot;
    pileTone=softMeadow(v24MeadowTri(foot,slope))*(.917+.166*dome+.034*lip)*mix(1.-.16*lip,1.,smoothstep(.0,.028,lift));
   `).replace('#include <begin_vertex>',`
-   vec3 transformed=foot+slope*lift;
+   vec3 transformed=foot+slope*(lift-.12*smoothstep(.07,.68,lawnSnow35));
   `).replace('#include <shadowmap_vertex>',`
    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     worldPosition.xz+=(vec2(bud,bend)-.5)*.108;
@@ -2728,6 +2734,10 @@ uniform vec4 pileBounds;
  const flowers26=[],random26=seeded(town?911:626),fields26=new Map();
  const petals26=[0xfff7e3,0xffefcb,0xffd36c,0xffacba,0xd3bcff,0xfffaf3];
  const flowerShape=bloom(),smallShape=bloom(true),flowerMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ flowerMat.onBeforeCompile=h=>{
+  h.uniforms.lawnSnow35=snow27;
+  h.vertexShader="uniform float lawnSnow35;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n transformed.y*=1.-smoothstep(.1,.8,lawnSnow35);");
+ };
  for(let i=0;i<(town?2900:3700);i++){
   const X=x0+2+random26()*(x1-x0-4),Z=z0+2+random26()*(z1-z0-4),patch=i%5===0;
   const n=patch?9+Math.floor(25*random26()):1,angle=TAU*random26(),swatch=Math.floor(6*random26());
@@ -2758,7 +2768,7 @@ uniform vec4 pileBounds;
  if(!flowers26.length)flowerMat.dispose();
  const eye=new T.Vector3(1e4,1e4,1e4),direction=new T.Quaternion(),projection=new T.Matrix4(),centre=new T.Vector3();
  function updateLawn(cam){
-  if(snow27.value){
+  if(snow27.value>.84){
    if(eye.x!==1e5){for(const o of [...flowers26,...lawn,blades])o.visible=false;eye.set(1e5,1e5,1e5);}
    return;
   }
@@ -2803,9 +2813,11 @@ uniform vec4 pileBounds;
  tipMat.customProgramCacheKey=()=>'anchored-tips-15';
  tipMat.onBeforeCompile=(h,renderer)=>{
   const trim=renderer?.capabilities?.vertexTextures?'#define PILE_VERTEX_MASK\n':'';
+  h.uniforms.lawnSnow35=snow27;
   h.uniforms.pileMask={value:mask};h.uniforms.pileBounds={value:new T.Vector4(...field.bounds)};
   const vary='varying vec3 tuftTint;varying vec3 leafCoord;varying float keepLeaves;\n';
   h.vertexShader=trim+meadowGLSL+daylightGLSL+TRI_GLSL+vary+`
+uniform float lawnSnow35;
 attribute vec4 tuftRoot,tuftSlope;
 #ifdef PILE_VERTEX_MASK
 uniform vec4 pileBounds;
@@ -2821,7 +2833,7 @@ uniform sampler2D pileMask;
    float reach=tuftSlope.w;
    float farBand=smoothstep(11.,42.,reach);
    keepLeaves=smoothstep(.0,max(2.6,.31*reach),reach-distance(foot,cameraPosition));
-   float growth=1.;
+   float growth=1.-smoothstep(.08,.77,lawnSnow35);
    #ifdef PILE_VERTEX_MASK
     vec2 coord=(foot.xz-pileBounds.xz)/(pileBounds.yw-pileBounds.xz);
     vec3 zoneTag=texture2D(pileMask,vec2(coord.x,1.-coord.y)).rgb;
