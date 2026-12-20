@@ -9,11 +9,16 @@ let renderDpr=1,frameMean=16.7,qualityCount=0,qualityAt=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pool=new Map();
 const query=new URLSearchParams(location.search);
-const united=query.get('world')==='1'||['icepond','gazebo','riverside','greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','mainceil','rearhall','rearceil','wing','walltest','honor35','jie35','desk35','censer35','lot35','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
-let townReady;
+const united=query.get('world')==='1'||['icepond','gazebo','riverside','greenhouse','eastroad','mazu42','mazulamp','mazutablet','mazuback','mazuwalk','westroad','rearview','salon','backyard','stairs','aisle','beacon','xmas','roof','town','lawn','temple','main','side','mainceil','rearhall','rearceil','wing','walltest','honor35','jie35','desk35','censer35','lot35','bridge','tower','lobby','gate','store','ice','tea','beach','cafe','inn','zen','suite','shops','innfront','zenbridge','zenpond','cvs','claw','cloth','sakura','bath'].includes(query.get('spot'));
+let townReady,grassDemoStart=0,waterDemoStart=0,waterYaw=0;
+const demoView35=query.get('demo');
+function stopViewDemo35(){grassDemoStart=waterDemoStart=0;}
+if(demoView35==='grass'||demoView35==='water'){
+ for(const type of ['pointerdown','keydown','wheel'])window.addEventListener(type,stopViewDemo35,true);
+}
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9.3';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9.15';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -58,7 +63,7 @@ function makeRenderer(){
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9.3':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9.15':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -134,6 +139,16 @@ function animate(t){
  frame=requestAnimationFrame(animate);
  const ms=t-(prev||t), dt=Math.min(.055,ms/1000);prev=t;
  if(entering||!zone||!atlas.hidden||contextPaused||document.hidden)return;
+ if(waterDemoStart){
+  const elapsed=(t-waterDemoStart)*.001;
+  yaw=waterYaw+.32*Math.sin(elapsed*Math.PI/5);
+  if(elapsed>=10){yaw=waterYaw;stopViewDemo35();}
+ }
+ if(grassDemoStart){
+  const elapsed=(t-grassDemoStart)*.001;
+  pitch=-.21-.56*(1.-Math.cos(elapsed*Math.PI/4.5));
+  if(elapsed>=9){pitch=-.21;stopViewDemo35();}
+ }
  if(zoneId==='forest'&&zone.skyDome)updateSky35(t);
  forestQuality(t,ms);
  const a=jx+k('d')-k('a'),b=jy+k('w')-k('s');
@@ -214,7 +229,17 @@ async function enter(v,opts={}){
   tell(v.id==='desert'&&zone.seed!=null?'本次沙漠地圖：'+zone.seed:'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
   if(v.id==='forest'&&opts.spot){
    const view=zone.landmarks.find(o=>o.spot===opts.spot||o.name===({meadow:'女神泉北草甸',wall:'天后山岩壁',river:'東側河口木橋',leaves:'金葉樹下',spring:'女神泉・對岸觀瀑',summit:'天后山頂營火',west:'北岸西泉池',east:'北岸東泉池',ramp:'滑翔傘跳台',trail:'楓林道・往女神泉'})[opts.spot]);
-   if(opts.spot==='tacklewall'&&zone.combined){
+   if(opts.spot==='springview'){
+    teleport({name:'女神泉・臨水',x:84.5,z:-250.5,lookAt:[103.5,-246.7],pitch:-.34,flight:3.1});
+   }else if(opts.spot==='rainyard'&&zone.combined){
+    zone.skyDome.material.uniforms.cloudCover35.value=.9;
+    zone.setWeather35(1,1);
+    teleport({name:'雨後廟埕',x:5.3,z:25,lookAt:[-3,10],pitch:-.25});
+   }else if(opts.spot==='wintersea'&&zone.combined){
+    teleport({name:'冬季海岸',x:9.70,z:104.10,lookAt:[-27.5,109.5],pitch:-.115,flight:1.7});
+   }else if(opts.spot==='zenpond'&&zone.combined){
+    teleport({name:'禪堂・曲池',x:-31.2,z:-27.6,lookAt:[-31.6,-38],pitch:-.51,flight:1.85});
+   }else if(opts.spot==='tacklewall'&&zone.combined){
     teleport({name:'順流釣具・側牆',x:29.8,z:-82.4,lookAt:[34.2,-85.57],pitch:.024});
    }else if(view){
     teleport(view);
@@ -244,6 +269,8 @@ async function enter(v,opts={}){
    tell(query.get('demo')==='shadow'?'':'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
   }
   if(zone.combined&&phaseGoal35===3&&query.get('demo')==='shadow')demoLast35=0;
+  if(opts.spot==='west'&&demoView35==='water'){tell('');waterDemoStart=performance.now();waterYaw=yaw;}
+  if(opts.spot==='lawn'&&demoView35==='grass'){tell('');grassDemoStart=performance.now();}
   prev=0;closeAtlas();if(!frame)frame=requestAnimationFrame(animate);
  }catch(e){
   console.error(e);release(next);openAtlas();
@@ -253,8 +280,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9.3&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9.3&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9.15&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9.15&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -533,6 +560,9 @@ function frost(){
       if((abs(place11.x)<23.&&abs(place11.z)<15.&&place11.y<4.) ||
          (place11.x>37.26&&place11.x<60.78&&place11.z> -39.78&&place11.z< -15.24&&place11.y<7.9) ||
          (abs(place11.x-29.12)<4.1&&place11.z> -133.&&place11.z< -100.&&place11.y<1.2))weight=0.; // (12/20 主委「為什麼只有這段路還有雪」: the main street's last stretch to the bridge is swept like the rest)
+      if(place11.y<3.8&&place11.x>=-63.6&&place11.x<=-44.4&&place11.z>=-36.2&&place11.z<=-19.)weight=0.;
+      if(place11.y<4.&&abs(place11.x)<23.2&&place11.z< -31.5&&place11.z> -41.5)weight=0.;
+      if(place11.y<4.&&abs(place11.x)<10.08&&place11.z< -41.5&&place11.z> -47.9)weight=0.;
       if(place11.y<-.39 || max(diffuseColor.r,diffuseColor.b)>1.1)weight=0.;
       #ifdef SHORE_GROUND_28
        if(place11.z>63.8){
@@ -585,11 +615,15 @@ function snowflakes(){
  float d=length(p);
  fade=.69*smoothstep(.76,1.8,d)*(1.-smoothstep(9.,12.8,d))*(1.-smoothstep(6.,8.,abs(p.y)));
  vec3 underRoof35=cameraPosition+p;
+ ${(zone.roofs35||[]).map(box=>{
+  const [a,b,c,d,h]=box.map(n=>n.toFixed(3));
+  return `if(underRoof35.y<${h}&&underRoof35.x>=${a}&&underRoof35.x<=${b}&&underRoof35.z>=${c}&&underRoof35.z<=${d})fade=0.;`
+ }).join('\n')}
  if(underRoof35.y<3.&&all(lessThan(abs(underRoof35.xz-vec2(12.,-124.)),vec2(2.12))))fade=0.;
  gl_PointSize=clamp(24./max(d,.5),1.8,7.5);
  gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
  }`,fragmentShader:`varying float fade; void main(){float t=length(gl_PointCoord-.5);gl_FragColor=vec4(.84,.89,.96,fade*(1.-smoothstep(.16,.5,t)));}`})
- flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes);zone.water35?.omit(flakes)
+ flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes);zone.water35?.omit(flakes);zone.omitSea35?.(flakes)
 }
 
  // V24 x1 festival15, separate culling for the square and the summit.
@@ -699,7 +733,7 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
   if(snow.value){
    tm.value=t;
    const {x,y,z}=cam.position;
-   flakes.visible=!(Math.abs(x)<23&&Math.abs(z)<15&&y<7||Math.abs(x)<10.08&&z< -31.5&&z> -47.89&&y<7.77||Math.abs(x)>10.2&&Math.abs(x)<23.2&&z> -41.5&&z< -31.5&&y<5.2||x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&y<10);
+   flakes.visible=!(zone.underRoof35?.(x,y,z)||Math.abs(x)<23&&Math.abs(z)<15&&y<7||Math.abs(x)<10.08&&z< -31.5&&z> -47.89&&y<7.77||Math.abs(x)>10.2&&Math.abs(x)<23.2&&z> -41.5&&z< -31.5&&y<5.2||x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&y<10);
   }
   before.call(this,t,dt,cam,r);
  };

@@ -61,7 +61,8 @@ void main(){
  if(cloudCover35>0.){
   vec3 cloud=mix(vec3(.66,.707,.774),vec3(.081,.107,.181),m);
   cloud*=.91+.11*mass-.17*h;
-  c=mix(c,cloud,clamp(cloudCover35*.87,0.,1.));
+  float discMask35=smoothstep(.28,.88,cloudCover35)*(1.-smoothstep(.045,.25,min(ds,dm)));
+  c=mix(c,cloud,mix(clamp(cloudCover35*.87,0.,1.),1.,discMask35));
  }
  if(island35>0.&&v.y<0.)c=mix(c,vec3(.19,.40,.56)*(1.-.77*m),smoothstep(0.,.15,-v.y));
  c+=vec3(.65,.72,.88)*lightning35;
@@ -94,6 +95,12 @@ void main(){
   const s=Math.sin(a);
   v.set(Math.cos(a),height*s,-Math.sqrt(1-height*height)*s);
  }
+ let orbitalGlare35=0;
+ skyDome.refreshGlare35=()=>{
+  const clear=1-T.MathUtils.smoothstep(u.cloudCover35.value,.28,.88);
+  u.glare35.value=orbitalGlare35*clear;
+  return clear;
+ };
  skyDome.setOrbit35=p=>{
   p=wrap(p);
   if(p===skyDome.orbit35)return;
@@ -109,7 +116,7 @@ void main(){
    const a=smooth((p-start)/span)*Math.PI;
    key.set(-Math.cos(a),0,-Math.sin(a));
   }else key.copy(source);
-  u.glare35.value=sat(source.y/.085);
+  orbitalGlare35=sat(source.y/.085);skyDome.refreshGlare35();
   skyDome.beam35=sat(source.y/.155)*(lunar?.68:1);
   skyDome.lunar35=lunar;
  };

@@ -54,7 +54,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
  // One texture for all inland receivers. No per-pond camera or full-screen pass.
  const compact35=Math.min(window.innerWidth,window.innerHeight)<=640||window.matchMedia?.('(pointer: coarse)')?.matches;
  const long35=compact35?256:352,short35=compact35?144:198;
- const RT=new T.WebGLRenderTarget(long35,short35,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false,generateMipmaps:false});
+ let oldRT,RT=new T.WebGLRenderTarget(long35,short35,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false,generateMipmaps:false});
  // Match the screen encoding so r128 can reuse the same material programs.
  RT.texture.encoding=T.sRGBEncoding;
  RT.texture.name='內陸水面・共用倒影';
@@ -76,30 +76,42 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
  }
  const poolShader=new T.ShaderMaterial({
   transparent:true,depthWrite:false,
-  uniforms:{origin:{value:new T.Vector2(cx,cz)},phase:clock,snow28:snow,mirrorStep:{value:new T.Vector2()},mirrorY,skyLight,cloud,rain,rings,ringOn,dusk:leafPhase||night,loaded:ready,pm:{value:refProj},mirror:{value:RT.texture},night,impact:{value:new T.Vector2(splashX,z0)}},
+  uniforms:{captureEye:{value:V()},previousEye:{value:V()},oldMirror:{value:RT.texture},oldPM:{value:new T.Matrix4()},blend35:{value:1},origin:{value:new T.Vector2(cx,cz)},phase:clock,snow28:snow,mirrorStep:{value:new T.Vector2()},mirrorY,skyLight,cloud,rain,rings,ringOn,dusk:leafPhase||night,loaded:ready,pm:{value:refProj},mirror:{value:RT.texture},night,impact:{value:new T.Vector2(splashX,z0)}},
   vertexShader:`attribute float bedDepth;varying float depth;varying vec3 w;void main(){depth=bedDepth;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-  fragmentShader:`varying vec3 w;uniform vec2 origin,impact;varying float depth;uniform float phase,loaded,night,snow28;uniform sampler2D mirror;uniform vec2 mirrorStep;uniform mat4 pm;
+  fragmentShader:`varying vec3 w;uniform vec2 origin,impact;varying float depth;uniform float phase,loaded,night,snow28;uniform sampler2D mirror,oldMirror;uniform mat4 oldPM;uniform float blend35;uniform vec2 mirrorStep;uniform mat4 pm;
   uniform float mirrorY,cloud,rain,dusk,ringOn;
-  uniform vec3 skyLight;uniform float glare35;
+  uniform vec3 captureEye,previousEye;
+  // Match the filter in both frames so edges do not pop between sharp and soft.
+  vec4 reflectSample35(sampler2D tex,vec2 uv,vec2 delta){
+    vec2 q=clamp(uv,delta+.003,1.-delta-.003);
+    return .5*texture2D(tex,q)+.25*(texture2D(tex,q+delta)+texture2D(tex,q-delta));
+  }
+
   uniform vec4 rings[4];
   ${H}
   void main(){
     vec2 p=w.xz-origin;
     if(depth<=0.)discard;
     float pond=min(length(w.xz-vec2(29.,-167.)),length(w.xz-vec2(97.,-164.)));
-    float t=phase*.39, opticalDepth=depth*mix(4.6,1.,smoothstep(4.,5.6,pond));
-    float stream=smoothstep(10.,18.,length(p))*smoothstep(4.,6.,pond);
-    opticalDepth=mix(opticalDepth,.31+1.04*smoothstep(0.,.72,depth),stream);
-    float shallow=1.-smoothstep(.09,1.72,opticalDepth);
+    float t=phase*.39;
     vec3 eye=normalize(cameraPosition-w);
     float f=pow(1.-clamp(eye.y,0.,1.),3.);
     float bath=step(-60.,w.z)*step(40.,w.x);
-    // V24 mint shallows to rich blue-green central pool. Depth drives transparency.
-    vec3 blue=mix(vec3(.004,.116,.154),vec3(.145,.39,.31),shallow*.89);
-    vec3 fogWater=mix(vec3(.301,.530,.565),vec3(.22,.43,.38),shallow);
     vec2 signal=p*.83;
     vec2 disturb=vec2(smn(signal+vec2(t,-t*.61)),smn(signal.yx*1.13+vec2(-t*.73,t)));
     vec2 rippleSlope=disturb-.5;
+    // Small springs have a shallower bed. Share the palette across inland water.
+    float grove35=1.-smoothstep(4.6,5.5,pond);
+    float spring35=max(grove35,1.-smoothstep(11.8,14.2,length(p)));
+    float bed35=depth*mix(1.,2.12,grove35);
+    float waterPath35=bed35*inversesqrt(.44+.56*eye.y*eye.y);
+    if(spring35>0.){
+      vec2 current35=vec2(.79,.61);
+      vec2 drift35=vec2(dot(p,current35),dot(p,vec2(-.61,.79)));
+      vec2 wave35=sin(drift35*vec2(6.5,11.2)+disturb*3.2+vec2(-.96,1.25)*phase);
+      vec2 fine35=sin((drift35.yx+drift35*.38)*vec2(18.,14.)+wave35+phase*1.6);
+      rippleSlope=mix(rippleSlope,.51*rippleSlope+.115*wave35+.047*fine35,spring35);
+    }
     float crest=0.;
     if(ringOn>.5){
       for(int i=0;i<4;i++){
@@ -121,30 +133,42 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
     skyTint=mix(skyTint,vec3(.51,.62,.70),overcast*.66);
     skyTint=mix(skyTint,vec3(.051,.092,.21),night);
     skyTint=mix(skyTint,vec3(.088,.17,.19),bath);
-    // Project using the last captured camera. Correct for the small change
-    // in level along the east fork instead of rendering every bend again.
-    vec4 h=pm*vec4(w.x,2.*mirrorY-w.y,w.z,1.);
-    vec2 uv=h.xy/max(.001,h.w)+rippleSlope*(.009+.008*f+.006*rain);
+    // Project the same virtual point into both captures on every frame.
+    // The estimated reflector height grows with distance from the shore.
+    vec3 surface35=vec3(w.x,2.*mirrorY-w.y,w.z);
+    float range35=distance(cameraPosition,w);
+    float height35=clamp(.43*range35,.65,6.);
+    float parallax35=height35/(height35+max(.15,cameraPosition.y-mirrorY));
+    vec3 shift35=vec3(1.,-1.,1.)*parallax35;
+    vec4 h=pm*vec4(surface35+(captureEye-cameraPosition)*shift35,1.);
+    vec2 drift35=rippleSlope*(.009+.008*f+.006*rain);
+    vec2 uv=h.xy/max(.001,h.w)+drift35;
     vec2 rim=min(uv,1.-uv);
     float on=smoothstep(.001,.038,min(rim.x,rim.y))*step(.001,h.w)*loaded;
-    on*=1.-smoothstep(32.,46.,distance(cameraPosition,w));
+    on*=1.-smoothstep(32.,46.,range35);
     vec3 image35=skyTint;
     if(on>0.){
-      // Five bilinear taps on the existing shared scene capture.
-      vec2 delta=mirrorStep*(.84+.28*f);
-      vec2 q35=clamp(uv,delta+.003,1.-delta-.003);
-      vec4 soft35=.32*texture2D(mirror,q35);
-      soft35+=.17*(texture2D(mirror,q35+delta)+texture2D(mirror,q35-delta)
-                  +texture2D(mirror,q35+vec2(delta.x,-delta.y))+texture2D(mirror,q35+vec2(-delta.x,delta.y)));
+      vec2 delta=mirrorStep*(.84+.28*f)*(1.-.51*spring35);
+      vec4 soft35=reflectSample35(mirror,uv,delta);
+      if(blend35<1.){
+        vec4 prev=oldPM*vec4(surface35+(previousEye-cameraPosition)*shift35,1.);
+        vec2 st=prev.xy/max(.001,prev.w)+drift35;
+        vec2 edge=min(st,1.-st);
+        float valid=smoothstep(.002,.045,min(edge.x,edge.y))*step(.001,prev.w);
+        soft35=mix(soft35,reflectSample35(oldMirror,st,delta),(1.-blend35)*valid);
+      }
       image35=mix(skyTint,sRGBToLinear(soft35).rgb,on);
     }
-    float gloss=(.195+.385*f+.05*stream)*smoothstep(.014,.37,opticalDepth);
-    gloss*=mix(.48,.95,on);
-    vec3 col=mix(blue,fogWater,f*.16);
-    col=mix(col,vec3(.018,.133,.162),bath);
-    if(pond<6.)col=mix(col,vec3(.008,.159,.189),.23*smoothstep(.11,.36,depth));
-    float c=smn(signal*2.7+vec2(t*.5,-t*.7)), ray=pow(1.-abs(sin((c+disturb.x*.49)*10.2)),7.)*.12;
-    col+=vec3(.48,.68,.40)*ray*shallow*(1.-f)*(1.-snow28);
+    // A single soft blue range, with a slightly lighter tint under the bath roof.
+    float hazeDepth35=1.-exp(-1.54*waterPath35);
+    vec3 col=mix(vec3(.069,.382,.589),vec3(.013,.144,.337),hazeDepth35);
+    col+=vec3(.025,.058,.083)*bath;
+    float c=smn(signal*2.7+vec2(t*.5,-t*.7));
+    float mineral35=(c-.5)*.12;
+    if(spring35>0.)mineral35=mix(mineral35,.25*(smn(w.xz*.69)+.28*smn(w.xz*2.53)-.64),spring35);
+    col*=1.+mineral35-(.18*overcast+.10*twilight)*(1.-bath);
+    float angle35=1.-clamp(dot(N,eye),0.,1.);
+    float gloss=(.125+.66*angle35*angle35*angle35)*mix(.36,1.,on);
     vec2 q=w.xz-impact;
     q=(q.y<-.21?q+vec2(0.,3.15):q+vec2(.41,-3.06))*vec2(1.,.61);
     float bump=length(q)+.093*sin(9.*q.x+phase*1.7)+.054*sin(q.y*10.-phase);
@@ -155,22 +179,13 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
     col*=mix(vec3(1.),vec3(.12,.29,.48),night*.83);
     // Reflections already carry the time-of-day lighting. Do not darken twice.
     col=mix(col,image35,gloss);
-    float lobe=max(dot(raySky,skyLight),0.);
-    float sheen=glare35*(.33*pow(lobe,165.)+.059*pow(lobe,28.))*(1.-.8*overcast)*(1.-bath);
-    vec3 shine=mix(mix(vec3(1.,.89,.61),vec3(1.,.56,.25),twilight),vec3(.60,.76,1.),night);
-    col+=shine*sheen+vec3(.29,.52,.49)*crest*(.34-.17*night);
+    col+=vec3(.29,.52,.49)*crest*(.34-.17*night);
     // Amber light from the shrine falls off into the jade shallows.
     vec2 lampDelta=w.xz-vec2(98.5,-246.9);
     float lamp=exp(-dot(lampDelta,lampDelta)*.22)*(.26+.74*c);
     col+=vec3(.68,.32,.083)*lamp*night*(1.-snow28)+vec3(.034,.28,.32)*exp(-.14*dot(q,q))*(.52+night*.64);
-    if(dot(p,p)<155.&&night<1.&&snow28<.5){
-     vec2 d=p-vec2(-3.9,-5.3),e=p-vec2(.45,3.5);
-     float beam=exp(-dot(d,d)*.29)+.85*exp(-dot(e,e)*.26);
-     float glint=smoothstep(.42,.81,c+.09*sin(8.*w.z+phase));
-     col+=beam*vec3(.38,.285,.112)*(.33+glint)*(1.-night);
-    }
-    float alpha=clamp(mix(.89,.30,shallow)+f*.10+foam*.18,.18,.98)*smoothstep(0.,.085,depth);
-    alpha=mix(alpha,.86*smoothstep(.0,.18,depth),stream);
+    float alpha=.855-.70*exp(-1.95*waterPath35)+.21*f+.18*foam;
+    alpha=mix(min(.96,alpha),.71,bath)*smoothstep(0.,.087,depth);
     gl_FragColor=vec4(col,alpha);
     #include <encodings_fragment>
   }`
@@ -203,7 +218,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
   const G=geo(P,I);G.setAttribute('bedDepth',new T.Float32BufferAttribute(D,1));
   smallPools.push(add('北岸小泉｜'+(x<60?'西池':'東池'),G,poolShader,4));
  }
- const poolDispose=poolShader.dispose.bind(poolShader);poolShader.dispose=()=>{RT.dispose();poolDispose();};
+ const poolDispose=poolShader.dispose.bind(poolShader);poolShader.dispose=()=>{RT.dispose();oldRT?.dispose();poolDispose();};
  // Continuous contour of the water intake, and three rock shelves, on unchanged terrain.
  function canyonX(y,z,from,to){
   let a=from,b=to;if(ground(a,z)>=y)return a;if(ground(b,z)<y)return b;
@@ -904,7 +919,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
      if(!o)continue;
      o.updateWorldMatrix(true,false);
      const box=new T.Box3().setFromObject(o),level=(box.min.y+box.max.y)*.5;
-     o.geometry.setAttribute('bedDepth',new T.BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(depth),1));
+     if(!o.geometry.attributes.bedDepth)o.geometry.setAttribute('bedDepth',new T.BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(depth),1));
      o.material.dispose();o.material=poolShader;o.renderOrder=4;
      receivers.push(o);
      cells35.push({box:box.expandByScalar(.015),level,kind,mesh:o});
@@ -914,7 +929,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
  const poolView=new T.Frustum(),poolVP=new T.Matrix4();
  const lastPos=V(),lastRotation=new T.Quaternion(),lastProjection=new T.Matrix4(),nearest=V(),eye35=V(),dir35=V(),up35=V(),target35=V();
  const hidden35=[];
- let reflecting=false,reflectedAt=-Infinity,lastKind=-1;
+ let reflecting=false,reflectedAt=-Infinity,lastKind=-1,fadeSeconds35=.06;
  // Avoid a mirror render through the mountain. A single blocked ray is
  // inconclusive near a bank, so only skip when both edges are behind a ridge.
  function ridge35(p,box,level){
@@ -948,6 +963,8 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
  }
  function reflect(cam,renderer){
    if(reflecting)return;
+   const U=poolShader.uniforms;
+   if(U.blend35.value<1)U.blend35.value=clamp((clock.value-reflectedAt)/fadeSeconds35);
    ringOn.value=clock.value<ringsUntil?1:0;
    if(!cam?.isPerspectiveCamera||!renderer?.setRenderTarget){ready.value=0;return;}
    const pos=cam.position;
@@ -971,6 +988,8 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
    const p=cam.getWorldPosition(eye35),d=cam.getWorldDirection(dir35),up=up35.set(0,1,0).transformDirection(cam.matrixWorld);
    refCam.position.set(p.x,2*level-p.y,p.z);refCam.up.set(up.x,-up.y,up.z);d.y*=-1;refCam.lookAt(target35.copy(refCam.position).add(d));
    refCam.near=cam.near;refCam.far=cam.far;refCam.updateMatrixWorld(true);refCam.projectionMatrix.copy(cam.projectionMatrix);
+   // Overscan for slow turns without increasing texture size.
+   refCam.projectionMatrix.elements[0]*=.925;refCam.projectionMatrix.elements[5]*=.925;
    plane.setFromNormalAndCoplanarPoint(up35.set(0,1,0),target35.set(0,level,0)).applyMatrix4(refCam.matrixWorldInverse);
    cp.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);const e=refCam.projectionMatrix.elements;
    clipVec.set((Math.sign(cp.x)+e[8])/e[0],(Math.sign(cp.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
@@ -979,8 +998,20 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
    refCam.projectionMatrixInverse.copy(refCam.projectionMatrix).invert();
    const rt=renderer.getRenderTarget(),sm=renderer.shadowMap,shadow=sm.needsUpdate,auto=sm.autoUpdate;
    const portrait=cam.aspect<1;
+   const blend=ready.value&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&travel<1.2&&turn<.005&&phaseDelta<.25&&delta35>=0&&delta35<1.1&&lastProjection.equals(cam.projectionMatrix);
+
+   if(blend){
+     oldRT??=RT.clone();[oldRT,RT]=[RT,oldRT];
+     U.previousEye.value.copy(lastPos);
+     U.oldPM.value.copy(refProj);U.oldMirror.value=oldRT.texture;U.mirror.value=RT.texture;
+   }
+   // Use measured capture spacing: 55 ms spans four frames at 60 Hz.
+   // Bound the estimate when starting to move after an idle interval.
+   fadeSeconds35=interval>.5 ? interval : clamp(delta35,interval,.125);
+   U.blend35.value=blend?0:1;
+   U.captureEye.value.copy(pos);
    RT.setSize(portrait?short35:long35,portrait?long35:short35);
-   poolShader.uniforms.mirrorStep.value.set(1.3/RT.width,1.85/RT.height);
+   poolShader.uniforms.mirrorStep.value.set(.63/RT.width,.86/RT.height);
    reflecting=true;ready.value=0;
    try{
      const hide=o=>{if(o.visible){hidden35.push(o);o.visible=false;}};
@@ -1233,6 +1264,13 @@ col=mix(col,shoreStone,tags.g*(.14+.24*(1.-smoothstep(.26,.83,nn.y))));
 col=mix(col,pathSlate,tags.b*.91*(1.-mountain));
 float mt19=1.-smoothstep(.95,1.05,length((w.xz-vec2(124.,-245.))/vec2(22.,20.)));
 col=mix(col,mix(vec3(.069,.103,.09),vec3(.213,.298,.103),smoothstep(.22,.9,nn.y+.27*(rubble-.5))),mt19*smoothstep(.52,2.,w.y));
+// Wet gravel below the small pools, feathering into the grass at their rims.
+if(w.y<-.17&&u.y< -158.&&u.y> -173.){
+ float bank35=min(length(u-vec2(29.,-167.)),length(u-vec2(97.,-164.)));
+ float wet35=(1.-smoothstep(4.2,5.,bank35))*(1.-smoothstep(-.33,-.17,w.y));
+ vec3 gravel35=mix(vec3(.055,.096,.093),vec3(.58,.52,.35),smoothstep(.29,.73,rubble+.13*rc));
+ col=mix(col,gravel35,wet35);
+}
 diffuseColor.rgb*=col;
 totalEmissiveRadiance+=afterDark*glowFactor*vec3(.31,.117,.026)*mix(.45,1.,trail);
 `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
@@ -1984,6 +2022,25 @@ zones.forest=async function(T,scene,options={}) {
   }
   for(const [x,z,h] of townTrees)tree(x,z,h,false,false,false,rnd,0);
  }
+ // Submerged slate in pockets, using the existing forest boulder instances.
+ // A local seed leaves the tree layout and every other water body untouched.
+ for(const [x,z,r,kind,y] of map.springs){
+  if(kind==='g')continue;
+  let seed=19831+x;
+  const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const colours=[0x485958,0x637369,0x938c79,0x697577,0xa49882];
+  for(const [a,scale] of [[.46,.88],[1.93,.59],[2.66,1.06],[4.29,.79],[5.49,.67]]){
+   const angle=a+(x>60?.82:0);
+   for(let i=0;i<13;i++){
+    const u=angle+(next()-.5)*.54,d=r*(.52+.42*next());
+    const px=x+d*Math.cos(u),pz=z+d*Math.sin(u),floor=ground(px,pz);
+    if(y-floor<.105)continue;
+    const size=scale*(i<2?.24+.12*next():.044+.124*next());
+    const h=Math.min(size*.56,(y-floor)*.66);
+    add('boulder',px,floor+.05*h,pz,size,h,size*(.55+.32*next()),colours[Math.floor(next()*5)],0,next()*6.28,0);
+   }
+  }
+ }
  const crown=crownBody();
  const shapes={trunk:barkV24(T,.15,.36,1,.11,.6),bough:fork(),root:colorize(new T.CylinderGeometry(.12,1.04,1,8,3),(_,y)=>[.69-.17*y,.64-.17*y,.57-.15*y]),canopy:crown,needles:crown,brush:shrub(true),
   boulder:slateGeometry(),fern:bladePatch('fern'),grass:bladePatch('grass'),reed:bladePatch('reed'),
@@ -2674,14 +2731,14 @@ uniform vec4 pileBounds;
   }
  }
  // A continuous nap and a separate silhouette. Each rooted fan holds several
- // rounded leaves. Its yaw, tilt and height never depend on the camera.
+ // rounded leaves. Only the upper edge tips over. The buried edge stays fixed.
  const tips=new T.InstancedBufferGeometry();
- tips.setAttribute('position',new T.Float32BufferAttribute([-1,-.15,0,1,-.15,0,-1,1,0,1,1,0],3));
+ tips.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,-1,1,0,1,1,0],3));
  tips.setAttribute('normal',new T.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0],3));
  tips.setIndex([0,1,2,2,1,3]);
  for(const k of ['tuftRoot','tuftSlope'])tips.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(36000*4),4).setUsage(T.DynamicDrawUsage));
  const tipMat=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide});
- tipMat.customProgramCacheKey=()=>'anchored-tips-14';
+ tipMat.customProgramCacheKey=()=>'anchored-tips-15';
  tipMat.onBeforeCompile=(h,renderer)=>{
   const trim=renderer?.capabilities?.vertexTextures?'#define PILE_VERTEX_MASK\n':'';
   h.uniforms.pileMask={value:mask};h.uniforms.pileBounds={value:new T.Vector4(...field.bounds)};
@@ -2715,10 +2772,14 @@ uniform sampler2D pileMask;
    width*=inversesqrt(1.+.90*grade*grade);
    vec2 across=right*position.x*width;
    float height=(.119+.049*seed+.034*farBand)*growth;
-   float y=height*position.y;
-   vec3 transformed=foot+vec3(across.x,y+dot(across,tuftSlope.xy),across.y);
-   transformed+=vec3(objectNormal.x,0.,objectNormal.z)*max(0.,y)*.52;
-   transformed.xz+=vec2(-right.y,right.x)*max(0.,y)*(.13+.13*tuftSlope.z);
+   // Downward pitch is the camera backward axis projected onto world up.
+   // Root vertices have y=0, so neither pitch nor yaw can dislodge them.
+   float fold=smoothstep(.25,.985,viewMatrix[1][2]);
+   float lean=mix(.13+.13*tuftSlope.z,.86+.055*tuftSlope.z,fold);
+   float rise=height*position.y*sqrt(1.-lean*lean);
+   vec2 sweep=vec2(-right.y,right.x)*(height*position.y*lean);
+   vec3 transformed=foot+vec3(across.x+sweep.x,rise+dot(across+sweep,tuftSlope.xy),across.y+sweep.y);
+   transformed.xz+=objectNormal.xz*rise*.52;
    if(growth<.025)transformed=foot;
    leafCoord=vec3(position.xy,seed);
    tuftTint=softMeadow(v24MeadowTri(foot+vec3(across.x,dot(across,tuftSlope.xy),across.y),objectNormal))*(.91+.128*tuftSlope.z);
@@ -3025,13 +3086,14 @@ uniform sampler2D pileMask;
   skyDome.setOrbit35(clock);
   const t=skyDome.material.uniforms.phase.value;
   const beam=skyDome.beam35;
+  const weather=skyDome.material.uniforms,cover=weather.cloudCover35.value,flash=weather.lightning35.value;
   key.copy(horizon7.value);key.y=Math.max(.17,key.y);key.setLength(44);
   right.crossVectors(worldUp35,key).normalize();up.crossVectors(key,right).normalize();
-  if(fill)fill.intensity=tone35(t,1.05,.91,.82)+.19*(1-beam);
+  if(fill)fill.intensity=(tone35(t,1.05,.91,.82)+.19*(1-beam))*(1-.29*cover)+flash;
   if(sun){
    if(skyDome.lunar35)sun.color.copy(sunlight35[2]);
    else sun.color.copy(sunlight35[0]).lerp(sunlight35[1],Math.min(1,t));
-   sun.intensity=skyDome.lunar35?.4*beam:tone35(t,1.05,1.34,.3)*beam; /* (12/20: softer moon — its sharp shadows read as a light cut flat across the road) */
+   sun.intensity=(skyDome.lunar35?.4: tone35(t,1.05,1.34,.3))*beam*(1-.87*cover);
    sun.position.copy(sun.target.position).add(key);
   }
  }

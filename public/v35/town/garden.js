@@ -1031,10 +1031,52 @@ function legX0(lg,v,skinM){ const k=v-STYLEX0; const S=STYLEX[k];
  {
  const red=0xb63722,ox=0x70271e,iron=0x2d4142,garden=bushAt,put=(c,x,y,z,w,h,d,a=0,type=0,ry=0)=>B(c,x,y,z,w,h,d,0,ry,a,type?3:0);
  function bushAt(x,z,k){bush(x,0,z,k,true)}
- const canal=new T.Mesh(new T.PlaneGeometry(5.6,45).rotateX(-Math.PI/2),
-  new T.MeshStandardMaterial({color:color(0x468b88),roughness:.24}));
+ // A pair of uneven pools meeting at the bridge. Keep both approaches clear.
+ const profile=[[0,0,0],[1.8,-.62,1.52],[5,-1.05,2.21],[9,.3,1.61],[13,.6,3.28],[17,-.58,3.64],[20,-.32,2.71],[22.5,0,2.38],[25,.35,2.92],[29.5,-.45,3.75],[33,-.84,2.57],[36,.5,1.59],[40,.99,2.25],[43,.64,1.82],[45,0,0]];
+ function shore(u,side){
+  let i=1;while(profile[i][0]<u)i++;
+  const [a,x,r]=profile[i-1],[b,y,q]=profile[i],t=(u-a)/(b-a),v=t*t*(3-2*t);
+  const radius=i===1?q*Math.sqrt(t*(2-t)):i===profile.length-1?r*Math.sqrt(1-t*t):r+(q-r)*v;
+  return x+(y-x)*v+side*radius*(1+.045*Math.sin(u*1.71+side));
+ }
+ const bed=new T.BufferGeometry(),verts=[],idx=[],depths=[];
+ for(let j=0;j<=180;j++){
+  const u=j*.25,l=shore(u,-1),r=shore(u,1);
+  for(let k=0;k<=8;k++){
+   const n=verts.length/3;verts.push(l+(r-l)*k/8,0,u-22.5);
+   depths.push(.085+.78*Math.sin(Math.PI*k/8)*Math.min(1,(r-l)*.32));
+   if(j&&k)idx.push(n-10,n-1,n,n-10,n,n-9);
+  }
+ }
+ bed.setAttribute('position',new T.Float32BufferAttribute(verts,3));bed.setAttribute('bedDepth',new T.Float32BufferAttribute(depths,1));bed.setIndex(idx);bed.computeVertexNormals();
+ const canal=new T.Mesh(bed,new T.MeshStandardMaterial({color:color(0x468b88),roughness:.24}));
  canal.position.set(-31.2,.012,-27.5);canal.name='禪堂溪';group.add(canal);
- for(let s of [-1,1])for(let j=0;j<52;j++){let z=-49.7+j*.86;if(Math.abs(G-z)>1.55)B(j%2?0x6f785b:0x7d8978,-31.2+s*2.962,.014,z,.98,.58+rand()*.41,1.11,rand(),rand(),0,3)}
+ const savedSeed=seed;
+ for(const side of [-1,1])for(let u=.25;u<45;u+=.46+rand()*.49){
+  const z=u-50,x=-31.2+shore(u,side);
+  if(Math.abs(G-z)<1.35)continue;
+  const k=.5+rand()*.62,h=.16+rand()*.32;
+  B([0x676b61,0x888574,0x555e5a,0x9b9783][Math.floor(rand()*4)],x,-.02,z,k,h,k*1.4,.14,rand()*2,.13,3);
+  if(rand()<.52)S(0x738445,x+side*.25,.063,z,k*1.22,.22,k*1.55);
+ }
+ for(const [side,u,k] of [[-1,5,.76],[1,12,1.15],[-1,17,1.37],[1,19,.63],[-1,26,.78],[1,29,1.44],[-1,33,1.1],[1,40,.84]]){
+  const x=-31.2+shore(u,side),z=u-50;
+  for(const [dx,dz,h] of [[0,0,1],[-.5,.58,.48],[.27,-.72,.58]]){
+   B(h===1?0x505959:0x737971,x+dx*k*side,h*k*.22,z+dz*k,k*h*1.29,h*k*1.48,k*h*1.23,.17,rand(),-.17*side,3);
+  }
+  bush(x+side*.55,0,z+.72,k*.89,false);
+  for(let i=0;i<11;i++)B(i%2?0x889e52:0x586e39,x-side*.36+rand()*.35,.19,z-.85+rand()*.28,.056,.37+rand()*.45,.057,rand()-.5,0,rand()-.5);
+ }
+ for(const [side,u] of [[1,15],[-1,19],[1,27],[-1,31],[1,39]]){
+  for(let i=0;i<7;i++){
+   const z=u-50+rand()*1.23,x=-31.2+shore(z+50,side)-side*(.42+rand()*.74),r=.24+rand()*.28;
+   D(i%2?0x61834e:0x86a461,x,.032+i*.003,z,r,.014,r*.89);
+   if(i===1){for(let j=0;j<7;j++){const a=2*pi*j/7;B(0xffdcd8,x+.063*Math.sin(a),.108,z+.063*Math.cos(a),.082,.066,.17,-.5,a,0,1)}S(0xffc361,x,.137,z,.092)}
+  }
+ }
+ seed=savedSeed;
+ // Consume the same random sequence as the former border so later planting stays fixed.
+ for(let j=0;j<52;j++)if(Math.abs(G+49.7-j*.86)>1.55)for(let k=0;k<6;k++)rand();
  const arc=t=>1.25*Math.sin(Math.PI*t)
  for(let i=0;i<40;i++){
  let x=-37.4+(i+.5)*.31,y=arc((i+.5)/40),a=Math.atan((arc((i+1)/40)-arc(i/40))/.31)

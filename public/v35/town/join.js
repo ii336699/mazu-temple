@@ -145,7 +145,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  // The sea mirror sees the shoreline, never indoor ornaments or the far forest.
  const view=new T.Frustum(),vp=new T.Matrix4();
  const lawn=forest.townLawn(group,field.mask,field.grass,view);
- const sea=ocean(T,scene,camera,renderer,beach.shore,[inside,forest.root,forest.townCanopy,city,lawn.root],forest.snow27,beach);
+ const seaOmit=[inside,forest.root,forest.townCanopy,city,lawn.root];
+ const sea=ocean(T,scene,camera,renderer,beach.shore,seaOmit,forest.snow27,beach);
  sea.surface.material.uniforms.seaHaze35=sky.material.uniforms.seaHaze35;
  sea.surface.material.uniforms.solar14=sky.material.uniforms.orb;
  sea.surface.material.uniforms.glare35=sky.material.uniforms.glare35;
@@ -294,7 +295,21 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  }
  await pause35();
  sky.installMotion35?.(scene,sun,renderer,compact35);
- return {...forest,combined:true,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
+ const roofs35=[[9.88,14.12,-126.12,-121.88,3],[-63.6,-44.4,-36.2,-19,7],[37.26,60.78,-39.78,-15.24,10],[-11.76,11.76,-14.9,14.9,9],[-10.08,10.08,-47.895,-31.505,8],[-23,-11.76,-11.6,10.4,6],[11.76,23,-11.6,10.4,6],[-23.2,-10.2,-41.5,-31.5,6],[10.2,23.2,-41.5,-31.5,6]];
+ function underRoof35(x,y,z){
+  for(const box of roofs35)if(x>=box[0]&&x<=box[1]&&z>=box[2]&&z<=box[3]&&y<box[4])return true;
+  return false;
+ }
+ let cover35=-1,flash35=-1,wet35=0;
+ function setWeather35(wet,rain){
+  road.material.userData.court8.clearSky35.value=sky.refreshGlare35();
+  wet35=wet||0;forest.water35.rain.value=rain||0;
+  const u=sky.material.uniforms,c=u.cloudCover35.value,l=u.lightning35.value;
+  if(Math.abs(c-cover35)>.002||l!==flash35){
+   cover35=c;flash35=l;forest.updateOrbit35(sky.orbit35);
+  }
+ }
+ return {...forest,omitSea35:o=>seaOmit.push(o),combined:true,previewSea35:sea.preview35,previewFloor35:paving.preview35,roofs35,underRoof35,setWeather35,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
   insideBounds:(x,z)=>z<=-123||x> -101&&x<137,
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
   townLots:layout.town,sideFix35,innControls:{tv:I.tv,curt:I.curt},
@@ -308,7 +323,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   },
   setPhase,setNight(n){setPhase(n?2:0);},
   onContextRestored(){sea.invalidate();paving.invalidate();forest.onContextRestored?.();},
-  update(t,dt,cam,r){
+  previewVisibility35(cam){
    const {x,z}=cam.position;
    const indoors=x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&cam.position.y<10.05;
    const inSuite=indoors&&cam.position.y>6;
@@ -334,6 +349,11 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    coast.visible=z> -64&&view.intersectsBox(beachBox);
    forest.root.visible=!indoors&&z< -4&&(z< -84||view.intersectsBox(distant));
    forest.townCanopy.visible=!indoors&&z<74;
+   return indoors;
+  },
+  update(t,dt,cam,r){
+   const indoors=this.previewVisibility35(cam),{x,z}=cam.position;
+   const withinHall=this.fixedSun35;
    if(forest.root.visible)forest.update(t,dt,cam,r);
    else{
     if(forest.townCanopy.visible)forest.updateTownTrees(cam);
@@ -345,8 +365,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    if(withinHall&&sun){sun.target.position.set(0,0,9);sun.position.copy(sun.target.position).add(lightOffset);}
    if(!forest.root.visible)forest.water35.updateTown(t,cam,r);
    lawn.update(cam,indoors||!group.visible);
-   paving.update(t,cam,forest.snow27.value,statue.phase.value,sky.material.uniforms.orb.value);
-   sea(t*1000);
+   const floorDrawn35=paving.update(t,cam,forest.snow27.value,statue.phase.value,sky.material.uniforms.orb.value,wet35);
+   sea(t*1000,floorDrawn35);
   }
  };
 };

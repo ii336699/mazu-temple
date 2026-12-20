@@ -227,7 +227,7 @@ function finishPavement(){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.55});
  // R8 uses the current view of the shrine, only in the room being visited.
  // Bind it on the actual floor so the reflection cannot separate from the grout.
- const glass={plane8:{value:0},env8:{value:null},proj8:{value:new T.Matrix4()},bounds8:{value:new T.Vector4()},strength8:{value:0}};
+ const glass={...mirrorInputs35(T),plane8:{value:0},env8:{value:null},proj8:{value:new T.Matrix4()},bounds8:{value:new T.Vector4()},strength8:{value:0}};
  m.userData.floor8=glass;
  m.onBeforeCompile=h=>{
   Object.assign(h.uniforms,glass);
@@ -235,6 +235,7 @@ function finishPavement(){
    tile25=vec4(uv,position.xz);`);
   h.fragmentShader='varying vec4 tile25;\n'+stoneCourse25+`
    uniform mat4 proj8;
+   ${stoneMirror35}
    uniform sampler2D env8;
    uniform vec4 bounds8;
    uniform float strength8,plane8;
@@ -264,11 +265,7 @@ float glints(vec2 p){
    float mask8=smoothstep(0.,.12,min(margin8.x,margin8.y))*strength8*edge25.x;
    if(mask8>.001){
     vec3 world8=vec3(pos8.x,plane8,pos8.y);
-    vec4 clip8=proj8*vec4(world8,1.);
-    vec2 u=.5+.5*clip8.xy/max(.0001,clip8.w);
-    vec2 b=vec2(.0042,.0084); /* (12/20 主委「反光再霧面一點點」: a softer, more frosted reflection) */
-    vec3 c=texture2D(env8,u).rgb*.36;
-    for(int i=0;i<4;i++){vec2 d=vec2(i<2?1.:-1.,mod(float(i),2.)*2.-1.);c+=.16*texture2D(env8,u+b*d).rgb;}
+    vec3 c=stoneImage35(env8,proj8,world8,plane8,vec2(0.),vec2(.0042,.0084));
     float a8=.155+.048*pow(1.-abs(normalize(cameraPosition-world8).y),2.);
     vec3 tone=pow(max(vec3(0.),c),vec3(.455));
     gl_FragColor.rgb=mix(gl_FragColor.rgb,tone,clamp(mask8*glint8*a8,0.,.42));

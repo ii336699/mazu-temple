@@ -667,6 +667,16 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
 "use strict";
 /* 新地圖（GPT v35）開關，只在測試站：網址 ?map=35 打開並記住、?map=0 關掉。開著的時候舊地圖不蓋（12/18 07:59 主委「我沒有要蓋舊地圖啊」）；新地圖載入失敗會變回 false，舊地圖照常蓋回來 */
 let MAPON=(()=>{ try{ const q=new URLSearchParams(location.search).get("map"); if(q!=null){ if(q==="0") localStorage.removeItem("mz.map"); else localStorage.setItem("mz.map",q); } return /audio-fix|^127\.0\.0\.1$|^localhost$/.test(location.hostname)&&localStorage.getItem("mz.map")==="35"; }catch(e){ return false; } })();
+if(MAPON){
+  const cover=document.getElementById("loading");
+  cover.style.zIndex="10000";cover.setAttribute("role","status");
+  cover.textContent="正在準備天后宮…";
+  // Start map script transfers while the legacy client initializes.
+  for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
+    const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
+    l.href="/v35/"+file+".js?v=35.9.15";document.head.appendChild(l);
+  }
+}
 const T = window.THREE;
 /* ===== 冬天・下雪 (12/1 主委「我要做冬天聖誕節版本 整個遊戲要變成下雪天 地板草地變雪地 屋頂 廟簷都要積雪 樹除了櫻花都變白色」) =====
    One switch for the season. On: every lit material (standard / lambert / phong, the chair's models included, as the loader makes them
@@ -676,7 +686,7 @@ const T = window.THREE;
    see-through things (water, glass) are left alone. Off: nothing is patched at all — the game is exactly as before.
    Switch: localStorage mz.winter "1"/"0"; otherwise on from 12/1 to the end of February. */
 const WINTER=(()=>{ let v=null; try{ v=localStorage.getItem("mz.winter"); }catch(e){} const m=new Date().getMonth(); const on=v==="1"?true:v==="0"?false:(m===11||m===0||m===1);
-  return {on,uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0},uNt:{value:0}}; })();
+  return {on,forced:v==="1",uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0},uNt:{value:0}}; })();
 if(WINTER.on){
   const VS=`varying vec3 vSnowW;\n`, FS=`uniform sampler2D uSnowIn; uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; uniform float uSnowNt; varying vec3 vSnowW;\n`;
   const VB=`#include <project_vertex>
@@ -1511,7 +1521,8 @@ void main(){
  if(cloudCover35>0.){
   vec3 cloud=mix(vec3(.66,.707,.774),vec3(.081,.107,.181),m);
   cloud*=.91+.11*mass-.17*h;
-  c=mix(c,cloud,clamp(cloudCover35*.87,0.,1.));
+  float discMask35=smoothstep(.28,.88,cloudCover35)*(1.-smoothstep(.045,.25,min(ds,dm)));
+  c=mix(c,cloud,mix(clamp(cloudCover35*.87,0.,1.),1.,discMask35));
  }
  if(island35>0.&&v.y<0.)c=mix(c,vec3(.19,.40,.56)*(1.-.77*m),smoothstep(0.,.15,-v.y));
  c+=vec3(.65,.72,.88)*lightning35;
@@ -1544,6 +1555,12 @@ void main(){
   const s=Math.sin(a);
   v.set(Math.cos(a),height*s,-Math.sqrt(1-height*height)*s);
  }
+ let orbitalGlare35=0;
+ skyDome.refreshGlare35=()=>{
+  const clear=1-T.MathUtils.smoothstep(u.cloudCover35.value,.28,.88);
+  u.glare35.value=orbitalGlare35*clear;
+  return clear;
+ };
  skyDome.setOrbit35=p=>{
   p=wrap(p);
   if(p===skyDome.orbit35)return;
@@ -1559,7 +1576,7 @@ void main(){
    const a=smooth((p-start)/span)*Math.PI;
    key.set(-Math.cos(a),0,-Math.sin(a));
   }else key.copy(source);
-  u.glare35.value=sat(source.y/.085);
+  orbitalGlare35=sat(source.y/.085);skyDome.refreshGlare35();
   skyDome.beam35=sat(source.y/.155)*(lunar?.68:1);
   skyDome.lunar35=lunar;
  };
@@ -3793,7 +3810,8 @@ function wxDay(d){ const u=wxHash(d*7+3); return u<.4?"clear":u<.6?"cloudy":u<.7
 const GD_LEN=1440, gDay=ms=>Math.floor(ms/1000/GD_LEN+.08), gStart=g=>(g-.08)*GD_LEN*1000, wxG=g=>wxDay(g*3+1000003);
 function wxAuto(){ return wxG(gDay(Date.now())); }
 function wxNow(){ if(typeof window.MZ_WX==="string"&&WX_KINDS[window.MZ_WX]) return window.MZ_WX; if(WX.set&&Date.now()<WX.setUntil) return WX.set; return wxAuto(); }
-const wxOutdoor=(x,z)=>{ let r="O"; try{ r=camRoom(x,z); }catch(e){} return r==="O"&&!(typeof zenPlat==="function"&&zenPlat(x,z))&&!(typeof INN!=="undefined"&&INN.g&&(innIn(x,z)||innEave(x-INN.DX,z))); }; /* (inside the 禪房 is indoors, cut-away view or not) */
+function rainInstead35(){return MAPON&&!WINTER.forced&&(WX.kind==="rain"||WX.kind==="storm");}
+const wxOutdoor=(x,z)=>{ if(MAPON&&window.MZ_MAPX?.zone?.underRoof35(x,1,z))return false; let r="O"; try{ r=camRoom(x,z); }catch(e){} return r==="O"&&!(typeof zenPlat==="function"&&zenPlat(x,z))&&!(typeof INN!=="undefined"&&INN.g&&(innIn(x,z)||innEave(x-INN.DX,z))); }; /* (inside the 禪房 is indoors, cut-away view or not) */
 /* ---- rain: short slanted lines falling round the camera, never under a roof ---- */
 function addWeather35(o){
   if(MAPON){
@@ -3867,7 +3885,7 @@ function snowSpawn(i,c,top){ const x=c.x+(Math.random()-.5)*40, z=c.z+(Math.rand
 function snowTick(dt){
   if(!snowPts){
     // V35 owns falling snow. Only avatar tracks are game-side.
-    const active=!!(WINTER.on&&!ISL.on&&window.MZ_MAPX?.zone);
+    const active=!!(WINTER.on&&!rainInstead35()&&!ISL.on&&window.MZ_MAPX?.zone);
     if(SNFT.on35!==active){
       SNFT.on35=active;
       if(SNFT.im)SNFT.im.visible=active;
@@ -3949,21 +3967,21 @@ function rainbowTick(dt,r,c){ if(r>.45) RB.rained=Math.max(RB.rained,WX.t); cons
   const vc=((window.MZ_VIEW&&window.MZ_VIEW.cam)||camera).position, sd=skyState35.orb.value; const ax=-sd.x, az=-sd.z, L=Math.hypot(ax,az)||1;
   RB.m.position.set(vc.x+ax/L*100,vc.y-18,vc.z+az/L*100); RB.m.lookAt(vc.x,vc.y-18,vc.z); }
 function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.pendingAt))||(typeof LAKE!=="undefined"&&LAKE.on)||(typeof FWED!=="undefined"&&FWED.on);
-  const K=WX_KINDS[show?"clear":wxNow()], f=Math.min(1,dt*.08); WX.kind=show?"clear":wxNow(); WX.c+=(K.c-WX.c)*f; WX.r+=(K.r-WX.r)*f; WX.w+=(K.w-WX.w)*f; WX.th=K.th?1:0;
+  const K=WX_KINDS[show?"clear":wxNow()], f=Math.min(1,dt*.08); WX.kind=show?"clear":wxNow(); WX.c+=(K.c-WX.c)*f; WX.r+=((MAPON&&WINTER.forced&&!ISL.on?0:K.r)-WX.r)*f; WX.w+=(K.w-WX.w)*f; WX.th=K.th?1:0;
   const c=WX.c, r=WX.r, w=WX.w, cam=camera.position, ang=WX.t*.05; WX.dir.set(Math.cos(ang*.3)+.8,.35+Math.sin(ang)*.4).normalize();
   /* lighting and sky */
   if(sunLight){sunLight.intensity*=1-.7*c; if(hemiLight){ hemiLight.intensity*=1-.22*c; hemiLight.color.lerp(_wc.setRGB(.58,.6,.66),.45*c); } scene.fog.color.lerp(_wc.setRGB(.42,.45,.5).multiplyScalar(1-.75*_dn.night),.55*c);
   if(WINTER.on&&!ISL.on){ scene.fog.color.lerp(_wc.setRGB(.74,.78,.86).multiplyScalar(1-.82*_dn.night),.3); } } skyState35.cloudCover35.value=c;
   try{ rainbowTick(dt,r,c); }catch(e){}
   /* thunder and lightning */
-  if(WX.th&&r>.6&&(!WINTER.on||ISL.on)){ if(WX.t>WX.nextBolt){ WX.nextBolt=WX.t+7+Math.random()*16; WX.flash=1; WX.flash2=.35+Math.random()*.25; const near=Math.random()<.35; setTimeout(()=>wxThunder(near),(near?.25:.8+Math.random()*2.2)*1000); } }
-  if(WX.flash>0){ const fl=WX.flash*(WX.flash>.55?1:(WX.flash2&&WX.flash<.4&&WX.flash>.25?.8:.35)); if(ambLight) ambLight.intensity+=2.2*fl; if(hemiLight) hemiLight.intensity+=1.4*fl; skyState35.lightning35.value=fl; WX.flash=Math.max(0,WX.flash-dt*2.6); } else skyState35.lightning35.value=0;
+  if(WX.th&&r>.6&&(!WINTER.on||ISL.on||rainInstead35())){ if(WX.t>WX.nextBolt){ WX.nextBolt=WX.t+7+Math.random()*16; WX.flash=1; WX.flash2=.35+Math.random()*.25; const near=Math.random()<.35; setTimeout(()=>wxThunder(near),(near?.25:.8+Math.random()*2.2)*1000); } }
+  if(WX.flash>0){ const fl=WX.flash*(WX.flash>.55?1:(WX.flash2&&WX.flash<.4&&WX.flash>.25?.8:.35)); if(ambLight) ambLight.intensity+=2.2*fl; if(hemiLight) hemiLight.intensity+=1.4*fl; skyState35.lightning35.value=MAPON?.26*fl:fl; WX.flash=Math.max(0,WX.flash-dt*2.6); } else skyState35.lightning35.value=0;
   /* rain */
-  const rainOn=r>.02&&(!WINTER.on||ISL.on); rainMesh.visible=rainOn; /* (冬天: snow instead — snowTick) */ if(rainOn){ if(!WX.rainInit){ WX.rainInit=1; for(let i=0;i<RAIN_N;i++) rainSpawn(i,cam,false); } rainMat.opacity=.32*r; const sx=WX.dir.x*w*5, sz=WX.dir.y*w*5, L=.75, sp=24;
+  const rainOn=r>.02&&(!WINTER.on||ISL.on||rainInstead35()); rainMesh.visible=rainOn; /* (冬天: snow instead — snowTick) */ if(rainOn){ if(!WX.rainInit){ WX.rainInit=1; for(let i=0;i<RAIN_N;i++) rainSpawn(i,cam,false); } rainMat.opacity=.32*r; const sx=WX.dir.x*w*5, sz=WX.dir.y*w*5, L=.75, sp=24;
     for(let i=0;i<RAIN_N;i++){ let y=rainD[i*4+1]-sp*dt; rainD[i*4]+=sx*dt; rainD[i*4+2]+=sz*dt; if(y<0||Math.abs(rainD[i*4]-cam.x)>24||Math.abs(rainD[i*4+2]-cam.z)>24){ rainSpawn(i,cam,true); y=rainD[i*4+1]; } rainD[i*4+1]=y;
-      const j=i*6, on=rainD[i*4+3]&&i<RAIN_N*r; if(!on){ rainPos[j+1]=rainPos[j+4]=-50; continue; } rainPos[j]=rainD[i*4]; rainPos[j+1]=y; rainPos[j+2]=rainD[i*4+2]; rainPos[j+3]=rainD[i*4]-sx*.03; rainPos[j+4]=y+L; rainPos[j+5]=rainD[i*4+2]-sz*.03; }
+      const j=i*6, on=rainD[i*4+3]&&i<RAIN_N*r&&!(MAPON&&window.MZ_MAPX?.zone?.underRoof35(rainD[i*4],rainD[i*4+1]-.85,rainD[i*4+2])); if(!on){ rainPos[j+1]=rainPos[j+4]=-50; continue; } rainPos[j]=rainD[i*4]; rainPos[j+1]=y; rainPos[j+2]=rainD[i*4+2]; rainPos[j+3]=rainD[i*4]-sx*.03; rainPos[j+4]=y+L; rainPos[j+5]=rainD[i*4+2]-sz*.03; }
     rainGeo.attributes.position.needsUpdate=true; }
-  if(!MAPON){
+  if(MAPON)WX.wet=WINTER.on&&!ISL.on&&!rainInstead35()?0:Math.min(1,r*1.15);else{
     wxWet(WINTER.on&&!ISL.on?0:Math.min(1,r*1.15));
     if(r>.05&&(!WINTER.on||ISL.on))wxCubeStep();
   }
@@ -7230,7 +7248,7 @@ function openGfx(){ const opt=(v,t,d)=>`<button class="good" data-act="quality" 
     +`<div class="group"><span class="group-label">視野範圍</span><div class="chips">${[[0,"正常"],[1,"近"],[2,"很近"]].map(([v,t])=>`<button class="chip" data-act="viewSet" data-v="${v}" aria-pressed="${VIEW.k===v}">${t}</button>`).join("")}</div><p class="note">太卡或常閃退時選「近」或「很近」：只蓋你附近的東西，遠的地方變成霧。會重新載入。</p></div><div class="group"><span class="group-label">轉視角按鈕</span><div class="chips">${[[1,"顯示"],[0,"不顯示"]].map(([v,t])=>`<button class="chip" data-act="rotSet" data-v="${v}" aria-pressed="${(load("mz.rotBtn",0)?1:0)===v}">${t}</button>`).join("")}</div><p class="note">畫面左下、右下各一顆，按一下視角轉 45 度。</p></div>`
     +(()=>{ try{ const h=LIFE&&LIFE.homeInfo&&LIFE.homeInfo(); if(!h||h.cur<0) return ""; return `<div class="group"><span class="group-label">我的家（${lotNm(h.cur)}）</span><div class="chips"><button class="chip" data-act="homePub" data-v="1" aria-pressed="${!!h.pub}">開放參觀</button><button class="chip" data-act="homePub" data-v="0" aria-pressed="${!h.pub}">不公開</button></div><p class="note">開放時鎮上的人可以進來看你的家；不公開時只有你進得去。要進家裡請走到自己家門口。</p></div>`; }catch(e){ return ""; } })() /* (11/23 主委「增加設定開不開放給人家參觀的功能」) */
     +`<div class="group"><span class="group-label">流暢度</span><div class="chips"><button class="chip" data-act="fps60" aria-pressed="${PACE.smooth}">流暢模式（一直 60 格，較耗電）</button></div><p class="note">關閉時：操作和走路時 60 格，站著看時 30 格，半分鐘沒碰螢幕 20 格，比較省電。</p></div>`
-    +(()=>{ let cur="auto"; try{ cur=localStorage.getItem("mz.winter")||"auto"; }catch(e){} const w=(v,t)=>`<button class="chip" data-act="winterQ" data-v="${v}" aria-pressed="${cur===v}">${t}</button>`; return `<div class="group"><span class="group-label">❄️ 冬天雪景</span><div class="chips">${w("auto","自動（12～2 月）")}${w("1","開")}${w("0","關")}</div><p class="note">下雪、積雪。換了會重新載入。</p></div>`; })()
+    +(()=>{ let cur="auto"; try{ cur=localStorage.getItem("mz.winter")||"auto"; }catch(e){} const w=(v,t)=>`<button class="chip" data-act="winterQ" data-v="${v}" aria-pressed="${cur===v}">${t}</button>`; return `<div class="group"><span class="group-label">❄️ 冬天雪景</span><div class="chips">${w("auto","自動（12～2 月）")}${w("1","開")}${w("0","關")}</div><p class="note">選「開」時，戶外會以雪代替雨。自動模式依天氣切換。變更後會重新載入。</p></div>`; })()
     +(()=>{ const o=load("mz.orl",""), c=(v,t)=>`<button class="chip" data-act="orLock" data-v="${v}" aria-pressed="${o===v}">${t}</button>`; return `<div class="group"><span class="group-label">畫面方向</span><div class="chips">${c("","不鎖定")}${c("landscape","🔒 鎖橫向")}${c("portrait","🔒 鎖直向")}</div><p class="note">${orCan()?"鎖定時會切成全螢幕，手機轉動也不會換方向。":"這支手機的瀏覽器不讓網頁鎖方向（iPhone、iPad 都是），請用手機的「螢幕方向鎖定」。"}</p></div>`; })()
     +(()=>{ const f=fltApply(); const c=(v,t)=>`<button class="chip" data-act="flt" data-v="${v}" aria-pressed="${f===v}">${t}</button>`; return `<div class="group"><span class="group-label">畫面濾鏡</span><div class="chips">${c("off","關閉")}${c("soft","柔和")}${c("film","電影感")}</div><p class="note">讓顏色更有層次、四周微微變暗。</p><div class="chips" style="margin-top:6px"><button class="chip" data-act="grade" data-v="1" aria-pressed="${!!window.MZ_GRADE}">質感調色：開</button><button class="chip" data-act="grade" data-v="0" aria-pressed="${!window.MZ_GRADE}">質感調色：關</button></div><p class="note">質感調色：白天亮處不過曝、暗部偏冷亮部偏暖，不耗電。</p></div>`+(()=>{ const g=(v,t)=>`<button class="chip" data-act="grassQ" data-v="${v}" aria-pressed="${(window.MZ_GRASS||{}).mode===v}">${t}</button>`; return `<div class="group"><span class="group-label">草地・沙灘</span><div class="chips">${g("old","原版")}${g("low","新版・低")}${g("med","新版・中")}${g("high","新版・高")}</div><p class="note" style="display:none"></p><span class="group-label" style="margin-top:10px;display:block">WebGL 1 相容模式</span><div class="chips"><button class="chip" data-act="gl1" data-v="1" aria-pressed="${!!Q.gl1}">開</button><button class="chip" data-act="gl1" data-v="0" aria-pressed="${!Q.gl1}">關</button></div><p class="note">iPhone（iOS 27）預設開：用比較舊、比較穩的 3D 方式畫。切換後會重新載入。</p><span class="group-label" style="margin-top:10px;display:block">🕰 歷代版本</span><div class="chips"><button class="chip" data-act="verPick">選一個舊版本來試</button></div><p class="note">草地和沙灘一起切換。低：新的草色、沙色＋大範圍色彩變化。中：再加中尺度變化和草絲／細沙的立體感。高：再加陽光照在草絲、細沙上的細微反光（水邊的濕沙反光較亮）和防重複。切換後會重新載入畫面。</p></div>`; })(); })()
     +`<div class="group"><span class="group-label">下載到手機</span><p class="lead">先把模型、音樂和圖片存進手機，之後進廟更快、更省流量。</p><div class="chips"><button class="chip" data-act="preDl">${PREDL.done?"✓ 已預先下載":"📥 預先下載全部"}</button></div></div>${installBlock()}`
@@ -7749,12 +7767,12 @@ function makeSkyLantern(img,k){ const g=new T.Group(); g.userData.noMerge=1; k=k
   const core=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:new T.Color("#fff6d8"),transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false})); core.scale.set(.42,.42,1); core.position.y=-.6; g.add(core);
   g.userData.mats=[m,fl.material,core.material,halo.material]; return g; }
 function launchSkyLantern(av,img,y0,k,drift){ const g=makeSkyLantern(img,k); g.position.set(av.pos.x,y0||1.6,av.pos.y); g.scale.setScalar(img?1:.85+Math.random()*.4); scene.add(g);
-  skyLanterns.push({g,t:0,vx:drift?drift[0]:(Math.random()-.5)*.35,vz:drift?drift[1]:.2+Math.random()*.35,ph:Math.random()*6,sp:.85+Math.random()*.4}); if(skyLanterns.length>140){ const o=skyLanterns.shift(); scene.remove(o.g); } }
+  skyLanterns.push({g,t:0,mass:!!drift,vx:drift?drift[0]:(Math.random()-.5)*.35,vz:drift?drift[1]:.2+Math.random()*.35,ph:Math.random()*6,sp:.85+Math.random()*.4}); if(skyLanterns.length>140){ const o=skyLanterns.shift(); scene.remove(o.g); } }
 /* far lanterns: one Points cloud of tiny glowing lights drifting up all over the sky (one draw call) */
 const SLFAR={pts:null,t:-1,n:Q.low?220:520};
 function slFarStart(seed){ const r=fwRng(seed^0x5a5a); if(!SLFAR.pts){ const n=SLFAR.n, pos=new Float32Array(n*3), col=new Float32Array(n*3), c=new T.Color(); SLFAR.v=new Float32Array(n); SLFAR.base=new Float32Array(n*3);
     const geo=new T.BufferGeometry(); geo.setAttribute("position",new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage)); geo.setAttribute("color",new T.BufferAttribute(col,3));
-    SLFAR.pts=new T.Points(geo,new T.PointsMaterial({size:1.9,map:glowTex,vertexColors:true,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,fog:false,sizeAttenuation:true})); SLFAR.pts.frustumCulled=false; SLFAR.pts.userData.noMerge=1; scene.add(SLFAR.pts); }
+    SLFAR.pts=new T.Points(geo,new T.PointsMaterial({size:1.55,map:glowTex,vertexColors:true,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,fog:false,sizeAttenuation:true})); SLFAR.pts.frustumCulled=false; SLFAR.pts.userData.noMerge=1; scene.add(SLFAR.pts); }
   const P=SLFAR.pts.geometry.attributes.position.array, C=SLFAR.pts.geometry.attributes.color.array, c=new T.Color();
   const gs=()=>(r()+r()+r()-1.5)*1.15; /* soft bell-shaped spread */
   for(let i=0;i<SLFAR.n;i++){ if(r()<.78){ /* most of them gather into one long diagonal band over the temple, like the Milky Way: dense in the middle, thinning at the edges */
@@ -7763,14 +7781,14 @@ function slFarStart(seed){ const r=fwRng(seed^0x5a5a); if(!SLFAR.pts){ const n=S
   SLFAR.pts.geometry.attributes.color.needsUpdate=true; SLFAR.t=0; SLFAR.pts.visible=true; }
 function slFarTick(dt){ if(SLFAR.t<0||!SLFAR.pts) return; SLFAR.t+=dt; const t=SLFAR.t, P=SLFAR.pts.geometry.attributes.position.array, B=SLFAR.base;
   for(let i=0;i<SLFAR.n;i++){ const k=i*3; P[k]=B[k]+Math.sin(t*.2+i)*1.2; P[k+1]=B[k+1]+SLFAR.v[i]*t; P[k+2]=B[k+2]; } SLFAR.pts.geometry.attributes.position.needsUpdate=true;
-  SLFAR.pts.material.opacity=Math.min(1,t/6)*Math.max(0,Math.min(1,(110-t)/15))*.9; if(t>110){ SLFAR.t=-1; SLFAR.pts.visible=false; } }
+  SLFAR.pts.material.opacity=Math.min(1,t/6)*Math.max(0,Math.min(1,(110-t)/15))*.47; if(t>110){ SLFAR.t=-1; SLFAR.pts.visible=false; } }
 // 主委: a mass release — lanterns rising all over the courtyard (same layout on every screen from the shared seed) and the far sky filling up
 function massLanterns(seed){ if(seenOnce("s"+seed)) return; const r=fwRng(seed); const pts=[]; let tries=0;
-  while(pts.length<70&&tries++<3000){ const x=(r()-.5)*36, z=HZ+2.5+r()*(20+YX); if(Math.hypot(x,z-(HZ+YX+20.2))<3.2) continue; if(pts.some(p=>Math.hypot(p[0]-x,p[1]-z)<1.8)) continue; pts.push([x,z]); }
+  while(pts.length<50&&tries++<3000){ const x=(r()-.5)*36, z=HZ+2.5+r()*(20+YX); if(Math.hypot(x,z-(HZ+YX+20.2))<3.2) continue; if(pts.some(p=>Math.hypot(p[0]-x,p[1]-z)<1.8)) continue; pts.push([x,z]); }
   pts.forEach(([x,z],i)=>{ const dv=[.22+x*.012+(r()-.5)*.12,-.3-r()*.25]; /* a light wind carries them back over the temple and up the diagonal of the lantern band */ setTimeout(()=>launchSkyLantern({pos:{x,y:z}},null,.4+r()*1.2,(r()*SL_PAL.length)|0,dv),i*130+r()*400); }); slFarStart(seed); showCaption("天燈滿天，願望成真"); healSound(); }
 function updateSkyLanterns(dt){ slFarTick(dt); for(let i=skyLanterns.length-1;i>=0;i--){ const s=skyLanterns[i]; s.t+=dt; const g=s.g; const up=(s.t<1.5?.35:.7+Math.min(.5,s.t*.012))*s.sp;
     g.position.y+=up*dt; g.position.x+=(s.vx+Math.sin(s.t*.6+s.ph)*.18)*dt; g.position.z+=s.vz*dt; g.rotation.y+=dt*.12; g.rotation.z=Math.sin(s.t*.8+s.ph)*.05;
-    const f=s.t>85?Math.max(0,1-(s.t-85)/12):1, fl=.82+Math.sin(s.t*9+s.ph)*.12+Math.sin(s.t*23+s.ph)*.05; const M=g.userData.mats; M[0].opacity=.97*f; M[1].opacity=f*fl; M[2].opacity=f; M[3].opacity=.45*f*fl;
+    const f=s.t>85?Math.max(0,1-(s.t-85)/12):1, fl=.82+Math.sin(s.t*9+s.ph)*.12+Math.sin(s.t*23+s.ph)*.05; const M=g.userData.mats; M[0].opacity=.97*f; M[1].opacity=f*fl; M[2].opacity=f; M[3].opacity=(s.mass?.16*Math.min(1,g.position.distanceTo(camera.position)*.18):.45)*f*fl;
     if(f<=0){ scene.remove(g); skyLanterns.splice(i,1); } } }
 function renderSLBtn(){ const b=$("#slBtn"); const show=!!myLantern&&!customizing&&meAv.pos.y>HZ+.8&&!miniOpen; b.hidden=!show; }
 $("#slBtn").onclick=()=>{ if(!myLantern) return; ensureAudio(); const img=myLantern; myLantern=null; try{ localStorage.removeItem("mz.skylantern"); }catch(e){} renderSLBtn();
@@ -12202,7 +12220,13 @@ function lkMatch(sc){ if(!LK.bud||LK.D==null) return; const U=sc.userData, now=p
 function progWhy(){ try{ const cur=renderer.info.programs||[], old=SLOW.ps||new Set(), nw=cur.filter(q=>!old.has(q)); if(!nw.length) return ""; const cnt={}; nw.forEach(q=>{ const n=String(q.name||"?").replace(/Material$/,"").replace(/^Mesh/,""); cnt[n]=(cnt[n]||0)+1; });
   let df=""; for(const q of nw){ const o=cur.find(z=>old.has(z)&&z.name===q.name&&z.cacheKey); if(!o||!q.cacheKey) continue; const A=String(o.cacheKey).split(","), B=String(q.cacheKey).split(","); if(Math.abs(A.length-B.length)>3) continue; const d=[]; for(let i=1;i<=Math.min(A.length,B.length)&&d.length<5;i++){ const x=A[A.length-i], y=B[B.length-i]; if(x!==y&&x.length<24&&y.length<24) d.push(`-${i}:${x}→${y}`); } if(d.length){ df=" 差"+d.join(" "); break; } }
   return `・新程式 ${Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([n,c])=>n+"×"+c).join(" ")}${df}・燈 ${lightState()}${LK.bud?` 預留P${LK.bud.P}S${LK.bud.S}`:""}${SLOW.lnm?" 燈:"+SLOW.lnm:""}${SLOW.lch&&SLOW.lch.length?"・燈變 "+SLOW.lch.join("；"):""}`; }catch(e){ return ""; } }
-function slowCheck(gap){ try{ const r=renderer.info, tex=r.memory.textures, prog=(r.programs||[]).length; if(gap>2&&!document.hidden&&!VISGAP&&LQ.ready&&SLOW.n<6&&Date.now()-SLOW.sent>60e3){ SLOW.sent=Date.now(); SLOW.n++; crSend("slow",Object.assign(crInfo(),{msg:`卡住 ${gap.toFixed(1)} 秒・新貼圖 ${tex-SLOW.tex}・新著色程式 ${prog-SLOW.prog}・上一格 ${ftTxt(FTM.last)}・最久一格 ${ftTxt(FTM.worst)}・長任務 ${Math.round(LT.max)}ms×${LT.n}${prog-SLOW.prog>=8?progWhy():""}`})); FTM.worst=null; } VISGAP=0; LT.max=0; LT.n=0; SLOW.tex=tex; if(prog!==SLOW.prog||!SLOW.ps) SLOW.ps=new Set(r.programs||[]); SLOW.prog=prog; }catch(e){} }
+function mapPhase35(){
+  const m=window.MZ_MAPX;
+  if(!m?.on)return "";
+  const phase=m.firstView35?"遊玩":m.st!=="ok"?m.st:m.warmCount35<4?"預備"+m.warmCount35:"首幀";
+  return "・35.9.14 "+phase+(m.warmError35?" 預備失敗":"");
+}
+function slowCheck(gap){ try{ const r=renderer.info, tex=r.memory.textures, prog=(r.programs||[]).length; if(gap>2&&!document.hidden&&!VISGAP&&LQ.ready&&SLOW.n<6&&Date.now()-SLOW.sent>60e3){ SLOW.sent=Date.now(); SLOW.n++; crSend("slow",Object.assign(crInfo(),{msg:`卡住 ${gap.toFixed(1)} 秒・新貼圖 ${tex-SLOW.tex}・新著色程式 ${prog-SLOW.prog}・上一格 ${ftTxt(FTM.last)}・最久一格 ${ftTxt(FTM.worst)}・長任務 ${Math.round(LT.max)}ms×${LT.n}${mapPhase35()}${prog-SLOW.prog>=8?progWhy():""}`})); FTM.worst=null; } VISGAP=0; LT.max=0; LT.n=0; SLOW.tex=tex; if(prog!==SLOW.prog||!SLOW.ps) SLOW.ps=new Set(r.programs||[]); SLOW.prog=prog; }catch(e){} }
 function dresTick(){ const now=performance.now(), dt=DRES.last?(now-DRES.last)/1000:0; DRES.last=now; slowCheck(dt); if(document.hidden||!dt||dt>1.5||DRES.fw) return;
   const cap=frameCap(), r=dt*cap; DRES.ema+=(r-DRES.ema)*.05; DRES.cool-=dt; const L=dprLadder();
   if(DRES.ema>1.3){ DRES.slow+=dt; DRES.fast=0; if(DRES.slow>4&&DRES.cool<=0&&DRES.lvl<L.length-1){ DRES.lvl++; DRES.slow=0; DRES.cool=5; applyDPR(); } }
@@ -12225,7 +12249,7 @@ function frameCap(){ if(MINI3D.n>0&&!(SHOPX&&SHOPX.on)) return 10; if(PACE.smoot
    with no way back but a reload. Now the frame is caught: the next one still comes, the error goes into the crash log (once per kind of
    error) and the chair sees it on screen. */
 const TICKERR={n:0,seen:new Set()}; const HEALM=new T.MeshBasicMaterial({color:"#888888",visible:false});
-function tick(){ try{ tick0(); }catch(e){ TICKERR.n++; const m=String(e&&(e.stack||e.message)||e).slice(0,400); if(/reading 'visible'|\.visible/.test(m)) try{ let bad=""; scene.traverse(o=>{ if((o.isMesh||o.isLine||o.isPoints||o.isSprite)&&(!o.material||(Array.isArray(o.material)&&o.material.some(q=>!q)))){ bad=bad||(o.name||o.type)+"@"+(o.parent&&(o.parent.name||o.parent.type)); o.material=Array.isArray(o.material)?o.material.map(q=>q||HEALM):(HEALM); } }); if(bad) TICKERR.heal=bad; }catch(_){} /* (11/23: something drawn without a material stops every frame — give it a plain one so the picture goes on, and note what it was) */ try{ console.error("frame",e); }catch(_){} if(!TICKERR.seen.has(m.slice(0,120))&&TICKERR.seen.size<5){ TICKERR.seen.add(m.slice(0,120)); try{ crSend("tick",Object.assign(load("mz.alive",{})||{},{msg:"畫面錯誤 "+(TICKERR.heal?"［缺材質："+TICKERR.heal+"］":"")+m})); }catch(_){} try{ if(me.sp) toast("⚠️ 畫面錯誤（已記錄）："+m.slice(0,80),5000); }catch(_){} } requestAnimationFrame(tick); } }
+function tick(){ try{ tick0(); }catch(e){ TICKERR.n++; const m=(mapPhase35()+" "+String(e?.message||"")+" "+String(e?.stack||e)).slice(0,400); if(/reading 'visible'|\.visible/.test(m)) try{ let bad=""; scene.traverse(o=>{ if((o.isMesh||o.isLine||o.isPoints||o.isSprite)&&(!o.material||(Array.isArray(o.material)&&o.material.some(q=>!q)))){ bad=bad||(o.name||o.type)+"@"+(o.parent&&(o.parent.name||o.parent.type)); o.material=Array.isArray(o.material)?o.material.map(q=>q||HEALM):(HEALM); } }); if(bad) TICKERR.heal=bad; }catch(_){} /* (11/23: something drawn without a material stops every frame — give it a plain one so the picture goes on, and note what it was) */ try{ console.error("frame",e); }catch(_){} if(!TICKERR.seen.has(m.slice(0,120))&&TICKERR.seen.size<5){ TICKERR.seen.add(m.slice(0,120)); try{ crSend("tick",Object.assign(load("mz.alive",{})||{},{msg:"畫面錯誤 "+(TICKERR.heal?"［缺材質："+TICKERR.heal+"］":"")+m})); }catch(_){} try{ if(me.sp) toast("⚠️ 畫面錯誤（已記錄）："+m.slice(0,80),5000); }catch(_){} } requestAnimationFrame(tick); } }
 function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft0; FMK.a=[]; { const now=performance.now(), cap=frameCap(); if(cap<60&&now-PACE.last<1000/cap-4){ requestAnimationFrame(tick); return; } PACE.last=now; } dresTick();
   const dt=Math.min(.07,clock.getDelta()); const t=clock.elapsedTime;
   { const nowP=performance.now(); if(AUQ.frame&&nowP-AUQ.frame>800){ AUQ.until=nowP+1500; remotes.forEach(av=>{ if(av.goalX!=null){ av.pos.set(av.goalX,av.goalZ); av.target.set(av.goalX,av.goalZ); av.path=[]; } }); } AUQ.frame=nowP; }
@@ -13148,14 +13172,7 @@ try{ buildUnits(); }catch(e){ window.__unitErr=String(e); }
 try{ wallBricks(); }catch(e){} try{ scene.traverse(o=>{ const m=o.material; if(m&&!Array.isArray(m)&&m.map&&m.map.image===goldCarvedTex.image&&!m.bumpMap){ m.bumpMap=GOLD_BUMP; m.bumpScale=.05; m.needsUpdate=true; } }); }catch(e){} /* gold tiles get their carved relief */ try{ unifyBricks(); }catch(e){} try{ floorLayers(); }catch(e){} try{ window.__merged=mergeStatic(); }catch(e){ window.__mergeErr=String(e); }
 buildNpcs();
 if(document.fonts&&document.fonts.load){ Promise.all([document.fonts.load(`700 64px "LXGW WenKai TC"`,"母聖上天邊德護千家海慈航庇萬眾香油籤詩服務處金爐"),document.fonts.load(`500 30px "Noto Sans TC"`,"你香客")]).then(()=>{ fontTextures.forEach(redraw); meAv.setName(myLabel()); }).catch(()=>{}); }
-requestAnimationFrame(()=>{ tick(); /* (12/20 17:42 主委「畫面還沒讀取好為什麼就給我進遊戲」: with the new map on, the loading screen stays until the new map is in
-   place and has been drawn a few times (its pieces are made ready on the graphics card then), at most 90 s; it says how far it is) */
-  const done=()=>$("#loading").setAttribute("data-done",""); if(!MAPON){ setTimeout(done,250); return; }
-  const t0=performance.now(), ld=$("#loading"); let ok0=0, pend=0, last=performance.now(); const LM=T.DefaultLoadingManager, iS=LM.itemStart.bind(LM), iE=LM.itemEnd.bind(LM), iX=LM.itemError.bind(LM);
-  LM.itemStart=u=>{ pend++; last=performance.now(); iS(u); }; LM.itemEnd=u=>{ pend=Math.max(0,pend-1); last=performance.now(); iE(u); }; LM.itemError=u=>{ pend=Math.max(0,pend-1); iX(u); }; /* (models and pictures still coming in count too) */
-  const w=()=>{ const M=window.MZ_MAPX, st=M&&M.st; const el=(performance.now()-t0)/1000; const tg=M&&M.gw&&M.gw.getObjectByName("天后宮・廟埕與殿堂");
-    if(st==="fail"||el>90){ done(); return; } if(st==="ok"&&tg&&pend===0&&performance.now()-last>800){ if(!ok0) ok0=performance.now(); if(performance.now()-ok0>2500){ done(); return; } } else ok0=0;
-    try{ ld.textContent=st==="ok"?"新地圖準備好了，馬上進去…":"新地圖載入中… "+Math.floor(el)+" 秒"; }catch(e){} setTimeout(w,250); }; setTimeout(w,250); });
+requestAnimationFrame(()=>{ tick(); if(!MAPON)setTimeout(()=>$("#loading").setAttribute("data-done",""),250); });
 /* 第一次進廟的下載畫面: the buildings and statues (the essential models) are counted as they arrive; a little figure runs along the bar.
    It only appears if they take more than a moment (a phone that already has them stored skips it), and closes once they are all in. */
 /* the runner on the bar is the game's own 財神爺 (the chair's 財神 costume), walking in place in a little canvas of its own */
@@ -13185,7 +13202,7 @@ function dlRunner(host){ try{ const W=150, H=110, dpr=Math.min(2,window.devicePi
   const close=()=>{ if(closed) return; closed=true; LQ.ready=true; LQ.wait.splice(0).forEach(f=>{ try{ f(); }catch(e){} }); lqRun(); if(shown){ el.setAttribute("data-done",""); setTimeout(()=>{ el.hidden=true; if(stopRun) stopRun(); },800); } };
   const step=()=>{ if(closed) return; const now=performance.now(), want=LQ.essD/Math.max(1,LQ.essT);
     if(LQ.essD>=LQ.essT&&now-LQ.essAt>1800&&now-t0>2500){ if(shown){ show=1; render(); setTimeout(close,500); } else close(); return; } /* nothing new asked for in a while: the temple is in */
-    if(!shown&&now-t0>1200){ shown=true; el.hidden=false; stopRun=dlRunner(); }
+    if(!MAPON&&!shown&&now-t0>1200){ shown=true; el.hidden=false; stopRun=dlRunner(); }
     show+=(Math.min(.97,want)-show)*.08; render(); requestAnimationFrame(step); };
   requestAnimationFrame(step); setTimeout(close,300000); } /* no way in while downloading; every model gives up after 30 s, so this only guards against something stuck */
 /* (街頭藝人玖玖) */
@@ -17461,7 +17478,7 @@ const MMAP=(()=>{
   { let cur, cand, n=0; const seen={}, t0=performance.now(); /* (a new area must hold for two checks — no flicker on a border — and the same name is not shown again within 30 s; the first one after loading is not shown) */
     setInterval(()=>{ try{ if(document.hidden||document.body.classList.contains("shopmode")||typeof meAv==="undefined"||!meAv) return; { const zp=document.getElementById("zonePack"); if(zp&&!zp.hidden) return; } /* (not under the 「正在前往…」 cover — it shows once that lifts) */ const x=meAv.pos.x, z=meAv.pos.y, a=areaAt(x,z);
       if(a===cur){ cand=undefined; return; } if(a!==cand){ cand=a; n=1; return; } if(++n<2) return; cur=a; cand=undefined; if(!a) return;
-      const now=performance.now(); if(now-t0<9000||now-(seen[a]||-1e9)<30000||sheetKind){ seen[a]=now; return; } seen[a]=now; areaShow(a,z>-50.5?"天后宮":"天后小鎮"); }catch(e){} },400); }
+      const now=performance.now(); if(now-t0<9000||now-(seen[a]||-1e9)<30000||sheetKind){ seen[a]=now; return; } seen[a]=now; if(!MAPON)areaShow(a,z>-50.5?"天后宮":"天后小鎮"); }catch(e){} },400); }
   /* (11/22 主委「小地圖上顯示森林路的位置」: the paths the chair paints with the map editor, kept on their own layer and redrawn when the painting changes) */
   const pathL=document.createElement("canvas"); let pathSig="", pathT=0; const paths=()=>{ const t=performance.now(); if(t<pathT) return pathL; pathT=t+3000; const M=window.MZ_MD; if(!M||!ready) return pathL; let n=0, sig=""; for(const [k,c] of M.ch){ if(!c.p) continue; let m=0; for(let i=0;i<256;i++) if(c.p[i]) m++; if(m){ n+=m; sig+=k+":"+m+";"; } } sig=W+"x"+H+"|"+sig; if(sig===pathSig) return pathL; pathSig=sig;
     pathL.width=W; pathL.height=H; const g=pathL.getContext("2d"); g.clearRect(0,0,W,H); g.fillStyle="#9a6a3a"; const sz=Math.max(1,1/ST+.3);
@@ -22299,11 +22316,45 @@ function spotUse(k,x,z){ const d=LF(), S=d.spots||(d.spots={}), key=spotKey(k,x,
    there are fish; cast near one and it comes to the bait quickly — where there is none you wait a long time, and an emptied spot
    gives nothing */
 let FGEO=null;
-function fishShapeGeo(){ const s=new T.Shape(); s.moveTo(0,.5); s.bezierCurveTo(.13,.45,.19,.28,.17,.1); s.bezierCurveTo(.15,-.1,.09,-.25,.05,-.32); s.lineTo(.21,-.56); s.lineTo(0,-.45); s.lineTo(-.21,-.56); s.lineTo(-.05,-.32); s.bezierCurveTo(-.09,-.25,-.15,-.1,-.17,.1); s.bezierCurveTo(-.19,.28,-.13,.45,0,.5);
-  const f=new T.Shape(); f.moveTo(.15,.12); f.lineTo(.3,-.04); f.lineTo(.14,-.02); const f2=new T.Shape(); f2.moveTo(-.15,.12); f2.lineTo(-.3,-.04); f2.lineTo(-.14,-.02); return new T.ShapeGeometry([s,f,f2],10); }
+// One small alpha mask, shared between roaming shadows and hooked fish.
+let fin35;
+function fishShapeGeo(){
+ if(!fin35){
+  const cv=document.createElement('canvas');cv.width=128;cv.height=192;
+  const c=cv.getContext('2d');c.translate(64,0);
+  for(const side of [-1,1]){
+   c.save();c.scale(side,1);c.fillStyle='rgba(26,67,70,.64)';
+   c.beginPath();c.moveTo(14,55);c.bezierCurveTo(32,58,48,74,45,88);c.quadraticCurveTo(23,81,15,68);c.fill();
+   c.beginPath();c.moveTo(12,94);c.quadraticCurveTo(26,104,23,119);c.lineTo(9,108);c.fill();
+   c.restore();
+  }
+  const ink=c.createLinearGradient(0,0,0,192);
+  ink.addColorStop(0,'#183e45');ink.addColorStop(.38,'#061b25');ink.addColorStop(.76,'#0c2d33');ink.addColorStop(1,'rgba(33,78,77,.46)');
+  c.fillStyle=ink;c.beginPath();c.moveTo(0,6);c.bezierCurveTo(33,9,27,75,14,100);
+  c.bezierCurveTo(0,136,2,144,33,184);c.quadraticCurveTo(12,178,0,164);
+  c.quadraticCurveTo(-12,178,-33,184);c.bezierCurveTo(-2,144,0,136,-14,100);
+  c.bezierCurveTo(-27,75,-33,9,0,6);c.fill();
+  c.fillStyle='rgba(111,166,155,.17)';c.beginPath();c.moveTo(-7,24);c.quadraticCurveTo(-15,38,-4,101);c.quadraticCurveTo(-8,43,-7,24);c.fill();
+  fin35=new T.CanvasTexture(cv);
+ }
+ return new T.PlaneGeometry(.76,1.14,1,20);
+}
+function fishInk35(){
+ const m=new T.MeshBasicMaterial({map:fin35,transparent:true,opacity:0,depthWrite:false});
+ m.userData.noSnow=1;
+ const beat={value:0};m.userData.beat35=beat;
+ m.onBeforeCompile=sh=>{
+  sh.uniforms.beat35=beat;
+  sh.vertexShader='uniform float beat35;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   float tail35=1.-smoothstep(-.57,.31,position.y);
+   transformed.x+=.137*tail35*tail35*sin(beat35+position.y*5.4);
+  `);
+ };
+ return m;
+}
 const FSH={list:[],t:0}, FSH_MAX=Q.phone?5:7;
 const shadowOK=()=>{ try{ return !!(TOWNX&&(TOWNX.on||meAv.pos.y>FRONT.walk1))&&!CHUTE; }catch(e){ return false; } };
-function fshMake(x,z,w){ FGEO=FGEO||fishShapeGeo(); const m=new T.Mesh(FGEO,new T.MeshBasicMaterial({color:"#06141c",transparent:true,opacity:0,depthWrite:false})); m.rotation.x=-Math.PI/2; m.renderOrder=3; m.raycast=()=>{}; const L=.6+Math.random()*.6; m.scale.setScalar(L); scene.add(keepMoving35(m));
+function fshMake(x,z,w){ FGEO=FGEO||fishShapeGeo(); const m=new T.Mesh(FGEO,fishInk35()); m.rotation.x=-Math.PI/2; m.renderOrder=3; m.raycast=()=>{}; const L=.6+Math.random()*.6; m.scale.setScalar(L); scene.add(keepMoving35(m));
   return {m,x,z,y:w.y,k:w.k,h:Math.random()*6.283,v:.25+Math.random()*.35,t:Math.random()*9,life:0,max:30+Math.random()*40,op:0,chk:0,L}; }
 /* (11/22 晚 主委「魚的影子跑到沙灘上了 請讓他們離岸邊有點距離」): a shadow only lives where there is water all round it — 2.2 m out
    from the edge (1.2 m in the narrow brooks and pools) */
@@ -22318,7 +22369,7 @@ function fshTick(dt){ const on=shadowOK(), p=meAv.pos; FSH.t-=dt;
     const dead=!on||s.life>s.max||Math.hypot(s.x-p.x,s.z-p.y)>19||s.gone; if(s.chk<=0){ s.chk=.3; const ax=s.x+Math.sin(s.h)*.9, az=s.z+Math.cos(s.h)*.9, w=waterAt(ax,az); if(!w||w.k!==s.k||Math.abs(w.y-s.y)>.3||!fshDeep(ax,az,s.k,s.y)) s.h+=Math.PI*(.6+Math.random()*.8); else s.h+=(Math.random()-.5)*.7; if(spotLeft(s.k,s.x,s.z)<=0) s.gone=1; }
     const burst=Math.max(0,Math.sin(s.t*.7))*.6; s.x+=Math.sin(s.h)*s.v*(.4+burst)*dt; s.z+=Math.cos(s.h)*s.v*(.4+burst)*dt;
     s.op+=((dead?0:.46)-s.op)*Math.min(1,dt*(dead?2.5:1)); if(dead&&s.op<.015){ fshDrop(s); FSH.list.splice(i,1); continue; }
-    s.m.material.opacity=s.op; s.m.position.set(s.x,s.y+.015,s.z); s.m.rotation.z=s.h+Math.PI+Math.sin(s.t*5)*.09; } }
+    s.m.material.opacity=s.op; s.m.position.set(s.x,s.y+.015,s.z); s.m.material.userData.beat35.value=s.t*5;s.m.rotation.z=s.h+Math.PI+Math.sin(s.t*5)*.027; } }
 /* the fish at the float: the shadow nearest where it landed, if there is one close */
 function fshTake(x,z){ let best=null, bd=2.8; for(const s of FSH.list){ const d=Math.hypot(s.x-x,s.z-z); if(d<bd&&s.op>.05&&!s.gone){ bd=d; best=s; } } if(!best) return null; FSH.list.splice(FSH.list.indexOf(best),1); fshDrop(best); return {x:best.x,z:best.z,L:best.L}; }
 /* how long until something bites: quick by a shadow, slow in open water, nothing at all where the fish are gone */
@@ -22343,7 +22394,7 @@ function startFish(pw=.35,dry){ if(F) return; let FP=!!(window.MZ_FREEPLAY&&MZ_F
   /* the float: a slim stick float standing in the water — red tip, white body, the thin stem below the surface */
   const bob=new T.Group(); { const M=c=>new T.MeshStandardMaterial({color:c,roughness:.4}); const tip=new T.Mesh(new T.CylinderGeometry(.018,.03,.2,10),M("#e8402e")); tip.position.y=.26; bob.add(tip); const top=new T.Mesh(new T.SphereGeometry(.03,10,8),M("#ffd84a")); top.position.y=.37; bob.add(top);
     const body=new T.Mesh(new T.SphereGeometry(.07,14,10),M("#ffffff")); body.scale.set(1,1.5,1); body.position.y=.08; bob.add(body); const band=new T.Mesh(new T.CylinderGeometry(.071,.071,.03,14),M("#e8402e")); band.position.y=.1; bob.add(band); const stem=new T.Mesh(new T.CylinderGeometry(.008,.008,.3,6),M("#3a3a3a")); stem.position.y=-.15; bob.add(stem); } scene.add(keepMoving35(bob));
-  const sh=new T.Mesh(fishShapeGeo(),new T.MeshBasicMaterial({color:"#06141c",transparent:true,opacity:0,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.renderOrder=3; scene.add(keepMoving35(sh));
+  const sh=new T.Mesh(fishShapeGeo(),fishInk35()); sh.rotation.x=-Math.PI/2; sh.renderOrder=3; scene.add(keepMoving35(sh));
   const ring=new T.Mesh(new T.RingGeometry(.12,.16,24),new T.MeshBasicMaterial({color:"#ffffff",transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide})); ring.rotation.x=-Math.PI/2; scene.add(keepMoving35(ring));
   const line=new T.Mesh(new T.CylinderGeometry(.006,.006,1,4),new T.MeshBasicMaterial({color:"#f4f4f0"})); scene.add(keepMoving35(line));
   const rod=rodModel(RODS.indexOf(rodS)); rod.position.set(.18,1.15,.55); rod.rotation.x=1.0; meAv.root.add(rod);
@@ -22437,14 +22488,14 @@ function fishTick(dt){ { const h=!!F; if(h&&!window.MZ_HOLD){ try{ meAv.path=[];
   const bob=Math.sin(F.t*2.2)*.012; bp.set(w.x,y+bob,w.z);
   if(F.ph==="wait"){ const f=F.fish, s=F.came?F.came.L:.45+f.sh*.16;
     if(F.empty){ if(F.t>F.wt*.5&&!F.said){ F.said=1; msg("一點動靜也沒有……"); } if(F.t>F.wt){ msg("這裡好像沒有魚了，換個地方試試吧"); try{ tone(260,.2,.04,"triangle"); }catch(e){} F.ph="nobait"; F.t=0; } return; }
-    const ws=F.came?0:F.wt*.45; if(F.t>ws){ const k=sm(ws,F.wt,F.t), an=F.an??(F.an=F.came?Math.atan2(F.came.x-w.x,F.came.z-w.z):Math.random()*6.283), d0=F.came?Math.max(.6,Math.hypot(F.came.x-w.x,F.came.z-w.z)):2.6, dd=(1-k)*d0+.2, wig=Math.sin(F.t*5)*.1*(1-k); F.sh.position.set(w.x+Math.sin(an+wig)*dd,y+.015,w.z+Math.cos(an+wig)*dd); F.sh.scale.setScalar(s); F.sh.rotation.z=an+Math.sin(F.t*6)*.1; F.sh.material.opacity=.36*(F.came?Math.min(1,F.t*2):sm(ws,ws+F.wt*.2,F.t)); }
+    const ws=F.came?0:F.wt*.45; if(F.t>ws){ const k=sm(ws,F.wt,F.t), an=F.an??(F.an=F.came?Math.atan2(F.came.x-w.x,F.came.z-w.z):Math.random()*6.283), d0=F.came?Math.max(.6,Math.hypot(F.came.x-w.x,F.came.z-w.z)):2.6, dd=(1-k)*d0+.2, wig=Math.sin(F.t*5)*.1*(1-k); F.sh.position.set(w.x+Math.sin(an+wig)*dd,y+.015,w.z+Math.cos(an+wig)*dd); F.sh.scale.setScalar(s); F.sh.material.userData.beat35.value=F.t*6;F.sh.rotation.z=an+Math.sin(F.t*6)*.035; F.sh.material.opacity=.36*(F.came?Math.min(1,F.t*2):sm(ws,ws+F.wt*.2,F.t)); }
     if(F.t>F.wt){ F.ph="nibble"; F.t=0; F.nn=1+(Math.random()*(1+f.r)|0); F.nt=.5; F.dip=0; msg("有動靜了……看浮標"); const b=baitFor(w.w.k); F.bm=!!(b&&b.t.includes(f.id)); if(b&&!b.isl&&!FFP){ const d=LF(), bi=BAITS.indexOf(b); d.bait[bi]--; save(); F.showBait(); } } return; }
   if(F.ph==="nibble"){ F.dip=Math.max(0,F.dip-dt*.35); bp.y=y+bob-F.dip; F.nt-=dt; if(F.nt<=0){ if(F.nn<=0){ F.ph="bite"; F.t=0; F.bt=0; F.rt=0; try{ TOWNX.ripple(bp.x,bp.z,1.3); }catch(_){} F.ring.material.opacity=.95; msg("浮標沉下去了！"); try{ tone(180,.18,.08,"sine"); tone(120,.25,.06,"sine",.05); navigator.vibrate&&navigator.vibrate(120); }catch(e){} return; }
       F.nn--; F.nt=.65+Math.random()*.9; F.dip=F.fish.r>=2&&Math.random()<.35?.2:.07+Math.random()*.05; /* (a teasing deeper dip now and then) */ F.rt=0; F.ring.material.opacity=.5; try{ tone(420,.05,.03,"sine"); }catch(e){} } return; }
   if(F.ph==="bite"){ F.bt=F.t; bp.y=y-.42+Math.sin(F.t*30)*.015; F.sh.position.set(w.x,y+.015,w.z); if(F.t>biteWin(F.fish)){ msg("慢了一步，魚吃完餌跑掉了……"); try{ tone(200,.2,.05,"triangle"); }catch(e){} F.ph="miss"; F.t=0; spotUse(w.w.k,w.x,w.z); } return; }
   if(F.ph==="fight"){ const f=F.fish, R=F.R, pull=(f.r*.9+f.sh*.3)*.2/(.5+R.pow*.5); F.tn+=(F.hold?.95:-.75)*dt; F.tn+=(Math.sin(F.t*(2+f.r))*pull+(Math.random()-.5)*pull*2.2)*dt; F.gc=.5+Math.sin(F.t*.9*(1+f.r*.3))*(.1+f.r*.05); F.tn=Math.max(0,Math.min(1,F.tn));
     const inG=Math.abs(F.tn-F.gc)<F.gw/2; F.prog+=(inG?.21/(1+f.r*.22)*Math.pow(R.pow,1.8)*(F.bm?1.2:1):-(.05+f.r*.012))*dt; F.over=F.tn>=.99?F.over+dt:0; F.slack=F.tn<=.01?F.slack+dt:0;
-    bp.set(w.x+Math.sin(F.t*3)*.18*(1-F.prog),y-.3,w.z+Math.cos(F.t*2.3)*.18*(1-F.prog)); F.sh.material.opacity=.45; F.sh.position.set(bp.x,y+.015,bp.z); F.sh.rotation.z+=dt*(2+F.fish.r); F.rod.rotation.x=1.0-.25*F.tn;
+    bp.set(w.x+Math.sin(F.t*3)*.18*(1-F.prog),y-.3,w.z+Math.cos(F.t*2.3)*.18*(1-F.prog)); F.sh.material.opacity=.45; F.sh.position.set(bp.x,y+.015,bp.z); F.sh.material.userData.beat35.value+=dt*11;F.sh.rotation.z+=dt*(2+F.fish.r); F.rod.rotation.x=1.0-.25*F.tn;
     const g=F.ov.querySelector("#lfG"), pp=F.ov.querySelector("#lfPt"), pr=F.ov.querySelector("#lfP"); if(g){ g.style.left=((F.gc-F.gw/2)*100)+"%"; g.style.width=(F.gw*100)+"%"; pp.style.left=(F.tn*100)+"%"; pr.style.width=(Math.max(0,F.prog)*100)+"%"; }
     if(F.prog>=1){ fightOff(); F.ph="reel"; F.t=0; msg("拉上來了！"); return; }
     if(F.over>.55+R.ctl*2.5){ msg("線斷了！拉太用力了……"); try{ tone(200,.2,.06,"sawtooth"); }catch(e){} fightOff(); F.ph="miss"; F.t=0; spotUse(w.w.k,w.x,w.z); return; }
@@ -27643,6 +27694,59 @@ return L; })();
 const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err:null,phase:-1,win:null};
   if(!MAPON) return M;
   M.on=true; M.st="load"; const B="/v35/";
+  // Only the main back buffer can finish entry. Mirrors, thumbnails and
+  // warm-up draws never dismiss the loading screen.
+  const loading35=document.getElementById("loading");
+  const stage35=text=>{ if(loading35&&loading35.textContent!==text)loading35.textContent=text; };
+  stage35("正在載入地圖…");
+  M.warmCount35=0;
+  let revealed35=false,waiting35=false;
+  let watchdog35;
+  // Track asset activity only during entry. Three calls itemEnd after errors too.
+  const lm35=T.DefaultLoadingManager,start35=lm35.itemStart,end35=lm35.itemEnd;
+  let pending35=0,activity35=performance.now();
+  const began35=lm35.itemStart=function(url){pending35++;activity35=performance.now();return start35.call(this,url);};
+  const ended35=lm35.itemEnd=function(url){pending35=Math.max(0,pending35-1);activity35=performance.now();return end35.call(this,url);};
+  function arm35(){
+    clearTimeout(watchdog35);
+    if(!document.hidden&&!revealed35)watchdog35=setTimeout(()=>fail(Error("地圖準備逾時")),120000);
+  }
+  function stop35(){
+    if(lm35.itemStart===began35)lm35.itemStart=start35;
+    if(lm35.itemEnd===ended35)lm35.itemEnd=end35;
+    clearTimeout(watchdog35);
+    document.removeEventListener("visibilitychange",arm35);
+  }
+  document.addEventListener("visibilitychange",arm35);
+  arm35();
+  function reveal35(){
+    if(waiting35||revealed35||M.st!=="ok")return;
+    waiting35=true;
+    const gl=renderer.getContext(),fence=gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    if(fence)gl.flush();
+    const check=()=>{
+      if(fence&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+        requestAnimationFrame(check);return;
+      }
+      if(fence)gl.deleteSync(fence);
+      if(M.st!=="ok"||gl.isContextLost()){waiting35=false;return;}
+      const since=performance.now();
+      const ready=()=>{
+       if(M.st!=="ok")return;
+       const now=performance.now();
+       if(now-since<90000&&(pending35||now-activity35<800||now-since<2500||!M.gw.getObjectByName("天后宮・廟埕與殿堂"))){
+        setTimeout(ready,200);return;
+       }
+       waiting35=false;revealed35=true;
+       stop35();
+      M.firstView35=performance.now();
+       setTimeout(()=>{if(M.on)lodSetup();},30000);
+      loading35?.setAttribute("data-done","");
+      }; ready();
+    };
+    if(fence)requestAnimationFrame(check);
+    else requestAnimationFrame(()=>requestAnimationFrame(check));
+  }
   /* what stays of our own scene: people (players, NPCs), name tags and bubbles; temporary lights are kept while the map loads */
   // Seasonal objects retain their placement checks. Live effects are independent of load time.
   let XS=new Set(), xsT=0; const xmSet=()=>{ const X=window.MZ_XMAS, S=new Set(); if(X){ (X.anim||[]).forEach(A=>A&&A.o&&S.add(A.o)); (X.px||[]).forEach(g=>g&&S.add(g)); (X.ims||[]).forEach(q=>q&&S.add(q)); if(X.myIg&&X.myIg.g) S.add(X.myIg.g); } return S; };
@@ -27760,12 +27864,19 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     /* (16:16 主委「最有可能的就是遠處簡化」: it was — a piece right at the edge between two versions switched back and forth while standing still
        (10–25 switches in 6 s inside the halls in the test), the camera's tiny sway and the changing screen sharpness tipping it over the edge each time.
        Now pieces are looked at again only after the camera has moved half a metre, and a piece keeps its version until it is clearly past the edge) */
-    if(M.lodP&&M.lodP.distanceToSquared(cp)<.25) return; (M.lodP||(M.lodP=new T.Vector3())).copy(cp);
-    for(const e of M.lod){ const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
+    if(!M.lodCursor35){
+      if(M.lodP&&M.lodP.distanceToSquared(cp)<.25)return;
+      (M.lodP||(M.lodP=new T.Vector3())).copy(cp);
+      M.lodCursor35=0;
+    }
+    // Keep the same camera sample throughout one pass, including its last batch.
+    const end35=Math.min(M.lod.length,M.lodCursor35+128);
+    while(M.lodCursor35<end35){const e=M.lod[M.lodCursor35++]; const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
       else if(o.geometry!==e.g0&&o.geometry!==(e.L[0]&&e.L[0].g)&&o.geometry!==(e.L[1]&&e.L[1].g)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
-      const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,cp.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
+      const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,M.lodP.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
       let lv=0; for(let k=1;k>=0;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)){ lv=k+1; break; } }
       const want=lv?e.L[lv-1].g:e.g0; if(o.geometry!==want) o.geometry=want; e.cur=lv; }
+    if(M.lodCursor35<M.lod.length)return; M.lodCursor35=0;
     if(M.lod.some(e=>e.dead)) M.lod=M.lod.filter(e=>!e.dead); }
   /* (10:18 主委「晚上該亮的都要亮燈籠 廟裡室內都沒亮 檢查一下 還有佛像請自己稍微發光 不要黑黑暗暗的」) GPT's temple has no light inside at night
      and some of its lanterns never light up. Without adding lights (every light makes the whole map dearer to draw), at dusk and night:
@@ -27827,15 +27938,29 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const mat4=(x,y,z,ry=0,s=1,sy)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,ry,0)),new T.Vector3(s,sy||s,s));
     const lan={y:{b:[],c:[],t:[]},r:{b:[],c:[],t:[]}}, rods=[];
     const hang=(kind,x,y,z,ry,s,hk)=>{ const L=lan[kind]; L.b.push(mat4(x,y,z,ry,s)); L.c.push(mat4(x,y+.31*s,z,0,s),mat4(x,y-.31*s,z,0,s)); L.t.push(mat4(x,y-.47*s,z,0,s)); HALO.push([x,y,z,1.5*s,...(kind==="y"?[1,.78,.36]:[1,.42,.16])]); if(hk) POOL.push([x,z,2.6*s,kind==="y"?.55:.45]); };
-    const seg=(a,b2)=>{ const v=new T.Vector3(b2[0]-a[0],b2[1]-a[1],b2[2]-a[2]), L=v.length(); if(L<.01) return; const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize()); rods.push(new T.Matrix4().compose(new T.Vector3((a[0]+b2[0])/2,(a[1]+b2[1])/2,(a[2]+b2[2])/2),q,new T.Vector3(1,L,1))); };
+    const seg=(a,b2,width=1)=>{ const v=new T.Vector3(b2[0]-a[0],b2[1]-a[1],b2[2]-a[2]), L=v.length(); if(L<.01) return; const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize()); rods.push(new T.Matrix4().compose(new T.Vector3((a[0]+b2[0])/2,(a[1]+b2[1])/2,(a[2]+b2[2])/2),q,new T.Vector3(width,L,width))); };
     /* strings: from A to B at heights ha→hb, n lanterns, sagging in the middle */
     const string=(A,B,ha,hb,n,sag,kind,s)=>{ let prev=[A[0],ha,A[1]]; for(let i=1;i<=n;i++){ const t=i/(n+1), x=A[0]+(B[0]-A[0])*t, z=A[1]+(B[1]-A[1])*t, y=ha+(hb-ha)*t-sag*4*t*(1-t); const top=[x,y,z]; seg(prev,top); prev=top; seg(top,[x,y-.12*s,z]); hang(kind,x,y-.42*s,z,0,s,false); } seg(prev,[B[0],hb,B[1]]); };
     for(const x of [-11,-5,5,11]) string([x,17.4],[x*.8,54.6],6.4,5.6,12,.9,"r",1.15);
     for(const x of [-3,3]) string([x,-15.8],[x,-30.6],5.6,5.6,7,.45,"r",1);
-    /* wall: x=±25.6 from z −50.5 to 57.5, back at z −50.5, front at z 57.5 except the gate (|x|<10.5) — hung 0.5 m inside, 2.75 m up */
-    const wall=[]; const edge=(x0,z0,x1,z1,ix,iz)=>{ const L=Math.hypot(x1-x0,z1-z0), n=Math.floor(L/3.2); for(let i=0;i<=n;i++){ const t=n?i/n:0, x=x0+(x1-x0)*t+ix*.5, z=z0+(z1-z0)*t+iz*.5; wall.push([x,z,Math.atan2(-iz,ix)]); /* (the two 雲端天后宮 faces look into the courtyard and out) */ } };
-    edge(-25.6,-48.9,-25.6,56,1,0); edge(25.6,-48.9,25.6,56,-1,0); edge(-24,-50.5,24,-50.5,0,1); edge(-24,57.5,-11.5,57.5,0,-1); edge(11.5,57.5,24,57.5,0,-1);
-    for(const [x,z,ry] of wall){ const y=gy(x,z)+2.75; seg([x,y+.62,z],[x,y+.32,z]); hang("y",x,y,z,ry,1.1,true); }
+    // Mount on the coping of the actual runs in town/outside.js. Leave both side gates clear.
+    const edge=(x0,z0,x1,z1,ix,iz)=>{
+      const n=Math.max(1,Math.round(Math.hypot(x1-x0,z1-z0)/3.2));
+      for(let i=0;i<=n;i++){
+        const t=i/n,bx=x0+(x1-x0)*t,bz=z0+(z1-z0)*t;
+        const x=bx+ix*.76,z=bz+iz*.76,top=[bx,3.39,bz],hook=[x,3.39,z];
+        seg([bx,2.69,bz],top,4);
+        seg(top,hook,3.5);
+        seg(hook,[x,3.08,z],1.5);
+        hang("y",x,2.75,z,Math.atan2(-iz,ix),1.1,true);
+      }
+    };
+    for(const side of [-1,1]){
+      edge(side*25.6,-48.9,side*25.6,-30.2,-side,0);
+      edge(side*25.6,-25,side*25.6,51.9,-side,0);
+      edge(side*11.5,53.5,side*24,53.5,0,-1);
+    }
+    edge(-24,-50.5,24,-50.5,0,1);
     /* stone pillar lamps */
     const stone=new T.MeshStandardMaterial({color:0xb9b2a5,roughness:.95}), fire=new T.MeshStandardMaterial({color:0xfff0c8,emissive:0xffb24a,emissiveIntensity:.25,roughness:.8}); LANM.push([fire,.25,1.6]);
     const SL={base:[],post:[],ledge:[],box:[],roof:[],gem:[]};
@@ -27984,7 +28109,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
      ground, the sea, the sky — belong to all). Pieces of the other blocks are switched off (layer 0 off) and their shapes and pictures
      are let go from the graphics card; in their place each other block shows a shell: its outside only, about half a metre rough, one
      colour per piece, made in the background. People, name tags, effects, bugs, Christmas pieces and our own props in the other blocks
-     are not drawn either. Crossing a border: a short dark veil while the blocks swap. (What GPT's code built stays in the phone's memory —
+     are not drawn either. Swap silently across the buffered border. (What GPT's code built stays in the phone's memory —
      its code builds all three at once.) */
   const RB={t:"廟與海灘",w:"小鎮",f:"森林"}, regAt=(x,z)=>z>-50.75?"t":z>-143.5?"w":"f"; /* (14:11 主委「拱門之前是廟跟海灘 拱門過後是小鎮 過橋之後是森林」: GPT's 天后小鎮 arch stands at z −50.75; the three bridges over the river end at z −143.5) */
   const regH=(x,z,cur)=>{ if(cur==="t"&&z>-54) return "t"; if(cur==="w"&&z<-47.5&&z>-147) return "w"; if(cur==="f"&&z<-140) return "f"; return regAt(x,z); }; /* (3 m either side of a border before it switches back) */
@@ -28010,8 +28135,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     gs.forEach(g=>{ try{ g.dispose(); }catch(e){} }); ts.forEach(t=>{ try{ t.dispose(); }catch(e){} }); M.freedG=(M.freedG||0)+gs.size; }
   function regSet(k,free){ const prev=M.reg; M.reg=k; for(const kk in RO) for(const o of RO[kk]) regApply(o,o.userData.mzReg); for(const kk in SHELL) SHELL[kk].layers[kk[1]===k?"enable":"disable"](0);
     /* (18:34 主委 crash log: two kills at 29,−47 and 30,−47 — the 天后小鎮 arch, while walking. Each crossing let go of one part's shapes and pictures and sent the other part's to the graphics card again; going back and forth at the arch did it again and again, and the phone ran out of memory. The other parts are still not drawn, but what was sent to the graphics card is no longer thrown away and sent again) */ M.regN++; sh=0; }
-  let veilEl=null; const veil=(on,txt)=>{ if(!veilEl){ veilEl=document.createElement("div"); veilEl.style.cssText="position:fixed;inset:0;z-index:58;background:#000;opacity:0;pointer-events:none;transition:opacity .28s;display:flex;align-items:center;justify-content:center;color:#ffe9b8;font:800 20px "+UI_FONTA+";letter-spacing:.1em"; document.body.appendChild(veilEl); } if(txt!=null) veilEl.textContent=txt; veilEl.style.opacity=on?".82":"0"; };
-  let regBusy=0; const regTick=()=>{ if(!M.reg||regBusy) return; const k=regH(meAv.pos.x,meAv.pos.y,M.reg); if(k===M.reg) return; regBusy=1; veil(true,"前往"+RB[k]+"…"); setTimeout(()=>{ try{ regSet(k,true); }catch(e){ console.warn("換地圖",e); } setTimeout(()=>{ veil(false); regBusy=0; },450); },300); };
+  const regTick=()=>{if(!M.reg)return;const k=regH(meAv.pos.x,meAv.pos.y,M.reg);if(k!==M.reg)regSet(k,true);};
   /* things of ours (people, tags, bugs, props, Christmas pieces, effects) in the other blocks: not drawn — only while drawing, so the game's own showing and hiding is untouched */
   const RH=[]; let oZ=0; const objReg=c=>{ const u=c.userData; if(u.isAvatar||c.isSprite){ oZ=c.position.z; return regAt(c.position.x,c.position.z); } if(u.mzRC==null){ let r="g"; try{ if(c.isInstancedMesh) r=regOfObj(c); else { const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ const sz=bx.getSize(_rv); r=Math.hypot(sz.x,sz.z)>120?"g":"L"; } } }catch(e){} u.mzRC=r; } if(u.mzRC==="L"){ if(u.mzCX==null){ try{ const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ bx.getCenter(_rv); u.mzCX=_rv.x; u.mzCZ=_rv.z; } }catch(e){} if(u.mzCX==null){ c.getWorldPosition(_rv); u.mzCX=_rv.x; u.mzCZ=_rv.z; } } oZ=u.mzCZ; return regAt(u.mzCX,u.mzCZ); } /* (a still thing counts where its middle is, not where its group starts) */ oZ=u.mzZ; return u.mzRC; };
   const regHide=()=>{ RH.length=0; if(!M.reg) return; for(const c of scene.children){ if(c===M.gw||c.setSkyPhase35||!c.visible||c.isLight||c.isCamera||c.isPoints&&!c.userData.mapKeep) continue; if(c===meAv.root) continue; const k=objReg(c); if(!seenFrom(k,oZ,M.reg)){ c.visible=false; RH.push(c); } } };
@@ -28037,10 +28161,21 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       if(!pos.length) continue; const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(pos,3)); g.setAttribute("normal",new T.Float32BufferAttribute(nrm,3)); g.setAttribute("color",new T.Float32BufferAttribute(colA,3)); g.computeBoundingSphere();
       const sm=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true})); sm.name="空殼-"+RB[k]+"（從"+RB[v]+"看）"; sm.userData.mzShell=1; sm.userData.mzReg="s"; sm.castShadow=false; sm.receiveShadow=false; M.gw.add(sm); SHELL[k+v]=sm; sm.layers[v===M.reg?"enable":"disable"](0); M.shellN[k+v]=pos.length/9; await yieldF(); } }
   }catch(e){ M.shellErr=String(e&&e.message||e).slice(0,200); console.warn("空殼",e); } }
-  const noOurSnow=()=>{ if(!M.gw) return; M.gw.traverse(o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; }); };
-  const enforce=()=>{ const ch=scene.children; if(M.gw&&performance.now()>(M.nsAt||0)){ M.nsN=(M.nsN|0)+1; M.nsAt=performance.now()+(M.nsN>6?3e4:M.nsN*2e3); noOurSnow(); for(const c of scene.children) if(c.userData&&c.userData.isAvatar&&!c.userData.mapNoSh){ c.userData.mapNoSh=1; c.traverse(q=>{ if(q.isMesh) q.castShadow=false; }); } } /* (the new map's materials are checked at 2, 6, 12… s, then every half minute — walking all of GPT's pieces costs a few ms; people do not throw GPT's sun shadows (they have their own round ones), so the shadows need not be drawn again each time someone moves) */ fr++; if(ch.length!==nKids||(fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; const now0=performance.now(); if(now0-xsT>3e3){ xsT=now0; XS=xmSet(); } for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hidA=null; M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid){ if(c.parent!==scene){ M.hid.delete(c); M.hidA=null; } else if(!c.userData.mapFreed&&keep(c)){ M.hid.delete(c); M.hidA=null; thaw(c); c.visible=true; } } }
+  const protect35=o=>{ if(o.isLight&&typeof LK!=="undefined"){ LK.L.delete(o); if(LK.off.delete(o)) o.visible=true; } const m=o.material; if(!m) return; for(const q of Array.isArray(m)?m:[m]) if(q.userData&&!q.userData.noSnow) q.userData.noSnow=1; };
+  const noOurSnow=()=>M.gw?.traverse(protect35);
+  // Initial protection stays synchronous. Spread repeat checks over frames.
+  const scan35=[];
+  function checkMaterials35(){
+    const until=performance.now()+.45;
+    for(let n=0;n<200&&scan35.length;n++){
+      const o=scan35.pop(); protect35(o);
+      for(const child of o.children)scan35.push(child);
+      if((n&15)===15&&performance.now()>=until)break;
+    }
+  }
+  const enforce=()=>{ const ch=scene.children; if(M.gw&&performance.now()>(M.nsAt||0)){ M.nsN=(M.nsN|0)+1; M.nsAt=performance.now()+(M.nsN>6?3e4:M.nsN*2e3); if(!scan35.length)scan35.push(M.gw); for(const c of scene.children) if(c.userData&&c.userData.isAvatar&&!c.userData.mapNoSh){ c.userData.mapNoSh=1; c.traverse(q=>{ if(q.isMesh) q.castShadow=false; }); } } /* (the new map's materials are checked at 2, 6, 12… s, then every half minute — walking all of GPT's pieces costs a few ms; people do not throw GPT's sun shadows (they have their own round ones), so the shadows need not be drawn again each time someone moves) */ if(scan35.length)checkMaterials35(); fr++; if(ch.length!==nKids||(fr%90)===0||ready!==!!M.zone){ ready=!!M.zone; nKids=ch.length; const now0=performance.now(); if(now0-xsT>3e3){ xsT=now0; XS=xmSet(); } for(const c of ch){ if(!M.hid.has(c)&&!keep(c)){ M.hidA=null; M.hid.add(c); freeze(c); c.userData.mapHidT=performance.now(); } } for(const c of M.hid){ if(c.parent!==scene){ M.hid.delete(c); M.hidA=null; } else if(!c.userData.mapFreed&&keep(c)){ M.hid.delete(c); M.hidA=null; thaw(c); c.visible=true; } } }
     for(const c of M.hid) c.visible=false;
-    if(M.zone&&(fr%30)===0){ const now=performance.now(); let n=0; for(const c of M.hid){ if(!c.userData.mapFreed&&now-(c.userData.mapHidT||0)>6e3&&!keep(c)){ /* (18:31 主委「完全不建」: thrown away 6 s after it appears, not 20) */ c.userData.mapFreed=1; try{ strip(c); }catch(e){ console.warn("舊場景釋放",e); } scene.remove(c); M.hid.delete(c); M.hidA=null; M.gone=(M.gone|0)+1; /* (18:20 主委「新的就是要換掉舊的 你一直抓著不放到底是？」「只留那些互動 玩家那些」: the old map's art is taken out of the scene altogether, not kept hidden — the game no longer walks through its thousands of pieces every frame. What can be tapped keeps working: the tap test looks at the tappable pieces themselves, wherever they are) */ if(++n>=40) break; } } }
+    if(M.zone&&M.hid.size&&(fr%3)===0){ const now=performance.now(); let n=0; for(const c of M.hid){ if(!c.userData.mapFreed&&now-(c.userData.mapHidT||0)>6e3&&!keep(c)){ /* (18:31 主委「完全不建」: thrown away 6 s after it appears, not 20) */ c.userData.mapFreed=1; try{ strip(c); }catch(e){ console.warn("舊場景釋放",e); } scene.remove(c); M.hid.delete(c); M.hidA=null; M.gone=(M.gone|0)+1; /* (18:20 主委「新的就是要換掉舊的 你一直抓著不放到底是？」「只留那些互動 玩家那些」: the old map's art is taken out of the scene altogether, not kept hidden — the game no longer walks through its thousands of pieces every frame. What can be tapped keeps working: the tap test looks at the tappable pieces themselves, wherever they are) */ if(++n>=4||performance.now()-now>.6) break; } } }
     if(M.hid.size){ /* (one hidden piece a frame gets its place worked out again, so a tap still finds things that were moved after they were hidden) */ const A=M.hidA&&M.hidA.length===M.hid.size?M.hidA:(M.hidA=[...M.hid]); const c=A[(M.hidI=(M.hidI|0)+1)%A.length]; if(c&&c.parent===scene) try{ UMW.call(c,true); }catch(e){} } };
   const phaseNow=Z=>Z.skyDome.gamePhase35(TOD_LEN,FW,LAKE,ISL);
   const sync=()=>{ const Z=M.zone,p=phaseNow(Z);
@@ -28050,7 +28185,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       NIGHT8.value=.5*p; nightSet(p);
     }else if(Z.skyDome.orbit35!==Z.skyDome.clock35)Z.updateOrbit35(Z.skyDome.clock35);
     if(Z.skyDome.shadowDue35(performance.now()))sh=0;
-    const w=!!(WINTER&&WINTER.on); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); if(w) try{ roadClear(); }catch(e){ console.warn("掃雪",e); } sh=0; } };
+    const w=!!(WINTER&&WINTER.on&&!rainInstead35()); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); if(w) try{ roadClear(); }catch(e){ console.warn("掃雪",e); } sh=0; } };
   /* (01:20 主委「建築物怎麼都沒燈」「你加燈就好」): GPT's street windows are one merged glass mesh (its 0x588098 glass); every pane is found
      (vertices at the same place or in one triangle belong together) and about two in three are lit warm at night, each a little different, half as many at dusk */
   const NIGHT8={value:0};
@@ -28082,7 +28217,97 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   const old={walkable,groundAt};
   const R0=renderer.render.bind(renderer); let busy=0, lastU=0, fixedLast35;
   const draw35=(s,c)=>M.zone?.staticView35?M.zone.staticView35.draw(c,renderer.shadowMap,()=>R0(s,c)):R0(s,c);
+  // r128 has no compileAsync. Submit only the materials reached by the four
+  // entry frusta, with their real lights, fog, encoding and clip-plane count.
+  // Rendering small batches also stages geometry and texture uploads.
+  const warmAngles35=[0,Math.PI/2,-Math.PI/2,Math.PI];
+  let entry35=null;
+  function finishEntry35(){
+    if(entry35){
+      entry35.target?.dispose();
+      entry35.stage.children.length=0;
+      entry35=null;
+    }
+    M.warmCount35=warmAngles35.length;
+  }
+  function warmTurn35(s,c){
+    const zone=M.zone,sm=renderer.shadowMap;
+    const E=entry35??={stage:new T.Scene(),seen:[new Set(),new Set()],queue:[],at:0};
+    const vp=renderer.getViewport(new T.Vector4()),sc=renderer.getScissor(new T.Vector4());
+    const test=renderer.getScissorTest(),dirty=sm.needsUpdate,clips=renderer.clippingPlanes;
+    const rt=renderer.getRenderTarget(),start=performance.now();
+    try{
+      sm.needsUpdate=false;
+      if(!E.queue.length){
+        const probe=c.clone(false),axis=new T.Vector3(0,1,0);
+        const center=new T.Vector3(meAv.pos.x,c.position.y,meAv.pos.y);
+        const angle=warmAngles35[M.warmCount35];
+        probe.position.sub(center).applyAxisAngle(axis,angle).add(center);
+        probe.rotateOnWorldAxis(axis,angle);
+        probe.clearViewOffset();probe.far=Math.max(420,c.far);
+        probe.aspect=Math.max(2,c.aspect);probe.fov=Math.max(68,c.fov);probe.updateProjectionMatrix();
+        zone.previewVisibility35(probe);s.updateMatrixWorld();
+        const collect=(root,cam,clip,skip)=>{
+          const lights=[],items=[],seen=E.seen[clip?1:0];
+          const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+          function visit(o){
+            if(!o.visible||skip?.has(o))return;
+            if(o.layers.test(cam.layers)){
+              if(o.isLight)lights.push(o);
+              else if((o.isMesh||o.isSprite||o.isPoints||o.isLine)&&o.material&&
+                (!o.frustumCulled||(o.isSprite?fr.intersectsSprite(o):fr.intersectsObject(o)))){
+                const ms=Array.isArray(o.material)?o.material:[o.material];
+                const kind=o.isInstancedMesh?(o.instanceColor?2:1):o.isSkinnedMesh?3:0;
+                let fresh=false;
+                for(const m of ms)if(m?.visible&&!seen.has(m.id*4+kind)){seen.add(m.id*4+kind);fresh=true;}
+                if(fresh)items.push(o);
+              }
+            }
+            for(const child of o.children)visit(child);
+          }
+          visit(root);
+          if(items.length)E.queue.push({lights,items,cam,clip,fog:root.fog});
+        };
+        const scan=()=>collect(s,probe,null,null);
+        if(zone.staticView35)zone.staticView35.draw(probe,sm,scan);else scan();
+        zone.previewSea35?.(probe,collect);
+        zone.previewFloor35?.(probe,collect,M.win,WX.wet);
+        E.total=E.queue.reduce((sum,j)=>sum+j.items.length,0);E.done=0;
+      }
+      if(E.queue.length){
+        const job=E.queue[0],stage=E.stage;
+        stage.autoUpdate=false;stage.fog=job.fog;
+        if(job.clip){
+          E.target??=new T.WebGLRenderTarget(4,4,{generateMipmaps:false});
+          renderer.setRenderTarget(E.target);renderer.clippingPlanes=[job.clip];
+        }else{
+          renderer.setViewport(0,0,4,4);renderer.setScissor(0,0,4,4);renderer.setScissorTest(true);
+        }
+        const pct=Math.floor(100*(M.warmCount35+(E.done+E.at)/E.total)/warmAngles35.length);
+        stage35((job.clip?"準備倒影":"準備周圍景物")+" "+pct+"%");
+        // Borrow leaves only. No reparenting, cloning of materials or new textures.
+        const leaf=o=>o.children.length?Object.assign(Object.create(o),{children:[]}):o;
+        const n=renderer.info.programs.length;
+        do{
+          stage.children.length=0;
+          for(const light of job.lights)stage.children.push(leaf(light));
+          const end=Math.min(job.items.length,E.at+(Q.phone?2:4));
+          while(E.at<end)stage.children.push(leaf(job.items[E.at++]));
+          R0(stage,job.cam);
+        }while(E.at<job.items.length&&performance.now()-start<8&&renderer.info.programs.length-n<4);
+        if(E.at===job.items.length){E.done+=job.items.length;E.queue.shift();E.at=0;}
+      }
+      if(!E.queue.length)M.warmCount35++;
+    }finally{
+      renderer.clippingPlanes=clips;renderer.setRenderTarget(rt);
+      renderer.setViewport(vp);renderer.setScissor(sc);renderer.setScissorTest(test);
+      sm.needsUpdate=dirty;zone.previewVisibility35(c);
+    }
+    if(M.warmCount35===warmAngles35.length)finishEntry35();
+  }
   renderer.render=(s,c)=>{ if(s!==scene||busy) return s===M.gw?draw35(s,c):R0(s,c); busy=1; const Z=M.zone, gw=M.gw;
+    const main35=c===camera&&!renderer.getRenderTarget();
+    if(main35&&(!Z||waiting35)){busy=0;return;}
     const keepR={bg:scene.background,fog:scene.fog,env:scene.environment,tm:renderer.toneMapping,se:renderer.shadowMap.enabled,st:renderer.shadowMap.type,sa:renderer.shadowMap.autoUpdate};
     try{
       if(Z&&M.onIsland35){
@@ -28091,7 +28316,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         if(!LAKE.on)scene.fog=gw.fog;
         scene.environment=null;
         renderer.toneMapping=T.NoToneMapping; renderer.shadowMap.enabled=false;
-        return R0(s,c);
+        const result=R0(s,c);if(main35)reveal35();return result;
       }
       enforce();
       if(Z){
@@ -28099,19 +28324,26 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         // as on the main view. Each mirror manages its own shadow-update flags.
         renderer.toneMapping=T.NoToneMapping;
         renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false;
-        const now=performance.now(); if(c===camera&&now-lastU>4){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ if(Z.water35)Z.water35.rain.value=Math.min(1,WX.r||0); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
+        const now=performance.now(); if(c===camera&&now-lastU>4&&(!main35||M.warmCount35>=warmAngles35.length)){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.setWeather35?.(WX.wet,M.win?0:Math.min(1,WX.r||0)); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
         scene.background=gw.background; if(typeof LAKE==="undefined"||!LAKE.on)scene.fog=gw.fog; scene.environment=null;
         if(c===camera&&(sh===0||fixedLast35!==Z.fixedSun35||camera.position.distanceToSquared(SHP)>(Z.fixedSun35?5.76:.64))){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); fixedLast35=Z.fixedSun35; sh=1; }
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
       if(Z&&c===camera){ try{ regTick(); }catch(e){} try{ regHide(); }catch(e){} }
-      return Z&&c===camera?draw35(s,c):R0(s,c);
+      if(main35&&!revealed35&&M.st==="ok"&&M.warmCount35<warmAngles35.length){
+        try{warmTurn35(s,c);return;}
+        catch(e){finishEntry35();M.warmError35=String(e?.message||e).slice(0,120);console.warn("視角預備已略過",e);return;}
+      }
+      if(main35&&!revealed35)stage35("正在繪製廟宇…");
+      const result=Z&&c===camera?draw35(s,c):R0(s,c);
+      if(main35)reveal35();
+      return result;
     }finally{ if(RH.length) regShow(); if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
-  const fail=e=>{ M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; MAPON=false; try{ window.__mzLiveBack&&window.__mzLiveBack(); }catch(x){} walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid){ c.visible=true; thaw(c); } M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200);
+  const fail=e=>{ finishEntry35();stop35(); M.err=String(e&&e.message||e).slice(0,300); M.st="fail"; M.on=false; M.zone=null; MAPON=false; try{ window.__mzLiveBack&&window.__mzLiveBack(); }catch(x){} walkable=old.walkable; groundAt=old.groundAt; for(const c of M.hid){ c.visible=true; thaw(c); } M.hid.clear(); if(M.gw){ scene.remove(M.gw); } console.warn("新地圖",e); toast("新地圖載入失敗，先用舊地圖",3200);
     // Some old decorations were never constructed. Rebuild once in legacy mode.
     const legacyURL=new URL(location.href);legacyURL.searchParams.set("map","0");location.replace(legacyURL.href); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
-    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.3"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.15"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
@@ -28121,13 +28353,13 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     await run(fa); await run(ro); await run(fix(fo)); await run("(function(){\n"+parts.map(fix).join("\n;\n")+"\n})();");
     await run("window.__MZ_SEASON=function(T,renderer,scene0){ const tell=()=>{}, release=o=>{}, activeScene=()=>scene0;\n"+fix(wk.slice(a,b))+"\nreturn installSeason27; };");
     const Z=window.TianhouZones; if(!Z||!Z.forest||!Z.joinTown) throw Error("新地圖程式沒有載入");
-    M.st="build"; const gw=M.gw=new T.Scene(); gw.name="新地圖v35"; gw.visible=false; scene.add(gw); /* (not drawn while it is being built: the blocks are sorted first) */
+    M.st="build"; stage35("正在建立山林與地形…"); const gw=M.gw=new T.Scene(); gw.name="新地圖v35"; gw.visible=false; scene.add(gw); /* (not drawn while it is being built: the blocks are sorted first) */
     /* walker.js enter(): GPT's own sky colour, fog, sky light and sun (the forest finds these two and sets them up itself) */
     gw.background=new T.Color(0xabc9ca); gw.fog=new T.FogExp2(0xabc9ca,.0065);
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); gw.add(amb,sun,sun.target);
     const sky35=typeof sky!=="undefined"&&sky?.setSkyPhase35?sky:null;
-    const forest=await Z.forest(T,gw,{combined:true,sky35}); const zone=await Z.joinTown(T,gw,forest,camera,renderer);
+    const forest=await Z.forest(T,gw,{combined:true,sky35}); stage35("正在建立天后宮與小鎮…"); const zone=await Z.joinTown(T,gw,forest,camera,renderer);
     if(!zone||typeof zone.ground!=="function") throw Error("新地圖沒有地面資料"); if(!zone.walkable&&zone.canWalk) zone.walkable=zone.canWalk;
     if(zone.sky!=null) gw.background=new T.Color(zone.sky); if(zone.fog&&zone.fog.length===3) gw.fog=new T.Fog(...zone.fog);
     if(zone.setPhase&&zone.snow27) window.__MZ_SEASON(T,renderer,gw)(gw,zone);
@@ -28136,6 +28368,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     groundAt=(av,x,z)=>{ if(M.onIsland35&&islIn(x,z))return TOWNX.ground(x,z)??0;const g=zone.ground(x,z); return typeof innGround35==="function"?innGround35(av,x,z,g):(Number.isFinite(g)?g:0); };
     /* (01:00 主委「測試網頁都很順 上伺服器就這麼卡」) the GPT page draws at most 1.22 pixels per point; ours went to 1.5. And our snow-cover snapshot
        (snowCapture) drew the whole scene from above every few seconds — with the new map in it, a stutter each time; GPT's snow does not need it */
+    stage35("正在準備燈光與材質…"); await yieldF();
     try{ M.lit=winLights(gw); }catch(e){ console.warn("窗燈",e); }
     noOurSnow(); /* (our light budget (LK) used to switch GPT's lamps off as 'one light too many', and our snow went on top of GPT's) */
     /* our upkeep walks the whole scene every few seconds (texFar, gpuTrim, zoneFar, lightState, lanternPools…) — with GPT's thousands of
@@ -28148,7 +28381,8 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>Array.from(new Set(L0().map(v=>Math.min(v,1.22)))); applyDPR(); }catch(e){}
     // Match the current clock and season before the first visible draw.
     try{ const p=phaseNow(zone); if(zone.setPhase) zone.setPhase(p,zone.skyDome.clock35); if(zone.winterLight) zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1); NIGHT8.value=(.5*p); M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } nightSet(p); M.phase=p;
-      const w=!!(WINTER&&WINTER.on); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
+      const w=!!(WINTER&&WINTER.on&&!rainInstead35()); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
+    await yieldF();
     if(sky35&&!(typeof ISL!=="undefined"&&ISL.on))gw.add(sky35);
     try{ M.reg=regAt(meAv.pos.x,meAv.pos.y); M.regObjs=regScan(); }catch(e){ console.warn("分區",e); M.reg=null; } gw.visible=true;
     if(typeof bindMainPads35==="function")bindMainPads35(gw);
@@ -28163,14 +28397,13 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     };
     M.zone=zone;
     if(typeof ISL!=="undefined"&&ISL.on&&typeof islandSky35==="function")islandSky35(true);
-    M.st="ok"; M.readyT=performance.now(); toast("新地圖已載入",2000);
+    M.st="ok"; M.readyT=performance.now(); stage35("正在準備初始視角…");
     // The only later roots are season decorations and signs. LOD children
     // are registered at creation. Do not sweep every vertex group on a timer.
     let registered35=gw.children.length;
     M.added35=()=>{while(registered35<gw.children.length)regScan(gw.children[registered35++]);};
-    // r128 uses fogless shader variants for compile() on arbitrary subgroups.
-    // Let the renderer prepare the visible material variants on demand.
-    setTimeout(()=>lodSetup(),3e4);
+    // Only the active region is warmed during entry.
+    // Start the simplifier after the first visible frame, not during warm-up.
     try{ godSpots(); }catch(e){ console.warn("神明位置",e); }
     try{ sideHallFix(); }catch(e){ console.warn("側殿",e); }
     if(WINTER?.on){ const tl=()=>{ let ok=false; try{ ok=treeLights(); }catch(e){ console.warn("樹燈",e); M.tlErr=String(e&&e.message||e).slice(0,200); ok=true; } if(!ok) setTimeout(tl,5e3); }; setTimeout(tl,6e3); }

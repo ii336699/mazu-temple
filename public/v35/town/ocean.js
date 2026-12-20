@@ -2,24 +2,37 @@ function ocean(T,scene,cam,r,shore,omit,snow={value:0},beach){
 const V=(...p)=>new T.Vector3(...p),horizon7={value:V(-.7,.14,.7)},focus=V(),sweep15=beach.sweep
 const waves=[],flat=[],regions=[]
 let mirror,last=''
+const compactSea=Math.min(window.innerWidth,window.innerHeight)<=640||window.matchMedia?.('(pointer: coarse)')?.matches;
 const lastOrb35=V(),lastPos35=V(),lastRot35=new T.Quaternion(),lastProj35=new T.Matrix4();
 let reflectTime35=-Infinity,reflectPhase35=0;
-function reflectWater(t){
- const b=flat[0];if(!b||snow.value)return;
+const history35=mirrorPair35();
+function reflectWater(t,defer){
+ const b=flat[0];if(!b)return;
+ const small=compactSea&&snow.value;
+ const w=small?320:640,hgt=small?192:384;
  if(!mirror){
-  mirror=new T.WebGLRenderTarget(640,384,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});
+  mirror=new T.WebGLRenderTarget(w,hgt,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});
   waves[0].uniforms.reflection.value=mirror.texture;
- }
+ }else if(mirror.width!==w){mirror.setSize(w,hgt);last='';}
  const ds=cam.position.distanceToSquared(lastPos35),turn=1-Math.abs(cam.quaternion.dot(lastRot35));
  const phase=waves[0].uniforms.phase.value;
  // Cache the image and its projection together. The wave shader still runs
  // every frame. Fast turns and jumps always get a fresh shoreline.
  if(last&&lastProj35.equals(cam.projectionMatrix)&&t>=reflectTime35){
+  if(defer&&t-reflectTime35<120&&ds<1&&turn<.003)return;
   const lightDelta=Math.max(Math.abs(phase-reflectPhase35),waves[0].uniforms.solar14.value.distanceTo(lastOrb35));
   if(ds<.000004&&turn<1e-8&&(!lightDelta||t-reflectTime35<(lightDelta>.02?160:550)))return;
+  // Reuse the projected image between mobile winter captures, except on jumps.
+  if(small&&ds<1&&turn<.004&&t-reflectTime35<83)return;
   if(ds<.16&&turn<.00024&&t-reflectTime35<79)return;
  }
+ const u=waves[0].uniforms;
+ mirror=history35.capture(u,mirror,u.proj.value,cam.position,t*.001,(t-reflectTime35)*.001,
+   last&&lastProj35.equals(cam.projectionMatrix)&&ds<1.44&&turn<.006&&Math.abs(phase-reflectPhase35)<.35);
+ u.reflection.value=mirror.texture;
  const h=b.position.y,c=cam.clone(false),p=focus.clone();
+ c.projectionMatrix.elements[0]*=.91;c.projectionMatrix.elements[5]*=.91;
+ c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
  c.position.y=2*h-cam.position.y;p.y=2*h-p.y;c.up.set(0,-1,0);c.lookAt(p);c.updateMatrixWorld();
  const prior=flat.map(o=>o.visible),show=sweep15.visible;
  const flag=r.shadowMap.needsUpdate,auto=r.shadowMap.autoUpdate,visible=omit.map(o=>o.visible),target=r.getRenderTarget(),clips=r.clippingPlanes;
@@ -46,7 +59,7 @@ function water(x,y,z,k){
  pos.setXYZ(i,x,z-shore(x)-d,0)
  }
  geo.computeBoundingSphere()
- let mat=new T.ShaderMaterial({transparent:true,uniforms:{snow28:snow,solar14:horizon7,phase:{value:0},proj:{value:new T.Matrix4()},reflection:{value:null},tm:{value:0},K:{value:k},O:{value:new T.Vector2(x,z)}},
+ let mat=new T.ShaderMaterial({transparent:true,uniforms:{...mirrorInputs35(T),snow28:snow,solar14:horizon7,phase:{value:0},proj:{value:new T.Matrix4()},reflection:{value:null},tm:{value:0},K:{value:k},O:{value:new T.Vector2(x,z)}},
 
  vertexShader:`
  uniform float tm;varying vec3 v;
@@ -63,6 +76,7 @@ function water(x,y,z,k){
  }`,
  fragmentShader:`
  varying vec3 v;uniform vec3 solar14,seaHaze35;uniform float glare35;uniform float tm,phase,snow28;uniform mat4 proj;uniform sampler2D reflection;
+ ${mirrorLookup35}
  float hash(vec2 a){vec3 p=fract(a.xyx*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
  float noise(vec2 a){
  vec2 i=floor(a),b=fract(a);b=b*b*(3.-2.*b);
@@ -81,16 +95,20 @@ function water(x,y,z,k){
  vec3 shallow=mix(mix(vec3(.14,.805,.732),vec3(.131,.484,.548),e),vec3(.045,.25,.338),n);
  vec3 col=mix(shallow,deep,smoothstep(1.2,21.,d));
  vec3 sunshade=mix(mix(vec3(.76,.919,.99),vec3(1.,.674,.467),e),vec3(.209,.35,.507),n);
- // Keep sky colour, waves and sun/moon sparkle in winter. Never sample
- // an earlier scene capture or render snow into the sea.
+ // Both seasons share the mirror. Keep extra glitter and wet sand seasonal.
  col=mix(col,sunshade,smoothstep(.65,.997,f)*.66);
- vec3 ref=col;
- if(snow28<.5){
- vec4 clip=proj*vec4(v,1.);vec2 uv=clip.xy/clip.w*.5+.5;
+ vec3 ref;
+ vec3 shift=mirrorShift35(v,-1.62);
  vec2 drift=vec2(sin(p.y*1.7+tm*.93+p.x*.44),sin(p.x*.97+tm*.53+p.y*1.13));
  drift+=.5*vec2(sin(p.y*5.2-tm),cos(p.y*4.9+tm));
- ref=pow(max(texture2D(reflection,clamp(uv+drift*.004,.002,.998)).rgb,vec3(0.)),vec3(.4545));
+ vec3 cur=mirrorUV35(proj,v,eyeNow35,shift,drift*.004);
+ ref=mix(col,pow(max(texture2D(reflection,cur.xy).rgb,vec3(0.)),vec3(.4545)),cur.z);
+ if(fadeMirror35<1.){
+  vec3 old=mirrorUV35(priorVP35,v,eyeThen35,shift,drift*.004);
+  ref=mix(ref,pow(max(texture2D(priorMap35,old.xy).rgb,vec3(0.)),vec3(.4545)),(1.-fadeMirror35)*old.z);
+ }
  col=mix(col,ref,(.156+.406*f)*smoothstep(-.2,1.4,b));
+ if(snow28<.5){
  float glitter9=noise(p*vec2(1.04,3.5)+vec2(tm*.22,tm*.3));
  col+=vec3(.092,.117,.11)*smoothstep(.67,.93,glitter9)*(1.-n*.8)*smoothstep(.12,2.,b)*(1.-smoothstep(3.,12.,d));
  }
@@ -158,20 +176,30 @@ function water(x,y,z,k){
 }
 
 water(0,-1.62,157,0)
-flat[0].visible=false;flat[0].material.addEventListener("dispose",()=>mirror?.dispose());
+flat[0].visible=false;flat[0].material.addEventListener("dispose",()=>{mirror?.dispose();history35.dispose();});
 const seaFrustum=new T.Frustum(),vp=new T.Matrix4();
 const seaBox=new T.Box3(V(-190,-7,89),V(190,-.9,295));
-const step=t=>{
+const step=(t,defer=false)=>{
  waves[0].uniforms.tm.value=t*.001;
  flat[0].visible=cam.position.z>6&&seaFrustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(seaBox);
- if(flat[0].visible&&!snow.value){
+ if(flat[0].visible){
   cam.getWorldDirection(focus);focus.multiplyScalar(6).add(cam.position);
-  reflectWater(t);
+  reflectWater(t,defer);history35.tick(waves[0].uniforms,t*.001);
  }
 }
+// Describe the same reflected view for the loading queue without allocating
+// or updating the live reflection texture.
+step.preview35=(probe,collect)=>{
+ if(probe.position.z<=6||!seaFrustum.setFromProjectionMatrix(vp.multiplyMatrices(probe.projectionMatrix,probe.matrixWorldInverse)).intersectsBox(seaBox))return;
+ const h=flat[0].position.y,c=probe.clone(false),p=probe.getWorldDirection(V()).multiplyScalar(6).add(probe.position);
+ c.projectionMatrix.elements[0]*=.91;c.projectionMatrix.elements[5]*=.91;
+ c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+ c.position.y=2*h-probe.position.y;p.y=2*h-p.y;c.up.set(0,-1,0);c.lookAt(p);c.updateMatrixWorld();
+ collect(scene,c,new T.Plane(V(0,1,0),-h-.01),new Set([...omit,...flat,sweep15]));
+};
 step.surface=flat[0];step.setPhase=t=>{waves[0].uniforms.phase.value=t;beach.phase(t)};
 step.setNight=n=>step.setPhase(n?2:0);step.invalidate=()=>{
  last='';
- if(snow.value&&mirror){waves[0].uniforms.reflection.value=null;mirror.dispose();mirror=null;}
+
 };return step
 }

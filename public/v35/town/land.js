@@ -1,3 +1,60 @@
+// Each capture keeps its own projection and eye. A reused image gets a new
+// lookup every frame, even when the renderer skips the reflection pass.
+function mirrorInputs35(T){
+ return {priorMap35:{value:null},priorVP35:{value:new T.Matrix4()},eyeNow35:{value:new T.Vector3()},eyeThen35:{value:new T.Vector3()},fadeMirror35:{value:1}};
+}
+function mirrorPair35(){
+ let spare=null,start=0,span=0;
+ return {
+  capture(u,rt,vp,eye,now,elapsed,continuous){
+   if(spare&&(spare.width!==rt.width||spare.height!==rt.height)){spare.dispose();spare=null;}
+   if(continuous&&elapsed>0&&elapsed<.5){
+    spare??=rt.clone();
+    [rt,spare]=[spare,rt];
+    u.priorMap35.value=spare.texture;u.priorVP35.value.copy(vp);
+    u.eyeThen35.value.copy(u.eyeNow35.value);
+    start=now;span=Math.min(.18,Math.max(.035,elapsed));
+   }else{
+    span=0;u.priorMap35.value=rt.texture;
+   }
+   u.eyeNow35.value.copy(eye);
+   return rt;
+  },
+  tick(u,t){u.fadeMirror35.value=span?Math.min(1,Math.max(0,(t-start)/span)):1;},
+  dispose(){spare?.dispose();spare=null;span=0;}
+ };
+}
+const mirrorLookup35=`
+ uniform sampler2D priorMap35;
+ uniform mat4 priorVP35;
+ uniform vec3 eyeNow35,eyeThen35;
+ uniform float fadeMirror35;
+ vec3 mirrorUV35(mat4 vp,vec3 pos,vec3 eye,vec3 shift,vec2 drift){
+  vec4 clip=vp*vec4(pos+(eye-cameraPosition)*shift,1.);
+  vec2 uv=.5+.5*clip.xy/max(.0001,clip.w)+drift;
+  vec2 rim=min(uv,1.-uv);
+  return vec3(clamp(uv,.002,.998),step(.001,clip.w)*smoothstep(.0,.035,min(rim.x,rim.y)));
+ }
+ vec3 mirrorShift35(vec3 pos,float level){
+  float h=clamp(.43*distance(cameraPosition,pos),.65,6.);
+  return vec3(1.,-1.,1.)*(h/(h+max(.15,cameraPosition.y-level)));
+ }
+`;
+const stoneMirror35=mirrorLookup35+`
+ vec3 stoneSample35(sampler2D tex,vec2 uv,vec2 blur){
+  return .4*texture2D(tex,uv).rgb+.3*(texture2D(tex,uv+blur).rgb+texture2D(tex,uv-blur).rgb);
+ }
+ vec3 stoneImage35(sampler2D tex,mat4 vp,vec3 pos,float level,vec2 drift,vec2 blur){
+  vec3 shift=mirrorShift35(pos,level);
+  vec3 cur=mirrorUV35(vp,pos,eyeNow35,shift,drift);
+  vec3 col=stoneSample35(tex,cur.xy,blur)*cur.z;
+  if(fadeMirror35<1.){
+   vec3 old=mirrorUV35(priorVP35,pos,eyeThen35,shift,drift);
+   col=mix(col,stoneSample35(priorMap35,old.xy,blur),(1.-fadeMirror35)*old.z);
+  }
+  return col;
+ }
+`;
 // Classification and the nap use one world grid, including the shared north bank.
 function townTurf24(T,data,meadow){
  const W=1024,H=768,bytes=new Uint8Array(data),pixels=new Uint8Array(W*H*4);
@@ -196,7 +253,7 @@ function landscape(T,scene,tex,sand,bank,field){
  // One continuous terrain. Render V24 stone courses directly on it, not on a second slab.
  const relief=paving9(T);
  const wet={value:0},yardMap8={value:null},yardProj8={value:new T.Matrix4()};
- m.userData.court8={yardWet8:wet,yardMap8,yardProj8,heat23:{value:0}};
+ m.userData.court8={...mirrorInputs35(T),clearSky35:{value:1},rainFilm35:{value:0},yardWet8:wet,yardMap8,yardProj8,heat23:{value:0}};
  m.addEventListener('dispose',()=>relief.dispose());
  m.onBeforeCompile=h=>{
  Object.assign(h.uniforms,m.userData.court8,{relief9:{value:relief}});
@@ -205,8 +262,9 @@ function landscape(T,scene,tex,sand,bank,field){
  h.fragmentShader=(field?field.meadow+field.glsl:"")+`varying vec3 surfaceP;
  #define SHORE_GROUND_28
  uniform sampler2D relief9,yardMap8;
- uniform float heat23,yardWet8;
+ uniform float heat23,yardWet8,rainFilm35,clearSky35;
  uniform mat4 yardProj8;
+ ${stoneMirror35}
 ${stoneCourse25}
 ${streetSurface30}
  float rock22(vec2 p){return stoneNoise(p)-.5;}
@@ -234,20 +292,22 @@ ${streetSurface30}
   diffuseColor.rgb*=(1.+.207*cloudy22+.28*grain22)*(1.-.38*yardWet8);
  }
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
- if(tar35.x>0.)roughnessFactor=mix(roughnessFactor,.665+.072*tar35.y+.066*tar35.z,tar35.x);
- if(court)roughnessFactor=mix(.99,clamp(surf9.b+.14*cloudy22+.25*grain22-.20*yardWet8,.23,.82),face8);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ diffuseColor.rgb*=1.-.26*rainFilm35*tar35.x;
+ if(tar35.x>0.)roughnessFactor=mix(roughnessFactor,.665-.17*rainFilm35+.072*tar35.y+.066*tar35.z,tar35.x);
+ if(court)roughnessFactor=mix(.99,clamp(surf9.b+.14*cloudy22+.25*grain22-.20*yardWet8,.23,.82),face8);`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+ if(court||tar35.x>0.)reflectedLight.directSpecular*=.06+.94*clearSky35;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  if(tar35.x>0.){
   // Reuse street29's filtered grain and existing daylight. No reflection pass.
   vec2 fleck35=mat2(.061,-.038,.032,.051)*tar35.yz;
   normal=normalize(normal+mat3(viewMatrix)*vec3(fleck35.x,0.,fleck35.y)*tar35.x);
   float rim35=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-  float sheen35=tar35.x*rim35*rim35*(.90+.62*tar35.y+.34*tar35.z);
+  float sheen35=tar35.x*rim35*rim35*(.90+.60*rainFilm35+.62*tar35.y+.34*tar35.z);
   #ifdef V24_FROST_28
   // Swept lanes retain a muted finish. Opaque snow stays diffuse.
   sheen35*=1.-winter11*(.24+.76*smoothstep(.18,.32,diffuseColor.r));
   #endif
   #ifdef USE_FOG
-  totalEmissiveRadiance+=.063*fogColor*fogColor*sheen35;
+  totalEmissiveRadiance+=.063*(.35+.65*clearSky35)*fogColor*fogColor*sheen35;
   #endif
  }
  if(court){
@@ -263,12 +323,8 @@ ${streetSurface30}
 
 
  if(yardWet8>.002&&face8>0.){
-   vec4 clip8=yardProj8*vec4(slabPos,1.);
-   vec2 uv8=.5+.5*clip8.xy/max(clip8.w,.0001)+micro22.xz*.036;
-   vec2 blur8=vec2(.0024,.0042)*(1.1+.6*cloudy22);
-   vec3 ref8=.4*texture2D(yardMap8,uv8).rgb;
-   ref8+=.15*(texture2D(yardMap8,uv8+blur8).rgb+texture2D(yardMap8,uv8-blur8).rgb+texture2D(yardMap8,uv8+vec2(blur8.x,-blur8.y)).rgb+texture2D(yardMap8,uv8+vec2(-blur8.x,blur8.y)).rgb);
-   float fres8=.07+.13*pow(1.-clamp(v22.y,0.,1.),1.6);
+   vec3 ref8=stoneImage35(yardMap8,yardProj8,slabPos,-.014,micro22.xz*.036,vec2(.0024,.0042)*(1.1+.6*cloudy22));
+   float fres8=.05+.095*pow(1.-clamp(v22.y,0.,1.),1.6);
    totalEmissiveRadiance+=ref8*face8*yardWet8*fres8;
  }
  float sky22=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
@@ -276,7 +332,7 @@ ${streetSurface30}
  #ifdef V24_FROST_28
  if(winter11<.5)
  #endif
- totalEmissiveRadiance+=(vec3(.19,.22,.25)*sky22+vec3(.203,.186,.142)*warm22)*(1.-roughnessFactor)*face8;
+ totalEmissiveRadiance+=(vec3(.19,.22,.25)*sky22*(.35+.65*clearSky35)+vec3(.203,.186,.142)*warm22*clearSky35*(1.-smoothstep(.0,.45,rainFilm35)))*(1.-roughnessFactor)*face8;
  }
  `)
  }
@@ -292,19 +348,49 @@ function templeMirror25(T,scene,r,inside,road,omit){
   [-23,-11.6,-12,10.4,.0285],[12,-11.6,23,10.4,.0285],
   [-23.2,-41.5,-10.2,-31.5,.0285],[10.2,-41.5,23.2,-31.5,.0285]];
  const yard=[-25.6,-50.6,25.6,57.5,-.014];
+ const history35=mirrorPair35();
  let target,lastRoom,lastTime=-Infinity,lastPhase=0;
  const lastOrb35=new T.Vector3();
  const last=new T.Vector3(),rot=new T.Quaternion(),projection=new T.Matrix4(),dir=new T.Vector3();
  const receivers=[road,floor,...omit];
  // Skip exterior ornaments behind the room walls. Retain the shell for its columns and door surrounds.
  const roomOmissions=[...new Set([...receivers,...inside.parent.children.filter(o=>o!==inside&&o.name!=='V24 temple exterior shell'&&o.name!=='天后宮・連續外牆')])];
- function update(t,cam,snow=false,phase=0,orb=lastOrb35){
+ function roomAt(cam){
   const {x,y,z}=cam.position;
-  const wet=Math.min(1,Math.max(0,Number(window.WX?.wet)||0));
-  // (12/20 主委「廟裡地板反光靠近時就要慢慢出現 不要進去突然打開」: the room's reflection starts 3.5 m before its door and fades in as you come closer)
-  const near35=R=>Math.max(R[0]-x,R[1]-z,x-R[2],z-R[3],0);
-  const room=inside.visible&&y<9&&(rooms.find(R=>y>R[4]&&near35(R)===0)||rooms.filter(R=>y>R[4]&&near35(R)<3.5).sort((p,q)=>near35(p)-near35(q))[0]);
-  const active=room||(wet>.002&&y>0&&y<32&&Math.abs(x)<38&&z> -62&&z<72?yard:null);
+  if(!inside.visible||y>=9)return null;
+  let best=null,dist=3.5;
+  for(const r of rooms){
+   if(y<=r[4])continue;
+   const d=Math.max(r[0]-x,r[1]-z,x-r[2],z-r[3],0);
+   if(!d)return r;
+   if(d<dist){best=r;dist=d;}
+  }
+  return best;
+ }
+ function surfaceAt(cam,room,wet){
+  const {x,y,z}=cam.position;
+  return room||(wet>.002&&y>0&&y<32&&Math.abs(x)<38&&z> -62&&z<72?yard:null);
+ }
+ function reflectedCamera(cam,h){
+  const y=cam.position.y;
+   const mirror=cam.clone(false);
+   mirror.projectionMatrix.elements[0]*=.91;mirror.projectionMatrix.elements[5]*=.91;
+   mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
+   cam.getWorldDirection(dir);dir.y*=-1;mirror.position.y=2*h-y;
+   mirror.up.set(0,-1,0);mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld();
+  return mirror;
+ }
+ function preview35(cam,collect,snow,wet){
+  if(snow)return;
+  const room=roomAt(cam),surface=surfaceAt(cam,room,wet);
+  if(!surface)return;
+  const h=surface[4];
+  collect(scene,reflectedCamera(cam,h),new T.Plane(new T.Vector3(0,1,0),-h-.002),new Set(room?roomOmissions:receivers));
+ }
+ function update(t,cam,snow=false,phase=0,orb=lastOrb35,wet=0){
+  const {x,y,z}=cam.position;
+  court.rainFilm35.value=snow?0:wet;
+  const room=roomAt(cam),active=surfaceAt(cam,room,wet);
   glass.strength8.value=0;court.yardWet8.value=0;
   if(snow||!active){lastRoom=null;return;}
   const [a,b,c,d,h]=active;
@@ -315,11 +401,14 @@ function templeMirror25(T,scene,r,inside,road,omit){
   // A changing sky does not invalidate a still camera every frame.
   const lightDelta=Math.max(Math.abs(phase-lastPhase),orb.distanceTo(lastOrb35));
   const relight=lightDelta>0&&t-lastTime>(lightDelta>.02 ? .16 : .55);
-  if(lastRoom!==active||relight||ds>.36||turn>.00045||!projection.equals(cam.projectionMatrix)||
-     ((ds>.000001||turn>1e-8)&&t-lastTime>interval)){
-   const mirror=cam.clone(false);
-   cam.getWorldDirection(dir);dir.y*=-1;mirror.position.y=2*h-y;
-   mirror.up.set(0,-1,0);mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld();
+  const u=room?glass:court;
+  const same=lastRoom===active&&projection.equals(cam.projectionMatrix)&&t>=lastTime;
+  const moving=ds>.000001||turn>1e-8;
+  const due=!same||relight||ds>.36||turn>.00045||
+     (moving&&t-lastTime>interval);
+  if(due){
+   target=history35.capture(u,target,proj.value,cam.position,t,t-lastTime,same&&ds<1.44&&turn<.006&&lightDelta<.35);
+   const mirror=reflectedCamera(cam,h);
    const clipping=r.clippingPlanes,rt=r.getRenderTarget(),shadow=r.shadowMap.needsUpdate,auto=r.shadowMap.autoUpdate;
    const hidden=room?roomOmissions:receivers,states=hidden.map(o=>o.visible);
    try{
@@ -335,13 +424,15 @@ function templeMirror25(T,scene,r,inside,road,omit){
     hidden.forEach((o,i)=>o.visible=states[i]);
    }
   }
+  history35.tick(u,t);
   map.value=target.texture;
   if(room){
    glass.bounds8.value.set(a,b,c,d);glass.plane8.value=h;
    const distance=Math.max(a-x,b-z,x-c,z-d,0);
    glass.strength8.value=(1-T.MathUtils.smoothstep(distance,0,3.5))*(1-T.MathUtils.smoothstep(y,7,9));
   }else court.yardWet8.value=wet;
+  return due;
  }
- floor.material.addEventListener('dispose',()=>target?.dispose());
- return {update,invalidate(){lastRoom=null;}};
+ floor.material.addEventListener('dispose',()=>{target?.dispose();history35.dispose();});
+ return {update,preview35,invalidate(){lastRoom=null;}};
 }
