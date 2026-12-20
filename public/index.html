@@ -5765,27 +5765,30 @@ const raycaster=new T.Raycaster(); const ndc=new T.Vector2();
 const pickables=tableHits35.slice(); scene.traverse(o=>{ if(o.userData&&(o.userData.act||o.userData.seats||o.userData.floor)) pickables.push(o); }); ZEN.pick.forEach(o=>{ if(!pickables.includes(o)) pickables.push(o); });
 let pointers=new Map(), dragStart=null, pinchD=0, moved=false, camWideX=0, camTight=0; const CAMSEAT={done:-1};
 const viewLocked=()=>document.body.classList.contains("inshop"); /* (11/25 23:20 主委「點進商店後禁止滑鼠移動」: inside a shop the mouse no longer turns, zooms or walks the world behind it) */
-canvas.addEventListener("pointerdown",e=>{ if(viewLocked()||e.pointerType==="mouse"&&e.button!==0)return; if(e.isPrimary)pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ if(e.pointerType==="mouse")armMouse23();
+canvas.addEventListener("pointerdown",e=>{ if(viewLocked()||e.pointerType==="mouse"&&e.button!==0)return; if(e.isPrimary)pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ if(e.pointerType==="mouse"&&directionHeld35())followView25=true;
   dragStart={mouse23:e.pointerType==="mouse",lastX23:e.clientX,x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw,manual:e.pointerType==="mouse"&&(navigating35()||performance.now()-lastRelease22<130)}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
 canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLocked()) return;
-  if(e.pointerType==="mouse"&&(!(e.buttons&1)||e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight)){
-    releaseInput35();return;
+  if(e.pointerType==="mouse"){
+    if(!(e.buttons&1)){
+      pointers.delete(e.pointerId);dragStart=null;pinchD=0;return;
+    }
+    if(e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight){
+      if(dragStart)dragStart.manual=true;
+      return;
+    }
   }
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===2&&fwZoomable()){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*d/Math.max(1,pinchD))); pinchD=d; return; } /* watching fireworks: two fingers zoom the lens in and out */
   if(pointers.size===2&&meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+(pinchD-d)*.12)); pinchD=d; return; } /* 禪院: two fingers widen / narrow the lens */
   if(pointers.size===2){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); camDist=Math.max(2.4,Math.min(13,camDist*pinchD/d)); pinchD=d; return; }
-  if(dragStart){ const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y; if(Math.hypot(dx,dy)>7) moved=true; if(moved){ if(customizing){ pvYaw=dragStart.pv-dx*.012; } else { if(dragStart.mouse23&&directionHeld35()&&!myFly&&!window.MZ_GLIDE){
-        armMouse23();
-        const dx23=e.clientX-dragStart.lastX23;
-        mouseWalk23.turn=Math.max(-.46,Math.min(.46,mouseWalk23.turn-dx23*.0045));
-      }else if(dragStart.mouse23)camYaw-=(e.clientX-dragStart.lastX23)*.006;
-      else camYaw=dragStart.yaw-dx*.006;
+  if(dragStart){ const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y; if(Math.hypot(dx,dy)>7) moved=true; if(moved){ if(customizing){ pvYaw=dragStart.pv-dx*.012; } else { if(dragStart.mouse23){
+        // Match standing sensitivity. Apply each pixel once, even on a fast release.
+        camYaw-=(e.clientX-dragStart.lastX23)*.006;
+      }else camYaw=dragStart.yaw-dx*.006;
       dragStart.lastX23=e.clientX;camPitch=Math.max(-.9,Math.min(1.15,dragStart.pitch+dy*.004)); /* below .06: the camera stays put and tilts up to look at the sky */ } } } });
 function endPointer(e){
   if(!pointers.has(e.pointerId))return;
   const start=dragStart, mouse=e.pointerType==="mouse";
-  if(mouse)mouseWalk23.turn=0;
   const tap=pointers.size===1&&start&&!moved&&!viewLocked()&&performance.now()-start.t<500&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7;
   pointers.delete(e.pointerId);if(!pointers.size)dragStart=null;
   // A WASD look gesture must never enter the tap handler. Station taps can
@@ -6695,45 +6698,13 @@ const navigating35=()=>directionHeld35()||keys.has("q")||keys.has("e")||keys.has
 const editing35=t=>t?.isContentEditable||t?.closest?.("input,textarea,select");
 const movementCodes35={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",KeyQ:"q",KeyE:"e",ArrowUp:"arrowup",ArrowDown:"arrowdown",ArrowLeft:"arrowleft",ArrowRight:"arrowright",Space:" ",ShiftLeft:"shift",ShiftRight:"shift"};
 let lastRelease22=-Infinity;
-const mouseWalk23={guard:false,age:0,repeat:false,turn:0,heading:null};
-// Only watch a keyboard + left mouse chord. Browsers can lose a keyup on
-// capture/focus changes. A continuing native key repeat renews the chord.
-function armMouse23(){
-  if(!directionHeld35())return;
-  if(!mouseWalk23.guard){mouseWalk23.age=0;mouseWalk23.repeat=false;}
-  mouseWalk23.guard=true;
-}
-function clearWalk23(){
-  mouseWalk23.guard=false;mouseWalk23.turn=0;mouseWalk23.heading=null;
-}
-function steerMouse23(dt){
-  const a=mouseWalk23;
-  if(!a.guard)return;
-  if(!directionHeld35()){clearWalk23();return;}
-  // Use capped simulation time so a long shader compile cannot look like a key release.
-  a.age+=dt;
-  if(a.age>(a.repeat ? .55 : 1.35)){
-    lastRelease22=performance.now();releaseInput35();return;
-  }
-  // Consume a bounded amount of mouse turn per rendered frame. Never
-  // apply a backlog of missed frames or rotate again after button-up.
-  if(dragStart?.mouse23&&a.turn){
-    const limit=Math.min(.14,dt*3.8);
-    const step=Math.max(-limit,Math.min(limit,a.turn));
-    camYaw+=step;a.turn-=step;rotAnim=null;
-  }
-}
-// The camera boom eases around walls. W follows the view actually shown,
-// not the requested endpoint of the camera orbit.
-function heading23(dt){
-  const a=mouseWalk23;
-  if(!a.guard||joy.on||myFly||window.MZ_GLIDE)return camYaw;
+// A held key need not repeat (IME, a second key, OS accessibility settings).
+// Follow the camera shown on screen during a mouse + keyboard gesture.
+let followView25=false;
+function walkHeading25(){
+  if(!followView25||joy.on||myFly||window.MZ_GLIDE)return camYaw;
   const right=camera.matrixWorld.elements;
-  const view=Math.atan2(-right[2],right[0]);
-  if(a.heading==null)a.heading=view;
-  const d=wrapA(view-a.heading),cap=Math.min(.14,dt*3.8);
-  a.heading+=Math.max(-cap,Math.min(cap,d));
-  return a.heading;
+  return Math.atan2(-right[2],right[0]);
 }
 const movementKey35=e=>movementCodes35[e.code]||String(e.key||"").toLowerCase();
 function finishKeyStep35(){
@@ -6745,7 +6716,7 @@ function finishKeyStep35(){
   }
 }
 function releaseInput35(){
-  clearWalk23();keys.clear();joy.reset();finishKeyStep35();
+  followView25=false;keys.clear();joy.reset();finishKeyStep35();
   dragStart=null;pinchD=0;
   for(const id of pointers.keys())try{canvas.releasePointerCapture(id);}catch{}
   pointers.clear();
@@ -6759,8 +6730,7 @@ window.addEventListener("keydown",e=>{
     if(dragStart&&navigating35())dragStart.manual=true;
     if(directionHeld35()&&/^(w|a|s|d|arrowup|arrowdown)$/.test(k)){
       if(joy.mouse23)joy.reset();
-      if(dragStart?.mouse23)armMouse23();
-      if(mouseWalk23.guard){mouseWalk23.age=0;mouseWalk23.repeat=e.repeat;}
+      if(dragStart?.mouse23)followView25=true;
     }
     if(!e.repeat)ensureAudio();
   }
@@ -6769,8 +6739,7 @@ window.addEventListener("keydown",e=>{
 // Release in capture phase, including when an input consumes keyup or the IME changes e.key.
 window.addEventListener("keyup",e=>{
   if(!keys.delete(movementKey35(e)))return;
-  if(!directionHeld35())clearWalk23();
-  else if(mouseWalk23.guard){mouseWalk23.age=0;mouseWalk23.repeat=false;}
+  if(!directionHeld35())followView25=false;
   if(!navigating35())lastRelease22=performance.now();
   finishKeyStep35();
 },true);
@@ -8281,8 +8250,8 @@ $("#slBtn").onclick=()=>{ if(!myLantern) return; ensureAudio(); const img=myLant
 /* ================= 玄天上帝：畫北斗七星消災解厄 ／ 關聖帝君：斬小人 ================= */
 /* after a mini-game closes (often with a finger still on the screen) nothing of its touches may linger: joystick, keys, camera drag/pinch
    and any pointer capture are cleared, now and again a moment later when that finger has lifted */
-function inputReset(){ const go=()=>{ releaseInput35(); PACE.touch=performance.now(); };
-  go(); setTimeout(go,300); setTimeout(go,1200); }
+// Clear the departing mode once. Delayed resets could cancel fresh input.
+function inputReset(){ releaseInput35(); PACE.touch=performance.now(); }
 let miniOpen=false, bgmHush=false; // bgmHush: the background music fades out (the rhythm game needs quiet)
 function gameLayer(title,hint){ closeSheet(); miniOpen=true; crumb("遊戲:"+String(title||"").replace(/<[^>]*>/g,"").slice(0,14)); const el=document.createElement("div"); el.className="mini"; el.innerHTML=`<div class="mini-top"><b>${title}</b><span class="mini-hint">${hint}</span><button class="mini-x" aria-label="離開">✕</button></div><canvas></canvas>`; document.body.appendChild(el);
   const cv=el.querySelector("canvas"), x=cv.getContext("2d"); const fitNow=()=>{ const d=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2.4e6/Math.max(1,innerWidth*innerHeight))); if(cv.width===Math.round(innerWidth*d)&&cv.height===Math.round(innerHeight*d)) return; cv.width=innerWidth*d; cv.height=innerHeight*d; cv.style.width=innerWidth+"px"; cv.style.height=innerHeight+"px"; x.setTransform(d,0,0,d,0,0); }; let fitT=0; const fit=()=>{ clearTimeout(fitT); fitT=setTimeout(fitNow,200); }; fitNow();
@@ -12728,7 +12697,7 @@ function tick(){ try{ tick0(); }catch(e){ TICKERR.n++; const m=(mapPhase35()+" "
 function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft0; FMK.a=[]; { const now=performance.now(), cap=frameCap(); if(cap<60&&now-PACE.last<1000/cap-4){ requestAnimationFrame(tick); return; } PACE.last=now; } dresTick();
   const dt=Math.min(.07,clock.getDelta()); const t=clock.elapsedTime;
   { const nowP=performance.now(); if(AUQ.frame&&nowP-AUQ.frame>800){ AUQ.until=nowP+1500; remotes.forEach(av=>{ if(av.goalX!=null){ av.pos.set(av.goalX,av.goalZ); av.target.set(av.goalX,av.goalZ); av.path=[]; } }); } AUQ.frame=nowP; }
-  FMK.mk("開頭"); steerMouse23(dt);meAv.update(dt); try{ window.MZ_PULLTICK&&MZ_PULLTICK(dt); }catch(e){} accTick(meAv,dt); try{ sizeTick(meAv,dt); }catch(e){} arrivedCheck(); FMK.mk("自己"); { const fb=document.getElementById("frogBtn"), on=!!(meAv.eq&&meAv.eq[0]==="h_frog")&&!miniOpen; if(fb&&fb.hidden===on) fb.hidden=!on; }
+  FMK.mk("開頭"); meAv.update(dt); try{ window.MZ_PULLTICK&&MZ_PULLTICK(dt); }catch(e){} accTick(meAv,dt); try{ sizeTick(meAv,dt); }catch(e){} arrivedCheck(); FMK.mk("自己"); { const fb=document.getElementById("frogBtn"), on=!!(meAv.eq&&meAv.eq[0]==="h_frog")&&!miniOpen; if(fb&&fb.hidden===on) fb.hidden=!on; }
   if(tapMark.visible){ tapT+=dt; const arrived=!(meAv.path&&meAv.path.length)&&meAv.pos.distanceTo(meAv.target)<.06; const k=1+Math.sin(tapT*6)*.12; const [r1,r2,dot]=tapMark.userData.parts;
     r1.scale.setScalar(k); r2.scale.setScalar(1+((tapT*1.2)%1)*.8); r2.material.opacity=.7*(1-((tapT*1.2)%1));
     if(arrived||tapT>12){ const f=Math.max(0,r1.material.opacity-dt*3); r1.material.opacity=f; dot.material.opacity=f; if(f<=0){ tapMark.visible=false; r1.material.opacity=.9; dot.material.opacity=.9; } } }
@@ -12744,7 +12713,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     if(f||r){ const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw); window.MZ_GLIDE.dir=[fx*f-fz*r, fz*f+fx*r]; window.MZ_GLIDE.tap=null; } else window.MZ_GLIDE.dir=null; } /* (12/1 主委「雪橇往下滑翔要可以控制方向」: the stick and keys steer the glide) */
   if(!customizing&&!window.MZ_HOLD&&!(SHOPX&&SHOPX.on)&&(keys.size||joy.on)){ /* (11/22 晚 主委「在商店內時不會操控到外面的人物」: inside a shop or a room the joystick and keys no longer walk you away outside) */ let f=0,r=0; /* (MZ_HOLD: fishing — you stand still, 11/14) */ if(joy.on){ f-=joy.y; r+=joy.x; } if(keys.has("w")||keys.has("arrowup")) f++; if(keys.has("s")||keys.has("arrowdown")) f--; if(keys.has("a")) r--; if(keys.has("d")) r++;
     if(keys.has("q")||keys.has("arrowleft")){ camYaw+=dt*1.8; rotAnim=null; } if(keys.has("e")||keys.has("arrowright")){ camYaw-=dt*1.8; rotAnim=null; }
-    if(f||r){ const walkYaw23=heading23(dt),fx=-Math.sin(walkYaw23),fz=-Math.cos(walkYaw23); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
+    if(f||r){ const walkYaw=walkHeading25(),fx=-Math.sin(walkYaw),fz=-Math.cos(walkYaw); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
       if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } pendingStation=null; meAv.faceGoal=null; tapMark.visible=false;
       { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; meAv.target.set(nx,nz);
         keyStep35.active=!joy.on;keyStep35.x=nx;keyStep35.z=nz;
