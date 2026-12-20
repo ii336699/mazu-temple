@@ -23130,6 +23130,37 @@ const TKERR={}; L.tkErr=()=>Object.keys(TKERR);
 /* ---------- 女神泉: toss a coin in, the goddess rises and asks which one was yours (once a day) ---------- */
 const today=()=>{ try{ return dayN(); }catch(e){ return Math.floor((Date.now()+288e5)/864e5); } };
 let GD=null;
+let godPending27=false;
+// The question can also be closed with X or replaced by another panel.
+function godDown27(){
+  if(!GD||GD.ph==="down")return;
+  GD.ph="down"; GD.downAt=performance.now(); GD.downY=GD.g.position.y;
+  window.GODCAM=null;
+}
+function godRemove27(){
+  const old=GD;
+  GD=null;window.GODCAM=null;
+  for(const root of [old.g,old.fx])root.parent?.remove(root);
+  const owned=new Set();
+  for(const root of [old.g,old.fx])root.traverse(m=>{
+    if(m.geometry&&!m.isSprite)owned.add(m.geometry);
+    if(m.material)owned.add(m.material);
+  });
+  // Material.dispose leaves the shared glow texture intact.
+  owned.forEach(item=>item.dispose());
+}
+function godSchedule27(gift){
+  if(GD||godPending27)return;
+  godPending27=true;
+  const origin=meAv.pos.clone();
+  setTimeout(()=>{
+    godPending27=false;
+    if(GD||origin.distanceToSquared(meAv.pos)>36)return;
+    goddessRise(gift?{slow:1}:undefined);
+    GD.origin=origin;
+    if(gift)GD.ph="gift";
+  },900);
+}
 /* (11/22 主委「女神之泉 整個任務完成時 女神會出現…完成時會緩緩從水裡飛上來 伴隨特效 光芒 並跟玩家說話」): she rises a few metres out in
    the pool in front of where you stand, in a pillar of light, with rings spreading over the water and motes of light spiralling up round
    her; the camera turns to her while she speaks. GD.T is how long she takes to come up (the quest's ending: slow; the daily coin: quicker) */
@@ -23173,6 +23204,20 @@ function goddessRise(o){ o=o||{}; const [px,pz,ry]=GD_AT(), Y0=-3.4, Y1=.15; con
   window.GODCAM={x:px,z:pz,y:Y1+2.3};
   try{ (o.slow?[392,523,659,784,1047,1319,1568,2093]:[523,784,1047,1319,1568]).forEach((f,k)=>tone(f,.5,.035,"sine",k*(o.slow?.55:.18))); }catch(e){} }
 function goddessTick(dt){ if(!GD) return; GD.t+=dt; const g=GD.g, t=GD.t, up=Math.min(1,t/GD.T), e=up<1?.5-.5*Math.cos(up*Math.PI):1;
+  if(GD.ph!=="down"){
+    const asking=GD.ph==="ask",talking=GD.ph==="talk";
+    const own=asking?sheetKind==="lfGod":talking&&(sheetKind==="lfGq2"||sheetKind==="lfGq3");
+    const away=GD.origin&&GD.origin.distanceToSquared(meAv.pos)>36;
+    if(away||((asking||talking)&&(!own||!sheet.classList.contains("open")))){
+      if(away&&own)closeSheet();
+      godDown27();
+    }
+  }
+  if(GD.ph==="down"){
+    GD.dn=(performance.now()-GD.downAt)/1000;
+    g.position.y=GD.downY-GD.dn*1.1;
+    if(g.position.y<=GD.Y0){godRemove27();return;}
+  }
   if(GD.ph==="up"||GD.ph==="gift"||GD.ph==="talk"||GD.ph==="ask") g.position.y=GD.Y0+(GD.Y1-GD.Y0)*e+(up>=1?Math.sin(t*1.4)*.09:0);
   if(GD.ph==="up"&&t>GD.T+.2){ GD.ph="ask"; GD.coins.forEach(c=>c.visible=true); askGoddess(); }
   if(GD.ph==="gift"&&t>GD.T+.5){ GD.ph="talk"; try{ godSpeak(0); }catch(err){ console.warn(err); } }
@@ -23184,7 +23229,7 @@ function goddessTick(dt){ if(!GD) return; GD.t+=dt; const g=GD.g, t=GD.t, up=Mat
   { const P=GD.pa; GD.pd.forEach((d,k)=>{ const q=(d[2]+t*.16*d[3])%1, a=d[0]+t*.9*d[3]+q*4, r=d[1]*(1-q*.4); P[k*3]=Math.cos(a)*r; P[k*3+1]=q*(5.5+GD.slow*2); P[k*3+2]=Math.sin(a)*r; }); GD.motes.geometry.attributes.position.needsUpdate=true; GD.motes.material.opacity=a0*.9; }
   GD.veil.rotation.y=Math.sin(t*1.1)*.12; GD.veil.scale.x=1+Math.sin(t*1.7)*.04; GD.hair.rotation.x=Math.sin(t*1.3)*.05; GD.halo.rotation.z=t*.6; GD.crown.rotation.y=Math.sin(t*.8)*.1; GD.lotus.rotation.y=t*.8;
   GD.coins.forEach(c=>{ if(c.visible) c.rotation.z+=dt*2; }); GD.body.rotation.y=Math.sin(t*.6)*.07;
-  if(GD.ph==="down"){ GD.dn=(GD.dn||0)+dt; g.position.y-=dt*1.1; if(g.position.y<GD.Y0){ for(const o of [g,GD.fx]){ scene.remove(o); o.traverse(m=>{ if(m.geometry) m.geometry.dispose(); if(m.material&&m.material.map!==glowTex) m.material.dispose(); }); } GD=null; window.GODCAM=null; return; } } }
+}
 /* her words at the end of the quest, one line at a time, each with her voice; then the 女神竿 */
 const GOD_LINES=["……謝謝你。這些天，是你一次又一次走到泉邊，把我從好長好長的夢裡喚醒。","我是守護這座小鎮的泉之女神。水裡的孩子、森林的小生命、天上的星星……都告訴我，你是個溫柔的人。","泉水又清澈了，森林也會一天比一天熱鬧。以後累了，就來泉邊坐坐吧，我會一直在這裡。"];
 function godSpeak(i){ if(i>=GOD_LINES.length){ godGift(); return; } const L=GOD_LINES[i]; try{ window.MZ_BABBLE&&window.MZ_BABBLE(Math.min(2.2,L.length*.07),1.25); }catch(e){}
@@ -23192,20 +23237,24 @@ function godSpeak(i){ if(i>=GOD_LINES.length){ godGift(); return; } const L=GOD_
 HANDLERS.lfGodSay=v=>godSpeak(+v);
 function godGift(){ const d=LF(); d.rods|=32; d.eqF=6; save(); try{ profSave(true); [523,659,784,1047,1319,1568].forEach((f,k)=>tone(f,.3,.05,"triangle",k*.12)); }catch(e){}
   openSheet("lfGq3","✨ 泉之女神",`<p class="lead">「你的和竿，我照著《釣魚秘法》用泉水洗過了——帶著它吧。」</p><div style="text-align:center;margin:8px 0"><img src="rods/r5.webp" alt="" style="width:120px;height:120px;object-fit:contain;filter:drop-shadow(0 0 14px #ffe58a)"></div><p class="lead" style="text-align:center"><b>得到「女神竿」！</b></p><p class="note">從今天起，女神泉開放了：每天可以丟一枚平安幣許願，泉水裡也釣得到特別的魚。</p><div class="row"><button class="primary" data-act="lfGodBye">收下</button></div>`);
-  setTimeout(()=>{ if(GD&&GD.ph==="talk") GD.ph="down"; },9000); }
-HANDLERS.lfGodBye=()=>{ closeSheet(); if(GD) GD.ph="down"; };
+  const owner=GD; setTimeout(()=>{ if(GD&&GD===owner&&GD.ph==="talk") godDown27(); },9000); }
+HANDLERS.lfGodBye=()=>{ if(sheetKind!=="lfGq3")return; closeSheet(); godDown27(); };
 function askGoddess(){ openSheet("lfGod","✨ 湖之女神",`<p class="lead">泉水發出光，一位女神緩緩升起：「你掉進泉裡的，是這枚<b>金色</b>的平安幣、這枚<b>銀色</b>的，還是這枚<b>普通</b>的平安幣呢？」</p><div class="row"><button class="secondary" data-act="lfGodPick" data-v="g">金色的</button><button class="secondary" data-act="lfGodPick" data-v="s">銀色的</button><button class="primary" data-act="lfGodPick" data-v="n">普通的</button></div>`); }
-HANDLERS.lfGodPick=v=>{ closeSheet(); const d=LF(); if(GD) GD.ph="down"; if(v==="n"){ bag.coins+=100+500; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); d.godOK=(d.godOK|0)+1; save(); try{ profSave(true); chaChing(); }catch(e){}
-    setTimeout(()=>openSheet("lfGod2","✨ 湖之女神",`<p class="lead">「誠實的孩子，這三枚都送給你吧。」</p><p class="note">拿回你的平安幣，另外得到 500 平安幣和 1 枚扭蛋幣。明天再來吧。</p>`),400); }
-  else { save(); try{ tone(220,.4,.05,"sine"); }catch(e){} setTimeout(()=>openSheet("lfGod2","✨ 湖之女神",`<p class="lead">女神微微一笑，什麼也沒說，帶著光沉回了泉底……</p><p class="note">你丟下去的平安幣沒有回來。明天再來試試吧。</p>`),400); } };
+HANDLERS.lfGodPick=v=>{
+  if(!GD||GD.ph!=="ask"||sheetKind!=="lfGod"||!["g","s","n"].includes(v))return;
+  godDown27(); closeSheet(); const d=LF(); if(v==="n"){ bag.coins+=100+500; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); d.godOK=(d.godOK|0)+1; save(); try{ profSave(true); chaChing(); }catch(e){}
+    setTimeout(()=>!sheetKind&&openSheet("lfGod2","✨ 湖之女神",`<p class="lead">「誠實的孩子，這三枚都送給你吧。」</p><p class="note">拿回你的平安幣，另外得到 500 平安幣和 1 枚扭蛋幣。明天再來吧。</p>`),400); }
+  else { save(); try{ tone(220,.4,.05,"sine"); }catch(e){} setTimeout(()=>!sheetKind&&openSheet("lfGod2","✨ 湖之女神",`<p class="lead">女神微微一笑，什麼也沒說，帶著光沉回了泉底……</p><p class="note">你丟下去的平安幣沒有回來。明天再來試試吧。</p>`),400); } };
 function godOwed(){ try{ const d=LF(); return GQ().s>=GQ_N&&!(d.rods&32); }catch(e){ return false; } } /* (12/5 主委「LBH-ENCZ 這個玩家的女神釣魚竿為什麼沒出現？跟女神說話都是女神已經出現過了」: the last step saves at once (和竿 taken, s=5)
    but the 女神竿 came only at the end of her three lines — closing the card, the game being killed or the phone sleeping in between lost it for good, and from then on the spring
    acted as if it were done. Now the spring (and the game, a little after it starts) gives it whenever the quest is done and the rod is missing) */
 function godOwe(){ if(!godOwed()) return false; const d=LF(); d.rods|=32; if(!d.eqF||d.eqF===5) d.eqF=6; save(); try{ profSave(true); }catch(e){} openSheet("lfGq3","✨ 泉之女神",`<p class="lead">泉水亮了起來：「上次你走得太急，這個還沒交給你——你的和竿，我照著《釣魚秘法》用泉水洗過了。」</p><div style="text-align:center;margin:8px 0"><img src="${MZIMG("rods/r5.webp")}" alt="" style="width:120px;height:120px;object-fit:contain;filter:drop-shadow(0 0 14px #ffe58a)"></div><p class="lead" style="text-align:center"><b>得到「女神竿」！</b></p><div class="row"><button class="primary" data-act="lfGodBye">收下</button></div>`); return true; }
 { let n=0; const tk=()=>{ try{ if(!godOwed()) return; if(document.querySelector(".sheet.open")||(typeof miniOpen!=="undefined"&&miniOpen)){ if(++n<30) setTimeout(tk,20000); return; } godOwe(); }catch(e){} }; setTimeout(tk,20000); } /* (waits until no card or shop is open) */
-function goddess(){ const d=LF(); if(GD) return; if(godOwe()) return; if(GQ().s<GQ_N&&!(d.rods&32)){ godQuest(); return; } if(d.god===today()&&!me.sp){ toast("泉水靜靜的。女神今天已經出現過了，明天再來吧",2600); return; }
+function goddess(){ const d=LF(); if(GD||godPending27) return; if(godOwe()) return; if(GQ().s<GQ_N&&!(d.rods&32)){ godQuest(); return; } if(d.god===today()&&!me.sp){ toast("泉水靜靜的。女神今天已經出現過了，明天再來吧",2600); return; }
   openSheet("lfGodAsk","⛲ 女神泉",`<p class="lead">清澈的泉水微微發光。傳說丟一枚平安幣下去許願，會發生好事。</p><div class="row"><button class="primary" data-act="lfGodToss">丟 100 平安幣下去</button></div><p class="note">一天一次。</p>`); }
-HANDLERS.lfGodToss=()=>{ const d=LF(); if(bag.coins<100&&!me.sp){ toast("平安幣不夠",2000); return; } if(!me.sp) bag.coins-=100; d.god=today(); save(); closeSheet(); try{ tone(1200,.08,.05,"sine"); tone(600,.3,.04,"sine",.15); }catch(e){} toast("噗通——",1400); setTimeout(goddessRise,900); };
+HANDLERS.lfGodToss=()=>{
+  if(GD||godPending27||sheetKind!=="lfGodAsk")return;
+  const d=LF(); if(d.god===today()&&!me.sp)return; if(bag.coins<100&&!me.sp){ toast("平安幣不夠",2000); return; } if(!me.sp) bag.coins-=100; d.god=today(); save(); closeSheet(); try{ tone(1200,.08,.05,"sine"); tone(600,.3,.04,"sine",.15); }catch(e){} toast("噗通——",1400); godSchedule27(false); };
 /* 女神泉的任務 (11/16 主委): the spring is closed (murky, the goddess asleep) until you bring her one thing a day for three days —
    a fish, a small living thing (an insect, or a flower-ish gift), a piece of a falling star — and on the fourth visit give the spring
    your 和竿: it comes back as the 女神竿. Only then the daily coin toss and the 女神泉 fish open. LF().gq = {s: step 0–4, d: day of the last step} */
@@ -23227,7 +23276,7 @@ HANDLERS.lfGq=()=>{ const q=GQ(), st=GQ_STEP[q.s]; if(!st||(q.d===today()&&!me.s
   try{ tone(1200,.08,.05,"sine"); tone(600,.3,.04,"sine",.15); }catch(e){} closeSheet(); toast(`噗通——${what}沉進了泉水裡`,1800);
   if(q.s<GQ_N){ setTimeout(()=>{ try{ [523,659,784,988].slice(0,q.s).forEach((f,k)=>tone(f,.25,.04,"sine",k*.15)); }catch(e){} openSheet("lfGq2","⛲ 女神泉",`<p class="lead">泉水亮了一下。${st.thx}</p><p class="note">${q.s<GQ_N-1?`（${q.s}/${GQ_N}）明天再來吧。`:"明天再來，女神有話要對你說。"}</p>`); },1400); return; }
   /* the last step: the 和竿 sinks, the goddess rises holding a shining rod */
-  setTimeout(()=>{ goddessRise({slow:1}); GD.ph="gift"; },900); };
+  godSchedule27(true); };
 L.godQ=GQ;
 /* ---------- 營火, 海邊咖啡, 躺椅 ---------- */
 const energy=n=>{ bag.en=Math.min(enMax(),(bag.en??100)+n); save(); try{ SHOPX&&SHOPX.wallet&&SHOPX.wallet(); }catch(e){} };
