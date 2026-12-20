@@ -7,6 +7,12 @@
 
 
 
+## 12/20 Codex v35.9.15（audio-fix dffcac1，基於 83797ed，僅供測試）— 主委 18:41 轉貼，Codex 的 HANDOFF 沒能上傳，照錄重點
+- public/index.html：新地圖首幀與四向材質、反射預熱，等資源安靜與首幀完成才放行；保留 Claude 禪房、夜市、燈串、花台、燈塔、換色。修圍牆燈籠位置，跨區無暗幕。強制開雪優先於雨，自動照天氣，室內遮雨雪。嵌入 sky.js 與 MAPX 已更新。
+- forest.js 保留淡黃月光 .4、補光 .82，加雲量與雷閃；sky.js、join.js、land.js、ocean.js 陰雨壓制月光反光、濕地不過亮。land.js、v24-interior.js 保留進門 3.5 m 漸顯與霧面，前後幀投影平滑。冬季海面有倒影。forest.js、garden.js 調內陸水、魚、禪池、草皮；walker.js 保留橋前清雪。
+- 走路優化：首幀放行 30 秒後才啟動 /mapx/lodw.js；遠景檢查每幀最多 128 件，雪材質掃描分批，舊場景清理每 3 幀最多 4 件，單批 >.6 ms 即停。
+- Claude 接手檢查（b2f35ef 之後）：語法全過；模擬器 ?map=35 載入 9 s、MZ_TN／MZ_WC 全部數值與之前相同、無錯誤；老街夜景、禪房大廳、廟埕截圖正常。待實機：進場 30 秒後、跨區、多人、手機記憶體。
+
 ## 12/20 21:10 deploy81（正式站）
 - 主委 18:35「幫我先部屬一下修衣服顏色的」：只帶 77cc8bd 的 public/index.html（bakeAvatar 跳過 styxT 換色零件）。main 00facc9，Workers Builds 成功。部署前模擬器：換色零件 bake 後 14/14。
 
