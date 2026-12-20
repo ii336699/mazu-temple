@@ -28308,14 +28308,14 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
     const BEDS=[[12.8,12.3,14.25],[17.6,16.4,19.35]], seen=new Set(), v=new T.Vector3(), inv=new T.Matrix4();
     gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry; if(seen.has(g)) return; const P=g.attributes.position, I=g.index, nv=P.count;
       const W=new Float32Array(nv*3); for(let i=0;i<nv;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); W[i*3]=v.x; W[i*3+1]=v.y; W[i*3+2]=v.z; }
-      const nt=I?I.count/3:nv/3, tri=[]; for(let t=0;t<nt;t++){ const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, c=I?I.getX(t*3+2):t*3+2; const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3, cy=(W[a*3+1]+W[b*3+1]+W[c*3+1])/3; if(cz>11.2&&cz<15.7&&cy>-.4&&cy<1.6&&BEDS.some(B=>Math.abs(cx-B[0])<.8)) tri.push([a,b,c]); }
-      if(!tri.length) return;
+      const nt=I?I.count/3:nv/3, tri=[]; let near=false; for(let t=0;t<nt;t++){ const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, c=I?I.getX(t*3+2):t*3+2; tri.push([a,b,c]); if(!near){ const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3, cy=(W[a*3+1]+W[b*3+1]+W[c*3+1])/3; if(cz>11.2&&cz<15.7&&cy>-.4&&cy<1.6&&BEDS.some(B=>Math.abs(cx-B[0])<.8)) near=true; } }
+      if(!near) return; /* (17:23 主委「這條斜的又是什麼」: a planter's piece whose middle lay outside the search box stayed behind and was stretched — now each piece is found in the whole shape and moved whole) */
       const par=new Int32Array(nv).fill(-1), f=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; }, key=new Map();
       const kv=i=>{ const k=Math.round(W[i*3]*500)+","+Math.round(W[i*3+1]*500)+","+Math.round(W[i*3+2]*500); let j=key.get(k); if(j==null){ key.set(k,i); par[i]=i; j=i; } if(par[i]<0) par[i]=j; return f(j); };
       for(const [a,b,c] of tri){ const A=kv(a), B=kv(b), C=kv(c); const ra=f(A), rb=f(B), rc=f(C); if(ra!==rb) par[ra]=rb; if(f(rb)!==f(rc)) par[f(rb)]=f(rc); }
       const bb=new Map(); for(const t of tri) for(const i of t){ const r=f(kv(i)); let x=bb.get(r); if(!x){ x=[1e9,1e9,1e9,-1e9,-1e9,-1e9,new Set()]; bb.set(r,x); } for(let d=0;d<3;d++){ x[d]=Math.min(x[d],W[i*3+d]); x[d+3]=Math.max(x[d+3],W[i*3+d]); } x[6].add(i); }
       let moved=0; inv.copy(o.matrixWorld).invert();
-      for(const x of bb.values()){ const sx=x[3]-x[0], sz=x[5]-x[2]; if(Math.max(sx,sz)>4.2||x[4]<.12||x[2]<11.15||x[5]>15.9) continue; const cx=(x[0]+x[3])/2, s=Math.sign(cx)||1, B=BEDS.find(B=>Math.abs(Math.abs(cx)-B[0])<.8); if(!B) continue;
+      for(const x of bb.values()){ const sx=x[3]-x[0], sz=x[5]-x[2]; if(Math.max(sx,sz)>4.2||x[4]<.12||x[4]>1.7||x[1]<-.5||x[2]<11.15||x[5]>15.9||Math.abs(Math.abs(x[0]+x[3])/2-(BEDS.find(B=>Math.abs(Math.abs((x[0]+x[3])/2)-B[0])<.8)||[99])[0])>.8||sx>1.6) continue; const cx=(x[0]+x[3])/2, s=Math.sign(cx)||1, B=BEDS.find(B=>Math.abs(Math.abs(cx)-B[0])<.8); if(!B) continue;
         const k=(B[2]-B[1])/3.9; for(const i of x[6]){ const ax=Math.abs(W[i*3]), z=W[i*3+2], u=Math.max(0,z-11.25), w=ax-B[0]; v.set(s*(B[1]+u*k),W[i*3+1],11.86+w).applyMatrix4(inv); P.setXYZ(i,v.x,v.y,v.z); } moved++; }
       if(moved){ seen.add(g); P.needsUpdate=true; g.computeBoundingBox(); g.computeBoundingSphere(); try{ g.computeVertexNormals&&0; }catch(e){} R.moved+=moved; R.meshes++; } });
     /* (16:43 主委「文昌殿門口有一個細的柱子 拔掉 龍柱後面有重疊一根柱子也拔掉」): the thin dark post by the moon door of 文昌殿 (and its twin at
@@ -28371,15 +28371,24 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
     /* (3) a warm room light while you are inside 禪房 or one of the three shops on 禪房街 */
     /* (16:46 主委「禪房人沒進去就要亮著」: not a light that comes on when you walk in — the rooms of 禪房 glow warm from within by themselves,
        so they are lit when you look in from outside too: every surface inside the building's walls gets a warm light of its own) */
-    const INNL={value:0}; let innN=0; const IG=gw.getObjectByName("禪房・香客樓"); if(IG){ const X0=37.32, X1=60.68, Z0=-39.68, Z1=-15.32, ms=new Set(); /* (INN.X0+DX … INN.Z1, a little inside the walls) */
+    const INNL={value:0}, INNW={value:0}; let innN=0; const IG=gw.getObjectByName("禪房・香客樓"); if(IG){ const X0=37.32, X1=60.68, Z0=-39.68, Z1=-15.32, ms=new Set(); /* (INN.X0+DX … INN.Z1, a little inside the walls) */
       IG.traverse(o=>{ if(o.isMesh&&o.material) for(const q of [].concat(o.material)) if(q&&(q.isMeshStandardMaterial||q.isMeshLambertMaterial||q.isMeshPhongMaterial)) ms.add(q); });
       for(const q of ms){ const ob=q.onBeforeCompile, ok=q.customProgramCacheKey(); innN++;
-        q.onBeforeCompile=function(h,...a){ if(ob) ob.call(this,h,...a); h.uniforms.mzInnL=INNL;
+        q.onBeforeCompile=function(h,...a){ if(ob) ob.call(this,h,...a); h.uniforms.mzInnL=INNL; h.uniforms.mzInnW=INNW;
           h.vertexShader="varying vec3 vMzIw;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n vMzIw=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\n vMzIw=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif");
-          h.fragmentShader="varying vec3 vMzIw; uniform float mzInnL;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
-          if(mzInnL>0.&&vMzIw.x>${X0.toFixed(2)}&&vMzIw.x<${X1.toFixed(2)}&&vMzIw.z>${Z0.toFixed(2)}&&vMzIw.z<${Z1.toFixed(2)}&&vMzIw.y<9.6) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.6)*mzInnL;`); };
+          h.fragmentShader="varying vec3 vMzIw; uniform float mzInnL, mzInnW;\n"+h.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+          if(mzInnL>0.&&vMzIw.x>${X0.toFixed(2)}&&vMzIw.x<${X1.toFixed(2)}&&vMzIw.z>${Z0.toFixed(2)}&&vMzIw.z<${Z1.toFixed(2)}&&vMzIw.y<9.6) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.6)*mzInnL;
+          #ifdef USE_COLOR
+          if(mzInnW>0.&&distance(vColor.rgb,vec3(.905,.571,.270))<.07) totalEmissiveRadiance+=vec3(1.,.74,.4)*mzInnW; /* (the paper of 禪房's window lattices, both floors: lit from inside after dark) */
+          #endif`); };
         q.customProgramCacheKey=()=>ok+"-mzInn"; q.needsUpdate=true; } }
     R.inn=innN;
+    /* (17:23 主委「禪房還是很暗阿!! 一樓窗戶二樓窗戶也都沒亮」: the glass of 禪房's windows glows warm after dark) */
+    const INNG=[]; if(IG){ const gs=new Set(); IG.traverse(o=>{ if(o.isMesh&&o.material) for(const q of [].concat(o.material)) if(q&&q.transparent&&q.opacity<.75&&q.emissive&&!gs.has(q)){ gs.add(q); q.emissive=new T.Color("#ffc977"); q.emissiveIntensity=0; INNG.push(q); } }); }
+    R.innGlass=INNG.length;
+    /* the six paper windows on 禪房's front (ground floor, either side of the door): a warm lit sheet just behind each lattice */
+    const SHJ=new T.MeshBasicMaterial({color:new T.Color("#ffd49a"),transparent:true,opacity:0,toneMapped:false,side:T.DoubleSide}); SHJ.userData.noSnow=1;
+    for(const z of [-17.13,-20.39,-23.36,-32.29,-35.44,-38.47]){ const pl=new T.Mesh(new T.PlaneGeometry(2.3,2.38),SHJ); pl.position.set(36.725,gy(36.5,z)+1.926,z); pl.rotation.y=-Math.PI/2; pl.userData.noMerge=1; pl.raycast=()=>{}; G.add(pl); }
     /* (5) Christmas pieces on GPT's fronts */
     const lots=(Z.townLots||[]).filter(l=>l&&l.kind==="shop"); let placed=0, hid=0, X=null;
     const xmasFix=()=>{ X=window.MZ_XMAS; if(!X||!X.P||!X.inst||!X.px) return false; const find=sb=>lots.find(l=>sb.key&&l.key===sb.key)||lots.find(l=>l.row===sb.row&&Math.abs(l.x-sb.bx)<1.5&&Math.abs(l.z-sb.bz)<1.5);
@@ -28454,7 +28463,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
         const pl=new T.Mesh(new T.PlaneGeometry(w-.4,2.6),m); pl.position.set(fx-.05,gy(fx,zc)+1.45,zc); pl.rotation.y=-Math.PI/2; pl.userData.noMerge=1; pl.raycast=()=>{}; pl.renderOrder=2; G.add(pl); BK.push(m); } }
     /* each frame-ish: the night level */
     const tick=()=>{ const k=NK(); for(const [o,a] of HL){ o.material.opacity=a*k; o.visible=k>.02; } WIN.value=.85*k; if(lanM) lanM.emissiveIntensity=.12+.75*k; if(LP.bm){ LP.bm.emissiveIntensity=.1+1.5*k; LP.mg.opacity=.42*k; LP.mg.visible=k>.02; for(const m of LP.hm) m.opacity=.7*k; } for(const m of BK){ m.opacity=.42*k; }
-      INNL.value=.1+.38*k; };
+      INNL.value=.3+.3*k; INNW.value=1.1*k; SHJ.opacity=.9*k; SHJ.visible=k>.02; for(const q of INNG) q.emissiveIntensity=.05+.95*k; };
     tick(); setInterval(tick,250); window.MZ_TN=R; }
 })();
 
