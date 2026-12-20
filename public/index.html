@@ -28482,6 +28482,13 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
         setInterval(()=>{ const now=performance.now(), dt=Math.min(.2,(now-t0)/1000); t0=now; const ph=+(window.MZ_MAPX||{}).phase||0, night=Math.max(0,ph-1), k=.3+.7*night;
           SW.visible=true; SW.rotation.y-=dt*.45; for(const c of SW.children){ const u=c.material&&c.material.uniforms&&c.material.uniforms.strength; if(u) u.value=(c.userData.strength||.3)*k; }
           if(LR){ LR.visible=true; LR.material.opacity=Math.max(.65,Math.min(1,ph)); } },50); } }
+    /* (18:13 主委「到底為什麼還是暗的」 — inside 禪房 at night the rooms were still lit by the cold blue moon and sky: while the camera is inside
+       the building, the sky light turns warm and the moonlight is turned well down, just for drawing — outside is untouched) */
+    { const HEMI=gw.getObjectByName("Preview Ambient"), SUN=gw.getObjectByName("Preview Sun"); if(HEMI&&HEMI.isHemisphereLight&&SUN){ const WARM=new T.Color("#ffd7a3"), WG=new T.Color("#b9814c"), hc=new T.Color(), hg=new T.Color();
+        let mix0=0; const R0=renderer.render; renderer.render=function(sc,cam){ let ins=0; if(cam===camera){ const p=cam.position; ins=(p.x>37.3&&p.x<60.7&&p.z>-39.7&&p.z<-15.3&&p.y<10.5)?1:0; } mix0+=(ins-mix0)*.12; if(mix0<.003) mix0=0;
+          if(!mix0||cam!==camera) return R0.apply(this,arguments); const k=NK(), hi=HEMI.intensity, si=SUN.intensity; hc.copy(HEMI.color); hg.copy(HEMI.groundColor);
+          HEMI.color.lerp(WARM,mix0); HEMI.groundColor.lerp(WG,mix0); HEMI.intensity=hi+(Math.max(hi,1.05+.15*k)-hi)*mix0; SUN.intensity=si*(1-mix0*(.35+.5*k));
+          try{ return R0.apply(this,arguments); } finally{ HEMI.color.copy(hc); HEMI.groundColor.copy(hg); HEMI.intensity=hi; SUN.intensity=si; } }; R.innLight=1; } }
     tick(); setInterval(tick,250); window.MZ_TN=R; }
 })();
 
