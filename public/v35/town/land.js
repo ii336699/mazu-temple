@@ -253,7 +253,7 @@ function landscape(T,scene,tex,sand,bank,field){
  // One continuous terrain. Render V24 stone courses directly on it, not on a second slab.
  const relief=paving9(T);
  const wet={value:0},yardMap8={value:null},yardProj8={value:new T.Matrix4()};
- m.userData.court8={...mirrorInputs35(T),clearSky35:{value:1},rainFilm35:{value:0},yardWet8:wet,yardMap8,yardProj8,heat23:{value:0}};
+ m.userData.court8={...mirrorInputs35(T),edgeTone35:{value:new T.Vector3(.4,.63,.53)},clearSky35:{value:1},rainFilm35:{value:0},yardWet8:wet,yardMap8,yardProj8,heat23:{value:0}};
  m.addEventListener('dispose',()=>relief.dispose());
  m.onBeforeCompile=h=>{
  Object.assign(h.uniforms,m.userData.court8,{relief9:{value:relief}});
@@ -263,6 +263,7 @@ function landscape(T,scene,tex,sand,bank,field){
  #define SHORE_GROUND_28
  uniform sampler2D relief9,yardMap8;
  uniform float heat23,yardWet8,rainFilm35,clearSky35;
+ uniform vec3 edgeTone35,coastTone35;
  uniform mat4 yardProj8;
  ${stoneMirror35}
 ${stoneCourse25}
@@ -334,6 +335,19 @@ ${streetSurface30}
  #endif
  totalEmissiveRadiance+=(vec3(.115,.132,.15)*sky22*(.35+.65*clearSky35)+vec3(.068,.062,.047)*warm22*clearSky35*(1.-smoothstep(.0,.45,rainFilm35)))*(1.-roughnessFactor)*face8;
  }
+ `).replace('#include <fog_fragment>',`#include <fog_fragment>
+ #ifdef USE_FOG
+ // Blend both sides into the outlying hills without changing roads or the shoreline.
+ float outside35=min(surfaceP.x+110.,146.-surfaceP.x);
+ if(outside35<20.&&surfaceP.z<64.){
+  float wash35=1.-smoothstep(0.,13.+5.*sin(.19*surfaceP.z),outside35);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,edgeTone35,wash35);
+ }
+ if(cameraPosition.y>15.&&cameraPosition.z< -110.){
+  float peak35=smoothstep(15.,32.,cameraPosition.y)*(1.-smoothstep(-150.,-110.,cameraPosition.z));
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,coastTone35,peak35*smoothstep(3.,64.,surfaceP.z));
+ }
+ #endif
  `)
  }
  let o=new T.Mesh(g,m);o.name='continuous_ground';o.receiveShadow=true;scene.add(o);return o

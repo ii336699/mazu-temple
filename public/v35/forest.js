@@ -2292,8 +2292,70 @@ zones.forest=async function(T,scene,options={}) {
  const hearth=new T.Group();hearth.name='天后山頂既有營火';const [mx,mz]=map.CAMPB[0];hearth.position.set(mx,ground(mx,mz),mz);group.add(hearth);
  for(let i=0;i<11;i++){const a=i/11*TAU,o=new T.Mesh(shapes.boulder,mica);o.position.set(Math.cos(a)*.73,.14,Math.sin(a)*.73);o.scale.set(.31,.22,.25);o.rotation.y=a;hearth.add(o);}
  for(let i=0;i<4;i++){const a=i*.9,woodlog=new T.Mesh(new T.CylinderGeometry(.075,.12,.9,7),cedar);woodlog.rotation.set(Math.PI*.5,a,0);woodlog.position.set(0,.15,0);hearth.add(woodlog);}
- const fire=[];
- for(let i=0;i<7;i++){const o=new T.Mesh(new T.ConeGeometry(.16+i*.007,.63+i*.025,6,3),new T.MeshBasicMaterial({color:[0xffb36a,0xff8847,0xffcf82][i%3]}));o.position.set((rng()-.5)*.53,.31,(rng()-.5)*.46);hearth.add(o);fire.push(o);}
+ // One camera-facing particle batch. Keep the seeded forest layout stable.
+ for(let k=0;k<14;k++)rng();
+ {
+  const random=seeded(26071),pos=[],uv=[],seeds=[],indices=[];
+  for(let i=0;i<78;i++){
+   const kind=i<2?2:i<54?0:1;
+   const u=random(),v=random(),w=random();
+   for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    pos.push(0,0,0);uv.push(x,y);seeds.push(u,v,w,kind);
+   }
+   const j=i*4;indices.push(j,j+1,j+2,j,j+2,j+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setAttribute('aSeed',new T.Float32BufferAttribute(seeds,4));
+  g.setIndex(indices);g.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),2.4);
+  const mat=new T.ShaderMaterial({
+   uniforms:{clock26:time,night26:afterDark},transparent:true,depthWrite:false,
+   vertexShader:`
+    uniform float clock26,night26;
+    attribute vec4 aSeed;
+    varying vec2 vUv26;varying float k26,t26,alpha26;
+    void main(){
+     float k=aSeed.w,s=aSeed.x,a=6.28318*aSeed.z,c=clock26;
+     float t=fract(aSeed.y+c*(k>.5?.38+.34*s:.88+.63*s));
+     float wind=sin(3.7*c+2.3*t)*.074+sin(c*1.3)*.052;
+     float angle=a+t*1.75;
+     float radius=(.11+.28*s)*(1.-t*.89);
+     vec3 pt=vec3(cos(angle)*radius+t*wind,.18+t*(1.45-s*.64),sin(angle)*radius);
+     float size=(.19+.082*aSeed.y)*(1.-.77*t);
+     vec2 wh=vec2(size,size*(1.25+.47*t));
+     float opacity=smoothstep(.0,.12,t)*(1.-smoothstep(.55,1.,t));
+     if(k>1.5){
+      pt=vec3(0.,.62,.0);wh=vec2(1.2,1.43)*(.94+.06*sin(c*5.+a));
+      opacity=(.12+.14*night26)*(.94+.06*sin(c*8.+a));
+     }else if(k>.5){
+      pt.y=.38+t*(1.52+.97*s);
+      pt.xz=vec2(cos(angle),sin(angle))*(.12+.48*t)+vec2(wind*t*2.6,.09*sin(a+c*2.));
+      wh=vec2(.013,.032)*(.75+.65*s);opacity*=.86+.14*sin(21.*c+a);
+     }
+     vec4 mv=modelViewMatrix*vec4(pt,1.);
+     mv.xy+=uv*wh;
+     vUv26=uv;k26=k;t26=t;alpha26=opacity;
+     gl_Position=projectionMatrix*mv;
+    }`,fragmentShader:`
+    varying vec2 vUv26;varying float k26,t26,alpha26;
+    void main(){
+     vec2 p=vUv26;
+     if(k26<.5)p.x*=1.+.33*p.y;
+     float d=dot(p,p);
+     if(d>=1.)discard;
+     float f=1.-smoothstep(.0,1.,d);
+     vec3 col=mix(vec3(1.,.97,.54),vec3(1.,.54,.065),smoothstep(.12,.60,t26+.11*p.y));
+     col=mix(col,vec3(1.,.24,.025),smoothstep(.51,1.,t26));
+     if(k26>1.5){col=vec3(1.,.43,.05);f=f*f;}
+     else if(k26>.5){col=vec3(1.,.92,.44);f=sqrt(f);}
+     gl_FragColor=vec4(col,f*alpha26);
+    }`
+  });
+  mat.userData.noSnow=1;
+  const fx=new T.Mesh(g,mat);fx.name='山頂營火・火焰與飛火';fx.raycast=()=>{};fx.renderOrder=4;
+  fx.userData.noMerge=true;hearth.add(fx);
+ }
  // Site reference 47a76a0, public/index.html 17696–17713. Use the original
  // models, anchor positions, sizes and directions. No per-lamp dynamic lights.
  const summit=new T.Group();summit.name='天后山｜原版營地';group.add(summit);
@@ -3160,7 +3222,6 @@ uniform sampler2D pileMask;
    }
    if(camera)skyDome.position.copy(camera.position);
    time.value=t;springWork.update(t,camera,renderer);
-   for(let i=0;i<fire.length;i++){const o=fire[i],f=.79+.22*Math.sin(t*7.3+i*2.3);o.scale.set(.93+.17*f,f,.94);o.position.y=.25+.13*f+.06*Math.sin(t*10+i);}
   }};
 };
 })(window);
