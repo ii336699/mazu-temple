@@ -7,6 +7,11 @@
 
 
 
+## 12/20 20:25 正式站備份（上新地圖前）
+- 主委 20:20「先幫我備份目前伺服器 我等等要上新地圖 如果有問題我還能切回來」：GitHub 分支 backup-prod-1220-2020 = main 00facc9（deploy81）。tag 推不上去（403），只留分支。
+- 切回方法：git push -f origin backup-prod-1220-2020:main（等主委說要切回才做），Workers Builds 會重建；或 Cloudflare 後台 Workers → mazu-temple → Deployments 回滾到 00facc9 那版。
+- 玩家資料（存檔、房子、信件等）在 Durable Objects，部署程式碼不會動到；新地圖不改存檔格式。
+
 ## 12/20 Codex v35.9.15（audio-fix dffcac1，基於 83797ed，僅供測試）— 主委 18:41 轉貼，Codex 的 HANDOFF 沒能上傳，照錄重點
 - public/index.html：新地圖首幀與四向材質、反射預熱，等資源安靜與首幀完成才放行；保留 Claude 禪房、夜市、燈串、花台、燈塔、換色。修圍牆燈籠位置，跨區無暗幕。強制開雪優先於雨，自動照天氣，室內遮雨雪。嵌入 sky.js 與 MAPX 已更新。
 - forest.js 保留淡黃月光 .4、補光 .82，加雲量與雷閃；sky.js、join.js、land.js、ocean.js 陰雨壓制月光反光、濕地不過亮。land.js、v24-interior.js 保留進門 3.5 m 漸顯與霧面，前後幀投影平滑。冬季海面有倒影。forest.js、garden.js 調內陸水、魚、禪池、草皮；walker.js 保留橋前清雪。
