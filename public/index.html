@@ -13146,7 +13146,14 @@ try{ buildUnits(); }catch(e){ window.__unitErr=String(e); }
 try{ wallBricks(); }catch(e){} try{ scene.traverse(o=>{ const m=o.material; if(m&&!Array.isArray(m)&&m.map&&m.map.image===goldCarvedTex.image&&!m.bumpMap){ m.bumpMap=GOLD_BUMP; m.bumpScale=.05; m.needsUpdate=true; } }); }catch(e){} /* gold tiles get their carved relief */ try{ unifyBricks(); }catch(e){} try{ floorLayers(); }catch(e){} try{ window.__merged=mergeStatic(); }catch(e){ window.__mergeErr=String(e); }
 buildNpcs();
 if(document.fonts&&document.fonts.load){ Promise.all([document.fonts.load(`700 64px "LXGW WenKai TC"`,"母聖上天邊德護千家海慈航庇萬眾香油籤詩服務處金爐"),document.fonts.load(`500 30px "Noto Sans TC"`,"你香客")]).then(()=>{ fontTextures.forEach(redraw); meAv.setName(myLabel()); }).catch(()=>{}); }
-requestAnimationFrame(()=>{ tick(); setTimeout(()=>$("#loading").setAttribute("data-done",""),250); });
+requestAnimationFrame(()=>{ tick(); /* (12/20 17:42 主委「畫面還沒讀取好為什麼就給我進遊戲」: with the new map on, the loading screen stays until the new map is in
+   place and has been drawn a few times (its pieces are made ready on the graphics card then), at most 90 s; it says how far it is) */
+  const done=()=>$("#loading").setAttribute("data-done",""); if(!MAPON){ setTimeout(done,250); return; }
+  const t0=performance.now(), ld=$("#loading"); let ok0=0, pend=0, last=performance.now(); const LM=T.DefaultLoadingManager, iS=LM.itemStart.bind(LM), iE=LM.itemEnd.bind(LM), iX=LM.itemError.bind(LM);
+  LM.itemStart=u=>{ pend++; last=performance.now(); iS(u); }; LM.itemEnd=u=>{ pend=Math.max(0,pend-1); last=performance.now(); iE(u); }; LM.itemError=u=>{ pend=Math.max(0,pend-1); iX(u); }; /* (models and pictures still coming in count too) */
+  const w=()=>{ const M=window.MZ_MAPX, st=M&&M.st; const el=(performance.now()-t0)/1000; const tg=M&&M.gw&&M.gw.getObjectByName("天后宮・廟埕與殿堂");
+    if(st==="fail"||el>90){ done(); return; } if(st==="ok"&&tg&&pend===0&&performance.now()-last>800){ if(!ok0) ok0=performance.now(); if(performance.now()-ok0>2500){ done(); return; } } else ok0=0;
+    try{ ld.textContent=st==="ok"?"新地圖準備好了，馬上進去…":"新地圖載入中… "+Math.floor(el)+" 秒"; }catch(e){} setTimeout(w,250); }; setTimeout(w,250); });
 /* 第一次進廟的下載畫面: the buildings and statues (the essential models) are counted as they arrive; a little figure runs along the bar.
    It only appears if they take more than a moment (a phone that already has them stored skips it), and closes once they are all in. */
 /* the runner on the bar is the game's own 財神爺 (the chair's 財神 costume), walking in place in a little canvas of its own */
