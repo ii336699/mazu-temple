@@ -212,9 +212,38 @@ for(let i=0;i<440;i++){
 }
 for(let x of [-.6,.6])for(let z of [90.4,91.6])D(0xd69c53,x,-.96,z,.28,.41,.95)
 B(0xe3ae68,0,-1.07,91,1.13,.68,1.33)
+const blue=0x256bb8,white=0xfff9ec,skyblue=0x4fa4dd
+// The four existing tw:lounge seats run parallel to the shoreline.
+// Reuse the beach batch, including the blue-and-white shade between the pairs.
+for(let k=0;k<4;k++){
+ ox=30.5+2.2*k;oz=92.6;rot=0;
+ const h=sand(ox,oz)-.01,fabric=k%2?blue:white,piping=k%2?white:blue;
+ for(const x of [-.29,.29]){
+  for(const z of [-.72,.72]){
+   const bottom=sand(ox+x,oz+z)-.09;
+   B(0xd9c7a8,x,(bottom+h+.30)*.5,z,.062,h+.30-bottom,.062);
+  }
+  B(0xd9c7a8,x,h+.262,.01,.064,.065,1.68);
+ }
+ B(fabric,0,h+.32,.22,.68,.087,1.32,.036);
+ B(fabric,0,h+.545,-.72,.68,.094,.77,.037,.60);
+ B(piping,0,h+.757,-.89,.48,.112,.226,.05,.60);
+}
+ox=33.8;oz=92.6;
+{
+ const h=sand(ox,oz)-.01;
+ D(white,0,h+1.22,0,.036,.048,2.57);
+ D(0xd9c7a8,0,h+.024,0,.149,.18,.077);
+ for(let i=0;i<8;i++){
+  const u=i*pi/4,c=i%2?white:blue;
+  piece(new T.CylinderGeometry(.025,1.32,.50,3,1,false,u,pi/4),c,0,h+2.40,0);
+  piece(new T.CylinderGeometry(1.32,1.32,.095,3,1,false,u,pi/4),c,0,h+2.104,0);
+ }
+ S(white,0,h+2.68,0,.067,.067,.067);
+}
+ox=oz=0;
 flush();lightingCafe=true;
 ox=23.2;oz=86;rot=pi
-const blue=0x256bb8,white=0xfff9ec,skyblue=0x4fa4dd
 function cafe(){
  B(0xd19b66,0,-1.22,-.55,6.1,.42,5,.085)
  for(let i=0;i<24;i++)B(0xe3b584,-2.875+i*.25,-.998,-.54,.24,.05,4.91,.012)

@@ -96,6 +96,72 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  // scene capture or per-frame redraw. Each 64px side uses the same panorama.
  const sun=scene.getObjectByName('Preview Sun'),sky=forest.skyDome;
  if(sky.parent===forest.root)scene.add(sky);
+ // Distant wooded foothills outside the walk mesh. One static strip follows
+ // both ends of town and the forest. Leave the southern beach and sea open.
+ {
+  const p=[],uv=[],idx=[],u=sky.material.uniforms;
+  const edgeTone35=road.material.userData.court8.edgeTone35;
+  road.material.userData.court8.coastTone35=u.seaHaze35;
+  const [west,east,north,seam]=forest.bounds;
+  const profile=[[-.18,-1.3],[0,0],[7,3.3],[17,5.2],[27,3.6],[47,12],[65,8],[87,20],[116,14],[153,31],[186,20]];
+  function strip35(count,edge){
+   const start=p.length/3,stride=profile.length;
+   for(let i=0;i<=count;i++){
+    const [x,z,nx,nz]=edge(i/count),forestSide=z<=seam;
+    const startY=forestSide?forest.ground(x,z):-.014;
+    for(let j=0;j<stride;j++){
+     const [d,lift]=profile[j];
+     const px=x+nx*d,pz=z+nz*d;
+     const a=px*.071+pz*.047,b=pz*.115-px*.062;
+     const form=.94+.34*Math.sin(a)+.21*Math.cos(b)+.12*Math.sin(3*a+b)+.055*Math.sin(7*b);
+     const coast35=1-T.MathUtils.smoothstep(z,17,66);
+     const h=startY*Math.max(0,1-d/24)+lift*form*coast35;
+     p.push(px,h,pz);uv.push(Math.max(0,d),form);
+     const k=start+i*stride+j;
+     if(i&&j)idx.push(k-stride-1,k-stride,k-1,k-1,k-stride,k);
+    }
+   }
+  }
+  for(const sign of [-1,1]){
+   const x=sign<0?west:east,tx=sign<0?-110:146;
+   strip35(96,t=>[tx,64+(seam-64)*t,sign,0]);
+   strip35(96,t=>[x,seam+(north-seam)*t,sign,0]);
+   strip35(12,t=>[tx+(x-tx)*t,seam,sign,0]);
+   strip35(34,t=>[x,north,sign*Math.cos(t*Math.PI*.5),-Math.sin(t*Math.PI*.5)]);
+  }
+  strip35(138,t=>[west+(east-west)*t,north,0,-1]);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+  const mat=new T.ShaderMaterial({
+   side:T.DoubleSide,uniforms:{phase:u.phase,weather:u.cloudCover35,snow:forest.snow27,sea:u.seaHaze35,flash:u.lightning35,edgeTone35},
+   vertexShader:`uniform float phase,weather,snow,flash;uniform vec3 sea,edgeTone35;varying vec3 color35;
+   void main(){
+    float night=max(0.,phase-1.),dusk=min(1.,phase);
+    float range=length(position-cameraPosition);
+    float layer=1.-exp(-uv.x*.013-range*.004);
+    vec3 nearColor=mix(vec3(.265,.526,.363),vec3(.734,.824,.916),snow);
+    nearColor*=.84+.19*uv.y+.07*sin(position.x*.51+position.z*.56);
+    vec3 ridge=mix(nearColor,vec3(.27,.53,.612),smoothstep(3.,61.,uv.x));
+    ridge=mix(ridge,ridge*vec3(1.,.64,.61),dusk);
+    ridge=mix(ridge,vec3(.049,.101,.202)+nearColor*.106,night);
+    vec3 mist=mix(mix(vec3(.991,.954,.822),vec3(1.,.652,.498),dusk),vec3(.234,.308,.513),night);
+    vec3 haze=mix(mist,sea,.57);
+    vec3 c=mix(ridge,haze,layer*.91);
+    c=mix(c,mix(vec3(.573,.643,.685),vec3(.072,.108,.185),night),weather*.68);
+    float base=smoothstep(-125.,-119.,position.z)*(1.-smoothstep(0.,35.+uv.y*14.,uv.x));
+    vec3 foot35=edgeTone35*(.945+.055*uv.y);
+    color35=mix(c+vec3(.65,.72,.88)*flash,foot35,base);
+    float farCoast35=smoothstep(130.,220.,range)*smoothstep(3.,64.,position.z);
+    color35=mix(color35,sea,farCoast35);
+    gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+   }`,
+   fragmentShader:`varying vec3 color35;void main(){gl_FragColor=vec4(color35,1.);}`
+  });
+  const rim=new T.Mesh(geo,mat);
+  rim.name='遠山・林帶';rim.userData.noPick=true;rim.raycast=()=>{};
+  rim.renderOrder=-9999;scene.add(rim);
+ }
  function paneArt35(){
   function panel(color){
    const c=document.createElement('canvas');c.width=c.height=64;
@@ -352,6 +418,14 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    return indoors;
   },
   update(t,dt,cam,r){
+   // Blend the town apron and the first foothill into the same colour at the join.
+   const q=sky.material.uniforms,level=forest.snow27.value,night=Math.max(0,q.phase.value-1);
+   const edge=road.material.userData.court8.edgeTone35.value;
+   edge.set(.40+.35*level,.63+.18*level,.53+.36*level);
+   edge.x+=(.21+.09*level-edge.x)*night;
+   edge.y+=(.31+.057*level-edge.y)*night;
+   edge.z+=(.337+.108*level-edge.z)*night;
+   edge.multiplyScalar(1-.21*q.cloudCover35.value);
    const indoors=this.previewVisibility35(cam),{x,z}=cam.position;
    const withinHall=this.fixedSun35;
    if(forest.root.visible)forest.update(t,dt,cam,r);
