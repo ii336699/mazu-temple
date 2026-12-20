@@ -674,7 +674,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v=35.9.15";document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v=35.9.21";document.head.appendChild(l);
   }
 }
 const T = window.THREE;
@@ -686,8 +686,8 @@ const T = window.THREE;
    see-through things (water, glass) are left alone. Off: nothing is patched at all — the game is exactly as before.
    Switch: localStorage mz.winter "1"/"0"; otherwise on from 12/1 to the end of February. */
 const WINTER=(()=>{ let v=null; try{ v=localStorage.getItem("mz.winter"); }catch(e){} const m=new Date().getMonth(); const on=v==="1"?true:v==="0"?false:(m===11||m===0||m===1);
-  return {on,forced:v==="1",uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0},uNt:{value:0}}; })();
-if(WINTER.on){
+  return {on,coat:on||!MAPON,forced:v==="1",uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0},uNt:{value:0}}; })();
+if(WINTER.coat){
   const VS=`varying vec3 vSnowW;\n`, FS=`uniform sampler2D uSnowIn; uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; uniform float uSnowNt; varying vec3 vSnowW;\n`;
   const VB=`#include <project_vertex>
   { vec4 snW=vec4(transformed,1.0);
@@ -1461,11 +1461,67 @@ const SUN=new T.Vector3(1,.11,-.22).normalize();
 // Shared by the game, the fallback map and the standalone viewer.
 // The game bundles this file inline so offline fallback needs no map request.
 window.TianhouSky35=function(T){
- const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
+ // Static, tileable noise for star dust and the fine folds of the curtains.
+ // One small texture, independent of screen size. No secondary sky draw.
+ const grain35=(()=>{
+  let seed=71537;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const data=new Uint8Array(256*256*4);
+  for(let i=0;i<data.length;i+=4){
+   data[i]=random()*255;data[i+1]=random()*255;
+   data[i+2]=random()>.946?random()*255:0;data[i+3]=255;
+  }
+  const tex=new T.DataTexture(data,256,256,T.RGBAFormat);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;
+  tex.needsUpdate=true;
+  return tex;
+ })();
+ const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,extensions:{derivatives:true},depthWrite:false,fog:false,uniforms:{cumulus35:{value:0},grain35:{value:grain35},wind35:{value:0},phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
 varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}`,fragmentShader:`
 varying vec3 ray;uniform float phase;uniform vec3 sunDir35,moonDir35,seaHaze35;uniform vec2 drift35;
-uniform float cloudCover35,lightning35,island35;
+uniform float cumulus35,cloudCover35,lightning35,island35,wind35;
+uniform sampler2D grain35;
+// World directions keep the dust lanes fixed as the player moves or turns.
+vec3 nightLights35(vec3 v,float az,float h){
+ vec3 light=vec3(0.);
+ float belt=dot(v,vec3(.812,-.50,.296));
+ if(abs(belt)<.39){
+  vec2 uv=v.xz*(1.46/(1.+h));
+  vec2 warp=texture2D(grain35,uv*.032).rg-.5;
+  vec2 st=uv+.069*warp;
+  vec2 soft=texture2D(grain35,st*.069).rg;
+  vec2 clumps=texture2D(grain35,st*.24).rg;
+  vec3 speck=texture2D(grain35,uv*1.41).rgb;
+  float dust=soft.x*.49+clumps.x*.31+speck.x*.2;
+  float lane=abs(belt+.115*warp.y+.044*(clumps.y-.5));
+  float mist=1.-smoothstep(.0,.32+warp.x*.12,lane);
+  float spine=(1.-smoothstep(.015,.135,lane))*(.31+.69*smoothstep(.015,.05,lane));
+  light+=vec3(.116,.128,.285)*mist*(.28+dust*.72);
+  light+=mix(vec3(.36,.24,.32),vec3(.27,.41,.53),soft.y)*spine*dust*dust;
+  light+=vec3(.64,.77,1.)*smoothstep(.09,.66,speck.b)*(mist*.36+spine*.79);
+ }
+ if(h<.94){
+  // Wind bends the curtain and carries finer folds along it. Cyclic azimuth
+  // and repeat wrapping keep both the hem and shafts continuous at +/- pi.
+  float u=az*.15915494, t=wind35;
+  float sway=sin(az*2.-t*.62+.6);
+  float wave=sin(az*3.+t*.86+1.14*sway);
+  float curl=sin(az*7.-t*.69+1.9*wave);
+  float arc=.48-.055*v.z+.074*wave+.037*curl+.030*sway;
+  float x=u+.042*h+.019*curl+.011*sin(az*9.-t*.58);
+  float f=texture2D(grain35,vec2(x*2.+t*.008,.413)).r;
+  float g=texture2D(grain35,vec2(x*6.-t*.011,.821)).g;
+  float y=h-arc+.006*(f-.5);
+  float fold=.605+.265*f+.13*g;
+  float veil=smoothstep(-.049,.021,y)*(1.-smoothstep(.015,.358*fold,y));
+  float hem=smoothstep(-.022,.009,y)*(1.-smoothstep(.005,.089,y));
+  float shine=(.82+.18*sin(az*2.+wave+.67*t))*(.85+.15*curl);
+  vec3 tint=mix(vec3(.098,.93,.70),vec3(.45,.23,.96),smoothstep(.014,.183,y+.027*wave));
+  light+=tint*(.60*veil+.18*hem)*shine*fold*(1.-smoothstep(.8,.94,h));
+ }
+ return light;
+}
 float hash(vec2 a){vec3 b=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float pile(vec2 p){return n(p)*.59+n(p*2.12)*.26+n(p*4.46)*.11+n(p*9.4)*.04;}
@@ -1485,19 +1541,54 @@ void main(){
  c+=gold*(along*(.067+.092*e*(1.-m))+.19*sunFade*exp(-ds*6.2));
  c+=silver*(.085*pearl+.16*moonFade*exp(-dm*6.2));
  if(m>.08){
-  vec2 star=vec2(atan(v.x,v.z),asin(clamp(v.y,-1.,1.)))*92.;
-  float a=hash(floor(star)),b=length(fract(star)-.5);
-  c+=vec3(.96,.946,.82)*smoothstep(.935,.998,a)*exp(-b*12.)*smoothstep(.016,.23,h)*smoothstep(.08,.94,m);
+  float az=atan(v.x,v.z);
+  float clear35=smoothstep(.26,.96,m)*(1.-smoothstep(.04,.58,cloudCover35))*smoothstep(.032,.21,h)*smoothstep(.043,.228,dm);
+  if(clear35>.001)c+=nightLights35(v,az,h)*clear35;
+  // Stereographic cells have no longitude seam. Filter the core to roughly
+  // one pixel at low render scales without blurring the whole star field.
+  vec2 star=v.xz*(126./(1.+h));
+  float a=hash(floor(star));
+  vec2 q=fract(star)-.5;
+  float px=clamp(length(dFdx(star)),.038,.55);
+  float r=.048+.048*smoothstep(.985,1.,a);
+  float b=dot(q,q), core=max(r,.48*px);
+  float spot=1.-smoothstep(core*core*.12,(core+.44*px)*(core+.44*px),b);
+  c+=vec3(.92,.96,1.)*smoothstep(.935,.999,a)*(spot+.098*exp(-b*24.))*smoothstep(.016,.23,h)*smoothstep(.08,.94,m);
  }
+ float mass;
+ if(cumulus35>.5&&m<.82){
+  // Rounded cloud tops on a curved shell. Sample the same field toward
+  // the sun to separate bright rims from shaded, blue-grey bases.
+  vec2 uv=.041*v.xz/(h+.76)+drift35*.032;
+  vec2 detail=texture2D(grain35,uv*3.8).rg;
+  vec2 fine=texture2D(grain35,uv*10.6).rg;
+  vec2 billow=uv+.00145*(detail-.5)+.00047*(fine-.5);
+  vec2 body=texture2D(grain35,billow).rg;
+  float lobe=texture2D(grain35,billow*1.93).r;
+  float thickness=dot(body,vec2(.49,.16))+.188*lobe+.11*detail.r+.052*fine.x;
+  mass=thickness;
+  float bank=thickness+.065*(1.-h);
+  float alpha=smoothstep(.547,.633,bank)*smoothstep(.032,.145,h)*(1.-smoothstep(.82,1.,m));
+  vec2 shift=(sunDir35.xz-v.xz*.92)*.00128;
+  vec2 behind=texture2D(grain35,billow+shift).rg;
+  float light=smoothstep(-.10,.117,dot(body-behind,vec2(.8,.2))+.24*(detail.g-.5)+.037*fine.g);
+  float lining=1.-smoothstep(.585,.68,bank);
+  vec3 under=mix(vec3(.52,.693,.872),vec3(.464,.365,.59),e);
+  vec3 crest=mix(vec3(1.,.998,.96),vec3(1.,.747,.572),e);
+  vec3 cloud=mix(under,crest,.19+.67*light+.12*lining);
+  cloud+=lining*(.076+.18*along);
+  c=mix(c,mix(cloud,vec3(.13,.157,.28),m),alpha*(.97-.31*m)*smoothstep(.054,.17,d));
+ }else{
  vec2 p=v.xz/(h+.04)*vec2(1.38,1.62)+vec2(7.84,1.54)+drift35;
- float mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
+ mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
  float veil=smoothstep(.55,.668,mass)*smoothstep(.012,.137,h);
  vec3 edge=mix(vec3(1.,.997,.949),vec3(1.,.718,.509)+along*vec3(.2,.15,.065),e);
  vec3 shade=mix(vec3(.686,.802,.938),vec3(.556,.368,.561),e);
  vec3 vapor=mix(edge,shade,smoothstep(.61,.84,mass)*.84);
- c=mix(c,mix(vapor,vec3(.116,.156,.309)+pearl*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d));
+ c=mix(c,mix(vapor,vec3(.116,.156,.309)+pearl*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d)*mix(1.,smoothstep(.82,.99,m),cumulus35));
  float ribbon=smoothstep(.52,.74,pile(p*vec2(.61,2.2)+1.41));
  c=mix(c,edge,.21*ribbon*(1.-m)*smoothstep(.01,.22,h));
+ }
  // Independent discs in the existing sky pass. Clip against the true
  // horizon, including on high viewpoints where the ground falls away.
  float above=smoothstep(0.,.003,v.y);
@@ -1530,6 +1621,7 @@ void main(){
 }
 `}));
  skyDome.name='北岸森林：晴空與月夜';skyDome.frustumCulled=false;skyDome.renderOrder=-10000;
+ skyDome.material.addEventListener('dispose',()=>grain35.dispose());
  skyDome.raycast=()=>{};
  skyDome.userData.noSnow=skyDome.material.userData.noSnow=1;
  const u=skyDome.material.uniforms;
@@ -1685,6 +1777,13 @@ float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
   return skyDome.phaseAt35(skyDome.clock35);
  }
  skyDome.sampleCycle35=(ratio,now=performance.now(),show=false)=>{
+  // Shared game-day seed. The choice changes only before dawn, never on a camera turn.
+  const day35=Math.floor(Date.now()/1440000+.20);
+  if(day35!==skyDome.day35){
+   skyDome.day35=day35;
+   const seed=Math.imul(day35^(day35>>>13),0x9e3779b1);
+   u.cumulus35.value=(seed^(seed>>>16))&1;
+  }
   const target=wrap(ratio);
   if(last===undefined){
    last=now;wasShow=show;
@@ -1705,7 +1804,7 @@ float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
   if(delta<15)return skyDome.phaseAt35(shown);
   last=now;goal+=diff;
   const dt=Math.min(delta,120);
-  wind+=dt*.000003;
+  wind+=dt*.000003;u.wind35.value=wind*40;
   u.drift35.value.set(1.45*Math.sin(wind),.72*(1-Math.cos(wind)));
   if(!duration&&shown===goal)return skyDome.phaseAt35(shown);
   filtered+=(goal-filtered)*(1-Math.exp(-dt/280));
@@ -3176,7 +3275,7 @@ function buildCat(fur,belly,stripe,patch){ const g=new T.Group(); g.userData.noM
   for(const s of [-1,1]){ const e=new T.Mesh(new T.ConeGeometry(.07,.12,4),F); e.position.set(s*.15,.19,0); e.rotation.z=-s*.35; head.add(e); const ei=new T.Mesh(new T.ConeGeometry(.045,.1,4),mat("#f2a6b4")); ei.position.set(s*.14,.19,.025); ei.rotation.z=-s*.35; head.add(ei); }
   const pts=[]; for(let i=0;i<=10;i++){ const t=i/10; pts.push(new T.Vector3(Math.sin(t*2.2)*.12,.05+t*.42,-.17-t*.12)); } const tail=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),14,.035,8,false),S); body.add(tail);
   const sh=new T.Mesh(new T.PlaneGeometry(.8,.8),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.position.y=.012; g.add(sh);
-  g.userData.rig={hips,body,arms,legs,head,tail}; if(WINTER.on){ const cm=new Map(); g.traverse(o=>{ if(o.material&&!Array.isArray(o.material)){ if(!cm.has(o.material)){ const q=o.material.clone(); q.userData.noSnow=1; cm.set(o.material,q); } o.material=cm.get(o.material); } }); } /* (12/1 主委「貓咪等活物不要積雪」: a cat's own copies of its colours, without snow) */ return g; }
+  g.userData.rig={hips,body,arms,legs,head,tail}; if(WINTER.coat){ const cm=new Map(); g.traverse(o=>{ if(o.material&&!Array.isArray(o.material)){ if(!cm.has(o.material)){ const q=o.material.clone(); q.userData.noSnow=1; cm.set(o.material,q); } o.material=cm.get(o.material); } }); } /* (12/1 主委「貓咪等活物不要積雪」: a cat's own copies of its colours, without snow) */ return g; }
 [["#f6f3ee","#ffffff",null,"#55504c"],["#efd2a8","#fbecd6",null,null],["#cfcdc8","#f1efea","#a9a6a0",null]].forEach((c,i)=>{ const cat=buildCat(...c); cat.userData.mapKeep=1; scene.add(cat); CATS.list.push({g:cat,i}); });
 station("cats",[CATS.c.x-2.4,CATS.c.z],Math.PI/2);
 setTimeout(()=>addHit("cats",CATS.c.x,0,CATS.c.z,1.5,1.3),0);
@@ -3691,7 +3790,7 @@ const RTREE=(()=>{ const grad=(g,lo,hi)=>{ g.computeBoundingBox(); const b=g.bou
       const cy=bush?y+.55*k*(t[9]||1):y+th+(kk==="deep"?.2*k:1.05*k), cs=bush?k*.62*(t[9]||1):k*(kk==="deep"?.95:.9), sx=kk==="deep"?.78:1;
       (byK[kk]||(byK[kk]=[])).push([x,cy,z,cs*sp*sx,cs*(.95+R()*.12),R()*6.28,col]); });
     tr.instanceMatrix.needsUpdate=true; if(tr.instanceColor) tr.instanceColor.needsUpdate=true; tr.frustumCulled=false; tr.castShadow=!!o.shadow; tr.receiveShadow=true;
-    const leaves=Object.entries(byK).map(([kk,L])=>{ const im=new T.InstancedMesh(kk==="deep"?pineG:crownG,WINTER.on&&kk!=="pink"?(RTREE.snowMat||(RTREE.snowMat=(()=>{ const q=mat.clone(); q.userData.snowAll=1; return q; })())):mat,L.length); /* (12/1 主委「禪堂跟溫泉外的樹怎麼沒變白色」: in winter every crown but the 櫻花 is all snow) */ L.forEach((e,i)=>{ E3.set(0,e[5],0); Q4.setFromEuler(E3); M4.compose(V3.set(e[0],e[1],e[2]),Q4,S3.set(e[3],e[4],e[3])); im.setMatrixAt(i,M4); im.setColorAt(i,C3.set(e[6])); }); im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; im.frustumCulled=false; im.castShadow=!!o.shadow; im.receiveShadow=true; return im; });
+    const leaves=Object.entries(byK).map(([kk,L])=>{ const im=new T.InstancedMesh(kk==="deep"?pineG:crownG,WINTER.coat&&kk!=="pink"?(RTREE.snowMat||(RTREE.snowMat=(()=>{ const q=mat.clone(); q.userData.snowAll=1; return q; })())):mat,L.length); /* (12/1 主委「禪堂跟溫泉外的樹怎麼沒變白色」: in winter every crown but the 櫻花 is all snow) */ L.forEach((e,i)=>{ E3.set(0,e[5],0); Q4.setFromEuler(E3); M4.compose(V3.set(e[0],e[1],e[2]),Q4,S3.set(e[3],e[4],e[3])); im.setMatrixAt(i,M4); im.setColorAt(i,C3.set(e[6])); }); im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; im.frustumCulled=false; im.castShadow=!!o.shadow; im.receiveShadow=true; return im; });
     for(const o2 of [tr,...leaves]){ o2.userData.noMerge=1; o2.userData.noBuild=1; o2.userData.shared=1; o2.raycast=()=>{}; }
     tr.userData.xz=list.map(t=>[t[0],t[2]]); leaves.forEach((im,j)=>{ im.userData.xz=Object.values(byK)[j].map(e=>[e[0],e[2]]); }); /* (11/27: where each tree stands — a felled tree on 夢見島 is hidden on its own) */
     if(WINTER.on) try{ (window.__xmQ||(window.__xmQ=[])).push(...Object.entries(byK).filter(([kk])=>kk!=="pink").flatMap(([kk,L])=>L.map(e=>[e[0],e[1],e[2],e[3],kk]))); }catch(e){} /* (crowns for the Christmas lights) */
@@ -3801,16 +3900,38 @@ function zenMirror(){ const Rf=ZEN.refl; if(!Rf) return; const cam=camera, y=ZEN
    from the clock (no server traffic), unless the chair has set one (the server passes it to every hall). Everything here is cheap:
    one line mesh of raindrops and one point cloud of petals around the camera, a little paper or rubbish now and then, lighting and
    sky tweaks, floor gloss, and sound made from one shared noise buffer through filters (no audio files). ================= */
-const WX_KINDS={clear:{n:"晴天",c:0,r:0,w:.12},cloudy:{n:"陰天",c:.8,r:0,w:.25},windy:{n:"風大",c:.35,r:0,w:1},rain:{n:"雨天",c:.85,r:1,w:.3},storm:{n:"雷雨",c:1,r:1,w:.75,th:1}};
-const WX={c:0,r:0,w:.12,th:0,set:null,setUntil:0,flash:0,nextBolt:0,trashAt:0,trash:null,t:0,dir:new T.Vector2(1,.35).normalize(),au:null,wet:0,wetMats:null,env:null};
+const WX_KINDS={clear:{n:"晴天",c:0,r:0,w:.12},cloudy:{n:"陰天",c:.8,r:0,w:.25},windy:{n:"風大",c:.35,r:0,w:1},rain:{n:"雨天",c:.85,r:1,w:.3},storm:{n:"雷雨",c:1,r:1,w:.75,th:1},snow:{n:"下雪",c:.61,r:0,w:.22,s:.57},blizzard:{n:"暴雪",c:.97,r:0,w:.94,s:1}};
+const WX={c:0,r:0,w:.12,snow:0,cover:WINTER.on?1:0,gust:0,th:0,set:null,setUntil:0,flash:0,nextBolt:0,trashAt:0,trash:null,t:0,dir:new T.Vector2(1,.35).normalize(),au:null,wet:0,wetMats:null,env:null};
 /* one weather for a whole day: it changes once, at a random time between 06:00 and 11:00 (Taiwan time), the same for everyone */
 const wxHash=n=>{ let t=(n*2654435761+0x6D2B79F5)>>>0; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; };
 function wxDay(d){ const u=wxHash(d*7+3); return u<.4?"clear":u<.6?"cloudy":u<.75?"windy":u<.9?"rain":"storm"; }
 /* weather turns over with the GAME day (24 real minutes, at dawn) — same formulas as public/paper-gen.js */
 const GD_LEN=1440, gDay=ms=>Math.floor(ms/1000/GD_LEN+.08), gStart=g=>(g-.08)*GD_LEN*1000, wxG=g=>wxDay(g*3+1000003);
 function wxAuto(){ return wxG(gDay(Date.now())); }
-function wxNow(){ if(typeof window.MZ_WX==="string"&&WX_KINDS[window.MZ_WX]) return window.MZ_WX; if(WX.set&&Date.now()<WX.setUntil) return WX.set; return wxAuto(); }
-function rainInstead35(){return MAPON&&!WINTER.forced&&(WX.kind==="rain"||WX.kind==="storm");}
+function wxNow(){ if(typeof window.MZ_WX==="string"&&WX_KINDS[window.MZ_WX]) return window.MZ_WX; if(WX.set&&Object.prototype.hasOwnProperty.call(WX_KINDS,WX.set)&&Date.now()<WX.setUntil) return WX.set; return wxAuto(); }
+// 暫時指定天氣不改月份、節慶或任務。切換時從現在的雪量、風、雲和積雪過渡。
+function wxEase35(v,target,step){
+  const next=v+(target-v)*step;
+  return Math.abs(target-next)<.004?target:next;
+}
+function wxBlend35(dt,show){
+  const kind=show?"clear":wxNow(),K=WX_KINDS[kind];
+  const island=ISL.on,manual=!!(WX.set&&Date.now()<WX.setUntil)||!!WX_KINDS[window.MZ_WX];
+  const season=WINTER.on&&!manual&&!island;
+  const snowInstead=season&&K.r&&(!MAPON||WINTER.forced);
+  const flurry=season&&!K.r&&(WINTER.forced||kind!=="clear");
+  const fall=show||island?0:K.s||(snowInstead ? .72 : flurry ? .46 : 0);
+  const target=show||island?WX.cover:((fall||season&&!K.r)?1:0);
+  const f=1-Math.exp(-dt*.78),air=1-Math.exp(-dt*1.04);
+  WX.kind=kind;
+  WX.c=wxEase35(WX.c,Math.max(K.c,fall?Math.min(.61,fall):0),f);
+  WX.r=wxEase35(WX.r,snowInstead?0:K.r,air);
+  WX.w=wxEase35(WX.w,K.w,f);
+  WX.snow=wxEase35(WX.snow,fall,air);
+  WX.gust=wxEase35(WX.gust,kind==="blizzard"&&!island?1:0,f);
+  WX.cover=wxEase35(WX.cover,target,1-Math.exp(-dt*(target ? .49 : .38)));
+  WX.th=K.th&&!snowInstead?1:0;
+}
 const wxOutdoor=(x,z)=>{ if(MAPON&&window.MZ_MAPX?.zone?.underRoof35(x,1,z))return false; let r="O"; try{ r=camRoom(x,z); }catch(e){} return r==="O"&&!(typeof zenPlat==="function"&&zenPlat(x,z))&&!(typeof INN!=="undefined"&&INN.g&&(innIn(x,z)||innEave(x-INN.DX,z))); }; /* (inside the 禪房 is indoors, cut-away view or not) */
 /* ---- rain: short slanted lines falling round the camera, never under a roof ---- */
 function addWeather35(o){
@@ -3826,7 +3947,7 @@ const rainMat=new T.LineBasicMaterial({color:"#c4cedd",transparent:true,opacity:
 function rainSpawn(i,c,top){ const x=c.x+(Math.random()-.5)*44, z=c.z+(Math.random()-.5)*44, y=top?c.y+8+Math.random()*10:c.y-6+Math.random()*24; rainD[i*4]=x; rainD[i*4+1]=y; rainD[i*4+2]=z; rainD[i*4+3]=wxOutdoor(x,z)?1:0; }
 /* ---- 冬天: the snow cover picture (what the sky can reach, round the player) and the falling snow ---- */
 const SNOWC={rt:null,cam:null,dm:null,at:-99,cx:1e9,cz:1e9,ok:!MAPON,S:96,Y:200};
-function snowCapture(force){ if(!WINTER.on||ISL.on||!SNOWC.ok||typeof meAv==="undefined"||!meAv) return; const tx=meAv.pos.x, tz=meAv.pos.y, now=performance.now()/1000;
+function snowCapture(force){ if(!WX.cover||ISL.on||!SNOWC.ok||typeof meAv==="undefined"||!meAv) return; const tx=meAv.pos.x, tz=meAv.pos.y, now=performance.now()/1000;
   if(!force&&Math.hypot(tx-SNOWC.cx,tz-SNOWC.cz)<14&&now-SNOWC.at<6) return; if(!wxOutdoor(tx,tz)) return; /* (inside a hall its roof may be cut away: keep the last picture) */
   SNOWC.at=now; try{
     if(!SNOWC.rt){ if(!(renderer.capabilities.isWebGL2||renderer.extensions.has("WEBGL_depth_texture"))){ SNOWC.ok=false; return; }
@@ -3883,23 +4004,25 @@ if(!MAPON){
 }
 function snowSpawn(i,c,top){ const x=c.x+(Math.random()-.5)*40, z=c.z+(Math.random()-.5)*40, y=top?c.y+8+Math.random()*8:c.y-6+Math.random()*22; snowPos[i*3]=x; snowPos[i*3+1]=y; snowPos[i*3+2]=z; snowD[i*4]=.55+Math.random()*.6; snowD[i*4+1]=Math.random()*6.3; snowD[i*4+2]=wxOutdoor(x,z)?1:0; snowD[i*4+3]=.6+Math.random()*.8; }
 function snowTick(dt){
-  if(!snowPts){
-    // V35 owns falling snow. Only avatar tracks are game-side.
-    const active=!!(WINTER.on&&!rainInstead35()&&!ISL.on&&window.MZ_MAPX?.zone);
-    if(SNFT.on35!==active){
-      SNFT.on35=active;
-      if(SNFT.im)SNFT.im.visible=active;
-      for(const k in SNPR)SNPR[k].im.visible=active;
-      SNFT.last.clear();
-    }
-    if(active)try{snowFootTick();}catch(e){}
-    return;
+  const active=WX.cover>.38&&!ISL.on&&!SX.on&&(!MAPON||!!window.MZ_MAPX?.zone);
+  if(SNFT.on35!==active){
+    SNFT.on35=active;
+    if(SNFT.im)SNFT.im.visible=active;
+    for(const k in SNPR)SNPR[k].im.visible=active;
+    SNFT.last.clear();
   }
-  if(!WINTER.on||ISL.on){ snowPts.visible=false; return; } /* (12/8 主委「夢見島不過冬天」: no snow falls on the island) */ const cam=camera.position, k=Math.min(1,.42+.58*WX.r), w=WX.w, d=WX.dir; snowPts.visible=!(typeof meAv!=="undefined"&&meAv&&!wxOutdoor(meAv.pos.x,meAv.pos.y));
+  if(active)try{snowFootTick();}catch(e){}
+  if(!snowPts)return;
+  if(WX.cover&&!SX.on)snowCapture(false);
+  if(!WX.snow||ISL.on||SX.on){snowPts.visible=false;WX.snowInit=0;return;}
+  const cam=camera.position,k=WX.snow,w=WX.w,d=WX.dir;
+  snowPts.visible=!(typeof meAv!=="undefined"&&meAv&&!wxOutdoor(meAv.pos.x,meAv.pos.y));
+  snowPts.material.opacity=Math.min(.94,k*1.52);
+  snowPts.material.size=.11+.037*WX.gust;
   if(!WX.snowInit){ WX.snowInit=1; for(let i=0;i<SNOW_N;i++) snowSpawn(i,cam,false); }
-  const n=SNOW_N*k; for(let i=0;i<SNOW_N;i++){ const j=i*3; const ph=snowD[i*4+1]+=dt*snowD[i*4+3]; snowPos[j+1]-=snowD[i*4]*(1+WX.r*.6)*dt; snowPos[j]+=(d.x*w*2.2+Math.sin(ph)*.35)*dt; snowPos[j+2]+=(d.y*w*2.2+Math.cos(ph*.8)*.35)*dt;
+  const n=SNOW_N*k; for(let i=0;i<SNOW_N;i++){ const j=i*3; const ph=snowD[i*4+1]+=dt*snowD[i*4+3]; snowPos[j+1]-=snowD[i*4]*(1+WX.gust*1.5)*dt; snowPos[j]+=(d.x*w*2.2+Math.sin(ph)*.35)*dt; snowPos[j+2]+=(d.y*w*2.2+Math.cos(ph*.8)*.35)*dt;
     if(snowPos[j+1]<-.5||Math.abs(snowPos[j]-cam.x)>20||Math.abs(snowPos[j+2]-cam.z)>20) snowSpawn(i,cam,true); if(!snowD[i*4+2]||i>n){ snowPos[j+1]=-60; snowD[i*4+2]=0; } }
-  snowGeo.attributes.position.needsUpdate=true; snowCapture(false); try{ snowFootTick(); }catch(e){} }
+  snowGeo.attributes.position.needsUpdate=true; }
 /* ---- wind: petals and leaves blowing past ---- */
 const PET_N=Q.lite?80:Q.low?150:260;
 const windSnow35=WINTER.on&&!MAPON;
@@ -3967,27 +4090,27 @@ function rainbowTick(dt,r,c){ if(r>.45) RB.rained=Math.max(RB.rained,WX.t); cons
   const vc=((window.MZ_VIEW&&window.MZ_VIEW.cam)||camera).position, sd=skyState35.orb.value; const ax=-sd.x, az=-sd.z, L=Math.hypot(ax,az)||1;
   RB.m.position.set(vc.x+ax/L*100,vc.y-18,vc.z+az/L*100); RB.m.lookAt(vc.x,vc.y-18,vc.z); }
 function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.pendingAt))||(typeof LAKE!=="undefined"&&LAKE.on)||(typeof FWED!=="undefined"&&FWED.on);
-  const K=WX_KINDS[show?"clear":wxNow()], f=Math.min(1,dt*.08); WX.kind=show?"clear":wxNow(); WX.c+=(K.c-WX.c)*f; WX.r+=((MAPON&&WINTER.forced&&!ISL.on?0:K.r)-WX.r)*f; WX.w+=(K.w-WX.w)*f; WX.th=K.th?1:0;
+  wxBlend35(dt,show);
   const c=WX.c, r=WX.r, w=WX.w, cam=camera.position, ang=WX.t*.05; WX.dir.set(Math.cos(ang*.3)+.8,.35+Math.sin(ang)*.4).normalize();
   /* lighting and sky */
   if(sunLight){sunLight.intensity*=1-.7*c; if(hemiLight){ hemiLight.intensity*=1-.22*c; hemiLight.color.lerp(_wc.setRGB(.58,.6,.66),.45*c); } scene.fog.color.lerp(_wc.setRGB(.42,.45,.5).multiplyScalar(1-.75*_dn.night),.55*c);
-  if(WINTER.on&&!ISL.on){ scene.fog.color.lerp(_wc.setRGB(.74,.78,.86).multiplyScalar(1-.82*_dn.night),.3); } } skyState35.cloudCover35.value=c;
+  if(WX.cover&&!ISL.on){ scene.fog.color.lerp(_wc.setRGB(.74,.78,.86).multiplyScalar(1-.82*_dn.night),.3*WX.cover); } } skyState35.cloudCover35.value=c;
   try{ rainbowTick(dt,r,c); }catch(e){}
   /* thunder and lightning */
-  if(WX.th&&r>.6&&(!WINTER.on||ISL.on||rainInstead35())){ if(WX.t>WX.nextBolt){ WX.nextBolt=WX.t+7+Math.random()*16; WX.flash=1; WX.flash2=.35+Math.random()*.25; const near=Math.random()<.35; setTimeout(()=>wxThunder(near),(near?.25:.8+Math.random()*2.2)*1000); } }
+  if(WX.th&&r>.6){ if(WX.t>WX.nextBolt){ WX.nextBolt=WX.t+7+Math.random()*16; WX.flash=1; WX.flash2=.35+Math.random()*.25; const near=Math.random()<.35; setTimeout(()=>wxThunder(near),(near?.25:.8+Math.random()*2.2)*1000); } }
   if(WX.flash>0){ const fl=WX.flash*(WX.flash>.55?1:(WX.flash2&&WX.flash<.4&&WX.flash>.25?.8:.35)); if(ambLight) ambLight.intensity+=2.2*fl; if(hemiLight) hemiLight.intensity+=1.4*fl; skyState35.lightning35.value=MAPON?.26*fl:fl; WX.flash=Math.max(0,WX.flash-dt*2.6); } else skyState35.lightning35.value=0;
   /* rain */
-  const rainOn=r>.02&&(!WINTER.on||ISL.on||rainInstead35()); rainMesh.visible=rainOn; /* (冬天: snow instead — snowTick) */ if(rainOn){ if(!WX.rainInit){ WX.rainInit=1; for(let i=0;i<RAIN_N;i++) rainSpawn(i,cam,false); } rainMat.opacity=.32*r; const sx=WX.dir.x*w*5, sz=WX.dir.y*w*5, L=.75, sp=24;
+  const rainOn=r>.02; rainMesh.visible=rainOn;  if(rainOn){ if(!WX.rainInit){ WX.rainInit=1; for(let i=0;i<RAIN_N;i++) rainSpawn(i,cam,false); } rainMat.opacity=.32*r; const sx=WX.dir.x*w*5, sz=WX.dir.y*w*5, L=.75, sp=24;
     for(let i=0;i<RAIN_N;i++){ let y=rainD[i*4+1]-sp*dt; rainD[i*4]+=sx*dt; rainD[i*4+2]+=sz*dt; if(y<0||Math.abs(rainD[i*4]-cam.x)>24||Math.abs(rainD[i*4+2]-cam.z)>24){ rainSpawn(i,cam,true); y=rainD[i*4+1]; } rainD[i*4+1]=y;
       const j=i*6, on=rainD[i*4+3]&&i<RAIN_N*r&&!(MAPON&&window.MZ_MAPX?.zone?.underRoof35(rainD[i*4],rainD[i*4+1]-.85,rainD[i*4+2])); if(!on){ rainPos[j+1]=rainPos[j+4]=-50; continue; } rainPos[j]=rainD[i*4]; rainPos[j+1]=y; rainPos[j+2]=rainD[i*4+2]; rainPos[j+3]=rainD[i*4]-sx*.03; rainPos[j+4]=y+L; rainPos[j+5]=rainD[i*4+2]-sz*.03; }
     rainGeo.attributes.position.needsUpdate=true; }
-  if(MAPON)WX.wet=WINTER.on&&!ISL.on&&!rainInstead35()?0:Math.min(1,r*1.15);else{
-    wxWet(WINTER.on&&!ISL.on?0:Math.min(1,r*1.15));
-    if(r>.05&&(!WINTER.on||ISL.on))wxCubeStep();
+  if(MAPON)WX.wet=Math.min(1,r*1.15);else{
+    wxWet(Math.min(1,r*1.15));
+    if(r>.05)wxCubeStep();
   }
   try{ WINTER.uNt.value=typeof _dn!=="undefined"?_dn.night:0; }catch(e){} try{ snowTick(dt); const xm=window.__xm; if(WINTER.on&&xm){ if(!xm.X.started) xm.start(); xm.tick(dt); } /* (the Christmas town lives inside the town code: reached through window.__xm) */ }catch(e){}
   /* petals and leaves */
-  const pOn=w>.4&&(!MAPON||!WINTER.on||ISL.on)&&(typeof meAv==="undefined"||!meAv||wxOutdoor(meAv.pos.x,meAv.pos.y)); petMesh.visible=pOn; /* (12/1 主委「風大特效跟雪在室內不會有」) */ if(pOn){ if(!WX.petInit){ WX.petInit=1; for(let i=0;i<PET_N;i++) petSpawn(i,cam,false); } petMesh.material.opacity=Math.min(1,(w-.4)*2.5); const d=WX.dir;
+  const pOn=w>.4&&WX.snow<.02&&WX.gust<.02&&WX.kind!=="blizzard"&&(!MAPON||!WINTER.on||ISL.on)&&(typeof meAv==="undefined"||!meAv||wxOutdoor(meAv.pos.x,meAv.pos.y)); petMesh.visible=pOn; /* (12/1 主委「風大特效跟雪在室內不會有」) */ if(pOn){ if(!WX.petInit){ WX.petInit=1; for(let i=0;i<PET_N;i++) petSpawn(i,cam,false); } petMesh.material.opacity=Math.min(1,(w-.4)*2.5); const d=WX.dir;
     for(let i=0;i<PET_N;i++){ const j=i*3, s=petV[i*4]*(.6+w*.6), ph=petV[i*4+3]+=dt*3; petPos[j]+=(d.x*s+Math.sin(ph)*.6)*dt; petPos[j+2]+=(d.y*s+Math.cos(ph*.7)*.6)*dt; petPos[j+1]+=(petV[i*4+1]+Math.sin(ph*1.3)*.9-.25)*dt;
       if(Math.hypot(petPos[j]-cam.x,petPos[j+2]-cam.z)>19||petPos[j+1]<.05||petPos[j+1]>cam.y+9) petSpawn(i,cam,true); } petGeo.attributes.position.needsUpdate=true; }
   /* rubbish on the wind */
@@ -4006,7 +4129,7 @@ function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.p
   if(typeof SAKURA!=="undefined"&&SAKURA.glowU) SAKURA.glowU.value=.12+.38*_dn.night; SWAY.t.value=WX.t; SWAY.w.value=.12+.95*w;
   /* sound */
   const A=(r>.02||w>.3)&&soundOn&&!document.hidden?wxAudio():WX.au; if(A){ const out=wxOutdoor(cam.x,cam.z)?1:.45, sv=soundOn&&!document.hidden?sVol():0, gust=.55+.45*Math.sin(WX.t*.7)*Math.sin(WX.t*.23+1), now=A.a.currentTime;
-    A.rainG.gain.setTargetAtTime(WINTER.on&&!ISL.on?0:.1*r*out*sv,now,.4); A.rainLo.gain.setTargetAtTime(WINTER.on&&!ISL.on?0:.07*r*out*sv,now,.4); A.windG.gain.setTargetAtTime(Math.max(0,w-.25)*.32*gust*out*sv,now,.3); A.wf.frequency.setTargetAtTime(260+520*gust*w,now,.3); } }
+    A.rainG.gain.setTargetAtTime(.1*r*out*sv,now,.4); A.rainLo.gain.setTargetAtTime(.07*r*out*sv,now,.4); A.windG.gain.setTargetAtTime(Math.max(0,w-.25)*.32*gust*out*sv,now,.3); A.wf.frequency.setTargetAtTime(260+520*gust*w,now,.3); } }
 /* the chair can set the weather for everyone (or put it back on the timetable) */
 async function wxPoll(){ if(!USE_CF) return; try{ const r=await fetch("/weather"); const j=await r.json(); if(j&&j.w!==undefined){ WX.set=j.w||null; WX.setUntil=j.until||0; } }catch(e){} }
 setTimeout(wxPoll,4000); setInterval(wxPoll,120000);
@@ -5165,7 +5288,7 @@ function avMerge2(av){ if(window.NO_AVMERGE2!==false) return; /* (11/22 晚: off
 const AV_ALL=new Set(); /* (11/17 主委「NPC下雨也會撐傘」) */
 /* (12/1 winter: people do not wear a snow cap — their hair and clothes keep their colours; also anything put on them later) */
 function avNoSnow(av){ av.root.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); }
-if(WINTER.on) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
+if(WINTER.coat) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
 class Avatar{
   constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp;
     this.pos=new T.Vector2(o.x||0,o.z||0); this.target=this.pos.clone(); this.root.position.set(this.pos.x,0,this.pos.y); this.rotY=o.r||Math.PI; this.root.rotation.y=this.rotY;
@@ -5178,7 +5301,7 @@ class Avatar{
        arrived, but the old baked body stayed, tied to the bones just thrown away. Take the old baked pieces off here, and bake again after.) */
     { const dead=[]; this.root.traverse(o=>{ if(o.userData&&o.userData.skinBake) dead.push(o); }); dead.forEach(o=>{ o.parent&&o.parent.remove(o); try{ o.geometry.dispose(); }catch(e){} }); }
     try{ if(this===meAv) this.pf=myPf(); }catch(e){} const P0=FPF; FPF=this.pf||null;
-    try{ return this._setLook0(l); } finally{ FPF=P0; try{ avMerge(this); }catch(e){ console.warn("avMerge",e); } if(WINTER.on) try{ avNoSnow(this); }catch(e){} if(this._baked&&!this.autoBake) try{ bakeAvatar(this); }catch(e){} } }
+    try{ return this._setLook0(l); } finally{ FPF=P0; try{ avMerge(this); }catch(e){ console.warn("avMerge",e); } if(WINTER.coat) try{ avNoSnow(this); }catch(e){} if(this._baked&&!this.autoBake) try{ bakeAvatar(this); }catch(e){} } }
   _setLook0(l){ const p=this.parts; STYX_T=isStyleX(l[3])&&l[14]?{k:l[3]-STYLEX0,t:l[14]}:null;
     const sp=!!this.sp; // Role controls the name badge and privileges, never wardrobe.
     const out=OUTFIT[l[4]], acc=ACCENT[l[5]], skinM=mat(SKIN[l[0]],{roughness:.6}), outM=mat(out,{roughness:.75});
@@ -7248,7 +7371,7 @@ function openGfx(){ const opt=(v,t,d)=>`<button class="good" data-act="quality" 
     +`<div class="group"><span class="group-label">視野範圍</span><div class="chips">${[[0,"正常"],[1,"近"],[2,"很近"]].map(([v,t])=>`<button class="chip" data-act="viewSet" data-v="${v}" aria-pressed="${VIEW.k===v}">${t}</button>`).join("")}</div><p class="note">太卡或常閃退時選「近」或「很近」：只蓋你附近的東西，遠的地方變成霧。會重新載入。</p></div><div class="group"><span class="group-label">轉視角按鈕</span><div class="chips">${[[1,"顯示"],[0,"不顯示"]].map(([v,t])=>`<button class="chip" data-act="rotSet" data-v="${v}" aria-pressed="${(load("mz.rotBtn",0)?1:0)===v}">${t}</button>`).join("")}</div><p class="note">畫面左下、右下各一顆，按一下視角轉 45 度。</p></div>`
     +(()=>{ try{ const h=LIFE&&LIFE.homeInfo&&LIFE.homeInfo(); if(!h||h.cur<0) return ""; return `<div class="group"><span class="group-label">我的家（${lotNm(h.cur)}）</span><div class="chips"><button class="chip" data-act="homePub" data-v="1" aria-pressed="${!!h.pub}">開放參觀</button><button class="chip" data-act="homePub" data-v="0" aria-pressed="${!h.pub}">不公開</button></div><p class="note">開放時鎮上的人可以進來看你的家；不公開時只有你進得去。要進家裡請走到自己家門口。</p></div>`; }catch(e){ return ""; } })() /* (11/23 主委「增加設定開不開放給人家參觀的功能」) */
     +`<div class="group"><span class="group-label">流暢度</span><div class="chips"><button class="chip" data-act="fps60" aria-pressed="${PACE.smooth}">流暢模式（一直 60 格，較耗電）</button></div><p class="note">關閉時：操作和走路時 60 格，站著看時 30 格，半分鐘沒碰螢幕 20 格，比較省電。</p></div>`
-    +(()=>{ let cur="auto"; try{ cur=localStorage.getItem("mz.winter")||"auto"; }catch(e){} const w=(v,t)=>`<button class="chip" data-act="winterQ" data-v="${v}" aria-pressed="${cur===v}">${t}</button>`; return `<div class="group"><span class="group-label">❄️ 冬天雪景</span><div class="chips">${w("auto","自動（12～2 月）")}${w("1","開")}${w("0","關")}</div><p class="note">選「開」時，戶外會以雪代替雨。自動模式依天氣切換。變更後會重新載入。</p></div>`; })()
+    +(()=>{ let cur="auto"; try{ cur=localStorage.getItem("mz.winter")||"auto"; }catch(e){} const w=(v,t)=>`<button class="chip" data-act="winterQ" data-v="${v}" aria-pressed="${cur===v}">${t}</button>`; return `<div class="group"><span class="group-label">❄️ 冬天雪景</span><div class="chips">${w("auto","自動（12～2 月）")}${w("1","開")}${w("0","關")}</div><p class="note">冬季佈景包含聖誕裝飾與冰池，變更後會重新載入。主委指定的天氣會優先顯示。</p></div>`; })()
     +(()=>{ const o=load("mz.orl",""), c=(v,t)=>`<button class="chip" data-act="orLock" data-v="${v}" aria-pressed="${o===v}">${t}</button>`; return `<div class="group"><span class="group-label">畫面方向</span><div class="chips">${c("","不鎖定")}${c("landscape","🔒 鎖橫向")}${c("portrait","🔒 鎖直向")}</div><p class="note">${orCan()?"鎖定時會切成全螢幕，手機轉動也不會換方向。":"這支手機的瀏覽器不讓網頁鎖方向（iPhone、iPad 都是），請用手機的「螢幕方向鎖定」。"}</p></div>`; })()
     +(()=>{ const f=fltApply(); const c=(v,t)=>`<button class="chip" data-act="flt" data-v="${v}" aria-pressed="${f===v}">${t}</button>`; return `<div class="group"><span class="group-label">畫面濾鏡</span><div class="chips">${c("off","關閉")}${c("soft","柔和")}${c("film","電影感")}</div><p class="note">讓顏色更有層次、四周微微變暗。</p><div class="chips" style="margin-top:6px"><button class="chip" data-act="grade" data-v="1" aria-pressed="${!!window.MZ_GRADE}">質感調色：開</button><button class="chip" data-act="grade" data-v="0" aria-pressed="${!window.MZ_GRADE}">質感調色：關</button></div><p class="note">質感調色：白天亮處不過曝、暗部偏冷亮部偏暖，不耗電。</p></div>`+(()=>{ const g=(v,t)=>`<button class="chip" data-act="grassQ" data-v="${v}" aria-pressed="${(window.MZ_GRASS||{}).mode===v}">${t}</button>`; return `<div class="group"><span class="group-label">草地・沙灘</span><div class="chips">${g("old","原版")}${g("low","新版・低")}${g("med","新版・中")}${g("high","新版・高")}</div><p class="note" style="display:none"></p><span class="group-label" style="margin-top:10px;display:block">WebGL 1 相容模式</span><div class="chips"><button class="chip" data-act="gl1" data-v="1" aria-pressed="${!!Q.gl1}">開</button><button class="chip" data-act="gl1" data-v="0" aria-pressed="${!Q.gl1}">關</button></div><p class="note">iPhone（iOS 27）預設開：用比較舊、比較穩的 3D 方式畫。切換後會重新載入。</p><span class="group-label" style="margin-top:10px;display:block">🕰 歷代版本</span><div class="chips"><button class="chip" data-act="verPick">選一個舊版本來試</button></div><p class="note">草地和沙灘一起切換。低：新的草色、沙色＋大範圍色彩變化。中：再加中尺度變化和草絲／細沙的立體感。高：再加陽光照在草絲、細沙上的細微反光（水邊的濕沙反光較亮）和防重複。切換後會重新載入畫面。</p></div>`; })(); })()
     +`<div class="group"><span class="group-label">下載到手機</span><p class="lead">先把模型、音樂和圖片存進手機，之後進廟更快、更省流量。</p><div class="chips"><button class="chip" data-act="preDl">${PREDL.done?"✓ 已預先下載":"📥 預先下載全部"}</button></div></div>${installBlock()}`
@@ -8913,8 +9036,8 @@ function fwedTick(){ if(!FWED.on||!FWED.cv) return; const S=FWED.show, now=fwedN
     tx.fillStyle="#fff"; tx.fillRect(now/S.len*W-1,0,2.5,H); } }
 
 HANDLERS.wxOpen=()=>{ const cur=wxNow(), manual=WX.set&&Date.now()<WX.setUntil; const left=manual?Math.max(1,Math.round((WX.setUntil-Date.now())/60000)):0;
-  openSheet("contact","天氣",`${backBtn}<p class="lead">現在：${WX_KINDS[cur].n}${manual?`（主委指定，還有 ${left} 分鐘）`:"（自動：每天上午隨機一個時間換一次，一整天同一種天氣）"}。選一種天氣，全伺服器會一起換，維持 20 分鐘後回到自動。</p>
-    <div class="goods">${Object.entries(WX_KINDS).map(([k,o])=>`<button class="good${cur===k?" on":""}" data-act="wxSet" data-v="${k}"><span class="name">${{clear:"☀️",cloudy:"☁️",windy:"🍃",rain:"🌧️",storm:"⛈️"}[k]} ${o.n}</span></button>`).join("")}<button class="good" data-act="wxSet" data-v=""><span class="name">🔄 回到自動</span></button></div>`); };
+  openSheet("contact","天氣",`${backBtn}<p class="lead">現在：${WX_KINDS[cur].n}${manual?`（主委指定，還有 ${left} 分鐘）`:"（自動）"}。${USE_CF?"全服同步":"本機預覽"}，指定天氣會逐漸切換，20 分鐘後回到自動。</p>
+    <div class="goods">${Object.entries(WX_KINDS).map(([k,o])=>`<button class="good${cur===k?" on":""}" data-act="wxSet" data-v="${k}"><span class="name">${{clear:"☀️",cloudy:"☁️",windy:"🍃",rain:"🌧️",storm:"⛈️",snow:"❄️",blizzard:"🌨️"}[k]} ${o.n}</span></button>`).join("")}<button class="good" data-act="wxSet" data-v=""><span class="name">🔄 回到自動</span></button></div>`); };
 /* 主委工具 → 每日統計: today's counters, the last 14 days of the main ones, busiest hours, and today's wishes */
 const STAT_NAME={townIn:"走進天后小鎮",roomOpen:"進我的房間",roomBuy:"房間買東西（次）",dqFest:"領節日紅包",dqSign:"每日簽到（人次）",dqChest:"每日功課三件全完成",dqBack:"領回鍋禮（離開 3 天以上回來）",b_dayBtn:"打開今日功課",buskTip:"打賞玖玖（次）",buskTipC:"打賞玖玖（幣）",buskCheer:"幫玖玖應援",...Object.fromEntries(["記得我忘記","慢慢欣賞","可鹽可甜","妳沒有說","龜毛先生","詩情難忘","一個人的旅程","禁止正常","撲火","晚安以前","那個我","城市停電了"].map((n,i)=>["bk"+String(i+1).padStart(2,"0"),"玖玖〈"+n+"〉收聽"])),visitors:"今日訪客",sessions:"進場次數",peak:"最高同時上線",minOnline:"線上總分鐘",minFront:"前殿・廟埕分鐘",minRear:"後殿分鐘",minZen:"靜思禪院分鐘",minInn:"禪房分鐘",minSitting:"坐著的分鐘",minInRain:"淋雨中的分鐘",
   wish:"許願卡",lamp:"點燈",msg:"給主委留言",zhan:"沾喜氣",lanterns:"放天燈",reply:"回覆",letter:"寫信",hongbao:"發紅包",hbclaim:"搶紅包",nightMarket:"夜市紀錄",b_bowBtn:"拜拜",b_jiaoBtn:"擲筊",b_lotBtn:"求籤",b_holdBtn:"持香",b_bagBtn:"打開背包",b_hallBtn:"換殿",
@@ -8940,8 +9063,8 @@ HANDLERS.statOpen=async()=>{ let j=null;
     <div class="ct-group"><span class="group-label">熱鬧時段</span>${bars}</div>
     <div class="ct-group"><span class="group-label">今天的許願（${j.wishesToday||0} 張）</span>${(j.wishSample||[]).map(t=>`<p class="note">・${esc(t)}</p>`).join("")||`<p class="note">還沒有人許願</p>`}</div>
     <div class="ct-group"><span class="group-label">近 14 天</span><table style="width:100%;font-size:12px"><tr><td>日期</td><td>訪客</td><td>最高上線</td><td>許願</td><td>拜拜</td><td>擲筊</td><td>線上分鐘</td></tr>${hist}</table></div>`); };
-HANDLERS.wxSet=async v=>{ const until=v?Date.now()+20*60000:0; if(!USE_CF){ WX.set=v||null; WX.setUntil=until; HANDLERS.wxOpen(); return; } const key=ck(); if(!key){ toast("請先在主委工具輸入密碼"); return; }
-  try{ const r=await fetch("/weather",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({w:v,min:20})}); const j=await r.json().catch(()=>({})); forgetKey(r,j); if(j.ok){ WX.set=j.w||null; WX.setUntil=j.until||0; toast(v?`天氣換成${WX_KINDS[v].n}`:"天氣回到自動",2200); HANDLERS.wxOpen(); } else toast(j.locked?"嘗試次數過多，今天先鎖住了":"密碼不對，天氣沒有換",2600); }catch(e){ toast("天氣沒有換，請稍後再試"); } };
+HANDLERS.wxSet=async v=>{ if(v&&!Object.prototype.hasOwnProperty.call(WX_KINDS,v))return; const until=v?Date.now()+20*60000:0; if(!USE_CF){ if(!ISL.on)delete window.MZ_WX; WX.set=v||null; WX.setUntil=until; HANDLERS.wxOpen(); return; } const key=ck(); if(!key){ toast("請先在主委工具輸入密碼"); return; }
+  try{ const r=await fetch("/weather",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({w:v,min:20})}); const j=await r.json().catch(()=>({})); forgetKey(r,j); if(j.ok){ WX.set=j.w||null; WX.setUntil=j.until||0; if(v&&v!==j.w){toast("伺服器尚未支援這種天氣，已回到自動",3000);HANDLERS.wxOpen();return;} if(!ISL.on)delete window.MZ_WX; toast(v?`天氣換成${WX_KINDS[v].n}`:"天氣回到自動",2200); HANDLERS.wxOpen(); } else toast(j.locked?"嘗試次數過多，今天先鎖住了":"密碼不對，天氣沒有換",2600); }catch(e){ toast("天氣沒有換，請稍後再試"); } };
 let fwPickSh=1;
 let fwPickCu="";
 HANDLERS.askFw=async()=>{ fwKeyHold=ck()||fwKeyHold; const old=(document.querySelector("#fwTxt")||{}).value; if(!HANDLERS.askFw.listed){ HANDLERS.askFw.listed=1; await fwedList(); }
@@ -10956,7 +11079,7 @@ const AVG_K=.26, AVG=new WeakMap();
 function avGlowMat(m){ if(!m||!m.isMaterial||m.userData.avG||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshToonMaterial)) return m; if(m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.02&&m.emissiveIntensity>0) return m;
   let c=AVG.get(m); if(c) return c; const prev=obcOf(m), pk=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey?m.customProgramCacheKey:null;
   c=m.clone(); c.userData.avG=1; c.userData.noSnow=1; c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*"+AVG_K.toFixed(2)+"+vec3(.022)*diffuseColor.a;" /* (+ a faint grey floor: black clothes become very dark grey, not a hole) */); }; c.customProgramCacheKey=()=>(pk?pk.call(c):"")+"avG"; AVG.set(m,c); return c; }
-function avGlow(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.shadow) return; if(Array.isArray(o.material)) o.material=o.material.map(avGlowMat); else o.material=avGlowMat(o.material); if(WINTER.on) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); } /* (12/13 22:54 主委「請讓頭飾跟玩家身上的東西不會積雪」: also no snow on anything the player wears, as soon as it appears — not only at the 4-second sweep) */
+function avGlow(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.shadow) return; if(Array.isArray(o.material)) o.material=o.material.map(avGlowMat); else o.material=avGlowMat(o.material); if(WINTER.coat) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); } /* (12/13 22:54 主委「請讓頭飾跟玩家身上的東西不會積雪」: also no snow on anything the player wears, as soon as it appears — not only at the 4-second sweep) */
 function hwTick(av,dt){ const p=av.pos; if(av._hwX!=null&&Math.hypot(p.x-av._hwX,p.y-av._hwZ)>3){ const it=MZHeadwear.get(av.accHead); if(it) it.resetTrail(); } av._hwX=p.x; av._hwZ=p.y; /* (a teleport: what fell at the old spot goes) */
   const it=MZHeadwear.update(av,dt,camera,{moving:!!(av.walking&&(av.seat??-1)<0),grounded:!((av.flyCur||0)>.3),groundY:av.root.position.y}); if(!it) return; if(av._hwL!==it){ av._hwL=it; av.accLift=0; try{ accLiftFit(av); }catch(e){} } /* (03:48 主委「姓名不要擋住頭飾 頭飾比較高 姓名就往上」: once the hat is on, the name goes above its real top — the moon ring, the glass globe) */
   if(av!==meAv){ const n=Math.hypot(p.x-meAv.pos.x,p.y-meAv.pos.y)<25; if(av._hwN!==n||av._hwI!==it){ av._hwN=n; av._hwI=it; it.setTrail(n); } } } /* (someone far away: no falling stars/petals past 25 m) */
@@ -14298,7 +14421,7 @@ SX.tick=dt=>{ let why=""; const enNow=performance.now(), rdt=enT?Math.min(5,Math
   else if(enWhy&&!why) save("mz.bag",bag);
   /* sat down but nothing can come back: say why, instead of sitting there with no word */
   if(why&&why!==enWhy&&REGEN[why]>0&&!(bag.en<enMax()&&recLeft()>0)) toast(bag.en>=enMax()?"體力已經是滿的了 ⚡":"今天的體力恢復已經到上限了（每天最多 "+EN_REC_MAX+"），明天再來",3200);
-  enWhy=why; if(WINTER.on) WINTER.uSnow.value=SX.on||ISL.on?0:1; /* (12/2 主委「為什麼我的房間也有積雪」: no snow in your room or any shop scene) */ if(SX.on&&SX.cur&&SX.cur.update) SX.cur.update(dt); if(!MAPON&&!SX.on&&WORLD.ready) worldTick(dt); };
+  enWhy=why; if(WINTER.coat) WINTER.uSnow.value=SX.on||ISL.on?0:WX.cover; /* (12/2 主委「為什麼我的房間也有積雪」: no snow in your room or any shop scene) */ if(SX.on&&SX.cur&&SX.cur.update) SX.cur.update(dt); if(!MAPON&&!SX.on&&WORLD.ready) worldTick(dt); };
 /* ---------- bag: snacks ---------- */
 SX.snacks=()=>SNACKS; /* (for the 主委's gift sheet) */
 SX.bagEntries=(out,tab)=>{ if(tab!=="all"&&tab!=="goods") return;
@@ -21100,7 +21223,7 @@ const ISLE=(()=>{
      It is put into the town's weather (MZ_WX) while you are here, so the sky, the light and the rain follow it; the town's comes back when you leave */
   const WXI={clear:["☀️","晴天"],cloudy:["☁️","陰天"],rain:["🌧️","下雨"]}; const wxRoll=()=>{ const u=Math.random(); return u<.5?"clear":u<.8?"cloudy":"rain"; };
   let wxPrev; function islWx(on){ const S=st(); if(on){ if(!WXI[S.wx]) S.wx=wxRoll(); if(wxPrev===undefined) wxPrev=typeof window.MZ_WX==="string"?window.MZ_WX:null; window.MZ_WX=S.wx; } else if(wxPrev!==undefined){ if(wxPrev==null) delete window.MZ_WX; else window.MZ_WX=wxPrev; wxPrev=undefined; } }
-  function setOn(on,solo){ ISL.on=on; try{ todOn(on); }catch(e){} try{ islWx(on); }catch(e){} try{ if(WINTER.on) WINTER.uSnow.value=on?0:1; }catch(e){} try{ window.MZ_ISL2&&MZ_ISL2.on(on); }catch(e){ console.warn("isl2",e); } islandSky35(on); if(!on){ try{ mainHide(false); }catch(e){} } else [1500,4000].forEach(ms=>setTimeout(()=>{ try{ if(ISL.on) mainHide(true); }catch(e){ console.warn("isl hide",e); } },ms)); setTimeout(()=>{ try{ if(ISL.on&&I().phone()) relTown(); }catch(e){ console.warn("isl rel",e); } },6500); /* (after the camera has come over to the island) */ ISL.solo=on&&!!solo; { const S=st(); S.on=on?1:0; S.solo=ISL.solo?1:0; } document.body.classList.toggle("isl-on",on); document.body.classList.toggle("isl-solo",ISL.solo); try{ TOWNX.isl.seaOn(on); }catch(e){ console.warn(e); } bgmHush=on; hudOn(on); waves(on); try{ if(on) setTimeout(()=>{ try{ mkAll(); }catch(e){ console.warn("isl build",e); } },300); else clearAll(); }catch(e){} try{ markDirty(); }catch(e){} }
+  function setOn(on,solo){ ISL.on=on; try{ todOn(on); }catch(e){} try{ islWx(on); }catch(e){} try{ if(WINTER.coat) WINTER.uSnow.value=on?0:WX.cover; }catch(e){} try{ window.MZ_ISL2&&MZ_ISL2.on(on); }catch(e){ console.warn("isl2",e); } islandSky35(on); if(!on){ try{ mainHide(false); }catch(e){} } else [1500,4000].forEach(ms=>setTimeout(()=>{ try{ if(ISL.on) mainHide(true); }catch(e){ console.warn("isl hide",e); } },ms)); setTimeout(()=>{ try{ if(ISL.on&&I().phone()) relTown(); }catch(e){ console.warn("isl rel",e); } },6500); /* (after the camera has come over to the island) */ ISL.solo=on&&!!solo; { const S=st(); S.on=on?1:0; S.solo=ISL.solo?1:0; } document.body.classList.toggle("isl-on",on); document.body.classList.toggle("isl-solo",ISL.solo); try{ TOWNX.isl.seaOn(on); }catch(e){ console.warn(e); } bgmHush=on; hudOn(on); waves(on); try{ if(on) setTimeout(()=>{ try{ mkAll(); }catch(e){ console.warn("isl build",e); } },300); else clearAll(); }catch(e){} try{ markDirty(); }catch(e){} }
   function place(x,z,face){ try{ if(meAv.seat>=0) meAv.seat=-1; }catch(e){} meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.gy=0; if(face!=null){ meAv.rotY=face; meAv.faceGoal=face; } try{ inputReset(); }catch(e){} }
   /* 翻船過場 (11/25 主委: GPT 圖、Q 版剪影、抖動、打雷閃光): five pictures — 出港 → 起霧 → 雷雨 → 翻船 → 漂到島上 — each slowly
      pushing in, with rain, shaking, white lightning, thunder and waves made in WebAudio, one line of words each. The island is built
@@ -28185,7 +28308,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       NIGHT8.value=.5*p; nightSet(p);
     }else if(Z.skyDome.orbit35!==Z.skyDome.clock35)Z.updateOrbit35(Z.skyDome.clock35);
     if(Z.skyDome.shadowDue35(performance.now()))sh=0;
-    const w=!!(WINTER&&WINTER.on&&!rainInstead35()); if(w!==M.win&&Z.setWinter){ M.win=w; Z.setWinter(w); if(w) try{ roadClear(); }catch(e){ console.warn("掃雪",e); } sh=0; } };
+    Z.snowWeather35?.(WX.cover,WX.snow,WX.gust); };
   /* (01:20 主委「建築物怎麼都沒燈」「你加燈就好」): GPT's street windows are one merged glass mesh (its 0x588098 glass); every pane is found
      (vertices at the same place or in one triangle belong together) and about two in three are lit warm at night, each a little different, half as many at dusk */
   const NIGHT8={value:0};
@@ -28324,7 +28447,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         // as on the main view. Each mirror manages its own shadow-update flags.
         renderer.toneMapping=T.NoToneMapping;
         renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false;
-        const now=performance.now(); if(c===camera&&now-lastU>4&&(!main35||M.warmCount35>=warmAngles35.length)){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.setWeather35?.(WX.wet,M.win?0:Math.min(1,WX.r||0)); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
+        const now=performance.now(); if(c===camera&&now-lastU>4&&(!main35||M.warmCount35>=warmAngles35.length)){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.setWeather35?.(WX.wet,Math.min(1,WX.r||0)); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
         scene.background=gw.background; if(typeof LAKE==="undefined"||!LAKE.on)scene.fog=gw.fog; scene.environment=null;
         if(c===camera&&(sh===0||fixedLast35!==Z.fixedSun35||camera.position.distanceToSquared(SHP)>(Z.fixedSun35?5.76:.64))){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); fixedLast35=Z.fixedSun35; sh=1; }
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
@@ -28343,7 +28466,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const legacyURL=new URL(location.href);legacyURL.searchParams.set("map","0");location.replace(legacyURL.href); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
-    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.15"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.21"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
@@ -28381,7 +28504,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>Array.from(new Set(L0().map(v=>Math.min(v,1.22)))); applyDPR(); }catch(e){}
     // Match the current clock and season before the first visible draw.
     try{ const p=phaseNow(zone); if(zone.setPhase) zone.setPhase(p,zone.skyDome.clock35); if(zone.winterLight) zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1); NIGHT8.value=(.5*p); M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } nightSet(p); M.phase=p;
-      const w=!!(WINTER&&WINTER.on&&!rainInstead35()); if(zone.setWinter){ zone.setWinter(w); M.win=w; if(w) roadClear(); } }catch(e){ console.warn("新地圖日夜",e); }
+      if(zone.setWinter){ zone.setWinter(WINTER.on,true); M.win=WINTER.on; roadClear(); zone.snowWeather35?.(WX.cover,WX.snow,WX.gust); } }catch(e){ console.warn("新地圖日夜",e); }
     await yieldF();
     if(sky35&&!(typeof ISL!=="undefined"&&ISL.on))gw.add(sky35);
     try{ M.reg=regAt(meAv.pos.x,meAv.pos.y); M.regObjs=regScan(); }catch(e){ console.warn("分區",e); M.reg=null; } gw.visible=true;

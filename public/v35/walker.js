@@ -18,7 +18,7 @@ if(demoView35==='grass'||demoView35==='water'){
 }
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9.15';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9.21';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -63,7 +63,7 @@ function makeRenderer(){
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9.15':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9.21':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -280,8 +280,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9.15&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9.15&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9.21&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9.21&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -338,7 +338,7 @@ function changeWinter(on){
  renderer.shadowMap.needsUpdate=true;
 }
 ['day','dusk','night','autoTime35'].forEach((id,t)=>$('#'+id).onclick=()=>changePhase(t));
-$('#winter').onclick=()=>changeWinter(!zone.snow27.value);
+$('#winter').onclick=()=>changeWinter(!zone.winterTarget35);
 
 // V24 colour response, applied only to this scene. No global chunk mutation.
 // West park. All dimensions are metres. Keep these sockets in lockstep
@@ -540,7 +540,7 @@ function frost(){
     #include <project_vertex>`)
    h.fragmentShader='#define V24_FROST_28\nuniform float dusk18;varying vec3 place11; varying float up11;uniform float winter11;\n'+h.fragmentShader.replace('#include <alphatest_fragment>',`
      #include <alphatest_fragment>
-     if(winter11>.5){
+     if(winter11>.001){
       float plant=step(diffuseColor.r*1.19,diffuseColor.g);
       float top=mix(up11,abs(up11),plant);
       #ifdef FOREST_TRAIL_27
@@ -590,39 +590,48 @@ function frost(){
       #endif
       float rim18=1.-smoothstep(.27,.96,top);
       frost16*=1.-.096*rim18;
-      diffuseColor.rgb=mix(diffuseColor.rgb,frost16,weight);
+      diffuseColor.rgb=mix(diffuseColor.rgb,frost16,weight*winter11);
      }`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-      if(winter11>.5){
-       reflectedLight.directSpecular=vec3(0.);
-       reflectedLight.indirectSpecular=vec3(0.);
+      if(winter11>.001){
+       reflectedLight.directSpecular*=1.-winter11;
+       reflectedLight.indirectSpecular*=1.-winter11;
       }`)
   }
   m.needsUpdate=true
  })
 }
+const fall35={value:0},gust35={value:0},wind35={value:0},drop35={value:0};
 function snowflakes(){
  let g=new T.BufferGeometry(),pts=[],seed=134
  function rand(){return (seed=seed*16807%2147483647)/2147483647}
  for(let i=0;i<1850;i++)pts.push(rand()*26,rand()*16,rand()*26)
  g.setAttribute('position',new T.Float32BufferAttribute(pts,3))
- let m=new T.ShaderMaterial({uniforms:{tm},transparent:true,depthWrite:false,vertexShader:`
- uniform float tm;varying float fade;
+ let m=new T.ShaderMaterial({uniforms:{tm,fall35,gust35,wind35,drop35},transparent:true,depthWrite:false,vertexShader:`
+ uniform float tm,fall35,gust35,wind35,drop35;varying float fade;varying float gust;
  void main(){
  vec3 p=position;
- p.x+=.55*sin(tm*.75+p.y)+tm*.24;p.z+=.46*cos(tm*.56+p.x);
- p.y-=tm*(.57+.44*fract(position.x*.84));
+ p.x+=.55*sin(tm*.75+p.y)+wind35;p.z+=.46*cos(tm*.56+position.x)+.28*wind35;
+ p.y-=drop35*(.57+.44*fract(position.x*.84));
  p=mod(p-cameraPosition+vec3(13.,8.,13.),vec3(26.,16.,26.))-vec3(13.,8.,13.);
  float d=length(p);
- fade=.69*smoothstep(.76,1.8,d)*(1.-smoothstep(9.,12.8,d))*(1.-smoothstep(6.,8.,abs(p.y)));
+ gust=gust35;
+ float seed35=fract(position.z*8.52+position.y*3.76);
+ float visible35=1.-smoothstep(fall35*.92,fall35*.92+.12,seed35);
+ fade=visible35*min(1.,fall35*2.)*(.75+.22*gust35)*smoothstep(.76,1.8,d)*(1.-smoothstep(9.,12.8,d))*(1.-smoothstep(6.,8.,abs(p.y)));
  vec3 underRoof35=cameraPosition+p;
  ${(zone.roofs35||[]).map(box=>{
   const [a,b,c,d,h]=box.map(n=>n.toFixed(3));
   return `if(underRoof35.y<${h}&&underRoof35.x>=${a}&&underRoof35.x<=${b}&&underRoof35.z>=${c}&&underRoof35.z<=${d})fade=0.;`
  }).join('\n')}
  if(underRoof35.y<3.&&all(lessThan(abs(underRoof35.xz-vec2(12.,-124.)),vec2(2.12))))fade=0.;
- gl_PointSize=clamp(24./max(d,.5),1.8,7.5);
+ gl_PointSize=clamp(24./max(d,.5),1.8,7.5)*(1.+.48*gust35);
  gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
- }`,fragmentShader:`varying float fade; void main(){float t=length(gl_PointCoord-.5);gl_FragColor=vec4(.84,.89,.96,fade*(1.-smoothstep(.16,.5,t)));}`})
+ }`,fragmentShader:`varying float fade;varying float gust;
+ void main(){
+  vec2 v=gl_PointCoord-.5;
+  v.x+=gust*.42*v.y;v.y*=1.-.27*gust;
+  float t=length(v);
+  gl_FragColor=vec4(.84,.89,.96,fade*(1.-smoothstep(.16,.5,t)));}`})
  flakes=new T.Points(g,m);flakes.frustumCulled=false;flakes.renderOrder=15;scene.add(flakes);zone.water35?.omit(flakes);zone.omitSea35?.(flakes)
 }
 
@@ -713,10 +722,22 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
    renderer.shadowMap.needsUpdate=true;
   }catch(e){console.error(e);loading=false;retryAt=performance.now()+8000;if(scene===activeScene())tell('稍後再試載入聖誕廣場。');}
  }
- zone.setWinter=on=>{
-  snow.value=on?1:0;zone.snowState?.(on);
-  if(on&&!flakes){frost();snowflakes();}
-  if(flakes)flakes.visible=on;
+ // Install once during entry. Changing weather only adjusts uniforms, never rebuilds the forest.
+ frost();snowflakes();flakes.visible=false;
+ let manual35=false;
+ zone.snowWeather35=(amount,fall,gust)=>{
+  // Older town modules invalidate reflections in snowState. Signal a change
+  // only when cover crosses halfway, while frost itself fades every frame.
+  const wasCovered=snow.value>=.5;
+  snow.value=amount;
+  if(wasCovered!==(amount>=.5))zone.snowState?.(amount>=.5);
+  fall35.value=fall;gust35.value=gust;
+  if(!fall)flakes.visible=false;
+ };
+ zone.setWinter=(on,instant=false)=>{
+  zone.winterTarget35=!!on;
+  manual35=!instant;
+  if(instant)zone.snowWeather35(on?1:0,on ? .57 : 0,0);
   if(on&&zone.combined&&!icePond35){
    icePond35=westIcePond35(T,zone.skyDome.material.uniforms.phase,tm);
    icePond35.position.set(22,zone.ground(22,-127.6),-127.6);
@@ -728,10 +749,18 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
  const before=zone.update;
  zone.update=function(t,dt,cam,r){
   const atTown=zone.combined&&Math.hypot(cam.position.x-47.2,cam.position.z+93.4)<88;
-  if(!loading&&performance.now()>=retryAt&&(atTown||snow.value))christmas();
-  for(const o of decor)o.visible=(o.userData.center.y<10||!!snow.value)&&o.userData.center.distanceToSquared(cam.position)<86*86;
-  if(snow.value){
-   tm.value=t;
+  if(!loading&&performance.now()>=retryAt&&(atTown||zone.winterTarget35))christmas();
+  for(const o of decor)o.visible=(o.userData.center.y<10||zone.winterTarget35)&&o.userData.center.distanceToSquared(cam.position)<86*86;
+  if(manual35){
+   const target=zone.winterTarget35?1:0;
+   const ease=(a,b,k)=>Math.abs(a-b)<.004?b:b+(a-b)*Math.exp(-dt*k);
+   zone.snowWeather35(ease(snow.value,target,target ? .49 : .38),ease(fall35.value,target*.57,1.04),0);
+  }
+  if(icePond35?.visible||fall35.value)tm.value=t;
+  if(fall35.value){
+   const step=Math.min(.09,dt);
+   wind35.value+=step*(.24+gust35.value*(3.3+.67*Math.sin(t*.91)));
+   drop35.value+=step*(1+gust35.value*1.55);
    const {x,y,z}=cam.position;
    flakes.visible=!(zone.underRoof35?.(x,y,z)||Math.abs(x)<23&&Math.abs(z)<15&&y<7||Math.abs(x)<10.08&&z< -31.5&&z> -47.89&&y<7.77||Math.abs(x)>10.2&&Math.abs(x)<23.2&&z> -41.5&&z< -31.5&&y<5.2||x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&y<10);
   }

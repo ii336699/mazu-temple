@@ -1,11 +1,67 @@
 // Shared by the game, the fallback map and the standalone viewer.
 // The game bundles this file inline so offline fallback needs no map request.
 window.TianhouSky35=function(T){
- const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
+ // Static, tileable noise for star dust and the fine folds of the curtains.
+ // One small texture, independent of screen size. No secondary sky draw.
+ const grain35=(()=>{
+  let seed=71537;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const data=new Uint8Array(256*256*4);
+  for(let i=0;i<data.length;i+=4){
+   data[i]=random()*255;data[i+1]=random()*255;
+   data[i+2]=random()>.946?random()*255:0;data[i+3]=255;
+  }
+  const tex=new T.DataTexture(data,256,256,T.RGBAFormat);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;
+  tex.needsUpdate=true;
+  return tex;
+ })();
+ const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,extensions:{derivatives:true},depthWrite:false,fog:false,uniforms:{cumulus35:{value:0},grain35:{value:grain35},wind35:{value:0},phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
 varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}`,fragmentShader:`
 varying vec3 ray;uniform float phase;uniform vec3 sunDir35,moonDir35,seaHaze35;uniform vec2 drift35;
-uniform float cloudCover35,lightning35,island35;
+uniform float cumulus35,cloudCover35,lightning35,island35,wind35;
+uniform sampler2D grain35;
+// World directions keep the dust lanes fixed as the player moves or turns.
+vec3 nightLights35(vec3 v,float az,float h){
+ vec3 light=vec3(0.);
+ float belt=dot(v,vec3(.812,-.50,.296));
+ if(abs(belt)<.39){
+  vec2 uv=v.xz*(1.46/(1.+h));
+  vec2 warp=texture2D(grain35,uv*.032).rg-.5;
+  vec2 st=uv+.069*warp;
+  vec2 soft=texture2D(grain35,st*.069).rg;
+  vec2 clumps=texture2D(grain35,st*.24).rg;
+  vec3 speck=texture2D(grain35,uv*1.41).rgb;
+  float dust=soft.x*.49+clumps.x*.31+speck.x*.2;
+  float lane=abs(belt+.115*warp.y+.044*(clumps.y-.5));
+  float mist=1.-smoothstep(.0,.32+warp.x*.12,lane);
+  float spine=(1.-smoothstep(.015,.135,lane))*(.31+.69*smoothstep(.015,.05,lane));
+  light+=vec3(.116,.128,.285)*mist*(.28+dust*.72);
+  light+=mix(vec3(.36,.24,.32),vec3(.27,.41,.53),soft.y)*spine*dust*dust;
+  light+=vec3(.64,.77,1.)*smoothstep(.09,.66,speck.b)*(mist*.36+spine*.79);
+ }
+ if(h<.94){
+  // Wind bends the curtain and carries finer folds along it. Cyclic azimuth
+  // and repeat wrapping keep both the hem and shafts continuous at +/- pi.
+  float u=az*.15915494, t=wind35;
+  float sway=sin(az*2.-t*.62+.6);
+  float wave=sin(az*3.+t*.86+1.14*sway);
+  float curl=sin(az*7.-t*.69+1.9*wave);
+  float arc=.48-.055*v.z+.074*wave+.037*curl+.030*sway;
+  float x=u+.042*h+.019*curl+.011*sin(az*9.-t*.58);
+  float f=texture2D(grain35,vec2(x*2.+t*.008,.413)).r;
+  float g=texture2D(grain35,vec2(x*6.-t*.011,.821)).g;
+  float y=h-arc+.006*(f-.5);
+  float fold=.605+.265*f+.13*g;
+  float veil=smoothstep(-.049,.021,y)*(1.-smoothstep(.015,.358*fold,y));
+  float hem=smoothstep(-.022,.009,y)*(1.-smoothstep(.005,.089,y));
+  float shine=(.82+.18*sin(az*2.+wave+.67*t))*(.85+.15*curl);
+  vec3 tint=mix(vec3(.098,.93,.70),vec3(.45,.23,.96),smoothstep(.014,.183,y+.027*wave));
+  light+=tint*(.60*veil+.18*hem)*shine*fold*(1.-smoothstep(.8,.94,h));
+ }
+ return light;
+}
 float hash(vec2 a){vec3 b=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float pile(vec2 p){return n(p)*.59+n(p*2.12)*.26+n(p*4.46)*.11+n(p*9.4)*.04;}
@@ -25,19 +81,54 @@ void main(){
  c+=gold*(along*(.067+.092*e*(1.-m))+.19*sunFade*exp(-ds*6.2));
  c+=silver*(.085*pearl+.16*moonFade*exp(-dm*6.2));
  if(m>.08){
-  vec2 star=vec2(atan(v.x,v.z),asin(clamp(v.y,-1.,1.)))*92.;
-  float a=hash(floor(star)),b=length(fract(star)-.5);
-  c+=vec3(.96,.946,.82)*smoothstep(.935,.998,a)*exp(-b*12.)*smoothstep(.016,.23,h)*smoothstep(.08,.94,m);
+  float az=atan(v.x,v.z);
+  float clear35=smoothstep(.26,.96,m)*(1.-smoothstep(.04,.58,cloudCover35))*smoothstep(.032,.21,h)*smoothstep(.043,.228,dm);
+  if(clear35>.001)c+=nightLights35(v,az,h)*clear35;
+  // Stereographic cells have no longitude seam. Filter the core to roughly
+  // one pixel at low render scales without blurring the whole star field.
+  vec2 star=v.xz*(126./(1.+h));
+  float a=hash(floor(star));
+  vec2 q=fract(star)-.5;
+  float px=clamp(length(dFdx(star)),.038,.55);
+  float r=.048+.048*smoothstep(.985,1.,a);
+  float b=dot(q,q), core=max(r,.48*px);
+  float spot=1.-smoothstep(core*core*.12,(core+.44*px)*(core+.44*px),b);
+  c+=vec3(.92,.96,1.)*smoothstep(.935,.999,a)*(spot+.098*exp(-b*24.))*smoothstep(.016,.23,h)*smoothstep(.08,.94,m);
  }
+ float mass;
+ if(cumulus35>.5&&m<.82){
+  // Rounded cloud tops on a curved shell. Sample the same field toward
+  // the sun to separate bright rims from shaded, blue-grey bases.
+  vec2 uv=.041*v.xz/(h+.76)+drift35*.032;
+  vec2 detail=texture2D(grain35,uv*3.8).rg;
+  vec2 fine=texture2D(grain35,uv*10.6).rg;
+  vec2 billow=uv+.00145*(detail-.5)+.00047*(fine-.5);
+  vec2 body=texture2D(grain35,billow).rg;
+  float lobe=texture2D(grain35,billow*1.93).r;
+  float thickness=dot(body,vec2(.49,.16))+.188*lobe+.11*detail.r+.052*fine.x;
+  mass=thickness;
+  float bank=thickness+.065*(1.-h);
+  float alpha=smoothstep(.547,.633,bank)*smoothstep(.032,.145,h)*(1.-smoothstep(.82,1.,m));
+  vec2 shift=(sunDir35.xz-v.xz*.92)*.00128;
+  vec2 behind=texture2D(grain35,billow+shift).rg;
+  float light=smoothstep(-.10,.117,dot(body-behind,vec2(.8,.2))+.24*(detail.g-.5)+.037*fine.g);
+  float lining=1.-smoothstep(.585,.68,bank);
+  vec3 under=mix(vec3(.52,.693,.872),vec3(.464,.365,.59),e);
+  vec3 crest=mix(vec3(1.,.998,.96),vec3(1.,.747,.572),e);
+  vec3 cloud=mix(under,crest,.19+.67*light+.12*lining);
+  cloud+=lining*(.076+.18*along);
+  c=mix(c,mix(cloud,vec3(.13,.157,.28),m),alpha*(.97-.31*m)*smoothstep(.054,.17,d));
+ }else{
  vec2 p=v.xz/(h+.04)*vec2(1.38,1.62)+vec2(7.84,1.54)+drift35;
- float mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
+ mass=pile(p+vec2(.8*pile(.49*p),0.))+.07*n(p*10.);
  float veil=smoothstep(.55,.668,mass)*smoothstep(.012,.137,h);
  vec3 edge=mix(vec3(1.,.997,.949),vec3(1.,.718,.509)+along*vec3(.2,.15,.065),e);
  vec3 shade=mix(vec3(.686,.802,.938),vec3(.556,.368,.561),e);
  vec3 vapor=mix(edge,shade,smoothstep(.61,.84,mass)*.84);
- c=mix(c,mix(vapor,vec3(.116,.156,.309)+pearl*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d));
+ c=mix(c,mix(vapor,vec3(.116,.156,.309)+pearl*.071,m),veil*(.91-.37*m)*smoothstep(.05,.26,d)*mix(1.,smoothstep(.82,.99,m),cumulus35));
  float ribbon=smoothstep(.52,.74,pile(p*vec2(.61,2.2)+1.41));
  c=mix(c,edge,.21*ribbon*(1.-m)*smoothstep(.01,.22,h));
+ }
  // Independent discs in the existing sky pass. Clip against the true
  // horizon, including on high viewpoints where the ground falls away.
  float above=smoothstep(0.,.003,v.y);
@@ -70,6 +161,7 @@ void main(){
 }
 `}));
  skyDome.name='北岸森林：晴空與月夜';skyDome.frustumCulled=false;skyDome.renderOrder=-10000;
+ skyDome.material.addEventListener('dispose',()=>grain35.dispose());
  skyDome.raycast=()=>{};
  skyDome.userData.noSnow=skyDome.material.userData.noSnow=1;
  const u=skyDome.material.uniforms;
@@ -225,6 +317,13 @@ float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
   return skyDome.phaseAt35(skyDome.clock35);
  }
  skyDome.sampleCycle35=(ratio,now=performance.now(),show=false)=>{
+  // Shared game-day seed. The choice changes only before dawn, never on a camera turn.
+  const day35=Math.floor(Date.now()/1440000+.20);
+  if(day35!==skyDome.day35){
+   skyDome.day35=day35;
+   const seed=Math.imul(day35^(day35>>>13),0x9e3779b1);
+   u.cumulus35.value=(seed^(seed>>>16))&1;
+  }
   const target=wrap(ratio);
   if(last===undefined){
    last=now;wasShow=show;
@@ -245,7 +344,7 @@ float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
   if(delta<15)return skyDome.phaseAt35(shown);
   last=now;goal+=diff;
   const dt=Math.min(delta,120);
-  wind+=dt*.000003;
+  wind+=dt*.000003;u.wind35.value=wind*40;
   u.drift35.value.set(1.45*Math.sin(wind),.72*(1-Math.cos(wind)));
   if(!duration&&shown===goal)return skyDome.phaseAt35(shown);
   filtered+=(goal-filtered)*(1-Math.exp(-dt/280));
