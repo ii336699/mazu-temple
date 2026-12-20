@@ -674,7 +674,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v=35.9.22";document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v=35.9.23";document.head.appendChild(l);
   }
 }
 const T = window.THREE;
@@ -5533,7 +5533,8 @@ const raycaster=new T.Raycaster(); const ndc=new T.Vector2();
 const pickables=tableHits35.slice(); scene.traverse(o=>{ if(o.userData&&(o.userData.act||o.userData.seats||o.userData.floor)) pickables.push(o); }); ZEN.pick.forEach(o=>{ if(!pickables.includes(o)) pickables.push(o); });
 let pointers=new Map(), dragStart=null, pinchD=0, moved=false, camWideX=0, camTight=0; const CAMSEAT={done:-1};
 const viewLocked=()=>document.body.classList.contains("inshop"); /* (11/25 23:20 主委「點進商店後禁止滑鼠移動」: inside a shop the mouse no longer turns, zooms or walks the world behind it) */
-canvas.addEventListener("pointerdown",e=>{ if(viewLocked()||e.pointerType==="mouse"&&e.button!==0)return; if(e.isPrimary)pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ dragStart={x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw,manual:e.pointerType==="mouse"&&(navigating35()||performance.now()-lastRelease22<130)}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
+canvas.addEventListener("pointerdown",e=>{ if(viewLocked()||e.pointerType==="mouse"&&e.button!==0)return; if(e.isPrimary)pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ if(e.pointerType==="mouse")armMouse23();
+  dragStart={mouse23:e.pointerType==="mouse",lastX23:e.clientX,x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw,manual:e.pointerType==="mouse"&&(navigating35()||performance.now()-lastRelease22<130)}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
 canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLocked()) return;
   if(e.pointerType==="mouse"&&(!(e.buttons&1)||e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight)){
     releaseInput35();return;
@@ -5542,10 +5543,17 @@ canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLo
   if(pointers.size===2&&fwZoomable()){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*d/Math.max(1,pinchD))); pinchD=d; return; } /* watching fireworks: two fingers zoom the lens in and out */
   if(pointers.size===2&&meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+(pinchD-d)*.12)); pinchD=d; return; } /* 禪院: two fingers widen / narrow the lens */
   if(pointers.size===2){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); camDist=Math.max(2.4,Math.min(13,camDist*pinchD/d)); pinchD=d; return; }
-  if(dragStart){ const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y; if(Math.hypot(dx,dy)>7) moved=true; if(moved){ if(customizing){ pvYaw=dragStart.pv-dx*.012; } else { camYaw=dragStart.yaw-dx*.006; camPitch=Math.max(-.9,Math.min(1.15,dragStart.pitch+dy*.004)); /* below .06: the camera stays put and tilts up to look at the sky */ } } } });
+  if(dragStart){ const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y; if(Math.hypot(dx,dy)>7) moved=true; if(moved){ if(customizing){ pvYaw=dragStart.pv-dx*.012; } else { if(dragStart.mouse23&&directionHeld35()&&!myFly&&!window.MZ_GLIDE){
+        armMouse23();
+        const dx23=e.clientX-dragStart.lastX23;
+        mouseWalk23.turn=Math.max(-.46,Math.min(.46,mouseWalk23.turn-dx23*.0045));
+      }else if(dragStart.mouse23)camYaw-=(e.clientX-dragStart.lastX23)*.006;
+      else camYaw=dragStart.yaw-dx*.006;
+      dragStart.lastX23=e.clientX;camPitch=Math.max(-.9,Math.min(1.15,dragStart.pitch+dy*.004)); /* below .06: the camera stays put and tilts up to look at the sky */ } } } });
 function endPointer(e){
   if(!pointers.has(e.pointerId))return;
   const start=dragStart, mouse=e.pointerType==="mouse";
+  if(mouse)mouseWalk23.turn=0;
   const tap=pointers.size===1&&start&&!moved&&!viewLocked()&&performance.now()-start.t<500&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7;
   pointers.delete(e.pointerId);if(!pointers.size)dragStart=null;
   // A WASD look gesture must never enter the tap handler. Station taps can
@@ -6435,12 +6443,13 @@ $("#autoBtn").onclick=autoWorship;
 $("#guideBtn").onclick=()=>{ ensureAudio(); const k=$("#guideBtn").dataset.go; if(k&&stations[k]) goStation(k); };
 $("#rotL").onclick=()=>{ rotAnim={to:(rotAnim?rotAnim.to:camYaw)+Math.PI/4}; };
 $("#rotR").onclick=()=>{ rotAnim={to:(rotAnim?rotAnim.to:camYaw)-Math.PI/4}; };
-const joy={x:0,y:0,on:false,reset(){}};
+const joy={x:0,y:0,on:false,mouse23:false,reset(){}};
 { const pad=$("#joy"), knob=$("#joyKnob"); let pid=null;
   const set=(cx,cy)=>{ const r=pad.getBoundingClientRect(), R=r.width/2, max=R-10; let dx=cx-(r.left+R), dy=cy-(r.top+R); const d=Math.hypot(dx,dy); if(d>max){ dx*=max/d; dy*=max/d; } knob.style.transform=`translate(${dx}px,${dy}px)`; joy.x=dx/max; joy.y=dy/max; joy.on=Math.hypot(joy.x,joy.y)>.25; };
-  joy.reset=()=>{ pid=null; joy.x=joy.y=0; joy.on=false; knob.style.transform=""; pad.classList.remove("on"); };
-  pad.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); ensureAudio(); if(pid!=null&&pid!==e.pointerId) joy.reset(); pid=e.pointerId; try{ pad.setPointerCapture(pid); }catch(err){} pad.classList.add("on"); set(e.clientX,e.clientY); });
-  pad.addEventListener("pointermove",e=>{ if(e.pointerId===pid) set(e.clientX,e.clientY); });
+  joy.reset=()=>{ pid=null; joy.mouse23=false;joy.x=joy.y=0; joy.on=false; knob.style.transform=""; pad.classList.remove("on"); };
+  pad.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); ensureAudio(); if(e.pointerType==="mouse"&&directionHeld35())return;
+    if(pid!=null&&pid!==e.pointerId)joy.reset();joy.mouse23=e.pointerType==="mouse";pid=e.pointerId; try{ pad.setPointerCapture(pid); }catch(err){} pad.classList.add("on"); set(e.clientX,e.clientY); });
+  pad.addEventListener("pointermove",e=>{ if(e.pointerId===pid){if(joy.mouse23&&!(e.buttons&1))joy.reset();else set(e.clientX,e.clientY);} });
   const end=e=>{ if(e.pointerId===pid) joy.reset(); }; pad.addEventListener("pointerup",end); pad.addEventListener("pointercancel",end); pad.addEventListener("lostpointercapture",end);
   window.addEventListener("blur",()=>{ joy.reset(); try{ keys.clear(); }catch(err){} }); /* (a key held while the window lost focus never got its key-up: you kept walking that way) */ pad.addEventListener("contextmenu",e=>e.preventDefault());
   /* a stuck stick made people walk off on their own: the finger's release is also caught anywhere on the page (the pad can be hidden or covered
@@ -6455,6 +6464,46 @@ const navigating35=()=>directionHeld35()||keys.has("q")||keys.has("e")||keys.has
 const editing35=t=>t?.isContentEditable||t?.closest?.("input,textarea,select");
 const movementCodes35={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",KeyQ:"q",KeyE:"e",ArrowUp:"arrowup",ArrowDown:"arrowdown",ArrowLeft:"arrowleft",ArrowRight:"arrowright",Space:" ",ShiftLeft:"shift",ShiftRight:"shift"};
 let lastRelease22=-Infinity;
+const mouseWalk23={guard:false,age:0,repeat:false,turn:0,heading:null};
+// Only watch a keyboard + left mouse chord. Browsers can lose a keyup on
+// capture/focus changes. A continuing native key repeat renews the chord.
+function armMouse23(){
+  if(!directionHeld35())return;
+  if(!mouseWalk23.guard){mouseWalk23.age=0;mouseWalk23.repeat=false;}
+  mouseWalk23.guard=true;
+}
+function clearWalk23(){
+  mouseWalk23.guard=false;mouseWalk23.turn=0;mouseWalk23.heading=null;
+}
+function steerMouse23(dt){
+  const a=mouseWalk23;
+  if(!a.guard)return;
+  if(!directionHeld35()){clearWalk23();return;}
+  // Use capped simulation time so a long shader compile cannot look like a key release.
+  a.age+=dt;
+  if(a.age>(a.repeat ? .55 : 1.35)){
+    lastRelease22=performance.now();releaseInput35();return;
+  }
+  // Consume a bounded amount of mouse turn per rendered frame. Never
+  // apply a backlog of missed frames or rotate again after button-up.
+  if(dragStart?.mouse23&&a.turn){
+    const limit=Math.min(.14,dt*3.8);
+    const step=Math.max(-limit,Math.min(limit,a.turn));
+    camYaw+=step;a.turn-=step;rotAnim=null;
+  }
+}
+// The camera boom eases around walls. W follows the view actually shown,
+// not the requested endpoint of the camera orbit.
+function heading23(dt){
+  const a=mouseWalk23;
+  if(!a.guard||joy.on||myFly||window.MZ_GLIDE)return camYaw;
+  const right=camera.matrixWorld.elements;
+  const view=Math.atan2(-right[2],right[0]);
+  if(a.heading==null)a.heading=view;
+  const d=wrapA(view-a.heading),cap=Math.min(.14,dt*3.8);
+  a.heading+=Math.max(-cap,Math.min(cap,d));
+  return a.heading;
+}
 const movementKey35=e=>movementCodes35[e.code]||String(e.key||"").toLowerCase();
 function finishKeyStep35(){
   if(!keyStep35.active||directionHeld35()||joy.on)return;
@@ -6465,7 +6514,7 @@ function finishKeyStep35(){
   }
 }
 function releaseInput35(){
-  keys.clear();joy.reset();finishKeyStep35();
+  clearWalk23();keys.clear();joy.reset();finishKeyStep35();
   dragStart=null;pinchD=0;
   for(const id of pointers.keys())try{canvas.releasePointerCapture(id);}catch{}
   pointers.clear();
@@ -6477,13 +6526,20 @@ window.addEventListener("keydown",e=>{
     if(e.repeat&&!keys.has(k))return;
     keys.add(k);e.preventDefault();
     if(dragStart&&navigating35())dragStart.manual=true;
+    if(directionHeld35()&&/^(w|a|s|d|arrowup|arrowdown)$/.test(k)){
+      if(joy.mouse23)joy.reset();
+      if(dragStart?.mouse23)armMouse23();
+      if(mouseWalk23.guard){mouseWalk23.age=0;mouseWalk23.repeat=e.repeat;}
+    }
     if(!e.repeat)ensureAudio();
   }
-  if(k==="escape")closeSheet();
+  if(k==="escape"){releaseInput35();closeSheet();}
 });
 // Release in capture phase, including when an input consumes keyup or the IME changes e.key.
 window.addEventListener("keyup",e=>{
   if(!keys.delete(movementKey35(e)))return;
+  if(!directionHeld35())clearWalk23();
+  else if(mouseWalk23.guard){mouseWalk23.age=0;mouseWalk23.repeat=false;}
   if(!navigating35())lastRelease22=performance.now();
   finishKeyStep35();
 },true);
@@ -12435,7 +12491,7 @@ function tick(){ try{ tick0(); }catch(e){ TICKERR.n++; const m=(mapPhase35()+" "
 function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft0; FMK.a=[]; { const now=performance.now(), cap=frameCap(); if(cap<60&&now-PACE.last<1000/cap-4){ requestAnimationFrame(tick); return; } PACE.last=now; } dresTick();
   const dt=Math.min(.07,clock.getDelta()); const t=clock.elapsedTime;
   { const nowP=performance.now(); if(AUQ.frame&&nowP-AUQ.frame>800){ AUQ.until=nowP+1500; remotes.forEach(av=>{ if(av.goalX!=null){ av.pos.set(av.goalX,av.goalZ); av.target.set(av.goalX,av.goalZ); av.path=[]; } }); } AUQ.frame=nowP; }
-  FMK.mk("開頭"); meAv.update(dt); try{ window.MZ_PULLTICK&&MZ_PULLTICK(dt); }catch(e){} accTick(meAv,dt); try{ sizeTick(meAv,dt); }catch(e){} arrivedCheck(); FMK.mk("自己"); { const fb=document.getElementById("frogBtn"), on=!!(meAv.eq&&meAv.eq[0]==="h_frog")&&!miniOpen; if(fb&&fb.hidden===on) fb.hidden=!on; }
+  FMK.mk("開頭"); steerMouse23(dt);meAv.update(dt); try{ window.MZ_PULLTICK&&MZ_PULLTICK(dt); }catch(e){} accTick(meAv,dt); try{ sizeTick(meAv,dt); }catch(e){} arrivedCheck(); FMK.mk("自己"); { const fb=document.getElementById("frogBtn"), on=!!(meAv.eq&&meAv.eq[0]==="h_frog")&&!miniOpen; if(fb&&fb.hidden===on) fb.hidden=!on; }
   if(tapMark.visible){ tapT+=dt; const arrived=!(meAv.path&&meAv.path.length)&&meAv.pos.distanceTo(meAv.target)<.06; const k=1+Math.sin(tapT*6)*.12; const [r1,r2,dot]=tapMark.userData.parts;
     r1.scale.setScalar(k); r2.scale.setScalar(1+((tapT*1.2)%1)*.8); r2.material.opacity=.7*(1-((tapT*1.2)%1));
     if(arrived||tapT>12){ const f=Math.max(0,r1.material.opacity-dt*3); r1.material.opacity=f; dot.material.opacity=f; if(f<=0){ tapMark.visible=false; r1.material.opacity=.9; dot.material.opacity=.9; } } }
@@ -12451,7 +12507,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     if(f||r){ const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw); window.MZ_GLIDE.dir=[fx*f-fz*r, fz*f+fx*r]; window.MZ_GLIDE.tap=null; } else window.MZ_GLIDE.dir=null; } /* (12/1 主委「雪橇往下滑翔要可以控制方向」: the stick and keys steer the glide) */
   if(!customizing&&!window.MZ_HOLD&&!(SHOPX&&SHOPX.on)&&(keys.size||joy.on)){ /* (11/22 晚 主委「在商店內時不會操控到外面的人物」: inside a shop or a room the joystick and keys no longer walk you away outside) */ let f=0,r=0; /* (MZ_HOLD: fishing — you stand still, 11/14) */ if(joy.on){ f-=joy.y; r+=joy.x; } if(keys.has("w")||keys.has("arrowup")) f++; if(keys.has("s")||keys.has("arrowdown")) f--; if(keys.has("a")) r--; if(keys.has("d")) r++;
     if(keys.has("q")||keys.has("arrowleft")){ camYaw+=dt*1.8; rotAnim=null; } if(keys.has("e")||keys.has("arrowright")){ camYaw-=dt*1.8; rotAnim=null; }
-    if(f||r){ const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
+    if(f||r){ const walkYaw23=heading23(dt),fx=-Math.sin(walkYaw23),fz=-Math.cos(walkYaw23); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
       if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } pendingStation=null; meAv.faceGoal=null; tapMark.visible=false;
       { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; meAv.target.set(nx,nz);
         keyStep35.active=!joy.on;keyStep35.x=nx;keyStep35.z=nz;
@@ -20080,13 +20136,17 @@ function xmPut(k,x,z,h,ry,y){ XMAS.P.push({k,x,z,h,ry:ry||0,y:y||0}); }
    task book — has its figures and its set taken out of town: 大白 and his igloo, the snow pines he gives, the snow hill, Santa's sleigh
    and reindeer on the summit, the lost huskies, the sleigh bell. window.MZ_XQLIVE comes from the task code further down) */
 const xmLive=k=>{ try{ return window.MZ_XQLIVE?!!window.MZ_XQLIVE(k):false; }catch(e){ return false; } };
+function flowerYaw23(x,z){
+  const flower=window.MZ_TOWNB?.find(l=>l.key==="tw:flower");
+  return Math.atan2((flower?.x??25)-x,(flower?.z??-94.6)-z);
+}
 function xmPlan(){ const P=XMAS.P; P.length=0;
   /* 美食廣場: the big tree, about three storeys */ const TX=47.2, TZ=-93.4; xmPut("bigtree",TX,TZ,8.6,0); /* (12/1 主委「山頂上也放一棵大聖誕樹」: on the summit meadow, behind the fire, clear of the tents) */ xmPut("bigtree",MT.cx-.8,MT.cz-5.0,6.0,0,MT.H); XMAS.sol.push([MT.cx-.8,MT.cz-5.0,2.0]); XMAS.sol.push([TX,TZ,2.9]);
   [["giftbox",-2.7,2.2,1.0,.3],["giftsack",-1.3,3.1,1.15,-.2],["teddy",.3,3.3,1.0,.1],["giftbox",1.8,2.9,.8,.8],["drum",2.9,1.8,.75,-.5],["toysleigh",3.2,.1,.95,-1.2],["giftbox",-.4,3.9,.6,.5],
    ["giftbox",-3.2,-.2,.9,1.2],["train",-2.8,-1.8,.8,1.9],["rockhorse",2.0,-2.6,1.1,2.6],["giftbox",-.6,-3.2,1.05,3.0],["spintop",1.1,3.8,.5,0]].forEach(([k,dx,dz,h,ry])=>xmPut(k,TX+dx,TZ+dz,h,ry)); /* (gifts big enough to read beside an 8.6 m tree) */
   XMAS_TABLES.forEach(([x,z],i)=>xmPut("cocoa",x+.12,z-.1,.17,i,.77));
   STALLS.forEach((x,i)=>{ for(const dx of [-1.05,0,1.05]) xmPut("stocking",x+dx,-96.88,.42,0,1.98); xmPut(["snowglobe","gingerman","candle","minitree"][i],x+.9,-97.55,.32,0,1.0); });
-  xmPut("santa",44.1,-92.4,1.75,Math.atan2(43.5-44.1,-74.2+92.4)); /* (12/1 主委「聖誕老人移到聖誕樹下」; 22:22「跟其他飾品重疊了 請移到（44.1, -92.4）並面對花店方向」) */ xmPut("elf",43.2,-96.6,1.1,.5); xmPut("snowman",59.0,-96.6,1.7,-Math.PI/2);
+  xmPut("santa",44.1,-92.4,1.75,MAPON?flowerYaw23(44.1,-92.4):Math.atan2(43.5-44.1,-74.2+92.4)); /* (12/1 主委「聖誕老人移到聖誕樹下」; 22:22「跟其他飾品重疊了 請移到（44.1, -92.4）並面對花店方向」) */ xmPut("elf",43.2,-96.6,1.1,.5); xmPut("snowman",59.0,-96.6,1.7,-Math.PI/2);
   XMAS.sol.push([44.1,-92.4,.5],[43.2,-96.6,.35],[59,-96.6,.55]);
   /* (12/20 16:00 主委「聖誕廣場…讓這邊更熱鬧繽紛點」, new map: little lit trees on the four corners, candy canes and gift piles round the edges, penguins by the snowman) */
   if(MAPON){ for(const [x,z] of [[34.6,-89.4],[59.8,-89.4],[34.6,-99.6],[59.8,-99.6]]){ xmPut("minitree",x,z,1.6,x); XMAS.sol.push([x,z,.4]); }
@@ -20140,11 +20200,13 @@ function xmLights(m){ if(MAPON) return; /* (17:05 主委「把原本樹上聖誕
 function xmBuild(m){ if(XMAS.built) return; XMAS.built=true; xmPlan(); const src={}; m.traverse(o=>{ if(o.isMesh) src[o.name]=o; }); XMAS.src=src;
   const mats=new Map(), matsL=new Map(); const matOf=o=>{ if(!mats.has(o.material)){ const q=o.material.clone(); q.userData.snowTop=1; mats.set(o.material,q); } return mats.get(o.material); }; const matLive=o=>{ if(!matsL.has(o.material)){ const q=o.material.clone(); q.userData.noSnow=1; matsL.set(o.material,q); } return matsL.get(o.material); }; const LIVEK=new Set(["elf","penguin","polarbear","santa","reindeer"]); /* (活物 — the elf, penguins, the bear, Santa and his reindeer: no snow on them) */
   /* (12/1 「小精靈、北極熊、企鵝能動」: these few are their own meshes, moved a little every frame — penguins waddle, the bear breathes and
-     turns his head, the elf hops and waves; the rest stay instanced) */ const ANIMK=new Set(["elf","penguin","polarbear"]); XMAS.anim=[];
+     turns his head, the elf hops and waves; the rest stay instanced) */ const ANIMK=new Set(["elf","penguin","polarbear"]); if(MAPON)ANIMK.add("santa"); XMAS.anim=[];
   /* (12/2 主委「後面加的所有布置 也要給我在建築模式裡面可以改動」): every Christmas piece is an item in 建築模式, named by its spot */
   { const seen={}; XMAS.P.forEach(p=>{ const b="xm-"+p.k+"-"+Math.round(p.x)+"_"+Math.round(p.z), n=seen[b]=(seen[b]||0)+1; p.id=n>1?b+"-"+n:b; p.h0=p.h; }); }
   const xnm=k=>{ try{ const F=FURN.find(f=>f.c==="xmas"&&XNODE[f.k]===k); return "🎄 "+(F?F.n:k); }catch(e){ return "🎄 "+k; } };
-  XMAS.P.filter(p=>ANIMK.has(p.k)&&src[p.k]).forEach((p,i)=>{ const o=fitModel(src[p.k].clone(),p.h); o.traverse(q=>{ if(q.isMesh){ q.material=matLive(q); q.castShadow=true; } }); o.position.set(p.x,p.y,p.z); o.rotation.y=p.ry; o.userData.noMerge=1; scene.add(o); const A={o,k:p.k,ry:p.ry,y:p.y,ph:i*1.7}; XMAS.anim.push(A); try{ regEdit(p.id,xnm(p.k),o); A.ry=o.rotation.y; A.y=o.position.y; }catch(e){} });
+  XMAS.P.filter(p=>ANIMK.has(p.k)&&src[p.k]).forEach((p,i)=>{ const o=fitModel(src[p.k].clone(),p.h); o.traverse(q=>{ if(q.isMesh){ q.material=matLive(q); q.castShadow=true; } }); o.position.set(p.x,p.y,p.z); o.rotation.y=p.ry; o.userData.noMerge=1; scene.add(o); const A={o,k:p.k,ry:p.ry,y:p.y,ph:i*1.7}; XMAS.anim.push(A); try{ regEdit(p.id,xnm(p.k),o);
+    if(p.k==="santa"&&MAPON)o.rotation.y=flowerYaw23(o.position.x,o.position.z);
+    A.ry=o.rotation.y; A.y=o.position.y; }catch(e){} });
   /* the rest stay instanced; each has a stand-in (its own mesh, kept out of the scene) that 建築模式 shows and moves, and the instances are
      laid out again from the stand-ins whenever you leave 建築模式 or the saved layout arrives */
   window.MZ_XMAS=XMAS; XMAS.px=[]; XMAS.P.forEach(p=>{ const o=src[p.k]; if(!o||ANIMK.has(p.k)) return; const G=o.geometry; if(!G.boundingBox) G.computeBoundingBox(); const bb=G.boundingBox, s=p.h/((bb.max.y-bb.min.y)||1);
@@ -20188,8 +20250,18 @@ function xmTick(dt){ XMAS.bt+=dt; const t=performance.now()/1000; if(window.MZ_I
       const dx=tx-o.position.x, dz=tz-o.position.z, d=Math.hypot(dx,dz), mv=d>.15; if(mv){ const st=Math.min(d,dt*1.1); o.position.x+=dx/d*st; o.position.z+=dz/d*st; o.rotation.y=Math.atan2(dx,dz); } else o.rotation.y=A.ry+Math.sin(q*.4)*.5;
       o.rotation.z=Math.sin(q*(mv?7:3.2))*(mv?.2:.12); o.position.y=A.y+Math.abs(Math.sin(q*(mv?7:3.2)))*.05; }
     else if(A.k==="polarbear"){ if(XMAS.myIg){ const bb=XMB(); o.scale.set(1,1+Math.abs(Math.sin(Math.PI*bb))*.035,1); o.rotation.z=Math.sin(Math.PI*bb/2)*.05; } else { const b=1+Math.sin(q*1.3)*.025; o.scale.set(1,b,1); } o.rotation.y=A.ry+Math.sin(q*.35)*.25; } /* (at the party the bear nods along to the music) */
-    else if(A.k==="elf"){ const hop=Math.max(0,Math.sin(q*2.4)); o.position.y=A.y+hop*hop*.18; o.rotation.z=Math.sin(q*1.2)*.08; o.rotation.y=A.ry+Math.sin(q*.5)*.4; } }); if(XMAS.myIg&&XMAS.myIg.st&&Math.hypot(camera.position.x+1.5,camera.position.z+126.6)<45) try{ xmIgStageTick(XMAS.myIg.st,Math.min(.1,dt),t); }catch(e){ console.warn("igstage",e); XMAS.myIg.st=null; } const night=typeof _dn!=="undefined"?_dn.night:0, sz=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);
-  for(const G of [XMAS.bulbs,XMAS.tl,...(XMAS.tlN||[]),...(XMAS.stN||[])]) if(G){ G.m.uniforms.uT.value=t; G.m.uniforms.uS.value=sz; G.m.uniforms.uN.value=night; }
+    else if(A.k==="santa"){o.rotation.y=A.ry+.048*Math.sin(q*.83);o.rotation.x=.044*Math.sin(q*1.24);o.rotation.z=.016*Math.sin(q*1.45);}
+   else if(A.k==="elf"){ const hop=Math.max(0,Math.sin(q*2.4)); o.position.y=A.y+hop*hop*.18; o.rotation.z=Math.sin(q*1.2)*.08; o.rotation.y=A.ry+Math.sin(q*.5)*.4; } }); if(XMAS.myIg&&XMAS.myIg.st&&Math.hypot(camera.position.x+1.5,camera.position.z+126.6)<45) try{ xmIgStageTick(XMAS.myIg.st,Math.min(.1,dt),t); }catch(e){ console.warn("igstage",e); XMAS.myIg.st=null; } const night=typeof _dn!=="undefined"?_dn.night:0, sz=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);
+  for(const G of [XMAS.bulbs,XMAS.tl,...(XMAS.tlN||[]),...(XMAS.stN||[])]) if(G){ G.m.uniforms.uT.value=t; G.m.uniforms.uS.value=sz;
+    if(G.forest35){
+      // Fade across the approach to all three bridges, before the region swap.
+      const depth=-meAv.pos.y;
+      const dusk=T.MathUtils.smoothstep(window.MZ_MAPX?.phase??0,.67,1.92);
+      const level=WINTER.on?dusk*T.MathUtils.smoothstep(depth,98,147):0;
+      G.m.uniforms.uN.value=level;
+      G.pts.visible=level>.001;
+    }else G.m.uniforms.uN.value=night;
+  }
   if(XMAS.bt<.12) return; XMAS.bt=0; (XMAS.stars||[]).forEach(({o,gl},j)=>{ o.rotation.y=t*.6+j; gl.material.opacity=.55+.35*night+.1*Math.sin(t*2.3+j); });
   /* warm lights all over the trees of the town and the forest: crowns come in as their districts are built (window.__xmQ) — every tree but the 櫻花, scattered over its whole crown */
   if(MAPON&&window.__xmQ) window.__xmQ.length=0; /* (the old map's tree crowns: not lit on the new map) */
@@ -28211,7 +28283,14 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       for(let k=0;k<n;k++){ let bx=0,by=0,bz=0,bd=-1; for(let tr=0;tr<4;tr++){ const b=pick(), OV=b[5]; if(!OV||!OV.length) continue; const j=(Math.floor(rnd()*OV.length/3))*3; v.set(OV[j],OV[j+1],OV[j+2]).applyMatrix4(b[4]); if(v.y<cy-.6*Math.sqrt(area)) continue; const dd=Math.hypot(v.x-cx,v.y-cy,v.z-cz); if(dd>bd){ bd=dd; bx=v.x; by=v.y; bz=v.z; } }
         if(bd<0) continue; const x=bx, y=by, z=bz; R[regAt(x,z)].push([x,y,z,WARM[(k+L.length)%WARM.length],.8+rnd()*2.2]); } }
     XMAS.tlN=[]; const CZ={t:20,w:-95,f:-200};
-    for(const k in R){ const L=R[k]; if(!L.length) continue; const G=xmGlow(L.length,.42); for(const q of L) G.add(q[0],q[1],q[2],q[3],q[4]); G.m.vertexShader=G.m.vertexShader.replace("vec4 mv=modelViewMatrix*vec4(position,1.);","vec4 mv=modelViewMatrix*vec4(position,1.); mv.xyz-=normalize(mv.xyz)*min(1.1,-mv.z*.3);"); G.m.needsUpdate=true; /* (a crown's leaves are cards that stick out past its blobs: each bulb is drawn as if 0.8 m nearer, so the ones just inside the leaves still show, while a trunk or a house in front still hides them) */ const u=G.pts.userData; u.mapKeep=1; u.mzRC="L"; u.mzCX=29; u.mzCZ=CZ[k]; G.pts.name="聖誕樹燈-"+RB[k]; XMAS.tlN.push(G); }
+    for(const k in R){ const L=R[k]; if(!L.length) continue; const G=xmGlow(L.length,.42); for(const q of L) G.add(q[0],q[1],q[2],q[3],q[4]); G.m.vertexShader=G.m.vertexShader.replace("vec4 mv=modelViewMatrix*vec4(position,1.);","vec4 mv=modelViewMatrix*vec4(position,1.); mv.xyz-=normalize(mv.xyz)*min(1.1,-mv.z*.3);"); G.m.needsUpdate=true; /* (a crown's leaves are cards that stick out past its blobs: each bulb is drawn as if 0.8 m nearer, so the ones just inside the leaves still show, while a trunk or a house in front still hides them) */ const u=G.pts.userData; u.mapKeep=1; u.mzRC="L"; u.mzCX=29; u.mzCZ=CZ[k];
+      if(k==="f"){
+        // Points span the forest. Testing a single centre hid all bulbs until the crossing.
+        u.mzRC="g";G.forest35=true;G.pts.visible=false;
+        G.m.vertexShader="uniform float uN;\n"+G.m.vertexShader.replace("vC=color;",
+          "float d23=dot(mv.xz,mv.xz);float fade23=uN*(1.-smoothstep(784.,4356.,d23));vC=color*fade23;if(fade23<.001){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}");
+      }
+      G.pts.name="聖誕樹燈-"+RB[k]; XMAS.tlN.push(G); }
     M.treeLights={t:R.t.length,w:R.w.length,f:R.f.length}; return true; }
   /* (12:19 逐一對照: 土地公 and 文昌帝君's spots were inside a wall) the gods' places are GPT's (v24-interior.js: the side altars, the four corner
      rooms, the two back side rooms, 觀音 in the 後殿): each god's spot — where you walk to, which way you face, what you tap — moves to stand in
@@ -28527,7 +28606,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const legacyURL=new URL(location.href);legacyURL.searchParams.set("map","0");location.replace(legacyURL.href); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
-    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.22"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.23"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
@@ -28681,7 +28760,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
 (()=>{ if(!MAPON) return; let done=false;
   const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); setTimeout(()=>{ try{ go(M); }catch(e){ window.MZ_SHOP35_ERR=String(e&&e.stack||e).slice(0,300); console.warn("店面",e); } },1500); },1500);
   // Two diffuse lobes, a brighter door and a softer off-centre window.
-  const SPRD=1.22, REACH=4.65, POOL={};
+  const SPRD=1.45, REACH=5.15, POOL={};
   function poolTex(variant){
     return POOL[variant] ||= cvs(128,96,(x,W,H)=>{
       const img=x.createImageData(W,H),data=img.data;
@@ -28706,12 +28785,22 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       const rx=Math.cos(ry), rz=-Math.sin(ry), Wt=Math.min(6.6,w*.78)+2*SPRD, nx=12,nz=8,pos=[],uv=[],idx=[];
       for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){ const u=i/nx, v=j/nz, a=(u-.5)*Wt, o=.04+v*REACH, X=cx+rx*a+fx*o, Z=cz+rz*a+fz*o; let Y=0; try{ Y=MZ_MAPX.zone.ground(X,Z); }catch(e){} pos.push(X,(Number.isFinite(Y)?Y:0)+.065,Z); uv.push(u,1-v); }
       for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, b=a+1, c=a+nx+1, d=c+1; idx.push(a,c,b,b,c,d); }
+      // Continue the same soft light up the lower facade in the existing draw.
+      const start23=pos.length/3;
+      for(let j=0;j<4;j++)for(let i=0;i<=nx;i++){
+        const u=i/nx,a=(u-.5)*Math.min(w-.08,Wt),height=[0,.83,1.56,2.62][j];
+        pos.push(cx+rx*a+fx*.075,pos[i*3+1]+height,cz+rz*a+fz*.075);
+        uv.push(u,[.45,.57,.54,0][j]);
+        if(j<3&&i<nx){const a=start23+j*(nx+1)+i;idx.push(a,a+1,a+nx+1,a+1,a+nx+2,a+nx+1);}
+      }
       const gg=new T.BufferGeometry(); gg.setAttribute("position",new T.Float32BufferAttribute(pos,3)); gg.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); gg.setIndex(idx);
-      const pg=new T.Mesh(gg,mg); pg.renderOrder=3; pg.userData.noMerge=1; pg.raycast=()=>{}; G.add(pg); lamps.push({key,mg,spill: [.21,.16,.235,.128,.178][seed%5]}); };
+      const pg=new T.Mesh(gg,mg); pg.renderOrder=3; pg.userData.noMerge=1; pg.raycast=()=>{}; G.add(pg); lamps.push({key,mg,spill: [.345,.295,.385,.265,.32][seed%5]}); };
     /* the town's shops */
     const P=(window.MZ_XMAS&&MZ_XMAS.P)||[]; let moved=0;
     TB.forEach(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), w=b.w||6, A=b.arcade?1.8:0; const off=[-w*.3,0,w*.3].map(l=>wallAt(b.x+l*Math.cos(b.ry),1.5,b.z-l*Math.sin(b.ry),fx,fz)).filter(v=>v!=null); if(!off.length) return; off.sort((a,c)=>a-c); const d=off[off.length>>1];
-      const fxP=b.x+fx*d, fzP=b.z+fz*d; glowFor(b.key,fxP,fzP,b.ry,w,fx,fz);
+      // A recessed display case should still throw light past the shop threshold.
+      const front23=Math.max(-.12,Math.min(.62,d));
+      glowFor(b.key,b.x+fx*front23,b.z+fz*front23,b.ry,w,fx,fz);
       if(Math.abs(d)<.08) return; /* (the Christmas pieces of this shop: on its front, within its width, up to 3 m out) */
       P.forEach(p=>{ if(!p.px) return; const rx=p.x-b.x, rz=p.z-b.z, along=rx*Math.cos(b.ry)-rz*Math.sin(b.ry), out=rx*fx+rz*fz; if(Math.abs(along)>w/2+.6||out<-A-.8||out>3.2) return; if(!/^(wreath|poinsettia|candycane|minitree|bell|bauble|star|lantern|holly|stocking)$/.test(p.k)) return; if(p._mv35||p.sb) return; p._mv35=1;
         p.px.position.x+=fx*d; p.px.position.z+=fz*d; moved++; }); });
@@ -28792,7 +28881,9 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
     const HL=[]; gw.traverse(o=>{ if(!o.isSprite) return; const m=o.material, im=m&&m.map&&m.map.image; if(!im||im.width!==1) return; m.map=rad; m.opacity=0; m.needsUpdate=true; m.toneMapped=false; o.userData.mzHalo=1; HL.push([o,m.color.r>.9&&m.color.g<.5?.6:.55]); });
     R.halos=HL.length;
     for(const h of HL)if(h[0].material.color.getHex()===0xff5a22){
-      h[1]=.92;h[0].scale.set(2.85,2.85,1);
+      h[1]=1.16;h[0].scale.set(3.4,3.4,1);
+    }else{
+      h[1]=.82;h[0].scale.multiplyScalar(1.18);
     }
     /* (1b) the red lanterns themselves: their bright red cores glow from within after dark */
     /* (2) windows */
@@ -28917,7 +29008,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       for(const [o] of HL){
         if(o.material.color.getHex()!==0xff5a22)continue;
         const p=o.getWorldPosition(new T.Vector3());
-        patch22(p.x,p.z,3.45,6,.38,.22,.12);red++;
+        patch22(p.x,p.z,3.9,6,.49,.32,.17);red++;
       }
       R.shopLanterns=red;
       const pg=new T.BufferGeometry();pg.setAttribute("position",new T.Float32BufferAttribute(pos,3));pg.setAttribute("uv",new T.Float32BufferAttribute(uv,2));pg.setIndex(idx);

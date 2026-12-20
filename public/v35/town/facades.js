@@ -360,7 +360,7 @@ shop8mat.onBeforeCompile=h=>{
  diffuseColor.rgb*=ao*(.42+.27*lamp);
  
  vec3 shopTint35=mix(vec3(1.,.814,.569),vec3(1.,.704,.354),smoothstep(.32,1.,light8));
- totalEmissiveRadiance+=vColor.rgb*shopTint35*fill*(.83+light8*.82);
+ totalEmissiveRadiance+=vColor.rgb*shopTint35*fill*(.83+light8*.82+.54*smoothstep(.36,.99,light8));
  if(vColor.r>.97&&vColor.g>.70&&loc8.y>2.1)totalEmissiveRadiance+=vec3(.61,.42,.18);`)
 }
 function shopRoom8(id,x,z,w,trim){

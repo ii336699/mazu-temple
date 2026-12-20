@@ -18,7 +18,7 @@ if(demoView35==='grass'||demoView35==='water'){
 }
 function townScripts(){
  if(!townReady)townReady=Promise.all(['facades','hall','v24/rounded','v24-interior','land','outside','strand','ocean','garden','join'].map(file=>new Promise((ok,no)=>{
-  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9.22';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
+  const s=document.createElement('script');s.src='town/'+file+'.js?v=35.9.23';s.onload=ok;s.onerror=()=>no(Error(file));document.head.append(s);
  }))).catch(e=>{townReady=null;throw e;});
  return townReady;
 }
@@ -63,7 +63,7 @@ function makeRenderer(){
 }
 function load(v){
  if(pool.has(v.id))return pool.get(v.id);
- const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9.22':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
+ const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=v.script+(v.id==='forest'?'?v=35.9.23':'?v=7');s.onload=()=>{const f=window.TianhouZones?.[v.id];if(typeof f!=='function')reject(Error('地圖未登記'));else resolve(f)};s.onerror=()=>reject(Error('地圖檔案載入失敗'));document.head.append(s);});
  pool.set(v.id,p);p.catch(()=>pool.delete(v.id));return p;
 }
 function release(target){
@@ -280,8 +280,8 @@ async function enter(v,opts={}){
 const palette={forest:'#41695a',moon:'#484779',badlands:'#8d574a',desert:'#9a713d',cloudlake:'#4f6b80'};
 for(const v of available){const b=document.createElement('button');b.type='button';b.style.setProperty('--tint',palette[v.id]||'#41695a');
  b.append(Object.assign(document.createElement('strong'),{textContent:v.title}),Object.assign(document.createElement('span'),{textContent:v.subtitle}));b.onclick=()=>enter(v);cards.append(b);}
-const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9.22&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
-const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9.22&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
+const link=Object.assign(document.createElement('a'),{textContent:'從天后宮出發',href:'./?v=35.9.23&world=1&zone=forest&spot=temple'});link.className='mainlink';cards.append(link);
+const square=Object.assign(document.createElement('a'),{textContent:'小鎮・聖誕廣場',href:'./?v=35.9.23&world=1&zone=forest&spot=xmas&time=night'});square.className='mainlink';cards.append(square);
 const guide=Object.assign(document.createElement('a'),{textContent:'進度與逐區驗收',href:'進度與驗收.md'});guide.className='mainlink';cards.append(guide);
 $('#menu').onclick=openAtlas;$('#reset').onclick=()=>zone&&setSpawn();$('#landmark').onclick=()=>{const panel=$('#landmarks');panel.hidden=!panel.hidden;if(!panel.hidden)drawMap();};$('#hideLand').onclick=()=>$('#landmarks').hidden=true;
 function drawMap(){
@@ -504,7 +504,7 @@ function installSeason27(scene,zone){
 }
 #endif
 `;
- const decor=[];
+ const decor=[],actors23=[];
  let icePond35,flakes,loading=false,retryAt=0;
  scene.getObjectByName('V24 temple interiors')?.traverse(o=>inside.add(o));
  scene.getObjectByName('天后宮・連續外牆')?.traverse(o=>inside.add(o));
@@ -649,7 +649,8 @@ function xmPlan(){ const P=XMAS.P; P.length=0;
    ["giftbox",-3.2,-.2,.9,1.2],["train",-2.8,-1.8,.8,1.9],["rockhorse",2.0,-2.6,1.1,2.6],["giftbox",-.6,-3.2,1.05,3.0],["spintop",1.1,3.8,.5,0]].forEach(([k,dx,dz,h,ry])=>xmPut(k,TX+dx,TZ+dz,h,ry));
   XMAS_TABLES.forEach(([x,z],i)=>xmPut("cocoa",x+.12,z-.1,.17,i,.77));
   STALLS.forEach((x,i)=>{ for(const dx of [-1.05,0,1.05]) xmPut("stocking",x+dx,-96.88,.42,0,1.98); xmPut(["snowglobe","gingerman","candle","minitree"][i],x+.9,-97.55,.32,0,1.0); });
-  xmPut("santa",44.1,-92.4,1.75,Math.atan2(43.5-44.1,-74.2+92.4));  xmPut("elf",43.2,-96.6,1.1,.5); xmPut("snowman",59.0,-96.6,1.7,-Math.PI/2);
+  const flower23=TOWNB.find(b=>b.key==="tw:flower");
+  xmPut("santa",44.1,-92.4,1.75,Math.atan2((flower23?.x??25)-44.1,(flower23?.z??-94.6)+92.4));  xmPut("elf",43.2,-96.6,1.1,.5); xmPut("snowman",59.0,-96.6,1.7,-Math.PI/2);
  }
 function xmString(W,B,a,b,sag){ const n=Math.max(3,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.55)); let prev=null;
   for(let i=0;i<=n;i++){ const t=i/n, p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t]; if(prev) W.push(...prev,...p); prev=p; if(i>0&&i<n) B.push(p); } }
@@ -703,6 +704,7 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
  mesh.setMatrixAt(i,new T.Matrix4().makeRotationY(p.ry).scale(V(a,a,a)).setPosition(p.x,p.y,p.z).multiply(new T.Matrix4().makeTranslation(-mid.x,-box.min.y,-mid.z)))
  })
  mesh.receiveShadow=true;mesh.castShadow=k==='bigtree';mesh.name='節慶・'+k;mesh.frustumCulled=false;scene.add(mesh)
+ if(k==='santa'||k==='elf')actors23.push({mesh,k})
  }
  xmLights(m)
   return scene;
@@ -748,6 +750,8 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
  };
  const before=zone.update;
  zone.update=function(t,dt,cam,r){
+  // The interactive quest character can finish loading after the preview mesh.
+  for(const {mesh,k} of actors23)mesh.visible=!window.MZ_XMAS?.anim?.some(a=>a.k===k);
   const atTown=zone.combined&&Math.hypot(cam.position.x-47.2,cam.position.z+93.4)<88;
   if(!loading&&performance.now()>=retryAt&&(atTown||zone.winterTarget35))christmas();
   for(const o of decor)o.visible=(o.userData.center.y<10||zone.winterTarget35)&&o.userData.center.distanceToSquared(cam.position)<86*86;
