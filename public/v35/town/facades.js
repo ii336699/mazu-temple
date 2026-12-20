@@ -1328,7 +1328,7 @@ function light10(x,y,z,s){
  }
 for(let [x,z] of [[36.6,-92.6],[40.6,-94.6],[53.6,-94.6],[57.8,-92.6]]){
  D(cream,x,.74,z,.5,.52,.08);D(wood,x,.36,z,.07,.12,.71)
- for(let a of [0,2.1,4.2]){D(wood,x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,.18,.155,.45)}
+ for(let a of [.785,2.356,3.927,5.498]){D(wood,x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,.18,.155,.45)}
 }
 for(let i=0;i<4;i++){
  ox=38+6*i;oz=-98.5;let c=[0xd95068,0xe19b2d,0x489678,0x487da0][i]
