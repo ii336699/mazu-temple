@@ -28165,26 +28165,26 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
    warm light out of its windows onto the pavement; (3) the vertical signs of M超商, 夾鬼夾怪 and 衣漾服飾 hang off their new fronts on 禪房街 */
 (()=>{ if(!MAPON) return; let done=false;
   const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); setTimeout(()=>{ try{ go(M); }catch(e){ window.MZ_SHOP35_ERR=String(e&&e.stack||e).slice(0,300); console.warn("店面",e); } },1500); },1500);
-  /* (13:55 主委「櫥窗我是要散射 不是要一個方塊 我是要淡淡地柔和的 散射到外面」): no rectangles any more — every piece of light is a soft
-     ellipse that fades to nothing on all sides: a halo hanging in front of the window, and a few overlapping pools spreading out from it on the ground */
-  const glowTexW=()=>cvs(128,128,(x,w,h)=>{ x.save(); x.translate(w/2,h*.56); x.scale(1,1.25); const g=x.createRadialGradient(0,0,0,0,0,w*.5); g.addColorStop(0,"rgba(255,214,150,.75)"); g.addColorStop(.35,"rgba(255,200,130,.38)"); g.addColorStop(.7,"rgba(255,188,116,.1)"); g.addColorStop(1,"rgba(255,180,100,0)"); x.fillStyle=g; x.fillRect(-w,-h,2*w,2*h); x.restore(); });
-  const glowTexG=()=>cvs(128,128,(x,w,h)=>{ x.save(); x.translate(w/2,2); x.scale(1,2); const g=x.createRadialGradient(0,0,0,0,0,w*.49); g.addColorStop(0,"rgba(255,206,140,.85)"); g.addColorStop(.3,"rgba(255,196,128,.42)"); g.addColorStop(.62,"rgba(255,186,116,.14)"); g.addColorStop(1,"rgba(255,180,100,0)"); x.fillStyle=g; x.fillRect(-w,-h,2*w,2*h); x.restore(); });
+  /* (14:05 主委「外面的光還是很怪 想像整個櫥窗是個光源 散射出去的光只有一個光源 而且柔和」): the whole shop window is one light, a bar of light
+     as wide as the window at the foot of the wall; on the ground one single pool, its brightness worked out for each spot from its distance to that bar
+     (strongest straight out, softer to the sides, gone smoothly well before the edge of the piece). Nothing else — no halo, no separate patches. */
+  const SPRD=4.2, REACH=6.2, POOL={};
+  const poolTex=w=>{ const k=Math.round(w*2)/2; if(POOL[k]) return POOL[k]; const Wt=k+2*SPRD;
+    return POOL[k]=cvs(256,128,(x,W,H)=>{ const im=x.createImageData(W,H), D=im.data;
+      for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const a=(i+.5)/W*Wt-Wt/2, o=(j+.5)/H*REACH, dx=Math.max(0,Math.abs(a)-k/2), d=Math.hypot(dx,o);
+        let v=Math.exp(-(d*d)/(2*2.1*2.1))*(.35+.65*(o+.25)/(d+.25)); const e=Math.min(1,Math.max(0,(Math.min(SPRD,REACH)-d)/(Math.min(SPRD,REACH)*.45))); v*=e*e*(3-2*e);
+        const q=(j*W+i)*4; D[q]=255; D[q+1]=200; D[q+2]=135; D[q+3]=Math.round(255*Math.min(1,v)); }
+      x.putImageData(im,0,0); }); };
   function go(M){ const gw=M.gw; gw.updateMatrixWorld(true); const rc=new T.Raycaster(), O=new T.Vector3(), D=new T.Vector3(); rc.camera=camera; /* (sprites in GPT's town need a camera to be tested) */
     const wallAt=(x,y,z,fx,fz,back=4)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=rc.intersectObject(gw,true).find(q=>q.object.isMesh&&!q.object.isSprite&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (+ = the wall stands further out than the old front) */
     const TB=(window.MZ_TOWNB||[]).filter(b=>b.kind==="shop"&&!b.deco), G=new T.Group(); G.name="店面夜光"; G.userData.mapKeep=1; G.userData.noMerge=1; scene.add(G);
-    const tW=glowTexW(), tG=glowTexG(), lamps=[];
-    const glowFor=(key,cx,cz,ry,w,fx,fz)=>{ const mw=new T.MeshBasicMaterial({map:tW,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,side:T.DoubleSide,fog:true}), mg=new T.MeshBasicMaterial({map:tG,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,side:T.DoubleSide,fog:true});
-      const rx=Math.cos(ry), rz=-Math.sin(ry), parts=[];
-      /* the halo in front of the glass */
-      const pw=new T.Mesh(new T.PlaneGeometry(w*1.15,3.4),mw); pw.position.set(cx+fx*.18,1.45,cz+fz*.18); pw.rotation.y=ry; G.add(pw); parts.push(pw);
-      /* pools on the ground, a few side by side, overlapping, each fading out in every direction; laid on the ground (+.22 over the pavement) */
-      const n=Math.max(2,Math.round(w/3)), bw=w/n*1.9;
-      for(let k=0;k<n;k++){ const c0=(k+.5)/n*w-w/2, L=5.5+1.6*((k*7+Math.round(cx*3))%3)/2, nx=6, nz=10, pos=[], uv=[], idx=[];
-        for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){ const u=i/nx, v=j/nz, a=c0+(u-.5)*bw, o=.05+v*L, X=cx+rx*a+fx*o, Z=cz+rz*a+fz*o; let Y=0; try{ Y=MZ_MAPX.zone.ground(X,Z); }catch(e){} pos.push(X,(Number.isFinite(Y)?Y:0)+.22,Z); uv.push(u,1-v); }
-        for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, b=a+1, c=a+nx+1, d=c+1; idx.push(a,c,b,b,c,d); }
-        const gg=new T.BufferGeometry(); gg.setAttribute("position",new T.Float32BufferAttribute(pos,3)); gg.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); gg.setIndex(idx);
-        const pg=new T.Mesh(gg,mg); G.add(pg); parts.push(pg); }
-      parts.forEach(o=>{ o.renderOrder=3; o.userData.noMerge=1; o.raycast=()=>{}; }); lamps.push({key,mw,mg}); };
+    const lamps=[];
+    const glowFor=(key,cx,cz,ry,w,fx,fz)=>{ const mg=new T.MeshBasicMaterial({map:poolTex(w*.9),transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,side:T.DoubleSide,fog:true});
+      const rx=Math.cos(ry), rz=-Math.sin(ry), k=Math.round(w*.9*2)/2, Wt=k+2*SPRD, nx=14, nz=10, pos=[], uv=[], idx=[];
+      for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){ const u=i/nx, v=j/nz, a=(u-.5)*Wt, o=.04+v*REACH, X=cx+rx*a+fx*o, Z=cz+rz*a+fz*o; let Y=0; try{ Y=MZ_MAPX.zone.ground(X,Z); }catch(e){} pos.push(X,(Number.isFinite(Y)?Y:0)+.22,Z); uv.push(u,1-v); }
+      for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, b=a+1, c=a+nx+1, d=c+1; idx.push(a,c,b,b,c,d); }
+      const gg=new T.BufferGeometry(); gg.setAttribute("position",new T.Float32BufferAttribute(pos,3)); gg.setAttribute("uv",new T.Float32BufferAttribute(uv,2)); gg.setIndex(idx);
+      const pg=new T.Mesh(gg,mg); pg.renderOrder=3; pg.userData.noMerge=1; pg.raycast=()=>{}; G.add(pg); lamps.push({key,mg}); };
     /* the town's shops */
     const P=(window.MZ_XMAS&&MZ_XMAS.P)||[]; let moved=0;
     TB.forEach(b=>{ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), w=b.w||6, A=b.arcade?1.8:0; const off=[-w*.3,0,w*.3].map(l=>wallAt(b.x+l*Math.cos(b.ry),1.5,b.z-l*Math.sin(b.ry),fx,fz)).filter(v=>v!=null); if(!off.length) return; off.sort((a,c)=>a-c); const d=off[off.length>>1];
@@ -28202,7 +28202,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       for(const yy of [4.6,6.9]){ const br=new T.Mesh(new T.BoxGeometry(.5,.05,.05),em); br.position.set(X-.22,yy,z0+.55); G.add(br); } });
     /* after dark: lit while open; the signs glow a little more */
     const tick=()=>{ const ph=+MZ_MAPX.phase||0, k=Math.max(0,Math.min(1,(ph-.8)/1.2)); /* (v35.8: the time of day now slides 0→2; the light comes up with dusk) */ const L=(typeof LIFE!=="undefined"?LIFE:window.LIFE);
-      lamps.forEach(l=>{ if(l.sign){ l.sign.emissiveIntensity=.12+.55*k; return; } const open=!l.key||!L||!L.openNow||!String(l.key).startsWith("tw:")?true:L.openNow(l.key), v=open?k:0; l.mw.opacity=.42*v; l.mg.opacity=.55*v; l.mw.visible=l.mg.visible=v>.01; }); };
+      lamps.forEach(l=>{ if(l.sign){ l.sign.emissiveIntensity=.12+.55*k; return; } if(!l.mg) return; const open=!l.key||!L||!L.openNow||!String(l.key).startsWith("tw:")?true:L.openNow(l.key), v=open?k:0; l.mg.opacity=.5*v; l.mg.visible=v>.01; }); };
     tick(); setInterval(tick,2000); window.MZ_SHOP35={lamps,moved}; }
 })();
 
