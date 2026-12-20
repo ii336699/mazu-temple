@@ -1979,7 +1979,7 @@ function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||na
 function lqRun(){ while(LQ.act<3&&LQ.q.length){ LQ.q.sort((a,b)=>a.p-b.p||a.n-b.n); if(LQ.q[0].p>=3&&!LQ.ready) return; /* stages and stalls wait for the temple itself */
     const j=LQ.q.shift(); LQ.act++; let done=false; const fin=()=>{ if(done) return; done=true; LQ.act--; if(j.p<=1){ LQ.essD++; LQ.essAt=performance.now(); } lqRun(); }; setTimeout(fin,30000); j.go(fin); } }
 const MAPSKIP=new Set(["statue","roof1","roof2","roof3","huachuang","huashu","props","decor","ylantern","mazu","qianli","shunfeng","guanyin","xuantian","guangong","caishen","yuelao","huye","guanyin2","zhusheng","jiutian","dizang","doumu","wenchang","tudi","tiangong","jinlu"]); /* (18:31 主委「完全不建」, 18:44 crash log: iPhone killed while starting) on the new map the old map's pure-art models are not even downloaded: the big statue behind the old temple, the old roofs, windows, bouquets, scattered rocks and bushes, the old temple decor and lanterns, the night-market stalls. Nothing you tap is in them */
-function skipModel35(name){ return MAPON&&(MAPSKIP.has(name)||/^stall-/.test(name)); }
+function skipModel35(name){ return MAPON&&MAPSKIP.has(name); } /* (12/20 17:48 主委「夜市攤位換回舊版」: the old stall models load on the new map again) */
 function loadRaw(name,lite,cb){ if(!T.GLTFLoader||skipModel35(name)) return; /* (19:05 主委「我新的圖裡面不就有雕像了嗎？ … 為什麼一定要載入舊版的」: the new map has its own gods, 天公爐 and 金爐 — the old models are not loaded; praying to each god is done at the new map's statue through its own invisible tap spot (godSpots), the 天公爐 and 金爐 through theirs (addHit)) */ const pr=lqPri(name,lite); if(pr<=1){ LQ.essT++; LQ.essAt=performance.now(); } LQ.q.push({p:pr,n:LQ.q.length+LQ.act,go:fin=>loadRaw0(name,lite,cb,fin)}); lqRun(); }
 /* (12/13 主委「蝴蝶鳳冠跟機器人很難讀出來 都會變成沒東西」: phones kept the first hats8.glb (黑虎將軍 only) — a model file that changes gets a new ?v= here, with sw.js that now honours it) */
 const GLB_V={hats8:"1213b"}, GLB_FILE={hats8:"hats8b"}; /* (12/13 20:44: and a new file name — the offline copy on phones ignored ?v=) */
@@ -12105,7 +12105,9 @@ function mkBuild(k,z){ const s=NM_STALLS.find(x=>x.k===k), g=new T.Group(); g.po
   const B={g,z,k}; MK.built[k]=B;
   B.prep=setTimeout(()=>{if(MK.built[k]===B)(NM_ALL[k]||[]).forEach(nmImg);},1500+Math.random()*2000);
   if(MAPON){
-    B.release=marketStand35(g,s);
+    /* (12/20 17:48 主委「夜市攤位換回舊版」: the old stall models and their string lights, as on the old map; the tap box stays) */
+    g.userData.mapKeep=1; loadModel("stall-"+k,m=>{ if(MK.built[k]!==B) return; m.traverse(o=>{ if(o.isMesh&&o.material&&o.material.map){ o.material.emissive=new T.Color("#ffffff"); o.material.emissiveMap=o.material.map; o.material.emissiveIntensity=.42; o.material.needsUpdate=true; } }); const w=fitModel(m,MK.H); g.add(w); setAct(w,"nm:"+k); });
+    B.lights=mkLights(z); B.lights.userData.mapKeep=1; B.release=()=>{ scene.remove(B.lights); };
     // A single non-rendered box tracks the whole sign and the counter.
     const hit=B.hit=new T.Mesh(new T.BoxGeometry(2,MK.H,2.82),new T.MeshBasicMaterial());
     hit.visible=false;hit.position.set(MK.x,MK.H/2,z);hit.updateMatrixWorld(true);
