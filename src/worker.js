@@ -707,7 +707,7 @@ export class Lobby extends DurableObject {
       if (req.method === "POST") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
         let b = {}; try { b = await req.json(); } catch {}
-        const k = ["clear", "cloudy", "windy", "rain", "storm"].includes(b.w) ? b.w : "", until = k ? Date.now() + Math.max(1, Math.min(120, Number(b.min) || 20)) * 60000 : 0;
+        const k = ["clear", "cloudy", "windy", "rain", "storm", "snow", "blizzard"].includes(b.w) ? b.w : "", until = k ? Date.now() + Math.max(1, Math.min(120, Number(b.min) || 20)) * 60000 : 0;
         await this.ctx.storage.put("wx", { w: k, until });
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/wx", { method: "POST", body: JSON.stringify({ w: k, until }) }).catch(() => {})));
         return json({ ok: true, w: k, until });
