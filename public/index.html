@@ -674,7 +674,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v=35.9.26";document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v=35.9.28";document.head.appendChild(l);
   }
 }
 const T = window.THREE;
@@ -3921,7 +3921,7 @@ function wxBlend35(dt,show){
   const snowInstead=season&&K.r&&(!MAPON||WINTER.forced);
   const flurry=season&&!K.r&&(WINTER.forced||kind!=="clear");
   const fall=show||island?0:K.s||(snowInstead ? .72 : flurry ? .46 : 0);
-  const target=show||island?WX.cover:((fall||season&&!K.r)?1:0);
+  const target=show||island?WX.cover:((fall||season&&!K.r&&(!MAPON||WINTER.forced))?1:0);
   const f=1-Math.exp(-dt*.78),air=1-Math.exp(-dt*1.04);
   WX.kind=kind;
   WX.c=wxEase35(WX.c,Math.max(K.c,fall?Math.min(.61,fall):0),f);
@@ -4105,7 +4105,11 @@ function wxTick(dt){ WX.t+=dt; const show=(typeof FW!=="undefined"&&(FW.on||FW.p
     for(let i=0;i<RAIN_N;i++){ let y=rainD[i*4+1]-sp*dt; rainD[i*4]+=sx*dt; rainD[i*4+2]+=sz*dt; if(y<0||Math.abs(rainD[i*4]-cam.x)>24||Math.abs(rainD[i*4+2]-cam.z)>24){ rainSpawn(i,cam,true); y=rainD[i*4+1]; } rainD[i*4+1]=y;
       const j=i*6, on=rainD[i*4+3]&&i<RAIN_N*r&&!(MAPON&&window.MZ_MAPX?.zone?.underRoof35(rainD[i*4],rainD[i*4+1]-.85,rainD[i*4+2])); if(!on){ rainPos[j+1]=rainPos[j+4]=-50; continue; } rainPos[j]=rainD[i*4]; rainPos[j+1]=y; rainPos[j+2]=rainD[i*4+2]; rainPos[j+3]=rainD[i*4]-sx*.03; rainPos[j+4]=y+L; rainPos[j+5]=rainD[i*4+2]-sz*.03; }
     rainGeo.attributes.position.needsUpdate=true; }
-  if(MAPON)WX.wet=Math.min(1,r*1.15);else{
+  if(MAPON){
+    // Paving gets wet after the rain begins and dries more slowly after it stops.
+    const film=Math.min(1,Math.max(0,(r-.035)*1.18));
+    WX.wet=wxEase35(WX.wet,film,1-Math.exp(-dt*(film>WX.wet?.94:.29)));
+  }else{
     wxWet(Math.min(1,r*1.15));
     if(r>.05)wxCubeStep();
   }
@@ -4184,7 +4188,9 @@ function shadowTick(dt){ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof wind
   if(sunLight&&day>.02) sunLight.position.copy(SHD.dir).multiplyScalar(40).lerp(_zv.copy(SUN).multiplyScalar(40).setY(16),1-day);
   const sx=-SHD.dir.x, sz=-SHD.dir.z, sl=Math.hypot(sx,sz)||1, ux=sx/sl, uz=sz/sl, L=Math.min(SHD.len,SHD_MAXL)*SHD.op, stretch=1+L*1.1, off=L*.5; shadowMat.opacity=.75+.25*SHD.op;
   const each=av=>{ const sh=av&&av.shadow; if(!sh) return; const r=av.root.rotation.y, c=Math.cos(r), s=Math.sin(r), lx=ux*c-uz*s, lz=ux*s+uz*c; sh.rotation.y=Math.atan2(lx,lz); sh.scale.set(1,1,stretch); sh.position.x=lx*off; sh.position.z=lz*off; };
-  const wet=typeof WX!=="undefined"&&WX.r>.45&&!(typeof WINTER!=="undefined"&&WINTER.on)&&!ISL.on; /* (11/30 主委「島上下雨沒有雨傘」) */ /* (12/2 主委「下雪不用撐傘」: in winter it snows, nobody opens an umbrella) */ const all=[meAv,...npcs]; if(typeof remotes!=="undefined") remotes.forEach(a=>all.push(a));
+  // The season sets clothing and decorations. Only actual rain needs an umbrella.
+  const wet=typeof WX!=="undefined"&&WX.r>.12&&WX.r>WX.snow&&!ISL.on;
+  const all=[meAv,...npcs]; if(typeof remotes!=="undefined") remotes.forEach(a=>all.push(a));
   for(const av of all){ each(av); umbTick(av,wet); }
   for(const av of AV_ALL){ const pa=av.root&&av.root.parent; if(!pa){ if(av!==meAv) AV_ALL.delete(av); continue; } if(pa!==scene||av===meAv||npcs.includes(av)) continue; umbTick(av,wet); } /* town people, shopkeepers outdoors, the roaming visitors */
   if(MAPON) return;   if(SHD.op>.01){ if(!SHD.b||SHD.t<=0) shdPlace(ux,uz); } if(SHD.b){ SHD.mat.opacity=.42*SHD.op; SHD.matR.opacity=.5*SHD.op; for(const c of SHD.b) c.m.visible=SHD.op>.01; } if(SHD.obj){ SHD.obj.visible=SHD.op>.01; SHD.objMat.opacity=.5*SHD.op; }
@@ -5534,9 +5540,13 @@ const pickables=tableHits35.slice(); scene.traverse(o=>{ if(o.userData&&(o.userD
 let pointers=new Map(), dragStart=null, pinchD=0, moved=false, camWideX=0, camTight=0; const CAMSEAT={done:-1};
 const viewLocked=()=>document.body.classList.contains("inshop"); /* (11/25 23:20 主委「點進商店後禁止滑鼠移動」: inside a shop the mouse no longer turns, zooms or walks the world behind it) */
 canvas.addEventListener("pointerdown",e=>{ if(viewLocked()||e.pointerType==="mouse"&&e.button!==0)return; if(e.isPrimary)pointers.clear(); /* (19:14 主委「轉動方向變成縮放大小 不能轉方向」「變成拉遠近」: a finger whose lifting was never reported stayed counted, so every later one-finger drag was taken for a two-finger pinch and zoomed. A first finger down means no other finger is on the screen) */ canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pointers.size===1){ if(e.pointerType==="mouse"&&directionHeld35())followView25=true;
-  dragStart={mouse23:e.pointerType==="mouse",lastX23:e.clientX,x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw,manual:e.pointerType==="mouse"&&(navigating35()||performance.now()-lastRelease22<130)}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
+  dragStart={mouse23:e.pointerType==="mouse",lastX23:e.clientX,stamp28:e.timeStamp,x:e.clientX,y:e.clientY,t:performance.now(),yaw:camYaw,pitch:camPitch,pv:pvYaw,manual:e.pointerType==="mouse"&&(navigating35()||e.timeStamp-lastRelease22<240)}; moved=false; rotAnim=null; } else if(pointers.size===2){ const [a,b]=[...pointers.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); moved=true; } });
 canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLocked()) return;
   if(e.pointerType==="mouse"){
+    // A queued drag can return near the press before the next animation frame.
+    if(dragStart&&!moved&&e.getCoalescedEvents){
+      for(const p of e.getCoalescedEvents())if(Math.hypot(p.clientX-dragStart.x,p.clientY-dragStart.y)>5){moved=true;break;}
+    }
     if(!(e.buttons&1)){
       pointers.delete(e.pointerId);dragStart=null;pinchD=0;return;
     }
@@ -5549,7 +5559,7 @@ canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLo
   if(pointers.size===2&&fwZoomable()){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); FW_ZOOM=Math.max(1,Math.min(2.8,FW_ZOOM*d/Math.max(1,pinchD))); pinchD=d; return; } /* watching fireworks: two fingers zoom the lens in and out */
   if(pointers.size===2&&meAv&&meAv.pos.x<-23.5&&meAv.pos.y>-50){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); ZEN.fovX=Math.max(0,Math.min(34,(ZEN.fovX||0)+(pinchD-d)*.12)); pinchD=d; return; } /* 禪院: two fingers widen / narrow the lens */
   if(pointers.size===2){ const [a,b]=[...pointers.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); camDist=Math.max(2.4,Math.min(13,camDist*pinchD/d)); pinchD=d; return; }
-  if(dragStart){ const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y; if(Math.hypot(dx,dy)>7) moved=true; if(moved){ if(customizing){ pvYaw=dragStart.pv-dx*.012; } else { if(dragStart.mouse23){
+  if(dragStart){ const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y; if(Math.hypot(dx,dy)>(dragStart.mouse23?5:7)) moved=true; if(moved){ if(customizing){ pvYaw=dragStart.pv-dx*.012; } else { if(dragStart.mouse23){
         // Match standing sensitivity. Apply each pixel once, even on a fast release.
         camYaw-=(e.clientX-dragStart.lastX23)*.006;
       }else camYaw=dragStart.yaw-dx*.006;
@@ -5561,7 +5571,8 @@ function endPointer(e){
   pointers.delete(e.pointerId);if(!pointers.size)dragStart=null;
   // A WASD look gesture must never enter the tap handler. Station taps can
   // start a route directly, before the ordinary ground-click check runs.
-  if(!tap||mouse&&(start.manual||navigating35()||e.button!==0))return;
+  if(!tap||mouse&&(start.manual||navigating35()||e.button!==0||e.buttons||
+      e.timeStamp-start.stamp28>350||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5))return;
   onTap(e.clientX,e.clientY);
 }
 function cancelView22(e){
@@ -5703,7 +5714,109 @@ function opDetour(start,pts){ if(!OP||!OP.on) return pts; const o=opRect(), out=
   for(const q of pts){ const zl=Math.min(p[1],q[1]), zh=Math.max(p[1],q[1]); if(zl<o.z1&&zh>o.z0){ const xm=(p[0]+q[0])/2; if(xm>o.x0-1&&xm<o.x1+1&&!(opInside(p[0],p[1])||opInside(q[0],q[1]))){ const sx=xm<OP.x?o.x0-.5:o.x1+.5; const n=p[1]<q[1]; out.push([sx,n?o.z0-.3:o.z1+.3],[sx,n?o.z1+.3:o.z0-.3]); } } out.push(q); p=q; } return out; }
 station("altar",[0,-9.35],Math.PI);
 let tapGy=0, tapGyS=-1;
-function walkTo(x,z,stationKey){ keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0; if(!myFly&&zoneOf(x,z)==="R"){ const si=tapGyS; tapGyS=-1; if(si>=0&&innLockedBy(si)==="other"&&innSuiteAt(meAv.pos.x,meAv.pos.y)!==si){ toast("這間套房有人鎖門了",2400); return; } } meAv.moveTo(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); meAv.faceGoal=null; pendingStation=stationKey||null; meAv.hold=meAv.hold&&!stationKey?meAv.hold:meAv.hold; markDirty(); updateStandBtn(); }
+// Reroute only legs touching the new shore. The town router may return a direct
+// segment when its one-metre grid has no path. Never use that segment over water.
+function bankRoute28(x,z,path){
+ const zone=window.MZ_MAPX?.zone;
+ if(!zone?.east28||!MAPON||ISL.on)return path;
+ const out=[];
+ for(const [u,v] of path){
+  let box=null;
+  if(Math.max(x,u)>82&&Math.min(x,u)<116&&Math.max(z,v)>-262&&Math.min(z,v)<-230)box=[73,124,-270,-220];
+  else if(Math.max(x,u)>134&&Math.min(x,u)<183&&Math.max(z,v)>-124&&Math.min(z,v)<-41)box=[129,182,-129,-38];
+  if(box){
+   const [l,r,t,b]=box;
+   const inBox=(a,c)=>a>=l&&a<=r&&c>=t&&c<=b;
+   const ok=(a,c)=>walkable(a,c);
+   const length=Math.hypot(x-u,z-v),n=Math.max(1,Math.ceil(length/.12));
+   let start,end,blocked=false;
+   for(let j=0;j<=n;j++){
+    const a=x+(u-x)*j/n,c=z+(v-z)*j/n;
+    if(!inBox(a,c))continue;
+    if(!start)start=[a,c];
+    if(t===-270?a>83&&a<115&&c>-261&&c< -231&&zone.ground(a,c)<-.19:
+       zone.east28.limit(a,c)&&!zone.east28.walk(a,c))blocked=true;
+    end=[a,c];
+   }
+   if(blocked){
+    if(!ok(...end))return null;
+    // Recovery from a save just below the old waterline always starts on the nearest bank.
+    if(!ok(...start)){
+     const p=offWalkTo(...start);
+     if(!p||!inBox(...p))return null;
+     start=p;
+    }
+    const chain=bankPath28(start,end,l,r,t,b,ok);
+    if(!chain)return null;
+    if(Math.hypot(start[0]-x,start[1]-z)>.01)out.push(start);
+    out.push(...chain);
+    if(!inBox(u,v))out.push([u,v]);
+   }else out.push([u,v]);
+  }else out.push([u,v]);
+  x=u;z=v;
+ }
+ return out;
+}
+function bankPath28(start,end,l,r,t,b,ok){
+ const clear=(a,c,x,z)=>{
+  const n=Math.max(1,Math.ceil(Math.hypot(x-a,z-c)/.09));
+  for(let i=1;i<=n;i++)if(!ok(a+(x-a)*i/n,c+(z-c)*i/n))return false;
+  return true;
+ };
+ if(clear(...start,...end))return [end];
+ const w=2*(r-l)+1,h=2*(b-t)+1,count=w*h;
+ const queue=new Int32Array(count),prev=new Int32Array(count).fill(-1);
+ const pos=k=>[l+(k%w)*.5,t+Math.floor(k/w)*.5];
+ let head=0,tail=0;
+ for(let j=Math.floor((start[1]-t)*2);j<=Math.ceil((start[1]-t)*2);j++)
+ for(let i=Math.floor((start[0]-l)*2);i<=Math.ceil((start[0]-l)*2);i++){
+  const k=j*w+i;
+  if(clear(...start,...pos(k))){prev[k]=-2;queue[tail++]=k;}
+ }
+ while(head<tail){
+  const k=queue[head++],i=k%w,j=(k/w)|0,a=l+i*.5,c=t+j*.5;
+  if(Math.abs(a-end[0])<=1&&Math.abs(c-end[1])<=1&&clear(a,c,...end)){
+   const pts=[end];
+   for(let m=k;m>=0;m=prev[m])pts.push(pos(m));
+   let last=start;
+   const result=[];
+   for(let m=pts.length-1;m>=0;){
+    let next=0;
+    while(next<m&&!clear(...last,...pts[next]))next++;
+    last=pts[next];result.push(last);m=next-1;
+   }
+   return result;
+  }
+  for(const step of [-1,1,-w,w]){
+   const m=k+step;
+   if(m<0||m>=count||prev[m]!==-1||step===-1&&!i||step===1&&i===w-1)continue;
+   const p=pos(m);
+   if(!ok(...p)){prev[m]=-3;continue;}
+   if(!clear(a,c,...p))continue;
+   queue[tail++]=m;prev[m]=k;
+  }
+ }
+ return null;
+}
+
+
+function walkTo(x,z,stationKey){
+ if(directionHeld35()&&!window.MZ_GLIDE)return;
+ keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0;
+ if(MAPON&&!myFly){
+   pth=bankRoute28(meAv.pos.x,meAv.pos.y,pth);
+   if(!pth?.length){
+     meAv.target.copy(meAv.pos);meAv.path=[];pendingStation=null;tapMark.visible=false;
+     // A saved position in the shallow lip can retreat, even if the far shore is unreachable.
+     const {x,y:z}=meAv.pos;
+     if(x>83&&x<115&&z> -261&&z< -231&&!walkable(x,z)){
+       const p=offWalkTo(x,z);
+       if(p)meAv.moveTo(p[0],p[1]);
+     }
+     markDirty();return;
+   }
+ }
+ if(!myFly&&zoneOf(x,z)==="R"){ const si=tapGyS; tapGyS=-1; if(si>=0&&innLockedBy(si)==="other"&&innSuiteAt(meAv.pos.x,meAv.pos.y)!==si){ toast("這間套房有人鎖門了",2400); return; } } meAv.moveTo(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); meAv.faceGoal=null; pendingStation=stationKey||null; meAv.hold=meAv.hold&&!stationKey?meAv.hold:meAv.hold; markDirty(); updateStandBtn(); }
 function goStation(k){ const s=stations[k]; walkTo(s.approach.x,s.approach.y,k); const h=STATION_HINT[k]||(STATION_LABEL[k]?"走向"+STATION_LABEL[k]:""); if(h) toast(h); } /* (11/17 晚 主委「黑點…在跳出對話框之前會先跳」: the town's spots have no 走向… line, so an empty toast showed as a dark dot) */
 const STATION_HINT={gacha:"走向扭蛋機",innDesk:"走向禪房櫃台",xuantian:"走向玄天上帝",guangong:"走向關聖帝君",cats:"走向小貓",fountain:"走向觀音噴泉",wish:"走向許願樹",jieqian:"走向解籤處",tiangong:"走向天公爐",caishen:"走向財神爺",yuelao:"走向月老",huye:"走向虎爺",lamp:"走向光明燈",lampR:"走向光明燈",bell:"走去敲鐘",drum:"走去擊鼓",altar:"走向供桌",lot:"走向籤詩櫃",shop:"走向服務處",burn:"走向金爐",donate:"走向香油錢箱"};
 function trySit(i){ if(sjGuard(()=>trySit(i))) return; { const S0=SEATS[i]; statInc("sit_"+(S0&&(S0.kind||(S0.zen?"zen":""))||"mat")); } { const S=SEATS[i]; if(S&&S.kind==="futon"&&!(bag.gd&&bag.gd.bedding)){ toast("先到櫃台跟阿姨領床具，才能鋪床睡覺喔",3000); return; } if(S&&S.suite!=null&&innLockedBy(S.suite)==="other"){ toast("這間套房有人鎖門了",2400); return; } } if(seatTakenByPeer(i)){ toast("這個拜墊已經有人了"); return; } closeSheet(); showTap(SEATS[i].x,SEATS[i].y); pendingStation=null; meAv.sitAt(i); { const pth=planPath(meAv.pos.x,meAv.pos.y,SEATS[i].x,SEATS[i].y,meAv.gy||0,SEATS[i].gy||0); meAv.target.set(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); } meAv.faceGoal=null; npcYield(i); markDirty(); updateStandBtn(); }
@@ -6461,7 +6574,7 @@ const joy={x:0,y:0,on:false,mouse23:false,reset(){}};
   document.addEventListener("touchend",e=>{ if(pid!=null&&e.touches.length===0) joy.reset(); },true); document.addEventListener("touchcancel",e=>{ if(pid!=null&&e.touches.length===0) joy.reset(); },true);
   document.addEventListener("visibilitychange",()=>{ if(document.hidden){ joy.reset(); try{ keys.clear(); }catch(err){} } }); }
 const keys=new Set(); const MOVE_KEYS=["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","q","e"," ","shift"]; // space / shift: fly up / down (chair, while flying)
-const keyStep35={active:false,x:0,z:0};
+const keyStep35={active:false};
 const directionHeld35=()=>keys.has("w")||keys.has("a")||keys.has("s")||keys.has("d")||keys.has("arrowup")||keys.has("arrowdown");
 const navigating35=()=>directionHeld35()||keys.has("q")||keys.has("e")||keys.has("arrowleft")||keys.has("arrowright");
 const editing35=t=>t?.isContentEditable||t?.closest?.("input,textarea,select");
@@ -6479,10 +6592,13 @@ const movementKey35=e=>movementCodes35[e.code]||String(e.key||"").toLowerCase();
 function finishKeyStep35(){
   if(!keyStep35.active||directionHeld35()||joy.on)return;
   keyStep35.active=false;
-  // A tap, quest route or seat can take over the target while a key is held.
-  if(!meAv.path?.length&&!pendingStation&&meAv.target.x===keyStep35.x&&meAv.target.y===keyStep35.z){
-    meAv.target.copy(meAv.pos);markDirty();
-  }
+  cancelDestination28();
+}
+function cancelDestination28(){
+  if(!meAv||window.MZ_HOLD||customizing||SHOPX?.on||window.MZ_GLIDE)return;
+  meAv.path=[];meAv.target.copy(meAv.pos);meAv.goalSeat=false;
+  pendingStation=null;meAv.faceGoal=null;tapMark.visible=false;
+  markDirty();
 }
 function releaseInput35(){
   followView25=false;keys.clear();joy.reset();finishKeyStep35();
@@ -6499,6 +6615,10 @@ window.addEventListener("keydown",e=>{
     if(dragStart&&navigating35())dragStart.manual=true;
     if(directionHeld35()&&/^(w|a|s|d|arrowup|arrowdown)$/.test(k)){
       if(joy.mouse23)joy.reset();
+      // Own movement at keydown, even when keydown and keyup share a frame.
+      if(!e.repeat&&!joy.on&&!keyStep35.active){
+        cancelDestination28();keyStep35.active=true;
+      }
       if(dragStart?.mouse23)followView25=true;
     }
     if(!e.repeat)ensureAudio();
@@ -6509,7 +6629,7 @@ window.addEventListener("keydown",e=>{
 window.addEventListener("keyup",e=>{
   if(!keys.delete(movementKey35(e)))return;
   if(!directionHeld35())followView25=false;
-  if(!navigating35())lastRelease22=performance.now();
+  if(!navigating35())lastRelease22=e.timeStamp;
   finishKeyStep35();
 },true);
 window.addEventListener("focusin",e=>{if(editing35(e.target))releaseInput35();},true);
@@ -12479,7 +12599,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     if(f||r){ const walkYaw=walkHeading25(),fx=-Math.sin(walkYaw),fz=-Math.cos(walkYaw); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
       if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } pendingStation=null; meAv.faceGoal=null; tapMark.visible=false;
       { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; meAv.target.set(nx,nz);
-        keyStep35.active=!joy.on;keyStep35.x=nx;keyStep35.z=nz;
+        keyStep35.active=!joy.on;
       } markDirty(); } }
   if(rotAnim){ camYaw+=(rotAnim.to-camYaw)*Math.min(1,dt*7); if(Math.abs(rotAnim.to-camYaw)<.005){ camYaw=rotAnim.to; rotAnim=null; } }
   // head follows where the camera looks
@@ -17648,7 +17768,9 @@ const MMAP=(()=>{
   let B=[WORLD_BOX.x0,WORLD_BOX.x1+12,WORLD_BOX.z0,WORLD_BOX.z1], ST=.5, W=1, H=1; /* (11/16 晚上 主委「小地圖請更新」: the whole map — the beach and sea in front, 天后新村, the mountains and the river) */ const base=document.createElement("canvas"); let ready=false, row=0, img=null;
   const sizeUp=()=>{ try{ if(MM_TOWN&&typeof TOWNX!=="undefined"&&TOWNX){ const r=TOWNX.zrect||TOWNX.ZR||[-8,182,-137.5,-50.5]; B=[Math.min(B[0],r[0]),Math.max(B[1],r[1]),Math.min(B[2],r[2]),Math.max(B[3],r[3])]; } }catch(e){} /* (the town, when this version has it) */
     ST=Math.max(.5,Math.sqrt((B[1]-B[0])*(B[3]-B[2])/90000)); W=Math.ceil((B[1]-B[0])/ST); H=Math.ceil((B[3]-B[2])/ST); base.width=W; base.height=H; };
-  const sample=()=>{ if(!img){ sizeUp(); img=new ImageData(W,H); } const t0=performance.now(); const d=img.data;
+  const sample=()=>{
+    if(MAPON&&window.MZ_MAPX?.st!=="ok"){setTimeout(sample,300);return;}
+    if(!img){ sizeUp(); img=new ImageData(W,H); } const t0=performance.now(); const d=img.data;
     const wat=(typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.water)||null; while(row<H&&performance.now()-t0<12){ const z=B[2]+(row+.5)*ST; for(let i=0;i<W;i++){ const x=B[0]+(i+.5)*ST; let ok=false; try{ ok=(MM_TOWN||z>-50.5)&&walkable(x,z); }catch(e){} const p=(row*W+i)*4; if(ok){ d[p]=236; d[p+1]=223; d[p+2]=196; d[p+3]=255; } else { let w=null; try{ w=wat&&wat(x,z); }catch(e){} if(w){ d[p]=86; d[p+1]=150; d[p+2]=196; d[p+3]=255; } } } row++; } /* (water in blue: the sea, the river, the springs) */
     if(row<H){ setTimeout(sample,30); return; }
     const t=document.createElement("canvas"); t.width=W; t.height=H; t.getContext("2d").putImageData(img,0,0); const x=base.getContext("2d");
@@ -20773,7 +20895,10 @@ TW.station=k=>{ if(k.indexOf("tw:")!==0) return false; try{ if(typeof LIFE!=="un
   return true; };
 HANDLERS.twBus=v=>{ closeSheet(); if(v==="inn") warp(28,INN.G); else { const c=[0,HZ+6]; warp(c[0],c[1]); } try{ toast(v==="inn"?"🚌 到禪房門口了":"🚌 回到天后宮了",2200); }catch(e){} };
 /* where there is water to fish in: 大河 (r), 溪谷 (b), 泉池 (s / g for the goddess's spring), 大海 (o); y is its surface */
-TW.water=(x,z)=>{ if(WINTER.on&&Math.hypot((x-22)/2.3,(z+127.6)/2.1)<.92){ let g=0; try{ g=TW.ground(x,z)||0; }catch(e){} return {k:"i",y:g+.19}; } /* (12/1 冰釣: the frozen pond in 西公園 — its ice holes) */ if(z>FRONT.walk1){ return z>FRONT.shore(x)+.4&&Math.abs(x)<130?{k:"o",y:FRONT.seaY}:null; } /* the sea in front of the temple */ if(TW.walk(x,z)) return null; for(const S of (NT.springs||[])) if(springD(S,x,z)<S[2]-.15) return {k:S[3],y:S[4]};
+TW.water=(x,z)=>{
+  const bank=MAPON&&x>=134.5&&window.MZ_MAPX?.zone?.east28;
+  if(bank&&bank.limit(x,z))return bank.water(x,z);
+  if(WINTER.on&&Math.hypot((x-22)/2.3,(z+127.6)/2.1)<.92){ let g=0; try{ g=TW.ground(x,z)||0; }catch(e){} return {k:"i",y:g+.19}; } /* (12/1 冰釣: the frozen pond in 西公園 — its ice holes) */ if(z>FRONT.walk1){ return z>FRONT.shore(x)+.4&&Math.abs(x)<130?{k:"o",y:FRONT.seaY}:null; } /* the sea in front of the temple */ if(TW.walk(x,z)) return null; for(const S of (NT.springs||[])) if(springD(S,x,z)<S[2]-.15) return {k:S[3],y:S[4]};
   if(z<-131.6&&z>-143.4&&x<134.5&&riverH(x,z)<RIVER_Y-.05) return {k:"r",y:RIVER_Y};
   if(z<-143.6&&x<21&&s1D(x,z)<3&&!onFootB(x,z)) return {k:"r",y:RIVER_Y}; /* the west stream */
   if(x>84&&z<-176){ if(springD(BHEAD,x,z)<BHEAD[2]-.15) return {k:"g",y:BHEAD[4]}; const b=brookD(x,z); if(b[0]<brookW(b[1],b[2])-.1&&x<eRC(z)-eHW(z)-.5) return {k:"b",y:-.1}; }
@@ -28624,7 +28749,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const legacyURL=new URL(location.href);legacyURL.searchParams.set("map","0");location.replace(legacyURL.href); };
   (async()=>{ try{
     toast("新地圖載入中…",4000);
-    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.26"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    const txt=async f=>{ const r=await fetch(B+f+"?v=35.9.28"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));

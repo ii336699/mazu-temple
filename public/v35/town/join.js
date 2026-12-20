@@ -22,7 +22,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
  const bits=new Uint8Array(mask),beach=strand(T,coast);
  const field=townTurf24(T,turf,forest.meadowShader);
- const road=landscape(T,group,tex,beach.sand,forest.ground,field);
+ const east28=eastBank28(T,group,forest);
+ const road=landscape(T,group,tex,beach.sand,forest.ground,field,east28);
  await pause35();
  outside(T,temple);
  const hallReady35=hall24(T,temple,read);
@@ -108,7 +109,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    const start=p.length/3,stride=profile.length;
    for(let i=0;i<=count;i++){
     const [x,z,nx,nz]=edge(i/count),forestSide=z<=seam;
-    const startY=forestSide?forest.ground(x,z):-.014;
+    const startY=forestSide&&x<=166?forest.ground(x,z):-.014;
     for(let j=0;j<stride;j++){
      const [d,lift]=profile[j];
      const px=x+nx*d,pz=z+nz*d;
@@ -123,10 +124,10 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    }
   }
   for(const sign of [-1,1]){
-   const x=sign<0?west:east,tx=sign<0?-110:146;
-   strip35(96,t=>[tx,64+(seam-64)*t,sign,0]);
-   strip35(96,t=>[x,seam+(north-seam)*t,sign,0]);
-   strip35(12,t=>[tx+(x-tx)*t,seam,sign,0]);
+   const x=sign<0?west:east,tx=sign<0?-110:182;
+   strip35(192,t=>{const z=64+(seam-64)*t;return [sign<0?tx:east28.edge(z),z,sign,0]});
+   strip35(160,t=>{const z=seam+(north-seam)*t;return [x+(sign>0?east28.north(z):0),z,sign,0]});
+   if(sign<0)strip35(12,t=>[tx+(x-tx)*t,seam,sign,0]);
    strip35(34,t=>[x,north,sign*Math.cos(t*Math.PI*.5),-Math.sin(t*Math.PI*.5)]);
   }
   strip35(138,t=>[west+(east-west)*t,north,0,-1]);
@@ -210,6 +211,17 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  road.material.dispose=()=>{env.dispose();field.mask.dispose();cleanup();};
  // The sea mirror sees the shoreline, never indoor ornaments or the far forest.
  const view=new T.Frustum(),vp=new T.Matrix4();
+ // Keep the old lawn out of the channel and off the bridge decks.
+ const mask28=field.mask.image;
+ if(mask28?.data&&mask28.width===1024&&mask28.height===768){
+  for(let j=36;j<388;j++)for(let i=978;i<1024;i++){
+   const x=(i+.5)*.25-110,z=(j+.5)*.25-132;
+   if(east28.land(x,z)>-.07&&!east28.bridges.some(b=>Math.abs(z-b.z)<1.65&&Math.abs(x-b.x)<b.h+.5))continue;
+   const k=((767-j)*1024+i)*4;
+   mask28.data[k]=255;mask28.data[k+1]=mask28.data[k+2]=mask28.data[k+3]=0;
+  }
+  field.mask.needsUpdate=true;
+ }
  const lawn=forest.townLawn(group,field.mask,field.grass,view);
  const seaOmit=[inside,forest.root,forest.townCanopy,city,lawn.root];
  const sea=ocean(T,scene,camera,renderer,beach.shore,seaOmit,forest.snow27,beach);
@@ -250,6 +262,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  ],batches);
  I.waterMat=bath35.material;
  function ground(x,z){
+  if(east28.limit(x,z))return east28.height(x,z);
   // West Park crosses both walk masks. Feet and the seated pose share the deck.
   if(z< -122.2&&z> -125.8&&Math.abs(x-12)<1.8)
    return Math.max(Math.abs(x-12),Math.abs(z+124))<1.625?.12:.084;
@@ -284,6 +297,12 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   if(z>=-43.42&&z<=-43.0&&Math.abs(x)<.66)return true;
   // The park straddles both navigation masks. Leave the rear towpath and the gaps open.
   if(z> -129.29&&z< -122.38&&x>33&&x<77&&Math.abs((x-33)%11-5.5)<4.08)return false;
+  if(east28.limit(x,z))return east28.walk(x,z);
+  if(x>=134.5&&x<165.5&&z< -123&&z>=-132)return forest.ground(x,z)>-.19;
+  // Follow the actual spring shoreline, including the shallow lip of the baked mask.
+  if(x>83&&x<115&&z> -261&&z< -231&&forest.ground(x,z)<-.19)return false;
+  // A dry shelf beside the waterfall joins the east bank, with no route up the cliff.
+  if(x>=101&&x<=106.5&&z>=-232&&z<=-230&&forest.ground(x,z)<.15)return true;
   if(z<=-124)return forest.canWalk(x,z);
   if(z<=-30.4&&z>=-40.2&&x>=31.8&&x<=34.4)return x>=32.24&&x<=33.96;
   if(z< -40.2&&z>=-42.1&&x>=32.24&&x<=33.96)return false;
@@ -376,7 +395,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   }
  }
  return {...forest,omitSea35:o=>seaOmit.push(o),combined:true,previewSea35:sea.preview35,previewFloor35:paving.preview35,roofs35,underRoof35,setWeather35,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
-  insideBounds:(x,z)=>z<=-123||x> -101&&x<137,
+  east28,insideBounds:(x,z)=>z<=-123||x> -101&&x<137||east28.limit(x,z),
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
   townLots:layout.town,sideFix35,innControls:{tv:I.tv,curt:I.curt},
   staticView35:staticView35(T,[city,temple,coast,road],sky,sun),
@@ -439,6 +458,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    if(withinHall&&sun){sun.target.position.set(0,0,9);sun.position.copy(sun.target.position).add(lightOffset);}
    if(!forest.root.visible)forest.water35.updateTown(t,cam,r);
    lawn.update(cam,indoors||!group.visible);
+   east28.update(t,cam,Math.max(0,statue.phase.value-1));
    const floorDrawn35=paving.update(t,cam,forest.snow27.value,statue.phase.value,sky.material.uniforms.orb.value,wet35);
    sea(t*1000,floorDrawn35);
   }
