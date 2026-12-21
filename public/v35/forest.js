@@ -1750,15 +1750,15 @@ zones.forest=async function(T,scene,options={}) {
     diffuseColor.rgb=mix(diffuseColor.rgb,inner,core);
    `);
    if(treeCore||mixed){
-    h.uniforms.frost30=snow27;
-    h.fragmentShader=leafTone30+'uniform float frost30;\n'+h.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
+    h.uniforms.frost30=snow27;h.uniforms.haze31=haze31;
+    h.fragmentShader=leafTone30+'uniform float haze31,frost30;\n'+h.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
      if(printPoint.w>1.5){
       ${mixed?`vec3 shade30=vColor.rgb*(.50+ink.b);`:`
       float light30=clamp(.48+.445*crown30.w+1.04*(ink.b-.51),0.,1.);
       vec3 shade30=leafTone30(crown30.rgb,light30,1.,frost30,crown30.w);`}
       shade30*=mix(vec3(1.),vec3(.25,.36,.59),crownNight)*.94;
       vec3 haze30=mix(vec3(.39,.64,.79),vec3(.032,.06,.18),crownNight);
-      gl_FragColor=linearToOutputTexel(vec4(mix(shade30,haze30,smoothstep(42.,156.,vViewPosition.z)),1.));
+      gl_FragColor=linearToOutputTexel(vec4(mix(shade30,haze30,haze31*smoothstep(42.,156.,vViewPosition.z)),1.));
      }`);
    }
   };
@@ -3101,18 +3101,19 @@ uniform sampler2D pileMask;
   for(const cell of forestTiles.values())if(cell.z>=-126)townCanopy.add(cell.root);
   for(const layer of layers)townCanopy.add(layer.mesh);
  }
- function updateCells(camera){
+ const haze31={value:1};
+ function updateCells(camera,full=false){
   const {x,z}=camera.position;
     for(const cell of forestTiles.values()){
      const d=(cell.x-x)**2+(cell.z-z)**2;
-     cell.root.visible=d<(cell.root.visible?145**2:137**2);
+     cell.root.visible=full||d<(cell.root.visible?145**2:137**2);
      if(cell.root.visible)for(const o of cell.root.children){
       const {kind,sphere}=o.userData;
       if(lowParts[kind]){
        const useLow=d>(kind==='brush'?(o.userData.degraded?24**2:29**2):(o.userData.degraded?32**2:38**2));
        if(useLow!==o.userData.degraded){o.geometry=useLow?lowParts[kind]:o.userData.near;o.userData.degraded=useLow;}
       }
-      const far=['grass','reed','flower','fern'].includes(kind)?68:154;
+      const far=['grass','reed','flower','fern'].includes(kind)?68:full?760:154;
       o.visible=d<far**2&&vegView.intersectsSphere(sphere)&&vegView.intersectsBox(o.userData.bounds);
       o.castShadow=['trunk','canopy','needles','crag'].includes(kind)&&d<34**2;
      }
@@ -3213,9 +3214,9 @@ uniform sampler2D pileMask;
      snapTarget35(x,z);
     }
     camera.updateMatrixWorld();vegView.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    foxHouse.visible=(x+71.51)**2+(z+245.17)**2<144**2;
+    foxHouse.visible=this.fullView31||(x+71.51)**2+(z+245.17)**2<144**2;
     const peakRange=camera.position.y<12?56:87;
-    summit.visible=hearth.visible=(x-mx)**2+(z-mz)**2+(camera.position.y-34)**2<peakRange**2;
+    summit.visible=hearth.visible=this.fullView31||(x-mx)**2+(z-mz)**2+(camera.position.y-34)**2<peakRange**2;
     for(const tile of lampTiles){
      const b=tile.geometry.boundingSphere;
      tile.visible=camera.position.distanceToSquared(b.center)<(b.radius+186)**2&&vegView.intersectsSphere(b);
@@ -3230,7 +3231,8 @@ uniform sampler2D pileMask;
     updateLawn(camera);updateLeaves(camera);
 
     for(const tile of terrainBatches)tile.visible=vegView.intersectsBox(tile.geometry.boundingBox);
-    updateCells(camera);
+    haze31.value=this.fullView31?0:1;
+    updateCells(camera,this.fullView31);
    }
    if(camera)skyDome.position.copy(camera.position);
    time.value=t;springWork.update(t,camera,renderer);
