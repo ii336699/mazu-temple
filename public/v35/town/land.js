@@ -360,8 +360,8 @@ function eastBank28(T,parent,forest){
   m.frustumCulled=false;m.receiveShadow=true;m.userData.noMerge=true;group.add(m);
  }
  batch(new T.BoxGeometry(),boxes);batch(new T.DodecahedronGeometry(1,0),stones);batch(new T.ConeGeometry(1,1,5),tufts);
- return {limit,land,height,walk,edge,north,water,bridges,update(t,cam,dark){
-   group.visible=cam.position.x>40&&cam.position.z<52&&cam.position.z> -211;
+ return {limit,land,height,walk,edge,north,water,bridges,update(t,cam,dark,full=false){
+   group.visible=full||cam.position.x>40&&cam.position.z<52&&cam.position.z> -211;
    tm.value=t;night.value=dark;
  }};
 }

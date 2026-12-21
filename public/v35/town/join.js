@@ -409,6 +409,16 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
   setPhase,setNight(n){setPhase(n?2:0);},
   onContextRestored(){sea.invalidate();paving.invalidate();forest.onContextRestored?.();},
   previewVisibility35(cam){
+   const full=!!this.fullView31;
+   forest.fullView31=full;
+   if(scene.fog?.isFog){
+    if(full){
+     if(!this.clearFog31)this.clearFog31=[scene.fog.near,scene.fog.far];
+     scene.fog.near=1e4;scene.fog.far=2e4;
+    }else if(this.clearFog31){
+     [scene.fog.near,scene.fog.far]=this.clearFog31;this.clearFog31=null;
+    }
+   }
    const {x,z}=cam.position;
    const indoors=x>37.26&&x<60.78&&z> -39.78&&z< -15.24&&cam.position.y<10.05;
    const inSuite=indoors&&cam.position.y>6;
@@ -416,24 +426,24 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    this.fixedSun35=withinHall;
    cam.updateMatrixWorld();
    view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
-   group.visible=z> -300&&(z> -166||view.intersectsBox(townBounds));
-   city.visible=z> -226&&z<107;
-   if(city.visible)for(const [o,b] of batches)o.visible=b.distanceToPoint(cam.position)<(indoors?41:cam.position.y>14?144:94);
-   temple.visible=z> -176;statue.update(cam);
+   group.visible=full||z> -300&&(z> -166||view.intersectsBox(townBounds));
+   city.visible=full||z> -226&&z<107;
+   if(city.visible)for(const [o,b] of batches)o.visible=full?view.intersectsBox(b):b.distanceToPoint(cam.position)<(indoors?41:cam.position.y>14?144:94);
+   temple.visible=full||z> -176;statue.update(cam);
    garden.street.update(view,cam.position);
-   garden.east.visible=temple.visible&&Math.hypot(x-47,z+27)<119;
-   if(garden.east.visible)for(const [o,b,d] of rooms)o.visible=b.distanceToPoint(cam.position)<(indoors?Math.min(14,d):d)&&view.intersectsBox(b)
+   garden.east.visible=full||temple.visible&&Math.hypot(x-47,z+27)<119;
+   if(garden.east.visible)for(const [o,b,d] of rooms)o.visible=full?view.intersectsBox(b):b.distanceToPoint(cam.position)<(indoors?Math.min(14,d):d)&&view.intersectsBox(b)
      &&(!indoors||(inSuite?b.max.y>=5.8:b.min.y<=5.96));
-   garden.west.visible=!indoors&&temple.visible&&Math.hypot(x+54,z+27)<112;
-   for(const tree of cherries)tree.visible=tree.position.distanceToSquared(cam.position)<94**2&&view.intersectsSphere(tree.userData.viewBounds);
+   garden.west.visible=full||!indoors&&temple.visible&&Math.hypot(x+54,z+27)<112;
+   for(const tree of cherries)tree.visible=(full||tree.position.distanceToSquared(cam.position)<94**2)&&view.intersectsSphere(tree.userData.viewBounds);
 
    inside.visible=!indoors&&z> -65&&z<54&&Math.abs(x)<50;
    if(inside.visible)for(const [detail,b] of roomDetails){
     detail.visible=b.distanceToPoint(cam.position)<40&&view.intersectsBox(b);
    }
-   coast.visible=z> -64&&view.intersectsBox(beachBox);
-   forest.root.visible=!indoors&&z< -4&&(z< -84||view.intersectsBox(distant));
-   forest.townCanopy.visible=!indoors&&z<74;
+   coast.visible=(full||z> -64)&&view.intersectsBox(beachBox);
+   forest.root.visible=full||!indoors&&z< -4&&(z< -84||view.intersectsBox(distant));
+   forest.townCanopy.visible=full||!indoors&&z<74;
    return indoors;
   },
   update(t,dt,cam,r){
@@ -458,7 +468,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
    if(withinHall&&sun){sun.target.position.set(0,0,9);sun.position.copy(sun.target.position).add(lightOffset);}
    if(!forest.root.visible)forest.water35.updateTown(t,cam,r);
    lawn.update(cam,indoors||!group.visible);
-   east28.update(t,cam,Math.max(0,statue.phase.value-1));
+   east28.update(t,cam,Math.max(0,statue.phase.value-1),this.fullView31);
    const floorDrawn35=paving.update(t,cam,forest.snow27.value,statue.phase.value,sky.material.uniforms.orb.value,wet35);
    sea(t*1000,floorDrawn35);
   }
