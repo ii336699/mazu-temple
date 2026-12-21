@@ -28785,7 +28785,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   }
   renderer.render=(s,c)=>{ if(s!==scene||busy) return s===M.gw?draw35(s,c):R0(s,c); busy=1; const Z=M.zone, gw=M.gw;
     const main35=c===camera&&!renderer.getRenderTarget();
-    if(main35&&(!Z||waiting35)){busy=0;return;}
+    if(main35&&((!Z&&!window.MZ_REGION)||waiting35)){busy=0;return;} /* (in 望月丘陵 / the museum the zone is set aside on purpose: you and the others still have to be drawn) */
     const keepR={bg:scene.background,fog:scene.fog,env:scene.environment,tm:renderer.toneMapping,se:renderer.shadowMap.enabled,st:renderer.shadowMap.type,sa:renderer.shadowMap.autoUpdate};
     try{
       if(Z&&M.onIsland35){
@@ -28900,14 +28900,16 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
    The hills are their own Three scene at their own origin (GPT's code is written for that: its mirror, sky and water read the camera). The players stand
    in the main world 3000 m east (x+RGX_OX): the hills are drawn first with the camera moved back by that much, then the main scene (everyone, their
    names, bubbles, quest marks) on top with the same depth — so several players in the hills see each other without anything else changing. ===== */
-const RGX_OX=3000;
+const RGX_OX=3000, MUS_OX=5000; /* (12/21 主委「我想要他是獨立地圖 門口進去才會進到獨立地圖的博物館」: the museum's inside is a second map of the same kind, 5000 m east) */
 const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
   const R={on:ON,k:null,st:"off",sc:null,zone:null,api:null,cam:new T.PerspectiveCamera(),err:null,shT:0,lit:null};
   const B="/moon67/";
-  const inR=x=>x>RGX_OX-400;
+  const inR=x=>x>RGX_OX-400&&x<MUS_OX-400, inM=x=>x>MUS_OX-400;
+  const MU={sc:null,api:null,st:"off",cam:new T.PerspectiveCamera()}; R.mu=MU;
+  const loadMus=()=>{ if(MU.p) return MU.p; MU.st="load"; MU.p=new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="museum/interior.js?v=1221b"; s.onload=()=>{ try{ MU.api=MZMuseumIn.build(T,{base:"./"}); MU.sc=MU.api.sc; MU.st="ok"; try{ const [cx,cz]=MU.api.spots.curator; const av=new Avatar(sanitizeLook([1,9,3,2,6,2,4,0,1,0,0,3,2]),{npc:true,x:MUS_OX+cx,z:cz}); av.setName("館長 小潘"); av.faceGoal=av.rotY=0; MU.cur=av; const L=["歡迎來到天后鎮自然博物館！","左邊是水族館，右邊是昆蟲館，往前走是化石館～","慢慢逛，有看到喜歡的告訴我！","那副暴龍骨架是鎮上挖到的喔！"]; let ti=3; setInterval(()=>{ try{ if(R.k!=="museum") return; av.pos.set(MUS_OX+cx,cz); av.target.copy(av.pos); if((ti-=1)>0) return; ti=10+Math.floor(Math.random()*8); if(Math.hypot(meAv.pos.x-av.pos.x,meAv.pos.y-av.pos.y)<7) av.say(L[Math.floor(Math.random()*L.length)],"#ffe2a0",3.2); }catch(e){} },1000); }catch(e){ console.warn("館長",e); } ok(MU); }catch(e){ MU.st="fail"; MU.err=String(e&&e.message||e); MU.p=null; no(e); } }; s.onerror=()=>{ MU.st="fail"; MU.p=null; no(Error("讀不到博物館")); }; document.head.appendChild(s); }); return MU.p; }; R.loadMus=loadMus;
   const ground=(x,z)=>{ const Z=R.zone; if(!Z) return 0; const g=Z.ground(x-RGX_OX,z); return Number.isFinite(g)?g:0; };
   const canWalk=(x,z)=>{ const Z=R.zone; if(!Z) return false; const lx=x-RGX_OX, g=Z.ground(lx,z); if(!Number.isFinite(g)) return false; if(Z.collides&&Z.collides(lx,z)) return false; const w=Z.walkable||Z.canWalk; return w?!!w(lx,z):true; };
-  let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):(baseW(x,z)||(homeGate&&lane(x,z)&&Number.isFinite(MAPX.zone&&MAPX.zone.ground(x,z)))), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
+  let baseW=null, baseG=null; const myW=(x,z)=>inM(x)?!!(MU.api&&MU.api.walkable(x-MUS_OX,z)):inR(x)?canWalk(x,z):(baseW(x,z)||(homeGate&&lane(x,z)&&Number.isFinite(MAPX.zone&&MAPX.zone.ground(x,z)))), myG=(av,x,z)=>inM(x)?0:inR(x)?ground(x,z):baseG(av,x,z);
   function hook(){ if(walkable!==myW){ baseW=walkable; walkable=myW; } if(groundAt!==myG){ baseG=groundAt; groundAt=myG; } }
   /* GPT's scripts: run once, models read from /moon67/models */
   const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
@@ -28930,7 +28932,8 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   /* the main scene's own light for people while they are in the hills (the new town's lights are hidden then) */
   function lights(on){ if(!R.lit){ const g=new T.Group(); g.userData.mapKeep=1; g.userData.noMerge=1; g.add(new T.HemisphereLight(0xb8c8ee,0x34405c,.95)); const d=new T.DirectionalLight(0xc8d4ff,.7); d.position.set(RGX_OX+26,46,-64); d.target.position.set(RGX_OX,0,0); g.add(d,d.target); g.name="丘陵人物燈"; scene.add(g); R.lit=g; } R.lit.visible=on; }
   /* ---- the gates: a round stone moon gate, a soft disc inside, the name over it (no column of light) ---- */
-  const GATES={ moonHome:{at:[-0.2,95.6],to:"home",land:[67,-277.4],nm:"回 天后山",ry:0}, homeMoon:{at:[67,-280.4],to:"moon",land:[0,92.2],nm:"🌙 望月丘陵",ry:0,arch:1} }; /* (04:43 主委「山頂上 忘卻丘陵傳送點改到（67.0, -280.4） 把拱門跟石磚移下來 並且讓這你的邊界開出一條路」: the gate is down north of 天后山, in GPT's own moon arch moved there) */
+  const GATES={ moonHome:{at:[-0.2,95.6],to:"home",land:[67,-277.4],nm:"回 天后山",ry:0}, homeMoon:{at:[67,-280.4],to:"moon",land:[0,92.2],nm:"🌙 望月丘陵",ry:0,arch:1},
+    homeMus:{at:[22.05,-68],to:"museum",land:[0,6.3,Math.PI],in:null,r:1.0,need:()=>!!window.MZ_MUS}, musHome:{at:[0,8.25],to:"home",land:[24.3,-68,-Math.PI/2],in:"museum",r:1.05} }; /* (the museum's door in town ↔ its own map) */ /* (04:43 主委「山頂上 忘卻丘陵傳送點改到（67.0, -280.4） 把拱門跟石磚移下來 並且讓這你的邊界開出一條路」: the gate is down north of 天后山, in GPT's own moon arch moved there) */
   const GM={};
   function gate(parent,key,G,local){ const g=new T.Group(); g.name="gate:"+key; g.userData.mapKeep=1; g.userData.noMerge=1;
     const stone=new T.MeshStandardMaterial({color:"#9aa4b8",roughness:.85}); if(!G.arch){ const ring=new T.Mesh(new T.TorusGeometry(1.35,.16,10,40),stone); ring.position.y=1.5; g.add(ring); } /* (at home GPT's stone moon arch is the frame) */
@@ -28950,17 +28953,22 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   let armed=true, busy=false;
   async function go(to,land){ if(busy) return; busy=true; try{ if(meAv.seat>=0) try{ standUp(); }catch(e){}
       if(to==="moon"){ toast("🌙 前往望月丘陵…",2400); await load(); }
-      fadeDo(()=>{ const x=to==="moon"?RGX_OX+land[0]:land[0], z=land[1]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ meAv.gy=0; }catch(e){}
-        R.k=to==="moon"?"moon":null; window.MZ_REGION=R.k||undefined; armed=false; lights(!!R.k); if(MAPX.gw) MAPX.gw.visible=!R.k; try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ qMarkAll(); qTrack(); }catch(e){} markDirty(); });
+      if(to==="museum"){ toast("🏛️ 天后鎮自然博物館",1800); await loadMus(); }
+      fadeDo(()=>{ const x=(to==="moon"?RGX_OX:to==="museum"?MUS_OX:0)+land[0], z=land[1]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ meAv.gy=0; }catch(e){}
+        R.k=to==="moon"?"moon":to==="museum"?"museum":null; try{ if(land[2]!=null){ meAv.rotY=meAv.faceGoal=land[2]; } }catch(e){} window.MZ_REGION=R.k||undefined; armed=false; lights(!!R.k); if(MAPX.gw) MAPX.gw.visible=!R.k; try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ qMarkAll(); qTrack(); }catch(e){} markDirty(); });
     }catch(e){} finally{ setTimeout(()=>{ busy=false; },900); } }
   function gatesTick(){ const p=meAv.pos; let near=null;
-    for(const k in GATES){ const G=GATES[k], inside=k==="moonHome"; if(inside!==!!R.k) continue; const gx=inside?RGX_OX+G.at[0]:G.at[0]; const d=Math.hypot(p.x-gx,p.y-G.at[1]); if(d<1.3) near=G; }
+    for(const k in GATES){ const G=GATES[k], gin=G.in!==undefined?G.in:(k==="moonHome"?"moon":null); if(gin!==(R.k||null)) continue; if(G.need&&!G.need()) continue; const gx=(gin==="moon"?RGX_OX:gin==="museum"?MUS_OX:0)+G.at[0]; const d=Math.hypot(p.x-gx,p.y-G.at[1]); if(d<(G.r||1.3)) near=G; }
     if(!near){ armed=true; return; } if(!armed||myFly) return; armed=false; go(near.to,near.land); }
   /* ---- drawing: the hills, then the main scene over them ---- */
   const R0=renderer.render; let inside=0, lastT=0;
-  renderer.render=function(s,c){ if(!R.k||inside||s!==scene||c!==camera||!R.sc) return R0.call(this,s,c); inside=1;
+  renderer.render=function(s,c){ if(!R.k||inside||s!==scene||c!==camera) return R0.call(this,s,c); if(R.k==="museum"?!MU.sc:!R.sc) return R0.call(this,s,c); inside=1;
     const keep={bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:MAPX.zone,gv:MAPX.gw&&MAPX.gw.visible};
-    try{ { const gy=ground(camera.position.x,camera.position.z)+.7; if(camera.position.y<gy){ camera.position.y=gy; camera.updateMatrixWorld(true); } } /* (the camera never ends up under the hills) */
+    try{ if(R.k==="museum"){ const cam=MU.cam; cam.copy(camera); cam.position.x-=MUS_OX; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); const now=performance.now(); try{ MU.api.update(now/1000,.016,cam); }catch(e){ if(!MU.uerr) MU.uerr=String(e&&e.message||e).slice(0,200); }
+        this.toneMapping=T.NoToneMapping; this.shadowMap.enabled=true; this.shadowMap.type=T.PCFSoftShadowMap; this.shadowMap.autoUpdate=false; if(now>R.shT){ R.shT=now+600; this.shadowMap.needsUpdate=true; }
+        R0.call(this,MU.sc,cam); this.toneMapping=keep.tm; this.shadowMap.enabled=keep.se; this.shadowMap.type=keep.st; this.shadowMap.autoUpdate=keep.au;
+        scene.background=null; scene.fog=null; this.autoClear=false; MAPX.zone=null; if(MAPX.gw) MAPX.gw.visible=false; return R0.call(this,s,c); }
+      { const gy=ground(camera.position.x,camera.position.z)+.7; if(camera.position.y<gy){ camera.position.y=gy; camera.updateMatrixWorld(true); } } /* (the camera never ends up under the hills) */
       const cam=R.cam; cam.copy(camera); cam.far=Math.max(camera.far,420); cam.position.x-=RGX_OX; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
       const now=performance.now(), dt=Math.min(.1,(now-(lastT||now))/1000); lastT=now; try{ R.zone.update&&R.zone.update(now/1000,dt,cam,this); }catch(e){ if(!R.uerr) R.uerr=String(e&&e.message||e).slice(0,200); }
       this.toneMapping=T.NoToneMapping; this.shadowMap.enabled=true; this.shadowMap.type=T.PCFSoftShadowMap; this.shadowMap.autoUpdate=false; if(now>R.shT){ R.shT=now+400; this.shadowMap.needsUpdate=true; }
@@ -28972,8 +28980,12 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   /* tap on the hills' ground to walk there */
   R.rayGround=ray=>{ if(!R.zone) return null; const p=new T.Vector3(); for(let t=.5;t<240;t+=.5){ ray.at(t,p); if(!inR(p.x)) continue; const g=ground(p.x,p.z); if(p.y<=g+.02){ return {x:p.x,z:p.z,d:t}; } } return null; };
   R.ground=ground; R.canWalk=canWalk; R.go=go; R.load=load; R.inR=inR; R.gates=GATES;
-  R.tick=()=>{ if(!ON) return; homeGateEnsure(); if(ARCH&&!ARCH.visible) ARCH.visible=true; /* (GPT shows its arch only by night, at the old summit spot; here it stays) */ if(R.k||homeGate) hook(); gatesTick(); const t=performance.now()/1000; for(const k in GM){ const d=GM[k].userData.disc; if(d) d.rotation.z=t*.4; } };
+  R.tick=()=>{ if(!ON) return; homeGateEnsure(); if(ARCH&&!ARCH.visible) ARCH.visible=true; /* (GPT shows its arch only by night, at the old summit spot; here it stays) */ if(R.k||homeGate||window.MZ_MUS) hook(); gatesTick(); const t=performance.now()/1000; for(const k in GM){ const d=GM[k].userData.disc; if(d) d.rotation.z=t*.4; } };
   setInterval(()=>{ try{ R.tick(); }catch(e){ if(!R.terr){ R.terr=1; console.warn("丘陵",e); } } },100);
+  /* in the museum's own map the camera stays inside its rooms (it slipped out through the walls and hid you) */
+  { const cl1=camLimit; camLimit=function(from,to,out){ const r=cl1(from,to,out); if(R.k!=="museum"||!MU.api) return r; const A=MU.api; let lo=0; const N=24;
+      for(let i=1;i<=N;i++){ const t=i/N, px=from.x+(out.x-from.x)*t-MUS_OX, py=from.y+(out.y-from.y)*t, pz=from.z+(out.z-from.z)*t; if(!A.inRoom(px,pz,.35)||py>A.H-.4) break; lo=t; }
+      const k=Math.max(.12,lo); return out.set(from.x+(out.x-from.x)*k,from.y+(out.y-from.y)*k,from.z+(out.z-from.z)*k); }; }
   return R; })(); window.MZ_REGX=RGX;
 /* (12/20 04:39 主委「修復一下聖誕布置 櫥窗位置有變動 請讓他們到正確的牆壁上 晚上如果店還開著 讓他們櫥窗外有點光的渲染 m超商 夾娃娃 服飾店的直式招牌也要上上去」)
    on the new map: (1) each shop's Christmas pieces (wreath on the door, poinsettia, candy cane, the things hung high on its corners, the little tree)
@@ -29099,7 +29111,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       if(lz>=Z1-.05&&lz<ZS) return ax<8.6; /* the step */
       if(lz>ZF+.25&&lz<Z1+.05){ if(ax>8.75) return false; return !COLS.some(x=>Math.abs(lx-x)<.42&&lz>Z1-.62); } /* the arcade */
       if(lz>ZF-.35&&lz<=ZF+.25) return ax<1.05; /* the door */
-      if(lz<=ZF-.35&&lz>-6.6&&ax<8.25){ /* the hall */
+      if(lz<=ZF-.35&&lz>-6.6&&ax<8.25&&!(window.MZ_REGX&&MZ_REGX.mu)){ /* the hall (now the door leads to the museum's own map, so this is not walked) */
         if(lx<-6.65&&lz>-2.9&&lz<1.7) return false; /* the moth table */
         if(ax<3.75&&lz<-2.15) return false; /* the dinosaur stage and its rope */
         if(PED.some(([x,z])=>Math.hypot(lx-x,lz-z)<.5)) return false;
@@ -29112,7 +29124,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
     Z.ground=(x,z)=>{ const [lx,lz]=loc(x,z); if(inFoot(lx,lz)) return g0+(lz>=Z1-.05?P/2:P); return zg(x,z); };
     Z.collides=(x,z)=>{ const [lx,lz]=loc(x,z); if(inFoot(lx,lz)) return !free(lx,lz); return !!(zc&&zc(x,z)); };
     Z.walkable=(x,z)=>{ const [lx,lz]=loc(x,z); if(inFoot(lx,lz)) return free(lx,lz); return !zw||!!zw(x,z); };
-    if(zr) Z.underRoof35=(x,y,z)=>{ const [lx,lz]=loc(x,z); if(Math.abs(lx)<W2&&lz>ZB&&lz<Z1&&y<g0+P+6.5) return true; return zr(x,y,z); };
+    if(zr) Z.underRoof35=(x,y,z)=>{ if(x>4600) return true; /* (the museum's own map is all indoors: no rain, no umbrella) */ const [lx,lz]=loc(x,z); if(Math.abs(lx)<W2&&lz>ZB&&lz<Z1&&y<g0+P+6.5) return true; return zr(x,y,z); };
     /* the lawn's trees and bushes where the museum now stands: their pieces are taken out of the new map's shapes */
     const KILL=new Map(); { const v=new T.Vector3(); let cut=0; gw.updateMatrixWorld(true);
       gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry, Pp=g.attributes.position, I=g.index, nv=Pp.count; const bb=g.boundingBox||(g.computeBoundingBox(),g.boundingBox); const wb=bb.clone().applyMatrix4(o.matrixWorld); if(wb.max.x<CX-8||wb.min.x>CX+8||wb.max.z<CZ-10||wb.min.z>CZ+10) return;
