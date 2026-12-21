@@ -868,7 +868,7 @@ function shopRoom8(id,x,z,w,trim){
  }
  }
 
- packing9=false;flush();let obj=scene.children.at(-1);let pos=obj.geometry.attributes.position,local=[]
+ packing9=false;flush();let obj=scene.children[scene.children.length-1];let pos=obj.geometry.attributes.position,local=[]
  for(let i=0;i<pos.count;i++){let dx=pos.getX(i)-ox,dz=pos.getZ(i)-oz;local.push((Math.cos(rot)*dx-Math.sin(rot)*dz)/H,pos.getY(i),Math.cos(rot)*dz+Math.sin(rot)*dx)}
  obj.geometry.setAttribute('interior8',new T.Float32BufferAttribute(local,3));obj.material=shop8mat;obj.castShadow=false;obj.receiveShadow=false;obj.userData.room8=true
  ox=a;oz=b;seed=rs
@@ -1366,7 +1366,7 @@ ox=oz=0
 
  for(const x of [34,60.2])D(bronze,x,1.95,-90.6,.036,.071,3.9);
  flush()
- scene.children.at(-1).name='聖誕廣場・市集'
+ scene.children[scene.children.length-1].name='聖誕廣場・市集'
 }
 
 // West Park. The original two seats use x=12±.42, z=-125.06, facing the promenade.
@@ -1448,7 +1448,7 @@ ox=oz=0
   B(lacquer,x,2.196,1.92,.052,.211,.052)
  }
  flush()
- const pavilion=scene.children.at(-1)
+ const pavilion=scene.children[scene.children.length-1]
  pavilion.name='西公園・河畔涼亭'
  // Use the shop lighting phase for both lanterns. No lights or per-frame callbacks.
  const shade=pavilion.material=base.clone()
@@ -1463,7 +1463,7 @@ ox=oz=0
  }
  ox=oz=0
  for(const [x,z] of [[0,-121],[17,-121],[44,-120.6],[55,-120.6]])seat(x,z)
- flush();scene.children.at(-1).name='河畔公園・步道長椅'
+ flush();scene.children[scene.children.length-1].name='河畔公園・步道長椅'
  packing9=false
 }
 
@@ -1506,9 +1506,9 @@ ox=oz=0
  B(wood,0,2.586,.19,2.14,.49,.149,.047)
  const label=['我的花圃','溫室二號','溫室三號','蝴蝶館'][Math.round((x-38.5)/11)]
  mark(label,'#fff2cd',0,2.595,.278,1.83,.393)
- scene.children.at(-1).name=label+'・門牌'
+ scene.children[scene.children.length-1].name=label+'・門牌'
  flush()
- scene.children.at(-1).name='東公園・'+label
+ scene.children[scene.children.length-1].name='東公園・'+label
 }
 ox=oz=0
  packing9=false
