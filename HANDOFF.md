@@ -7,6 +7,14 @@
 
 
 
+## 12/21 博物館（天后鎮自然博物館）放上新地圖（audio-fix，未部署）
+- 主委 13:11「做一間可以放昆蟲 魚標本 化石的 博物館」；14:19「那怎麼會是紅磚風格?」→ 外觀改老街風（奶油灰泥、青綠飾條、六柱騎樓拱圈＋紅燈籠、兩層、巴洛克山頭「自然博物館」、紅瓦屋頂、直式招牌「博物館」）。
+- public/museum/museum.js：MZMuseum.build(T,{base}) → {group,size,door,floorY,setNight}。展廳：左牆昆蟲三框＋蛾類平台櫃、右牆魚類三櫃（藍光）、後方恐龍骨架展台＋8 個化石玻璃罩台座、服務台、長椅、紅繩。展品圖用遊戲現有 bugs/、fish/、dig/。
+- index.html「天后鎮自然博物館 on the new map」區塊：位置大街西側草地 (18,−68)，rotation π/2（騎樓朝大街 +x）。zone.ground/collides/walkable/underRoof35 外包（地板高 .55、騎樓與門可走、展櫃展台長椅服務台擋住；室內不下雨雪）。
+- 清場：草地上的樹——合併網格三角形（牆內一律、牆外 3 m 內小塊）＋ LOD 拷貝同步；InstancedMesh 樹（含 5 m 內、樹冠著色器會膨脹）移到 y −2000（縮到 0 還會畫出樹冠）；樹葉卡片層（forest.js updateLeaves）新增 window.MZ_LEAFSKIP 鉤子跳過該區；聖誕樹燈點也移走。
+- 相機：在展廳內 camLimit 夾在牆內。室內暖光 render 外包（同禪房）。window.MZ_MUS 有統計。
+- 待主委決定：展品要不要跟玩家捐贈連動、小潘當館長、互動（點展品看說明）。
+
 ## 12/20 20:25 正式站備份（上新地圖前）
 - 主委 20:20「先幫我備份目前伺服器 我等等要上新地圖 如果有問題我還能切回來」：GitHub 分支 backup-prod-1220-2020 = main 00facc9（deploy81）。tag 推不上去（403），只留分支。
 - 切回方法：git push -f origin backup-prod-1220-2020:main（等主委說要切回才做），Workers Builds 會重建；或 Cloudflare 後台 Workers → mazu-temple → Deployments 回滾到 00facc9 那版。

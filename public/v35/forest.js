@@ -3039,9 +3039,11 @@ uniform sampler2D pileMask;
  function updateLeaves(camera){
   const pos=camera.position;
   for(const layer of layers){layer.n=0;layer.changed=false;}
+  const skip23=window.MZ_LEAFSKIP; // (12/21 the museum on the lawn: leaf clusters of the trees taken away there are not drawn)
   for(const o of clusters){
    const d2=(o.x-pos.x)**2+(o.y-pos.y)**2+(o.z-pos.z)**2;
    if(d2>=132*132)continue;
+   if(skip23&&skip23(o.x,o.z))continue;
    leafBall.center.set(o.x,o.y,o.z);leafBall.radius=o.r;
    if(!vegView.intersectsSphere(leafBall))continue;
    for(const layer of layers)if(d2<layer.r2){

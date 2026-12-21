@@ -9,7 +9,7 @@
 function build(T,opt){
   opt=opt||{}; const base=opt.base||"./";
   const G=new T.Group(); G.name="天后鎮自然博物館";
-  const W=18, D=14, H=6.4, P=.55; /* width, depth, wall height, plinth */
+  const W=18, D=14, H=6.2, P=.55; /* width, depth, wall height, plinth */
   const x0=-W/2, x1=W/2, z0=-D/2, z1=D/2;
   const mats={}, M=(c,o)=>{ const k=c+JSON.stringify(o||{}); if(!mats[k]){ mats[k]=new T.MeshStandardMaterial(Object.assign({color:new T.Color(c),roughness:.82,metalness:0},o||{})); mats[k].userData.noSnow=1; } return mats[k]; };
   const lit=(c,e,o)=>M(c,Object.assign({emissive:new T.Color(c),emissiveIntensity:e||.25},o||{})); /* indoor pieces carry a little light of their own */
@@ -22,77 +22,64 @@ function build(T,opt){
     x.fillStyle=fg||"#f3dca0"; x.textAlign="center"; x.textBaseline="middle"; x.font=`bold ${Math.round(H2*(sub?.46:.58))}px "Noto Serif TC","Noto Sans TC",serif`; x.fillText(txt,W2/2,sub?H2*.4:H2*.54);
     if(sub){ x.font=`${Math.round(H2*.2)}px "Noto Sans TC",sans-serif`; x.globalAlpha=.85; x.fillText(sub,W2/2,H2*.8); } });
 
-  const BRICK="#b4553d", BRICK2="#9c4532", STONE="#efe6d2", STONE2="#ddd1b8", ROOF="#6d7b8a", DOME="#5e9e8e", GOLD="#d9b46a", WOOD="#8a5a36", FLOOR="#c39364";
-  const brickT=cvs(256,256,(x,W2,H2)=>{ x.fillStyle=BRICK; x.fillRect(0,0,W2,H2); const bh=H2/16, bw=W2/4; for(let r=0;r<16;r++){ const off=(r%2)*bw/2; for(let c=-1;c<5;c++){ const v=(Math.sin(r*12.9+c*78.2)*43758.5)%1; x.fillStyle=`rgba(${v>0?255:0},${v>0?220:0},${v>0?200:0},${Math.abs(v)*.08})`; x.fillRect(c*bw+off+1,r*bh+1,bw-2,bh-2); } x.fillStyle="rgba(240,225,200,.55)"; x.fillRect(0,r*bh,W2,1.5); for(let c=-1;c<5;c++) x.fillRect(c*bw+off,r*bh,1.5,bh); } });
-  brickT.wrapS=brickT.wrapT=T.RepeatWrapping; brickT.repeat.set(3,2);
-  const brickM=new T.MeshStandardMaterial({map:brickT,roughness:.9}); brickM.userData.noSnow=1;
-
-  /* ---------- plinth, steps ---------- */
-  box(M(STONE2),0,P/2,0,W+.6,P,D+.6);
-  box(M(STONE2),0,P/2,z1+1.3,7.2,P,2.6); /* the porch floor */
-  for(let i=0;i<3;i++) box(M(STONE),0,P-(i+1)*P/3+P/6,z1+2.82+i*.42,5.8+i*.5,P/3,.42);
-
-  /* ---------- walls with openings ---------- */
-  const T0=.32; /* wall thickness */
-  const wallX=(z,openings,face)=>{ /* a wall running along x at z, with openings [cx,w,y0,y1] */
-    const segs=[]; let cur=x0; openings.slice().sort((a,b)=>a[0]-b[0]).forEach(o=>{ segs.push([cur,o[0]-o[1]/2]); cur=o[0]+o[1]/2; }); segs.push([cur,x1]);
-    for(const [a,b] of segs) if(b-a>.01) box(brickM,(a+b)/2,P+H/2,z,b-a,H,T0);
-    for(const o of openings){ box(brickM,o[0],P+o[2]/2,z,o[1],o[2],T0); box(brickM,o[0],P+(o[3]+H)/2,z,o[1],H-o[3],T0); }
-  };
-  const wallZ=(x,openings)=>{ const segs=[]; let cur=z0; openings.slice().sort((a,b)=>a[0]-b[0]).forEach(o=>{ segs.push([cur,o[0]-o[1]/2]); cur=o[0]+o[1]/2; }); segs.push([cur,z1]);
-    for(const [a,b] of segs) if(b-a>.01) box(brickM,x,P+H/2,(a+b)/2,T0,H,b-a);
-    for(const o of openings){ box(brickM,x,P+o[2]/2,o[0],T0,o[2],o[1]); box(brickM,x,P+(o[3]+H)/2,o[0],T0,H-o[3],o[1]); } };
-  const WIN=[1.3,4.4]; /* window sill/top (above the floor) */
-  const frontOpen=[[0,2.4,0,3.4],[-3.6,1.3,...WIN],[3.6,1.3,...WIN],[-6.8,1.3,...WIN],[6.8,1.3,...WIN]];
-  wallX(z1,frontOpen); wallX(z0,[]);
-  const sideOpen=[[-4,1.3,...WIN],[0,1.3,...WIN],[4,1.3,...WIN]];
-  wallZ(x0,[]); wallZ(x1,[]); /* (side walls are solid inside: the cases hang on them; the windows are false ones outside) */
-
-  /* white stone bands, corner quoins, cornice */
-  for(const [y,h] of [[P+.12,.24],[P+H*.48,.2],[P+H-.1,.3]]){ box(M(STONE),0,y,z1+.04,W+.12,h,.12); box(M(STONE),0,y,z0-.04,W+.12,h,.12); box(M(STONE),x0-.04,y,0,.12,h,D+.12); box(M(STONE),x1+.04,y,0,.12,h,D+.12); }
-  for(const [x,z] of [[x0,z0],[x0,z1],[x1,z0],[x1,z1]]) for(let i=0;i<7;i++){ const w=i%2?.5:.75; box(M(STONE),x+(x<0?w/2-.1:-w/2+.1),P+.45+i*.85,z+(z<0?-.04:.04),w,.4,.12); box(M(STONE),x+(x<0?-.04:.04),P+.45+i*.85,z+(z<0?w/2-.1:-w/2+.1),.12,.4,w); }
-
-  /* arched windows: stone surround, warm glass, keystone; the side ones are false windows (glass on the wall) */
-  const glassM=new T.MeshStandardMaterial({color:new T.Color("#fff0cf"),emissive:new T.Color("#ffd48a"),emissiveIntensity:.25,roughness:.25,metalness:.1}); glassM.userData.noSnow=1;
-  const archWin=(cx,cz,ry,depthOut,real)=>{ const g=new T.Group(); g.position.set(cx,P,cz); g.rotation.y=ry; G.add(g); const w=1.3, y0=WIN[0], y1=WIN[1], r=w/2;
-    box(M(STONE),0,y0-.1,depthOut,w+.4,.2,.3,g); for(const s of [-1,1]) box(M(STONE),s*(w/2+.1),(y0+y1-r)/2,depthOut,.2,y1-r-y0,.22,g);
-    const ar=new T.Mesh(new T.TorusGeometry(r+.1,.1,6,16,Math.PI),M(STONE)); ar.position.set(0,y1-r,depthOut); g.add(ar); box(M(STONE2),0,y1+.08,depthOut+.04,.22,.3,.2,g);
-    const sh=new T.Shape(); sh.moveTo(-r,0); sh.lineTo(r,0); sh.lineTo(r,y1-r-y0); sh.absarc(0,y1-r-y0,r,0,Math.PI,false); sh.lineTo(-r,0);
-    const gl=new T.Mesh(new T.ShapeGeometry(sh,12),glassM); gl.position.set(0,y0,real?0:depthOut-.06); g.add(gl); if(!real) gl.position.z=.17;
-    const mull=M("#f5efe2"); box(mull,0,(y0+y1)/2-.1,(real?0:.17)+.02,.05,y1-y0-.2,.04,g); box(mull,0,y0+(y1-y0)*.55,(real?0:.17)+.02,w,.05,.04,g); return g; };
-  for(const o of frontOpen.slice(1)) archWin(o[0],z1,0,.12,true);
-  for(const o of sideOpen){ archWin(x0,o[0],-Math.PI/2,.12,false); archWin(x1,o[0],Math.PI/2,.12,false); }
-  for(const x of [-6.8,-3.6,0,3.6,6.8]) archWin(x,z0,Math.PI,.12,false);
-
-  /* the door: double wooden doors standing open, fanlight above */
-  for(const s of [-1,1]){ const d=box(M(WOOD),s*1.6,P+1.7,z1-.45,.12,3.4,1.15); d.rotation.y=s*.15; }
-  box(M(STONE),0,P+3.55,z1+.13,2.9,.3,.3); box(M(STONE),-1.32,P+1.7,z1+.13,.26,3.4,.3); box(M(STONE),1.32,P+1.7,z1+.13,.26,3.4,.3);
-
-  /* ---------- porch: four columns, entablature, pediment, plaque ---------- */
-  const PZ=z1+1.55;
-  for(const x of [-2.55,-1.05,1.05,2.55]){ cyl(M(STONE2),x,P+.15,PZ,.36,.38,.3,12); cyl(M(STONE),x,P+.3+2.05,PZ,.24,.27,4.1,16); cyl(M(STONE2),x,P+4.5,PZ,.36,.28,.2,12); }
-  box(M(STONE),0,P+4.75,PZ-.55,6.4,.5,2.6);
-  box(M(STONE2),0,P+5.06,PZ-.55,6.6,.12,2.75);
-  { const sh=new T.Shape(); sh.moveTo(-3.4,0); sh.lineTo(3.4,0); sh.lineTo(0,1.45); sh.lineTo(-3.4,0);
-    const pg=new T.ExtrudeGeometry(sh,{depth:2.7,bevelEnabled:false}); const pd=new T.Mesh(pg,M(STONE)); pd.position.set(0,P+5.12,PZ-1.9); pd.castShadow=true; G.add(pd);
-    const rf=new T.Shape(); rf.moveTo(-3.65,0); rf.lineTo(3.65,0); rf.lineTo(0,1.62); rf.lineTo(-3.65,0); const rg=new T.ExtrudeGeometry(rf,{depth:2.85,bevelEnabled:false}); const ro=new T.Mesh(rg,M(ROOF)); ro.position.set(0,P+5.2,PZ-1.97); ro.scale.y=.98; G.add(ro); }
-  const plaqueT=label("天 后 鎮 自 然 博 物 館","",1024,92,"#2f4a3e","#f3dca0");
-  plane(new T.MeshBasicMaterial({map:plaqueT,toneMapped:false}),0,P+4.75,PZ+.77,5.4,.46,0);
-  { const em=cvs(256,256,(x,W2,H2)=>{ x.fillStyle="#2f4a3e"; x.beginPath(); x.arc(W2/2,H2/2,W2/2-6,0,7); x.fill(); x.strokeStyle=GOLD; x.lineWidth=10; x.stroke(); x.font="120px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("🦋",W2/2,H2/2+6); });
-    plane(new T.MeshBasicMaterial({map:em,transparent:true,toneMapped:false}),0,P+5.62,PZ+.82,.85,.85,0); }
-
-  /* ---------- roof: low hipped slate roof, a little green dome with a lantern over the entrance ---------- */
-  { const rw=W+.9, rd=D+.9, rh=2.1; const g=new T.BufferGeometry(); const a=[-rw/2,0,-rd/2], b=[rw/2,0,-rd/2], c=[rw/2,0,rd/2], d=[-rw/2,0,rd/2], e=[-rw/2+rd/2,rh,0], f=[rw/2-rd/2,rh,0];
+  /* (12/21 14:19 主委「那怎麼會是紅磚風格?」 — the front is now an old-street (老街) house like the new map's town: cream plaster, teal trim,
+     a 騎樓 arcade of six square columns with arches and red lanterns, two floors, a baroque gable (山頭) with the name, red tile roof, a vertical sign) */
+  const WALL="#ffe8c2", WALL2="#f6dab0", TRIM="#347472", TRIM2="#2a5d5c", ROOF="#a84430", ACC="#b94840", STONE="#f8eddb", STONE2="#e6dcc8", GOLD="#d9b46a", WOOD="#8a5a36", FLOOR="#c39364", TILE="#d9cdb6";
+  const A=2.6, zf=z1-A, H2=6.3; /* arcade depth; the inner front wall; two floors */
+  const glassM=new T.MeshStandardMaterial({color:new T.Color("#fff0cf"),emissive:new T.Color("#ffd48a"),emissiveIntensity:.35,roughness:.25,metalness:.1}); glassM.userData.noSnow=1;
+  const lampM=new T.MeshStandardMaterial({color:new T.Color("#fff2d0"),emissive:new T.Color("#ffd28a"),emissiveIntensity:1.1}); lampM.userData.noSnow=1;
+  const lanM=new T.MeshStandardMaterial({color:new T.Color("#c3261b"),emissive:new T.Color("#ff3b10"),emissiveIntensity:.25,roughness:.55}); lanM.userData.noSnow=1;
+  const T0=.3;
+  /* ground: the plinth and the arcade's tiled floor, one low step at the front */
+  box(M(STONE2),0,P/2,(z0+zf)/2,W+.2,P,zf-z0+.2); box(M(TILE),0,P/2,(zf+z1)/2+.1,W+.2,P,A+.2); box(M(STONE2),0,P/4,z1+.45,W-1,P/2,.5);
+  /* back and side walls (two floors), the upper front wall over the arcade */
+  box(M(WALL),0,P+H2/2,z0,W,H2,T0); box(M(WALL),x0,P+H2/2,0,T0,H2,D); box(M(WALL),x1,P+H2/2,0,T0,H2,D);
+  const UF=3.2; /* the arcade's height */
+  box(M(WALL),0,P+(UF+H2)/2,z1-.15,W,H2-UF,T0);
+  /* inner front wall under the arcade: a door in the middle, two wide shop windows that look into the hall */
+  const OP=[[0,2.4,0,3.0],[-4.6,3.4,.7,2.7],[4.6,3.4,.7,2.7]]; { const segs=[]; let cur=x0; for(const o of OP.slice().sort((p,q)=>p[0]-q[0])){ segs.push([cur,o[0]-o[1]/2]); cur=o[0]+o[1]/2; } segs.push([cur,x1]);
+    for(const [a2,b2] of segs) if(b2-a2>.01) box(M(WALL2),(a2+b2)/2,P+UF/2,zf,b2-a2,UF,T0);
+    for(const o of OP){ if(o[2]>0) box(M(WALL2),o[0],P+o[2]/2,zf,o[1],o[2],T0); box(M(WALL2),o[0],P+(o[3]+UF)/2,zf,o[1],UF-o[3],T0);
+      for(const s of [-1,1]) box(M(TRIM),o[0]+s*(o[1]/2+.05),P+(o[2]+o[3])/2,zf+.17,.1,o[3]-o[2]+.1,.06); box(M(TRIM),o[0],P+o[3]+.05,zf+.17,o[1]+.2,.1,.06); if(o[2]>0) box(M(TRIM),o[0],P+o[2]-.05,zf+.17,o[1]+.2,.1,.08);
+      if(o[2]>0){ const gl=box(new T.MeshStandardMaterial({color:new T.Color("#dff1ff"),transparent:true,opacity:.2,roughness:.05,depthWrite:false}),o[0],P+(o[2]+o[3])/2,zf+.02,o[1],o[3]-o[2],.03); gl.castShadow=false; box(M(TRIM),o[0],P+(o[2]+o[3])/2,zf+.05,.05,o[3]-o[2],.04); } } }
+  for(const s of [-1,1]){ const d=box(M(WOOD),s*1.55,P+1.5,zf+.55,.1,3.0,1.1); d.rotation.y=s*.25; } /* the doors stand open */
+  plane(new T.MeshBasicMaterial({map:label("天后鎮自然博物館","",768,110,"#2f4a3e","#f3dca0"),toneMapped:false}),0,P+3.45-.27,zf+.18,3.2,.46,0);
+  /* the arcade: six square columns, arches between them, a teal band and red lanterns */
+  const CX=[-8.7,-5.22,-1.74,1.74,5.22,8.7];
+  for(const x of CX){ box(M(STONE),x,P+UF/2,z1-.28,.5,UF,.5); box(M(TRIM),x,P+.18,z1-.28,.62,.36,.62); box(M(TRIM),x,P+UF-.12,z1-.28,.62,.2,.62); }
+  for(let i=0;i<CX.length-1;i++){ const cx=(CX[i]+CX[i+1])/2, w=CX[i+1]-CX[i]-.5, r=w/2; const sh=new T.Shape(); sh.moveTo(-r-.01,0); sh.lineTo(r+.01,0); sh.lineTo(r+.01,.7); sh.lineTo(r,.7); sh.absarc(0,.0,r,0,Math.PI,false); sh.lineTo(-r,.7); sh.lineTo(-r-.01,.7); sh.lineTo(-r-.01,0);
+    /* (a flat band over each bay with a round arch cut into its underside) */ const band=new T.Shape(); band.moveTo(-r,0); band.lineTo(r,0); band.lineTo(r,.75); band.lineTo(-r,.75); band.lineTo(-r,0); const hole=new T.Path(); hole.absarc(0,-r*.55,r*1.02,0,Math.PI,false); band.holes.push(hole);
+    const eg=new T.ExtrudeGeometry(band,{depth:.32,bevelEnabled:false,curveSegments:16}); const em=new T.Mesh(eg,M(STONE)); em.position.set(cx,P+UF-.75,z1-.44); em.castShadow=true; G.add(em);
+    cyl(M("#3a2a20"),cx,P+UF-.55,z1-.75,.01,.01,.4,4); const ln=new T.Mesh(new T.SphereGeometry(.26,14,10),lanM); ln.scale.y=1.25; ln.position.set(cx,P+UF-1.0,z1-.75); G.add(ln); for(const dy of [.32,-.32]) cyl(M(GOLD,{metalness:.5,roughness:.4}),cx,P+UF-1.0+dy,z1-.75,.12,.12,.06,10); }
+  box(M(TRIM),0,P+UF+.12,z1+.02,W+.1,.24,.12); box(M(TRIM2),0,P+UF+.32,z1+.03,W+.1,.08,.1);
+  /* upper floor: five tall windows with teal shutters and white frames, a little balcony rail under each */
+  for(let i=0;i<5;i++){ const x=-7+i*3.5, y0=P+UF+.75, h=1.65, w=1.1; box(glassM,x,y0+h/2,z1+.01,w,h,.04); box(M(STONE),x,y0+h/2,z1+.03,w+.24,.12,.06).position.y=y0+h+.06; box(M(STONE),x,y0-.06,z1+.05,w+.3,.12,.14);
+    for(const s of [-1,1]){ box(M(STONE),x+s*(w/2+.06),y0+h/2,z1+.03,.12,h+.12,.06); const sh=box(M(TRIM),x+s*(w/2+.42),y0+h/2,z1+.04,.55,h,.05); for(let k=0;k<5;k++) box(M(TRIM2),x+s*(w/2+.42),y0+.25+k*.3,z1+.075,.5,.04,.02); }
+    box(M(STONE),x,y0+h/2,z1+.04,.05,h,.03); box(M(STONE),x,y0+h*.55,z1+.04,w,.05,.03);
+    for(let k=0;k<6;k++) cyl(M(TRIM2),x-.6+k*.24,y0+.18,z1+.3,.02,.02,.4,4); box(M(TRIM2),x,y0+.4,z1+.3,1.45,.05,.05); box(M(STONE),x,y0-.02,z1+.2,1.5,.08,.45); }
+  box(M(STONE),0,P+H2-.05,z1+.03,W+.12,.22,.14); box(M(TRIM),0,P+H2+.12,z1+.04,W+.12,.12,.12);
+  /* the baroque gable (山頭): a parapet along the front with a tall curved middle piece carrying the name, smaller ones at the sides */
+  const para=(cx,w,h,top)=>{ const s=new T.Shape(), r=w/2; s.moveTo(-r,0); s.lineTo(r,0); s.lineTo(r,h*.45); s.quadraticCurveTo(r*.72,h*.48,r*.62,h*.7); s.quadraticCurveTo(r*.35,h*.98,0,h); s.quadraticCurveTo(-r*.35,h*.98,-r*.62,h*.7); s.quadraticCurveTo(-r*.72,h*.48,-r,h*.45); s.lineTo(-r,0);
+    const g=new T.ExtrudeGeometry(s,{depth:.28,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1,curveSegments:10}); const m=new T.Mesh(g,M(WALL)); m.position.set(cx,P+H2+.18,z1-.26); m.castShadow=true; G.add(m);
+    const e=new T.ExtrudeGeometry(s,{depth:.06,bevelEnabled:false,curveSegments:10}); const t=new T.Mesh(e,M(TRIM)); t.scale.set(1.06,1.04,1); t.position.set(cx,P+H2+.16,z1-.3); G.add(t); return m; };
+  box(M(WALL),0,P+H2+.55,z1-.12,W,.75,.28); for(let i=0;i<9;i++) box(M(STONE),-8+i*2,P+H2+.55,z1+.03,.5,.42,.04);
+  para(0,7.2,2.6); for(const s of [-1,1]) para(s*6.2,3.4,1.5);
+  plane(new T.MeshBasicMaterial({map:label("自 然 博 物 館","NATURAL HISTORY MUSEUM",768,200,"#2f4a3e","#f3dca0"),toneMapped:false}),0,P+H2+1.15,z1+.08,3.8,.98,0);
+  { const em=cvs(256,256,(x,W2,H2b)=>{ x.fillStyle="#b94840"; x.beginPath(); x.arc(W2/2,H2b/2,W2/2-6,0,7); x.fill(); x.strokeStyle=GOLD; x.lineWidth=12; x.stroke(); x.font="130px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("🦋",W2/2,H2b/2+8); });
+    plane(new T.MeshBasicMaterial({map:em,transparent:true,toneMapped:false}),0,P+H2+2.15,z1+.08,.62,.62,0); for(const s of [-1,1]) plane(new T.MeshBasicMaterial({map:em,transparent:true,toneMapped:false}),s*6.2,P+H2+.95,z1+.08,.5,.5,0); }
+  /* red tile roof behind the parapet */
+  { const rw=W+.5, rd=D-.2, rh=2.2; const g=new T.BufferGeometry(); const a=[-rw/2,0,-rd/2], b=[rw/2,0,-rd/2], c=[rw/2,0,rd/2], d=[-rw/2,0,rd/2], e=[-rw/2+rd/2,rh,0], f=[rw/2-rd/2,rh,0];
     const v=[...a,...b,...f, ...a,...f,...e, ...b,...c,...f, ...c,...d,...e, ...c,...e,...f, ...d,...a,...e]; g.setAttribute("position",new T.Float32BufferAttribute(v,3)); g.computeVertexNormals();
-    const ro=new T.Mesh(g,new T.MeshStandardMaterial({color:new T.Color(ROOF),roughness:.75,side:T.DoubleSide})); ro.position.y=P+H+.25; ro.castShadow=true; G.add(ro);
-    box(M(STONE),0,P+H+.15,0,W+1,.2,D+1); }
-  { const dz=z1-2.2, dy=P+H+1.2; cyl(M(STONE),0,dy+.2,dz,1.45,1.55,1.2,24); for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; box(glassM,Math.cos(a)*1.5,dy+.25,dz+Math.sin(a)*1.5,.3,.6,.05).rotation.y=-a+Math.PI/2; }
-    const dm=new T.Mesh(new T.SphereGeometry(1.5,24,12,0,Math.PI*2,0,Math.PI/2),M(DOME,{roughness:.45,metalness:.25})); dm.position.set(0,dy+.8,dz); dm.castShadow=true; G.add(dm);
-    cyl(M(GOLD,{metalness:.6,roughness:.3}),0,dy+2.45,dz,.1,.16,.4,10); const ball=new T.Mesh(new T.SphereGeometry(.16,12,8),M(GOLD,{metalness:.6,roughness:.3})); ball.position.set(0,dy+2.75,dz); G.add(ball); }
+    const roofT=cvs(128,128,(x,W2,H2b)=>{ x.fillStyle=ROOF; x.fillRect(0,0,W2,H2b); for(let r=0;r<8;r++){ x.fillStyle="rgba(60,20,10,.25)"; x.fillRect(0,r*16+13,W2,3); for(let c=0;c<8;c++){ x.fillStyle="rgba(255,200,170,.07)"; x.fillRect(c*16+(r%2)*8,r*16,7,13); } } }); roofT.wrapS=roofT.wrapT=T.RepeatWrapping; roofT.repeat.set(6,6);
+    const uv=[]; for(let i=0;i<v.length;i+=3) uv.push(v[i]/3,v[i+2]/3); g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    const ro=new T.Mesh(g,new T.MeshStandardMaterial({map:roofT,roughness:.8,side:T.DoubleSide})); ro.position.set(0,P+H2+.05,-.1); ro.castShadow=true; G.add(ro); }
+  /* a vertical sign on the corner, like the town's shops */
+  { const vs=cvs(128,512,(x,W2,H2b)=>{ x.fillStyle="#b94840"; x.fillRect(0,0,W2,H2b); x.strokeStyle=GOLD; x.lineWidth=10; x.strokeRect(5,5,W2-10,H2b-10); x.fillStyle="#fff1c8"; x.font="bold 92px 'Noto Serif TC',serif"; x.textAlign="center"; x.textBaseline="middle"; "博物館".split("").forEach((ch,i)=>x.fillText(ch,W2/2,90+i*150)); });
+    const g=new T.Group(); g.position.set(x1+.5,P+4.6,z1-.2); G.add(g); box(M(TRIM2),0,0,0,.12,2.3,.62,g); for(const s of [-1,1]) plane(new T.MeshBasicMaterial({map:vs,toneMapped:false}),s*.065,0,0,.56,2.2,s*Math.PI/2,g); box(M("#3a3a3a"),-.35,.9,0,.6,.05,.05,g); box(M("#3a3a3a"),-.35,-.9,0,.6,.05,.05,g); }
 
   /* ---------- inside ---------- */
   const IN=new T.Group(); IN.name="博物館・展廳"; G.add(IN);
-  const ix0=x0+T0/2, ix1=x1-T0/2, iz0=z0+T0/2, iz1=z1-T0/2, fy=P+.01;
+  const ix0=x0+T0/2, ix1=x1-T0/2, iz0=z0+T0/2, iz1=zf-T0/2, fy=P+.01;
   const floorT=cvs(256,256,(x,W2,H2)=>{ x.fillStyle=FLOOR; x.fillRect(0,0,W2,H2); for(let r=0;r<8;r++) for(let c=0;c<4;c++){ const v=((r*7+c*3)%5)/5; x.fillStyle=`rgba(90,50,20,${.05+v*.08})`; x.fillRect(c*64+(r%2)*32,r*32,62,30); } x.strokeStyle="rgba(80,45,20,.35)"; x.lineWidth=2; for(let r=0;r<=8;r++){ x.beginPath(); x.moveTo(0,r*32); x.lineTo(W2,r*32); x.stroke(); } });
   floorT.wrapS=floorT.wrapT=T.RepeatWrapping; floorT.repeat.set(6,5);
   const fl=new T.Mesh(new T.PlaneGeometry(ix1-ix0,iz1-iz0),new T.MeshStandardMaterial({map:floorT,roughness:.6,emissive:new T.Color("#5a3a20"),emissiveIntensity:.18})); fl.rotation.x=-Math.PI/2; fl.position.set(0,fy,0); fl.receiveShadow=true; IN.add(fl);
@@ -104,7 +91,7 @@ function build(T,opt){
   box(plaster,ix1-.02,P+H/2,0,.04,H,iz1-iz0,IN); box(dado,ix1-.05,P+.6,0,.06,1.2,iz1-iz0,IN);
   box(lit("#fbf6ec",.3),0,P+H-.02,0,ix1-ix0,.04,iz1-iz0,IN);
   for(let i=-3;i<=3;i++) box(lit("#e9dcc2",.2),i*2.5,P+H-.18,0,.22,.3,iz1-iz0,IN);
-  const lampM=new T.MeshStandardMaterial({color:new T.Color("#fff2d0"),emissive:new T.Color("#ffd28a"),emissiveIntensity:1.1}); lampM.userData.noSnow=1;
+  const lampM2=new T.MeshStandardMaterial({color:new T.Color("#fff2d0"),emissive:new T.Color("#ffd28a"),emissiveIntensity:1.1}); lampM.userData.noSnow=1;
   for(const [x,z] of [[-5,-3],[0,-3],[5,-3],[-5,2.5],[0,2.5],[5,2.5]]){ cyl(M("#3a3a3a"),x,P+H-.9,z,.012,.012,1.6,4,IN); const sh=cyl(M(GOLD,{metalness:.6,roughness:.35}),x,P+H-1.75,z,.12,.42,.32,16,IN); const b=new T.Mesh(new T.SphereGeometry(.15,10,8),lampM); b.position.set(x,P+H-1.92,z); IN.add(b); }
 
   /* section signs */
@@ -133,7 +120,7 @@ function build(T,opt){
     for(const y of [1.55,2.85]) box(lit("#e8f4fa",.4),0,y-.42,0,2.9,.04,.6,g);
     for(let r=0;r<2;r++) for(let k=0;k<3;k++){ const i=c*6+r*3+k; if(!fishMats[i]) continue; const x=-.95+k*.95, y=1.55+r*1.3; cyl(M("#9a7a52"),x,y-.3,0,.025,.025,.2,6,g); box(M("#6a4a2e"),x,y-.4,0,.3,.04,.18,g); plane(fishMats[i],x,y,.02,.85,.85,0,g); } }
   /* the big one: a marlin over the door, on a board */
-  { const g=new T.Group(); g.position.set(0,P+4.75,iz1-.08); g.rotation.y=Math.PI; IN.add(g); box(M("#6a4a2e"),0,0,.02,3.6,1.05,.06,g); plane(new T.MeshBasicMaterial({map:pic("fish/marlin.webp"),transparent:true,alphaTest:.05,toneMapped:false}),0,0,.07,3.3,1.3,0,g); }
+  { const g=new T.Group(); g.position.set(0,P+4.75,iz1-.02); g.rotation.y=Math.PI; IN.add(g); box(M("#6a4a2e"),0,0,.02,3.6,1.05,.06,g); plane(new T.MeshBasicMaterial({map:pic("fish/marlin.webp"),transparent:true,alphaTest:.05,toneMapped:false}),0,0,.07,3.3,1.3,0,g); }
 
   /* ---------- fossils: a dinosaur skeleton on a low stage, fossil pedestals with glass domes ---------- */
   const bone=lit("#efe3c4",.2), bone2=lit("#e2d2ac",.15);
@@ -160,19 +147,18 @@ function build(T,opt){
     const tg=new T.Mesh(new T.PlaneGeometry(.42,.12),lit("#fffdf6",.35)); tg.position.set(0,.82,.37); tg.rotation.x=-.4; g.add(tg); });
 
   /* ---------- by the door: reception desk, benches, rope barriers, potted plants ---------- */
-  box(M(WOOD),5.6,P+.55,4.6,2.4,1.1,.7,IN); box(lit("#f2e8d4",.2),5.6,P+1.12,4.6,2.5,.06,.8,IN);
-  plane(new T.MeshBasicMaterial({map:label("服務台","",256,96,"#2f4a3e","#f3dca0"),toneMapped:false}),5.6,P+.7,4.96,1,.38,0,IN);
+  box(M(WOOD),5.6,P+.55,zf-1.2,2.4,1.1,.7,IN); box(lit("#f2e8d4",.2),5.6,P+1.12,zf-1.2,2.5,.06,.8,IN);
+  plane(new T.MeshBasicMaterial({map:label("服務台","",256,96,"#2f4a3e","#f3dca0"),toneMapped:false}),5.6,P+.7,zf-.84,1,.38,0,IN);
   for(const [x,z] of [[-2.6,.9],[2.6,.9]]){ box(M(WOOD),x,P+.42,z,2.0,.08,.5,IN); for(const s of [-1,1]) box(M("#3a3a3a"),x+s*.85,P+.2,z,.06,.4,.45,IN); }
   for(const x of [-2.9,-1.45,0,1.45,2.9]){ cyl(M(GOLD,{metalness:.6,roughness:.35}),x,P+.45,-2.35,.04,.05,.9,8,IN); }
   for(let i=0;i<4;i++){ const r=new T.Mesh(new T.TorusGeometry(.72,.025,4,12,Math.PI),lit("#a3221c",.2)); r.position.set(-2.175+i*1.45,P+.88,-2.35); r.rotation.z=Math.PI; IN.add(r); }
-  for(const [x,z] of [[-8,5.8],[8,5.8],[-8,-5.8],[8,-5.8]]){ cyl(M("#d8c9a8"),x,P+.25,z,.28,.22,.5,12,IN); const lf=new T.Mesh(new T.IcosahedronGeometry(.48,0),lit("#4f8a4a",.12)); lf.position.set(x,P+.95,z); lf.scale.y=1.3; IN.add(lf); }
+  for(const [x,z] of [[-8,zf-1],[8,zf-1],[-8,-5.8],[8,-5.8]]){ cyl(M("#d8c9a8"),x,P+.25,z,.28,.22,.5,12,IN); const lf=new T.Mesh(new T.IcosahedronGeometry(.48,0),lit("#4f8a4a",.12)); lf.position.set(x,P+.95,z); lf.scale.y=1.3; IN.add(lf); }
 
-  /* ---------- outside: lamps by the steps, flower beds, a little sign ---------- */
-  for(const s of [-1,1]){ const x=s*3.7; cyl(M("#2f3a3a"),x,P+1.1,z1+2.6,.06,.08,2.2,8); const lb=new T.Mesh(new T.SphereGeometry(.22,12,8),lampM); lb.position.set(x,P+2.3,z1+2.6); G.add(lb);
-    box(M(STONE2),s*6.6,P/2+.15,z1+1.2,4.2,.3,1.1); for(let i=0;i<6;i++){ const f=new T.Mesh(new T.IcosahedronGeometry(.22,0),M(["#e0607a","#f2c230","#ffffff","#b46ad8"][i%4])); f.position.set(s*6.6-1.6+i*.64,P+.48,z1+1.2+(i%2?.2:-.2)); G.add(f); } }
+  /* ---------- outside: potted plants by the arcade columns ---------- */
+  for(const x of [-6.95,6.95,-3.48,3.48]){ cyl(M("#c98a5a"),x,P+.25,z1-.6,.26,.2,.5,10); const lf=new T.Mesh(new T.IcosahedronGeometry(.4,0),M("#5f9a52")); lf.position.set(x,P+.8,z1-.6); lf.scale.y=1.25; G.add(lf); }
 
-  const setNight=k=>{ glassM.emissiveIntensity=.25+1.1*k; lampM.emissiveIntensity=.6+1.2*k; };
-  return {group:G, size:[W+.6,D+.6+3.2], door:[0,z1+1.2], floorY:P, setNight};
+  const setNight=k=>{ glassM.emissiveIntensity=.35+1.1*k; lampM.emissiveIntensity=.6+1.2*k; lanM.emissiveIntensity=.25+1.4*k; };
+  return {group:G, size:[W+.2,D+1], door:[0,zf+.6], floorY:P, setNight};
 }
 window.MZMuseum={build};
 })();

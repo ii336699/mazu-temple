@@ -29080,6 +29080,81 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
     window.MZ_WC=R; }
 })();
 
+/* (12/21 主委「做一間可以放昆蟲 魚標本 化石的 博物館出來我看看」) 天后鎮自然博物館 on the new map: on the lawn west of the main street
+   (centre 18, −68), its 騎樓 front facing the street (+x). Walls, cases, the dinosaur stage, pedestals, benches and the desk are solid;
+   the arcade, the door and the hall are walkable at the hall's floor height; the lawn's trees under it are taken out; rain and snow stay
+   outside; inside, the sky light turns warm while the camera is in the hall (as in 禪房). */
+(()=>{ if(!MAPON) return; let done=false;
+  const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw||!M.zone) return; done=true; clearInterval(iv);
+    const s=document.createElement("script"); s.src="museum/museum.js?v=1221"; s.onload=()=>{ try{ go(M); }catch(e){ window.MZ_MUS_ERR=String(e&&e.stack||e).slice(0,300); console.warn("博物館",e); } }; document.head.appendChild(s); },1500);
+  function go(M){ const Z=M.zone, gw=M.gw, R={}; const CX=18, CZ=-68, RY=Math.PI/2, c=Math.cos(RY), s=Math.sin(RY);
+    const MU=MZMuseum.build(T,{base:"./"}), G=MU.group; const g0=(()=>{ let g=0; try{ g=Z.ground(CX,CZ); }catch(e){} return Number.isFinite(g)?g:0; })();
+    G.position.set(CX,g0,CZ); G.rotation.y=RY; G.userData.mapKeep=1; G.userData.noMerge=1; G.traverse(o=>{ o.userData.mapKeep=1; o.userData.noMerge=1; if(o.isMesh&&o.material) for(const m of [].concat(o.material)) if(m&&m.userData) m.userData.noSnow=1; }); scene.add(G); G.updateMatrixWorld(true);
+    const P=MU.floorY, W2=9.1, ZB=-7.1, ZF=4.4, Z1=7, ZS=7.75; /* half width; back; hall front wall; arcade front; step edge */
+    const loc=(x,z)=>{ const dx=x-CX, dz=z-CZ; return [dx*c-dz*s, dx*s+dz*c]; }; /* world → the museum's own x (across) and z (toward the street) */
+    const inFoot=(lx,lz)=>Math.abs(lx)<W2&&lz>ZB&&lz<ZS;
+    const PED=[]; { const F=8; for(let i=0;i<F;i++){ const a=(i/(F-1)-.5)*2.4, x=Math.sin(a)*5.2, z=-1.4+(1-Math.cos(a))*2.2; if(Math.abs(x)<1.2&&z<0) continue; PED.push([x,z]); } }
+    const COLS=[-8.7,-5.22,-1.74,1.74,5.22,8.7];
+    const free=(lx,lz)=>{ const ax=Math.abs(lx);
+      if(lz>=Z1-.05&&lz<ZS) return ax<8.6; /* the step */
+      if(lz>ZF+.25&&lz<Z1+.05){ if(ax>8.75) return false; return !COLS.some(x=>Math.abs(lx-x)<.42&&lz>Z1-.62); } /* the arcade */
+      if(lz>ZF-.35&&lz<=ZF+.25) return ax<1.05; /* the door */
+      if(lz<=ZF-.35&&lz>-6.6&&ax<8.25){ /* the hall */
+        if(lx<-6.65&&lz>-2.9&&lz<1.7) return false; /* the moth table */
+        if(ax<3.75&&lz<-2.15) return false; /* the dinosaur stage and its rope */
+        if(PED.some(([x,z])=>Math.hypot(lx-x,lz-z)<.5)) return false;
+        if(Math.abs(lz-.9)<.38&&(Math.abs(lx-2.6)<1.1||Math.abs(lx+2.6)<1.1)) return false; /* benches */
+        if(Math.abs(lx-5.6)<1.35&&Math.abs(lz-(ZF-1.2))<.5) return false; /* the desk */
+        if(ax>7.6&&(lz>ZF-1.45||lz<-5.4)) return false; /* the plants in the corners */
+        return true; }
+      return false; };
+    const zg=Z.ground, zc=Z.collides, zw=Z.walkable, zr=Z.underRoof35;
+    Z.ground=(x,z)=>{ const [lx,lz]=loc(x,z); if(inFoot(lx,lz)) return g0+(lz>=Z1-.05?P/2:P); return zg(x,z); };
+    Z.collides=(x,z)=>{ const [lx,lz]=loc(x,z); if(inFoot(lx,lz)) return !free(lx,lz); return !!(zc&&zc(x,z)); };
+    Z.walkable=(x,z)=>{ const [lx,lz]=loc(x,z); if(inFoot(lx,lz)) return free(lx,lz); return !zw||!!zw(x,z); };
+    if(zr) Z.underRoof35=(x,y,z)=>{ const [lx,lz]=loc(x,z); if(Math.abs(lx)<W2&&lz>ZB&&lz<Z1&&y<g0+P+6.5) return true; return zr(x,y,z); };
+    /* the lawn's trees and bushes where the museum now stands: their pieces are taken out of the new map's shapes */
+    const KILL=new Map(); { const v=new T.Vector3(); let cut=0; gw.updateMatrixWorld(true);
+      gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry, Pp=g.attributes.position, I=g.index, nv=Pp.count; const bb=g.boundingBox||(g.computeBoundingBox(),g.boundingBox); const wb=bb.clone().applyMatrix4(o.matrixWorld); if(wb.max.x<CX-8||wb.min.x>CX+8||wb.max.z<CZ-10||wb.min.z>CZ+10) return;
+        const Wv=new Float32Array(nv*3); for(let i=0;i<nv;i++){ v.fromBufferAttribute(Pp,i).applyMatrix4(o.matrixWorld); Wv[i*3]=v.x; Wv[i*3+1]=v.y; Wv[i*3+2]=v.z; }
+        const nt=I?I.count/3:nv/3, par=new Int32Array(nv).fill(-1), key=new Map(), f=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; };
+        const kv=i=>{ const k=Math.round(Wv[i*3]*300)+","+Math.round(Wv[i*3+1]*300)+","+Math.round(Wv[i*3+2]*300); let j=key.get(k); if(j==null){ key.set(k,i); par[i]=i; j=i; } if(par[i]<0) par[i]=j; return f(j); };
+        const tri=[]; for(let t=0;t<nt;t++){ const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, cc=I?I.getX(t*3+2):t*3+2; tri.push(t); const A=kv(a), B=kv(b), C=kv(cc); if(A!==B) par[A]=B; const B2=f(B); if(B2!==f(C)) par[B2]=f(C); }
+        const box=new Map(); for(const t of tri){ const a=I?I.getX(t*3):t*3; const r=f(kv(a)); let x=box.get(r); if(!x){ x=[1e9,1e9,1e9,-1e9,-1e9,-1e9,[]]; box.set(r,x); } for(const i of [a,I?I.getX(t*3+1):t*3+1,I?I.getX(t*3+2):t*3+2]) for(let d=0;d<3;d++){ x[d]=Math.min(x[d],Wv[i*3+d]); x[d+3]=Math.max(x[d+3],Wv[i*3+d]); } x[6].push(t); }
+        let n=0; const kill=new Set(); for(const x of box.values()){ const cx=(x[0]+x[3])/2, cz=(x[2]+x[5])/2; if(Math.max(x[3]-x[0],x[5]-x[2])>7||x[4]<g0+.35) continue; const [lx,lz]=loc(cx,cz); if(!(Math.abs(lx)<W2+3&&lz>ZB-3&&lz<ZS+.3)) continue; for(const t of x[6]) kill.add(t); n++; }
+        /* (and any piece of a bigger whole — a grove's joined crowns, a rock — whose triangle lies inside the museum's walls, above the lawn: the walls hide the cut) */
+        for(let t=0;t<nt;t++){ if(kill.has(t)) continue; const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, cc=I?I.getX(t*3+2):t*3+2; const cx=(Wv[a*3]+Wv[b*3]+Wv[cc*3])/3, cy=(Wv[a*3+1]+Wv[b*3+1]+Wv[cc*3+1])/3, cz=(Wv[a*3+2]+Wv[b*3+2]+Wv[cc*3+2])/3; if(cy<g0+.3||cy>g0+14) continue; const [lx,lz]=loc(cx,cz); if(Math.abs(lx)<W2-.05&&lz>ZB+.05&&lz<Z1-.05){ kill.add(t); n++; } }
+        if(kill.size){ const dead=new Set(); for(const t of kill){ if(I){ const a=I.getX(t*3); dead.add(a); dead.add(I.getX(t*3+1)); dead.add(I.getX(t*3+2)); I.setX(t*3+1,a); I.setX(t*3+2,a); } else for(let k=1;k<3;k++) Pp.setXYZ(t*3+k,Pp.getX(t*3),Pp.getY(t*3),Pp.getZ(t*3)); }
+          if(I) I.needsUpdate=true; Pp.needsUpdate=true; cut+=n; if(I) KILL.set(g,dead); } }); R.cut=cut; }
+    /* the far-view helper draws big pieces from copies that share the points but keep their own face lists: those lose the same faces, now and later */
+    const lodFix=()=>{ const L=(window.MZ_MAPX||{}).lod||[]; let n=0; for(const e of L){ const o=e.o, P=e.parent||o, g=e.pg||P.geometry, dead=KILL.get(g); if(!dead) continue;
+        for(const lg of [e.g0,...(e.L||[]).map(l=>l&&l.g)]){ if(!lg||!lg.index||lg.userData.mzMus) continue; const ix=lg.index; for(let t=0;t<ix.count/3;t++){ const a=ix.getX(t*3), b=ix.getX(t*3+1), c2=ix.getX(t*3+2); if(dead.has(a)&&dead.has(b)&&dead.has(c2)){ ix.setX(t*3+1,a); ix.setX(t*3+2,a); n++; } } ix.needsUpdate=true; lg.userData.mzMus=1; } } R.lodCut=(R.lodCut|0)+n; };
+    for(const t of [1,35,45,60,90,150]) setTimeout(lodFix,t*1000);
+    /* trees standing as copies (instances) and the Christmas lights hung on them: the ones on the site are put away, now and again a little later (the lights come after) */
+    const clearInst=()=>{ const m4=new T.Matrix4(), v=new T.Vector3(), Z0=new T.Matrix4().makeScale(.001,.001,.001).setPosition(0,-2000,0); let n=0; /* (moved far below, not just shrunk: a crown's shader puffs it out by a fixed amount, so a shrunk crown still showed) */
+      const sc=new T.Vector3(); for(const S of [gw,scene]) S.traverse(o=>{ if(o===G||!o.isInstancedMesh) return; let inG=false; for(let q=o;q;q=q.parent) if(q===G){ inG=true; break; } if(inG) return; const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); const r0=(g.boundingSphere&&g.boundingSphere.radius)||1, c0=(g.boundingSphere&&g.boundingSphere.center)||new T.Vector3(); let hit=false;
+        for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m4); m4.premultiply(o.matrixWorld); v.copy(c0).applyMatrix4(m4); sc.setFromMatrixScale(m4); const r=r0*Math.max(sc.x,sc.y,sc.z); if(r===0) continue; const [lx,lz]=loc(v.x,v.z);
+          const ddx=Math.max(0,Math.abs(lx)-W2), ddz=Math.max(0,ZB-lz,lz-ZS), tree=/^森林植被・/.test(o.name||""); /* (a crown's shader puffs it out well past its own size: trees within 5 m go too) */ if(Math.hypot(ddx,ddz)<(tree?Math.max(5,r*2.2):r+.2)&&v.y-r<g0+P+7.5&&v.y+r>g0-.5&&r<9){ o.setMatrixAt(i,Z0); hit=true; n++; } } if(hit) o.instanceMatrix.needsUpdate=true; }); /* (any copy whose own size reaches into the museum: trees standing beside it had crowns over the hall) */
+      for(const S of [gw,scene]) S.traverse(o=>{ if(!o.isPoints||!o.geometry||!o.geometry.attributes.position) return; const pa=o.geometry.attributes.position; o.updateMatrixWorld(); let hit=false; for(let i=0;i<pa.count;i++){ v.fromBufferAttribute(pa,i).applyMatrix4(o.matrixWorld); const [lx,lz]=loc(v.x,v.z); if(Math.abs(lx)<W2+.8&&lz>ZB-.8&&lz<ZS+.2&&v.y<g0+12){ pa.setY(i,pa.getY(i)-500); hit=true; n++; } } if(hit) pa.needsUpdate=true; });
+      R.inst=(R.inst|0)+n; };
+    window.MZ_LEAFSKIP=(x,z)=>{ const [lx,lz]=loc(x,z); return Math.abs(lx)<W2+5&&lz>ZB-5&&lz<ZS+1; }; /* (the trees' leaf cards are a separate layer, rebuilt every frame from their own list: forest.js asks this) */
+    clearInst(); for(const t of [8,20,34,45,60,90,150]) setTimeout(clearInst,t*1000); /* (the far-view helper starts 30 s after the first frame and brings its own tree copies) */
+    /* warm light inside the hall; the lamps and windows by the time of day */
+    const HEMI=gw.getObjectByName("Preview Ambient"), SUN=gw.getObjectByName("Preview Sun");
+    const NK=()=>{ const ph=+(window.MZ_MAPX||{}).phase||0; return Math.max(0,Math.min(1,(ph-.8)/1.2)); };
+    setInterval(()=>{ try{ MU.setNight(NK()); }catch(e){} },500);
+    if(HEMI&&HEMI.isHemisphereLight&&SUN){ const WARM=new T.Color("#ffe1b5"), WG=new T.Color("#c08a55"), hc=new T.Color(), hg=new T.Color(); let mix=0; const R0=renderer.render;
+      renderer.render=function(sc,cam){ let ins=0; if(cam===camera){ const [lx,lz]=loc(cam.position.x,cam.position.z); ins=(Math.abs(lx)<8.9&&lz>-6.9&&lz<ZF&&cam.position.y<g0+P+6.2)?1:0; } mix+=(ins-mix)*.12; if(mix<.003) mix=0;
+        if(!mix||cam!==camera) return R0.apply(this,arguments); const k=NK(), hi=HEMI.intensity, si=SUN.intensity; hc.copy(HEMI.color); hg.copy(HEMI.groundColor);
+        HEMI.color.lerp(WARM,mix); HEMI.groundColor.lerp(WG,mix); HEMI.intensity=hi+(Math.max(hi,1.0+.15*k)-hi)*mix; SUN.intensity=si*(1-mix*(.3+.5*k));
+        try{ return R0.apply(this,arguments); } finally{ HEMI.color.copy(hc); HEMI.groundColor.copy(hg); HEMI.intensity=hi; SUN.intensity=si; } }; }
+    /* the camera stays inside the hall while you are in it (it slipped through the walls) */
+    { const inHall=(x,y,z,m)=>{ const [lx,lz]=loc(x,z); return Math.abs(lx)<8.75-m&&lz>-6.85+m&&lz<ZF-m&&y<g0+P+6.1-m; }; const cl0=camLimit;
+      camLimit=function(from,to,out){ const r=cl0(from,to,out); if(!inHall(from.x,from.y,from.z,0)) return r; let lo=0; const N=20; for(let i=1;i<=N;i++){ const t=i/N; if(!inHall(from.x+(out.x-from.x)*t,from.y+(out.y-from.y)*t,from.z+(out.z-from.z)*t,.35)) break; lo=t; }
+        return out.set(from.x+(out.x-from.x)*lo,from.y+(out.y-from.y)*lo,from.z+(out.z-from.z)*lo); }; }
+    R.ok=1; window.MZ_MUS=Object.assign(R,{CX,CZ,loc,free}); }
+})();
+
 /* (12/20 16:00 主委「禪房裡面為什麼是暗的 還有旁邊三間店也是暗的」「一粥七天外那種紅燈籠沒亮」「商店的聖誕裝飾還是沒放在正確位置上」
    「商店跟住宅的燈還是沒有一種 燈火通明的感覺」「聖誕廣場…更熱鬧繽紛點 其他街上的吊燈跟聖誕燈怎麼不見了」) — the new map's town by night:
    (1) GPT's lantern and shop-lamp glows were made but always switched off (their picture is one white pixel, a square): they get a soft round
