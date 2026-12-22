@@ -54,7 +54,8 @@ const scrolls58=[
  {id:'shuge',title:'霽月琉璃塔・畫閣',script:'scrolls.js'},
  {id:'taiye',title:'太液荷風',script:'scrolls.js',action:'泛舟入畫'},
  {id:'qianli',title:'千里江山圖',script:'scrolls.js',action:'踏上長橋'},
- {id:'bian',title:'清明上河圖',script:'scrolls.js',action:'走入汴京'}];
+ {id:'bian',title:'清明上河圖',script:'scrolls.js',action:'走入汴京'},
+ {id:'zhulin',title:'竹林雅聚',script:'zhulin.js',action:'走進竹林'}];
 const gallery58=$('#gallery58'),bar58=$('#bar58'),book58=$('#book58');
 let viewing58=false,yaw58=0,tilt58=0,boat58=0;
 function fit58(){
@@ -90,7 +91,7 @@ function nearest59(){
 }
 function near58(){
  if(zoneId==='cloudlake')gallery58.textContent=Math.hypot(x-2,z+9)<7.4?'進入塔內畫閣':'前往湖心塔';
- if(zoneId==='shuge')Array.from($('#choices58').children).slice(0,3).forEach((b,i)=>b.classList.toggle('near',i===nearest59()))
+ if(zoneId==='shuge')Array.from($('#choices58').children).slice(0,4).forEach((b,i)=>b.classList.toggle('near',i===nearest59()))
 }
 window.addEventListener('keydown',e=>{
  if(!atlas.hidden||!zone||entering||e.repeat)return;
@@ -232,13 +233,13 @@ function animate(t){
  near58();
  if(boat58>0){if(pressed.size||jx||jy||flying)boat58=0;else{boat58-=dt;const p=z-dt*2.06*Math.sin(Math.PI*Math.max(0,boat58)/2.55);if(allowed(x,p))z=p}}
  forestQuality(t,ms);
- const a=jx+k('d')-k('a'),b=jy+k('w')-k('s');
+ const LH=window.LakeHook,hold=LH?.lock,a=hold?0:jx+k('d')-k('a'),b=hold?0:jy+k('w')-k('s');
  const speed=dt*(flying?6.1:pressed.has('shift')?8.25:4.3)*gears[speedIndex]/Math.max(1,Math.hypot(a,b));
  const dx=(a*Math.cos(yaw)+b*Math.sin(yaw))*speed,dz=(a*Math.sin(yaw)-b*Math.cos(yaw))*speed;
  const sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));
  for(let i=0;i<sub;i++){if(allowed(x+dx/sub,z))x+=dx/sub;if(allowed(x,z+dz/sub))z+=dz/sub;if(!flying)zone.onStep?.(x,z);}
  if(flying){const v=k(' ')-k('c')+verticalTouch;flyHeight=clamp(flyHeight+v*dt*7*gears[speedIndex],1.6,90);}
- elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();
+ elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();LH?.frame?.(t/1000,dt);
  if(zoneId!=='moon'&&shadowFrame++%4===0)renderer.shadowMap.needsUpdate=true;
  $('#portal').hidden=!(zone.portal&&forestNight&&Math.hypot(x-zone.portal.x,z-zone.portal.z)<4.5&&available.some(v=>v.id===zone.portal.target));
  if(profileForest&&zoneId==='forest'){
@@ -624,10 +625,12 @@ window.Lake={
  async jump(id,loc){
   if(entering)return;
   if(zoneId!==id)await enter([...available,...scrolls58].find(v=>v.id===id));
-  if(zoneId!==id||!zone||atlas.hidden)return;
+  if(zoneId!==id||!zone||!atlas.hidden)return;
   if(viewing58)enterPainting58();
   teleport(loc.spot&&zone.landmarks.find(o=>o.spot===loc.spot)||loc);
- }, resetInput, tell
+ }, resetInput, tell,
+ ctx:{get zone(){return zone},get scene(){return scene},get camera(){return camera},get renderer(){return renderer},get x(){return x},get z(){return z},get yaw(){return yaw},get pitch(){return pitch},get elev(){return elev},walk:walkSurface,near:closestWalk,enter:id=>enter(trips.find(v=>v.id===id)),into:enterPainting58,
+  put(a,b,lookX,lookZ,p=0){x=a;z=b;elev=zone.ground(a,b);if(lookX!=null)yaw=Math.atan2(lookX-a,b-lookZ);pitch=p;setCamera()},look(a,b){yaw=a;pitch=b}}
 };
 window.Lake.fallback=()=>{
  atlas.hidden=true;controls.hidden=true;$('#flightTools').hidden=true;$('#landmarks').hidden=true;

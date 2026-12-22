@@ -56,6 +56,7 @@ function detail(){
 const near=(s,p)=>p.ready&&!p.viewing58&&!p.flying&&s.map===p.zoneId&&Math.hypot(s.x-p.x,s.z-p.z)<=3.4;
 function tick(){
  const p=api.state(),q=current(),s=target(q),n=step(q);
+ if(window.LakeHook?.owns(p.zoneId))return;
  track.hidden=!p.ready||p.viewing58||travel;if(track.hidden)return;
  const end=!s,here=s&&near(s,p),distance=!s?'':p.zoneId===s.map?Math.ceil(Math.hypot(s.x-p.x,s.z-p.z))+' m':({desert:'無盡沙漠',badlands:'寂寞曠野',cloudlake:'雲湖',qianli:'千里江山圖',taiye:'太液荷風',bian:'清明上河圖'})[s.map];
  const button=(a,t,cls='')=>'<button data-do="'+a+'" class="'+cls+'">'+t+'</button>';

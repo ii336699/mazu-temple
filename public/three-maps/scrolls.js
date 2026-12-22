@@ -290,8 +290,8 @@ if(room){
  for(let j=0;j<7;j++){let t=1.16+.45*j;box(0,7.15-t*.324,-t,2*t*k,.176,.18,j%2?red:viridian);box(0,7.03-t*.324,-t,2*t*k,.036,.21,copper)}
  silk59((R-1.09)*k,3.799,-R+1.09,.921);
  });
- for(let [i,key,title] of [[-1,'taiye','太液荷風'],[0,'qianli','千里江山圖'],[1,'bian','清明上河圖']]){
- const angle=i*PI/4,w=i?i<0?2.88:4.85:4.85,h=i<0?2.7:1.84;
+ for(let [i,key,title] of [[-1,'taiye','太液荷風'],[0,'qianli','千里江山圖'],[1,'bian','清明上河圖'],[2,'zhulin','竹林雅聚']]){
+ const angle=i*PI/4,w=i<0?2.88:i>1?2.02:4.85,h=i<0?2.7:i>1?2.7:1.84;
  const mat=new T.MeshBasicMaterial({map:await art(key)});mat.map.encoding=T.sRGBEncoding;
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),mat);panel.rotation.y=-angle;panel.position.set((R-.52)*sin(angle),2.58,-(R-.52)*cos(angle));scene.add(panel);panel.name=title;
  local(0,0,0,angle,()=>{

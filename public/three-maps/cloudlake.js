@@ -516,7 +516,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
     }
     waterG.setAttribute('soundings',new T.BufferAttribute(depthAttr,1));
     const mirrorRT=new T.WebGLRenderTarget(448,288,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false});
-    const mirrorCamera=new T.PerspectiveCamera(),mirrorProjection=new T.Matrix4();
+    const mirrorCamera=new T.PerspectiveCamera(),mirrorSees=mirrorCamera.layers.enable(2),mirrorProjection=new T.Matrix4();
     const mirrorUV=new T.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
     const waterPlane=new T.Plane(),clip=new T.Vector4(),qClip=new T.Vector4();
     const waterUniforms={hour:hour50,time:{value:0},mirror:{value:mirrorRT.texture},mirrorMatrix:{value:mirrorProjection},ready:{value:0},sun:{value:sunDir}};
