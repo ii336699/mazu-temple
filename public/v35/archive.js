@@ -37,7 +37,7 @@ window.archive36=function(region,stamps,stop,world){
      const row=fieldGuide36.indexOf(area),plate=[['moon_main','moon_s02','moon_s03','moon_shadow'],['bad_train','bad_bones','bad_mail','bad_s04'],['cl_river','cl_peak','cl_night','cl_s06'],['des_train','des_sun','des_well','des_tomb']][row];
      box.innerHTML='<p>打勾代表已獲得。可試戴頭飾或在身旁展示一件家具，換區後收回。圖為設計稿。</p>'+(region==='moon'?[['moon_complete50','全圖完成 · 月下花見','櫻月屏風、櫻花床、花見茶几、流螢燈<br>四件非賣品 · 回家可分開擺設'],...area.quests]:area.quests).map(([id,name,item])=>{
        const col=plate.indexOf(id),have=got.includes(id),act=wardrobe.action(id);
-       const icon60={moon_shadow:'lamp60',moon_s08:'crane60',moon_main:'antler72',moon_s02:'feather72'}[id]; /* (12/23 主委: the hat rewards show the hat itself) */
+       const icon60={moon_shadow:'lamp60',moon_s08:'crane60',moon_main:'antler72',moon_s02:'owlcap72'}[id]; /* (12/23 主委: the hat rewards show the hat itself) */
        const art=icon60?'<div style="width:54px;height:54px;flex:none;background:url(/v35/moon67/'+icon60+'.webp) center/contain no-repeat;'+(have?'':'filter:grayscale(1);opacity:.55')+'"></div>':col<0?'':'<div style="width:54px;height:54px;flex:none;border-radius:12px;background:url(/v35/atlas/gifts.webp) '+(col*100/3)+'% '+(row*100/3)+'% /400% 400%;'+(have?'':'filter:grayscale(1);opacity:.55')+'"></div>';
        return '<div class="prize" style="align-items:center">'+art+'<span style="flex:1">'+(have?'✓':'◇')+'　'+name+'<br><b>'+item+'</b></span>'+(act&&have?'<button data-gift="'+id+'">'+act+'</button>':'')+'</div>';
      }).join('');
