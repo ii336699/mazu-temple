@@ -224,7 +224,7 @@ window.moonChapter29=function({T,R,MQ,B,player,stop,walking,restoreView,vendor,s
    },'hot');
  });
 
- const rewards={moon_main:'Antlers',moon_s01:'FoxTail',moon_s02:'Feather',moon_s03:'TunedChime',moon_s04:'FireflyLamp',moon_s09:'SproutLight',moon_shadow:'MoonLantern'};
+ const rewards={moon_s01:'FoxTail',moon_s02:'Feather',moon_s03:'TunedChime',moon_s04:'FireflyLamp',moon_s09:'SproutLight',moon_shadow:'MoonLantern'};
  const audio={moon_mirror:'Promise'};
  // Only show a landmark during hide-and-seek. The precise spot stays off the map.
  const search31=[[-22,78,'月光茶亭'],[-1,44,'祭典草原'],[-82,-38,'狐狸小徑']];
@@ -252,6 +252,7 @@ window.moonChapter29=function({T,R,MQ,B,player,stop,walking,restoreView,vendor,s
  }
  let equipped='',prop=null;
  function wear(id){
+  if(id==='moon_main'){MQ.wear59(id);return}
   if(prop){if(prop.isSprite){prop.material.map.dispose();prop.material.dispose()}prop.removeFromParent?.();if(prop.parent)prop.parent.remove(prop);prop=null;}
   equipped=equipped===id?'':id;
   getItems().moonWear=equipped;save();
@@ -264,10 +265,10 @@ window.moonChapter29=function({T,R,MQ,B,player,stop,walking,restoreView,vendor,s
    prop.scale.set(1.45,.302,1);prop.position.y=2.15;player.root.add(prop);return;
   }
   const key=rewards[id],src=models[key];if(!src)return;
-  const head=['Antlers','Feather','SproutLight'].includes(key),tail=key==='FoxTail';
+  const head=['Feather','SproutLight'].includes(key),tail=key==='FoxTail';
   const item=src.clone(true);item.visible=true;item.position.set(0,0,0);item.rotation.set(0,0,0);
   const bb=new T.Box3().setFromObject(item),sz=bb.getSize(new T.Vector3()),c=bb.getCenter(new T.Vector3());
-  const f=(key==='Antlers'?.88:head?.35:.48)/Math.max(sz.x,sz.y,sz.z,.001);
+  const f=(head?.35:.48)/Math.max(sz.x,sz.y,sz.z,.001);
   item.scale.multiplyScalar(f);item.position.set(-c.x*f,-bb.min.y*f,-c.z*f);
   prop=new T.Group();prop.add(item);prop.userData.noMerge=true;
   prop.position.set(head?(key==='Feather'?.29:0):tail?0:.54,head?(key==='SproutLight'?1.93:1.45):tail?.32:.6,tail?-.26:0);
@@ -321,7 +322,7 @@ window.moonChapter29=function({T,R,MQ,B,player,stop,walking,restoreView,vendor,s
 
 
  const kept=getItems().moonWear;
- if(kept&&!['moon_s01','moon_s03','moon_s05','moon_s09','moon_s10','moon_s08','moon_shadow'].includes(kept)&&done(kept))wear(kept);
+ if(kept&&!['moon_main','moon_s01','moon_s03','moon_s05','moon_s09','moon_s10','moon_s08','moon_shadow'].includes(kept)&&done(kept))wear(kept);
  const mounted=MQ.mounted,notifyHunt=msg=>toast32(msg,2600);
  // 螢火燈。每一隻的編號不變，存檔只記已捕捉的編號。停棲點在流螢潭南側步道與草坡。
  function fireflyHunt32(){
@@ -648,7 +649,7 @@ css.textContent+='    .withGrandma32 #actStack{left:auto;right:16px;transform:no
      if(id==='moon_s04'){MQ.lamp49(!lit49());close(false);return}
 
      if(id==='moon_shadow'){reply.textContent='回家打開家具，擺好影之岩月燈，點一下就能開關。';return}
-     if(['moon_s01','moon_s05','moon_s09','moon_s08'].includes(id)){MQ.wear59(id);reply.textContent='已切換裝備，回背包也能穿脫。';return}
+     if(['moon_main','moon_s01','moon_s05','moon_s09','moon_s08'].includes(id)){MQ.wear59(id);reply.textContent='已切換裝備，回背包也能穿脫。';return}
      if(id==='moon_s03'){reply.textContent='回到家，從家具裡挑出普通風鈴，掛在牆上。';return}
      if(id==='moon_s10'){reply.textContent='到威利雜貨店買米、麵粉和糖，回家在廚房揉麵、疊糰子。吃下後 10 分鐘內釣魚稀有度增加 2%。';return}
      if(audio[id]){play(audio[id]);reply.textContent='正在播放收藏樂曲。';}
