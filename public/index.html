@@ -6451,7 +6451,7 @@ function botExit(n){ const sd=n.pos.x<0?-1:1, z0=Math.max(HZ+3,Math.min(HZ+YX+15
 function botVanish(n){ if(n.vanishT!=null) return; n.vanishT=.55; n.target.copy(n.pos); n.path=[]; }
 function botTick(dt){ const now=performance.now(); botFps(dt);
   // 隱藏其他玩家: checked every frame, so nobody can pop back into view — everyone else goes, the kneeling demo worshippers too (the chair's call)
-  if(!customizing){ const zo=typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.zone&&TOWNX.zone.off; for(const n of npcs){ const far=zo&&n.pos.y>-50.5, v=othersShown&&!far; n._ohid=!othersShown&&!far; if(n.root.visible!==v) n.root.visible=v; } remotes.forEach(r=>{ const far=zo&&r.pos.y>-50.5, v=othersShown&&!far; r._ohid=!othersShown&&!far; if(r.root.visible!==v) r.root.visible=v; }); } /* (in the town, the people still in the temple are not drawn — 主委 11/16) */
+  if(!customizing){ const zo=typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.zone&&TOWNX.zone.off; for(const n of npcs){ const far=zo&&n.pos.y>-50.5, v=othersShown&&!far; n._ohid=!othersShown&&!far; if(n.root.visible!==v) n.root.visible=v; } remotes.forEach(r=>{ const far=zo&&r.pos.x<2600&&r.pos.y>-50.5, v=othersShown&&!far; r._ohid=!othersShown&&!far; if(r.root.visible!==v) r.root.visible=v; }); } /* (in the town, the people still in the temple are not drawn — 主委 11/16) */
   // a big change in how many should be here (the chair set a new number, real players came in) is acted on within a second
   if(now>(BOT.chk||0)){ BOT.chk=now+1000; let live=0; for(const n of npcs) if(!n.leaving&&!n.classic) live++; if(Math.abs(live-botWant())>4&&BOT.nextAdjust>now+4000) BOT.nextAdjust=now+rand(500,1500); }
   if(now>BOT.nextAdjust){ const live=npcs.filter(n=>!n.leaving&&!n.classic), want=botWant(); BOT.nextAdjust=now+(Math.abs(live.length-want)>10?rand(600,1500):Math.abs(live.length-want)>4?rand(1500,4000):rand(15000,40000));
@@ -6548,23 +6548,23 @@ HANDLERS.onlineGo=v=>{ if(!me.sp) return; const o=ONLINE.get(v); if(!o){ toast("
   if(hm>=1000){ x=62; z=-64.8; } else if(hm>=0){ try{ const Lt=TOWNX.LOTS[hm]; if(Lt){ x=Lt.x; z=Lt.f+(Lt.ry?-1.6:1.6); } }catch(e){} }
   closeSheet(); if(meAv.seat>=0) try{ standUp(); }catch(e){} const a=Math.random()*6.283; x+=Math.sin(a)*1.4; z+=Math.cos(a)*1.4; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; toast(`🫥 瞬移到 ${String(pr.n||"玩家").slice(0,10)} 身邊${hm>=0?"（他在家裡，你在他家門口）":""}`,2400); };
 },0);
-function syncPeers(peers){ try{ onlineNote(peers); }catch(e){} ROOM_PEERS.clear(); for(const p of peers){ const pr=p.presence; if(!p.sameTab&&pr&&pr.v===1&&Number.isInteger(pr.hm)&&pr.hm>=0&&pr.hm<APT0+APT_N) ROOM_PEERS.set(p.peer,pr); /* (12/19 23:19 主委「為什麼天后大廈 我們去同一間房間看不到別人」: flats are numbered from 1000 (APT0) and this stopped at 200, so nobody in a flat was ever counted as inside it) */ } const seen=new Set(); const valid=peers.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.v===1&&p.presence.u!==0), nReal=PEERS.n=valid.length, cap=figCap(nReal);
-  const rank=new Map(); if(nReal>cap){ const mx=meAv.pos.x, mz=meAv.pos.y; valid.map(p=>{ const pr=p.presence; return [p.peer,pr.q===1?-1:Math.hypot(num(pr.x,-110,160,0)-mx,num(pr.z,-300,125,HZ+12)-mz)]; }).sort((a,b)=>a[1]-b[1]).forEach(([id],i)=>rank.set(id,i)); }
+let roster70=[]; function peerArea70(pr){return Number.isFinite(pr.x)&&pr.x>=2600&&pr.x<=3400} function syncPeers(peers){ roster70=peers; const hill70=window.MZ_REGION==="moon",same70=pr=>peerArea70(pr)===hill70,peerX70=(pr,d)=>hill70?num(pr.x,2600,3400,d):num(pr.x,-110,160,d); try{ onlineNote(peers); }catch(e){} ROOM_PEERS.clear(); for(const p of peers){ const pr=p.presence; if(!p.sameTab&&pr&&pr.v===1&&Number.isInteger(pr.hm)&&pr.hm>=0&&pr.hm<APT0+APT_N) ROOM_PEERS.set(p.peer,pr); /* (12/19 23:19 主委「為什麼天后大廈 我們去同一間房間看不到別人」: flats are numbered from 1000 (APT0) and this stopped at 200, so nobody in a flat was ever counted as inside it) */ } const seen=new Set(); const valid=peers.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.v===1&&p.presence.u!==0&&same70(p.presence)), nReal=PEERS.n=valid.length, cap=figCap(nReal);
+  const rank=new Map(); if(nReal>cap){ const mx=meAv.pos.x, mz=meAv.pos.y; valid.map(p=>{ const pr=p.presence; return [p.peer,pr.q===1?-1:Math.hypot(peerX70(pr,0)-mx,num(pr.z,-300,125,HZ+12)-mz)]; }).sort((a,b)=>a[1]-b[1]).forEach(([id],i)=>rank.set(id,i)); }
   let made=0;
-  for(const p of peers){ if(p.sameTab||p.kind!=="viewer") continue; const pr=p.presence||{}; if(pr.v!==1||pr.u===0||ISL.on) continue; /* (夢見島: nobody else on your island) */
+  for(const p of peers){ if(p.sameTab||p.kind!=="viewer") continue; const pr=p.presence||{}; if(pr.v!==1||pr.u===0||ISL.on||!same70(pr)) continue; /* (夢見島: nobody else on your island) */
     if(pr.q!==1&&nReal>cap){ const rk=rank.get(p.peer); if(rk>=(remotes.has(p.peer)?cap+6:cap)) continue; } /* too far down the list: no figure (one already drawn keeps it until 6 places further, so people near the edge do not flicker) */
     if(!remotes.has(p.peer)&&pr.q!==1&&made>=4) continue; /* the rest next time (presence comes round again within a moment) */
     seen.add(p.peer);
     let av=remotes.get(p.peer); const look=sanitizeLook(pr.l,pr.q===1); if(av) av.setSp(pr.q===1);
     if(!av) made++;
-    if(!av){ av=new Avatar(look,{sp:pr.q===1,x:num(pr.x,-110,160,0),z:num(pr.z,-300,125,HZ+12)}); av.autoBake=true; av.real=1; try{ bakeAvatar(av); }catch(e){} if(!othersShown) av.root.visible=false; av.lastBow=pr.b; av.lastJ=Array.isArray(pr.j)?pr.j[1]:""; av.lastF=pr.f; av.offerGroup=offerLayer35(); remotes.set(p.peer,av); if(customizing) av.root.visible=false; }
+    if(!av){ av=new Avatar(look,{sp:pr.q===1,x:peerX70(pr,0),z:num(pr.z,-300,125,HZ+12)}); av.autoBake=true; av.real=1; try{ bakeAvatar(av); }catch(e){} if(!othersShown) av.root.visible=false; av.lastBow=pr.b; av.lastJ=Array.isArray(pr.j)?pr.j[1]:""; av.lastF=pr.f; av.offerGroup=offerLayer35(); remotes.set(p.peer,av); if(customizing) av.root.visible=false; }
     else if(av.swim&&av.swimSave){ if(look.join()!==av.swimSave.join()) av.swimSave=look.slice(); } /* in the hot spring: keep the swimsuit, remember the new clothes for afterwards */
     else if(look.join()!==av.look.join()) av.setLook(look);
     const pno=Number.isInteger(pr.k)&&pr.k>0&&pr.k<1e8?pr.k:0; let nm=pr.nn===1?"":(cleanName(pr.n)||(pno?`香客${pno}`:"香客")); if(pr.q!==1&&[SP_NAME,SP_OLD].includes(nm)) nm=pno?`香客${pno}`:"香客"; /* (nn: the hidden chair — no name at all) */ { const tl=DQ&&pr.q!==1?DQ.ttl(pr.tl|0):""; if(nm!==av.name||av.lblSp!==!!(me&&me.sp)||(av.ttl||"")!==tl){ av.name=nm; av.ttl=tl; av.lblSp=!!(me&&me.sp); av.setName(tl?tl+"・"+nm:nm); } }
     try{ if(window.MZ_BIKESET&&(pr.bk===1)!==!!av._bkOn){ av._bkOn=pr.bk===1; window.MZ_BIKESET(av,av._bkOn); } }catch(_){ } try{ if(window.MZ_SLEDSET&&(pr.bk===2)!==!!av._sdOn){ av._sdOn=pr.bk===2; window.MZ_SLEDSET(av,av._sdOn); } }catch(_){ } av._rd=pr.rd===1; try{ glRemote(av,Array.isArray(pr.gl)?pr.gl:null); }catch(_){ } try{ const mo=moClamp(pr.mo|0); if(mo!==(av._mo|0)) morphSet(av,mo,!!av._moSeen); av._moSeen=1; }catch(_){ } try{ const sz=szClamp(pr.sz|0); if(sz!==(av._szP||100)){ av._szP=sz; av._szGoal=sz/100; } av._szNQ=pr.szq===1; }catch(_){ } /* (變身, 12/9: smoke only when it changes in front of you, not when they first show up) */ try{ const sb=typeof pr.sbt==="string"?pr.sbt.slice(0,40):""; if(sb!==(av._sbt||"")){ const first=av._sbt===undefined; av._sbt=sb; if(!first&&sb&&window.MZ_SNOWTHROW){ const q=sb.split("|").map(Number); if(q.length===4&&q.every(Number.isFinite)) window.MZ_SNOWTHROW(av,q[1],q[2],q[3]); } } }catch(_){ } /* (12/1 主委「丟雪球別人也要看到」) */ av.pcT=Number.isInteger(pr.pc)&&pr.pc>0&&pr.pc<=12?pr.pc-1:-1; av.pcTs=Array.isArray(pr.pc3)?pr.pc3.slice(0,3).filter(v=>Number.isInteger(v)&&v>0&&(v<=12||v===51)).map(v=>v-1):(av.pcT>=0?[av.pcT]:[]); av.setSp(pr.q===1); if(pr.q===1) av.name=SP_NAME; av.flyGoal=(pr.q===1||pr.pl===1)&&pr.fl?Math.max(.6,Math.min(40,+pr.fl||FLY_H)):0; av.pulled=pr.pl===1; csForm(av,pr.q===1&&pr.cs===1);
     av.umbC=typeof pr.um==="number"&&pr.um>=-1&&pr.um<=8?pr.um|0:-1;
     try{ pfSet(av,pr.pf); }catch(e){} { const eq=Array.isArray(pr.eq)?[pr.eq[0],pr.eq[1],pr.eq[2],pr.eq[3],pr.eq[4]].map(v=>typeof v==="string"&&ACC[v]?v:0):[0,0,0,0]; if(String(eq)!==String(av.eq||[0,0,0,0])) av.setAcc(eq); }
-    av.remoteP=1; { const tx=num(pr.x,-110,160,av.target.x), tz=num(pr.z,-300,125,av.target.y); if(Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ /* (gliding / sled flight: the page sends where it is now, ~2–3 times a second; here its speed and heading are worked out from the last two, and the figure flies on along that line at that speed until the next one comes — no stop-and-go) */ const tn=performance.now(), g0=av._gl0; if(g0&&tn-g0.t<2500&&tn-g0.t>60){ const s2=(tn-g0.t)/1000, vx=(tx-g0.x)/s2, vz=(tz-g0.z)/s2, v=Math.hypot(vx,vz); if(v<40){ av._gv=[vx,vz]; } } av._gl0={x:tx,z:tz,t:tn}; const V=av._gv||[0,0], sp=Math.hypot(V[0],V[1]); av.goalX=tx; av.goalZ=tz; av.target.set(tx+V[0]*.55,tz+V[1]*.55); av.path=[]; av.moveSpeed=Math.max(4,sp*1.08); } else if(!Array.isArray(pr.gl)) av._gl0=null; if(!Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ av.goalX=tx; av.goalZ=tz; av.wantGy=pr.iy===1?INN.F2:0; const pth=(av.flyGoal>0||Array.isArray(pr.gl))?[[tx,tz]]:planPath(av.pos.x,av.pos.y,tx,tz,av.gy||0,pr.iy===1?INN.F2:0); av.target.set(pth[0][0],pth[0][1]); av.path=pth.slice(1); } } av.lk=Number.isInteger(pr.lk)&&pr.lk>=1&&pr.lk<=(MAPON?INN.suites.length:4)?pr.lk:0; const seat=Number.isInteger(pr.s)&&pr.s>=0&&pr.s<SEATS.length?pr.s:-1; av.seat=seat; if(seat>=0) npcYield(seat);
+    av.remoteP=1; { const tx=peerX70(pr,av.target.x), tz=num(pr.z,-300,125,av.target.y); if(Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ /* (gliding / sled flight: the page sends where it is now, ~2–3 times a second; here its speed and heading are worked out from the last two, and the figure flies on along that line at that speed until the next one comes — no stop-and-go) */ const tn=performance.now(), g0=av._gl0; if(g0&&tn-g0.t<2500&&tn-g0.t>60){ const s2=(tn-g0.t)/1000, vx=(tx-g0.x)/s2, vz=(tz-g0.z)/s2, v=Math.hypot(vx,vz); if(v<40){ av._gv=[vx,vz]; } } av._gl0={x:tx,z:tz,t:tn}; const V=av._gv||[0,0], sp=Math.hypot(V[0],V[1]); av.goalX=tx; av.goalZ=tz; av.target.set(tx+V[0]*.55,tz+V[1]*.55); av.path=[]; av.moveSpeed=Math.max(4,sp*1.08); } else if(!Array.isArray(pr.gl)) av._gl0=null; if(!Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ av.goalX=tx; av.goalZ=tz; av.wantGy=!hill70&&pr.iy===1?INN.F2:0; const pth=(hill70||av.flyGoal>0||Array.isArray(pr.gl))?[[tx,tz]]:planPath(av.pos.x,av.pos.y,tx,tz,av.gy||0,pr.iy===1?INN.F2:0); av.target.set(pth[0][0],pth[0][1]); av.path=pth.slice(1); } } av.lk=Number.isInteger(pr.lk)&&pr.lk>=1&&pr.lk<=(MAPON?INN.suites.length:4)?pr.lk:0; const seat=Number.isInteger(pr.s)&&pr.s>=0&&pr.s<SEATS.length?pr.s:-1; av.seat=seat; if(seat>=0) npcYield(seat);
     av.faceGoal=num(pr.r,-10,10,Math.PI); av.hold=pr.h===1?1:0; av.vr=+pr.vr||0; av.headGoal=num(pr.y,-1.2,1.2,0); av.sparkler=pr.sk===1; av.show=typeof pr.sh==="string"&&/^[fbd]:[a-z0-9_]{1,24}(:[0-9.]{1,5})?$/.test(pr.sh)?pr.sh:""; if(Array.isArray(pr.fs)&&Number.isFinite(pr.fs[0])&&pr.fs[0]!==FW.seed){ const sh=FW_SHOWS[pr.fs[2]]?pr.fs[2]|0:0, el=Date.now()-num(pr.fs[1],0,1e13,0); if(el>-15000&&el<FW_SHOWS[sh].len*1000) fwStart(pr.fs[0],el,sh,typeof pr.fs[3]==="string"?pr.fs[3]:""); } av.sq=(Array.isArray(pr.sq)&&pr.sq[0]>=1&&pr.sq[0]<=2)?[pr.sq[0]-1,num(pr.sq[1],0,1e13,0)]:null;
     if(pr.b!==av.lastBow){ av.lastBow=pr.b; if(!quietFx()) av.bow(); }
     if(Array.isArray(pr.j)&&pr.j[1]&&pr.j[1]!==av.lastJ){ av.lastJ=pr.j[1]; const res=RESULT[pr.j[0]]?pr.j[0]:"sheng"; if(!quietFx()) throwJiao(av,res,()=>av.say(RESULT[res].t,RESULT[res].c)); }
@@ -8546,10 +8546,33 @@ function slFarTick(dt){ if(SLFAR.t<0||!SLFAR.pts) return; SLFAR.t+=dt; const t=S
 function massLanterns(seed){ if(seenOnce("s"+seed)) return; const r=fwRng(seed); const pts=[]; let tries=0;
   while(pts.length<50&&tries++<3000){ const x=(r()-.5)*36, z=HZ+2.5+r()*(20+YX); if(Math.hypot(x,z-(HZ+YX+20.2))<3.2) continue; if(pts.some(p=>Math.hypot(p[0]-x,p[1]-z)<1.8)) continue; pts.push([x,z]); }
   pts.forEach(([x,z],i)=>{ const dv=[.22+x*.012+(r()-.5)*.12,-.3-r()*.25]; /* a light wind carries them back over the temple and up the diagonal of the lantern band */ setTimeout(()=>launchSkyLantern({pos:{x,y:z}},null,.4+r()*1.2,(r()*SL_PAL.length)|0,dv),i*130+r()*400); }); slFarStart(seed); showCaption("天燈滿天，願望成真"); healSound(); }
-function updateSkyLanterns(dt){ slFarTick(dt); for(let i=skyLanterns.length-1;i>=0;i--){ const s=skyLanterns[i]; s.t+=dt; const g=s.g; const up=(s.t<1.5?.35:.7+Math.min(.5,s.t*.012))*s.sp;
+// Moon festival uses the original sky lanterns without a global courtyard broadcast.
+let moonLaunch70=null;
+function festivalSky70(dt){
+  const batch=moonLaunch70;
+  if(!batch)return;
+  if(window.MZ_REGION!=="moon"){moonLaunch70=null;return}
+  if(batch.i===0&&sheetKind==="qDone")return;
+  if(batch.i===0){showCaption("天燈滿天，願望成真");healSound()}
+  batch.wait-=dt;
+  if(batch.wait>0)return;
+  const i=batch.i++,row=Math.floor(i/10),col=(i*7+row*3)%10;
+  const dx=(col-4.5)*3.3+Math.random()-.5,z=40.4-row*3.5-Math.random();
+  const x=3000+dx,y=window.MZ_REGX.zone.ground(dx,z)+1.05+Math.random()*.85;
+  launchSkyLantern({pos:{x,y:z}},null,y,(Math.random()*SL_PAL.length)|0,[.22+dx*.012,-.3-Math.random()*.25]);
+  skyLanterns[skyLanterns.length-1].hill70=true;
+  batch.wait=.095+.07*Math.random();
+  if(batch.i===50)moonLaunch70=null;
+}
+function clearHillLight70(g){
+  g.children[0].geometry.dispose();
+  for(const m of g.userData.mats)m.dispose();
+}
+
+function updateSkyLanterns(dt){ festivalSky70(dt);slFarTick(dt); for(let i=skyLanterns.length-1;i>=0;i--){ const s=skyLanterns[i]; s.t+=dt; const g=s.g; const up=(s.t<1.5?.35:.7+Math.min(.5,s.t*.012))*s.sp;
     g.position.y+=up*dt; g.position.x+=(s.vx+Math.sin(s.t*.6+s.ph)*.18)*dt; g.position.z+=s.vz*dt; g.rotation.y+=dt*.12; g.rotation.z=Math.sin(s.t*.8+s.ph)*.05;
     const f=s.t>85?Math.max(0,1-(s.t-85)/12):1, fl=.82+Math.sin(s.t*9+s.ph)*.12+Math.sin(s.t*23+s.ph)*.05; const M=g.userData.mats; M[0].opacity=.97*f; M[1].opacity=f*fl; M[2].opacity=f; M[3].opacity=(s.mass?.16*Math.min(1,g.position.distanceTo(camera.position)*.18):.45)*f*fl;
-    if(f<=0){ scene.remove(g); skyLanterns.splice(i,1); } } }
+    if(f<=0||(s.hill70&&window.MZ_REGION!=="moon")){ scene.remove(g); if(s.hill70)clearHillLight70(g); skyLanterns.splice(i,1); } } }
 function renderSLBtn(){ const b=$("#slBtn"); const show=!!myLantern&&!customizing&&meAv.pos.y>HZ+.8&&!miniOpen; b.hidden=!show; }
 $("#slBtn").onclick=()=>{ if(!myLantern) return; ensureAudio(); const img=myLantern; myLantern=null; try{ localStorage.removeItem("mz.skylantern"); }catch(e){} renderSLBtn();
   meAv.faceGoal=0; meAv.bow(); setTimeout(()=>{ launchSkyLantern(meAv,img); mySL=[Date.now(),Math.random().toString(36).slice(2,8)]; markDirty(); healSound(); meAv.say("天燈升空，心願上達天聽","#ffd27a",4); showCaption("願望成真"); },900); };
@@ -27628,7 +27651,7 @@ MZ_QUEST.wear59=key=>{
  const id=gear59[key],a=accState(),slot=ACC[id].slot;
  a[slot]=a[slot]===id?0:id;meAv.setAcc(myEq());markDirty();save();
 };
-function qFinish(q){ const S=QS()[q.id]; if(S.done) return; S.done=1; S.at=Date.now(); if(q.id==="moon_s04")MZ_QUEST.lamp49?.(true); const r=q.reward||{}, got=[];
+function qFinish(q){ const S=QS()[q.id]; if(S.done) return; S.done=1; S.at=Date.now(); if(q.id==="moon_s10"&&window.MZ_REGION==="moon")moonLaunch70={i:0,wait:0}; if(q.id==="moon_s04")MZ_QUEST.lamp49?.(true); const r=q.reward||{}, got=[];
   
   if(r.c){ bag.coins+=r.c; got.push(`平安幣 +${r.c}`); } if(!null&&r.g){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+r.g); got.push(`扭蛋幣 +${r.g}`); } if(!null&&r.t) got.push(r.t);
   if(q.map==="moon")MZ_QUEST.grants59();const d=qData32(); if(d.qt===q.id) d.qt=""; qSave32(); try{ if(!null)profSave(true); }catch(e){} try{ [523,659,784,1047].forEach((f,k)=>tone(f,.22,.06,"triangle",k*.1)); }catch(e){}
@@ -30072,7 +30095,7 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
   const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
   let loading=null;
   function load(){ if(!entranceOpen()&&!R.k)return Promise.resolve(null); if(loading) return loading; R.st="load";
-    loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+(localField34==="desert"?"?v=35.9.41":localField34?"?v=35.9.39":localMoon29?"?v=35.9.69":"?v=35.9.33")); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+(localField34==="desert"?"?v=35.9.41":localField34?"?v=35.9.39":localMoon29?"?v=35.9.70":"?v=35.9.33")); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
 
       const [mj,qj,cj,mirror31,hands31,ending33,crane48,story48,craft49,sounds49]=await Promise.all([txt("moon.js"),txt("quest.js"),txt("chapter.js"),txt("mirror.js"),txt("hands.js"),txt("ending.js"),txt("crane.js"),txt("story.js"),txt("craft.js"),txt("night.js")]);
       if(localMoon29){for(const file of ["field-guide","archive"])await run(await (await fetch("/v35/"+file+".js?v=35.9.69")).text());}
@@ -30141,7 +30164,7 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
   async function go(to,land,yaw=null){ if(busy||(to==="moon"&&!entranceOpen())) return false; busy=true; try{ if(meAv.seat>=0) try{ standUp(); }catch(e){}
       if(to==="moon"){await load();}
       fadeDo(()=>{ const x=to==="moon"?RGX_OX+land[0]:land[0], z=land[1]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ meAv.gy=0; }catch(e){}
-        R.k=to==="moon"?(localField34||"moon"):null; window.MZ_REGION=R.k||undefined; R.journey?.entered(!!R.k);
+        R.k=to==="moon"?(localField34||"moon"):null; window.MZ_REGION=R.k||undefined; try{syncPeers(roster70);sendPresence(true)}catch(e){console.warn("Region presence",e)} R.journey?.entered(!!R.k);
         document.body.classList.toggle('inMoon29',!!R.k);
         const y=R.k?ground(x,z):MAPX.zone.ground(x,z);
         meAv.root.position.set(x,y,z);camFocus.set(x,y+1,z);camYaw=yaw??(R.k?0:Math.PI);camPitch=localField34?.38:.29;camDist=localField34?5.1:4.5;

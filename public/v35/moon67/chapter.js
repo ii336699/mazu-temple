@@ -751,7 +751,7 @@ css.textContent+='    .withGrandma32 #actStack{left:auto;right:16px;transform:no
    for(const [av,x,yaw] of keepers){
     const dx=player.pos.x-3000-x,dz=player.pos.y-45.24;
     av.root.rotation.y=dx*dx+dz*dz<16&&dz>0?Math.atan2(dx,dz)*.62:yaw;
-    av.root.scale.y=1+.008*Math.sin(2.4*t+x);
+    // Upper-body breathing is handled by mountMoon.
     if(av.arms?.[0])av.arms[0].rotation.x=-.12+.12*Math.cos(t*2+x);
    }
    const s=state('moon_shadow'),returned=mo.visible&&s?.s>=10;

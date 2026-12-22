@@ -136,8 +136,69 @@ async function mountMoon(T,scene,zone,progress=()=>{}){
   const curious=mixer.clipAction(o.userData.clips[1]).setEffectiveWeight(0).play();
   return {o,mixer,idle,curious,weight:0};
  });
+ // Bake two upper-body poses once in actor space, including separate face and clothing meshes.
+ // Only the two weights change while the character is nearby.
+ function breathingPose70(root,period,phase,amplitude){
+  root.updateMatrixWorld(true);
+  const inv=root.matrixWorld.clone().invert(),parts=[],bounds=new T.Box3(),v=new T.Vector3();
+  root.traverse(n=>{
+   if(!n.isMesh)return;
+   const mat=new T.Matrix4().multiplyMatrices(inv,n.matrixWorld),pos=n.geometry.attributes.position;
+   for(let i=0;i<pos.count;i++)bounds.expandByPoint(v.fromBufferAttribute(pos,i).applyMatrix4(mat));
+   parts.push({n,mat,pos});
+  });
+  const height=bounds.max.y-bounds.min.y,center=bounds.getCenter(new T.Vector3()),weights=[];
+  for(const {n,mat,pos} of parts){
+   const local=new T.Matrix3().setFromMatrix4(mat.clone().invert());
+   const lift=new T.BufferAttribute(new Float32Array(pos.count*3),3),nod=lift.clone();
+   let active=false;
+   for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i).applyMatrix4(mat);
+    const y=(v.y-bounds.min.y)/height,x=v.x-center.x,z=v.z-center.z;
+    const rise=T.MathUtils.smoothstep(y,.20,.54),head=T.MathUtils.smoothstep(y,.43,.59);
+    if(!rise)continue;
+    active=true;
+    const chest=rise*(1-head);
+    v.set(.036*x*chest,.016*height*rise,.054*z*chest+.003*height*rise).applyMatrix3(local);
+    lift.setXYZ(i,v.x,v.y,v.z);
+    v.set(0,z*.034*head,-(y-.51)*height*.034*head).applyMatrix3(local);
+    nod.setXYZ(i,v.x,v.y,v.z);
+   }
+   if(!active)continue;
+   n.geometry=n.geometry.clone();
+   n.geometry.morphTargetsRelative=true;
+   n.geometry.morphAttributes.position=[lift,nod];
+   n.updateMorphTargets();
+   n.material=n.material.clone();n.material.morphTargets=true;
+   weights.push(n.morphTargetInfluences);
+  }
+  return {root,period,phase,amplitude,weights};
+ }
+ const breathing70=[breathingPose70(models.Bear,4.2,.4,1),breathingPose70(models.Cat,3.55,2.6,.96),
+  breathingPose70(models.Rabbit,3.24,4.2,1.06),breathingPose70(models.Astronomer,4.7,1.6,.87)];
+ const bones70=[[fox,'Xiaoli_Spine',3.62,1.3,.006],[owl,'Hulu_Spine',3.06,3.5,.009],[heroine,'Chest',4.25,.2,.006]].map(([root,name,period,phase,amp])=>{
+  const bone=root.getObjectByName(name);
+  return {root,bone,period,phase,amp,y:bone?.position.y};
+ });
+ function breath70(t,period,phase){
+  const a=t*6.2831853/period+phase+.11*Math.sin(.63*t+phase);
+  return .5-.48*Math.cos(a)+.066*Math.sin(2*a);
+ }
+ function breathe70(t,cam){
+  for(const a of breathing70){
+   if(!a.root.visible||a.root.position.distanceToSquared(cam.position)>1600)continue;
+   const chest=breath70(t,a.period,a.phase)*a.amplitude,head=breath70(t-.21,a.period,a.phase)*a.amplitude;
+   for(const w of a.weights){w[0]=chest;w[1]=head}
+  }
+  for(const a of bones70){
+   if(!a.bone)continue;
+   const idle=a.root!==heroine||(!D.cinema33&&(lastAction?.getClip().name==='TreeWait'||lastAction?.paused));
+   a.bone.position.y=a.y+(idle&&a.root.visible&&a.root.position.distanceToSquared(cam.position)<1600?a.amp*breath70(t,a.period,a.phase):0);
+  }
+ }
  function tickAnimals31(t,dt,cam){
   if(!cam)return;
+  breathe70(t,cam);
   for(const a of companions){
    const d=a.o.position.distanceToSquared(cam.position);
    a.o.visible=d<90*90||!scene.fog.density;
