@@ -4,6 +4,45 @@
 (function(g){
 'use strict';
 const zone=g.TianhouZones=g.TianhouZones||{};
+// Reuse only within the margin of an overscanned capture. Measure drift
+// from the actual capture, so gradual zoom cannot accumulate indefinitely.
+zone.mirrorView35=function(prev,cam){
+ const a=prev.elements,b=cam.projectionMatrix.elements;
+ return Math.abs(a[0]-b[0])<.03*Math.abs(a[0])&&Math.abs(a[5]-b[5])<.03*Math.abs(a[5])
+  &&Math.abs(a[8]-b[8])<.025&&Math.abs(a[9]-b[9])<.025
+  &&Math.abs(a[10]-b[10])<.001&&Math.abs(a[14]-b[14])<.01;
+};
+ // Bake the exact static transforms into indexed buffers. A separate mesh
+ // per material and short section keeps the original frustum granularity.
+ zone.packScenery35=function(T,parent,boards,cellSize,label){
+  const sets=new Map();
+  for(const o of boards){
+   const k=o.material.id+':'+o.castShadow+':'+o.receiveShadow+':'+Math.floor(o.position.z/cellSize)+':'+Math.floor(o.position.x/cellSize);
+   if(!sets.has(k))sets.set(k,[]);
+   sets.get(k).push(o);
+  }
+  const v=new T.Vector3(),normal=new T.Matrix3();
+  for(const list of sets.values()){
+   if(list.length<2)continue;
+   const pos=[],norm=[],uv=[],indices=[];
+   for(const o of list){
+    const geo=o.geometry,p=geo.attributes.position,n=geo.attributes.normal;
+    o.updateMatrix();normal.getNormalMatrix(o.matrix);
+    const offset=pos.length/3;
+    for(let i=0;i<p.count;i++){
+     v.fromBufferAttribute(p,i).applyMatrix4(o.matrix);pos.push(v.x,v.y,v.z);
+     v.fromBufferAttribute(n,i).applyNormalMatrix(normal);norm.push(v.x,v.y,v.z);
+    }
+    uv.push(...geo.attributes.uv.array);
+    for(const i of geo.index.array)indices.push(i+offset);
+    parent.remove(o);
+   }
+   const geo=new T.BufferGeometry();
+   for(const [name,data,size] of [['position',pos,3],['normal',norm,3],['uv',uv,2]])geo.setAttribute(name,new T.Float32BufferAttribute(data,size));
+   geo.setIndex(indices);
+   const m=new T.Mesh(geo,list[0].material);m.receiveShadow=list[0].receiveShadow;m.castShadow=list[0].castShadow;m.name=label;parent.add(m);
+  }
+ };
 zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,isPath=()=>false,withReflectView=(camera,render)=>render(),dressCrown=()=>{},snow={value:0},leafPhase=null){
  const spring=new T.Group();spring.name='女神泉｜V24 岸線、倒影與多階跌水';group.add(spring);
  const SA=map.springs.find(s=>s[3]==='g');if(!SA)throw Error('缺少女神泉錨點');
@@ -975,6 +1014,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
    if(!cell){ready.value=0;return;}
    const {level,kind}=cell;
    const travel=pos.distanceToSquared(lastPos),turn=1-Math.abs(cam.quaternion.dot(lastRotation));
+   const sameView35=zone.mirrorView35(lastProjection,cam);
    const stable=travel<.0002&&turn<.000001;
    // Compare with the last rendered reflection, not the previous clock tick.
    // Reuse the walking cadence during visible sky changes, even at rest.
@@ -982,8 +1022,8 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
    const interval=stable&&phaseDelta<.045 ? .65 : (compact35 ? .083 : .055);
    // Don't schedule a catch-up capture every frame on slower hardware.
    const delta35=clock.value-reflectedAt;
-   if(ready.value&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&delta35>=0&&delta35<.035&&travel<.8&&turn<.005&&lastProjection.equals(cam.projectionMatrix))return;
-   if(ready.value&&phaseDelta<.4&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&travel<2.25&&turn<.0076&&lastProjection.equals(cam.projectionMatrix)
+   if(ready.value&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&delta35>=0&&delta35<.035&&travel<.8&&turn<.005&&sameView35)return;
+   if(ready.value&&phaseDelta<.4&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&travel<2.25&&turn<.0076&&sameView35
       &&clock.value>=reflectedAt&&clock.value-reflectedAt<interval)return;
    const p=cam.getWorldPosition(eye35),d=cam.getWorldDirection(dir35),up=up35.set(0,1,0).transformDirection(cam.matrixWorld);
    refCam.position.set(p.x,2*level-p.y,p.z);refCam.up.set(up.x,-up.y,up.z);d.y*=-1;refCam.lookAt(target35.copy(refCam.position).add(d));
@@ -998,7 +1038,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
    refCam.projectionMatrixInverse.copy(refCam.projectionMatrix).invert();
    const rt=renderer.getRenderTarget(),sm=renderer.shadowMap,shadow=sm.needsUpdate,auto=sm.autoUpdate;
    const portrait=cam.aspect<1;
-   const blend=ready.value&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&travel<1.2&&turn<.005&&phaseDelta<.25&&delta35>=0&&delta35<1.1&&lastProjection.equals(cam.projectionMatrix);
+   const blend=ready.value&&lastKind===kind&&Math.abs(mirrorY.value-level)<.065&&travel<1.2&&turn<.005&&phaseDelta<.25&&delta35>=0&&delta35<1.1&&sameView35;
 
    if(blend){
      oldRT??=RT.clone();[oldRT,RT]=[RT,oldRT];
@@ -1030,14 +1070,14 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
      else withReflectView(refCam,()=>renderer.render(scene,refCam));
      refProj.copy(bias).multiply(refCam.projectionMatrix).multiply(refCam.matrixWorldInverse);
      lastPos.copy(pos);lastRotation.copy(cam.quaternion);lastProjection.copy(cam.projectionMatrix);
-     reflectedAt=clock.value;mirrorY.value=level;lastKind=kind;capturedPhase35=surfacePhase35;ready.value=1;
+     water35.captured=true;reflectedAt=clock.value;mirrorY.value=level;lastKind=kind;capturedPhase35=surfacePhase35;ready.value=1;
    }finally{
      sm.needsUpdate=shadow;sm.autoUpdate=auto;
      for(const o of hidden35)o.visible=true;
      hidden35.length=0;reflecting=false;renderer.setRenderTarget(rt);
    }
  }
- const water35={bindTown,ripple,rain,omit(o){for(const list of omissions)list.push(o);},updateTown(t,cam,r){clock.value=t;reflect(cam,r);}};
+ const water35={captured:false,bindTown,ripple,rain,omit(o){for(const list of omissions)list.push(o);},updateTown(t,cam,r){clock.value=t;reflect(cam,r);}};
  return {root:spring,pool,water35,leafFragment:petals.material.fragmentShader,falls:fallMesh,setPhase,setNight(value){setPhase(value?2:0);},onContextRestored(){ready.value=0;},update(t,cam,renderer){clock.value=t;
    const close=cam.position.distanceToSquared(poolBounds.center)<64*64;
    for(const o of nearDetails)o.visible=close;
@@ -2124,6 +2164,7 @@ zones.forest=async function(T,scene,options={}) {
    }
    for(let j=0;j<6;j++){const d=(j/5-.5)*(length-.2);box(g,cedar,.14,1.12,.15,s*(w*.5-.095),.52+deckY(d),d);}
   }
+  zones.packScenery35(T,g,g.children,12,'橋板與護欄');
  }
  bridge(-23,-137.5,6.35,12.0);bridge(streetBridge.x,streetBridge.z,streetBridge.width,streetBridge.length);bridge(61.5,-137.5,2.91,12.7);
  // WP2 runs twelve metres west for three metres north. Match its
@@ -2149,11 +2190,51 @@ zones.forest=async function(T,scene,options={}) {
    const rail=new T.Mesh(cube,trailLight);rail.position.copy(A).lerp(B,.5);rail.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.clone().sub(A).normalize());rail.scale.set(.099,A.distanceTo(B)+.09,.11);group.add(rail);
   }
  }
+ for(const mat of [trailLight,trailWood])for(const receive of [true,false])
+  zones.packScenery35(T,group,group.children.filter(o=>o.geometry===cube&&o.material===mat&&o.receiveShadow===receive),12,'步道護欄');
  const time={value:0};
  // Preview visual uses original V24 sanctuary dimensions and island position,
  // while the Claude GSHRINE and movement coordinates are left intact.
  const shX=99.51,shZ=-246.79,sh=new T.Group();sh.name='V24 女神泉島心神社';sh.position.set(shX,.154,shZ);sh.rotation.y=4.595;group.add(sh);
  const shrinePhase={value:0},shrineRng=seeded(32145);
+ // One point batch with anchored, slowly drifting motes. No lights or JS particle loop.
+ const motes35=(()=>{
+  const rand=seeded(7123),points=[],seeds=[];
+  function mote(x,y,z,spring){
+   points.push(x,y,z);seeds.push(rand()*6.28,.45+rand()*.62,spring);
+  }
+  for(let i=0;i<540;i++){
+   const x=rand()*189-80,z=-145-rand()*119,h=ground(x,z);
+   if(Number.isFinite(h)&&h>-.15&&h<26)mote(x,h+.55+rand()*2.2,z,0);
+  }
+  for(let i=0;i<50;i++){
+   const a=rand()*6.28,r=3+rand()*8;
+   mote(shX+Math.cos(a)*r,.44+rand()*1.85,shZ+Math.sin(a)*r*.72,1);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,3));
+  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   uniforms:{seconds:{value:0},phase:shrinePhase,screen:{value:540}},
+   vertexShader:`attribute vec3 seed; uniform float seconds,phase,screen; varying float alpha,kind;
+    void main(){
+     float t=seconds*seed.y+seed.x;
+     vec3 p=position+vec3(.40*sin(t*.61),.23*sin(t),.34*cos(t*.69));
+     vec4 mv=modelViewMatrix*vec4(p,1.);
+     float d=length(mv.xyz);
+     kind=seed.z;
+     alpha=(.24+.76*smoothstep(.08,.85,phase))*(.32+.68*pow(.5+.5*sin(t*1.6),2.))*(1.-smoothstep(16.,37.,d))*smoothstep(.5,1.7,d);
+     gl_Position=projectionMatrix*mv;
+     gl_PointSize=clamp(screen*.16/max(1.,-mv.z),3.,23.);
+    }`,fragmentShader:`varying float alpha,kind;
+    void main(){
+     float d=length(gl_PointCoord-.5)*2.;
+     float light=(1.-smoothstep(.06,.29,d))+.36*(1.-smoothstep(0.,1.,d));
+     gl_FragColor=vec4(mix(vec3(1.,.81,.32),vec3(.55,1.,.94),kind),light*alpha);
+    }`});
+  const o=new T.Points(geo,mat);o.name='林間與女神泉・微光';o.renderOrder=3;
+  group.add(o);return o;
+ })();
  function buildV24Sanctuary(sh,fox){
  const pi=Math.PI,post=fox?0xb6351c:0xb45031,roof=fox?0x283443:0x234e46,edge=fox?0x4e2530:0x67776a,stone=fox?0x7f796e:0xb5ad96,gold=0xd8ae67,milk=0xf6e5a9;
  const sharedM=new Map(), cyl=new T.CylinderGeometry(1,1,1,12),orb=new T.DodecahedronGeometry(1,1),rbox=new T.BoxGeometry(1,1,1);
@@ -2365,7 +2446,7 @@ zones.forest=async function(T,scene,options={}) {
  const summit=new T.Group();summit.name='天后山｜原版營地';group.add(summit);
  if(T.GLTFLoader&&!global.TianhouTesting){
   const loader=new T.GLTFLoader();
-  const [tent,scope]=await Promise.all(['tent','star'].map(k=>loader.loadAsync(new URL(k+'.glb',assetBase).href)));
+  const tent=await loader.loadAsync(new URL('tent.glb',assetBase).href);
   function placeModel(src,x,z,size,yaw,name,blue=false){
    const obj=src.clone(),bb=new T.Box3().setFromObject(obj),scale=size/(bb.max.y-bb.min.y);
    obj.scale.setScalar(scale);obj.position.set(-(bb.min.x+bb.max.x)*.5*scale,-bb.min.y*scale,-(bb.min.z+bb.max.z)*.5*scale);
@@ -2383,7 +2464,6 @@ zones.forest=async function(T,scene,options={}) {
    const [x,z]=map.CAMPB[i];
    placeModel(tent.scene,x,z,2.15,Math.atan2(mx-x,mz-z),'山頂帳篷'+i,i===2);
   }
-  placeModel(scope.scene.getObjectByName('star'),mx-4.6,mz+3.4,1.75,Math.atan2(-.19,.98)-Math.atan2(.72,.69),'朝小鎮的望遠鏡');
  }
  // Bake static joinery by material group, including the cut ends of the seats.
  const posts=[],V3=(x,y,z)=>new T.Vector3(x,y,z);
@@ -2513,14 +2593,50 @@ zones.forest=async function(T,scene,options={}) {
   fragmentShader:`uniform float lampAlpha35;varying vec2 q;void main(){float a=max(0.,1.-length(q));gl_FragColor=vec4(1.,.65,.23,a*a*a*.52*lampAlpha35);}`
  }));
  lampGlow.name='林道路燈光暈';lampGlow.renderOrder=8;lampGlow.visible=false;group.add(lampGlow);
- const portal={name:'望月丘陵入口',x:66,z:-220,target:'moon'};
+ const portal={enabled:false,name:'望月丘陵入口',x:66,z:-220,target:'moon'};
  const portalMats35=[];
  let portalRoot;
- if(canWalk(portal.x,portal.z)){
-  const g=new T.Group(),x=portal.x,z=portal.z;g.position.set(x,ground(x,z),z);g.name='望月丘陵入口｜測試版';portalRoot=g;portalRoot.visible=false;group.add(g);
+ // Follow the inner contour of the original 1.05 m arch.
+ function portalVeil69(){
+  const shape=new T.Shape();
+  shape.moveTo(-1.05,.018);shape.lineTo(1.05,.018);
+  shape.absarc(0,1.96,1.05,0,Math.PI,false);shape.closePath();
+  const mat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,
+   uniforms:{seconds:{value:0},opening:{value:0}},
+   vertexShader:`varying vec2 p;
+    void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 p;uniform float seconds,opening;
+    void main(){
+     vec2 v=(p-vec2(0.,1.43))*vec2(.94,.66);
+     float t=seconds,r=length(v),a=atan(v.y,v.x+.00001);
+     float edge=max(0.,min(p.y,1.05-length(vec2(p.x,max(0.,p.y-1.96)))));
+     float ripple=sin(a*3.-t*1.35+r*5.)*.51+sin(a*5.+t*.79-r*6.)*.29;
+     float wave=sin(20.*r+2.*t+ripple*2.6+2.*a);
+     float wisp=pow(max(0.,wave),6.)*smoothstep(.09,.46,r);
+     float swirl=.5+.5*sin(3.*a+9.*r+t*1.23+wave*.42);
+     vec3 col=mix(vec3(.096,.092,.36),vec3(.24,.57,.89),swirl*.62+.24*r);
+     col+=vec3(.22,.68,.82)*(wisp*.46+exp(-edge*6.)*.85);
+     col+=vec3(.89,.81,.57)*exp(-edge*38.)*(.84+.16*sin(a*6.-t*2.));
+     col+=vec3(.62,.84,1.)*exp(-r*r*8.)*(.79+.09*sin(t*2.));
+     vec2 uv=vec2(a*5.092958,r*8.+t*.55);
+     vec2 cell=floor(uv);
+     float seed=fract(sin(dot(cell,vec2(37.1,17.3)))*437.23);
+     vec2 pin=abs(fract(uv)-.5);
+     float spark=exp(-min(pin.x*88.+pin.y*13.,pin.x*14.+pin.y*75.));
+     col+=vec3(1.,.9,.65)*spark*step(.47,seed)*smoothstep(.2,.4,r)*(2.+sin(seed*25.+t*3.));
+     gl_FragColor=vec4(col,(.12+.88*opening)*(.84+.15*exp(-edge*5.))*smoothstep(0.,.12,p.y));
+    }`
+  });
+  const veil=new T.Mesh(new T.ShapeGeometry(shape,32),mat);
+  veil.name='月門・流光';veil.frustumCulled=true;return veil;
+ }
+
+ function buildMoonArch68(x,z,ground,materials=[]){
+  const g=new T.Group();g.position.set(x,ground(x,z),z);g.name='望月丘陵入口・月拱石';
   const stone=flat(0x92978e),grey=flat(0x838c82),rim=flat(0xaaa996),moss=flat(0x556d55),weathered=flat(0x8d9688);
   const moon=new T.MeshBasicMaterial({color:0xf7dfa7,side:T.DoubleSide}),stars=new T.MeshBasicMaterial({color:0xdfe1c5,side:T.DoubleSide});
-  portalMats35.push(stone,grey,rim,moss,weathered,moon,stars);
+  materials.push(stone,grey,rim,moss,weathered,moon,stars);
   // Keep the original location and walk mask. Two dressed stone pillars and
   // a true arch frame the opening; individual chamfered blocks catch moonlight.
   function laid(shape,d,mat,x=0,y=0,z=0,angle=0){
@@ -2567,6 +2683,10 @@ zones.forest=async function(T,scene,options={}) {
    draped.setAttribute('position',bb);draped.setIndex(path.geometry.index.clone());draped.computeVertexNormals();
    path.geometry.dispose();path.geometry=draped;path.rotation.x=0;path.position.set(0,0,0);path.receiveShadow=true;g.add(path);
   }
+  return g;
+ }
+ if(portal.enabled&&canWalk(portal.x,portal.z)){
+  portalRoot=buildMoonArch68(portal.x,portal.z,ground,portalMats35);portalRoot.visible=false;group.add(portalRoot);
  }
  // Reuse the game's single sky. An independent preview owns its own scene.
  const skyDome=options.sky35||window.TianhouSky35(T);
@@ -3123,7 +3243,7 @@ uniform sampler2D pileMask;
   vegView.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   updateCells(cam);updateLeaves(cam);
  }
- const landmarks=[{name:'北岸森林入口',x:28,z:-145.5},{name:'北岸林道',x:45,z:-158},{spot:'foot',name:'西山木橋',x:map.FOOTB.x,z:map.FOOTB.z,lookAt:[-35,-197.25],pitch:-.16},{spot:'mount',name:'天后山螺旋步道',x:66,z:-172,lookAt:[80,-179]},{name:'天后山頂營火',x:70.5,z:-207.3,lookAt:[66,-212],pitch:-.09},{name:'女神泉神社',x:93.5,z:-254,lookAt:[shX,shZ]},{name:'女神谷瀑布',x:109,z:-254.5,lookAt:[105.1,-246.4],pitch:.28}, {name:'女神泉・對岸觀瀑',x:84.5,z:-250.5,lookAt:[103.5,-246.7],pitch:.28},{name:'狐狸石像',x:-69.5,z:-236.5,lookAt:[foxX,foxZ]},portal,
+ const landmarks=[{name:'北岸森林入口',x:28,z:-145.5},{name:'北岸林道',x:45,z:-158},{spot:'foot',name:'西山木橋',x:map.FOOTB.x,z:map.FOOTB.z,lookAt:[-35,-197.25],pitch:-.16},{spot:'mount',name:'天后山螺旋步道',x:66,z:-172,lookAt:[80,-179]},{name:'天后山頂營火',x:70.5,z:-207.3,lookAt:[66,-212],pitch:-.09},{name:'女神泉神社',x:93.5,z:-254,lookAt:[shX,shZ]},{name:'女神谷瀑布',x:109,z:-254.5,lookAt:[105.1,-246.4],pitch:.28}, {name:'女神泉・對岸觀瀑',x:84.5,z:-250.5,lookAt:[103.5,-246.7],pitch:.28},{name:'狐狸石像',x:-69.5,z:-236.5,lookAt:[foxX,foxZ]},...(portalRoot?[portal]:[]),
   {name:'楓林道・往女神泉',x:21.5,z:-183,lookAt:[22.4,-192]},
   {name:'北岸西泉池',x:29,z:-161.5,lookAt:[29,-167],pitch:-.23},
   {name:'北岸東泉池',x:97,z:-158.5,lookAt:[97,-164],pitch:-.23},
@@ -3203,13 +3323,18 @@ uniform sampler2D pileMask;
   fireflyLight35.value=Math.max(0,t-1);motes.visible=t>1;
  }
  setPhase(skyDome.material.uniforms.phase?.value??0,skyDome.orbit35);
- return {spawn:[28,-145.5],lookAt:[33,-154],ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk,portal:canWalk(portal.x,portal.z)?portal:undefined,
+ return {portalVeil69,buildMoonArch68,spawn:[28,-145.5],lookAt:[33,-154],ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk,portal:portalRoot?portal:undefined,
   townLawn,townTrees,townCanopy,updateTownTrees,water35:springWork.water35,meadowShader:meadowGLSL+daylightGLSL,
   title:'北岸森林',sky:0x89c9e9,fog:[0xa6d5e8,42,186],root:group,skyDome,snow27,setPhase,updateOrbit35,snapTarget35,lightOffset:key,setNight(flag){setPhase(flag?2:0);},onContextRestored(){springWork.onContextRestored();},update(t,dt,camera,renderer){
    if(camera&&camera.position){
     // Spatial batches are visual-plant-only. No terrain, water or walk cells
     // switch here. Hysteresis keeps cells from popping at a single boundary.
     const x=camera.position.x,z=camera.position.z;
+    motes35.visible=z< -110&&camera.position.y<30;
+    if(motes35.visible){
+     motes35.material.uniforms.seconds.value=t;
+     motes35.material.uniforms.screen.value=renderer?.domElement?.height||540;
+    }
     if(sun){
      snapTarget35(x,z);
     }
