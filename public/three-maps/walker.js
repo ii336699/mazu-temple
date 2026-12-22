@@ -230,6 +230,7 @@ function animate(t){
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   zone.update(t/1000,dt,camera,renderer);renderer.render(scene,camera);return
  }
+ if(window.LakeHook?.paused)return; // 小遊戲蓋滿畫面時不重畫場景
  near58();
  if(boat58>0){if(pressed.size||jx||jy||flying)boat58=0;else{boat58-=dt;const p=z-dt*2.06*Math.sin(Math.PI*Math.max(0,boat58)/2.55);if(allowed(x,p))z=p}}
  forestQuality(t,ms);
