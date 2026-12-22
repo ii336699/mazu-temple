@@ -1,0 +1,40 @@
+import subprocess,time,sys,json
+from playwright.sync_api import sync_playwright
+port=int(sys.argv[2]) if len(sys.argv)>2 else 8780
+srv=subprocess.Popen(['python3','-m','http.server',str(port),'-d',__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'../../public')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+BOT="""()=>{const Q=LakeStory,X=Lake.ctx,H=Q.H,G=LakeGames;Q.quick(true);window.LakeQuick=1;let last=null,ent=false,log=window.__log=[];const side=window.__side;
+ const near=(a,k=1.2)=>{const p=X.near(a[0]+k,a[1],8);if(p)X.put(p[0],p[1],a[0],a[1])};
+ window.__iv=setInterval(async()=>{try{
+  const game=!document.getElementById('lkGame').hidden;if(game){if(G.current&&G.current!==last){last=G.current;const g=last;log.push('game '+g.title);setTimeout(()=>g.alive&&g.auto&&g.auto(),150)}return}
+  if(!document.getElementById('lkTalk').hidden||ent)return;
+  if(window.__side!=null){const q=Q.SIDE[window.__side];if(!q){return}if(Q.S.side[q.id]){log.push('SIDE ok '+q.name);window.__side++;return}}
+  const m=Q.MAIN[Q.S.main];const zone=window.__side!=null?'cloudlake':m&&m.zone;if(!zone)return;
+  if(Lake.state().zoneId!==zone){ent=true;await X.enter(zone);X.into();ent=false;return}if(Lake.state().viewing58){X.into();return}
+  if(H.lock)return;
+  if(window.__side!=null&&!Q.busy){const q=Q.SIDE[window.__side],n=Q.cast.byName(q.who);if(n)Q.startSide(q);return}
+  if(H.ducks){const d=H.ducks.filter(d=>!d.in).sort((a,b)=>Math.hypot(a.n.x-H.pen[0],a.n.z-H.pen[1])-Math.hypot(b.n.x-H.pen[0],b.n.z-H.pen[1]))[0];if(d){const dx=d.n.x-H.pen[0],dz=d.n.z-H.pen[1],l=Math.hypot(dx,dz)||1;const p=X.near(d.n.x+dx/l*2.6,d.n.z+dz/l*2.6,3);if(p)X.put(p[0],p[1],d.n.x,d.n.z)}return}
+  if(H.aim){const a=H.aim;X.put(a.p[0],a.p[1]);X.look(a.yaw,a.pi);return}
+  if(H.target){const s=H.target;const c=[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].map(([a,b])=>[s.x+a*1.1,s.z+b*1.1]).find(p=>X.walk(...p));if(c){X.put(c[0],c[1],s.x,s.z);setTimeout(()=>{const p=Q.points.find(p=>p.any);if(p){const v=p.any();log.push('hit '+(v!=null&&Math.abs(X.zone.stalks[v].x-s.x)<.01));if(v!=null)p.fn(v)}},500)}else log.push('NO SIDE OF STALK');return}
+  if(m&&m.k==='find'&&window.__side==null){const i=(Q.S.part.find||[]).length,n=Q.cast.list.find(c=>c.id==='crowd'+i);if(n){n.walk&&(n.walk.go=false,n.walk.t=9);X.put(...X.near(n.x+.8,n.z,4),n.x,n.z);const ps=Q.points.filter(p=>p.label==='就是你！'&&Math.abs(p.at()[0]-n.x)<.01);ps[0]&&ps[0].fn()}return}
+  const a=Q.acts.find(a=>!a.label.startsWith('跟')&&a.label!=='回畫閣'&&a.label!=='小盞，敲鐘！')||Q.acts.find(a=>a.label==='小盞，敲鐘！');if(a){log.push('press '+a.label);a.go();if(a.label==='小盞，敲鐘！')setTimeout(()=>near([52,-1.5],0),900);return}
+  const p=Q.points.filter(p=>p.at&&p.run!=null&&p.r>0)[0];if(p&&p.label!=='小盞，敲鐘！'){const q=typeof p.at==='function'?p.at():p.at;near(q,p.r<1.2?0:1.2)}else if(p)near([48,-10])
+ }catch(e){log.push('BOT '+e.message)}},260)}"""
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist'])
+    pg=b.new_page(viewport={'width':300,'height':420}); pg.set_default_timeout(150000)
+    pg.on('pageerror',lambda e:print('PAGEERR',str(e)[:400],flush=True)); pg.on('console',lambda m:m.type=='error' and '404' not in m.text and print('C',m.text[:500],flush=True))
+    st=json.loads(sys.argv[1]); 
+    if st: pg.add_init_script("if(!sessionStorage.z){sessionStorage.z=1;localStorage.setItem('yunhu.story.v2',%s)}"%json.dumps(json.dumps(st['S'])))
+    pg.goto(f'http://127.0.0.1:{port}/three-maps/?zone=cloudlake',wait_until='domcontentloaded')
+    for _ in range(60):
+        time.sleep(1.5)
+        if pg.evaluate("!!(window.LakeStory&&Lake.state().ready&&LakeStory.zone)"): break
+    if st.get('side') is not None: pg.evaluate(f"window.__side={st['side']}")
+    pg.evaluate(BOT); prev=None; t0=time.time(); lastc=time.time(); lim=float(sys.argv[3]) if len(sys.argv)>3 else 520
+    while time.time()-t0<lim:
+        time.sleep(2); s=pg.evaluate("[LakeStory.S.main,window.__side??-1,LakeStory.H.lastError||null]")
+        if s!=prev: print(round(time.time()-t0),s,pg.evaluate("__log.splice(0).slice(-9).join(' / ')")[:400],flush=True); prev=s; lastc=time.time()
+        if s[0]>=22 and s[1]<0 or s[1]>=10: print('DONE',pg.evaluate("LakeStory.S.got.map(g=>g.name).join('、')")); break
+        if time.time()-lastc>170: print('STUCK',s,pg.evaluate("JSON.stringify([__log.slice(-14),Lake.state(),LakeStory.busy,LakeStory.H.lock,LakeStory.points.length,document.getElementById('lkGoal').innerText,LakeStory.S.part])")[:1500],flush=True); pg.screenshot(path='/tmp/zq_stuck.png'); break
+finally: srv.kill()

@@ -38,12 +38,12 @@ Object.assign(el('#topomap'),{width:260,height:190,getContext:()=>canvasCtx});
 const page=fs.readFileSync(p.join(root,'index.html'),'utf8');
 const app=page.match(/src="(walker\.js\?v=\d+)"/)[1];
 document.currentScript={src:'https://map.test/'+app};
-const choices=el('#choices58');choices.append(new Element(),new Element(),new Element(),new Element());
+const choices=el('#choices58');choices.append(new Element(),new Element(),new Element(),new Element(),new Element());
 run('manifest.js');run('walker.js');
 (async()=>{
  for(let i=0;i<1000&&!el('#atlas').hidden;i++)await new Promise(r=>setImmediate(r));
  assert(el('#atlas').hidden,el('#status').textContent);
- assert.equal(el('#gameVersion').textContent,'v75');
+ assert.equal(el('#gameVersion').textContent,'v76');
  if(['qianli','taiye','bian'].includes(id))el('#enter58').onclick();
  frame(1000);
  const bells=renderScene.getObjectByName('風鈴廊・1');
