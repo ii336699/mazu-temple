@@ -681,7 +681,7 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
         <button class="arrival-map" type="button" data-map="35"><img alt="" data-src="/v35/arrival/new.jpg"><span>新地圖</span><i aria-hidden="true"></i></button>
         <button class="arrival-map" type="button" data-map="0"><img alt="" data-src="/v35/arrival/classic.jpg"><span>舊地圖</span><i aria-hidden="true"></i></button>
       </div>
-      <small>望月丘陵月門在新地圖，進入後可在「設定」切換</small>
+      <small>兩種外觀都能前往望月丘陵，任務與背包共用</small>
     </div>
     <div id="arrivalWait" hidden>
       <div class="arrival-legend" id="arrivalName"></div>
@@ -914,6 +914,9 @@ MZ_ENTRY.start(function(selectedMap,verifiedChair,verifyChair){
 
 "use strict";
 let MAPON=selectedMap==="35";
+// A home skin changes terrain and rendering only. Hill progression belongs to the player.
+const moonEntry72={x:67,z:-280.4};
+const moonClearing72=(x,z)=>Math.abs(x-moonEntry72.x)<2.75&&z>moonEntry72.z-2.6&&z<moonEntry72.z+8;
 if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
@@ -6141,7 +6144,7 @@ function bankPath28(start,end,l,r,t,b,ok){
 function walkTo(x,z,stationKey){
  if(directionHeld35()&&!window.MZ_GLIDE)return;
  keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:window.MZ_REGX?.k?[[x,z]]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0;
- if(MAPON&&!myFly&&window.MZ_REGX?.k){
+ if(!myFly&&window.MZ_REGX?.k){
    if(!walkable(x,z))return;
    const [west,east,north,south]=window.MZ_REGX.journey?window.MZ_REGX.zone.bounds:[-96,96,-93,98];
    const l=Math.max(3000+west,Math.floor(Math.min(meAv.pos.x,x)-18)),r=Math.min(3000+east,Math.ceil(Math.max(meAv.pos.x,x)+18));
@@ -8053,7 +8056,7 @@ HANDLERS.fps60=(v,b)=>{ PACE.smooth=!PACE.smooth; save("mz.fps60",PACE.smooth); 
 /* 與進場共用站點和目前地圖判斷。切換時直接進場，不寫入下次偏好。 */
 function MAPPICK(){
   if(!MZ_ENTRY.enabled)return "";
-  return '<div class="group"><span class="group-label">地圖</span><p class="lead">切換會重新載入遊戲，下次進入時可重新選擇。</p><div class="chips">'+
+  return '<div class="group"><span class="group-label">地圖</span><p class="lead">切換外觀會重新載入遊戲，任務進度和背包共用。</p><div class="chips">'+
     [["35","🏮 新地圖"],["0","🏯 舊地圖"]].map(([v,name])=>{
       const on=(v==="35")===MAPON;
       return '<button class="chip'+(on?' on':'')+'" data-act="mapPick" data-v="'+v+'">'+name+(on?' ✓':'')+'</button>';
@@ -14238,7 +14241,6 @@ function paperPhotos(){}
 // A personal lead for the first day of the local moon quest. Never mutate the shared paper.
 function moonIssue48(){
   if(previewPaper48)return true;
-  if(!MAPON)return false;
   const d=LIFE?.LF?.();if(!d)return false;
   const date=Math.floor((Date.now()+8*3600e3)/864e5);
   if(d.moonIssue48==null){
@@ -20939,7 +20941,7 @@ function pathRibbons(C,x0,x1,z0,z1,lines,hf){ const P=[], UV=[], I=[]; let base=
    only in 建築模式. */
 let PROPG=null, PROPQ=null;
 function propGeo(cb){ if(PROPG){ cb(PROPG); return; } (PROPQ||(PROPQ=[])).push(cb); if(PROPQ.length>1) return; loadShared("props",m=>{ const out={}; const mat=new T.MeshLambertMaterial({vertexColors:true}); m.traverse(o=>{ if(o.isMesh) out[o.name||o.parent.name]={g:o.geometry,m:mat}; }); PROPG=out; PROPQ.splice(0).forEach(f=>f(out)); }); }
-const PROPOK=(x,z)=>{ try{ return pathD(x,z)>2.6&&wpD(x,z)>2.6&&(Math.hypot(x-MT.cx,z-MT.cz)>MT.R+3||lineD(SPI2,x,z)[0]>2.8); }catch(e){ return true; } }; /* (11/22 主委「上山的路上不要有石頭不要有植物長在路中間」: nothing scattered on the road up 天后山) */
+const PROPOK=(x,z)=>{ if(moonClearing72(x,z))return false; try{ return pathD(x,z)>2.6&&wpD(x,z)>2.6&&(Math.hypot(x-MT.cx,z-MT.cz)>MT.R+3||lineD(SPI2,x,z)[0]>2.8); }catch(e){ return true; } }; /* (11/22 主委「上山的路上不要有石頭不要有植物長在路中間」: nothing scattered on the road up 天后山) */
 const PROPK=[["rock",.3,.85,1.1],["mush",.25,0,1.15],["flower",.3,0,1.1],["log",.15,.75,1.15]]; /* [kind, share, solid radius, scale] */
 function propsScatter(C,x0,x1,z0,z1,seed,ok){ const r=krng(seed), n=(typeof Q!=="undefined"&&Q.phone)?(Q.safe?0:Math.min(22,Math.round((x1-x0)*(z1-z0)/280))):Math.min(44,Math.round((x1-x0)*(z1-z0)/140)), L=[]; if(!n) return; /* (phones: half as many; none right after a crash) */
   for(let t=0;t<n*6&&L.length<n;t++){ const x=x0+r()*(x1-x0), z=z0+r()*(z1-z0); if(ok&&!ok(x,z)) continue; let y=null; try{ if(TW.water(x,z)) continue; y=TW.ground(x,z); if(y==null) continue; const a=TW.ground(x+1,z), b=TW.ground(x,z+1); if(a==null||b==null||Math.abs(a-y)>.35||Math.abs(b-y)>.35) continue; if(!TW.walk(x,z)) continue; }catch(e){ continue; }
@@ -21058,7 +21060,7 @@ function northH(x,z){ if(x>=148&&x<232&&z<-262) return eastH(x,z); /* (11/18 主
 TW.northH=northH; { const g1=TW.ground; TW.ground=(x,z)=>{ if(z<-255){ const h=northH(x,z); if(h!=null) return h; } return g1(x,z); }; }
 const northC=(x,z,h,c)=>{ (x>111.5?eastC:southC)(x,z,h,c); c.lerp(LAWN,sstep(-262,-272,z)*.7); };
 NORTH.forEach(([x0,x1,ze],i)=>NCH.push({id:"north"+i,c:[(x0+x1)/2,(ze+NZ0)/2],r:Math.hypot((x1-x0)/2,(ze-NZ0)/2)+6,build:C=>{ nmat(); const r=krng(881+i); C.props=[x0,x1,NZ0,ze,510+i,PROPOK]; terrain(C,x0,x1,NZ0,ze,(x,z)=>northH(x,Math.min(z,ze-.001)),x0>=148?eastC:northC,.012); if(x0>=148) mirrorPlane(C,141,232,NZ0,ze,RIVER_Y,[0,.3],[0,0,0,0]);
-  for(let k=0;k<Math.round((x1-x0)*(ze-NZ0)/60);k++){ const x=x0+2+r()*(x1-x0-4), z=NZ0+2+r()*(ze-NZ0-6); const h=northH(x,z); if(h==null) continue; (C.lpt||(C.lpt=[])).push([x,h-.1,z,1.2+r()*.9,1,r()*6.283,r()<.7?"leaf":r()<.5?"deep":"maple"]); } }}));
+  for(let k=0;k<Math.round((x1-x0)*(ze-NZ0)/60);k++){ const x=x0+2+r()*(x1-x0-4), z=NZ0+2+r()*(ze-NZ0-6); const h=northH(x,z); if(h==null) continue; const tree=[x,h-.1,z,1.2+r()*.9,1,r()*6.283,r()<.7?"leaf":r()<.5?"deep":"maple"]; if(!moonClearing72(x,z))(C.lpt||(C.lpt=[])).push(tree); } }}));
 NCH.push({id:"gspring",c:[110,-245],r:48,build:C=>{ nmat(); const r=krng(717), S=NT.springs[2]; terrain(C,GB[0],GB[1],GB[2],GB[3],gH,(x,z,h,c)=>x>111.5?eastC(x,z,h,c):southC(x,z,h,c),.012); C.props=[GB[0],GB[1],GB[2],GB[3],504,(x,z)=>PROPOK(x,z)&&springD(S,x,z)>S[2]+3];
   springPool(C,S,r); try{ goddessFx(C,S); }catch(e){ console.warn("gfx",e); } waterfallAt(C,WF.x,WF.z); brookMesh(C,0,BSPLIT()); /* (the brook's first stretch, from the spring to x 125) */
   for(let k=0;k<44;k++){ const a=r()*6.283, d=(S[2]+.4+r()*1.4)*springK(S,S[0]+Math.cos(a),S[1]+Math.sin(a)), x=S[0]+Math.cos(a)*d, z=S[1]+Math.sin(a)*d; if(lineD(BROOK,x,z)[0]<2.2||Math.hypot(x-85.4,z+250.2)<2.6) continue; const h=gH(x,z); if(h>1.4) continue; rock(C,r,x,h-.15,z,.45+r()*.7); } /* boulders round the pool */
@@ -21456,7 +21458,7 @@ function backdrop(){ if(TW.bd||MAPON) return; TW.bd=1; try{ const X0=-330, X1=36
   /* trees out past the edge */ const L=[]; for(let k=0;k<4000&&L.length<700;k++){ const x=X0+r()*(X1-X0), z=Z0+r()*(Z1-Z0), ox=Math.max(B.x0-x,0,x-B.x1), oz=Math.max(B.z0-z,0,z-B.z1), od=Math.hypot(ox,oz); if(od<4) continue; const i=Math.round((x-X0)/S), j=Math.round((z-Z0)/S); L.push([x,H[j*(nx+1)+i]-.3,z,2.2+r()*2.2]); }
   const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({color:"#3f7a42",flatShading:true}),L.length), M=new T.Matrix4(), Q=new T.Quaternion(), E=new T.Euler(); L.forEach((t,i)=>{ E.set(0,r()*6,0); Q.setFromEuler(E); M.compose(new T.Vector3(t[0],t[1]+t[3]*.9,t[2]),Q,new T.Vector3(t[3],t[3]*1.25,t[3])); im.setMatrixAt(i,M); im.setColorAt(i,c.copy(CL("#4f8a4a")).multiplyScalar(.75+r()*.4)); });
   im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; im.userData.noMerge=1; im.userData.noBuild=1; im.raycast=()=>{}; scene.add(im); TW.bdT=im; }catch(e){ TW.bdErr=String(e&&e.stack||e).slice(0,300); console.warn("backdrop",e); } }
-TW.tick=dt=>{ if(MAPON&&!ISL.on)return town35Tick(dt); if(((TW.fcN=(TW.fcN||0)+1)%4)===0) try{ fcScan(); }catch(e){} /* (11/18 主委「把遠景那次改動刪除，我的海被草皮覆蓋了」: the far backdrop ground is no longer laid) */ farMtTick(); const nowS=performance.now(); if(nowS>(TW.slT||0)&&TW.SL&&typeof LIFE!=="undefined"&&LIFE&&LIFE.openNow){ TW.slT=nowS+1000; const nN=Math.round(((NT.U&&NT.U.uNight.value)||0)*20)/20; TW.SL=TW.SL.filter(e=>!((e.M&&e.M.userData.gone)||(e.M2&&e.M2.userData.gone))); /* (12/9: signs of streets that were put away no longer kept here) */ for(const e of TW.SL){ const o=LIFE.openNow(e.k)?1:0; if(e.o===o&&e.n===nN) continue; e.o=o; e.n=nN; if(e.U) e.U.lit.value=o; if(e.M){ if(e.M.ei0==null){ e.M.ei0=e.M.emissiveIntensity; e.M.emissive.setRGB(1,1,1); } if(!e.M.emissiveMap&&e.M.map){ e.M.emissiveMap=e.M.map; e.M.needsUpdate=true; } if(!e.M.emissiveMap){ e.n=-1; continue; } e.M.emissiveIntensity=o?Math.max(e.M.ei0*(1-nN),.08)+nN*.85:0; e.M.color.setScalar(o?1-nN*.25:.55); } } /* (11/22 主委「晚上店家除了店面會亮 招牌也會發亮」: an open shop's signs light up as night falls) */ } /* 沒開的店：招牌不亮、櫥窗變暗 (checked once a second) */ try{ NT.tick(dt,LIVE); }catch(e){} try{ const bz=typeof meAv!=="undefined"&&meAv?meAv.pos.y:0, hi=TW.high=typeof meAv!=="undefined"&&meAv&&(Math.hypot(meAv.pos.x-66,bz+212)<16||!!(typeof LIFE!=="undefined"&&LIFE&&LIFE.chute&&LIFE.chute())), bx=hi?160:bz>58?128+(bz-58)*.7:0, onB=(bz>58||hi)&&!(typeof NOFOG!=="undefined"&&NOFOG.on); /* (the haze opens up over the sea, and on the top of 天后山 and in the air, so the whole village shows — 11/16) */ if(onB&&!TW.fogB){ TW.fogB=[scene.fog.near,scene.fog.far]; } if(TW.fogB){ const k=Math.max(0,Math.min(1,(bx-128)/14)); scene.fog.near=TW.fogB[0]+(160-TW.fogB[0])*k; scene.fog.far=TW.fogB[1]+(420-TW.fogB[1])*k; if(!onB&&k<=0){ scene.fog.near=TW.fogB[0]; scene.fog.far=TW.fogB[1]; TW.fogB=null; } } if(TW.sunS) TW.sunS.material.opacity=1-(typeof _dn!=="undefined"?_dn.night:0); }catch(e){} /* (no haze over the sea: it clears as you walk onto the beach) */ if(TW.cart&&(TW._ct=(TW._ct||0)+dt)>1){ TW._ct=0; try{ const o=!!(LIFE&&LIFE.isOpen&&LIFE.isOpen("tw:congee")); TW.cart.visible=o; if(TW.cartHit) TW.cartHit.userData.act=o?"tw:congee":null; }catch(e){} } /* in the town the camera never comes closer than ~1 m to anything, so the near plane can move out: the depth test gets ~2.7× finer and close-together surfaces (signs, windows, doors on walls) stop flickering on phones */ { const nn=camera.position.z<-50.5?.4:.15; if(camera.near!==nn){ camera.near=nn; camera.updateProjectionMatrix(); } } wt+=dt; for(const id in LIVE){ const w=LIVE[id].water; if(w){ w.material.map.offset.x=wt*.02; } } acc+=dt; if(acc<.4) return; acc=0; if(typeof meAv==="undefined"||!meAv) return; const px=meAv.pos.x, pz=meAv.pos.y; TW.on=TW.in(px,pz); fogCull(px,pz); { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&px<2600&&((TW.on&&(px<B.x0+m||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } } if(!ZONES){ /* 開放世界 (11/21 主委「開放世界…還原到最後版本 但用 webgl1 開」): districts load by distance again; only the temple's heavy inside is put away behind the 5-second loading picture at the 禪房 door, as before 分區 */
+TW.tick=dt=>{ if(MAPON&&!ISL.on)return town35Tick(dt); if(window.MZ_REGX?.k)return; if(((TW.fcN=(TW.fcN||0)+1)%4)===0) try{ fcScan(); }catch(e){} /* (11/18 主委「把遠景那次改動刪除，我的海被草皮覆蓋了」: the far backdrop ground is no longer laid) */ farMtTick(); const nowS=performance.now(); if(nowS>(TW.slT||0)&&TW.SL&&typeof LIFE!=="undefined"&&LIFE&&LIFE.openNow){ TW.slT=nowS+1000; const nN=Math.round(((NT.U&&NT.U.uNight.value)||0)*20)/20; TW.SL=TW.SL.filter(e=>!((e.M&&e.M.userData.gone)||(e.M2&&e.M2.userData.gone))); /* (12/9: signs of streets that were put away no longer kept here) */ for(const e of TW.SL){ const o=LIFE.openNow(e.k)?1:0; if(e.o===o&&e.n===nN) continue; e.o=o; e.n=nN; if(e.U) e.U.lit.value=o; if(e.M){ if(e.M.ei0==null){ e.M.ei0=e.M.emissiveIntensity; e.M.emissive.setRGB(1,1,1); } if(!e.M.emissiveMap&&e.M.map){ e.M.emissiveMap=e.M.map; e.M.needsUpdate=true; } if(!e.M.emissiveMap){ e.n=-1; continue; } e.M.emissiveIntensity=o?Math.max(e.M.ei0*(1-nN),.08)+nN*.85:0; e.M.color.setScalar(o?1-nN*.25:.55); } } /* (11/22 主委「晚上店家除了店面會亮 招牌也會發亮」: an open shop's signs light up as night falls) */ } /* 沒開的店：招牌不亮、櫥窗變暗 (checked once a second) */ try{ NT.tick(dt,LIVE); }catch(e){} try{ const bz=typeof meAv!=="undefined"&&meAv?meAv.pos.y:0, hi=TW.high=typeof meAv!=="undefined"&&meAv&&(Math.hypot(meAv.pos.x-66,bz+212)<16||!!(typeof LIFE!=="undefined"&&LIFE&&LIFE.chute&&LIFE.chute())), bx=hi?160:bz>58?128+(bz-58)*.7:0, onB=(bz>58||hi)&&!(typeof NOFOG!=="undefined"&&NOFOG.on); /* (the haze opens up over the sea, and on the top of 天后山 and in the air, so the whole village shows — 11/16) */ if(onB&&!TW.fogB){ TW.fogB=[scene.fog.near,scene.fog.far]; } if(TW.fogB){ const k=Math.max(0,Math.min(1,(bx-128)/14)); scene.fog.near=TW.fogB[0]+(160-TW.fogB[0])*k; scene.fog.far=TW.fogB[1]+(420-TW.fogB[1])*k; if(!onB&&k<=0){ scene.fog.near=TW.fogB[0]; scene.fog.far=TW.fogB[1]; TW.fogB=null; } } if(TW.sunS) TW.sunS.material.opacity=1-(typeof _dn!=="undefined"?_dn.night:0); }catch(e){} /* (no haze over the sea: it clears as you walk onto the beach) */ if(TW.cart&&(TW._ct=(TW._ct||0)+dt)>1){ TW._ct=0; try{ const o=!!(LIFE&&LIFE.isOpen&&LIFE.isOpen("tw:congee")); TW.cart.visible=o; if(TW.cartHit) TW.cartHit.userData.act=o?"tw:congee":null; }catch(e){} } /* in the town the camera never comes closer than ~1 m to anything, so the near plane can move out: the depth test gets ~2.7× finer and close-together surfaces (signs, windows, doors on walls) stop flickering on phones */ { const nn=camera.position.z<-50.5?.4:.15; if(camera.near!==nn){ camera.near=nn; camera.updateProjectionMatrix(); } } wt+=dt; for(const id in LIVE){ const w=LIVE[id].water; if(w){ w.material.map.offset.x=wt*.02; } } acc+=dt; if(acc<.4) return; acc=0; if(typeof meAv==="undefined"||!meAv) return; const px=meAv.pos.x, pz=meAv.pos.y; TW.on=TW.in(px,pz); fogCull(px,pz); { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&px<2600&&((TW.on&&(px<B.x0+m||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } } if(!ZONES){ /* 開放世界 (11/21 主委「開放世界…還原到最後版本 但用 webgl1 開」): districts load by distance again; only the temple's heavy inside is put away behind the 5-second loading picture at the 禪房 door, as before 分區 */
     if(!MAPON&&!ZN.busy&&typeof MERGED!=="undefined"&&MERGED.length&&(typeof LQ==="undefined"||LQ.ready)&&!(typeof BUILD!=="undefined"&&BUILD.on)){ /* (12/18 12:19 主委「廟到小鎮的傳送點 經過後會怎樣？ 我感覺不到差異」: on the new map the temple and the town are one piece — no veil, no swapping) */ if(!ZN.off&&pz<-52&&ZN.re){ ZN.re=0; zoneForget(); } else if(!ZN.off&&pz<-52){ owVeil(true); } else if(ZN.off&&pz>-49.5){ owVeil(false); } } }
   else if(!MAPON&&!ZN.busy&&(typeof LQ==="undefined"||LQ.ready||(ZM.cur==null&&pz>-49.5))&&!(typeof BUILD!=="undefined"&&BUILD.on&&ZM.cur)){ if(ZM.cur&&ZM.cur!=="t"&&!ZN.off&&ZN.re){ ZN.re=0; try{ zoneForget(); }catch(e){} } const w=zoneWant(px,pz,ZM.cur); if(w!==ZM.cur) zoneGo(w); }
   /* 手機上路和店不見 (11/16): a phone's graphics memory runs out sooner, and when it does a district's ground or houses just are not
@@ -27481,10 +27483,9 @@ setTimeout(()=>{ try{ lmBeams(); }catch(e){} },3000);
    writing each one by hand like 露咪. A quest is data — who gives it, its steps, its reward — and the engine does the rest: the button by
    you, the 「❗」 over whoever has one for you, the tracker at the top, saving the step (bag.lf.qs), and a
    reward that is only ever given once. Steps only count on the ground (not while flying) and only when you press the button yourself.
-   Test server only for now (QON). The new maps (望月丘陵, 曠野, 沙漠, 雲湖) are not in the game yet, so their 40 quests wait in
-   docs/quests-v67.json; what runs here is one test quest in town to try the engine.
+   Both home skins share the same hill quest definitions, progress and rewards.
    Step types: talk 對話 · visit 到點確認 · hold 按住 · collect 撿東西（地上會發光）· deliver 交東西 · mini 小遊戲（還沒做的先用「過關」代替，只在測試站）. ================= */
-const QON=MAPON;
+const QON=true;
 const QNPC={ po:{name:"阿嬤",nl:"po"} }; /* who a quest can talk to: a townsperson already in the game (nl = their NL id), or a fixed spot (xz) */
 const QDEF=[];
 const QMINI={}; /* QMINI[name]=(step,done)=>… — a mini game registers itself here; until then the test server shows a 「過關」 button */
@@ -27611,7 +27612,7 @@ window.MZ_QUEST={def:q=>{ if(!QDEF.some(o=>o.id===q.id)) QDEF.push(q); },npc:(k,
 const QS=()=>{ const d=qData32(); d.qs=d.qs&&typeof d.qs==="object"?d.qs:{}; return d.qs; };
 const QI=()=>{ const d=qData32(); d.qi=d.qi&&typeof d.qi==="object"?d.qi:{}; return d.qi; };
 const qMap=()=>window.MZ_REGION||"home"; /* (when the new maps come in, they set MZ_REGION to their own name) */
-const qOpen=q=>(q.maps?q.maps.includes(qMap()):q.map===qMap())&&(!q.test&&q.map==="moon"&&MAPON); /* (maps: a quest that goes between maps — 櫻花下等你 goes down to the town for 阿嬤) */
+const qOpen=q=>(q.maps?q.maps.includes(qMap()):q.map===qMap())&&(!q.test&&q.map==="moon"&&QON); /* (maps: a quest that goes between maps — 櫻花下等你 goes down to the town for 阿嬤) */
 window.moonBusyQuest39=()=>QDEF.some(q=>q.map==="moon"&&QS()[q.id]&&!QS()[q.id].done);
 function travelActive39(){
  try{return ["badlands","cloudlake","desert"].some(k=>Object.values(JSON.parse(localStorage.getItem("tianhou.travel.1."+k))?.log||{}).some(s=>s.step&&!s.stamped))}catch{return false}
@@ -30108,7 +30109,7 @@ function knock40(i){
   }
 }
 const RGX_OX=3000;
-const localField34=false,localMoon29=MAPON;
+const localField34=false,localMoon29=true;
 // The prologue lives outside the numbered moon_main steps, so 8/9/12 in old saves still mean the same thing.
 const gateQuest40="moon_gate40";
 const previewPaper48=false;
@@ -30122,13 +30123,111 @@ if(localMoon29){
 }
 
 
-const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
+const RGX=(()=>{
+  const entranceOpen=()=>MAPON?!!MAPX.zone:!!(LQ.ready&&TOWNX?.ground);
+  const homeGround72=(x,z)=>MAPON?MAPX.zone?.ground(x,z):TOWNX.ground(x,z);
+  // Reuse the v35 arch geometry on classic terrain without loading the v35 landscape.
+  function classicArch72(){
+    const flat=color=>new T.MeshLambertMaterial({color}),shapes={boulder:new T.DodecahedronGeometry(1,0)};
+ function portalVeil69(){
+  const shape=new T.Shape();
+  shape.moveTo(-1.05,.018);shape.lineTo(1.05,.018);
+  shape.absarc(0,1.96,1.05,0,Math.PI,false);shape.closePath();
+  const mat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,
+   uniforms:{seconds:{value:0},opening:{value:0}},
+   vertexShader:`varying vec2 p;
+    void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 p;uniform float seconds,opening;
+    void main(){
+     vec2 v=(p-vec2(0.,1.43))*vec2(.94,.66);
+     float t=seconds,r=length(v),a=atan(v.y,v.x+.00001);
+     float edge=max(0.,min(p.y,1.05-length(vec2(p.x,max(0.,p.y-1.96)))));
+     float ripple=sin(a*3.-t*1.35+r*5.)*.51+sin(a*5.+t*.79-r*6.)*.29;
+     float wave=sin(20.*r+2.*t+ripple*2.6+2.*a);
+     float wisp=pow(max(0.,wave),6.)*smoothstep(.09,.46,r);
+     float swirl=.5+.5*sin(3.*a+9.*r+t*1.23+wave*.42);
+     vec3 col=mix(vec3(.096,.092,.36),vec3(.24,.57,.89),swirl*.62+.24*r);
+     col+=vec3(.22,.68,.82)*(wisp*.46+exp(-edge*6.)*.85);
+     col+=vec3(.89,.81,.57)*exp(-edge*38.)*(.84+.16*sin(a*6.-t*2.));
+     col+=vec3(.62,.84,1.)*exp(-r*r*8.)*(.79+.09*sin(t*2.));
+     vec2 uv=vec2(a*5.092958,r*8.+t*.55);
+     vec2 cell=floor(uv);
+     float seed=fract(sin(dot(cell,vec2(37.1,17.3)))*437.23);
+     vec2 pin=abs(fract(uv)-.5);
+     float spark=exp(-min(pin.x*88.+pin.y*13.,pin.x*14.+pin.y*75.));
+     col+=vec3(1.,.9,.65)*spark*step(.47,seed)*smoothstep(.2,.4,r)*(2.+sin(seed*25.+t*3.));
+     gl_FragColor=vec4(col,(.12+.88*opening)*(.84+.15*exp(-edge*5.))*smoothstep(0.,.12,p.y));
+    }`
+  });
+  const veil=new T.Mesh(new T.ShapeGeometry(shape,32),mat);
+  veil.name='月門・流光';veil.frustumCulled=true;return veil;
+ }
+
+ function buildMoonArch68(x,z,ground,materials=[]){
+  const g=new T.Group();g.position.set(x,ground(x,z),z);g.name='望月丘陵入口・月拱石';
+  const stone=flat(0x92978e),grey=flat(0x838c82),rim=flat(0xaaa996),moss=flat(0x556d55),weathered=flat(0x8d9688);
+  const moon=new T.MeshBasicMaterial({color:0xf7dfa7,side:T.DoubleSide}),stars=new T.MeshBasicMaterial({color:0xdfe1c5,side:T.DoubleSide});
+  materials.push(stone,grey,rim,moss,weathered,moon,stars);
+  // Keep the original location and walk mask. Two dressed stone pillars and
+  // a true arch frame the opening; individual chamfered blocks catch moonlight.
+  function laid(shape,d,mat,x=0,y=0,z=0,angle=0){
+   const piece=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:d,steps:1,curveSegments:5,bevelEnabled:true,bevelThickness:.019,bevelSize:.021,bevelSegments:1}),mat);
+   piece.position.set(x,y,z-d*.5);piece.rotation.y=angle;piece.castShadow=true;piece.receiveShadow=true;g.add(piece);return piece;
+  }
+  function tile(w,h,cut){
+   const s=new T.Shape(),a=w/2,b=h/2;
+   s.moveTo(-a+cut,-b);s.lineTo(a-cut,-b);s.lineTo(a,-b+cut);s.lineTo(a,b-cut);s.lineTo(a-cut,b);s.lineTo(-a+cut,b);s.lineTo(-a,b-cut);s.lineTo(-a,-b+cut);s.closePath();return s;
+  }
+  const archY=1.96,inner=1.05,outer=1.42;
+  for(const sign of [-1,1]){
+   const a=1.237*sign,l=ground(x+a,z)-g.position.y;
+   laid(tile(.76,.25,.10),.75,grey,a,l+.104);
+   laid(tile(.65,.19,.07),.65,stone,a,l+.306);
+   for(let j=0;j<4;j++)laid(tile(.376+(j%2)*.026,.385,.046),.525,j===1?grey:stone,a+(j===1?.012*sign:0),archY-.212-j*.378);
+   laid(tile(.52,.119,.045),.613,rim,a,archY-.04);
+   for(let j=0;j<5;j++){
+    const p=new T.Mesh(shapes.boulder,moss);p.position.set(a+sign*(.17+(j%3)*.115),l+.065+(j%3)*.039,(j>=3?-.22:.26)-j*.045);p.scale.set(.19+.023*(j%3),.075,.14);p.rotation.y=j*1.33;p.receiveShadow=true;g.add(p);
+   }
+  }
+  for(let i=0;i<11;i++){
+   const a=i*Math.PI/11+.014,b=(i+1)*Math.PI/11-.014;
+   const s=new T.Shape();
+   for(let j=0;j<=3;j++){const q=a+(b-a)*j/3,X=Math.cos(q)*outer,Y=Math.sin(q)*outer;j?s.lineTo(X,Y):s.moveTo(X,Y);}
+   for(let j=3;j>=0;j--){const q=a+(b-a)*j/3;s.lineTo(Math.cos(q)*inner,Math.sin(q)*inner);}
+   s.closePath();
+   const o=laid(s,i===5?.67:.55,i===5?rim:i%3===0?weathered:stone,0,archY);o.name='月拱石・'+(i+1);
+  }
+  for(const sign of [-1,1]){
+   const crescent=new T.Shape();
+   crescent.absarc(0,0,.116,.73,5.55,false);
+   crescent.bezierCurveTo(-.033,-.074,-.026,.073,Math.cos(.73)*.116,Math.sin(.73)*.116);
+   const o=new T.Mesh(new T.ShapeGeometry(crescent,16),moon);o.position.set(0,archY+1.22,sign*.367);g.add(o);
+   for(const [a,b,s] of [[-.36,1.16,.022],[.38,1.15,.018],[-.19,1.23,.013],[.20,1.24,.013]]){
+    const dot=new T.Mesh(new T.CircleGeometry(s,6),stars);dot.position.set(a,archY+b,sign*.307);g.add(dot);
+   }
+  }
+  for(const [dx,dz,w,h,y] of [[-.34,1.88,.87,.59,.009],[.30,1.31,.87,.57,.008],[-.30,.73,.79,.50,.010],[.27,.23,.94,.48,.008],[0,-.48,1.12,.56,.010]]){
+   const path=new T.Mesh(new T.ShapeGeometry(tile(w,h,.12)),rim);path.rotation.x=-Math.PI/2;path.position.set(dx,0,dz);
+   // Drape the actual polygon vertices on the continuous floor, not a flat plane.
+   const pp=path.geometry.attributes.position,bb=pp.clone();const draped=new T.BufferGeometry();
+   for(let i=0;i<pp.count;i++)bb.setXYZ(i,pp.getX(i)+dx,ground(x+dx+pp.getX(i),z+dz-pp.getY(i))-g.position.y+y+.016,dz-pp.getY(i));
+   draped.setAttribute('position',bb);draped.setIndex(path.geometry.index.clone());draped.computeVertexNormals();
+   path.geometry.dispose();path.geometry=draped;path.rotation.x=0;path.position.set(0,0,0);path.receiveShadow=true;g.add(path);
+  }
+  return g;
+ }
+    return {buildMoonArch68,portalVeil69};
+  }
+  let classicArt72;
+  const gateArt72=()=>MAPON?MAPX:(classicArt72??=classicArch72());
+  const ON=true;
   const R={on:ON,k:null,st:"off",sc:null,zone:null,api:null,cam:new T.PerspectiveCamera(),err:null,shT:0,lit:null};
   const B=localField34?"/v35/":"/v35/moon67/";
   const inR=x=>x>RGX_OX-400;
   const ground=(x,z)=>{ const Z=R.zone; if(!Z) return 0; const g=Z.ground(x-RGX_OX,z); return Number.isFinite(g)?g:0; };
   const canWalk=(x,z)=>{ const Z=R.zone; if(!Z) return false; const lx=x-RGX_OX, g=Z.ground(lx,z); if(localField34&&Z.bounds){const [w,e,n,s]=Z.bounds;if(lx<w||lx>e||z<n||z>s||Z.insideBounds&&!Z.insideBounds(lx,z))return false;} if(!Number.isFinite(g)) return false; if(Z.collides&&Z.collides(lx,z)) return false; const w=Z.walkable||Z.canWalk; return w?!!w(lx,z):true; };
-  let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):(baseW(x,z)||(homeGate&&lane(x,z)&&Number.isFinite(MAPX.zone&&MAPX.zone.ground(x,z)))), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
+  let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):(baseW(x,z)||(homeGate&&lane(x,z)&&Number.isFinite(homeGround72(x,z)))), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
   function hook(){ if(walkable!==myW){ baseW=walkable; walkable=myW; } if(groundAt!==myG){ baseG=groundAt; groundAt=myG; } }
   /* GPT's scripts: run once, models read from /moon67/models */
   const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
@@ -30176,28 +30275,28 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
   /* the main scene's own light for people while they are in the hills (the new town's lights are hidden then) */
   function lights(on){ if(!R.lit){ const g=new T.Group(); g.userData.mapKeep=1; g.userData.noMerge=1; g.add(new T.HemisphereLight(0xb8c8ee,0x34405c,.95)); const d=new T.DirectionalLight(0xc8d4ff,.7); d.position.set(RGX_OX+26,46,-64); d.target.position.set(RGX_OX,0,0); g.add(d,d.target); g.name="丘陵人物燈"; scene.add(g); R.lit=g; } R.lit.visible=on; }
   /* ---- the gates: a round stone moon gate, a soft disc inside, the name over it (no column of light) ---- */
-  const GATES={ moonHome:{at:[-0.2,95.6],to:"home",land:[67,-277.4],nm:"回 天后山",ry:0}, homeMoon:{at:[67,-280.4],to:"moon",land:[0,92.2],nm:"🌙 望月丘陵",ry:0,arch:1} }; /* (04:43 主委「山頂上 忘卻丘陵傳送點改到（67.0, -280.4） 把拱門跟石磚移下來 並且讓這你的邊界開出一條路」: the gate is down north of 天后山, in GPT's own moon arch moved there) */
+  const GATES={ moonHome:{at:[-0.2,95.6],to:"home",land:[67,-277.4],nm:"回 天后山",ry:0}, homeMoon:{at:[moonEntry72.x,moonEntry72.z],to:"moon",land:[0,92.2],nm:"🌙 望月丘陵",ry:0,arch:1} }; /* (04:43 主委「山頂上 忘卻丘陵傳送點改到（67.0, -280.4） 把拱門跟石磚移下來 並且讓這你的邊界開出一條路」: the gate is down north of 天后山, in GPT's own moon arch moved there) */
   const GM={};
-  function gate(parent,key,G,local){ const g=new T.Group(); g.name="gate:"+key; g.userData.mapKeep=1; g.userData.noMerge=1;
+  function gate(parent,key,G,local){ const g=new T.Group(); g.name="gate:"+key; g.userData.zoneKeep=1; g.userData.mapKeep=1; g.userData.noMerge=1;
     const stone=new T.MeshStandardMaterial({color:"#9aa4b8",roughness:.85}); if(G.arch)moonArch68(g);else{ const ring=new T.Mesh(new T.TorusGeometry(1.35,.16,10,40),stone); ring.position.y=1.5; g.add(ring); } /* (at home GPT's stone moon arch is the frame) */
     const tex=G.arch?null:cvs(128,128,(x,w,h)=>{ const gr=x.createRadialGradient(64,64,4,64,64,64); gr.addColorStop(0,"rgba(255,246,210,.95)"); gr.addColorStop(.45,"rgba(170,190,255,.55)"); gr.addColorStop(1,"rgba(90,110,200,0)"); x.fillStyle=gr; x.fillRect(0,0,w,h); });
-    const disc=G.arch?MAPX.portalVeil69():new T.Mesh(new T.CircleGeometry(1.22,40),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide})); if(!G.arch)disc.position.y=1.5; g.add(disc);
+    const disc=G.arch?gateArt72().portalVeil69():new T.Mesh(new T.CircleGeometry(1.22,40),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide})); if(!G.arch)disc.position.y=1.5; g.add(disc);
     if(!G.arch){ const foot=new T.Mesh(new T.BoxGeometry(2.9,.18,.5),stone); foot.position.y=.09; g.add(foot); }
     const lb=textSprite(G.nm,{fs:30,h:.24,color:"#fff6d6",bg:"rgba(40,50,90,.75)",border:"#c9d4ff",pad:14}); lb.position.y=G.arch?4.1:3.2; g.add(lb);
     g.rotation.y=G.ry||0; const gy=local?R.zone.ground(G.at[0],G.at[1]):0; g.position.set(G.at[0],gy,G.at[1]); g.userData.disc=disc; parent.add(g); GM[key]=g; return g; }
   let homeGate=null;
   /* Build the original forest arch on the actual trail so every paver follows the slope. */
-  function moonArch68(g){const [x,z]=GATES.homeMoon.at,arch=MAPX.buildMoonArch68(x,z,MAPX.zone.ground);
+  function moonArch68(g){const [x,z]=GATES.homeMoon.at,arch=gateArt72().buildMoonArch68(x,z,homeGround72);
     arch.position.set(0,0,0);g.add(arch);}
-  const lane=(x,z)=>Math.abs(x-GATES.homeMoon.at[0])<1.7&&z<-244&&z>GATES.homeMoon.at[1]-2.2;
+  const lane=(x,z)=>Math.abs(x-GATES.homeMoon.at[0])<1.7&&z<(MAPON?-244:moonEntry72.z+7)&&z>GATES.homeMoon.at[1]-2.2;
   let gateRetry71=0;
   function homeGateEnsure(){
-    if(!ON||!MAPON||!MAPX.zone||R.k)return;
+    if(!entranceOpen()||R.k)return;
     if(homeGate?.parent===scene&&homeGate.visible)return;
     if(performance.now()<gateRetry71)return;
     const G=GATES.homeMoon,[x,z]=G.at;
     try{
-      const y=MAPX.zone.ground(x,z);
+      const y=homeGround72(x,z);
       if(!Number.isFinite(y))return;
       if(!homeGate){
         try{homeGate=gate(scene,"homeMoon",G,false)}
@@ -30234,7 +30333,7 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
       fadeDo(()=>{ const x=to==="moon"?RGX_OX+land[0]:land[0], z=land[1]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ meAv.gy=0; }catch(e){}
         R.k=to==="moon"?(localField34||"moon"):null; window.MZ_REGION=R.k||undefined; try{syncPeers(roster70);sendPresence(true)}catch(e){console.warn("Region presence",e)} R.journey?.entered(!!R.k);
         document.body.classList.toggle('inMoon29',!!R.k);
-        const y=R.k?ground(x,z):MAPX.zone.ground(x,z);
+        const y=R.k?ground(x,z):homeGround72(x,z);
         meAv.root.position.set(x,y,z);camFocus.set(x,y+1,z);camYaw=yaw??(R.k?0:Math.PI);camPitch=localField34?.38:.29;camDist=localField34?5.1:4.5;
         camera.position.set(x+Math.sin(camYaw)*4.3,y+2.3,z+Math.cos(camYaw)*4.3);camera.lookAt(camFocus);camera.updateMatrixWorld(true); armed=false; lights(!!R.k); if(MAPX.gw) MAPX.gw.visible=!R.k; try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ MZ_QUEST.refresh40(); }catch(e){} markDirty(); });
       return true;
@@ -30251,7 +30350,7 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
   /* ---- drawing: the hills, then the main scene over them ---- */
   const R0=renderer.render; let inside=0, lastT=0;
   renderer.render=function(s,c){ if(!R.k||inside||s!==scene||c!==camera||!R.sc) return R0.call(this,s,c); inside=1;
-    const keep={bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:MAPX.zone,gv:MAPX.gw&&MAPX.gw.visible};
+    const keep={skyVisible:sky?.visible,bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:MAPX.zone,gv:MAPX.gw&&MAPX.gw.visible};
     try{ { const gy=ground(camera.position.x,camera.position.z)+.7; if(camera.position.y<gy){ camera.position.y=gy; camera.updateMatrixWorld(true); } } /* (the camera never ends up under the hills) */
       const cam=R.cam; cam.copy(camera); cam.far=camera.far; cam.position.x-=RGX_OX; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
       const now=performance.now(), dt=Math.min(.1,(now-(lastT||now))/1000); lastT=now; if(R.maze31){
@@ -30263,9 +30362,10 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
       if(R.craft49){R.craft49.draw(now,dt,(s,c)=>R0.call(this,s,c));return} R0.call(this,R.sc,cam); if(R.bento48){this.autoClear=false;this.clearDepth();R.bento48.draw(now,cam,(s,c)=>R0.call(this,s,c));return} R.journey?.chapter?.afterRender?.(this,cam); R.journey?.renderDetail(this); /* (r128 keeps render on the renderer itself; the map's hook passes any other scene straight through) */
       this.toneMapping=keep.tm; this.shadowMap.enabled=keep.se; this.shadowMap.type=keep.st; this.shadowMap.autoUpdate=keep.au;
       if(R.film33||R.crane48||R.wind48||R.journey?.cinema)return;
+      if(!MAPON&&sky)sky.visible=false;
       scene.background=null; scene.fog=R.sc.fog; this.autoClear=false; MAPX.zone=null; if(MAPX.gw) MAPX.gw.visible=false;
       return R0.call(this,s,c);
-    } finally { scene.background=keep.bg; scene.fog=keep.fog; this.autoClear=keep.ac; MAPX.zone=keep.z; if(MAPX.gw) MAPX.gw.visible=keep.gv; inside=0; } };
+    } finally { if(!MAPON&&sky)sky.visible=keep.skyVisible; scene.background=keep.bg; scene.fog=keep.fog; this.autoClear=keep.ac; MAPX.zone=keep.z; if(MAPX.gw) MAPX.gw.visible=keep.gv; inside=0; } };
   /* tap on the hills' ground to walk there */
   R.rayGround=ray=>{ if(!R.zone) return null; const p=new T.Vector3(); for(let t=.5;t<240;t+=.5){ ray.at(t,p); if(!inR(p.x)) continue; const g=ground(p.x,p.z); if(p.y<=g+.02){ return {x:p.x,z:p.z,d:t}; } } return null; };
   R.ground=ground; R.canWalk=canWalk;  R.load=load; R.inR=inR; R.gates=GATES;
@@ -30273,10 +30373,10 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
   setInterval(()=>{ try{ R.tick(); }catch(e){ if(!R.terr){ R.terr=1; console.warn("丘陵",e); } } },100);
   return R; })(); window.MZ_REGX=RGX;
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moonBusy29)releaseInput35();});
-if(MAPON){
+{
  const startHill63=setInterval(()=>{
   if(MAPX.st==='fail'){clearInterval(startHill63);return}
-  if(!MAPX.firstView35||!window.MZ_MOONX||!LIFE?.LF)return;
+  if(!(MAPON?MAPX.firstView35:LQ.ready)||!window.MZ_MOONX||!LIFE?.LF)return;
   clearInterval(startHill63);
   const s=MZ_QUEST.st('moon_main');
   if(s&&!s.done&&s.s>=8&&s.s<=10)RGX.load().catch(()=>{});
@@ -30629,7 +30729,7 @@ if(MAPON){
 })();
 
 /* 望月丘陵。互動與兩篇續章隨地圖載入。 */
-(()=>{ const W=(x,z)=>[RGX_OX+x,z], MQ=window.MZ_QUEST; if(!MAPON||!MQ) return;
+(()=>{ const W=(x,z)=>[RGX_OX+x,z], MQ=window.MZ_QUEST; if(!MQ) return;
   const N=(k,name,x,z)=>MQ.npc(k,{name,xz:W(x,z)});
   N("cake49","月見餅・熊熊大人",-5.55,45.24);N("bloom49","花糰子・貓三妹",5.55,45.24);N("altar49","月見祭台",0,45);
   N("shiming","蒔明",-1.48,3.27); N("xiaoli","小銀",-81,-38.85); N("hulu","呼嚕",-60.39,-22.95); N("yueya","月芽",-16.65,78.03); N("tuzhang","兔掌櫃",-23.05,78.54); N("xingguan","佐藤爺爺",63.48,-28.48);
