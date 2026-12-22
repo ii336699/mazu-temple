@@ -64,6 +64,12 @@ window.archive36=function(region,stamps,stop,world){
    const pool=bug?area.insects:area.fish,n=pool.filter(x=>seen.has(x)).length;
    if(!bug&&region==='moon')return MirrorFish55.pick(seen,glowBait===true?'螢火蟲餌':glowBait);
    if(want&&pool.includes(want))return want;
+   if(bug&&region==='moon'){
+     // Share the forest's 1/150 roll across all unlocked legendary species.
+     const unlocked=n>=12?2:n>=8?1:0;
+     if(unlocked&&Math.random()<1/150)return pool[13+Math.floor(Math.random()*unlocked)];
+     return pool[Math.floor(Math.random()*13)];
+   }
    const choices=pool.slice(0,n<8?13:n<12?14:15);
    return choices[Math.floor(Math.random()*choices.length)];
  }
