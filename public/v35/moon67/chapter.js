@@ -252,7 +252,7 @@ window.moonChapter29=function({T,R,MQ,B,player,stop,walking,restoreView,vendor,s
  }
  let equipped='',prop=null;
  function wear(id){
-  if(id==='moon_main'){MQ.wear59(id);return}
+  if(id==='moon_main'||id==='moon_s02'){MQ.wear59(id);return}
   if(prop){if(prop.isSprite){prop.material.map.dispose();prop.material.dispose()}prop.removeFromParent?.();if(prop.parent)prop.parent.remove(prop);prop=null;}
   equipped=equipped===id?'':id;
   getItems().moonWear=equipped;save();
@@ -649,7 +649,8 @@ css.textContent+='    .withGrandma32 #actStack{left:auto;right:16px;transform:no
      if(id==='moon_s04'){MQ.lamp49(!lit49());close(false);return}
 
      if(id==='moon_shadow'){reply.textContent='回家打開家具，擺好影之岩月燈，點一下就能開關。';return}
-     if(['moon_main','moon_s01','moon_s05','moon_s09','moon_s08'].includes(id)){MQ.wear59(id);reply.textContent='已切換裝備，回背包也能穿脫。';return}
+     if(['moon_main','moon_s02','moon_s01','moon_s05','moon_s09','moon_s08'].includes(id)){MQ.wear59(id);reply.textContent='已切換裝備，回背包也能穿脫。';return}
+     if(id==='moon_s07'){reply.textContent='稱號「數星星的人」已收到。到 今日功課 → 功德簿 的「名字前的稱號」換上。';return}
      if(id==='moon_s03'){reply.textContent='回到家，從家具裡挑出普通風鈴，掛在牆上。';return}
      if(id==='moon_s10'){reply.textContent='到威利雜貨店買米、麵粉和糖，回家在廚房揉麵、疊糰子。吃下後 10 分鐘內釣魚稀有度增加 2%。';return}
      if(audio[id]){play(audio[id]);reply.textContent='正在播放收藏樂曲。';}

@@ -37,7 +37,7 @@ window.archive36=function(region,stamps,stop,world){
      const row=fieldGuide36.indexOf(area),plate=[['moon_main','moon_s02','moon_s03','moon_shadow'],['bad_train','bad_bones','bad_mail','bad_s04'],['cl_river','cl_peak','cl_night','cl_s06'],['des_train','des_sun','des_well','des_tomb']][row];
      box.innerHTML='<p>打勾代表已獲得。可試戴頭飾或在身旁展示一件家具，換區後收回。圖為設計稿。</p>'+(region==='moon'?[['moon_complete50','全圖完成 · 月下花見','櫻月屏風、櫻花床、花見茶几、流螢燈<br>四件非賣品 · 回家可分開擺設'],...area.quests]:area.quests).map(([id,name,item])=>{
        const col=plate.indexOf(id),have=got.includes(id),act=wardrobe.action(id);
-       const icon60={moon_shadow:'lamp60',moon_s08:'crane60'}[id];
+       const icon60={moon_shadow:'lamp60',moon_s08:'crane60',moon_main:'antler72',moon_s02:'feather72'}[id]; /* (12/23 主委: the hat rewards show the hat itself) */
        const art=icon60?'<div style="width:54px;height:54px;flex:none;background:url(/v35/moon67/'+icon60+'.webp) center/contain no-repeat;'+(have?'':'filter:grayscale(1);opacity:.55')+'"></div>':col<0?'':'<div style="width:54px;height:54px;flex:none;border-radius:12px;background:url(/v35/atlas/gifts.webp) '+(col*100/3)+'% '+(row*100/3)+'% /400% 400%;'+(have?'':'filter:grayscale(1);opacity:.55')+'"></div>';
        return '<div class="prize" style="align-items:center">'+art+'<span style="flex:1">'+(have?'✓':'◇')+'　'+name+'<br><b>'+item+'</b></span>'+(act&&have?'<button data-gift="'+id+'">'+act+'</button>':'')+'</div>';
      }).join('');
@@ -85,7 +85,7 @@ window.trailRewards36=function(w,region,stamps){
  const hats=['moon_main','moon_s02','bad_s01','bad_mail','cl_peak','cl_s06','cl_s08','des_train','des_tomb'];
  const furnishings=['moon_complete50','moon_s03','bad_train','bad_s04','cl_s05','cl_s01','des_s02','des_well'];
  let hat='',placed='',hatRoot,display;
- const action=id=>!w?'':hats.includes(id)?hat===id?'取下':'試戴':furnishings.includes(id)?placed===id?'收起':'擺到身旁':'';
+ const action=id=>!w?'':(id==='moon_main'||id==='moon_s02')?'穿戴／取下':hats.includes(id)?hat===id?'取下':'試戴':furnishings.includes(id)?placed===id?'收起':'擺到身旁':'';
  if(!w)return {action};
  const {T,sc,zone,player}=w,cache={},geos={},mats={};
  const gold=0xf1b659,bark=0x733932,blue=0x25548a,teal=0x20655d,cream=0xffe7af;
@@ -146,6 +146,7 @@ window.trailRewards36=function(w,region,stamps){
  const centers58={Screen:[-1.45,-.4,.76,.23],Bed:[.66,-.84,1.14,.78],Table:[-.9,1.18,.72,.44],Lamp:[.4,1.03,.30,.3],Bench:[1.5,.45,.68,.35]};
  function use(id){
    if(!action(id)||!stamps().includes(id))return false;
+   if((id==='moon_main'||id==='moon_s02')&&window.MZ_QUEST?.wear59){MZ_QUEST.wear59(id);return true;} /* (the two hats are real bag hats now: wear the real one) */
    if(hats.includes(id)){
      detach(hatRoot);hat=hat===id?'':id;
      if(hat){hatRoot=make(id);hatRoot.position.y=player.head?.isObject3D ? .33 : 1.32;(player.head?.isObject3D?player.head:player.root).add(hatRoot);}
