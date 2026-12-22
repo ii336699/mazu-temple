@@ -1437,12 +1437,12 @@ if(Q.phone&&!Q.off("cap")) try{ const cap=(P,o)=>{ const g=P.getParameter; P.get
    "WebGL regression with texture uploads that specify a format and type" — that is the WebGL 2 upload path. On iOS 27 the game now starts
    on WebGL 1 (an older, separate path in the phone's browser engine); 設定 → 畫面濾鏡 → WebGL 1 相容模式 switches it.) */
 Q.gl1=(()=>{ const v=load("mz.gl1",null); if(v!=null) return v===1||v==="1"; return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); })(); /* (11/21 01:32 主委閃退紀錄寫 GL2: iOS no longer puts its real version in the browser's user agent, so "OS 27_" never matched — every iPhone / iPad now starts on WebGL 1) */
-const renderer=(()=>{ const o={canvas,antialias:!Q.lite,powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
+const renderer=(()=>{ const o={canvas,antialias:!Q.lite&&!(Q.phone&&(Q.safe||Q.low)),powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
 try{ if(MZREL.on) MZREL.hook(); }catch(e){ console.warn("rel hook",e); } /* (pictures kept only on the graphics chip, phones) */
 /* (12/12 主委「好好整頓一下手機效能跟閃退」: the crash notes counted pictures but not their size, so the 128 px far copies (12/10) and
    any later saving could not be seen. Every device now keeps a running total of what sits on the graphics chip — pictures as sent
    (after the phone shrinking below), with their smaller copies, and the shape buffers — and the notes carry it in MB) */
-const GPUM=(()=>{ const R={tex:0,buf:0,on:false}; try{ const gl=renderer.getContext(), T=new Map(), B=new Map(), cur=[], bb={}; let unit=0, base=gl.TEXTURE0;
+const GPUM=(()=>{ const R={tex:0,buf:0,on:false}; try{ const gl=renderer.getContext(), T=new WeakMap(), B=new WeakMap(), cur=[], bb={}; let unit=0, base=gl.TEXTURE0;
   const o={}; for(const k of ["activeTexture","bindTexture","texImage2D","compressedTexImage2D","generateMipmap","deleteTexture","bindBuffer","bufferData","deleteBuffer"]) o[k]=gl[k].bind(gl);
   const dims=a=>{ if(a.length>=8&&typeof a[3]==="number") return [a[3],a[4]]; const s=a[5]; return s?[s.videoWidth||s.width||s.naturalWidth||0,s.videoHeight||s.height||s.naturalHeight||0]:[0,0]; };
   const setT=(x,b)=>{ R.tex+=b-(T.get(x)||0); T.set(x,b); };
@@ -1568,10 +1568,10 @@ const DRES={lvl:0,ema:1,slow:0,fast:0,cool:0,last:0,fw:false};
 const MINI3D={n:0};
 function mini3d(on){ try{ MINI3D.n=Math.max(0,MINI3D.n+(on?1:-1)); applyDPR(); }catch(e){} }
 setInterval(()=>{ try{ if(MINI3D.n>0&&!document.querySelector("body>div.mini")){ MINI3D.n=0; applyDPR(); } }catch(e){} },1500); /* (a game that went away without closing properly never leaves the 3D small) */
-/* phones and tablets: the 3D drawing buffer is kept under ~1.7 million pixels (an iPad at 1.5× was 3.2 million, ×4 with edge smoothing) */
-const dprBudget=()=>Q.phone?Math.max(.75,Math.sqrt(1.7e6/Math.max(1,innerWidth*innerHeight))):9;
+/* Mobile pixel budget: 1.2 MP normally, 0.75 MP after a crash. Fireworks respect the current mobile ladder. */
+const dprBudget=()=>Q.phone?Math.min(Q.safe?1:1.5,Math.sqrt((Q.safe?750000:1200000)/Math.max(1,innerWidth*innerHeight))):9;
 function dprLadder(){ const nd=window.devicePixelRatio||1; const cap=m=>Math.min(nd,m); return Q.lite?[.6]:Q.mode==="low"?[cap(1)*.8]:Q.mode==="high"?[cap(2),cap(1.75),cap(1.5),cap(1.25),1]:[cap(1.5),cap(1.25),1,.85]; }
-function applyDPR(){ const L=dprLadder(); DRES.lvl=Math.min(DRES.lvl,L.length-1); const v=MINI3D.n>0?.25:Math.min(dprBudget(),DRES.fw?Math.min(window.devicePixelRatio||1,2):L[DRES.lvl]); if(Math.abs(renderer.getPixelRatio()-v)>.01){ renderer.setPixelRatio(v); if(typeof resize==="function") resize(); } }
+function applyDPR(){ const L=dprLadder(); DRES.lvl=Math.min(DRES.lvl,L.length-1); const v=MINI3D.n>0?.25:Math.min(dprBudget(),DRES.fw&&!Q.phone?Math.min(window.devicePixelRatio||1,2):L[DRES.lvl]); if(Math.abs(renderer.getPixelRatio()-v)>.01){ renderer.setPixelRatio(v); if(typeof resize==="function") resize(); } }
 renderer.setPixelRatio(Math.min(dprBudget(),dprLadder()[0]));
 
 renderer.outputEncoding=T.sRGBEncoding;
@@ -13032,7 +13032,7 @@ function mapPhase35(){
   return "・35.9.14 "+phase+(m.warmError35?" 預備失敗":"");
 }
 function slowCheck(gap){ try{ const r=renderer.info, tex=r.memory.textures, prog=(r.programs||[]).length; if(gap>2&&!document.hidden&&!VISGAP&&LQ.ready&&SLOW.n<6&&Date.now()-SLOW.sent>60e3){ SLOW.sent=Date.now(); SLOW.n++; crSend("slow",Object.assign(crInfo(),{msg:`卡住 ${gap.toFixed(1)} 秒・新貼圖 ${tex-SLOW.tex}・新著色程式 ${prog-SLOW.prog}・上一格 ${ftTxt(FTM.last)}・最久一格 ${ftTxt(FTM.worst)}・長任務 ${Math.round(LT.max)}ms×${LT.n}${mapPhase35()}${prog-SLOW.prog>=8?progWhy():""}`})); FTM.worst=null; } VISGAP=0; LT.max=0; LT.n=0; SLOW.tex=tex; if(prog!==SLOW.prog||!SLOW.ps) SLOW.ps=new Set(r.programs||[]); SLOW.prog=prog; }catch(e){} }
-function dresTick(){ const now=performance.now(), dt=DRES.last?(now-DRES.last)/1000:0; DRES.last=now; slowCheck(dt); if(document.hidden||!dt||dt>1.5||DRES.fw) return;
+function dresTick(){ const now=performance.now(), dt=DRES.last?(now-DRES.last)/1000:0; DRES.last=now; slowCheck(dt); if(document.hidden||!dt||dt>1.5||(DRES.fw&&!Q.phone)) return;
   const cap=frameCap(), r=dt*cap; DRES.ema+=(r-DRES.ema)*.05; DRES.cool-=dt; const L=dprLadder();
   if(DRES.ema>1.3){ DRES.slow+=dt; DRES.fast=0; if(DRES.slow>4&&DRES.cool<=0&&DRES.lvl<L.length-1){ DRES.lvl++; DRES.slow=0; DRES.cool=5; applyDPR(); } }
   else if(cap===60&&DRES.ema<1.08){ DRES.fast+=dt; DRES.slow=0; if(DRES.fast>15&&DRES.cool<=0&&DRES.lvl>0){ DRES.lvl--; DRES.fast=0; DRES.cool=5; applyDPR(); } }
@@ -21378,7 +21378,7 @@ function owVeil(toTown){ const PH=typeof Q!=="undefined"&&Q.phone; ZN.busy=1; co
       if(S.q.length){ if(PH){ if(tn<S.nx) return true; S.nx=tn+300; } const d=S.q.shift(); if(!LIVE[d.id]) try{ load(d); fcScan(); }catch(e){ console.warn("town load",d.id,e); } return true; } }
     if(!S.tq){ S.tq=[]; const seen=new Set(), add=t=>{ if(t&&t.isTexture&&!seen.has(t)&&t.image){ seen.add(t); const pr=renderer.properties.get(t); if(!pr.__webglInit) S.tq.push(t); } };
       const walk=o=>{ if(!o.visible&&!o.userData.fcOff) return; if(o.material) for(const m of (Array.isArray(o.material)?o.material:[o.material])) if(m){ for(const k in m) add(m[k]); if(m.uniforms) for(const k in m.uniforms) add(m.uniforms[k]&&m.uniforms[k].value); } for(const c of o.children) walk(c); }; walk(scene); }
-    if(S.tq.length){ for(let i=0;i<3&&S.tq.length;i++){ try{ renderer.initTexture(S.tq.shift()); }catch(e){} } return true; }
+    if(S.tq.length){ for(let i=0;i<(PH?1:3)&&S.tq.length;i++){ try{ renderer.initTexture(S.tq.shift()); }catch(e){} } return true; }
     return false; };
   const step=()=>{ S.busy=stepIn(); return S.busy; };
   const ready=()=>{ const tn=performance.now(); if(S.t0&&tn-S.t0>30e3){ ZN.busy=0; return true; } if(S.busy){ S.lt=tn; S.ok=0; return false; } const dt=S.lt?tn-S.lt:99; S.lt=tn; S.ok=dt<50?S.ok+1:0; if(S.ok>=20){ ZN.busy=0; return true; } return false; };
@@ -21406,7 +21406,7 @@ let acc=0, greeted=false, wt=0; const LR0=((typeof Q!=="undefined"&&Q.phone)?(Q.
    materials compiled on the spot (on a phone that is seconds of frozen screen). They are built while the game is still loading now,
    and the warm-up then compiles them behind the loading screen. */
 TW.loadAll=()=>{ for(const d of CH) if(!LIVE[d.id]&&(!MAPON||(d.isl&&ISL.on))) try{ load(d); }catch(e){ console.warn("town load",d.id,e); } }; /* (tests / the map overview: every district at once) */
-TW.preload=()=>{ if(MAPON)return; for(const id of ["gate","oldE1","oldE2","mid"]){ const d=CH.find(q=>q.id===id); if(d&&!LIVE[id]) try{ load(d); }catch(e){ console.warn("town preload",e); } } };
+TW.preload=()=>{ if(MAPON)return; for(const id of (Q.phone?["gate"]:["gate","oldE1","oldE2","mid"])){ const d=CH.find(q=>q.id===id); if(d&&!LIVE[id]) try{ load(d); }catch(e){ console.warn("town preload",e); } } };
 try{ whenEssential(()=>setTimeout(()=>TW.preload(),50)); }catch(e){} setTimeout(()=>TW.preload(),8000); /* (and in any case soon after the start) */
 /* 遠景底地 (11/17 晚 主委「在山坡上看下去 會有很多塊地都不會出現…整個世界變一塊一塊 想辦法處理讓整片都有景色風景」): one light
    ground under the whole world — the real ground's shape every 4 m (taken a little low, so wherever a district is loaded its own ground
@@ -29792,8 +29792,8 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       if(performance.now()-E.linkStart>45000)throw Error("預備材質逾時，改用分批繪製");
       const start=performance.now(),stage=E.stage;
       stage.children.length=0;stage.children.push(...E.lights);
-      while(E.jobs.length&&performance.now()-start<5){
-        const job=E.jobs[0],end=Math.min(job.at+24,job.list.length);
+      while(E.jobs.length&&performance.now()-start<(Q.phone?3:5)){
+        const job=E.jobs[0],end=Math.min(job.at+(Q.phone?8:24),job.list.length);
         if(job.mirror){
           E.target??=new T.WebGLRenderTarget(4,4,{generateMipmaps:false});
           renderer.setRenderTarget(E.target);
@@ -29892,7 +29892,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
           const end=Math.min(job.items.length,E.at+(Q.phone?2:4));
           while(E.at<end)stage.children.push(leaf(job.items[E.at++]));
           R0(stage,job.cam);
-        }while(E.at<job.items.length&&performance.now()-start<8&&renderer.info.programs.length-n<4);
+        }while(E.at<job.items.length&&performance.now()-start<(Q.phone?5:8)&&renderer.info.programs.length-n<(Q.phone?2:4));
         if(E.at===job.items.length){E.done+=job.items.length;E.queue.shift();E.at=0;}
       }
       if(!E.queue.length)M.warmCount35++;
@@ -29959,11 +29959,11 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         }
       }
     }
-    const txt=f=>readMap43(B+f+"?v=35.9.69",true);
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.70-mobile1":"?v=35.9.69"),true);
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
-    const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
+    const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
     /* GPT's colour film, frost, snow and Christmas lights live inside walker.js: take just that part (installSeason27) and run it on its own */
     const a=wk.indexOf("// V24 colour response"), b=wk.indexOf("function activeScene(){return scene;}"); if(a<0||b<a) throw Error("walker.js 的季節段落找不到");
@@ -29978,7 +29978,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); gw.add(amb,sun,sun.target);
     const sky35=typeof sky!=="undefined"&&sky?.setSkyPhase35?sky:null;
-    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); const zone=await Z.joinTown(T,gw,forest,camera,renderer);
+    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); const zone=await Z.joinTown(T,gw,forest,camera,renderer,Q.phone,label=>{stage35(label);crumb(label);});
     if(!zone||typeof zone.ground!=="function") throw Error("新地圖沒有地面資料");
     // Use the existing seat indices for multiplayer. Each hit follows the slope of the sand.
     for(const i of TOWNX.lounge||[]){
@@ -30092,7 +30092,7 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
   let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):(baseW(x,z)||(homeGate&&lane(x,z)&&Number.isFinite(MAPX.zone&&MAPX.zone.ground(x,z)))), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
   function hook(){ if(walkable!==myW){ baseW=walkable; walkable=myW; } if(groundAt!==myG){ baseG=groundAt; groundAt=myG; } }
   /* GPT's scripts: run once, models read from /moon67/models */
-  const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; document.head.append(s); window.removeEventListener("error",bad); ok(); });
+  const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
   let loading=null;
   function load(){ if(!entranceOpen()&&!R.k)return Promise.resolve(null); if(loading) return loading; R.st="load";
     loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+(localField34==="desert"?"?v=35.9.41":localField34?"?v=35.9.39":localMoon29?"?v=35.9.70":"?v=35.9.33")); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
@@ -30104,11 +30104,17 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
       const sc=new T.Scene(); sc.background=new T.Color(0x222c50); sc.fog=new T.FogExp2(0x222c50,.0065);
       const amb=new T.HemisphereLight(0x9ebfea,0x273e5c,.72), sun=new T.DirectionalLight(0xa4bcfa,.88); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(26,46,-64); sun.castShadow=true;
       sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); sc.add(amb,sun,sun.target);
+      if(Q.phone){crumb("丘陵地形");await new Promise(resolve=>setTimeout(resolve,20));}
       const zone=await window.TianhouZones.moon(T,sc); if(!zone||typeof zone.ground!=="function") throw Error("望月丘陵沒有地面資料"); if(!zone.walkable&&zone.canWalk) zone.walkable=zone.canWalk;
       if(zone.sky!=null) sc.background=new T.Color(zone.sky); if(zone.fog&&zone.fog.length===3) sc.fog=new T.Fog(...zone.fog);
       R.sc=sc; R.zone=zone;
+      if(Q.phone){crumb("丘陵角色");await new Promise(resolve=>setTimeout(resolve,20));}
       R.api=await window.__mountMoon(T,sc,zone,()=>{}); try{ R.api.play("TreeWait"); }catch(e){}
-      await run(hands31);await run(mirror31);await run(ending33);await run(crane48);await run(story48);await run(craft49);await run(sounds49); await run(cj);
+      if(Q.phone)crumb("丘陵任務");
+      for(const code of [hands31,mirror31,ending33,crane48,story48,craft49,sounds49,cj]){
+        if(Q.phone)await new Promise(resolve=>setTimeout(resolve,16));
+        await run(code);
+      }
       window.moonChapter29({T,R,B,knock40,MQ:window.MZ_QUEST,player:meAv,stop:releaseInput35,canWalk,ground,walking:()=>!myFly,walkable,
         vendor:(n,look)=>{
           const av=window.MZ_NPCAV({look,n,apron:1});
@@ -30126,7 +30132,7 @@ const RGX=(()=>{const entranceOpen=()=>MAPON&&!!MAPX.zone; const ON=MAPON;
         where:id=>MZ_QUEST.locations63.where(id),npc:k=>MZ_QUEST.locations63.npc(k),go,
         getItems:MZ_QUEST.items,save:MZ_QUEST.save,goHome:()=>go("home",GATES.moonHome.land)});
       gate(sc,"moonHome",GATES.moonHome,true);
-      R.st="ok"; try{ window.MZ_MOONX&&MZ_MOONX.ready(R); }catch(e){ console.warn("丘陵任務",e); } return R; })().catch(e=>{ R.st="fail"; R.err=String(e&&e.message||e); loading=null; console.warn("望月丘陵",e); toast("望月丘陵載入失敗："+R.err,3200); throw e; });
+      if(Q.phone)crumb("丘陵就緒"); R.st="ok"; try{ window.MZ_MOONX&&MZ_MOONX.ready(R); }catch(e){ console.warn("丘陵任務",e); } return R; })().catch(e=>{ R.st="fail"; R.err=String(e&&e.message||e); loading=null; console.warn("望月丘陵",e); toast("望月丘陵載入失敗："+R.err,3200); throw e; });
     return loading; }
   /* the main scene's own light for people while they are in the hills (the new town's lights are hidden then) */
   function lights(on){ if(!R.lit){ const g=new T.Group(); g.userData.mapKeep=1; g.userData.noMerge=1; g.add(new T.HemisphereLight(0xb8c8ee,0x34405c,.95)); const d=new T.DirectionalLight(0xc8d4ff,.7); d.position.set(RGX_OX+26,46,-64); d.target.position.set(RGX_OX,0,0); g.add(d,d.target); g.name="丘陵人物燈"; scene.add(g); R.lit=g; } R.lit.visible=on; }
