@@ -1,12 +1,17 @@
 // Compose the two private previews in V24 world coordinates. Never attach a
 // second renderer, camera, input handler or animation loop.
-window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
+window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobile35=false,report35=()=>{}){
  const file=name=>new URL('town/'+name,document.baseURI).href;
  async function read(name,json=false){
   const r=await fetch(file(name));if(!r.ok)throw Error(name);
   return json?r.json():r.arrayBuffer();
  }
- const pause35=()=>new Promise(done=>setTimeout(done,0));
+ // Leave a paint opportunity between expensive mobile builds.
+ const pause35=()=>new Promise(done=>{
+  if(!mobile35||document.hidden||typeof requestAnimationFrame!=='function')return setTimeout(done,0);
+  const id=requestAnimationFrame(()=>{clearTimeout(timer);setTimeout(done,0);});
+  const timer=setTimeout(()=>{cancelAnimationFrame(id);done();},100);
+ });
  const group=new T.Group(),city=new T.Group(),temple=new T.Group(),coast=new T.Group();
  group.name='南岸小鎮・天后宮';city.name='老街與天后大廈';temple.name='天后宮・廟埕與殿堂';coast.name='南岸沙灘';
  scene.add(group);group.add(city,temple,coast);
@@ -21,18 +26,35 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer){
  const [tex,mask,layout,turf]=await Promise.all([terrain35,read('walk.bin'),read('scene.json',true),read('turf.rle')]);
  tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
  const bits=new Uint8Array(mask),beach=strand(T,coast);
+ if(mobile35)await pause35();
  const field=townTurf24(T,turf,forest.meadowShader);
  const east28=eastBank28(T,group,forest);
+ if(mobile35)await pause35();
  const road=landscape(T,group,tex,beach.sand,forest.ground,field,east28);
  await pause35();
  outside(T,temple);
+ let shell,inside,art,garden,statue;
+ if(mobile35){
+  await pause35();report35('正在建立主殿…');
+  const hallReady35=hall24(T,temple,read);
+  shell=await hallReady35;
+  await pause35();report35('正在布置殿內…');
+  inside=await restoreV24Interiors(T,temple,hallReady35);
+  await pause35();report35('正在建立小鎮街道…');
+  art=await streets(T,layout.town,city);
+  await pause35();report35('正在布置庭園…');
+  garden=await gardens24(T,temple);
+  await pause35();report35('正在安放神像…');
+  statue=await statue31(T,temple,read,forest.snow27);
+ }else{
  const hallReady35=hall24(T,temple,read);
  const later35=async work=>{await pause35();return work();};
- const [shell,inside,art,garden,statue]=await Promise.all([
+ [shell,inside,art,garden,statue]=await Promise.all([
   hallReady35,restoreV24Interiors(T,temple,hallReady35),
   later35(()=>streets(T,layout.town,city)),later35(()=>gardens24(T,temple)),
   statue31(T,temple,read,forest.snow27)
  ]);
+ }
  await pause35();
  if(!shell||!inside||!city.children.length)throw Error('小鎮或廟宇未載入');
  const sideFix35=sideHall35(T,temple);
