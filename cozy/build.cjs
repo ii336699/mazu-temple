@@ -1,0 +1,57 @@
+const fs=require("fs"),read=f=>fs.readFileSync(f,"utf8");
+if(process.env.CF_WORKERS_BRANCH&&process.env.CF_WORKERS_BRANCH!=='main')process.exit(0);
+let h=read("public/index.html"),w=read("src/worker.js");
+if(h.includes("// cozy-v1.")&&w.includes('cozy:'+String.fromCharCode(34)+'+owner'))process.exit(0);
+function sub(s,a,b,n=1){if(s.split(a).length!==n+1)throw Error(a+' found '+(s.split(a).length-1));return s.split(a).join(b)}
+function H(...p){h=sub(h,...p)}
+function W(...p){w=sub(w,...p)}
+const parser='rows'+h.split("FURN.push(...noelRows")[1].split(");\n")[0];
+const room=read("cozy/room.js").replace("CATALOG",read("cozy/catalog.json")).replace("PARSEME",parser);
+H('const fPrice=F=>',room+'\nconst fPrice=F=>');
+// Verify the append-only inventory boundaries against the current game before packaging.
+const segment=h.slice(h.indexOf("ROOMX=(()=>{"),h.indexOf("// cozy-v1."));
+const limits=require("node:vm").runInNewContext(segment+"return [FURN.length,FLOORS.length,WALLS.length,RUGS.length]})();",{window:{}},{timeout:2000});
+if(limits.join()!=="352,11,11,18")throw Error('Update the server catalog offsets before releasing: '+limits);
+H('const noelLocked=(k,i)=>','const noelLocked=(k,i)=>cozyLocked(k,i)||');
+H('const owned=(k,i)=>','const owned=(k,i)=>cozyKeys[k][i]?!cozyLocked(k,i):');
+H('if(i===noelSurface[k])return;', 'if(cozyKeys[k][i]||i===noelSurface[k])return;');
+H('P.p||j===noelSurface[k]','P.url||P.p||j===noelSurface[k]');
+H('function thumb(k,i,a,b){','function thumb(k,i,a,b){ if(LIST[k][i].url)return LIST[k][i].url;');
+H('relief(D.rt,FLOORS[V.f],GLOSS[V.f]);','if(!FLOORS[V.f].url)relief(D.rt,FLOORS[V.f],GLOSS[V.f]);');
+H('  rugApply(); }\n/* (11/30','  cozyUV(D,FLOORS[V.f],WALLS[V.w]);rugApply(); }\n/* (11/30');
+H('id.startsWith("noel")','id.startsWith("noel")||id.startsWith("cozy")',2);
+H('const invN=i=>','const invN=i=>FURN[i]?.gift?(cozyReceipts?.[FURN[i].gift]|0):');
+H('RM.ownId=id=>{','RM.ownId=id=>{ if(id.startsWith("cozy"))return invN(fidx(id))>0;');
+H('const FCAT=[','const FCAT=[...RM.cozyCats.map(([id,n])=>[id,n]),');
+H('FCAT.filter(c=>c[0]!=="isl"', 'FCAT.filter(c=>c[0].startsWith("cozy")?FURN.some((f,i)=>f.c===c[0]&&invN(i)>0):c[0]!=="isl"');
+H('!FURN[j].hide&&(fcat===','!FURN[j].hide&&(!FURN[j].gift||invN(j)>0)&&(fcat===',2);
+H('noel:"主委贈送"','cozy:"主委贈送",noel:"主委贈送"',2);
+H('if(ck==="noel")return;', 'if(ck==="noel"||ck.startsWith("cozy"))return;');
+H('c.unshift(["noel"', 'c.push(...ROOMX.cozyCats);c.unshift(["noel"');
+H('if(m[1]==="noel")return ROOMX.noelNames', 'if(m[1].startsWith("cozy"))return ROOMX.cozyNames[k]||k; if(m[1]==="noel")return ROOMX.noelNames');
+H('if(m[1]==="noel")return ROOMX.receiveNoel','if(m[1].startsWith("cozy"))return !!ROOMX.cozyNames[k]; if(m[1]==="noel")return ROOMX.receiveNoel');
+H('const silk=g.kind===','const cozy=g.kind==="x"&&/^cozy/.test(g.k);if(cozy){if(!me.sp||!NET_ME()||GIFT_TO[0]==="all")return toast("主題家具請由主委連線指定收件人");if(!ROOMX.cozyNames[g.k]||g.n>(Number(g.k.slice(5))>10?1:3))return toast("家具最多 3 件，地板、壁紙與地毯各解鎖一次")}\n  const silk=g.kind===');
+H('if(!silk&&(!NET_ME()', 'if(!cozy&&!silk&&(!NET_ME()');
+H('if(silk&&GIFT_TO[0]==="me")','if((cozy||silk)&&GIFT_TO[0]==="me")');
+H('if(j.ok&&Number.isInteger(j.silk))','if(j.ok&&j.cozy)ROOMX.syncCozy(j.cozy);if(j.ok&&Number.isInteger(j.silk))');
+H('if(window.MZ_FPACK&&F.c!=="noel")','if(F.gift||window.MZ_FPACK&&F.c!=="noel")');
+H('if(!o.userData.km) o.material.metalness=0;', 'if(!F.gift&&!o.userData.km) o.material.metalness=0; if(F.id==="cozyh04"||F.id==="cozyh05"){o.material.transparent=true;o.material.opacity=.79;o.material.depthWrite=false;}');
+H('sc.updateMatrixWorld(true);\n    const bb=', 'if(F.id==="cozyb10"){const parts=[];sc.traverse(o=>{if(o.material?.name==="TVStand")parts.push(o)});parts.forEach(o=>o.parent.remove(o))}sc.updateMatrixWorld(true);\n    const bb=');
+H('F.id==="noel07"','F.id==="noel07"||F.gift&&F.k===6',2);
+H('const kindOf=F=>!F?"":','for(const f of FURN.slice(cozyStart))if(f.k===1)LAMPS[f.id]=[.78,f.theme===7?"#b6f1ff":"#ffda98"];\nconst kindOf=F=>!F?"":F.gift?(["bed","lamp","","seat","seat","","","","closet",""][F.k]):');
+H('o={...o,inv:{...o.inv},noelGifts:', 'o={...o,prev:local.prev,ru:Array.isArray(o.ru)?o.ru.filter(x=>!noelLocked("r",x.r)):[],inv:{...o.inv},noelGifts:');
+H('for(let j=0;j<8;j++)delete o.inv', 'for(const id of Object.keys(o.inv))if(+id>=cozyStart)delete o.inv[id];for(let j=0;j<8;j++)delete o.inv');
+H('if(FURN[i]?.c!=="noel")return true;', 'if(FURN[i]?.gift)return (seen[i]=(seen[i]||0)+1)<=invN(i);if(FURN[i]?.c!=="noel")return true;');
+H('[[s.f,4],[s.w,4]', '[[s.f>15?0:s.f,4],[s.w>15?0:s.w,4]');
+W('if(kind==="x"&&k.startsWith("silk"))',read("cozy/send.js")+'\nif(kind==="x"&&k.startsWith("silk"))');
+W('silk:(await this.ctx.storage.get("silk:"+uid))|0, gifts:', 'cozy:(await this.ctx.storage.get("cozy:"+uid))||{}, silk:(await this.ctx.storage.get("silk:"+uid))|0, gifts:');
+H('SilkV2.init(j.silk);SAVE.on=true;', 'SAVE.cozy=j.cozy;SilkV2.init(j.silk);SAVE.on=true;');
+H('return RM; })();','if(typeof SAVE!=="undefined"&&SAVE.cozy)RM.syncCozy(SAVE.cozy);return RM; })();');
+W('ok: true, sid, silk:', 'ok: true, sid, cozy:(await this.ctx.storage.get("cozy:"+uid))||{}, silk:');
+W('const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });','const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });\n'+read('cozy/save.js'));
+H('if(!f.hide&&(s.inv[i]|0)>0)', 'if(!f.hide&&(!f.gift||invN(i)>0)&&(s.inv[i]|0)>0)');
+H('if(F.id==="cozyh04"', 'if(F.theme===1)pearlGlass(o,T);if(F.id==="cozyh04"');
+H('function rugApply(){ const D=R;', 'function rugApply(){ const D=R;if(FLOORS[V.f]?.j===4){D.rug.visible=false;(D.rugX||[]).forEach(m=>m.visible=false);return}');
+H('cozyUV(D,FLOORS[V.f],WALLS[V.w]);','cozyUV(D,FLOORS[V.f],WALLS[V.w]);if(FLOORS[V.f]?.j===4&&!D.turf)meadow(T,D);if(D.turf){D.turf.visible=FLOORS[V.f]?.j===4;D.turf.scale.set(RW/6,1,RD/5)}');
+H('const k=tab, i=cur(); let items="", extra="";','const k=tab, i=cur(); if(k==="r"&&FLOORS[V.f]?.j===4){$r("#rP").innerHTML=tabsH("r")+"<p class=rm-tip>草地上暫不鋪地毯，換成其他地板即可顯示。</p>";$r("#rP").querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;if(tab==="u")endAct();draw()});return}let items="", extra="";');
+fs.writeFileSync('public/index.html',h);fs.writeFileSync('src/worker.js',w);
