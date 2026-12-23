@@ -4,7 +4,7 @@ const catalog=[
 ['向日園丁','286078 6ab1b8 ffeeb1 153b57 ed9e2e f8ca47'],
 ['黑鍵奏鳴','30283b 746680 fff4db 191626 b33341 e7c782'],
 ['山城郵差','277463 61afa5 f6e3ba 193448 954726 f4c375'],
-['極速櫻桃','ca233c ff5655 ffeee1 232335 4078a1 efbd68'],
+['幽默小丑','ca233c ff5655 ffeee1 232335 4078a1 efbd68'],
 ['海獺拾貝','9e5736 d19159 fff0ce 532e25 339993 ffd185'],
 ['珍珠人魚','298e99 98e6e0 fff5e3 315488 b47fc7 ffe298'],
 ['雨蛙散步','76a939 c4da56 fff6cd 275d53 f4b92e ffd778'],
@@ -138,7 +138,17 @@ area(0,600,400,256,[one(0,1,5,11,16)?w:l,one(0,1,5,16)?w:c,c],()=>{
 if(j===5){band(0,240,c);band(184,63,b);edge(192)}
 if(one(1,8))stripes(j===1?'#dfa741':c,42)
 if(one(0,10,13))for(let x=0;x<400;x+=94)flower(x,147,32,j===0?l:g)
-if(one(4,17))diamonds(400,256,31,d)
+if(j===17)diamonds(400,256,31,d)
+if(j===4){
+ band(0,148,c)
+ for(let m=0;m<8;m++){
+  let x=m*50
+  rect(x+1,0,4,148,'#5014224a')
+  rect(x+21,0,10,148,'#ffe6ce22')
+  line(g,1.5,[x+3,2],[x+3,141])
+ }
+ band(132,24,d);edge(136);edge(151)
+}
 if(one(6,14))waves(400,240)
 if(one(12,11))branch(199,186,1.2,.31,w)
 if(one(9,16))cog(202,135,46)
@@ -234,7 +244,7 @@ if(narrow&&parent===a.torso){
   p[k]*=1-.159*t*t*(3-2*t)
  }
 }
-if(parent===a.arms[0]||parent===a.arms[1]){
+if(i!==9&&(parent===a.arms[0]||parent===a.arms[1])){
  for(let k=0;k<p.length;k+=3){
   const w=Math.min(1,Math.max(0,(p[k+1]+.14)/.13))
   if(narrow){
@@ -333,7 +343,7 @@ case 3:{
  return [106+X,78+Y,167+40*Math.sqrt(Math.max(.01,1-(X/89)**2-(Y/77)**2))+2]})
  for(let k=start;k<p.length;k+=3)p[k+2]-=(p[k]-.106)*.48
  gem(106,73,199,16,4);break}
-case 4:scarf(3);for(let s of [-1,1]){pauldron(0,s,79);orb(2,s*170,341,67,34,14,9,-s*.23)}break
+case 4:scarf(3);break
 case 5:{
  const cloth=surface()
  // Folded hood and rounded otter ears
@@ -374,7 +384,18 @@ commit(a.torso,'torso')
 for(let s of [-1,1]){
 let k=+(s>0),[len,r,h]=[[112,89,54],[83,73,61],[245,66,65],[181,75,76],[233,77,63],[108,82,74],[88,78,55],[228,68,68],[129,75,89],[247,88,80],[226,91,56],[239,93,92],[183,88,103],[240,92,132],[223,69,87],[231,97,98],[149,89,70],[169,101,66],[232,82,72],[252,89,93]][j]
 let sl=one(0,5,10,11,13,15,17,19)?14:12
-ring(sleeve,sl,[[52,20,36,-82*s],[41,62,68,-42*s],[19,76,80,-16*s],[-15,81,82,0],[-len*.56,r,r,s*10],[-len*.79,r*.46+h*.54,h,s*13],[-len*.84,h,h,s*15],[-len,h,h,s*18],[-len-4,49,49]],one(0,10,17)?7:6,one(0,10,17)?.04:.009,([x,y,z,q,v],r,t)=>[x,y-(one(13,12,19)?50:4)*t*t*sin(r)*s,z,q,v])
+if(i===9){
+ // A rounded, gathered upper sleeve ending in a fitted cuff. Follow the arm pivot.
+ const rows=[]
+ for(let j=0;j<=9;j++){
+  const phi=.055+2.49*j/9,rad=93*sin(phi)
+  rows.push([-43+93*cos(phi),rad,rad,s*(25-10*cos(phi)),0,0,.516*j/9])
+ }
+ rows.push([-123,61,61,28*s,0,0,.528],[-139,63,63,24*s,0,0,.603],
+ [-144,56,56,14*s,0,0,.633],[-185,61,61,6*s,0,0,.79],
+ [-191,65,65,6*s,0,0,.81],[-233,64,64,4*s,0,0,.985],[-237,47,47,0,0,0,1])
+ ring(sleeve,16,rows,8,.028)
+}else ring(sleeve,sl,[[52,20,36,-82*s],[41,62,68,-42*s],[19,76,80,-16*s],[-15,81,82,0],[-len*.56,r,r,s*10],[-len*.79,r*.46+h*.54,h,s*13],[-len*.84,h,h,s*15],[-len,h,h,s*18],[-len-4,49,49]],one(0,10,17)?7:6,one(0,10,17)?.04:.009,([x,y,z,q,v],r,t)=>[x,y-(one(13,12,19)?50:4)*t*t*sin(r)*s,z,q,v])
 commit(a.arms[k],k?'arm_R':'arm_L')}
 for(let k=0;k<2;k++){
 let y=[-134,-129,-221,-161,-196,-118,-125,-51,-91,-178,-165,-206,-148,-172,-178,-120,-155,-107,-225,-218][j]
@@ -469,6 +490,7 @@ const rest=parts.map(o=>o.geometry.attributes.position.array.slice())
 const v=new T.Vector3(),inv=new T.Quaternion(),bind=new T.Quaternion(),axis=new T.Vector3(0,0,1)
 let lastPose="";function pose(){let now=[...a.arms,...a.legs].map(o=>o.quaternion.toArray().join(",")).join("|");if(lastPose===now)return;lastPose=now;
 for(let j=0;j<2;j++){
+if(i===9)continue
 const arm=a.arms[j],geo=parts[j+1].geometry,attr=geo.attributes.position,src=rest[j+1]
 inv.copy(arm.quaternion).invert()
 bind.setFromAxisAngle(axis,(j?1:-1)*.12)
@@ -538,7 +560,7 @@ function recolor(av,v,t){
  return true
 }
 function clear(av){if(av._silk){av._silk.dispose();av._silk=null}}
-const notes="翠羽金邊 星月短披肩 櫻色茶裙 琥珀旅行裝 緋蝶夜禮服 莓果格紋圍裙 向日葵吊帶褲 琴鍵燕尾服 山城郵包 菱格賽車服 海獺連身褲與貝殼口袋 珍珠魚尾裙 雨天小蛙裝 海島印花短褲 深海潛水裝 花鼓節慶裝 竹林熊貓裝 青竹劍士服 丹頂舞衣 龍鱗護甲 初雪暖絨裝 齒輪工作服 糖果馬戲裙 星環太空裝 蝙蝠夜行裝".split(" ")
+const notes="翠羽金邊 星月短披肩 櫻色茶裙 琥珀旅行裝 緋蝶夜禮服 莓果格紋圍裙 向日葵吊帶褲 琴鍵燕尾服 山城郵包 球形泡泡袖與菱格小丑服 海獺連身褲與貝殼口袋 珍珠魚尾裙 雨天小蛙裝 海島印花短褲 深海潛水裝 花鼓節慶裝 竹林熊貓裝 青竹劍士服 丹頂舞衣 龍鱗護甲 初雪暖絨裝 齒輪工作服 糖果馬戲裙 星環太空裝 蝙蝠夜行裝".split(" ")
 function items(prices){return names.map((n,i)=>({n,price:prices[i],d:["幻蟲","小鎮","海島","東方","奇想"][Math.floor(i/5)]+"系列・"+notes[i]+"　含全套配色"}))}
 async function buy(v,price){
  if(owned(v)||bag.coins<price)return false
