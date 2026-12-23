@@ -1952,7 +1952,7 @@ if(town){
  elapsed+=min(.116,max(0,t-prior));prior=t;
  stage(elapsed)
  });
- scene.userData.bian60={hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed};
+ scene.userData.bian60={people:census,hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed};
   // Root displacement follows distance, independent of frame rate. Legs solve
  // hip/knee angles toward a planted foot for the first half of each step.
 
