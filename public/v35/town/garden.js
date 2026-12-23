@@ -352,14 +352,15 @@ function linen11(x,y,z,w,h,d,hex,type,small=false){
 }
 { const root=INN.g, L=h=>ZL(h); let seed=77; const R=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; }, rr=(a,b)=>a+(b-a)*R();
   const PAL=[['#ac4318','#e57124','#f1a53c'],['#af2118','#de4327','#fe7445'],['#af7317','#efa92e','#fac444'],['#842933','#bc2e24','#d75533'],['#295445','#60853c','#929935'],['#385c37','#748935','#9b9a37']];
-  const spots=[]; /* (the cherry trees along the old path gave way to the road) */ (INN.beds||[]).forEach(([x,z,y0])=>{ for(const dz of [-1.1,1.1]) spots.push([x,z+dz,1.5,y0]); }); /* small trees in the terrace beds, at window height */
+  const spots=[]; /* (the cherry trees along the old path gave way to the road) */ (INN.beds||[]).forEach(b=>{ if(!b) return; for(const dz of [-1.1,1.1]) spots.push([b[0],b[1]+dz,1.5,b[2]]); }); /* small trees in the terrace beds, at window height */
   for(let i=0;i<600&&spots.length<24;i++){ const r=rr(1.8,2.6); let x,z; if(i%2){ x=rr(41,57.5); z=rr(-50,-45); if(z+r>-43.2) continue; } else { x=rr(60,64); z=rr(-46,-22); if(x-r<56.2) continue; } /* (clear of the window, the balcony and the raised beds) */ if(spots.some(s=>Math.hypot(s[0]-x,s[1]-z)<(s[2]+r)*.75)) continue; spots.push([x,z,r]); }
   for(let i=0;i<9;i++)spots.push([59.42+R()*.92,-42+i*3.23,2.08,0,[4,0,5,1,0,2,3,4,2][i]])
   for(let i=0;i<7;i++)spots.push([35+i*3.48,-44.68-R(),2.21,0,[4,5,0,4,1,2,4][i]])
   // INN is offset by +6. Keep the full crown clear of the shop and awning.
   for(let i=0;i<4;i++)spots.push([44+i*4.42,-9.4-R(),2.29,0])
   const cards=[], trunks=[], M4=new T.Matrix4(), Q4=new T.Quaternion(), E3=new T.Euler(), S3=new T.Vector3(), V3=new T.Vector3(), C3=new T.Color();
-  spots.forEach(([x,z,r,y0,pk],i)=>{ y0=y0||0; const pal=PAL[pk!=null?pk:i%PAL.length], th=rr(1.18,1.72), cy=th+r*1.53; trunks.push([x,cy*.5,z,cy]);
+  /* (12/23 21:03 iPhone「新地圖未能載入 … 布置庭園 / undefined is not a function (near '...[x,z,r,y0,pk]...')」: the maple trees outside the bath are only scenery — read each spot by index, not by unpacking, and if anything in them still fails the town goes on without them) */
+  try{ spots.forEach((s,i)=>{ if(!s) return; const x=s[0],z=s[1],r=s[2],pk=s[4]; let y0=s[3]||0; const pal=PAL[pk!=null?pk:i%PAL.length], th=rr(1.18,1.72), cy=th+r*1.53; trunks.push([x,cy*.5,z,cy]);
     for(let j=0;j<12;j++){
      const a=j*2.398,x0=x+Math.cos(a)*r*.7,z0=z+Math.sin(a)*r*.7,y0=cy+r*(j-5.5)*.32
      for(let k=0;k<21;k++){
@@ -369,7 +370,7 @@ function linen11(x,y,z,w,h,d,hex,type,small=false){
     }
   });
   if(typeof ZEN!=="undefined"&&ZEN.leafMat&&ZEN.leaves){ const im=new T.InstancedMesh(ZEN.leaves.geometry,ZEN.leafMat,cards.length); cards.forEach((e,i)=>{ E3.set(e[3],e[4],e[5]); Q4.setFromEuler(E3); M4.compose(V3.set(e[0],e[1],e[2]),Q4,S3.set(e[6],e[6],e[6])); im.setMatrixAt(i,M4); im.setColorAt(i,C3.set(e[7])); }); im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; im.frustumCulled=false; im.name="禪房楓庭葉"; root.add(im);
-    const tm=new T.InstancedMesh(new T.CylinderGeometry(.12,.2,1,6),mat(L("#3a2418"),{roughness:.9}),trunks.length); trunks.forEach((e,i)=>{ M4.compose(V3.set(e[0],e[1],e[2]),Q4.identity(),S3.set(1,e[3],1)); tm.setMatrixAt(i,M4); }); tm.frustumCulled=false; tm.name="禪房楓庭幹"; root.add(tm); }
+    const tm=new T.InstancedMesh(new T.CylinderGeometry(.12,.2,1,6),mat(L("#3a2418"),{roughness:.9}),trunks.length); trunks.forEach((e,i)=>{ M4.compose(V3.set(e[0],e[1],e[2]),Q4.identity(),S3.set(1,e[3],1)); tm.setMatrixAt(i,M4); }); tm.frustumCulled=false; tm.name="禪房楓庭幹"; root.add(tm); } }catch(e){ try{ (window.MZ_MAPX||{}).gardenErr=String(e&&e.message||e); console.warn("禪房楓庭",e); }catch(_){} }
   /* lobby: a sofa corner by the front windows — sofa, two armchairs, a low table, a floor lamp; the sofa and chairs can be sat on */
   const sofa=mat(L("#6e5a48"),{roughness:.9}), cush=mat(L("#e8dcc6"),{roughness:.95}), wd=mat(L("#5a3e28"),{roughness:.55}), B=(w,h,d,m,x,y,z)=>box(w,h,d,m,x,y,z,root);
   B(.8,.42,2.6,sofa,32.0,.21,-19.2); B(.25,.8,2.6,sofa,31.7,.6,-19.2); B(.7,.12,2.4,cush,32.05,.48,-19.2); /* sofa against the front wall, facing in */
