@@ -4,7 +4,7 @@ if(process.env.CF_WORKERS_BRANCH && process.env.CF_WORKERS_BRANCH!=="audio-fix")
 const read=p=>fs.readFileSync(p,'utf8')
 const client='public/index.html',server='src/worker.js'
 let h=read(client),w=read(server)
-const stamp='/* silk-v2:shop25 */'
+const stamp='/* silk-v2:shop55 */'
 if(h.includes(stamp)&&w.includes(stamp))process.exit(0)
 function sub(src,key,value){
  const a=src.indexOf(key)
@@ -14,11 +14,11 @@ function sub(src,key,value){
 const H=(x,y)=>h=sub(h,x,y),W=(x,y)=>w=sub(w,x,y)
 let styles=JSON.parse(h.match(/const STYLES=(\[.*?\]);/)[1])
 if(styles.length!==51)throw Error('Silk IDs 51..75 no longer free')
-H('const ROBE_STYLES=',stamp+'\n'+read(path.join(__dirname,'game-addon.js'))+'\nSTYLES.push(...SilkV2.names);\nconst ROBE_STYLES=')
+H('const ROBE_STYLES=',stamp+'\n'+['color55.js','classic30.js','game-addon.js'].map(f=>read(path.join(__dirname,f))).join('\n')+'\nSTYLES.push(...SilkV2.names);\nconst ROBE_STYLES=')
 H('_setLook(l){ l=sanitizeLook(l,!!this.sp);','_setLook(l){ SilkV2.clear(this); l=sanitizeLook(l,!!this.sp);')
-H('_setLook0(l){ const p=this.parts;',`_setLook0(l){ const silk=l[3], dye=l[14]; if(SilkV2.has(silk)){l=l.slice();l[3]=3;l[14]=0} const p=this.parts;`)
+H('_setLook0(l){ const p=this.parts;',`_setLook0(l){ const silk=l[3], dye=l[14]; if(SilkV2.shopStyle(silk)){l=l.slice();l[3]=3;l[14]=0} const p=this.parts;`)
 H('refineAvatar(this,l,out,acc);',`refineAvatar(this,l,out,acc);
-    if(SilkV2.has(silk)&&(!this.isMe||this._shopTry||SilkV2.owned(silk)))SilkV2.fit(this,silk,dye);`)
+    if(SilkV2.shopStyle(silk)&&(!SilkV2.has(silk)||!this.isMe||this._shopTry||SilkV2.owned(silk)))SilkV2.fit(this,silk,dye);`)
 H('this.incense.visible=!!this.hold&&this.root.visible;', 'if(this._silk)this._silk.pose();this.incense.visible=!!this.hold&&this.root.visible;')
 H('dispose(){ try{ if(this.accHead&&window.TwinRavens)', 'dispose(){ SilkV2.clear(this); try{ if(this.accHead&&window.TwinRavens)')
 H('if(l[3]>=18&&Math.random()<.65)','if(SilkV2.has(l[3]))l[3]=3;if(l[3]>=18&&Math.random()<.65)')
@@ -41,7 +41,7 @@ H('async function giftGo(g){',`async function giftGo(g){
   if(silk){ if(!NET_ME()||GIFT_TO[0]==="all"){toast("幻蟲服裝請連線後指定一位收件人");return}g.n=1 }`)
 H('if(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM))','if(!silk&&(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM)))')
 H('save("mz.rk",key); toast(GIFT_TO','save("mz.rk",key); if(silk&&GIFT_TO[0]==="me")giftFetch();toast(GIFT_TO')
-H('${sw("衣服",4,OUTFIT)}${sw("配色",5,ACCENT)}','${SilkV2.has(l[3])?sw("染色",14,STYX_TINTS.map(t=>t[1]||"#ccc")):sw("衣服",4,OUTFIT)+sw("配色",5,ACCENT)}')
+H('${sw("衣服",4,OUTFIT)}${sw("配色",5,ACCENT)}','${SilkV2.shopStyle(l[3])?sw("染色",14,STYX_TINTS.map(t=>t[1]||"#ccc")):sw("衣服",4,OUTFIT)+sw("配色",5,ACCENT)}')
 // Server-owned bits are intentionally separate from all client saves, codes and inventory.
 W('const PROFILE_PATHS =',stamp+`
 function silkUser(req){return (String(req.headers.get("cookie")||"").match(/(?:^|;\\s*)mzu=([a-f0-9]{24,40})/)||[])[1]||""}
@@ -90,7 +90,7 @@ if(start<0||end<start)throw Error("clothStart changed")
 const shop=h.slice(start,end)
 let next=shop.replaceAll("STYX_SHOPK","keys").replaceAll("STYLEX[","stock[")
 next=sub(next,'const D=buildCloth();',`const stock=STYLEX.concat(SilkV2.items(${JSON.stringify(prices)})),keys=STYX_SHOPK.concat(SilkV2.names.map((_,j)=>33+j)); const D=buildCloth();`)
-next=sub(next,'if(isStyleX(me.look[3]))','if(isStyleX(me.look[3])||SilkV2.has(me.look[3]))')
+next=sub(next,'if(isStyleX(me.look[3]))','if(SilkV2.shopStyle(me.look[3]))')
 next=sub(next,'me.sp&&!cloHas(i)','me.sp&&!SilkV2.has(v)&&!cloHas(i)')
 next=sub(next,'gap:6px;justify-content:center;margin-bottom:10px">${keys.map','gap:5px;flex-wrap:wrap;justify-content:center;margin-bottom:10px">${keys.map')
 next=sub(next,'const buy=()=>{','const buy=async()=>{if(SAVE.silk||SAVE.checkout)return;')
@@ -101,9 +101,37 @@ next=sub(next,'bag.coins-=S.price; cloSet(i);',`if(SilkV2.has(v)){
  return
 }
 bag.coins-=S.price; cloSet(i);`)
+// Leave the four preset bits intact for older clients. Only custom colours append RGB.
+H('if(!allowChair&&out[3]===16)', 'if(SilkV2.shopStyle(out[3])&&Dye55.custom(l?.[14]))out[14]=l[14];if(!allowChair&&out[3]===16)')
+H('put(me.look[14]|0,4); put((bag.clo2||0)&65535,16);','put(Dye55.custom(me.look[14])?0:me.look[14]|0,4); put((bag.clo2||0)&65535,16); if(Dye55.custom(me.look[14])){put(1,1);put(me.look[14]-16,24)}')
+H('if(shop&&c2) shop.clo2=c2;', 'if(shop&&c2) shop.clo2=c2;if(bits.length-p>=25&&get(1))look[14]=16+get(24);')
+next=sub(next,'const look=()=>{ const l=me.look.slice();', 'let dyeTimer=0; const look=()=>{ const l=me.look.slice();')
+next=sub(next,'id="cP"','id="cP" style="max-height:48dvh;overflow:auto;overscroll-behavior:contain"')
+next=sub(next,'>全部款式</button>', '>全部款式（55）</button>')
+const dots=next.split('\n').find(l=>l.includes('data-d='))
+next=sub(next,dots,'      <div style="font-size:12px;color:#d6c6ab;margin:4px 0 6px">${keys.indexOf(i)+1} / ${keys.length}　${S.d}</div>')
+const hint=next.split('\n').find(l=>l.includes('點上面的顏色先試穿'))
+next=sub(next,hint,'      `;')
+next=sub(next,'<div style="display:flex;gap:8px">${own?', '${Dye55.panel()}<div style="display:flex;gap:8px">${own?')
+next=sub(next,'const b=$c("#cB"); if(b) b.onclick=buy;',`clearTimeout(dyeTimer);dyeTimer=0
+    const b=$c("#cB"); if(b) b.onclick=buy;
+    Dye55.bind($c("#cP"),SilkV2.base(v),tn,value=>{
+      tn=value
+      const wearBtn=$c("#cW")
+      if(own&&wearBtn){wearBtn.disabled=on&&tn===(me.look[14]|0);wearBtn.textContent=wearBtn.disabled?"穿著中":"穿上這個顏色"}
+      for(const chip of $c("#cP").querySelectorAll("[data-t]"))chip.style.boxShadow="0 0 0 1px #ffffff66"
+      if(dyeTimer)return
+      dyeTimer=setTimeout(()=>{dyeTimer=0;if(el.isConnected&&v===STYLEX0+i&&!SilkV2.recolor(av,v,tn))hiLook(av,look())},48)
+    });`)
+next=sub(next,'o.render=dt=>{ if(TH.q.length','o.cancelDye=()=>clearTimeout(dyeTimer);o.render=dt=>{ if(TH.q.length')
+next=sub(next,'z-index:3"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px','z-index:3"><input id="cSearch" type="search" aria-label="搜尋服裝" placeholder="搜尋全部 55 套" style="position:sticky;top:0;width:100%;margin-bottom:10px;padding:9px 12px;font-size:16px;border-radius:10px;background:#fff9ef;color:#432715"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px')
+next=sub(next,'const gridDraw=()=>{ $c("#cGi").innerHTML=keys.map(k=>','const gridDraw=()=>{ const q=($c("#cSearch").value||"").trim(); $c("#cGi").innerHTML=keys.filter(k=>stock[k].n.includes(q)).map(k=>')
+next=sub(next,'const thumbOne=()=>{ const k=TH.q.shift();','$c("#cSearch").oninput=()=>{gridDraw();$c("#cG").scrollTop=0};const thumbOne=()=>{ const k=TH.q.shift();')
+next=sub(next,'if(!G.hidden){ if(!TH.q.length)','if(!G.hidden){ $c("#cSearch").value="";if(!TH.q.length)')
+
 H(shop,next)
 H('function hiLook(a,l){ a.isMe=true; try{ a.setLook(l); } finally{ a.isMe=false; } }','function hiLook(a,l){ a._shopTry=true;a.isMe=true; try{ a.setLook(l); } finally{ a.isMe=false;a._shopTry=false; } }')
-H('o.dispose=()=>{ D.R.remove(av.root); if(TH.av) D.R.remove(TH.av.root); }; }','o.dispose=()=>{ SilkV2.clear(av);D.R.remove(av.root); if(TH.av){SilkV2.clear(TH.av);D.R.remove(TH.av.root)} }; }')
+H('o.dispose=()=>{ D.R.remove(av.root); if(TH.av) D.R.remove(TH.av.root); }; }','o.dispose=()=>{ o.cancelDye();SilkV2.clear(av);D.R.remove(av.root); if(TH.av){SilkV2.clear(TH.av);D.R.remove(TH.av.root)} }; }')
 H('SAVE.on=true; SAVE.sid=j.sid;', 'SilkV2.init(j.silk);SAVE.on=true; SAVE.sid=j.sid;')
 H('async function fullSave(beacon){','async function fullSave(beacon){if(SAVE.silk)return;')
 W('ok: true, sid, full: F ?', 'ok: true, sid, silk:(await this.ctx.storage.get("silk:"+uid))|0, full: F ?')

@@ -23,6 +23,7 @@ const catalog=[
 ].map(([name,x])=>[name,...x.split(' ').map(h=>'#'+h)])
 // Preserve the original luminance contrast. Neutral embroidery and metal are fixed.
 function dye(p,hue){
+ if(hue&&typeof hue==="object")return Dye55.color(p,hue.value)
  if(hue==null)return p
  return p.map((v,k)=>{
   if(k===2||k===5||k===3&&v==='#201c2d')return v
@@ -509,16 +510,32 @@ function sync(mask){
  if(has(me.look[3])){meAv.setLook(me.look);markDirty()}
 }
 const cache=new Map()
-function fit(av,v,t){
- const key=v*16+t
+function shopStyle(v){return has(v)||Classic30.index(v)>=0}
+function base(v){
+ if(!has(v))return Classic30.base(Classic30.index(v))
+ return v<56?['#1e575a', '#233050', '#dd5a68', '#c27323', '#312538'][v-51]:catalog[v-56][1]
+}
+function texture(v,t){
+ const key=v+":"+t
  let canvas=cache.get(key)
  if(!canvas){
-  const h=[null,0,25,48,120,169,202,227,274,324,-1,-2][t]
-  canvas=artwork(v-51,h);cache.set(key,canvas)
+  const h=Dye55.custom(t)?{value:t}:Dye55.hues[t]
+  canvas=has(v)?artwork(v-51,h):Classic30.artwork(Classic30.index(v),h)
+  cache.set(key,canvas)
   if(cache.size>4)cache.delete(cache.keys().next().value)
  }
- av._silk=dress(T,av,v-51,canvas)
+ return canvas
+}
+function fit(av,v,t){
+ const canvas=texture(v,t)
+ av._silk=has(v)?dress(T,av,v-51,canvas):Classic30.dress(T,av,Classic30.index(v),canvas)
  av._silk.pose()
+}
+function recolor(av,v,t){
+ const map=av._silk?.parts[0]?.material?.map
+ if(!map||av.look[3]!==v)return false
+ map.image=texture(v,t);map.needsUpdate=true;av.look[14]=t
+ return true
 }
 function clear(av){if(av._silk){av._silk.dispose();av._silk=null}}
 const notes="翠羽金邊 星月短披肩 櫻色茶裙 琥珀旅行裝 緋蝶夜禮服 莓果格紋圍裙 向日葵吊帶褲 琴鍵燕尾服 山城郵包 菱格賽車服 海獺連身褲與貝殼口袋 珍珠魚尾裙 雨天小蛙裝 海島印花短褲 深海潛水裝 花鼓節慶裝 竹林熊貓裝 青竹劍士服 丹頂舞衣 龍鱗護甲 初雪暖絨裝 齒輪工作服 糖果馬戲裙 星環太空裝 蝙蝠夜行裝".split(" ")
@@ -541,5 +558,5 @@ async function buy(v,price){
  }catch(e){SAVE.dead=true;saveBlock("正在確認購買結果","連線中斷，請重新載入確認餘額與衣櫃。","重新載入");return false}
  finally{SAVE.silk=false}
 }
-return {names,has,owned,sync,fit,clear,items,buy,init}
+return {shopStyle,base,recolor,names,has,owned,sync,fit,clear,items,buy,init}
 })()
