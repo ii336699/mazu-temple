@@ -11,7 +11,7 @@ function wash9(){}
 let basinFigure35;
 function model(name,fn){
  const loader=new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- assets.push(fetch('town/v24/'+name+'.glb').then(r=>{if(!r.ok)throw Error(name+' '+r.status);return r.arrayBuffer()}).then(bytes=>new Promise((ok,no)=>loader.parse(bytes,'',o=>{fn(o.scene);ok()},no))));
+ assets.push(fetch('town/v24/'+name+(window.MZ_PHONE?'-lite':'')+'.glb') /* (12/24 主委「還有什麼可以簡化」: phones get the -lite statues — gltfpack -si 0.35, same look, about half the faces) */.then(r=>{if(!r.ok)throw Error(name+' '+r.status);return r.arrayBuffer()}).then(bytes=>new Promise((ok,no)=>loader.parse(bytes,'',o=>{fn(o.scene);ok()},no))));
 }
 let rot=0,ox=0,oz=0,seed=2817,rand=()=>((seed=seed*16807%2147483647)/2147483647),pi=Math.PI
 const cream=0xffebbf,milk=0xfff5db,wood=0x904729,dark=0x59353a,navy=0x1b4055,gold=0xf3ad3c,leaf=0x559741,red=0xdc4731,gl=0x325063,base=new T.MeshStandardMaterial({vertexColors:true,roughness:.88}),group=[]
