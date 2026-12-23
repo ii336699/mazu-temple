@@ -25,12 +25,12 @@ const RAIL=[[60,19],[66,19],[77,19],[88.4,19],[96,19.2],[103,18],[109,14.2],[112
 W.track=null;W.pose=s=>{const c=W.track,L=c.len,u=clamp(s/L,0,1);return {p:c.getPointAt(u),t:c.getTangentAt(u)}};
 W.setTrain=s=>{W.s=s;for(const [g,off] of[[W.loco,0],[W.tender,-9.1]]){const {p,t}=W.pose(s+off);g.position.copy(p);g.rotation.set(0,atan2(-t.z,t.x)+PI,0,'YXZ');g.rotation.z=-atan2(t.y,hypot(t.x,t.z));g.updateMatrixWorld(true)}};
 W.S0=22; /* 停在月台旁邊的位置 */
-const nightDome=()=>{const m=new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,fog:false,uniforms:{k:{value:0},tm:{value:0}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform float k,tm;
+const nightDome=()=>{const m=new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,fog:false,uniforms:{k:{value:0},tm:{value:0},sea:{value:0}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform float k,tm,sea;
 float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 void main(){vec3 n=normalize(d);float e=max(0.,n.y);vec3 c=mix(vec3(.075,.07,.16),vec3(.012,.02,.065),smoothstep(0.,.6,e));c+=vec3(.16,.07,.09)*exp(-abs(n.y)*9.);
  vec3 q=n*62.;vec3 i=floor(q);float r=h(i);vec3 f=fract(q)-.5;float s=step(.972,r)*smoothstep(.24,.0,length(f))*(.55+.45*sin(tm*1.7+r*90.));float w=smoothstep(.42,.0,abs(dot(n,normalize(vec3(.5,.35,-.8)))))*.5;vec3 q2=n*130.;float r2=h(floor(q2));s+=step(.965-.05*w,r2)*smoothstep(.3,.0,length(fract(q2)-.5))*.45;
  c+=vec3(1.,.95,.86)*s*smoothstep(.02,.2,e);c+=vec3(.05,.045,.08)*w*smoothstep(.0,.3,e);
- float m=dot(n,normalize(vec3(-.42,.52,-.74)));c=mix(c,vec3(1.,.96,.82)*(.93+.07*h(floor(n*70.))),smoothstep(.9966,.9972,m));c+=vec3(.55,.5,.36)*exp(-(1.-m)*190.)*.55;gl_FragColor=vec4(c,k);}`});const o=new T.Mesh(new T.SphereGeometry(144,32,18),m);o.renderOrder=-5;o.frustumCulled=false;return o};
+ float m=dot(n,normalize(vec3(-.42,.52,-.74)));c=mix(c,vec3(1.,.96,.82)*(.93+.07*h(floor(n*70.))),smoothstep(.9966,.9972,m));c+=vec3(.55,.5,.36)*exp(-(1.-m)*190.)*.55;float ry=.5+.5*sin(n.x*26.+sin(tm*.5)*2.+n.z*17.);vec3 wt=mix(vec3(.006,.07,.12),vec3(.09,.46,.52),smoothstep(-.15,.9,n.y))+vec3(.10,.22,.20)*ry*smoothstep(.15,.95,n.y);c=mix(c,wt,sea);gl_FragColor=vec4(c,k);}`});const o=new T.Mesh(new T.SphereGeometry(144,32,18),m);o.renderOrder=-5;o.frustumCulled=false;return o};
 B.night=0;let nk=0;W.nightNow=()=>nk;W.dim=1;W.nightSnap=(v,dim=1)=>{B.night=nk=v;W.dim=dim;applyNight()};
 W.setup=()=>{const s=B.scene,z=X.zone;W.zone=z;const find=n=>s.getObjectByName(n);
  /* 火車：原本朝西，鐵軌要往東接到礦場，所以整台掉頭；煤水車分開，轉彎才自然 */

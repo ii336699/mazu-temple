@@ -17,7 +17,7 @@ const ui=document.createElement('div');ui.id='bd';ui.hidden=true;
 ui.innerHTML='<div class="bars"><i></i><i></i></div><div class="tags"></div><div class="goal" hidden></div><div class="meter" hidden><span></span><div><i></i><b></b></div></div><div class="card"></div><div class="act"></div><div class="msg"></div><div class="mid"></div><div class="play" hidden><p></p><div class="btns"></div><button class="out" type="button">先離開</button></div><div class="fade"></div><div class="talk" hidden></div><div class="letter" hidden></div><div class="book" hidden></div>';
 document.body.append(ui);const q=s=>ui.querySelector(s);B.ui=ui;B.q=q;
 let msgT;B.say=(s,ms=2600)=>{const m=q('.msg');m.textContent=s;m.classList.add('on');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('on'),ms)};
-B.mid=(s,ms=1100,cls='')=>{const m=document.createElement('span');m.textContent=s;m.className=cls;m.style.animationDuration=ms+'ms';q('.mid').append(m);setTimeout(()=>m.remove(),ms)};
+B.mid=(s,ms=1100,cls='')=>{for(const o of [...q('.mid').children])if(o.className===cls)o.remove();const m=document.createElement('span');m.textContent=s;m.className=cls;m.style.animationDuration=ms+'ms';q('.mid').append(m);setTimeout(()=>m.remove(),ms)};
 B.wait=ms=>new Promise(r=>setTimeout(r,B.quick?min(ms,40):ms));
 B.fade=async(fn,ms=520,color='#2a1712')=>{const f=q('.fade');f.style.background=color;f.classList.add('on');await B.wait(ms);try{await fn()}finally{await B.wait(140);f.classList.remove('on');await B.wait(300)}};
 B.cine=on=>ui.classList.toggle('cine',!!on);

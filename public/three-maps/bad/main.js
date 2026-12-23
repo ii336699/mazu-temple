@@ -2,7 +2,7 @@
    大任務的步驟寫在 train.js / bones.js / mail.js，小任務在 side.js，平常聊天在 talk.js。 */
 (()=>{'use strict';
 const B=window.BD,{X,L,S,W,V,clamp,pick}=B,{hypot,floor,random,min,max}=Math,q=B.q,ABORT=B.ABORT;
-B.homes={tiezhi:[75,23.6,0],ayou:[-33,8,1.4],dajiao:[30,44,-1.2],tongbo:[137.4,-42,.4],afeng:[-30.4,46.4,-2.4],dengpo:[20.5,-46.5,0],boshi:[54,-12,1.4],xiaomai:[-30,14,0]};
+B.homes={tiezhi:[75,23.6,0],ayou:[-33.6,-8.4,.7],dajiao:[30,44,-1.2],tongbo:[137.4,-42,.4],afeng:[-30.4,46.4,-2.4],dengpo:[20.5,-46.5,0],boshi:[54,-12,1.4],xiaomai:[-30,14,0]};
 const done=k=>S[k]>=B.MAIN[k].steps.length;B.done=done;B.isDone=id=>!!S.side[id];
 B.has=n=>S.got.some(g=>g.name===n);
 let zone='',scene=null,busy=false,side=null,cool=1,rest=null;const state=()=>L.state();
@@ -16,7 +16,7 @@ function populate(){B.cast=[];B.extras=[];B.marks=[];B.camReset();if(zone!=='bad
  B.hen=B.put('hen',66,24.6,{G:B.chicken({scar:1,k:1.25}),name:'雞',tag:false,walk:1.6});
  B.birdHome();B.onPopulate.forEach(f=>f(zone))}
 /* 鸚鵡回家以後站在郵站門口 */
-B.birdHome=()=>{if(zone!=='badlands'||!S.side.s07||B.byName('鸚鵡'))return;const G=B.parrot(),p=B.snap(-34.6,5.4),y=X.zone.ground(...p),post=B.cyl('#6d4426',.05,.06,1.1,0,.55,0);post.add(B.box('#6d4426',.5,.05,.05,0,.55,0));B.extra(post,p[0],y+.55,p[1]);B.put('bird',p[0],p[1],{G,name:'鸚鵡',tag:false,exact:1,y:y+1.12,face:1.2})};
+B.birdHome=()=>{if(zone!=='badlands'||!S.side.s07||B.byName('鸚鵡'))return;const G=B.parrot(),p=B.snap(-31.2,-11.6),y=X.zone.ground(...p),post=B.cyl('#6d4426',.05,.06,1.1,0,.55,0);post.add(B.box('#6d4426',.5,.05,.05,0,.55,0));B.extra(post,p[0],y+.55,p[1]);B.put('bird',p[0],p[1],{G,name:'鸚鵡',tag:false,exact:1,y:y+1.12,face:1.2})};
 B.COWS=['老花','黑白','小黑','花花','近視','阿弟','紅襪子'];
 /* ---------- 跑步驟 ---------- */
 async function runStep(fn,after){const id=B.run();busy=true;try{await fn(id);if(id!==B.run())return false;busy=false;await after();return true}catch(e){if(e!==ABORT)console.error(e),B.err=String(e&&e.message||e);return false}finally{if(id===B.run())busy=false}}
