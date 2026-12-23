@@ -7,6 +7,9 @@
 
 
 
+## 12/23 21:35 已部署 fix-garden（main 93801e9，接在 e54c2e8 異常偵測之後）
+- 上線：iPhone 新地圖「布置庭園」保護（garden.js?v=35.9.71-g1）、鹿角穿裙子不凸膝（caps61.js?v=64）、格紋裙腰包移側邊、主委查玩家不把自己的全部頭飾算進去。部署前模擬器載入新地圖正常。iPhone 是否解決要等玩家回報。
+
 ## 12/23 21:40 iPhone 新地圖「布置庭園」錯誤、鹿角膝蓋凸出裙子（分支 fix-garden 25c7b02，從 main e23b541 開，未部署）
 - 正式站現在是 main 直接開發（新地圖已上），audio-fix 跟 main 差很多。正式站修正放在分支 fix-garden，部署時 rebase 到最新 origin/main 再推 main。
 - 主委截圖：回報代碼 35.9.71 / 執行環境 / 布置庭園 / undefined is not a function (near '...[x,z,r,y0,pk]...')。來源 public/v35/town/garden.js 的禪房楓庭（gardens24 裡 spots.forEach 解構）。Chromium 模擬器重現不了（只在 iPhone Safari），確切原因不明。修：改用索引讀、整段 try/catch（只是禪房窗外的樹），錯誤記在 MZ_MAPX.gardenErr；garden.js 版本號改 35.9.71-g1（txt 和 preload 都改）讓手機重抓。
