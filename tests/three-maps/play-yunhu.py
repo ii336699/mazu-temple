@@ -16,7 +16,7 @@ BOT="""()=>{const Q=LakeStory,X=Lake.ctx,H=Q.H,G=LakeGames;Q.quick(true);window.
   if(H.aim){const a=H.aim;X.put(a.p[0],a.p[1]);X.look(a.yaw,a.pi);return}
   if(H.target){const s=H.target;const c=[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].map(([a,b])=>[s.x+a*1.1,s.z+b*1.1]).find(p=>X.walk(...p));if(c){X.put(c[0],c[1],s.x,s.z);setTimeout(()=>{const p=Q.points.find(p=>p.any);if(p){const v=p.any();log.push('hit '+(v!=null&&Math.abs(X.zone.stalks[v].x-s.x)<.01));if(v!=null)p.fn(v)}},500)}else log.push('NO SIDE OF STALK');return}
   if(m&&m.k==='find'&&window.__side==null){const i=(Q.S.part.find||[]).length,n=Q.cast.list.find(c=>c.id==='crowd'+i);if(n){n.walk&&(n.walk.go=false,n.walk.t=9);X.put(...X.near(n.x+.8,n.z,4),n.x,n.z);const ps=Q.points.filter(p=>p.label==='就是你！'&&Math.abs(p.at()[0]-n.x)<.01);ps[0]&&ps[0].fn()}return}
-  const a=Q.acts.find(a=>!a.label.startsWith('跟')&&a.label!=='回畫閣'&&a.label!=='小盞，敲鐘！')||Q.acts.find(a=>a.label==='小盞，敲鐘！');if(a){log.push('press '+a.label);a.go();if(a.label==='小盞，敲鐘！')setTimeout(()=>near([52,-1.5],0),900);return}
+  const a=Q.acts.find(a=>!a.label.startsWith('跟')&&a.label!=='回畫閣'&&a.label!=='小盞，敲鐘！'&&a.label!=='看看石頭')||Q.acts.find(a=>a.label==='小盞，敲鐘！');if(a){log.push('press '+a.label);a.go();if(a.label==='小盞，敲鐘！')setTimeout(()=>near([52,-1.5],0),900);return}
   const p=Q.points.filter(p=>p.at&&p.run!=null&&p.r>0)[0];if(p&&p.label!=='小盞，敲鐘！'){const q=typeof p.at==='function'?p.at():p.at;near(q,p.r<1.2?0:1.2)}else if(p)near([48,-10])
  }catch(e){log.push('BOT '+e.message)}},260)}"""
 try:
