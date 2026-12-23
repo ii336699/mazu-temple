@@ -1,0 +1,88 @@
+// Preview build. Apply only unique anchors on the checked-out branch. Fail closed on drift.
+const fs=require('node:fs'),path=require('node:path')
+if(process.env.CF_WORKERS_BRANCH && process.env.CF_WORKERS_BRANCH!=="audio-fix")process.exit(0)
+const read=p=>fs.readFileSync(p,'utf8')
+const client='public/index.html',server='src/worker.js'
+let h=read(client),w=read(server)
+const stamp='/* silk-v2:gift */'
+if(h.includes(stamp)&&w.includes(stamp))process.exit(0)
+function sub(src,key,value){
+ const a=src.indexOf(key)
+ if(a<0||src.indexOf(key,a+1)>=0)throw Error('Silk incompatible anchor: '+key.slice(0,55))
+ return src.slice(0,a)+value+src.slice(a+key.length)
+}
+const H=(x,y)=>h=sub(h,x,y),W=(x,y)=>w=sub(w,x,y)
+let styles=JSON.parse(h.match(/const STYLES=(\[.*?\]);/)[1])
+if(styles.length!==51)throw Error('Silk IDs 51..55 no longer free')
+H('const ROBE_STYLES=',stamp+'\n'+read(path.join(__dirname,'game-addon.js'))+'\nSTYLES.push(...SilkV2.names);\nconst ROBE_STYLES=')
+H('_setLook(l){ l=sanitizeLook(l,!!this.sp);','_setLook(l){ SilkV2.clear(this); l=sanitizeLook(l,!!this.sp);')
+H('_setLook0(l){ const p=this.parts;',`_setLook0(l){ const silk=l[3], dye=l[14]; if(SilkV2.has(silk)){l=l.slice();l[3]=3;l[14]=0} const p=this.parts;`)
+H('refineAvatar(this,l,out,acc);',`refineAvatar(this,l,out,acc);
+    if(SilkV2.has(silk)&&(!this.isMe||SilkV2.owned(silk)))SilkV2.fit(this,silk,dye);`)
+H('this.incense.visible=!!this.hold&&this.root.visible;', 'if(this._silk)this._silk.pose();this.incense.visible=!!this.hold&&this.root.visible;')
+H('dispose(){ try{ if(this.accHead&&window.TwinRavens)', 'dispose(){ SilkV2.clear(this); try{ if(this.accHead&&window.TwinRavens)')
+H('if(l[3]>=18&&Math.random()<.65)','if(SilkV2.has(l[3]))l[3]=3;if(l[3]>=18&&Math.random()<.65)')
+H('function styleOwned(v){ return','function styleOwned(v){ if(SilkV2.has(v))return SilkV2.owned(v);return')
+H('(idx===3&&i===16&&!me.sp)?','(idx===3&&((i===16&&!me.sp)||(SilkV2.has(i)&&!styleOwned(i))))?')
+H('isStyleX(draftLook[3]|0)?styxTintRow()', '(isStyleX(draftLook[3]|0)||SilkV2.has(draftLook[3]))?styxTintRow()')
+H('const wasX=i===3&&isStyleX(draftLook[3]|0);','const wasX=i===3&&(isStyleX(draftLook[3]|0)||SilkV2.has(draftLook[3]));')
+H('if(i===3&&wasX!==isStyleX(n))','if(i===3&&wasX!==(isStyleX(n)||SilkV2.has(n)))')
+H('if(i===3&&!styleOwned(n)){ toast(', 'if(i===3&&SilkV2.has(n)&&!styleOwned(n)){toast("僅限主委贈送");return}if(i===3&&!styleOwned(n)){ toast(')
+H('me.look=sanitizeLook(draftLook,!!me.sp); meAv.setLook(me.look);','if(SilkV2.has(draftLook[3])&&!styleOwned(draftLook[3]))draftLook[3]=3;me.look=sanitizeLook(draftLook,!!me.sp); meAv.setLook(me.look);')
+H('me.look=sanitizeLook(d.look,!!me.sp); const nm=cleanName(d.name); if(!me.sp) me.name=[SP_NAME,SP_OLD].includes(nm)?"":nm; if(d.no)', 'me.look=sanitizeLook(d.look,!!me.sp); if(SilkV2.has(me.look[3])&&!styleOwned(me.look[3]))me.look[3]=3; const nm=cleanName(d.name); if(!me.sp) me.name=[SP_NAME,SP_OLD].includes(nm)?"":nm; if(d.no)')
+H('l:me.look,x:+PG[0]', 'l:SilkV2.has(me.look[3])&&!styleOwned(me.look[3])?me.look.map((x,j)=>j===3?3:x):me.look,x:+PG[0]')
+H('c.push(["clo","👘 服裝"', 'c.push(["silk","🦋 幻蟲服裝・主委贈禮",()=>SilkV2.names.map((n,i)=>["silk"+i,n])]);c.push(["clo","👘 服裝"')
+H('function giftXName(k){','function giftXName(k){ if(/^silk[0-4]$/.test(k))return SilkV2.names[+k[4]];')
+H('function giftXApply(k,n){','function giftXApply(k,n){ if(/^silk[0-4]$/.test(k))return SilkV2.owned(51+(+k[4]));')
+H('const j=await r.json(); let any=false;', 'const j=await r.json(); if(j.ok&&Number.isInteger(j.silk))SilkV2.sync(j.silk);let any=false;')
+H('if(j.ok&&j.p&&applySnap(readCode(j.p.snap)))','if(j.ok&&j.p){SilkV2.sync(0);giftFetch()}if(j.ok&&j.p&&applySnap(readCode(j.p.snap)))')
+H('async function giftGo(g){',`async function giftGo(g){
+  const silk=g.kind==="x"&&/^silk[0-4]$/.test(g.k)
+  if(silk){ if(!NET_ME()||GIFT_TO[0]==="all"){toast("幻蟲服裝請連線後指定一位收件人");return}g.n=1 }`)
+H('if(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM))','if(!silk&&(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM)))')
+H('save("mz.rk",key); toast(GIFT_TO','save("mz.rk",key); if(silk&&GIFT_TO[0]==="me")giftFetch();toast(GIFT_TO')
+H('${sw("衣服",4,OUTFIT)}${sw("配色",5,ACCENT)}','${SilkV2.has(l[3])?sw("染色",14,STYX_TINTS.map(t=>t[1]||"#ccc")):sw("衣服",4,OUTFIT)+sw("配色",5,ACCENT)}')
+// Server-owned bits are intentionally separate from all client saves, codes and inventory.
+W('const PROFILE_PATHS =',stamp+`
+function silkUser(req){return (String(req.headers.get("cookie")||"").match(/(?:^|;\\s*)mzu=([a-f0-9]{24,40})/)||[])[1]||""}
+async function silkCheck(hall,a,l){
+ if(!Array.isArray(l))return
+ const id=l[3]|0
+ if(id<51||id>55)return
+ if(!a.silkUid){l[3]=3;return}
+ if(!(a.silkMask&(1<<(id-51)))&&Date.now()-(a.silkAt||0)>3000){
+ a.silkAt=Date.now()
+ try{const r=await hall.env.LOBBY.get(hall.env.LOBBY.idFromName("lobby")).fetch("https://lobby/silk-check",{headers:{"x-uid":a.silkUid}});a.silkMask=(await r.json()).mask|0}catch{a.silkMask=0}
+ }
+ if(!(a.silkMask&(1<<(id-51))))l[3]=3
+}
+const PROFILE_PATHS =`)
+W('server.serializeAttachment({ id, h, p: null','server.serializeAttachment({ silkUid:silkUser(req), id, h, p: null')
+W('server.serializeAttachment({ race: 1, id });','server.serializeAttachment({ silkUid:silkUser(req),race: 1, id });')
+W('if (!a0.gone && m0 && typeof m0.t === "string")','if(m0&&m0.t==="rj")await silkCheck(this,a0,m0.l);if (!a0.gone && m0 && typeof m0.t === "string")')
+W('const p = m.p; const u = p.u','const p = m.p; if(Array.isArray(p.l)&&(p.l[3]|0)>=51)await silkCheck(this,a,p.l);const u = p.u')
+W('if (url.pathname === "/me" || url.pathname === "/me/claim"',`if(url.pathname==="/silk-check"){
+ const id=req.headers.get("x-uid")
+ return json({mask:/^[a-f0-9]{24,40}$/.test(id)?(await this.ctx.storage.get("silk:"+id))|0:0})
+}
+if (url.pathname === "/me" || url.pathname === "/me/claim"`)
+W('const xt = it ? { it } : ct ? { cat: ct } : {};',`if(kind==="x"&&k.startsWith("silk")){
+ if(to==="all"||!/^silk[0-4]$/.test(k)||k!==b.k||n!==1)return json({ok:false})
+ const owner=to==="me"?uid:await this.ctx.storage.get("I:"+to)
+ if(!owner)return json({ok:false,nouser:true})
+ await this.ctx.storage.transaction(async tx=>{
+ const key="silk:"+owner, bit=1<<Number(k[4])
+ const mask=(await tx.get(key))|0
+ if(mask&bit)return
+ const gifts=await tx.get("G:"+owner)||[]
+ gifts.push({g:crypto.randomUUID(),kind,k,n:1,from:"主委",at:Date.now()})
+ await tx.put(key,mask|bit)
+ await tx.put("G:"+owner,gifts.slice(-80))
+ })
+ if(to!=="me")await Promise.all(Array.from({length:HALLS},(_,h)=>this.env.HALL.get(this.env.HALL.idFromName("hall-"+h)).fetch("https://hall/giftping",{method:"POST",body:JSON.stringify({to})}).catch(()=>{})))
+ return json({ok:true})
+}
+const xt = it ? { it } : ct ? { cat: ct } : {};`)
+W('return json({ ok: true, gifts: G.concat(GA) });','return json({ ok: true, silk:(await this.ctx.storage.get("silk:"+uid))|0, gifts: G.concat(GA) });')
+fs.writeFileSync(client,h)
+fs.writeFileSync(server,w)
