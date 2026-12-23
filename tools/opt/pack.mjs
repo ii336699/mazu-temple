@@ -1,0 +1,21 @@
+import fs from 'fs'; import {createRequire} from 'module'; const rq=createRequire('/home/claude/work/simp/x.js'); const {MeshoptEncoder:E}=rq('meshoptimizer'); await E.ready;
+const P='/home/claude/work/opt/', M=JSON.parse(fs.readFileSync(P+'e_meta.json')), S=JSON.parse(fs.readFileSync(P+'simp.json')), B=fs.readFileSync(P+'simp.bin'); const skip=new Set(JSON.parse(fs.existsSync(P+'skip.json')?fs.readFileSync(P+'skip.json'):'[]'));
+const get=r=>{ const c=new ArrayBuffer(4*r[1]); new Uint8Array(c).set(B.subarray(r[0],r[0]+4*r[1])); return new Uint32Array(c); }; const files={};
+const attr=(g,k)=>{ const a=g.a[k]; if(!a) return null; files[g.f]??=fs.readFileSync(P+'e_geo'+g.f+'.bin'); const b=files[g.f].subarray(a[0],a[0]+4*a[1]); const c=new ArrayBuffer(b.length); new Uint8Array(c).set(b); return k==='index'?new Uint32Array(c):new Float32Array(c); };
+// occurrence number among geometries of the same size, in the order the scene is walked
+const occ=new Map(), kth=[]; const seen=new Set(); for(const m of M.meshes){ if(seen.has(m.g)) continue; seen.add(m.g); const g=M.geos[m.g], k=g.n+'_'+g.ix; const c=occ.get(k)||0; occ.set(k,c+1); kth[m.g]=c; }
+const parts=[]; let off=0; const put=b=>{ const r=[off,b.length]; parts.push(b); off+=b.length; const p=(4-off%4)%4; if(p){ parts.push(Buffer.alloc(p)); off+=p; } return r; };
+const enc=ix=>[...put(Buffer.from(E.encodeIndexBuffer(new Uint8Array(ix.buffer,ix.byteOffset,ix.byteLength),ix.length,4))),ix.length];
+const H=[]; let t0=0,t2=0,mb=0,ib=0,lb=0; for(const o of S){ if(skip.has(o.g)) continue; if(!(o.t2<o.t0*.94||o.C.some(c=>c.lev.some(Boolean)))) continue; const g=M.geos[o.g], pos=attr(g,'position'); const smp=[0,(g.n*.31)|0,(g.n*.67)|0,g.n-1].flatMap(i=>[pos[3*i],pos[3*i+1],pos[3*i+2]]).map(v=>+v.toFixed(3));
+ const e={k:g.n+'_'+g.ix+'_'+kth[o.g],s:smp,c:[]}; if(o.sc>1.001||o.sc<.999) e.z=+o.sc.toFixed(4); let a=off;
+ if(o.plain){ // one bit for each original face
+  let idx=attr(g,'index'); if(!idx){ idx=new Uint32Array(g.n); for(let i=0;i<g.n;i++) idx[i]=i; } const V=visOf(o.g), nt=idx.length/3, bits=Buffer.alloc((nt+7)>>3); let n=0; for(let t=0;t<nt;t++) if(V[t]){ bits[t>>3]|=1<<(t&7); n++; } if(n!==o.t1) throw Error('mask '+n+' '+o.t1); if(n<nt) e.b=put(bits); mb+=off-a; }
+ // points are renumbered in the order the kept faces first use them (the loader does the same)
+ const nw=new Map(), add=ix=>{ for(const v of ix) if(!nw.has(v)) nw.set(v,nw.size); }; let full=null; if(o.plain){ let idx=attr(g,'index'); if(!idx){ idx=new Uint32Array(g.n); for(let i=0;i<g.n;i++) idx[i]=i; } const V=visOf(o.g); full=[]; for(let t=0;t<idx.length/3;t++) if(V[t]) full.push(idx[3*t],idx[3*t+1],idx[3*t+2]); add(full); } else for(const c of o.C) add(get(c.L0));
+ const ren=ix=>Uint32Array.from(ix,v=>{ const k=nw.get(v); if(k===undefined) throw Error('point '+o.p); return k; }); e.n=nw.size;
+ for(const c of o.C){ const q={}; a=off; if(!o.plain) q.i=enc(get(c.L0)); ib+=off-a; a=off; const l=c.lev.map(r=>r?enc(ren(get(r))):0); if(l.some(Boolean)) q.l=l; lb+=off-a; e.c.push(q); }
+ H.push(e); t0+=o.t0; t2+=o.t2; }
+function visOf(gi){ if(!visOf.m){ const own=JSON.parse(fs.readFileSync(P+'own.json')), vis=fs.readFileSync(P+'vis.out'); visOf.m=new Map(); let o=0; const us=new Map(); M.meshes.forEach(m=>us.set(m.g,(us.get(m.g)||0)+1)); own.forEach(([mi,g,n])=>{ const v=vis.subarray(o,o+n); o+=n; const e=visOf.m.get(g); if(!e) visOf.m.set(g,{v:Uint8Array.from(v),c:1}); else { for(let i=0;i<n;i++) e.v[i]|=v[i]; e.c++; } }); for(const [g,e] of visOf.m) if(e.c!==us.get(g)) e.v.fill(1); } return visOf.m.get(gi).v; }
+const I=[]; if(fs.existsSync(P+'inst.json')){ const B2=fs.readFileSync(P+'inst.bin'); for(const o of JSON.parse(fs.readFileSync(P+'inst.json'))) I.push({k:o.k,s:o.s,l:o.lev.map(r=>{ if(!r) return 0; const c=new ArrayBuffer(4*r[1]); new Uint8Array(c).set(B2.subarray(r[0],r[0]+4*r[1])); return enc(new Uint32Array(c)); })}); }
+const js=Buffer.from(JSON.stringify({v:1,err:[.012,.028,.06,.16],g:H,i:I})); const head=Buffer.alloc(8); head.writeUInt32LE(0x4f505431,0); head.writeUInt32LE(js.length,4); const pad=Buffer.alloc((4-js.length%4)%4,32);
+fs.writeFileSync(P+'phone.bin',Buffer.concat([head,js,pad,...parts])); console.log('inst',I.length,'geos',H.length,'faces',t0,'->',t2,'json',js.length,'mask',mb,'idx',ib,'lod',lb,'total',fs.statSync(P+'phone.bin').size);

@@ -20,7 +20,7 @@
   /* ---------- loading (one GLB per hat for the whole game) ---------- */
   function load(T, id) {
     if (!shared[id]) {
-      shared[id] = new T.GLTFLoader().loadAsync(new URL(URLS[id], base).href).then(gltf => {
+      shared[id] = (scope.MZ_PHONE ? new T.GLTFLoader().loadAsync(new URL(URLS[id].replace('.glb', '-ph.glb'), base).href).catch(() => new T.GLTFLoader().loadAsync(new URL(URLS[id], base).href)) : new T.GLTFLoader().loadAsync(new URL(URLS[id], base).href)).then(gltf => {
         const defs = gltf.parser && gltf.parser.json && gltf.parser.json.materials || [];
         const strength = {};
         defs.forEach(d => { const s = d.extensions && d.extensions.KHR_materials_emissive_strength; if (s && d.name) strength[d.name] = s.emissiveStrength; });

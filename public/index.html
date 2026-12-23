@@ -921,7 +921,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s4":file==="town/land"?"35.9.71-l1":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s4":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -2372,31 +2372,21 @@ const LQ={act:0,q:[],essT:0,essD:0,essAt:0,ready:false,wait:[]}; function whenEs
 function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||name==="ghprops") return 0; if(name==="xmas") return 1; if(name==="santaw") return 0; if(name==="husky"||name==="sled"||name==="reindeer"||/^hats/.test(name)) return 0; /* tiny, and someone is wearing it right now */ if(/^(roof|shishi|weiqiang|huachuang|decor|longquan|ylantern|huashu)/.test(name)||(/^(tiangong|jinlu|mazu)$/.test(name)&&lite)) return 0; if(/^(tiangong|jinlu)$/.test(name)) return 2; if(/^(stall-|stage|bdx|statue)/.test(name)) return 3; return lite?1:2; }
 function lqRun(){ while(LQ.act<3&&LQ.q.length){ LQ.q.sort((a,b)=>a.p-b.p||a.n-b.n); if(LQ.q[0].p>=3&&!LQ.ready) return; /* stages and stalls wait for the temple itself */
     const j=LQ.q.shift(); LQ.act++; let done=false; const fin=()=>{ if(done) return; done=true; LQ.act--; if(j.p<=1){ LQ.essD++; LQ.essAt=performance.now(); } lqRun(); }; setTimeout(fin,30000); j.go(fin); } }
-/* (12/24 01:31 主委「廟裡我是要你降低 簡化 整個模型去優化」): while the new map's town, temple and beach are being built on a phone, every round
-   shape the map code makes (spheres, cylinders, cones, rings, lathes, discs) gets about 60% of its segments — the same pieces, fewer faces */
-function geoLite35(on){ if(!Q.phone) return; const K=window.THREE; if(on){ if(K.__geo35) return; const O=K.__geo35={SphereGeometry:K.SphereGeometry,CylinderGeometry:K.CylinderGeometry,ConeGeometry:K.ConeGeometry,TorusGeometry:K.TorusGeometry,LatheGeometry:K.LatheGeometry,CircleGeometry:K.CircleGeometry}; const r=(v,d,m)=>Math.max(m,Math.round((v==null?d:v)*.6));
-    K.SphereGeometry=class extends O.SphereGeometry{constructor(a,w,h,...x){super(a,r(w,8,5),r(h,6,3),...x);}};
-    K.CylinderGeometry=class extends O.CylinderGeometry{constructor(a,b,h,s,...x){super(a,b,h,r(s,8,5),...x);}};
-    K.ConeGeometry=class extends O.ConeGeometry{constructor(a,h,s,...x){super(a,h,r(s,8,5),...x);}};
-    K.TorusGeometry=class extends O.TorusGeometry{constructor(R,t,s,u,...x){super(R,t,r(s,8,3),r(u,6,8),...x);}};
-    K.LatheGeometry=class extends O.LatheGeometry{constructor(p,s,...x){super(p,r(s,12,6),...x);}};
-    /* (tubes stay as they are: the map code reads points along them by number) */
-    K.CircleGeometry=class extends O.CircleGeometry{constructor(a,s,...x){super(a,r(s,8,6),...x);}}; }
-  else { const O=K.__geo35; if(!O) return; Object.assign(K,O); K.__geo35=null; } }
 const MAPSKIP=new Set(["statue","roof1","roof2","roof3","huachuang","huashu","props","decor","ylantern","mazu","qianli","shunfeng","guanyin","xuantian","guangong","caishen","yuelao","huye","guanyin2","zhusheng","jiutian","dizang","doumu","wenchang","tudi","tiangong","jinlu"]); /* (18:31 主委「完全不建」, 18:44 crash log: iPhone killed while starting) on the new map the old map's pure-art models are not even downloaded: the big statue behind the old temple, the old roofs, windows, bouquets, scattered rocks and bushes, the old temple decor and lanterns, the night-market stalls. Nothing you tap is in them */
 function skipModel35(name){ return MAPON&&MAPSKIP.has(name); } /* (12/20 17:48 主委「夜市攤位換回舊版」: the old stall models load on the new map again) */
 function loadRaw(name,lite,cb){ if(!T.GLTFLoader||skipModel35(name)) return; /* (19:05 主委「我新的圖裡面不就有雕像了嗎？ … 為什麼一定要載入舊版的」: the new map has its own gods, 天公爐 and 金爐 — the old models are not loaded; praying to each god is done at the new map's statue through its own invisible tap spot (godSpots), the 天公爐 and 金爐 through theirs (addHit)) */ const pr=lqPri(name,lite); if(pr<=1){ LQ.essT++; LQ.essAt=performance.now(); } LQ.q.push({p:pr,n:LQ.q.length+LQ.act,go:fin=>loadRaw0(name,lite,cb,fin)}); lqRun(); }
 /* (12/13 主委「蝴蝶鳳冠跟機器人很難讀出來 都會變成沒東西」: phones kept the first hats8.glb (黑虎將軍 only) — a model file that changes gets a new ?v= here, with sw.js that now honours it) */
 const GLB_V={hats8:"1213b"}, GLB_FILE={hats8:"hats8b"}; /* (12/13 20:44: and a new file name — the offline copy on phones ignored ?v=) */
 const LITE_SAME=["hats","weiqiangfar","ghprops","xmas","husky","sled","hats4","reindeer","santaw","isltrees","islship","isltemple","hats5","hats6","hats7","hats8","hats9"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
-function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
+const PH_GLB=new Set(["hats","hats3","hats4","hats6","hats7","hats8","hats9","decor","bdx","stage","cat","husky","reindeer","santaw","sled","xmas","fish"]); /* (12/24 02:21 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西 … 這是給手機的優化」: phones load NAME-ph.glb — the same model, pictures and names with far fewer faces (hats6 28 萬 → 8.6 萬), made by tools/opt/glbsimp.mjs; statues and the lions are not among them) */
+function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const ph=Q.phone&&!lite&&!IN_ARTIFACT&&PH_GLB.has(name); const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const fix=g=>{ fin(); g.scene.traverse(o=>{ if(o.isMesh){ if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.envMapIntensity=.9; if(o.material.map) o.material.map.anisotropy=4; } }); cb(g.scene); };
   const viaScript=()=>{ { const key0="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite?"_LITE":""); if(window[key0]){ try{ const b=atob(window[key0]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } return; } } // already on the page
     const RH={sleepbag:"tent",ghprops:"ghostpet",xmas:"mazu",husky:"mazu",sled:"mazu",fish3:"fish",hats4:"hats3",reindeer:"mazu",santaw:"mazu",isltrees:"mazu",islship:"mazu",isltemple:"mazu",hats5:"hats3",hats6:"hats3",hats7:"hats3",hats8:"hats3",hats9:"hats3"}[name]; /* (test page: these ride inside another model's file — tools/test/publish_prep.py RIDE) */
     const sc=document.createElement("script"); sc.src=(RH?RH+"-model.js":name+(lite?"-lite":"")+"-model.js")+(GLB_V[name]?"?v="+GLB_V[name]:""); sc.async=true; const key="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite&&!RH?"_LITE":"");
     sc.onerror=()=>{ sc.remove(); const n=(loadRaw.tries[name]=(loadRaw.tries[name]||0)+1); if(n<5) setTimeout(viaScript,1500*n); else fin(); };
     sc.onload=()=>{ if(!window[key]){ sc.onerror(); return; } try{ const b=atob(window[key]||""); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); window[key]=null; try{ sc.remove(); }catch(_){ } /* (drop the script element too, so the page does not keep the model's text — 11/20) */ gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } }; document.head.appendChild(sc); };
-  if(IN_ARTIFACT) setTimeout(viaScript,300); else gl.load((GLB_FILE[name]||name)+(lite?"-lite":"")+".glb"+(GLB_V[name]?"?v="+GLB_V[name]:""),fix,undefined,()=>setTimeout(viaScript,100)); }
+  if(IN_ARTIFACT) setTimeout(viaScript,300); else { const full=()=>gl.load((GLB_FILE[name]||name)+(lite?"-lite":"")+".glb"+(GLB_V[name]?"?v="+GLB_V[name]:""),fix,undefined,()=>setTimeout(viaScript,100)); if(ph) gl.load(name+"-ph.glb",fix,undefined,full); else full(); } }
 loadRaw.tries={};
 /* 神像遠近分級: statues arrive as their light copy first (quick to download, few triangles); when you come within ~15 m the full
    copy is fetched once and swapped in — same mesh objects, same position and materials, only the shape and picture get finer —
@@ -4624,7 +4614,7 @@ function hairMap(v){v=1; /* (12/12 整頓手機記憶體: v never changed the dr
 function hairMaterial(col,v=1){const key=col+':'+v;if(!hairMaterialCache.has(key))hairMaterialCache.set(key,new T.MeshStandardMaterial({color:col,map:hairMap(v),roughness:.62,side:T.DoubleSide}));return hairMaterialCache.get(key);}
 // A single connected hair volume from crown to hem, not a cap with side attachments.
 function flowingHairShell(parent,col,v,covered){const geo=gx('flowing-mane-v6:'+v,()=>{
- const N=LOWPOLY?44:128,M=LOWPOLY?20:56,pos=[],uv=[],idx=[],R=.293,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ const N=LOWPOLY?44:Q.phone?72:128,M=LOWPOLY?20:Q.phone?30:56 /* (12/24 phones: 14,592 faces for one head of hair → 4,464, the ridges keep six points each) */,pos=[],uv=[],idx=[],R=.293,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
   const a=i/N*Math.PI*2,u=j/M,front=smooth((Math.cos(a)-.08)/.66),rear=1-front;
   const length=v===7?-.375:v===10?-.34:-.215;
@@ -4649,7 +4639,7 @@ function flowingHairShell(parent,col,v,covered){const geo=gx('flowing-mane-v6:'+
  });const m=mk(parent,geo,hairMaterial(col,v));m.name='continuous-scalp-cover';return m;}
 
 function hairShell(parent,col,v,covered){if([7,10,14].includes(v)) return flowingHairShell(parent,col,v,covered);const short=[13,16,20,22,24].includes(v),rad=short?.281:.289;
- const geo=gx('reference-shell-v7:'+v+':'+covered,()=>{const N=LOWPOLY?40:96,M=LOWPOLY?14:32,pos=[],uv=[],idx=[],smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ const geo=gx('reference-shell-v7:'+v+':'+covered,()=>{const N=LOWPOLY?40:Q.phone?72:96,M=LOWPOLY?14:Q.phone?24:32,pos=[],uv=[],idx=[],smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  const followsScalp=![5,12,18,19,23].includes(v);
  function edge(a){const f=Math.cos(a),front=smooth((f-.05)/.70);let brow=.14,rear=-.236;if([1,5,9,12].includes(v))brow=.13;if([3,4,6,15,17].includes(v))brow=.16;if([2,11,18,23].includes(v))brow=.16;if([5,18,19].includes(v))rear=-.24;if([12,23].includes(v))rear=-.29;if(v===16||v===20){brow=.17;rear=-.224;}if(v===22)brow=.17;
   const nape=.004*Math.cos(a*3+.6)+.003*Math.cos(a*7);return (rear+nape)*(1-front)+brow*front;}
@@ -5594,7 +5584,7 @@ const AV_ALL=new Set(); /* (11/17 主委「NPC下雨也會撐傘」) */
 function avNoSnow(av){ av.root.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); }
 if(WINTER.coat) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
 class Avatar{
-  constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp; if(Q.smooth&&this.npc&&!this.isMe) this.autoBake=true; /* (手機順暢: a nameless or demo person is drawn as one piece, like other players already are) */
+  constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp; if((Q.smooth||Q.phone)&&this.npc&&!this.isMe) this.autoBake=true; /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」: on every phone — the same way other players have always been drawn: 30 draws a person → 3) */ /* (手機順暢: a nameless or demo person is drawn as one piece, like other players already are) */
     this.pos=new T.Vector2(o.x||0,o.z||0); this.target=this.pos.clone(); this.root.position.set(this.pos.x,0,this.pos.y); this.rotY=o.r||Math.PI; this.root.rotation.y=this.rotY;
     this.state="stand"; this.act=-1; this.actT=0; this.seat=-1; this.bowT=-1; this.t=Math.random()*10; this.kneel=0; this.hold=0; this.burnT=-1; this.headYaw=0; this.headGoal=0; this.smokeT=Math.random();
     const sh=new T.Mesh(shadowGeo,shadowMat); sh.position.y=.015; this.root.add(sh); this.shadow=sh;
@@ -29514,7 +29504,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
        stop35();
       M.firstView35=performance.now();
        if(held35.size)setTimeout(trimLinks35,15000);
-       setTimeout(()=>{if(M.on)lodSetup();},Q.smooth||Q.phone?8000:30000); /* (手機順暢: start the simpler copies sooner) */
+       setTimeout(()=>{if(M.on)lodSetup();},window.MZ_OPT35?.on?2500:Q.smooth||Q.phone?8000:30000); /* (手機順暢: start the simpler copies sooner) */
       loading35?.setAttribute("data-done","");
       }; ready();
     };
@@ -29606,6 +29596,10 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
      drawn. The copies share the original's points (only a shorter list of faces), so they take little memory. Built in the background. */
   M.lod=[]; let LODF=900;
   async function lodSetup(){ try{
+    if(window.MZ_OPT35?.on){ /* (phones: the simpler copies came ready-made, nothing to work out) */ M.lodCand=MZ_OPT35.lod.length; M.lodKids=0;
+      for(const {o,R} of MZ_OPT35.lod){ if(!o.parent) continue; const g=o.geometry; if(R.kids){ for(const k of R.kids){ const c=new T.Mesh(k.g0,o.material); c.castShadow=o.castShadow; c.receiveShadow=o.receiveShadow; c.renderOrder=o.renderOrder; c.userData.lodKid=1; o.add(c); M.lodKids++; M.lod.push({o:c,g0:k.g0,L:k.L,cur:0,c:new T.Vector3(),parent:o,pg:g}); } o.userData.lodSplit=1; o.layers.disableAll(); regScan(o); }
+        else M.lod.push({o,g0:g,L:R.L,cur:0,c:new T.Vector3()}); }
+      MZ_OPT35.lod=[]; M.lodN=M.lod.length; M.lodP=null; for(const t of [4000,14000,40000]) setTimeout(instSetup,t); return; }
     /* (the work is done on a background thread, so the game does not stop while it runs) */
     const W=new Worker("/mapx/lodw.js?v=3"); let seq=0; const wait=new Map(); W.onmessage=e=>{ const f=wait.get(e.data.id); if(f){ wait.delete(e.data.id); f(e.data); } };
     let stopped=false;
@@ -29633,6 +29627,23 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       else M.lod.push({o,g0:g,L:R.L,cur:0,c:new T.Vector3()}); }
     W.terminate(); M.lodT=Math.round(performance.now()-t0); M.lodN=M.lod.length;
   }catch(e){ M.lodErr=String(e&&e.message||e).slice(0,200); console.warn("新地圖簡化",e); } }
+  /* (12/24, phones only) shapes drawn many times over a wide area — 小鎮夜景's and 廟埕's lanterns and bulbs, 禪房街's red lanterns … — were drawn whole every
+     frame wherever you looked (r128 cannot tell where the copies stand). They are sorted into 32 m squares: squares outside the picture are skipped, and
+     far squares use the simpler copies from phone.wasm. Same places, same paint; close up the original shape. */
+  function instSetup(){ const U=window.MZ_OPT35; if(!Q.phone||!U||!U.on||!M.on||!M.gw) return 0; const list=[], OBR=T.Object3D.prototype.onBeforeRender; let n=0;
+    for(const root of [M.gw,scene.getObjectByName("小鎮夜景")]) if(root) root.traverse(o=>{ if(!o.isInstancedMesh||o.userData.lodKid||o.userData.lodSplit||o.userData.instBad>1||o.userData.kind||Array.isArray(o.material)||o.children.length||o.onBeforeRender!==OBR||/草間小花/.test(o.name)) return;
+      const g=o.geometry, A=g&&g.attributes.position; if(!A||A.isInterleavedBufferAttribute||g.morphAttributes&&g.morphAttributes.position||o.instanceMatrix.usage===T.DynamicDrawUsage) return; const t=(g.index?g.index.count:A.count)/3; if(o.count<20||t*o.count<4000) return; for(const k in g.attributes) if(g.attributes[k].isInstancedBufferAttribute) return; if(!list.includes(o)) list.push(o); });
+    const m=new T.Matrix4(), v=new T.Vector3(), w=new T.Vector3();
+    for(const o of list) try{ const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); o.updateWorldMatrix(true,false); const cells=new Map(); for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m); v.copy(g.boundingSphere.center).applyMatrix4(m); w.copy(v).applyMatrix4(o.matrixWorld); if(!Number.isFinite(w.x)) return n; const k=Math.floor(w.x/32+.5)+","+Math.floor(w.z/32+.5); (cells.get(k)||cells.set(k,[]).get(k)).push([i,v.clone(),g.boundingSphere.radius*m.getMaxScaleOnAxis()]); }
+      const far=U.far(T,g)||[]; if(cells.size<2&&!far.some(Boolean)) continue;
+      const share=(ix,sph)=>{ const l=new T.BufferGeometry(); for(const k in g.attributes) l.setAttribute(k,g.attributes[k]); if(ix) l.setIndex(ix); l.boundingSphere=sph; l.boundingBox=g.boundingBox; l.userData.lodOf=g; return l; };
+      const CI=o.instanceColor, iv=o.instanceMatrix.version;
+      for(const L of cells.values()){ const b=new T.Box3(); for(const [,c,r] of L){ b.expandByPoint(v.copy(c).addScalar(r)); b.expandByPoint(v.copy(c).addScalar(-r)); } const sph=b.getBoundingSphere(new T.Sphere()), g0=share(g.index,sph), c=new T.InstancedMesh(g0,o.material,L.length);
+        L.forEach(([i],j)=>{ for(let q=0;q<16;q++) c.instanceMatrix.array[16*j+q]=o.instanceMatrix.array[16*i+q]; }); if(CI){ const z=CI.itemSize, a=new Float32Array(L.length*z); L.forEach(([i],j)=>{ for(let q=0;q<z;q++) a[z*j+q]=CI.array[z*i+q]; }); c.instanceColor=new T.InstancedBufferAttribute(a,z); }
+        c.castShadow=o.castShadow; c.receiveShadow=o.receiveShadow; c.renderOrder=o.renderOrder; c.customDepthMaterial=o.customDepthMaterial; c.name=o.name; c.raycast=o.raycast; c.frustumCulled=true; c.matrixAutoUpdate=false; c.userData.lodKid=1; o.add(c); c.updateMatrixWorld(true);
+        M.lod.push({o:c,g0,L:far.map(f=>f?{g:share(f.ix,sph),err:f.err}:null),cur:0,c:new T.Vector3(),parent:o,pg:g,iv,pc:o.count}); }
+      o.userData.lodSplit=1; o.layers.disableAll(); regScan(o); n++; }catch(e){ M.lodErr=M.lodErr||"inst "+String(e&&e.message||e).slice(0,120); }
+    M.instN=(M.instN||0)+n; M.lodP=null; return n; }
   const _lv=new T.Vector3();
   function lodTick(cam){ const H=renderer.getDrawingBufferSize(_lv).y||900; LODF=H/(2*Math.tan(cam.fov*Math.PI/360)); if(HALOM) HALOM.uniforms.fpx.value=LODF; if(!M.lod.length) return; const cp=cam.position;
     /* (16:16 主委「最有可能的就是遠處簡化」: it was — a piece right at the edge between two versions switched back and forth while standing still
@@ -29645,10 +29656,10 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     // Keep the same camera sample throughout one pass, including its last batch.
     const end35=Math.min(M.lod.length,M.lodCursor35+128);
-    while(M.lodCursor35<end35){const e=M.lod[M.lodCursor35++]; const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
+    while(M.lodCursor35<end35){const e=M.lod[M.lodCursor35++]; const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P||e.iv!=null&&(P.instanceMatrix.version!==e.iv||P.count!==e.pc)){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); if(e.iv!=null) P.userData.instBad=(P.userData.instBad||0)+1; } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
       else if(o.geometry!==e.g0&&!e.L.some(l=>l&&l.g===o.geometry)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
       const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,M.lodP.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
-      let lv=(Q.smooth||Q.phone)&&e.L[0]?1:0; /* (手機順暢: the 2 cm copy even up close — the biggest pieces are a tenth of their faces in it, and 2 cm does not show on a phone) */ for(let k=e.L.length-1;k>=lv;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)*(Q.smooth?6:Q.phone?2:1)){ /* (手機順暢: the simpler copy from where it is off by under 2–4 pixels) */ lv=k+1; break; } }
+      let lv=(Q.smooth||Q.phone&&!window.MZ_OPT35?.on)&&e.L[0]?1:0; /* (手機順暢: the 2 cm copy even up close — the biggest pieces are a tenth of their faces in it, and 2 cm does not show on a phone) */ for(let k=e.L.length-1;k>=lv;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)*(Q.smooth?3:Q.phone?1.5:1)){ /* (手機順暢: the simpler copy from where it is off by under 2–4 pixels) */ lv=k+1; break; } }
       const want=lv?e.L[lv-1].g:e.g0; if(o.geometry!==want) o.geometry=want; e.cur=lv; }
     if(M.lodCursor35<M.lod.length)return; M.lodCursor35=0;
     if(M.lod.some(e=>e.dead)) M.lod=M.lod.filter(e=>!e.dead); }
@@ -30262,10 +30273,12 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         }
       }
     }
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.70-mobile1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s4":f==="town/land.js"?"?v=35.9.71-l1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
+    const opt35=Q.phone&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.71-m3":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s4":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
-    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
+    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(Q.phone?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
     /* GPT's colour film, frost, snow and Christmas lights live inside walker.js: take just that part (installSeason27) and run it on its own */
@@ -30281,7 +30294,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); gw.add(amb,sun,sun.target);
     const sky35=typeof sky!=="undefined"&&sky?.setSkyPhase35?sky:null;
-    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); geoLite35(true); let zone; try{ zone=await Z.joinTown(T,gw,forest,camera,renderer,Q.phone,label=>{stage35(label);crumb(label);}); } finally{ geoLite35(false); }
+    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); const zone=await Z.joinTown(T,gw,forest,camera,renderer,Q.phone,label=>{stage35(label);crumb(label);}); if(opt35) try{ await opt35; await window.MZ_OPT35?.apply(T,gw); }catch(e){ console.warn("手機減面",e); }
     if(!zone||typeof zone.ground!=="function") throw Error("新地圖沒有地面資料");
     // Use the existing seat indices for multiplayer. Each hit follows the slope of the sand.
     for(const i of TOWNX.lounge||[]){

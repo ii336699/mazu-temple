@@ -369,13 +369,12 @@ function eastBank28(T,parent,forest){
 
 function landscape(T,scene,tex,sand,bank,field,east){
  const xs=[],zs=[],p=[],uv=[],idx=[]
- const PH35=!!window.MZ_PHONE,SG=PH35?1:.5 // (12/24 主委「沙灘也是」: phones lay the ground grid every metre instead of every half metre — a quarter of the sand's faces)
- for(let i=-110;i<=146;i+=SG)xs.push(i)
+ for(let i=-110;i<=146;i+=.5)xs.push(i)
  xs.push(-2.31,-2.3,2.3,2.31);xs.sort((a,b)=>a-b)
  zs.push(-123,-121);for(let i=-119;i<63;i+=7)zs.push(i);zs.push(63)
  zs.push(63.8,63.815)
  for(let j=1;j<=6;j++)zs.push(63.8+j*3.8/6-.015,63.8+j*3.8/6)
- for(let z=68;z<=132;z+=SG)zs.push(z)
+ for(let z=68;z<=132;z+=.5)zs.push(z)
  const n=xs.length
  for(let j=0;j<zs.length;j++)for(let i=0;i<n;i++){
  let x=xs[i],z=zs[j],h=-.014

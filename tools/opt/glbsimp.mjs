@@ -1,0 +1,23 @@
+// node glbsimp.mjs in.glb out.glb relErr [normalWeight] [namesRegex]  — same nodes, names, skins and pictures; only fewer faces.
+// relErr: how far a point may move, as a share of the piece's size (0.0025 = 0.25 %)
+import {createRequire} from 'module'; const rq=createRequire((process.env.OPT_NODE||'/home/claude/work/simp')+'/x.js');
+const {NodeIO}=rq('@gltf-transform/core'),{ALL_EXTENSIONS}=rq('@gltf-transform/extensions'),{prune,reorder}=rq('@gltf-transform/functions'),{MeshoptSimplifier:S,MeshoptDecoder,MeshoptEncoder}=rq('meshoptimizer');
+await S.ready; await MeshoptDecoder.ready; await MeshoptEncoder.ready;
+const [,,inp,out,relS,nwS,re]=process.argv, rel=+relS, nw=+(nwS||.5); const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'meshopt.encoder':MeshoptEncoder});
+const doc=await io.read(inp), L=[]; let a0=0,a1=0;
+for(const m of doc.getRoot().listMeshes()) for(const p of m.listPrimitives()){ const P=p.getAttribute('POSITION'), n=P.getCount(), pos=new Float32Array(n*3), t=[]; for(let i=0;i<n;i++){ P.getElement(i,t); pos.set(t.slice(0,3),i*3); }
+ const ix0=p.getIndices()?Uint32Array.from(p.getIndices().getArray()):Uint32Array.from({length:n},(_,i)=>i); a0+=ix0.length/3; const nm=(doc.getRoot().listNodes().find(q=>q.getMesh()===m)||m).getName(); if(re&&!new RegExp(re).test(nm)){ a1+=ix0.length/3; continue; }
+ const N=p.getAttribute('NORMAL'),U=p.getAttribute('TEXCOORD_0'),C=p.getAttribute('COLOR_0'); const st=8,A=new Float32Array(n*st); let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9]; for(let i=0;i<n;i++) for(let k=0;k<3;k++){ mn[k]=Math.min(mn[k],pos[3*i+k]); mx[k]=Math.max(mx[k],pos[3*i+k]); } const ext=Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]);
+ let ur=1; if(U){ let a=1e9,b=-1e9; for(let i=0;i<n;i++){ U.getElement(i,t); a=Math.min(a,t[0]); b=Math.max(b,t[0]); } ur=1/Math.max(1e-6,b-a); }
+ const nor=new Float32Array(n*3); if(!N){ for(let f=0;f<ix0.length;f+=3){ const [a,b,c]=[ix0[f]*3,ix0[f+1]*3,ix0[f+2]*3], e=[0,1,2].map(k=>pos[b+k]-pos[a+k]), g=[0,1,2].map(k=>pos[c+k]-pos[a+k]), x=[e[1]*g[2]-e[2]*g[1],e[2]*g[0]-e[0]*g[2],e[0]*g[1]-e[1]*g[0]]; for(const v of [a,b,c]) for(let k=0;k<3;k++) nor[v+k]+=x[k]; } for(let i=0;i<n;i++){ const l=Math.hypot(nor[3*i],nor[3*i+1],nor[3*i+2])||1; for(let k=0;k<3;k++) nor[3*i+k]/=l; } }
+ for(let i=0;i<n;i++){ if(N){ N.getElement(i,t); for(let k=0;k<3;k++) A[i*st+k]=t[k]; } else for(let k=0;k<3;k++) A[i*st+k]=nor[3*i+k]; if(U){ U.getElement(i,t); A[i*st+3]=t[0]*ur; A[i*st+4]=t[1]*ur; } if(C){ C.getElement(i,t); for(let k=0;k<3;k++) A[i*st+5+k]=t[k]; } }
+ // corners that are the same point with the same normal and picture place count as one
+ const key=new Map(), rm=new Uint32Array(n); for(let i=0;i<n;i++){ const k=[...pos.subarray(3*i,3*i+3)].map(v=>Math.round((v)/ext*3e4)).join()+'|'+[...A.subarray(i*st,i*st+st)].map((v,q)=>Math.round(v*(q<3?30:q<5?4096:100))).join(); const j=key.get(k); if(j===undefined){ key.set(k,i); rm[i]=i; } else rm[i]=j; }
+ const ix=ix0.map(v=>rm[v]); const w=nw*rel*6; const [r]=S.simplifyWithAttributes(ix,pos,3,A,st,[w,w,w,U?.35:0,U?.35:0,C?.3:0,C?.3:0,C?.3:0],null,0,rel*ext,['ErrorAbsolute']);
+ a1+=r.length/3; L.push([nm,ix0.length/3,r.length/3]); const acc=doc.createAccessor().setType('SCALAR').setArray(n<65536?Uint16Array.from(r):r).setBuffer(doc.getRoot().listBuffers()[0]); p.setIndices(acc); }
+// drop points nothing uses any more
+for(const m of doc.getRoot().listMeshes()) for(const p of m.listPrimitives()){ const I=p.getIndices().getArray(), n=p.getAttribute('POSITION').getCount(), mp=new Int32Array(n).fill(-1), bk=[]; const J=Uint32Array.from(I,v=>{ if(mp[v]<0){ mp[v]=bk.length; bk.push(v); } return mp[v]; }); if(bk.length===n) continue;
+ for(const s of p.listSemantics()){ const a=p.getAttribute(s), z=a.getElementSize(), arr=a.getArray(), b=new arr.constructor(bk.length*z); bk.forEach((v,i)=>{ for(let k=0;k<z;k++) b[i*z+k]=arr[v*z+k]; }); p.setAttribute(s,a.clone().setArray(b)); }
+ for(const tg of p.listTargets()) for(const s of tg.listSemantics()){ const a=tg.getAttribute(s), z=a.getElementSize(), arr=a.getArray(), b=new arr.constructor(bk.length*z); bk.forEach((v,i)=>{ for(let k=0;k<z;k++) b[i*z+k]=arr[v*z+k]; }); tg.setAttribute(s,a.clone().setArray(b)); } p.setIndices(p.getIndices().clone().setArray(bk.length<65536?Uint16Array.from(J):J)); }
+await doc.transform(prune({keepLeaves:true,keepAttributes:true,keepExtras:true}));
+await io.write(out,doc); const fs=await import('fs'); console.log(inp.split('/').pop(),Math.round(a0),'->',Math.round(a1),(fs.statSync(inp).size/1024|0)+'KB -> '+(fs.statSync(out).size/1024|0)+'KB'); if(process.env.V) for(const l of L.sort((a,b)=>b[1]-a[1]).slice(0,60)) console.log('  ',...l);
