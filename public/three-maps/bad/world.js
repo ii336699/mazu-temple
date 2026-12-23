@@ -23,7 +23,7 @@ B.weed=(r=.55)=>{const g=new T.Group(),m=mat('#b08a4e',{roughness:1});for(let i=
 const W=B.W={};
 const RAIL=[[60,19],[66,19],[77,19],[88.4,19],[96,19.2],[103,18],[109,14.2],[112,8],[112,0],[112.3,-6],[118.5,-15.5],[127,-20],[134.5,-23.5],[139.5,-30],[141,-38],[141,-46]];
 W.track=null;W.pose=s=>{const c=W.track,L=c.len,u=clamp(s/L,0,1);return {p:c.getPointAt(u),t:c.getTangentAt(u)}};
-W.setTrain=s=>{W.s=s;for(const [g,off] of[[W.loco,0],[W.tender,-9.1]]){const {p,t}=W.pose(s+off);g.position.copy(p);g.rotation.set(0,atan2(-t.z,t.x)+PI,0,'YXZ');g.rotation.z=-atan2(t.y,hypot(t.x,t.z))}};
+W.setTrain=s=>{W.s=s;for(const [g,off] of[[W.loco,0],[W.tender,-9.1]]){const {p,t}=W.pose(s+off);g.position.copy(p);g.rotation.set(0,atan2(-t.z,t.x)+PI,0,'YXZ');g.rotation.z=-atan2(t.y,hypot(t.x,t.z));g.updateMatrixWorld(true)}};
 W.S0=22; /* 停在月台旁邊的位置 */
 const nightDome=()=>{const m=new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,fog:false,uniforms:{k:{value:0},tm:{value:0}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform float k,tm;
 float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -31,10 +31,10 @@ void main(){vec3 n=normalize(d);float e=max(0.,n.y);vec3 c=mix(vec3(.075,.07,.16
  vec3 q=n*62.;vec3 i=floor(q);float r=h(i);vec3 f=fract(q)-.5;float s=step(.972,r)*smoothstep(.24,.0,length(f))*(.55+.45*sin(tm*1.7+r*90.));float w=smoothstep(.42,.0,abs(dot(n,normalize(vec3(.5,.35,-.8)))))*.5;vec3 q2=n*130.;float r2=h(floor(q2));s+=step(.965-.05*w,r2)*smoothstep(.3,.0,length(fract(q2)-.5))*.45;
  c+=vec3(1.,.95,.86)*s*smoothstep(.02,.2,e);c+=vec3(.05,.045,.08)*w*smoothstep(.0,.3,e);
  float m=dot(n,normalize(vec3(-.42,.52,-.74)));c=mix(c,vec3(1.,.96,.82)*(.93+.07*h(floor(n*70.))),smoothstep(.9966,.9972,m));c+=vec3(.55,.5,.36)*exp(-(1.-m)*190.)*.55;gl_FragColor=vec4(c,k);}`});const o=new T.Mesh(new T.SphereGeometry(144,32,18),m);o.renderOrder=-5;o.frustumCulled=false;return o};
-B.night=0;let nk=0;W.nightNow=()=>nk;
+B.night=0;let nk=0;W.nightNow=()=>nk;W.dim=1;W.nightSnap=(v,dim=1)=>{B.night=nk=v;W.dim=dim;applyNight()};
 W.setup=()=>{const s=B.scene,z=X.zone;W.zone=z;const find=n=>s.getObjectByName(n);
  /* 火車：原本朝西，鐵軌要往東接到礦場，所以整台掉頭；煤水車分開，轉彎才自然 */
- const lo=find('銅礦蒸汽車');W.bed=lo.position.y;const te=new T.Group();te.name='煤水車';lo.parent.add(te);for(const c of[...lo.children])if(c.position.x>4.35){lo.remove(c);c.position.x-=9.1;te.add(c)}W.rods=[];for(const c of lo.children)if(abs(c.scale.x-3.27)<.01){c.userData.keep=1;W.rods.push(c);c.userData.p0=c.position.clone()}B.fuse(lo);B.fuse(te);W.loco=lo;W.tender=te;
+ const lo=find('銅礦蒸汽車');W.bed=lo.position.y;const te=new T.Group();te.name='煤水車';lo.parent.add(te);for(const c of[...lo.children])if(c.position.x>4.35){lo.remove(c);c.position.x-=9.1;te.add(c)}W.rods=[];for(const c of lo.children)if(abs(c.scale.x-3.27)<.01){c.userData.keep=1;W.rods.push(c);c.userData.p0=c.position.clone()}W.coal=new T.Group();for(const c of[...te.children])if(abs(c.scale.x-.64)<.01){te.remove(c);W.coal.add(c)}B.fuse(lo);B.fuse(te);te.add(W.coal);B.fuse(W.coal);W.loco=lo;W.tender=te;
  const G0=z.ground,ys=RAIL.map(([x,zz])=>{const b=W.bed;if(x<89)return b;if(zz<-40)return 4.56+.02;let g=-9;for(const a of[-1.2,0,1.2])for(const c of[-1.2,0,1.2])g=max(g,G0(x+a,zz+c));return g+.2});W.track=new T.CatmullRomCurve3(RAIL.map(([x,zz],i)=>V(x,ys[i],zz)),false,'centripetal');W.track.arcLengthDivisions=900;W.track.len=W.track.getLength();
  const sl=[],ra=[],dm=new T.Object3D();for(let d=28.6;d<W.track.len-1;d+=.72){const {p,t}=W.pose(d),a=atan2(-t.z,t.x);dm.position.copy(p).y-=.13;dm.rotation.set(0,a+.03*sin(d*7),0);dm.scale.set(.27,.2,2.2);dm.updateMatrix();sl.push(dm.matrix.clone());for(const k of[-.74,.74]){dm.position.set(p.x-sin(a)*k*-1,p.y+.05,p.z-cos(a)*k*-1);dm.rotation.set(0,a,atan2(t.y,1));dm.scale.set(.76,.11,.124);dm.updateMatrix();ra.push(dm.matrix.clone())}}
  const g1=new T.BoxGeometry(1,1,1);for(const [l,m] of[[sl,mat('#5b3a2a')],[ra,mat('#3c3236',{metalness:.4,roughness:.5})]]){const o=new T.InstancedMesh(g1,m,l.length);l.forEach((q,i)=>o.setMatrixAt(i,q));o.castShadow=o.receiveShadow=true;o.frustumCulled=false;s.add(o)}
@@ -54,7 +54,7 @@ W.setup=()=>{const s=B.scene,z=X.zone;W.zone=z;const find=n=>s.getObjectByName(n
  W.lamps=[];for(const [x,zz] of[[-4,75],[-27,44],[-35,6],[71,21.3],[45,25],[108.7,6.5],[137.9,-51],[144,-51],[22,-47],[-30,-13],[-39,9],[-28,-7]]){const l=B.glow('#ffb765',3.4);l.position.set(x,G0(x,zz)+1.95,zz);l.material.opacity=0;s.add(l);W.lamps.push(l)}
  const u0=z.update;z.update=(t,dt,cam)=>{u0(t,dt,cam);W.update(t,dt,cam)};nk=B.night;applyNight()};
 const NC={sun:new T.Color('#8fa4e6').convertSRGBToLinear(),amb:new T.Color('#5a6aa8').convertSRGBToLinear(),gnd:new T.Color('#3a2c4a').convertSRGBToLinear(),fog:new T.Color('#1c1c38')};
-function applyNight(){const d=W.day,s=B.scene;W.sun.color.copy(d.sc).lerp(NC.sun,nk);W.sun.intensity=lerp(d.si,.62,nk);W.amb.color.copy(d.ac).lerp(NC.amb,nk);W.amb.groundColor.copy(d.ag).lerp(NC.gnd,nk);W.amb.intensity=lerp(d.ai,.62,nk);s.fog.color.copy(d.fc).lerp(NC.fog,nk);s.fog.density=lerp(d.fd,.0072,nk);W.dome.material.uniforms.k.value=nk;W.dome.visible=nk>.003;W.lamps.forEach(l=>l.material.opacity=.85*nk)}
+function applyNight(){const d=W.day,s=B.scene;W.sun.color.copy(d.sc).lerp(NC.sun,nk);W.sun.intensity=lerp(d.si,.62,nk)*W.dim;W.amb.color.copy(d.ac).lerp(NC.amb,nk);W.amb.groundColor.copy(d.ag).lerp(NC.gnd,nk);W.amb.intensity=lerp(d.ai,.62,nk)*W.dim;s.fog.color.copy(d.fc).lerp(NC.fog,nk);s.fog.density=lerp(d.fd,.0072,nk);W.dome.material.uniforms.k.value=nk;W.dome.visible=nk>.003;W.lamps.forEach(l=>l.material.opacity=.85*nk)}
 W.nightTo=async(v,ms=2600)=>{B.night=v;await B.wait(ms)};
 W.puff=0;W.update=(t,dt,cam)=>{if(cam)W.dome.position.copy(cam.position);W.dome.material.uniforms.tm.value=t;if(abs(nk-B.night)>.002){nk+=clamp(B.night-nk,-dt*.55,dt*.55);applyNight()}
  if(W.wheel){W.wheelV+=((W.wheelOn?.55:0)-W.wheelV)*min(1,dt*.8);W.wheel.rotation.z-=W.wheelV*dt}
@@ -62,7 +62,7 @@ W.puff=0;W.update=(t,dt,cam)=>{if(cam)W.dome.position.copy(cam.position);W.dome.
  const v=W.v||0;if(W.rods&&W.loco){W.rodA=(W.rodA||0)-v*dt/.59;for(const r of W.rods){r.position.x=r.userData.p0.x+cos(W.rodA)*.2;r.position.y=r.userData.p0.y+sin(W.rodA)*.2}}
  if(W.steam){W.puff-=dt*(1+abs(v)*.9);if(W.puff<0){W.puff=.55;const p=W.loco.localToWorld(V(-2.89,4.5,0));W.smoke(p.x,p.y,p.z,W.steam)}}for(const o of smokes){if(!o.visible)continue;const d=o.userData;d.t+=dt;o.position.y+=dt*(1.5-.3*d.t);o.position.x-=dt*.5;o.scale.setScalar(d.s*(1+d.t*1.4));o.material.opacity=.5*max(0,1-d.t/d.L);if(d.t>d.L)o.visible=false}};
 const smokes=[];W.smoke=(x,y,z,k=1,c='#f3e6da')=>{let o=smokes.find(s=>!s.visible&&s.parent===B.scene);if(!o){if(smokes.length>46)return;o=new T.Sprite(new T.SpriteMaterial({map:B.glow().material.map,transparent:true,depthWrite:false}));B.scene.add(o);smokes.push(o)}o.visible=true;o.material.color.set(c);o.userData={t:0,L:1.9+random(),s:.9*k};o.position.set(x+(random()-.5)*.3,y,z+(random()-.5)*.3)};
-W.clear=()=>{smokes.length=0;W.steam=0;W.v=0;nk=0;B.night=0;W.wheelOn=0;W.windV=undefined};
+W.clear=()=>{W.dim=1;smokes.length=0;W.steam=0;W.v=0;nk=0;B.night=0;W.wheelOn=0;W.windV=undefined};
 /* 走路時地面一圈亮光：吃到、放對的回饋 */
 B.ring=(x,y,z,c='#ffe9b0',r=.4)=>{const o=new T.Mesh(new T.RingGeometry(r*.8,r,30),new T.MeshBasicMaterial({color:c,transparent:true,side:T.DoubleSide,depthWrite:false}));o.rotation.x=-PI/2;B.scene.add(o);o.position.set(x,y+.03,z);let t=0;const f=()=>{t+=.03;o.scale.setScalar(1+t*2.2);o.material.opacity=1-t;if(t<1&&o.parent)requestAnimationFrame(f);else o.parent?.remove(o)};f()};
 })();
