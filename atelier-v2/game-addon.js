@@ -198,6 +198,9 @@ if(i>=3)for(let j=0;j<3;j++)for(let s of [-1,1])line(i===3?w:l,8,[162-39*s,25+j*
 return cv}
 
 function dress(T,a,i,canvas){
+// Narrow only the dressed rig. Restore both arm pivots on unequip.
+const pivots=a.arms.slice(),oldX=pivots.map(arm=>arm.position.x)
+pivots.forEach((arm,j)=>arm.position.x=oldX[j]*.92)
 const saved=[],parts=[],pi=Math.PI,{sin,cos}=Math
 function hide(o){saved.push([o,o.visible]);o.visible=false}
 a.torso.children.filter(x=>x.name.startsWith('outfit-')).forEach(hide)
@@ -209,6 +212,13 @@ let tex=new T.CanvasTexture(canvas);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
 let mat=new T.MeshStandardMaterial({map:tex,roughness:.85,side:T.DoubleSide})
 let capeStart=-1,capeEnd=-1;let p=[],u=[],f=[],count=0
 function commit(parent,name){
+if(parent===a.arms[0]||parent===a.arms[1]){
+ for(let k=0;k<p.length;k+=3){
+  const w=Math.min(1,Math.max(0,(p[k+1]+.14)/.13))
+  p[k]*=1-.095*w
+  p[k+2]*=1-.055*w
+ }
+}
 let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setIndex(f);g.computeVertexNormals()
 let N=g.attributes.normal,A=g.attributes.position,merge={}
 for(let k=0;k<A.count;k++){let key=[A.getX(k),A.getY(k),A.getZ(k)].map(x=>Math.round(x*100000)).join(',');(merge[key]??=[]).push(k)}
@@ -230,10 +240,32 @@ let pt=[X+sin(r)*x*L,y-h*F,Z+cos(r)*z*L,q,v]
 return mod?mod(pt,r,t,j):pt})}
 function orb(col,x,y,z,w,h,b,ang=0,n=10,m=5){
 grid(col,n,m,(q,t)=>{let r=(q-.5)*pi*2,l=t*pi,X=w*sin(r)*sin(l),Y=h*cos(l);return [x+X*cos(ang)-Y*sin(ang),y+Y*cos(ang)+X*sin(ang),z+b*cos(r)*sin(l)]})}
+function surface(){
+ const end=f.length
+ return (x,y,side=1)=>{
+ let depth=0
+ for(let k=0;k<end;k+=3){
+  const a=3*f[k],b=3*f[k+1],c=3*f[k+2]
+  const u=p[a]*1000,v=p[a+1]*1000,U=p[b]*1000,V=p[b+1]*1000,X=p[c]*1000,Y=p[c+1]*1000
+  if(x<Math.min(u,U,X)||x>Math.max(u,U,X)||y<Math.min(v,V,Y)||y>Math.max(v,V,Y))continue
+  const det=(U-u)*(Y-v)-(X-u)*(V-v)
+  if(Math.abs(det)<1e-6)continue
+  const b1=((x-u)*(Y-v)-(X-u)*(y-v))/det,c1=((U-u)*(y-v)-(x-u)*(V-v))/det
+  if(Math.min(b1,c1,1-b1-c1)>=-1e-5)depth=Math.max(depth,side*1000*((1-b1-c1)*p[a+2]+b1*p[b+2]+c1*p[c+2]))
+ }
+ return depth*side
+ }
+}
 function bow(x,y,z,k){
+const cloth=surface()
+z=cloth(x,y)+3
 for(let s of [-1,1]){
-grid(4,6,5,(q,t)=>[x+s*k*(7+q*(51+13*sin(pi*t))),y+k*((.5-t)*(26+49*sin(q*1.88))+13*q),z+k*(17*sin(pi*t)+15*sin(pi*q)-10*q*q+6)],false)
-grid(4,3,4,(q,t)=>[x+s*k*(7+q*30+20*t),y-k*(9+99*t-13*q*t),z+k*(7+t*48+6*sin(q*pi))])}
+grid(4,6,5,(q,t)=>{
+ const X=x+s*k*(7+q*(51+13*sin(pi*t))),Y=y+k*((.5-t)*(26+49*sin(q*1.88))+13*q)
+ return [X,Y,cloth(X,Y)+3+k*(15*sin(pi*t)+9*sin(pi*q))]})
+grid(4,3,6,(q,t)=>{
+ const X=x+s*k*(7+q*30+20*t),Y=y-k*(9+99*t-13*q*t)
+ return [X,Y,cloth(X,Y)+5+4*sin(q*pi)+2*t]})}
 orb(4,x,y,z+10,19*k,21*k,18*k,0,8,4)}
 if(i>=5){
 const j=i-5,one=(...ids)=>ids.includes(j),pants=one(1,2,3,4,8,9,11,12,14,16,18,19)
@@ -246,33 +278,50 @@ function flare(tile,start,end,top,hem,F=8,pleat=.02,scallop=0,N=32,cut=0,bias=0)
  let r=cut?cut+q*(pi*2-2*cut):(q-.5)*2*pi
  let z=cos(F*r),R=(top+(hem-top)*Math.pow(t,.75))*(1+pleat*z)
  return [sin(r)*R,start-t*(start-end)-t*t*(scallop*z+bias*sin(r)),R*.89*cos(r)]})}
-function scarf(color){ring(color,20,[[431,129,116],[417,175,154],[371,193,176],[345,180,163]],0,0,([x,y,z,q,v],r,t)=>[x,y+16*sin(r)*t,z,q,v])}
-function gem(x,y,z,r,col){orb(5,x,y,z,r,r,10,0,8,4);orb(col,x,y,z+10,r*.68,r*.72,8,0,8,3)}
-function strap3(col,sign=1){grid(col,3,9,(q,t)=>{let x=sign*(t*252-122)+34*(q-.5);return [x,384-318*t,Math.sqrt((183+32*t)**2-x*x)*.88+18]})}
-function tail(col,s,x,y,z,len,wd){grid(col,4,6,(q,t)=>[s*(x+t*44+wd*(q-.5)),y-t*(len-23*Math.abs(q-.5)),z+31*t+6*sin(q*pi)])}
-function pauldron(col,s,r){orb(col,s*201,356,0,r,r*.65,r*1.03,-s*.26,10,5)}
+function scarf(color){ring(color,20,[[431,109,100],[410,158,134],[371,178,150],[345,173,146]],0,0,([x,y,z,q,v],r,t)=>[x,y+16*sin(r)*t,z,q,v])}
+function gem(x,y,z,r,col){z=surface()(x,y,z<0?-1:1)+(z<0?-3:3);orb(5,x,y,z,r,r,10,0,8,4);orb(col,x,y,z+10,r*.68,r*.72,8,0,8,3)}
+function strap3(col,sign=1){
+ const cloth=surface()
+ grid(col,3,18,(q,t)=>{let x=sign*(t*246-105)+34*(q-.5),y=410-332*t
+ return [x,y,cloth(x,y)+4]})}
+function tail(col,s,x,y,z,len,wd){
+ const cloth=surface()
+ grid(col,4,12,(q,t)=>{
+ const X=s*(x+t*44+wd*(q-.5)),Y=y-t*(len-23*Math.abs(q-.5))
+ return [X,Y,cloth(X,Y)+6+4*sin(q*pi)]})}
+function pauldron(col,s,r){orb(col,s*181,356,0,r*.91,r*.65,r*.98,-s*.26,10,5)}
 if(pants&&bottom>40)ring(3,18,[[bottom+6,width,width*.88],[37,196,152],[1,173,113],[-14,95,75]])
 switch(j){
 case 0:flare(2,120,-134,178,287,12,.035,9,48);flare(skirt,125,-105,190,305,10,.016,11,40);bow(0,128,191,.88);break
-case 1:orb(0,0,230,-183,134,138,62,0,16,7);for(let z=0;z<10;z++)orb(5,53*sin(z*.628),230+53*cos(z*.628),-239,18,33,10,-z*.628,7,4);orb(3,0,230,-252,34,34,11);break
-case 2:flare(skirt,118,-165,192,251,8,.014,17,32,.89);bow(0,343,172,.84);for(let s of [-1,1])grid(3,4,4,(q,t)=>[s*(20+85*q),360-t*(208-43*q),-168-43*t+40*q]);break
-case 3:strap3(4);orb(4,116,65,194,95,84,44,.21,12,6);grid(skirt,8,5,(q,t)=>[37+148*q,122-91*t-14*q,244-13*q+10*sin(pi*q)+9*sin(pi*t)]);gem(112,71,253,16,4);break
-case 4:scarf(3);for(let s of [-1,1]){pauldron(0,s,79);orb(2,s*187,341,72,34,14,9,-s*.23)}break
-case 5:flare(skirt,147,-66,181,304,12,.045,0,48);bow(0,297,178,.94);tail(4,1,-24,284,186,94,46);grid(skirt,8,5,(q,t)=>[(q-.5)*300,399-t*178,-158-38*t+152*(q-.5)**2]);break
-case 6:flare(skirt,152,-148,174,249,7,.022,9,35);flare(1,-74,-199,230,313,8,.05,25,40);flare(4,142,24,183,260,6,.02,42,36);gem(0,191,180,26,2);for(let s of [-1,1])orb(2,s*101,343,126,17,19,14,0,8,4);break
-case 7:ring(3,16,[[57,191,165],[3,198,166],[-59,186,155],[-67,126,106]]);flare(skirt,406,79,140,324,8,.018,21,40);scarf(0);for(let s of [-1,1]){orb(0,s*109,381,148,42,42,30);orb(2,s*109,386,172,32,33,14);orb(3,s*109,388,185,15,21,6,0,8,4)}orb(0,0,329,-155,150,128,80);break
-case 8:for(let s of [-1,1])grid(2,4,4,(q,t)=>[s*(55+94*q-41*t),409-122*t+32*q*t,131+47*t-39*q]);for(let k=0;k<9;k++)orb(k%2?2:4,(k-4)*24,273+4*(4-k)**2,180-2*(k-4)**2,15,15,10,0,6,3);break
-case 9:trimBand(416,188,5,41);for(let s of [-1,1]){ring(4,12,[[379,8,8,s*72,-182],[364,48,55,s*72,-182],[338,64,70,s*72,-182],[62,64,70,s*72,-182],[40,47,54,s*72,-182],[29,1,1,s*72,-182]]);for(let q of [135,280])ring(3,12,[[q,66,72,s*72,-182],[q-28,66,72,s*72,-182]])}gem(0,277,184,44,1);break
+case 1:orb(0,0,230,-183,134,138,62,0,16,7);for(let z=0;z<10;z++)orb(5,53*sin(z*.628),230+53*cos(z*.628),-239,18,33,10,-z*.628,7,4);orb(3,0,230,-249,34,34,11);break
+case 2:flare(skirt,118,-165,192,251,8,.014,17,32,.89);bow(0,343,172,.84);{const back=surface();for(let s of [-1,1])grid(3,4,8,(q,t)=>{const x=s*(20+85*q),y=360-t*(208-43*q);return[x,y,back(x,y,-1)-5]})}break
+case 3:{
+ strap3(4)
+ const start=p.length
+ orb(4,106,78,167,89,77,40,.15,12,6)
+ grid(skirt,10,6,(q,t)=>{const X=(q-.5)*135,Y=43-78*t
+ return [106+X,78+Y,167+40*Math.sqrt(Math.max(.01,1-(X/89)**2-(Y/77)**2))+2]})
+ for(let k=start;k<p.length;k+=3)p[k+2]-=(p[k]-.106)*.48
+ gem(106,73,199,16,4);break}
+case 4:scarf(3);for(let s of [-1,1]){pauldron(0,s,79);orb(2,s*170,341,67,34,14,9,-s*.23)}break
+case 5:flare(skirt,147,-66,181,304,12,.045,0,48);bow(0,297,178,.94);tail(4,1,-24,284,186,94,46);{const back=surface();grid(skirt,14,7,(q,t)=>{const x=(q-.5)*268,y=399-t*178;return[x,y,back(x,y,-1)-5]})}break
+case 6:flare(skirt,152,-148,174,249,7,.022,9,35);flare(1,-74,-199,230,313,8,.05,25,40);flare(4,142,24,183,260,6,.02,42,36);gem(0,191,180,26,2);for(let s of [-1,1])orb(2,s*101,343,122,17,19,14,0,8,4);break
+case 7:ring(3,16,[[57,191,165],[3,198,166],[-59,186,155],[-67,126,106]]);flare(skirt,406,79,140,324,8,.018,21,40);scarf(0);for(let s of [-1,1]){orb(0,s*109,381,128,42,42,30);orb(2,s*109,386,152,32,33,14);orb(3,s*109,388,165,15,21,6,0,8,4)}orb(0,0,329,-155,150,128,80);break
+case 8:{const cloth=surface()
+ for(let s of [-1,1])grid(2,6,6,(q,t)=>{let x=s*(55+82*q-41*t),y=409-122*t+32*q*t;return [x,y,cloth(x,y)+5]})
+ const lapel=surface()
+ for(let k=0;k<9;k++){let x=(k-4)*24,y=273+4*(4-k)**2;orb(k%2?2:4,x,y,lapel(x,y)+3,15,15,10,0,6,3)}break}
+case 9:trimBand(411,169,5,41);for(let s of [-1,1]){ring(4,12,[[379,8,8,s*72,-182],[364,48,55,s*72,-182],[338,64,70,s*72,-182],[62,64,70,s*72,-182],[40,47,54,s*72,-182],[29,1,1,s*72,-182]]);for(let q of [135,280])ring(3,12,[[q,66,72,s*72,-182],[q-28,66,72,s*72,-182]])}gem(0,277,184,44,1);break
 case 10:flare(skirt,142,-140,183,271,8,.025,9,40);flare(4,135,23,198,249,8,.035,20,32);for(let s of [-1,1])tail(0,s,71,165,178,249,48);gem(0,151,181,26,0);break
-case 11:trimBand(415,168,3,21);orb(2,0,300,-155,171,138,81,0,14,7);for(let s of [-1,1])orb(3,s*134,380,-168,57,61,38);orb(3,0,28,-189,42,44,44);break
-case 12:flare(skirt,147,-146,190,276,14,.043,0,42);trimBand(175,195,4,40);bow(-72,140,172,.63);grid(4,3,5,(q,t)=>[208-405*t,384-442*t-27*q,-195-25*q]);break
+case 11:trimBand(415,168,3,21);orb(2,0,300,-155,171,138,81,0,14,7);for(let s of [-1,1])orb(3,s*118,365,-164,57,61,38);orb(3,0,28,-183,42,44,44);break
+case 12:flare(skirt,147,-146,190,276,14,.043,0,42);trimBand(175,195,4,40);bow(-72,140,172,.63);{const back=surface();grid(4,3,16,(q,t)=>{let x=139-318*t,y=384-442*t-27*q;return [x,y,back(x,y,-1)-5]})}break
 case 13:flare(0,145,-190,184,271,8,.023,11,40);flare(skirt,139,-110,193,304,8,.014,10,40,0,-56);bow(0,168,179,1.09);break
-case 14:flare(skirt,143,-60,199,250,8,.026,27,32,.37);for(let s of [-1,1]){pauldron(5,s,89);orb(0,s*216,368,0,87,46,94,-s*.4);orb(4,s*154,309,-177,41,149,25,-s*.46,8,4)}break
-case 15:flare(skirt,122,-96,222,279,8,.013,0);trimBand(-70,284,2,40);scarf(2);tail(4,-1,79,375,183,215,72);orb(2,-121,148,219,38,34,34);break
-case 16:strap3(4,-1);gem(-106,132,187,46,2);for(let s of [-1,1]){orb(4,55*s,361,166,51,44,27);orb(5,55*s,361,189,41,36,8);orb(1,55*s,361,198,30,25,9)}break
-case 17:flare(skirt,126,-60,199,293,8,.037,36,40);flare(2,400,320,124,231,12,.06,16,48);for(let k=0;k<8;k++){let r=k*pi/4;orb(5,301*sin(r),-100,265*cos(r),18,18,18,0,7,4)}break
-case 18:trimBand(95,236,4,24);trimBand(403,182,2,48);for(let s of [-1,1])pauldron(2,s,82);orb(1,0,225,-179,139,160,72,0,16,8);orb(4,0,224,-240,71,71,19,0,14,6);gem(0,223,-256,34,2);break
-case 19:flare(skirt,394,-163,130,302,7,.035,41,42,1.04);for(let s of [-1,1])grid(4,5,5,(q,t)=>[s*(68+t*51+q*(89+54*t)),407-t*115+76*q*t,88+83*t-68*q]);gem(0,320,179,26,4);break}
+case 14:flare(skirt,143,-60,199,250,8,.026,27,32,.37);for(let s of [-1,1]){pauldron(5,s,89);orb(0,s*192,368,0,78,46,94,-s*.4);orb(4,s*122,309,-107,39,133,27,-s*.35,8,4)}break
+case 15:flare(skirt,122,-96,222,279,8,.013,0);trimBand(-70,284,2,40);scarf(2);tail(4,-1,79,375,183,215,72);orb(2,-121,148,153,38,34,34);break
+case 16:strap3(4,-1);gem(-106,132,187,46,2);for(let s of [-1,1]){orb(4,55*s,361,134,51,44,27);orb(5,55*s,361,157,41,36,8);orb(1,55*s,361,166,30,25,9)}break
+case 17:flare(skirt,126,-60,199,293,8,.037,36,40);flare(2,400,320,124,231,12,.06,16,48);for(let k=0;k<8;k++){let r=k*pi/4;orb(5,302*sin(r),-94,269*cos(r),18,18,18,0,7,4)}break
+case 18:trimBand(95,214,4,24);trimBand(403,169,2,48);for(let s of [-1,1])pauldron(2,s,82);orb(1,0,225,-179,139,160,72,0,16,8);orb(4,0,224,-240,71,71,19,0,14,6);gem(0,223,-256,34,2);break
+case 19:flare(skirt,394,-163,130,302,7,.035,41,42,1.04);{const cloth=surface();for(let s of [-1,1])grid(4,7,7,(q,t)=>{const x=s*(56+34*t+q*(75+7*t)),y=407-t*115+44*q*t;return[x,y,cloth(x,y)+5]})}gem(0,320,179,26,4);break}
 commit(a.torso,'torso')
 for(let s of [-1,1]){
 let k=+(s>0),[len,r,h]=[[112,89,54],[83,73,61],[245,66,65],[181,75,76],[233,77,63],[108,82,74],[88,78,55],[228,68,68],[129,75,89],[247,88,80],[226,91,56],[239,93,92],[183,88,103],[240,92,132],[223,69,87],[231,97,98],[149,89,70],[169,101,66],[232,82,72],[252,89,93]][j]
@@ -282,8 +331,13 @@ commit(a.arms[k],k?'arm_R':'arm_L')}
 for(let k=0;k<2;k++){
 let y=[-134,-129,-221,-161,-196,-52,-125,-51,-91,-178,-165,-206,-148,-172,-178,-120,-155,-107,-225,-218][j]
 if(pants)ring(leg,16,[[94,83,87],[32,95,133],[-38,99,123],[y+43,one(2,4,19)?76:105,100],[y+24,one(2,4,19)?68:96,94],[y,one(2,4,19)?69:91,89],[y-4,60,63]],8,.019)
-if(!pants||y>-159)ring(one(7,8,3)?1:2,12,[[-138,68],[-151,71],[-253,67]])
+
 let Y=one(7,9,14,15)?-156:one(1,3,4,10,12,16,18,19)?-204:-248
+// Bridge from inside each trouser cuff into the boot, including long narrow trousers.
+if(!pants||y>Y-6){
+ const top=pants?Math.min(-126,y+16):-136
+ ring(one(7,8,3)?1:2,12,[[top,64],[top-9,66],[Math.min(Y-12,top-15),65]])
+}
 ring(boot,14,[[Y,79],[Y-9,83],[-257,74,87,0,13],[-276,78,105,0,29],[-294,80,108,0,31],[-311,82,109,0,32],[-332,76,103,0,32],[-332,1,1,0,32]])
 commit(a.legs[k],k?'leg_R':'leg_L')}
 }else{
@@ -316,24 +370,28 @@ let P=new T.Vector3()
 if(t<.33333){let h=t*3;P.copy(A).lerp(B,h);P.y+=13*sin(pi*h)*sin(q*pi)}
 else{let h=(t*3-1)/2;P.copy(B).lerp(C,h);P.x-=sin(pi*h)*18*sin(pi*q);P.z+=cos(q*pi)*(.5+sin(q*pi))*9*sin(h*pi)}
 let fold=sin(10*pi*q+.5*t)*t*6
-return [P.x-fold*sin(q*pi),P.y+fold*t,P.z+fold*cos(q*pi),q,t]})
+return [P.x*.925-fold*sin(q*pi),P.y+fold*t,P.z+fold*cos(q*pi),q,t]})
 capeEnd=p.length/3
-orb(5,0,350,162,22,23,12);orb(4,0,351,173,14,15,8)
+orb(5,0,350,153,22,23,12);orb(4,0,351,164,14,15,8)
 }
 if(i===3){
-ring(2,22,[[425,116,118,0,-13],[415,172,173,0,-17],[388,192,192,0,-21],[361,175,172,0,-20],[353,152,139,0,-16]],0,0,([x,y,z,q,v],r,t)=>[x,y-43*Math.exp(-r*r*3)*t,z,q,v])
-orb(2,0,309,-167,161,109,62,0,12,6)
-grid(4,4,10,(q,t)=>{let x=-138+270*t+32*(q-.5);return[x,371-285*t,Math.sqrt(Math.max(0,(172+39*t)**2-x*x))*.89+13,q,t]})
-ring(4,16,[[149,69,30,122,176],[136,83,40,122,176],[33,82,40,122,176],[17,69,33,122,176],[14,2,2,122,176]],0,0,([x,y,z,q,v],r,t)=>[x,y,z-(x-122)*.45,q,v])
-orb(4,122,119,198,82,44,48,0,12,6)
-orb(5,130,91,239,16,18,7,0,8,4)
-orb(4,130,91,246,9,11,3,0,6,3)
+ring(2,22,[[425,111,103,0,-5],[415,162,145,0,-7],[388,180,164,0,-9],[361,175,155,0,-6],[353,152,135,0,-4]],0,0,([x,y,z,q,v],r,t)=>[x,y-43*Math.exp(-r*r*3)*t,z,q,v])
+orb(2,0,309,-154,161,109,62,0,12,6)
+const cloth=surface()
+grid(4,3,17,(q,t)=>{let x=-119+231*t+32*(q-.5),y=378-248*t;return[x,y,cloth(x,y)+5,q,t]})
+ring(4,16,[[149,69,30,110,151],[136,83,40,110,151],[33,82,40,110,151],[17,69,33,110,151],[14,2,2,110,151]],0,0,([x,y,z,q,v],r,t)=>[x,y,z-(x-110)*.55,q,v])
+const flap=p.length
+orb(4,110,119,166,82,44,40,0,12,6)
+for(let k=flap;k<p.length;k+=3)p[k+2]-=(p[k]-.110)*.55
+orb(5,110,91,198,16,18,7,0,8,4)
+orb(4,110,91,205,9,11,3,0,6,3)
 }
 if(i===4){
-ring(4,24,[[437,132,126],[405,176,163],[374,186,176],[339,180,166],[332,169,156]],0,0,([x,y,z,q,v],r,t)=>[x,y+sin(r)*18-20*t*cos(r),z,q,v])
+ring(4,24,[[437,110,100],[405,161,141],[374,180,158],[339,178,156],[332,166,142]],0,0,([x,y,z,q,v],r,t)=>[x,y+sin(r)*18-20*t*cos(r),z,q,v])
 grid(skirt,30,6,(q,t)=>{let r=.69+q*(2*pi-1.38),R=202+69*t+8*cos(r*8)*t
 return [R*sin(r),140-t*(307-67*cos(r*2)),R*.86*cos(r),q,t]})
-grid(4,3,5,(q,t)=>[-67+40*q-23*t,164-152*t-18*q,174+6*t])
+const cloth=surface()
+grid(4,3,10,(q,t)=>{let x=-67+40*q-23*t,y=164-133*t-12*q;return[x,y,cloth(x,y)+4]})
 }
 commit(a.torso,'torso')
 for(let s of [-1,1]){
@@ -352,7 +410,7 @@ for(let k=0;k<2;k++){
 if([1,3,4].includes(i)){
 let y=[0,-164,0,-116,-199][i]
 ring(leg,16,[[104,89,85],[37,103,142],[-42,108,142],[y+47,105,113],[y+35,i===3?111:93,i===3?116:98],[y+3,i===3?110:72,i===3?112:76],[y,60,62]],8,i===3?.008:.028)}
-if(i!==4)ring(i===3?1:2,12,[[-164,68],[-173,72],[-188,68],[-265,67]])
+if(i!==4)ring(i===3?1:2,12,[[i===3?-102:-164,68],[-173,72],[-188,68],[-265,67]])
 let Y=i===1?-157:i===4?-185:i===3?-222:-247
 ring(boot,16,[[Y,72,72,0,0,0,0],[Y-12,75,75,0,0,0,.09],[-256,74,87,0,13,0,.38],[-272,77,104,0,28,0,.57],[-289,79,109,0,32,0,.73],[-308,79,108,0,32,0,.8],[-324,81,109,0,32,0,.93],[-332,74,104,0,32,0,.98],[-332,1,1,0,32,0,1]])
 commit(a.legs[k],k?'leg_R':'leg_L')}
@@ -390,7 +448,7 @@ const dy=y-.37,theta=angle*w*.22
 attr.setXYZ(k,x,.37+dy*cos(theta)-z*sin(theta),z*cos(theta)+dy*sin(theta)+dy*angle*.65*Math.min(1,Math.max(0,(-x-.075)/.118)))}
 attr.needsUpdate=true;geo.computeVertexNormals()
 }}
-return {count,parts,pose,dispose(){parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
+return {count,parts,pose,dispose(){pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
 const names=['翠羽流風','星月巡禮','櫻花茶會','琥珀旅人','緋夜蝶影',...catalog.map(x=>x[0])]
