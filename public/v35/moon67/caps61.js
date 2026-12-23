@@ -94,6 +94,13 @@ window.Caps61=(()=>{
    for(const f of holders)if(f.parent!==(on?h:l)){(on?h:l).add(f);f.position.y+=on?.14:-.14}
    h.rotation.x=1.65;
  }
+ // Does the outfit hang below the hips (skirt, dress, long coat)? A wide piece reaching under the hips says so; arms are too thin to count.
+ function skirt61(T,av){
+   if(!av.torso||!av.hips)return false;
+   const hp=new T.Vector3(),ws=new T.Vector3(),b=new T.Box3(),sz=new T.Vector3();av.torso.updateMatrixWorld(true);av.hips.getWorldPosition(hp);av.hips.getWorldScale(ws);const k=ws.y||1;let hit=false;
+   av.torso.traverse(o=>{if(hit||!o.isMesh||o.isSprite)return;b.setFromObject(o);if(b.isEmpty())return;b.getSize(sz);if(b.min.y<hp.y-.1*k&&Math.max(sz.x,sz.z)>.3*k)hit=true});
+   return hit;
+ }
  function pose(T,av,on,t){
    if(!on&&!av.rise61)return;
    if(!av.legs?.[0])return;
@@ -102,8 +109,11 @@ window.Caps61=(()=>{
    av.rise61=on;
    if(!on){av.parts.position.y=0;return}
    av.parts.position.y=.30+.031*Math.sin(t*1.85);
-   av.hips.position.y=.30;leg.rotation.x=-1.12+.08*Math.sin(t*1.85);
-   av.legs[1].rotation.x=.19+.07*Math.sin(t*1.85+.4);
+   // (12/23 21:09 主委「裙子前面凸了一個圓柱體 戴鹿角頭飾跑出來的」: in a skirt, dress or long coat the knee lifted out through the front of it. There the knee stays under the hem.)
+   const tc=av.torso&&av.torso.children,nk=tc?av.torso.id+':'+tc.length+':'+(tc[0]?tc[0].id:0)+':'+(tc.length?tc[tc.length-1].id:0):'';if(av.skirt61n!==nk){av.skirt61n=nk;av.skirt61=skirt61(T,av)}
+   av.hips.position.y=.30;leg.rotation.x=(av.skirt61?-.26:-1.12)+.08*Math.sin(t*1.85);
+   if(leg.hinge61)leg.hinge61.h.rotation.x=av.skirt61?.62:1.65;
+   av.legs[1].rotation.x=(av.skirt61?.1:.19)+.07*Math.sin(t*1.85+.4);
    if(!av.hold)av.arms.forEach((a,i)=>a.rotation.x=-.13+.11*Math.sin(t*1.85+i));
  }
  // A short world-space trail remains behind when the wearer turns.
