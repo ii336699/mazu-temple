@@ -1481,10 +1481,10 @@ zones.forest=async function(T,scene,options={}) {
    for(let i=1;i<=6;i++)indices.push(c,c+i,c+i%6+1);
    farIndex.push(c+1,c+3,c+5,c+3,c+4,c+5);
   }
-  const count=side<2?159:40;
+  const PH=!!window.MZ_PHONE,count=side<2?(PH?96:159):(PH?26:40); // (12/24 主委「垂藤要改」: phones hang fewer strands, each leaf as before)
   for(let i=0;i<count;i++){
    if(side>=2)angle=(side===2?1:-1)*Math.PI*(i+.5)/count;
-   const start=side<2?-25.5+(i+r()*.7)*.321:0;
+   const start=side<2?-25.5+(i+r()*.7)*(51.04/count):0;
    const q=side<2?start:angle*3.6+side+(side===3?2.77:0);
    const phase=6.28*r(),run=.27+.73*r();
    const drop=run*(3.6+13*Math.pow(.5+.5*Math.cos(q*.73+1.21*Math.sin(.47*q)),1.42)+3.4*r());
@@ -1506,7 +1506,7 @@ zones.forest=async function(T,scene,options={}) {
     const sz=(.46+r()*.31)*(1-.44*d/drop);
     const hue=tones[r()<.32?(r()*6|0):shade];
     leaf(u,v+.04,y,sz,j%2?1:-1,hue);
-    if(j<10||r()<.24)leaf(u,v+.05,y+.06,sz*.9,j%2?-1:1,tones[(shade+1)%6]);
+    if(PH?(j<5||r()<.1):(j<10||r()<.24))leaf(u,v+.05,y+.06,sz*.9,j%2?-1:1,tones[(shade+1)%6]);
    }
   }
   const g=geo(verts,indices);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
