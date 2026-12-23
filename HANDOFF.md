@@ -7,6 +7,12 @@
 
 
 
+## 12/23 21:40 iPhone 新地圖「布置庭園」錯誤、鹿角膝蓋凸出裙子（分支 fix-garden 25c7b02，從 main e23b541 開，未部署）
+- 正式站現在是 main 直接開發（新地圖已上），audio-fix 跟 main 差很多。正式站修正放在分支 fix-garden，部署時 rebase 到最新 origin/main 再推 main。
+- 主委截圖：回報代碼 35.9.71 / 執行環境 / 布置庭園 / undefined is not a function (near '...[x,z,r,y0,pk]...')。來源 public/v35/town/garden.js 的禪房楓庭（gardens24 裡 spots.forEach 解構）。Chromium 模擬器重現不了（只在 iPhone Safari），確切原因不明。修：改用索引讀、整段 try/catch（只是禪房窗外的樹），錯誤記在 MZ_MAPX.gardenErr；garden.js 版本號改 35.9.71-g1（txt 和 preload 都改）讓手機重抓。
+- 主委「裙子前面凸了一個圓柱體 戴鹿角頭飾跑出來的」：cap61_antler 的 Caps61.pose 把一腳抬到 -1.12 rad，穿裙子膝蓋從裙前凸出。caps61.js 加 skirt61()：torso 底下有寬度 >0.3 的零件低於 hips 0.1 以上就算裙子／長大衣，這時腳只抬 -0.26、膝蓋 0.62。caps61.js?v=64。模擬器格紋裙 true、T恤 false。
+- fix-garden 也帶了 a045bc8、8fa9c65（格紋裙腰包移到斜背帶尾端、peekCard 不把主委的 me.sp 算進去）。
+
 ## 12/23 主委工具・異常偵測（紅問號）已放測試服；正式站版在分支 watch，等主委說部署
 - 規則與說明見 watch 分支的 HANDOFF。測試服的玩家資料跟正式站分開，抓不到真的玩家。
 
