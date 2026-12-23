@@ -4,7 +4,7 @@ if(process.env.CF_WORKERS_BRANCH && process.env.CF_WORKERS_BRANCH!=="audio-fix")
 const read=p=>fs.readFileSync(p,'utf8')
 const client='public/index.html',server='src/worker.js'
 let h=read(client),w=read(server)
-const stamp='/* silk-v2:gift */'
+const stamp='/* silk-v2:shop25 */'
 if(h.includes(stamp)&&w.includes(stamp))process.exit(0)
 function sub(src,key,value){
  const a=src.indexOf(key)
@@ -13,12 +13,12 @@ function sub(src,key,value){
 }
 const H=(x,y)=>h=sub(h,x,y),W=(x,y)=>w=sub(w,x,y)
 let styles=JSON.parse(h.match(/const STYLES=(\[.*?\]);/)[1])
-if(styles.length!==51)throw Error('Silk IDs 51..55 no longer free')
+if(styles.length!==51)throw Error('Silk IDs 51..75 no longer free')
 H('const ROBE_STYLES=',stamp+'\n'+read(path.join(__dirname,'game-addon.js'))+'\nSTYLES.push(...SilkV2.names);\nconst ROBE_STYLES=')
 H('_setLook(l){ l=sanitizeLook(l,!!this.sp);','_setLook(l){ SilkV2.clear(this); l=sanitizeLook(l,!!this.sp);')
 H('_setLook0(l){ const p=this.parts;',`_setLook0(l){ const silk=l[3], dye=l[14]; if(SilkV2.has(silk)){l=l.slice();l[3]=3;l[14]=0} const p=this.parts;`)
 H('refineAvatar(this,l,out,acc);',`refineAvatar(this,l,out,acc);
-    if(SilkV2.has(silk)&&(!this.isMe||SilkV2.owned(silk)))SilkV2.fit(this,silk,dye);`)
+    if(SilkV2.has(silk)&&(!this.isMe||this._shopTry||SilkV2.owned(silk)))SilkV2.fit(this,silk,dye);`)
 H('this.incense.visible=!!this.hold&&this.root.visible;', 'if(this._silk)this._silk.pose();this.incense.visible=!!this.hold&&this.root.visible;')
 H('dispose(){ try{ if(this.accHead&&window.TwinRavens)', 'dispose(){ SilkV2.clear(this); try{ if(this.accHead&&window.TwinRavens)')
 H('if(l[3]>=18&&Math.random()<.65)','if(SilkV2.has(l[3]))l[3]=3;if(l[3]>=18&&Math.random()<.65)')
@@ -27,7 +27,7 @@ H('(idx===3&&i===16&&!me.sp)?','(idx===3&&((i===16&&!me.sp)||(SilkV2.has(i)&&!st
 H('isStyleX(draftLook[3]|0)?styxTintRow()', '(isStyleX(draftLook[3]|0)||SilkV2.has(draftLook[3]))?styxTintRow()')
 H('const wasX=i===3&&isStyleX(draftLook[3]|0);','const wasX=i===3&&(isStyleX(draftLook[3]|0)||SilkV2.has(draftLook[3]));')
 H('if(i===3&&wasX!==isStyleX(n))','if(i===3&&wasX!==(isStyleX(n)||SilkV2.has(n)))')
-H('if(i===3&&!styleOwned(n)){ toast(', 'if(i===3&&SilkV2.has(n)&&!styleOwned(n)){toast("僅限主委贈送");return}if(i===3&&!styleOwned(n)){ toast(')
+H('if(i===3&&!styleOwned(n)){ toast(', 'if(i===3&&SilkV2.has(n)&&!styleOwned(n)){toast("請到衣漾服飾購買");return}if(i===3&&!styleOwned(n)){ toast(')
 H('me.look=sanitizeLook(draftLook,!!me.sp); meAv.setLook(me.look);','if(SilkV2.has(draftLook[3])&&!styleOwned(draftLook[3]))draftLook[3]=3;me.look=sanitizeLook(draftLook,!!me.sp); meAv.setLook(me.look);')
 H('me.look=sanitizeLook(d.look,!!me.sp); const nm=cleanName(d.name); if(!me.sp) me.name=[SP_NAME,SP_OLD].includes(nm)?"":nm; if(d.no)', 'me.look=sanitizeLook(d.look,!!me.sp); if(SilkV2.has(me.look[3])&&!styleOwned(me.look[3]))me.look[3]=3; const nm=cleanName(d.name); if(!me.sp) me.name=[SP_NAME,SP_OLD].includes(nm)?"":nm; if(d.no)')
 H('l:me.look,x:+PG[0]', 'l:SilkV2.has(me.look[3])&&!styleOwned(me.look[3])?me.look.map((x,j)=>j===3?3:x):me.look,x:+PG[0]')
@@ -48,7 +48,7 @@ function silkUser(req){return (String(req.headers.get("cookie")||"").match(/(?:^
 async function silkCheck(hall,a,l){
  if(!Array.isArray(l))return
  const id=l[3]|0
- if(id<51||id>55)return
+ if(id<51||id>75)return
  if(!a.silkUid){l[3]=3;return}
  if(!(a.silkMask&(1<<(id-51)))&&Date.now()-(a.silkAt||0)>3000){
  a.silkAt=Date.now()
@@ -84,5 +84,46 @@ W('const xt = it ? { it } : ct ? { cat: ct } : {};',`if(kind==="x"&&k.startsWith
 }
 const xt = it ? { it } : ct ? { cat: ct } : {};`)
 W('return json({ ok: true, gifts: G.concat(GA) });','return json({ ok: true, silk:(await this.ctx.storage.get("silk:"+uid))|0, gifts: G.concat(GA) });')
+const prices=[8,10,8,8,10,5,5,7,5,6,5,8,6,5,7,6,6,7,8,10,6,7,7,8,10].map(n=>n*10000)
+const start=h.indexOf('function clothStart(){'),end=h.indexOf('o.dispose=()=>{ D.R.remove(av.root); if(TH.av) D.R.remove(TH.av.root); }; }',start)
+if(start<0||end<start)throw Error("clothStart changed")
+const shop=h.slice(start,end)
+let next=shop.replaceAll("STYX_SHOPK","keys").replaceAll("STYLEX[","stock[")
+next=sub(next,'const D=buildCloth();',`const stock=STYLEX.concat(SilkV2.items(${JSON.stringify(prices)})),keys=STYX_SHOPK.concat(SilkV2.names.map((_,j)=>33+j)); const D=buildCloth();`)
+next=sub(next,'if(isStyleX(me.look[3]))','if(isStyleX(me.look[3])||SilkV2.has(me.look[3]))')
+next=sub(next,'me.sp&&!cloHas(i)','me.sp&&!SilkV2.has(v)&&!cloHas(i)')
+next=sub(next,'gap:6px;justify-content:center;margin-bottom:10px">${keys.map','gap:5px;flex-wrap:wrap;justify-content:center;margin-bottom:10px">${keys.map')
+next=sub(next,'const buy=()=>{','const buy=async()=>{if(SAVE.silk||SAVE.checkout)return;')
+next=sub(next,'bag.coins-=S.price; cloSet(i);',`if(SilkV2.has(v)){
+ const ok=await SilkV2.buy(v,S.price)
+ if(ok){statInc("clothBuy");chaChing();toast("買下「"+S.n+"」！",2200)}
+ if(el.isConnected){if(ok&&v===STYLEX0+i)wear();else draw()}
+ return
+}
+bag.coins-=S.price; cloSet(i);`)
+H(shop,next)
+H('function hiLook(a,l){ a.isMe=true; try{ a.setLook(l); } finally{ a.isMe=false; } }','function hiLook(a,l){ a._shopTry=true;a.isMe=true; try{ a.setLook(l); } finally{ a.isMe=false;a._shopTry=false; } }')
+H('o.dispose=()=>{ D.R.remove(av.root); if(TH.av) D.R.remove(TH.av.root); }; }','o.dispose=()=>{ SilkV2.clear(av);D.R.remove(av.root); if(TH.av){SilkV2.clear(TH.av);D.R.remove(TH.av.root)} }; }')
+H('SAVE.on=true; SAVE.sid=j.sid;', 'SilkV2.init(j.silk);SAVE.on=true; SAVE.sid=j.sid;')
+H('async function fullSave(beacon){','async function fullSave(beacon){if(SAVE.silk)return;')
+W('ok: true, sid, full: F ?', 'ok: true, sid, silk:(await this.ctx.storage.get("silk:"+uid))|0, full: F ?')
+W('const full = b.full; if (!full ||',`if(b.silkBuy!==undefined&&url.pathname==="/save"){
+ const v=b.silkBuy,price=${JSON.stringify(prices)}[v-51]
+ if(!Number.isInteger(v)||!price||!Number.isSafeInteger(b.expected))return json({ok:false})
+ const bit=1<<(v-51),key="silk:"+uid
+ return json(await this.ctx.storage.transaction(async tx=>{
+ const profile=await tx.get("P:"+uid)
+ if(!profile||profile.sid!==b.sid)return {ok:false,other:true}
+ const silk=(await tx.get(key))|0
+ if(silk&bit)return {ok:true,silk,paid:0}
+ const saved=await tx.get("F:"+uid),full=saved?.full
+ if(full?.bag?.coins!==b.expected||b.expected<price)return {ok:false}
+ const bag={...full.bag,coins:full.bag.coins-price}
+ await tx.put("F:"+uid,{full:{...full,bag},at:now,play:now})
+ await tx.put(key,silk|bit)
+ return {ok:true,silk:silk|bit,paid:price}
+ }))
+}
+const full = b.full; if (!full ||`)
 fs.writeFileSync(client,h)
 fs.writeFileSync(server,w)

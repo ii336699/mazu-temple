@@ -1,4 +1,26 @@
 const SilkV2=(()=>{
+const catalog=[
+['莓果甜點師','ae3856 f2959e fff1d3 642537 e75c72 f6bf69'],
+['向日園丁','286078 6ab1b8 ffeeb1 153b57 ed9e2e f8ca47'],
+['黑鍵奏鳴','30283b 746680 fff4db 191626 b33341 e7c782'],
+['山城郵差','277463 61afa5 f6e3ba 193448 954726 f4c375'],
+['極速櫻桃','ca233c ff5655 ffeee1 232335 4078a1 efbd68'],
+['白浪領航','124984 67aede fff7df 152846 e23846 ffd584'],
+['珍珠人魚','298e99 98e6e0 fff5e3 315488 b47fc7 ffe298'],
+['雨蛙散步','76a939 c4da56 fff6cd 275d53 f4b92e ffd778'],
+['南島假期','ed6542 fea24c fff1ce 126475 46b595 ebd674'],
+['深海探測','17556a 3d929f e9f6ea 1e2b3a eb8724 f7ca74'],
+['元宵花鼓','b32035 f05b37 ffedc6 582135 f59930 f9c458'],
+['竹林熊貓','363945 899798 fff8e7 22222e 5e9b7c e6be61'],
+['青竹居合','38645d 7cbb98 e7e9cb 192b3e 9c4030 d6ba79'],
+['丹頂雲裳','a62739 dc4650 fff5dc 272337 242433 eab565'],
+['碧鱗龍衛','11685e 4fc397 fff1c5 193244 b53430 e6b357'],
+['初雪絨衣','6b81bb acdbef fff7e8 34466f dd5268 d6be90'],
+['發條工匠','78442f c87e3d ffe9bd 39263b 218a8a efba61'],
+['馬戲糖球','753c92 cd79bf fff1c9 432761 e83e68 ffc458'],
+['星環漫遊','514397 7e83e8 f4f2ff 211e4a 4edadd fdd38b'],
+['夜幕蝙蝠','43234e 865592 f5dfea 25172f a82c5d f4cd7c']
+].map(([name,x])=>[name,...x.split(' ').map(h=>'#'+h)])
 // Preserve the original luminance contrast. Neutral embroidery and metal are fixed.
 function dye(p,hue){
  if(hue==null)return p
@@ -20,7 +42,7 @@ const palettes=[
 ['#dd5a68','#ffa6a2','#fff0d4','#9f2848','#c33453','#ffd390'],
 ['#c27323','#ffbb46','#ffe7bb','#3f4834','#934423','#ffcd70'],
 ['#312538','#b73133','#f8dfbf','#201c2d','#ab2130','#f2bc70']]
-let [c,l,w,d,b,g]=dye(palettes[i],hue),cv=document.createElement('canvas');cv.width=cv.height=1024
+let [c,l,w,d,b,g]=dye(i<5?palettes[i]:catalog[i-5].slice(1),hue),cv=document.createElement('canvas');cv.width=cv.height=1024
 let a=cv.getContext('2d'),pi=Math.PI
 function rect(x,y,h,k,f){a.fillStyle=f;a.fillRect(x,y,h,k)}
 function grad(h,...cs){let m=a.createLinearGradient(0,0,0,h);cs.forEach((z,j)=>m.addColorStop(j/(cs.length-1),z));return m}
@@ -43,6 +65,89 @@ rect(0,0,W,H,grad(H,'#38122540','#38122500','#ffffff00','#3115221b'))
 a.restore()}
 function strap(x,y,X,Y,r,f){line('#36162266',r+6,[x,y+3],[X,Y+3]);line(f,r,[x,y],[X,Y]);a.setLineDash([4,4]);line('#ffde9988',1.6,[x-6,y],[X-6,Y]);a.setLineDash([])}
 function pocket(x,y,z,f){rect(x-1,y+2,z+3,z+2,'#23122166');rect(x,y,z,z,f);a.strokeStyle='#ffe0a99f';a.lineWidth=1.6;a.setLineDash([4,3]);a.strokeRect(x+4,y+4,z-8,z-8);a.setLineDash([]);rect(x-2,y,z+4,21,'#35141844');rect(x-2,y-4,z+4,21,f);button(x+z/2,y+14,6)}
+if(i>=5){
+const j=i-5,one=(...v)=>v.includes(j)
+function plaid(W,H,size){for(let x=0;x<W;x+=size)rect(x,0,size*.46,H,'#fff2c358');for(let y=0;y<H;y+=size)band(y,size*.46,'#fff7de66')}
+function waves(W,H){for(let y=0;y<H+35;y+=32)for(let x=-36;x<=W+48;x+=72)for(let k of [15,23,32]){a.beginPath();a.arc(x+(y%64?36:0),y,k,pi,2*pi);a.lineWidth=2.4;a.strokeStyle='#ffefc590';a.stroke()}}
+function diamonds(W,H,r,f){for(let y=0;y<=H+r;y+=2*r)for(let x=0;x<=W+r;x+=2*r)shape(f,[x-r,y],[x,y-r],[x+r,y],[x,y+r])}
+function stripes(f,h){for(let y=0;y<300;y+=h)band(y,h*.41,f)}
+function cog(x,y,r){a.save();a.translate(x,y);for(let k=0;k<12;k++){a.rotate(pi/6);rect(-r*.105,-r,r*.21,r*.4,g)}dot(0,0,.82*r,g);dot(0,0,.63*r,d);dot(0,0,.3*r,g);dot(0,0,.13*r,b);a.restore()}
+function snow(x,y,r){a.save();a.translate(x,y);for(let k=0;k<6;k++){a.rotate(pi/3);line(w,3,[0,0],[0,r]);line(w,2,[-r*.23,r*.53],[0,r*.8],[r*.23,r*.53])}a.restore()}
+function sun(x,y,r){for(let k=0;k<12;k++)leaf(x,y,r,pi*k/6,g);dot(x,y,r*.42,'#793c23');dot(x-3,y-4,r*.16,b)}
+function badge(x,y,r){dot(x,y,r+5,d);dot(x,y,r+2,g);dot(x,y,r,b);star(x,y,r*.8)}
+function vneck(depth,f){shape(f,[393,0],[631,0],[512,depth]);for(let s of [-1,1])line(g,4,[512+s*118,0],[512,depth])}
+function belt(y){band(y,45,d);edge(y+5);edge(y+41);rect(479,y+2,66,41,g);rect(486,y+9,52,27,b)}
+function linesButton(){for(let k=0;k<4;k++){let y=56+k*52;line(g,6,[465,y],[559,y]);for(let x of [471,553])button(x,y,8)}}
+area(0,0,1024,300,[one(1,5,11,12,13,16)?w:l,one(1,5,11,12,13,16)?w:c,one(1,5,11,12,13,16)?w:c],()=>{
+switch(j){
+case 0:plaid(1024,300,48);shape(w,[390,0],[634,0],[586,205],[438,205]);for(let x of [467,557])for(let y of [75,132,184])button(x,y,10);band(220,80,c);edge(239);break
+case 1:stripes('#d39b4277',31);for(let s of [-1,1])strap(512+116*s,0,512+69*s,140,38,c);rect(412,90,200,212,c);pocket(460,149,104,d);sun(518,211,43);for(let x of [440,584])button(x,101,12);break
+case 2:vneck(207,w);for(let s of [-1,1]){shape(d,[512+s*130,0],[512+s*100,94],[512+s*122,90],[512,220]);line(g,3,[512+s*105,105],[512,220])}for(let y of [84,136,182])button(512,y,8);belt(240);break
+case 3:for(let x of [395,563])pocket(x,112,72,c);vneck(93,d);strap(343,0,668,300,36,b);strap(858,0,1080,300,36,b);belt(251);break
+case 4:band(85,86,w);diamonds(1024,168,21,d);band(0,84,c);band(169,135,c);rect(500,0,24,300,d);rect(510,0,4,300,g);badge(587,78,32);belt(242);break
+case 5:stripes('#4277a538',23);vneck(149,c);for(let s of [-1,1])line(w,5,[512+s*81,0],[512,114]);line(c,8,[435,215],[435,172]);line(c,6,[410,194],[435,220,460,194]);dot(435,168,8,c);band(254,50,d);break
+case 6:waves(1024,300);for(let s of [-1,1]){dot(512+s*50,111,62,b,80,s*.48);for(let k=0;k<5;k++)line(w,3,[512,182],[512+s*(12+24*k),60+6*k])}for(let x=320;x<=714;x+=24)dot(x,209+40*Math.cos((x-512)*.009),9,w);break
+case 7:band(143,157,l);dot(513,175,85,w,115);line(d,6,[469,111],[513,148,557,111]);for(let x of [449,575])dot(x,116,16,'#ed9074',9);break
+case 8:for(let x=0;x<1024;x+=110){branch(x,238,.54,.5,d);flower(x+50,75,31,w);flower(x+94,162,29,g)}vneck(104,d);for(let y of [122,178,234])button(512,y,8);break
+case 9:for(let s of [-1,1])strap(512+s*120,0,512+s*88,300,37,d);belt(207);cog(512,102,71);badge(512,102,39);break
+case 10:diamonds(1024,300,25,'#f9c77545');linesButton();belt(232);break
+case 11:for(let s of [-1,1]){dot(512+66*s,112,36,d,51,s*-.53);dot(512+58*s,106,13,w);branch(512+s*178,257,.9,s*.55,b)}dot(512,162,23,d,15);line(d,6,[478,181],[512,213,546,181]);break
+case 12:strap(372,0,574,207,44,d);strap(647,0,408,205,48,c);branch(617,180,.92,.3,c);belt(201);band(253,49,d);break
+case 13:for(let x=0;x<=1024;x+=128)flower(x,128,32,l);vneck(161,d);strap(643,0,396,218,24,c);belt(211);break
+case 14:waves(1024,300);vneck(83,d);badge(512,116,42);belt(226);break
+case 15:for(let y of [60,166])for(let x=0;x<=1024;x+=102)snow(x,y,39);band(222,88,w);edge(247,c);break
+case 16:for(let s of [-1,1]){shape(c,[512+s*86,0],[512+s*210,0],[512+s*221,283],[512,296],[512,186]);for(let y of [112,162,212])button(512+s*66,y,8)}cog(610,184,45);belt(253);break
+case 17:diamonds(1024,300,42,b);for(let y of [69,147,225]){dot(512,y,24,w);button(512,y,11)}break
+case 18:for(let k=0;k<43;k++)star(137*k%1024,83*k%251,6+k%12);dot(512,129,59,b);line(g,7,[410,158],[510,105,621,101]);band(237,33,b);break
+case 19:vneck(213,w);for(let k of [84,129,174])button(512,k,7);belt(228);break}
+})
+area(0,300,1024,300,[c,l,c],()=>{
+if(j===0){plaid(1024,300,61);shape(w,[340,0],[684,0],[720,338,304,338,340,0]);flower(512,169,41,c);branch(457,195,.56,-.2,b)}
+if(j===1)for(let x of [415,600])pocket(x-38,55,80,c)
+if(j===2){band(112,170,w);for(let x=0;x<1024;x+=32){rect(x,112,3,173,d);if((x/32)%7!==2&&(x/32)%7!==6)rect(x-8,112,16,104,d)}}
+if(j===3){shape(w,[32,10],[990,10],[990,289],[32,289]);line(b,12,[32,14],[512,195],[985,14]);dot(512,186,42,b)}
+if(j===4||j===17)diamonds(1024,300,46,j===4?d:b)
+if(j===5){band(226,32,w);band(265,10,w)}
+if(j===6||j===14)waves(1024,300)
+if(j===7){for(let k=0;k<27;k++){let x=k*173%1024,y=30+k*121%207;dot(x,y,9,w,14,.4)}band(238,51,b)}
+if(j===8)stripes(w,44)
+if(j===9)for(let x=0;x<1024;x+=100)strap(x-80,0,x+80,300,42,b)
+if(j===10)for(let x=0;x<1024;x+=128){flower(x,139,53,g);flower(x+62,224,23,w)}
+if(j===11)for(let x=0;x<=1024;x+=110)branch(x,249,1.5,.6,w)
+if(j===12){band(0,300,d);for(let x=0;x<1024;x+=57)rect(x,0,6,300,c);branch(626,250,1.46,.59,g)}
+if(j===13){band(0,300,w);for(let x=0;x<1024;x+=128){leaf(x,275,238,.29,d);leaf(x+58,264,137,.38,c)}}
+if(j===15)for(let x=0;x<=1024;x+=85)snow(x,148,28)
+if(j===16)for(let x=0;x<1024;x+=119)cog(x,153,52)
+if(j===18||j===19){for(let k=0;k<45;k++)star(k*71%1024,k*43%272,8);for(let x=0;x<1024;x+=128)line(g,3,[x,0],[x+48,110,x,279])}
+edge(283)
+},16)
+area(0,600,400,256,[one(0,1,5,11,16)?w:l,one(0,1,5,16)?w:c,c],()=>{
+if(one(1,5,8))stripes(j===1?'#dfa741':c,42)
+if(one(0,10,13))for(let x=0;x<400;x+=94)flower(x,147,32,j===0?l:g)
+if(one(4,17))diamonds(400,256,31,d)
+if(one(6,14))waves(400,240)
+if(one(12,11))branch(199,186,1.2,.31,w)
+if(one(9,16))cog(202,135,46)
+if(one(15))snow(198,130,51)
+if(one(18,19))for(let x=0;x<400;x+=64)star(x,112,26)
+band(202,54,one(15,7)?w:d);edge(212);edge(243)
+},7)
+area(400,600,300,256,[j===1?c:d,j===1?l:one(4,8,9,17)?c:d,d],()=>{
+if(one(1,3,9,16))pocket(121,45,71,c)
+if(j===8)for(let x=0;x<300;x+=70)flower(x,86,17,w)
+if(one(4,5,17))line(w,15,[74,0],[74,247])
+if(j===12)for(let x=0;x<300;x+=25)rect(x,0,5,256,c)
+band(208,48,one(11,15)?w:c);edge(210)
+},7)
+area(700,600,324,256,[one(7,9,10)?b:c,one(0,5,8,15)?w:d,d],()=>{
+edge(21);band(195,65,d);edge(201)
+if(one(0,6,10,13))flower(162,99,31,w)
+else if(one(4,9,14,16,18))badge(162,71,24)
+else for(let s of [-1,1])for(let y of [39,71,103])line(w,6,[124,y],[200,y+20*s])
+},7)
+;[c,l,w,d,b,g,b,'#fff9ec'].forEach((v,j)=>area(j*128,856,128,168,[v,v,v],()=>{},2))
+return cv
+}
 area(0,0,1024,300,[i===0?w:c,i===0?w:i===2?l:i===3?l:c,i===0?w:c],()=>{
 if(i===0){branch(595,144,.67,.48,'#7fa99a');strap(418,-20,560,163,23,c);strap(603,-20,409,212,34,c);strap(598,-20,404,212,20,w)}
 if(i===1||i===4){
@@ -91,12 +196,13 @@ if(i>=3)for(let j=0;j<3;j++)for(let s of [-1,1])line(i===3?w:l,8,[162-39*s,25+j*
 },6)
 ;[c,l,w,d,b,g,i===2?'#ffdfba':b,'#fff9ec'].forEach((v,j)=>area(j*128,856,128,168,[v,v,v],()=>{if(j===4){line('#fff1bd77',2,[0,15],[128,15]);line('#fff1bd77',2,[0,151],[128,151])}},2))
 return cv}
+
 function dress(T,a,i,canvas){
 const saved=[],parts=[],pi=Math.PI,{sin,cos}=Math
 function hide(o){saved.push([o,o.visible]);o.visible=false}
 a.torso.children.filter(x=>x.name.startsWith('outfit-')).forEach(hide)
 a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&k>0&&x.isMesh)hide(x)}))
-a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||[1,4].includes(i))hide(x)}))
+a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||[1,4,6,7,9,14,16,17,19,21,23,24].includes(i))hide(x)}))
 let prev=a.legs.map(x=>x.children[0].material)
 a.legs.forEach((x,j)=>x.children[0].material=a.hands[j].material)
 let tex=new T.CanvasTexture(canvas);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
@@ -129,6 +235,58 @@ for(let s of [-1,1]){
 grid(4,6,5,(q,t)=>[x+s*k*(7+q*(51+13*sin(pi*t))),y+k*((.5-t)*(26+49*sin(q*1.88))+13*q),z+k*(17*sin(pi*t)+15*sin(pi*q)-10*q*q+6)],false)
 grid(4,3,4,(q,t)=>[x+s*k*(7+q*30+20*t),y-k*(9+99*t-13*q*t),z+k*(7+t*48+6*sin(q*pi))])}
 orb(4,x,y,z+10,19*k,21*k,18*k,0,8,4)}
+if(i>=5){
+const j=i-5,one=(...ids)=>ids.includes(j),pants=one(1,2,3,4,8,9,11,12,14,16,18,19)
+let bottom=[120,2,80,0,25,128,126,29,10,15,129,-5,121,128,94,86,61,104,56,97][j]
+let width=one(1,3,4,8,9,11,7,15)?222:one(2,10,13,16,6)?178:199
+ring(body,24,[[434,88,85],[403,157,125],[350,177,145],[274,185,160],[(275+bottom)*.5,width,168],[bottom+12,width+8,width*.89],[bottom,width,width*.86]],0,0,([x,y,z,q,v],r,t)=>[x,y,z,q,v])
+function trimBand(y,r,col,h=25,z=0){ring(col,20,[[y+8,r-15,r*.83,0,z],[y,r,r*.89,0,z],[y-h,r+2,r*.89,0,z],[y-h-6,r-13,r*.83,0,z]])}
+function flare(tile,start,end,top,hem,F=8,pleat=.02,scallop=0,N=32,cut=0,bias=0){
+ grid(tile,N,4,(q,t)=>{
+ let r=cut?cut+q*(pi*2-2*cut):(q-.5)*2*pi
+ let z=cos(F*r),R=(top+(hem-top)*Math.pow(t,.75))*(1+pleat*z)
+ return [sin(r)*R,start-t*(start-end)-t*t*(scallop*z+bias*sin(r)),R*.89*cos(r)]})}
+function scarf(color){ring(color,20,[[431,129,116],[417,175,154],[371,193,176],[345,180,163]],0,0,([x,y,z,q,v],r,t)=>[x,y+16*sin(r)*t,z,q,v])}
+function gem(x,y,z,r,col){orb(5,x,y,z,r,r,10,0,8,4);orb(col,x,y,z+10,r*.68,r*.72,8,0,8,3)}
+function strap3(col,sign=1){grid(col,3,9,(q,t)=>{let x=sign*(t*252-122)+34*(q-.5);return [x,384-318*t,Math.sqrt((183+32*t)**2-x*x)*.88+18]})}
+function tail(col,s,x,y,z,len,wd){grid(col,4,6,(q,t)=>[s*(x+t*44+wd*(q-.5)),y-t*(len-23*Math.abs(q-.5)),z+31*t+6*sin(q*pi)])}
+function pauldron(col,s,r){orb(col,s*201,356,0,r,r*.65,r*1.03,-s*.26,10,5)}
+if(pants&&bottom>40)ring(3,18,[[bottom+6,width,width*.88],[37,196,152],[1,173,113],[-14,95,75]])
+switch(j){
+case 0:flare(2,120,-134,178,287,12,.035,9,48);flare(skirt,125,-105,190,305,10,.016,11,40);bow(0,128,191,.88);break
+case 1:orb(0,0,230,-183,134,138,62,0,16,7);for(let z=0;z<10;z++)orb(5,53*sin(z*.628),230+53*cos(z*.628),-239,18,33,10,-z*.628,7,4);orb(3,0,230,-252,34,34,11);break
+case 2:flare(skirt,118,-165,192,251,8,.014,17,32,.89);bow(0,343,172,.84);for(let s of [-1,1])grid(3,4,4,(q,t)=>[s*(20+85*q),360-t*(208-43*q),-168-43*t+40*q]);break
+case 3:strap3(4);orb(4,116,65,194,95,84,44,.21,12,6);grid(skirt,8,5,(q,t)=>[37+148*q,122-91*t-14*q,244-13*q+10*sin(pi*q)+9*sin(pi*t)]);gem(112,71,253,16,4);break
+case 4:scarf(3);for(let s of [-1,1]){pauldron(0,s,79);orb(2,s*187,341,72,34,14,9,-s*.23)}break
+case 5:flare(skirt,147,-66,181,304,12,.045,0,48);bow(0,297,178,.94);tail(4,1,-24,284,186,94,46);grid(skirt,8,5,(q,t)=>[(q-.5)*300,399-t*178,-158-38*t+152*(q-.5)**2]);break
+case 6:flare(skirt,152,-148,174,249,7,.022,9,35);flare(1,-74,-199,230,313,8,.05,25,40);flare(4,142,24,183,260,6,.02,42,36);gem(0,191,180,26,2);for(let s of [-1,1])orb(2,s*101,343,126,17,19,14,0,8,4);break
+case 7:ring(3,16,[[57,191,165],[3,198,166],[-59,186,155],[-67,126,106]]);flare(skirt,406,79,140,324,8,.018,21,40);scarf(0);for(let s of [-1,1]){orb(0,s*109,381,148,42,42,30);orb(2,s*109,386,172,32,33,14);orb(3,s*109,388,185,15,21,6,0,8,4)}orb(0,0,329,-155,150,128,80);break
+case 8:for(let s of [-1,1])grid(2,4,4,(q,t)=>[s*(55+94*q-41*t),409-122*t+32*q*t,131+47*t-39*q]);for(let k=0;k<9;k++)orb(k%2?2:4,(k-4)*24,273+4*(4-k)**2,180-2*(k-4)**2,15,15,10,0,6,3);break
+case 9:trimBand(416,188,5,41);for(let s of [-1,1]){ring(4,12,[[379,8,8,s*72,-182],[364,48,55,s*72,-182],[338,64,70,s*72,-182],[62,64,70,s*72,-182],[40,47,54,s*72,-182],[29,1,1,s*72,-182]]);for(let q of [135,280])ring(3,12,[[q,66,72,s*72,-182],[q-28,66,72,s*72,-182]])}gem(0,277,184,44,1);break
+case 10:flare(skirt,142,-140,183,271,8,.025,9,40);flare(4,135,23,198,249,8,.035,20,32);for(let s of [-1,1])tail(0,s,71,165,178,249,48);gem(0,151,181,26,0);break
+case 11:trimBand(415,168,3,21);orb(2,0,300,-155,171,138,81,0,14,7);for(let s of [-1,1])orb(3,s*134,380,-168,57,61,38);orb(3,0,28,-189,42,44,44);break
+case 12:flare(skirt,147,-146,190,276,14,.043,0,42);trimBand(175,195,4,40);bow(-72,140,172,.63);grid(4,3,5,(q,t)=>[208-405*t,384-442*t-27*q,-195-25*q]);break
+case 13:flare(0,145,-190,184,271,8,.023,11,40);flare(skirt,139,-110,193,304,8,.014,10,40,0,-56);bow(0,168,179,1.09);break
+case 14:flare(skirt,143,-60,199,250,8,.026,27,32,.37);for(let s of [-1,1]){pauldron(5,s,89);orb(0,s*216,368,0,87,46,94,-s*.4);orb(4,s*154,309,-177,41,149,25,-s*.46,8,4)}break
+case 15:flare(skirt,122,-96,222,279,8,.013,0);trimBand(-70,284,2,40);scarf(2);tail(4,-1,79,375,183,215,72);orb(2,-121,148,219,38,34,34);break
+case 16:strap3(4,-1);gem(-106,132,187,46,2);for(let s of [-1,1]){orb(4,55*s,361,166,51,44,27);orb(5,55*s,361,189,41,36,8);orb(1,55*s,361,198,30,25,9)}break
+case 17:flare(skirt,126,-60,199,293,8,.037,36,40);flare(2,400,320,124,231,12,.06,16,48);for(let k=0;k<8;k++){let r=k*pi/4;orb(5,301*sin(r),-100,265*cos(r),18,18,18,0,7,4)}break
+case 18:trimBand(95,236,4,24);trimBand(403,182,2,48);for(let s of [-1,1])pauldron(2,s,82);orb(1,0,225,-179,139,160,72,0,16,8);orb(4,0,224,-240,71,71,19,0,14,6);gem(0,223,-256,34,2);break
+case 19:flare(skirt,394,-163,130,302,7,.035,41,42,1.04);for(let s of [-1,1])grid(4,5,5,(q,t)=>[s*(68+t*51+q*(89+54*t)),407-t*115+76*q*t,88+83*t-68*q]);gem(0,320,179,26,4);break}
+commit(a.torso,'torso')
+for(let s of [-1,1]){
+let k=+(s>0),[len,r,h]=[[112,89,54],[83,73,61],[245,66,65],[181,75,76],[233,77,63],[108,82,74],[88,78,55],[228,68,68],[129,75,89],[247,88,80],[226,91,56],[239,93,92],[183,88,103],[240,92,132],[223,69,87],[231,97,98],[149,89,70],[169,101,66],[232,82,72],[252,89,93]][j]
+let sl=one(0,5,10,11,13,15,17,19)?14:12
+ring(sleeve,sl,[[52,20,36,-82*s],[41,62,68,-42*s],[19,76,80,-16*s],[-15,81,82,0],[-len*.56,r,r,s*10],[-len*.79,r*.46+h*.54,h,s*13],[-len*.84,h,h,s*15],[-len,h,h,s*18],[-len-4,49,49]],one(0,10,17)?7:6,one(0,10,17)?.04:.009,([x,y,z,q,v],r,t)=>[x,y-(one(13,12,19)?50:4)*t*t*sin(r)*s,z,q,v])
+commit(a.arms[k],k?'arm_R':'arm_L')}
+for(let k=0;k<2;k++){
+let y=[-134,-129,-221,-161,-196,-52,-125,-51,-91,-178,-165,-206,-148,-172,-178,-120,-155,-107,-225,-218][j]
+if(pants)ring(leg,16,[[94,83,87],[32,95,133],[-38,99,123],[y+43,one(2,4,19)?76:105,100],[y+24,one(2,4,19)?68:96,94],[y,one(2,4,19)?69:91,89],[y-4,60,63]],8,.019)
+if(!pants||y>-159)ring(one(7,8,3)?1:2,12,[[-138,68],[-151,71],[-253,67]])
+let Y=one(7,9,14,15)?-156:one(1,3,4,10,12,16,18,19)?-204:-248
+ring(boot,14,[[Y,79],[Y-9,83],[-257,74,87,0,13],[-276,78,105,0,29],[-294,80,108,0,31],[-311,82,109,0,32],[-332,76,103,0,32],[-332,1,1,0,32]])
+commit(a.legs[k],k?'leg_R':'leg_L')}
+}else{
 ring(body,24,[[433,84,76,0,0,0,0],[403,157,125,0,0,0,.09],[350,177,145,0,0,0,.24],[268,182,160,0,0,0,.48],[207,177,155,0,0,0,.68],[198,188,164,0,0,0,.72],[146,199,176,0,0,0,.95],[133,196,171,0,0,0,1]])
 if(i===0){
 ring(skirt,32,[[142,197,171],[116,208,181],[26,230,202],[-95,260,225],[-119,265,230]],8,.012,([x,y,z,q,v],r,t)=>[x,y-68*t*t*Math.exp(-((r+1)**2)*3),z,q,v])
@@ -198,6 +356,7 @@ if(i!==4)ring(i===3?1:2,12,[[-164,68],[-173,72],[-188,68],[-265,67]])
 let Y=i===1?-157:i===4?-185:i===3?-222:-247
 ring(boot,16,[[Y,72,72,0,0,0,0],[Y-12,75,75,0,0,0,.09],[-256,74,87,0,13,0,.38],[-272,77,104,0,28,0,.57],[-289,79,109,0,32,0,.73],[-308,79,108,0,32,0,.8],[-324,81,109,0,32,0,.93],[-332,74,104,0,32,0,.98],[-332,1,1,0,32,0,1]])
 commit(a.legs[k],k?'leg_R':'leg_L')}
+}
 if(count>3000)throw Error('triangle count '+count)
 // Bind shoulders near the neck to the torso, fading to the moving upper arm.
 const rest=parts.map(o=>o.geometry.attributes.position.array.slice())
@@ -214,7 +373,7 @@ v.fromArray(src,k*3).applyQuaternion(bind).applyQuaternion(inv)
 attr.setXYZ(k,src[k*3]*(1-w)+v.x*w,y*(1-w)+v.y*w,src[k*3+2]*(1-w)+v.z*w)}
 attr.needsUpdate=true;geo.computeVertexNormals()
 }
-if(i===1||i===3||i===4)for(let j=0;j<2;j++){
+if([1,3,4,6,7,8,9,13,14,16,17,19,21,23,24].includes(i))for(let j=0;j<2;j++){
  const geo=parts[3+j].geometry,attr=geo.attributes.position,src=rest[3+j]
  inv.copy(a.legs[j].quaternion).invert()
  for(let k=0;k<51;k++){
@@ -233,12 +392,14 @@ attr.needsUpdate=true;geo.computeVertexNormals()
 }}
 return {count,parts,pose,dispose(){parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
-const names=['翠羽流風','星月巡禮','櫻花茶會','琥珀旅人','緋夜蝶影']
-const has=v=>Number.isInteger(v)&&v>=51&&v<56
+
+const names=['翠羽流風','星月巡禮','櫻花茶會','琥珀旅人','緋夜蝶影',...catalog.map(x=>x[0])]
+const has=v=>Number.isInteger(v)&&v>=51&&v<76
 let rights=0
 const owned=v=>has(v)&&!!(rights&(1<<(v-51)))
+function init(mask){rights=mask&33554431}
 function sync(mask){
- const old=rights;rights=mask&31
+ const old=rights;rights=mask&33554431
  if(old===rights)return
  if(has(me.look[3])){meAv.setLook(me.look);markDirty()}
 }
@@ -255,5 +416,25 @@ function fit(av,v,t){
  av._silk.pose()
 }
 function clear(av){if(av._silk){av._silk.dispose();av._silk=null}}
-return {names,has,owned,sync,fit,clear}
+const notes="翠羽金邊 星月短披肩 櫻色茶裙 琥珀旅行裝 緋蝶夜禮服 莓果格紋圍裙 向日葵吊帶褲 琴鍵燕尾服 山城郵包 菱格賽車服 海風水手領 珍珠魚尾裙 雨天小蛙裝 海島印花短褲 深海潛水裝 花鼓節慶裝 竹林熊貓裝 青竹劍士服 丹頂舞衣 龍鱗護甲 初雪暖絨裝 齒輪工作服 糖果馬戲裙 星環太空裝 蝙蝠夜行裝".split(" ")
+function items(prices){return names.map((n,i)=>({n,price:prices[i],d:["幻蟲","小鎮","海島","東方","奇想"][Math.floor(i/5)]+"系列・"+notes[i]+"　含全套配色"}))}
+async function buy(v,price){
+ if(owned(v)||bag.coins<price)return false
+ if(!SAVE.on||SAVE.dead||SAVE.migrate||SAVE.busy||SAVE.silk||SAVE.checkout){toast("請稍候，等存檔同步完成再購買");return false}
+ SAVE.checkout=true;try{await fullSave(false)}finally{SAVE.checkout=false}
+ if(SAVE.dead||SAVE.busy||bag.coins<price)return false
+ const body=JSON.stringify({sid:SAVE.sid,v:2,silkBuy:v,expected:bag.coins})
+ SAVE.silk=true
+ try{
+  const r=await fetch("/save",{method:"POST",headers:{"content-type":"application/json"},body})
+  const j=await r.json()
+  if(!j.ok||!Number.isInteger(j.silk)){if(j.other)saveDead();else toast("購買未完成，請重新整理後再試");return false}
+  if(j.paid===price){bag.coins-=price;saveBag();SAVE.last=""}
+  sync(j.silk)
+  if(!j.paid){toast("已擁有這套服裝");return false}
+  return true
+ }catch(e){SAVE.dead=true;saveBlock("正在確認購買結果","連線中斷，請重新載入確認餘額與衣櫃。","重新載入");return false}
+ finally{SAVE.silk=false}
+}
+return {names,has,owned,sync,fit,clear,items,buy,init}
 })()
