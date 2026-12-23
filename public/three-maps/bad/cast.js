@@ -2,7 +2,7 @@
    主委補真模型時：把 <代號>.glb 放進 three-maps/models/，代號加進 models/list.json 的 ready，這裡會自動換上。 */
 (()=>{'use strict';
 const B=window.BD,{T,F,V,clamp,mat,mesh,box,cyl,ball}=B,{sin,cos,PI,min,max,abs,random}=Math;
-let ready=[];fetch('models/list.json').then(r=>r.json()).then(j=>ready=j.ready||[]).catch(()=>{});
+let ready=[];fetch((window.BD_BASE||'')+'models/list.json').then(r=>r.json()).then(j=>ready=j.ready||[]).catch(()=>{});
 const SK='#f0bd92';
 const LOOK=B.LOOK={
  tiezhi:{name:'鐵枝伯',h:1.44,hair:'#cfcac0',top:'#e8dcc0',stripe:'#8a5a4a',pants:'#35506e',bib:1,boots:'#3a261c',scarf:'#b8352a',brow:'#d8d4ca'},
@@ -21,7 +21,7 @@ const LOOK=B.LOOK={
  azhun:{name:'車掌阿準',h:1.46,hair:'#231c1a',top:'#7a2232',pants:'#2c2a34',boots:'#1f1a1c',brass:1,collar:'#f3e6c6'},
  zhanggui:{name:'便當伯',h:1.34,hair:'#a8a298',top:'#e6d8b4',pants:'#5a5a68',apron:'#c2582f',boots:'#3c2c26',wide:1.2,squint:1,brow:'#a8a298'}};
 Object.assign(B.voice,{鐵枝伯:150,阿郵:330,大角叔:120,銅伯:175,阿風:190,燈婆:235,骨頭博士:260,小麥:430,陳師傅:165,秀枝姨:290,阿樹:140,林老師:310,大豆:450,小豆:480,車掌阿準:210,便當伯:180});
-for(const k in LOOK)F.LOOK[k]={name:LOOK[k].name,h:LOOK[k].h,robe:LOOK[k].top,hair:LOOK[k].hair};
+if(F)for(const k in LOOK)F.LOOK[k]={name:LOOK[k].name,h:LOOK[k].h,robe:LOOK[k].top,hair:LOOK[k].hair};
 const lathe=(c,pts,n=22)=>{const o=mesh(new T.LatheGeometry(pts.map(p=>new T.Vector2(...p)),n),mat(c,{side:T.DoubleSide}),0,0,0);return o};
 const brim=(H,r,c,band='#5a3320',k=1,o={})=>{const g=new T.Group(),n=44,R=r*1.75*k,p=[],ix=[];for(let j=0;j<4;j++)for(let i=0;i<=n;i++){const a=i/n*PI*2,q=lerp3(r*.7*k,R,j/3),x=cos(a)*q,z=sin(a)*q*.92,up=(o.curl??.34)*r*Math.pow(abs(cos(a)),3)*Math.pow(j/3,1.6)-(o.dip??.12)*r*Math.pow(abs(sin(a)),2)*j/3;p.push(x,up,z)}for(let j=0;j<3;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ix.push(a,a+1,b,b,a+1,b+1)}const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(p,3));ge.setIndex(ix);ge.computeVertexNormals();const m=mesh(ge,mat(c,{side:T.DoubleSide}),0,0,0);m.castShadow=true;g.add(m);
  const crown=lathe(c,[[r*.93*k,-.02*r],[r*.9*k,r*.35],[r*.78*k,r*.78],[r*.5*k,r*.93],[.001,r*.8]]);g.add(crown,cyl(band,r*.93*k,r*.95*k,r*.17,0,r*.1,0,0,0,0,22));g.position.y=r*(o.y??.56);g.rotation.x=o.rx??-.1;H.add(g);return g};
@@ -75,9 +75,9 @@ function fig(id,o){const h=o.h,k=o.kid?1.08:1,r=h*.196*k,lg=h*(o.kid?.2:.255),w=
  const p={G,B:b,H,A,h,r,w,y,al,lg};DRESS[id]&&DRESS[id](p);
  E.userData.keep=M.userData.keep=1;B.fuse(b);B.fuse(H,{deep:1});B.fuse(E);H.add(E,M);M.children.forEach(o=>o.castShadow=false);A.forEach(a=>B.fuse(a));L.forEach(a=>B.fuse(a));
  G.userData={H,arms:A,legs:L,B:b,eyes:E,mouth:M,h,r,ph:random()*9,wink:1+random()*3,by:0,hy:H.position.y,hand:-al};return G}
-B.makeFolk=(id,look)=>{if(ready.includes(id)||!LOOK[id])return F.make(id,look);const G=new T.Group(),b=fig(id,{...LOOK[id],...(look||{})});G.add(b);G.userData={id,body:b,name:LOOK[id].name,h:LOOK[id].h,mine:1};return G};
+B.makeFolk=(id,look)=>{if(F&&(ready.includes(id)||!LOOK[id]))return F.make(id,look);const G=new T.Group(),b=fig(id,{...LOOK[id],...(look||{})});G.add(b);G.userData={id,body:b,name:LOOK[id].name,h:LOOK[id].h,mine:1};return G};
 /* 動作：speak 說話、wave 揮手、hop 跳、laugh 笑、shout 大喊、shy 低頭、sad 難過、tilt 歪身體、pose:'point'|'hold'|'sit'|'hips'|'cheer' */
-B.animFolk=(G,t,dt)=>{const d=G.userData;if(!d.mine){F.animate(G,t,dt);return}const b=d.body,u=b.userData,p=u.ph,mv=d.moving?1:0;u.mv=(u.mv||0)+(mv-(u.mv||0))*min(1,dt*9);const w=u.mv,q=t*(d.run?15:10.5)+p,br=sin(t*2+p);let hx=.03*sin(t*.9+p),hy=.12*sin(t*.5+p*2)*(1-w),hz=.045*sin(t*1.2+p),a0=[-.06+.03*br,0,-.2],a1=[-.06+.03*br,0,.2],up=abs(sin(q))*.05*w,my=.42,mx=1,bx=.05*w;
+B.animFolk=(G,t,dt)=>{const d=G.userData;if(!d.mine){F&&F.animate(G,t,dt);return}const b=d.body,u=b.userData,p=u.ph,mv=d.moving?1:0;u.mv=(u.mv||0)+(mv-(u.mv||0))*min(1,dt*9);const w=u.mv,q=t*(d.run?15:10.5)+p,br=sin(t*2+p);let hx=.03*sin(t*.9+p),hy=.12*sin(t*.5+p*2)*(1-w),hz=.045*sin(t*1.2+p),a0=[-.06+.03*br,0,-.2],a1=[-.06+.03*br,0,.2],up=abs(sin(q))*.05*w,my=.42,mx=1,bx=.05*w;
  u.legs[0].rotation.x=sin(q)*.75*w;u.legs[1].rotation.x=-sin(q)*.75*w;a0[0]+=-sin(q)*.7*w;a1[0]+=sin(q)*.7*w;
  if(d.speak>0){d.speak-=dt;my=.35+1.5*abs(sin(t*12+p));mx=1-.25*abs(sin(t*12+p));hx+=.05*sin(t*7);hz+=.04*sin(t*4.3);a1[0]-=.5+.35*sin(t*5.1+p);a1[2]+=.1}
  if(d.sad){hx+=.3;my=.25;a0[0]+=.1;a1[0]+=.1}

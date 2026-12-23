@@ -8,7 +8,7 @@
 (function(){
 "use strict";
 function build(T,opt){
-  opt=opt||{}; const base=opt.base||"./";
+  opt=opt||{}; const base=opt.base||"./", OWN=!!opt.own; /* own：每個人一間自己的館，捐了才會出現（12/24 主委「每人一間 不共用」） */
   const sc=new T.Scene(); sc.name="博物館・館內"; sc.background=new T.Color("#1c1a24");
   const mats={}, M=(c,o)=>{ const k=c+JSON.stringify(o||{}); if(!mats[k]) mats[k]=new T.MeshStandardMaterial(Object.assign({color:new T.Color(c),roughness:.8},o||{})); return mats[k]; };
   const E=(c,e,o)=>M(c,Object.assign({emissive:new T.Color(c),emissiveIntensity:e},o||{}));
@@ -86,17 +86,17 @@ function build(T,opt){
   let fi=0; for(const side of [-1,1]){ for(let k=0;k<2;k++){ const cx=-19.5+k*6.6, cz=side*(10-.9), w=5.2, h=3, d=1.2; box(M("#0d1626"),cx,.45,cz,w+.3,.9,d+.3); box(M("#0d1626"),cx,3.95,cz,w+.3,.3,d+.3);
       box(water(),cx,2.2,cz,w,2.6,d); box(tankGlass,cx,2.2,cz-side*(d/2+.02),w,2.6,.04); const sand=box(M("#d8c08a"),cx,.98,cz,w,.16,d); solidR(cx-w/2-.2,cz-d/2-.2,cx+w/2+.2,cz+d/2+.2);
       for(let r=0;r<3;r++){ const kelp=cyl(E("#3f9a5a",.3),cx-1.8+r*1.6+Math.random()*.3,1.7,cz,.05,.08,1.4,6); UPD.push(t=>{ kelp.rotation.z=Math.sin(t*1.2+r+k)*.15; }); }
-      for(let n=0;n<3;n++){ const id=FISHES[fi++%FISHES.length], a=Math.random()*6.3, sp=.18+Math.random()*.15; swimmer(id,u=>[cx+Math.sin(u)*(w/2-.6),1.5+((n*.7+Math.sin(u*1.7))*.4+.6),cz-side*(d/2-.25)],.75,sp,a+n*2); } } }
+      if(!OWN) for(let n=0;n<3;n++){ const id=FISHES[fi++%FISHES.length], a=Math.random()*6.3, sp=.18+Math.random()*.15; swimmer(id,u=>[cx+Math.sin(u)*(w/2-.6),1.5+((n*.7+Math.sin(u*1.7))*.4+.6),cz-side*(d/2-.25)],.75,sp,a+n*2); } } }
   /* the big round tank in the middle */
   { const cx=-16.6, cz=0, R=3.1; cyl(M("#0d1626"),cx,.35,cz,R+.25,R+.3,.7,40); cyl(M("#0d1626"),cx,H-.25,cz,R+.25,R+.25,.5,40);
     const wtr=new T.Mesh(new T.CylinderGeometry(R,R,H-1.2,40,1,true),water()); wtr.position.set(cx,(H-1.2)/2+.7,cz); add(wtr); const wtr2=new T.Mesh(new T.CircleGeometry(R,40),water()); wtr2.rotation.x=-Math.PI/2; wtr2.position.set(cx,.71,cz); add(wtr2);
     const rock=new T.Mesh(new T.DodecahedronGeometry(1.1,0),M("#6b6a70")); rock.position.set(cx,1.2,cz); rock.scale.set(1,1.3,1); add(rock); const coral=cyl(E("#ff7f6a",.4),cx+.9,1.3,cz+.5,.08,.16,.9,6); const coral2=cyl(E("#ffb84d",.4),cx-.8,1.2,cz-.4,.07,.14,.7,6);
-    for(let n=0;n<9;n++){ const id=["shark","tuna","marlin","sunfish","oarfish","mahi","grouper","seabream","goldscale"][n], rr=1.6+(n%3)*.45, y=1.4+(n%4)*.75; swimmer(id,u=>[cx+Math.cos(u)*rr,y,cz+Math.sin(u)*rr],n<4?1.3:.9,.22+(n%3)*.05,n*.7); }
+    if(!OWN) for(let n=0;n<9;n++){ const id=["shark","tuna","marlin","sunfish","oarfish","mahi","grouper","seabream","goldscale"][n], rr=1.6+(n%3)*.45, y=1.4+(n%4)*.75; swimmer(id,u=>[cx+Math.cos(u)*rr,y,cz+Math.sin(u)*rr],n<4?1.3:.9,.22+(n%3)*.05,n*.7); }
     solidC(cx,cz,R+.45); }
   /* the tunnel: a glass arch full of water overhead along the west end */
   { const x=-26.5, z0=-8.5, z1=8.5, R=2.6, L=z1-z0; const ag=new T.CylinderGeometry(R,R,L,32,1,true,0,Math.PI); ag.rotateX(Math.PI/2); ag.rotateZ(Math.PI/2); const arch=new T.Mesh(ag,water()); arch.position.set(x,.2,(z0+z1)/2); arch.material.side=T.DoubleSide; arch.material.opacity=.45; add(arch);
     const ag2=new T.CylinderGeometry(R+.25,R+.25,L,32,1,true,0,Math.PI); ag2.rotateX(Math.PI/2); ag2.rotateZ(Math.PI/2); const arch2=new T.Mesh(ag2,new T.MeshStandardMaterial({color:new T.Color("#2c7fb8"),emissive:new T.Color("#16507e"),emissiveIntensity:.8,side:T.BackSide})); arch2.position.copy(arch.position); add(arch2);
-    for(let n=0;n<10;n++){ const id=FISHES[(n*3+5)%FISHES.length], a=n/10*Math.PI; swimmer(id,u=>{ const zz=z0+((u%1+1)%1)*L; return [x+Math.cos(a)*(R+.12),.2+Math.sin(a)*(R+.12),zz]; },.8,.03+(n%3)*.012,n*.37); }
+    if(!OWN) for(let n=0;n<10;n++){ const id=FISHES[(n*3+5)%FISHES.length], a=n/10*Math.PI; swimmer(id,u=>{ const zz=z0+((u%1+1)%1)*L; return [x+Math.cos(a)*(R+.12),.2+Math.sin(a)*(R+.12),zz]; },.8,.03+(n%3)*.012,n*.37); }
     plane(signM("海底隧道","OCEAN TUNNEL",2,.6),x,3.35,z1+.6,1.8,.55,Math.PI); }
   plane(signM("🐟 水族館","AQUARIUM",3.2,1),-8.2,3.95,3,2.6,.8,-Math.PI/2);
   ROOMS.push([AQ.x0+.4,AQ.z0+.4,AQ.x1-.1,AQ.z1-.4]);
@@ -121,11 +121,11 @@ function build(T,opt){
   /* terrariums along the dividing wall, and specimen frames */
   const BUGS=["swallowtail","moonmoth","rainbow","stag","golden","jewel","longhorn","mantis","cicada","goldcicada","dragonfly","firefly","ladybug","beetle","katydid","orchid","leafwing","purplecrow","lantern","stick","bumble","starbug","mazufly","snowmoth","cricket","grasshopper","bee","ant","snail","hermit"];
   for(let k=0;k<4;k++){ const z=-7.2+k*4.8; if(Math.abs(z)<2.2) continue; const g=new T.Group(); g.position.set(GH.x0+.7,0,z); sc.add(g); box(M(WOOD),0,.5,0,.9,1,1.6,g); box(new T.MeshStandardMaterial({color:new T.Color("#e8fff4"),transparent:true,opacity:.22,roughness:.05,depthWrite:false}),0,1.5,0,.8,1,1.5,g); box(M("#6b8f4a"),0,1.05,0,.8,.1,1.5,g);
-    const b=new T.Mesh(new T.PlaneGeometry(.5,.5),picM("bugs/"+BUGS[(k*5+2)%BUGS.length]+".webp")); b.position.set(.2,1.45,0); b.rotation.y=Math.PI/2; g.add(b); solidR(GH.x0+.2,z-.9,GH.x0+1.25,z+.9); }
+    if(!OWN){ const b=new T.Mesh(new T.PlaneGeometry(.5,.5),picM("bugs/"+BUGS[(k*5+2)%BUGS.length]+".webp")); b.position.set(.2,1.45,0); b.rotation.y=Math.PI/2; g.add(b); } solidR(GH.x0+.2,z-.9,GH.x0+1.25,z+.9); }
   /* butterflies, beetles on trunks — pictures that fly around, wings beating */
   const flier=(id,cx,cy,cz,r,sp,ph)=>{ const o=new T.Mesh(new T.PlaneGeometry(.55,.55),picM("bugs/"+id+".webp")); add(o); UPD.push((t,dt,cam)=>{ const u=t*sp+ph; o.position.set(cx+Math.cos(u)*r+Math.sin(u*2.3)*.4,cy+Math.sin(u*1.7)*.5,cz+Math.sin(u)*r*.7); if(cam){ o.lookAt(cam.position); } o.scale.y=.65+Math.abs(Math.sin(t*9+ph))*.35; o.scale.x=Math.cos(u)>0?1:-1; }); };
-  ["swallowtail","rainbow","moonmoth","leafwing","purplecrow","whitefly","yellowfly","bluefly","orchid","starbug","mazufly","dragonfly","damsel"].forEach((id,i)=>flier(id,12+(i%5)*3.8,1.6+(i%3)*.6,-5+(i%4)*3.2,1.2+(i%3)*.5,.35+(i%4)*.08,i*1.3));
-  for(const [id,x,z] of [["stag",12.5,6.5],["golden",27,-6.5],["cicada",26.5,6.8],["longhorn",11.8,-7]]){ const o=plane(picM("bugs/"+id+".webp"),x,1.4,z+.25,.42,.42,0); o.rotation.y=Math.PI; }
+  (OWN?[]:["swallowtail","rainbow","moonmoth","leafwing","purplecrow","whitefly","yellowfly","bluefly","orchid","starbug","mazufly","dragonfly","damsel"]).forEach((id,i)=>flier(id,12+(i%5)*3.8,1.6+(i%3)*.6,-5+(i%4)*3.2,1.2+(i%3)*.5,.35+(i%4)*.08,i*1.3));
+  if(!OWN) for(const [id,x,z] of [["stag",12.5,6.5],["golden",27,-6.5],["cicada",26.5,6.8],["longhorn",11.8,-7]]){ const o=plane(picM("bugs/"+id+".webp"),x,1.4,z+.25,.42,.42,0); o.rotation.y=Math.PI; }
   plane(signM("🦋 昆蟲館","INSECTS",3.2,1),8.2,3.95,-3,2.6,.8,Math.PI/2);
   ROOMS.push([GH.x0+.1,GH.z0+.4,GH.x1-.4,GH.z1-.4]);
 
@@ -156,14 +156,14 @@ function build(T,opt){
       else { const r=kind==="long"?.16:.11; limb(S,[px,py-.2,zz],[px+.1,py*.5,zz],r,bone); limb(S,[px+.1,py*.5,zz],[px,.05,zz],r*.8,bone); limb(S,[ax,ay-.2,zz],[ax-.05,ay*.5,zz],r*.9,bone); limb(S,[ax-.05,ay*.5,zz],[ax+.05,.05,zz],r*.75,bone); } }
     return S; };
   /* room A: the big one in the middle on a stage, fossils round the walls */
-  { const st=box(M("#5c5248"),0,.16,-15,8.4,.32,5.2); box(M(GOLD,{metalness:.5,roughness:.35}),0,.33,-12.38,8.4,.04,.05); skeleton("rex",0,-15,0,1.15); solidR(-4.4,-17.8,4.4,-12.1);
-    plane(signM("暴龍","TYRANNOSAURUS",2.2,.7),0,.9,-12.22,1.5,.48,0); }
+  { const st=box(M("#5c5248"),0,.16,-15,8.4,.32,5.2); box(M(GOLD,{metalness:.5,roughness:.35}),0,.33,-12.38,8.4,.04,.05); if(!OWN) skeleton("rex",0,-15,0,1.15); solidR(-4.4,-17.8,4.4,-12.1);
+    if(!OWN) plane(signM("暴龍","TYRANNOSAURUS",2.2,.7),0,.9,-12.22,1.5,.48,0); }
   const FOS=["ammo","trilo","tooth","amber","shark","leaf","bones","degg"]; const domeM=new T.MeshStandardMaterial({color:new T.Color("#e8f6ff"),transparent:true,opacity:.22,roughness:.05,depthWrite:false});
-  FOS.forEach((id,i)=>{ const s=i<4?-1:1, z=-8.6-(i%4)*3.6, x=s*6.9; cyl(M("#efe6d2"),x,.5,z,.38,.42,1,14); cyl(M(GOLD,{metalness:.5,roughness:.35}),x,1.02,z,.42,.42,.04,18);
+  (OWN?[]:FOS).forEach((id,i)=>{ const s=i<4?-1:1, z=-8.6-(i%4)*3.6, x=s*6.9; cyl(M("#efe6d2"),x,.5,z,.38,.42,1,14); cyl(M(GOLD,{metalness:.5,roughness:.35}),x,1.02,z,.42,.42,.04,18);
     const sp=new T.Sprite(new T.SpriteMaterial({map:pic("dig/"+id+".webp"),transparent:true,toneMapped:false})); sp.scale.set(.55,.55,1); sp.position.set(x,1.32,z); add(sp); const dm=new T.Mesh(new T.SphereGeometry(.4,18,10,0,Math.PI*2,0,Math.PI/2),domeM); dm.position.set(x,1.04,z); dm.scale.y=1.35; add(dm); solidC(x,z,.6); });
   /* room B: the long-neck and the three-horn */
-  { box(M("#5c5248"),-1.5,.16,-34,9.4,.32,8.6); skeleton("long",-1.5,-33.2,0,1); box(M("#5c5248"),5.6,.16,-36.5,4.2,.32,4.2); skeleton("tri",5.6,-36.5,-Math.PI/2,1); solidR(-6.3,-38.4,3.3,-29.6); solidR(3.4,-38.7,7.8,-34.3);
-    plane(signM("腕龍","BRACHIOSAURUS",2.2,.7),-1.5,.9,-29.6,1.5,.48,0); plane(signM("三角龍","TRICERATOPS",2.2,.7),5.6,.9,-34.25,1.5,.48,0); }
+  { box(M("#5c5248"),-1.5,.16,-34,9.4,.32,8.6); box(M("#5c5248"),5.6,.16,-36.5,4.2,.32,4.2); if(!OWN){ skeleton("long",-1.5,-33.2,0,1); skeleton("tri",5.6,-36.5,-Math.PI/2,1); } solidR(-6.3,-38.4,3.3,-29.6); solidR(3.4,-38.7,7.8,-34.3);
+    if(!OWN){ plane(signM("腕龍","BRACHIOSAURUS",2.2,.7),-1.5,.9,-29.6,1.5,.48,0); plane(signM("三角龍","TRICERATOPS",2.2,.7),5.6,.9,-34.25,1.5,.48,0); } }
   for(const z of [-27,-40]) for(const s of [-1,1]){ const p=plane(signM("化石","",1.2,1.6,"#e6d6b4","#5a4632"),s*7.83,2.4,z,1.1,1.5,-s*Math.PI/2); }
   plane(signM("🦖 化石館","FOSSILS",3.2,1),-3,3.95,-6.2,2.6,.8,Math.PI);
   ROOMS.push([FO.x0+.4,FO.z0+.4,FO.x1-.4,-24.3],[FO.x0+.4,-23.7,FO.x1-.4,FO.z1+.05]);
@@ -171,12 +171,31 @@ function build(T,opt){
   ROOMS.push([-8.6,-.5,-7.4,2.5],[7.4,-.5,8.6,2.5],[-1.5,-6.6,1.5,-5.4],[-1.9,-24.4,1.9,-23.6],[-1.2,7.4,1.2,8.6]);
   /* (the wall gaps were laid out by distance along each wall; their centres: west wall at z 1, east wall at z 1, north wall at x 0) */
 
+  /* ========== 自己的館：捐了才會出現 ==========
+     fill({f:[[id,名字,公分,捐了沒]],b:[…],g:[…],open}) — 沒捐的是黑色的影子，捐了就變成牠自己；魚會在缸裡游，會飛的蟲會飛。可以重複呼叫，只加新的。 */
+  const MINE={on:new Set(),pic:{},n:{f:0,b:0,g:0},main:null}; const shade=(m,on)=>{ m.color.set(on?"#ffffff":"#06090f"); m.opacity=on?1:.55; m.needsUpdate=true; };
+  const wallOf=(k,list,cols,cell,at,ry,dir)=>list.forEach((q,i)=>{ const key=k+":"+q[0]; let o=MINE.pic[key]; if(!o){ const m=picM(dir+q[0]+".webp"); m.alphaTest=.2; o=new T.Mesh(new T.PlaneGeometry(cell*.86,cell*.86),m); const c=i%cols, r=Math.floor(i/cols), u=(c-(cols-1)/2)*cell, v=-r*cell; o.position.set(at[0],at[1]+v,at[2]+(ry>0?-u:u)); o.rotation.y=ry; add(o); MINE.pic[key]=o; } shade(o.material,q[3]); });
+  const back=(x,y,z,w,h,ry,t)=>{ const o=new T.Mesh(new T.PlaneGeometry(w,h),M("#efe4cb")); o.position.set(x,y,z); o.rotation.y=ry; add(o); const fr=box(M(WOOD),x+(ry>0?-.04:.04),y,z,.05,h+.24,w+.24); if(t) plane(signM(t,"",2.4,.5),x+(ry>0?.03:-.03),y+h/2+.36,z,1.9,.4,ry); return o; };
+  let boards=0; const newSwim=(q,i)=>{ const id=q[0], big=(q[2]||30)>=100, size=Math.max(.45,Math.min(1.9,.42+(q[2]||20)/130)); if(big){ const rr=1.5+(i%4)*.38, y=1.4+(i%5)*.62; swimmer(id,u=>[-16.6+Math.cos(u)*rr,y,Math.sin(u)*rr],size,.2+(i%3)*.05,i*.7); }
+    else if(i%5===4){ const a=(i*.37%1)*2.5+.3; swimmer(id,u=>[-26.5+Math.cos(a)*2.72,.2+Math.sin(a)*2.72,-8.5+((u%1+1)%1)*17],size,.03+(i%3)*.012,i*.37); }
+    else { const side=i%2?1:-1, k=(i>>1)%2, cx=-19.5+k*6.6, cz=side*9.1, a=i*1.7; swimmer(id,u=>[cx+Math.sin(u)*2,1.35+(i%6)*.33+Math.sin(u*1.7)*.2,cz-side*.35],size,.16+(i%4)*.05,a); } };
+  const FP=[]; for(let i=0;i<8;i++) for(const s of [-1,1]) FP.push([s*6.9,-7.7-i*2.05]); for(let i=0;i<3;i++) for(const s of [-1,1]) FP.push([s*6.9,-25.4-i*1.5]);
+  const quiet=()=>sc.traverse(o=>{ const l=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; l.forEach(m=>{ if(m.userData) m.userData.noSnow=1; }); }); /* (室內不積雪) */
+  const fill=D=>{ if(!OWN||!D) return; setTimeout(quiet,0); if(!boards){ boards=1; back(-8.2,2.05,6.35,4.9,2.9,-Math.PI/2,"魚　名冊"); back(-8.2,2.05,-6.2,4.9,2.9,-Math.PI/2,""); back(8.2,3.35,6.1,6.2,1.9,Math.PI/2,"昆蟲　名冊"); }
+    const half=Math.ceil(D.f.length/2); wallOf("f",D.f.slice(0,half),Math.ceil(half/5),.5,[-8.24,3.02,6.35],-Math.PI/2,"fish/"); wallOf("f",D.f.slice(half),Math.ceil(half/5),.5,[-8.24,3.02,-6.2],-Math.PI/2,"fish/"); wallOf("b",D.b,Math.ceil(D.b.length/4),.44,[8.24,4.0,6.1],Math.PI/2,"bugs/");
+    D.f.forEach((q,i)=>{ const k="f:"+q[0]; if(q[3]&&!MINE.on.has(k)){ MINE.on.add(k); newSwim(q,i); } });
+    D.b.forEach((q,i)=>{ const k="b:"+q[0]; if(!q[3]||MINE.on.has(k)) return; MINE.on.add(k); if(q[4]) flier(q[0],12+(i%5)*3.8,1.6+(i%3)*.6,-5+(i%4)*3.2,1.2+(i%3)*.5,.35+(i%4)*.08,i*1.3); else { const T4=[[12.5,6.5],[27,-6.5],[26.5,6.8],[11.8,-7],[20,7.6]][i%5], a=i*2.1; const o=new T.Mesh(new T.PlaneGeometry(.42,.42),picM("bugs/"+q[0]+".webp")); o.position.set(T4[0]+Math.cos(a)*.34,.8+(i%6)*.24,T4[1]+Math.sin(a)*.34); add(o); UPD.push((t,dt,cam)=>{ if(cam) o.lookAt(cam.position.x,o.position.y,cam.position.z); }); } });
+    let nf=0; D.g.forEach((q,i)=>{ if(q[3]) nf++; const p=FP[i]; if(!p) return; const [x,z]=p, k="g:"+q[0]; let o=MINE.pic[k]; if(!o){ cyl(M("#efe6d2"),x,.5,z,.34,.38,1,14); cyl(M(GOLD,{metalness:.5,roughness:.35}),x,1.02,z,.38,.38,.04,18); const m=new T.SpriteMaterial({map:pic(q[4]||("dig/"+q[0]+".webp")),transparent:true,toneMapped:false}); o=new T.Sprite(m); o.scale.set(.5,.5,1); o.position.set(x,1.3,z); add(o); const dm=new T.Mesh(new T.SphereGeometry(.36,18,10,0,Math.PI*2,0,Math.PI/2),domeM); dm.position.set(x,1.04,z); dm.scale.y=1.35; add(dm); solidC(x,z,.52); MINE.pic[k]=o; } shade(o.material,q[3]); });
+    if(!MINE.main){ MINE.main=1; if(D.open){ plane(signM("龍魚的阿祖","寂寞曠野　借來的影子",3.4,.9),0,.9,-12.22,2.6,.62,0); if(T.GLTFLoader) new T.GLTFLoader().load(base+"three-maps/fossil.glb",g=>{ const o=g.scene; o.updateMatrixWorld(true); const b=new T.Box3().setFromObject(o), sz=b.getSize(new T.Vector3()), c=b.getCenter(new T.Vector3()), k=7.6/Math.max(sz.x,sz.z); const G=new T.Group(); o.position.sub(new T.Vector3(c.x,b.min.y,c.z)); G.add(o); G.scale.setScalar(k); if(sz.z>sz.x) G.rotation.y=Math.PI/2; G.position.set(0,.34,-15); G.traverse(m=>{ if(m.isMesh){ m.material.userData.noSnow=1; m.castShadow=true; m.receiveShadow=true; } }); add(G); },undefined,()=>{}); }
+      else plane(signM("籌備中","還缺一件鎮館之寶",3.4,.9),0,.9,-12.22,2.6,.62,0); }
+    const dino=(n,kind,nm,en,x,z,ry,s,sg)=>{ const k="d:"+kind; if(nf>=n&&!MINE.on.has(k)){ MINE.on.add(k); skeleton(kind,x,z,ry,s); plane(signM(nm,en,2.2,.7),sg[0],.9,sg[1],1.5,.48,0); } }; dino(6,"tri","三角龍","TRICERATOPS",5.6,-36.5,-Math.PI/2,1,[5.6,-34.25]); dino(14,"long","腕龍","BRACHIOSAURUS",-1.5,-33.2,0,1,[-1.5,-29.6]); };
+
   const inRect=(x,z,r)=>x>r[0]&&x<r[2]&&z>r[1]&&z<r[3];
   const walkable=(x,z)=>{ if(!ROOMS.some(r=>inRect(x,z,r))) return false; for(const s of SOLID){ if(s[0]==="r"){ if(x>s[1]-.2&&x<s[3]+.2&&z>s[2]-.2&&z<s[4]+.2) return false; } else if(s[0]==="c"){ if(Math.hypot(x-s[1],z-s[2])<s[3]+.15) return false; } else if(s[0]==="e"){ const dx=(x-s[1])/(s[3]+.2), dz=(z-s[2])/(s[4]+.2); if(dx*dx+dz*dz<1) return false; } } return true; };
   const ground=(x,z)=>0;
-  let T0=0; const update=(t,dt,cam)=>{ for(const f of UPD) f(t,dt,cam); };
+  quiet(); let T0=0; const update=(t,dt,cam)=>{ for(const f of UPD) f(t,dt,cam); };
   const inRoom=(x,z,m)=>ROOMS.some(r=>x>r[0]+m&&x<r[2]-m&&z>r[1]+m&&z<r[3]-m)||ROOMS.some(r=>x>r[0]&&x<r[2]&&z>r[1]&&z<r[3]&&(r[2]-r[0]<3||r[3]-r[1]<3)); /* (the doorways count whole) */
-  return {sc, ground, walkable, update, inRoom, H, spawn:[0,6.4], exit:[0,8.2,1.1], spots:{curator:[0,-1.9,0]}, sun, hemi};
+  return {sc, ground, walkable, update, inRoom, H, fill, own:OWN, spawn:[0,6.4], exit:[0,8.2,1.1], spots:{curator:[0,-1.9,0]}, sun, hemi};
 }
 window.MZMuseumIn={build};
 })();
