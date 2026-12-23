@@ -763,7 +763,7 @@ const [fossil48,balloon49]=await Promise.all([read48('fossil'),read48('balloon49
       }
     }
     setBox(boxGeo,copper,millX,my+mh,millZ,1.71,.62,1.72);
-    const wind=new T.Group();wind.position.set(millX,my+mh+.18,millZ+1.18);root.add(wind);
+    const wind=new T.Group();wind.name='風車葉片';wind.position.set(millX,my+mh+.18,millZ+1.18);root.add(wind);
     const windPart=(geom,m,x,y,z,a,b,d,rz=0)=>{const o=new T.Mesh(geom,m);o.position.set(x,y,z);o.scale.set(a,b,d);o.rotation.z=rz;wind.add(o);};
     windPart(sphereGeo,brass,0,0,.04,.37,.37,.25);
     for(let k=0;k<12;k++){
@@ -1240,31 +1240,34 @@ const [fossil48,balloon49]=await Promise.all([read48('fossil'),read48('balloon49
       railPart(iron,i*2.1,-.3,j*1.03,.33,.12,.35);
     }
     for(let k of [-.74,.74])railPart(iron,0,.05,k,22.7,.11,.124);
-    railPart(russet,0,1,0,8,.37,2.27);
-    railPart(iron,-1.05,2.13,0,.94,5.32,.94,cylGeo,0,Math.PI/2);
-    for(let x of [-3.74,-3.38,-1.69,.14,1.43])railPart(brass,x,2.13,0,.975,.115,.975,cylGeo,0,Math.PI/2);
+    // 任務用：火車自己一組，才能修、能開（零件、尺寸都和原本一樣）
+    const loco61=new T.Group();loco61.name='銅礦蒸汽車';loco61.position.set(77,bed46,19);root.add(loco61);
+    const locoPart=(mat,x,y,z,w,h,d,geo=boxGeo,rx=0,rz=0)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,0,rz,'YXZ');o.scale.set(w,h,d);o.castShadow=o.receiveShadow=true;loco61.add(o);return o};
+    locoPart(russet,0,1,0,8,.37,2.27);
+    locoPart(iron,-1.05,2.13,0,.94,5.32,.94,cylGeo,0,Math.PI/2);
+    for(let x of [-3.74,-3.38,-1.69,.14,1.43])locoPart(brass,x,2.13,0,.975,.115,.975,cylGeo,0,Math.PI/2);
     for(let sign of [-1,1]){
       for(let x of [-2.88,-1.61,-.34,1.65,2.95]){
-        railPart(iron,x,.71,sign*.88,.59,.26,.59,cylGeo,Math.PI/2);
-        railPart(copper,x,.71,sign*1.024,.46,.09,.46,cylGeo,Math.PI/2);
-        railPart(brass,x,.71,sign*1.09,.168,.145,.168,cylGeo,Math.PI/2);
+        locoPart(iron,x,.71,sign*.88,.59,.26,.59,cylGeo,Math.PI/2);
+        locoPart(copper,x,.71,sign*1.024,.46,.09,.46,cylGeo,Math.PI/2);
+        locoPart(brass,x,.71,sign*1.09,.168,.145,.168,cylGeo,Math.PI/2);
       }
-      railPart(brass,-1.62,.61,1.157*sign,3.27,.14,.101);
-      railPart(duskWood,2.66,1.69,sign*1.01,2.37,1.12,.12);
-      for(let x of [1.51,2.64,3.79])railPart(russet,x,3,sign*1.008,.124,1.88,.15);
-      railPart(glass,2.64,2.98,sign*.93,2.24,1.32,.075);
-      railPart(brass,2.64,2.32,sign*1.11,2.53,.1,.13);
+      locoPart(brass,-1.62,.61,1.157*sign,3.27,.14,.101);
+      locoPart(duskWood,2.66,1.69,sign*1.01,2.37,1.12,.12);
+      for(let x of [1.51,2.64,3.79])locoPart(russet,x,3,sign*1.008,.124,1.88,.15);
+      locoPart(glass,2.64,2.98,sign*.93,2.24,1.32,.075);
+      locoPart(brass,2.64,2.32,sign*1.11,2.53,.1,.13);
     }
-    railPart(slate,2.65,3.85,0,3.07,.23,2.77);
-    railPart(copper,2.65,3.99,0,2.99,.09,2.69);
-    railPart(iron,-2.89,3.58,0,.32,1.34,.32,cylGeo);
-    railPart(copper,-2.89,4.18,0,.54,.46,.54,cylGeo);
-    railPart(brass,-.74,3.05,0,.48,.67,.48,sphereGeo);
-    railPart(glass,-3.85,2.3,0,.18,.23,.23,sphereGeo);
-    railPart(oak,6.6,1.71,0,4.4,1.12,2.16);
-    for(let j=0;j<7;j++)railPart(iron,5.1+.51*j,2.23,0,.64,.31+.23*Math.cos(j),1,sphereGeo);
-    for(let j of [5.31,7.89])for(let s of [-1,1])railPart(iron,j,.62,.88*s,.52,.22,.52,cylGeo,Math.PI/2);
-    blocker.push({rect:true,x:79.3,z:19,w:6.56,d:1.21});
+    locoPart(slate,2.65,3.85,0,3.07,.23,2.77);
+    locoPart(copper,2.65,3.99,0,2.99,.09,2.69);
+    locoPart(iron,-2.89,3.58,0,.32,1.34,.32,cylGeo);
+    locoPart(copper,-2.89,4.18,0,.54,.46,.54,cylGeo);
+    locoPart(brass,-.74,3.05,0,.48,.67,.48,sphereGeo);
+    locoPart(glass,-3.85,2.3,0,.18,.23,.23,sphereGeo);
+    locoPart(oak,6.6,1.71,0,4.4,1.12,2.16);
+    for(let j=0;j<7;j++)locoPart(iron,5.1+.51*j,2.23,0,.64,.31+.23*Math.cos(j),1,sphereGeo);
+    for(let j of [5.31,7.89])for(let s of [-1,1])locoPart(iron,j,.62,.88*s,.52,.22,.52,cylGeo,Math.PI/2);
+    blocker.push({rect:true,x:79.3,z:19,w:6.56,d:1.21,id:'loco'});
     lantern(71,21.3,'赤 砂 鐵 道',1.94);
     // Matte and shared-material instancing avoids hundreds of independent draw calls.
     for(const tuft of lowWeeds65)sprout(...tuft);
@@ -1374,8 +1377,8 @@ const [fossil48,balloon49]=await Promise.all([read48('fossil'),read48('balloon49
  }
 
     const bone47=0xe8ce99,wood47=0x724132,oak47=0xa7693e,iron47=0x423032;
-    fossil48.position.set(62,ground(62,-15)-.063,-15);fossil48.rotation.y=-1.57;root.add(fossil48);
-    blocker.push({rect:true,x:62,z:-15,w:2.31,d:9.33});
+    fossil48.position.set(62,ground(62,-15)-.063,-15);fossil48.rotation.y=-1.57;fossil48.name='古獸化石';root.add(fossil48);
+    blocker.push({rect:true,x:62,z:-15,w:2.31,d:9.33,id:'fossil'});
     craft47(root,'長角牧場',20,ground(20,43),43,1.57,(B,E,D,A,L,R,tau)=>{
       B(wood47,0,1.37,0,10,5.6,7.5);
       for(let k=-12;k<=12;k++){let x=k*.408;B(k%3?0xae4432:0x96352c,x,1.44-.13*Math.abs(x),3.79,.393,9.45-.48*Math.abs(x),.142)}
@@ -1404,7 +1407,7 @@ const [fossil48,balloon49]=await Promise.all([read48('fossil'),read48('balloon49
     });
     blocker.push({rect:true,x:20,z:43,w:4,d:5.1});
     {const floor=ground(3,62)-.05;
-    balloon49.position.set(3,floor,62);
+    balloon49.name='熱氣球';balloon49.position.set(3,floor,62);
     balloon49.traverse(o=>{if(o.isMesh&&o.material.name==='Ignition'){o.material.emissive.set(0xff6609);o.material.emissiveIntensity=1.6}});
     root.add(balloon49);
     craft47(root,'繫留索',3,floor,62,0,(B,E,D,A,L,R,tau)=>{
@@ -1441,7 +1444,7 @@ const [fossil48,balloon49]=await Promise.all([read48('fossil'),read48('balloon49
     const junction=paths.reduce((k,v,i)=>Math.hypot(v.x-39,v.z-23)<Math.hypot(paths[k].x-39,paths[k].z-23)?i:k,0);
     const route=paths.map(v=>[v.x,v.z]);
     route.splice(junction+1,0,...eastRoad,...eastRoad.slice(0,-1).reverse(),route[junction]);
-    return {spawn,lookAt:[-13,43],pitch:.12,ground,bounds,landmarks,collides,route, title:'寂寞曠野',
+    return {spawn,lookAt:[-13,43],pitch:.12,ground,bounds,landmarks,collides,route,blocker, title:'寂寞曠野',
       palette:{sky:'#f4c494',fog:'#edba98',key:'#ffdcaf',ambient:'#ffe4d9'},
       update(time,dt,camera){
         if(camera)sky.position.copy(camera.position);
