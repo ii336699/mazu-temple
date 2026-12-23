@@ -2151,7 +2151,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       };
     }
     for(const m of [bronze]){m.metalness=.78;m.roughness=.335;gilt52(m)}
-    const rolls=[],rotors=Array.from({length:7},(_,i)=>({phase:.052*Math.sin((i-3)*3.96),v:0}));
+    const rolls=[],rotors=Array.from({length:7},(_,i)=>({phase:.052*Math.sin((i-3)*3.96),v:0}));scene.userData.rotors=rotors; // 任務轉經輪用
     dh52.scene.updateMatrixWorld(true);
     dh52.scene.traverse(q=>{
       if(!q.isMesh)return;
@@ -2706,7 +2706,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
           rotors.forEach((rot,i)=>{
             const z=-41+(i-3)*1.238,dist=Math.hypot(eye.x-74,eye.z-z);
             rot.v=Math.max(rot.v*Math.exp(-2.9*dt),.53*(1-smooth(.9,2.5,dist)));
-            if(rot.v<.003)return;
+            if(rot.v<.003&&!rot.turn)return;rot.turn=0;
             rot.phase+=rot.v*dt;
             for(const o of rolls)set(o,i,74,12.581,z,1,1,1,-Math.PI/2+rot.phase);
             changed=true;

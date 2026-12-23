@@ -146,22 +146,28 @@ def build(S):
         for i in range(26):
             a=2*pi*i/26; x=.98*sin(a); z=4.55+.95*cos(a); y=(bs(x*.9,min(z,5.2),.14).y if z<5.2 else -.55); ell('bd',(x,y,z),(.13,.13,.13),'wood',seg=10)
     for s in(-1,1):
+        if g_('fly'):
+            A=(s*.62,0,1.5); K=(s*.66,-.55,.55) if s>0 else (s*.66,.75,1.0); Fz=(s*.66,-.62,-.55) if s>0 else (s*.66,1.95,.75); tube('leg',[A,K,Fz],lambda t:.44-.12*t,'pants',10,14); q=Vector(Fz); dd=Vector((0,-.30,-1)) if s>0 else Vector((0,.75,-.65)); tube('shoe',[q,q+dd*.42,q+dd*.95],lambda t:.36*(1-.55*t),'shoe',12,14,.75,up=(0,-1,0)); continue
         tube('leg',[(s*.72,0,1.4),(s*.74,0,.45)],lambda t:.46,'pants',4,16)
         grid('shoe',lambda u,v,s=s:Vector((s*.76+.50*sin(pi*(v*.99+.005))*cos(2*pi*u),-.32+.82*sin(pi*(v*.99+.005))*sin(2*pi*u),.12+max(-.02,.44*-cos(pi*(v*.99+.005))*(1+.12*sin(2*pi*u))))),24,14,'shoe',True,True); grid('sole',lambda u,v,s=s:Vector((s*.76+(.52+.03*cos(2*pi*v))*cos(2*pi*u),-.32+(.84+.03*cos(2*pi*v))*sin(2*pi*u),.08+.08*sin(2*pi*v))),24,6,'white',True)
     tag('body')
     # arms --------------------------------------------------
     CUP=Vector(g_('hold',(0,-2.42,4.02))); gap=g_('gap',.66); dz=CUP.z-4.02
     for s in(-1,1):
-        H_=CUP+Vector((s*gap,.2,-.04+ (g_('stag',0)*s))); W=H_+Vector((s*.36,.22,-.12)); A0=Vector((s*1.02,-.05,5.02)); E=Vector((s*(1.92+.1*max(0,dz)),-.80-.1*dz,4.10+dz*.35)); P=[A0,(A0+E)/2+Vector((s*.22,.02,.14)),E,W]; V=34; fr=[]
+        H_=CUP+Vector((s*gap,.2,-.04+ (g_('stag',0)*s))); fly=g_('fly'); H_=Vector((s*2.95,.55,5.0+(.75 if s>0 else -.35))) if fly else H_; W=H_+Vector((s*.36,.22,-.12)); A0=Vector((s*1.02,-.05,5.02)); E=Vector((s*(1.92+.1*max(0,dz)),-.80-.1*dz,4.10+dz*.35))
+        if fly: W=H_+Vector((-s*.35,-.05,-.05)); E=Vector((s*1.95,.10,4.95+(.35 if s>0 else -.12)))
+        P=[A0,(A0+E)/2+Vector((s*.22,.02,.14)),E,W]; V=34; fr=[]
         for j in range(V+1):
-            t=j/V;c=cat(P,t);d=(cat(P,min(1,t+.02))-cat(P,max(0,t-.02))).normalized();dn=Vector((0,.15 if dz>.8 else 0,-1));dn=(dn-d*dn.dot(d)).normalized();fr.append((c,d.cross(dn),dn,t))
+            t=j/V;c=cat(P,t);d=(cat(P,min(1,t+.02))-cat(P,max(0,t-.02))).normalized();dn=Vector((0,(.9 if fly else .15 if dz>.8 else 0),-1));dn=(dn-d*dn.dot(d)).normalized();fr.append((c,d.cross(dn),dn,t))
         def sl(u,v):
             c,sd,dn,t=fr[round(v*V)];a=2*pi*u;r=.50+.22*t;dr=max(0,cos(a))*(g_('wide',.62)*t**2.2);fo=.035*sin(a*5+t*9)*t;return c+sd*(r*(.95+fo)*sin(a))+dn*((r+fo)*cos(a)+dr)
         o=grid('sleeve',sl,40,V,'robe',True); mm=o.modifiers.new('so','SOLIDIFY'); mm.thickness=.09; mm.offset=-1; sm=o.modifiers.new('sm','SMOOTH'); sm.iterations=6; ell('sh',A0+Vector((-s*.02,0,-.10)),(.50,.54,.50),'robe',seg=20)
         c=fr[V][0]; ax=(cat(P,1)-cat(P,.97)).normalized(); grid('cuff',lambda u,v:sl(u,1)+(sl(u,1)-c).normalized()*(.06*cos(2*pi*v)-.03)+ax*(.13*sin(2*pi*v)-.09),40,8,'trim',True)
         tube('arm',[E+(W-E)*.35,W,W+ax*.35],lambda t:.30-.04*t,'skin2',8,12); hc=H_; parts=[ell('p',hc+Vector((s*.10,.12,0)),(.27,.36,.34),'skin2',(0,0,s*.35),20)]
-        for i in range(4): z=.20-.135*i; parts.append(tube('f',[hc+Vector((s*.10,-.02,z)),hc+Vector((0,-.33,z-.02)),hc+Vector((-s*.24,-.42+.02*i,z-.05))],lambda t:.092-.012*t,'skin2',10,10))
-        parts.append(tube('th',[hc+Vector((s*.1,.1,.2)),hc+Vector((-s*.02,-.02,.38)),hc+Vector((-s*.13,-.12,.46))],lambda t:.10-.015*t,'skin2',10,10)); parts.append(tube('w',[W+ax*.2,hc+Vector((s*.12,.2,0))],lambda t:.25,'skin2',6,12)); remesh(join(parts,'hand'),.045,5)
+        if fly: parts=[ell('p',hc,(.34,.17,.30),'skin2',(0,s*.2,0),20)]+[tube('f',[hc+Vector((s*.2,-.02,.14-.11*i)),hc+Vector((s*.45,-.05,.20-.12*i)),hc+Vector((s*.66,-.02,.24-.13*i))],lambda t:.09-.02*t,'skin2',8,8) for i in range(4)]
+        for i in range(0 if fly else 4): z=.20-.135*i; parts.append(tube('f',[hc+Vector((s*.10,-.02,z)),hc+Vector((0,-.33,z-.02)),hc+Vector((-s*.24,-.42+.02*i,z-.05))],lambda t:.092-.012*t,'skin2',10,10))
+        if not fly: parts.append(tube('th',[hc+Vector((s*.1,.1,.2)),hc+Vector((-s*.02,-.02,.38)),hc+Vector((-s*.13,-.12,.46))],lambda t:.10-.015*t,'skin2',10,10))
+        parts.append(tube('w',[W+ax*.2,hc+Vector((s*.12,.2,0))],lambda t:.25,'skin2',6,12)); remesh(join(parts,'hand'),.045,5)
     pr=g_('prop'); C=CUP
     lathe=lambda n,c,pf,m,U=32,V=24:grid(n,lambda u,v:Vector(c)+Vector((lambda q:(q.x*cos(2*pi*u),q.x*sin(2*pi*u),q.z))(cat([(a,0,b) for a,b in pf],v))),U,V,m,True)
     stick=lambda a,b,r,m,r2=None:tube('stk',[a,b],lambda t:r+((r2 or r)-r)*t,m,6,12)
@@ -227,6 +233,7 @@ def pack(N,path):
     bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',export_yup=True,export_apply=False); return tot
 W='#f1e4c4'
 CAST=dict(
+ xia=dict(robe='#e4eef0',dark='#7fa9b8',trim='#5f97a8',sash='#c8553f',inner='#fff8ea',style='top',hair='#241d1c',tie='#c8553f',fly=1,wide=1.15,mouthm='smile',brow=1.3,cheek=.5),
  xiaozhan=dict(robe='#5fa195',style='buns',prop='cup'),
  yeye=dict(robe='#8d95a3',dark='#5d6472',trim='#ece6d6',sash='#5d6472',style='top',hair='#f1ede4',tie='#8a5a36',browc='#ffffff',brow=1.9,browp=[(-.34,.02),(-.02,.10),(.40,-.10)],eyes='smile',mouthm='smile',beard=2.3,old=1,prop='brush',gap=.42,skin='#f3cdac',cheek=.55),
  moxiansheng=dict(robe='#4a5066',dark='#2f3344',trim='#d8c89c',sash='#8d6b3a',style='top',hat='scholar',hair='#232326',beard=1.0,beardc='#2a2a2e',prop='scroll',gap=.85,brow=1.2,cheek=.4,mouthm='smile'),

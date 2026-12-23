@@ -55,6 +55,7 @@ function live(G,u,t,dt){const d=G.userData,R=u.rig,p=u.ph,sad=d.sad?1:0,mv=d.mov
  if(d.speak>0){d.speak-=dt;hx+=.045*Math.sin(t*7.3);hz+=.03*Math.sin(t*4.1);ax-=.07+.06*Math.sin(t*5.2);if(R.mouth){R.mouth.scale.y=.55+.75*Math.abs(Math.sin(t*11+p));R.mouth.scale.x=1.06-.12*Math.abs(Math.sin(t*11+p))}}else if(R.mouth){R.mouth.scale.y+=(1-R.mouth.scale.y)*Math.min(1,dt*12);R.mouth.scale.x=1}
  if(d.wave>0){d.wave-=dt;ax-=.55+.12*Math.sin(t*12);hz+=.10*Math.sin(t*9)}
  if(d.hop>0){d.hop-=dt;up+=Math.abs(Math.sin(t*7.5))*.20;ax-=.30}
+ if(d.cover>0){ax-=1.05;hx+=.26}
  if(d.shy>0){d.shy-=dt;hx+=.16;hz+=.02*Math.sin(t*31);ax-=.28;up+=.004*Math.sin(t*47)}
  if(d.laugh>0){d.laugh-=dt;up+=.018*Math.abs(Math.sin(t*17));hx+=.06*Math.sin(t*17);ax-=.16}
  if(d.fish>0){d.fish-=dt;if(!u.rod)u.rod=rodFor(R);u.rod.visible=true;const q=1-((d.fish%1.15)/1.15),e=q<.38?q/.38:q<.56?1-(q-.38)/.18*1.55:-.55+(q-.56)/.44*.55;ax=-.95*Math.max(e,-.25)-.15*Math.min(0,e);hx-=.22*Math.max(0,e);R.body.rotation.x=-.14*e;const L=u.rod.userData.l.geometry.attributes.position,tip=[0,1.02,.83],far=q<.38?.25:Math.min(1,(q-.38)/.3),cy=q<.5?.5:.12;for(let i=0;i<=14;i++){const f=i/14;L.setXYZ(i,.12*Math.sin(f*6+t*9)*(1-far)*f,tip[1]+cy*Math.sin(f*Math.PI)-f*(q<.38?-.1:1.15)*(q<.38?1:far),tip[2]+f*(q<.38?-1.1:2.3*far))}L.needsUpdate=true;u.rod.userData.b.position.set(L.getX(14),L.getY(14),L.getZ(14))}else if(u.rod)u.rod.visible=false;
