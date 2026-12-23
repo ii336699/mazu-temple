@@ -14388,7 +14388,7 @@ HANDLERS.rcOpen=async code=>{ const key=ck(); if(!key||!code) return; let e=RCF[
       <div class="group"><span class="group-label">基本資料</span><p style="margin:4px 0"><b style="font-size:17px">${esc(e.n)}</b></p>
         <p class="note" style="margin:2px 0">取回碼 <b style="font:700 16px monospace;letter-spacing:1px">${fmtCode(e.code)}</b>${e.id?`・ID ${esc(e.id)}`:""}</p>
         <p class="note" style="margin:2px 0">最後存檔 ${rcT(e.at)}・平安幣 ${(e.coins|0).toLocaleString("en-US")}</p>
-        <div class="chips" style="margin-top:6px"><button class="primary" data-act="rcView" data-v="n|${esc(code)}|0">👀 現在身上有什麼</button><button class="chip" data-act="rcCopy" data-v="${esc(fmtCode(e.code))}">複製取回碼</button>${e.id?`<button class="chip" data-act="nameTapA" data-v="${esc(e.id)}" data-n="${esc(e.n||"")}">👤 互動</button>`:""}</div></div>
+        <div class="chips" style="margin-top:6px"><button class="primary" data-act="rcView" data-v="n|${esc(code)}|0">👀 現在身上有什麼</button><button class="chip" data-act="rcCopy" data-v="${esc(fmtCode(e.code))}">複製取回碼</button><button class="chip" data-act="rcClaude" data-v="${esc(code)}">📋 複製給 Claude</button>${e.id?`<button class="chip" data-act="nameTapA" data-v="${esc(e.id)}" data-n="${esc(e.n||"")}">👤 互動</button>`:""}</div></div>
       <div class="group"><span class="group-label">以前的紀錄（新的在上面）</span><p class="note" style="margin:2px 0 4px">先按「看內容」確認，再按「還原…」。現在的存檔不會刪，還原後也會留在這裡。</p>${H}</div>
       <div class="group"><span class="group-label">背包被別的角色蓋掉了？</span><p class="note" style="margin:2px 0 6px">以前的紀錄裡都找不到乾淨的一份時用：名字、外表、平安幣留著，背包、圖鑑、任務全部清空重來。現在的存檔會留在「以前的紀錄」裡。</p><div class="goods"><button class="good" data-act="rcWipe" data-v="${esc(code)}"><span class="name">🧹 清空這個角色</span><span class="meta">只留名字、外表、平安幣</span></button></div></div>`); };
 HANDLERS.rcWipe=async code=>{ const key=ck(), e=RCF[code]; if(!key||!e) return; if(!confirm(`清空「${e.n}」？\n名字、外表、平安幣留著；背包、圖鑑、任務、頭飾、貓全部清空。\n（現在的存檔會留在「以前的紀錄」裡，萬一按錯可以還原回來）`)) return;
@@ -14398,6 +14398,21 @@ HANDLERS.rcWipe=async code=>{ const key=ck(), e=RCF[code]; if(!key||!e) return; 
     const j1=await r1.json().catch(()=>null), j2=await r2.json().catch(()=>null); const fresh=j1&&j1.ok&&(j1.list||[]).find(x=>x.code===code); if(fresh) RCF[code]=fresh; e=RCF[code]; if(!e){ toast("讀不到這位玩家，請再試一次",2400); return; }
     const L=[]; (e.hist||[]).forEach(h=>L.push({t:"f",at:h.at,coins:h.coins,k:h.k,first:h.first})); if(j2&&j2.ok) j2.list.filter(h=>h.snap&&!h.now).forEach(h=>{ const d=readCode(h.snap)||{}; L.push({t:"c",at:h.at,coins:d.coins|0,snap:h.snap}); });
     L.sort((a,b)=>(b.at||0)-(a.at||0)); RCH[code]=L; draw(L); }catch(err){ draw([]); toast("以前的紀錄讀不到，請再按一次「打開」",2600); } };
+/* (12/23 20:27 主委「怎麼樣讓你可以直接查呢」→ 選 1): one tap copies what Claude needs about this player — no password leaves the chair's device.
+   Every kept save: when, 平安幣, how many 頭飾; the save now: every number in the bag, what he wears, which 頭飾 he lacks; the oldest full save's numbers too */
+HANDLERS.rcClaude=async code=>{ const key=ck(), e=RCF[code]; if(!key||!e) return; toast("整理中，請等幾秒…",4000);
+  const peek=async k=>{ try{ const r=await fetch("/lookup/restore",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({code,k:+k,peek:1})}); const d=await r.json().catch(()=>null); return d&&d.ok?d:null; }catch(_){ return null; } };
+  const sum=b=>{ if(!b||typeof b!=="object") return null; const o={}; for(const [k,v] of Object.entries(b)){ if(typeof v==="number") o[k]=Math.round(v*100)/100; else if(typeof v==="string") o[k]=v.length>40?v.slice(0,40)+"…":v; else if(typeof v==="boolean") o[k]=v; else if(Array.isArray(v)) o[k]="["+v.length+"]"; else if(v&&typeof v==="object") o[k]="{"+Object.keys(v).length+"}"; } return o; };
+  const accOf=b=>{ const w=b&&b.acc&&b.acc.owned||{}; return Object.keys(w).filter(k=>w[k]); };
+  try{ const cur=await peek(100), ca=cur?accOf(cur.bag):[], hist=[]; let oldest=null;
+    for(const h of (RCH[code]||[]).slice(0,20)){ if(h.t==="f"){ const d=await peek(h.k); if(d&&d.bag) oldest={t:rcT(h.at),bag:sum(d.bag)}; hist.push({t:rcT(h.at),kind:h.first?"完整存檔(最早)":"完整存檔",coins:h.coins|0,acc:d&&d.bag?accOf(d.bag).length:"?"}); }
+      else { const d=readCode(h.snap)||{}; hist.push({t:rcT(h.at),kind:"造型代碼",coins:d.coins|0,gacha:d.gacha|0,acc:(d.acc||[]).length}); } }
+    const A=cur&&cur.bag&&cur.bag.acc||{};
+    const out={v:1,name:e.n,code:fmtCode(e.code),id:e.id||"",last:rcT(e.at),coins:e.coins|0,saveAt:cur?rcT(cur.at):"",accTotal:ACC_IDS.length,accOwned:ca.length,accMissing:ACC_IDS.filter(k=>!ca.includes(k)),wearing:{head:A.head||0,hand:A.hand||0,mouth:A.mouth||0,pet:A.pet||0,wrist:A.wrist||0,charm:A.charm||0},bag:sum(cur&&cur.bag),oldest,history:hist};
+    const txt="MZPLAYER:"+JSON.stringify(out); let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch(_){}
+    if(ok) toast("已複製，貼給 Claude 就可以",2600);
+    else openSheet("contact","複製給 Claude",`<button class="ghost" data-act="rcOpen" data-v="${esc(code)}">← 回到 ${esc(e.n)}</button><p class="lead">手機不讓自動複製，請按下面的按鈕（或長按文字全選複製）。</p><div class="chips"><button class="primary" data-act="txtCopy" data-v="${esc(txt)}">📋 複製</button></div><textarea readonly style="width:100%;height:180px;margin-top:8px;font:12px monospace">${esc(txt)}</textarea>`); } /* (iPhone: copying after the lookups is refused — a fresh tap copies) */
+  catch(err){ toast("沒整理成功，請再按一次",2600); } };
 HANDLERS.rcView=async v=>{ const [t,code,i]=String(v||"").split("|"), key=ck(), e=RCF[code]; if(!key||!e) return; const h=t==="n"?null:(RCH[code]||[])[+i]; if(t!=="n"&&!h) return;
   const back=`<button class="ghost" data-act="rcOpen" data-v="${esc(code)}">← 回到 ${esc(e.n)}</button>`, title=t==="n"?"現在身上有什麼":`${rcT(h.at)} 的${h.t==="f"?"完整存檔":"造型代碼"}`;
   if(t==="c"){ const d=readCode(h.snap)||{}; openSheet("contact",title,back+peekCard(d.name,"造型代碼（只有平安幣、扭蛋幣和頭飾）",{coins:d.coins,gacha:d.gacha},(d.acc||[]).map(k=>(ACC[k]&&ACC[k].name)||k))+`<div class="chips" style="margin-top:8px"><button class="primary" data-act="rcDo" data-v="c|${esc(code)}|${i}">還原這份…</button></div>`); return; }
