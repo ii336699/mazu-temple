@@ -7,6 +7,9 @@
 
 
 
+## 12/23 20:42 deploy91（main 6743ce2）
+- 主委「部署」：只把 f5a9455（查取回碼「📋 複製給 Claude」）的 index.html 改動套到 main。
+
 ## 12/23 20:35 查取回碼「📋 複製給 Claude」（f5a9455，只在測試伺服器，未部署）
 - 主委問怎麼讓 Claude 直接查玩家，選「複製按鈕」（不給密碼）。HANDLERS.rcClaude：用主委這台的密碼呼叫 /lookup/restore peek（現在＋以前每份完整存檔）和造型代碼，整理成 MZPLAYER:{name,code,id,coins,accOwned,accMissing,wearing,bag 數字摘要,oldest,history[時間,平安幣,頭飾件數]}。iPhone 不給自動複製時開一張有「📋 複製」和文字框的卡。只改 index.html，worker 不用改。
 - 起因：主委發現「好想回家」（取回碼 N6C-H7ZT）不是主委角色卻有全部頭飾、每次都掛網在廟門口。主委身分要伺服器驗密碼，所以可能是用了主委角色的取回碼或自己改存檔；招財貓掛網每小時 +100 平安幣可能是動機。等主委用這個按鈕貼資料再判斷。正式站的玩家要在正式站查，所以要部署才查得到他。
