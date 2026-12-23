@@ -921,7 +921,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s1":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -1377,7 +1377,7 @@ function saveBag(){ save("mz.bag",bag); renderWallet(); }
 function sanitizeLook(l,allowChair=false){ const out=[]; for(let i=0;i<LOOK_RANGE.length;i++){ const v=Array.isArray(l)?l[i]|0:0; out.push(Math.max(0,Math.min(LOOK_RANGE[i]-1, Number.isFinite(v)?v:0))); } if(!allowChair&&out[3]===16) out[3]=0; if(EYE_DROP(out[7])) out[7]=0; return out; }
 
 /* ================= quality ================= */
-const Q={mode:load("mz.q","auto")}; const VIEW={k:+load("mz.view",0)||0}; /* (11/22 晚 主委「太卡的人可以把視野範圍縮小 只有附近的東西會生出來 其他都用迷霧」: 0 正常, 1 近, 2 很近) */ Q.lite=Q.mode==="lite"; Q.low=Q.mode==="low"||Q.lite; Q.phone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); Q.safe=Date.now()-(+load("mz.crash",0)||0)<120*60e3; try{ if(Q.phone&&Date.now()-(+sessionStorage.getItem("mz.map35safe")||0)<120*60e3) Q.safe=true; }catch(_){} /* (12/23: the new map failed once in this tab: smaller pictures for the second try) */ Q.tame=load("mz.tame",0)==1; /* (11/21 主委「用 webgl1 開」之後「地板反光 開放世界 溪水都還原」: the phone-only workarounds of 11/18–20 (Standard floors, no cube reflections, plain water, all 相容測試 items off) are off unless mz.tame=1) */ { let v=load("mz.compat2",null); if(v==null) v=(Q.phone&&Q.tame)?1:""; /* (11/20 主委閃退一直沒停：手機預設回到主委 11/19 01:36 測過「正常了」的那一組——五項新效果全關。key 換新，舊的選擇不帶過來) */ Q.cx=new Set(["ao"]); /* (11/23 主委「13 預設水面特效 森林道具 手機縮圖 磁磚反光開 其他都關」: fixed for everyone, no switches — 樹下陰影 off; 新草地 is off by default anyway (草地・沙灘 starts on 原版), and that setting still lets a player choose) */ Q.off=k=>Q.cx.has(k); Q.compat=Q.cx.size>0; } /* (11/18 23:42 主委 iPhone 17 Pro 在廟裡被關掉: 設定 → 相容測試 turns off everything new from 11/18 at once to tell whether it is the cause) */ /* (11/18: 2 h, was 20 min — phones kept crashing again once it ran out) */ if(Q.safe&&Q.mode==="auto") Q.low=true; /* 閃退後省電 (KQ): when the phone itself closed the game (out of memory), the next visits start lighter instead of crashing the same way
+const Q={mode:load("mz.q","auto")}; const VIEW={k:+load("mz.view",0)||0}; /* (11/22 晚 主委「太卡的人可以把視野範圍縮小 只有附近的東西會生出來 其他都用迷霧」: 0 正常, 1 近, 2 很近) */ Q.smooth=Q.mode==="smooth"; Q.lite=Q.mode==="lite"||Q.smooth; Q.low=Q.mode==="low"||Q.lite; window.MZ_SMOOTH=Q.smooth; /* (12/23 21:49 主委「讓手機也能順玩 你可以做一個手機版本選項 畫面以能順跑為主」: 手機順暢 = 低配 + no water mirror (it drew the whole scene a second time), people halved, the town's nameless people drawn as one piece each, far pieces simpler sooner, no screen filter) */ Q.phone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); Q.safe=Date.now()-(+load("mz.crash",0)||0)<120*60e3; try{ if(Q.phone&&Date.now()-(+sessionStorage.getItem("mz.map35safe")||0)<120*60e3) Q.safe=true; }catch(_){} /* (12/23: the new map failed once in this tab: smaller pictures for the second try) */ Q.tame=load("mz.tame",0)==1; /* (11/21 主委「用 webgl1 開」之後「地板反光 開放世界 溪水都還原」: the phone-only workarounds of 11/18–20 (Standard floors, no cube reflections, plain water, all 相容測試 items off) are off unless mz.tame=1) */ { let v=load("mz.compat2",null); if(v==null) v=(Q.phone&&Q.tame)?1:""; /* (11/20 主委閃退一直沒停：手機預設回到主委 11/19 01:36 測過「正常了」的那一組——五項新效果全關。key 換新，舊的選擇不帶過來) */ Q.cx=new Set(["ao"]); /* (11/23 主委「13 預設水面特效 森林道具 手機縮圖 磁磚反光開 其他都關」: fixed for everyone, no switches — 樹下陰影 off; 新草地 is off by default anyway (草地・沙灘 starts on 原版), and that setting still lets a player choose) */ Q.off=k=>Q.cx.has(k); Q.compat=Q.cx.size>0; } /* (11/18 23:42 主委 iPhone 17 Pro 在廟裡被關掉: 設定 → 相容測試 turns off everything new from 11/18 at once to tell whether it is the cause) */ /* (11/18: 2 h, was 20 min — phones kept crashing again once it ran out) */ if(Q.safe&&Q.mode==="auto") Q.low=true; /* 閃退後省電 (KQ): when the phone itself closed the game (out of memory), the next visits start lighter instead of crashing the same way
    again — iPhones that crash right while loading kept reloading into the same crash until Safari gave up ("重複發生問題").
    Closed within the first 1½ minutes, or twice within 10 minutes: one step lighter (1 = 省電, 2 = 低配). Three days without being
    closed: one step back. Phones only; picking a 畫質 by hand (or 維持原本 on the card) turns it off. */
@@ -1577,6 +1577,7 @@ const cutSave=()=>save("mz.cut",{lv:CUT.lv,at:CUT.at,man:CUT.man});
     CRUI.on=1; CRUI.safe=ctx?1:0; CRUI.view=VIEW.k<2&&Date.now()-(+load("mz.viewAsk",0)||0)>6*3600e3?1:0; CRUI.prev=prev; CRUI.ctx=ctx;
     if(CUT.lv<2&&!(CUT.man&&CUT.lv===0&&Date.now()-CUT.at<6*3600e3)){ CUT.lv=CUT.lv===1&&Date.now()-CUT.at<3*864e5?2:Math.max(1,CUT.lv); CUT.at=Date.now(); CUT.man=false; CUT.say=CUT.lv; cutSave(); } }
   else if(CUT.lv>0&&!CUT.man&&Date.now()-CUT.at>3*864e5){ CUT.lv--; CUT.at=Date.now(); cutSave(); } }
+if(Q.smooth&&CUT.lv<1) CUT.lv=1; /* (手機順暢: at least 減少一半 — not saved, so leaving the mode gives it back) */
 setInterval(()=>{ try{ const ps=renderer.info.programs||[]; if(ps.length!==CRB.np){ if(ps.length>(CRB.np||0)) for(let i=CRB.np||0;i<ps.length;i++){ const n=String(ps[i].name||"?").replace(/Material$/,""); (CRB.pg||(CRB.pg=[])).push(n); } CRB.np=ps.length; if(CRB.pg&&CRB.pg.length>12) CRB.pg.splice(0,CRB.pg.length-12); } }catch(e){} if(document.visibilityState==="visible"){ if(typeof CTXL!=="undefined"&&(CTXL.lost||CTXL.gone)){ const p=load("mz.alive",{})||{}; if(!p.lost) p.lost=CTXL.gone||Date.now(); p.t=Date.now(); save("mz.alive",p); } else save("mz.alive",crInfo()); } },1000); /* (after the 3D is lost the numbers drop to nothing — keep the last ones from before, and when it was lost) */ /* (every second now, with the area, the shader count and the last new shaders — 11/18 「一樣出去就掛了 根本也還沒跳讀取畫面」: the test page shows this note after a crash) */
 const crLost=()=>typeof CTXL!=="undefined"&&(CTXL.lost||CTXL.gone); /* (gone stays set after the 3D comes back: three.js starts its counts from 0 again) */ const crBye=()=>{ const a=crLost()?(load("mz.alive",{})||{}):crInfo(); /* (after the 3D is lost keep the numbers from before — 11/21 the note showed all zeros) */ a.bye=Date.now()-(+load("mz.crash",0)||0)<8000?0:1; /* (the reload after the 3D memory ran out is not a clean goodbye) */ save("mz.alive",a); };
 addEventListener("pagehide",crBye); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") crBye(); else if(!crLost()) save("mz.alive",crInfo()); });
@@ -5582,7 +5583,7 @@ const AV_ALL=new Set(); /* (11/17 主委「NPC下雨也會撐傘」) */
 function avNoSnow(av){ av.root.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); }
 if(WINTER.coat) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
 class Avatar{
-  constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp;
+  constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp; if(Q.smooth&&this.npc&&!this.isMe) this.autoBake=true; /* (手機順暢: a nameless or demo person is drawn as one piece, like other players already are) */
     this.pos=new T.Vector2(o.x||0,o.z||0); this.target=this.pos.clone(); this.root.position.set(this.pos.x,0,this.pos.y); this.rotY=o.r||Math.PI; this.root.rotation.y=this.rotY;
     this.state="stand"; this.act=-1; this.actT=0; this.seat=-1; this.bowT=-1; this.t=Math.random()*10; this.kneel=0; this.hold=0; this.burnT=-1; this.headYaw=0; this.headGoal=0; this.smokeT=Math.random();
     const sh=new T.Mesh(shadowGeo,shadowMat); sh.position.y=.015; this.root.add(sh); this.shadow=sh;
@@ -8070,7 +8071,7 @@ document.addEventListener("change",e=>{ if(e.target&&e.target.dataset&&e.target.
 function dbgHTML(){ const t=(k,n)=>`<button class="chip" data-act="dbg" data-v="${k}" aria-pressed="${!!DBG[k]}">${n}</button>`; return `<div class="group"><span class="group-label">綠點測試（只影響這台手機，重新整理就恢復）</span><p class="note">一次關一個，看哪一個關掉後綠點不見，告訴我是哪一個。</p><div class="chips">${t("point","① 關掉點光源")}${t("spot","② 關掉聚光燈")}${t("tone","③ 關掉色調映射")}${t("env","④ 關掉環境反光")}</div></div>`; }
 function openGfx(){ const opt=(v,t,d)=>`<button class="good" data-act="quality" data-v="${v}" aria-pressed="${Q.mode===v}" style="${Q.mode===v?"border-color:var(--gold);background:rgba(142,28,20,.35)":""}"><span class="name">${t}${Q.mode===v?"　✓":""}</span><span class="meta">${d}</span></button>`;
   /* order: what players change most (畫質) first, then smoothness, then saving the temple to the phone; the testing tools only for the chair */
-  openSheet("gfx","設定",`<div class="group"><span class="group-label">伺服器與人數</span><div class="chips"><button class="chip" data-act="hallsOpen">${esc(($(".hall-name")||{}).textContent||"")}・${esc(($("#countText")||{}).textContent||"")}　切換 ▾</button></div></div>${MAPPICK()}<div class="group"><span class="group-label">畫質</span><p class="lead">畫面卡頓或手機發燙時，可以改用省電畫質。</p></div><div class="goods">${opt("auto","自動","進場後自動偵測，太卡會切到省電")}${opt("high","高畫質","光束、灰塵、全部燈光，最漂亮")}${opt("low","省電","降低解析度與特效，舊手機也順")}${opt("lite","低配","最省：模型減面、小貼圖、關閉抗鋸齒，給比較舊的手機（會重新載入）")}</div><p class="note">目前：${Q.lite?"低配":Q.low?"省電畫質":"高畫質"}</p>`
+  openSheet("gfx","設定",`<div class="group"><span class="group-label">伺服器與人數</span><div class="chips"><button class="chip" data-act="hallsOpen">${esc(($(".hall-name")||{}).textContent||"")}・${esc(($("#countText")||{}).textContent||"")}　切換 ▾</button></div></div>${MAPPICK()}<div class="group"><span class="group-label">畫質</span><p class="lead">畫面卡頓或手機發燙時，可以改用省電畫質。</p></div><div class="goods">${opt("auto","自動","進場後自動偵測，太卡會切到省電")}${opt("high","高畫質","光束、灰塵、全部燈光，最漂亮")}${opt("low","省電","降低解析度與特效，舊手機也順")}${opt("lite","低配","最省：模型減面、小貼圖、關閉抗鋸齒，給比較舊的手機（會重新載入）")}${opt("smooth","📱 手機順暢","以順跑為主：低配再加上關水面倒影、人物減半、遠處更早簡化（會重新載入）")}</div><p class="note">目前：${Q.smooth?"手機順暢":Q.lite?"低配":Q.low?"省電畫質":"高畫質"}</p>`
     +`<div class="group"><span class="group-label">畫面上的人物</span><div class="chips">${[[0,"全部"],[1,"減少一半"],[2,"全部關掉"]].map(([v,t])=>`<button class="chip" data-act="cutSet" data-v="${v}" aria-pressed="${CUT.lv===v}">${t}</button>`).join("")}</div><p class="note">手機常被關掉（閃退）時，少畫一點人會比較穩。遊戲被關掉時會自動幫你調低，並先跟你說。</p></div>`
     +`<div class="group"><span class="group-label">視野範圍</span><div class="chips">${[[0,"正常"],[1,"近"],[2,"很近"]].map(([v,t])=>`<button class="chip" data-act="viewSet" data-v="${v}" aria-pressed="${VIEW.k===v}">${t}</button>`).join("")}</div><p class="note">太卡或常閃退時選「近」或「很近」：只蓋你附近的東西，遠的地方變成霧。會重新載入。</p></div><div class="group"><span class="group-label">轉視角按鈕</span><div class="chips">${[[1,"顯示"],[0,"不顯示"]].map(([v,t])=>`<button class="chip" data-act="rotSet" data-v="${v}" aria-pressed="${(load("mz.rotBtn",0)?1:0)===v}">${t}</button>`).join("")}</div><p class="note">畫面左下、右下各一顆，按一下視角轉 45 度。</p></div>`
     +(()=>{ try{ const h=LIFE&&LIFE.homeInfo&&LIFE.homeInfo(); if(!h||h.cur<0) return ""; return `<div class="group"><span class="group-label">我的家（${lotNm(h.cur)}）</span><div class="chips"><button class="chip" data-act="homePub" data-v="1" aria-pressed="${!!h.pub}">開放參觀</button><button class="chip" data-act="homePub" data-v="0" aria-pressed="${!h.pub}">不公開</button></div><p class="note">開放時鎮上的人可以進來看你的家；不公開時只有你進得去。要進家裡請走到自己家門口。</p></div>`; }catch(e){ return ""; } })() /* (11/23 主委「增加設定開不開放給人家參觀的功能」) */
@@ -8081,7 +8082,7 @@ function openGfx(){ const opt=(v,t,d)=>`<button class="good" data-act="quality" 
     +`<div class="group"><span class="group-label">下載到手機</span><p class="lead">先把模型、音樂和圖片存進手機，之後進廟更快、更省流量。</p><div class="chips"><button class="chip" data-act="preDl">${PREDL.done?"✓ 已預先下載":"📥 預先下載全部"}</button></div></div>${installBlock()}`
 ); }
 /* 畫面濾鏡: a light colour grade (contrast, saturation) on the canvas plus a soft vignette — done by the browser, no extra 3D pass */
-const FLT={v:load("mz.flt",null)}; function fltApply(){ let v=FLT.v; if(v==null) v=Q.lite?"off":"soft"; document.body.classList.toggle("flt-soft",v==="soft"); document.body.classList.toggle("flt-film",v==="film"); return v; }
+const FLT={v:load("mz.flt",null)}; function fltApply(){ let v=FLT.v; if(v==null||Q.smooth) v=Q.lite?"off":"soft"; /* (手機順暢: the screen filter is a full-screen effect on the 3D — off) */ document.body.classList.toggle("flt-soft",v==="soft"); document.body.classList.toggle("flt-film",v==="film"); return v; }
 HANDLERS.rotSet=v=>{ v=+v?1:0; save("mz.rotBtn",v); document.body.classList.toggle("rotOn",!!v); document.querySelectorAll('[data-act="rotSet"]').forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.v===v))); };
 try{ if(load("mz.rotBtn",0)) document.body.classList.add("rotOn"); }catch(e){}
 HANDLERS.viewSet=v=>{ v=+v||0; if(v===VIEW.k) return; save("mz.view",v); toast("視野範圍已更換，重新載入中…",1500); setTimeout(()=>location.reload(),600); };
@@ -8148,7 +8149,7 @@ HANDLERS.mapPick=(v,el)=>{
   u.searchParams.set("map",want);
   location.replace(u.href);
 };
-HANDLERS.quality=v=>{ if(KQ.lv){ KQ.lv=0; KQ.man=Date.now(); kqSave(); Q.mode=v; save("mz.q",v); toast("畫質已改好，重新載入中…",2200); setTimeout(()=>location.reload(),900); return; } if((v==="lite")!==Q.lite){ Q.mode=v; save("mz.q",v); toast(v==="lite"?"切換為低配，重新載入中…":"離開低配，重新載入中…",2500); setTimeout(()=>location.reload(),900); return; } applyQuality(v==="auto"?(perf.done&&Q.low?"low":"high"):v,false); if(v==="auto"){ Q.mode="auto"; save("mz.q","auto"); } openGfx(); toast(v==="low"?"已切換為省電畫質":v==="high"?"已切換為高畫質":"畫質改為自動偵測"); };
+HANDLERS.quality=v=>{ if(KQ.lv){ KQ.lv=0; KQ.man=Date.now(); kqSave(); Q.mode=v; save("mz.q",v); toast("畫質已改好，重新載入中…",2200); setTimeout(()=>location.reload(),900); return; } if((v==="lite"||v==="smooth")!==Q.lite||(v==="smooth")!==Q.smooth){ Q.mode=v; save("mz.q",v); toast(v==="smooth"?"切換為手機順暢，重新載入中…":v==="lite"?"切換為低配，重新載入中…":"畫質已改好，重新載入中…",2500); setTimeout(()=>location.reload(),900); return; } applyQuality(v==="auto"?(perf.done&&Q.low?"low":"high"):v,false); if(v==="auto"){ Q.mode="auto"; save("mz.q","auto"); } openGfx(); toast(v==="low"?"已切換為省電畫質":v==="high"?"已切換為高畫質":"畫質改為自動偵測"); };
 HANDLERS.toggleNpc=(v,b)=>{ showNpc=!showNpc; save("mz.npc",showNpc); b.setAttribute("aria-pressed",String(showNpc)); buildNpcs(); toast(showNpc?"已顯示示範香客":"已隱藏示範香客"); };
 HANDLERS.showPoem=v=>openPoem(+v,true);
 
@@ -29502,7 +29503,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
        stop35();
       M.firstView35=performance.now();
        if(held35.size)setTimeout(trimLinks35,15000);
-       setTimeout(()=>{if(M.on)lodSetup();},30000);
+       setTimeout(()=>{if(M.on)lodSetup();},Q.smooth?8000:30000); /* (手機順暢: start the simpler copies sooner) */
       loading35?.setAttribute("data-done","");
       }; ready();
     };
@@ -29602,12 +29603,12 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const ask=(msg,tr)=>new Promise(f=>{const id=++seq,timer=setTimeout(halt,15000);wait.set(id,r=>{clearTimeout(timer);f(r);});W.postMessage(Object.assign({id},msg),tr);});
     const OBR=T.Object3D.prototype.onBeforeRender, seen=new Map(), list=[];
     M.gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.onBeforeRender!==OBR||o.userData.lodKid) return; const g=o.geometry, P=g&&g.attributes.position; if(!P||P.isInterleavedBufferAttribute||g.morphAttributes&&Object.keys(g.morphAttributes).length||(g.groups&&g.groups.length>1)) return;
-      const tri=g.index?g.index.count/3:P.count/3; if(tri>=8000) list.push(o); });
+      const tri=g.index?g.index.count/3:P.count/3; if(tri>=(Q.smooth?3000:8000)) list.push(o); });
     M.lodCand=list.length; M.lodKids=0; const t0=performance.now();
     const f32=A=>{ if(!A||A.isInterleavedBufferAttribute) return null; if(A.array instanceof Float32Array&&A.itemSize===3&&!A.normalized) return A.array.slice(); const n=A.count, r=new Float32Array(n*3); for(let i=0;i<n;i++){ r[3*i]=A.getX(i); r[3*i+1]=A.getY(i); r[3*i+2]=A.getZ(i); } return r; };
     const share=(g,ix,sph)=>{ const lg=new T.BufferGeometry(); for(const k in g.attributes) lg.setAttribute(k,g.attributes[k]); lg.setIndex(new T.BufferAttribute(ix,1)); lg.boundingSphere=sph; lg.boundingBox=g.boundingBox; return lg; };
     for(const o of list){ if(!M.on||stopped) break; const g=o.geometry; let R=seen.get(g);
-      if(R===undefined){ R=null; try{ if(!g.boundingSphere) g.computeBoundingSphere(); o.updateMatrixWorld(); const sc=new T.Vector3().setFromMatrixScale(o.matrixWorld), ws=Math.max(sc.x,sc.y,sc.z)||1, errs=[.02,.08];
+      if(R===undefined){ R=null; try{ if(!g.boundingSphere) g.computeBoundingSphere(); o.updateMatrixWorld(); const sc=new T.Vector3().setFromMatrixScale(o.matrixWorld), ws=Math.max(sc.x,sc.y,sc.z)||1, errs=Q.smooth?[.02,.08,.25]:[.02,.08]; /* (手機順暢: a third, plainer copy — 25 cm — for what is farther away) */
           const tri=g.index?g.index.count/3:g.attributes.position.count/3, big=tri>=30000&&g.boundingSphere.radius*ws>12&&!o.material.transparent; /* (big pieces spread over a hall are cut into ~14 m blocks first: the near blocks stay sharp, the far ones get simpler, the ones behind you are skipped) */
           const pos=f32(g.attributes.position), idx0=g.index?Uint32Array.from(g.index.array):null, nrm=idx0?null:f32(g.attributes.normal);
           const r=await ask({pos,idx0,nrm,errs:errs.map(e=>e/ws),cell:big?14/ws:0},[pos.buffer].concat(idx0?[idx0.buffer]:[]).concat(nrm?[nrm.buffer]:[]));
@@ -29634,9 +29635,9 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     // Keep the same camera sample throughout one pass, including its last batch.
     const end35=Math.min(M.lod.length,M.lodCursor35+128);
     while(M.lodCursor35<end35){const e=M.lod[M.lodCursor35++]; const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
-      else if(o.geometry!==e.g0&&o.geometry!==(e.L[0]&&e.L[0].g)&&o.geometry!==(e.L[1]&&e.L[1].g)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
+      else if(o.geometry!==e.g0&&!e.L.some(l=>l&&l.g===o.geometry)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
       const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,M.lodP.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
-      let lv=0; for(let k=1;k>=0;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)){ lv=k+1; break; } }
+      let lv=Q.smooth&&e.L[0]?1:0; /* (手機順暢: the 2 cm copy even up close — the biggest pieces are a tenth of their faces in it, and 2 cm does not show on a phone) */ for(let k=e.L.length-1;k>=lv;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)*(Q.smooth?6:1)){ /* (手機順暢: the simpler copy from where it is off by under 2–4 pixels) */ lv=k+1; break; } }
       const want=lv?e.L[lv-1].g:e.g0; if(o.geometry!==want) o.geometry=want; e.cur=lv; }
     if(M.lodCursor35<M.lod.length)return; M.lodCursor35=0;
     if(M.lod.some(e=>e.dead)) M.lod=M.lod.filter(e=>!e.dead); }
@@ -30250,7 +30251,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         }
       }
     }
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.70-mobile1":f==="town/garden.js"?"?v=35.9.71-g1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.70-mobile1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");

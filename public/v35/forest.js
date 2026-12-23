@@ -1005,6 +1005,7 @@ zone.forestSpringBuild=function(T,scene,group,map,ground,clock,xs,zs,bedHeight,i
    const U=poolShader.uniforms;
    if(U.blend35.value<1)U.blend35.value=clamp((clock.value-reflectedAt)/fadeSeconds35);
    ringOn.value=clock.value<ringsUntil?1:0;
+   if(window.MZ_SMOOTH){ready.value=0;return;} // (手機順暢: no mirror picture — it drew the whole scene a second time)
    if(!cam?.isPerspectiveCamera||!renderer?.setRenderTarget){ready.value=0;return;}
    const pos=cam.position;
    if(pos.z> -82&&(pos.z>4||pos.z< -59||pos.x< -52||pos.x>61.2||(pos.x> -22&&pos.x<46.7))){ready.value=0;return;}
