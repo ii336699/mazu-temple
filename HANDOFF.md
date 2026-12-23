@@ -12,7 +12,7 @@
 - `lakepaint.js` 千里江山圖：把真的山、樹、房子變白描，玩家在實景上刷，暈開後露出原色（接在 scrolls.js 著色器 finish() 前面）。`lakeplay.js` 在現場玩的小遊戲：木頭人、茶杯、經輪、影子鴨、畫影子（PL.*）。`lakefly.js` 輕功水上飄（小任務 cl_s11，船家／老漁翁點燈的故事）。
 - 清明上河圖找人改用 scrolls.js 原本的人（userData.bian60.people）；太液小鴨用原本的「鳧雛」。調色重寫（顏料比例不再漂移、不會越揉越白）。
 - MAIN 變 26 步（存檔 S.v=3 會自動換算）。人物 15 個 GLB 由 tools/blender/chars.py 產生（pip 的 bpy），folk.js live() 做呼吸、眨眼、講話、甩竿。
-- 還是平面的小遊戲（待改）：晨鐘、打坐、泡茶、接花瓣、編花環、竹笛、擺渡、釣龍魚。
+- `lakeside.js`：晨鐘、打坐、泡茶、接花瓣、花環／竹笛、擺渡、釣龍魚也都改成在現場玩。舊的 lakegames.js 只剩調色（mixing）還在用。龍魚、山羊由 tools/blender/beasts.py 產生。
 
 ## 12/24 03:35 曠野任務企劃（只有文件，沒改程式）
 - 主委 03:04：曠野三大任務（火車修復→火車系統、巨大化石→博物館捐贈、熱氣球信差→居民寄信）＋十個小任務，風格好笑，熱氣球那條有點感傷。企劃：https://claude.ai/artifact/6akJHWpjuc6gdsN5xZS2j3 ，存檔在 docs/企劃-曠野任務火車博物館寄信.md（含全年 60 封信＋6 個連載）。
