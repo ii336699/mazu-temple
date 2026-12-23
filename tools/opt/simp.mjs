@@ -32,7 +32,7 @@ const work=[]; for(const [gi,e] of uni){ if(NO.has(gi)) continue; const g=M.geos
 
  lock0=Uint8Array.from(lock);
  const B=[...bins].map(([b,ix])=>({er:MIN*Math.pow(2,b/2),ix:Uint32Array.from(ix),r:null,bad:1})); const redo=x=>{ x.r=simp(x.ix,x.er,.012/sc,FL); }; const rec=(ix,out,o)=>{ for(let i=0;i<ix.length;i++){ const v=ix[i], q=o+i*14; for(let k=0;k<3;k++) out[q+k]=pos[3*v+k]*sc; for(let k=0;k<11;k++) out[q+3+k]=A[v*st+k]; } };
- const W2={g:gi,name:ms[0].p.slice(-30),B,redo,rec,lock,pr,f,ct:col?.1:9,nt:nor?.82:-2,ut:uv&&ms[0].mt.map?.01:9,faces:keep.length/3,fin:L0=>{ L0stage=false;
+ const W2={g:gi,name:ms[0].p.slice(-30),B,redo,rec,lock,pr,f,ct:col?.1:9,nt:nor?(land?.97:.82):-2,land,ut:uv&&ms[0].mt.map?.01:9,faces:keep.length/3,fin:L0=>{ L0stage=false;
  // little to gain: keep the original faces that can be seen (cheaper to send: one bit a face)
  const plain=L0.length>keep.length*.9; if(plain) L0=Array.from(w); L0=Uint32Array.from(L0);
  T0+=nt*ms.length; T1+=keep.length/3*ms.length; T2+=L0.length/3*ms.length;
@@ -42,7 +42,7 @@ const work=[]; for(const [gi,e] of uni){ if(NO.has(gi)) continue; const g=M.geos
   const C=14/sc, cells=new Map(); for(let t=0;t<L0.length;t+=3){ const q=cb.get(f(pr[L0[t]])), wide=Math.max(q[2]-q[0],q[3]-q[1])>C*1.6; let x,z,k; if(wide){ x=(pos[3*L0[t]]+pos[3*L0[t+1]]+pos[3*L0[t+2]])/3; z=(pos[3*L0[t]+2]+pos[3*L0[t+1]+2]+pos[3*L0[t+2]+2])/3; k='w'; } else { x=(q[0]+q[2])/2; z=(q[1]+q[3])/2; k='p'; } const S2=k==='w'?2:1; k+=Math.floor(x/C/S2)+','+Math.floor(z/C/S2); (cells.get(k)||cells.set(k,[]).get(k)).push(L0[t],L0[t+1],L0[t+2]); }
   const A2=[], small={p:[],w:[]}; for(const [k,a] of cells){ if(a.length/3>=1200) A2.push([k[0],a]); else for(const v of a) small[k[0]].push(v); } for(const k of 'pw') if(small[k].length) A2.push([k,small[k]]);
   chunks=A2.map(a=>Uint32Array.from(a[1])); flags=A2.map(a=>a[0]==='w'?['ErrorAbsolute','LockBorder']:FL); }
- const C2=chunks.map((ix,ci)=>({ix,lev:[null,null,null,null],fl:flags[ci],simp,rec:W2.rec,ct:W2.ct>5?9:.2,nt:W2.nt>-1?.8:-2,ut:W2.ut>5?9:.03,mul:[1,1,1,1],sc}));
+ const C2=chunks.map((ix,ci)=>({ix,lev:[null,null,null,null],fl:flags[ci],simp,rec:W2.rec,ct:W2.ct>5?9:.2,nt:W2.nt>-1?.8:-2,land:W2.land,ut:W2.ut>5?9:.03,mul:[1,1,1,1],sc}));
  out.push({g:gi,ms:e.ms,n:g.n,ix:g.ix,t0:nt,t1:keep.length/3,t2:n0,sc,plain:plain&&!big,C:C2,p:ms[0].p.replace('新地圖v35/',''),box:ms[0].box});  } }; work.push(W2); }
 import {execFileSync} from 'child_process';
 const chk=L=>{ // L: [w,x] pairs
@@ -55,7 +55,7 @@ const ROUNDS=6; for(let rd=0;rd<ROUNDS;rd++){ let todo=[], n=0, F=[0,0], cnt=0, 
 for(const w of work){ const L0=[]; for(const x of w.B) for(const v of x.r) L0.push(v); w.fin(L0); }
 // the four far copies of every block: a copy may be off by its size limit, but a wall keeps its colour and the way it takes the light
 { let jobs=[]; for(const o of out) for(const c of o.C) if(c.ix.length/3>=700) ERR.forEach((er,k)=>jobs.push({c,k,er})); const area=(c,ix,F)=>{ let a=0,b=0; const o=new Float32Array(42); for(let t=0;t<ix.length;t+=3){ c.rec(ix.subarray(t,t+3),o,0); const e=[0,1,2].map(q=>o[14+q]-o[q]), f=[0,1,2].map(q=>o[28+q]-o[q]); const s=Math.hypot(e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]); b+=s; if(F[t/3]) a+=s; } return a/(b||1); };
- for(let rd=0;rd<3&&jobs.length;rd++){ let todo=[],n=0,bad=[],f0=0,f1=0; const flush=()=>{ if(!todo.length) return; chk(todo.map(j=>[{rec:j.c.rec,ct:j.c.ct>5?9:[.2,.25,.3,.35][j.k],nt:j.c.nt<-1?-2:[.8,.72,.62,.5][j.k],ut:j.c.ut},j.x])); for(const j of todo){ j.share=area(j.c,j.x.ix,j.x.fo)+.5*area(j.c,j.x.r,j.x.fs); if(j.share>[.04,.08,.16,.3][j.k]) bad.push(j); else j.c.lev[j.k]=j.x.r; } for(const j of todo) j.x=null; todo=[]; n=0; };
+ for(let rd=0;rd<3&&jobs.length;rd++){ let todo=[],n=0,bad=[],f0=0,f1=0; const flush=()=>{ if(!todo.length) return; chk(todo.map(j=>[{rec:j.c.rec,ct:j.c.ct>5?9:[.2,.25,.3,.35][j.k],nt:j.c.nt<-1?-2:(j.c.land?[.95,.92,.87,.8]:[.8,.72,.62,.5])[j.k],ut:j.c.ut},j.x])); for(const j of todo){ j.share=area(j.c,j.x.ix,j.x.fo)+.5*area(j.c,j.x.r,j.x.fs); if(j.share>[.04,.08,.16,.3][j.k]) bad.push(j); else j.c.lev[j.k]=j.x.r; } for(const j of todo) j.x=null; todo=[]; n=0; };
   for(const j of jobs){ const c=j.c, r=c.simp(c.ix,j.er,Math.max(.03,j.er*2)*[1,3,8][rd]/c.sc,c.fl); if(r.length<3||r.length>c.ix.length*.8) continue; f0+=c.ix.length/3; f1+=r.length/3; j.x={ix:c.ix,r,er:j.er*.95}; todo.push(j); n+=c.ix.length/3; if(n>5e5) flush(); } flush(); console.log('far copies, round',rd,jobs.length,'faces',f0,'->',f1,'not good enough',bad.length); jobs=bad; }
  for(const o of out) o.C=o.C.map(c=>{ let last=c.ix.length; const lev=c.lev.map((r,k)=>{ if(!r||r.length>last*(k?.7:.65)) return null; last=r.length; return put(r); }); return {L0:put(c.ix),lev}; }); }
 fs.writeFileSync(P+'simp.bin',Buffer.concat(bufs)); fs.writeFileSync(P+'simp.json',JSON.stringify(out));
