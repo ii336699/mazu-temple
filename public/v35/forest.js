@@ -1457,8 +1457,19 @@ zones.forest=async function(T,scene,options={}) {
  // Trace the actual triangular surface at fixed drops from the crest.
  // The shaded fold in each leaf and the stem are one opaque batch.
  const ivyFaces=[];
+ // (12/24 主委「垂藤為什麼那麼高 就拉一條藤蔓 用貼圖貼葉子而已」): on phones each strand is one ribbon with a picture of leaves on it —
+ // a couple of faces per step instead of a stem plus two folded leaves.
+ const ivyPH=!!window.MZ_PHONE;
+ const ivyTex=ivyPH?(()=>{ const cv=document.createElement('canvas');cv.width=64;cv.height=128;const c=cv.getContext('2d');if(!c)return null;
+  c.clearRect(0,0,64,128);c.strokeStyle='#6f7f60';c.lineWidth=3;c.beginPath();c.moveTo(32,0);c.bezierCurveTo(26,40,38,88,32,128);c.stroke();
+  let sd=7;const R=()=>(sd=sd*16807%2147483647)/2147483647;
+  for(let k=0;k<16;k++){const y=2+k*8+R()*4,side=k%2?1:-1,len=19+R()*8,wid=11+R()*4,a=side*(.45+R()*.6);
+   const g=200+R()*55|0;c.fillStyle=`rgb(${g-25|0},${g},${g-35|0})`;
+   c.save();c.translate(32+side*3,y);c.rotate(a);c.beginPath();c.ellipse(side*len*.5,0,len*.55,wid*.5,0,0,Math.PI*2);c.fill();
+   c.fillStyle='rgba(0,0,0,.18)';c.beginPath();c.ellipse(side*len*.5,wid*.14,len*.5,wid*.18,0,0,Math.PI*2);c.fill();c.restore();}
+  const t=new T.CanvasTexture(cv);t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;t.anisotropy=2;return t;})():null;
  for(const [side,name,seed] of [[0,'西山河岸・垂藤',71684],[1,'西山背坡・垂藤',71685],[2,'西山北端・垂藤',71686],[3,'西山南端・垂藤',71687]]){
-  const r=seeded(seed),verts=[],colors=[],indices=[],farIndex=[];
+  const r=seeded(seed),verts=[],colors=[],indices=[],farIndex=[],rv=[],ruv=[],rc=[],ri=[];
   let angle=side===1?Math.PI:0;
   const point=(u,v)=>{
    const U=(side===2?25.5:side===3?-25.5:0)+Math.cos(angle)*u+Math.sin(angle)*v;
@@ -1481,15 +1492,15 @@ zones.forest=async function(T,scene,options={}) {
    for(let i=1;i<=6;i++)indices.push(c,c+i,c+i%6+1);
    farIndex.push(c+1,c+3,c+5,c+3,c+4,c+5);
   }
-  const PH=!!window.MZ_PHONE,count=side<2?(PH?96:159):(PH?26:40); // (12/24 主委「垂藤要改」: phones hang fewer strands, each leaf as before)
+  const count=side<2?159:40;
   for(let i=0;i<count;i++){
    if(side>=2)angle=(side===2?1:-1)*Math.PI*(i+.5)/count;
-   const start=side<2?-25.5+(i+r()*.7)*(51.04/count):0;
+   const start=side<2?-25.5+(i+r()*.7)*.321:0;
    const q=side<2?start:angle*3.6+side+(side===3?2.77:0);
    const phase=6.28*r(),run=.27+.73*r();
    const drop=run*(3.6+13*Math.pow(.5+.5*Math.cos(q*.73+1.21*Math.sin(.47*q)),1.42)+3.4*r());
    const top=height(start,0),shade=i%6,step=.22+.13*r();
-   let prev=-1;
+   let prev=-1,rprev=-1,acc=0,pu=0,pv=0,py=0;const rt=tones[shade];
    for(let j=0;j<=Math.ceil(drop/step)+4;j++){
     const d=Math.max(0,(j-4)*step),u=start+(.15+.016*d)*Math.sin(.91*d+phase)+.14*Math.sin(1.46*d+.47*phase);
     let v=j*.23,y=height(u,v);
@@ -1501,14 +1512,20 @@ zones.forest=async function(T,scene,options={}) {
      v=h+.095+.08*Math.sin(phase+d)*Math.sin(phase+d);
     }
     y+=.06;
+    if(ivyTex){ if(rprev>=0)acc+=Math.hypot(u-pu,v-pv,y-py);pu=u;pv=v;py=y;
+     const w=1.05*(1-.3*d/drop),[x0,z0]=point(u-w/2,v),[x1,z1]=point(u+w/2,v),b=rv.length/3,k=1.05+.25*((i*7+j)%5)/4;
+     rv.push(x0,y,z0,x1,y,z1);ruv.push(0,acc/1.1,1,acc/1.1);rc.push(rt.r*k,rt.g*k,rt.b*k,rt.r*k,rt.g*k,rt.b*k);
+     if(rprev>=0)ri.push(rprev,rprev+1,b,b,rprev+1,b+1);rprev=b;continue;}
     const m=pin(u-.031,v,y,stem,1);pin(u+.031,v,y,stem,.74);
     if(prev!==-1)indices.push(prev,prev+1,m,m,m+1,prev+1);prev=m;
     const sz=(.46+r()*.31)*(1-.44*d/drop);
     const hue=tones[r()<.32?(r()*6|0):shade];
     leaf(u,v+.04,y,sz,j%2?1:-1,hue);
-    if(PH?(j<5||r()<.1):(j<10||r()<.24))leaf(u,v+.05,y+.06,sz*.9,j%2?-1:1,tones[(shade+1)%6]);
+    if(j<10||r()<.24)leaf(u,v+.05,y+.06,sz*.9,j%2?-1:1,tones[(shade+1)%6]);
    }
   }
+  if(ivyTex){ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(rv,3));g.setAttribute('uv',new T.Float32BufferAttribute(ruv,2));g.setAttribute('color',new T.Float32BufferAttribute(rc,3));g.setIndex(ri);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+   const ivy=new T.Mesh(g,new T.MeshLambertMaterial({map:ivyTex,vertexColors:true,side:T.DoubleSide,alphaTest:.45}));ivy.name=name;ivyFaces.push(ivy);ivy.receiveShadow=true;group.add(ivy);ivy.userData.near=g;ivy.userData.far=g;continue; }
   const g=geo(verts,indices);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   const ivy=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
   ivy.name=name;g.computeBoundingBox();ivyFaces.push(ivy);ivy.receiveShadow=true;group.add(ivy);

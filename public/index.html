@@ -921,7 +921,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s2":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s3":file==="town/land"?"35.9.71-l1":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -2372,6 +2372,17 @@ const LQ={act:0,q:[],essT:0,essD:0,essAt:0,ready:false,wait:[]}; function whenEs
 function lqPri(name,lite){ if(name==="mazu") return -1; if(name==="ghostpet"||name==="ghprops") return 0; if(name==="xmas") return 1; if(name==="santaw") return 0; if(name==="husky"||name==="sled"||name==="reindeer"||/^hats/.test(name)) return 0; /* tiny, and someone is wearing it right now */ if(/^(roof|shishi|weiqiang|huachuang|decor|longquan|ylantern|huashu)/.test(name)||(/^(tiangong|jinlu|mazu)$/.test(name)&&lite)) return 0; if(/^(tiangong|jinlu)$/.test(name)) return 2; if(/^(stall-|stage|bdx|statue)/.test(name)) return 3; return lite?1:2; }
 function lqRun(){ while(LQ.act<3&&LQ.q.length){ LQ.q.sort((a,b)=>a.p-b.p||a.n-b.n); if(LQ.q[0].p>=3&&!LQ.ready) return; /* stages and stalls wait for the temple itself */
     const j=LQ.q.shift(); LQ.act++; let done=false; const fin=()=>{ if(done) return; done=true; LQ.act--; if(j.p<=1){ LQ.essD++; LQ.essAt=performance.now(); } lqRun(); }; setTimeout(fin,30000); j.go(fin); } }
+/* (12/24 01:31 主委「廟裡我是要你降低 簡化 整個模型去優化」): while the new map's town, temple and beach are being built on a phone, every round
+   shape the map code makes (spheres, cylinders, cones, rings, lathes, discs) gets about 60% of its segments — the same pieces, fewer faces */
+function geoLite35(on){ if(!Q.phone) return; const K=window.THREE; if(on){ if(K.__geo35) return; const O=K.__geo35={SphereGeometry:K.SphereGeometry,CylinderGeometry:K.CylinderGeometry,ConeGeometry:K.ConeGeometry,TorusGeometry:K.TorusGeometry,LatheGeometry:K.LatheGeometry,CircleGeometry:K.CircleGeometry}; const r=(v,d,m)=>Math.max(m,Math.round((v==null?d:v)*.6));
+    K.SphereGeometry=class extends O.SphereGeometry{constructor(a,w,h,...x){super(a,r(w,8,5),r(h,6,3),...x);}};
+    K.CylinderGeometry=class extends O.CylinderGeometry{constructor(a,b,h,s,...x){super(a,b,h,r(s,8,5),...x);}};
+    K.ConeGeometry=class extends O.ConeGeometry{constructor(a,h,s,...x){super(a,h,r(s,8,5),...x);}};
+    K.TorusGeometry=class extends O.TorusGeometry{constructor(R,t,s,u,...x){super(R,t,r(s,8,3),r(u,6,8),...x);}};
+    K.LatheGeometry=class extends O.LatheGeometry{constructor(p,s,...x){super(p,r(s,12,6),...x);}};
+    /* (tubes stay as they are: the map code reads points along them by number) */
+    K.CircleGeometry=class extends O.CircleGeometry{constructor(a,s,...x){super(a,r(s,8,6),...x);}}; }
+  else { const O=K.__geo35; if(!O) return; Object.assign(K,O); K.__geo35=null; } }
 const MAPSKIP=new Set(["statue","roof1","roof2","roof3","huachuang","huashu","props","decor","ylantern","mazu","qianli","shunfeng","guanyin","xuantian","guangong","caishen","yuelao","huye","guanyin2","zhusheng","jiutian","dizang","doumu","wenchang","tudi","tiangong","jinlu"]); /* (18:31 主委「完全不建」, 18:44 crash log: iPhone killed while starting) on the new map the old map's pure-art models are not even downloaded: the big statue behind the old temple, the old roofs, windows, bouquets, scattered rocks and bushes, the old temple decor and lanterns, the night-market stalls. Nothing you tap is in them */
 function skipModel35(name){ return MAPON&&MAPSKIP.has(name); } /* (12/20 17:48 主委「夜市攤位換回舊版」: the old stall models load on the new map again) */
 function loadRaw(name,lite,cb){ if(!T.GLTFLoader||skipModel35(name)) return; /* (19:05 主委「我新的圖裡面不就有雕像了嗎？ … 為什麼一定要載入舊版的」: the new map has its own gods, 天公爐 and 金爐 — the old models are not loaded; praying to each god is done at the new map's statue through its own invisible tap spot (godSpots), the 天公爐 and 金爐 through theirs (addHit)) */ const pr=lqPri(name,lite); if(pr<=1){ LQ.essT++; LQ.essAt=performance.now(); } LQ.q.push({p:pr,n:LQ.q.length+LQ.act,go:fin=>loadRaw0(name,lite,cb,fin)}); lqRun(); }
@@ -30251,7 +30262,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         }
       }
     }
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.70-mobile1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s2":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.70-mobile1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s3":f==="town/land.js"?"?v=35.9.71-l1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
@@ -30270,7 +30281,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); gw.add(amb,sun,sun.target);
     const sky35=typeof sky!=="undefined"&&sky?.setSkyPhase35?sky:null;
-    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); const zone=await Z.joinTown(T,gw,forest,camera,renderer,Q.phone,label=>{stage35(label);crumb(label);});
+    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); geoLite35(true); let zone; try{ zone=await Z.joinTown(T,gw,forest,camera,renderer,Q.phone,label=>{stage35(label);crumb(label);}); } finally{ geoLite35(false); }
     if(!zone||typeof zone.ground!=="function") throw Error("新地圖沒有地面資料");
     // Use the existing seat indices for multiplayer. Each hit follows the slope of the sand.
     for(const i of TOWNX.lounge||[]){
