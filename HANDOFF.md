@@ -7,6 +7,14 @@
 
 
 
+## 12/24 02:40 分支 aa：手機整體減面（未部署）
+- 主委「垂藤 就拉一條藤蔓 用貼圖貼葉子」「小物件不是基本形狀嗎」「廟裡要你降低 簡化 整個模型去優化 沙灘也是」。神像、石獅照主委意思不動。
+- 垂藤（forest.js?v=35.9.71-s3）：手機每條藤＝一條帶子（寬約 1 m）＋畫布葉子貼圖（alphaTest），四片 128k→22k 面，看起來跟原本差不多（work/tr/ivy_final.jpg）。
+- geoLite35（index）：手機在 Z.joinTown 建造期間把 THREE 的 Sphere/Cylinder/Cone/Torus/Lathe/Circle 分段數 ×0.6（有下限），建完還原；TubeGeometry 不改（地圖程式按編號讀管子上的點，改了會「Cannot read properties of undefined (reading 'x')」整張地圖失敗）。
+- 沙灘（land.js?v=35.9.71-l1）：手機地面網格 0.5 m→1 m。
+- 加上前面的手機 LOD（2 cm 起、25 cm 第三級）、抗鋸齒。模擬器（手機自動畫質）三角形：廟埕視角 144 萬→134 萬、正殿 148 萬→113 萬、沙灘 150 萬→105 萬；畫面比對看不出差別（work/tr/bc.jpg）。
+- 廟埕降得少：大殿本體是 GPT 的大模型，只能靠 LOD；要再降要請 GPT 出輕量版。
+
 ## 12/24 01:45 石獅還原
 - 主委「石獅子不能簡化 你簡化完看不出是什麼了」→ shishim-lite / shishif-lite 換回原檔，手機不載 lite。aa 分支現在只剩：手機抗鋸齒、垂藤減量、手機 LOD。
 
