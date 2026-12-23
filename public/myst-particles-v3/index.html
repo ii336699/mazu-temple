@@ -1,0 +1,22 @@
+<!doctype html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>雲端天后宮・神秘昆蟲</title>
+<style>*{box-sizing:border-box}body{background:#112524;color:#f8efd8;font:16px system-ui;margin:auto;max-width:1120px;padding:24px}header,nav,section{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:24px;margin:6px 0 16px}small{letter-spacing:3px;color:#b6d7b8}button{color:inherit;background:#234440;border:1px solid #41625d;border-radius:12px;padding:9px 14px;font:inherit;cursor:pointer}.on{background:#f4d497;color:#222f2e}main{position:relative;background:radial-gradient(ellipse at 50% 65%,#41645c,#182f32 80%);border-radius:24px;overflow:hidden;margin:12px 0}canvas{display:block;width:100%;height:min(50vh,510px);touch-action:none}section{justify-content:center;padding:12px;background:#1d3938}#grid{display:grid;grid-template-columns:repeat(10,1fr);gap:7px}#grid button{font-size:13px;padding:4px}img{width:100%;display:block}p{color:#abc6bf;font-size:13px}@media(max-width:780px){body{padding:12px}#grid{grid-template-columns:repeat(5,1fr)}canvas{height:40vh}button{font-size:14px}section{gap:6px}}</style>
+<header><div><small>雲端天后宮　／　粒子特效 03</small><h1 id=title></h1></div><nav><button id=bug>昆蟲</button><button id=furn>對應家具</button><button id=effects>關特效</button><button id=speed>慢動作</button><button id=pause>暫停</button></nav></header>
+<main><canvas id=cv></canvas><section id=info></section></main><p>左右拖曳旋轉，往上或往下拖曳改變視角。可用方向鍵切換款式。</p><div id=grid></div>
+<script src="three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="data.js"></script><script src="pics.js"></script><script src="rig.js"></script>
+<script>
+const T=THREE,$=x=>document.getElementById(x),cv=$('cv'),r=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,50);
+r.setPixelRatio(Math.min(2,devicePixelRatio));r.outputEncoding=T.sRGBEncoding;scene.add(new T.HemisphereLight(0xfffafa,0xd1e4ef,1.1));const sun=new T.DirectionalLight(0xffeed9,1.2);sun.position.set(3,5,5);scene.add(sun);
+let slow=false,fxOn=true;let j=0,type='b',rig,m,t=0,az=.35,el=.85,drag,token=0,paused=false;
+async function show(i,k=type){
+ let id=++token;j=(i+20)%20;type=k;let d=MYST[j],bug=k==='b';az=.35;el=bug?1.17:.32;
+ $('title').textContent=(j+1+'').padStart(2,'0')+'　'+(bug?d.n:d.f);$('info').textContent='載入中…';
+ $('bug').className=bug?'on':'';$('furn').className=bug?'':'on';
+ $('grid').innerHTML=MYST.map(a=>'<button class="'+(j===a.i?'on':'')+'" onclick="show('+a.i+')"><img src="'+MystPic[k+a.i]+'">'+(bug?a.n:a.f)+'</button>').join('');
+ try{let g=await mystLoad(T,k+j);if(id!==token)return;if(m)scene.remove(m);if(rig)rig.free();else m?.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});rig=bug?mystRig(T,g,d):null;m=rig?rig.body:g.scene;if(rig)m.children[1].visible=fxOn;if(!bug){let w=Math.max(...d.size);m.scale.setScalar(1.24/w);m.position.y=-d.size[1]*.62/w}scene.add(m);$('info').textContent=[d.fly?'飛行':'爬行',d.fx,'美雲姐製作　'+d.f].join('　·　')}catch(e){$('info').textContent=e.message}}
+$('bug').onclick=()=>show(j,'b');$('furn').onclick=()=>show(j,'f');$('pause').onclick=()=>{$('pause').textContent=(paused=!paused)?'繼續':'暫停'};onkeydown=e=>{if(e.key==='ArrowRight')show(j+1);if(e.key==='ArrowLeft')show(j-1)};
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointerup=cv.onpointercancel=()=>drag=null;cv.onpointermove=e=>{if(drag){az-=(e.clientX-drag[0])*.013;el=Math.min(1.56,Math.max(-1.4,el+(e.clientY-drag[1])*.012));drag=[e.clientX,e.clientY]}};
+onresize=()=>{r.setSize(cv.clientWidth,cv.clientHeight,false);cam.aspect=cv.clientWidth/cv.clientHeight;cam.updateProjectionMatrix()};onresize();let clock=new T.Clock();
+$('effects').onclick=()=>{fxOn=!fxOn;$('effects').textContent=fxOn?'關特效':'開特效';if(rig)m.children[1].visible=fxOn};
+$('speed').onclick=()=>{slow=!slow;$('speed').textContent=slow?'正常速度':'慢動作'};
+function frame(){let dt=Math.min(.05,clock.getDelta())*(slow?.25:1);if(!paused){t+=dt;if(rig){rig.step(dt);m.position.set(0,MYST[j].fly?.04*Math.cos(t*3):0,0);m.rotation.y=0}}cam.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(el)*Math.cos(az)).multiplyScalar(3.1/Math.min(cam.aspect,1));cam.lookAt(0,0,0);r.render(scene,cam);requestAnimationFrame(frame)}frame();show(18)
+</script></html>
