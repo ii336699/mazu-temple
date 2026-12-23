@@ -1136,7 +1136,7 @@ function saveBag(){ save("mz.bag",bag); renderWallet(); }
 function sanitizeLook(l,allowChair=false){ const out=[]; for(let i=0;i<LOOK_RANGE.length;i++){ const v=Array.isArray(l)?l[i]|0:0; out.push(Math.max(0,Math.min(LOOK_RANGE[i]-1, Number.isFinite(v)?v:0))); } if(!allowChair&&out[3]===16) out[3]=0; if(EYE_DROP(out[7])) out[7]=0; return out; }
 
 /* ================= quality ================= */
-const Q={mode:load("mz.q","auto")}; const VIEW={k:+load("mz.view",0)||0}; /* (11/22 晚 主委「太卡的人可以把視野範圍縮小 只有附近的東西會生出來 其他都用迷霧」: 0 正常, 1 近, 2 很近) */ Q.lite=Q.mode==="lite"; Q.low=Q.mode==="low"||Q.lite; Q.phone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); Q.safe=Date.now()-(+load("mz.crash",0)||0)<120*60e3; Q.tame=load("mz.tame",0)==1; /* (11/21 主委「用 webgl1 開」之後「地板反光 開放世界 溪水都還原」: the phone-only workarounds of 11/18–20 (Standard floors, no cube reflections, plain water, all 相容測試 items off) are off unless mz.tame=1) */ { let v=load("mz.compat2",null); if(v==null) v=(Q.phone&&Q.tame)?1:""; /* (11/20 主委閃退一直沒停：手機預設回到主委 11/19 01:36 測過「正常了」的那一組——五項新效果全關。key 換新，舊的選擇不帶過來) */ Q.cx=new Set(["ao"]); /* (11/23 主委「13 預設水面特效 森林道具 手機縮圖 磁磚反光開 其他都關」: fixed for everyone, no switches — 樹下陰影 off; 新草地 is off by default anyway (草地・沙灘 starts on 原版), and that setting still lets a player choose) */ Q.off=k=>Q.cx.has(k); Q.compat=Q.cx.size>0; } /* (11/18 23:42 主委 iPhone 17 Pro 在廟裡被關掉: 設定 → 相容測試 turns off everything new from 11/18 at once to tell whether it is the cause) */ /* (11/18: 2 h, was 20 min — phones kept crashing again once it ran out) */ if(Q.safe&&Q.mode==="auto") Q.low=true; /* 閃退後省電 (KQ): when the phone itself closed the game (out of memory), the next visits start lighter instead of crashing the same way
+const Q={mode:load("mz.q","auto")}; const VIEW={k:+load("mz.view",0)||0}; /* (11/22 晚 主委「太卡的人可以把視野範圍縮小 只有附近的東西會生出來 其他都用迷霧」: 0 正常, 1 近, 2 很近) */ Q.lite=Q.mode==="lite"; Q.low=Q.mode==="low"||Q.lite; Q.phone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); Q.safe=Date.now()-(+load("mz.crash",0)||0)<120*60e3; try{ if(Q.phone&&Date.now()-(+sessionStorage.getItem("mz.map35safe")||0)<120*60e3) Q.safe=true; }catch(_){} /* (12/23: the new map failed once in this tab: smaller pictures for the second try) */ Q.tame=load("mz.tame",0)==1; /* (11/21 主委「用 webgl1 開」之後「地板反光 開放世界 溪水都還原」: the phone-only workarounds of 11/18–20 (Standard floors, no cube reflections, plain water, all 相容測試 items off) are off unless mz.tame=1) */ { let v=load("mz.compat2",null); if(v==null) v=(Q.phone&&Q.tame)?1:""; /* (11/20 主委閃退一直沒停：手機預設回到主委 11/19 01:36 測過「正常了」的那一組——五項新效果全關。key 換新，舊的選擇不帶過來) */ Q.cx=new Set(["ao"]); /* (11/23 主委「13 預設水面特效 森林道具 手機縮圖 磁磚反光開 其他都關」: fixed for everyone, no switches — 樹下陰影 off; 新草地 is off by default anyway (草地・沙灘 starts on 原版), and that setting still lets a player choose) */ Q.off=k=>Q.cx.has(k); Q.compat=Q.cx.size>0; } /* (11/18 23:42 主委 iPhone 17 Pro 在廟裡被關掉: 設定 → 相容測試 turns off everything new from 11/18 at once to tell whether it is the cause) */ /* (11/18: 2 h, was 20 min — phones kept crashing again once it ran out) */ if(Q.safe&&Q.mode==="auto") Q.low=true; /* 閃退後省電 (KQ): when the phone itself closed the game (out of memory), the next visits start lighter instead of crashing the same way
    again — iPhones that crash right while loading kept reloading into the same crash until Safari gave up ("重複發生問題").
    Closed within the first 1½ minutes, or twice within 10 minutes: one step lighter (1 = 省電, 2 = 低配). Three days without being
    closed: one step back. Phones only; picking a 畫質 by hand (or 維持原本 on the card) turns it off. */
@@ -1162,8 +1162,30 @@ const canvas=$("#c");
    ever needs it again (a picture given back by gpuTrim / gpuFree and coming into view again, a copy of the texture…) the upload finds the
    1×1 canvas, the picture is decoded back into the same canvas and every texture using it is sent again a moment later. What you see is the same. */
 const MZREL={on:false,n:0,nBack:0,bytes:0};
+/* 新地圖未能載入・執行環境 (12/23 16:48 主委「這個問題很多人遇到」): iOS 16 and older give all canvases of the browser together one share of
+   memory (RAM/4) and answer getContext("2d") with null once it is used up. The new map paints its signs while ~140 MB of pictures wait for
+   the graphics chip, so the first sign after that stopped the whole town. A retry kept the old page's canvases for a while and failed again.
+   Now: no canvas to be had → pictures that can be fetched again are let go first (they come back by themselves when drawn), then ask again;
+   if there still is none, that one sign stays blank and the map goes on. CV2D.drop() empties every canvas before a reload. */
+const CV2D=(()=>{ const C={low:0,blank:0,freed:0,own:[],all:[],drop(){},mb(){return 0;},free(){return 0;}}; try{
+  const g0=HTMLCanvasElement.prototype.getContext, weak=typeof WeakRef==="function", seen=new WeakSet(), fake=new WeakMap();
+  const each=(L,f)=>{ for(let i=L.length-1;i>=0;i--){ const c=L[i].deref(); if(c) f(c); else L.splice(i,1); } };
+  C.reg=c=>{ if(weak) C.own.push(new WeakRef(c)); };
+  C.mb=()=>{ let n=0; each(C.all,c=>{ n+=c.width*c.height*4; }); return Math.round(n/1048576); };
+  C.free=(keep)=>{ const L=[]; each(C.own,c=>{ const R=c.__rel; if(c!==keep&&R&&!R.busy&&c.width*c.height>65536) L.push(c); }); L.sort((a,b)=>b.width*b.height-a.width*a.height); let n=0;
+    for(const c of L){ const R=c.__rel; try{ if(!R.lo&&n){ const k=128/Math.max(c.width,c.height), l=document.createElement("canvas"); l.width=Math.max(1,Math.round(c.width*k)); l.height=Math.max(1,Math.round(c.height*k)); const x=g0.call(l,"2d"); if(x){ x.drawImage(c,0,0,l.width,l.height); R.lo=l; } } clearTimeout(R.t); const b=c.width*c.height*4; c.width=c.height=1; n+=b; MZREL.bytes+=b; MZREL.n++; }catch(e){} }
+    C.freed+=n; return n; };
+  C.drop=()=>{ each(C.all,c=>{ try{ c.width=c.height=0; }catch(e){} }); };
+  const blank=c=>{ let x=fake.get(c); if(x) return x; const o={canvas:c}, grad={addColorStop(){}}; const fn=k=>k==="measureText"?t=>({width:String(t).length*10,actualBoundingBoxAscent:8,actualBoundingBoxDescent:2,actualBoundingBoxLeft:0,actualBoundingBoxRight:10}):/^create(Linear|Radial|Conic)Gradient$/.test(k)?()=>grad:k==="createPattern"?()=>null:/ImageData$/.test(k)&&k!=="putImageData"?(a,b,w,h)=>{ const W=Math.max(1,(k==="createImageData"?a:w)|0), H=Math.max(1,(k==="createImageData"?b:h)|0); return {width:W,height:H,data:new Uint8ClampedArray(W*H*4)}; }:()=>{};
+    x=new Proxy(o,{get:(t,k)=>k in t?t[k]:typeof k==="string"&&k in CanvasRenderingContext2D.prototype?fn(k):undefined,set:(t,k,v)=>{ t[k]=v; return true; }}); fake.set(c,x); return x; };
+  HTMLCanvasElement.prototype.getContext=function(k,...a){ let x=g0.call(this,k,...a); if(k!=="2d") return x;
+    if(!x&&!fake.has(this)){ C.low++; if(C.free(this)) x=g0.call(this,k,...a); }
+    if(!x){ if(!fake.has(this)) C.blank++; return blank(this); }
+    if(weak&&!seen.has(this)){ seen.add(this); C.all.push(new WeakRef(this)); if(C.all.length>1500&&C.all.length%200===0) each(C.all,()=>{}); }
+    return x; };
+}catch(e){ console.warn("cv2d",e); } return C; })();
 if(Q.phone&&!Q.off("rel")) try{ MZREL.on=true;
-  const own=(src,w,h,draw,load)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; draw(c.getContext("2d"),w,h); c.__rel={w,h,load,texs:new Set(),busy:false,t:0}; return c; };
+  const own=(src,w,h,draw,load)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; draw(c.getContext("2d"),w,h); c.__rel={w,h,load,texs:new Set(),busy:false,t:0}; CV2D.reg&&CV2D.reg(c); return c; };
   /* the texture → canvas link (clones included): every texture made with one of these canvases is remembered on it */
   /* (12/10 22:23 主委「蠻多人說雪橇變黑色」: pictures inside 3D models were made with `new Texture(picture)` and never joined the list of
      textures to refresh, so one sent to the chip again after being let go (far away, then back) stayed as the 1×1 placeholder — black.
@@ -28358,6 +28380,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
   const stage35=text=>{ if(loading35&&loading35.textContent!==text)loading35.textContent=text; };
   stage35("正在載入地圖…");
   M.warmCount35=0;
+  M.step35="";try{const L35=document.getElementById("loading");if(L35)new MutationObserver(()=>{M.step35=String(L35.textContent||"").replace(/\s+/g," ").trim().slice(-24);}).observe(L35,{childList:true,subtree:true,characterData:true});}catch(e){}
   let revealed35=false,waiting35=false;
   let watchdog35;
   // Track asset activity only during entry. Three calls itemEnd after errors too.
@@ -28391,10 +28414,10 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       const kind=asset?"檔案 "+asset[1]:error?.name==="SyntaxError"?"程式相容性":error?.name==="TypeError"?"執行環境":stage==="load"?"載入":"場景";
       const note=document.createElement("small");
       note.style.cssText="display:block;opacity:.8;margin-top:10px;overflow-wrap:anywhere";
-      note.textContent="回報代碼　35.9.45 / "+kind;
+      note.textContent="回報代碼　35.9.71 / "+kind+" / "+M.step35.replace(/^正在|…$/g,"")+(message?" / "+message.slice(0,90):"");
       panel.querySelector("p").appendChild(note);
     }
-    const enter=value=>{const u=new URL(location.href);u.searchParams.set("map",value);location.replace(u.href);};
+    const enter=value=>{try{CV2D.drop();}catch(e){}const u=new URL(location.href);u.searchParams.set("map",value);location.replace(u.href);};
     const add=(title,action,primary=false)=>{
       const button=document.createElement("button");button.type="button";button.textContent=title;
       button.style.cssText='font:inherit;font-weight:bold;padding:12px;border-radius:24px;border:1px solid #e4b766;cursor:pointer;'+(primary?'color:#54210b;background:#ffda89':'color:#ffe8ad;background:#3c180d');
@@ -29044,7 +29067,16 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       if(main35)reveal35();
       return result;
     }finally{ if(RH.length) regShow(); if(Z){ scene.background=keepR.bg; scene.fog=keepR.fog; scene.environment=keepR.env; renderer.toneMapping=keepR.tm; renderer.shadowMap.enabled=keepR.se; renderer.shadowMap.type=keepR.st; renderer.shadowMap.autoUpdate=keepR.sa; } busy=0; } };
-  const fail=e=>{ finishEntry35();stop35(); M.err=String(e&&e.message||e).slice(0,300); showRecovery26(e||Error("地圖載入失敗"));M.st="fail";M.on=false;
+  const fail=e=>{ finishEntry35();stop35(); M.err=String(e&&e.message||e).slice(0,300); 
+    /* (12/23) say why in the chair's 閃退紀錄; then once per tab clear the memory and try again by itself with smaller pictures */
+    const down35=/^(?:下載失敗|讀不到) /.test(M.err)||/網路|fetch|network|load failed/i.test(M.err);
+    try{const at=String(e?.stack||"").split("\n").filter(q=>q&&!q.includes(M.err)).slice(0,3).map(q=>q.trim().replace(/https?:\/\/[^/]+/g,"").slice(0,60)).join(" < ");
+      crSend("err",{w:"新地圖載入",min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":""),msg:"新地圖載入失敗："+M.step35+"｜"+(e?.name||"")+" "+M.err.slice(0,150)+"｜畫布 "+CV2D.mb()+"MB 缺"+CV2D.low+" 空白"+CV2D.blank+(typeof CTXL!=="undefined"&&CTXL.gone?"・畫面曾中斷":"")+"｜"+at});}catch(_){}
+    let again35=false;
+    try{again35=Q.phone&&!down35&&!sessionStorage.getItem("mz.map35safe");if(again35)sessionStorage.setItem("mz.map35safe",String(Date.now()));}catch(_){again35=false;}
+    if(again35){M.st="fail";M.on=false;console.warn("新地圖",e);
+      setTimeout(()=>{try{CV2D.drop();}catch(_){}const u=new URL(location.href);u.searchParams.set("map","35");location.replace(u.href);},900);return;}
+    showRecovery26(e||Error("地圖載入失敗"));M.st="fail";M.on=false;
     console.warn("新地圖",e);
   };
   (async()=>{ try{
