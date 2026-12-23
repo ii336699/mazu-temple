@@ -2,7 +2,7 @@ import subprocess,time,sys,json
 from playwright.sync_api import sync_playwright
 port=int(sys.argv[2]) if len(sys.argv)>2 else 8780
 srv=subprocess.Popen(['python3','-m','http.server',str(port),'-d',__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'../../public')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
-BOT="""()=>{const Q=LakeStory,X=Lake.ctx,H=Q.H,G=LakeGames;Q.quick(true);window.LakeQuick=1;let last=null,ent=false,log=window.__log=[];const side=window.__side;
+BOT="""()=>{const Q=LakeStory,X=Lake.ctx,H=Q.H,G=LakeGames;Q.quick(true);window.LakeQuick=1.6;let last=null,ent=false,log=window.__log=[];const side=window.__side;
  const near=(a,k=1.2)=>{const p=X.near(a[0]+k,a[1],8);if(p)X.put(p[0],p[1],a[0],a[1])};
  window.__iv=setInterval(async()=>{try{
   if(H.brush){if(!H.brush.did){H.brush.did=1;log.push('brush');H.brush.auto()}return}
