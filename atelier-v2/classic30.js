@@ -1,3 +1,36 @@
+// Single continuous upper arm, tapered wrist and cupped palm, in grip-local coordinates.
+// Reuse two mirrored buffers without changing the grip pivot or any attachments.
+const wardrobeHands=(()=>{
+ const pool=new WeakMap()
+ function shape(T,side){
+  let pair=pool.get(T)
+  if(!pair)pool.set(T,pair=new Map())
+  if(pair.has(side))return pair.get(side)
+  const p=[],f=[],uv=[],n=12
+  // height, width, depth, lateral bias, forward bias, thumb projection
+  const rows=[[12,1,1,0,0,0],[-2,43,43,0,0,0],[-35,54,53,1,0,0],[-98,53,52,3,0,0],[-155,51,51,4,0,0],[-209,45,46,4,0,0],[-239,40,43,5,0,0],[-253,39,43,6,1,3],[-266,43,48,7,3,16],[-279,45,51,8,5,20],[-290,45,51,9,6,14],[-298,44,49,9,6,2],[-313,40,44,8,7,0],[-326,32,36,6,8,0],[-335,19,22,3,8,0],[-339,0,0,2,8,0]]
+  for(let j=0;j<rows.length;j++){
+   const [y,w,d,x,z,b]=rows[j]
+   for(let k=0;k<n;k++){
+    const h=2*Math.PI*k/n,c=Math.cos(h),s=Math.sin(h),r=b*Math.pow(Math.max(0,.8660254*c-.5*side*s),10)
+    p.push((side*x+(w+r)*s)*.001,(y+280)*.001,(z+(d+r)*c)*.001)
+    uv.push(k/n,j/(rows.length-1))
+    if(j){const a=(j-1)*n+k,e=(j-1)*n+(k+1)%n
+      f.push(a,a+n,e);if(j<rows.length-1)f.push(e,a+n,e+n)}
+   }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(f);g.computeVertexNormals()
+  pair.set(side,g);return g
+ }
+ return (T,a)=>{
+  const old=a.hands.map(h=>h.geometry)
+  a.hands.forEach((h,j)=>h.geometry=shape(T,j?1:-1))
+  return ()=>a.hands.forEach((h,j)=>h.geometry=old[j])
+ }
+})()
 const Classic30=(()=>{
 const catalog=[["宮廷漢服", "#ce6a84", "#f6bbbc", "#fff3d8", "#723748", "#81bbce", "#f8d589"], ["夏日浴衣", "#233069", "#4c6599", "#fff3da", "#201d42", "#f28e44", "#fbd57d"], ["海軍水手服", "#264682", "#5874ad", "#fffff2", "#182948", "#c03642", "#f4bf62"], ["星空魔法袍", "#432979", "#956cc1", "#ffead2", "#231c48", "#2db5b1", "#fdd576"], ["醒獅舞衣", "#c5262f", "#fc733f", "#fff2d2", "#711d29", "#f49621", "#ffe884"], ["西部牛仔", "#a33534", "#f28d61", "#fff0da", "#33476a", "#75432d", "#ffc25b"], ["太空人裝", "#d5e0e6", "#ffffff", "#fffbfa", "#303e5c", "#ef7131", "#84e5ea"], ["紳士燕尾服", "#252633", "#505362", "#fdf1de", "#191924", "#896071", "#e9c486"], ["偶像打歌服", "#cb438b", "#f994bc", "#fff4f4", "#392652", "#3d9aaf", "#ffd976"], ["鳳冠霞帔紅嫁衣", "#b91c32", "#f5543a", "#fff0b7", "#730f27", "#ed7937", "#ffce56"], ["武俠劍客裝", "#abcad4", "#f0f5ee", "#fbf7e9", "#26375b", "#29917d", "#e2b962"], ["紅白巫女服", "#be303c", "#f06054", "#fff6de", "#781c2c", "#ef9566", "#f1c06b"], ["蘇格蘭格紋裙", "#20594e", "#409077", "#fff9e6", "#162e42", "#39569a", "#eaa65d"], ["海盜船長裝", "#852337", "#d54b55", "#fff2db", "#392230", "#77442c", "#ecb45a"], ["白馬王子禮服", "#eee9db", "#fffff2", "#fffdf2", "#1e2f5e", "#2866b1", "#f7c456"], ["星星睡衣", "#71b4dc", "#b2e2f6", "#fffef5", "#39577e", "#f79098", "#ffe389"], ["法式廚師服", "#ebeae2", "#fffff9", "#fff7ed", "#393448", "#bb2539", "#dba953"], ["消防英雄裝", "#bc8443", "#e4c083", "#ffffdb", "#433633", "#d4e738", "#edeeee"], ["醫師白袍", "#d5e4ee", "#ffffff", "#f9ffff", "#294262", "#349eaa", "#f8b762"], ["籃球球衣", "#e44924", "#ff8d42", "#fff4db", "#3c2144", "#193d6c", "#ffe3aa"], ["芭蕾舞衣", "#e782a7", "#f8b9c9", "#fff1f2", "#a34370", "#b94876", "#ffdd9c"], ["搖滾皮衣", "#282333", "#55495c", "#fdf0ea", "#243959", "#c52945", "#d2d8e1"], ["法老王裝", "#f8e7c2", "#fffbf1", "#fff9dd", "#133454", "#0b9296", "#fdc54e"], ["夏威夷度假裝", "#167f83", "#5fb99d", "#fff2d2", "#745037", "#f77e56", "#ffc84c"], ["雪花毛衣", "#ae2231", "#eb6057", "#fff4dc", "#284366", "#5f3b32", "#ffd478"], ["女王加冕袍", "#51246c", "#9051a4", "#fff9ec", "#361648", "#b82046", "#ffd473"], ["賽博霓虹裝", "#262445", "#595589", "#fcffff", "#16192f", "#f52d89", "#44fff1"], ["客家藍衫", "#214f83", "#3b83ac", "#faf3e6", "#192638", "#ae4058", "#e6b266"], ["偵探風衣", "#b9864d", "#e8c089", "#ffe8c6", "#363344", "#834734", "#f5c576"], ["蒼翼機甲戰鎧", "#244a79", "#647da3", "#eef7ff", "#17243d", "#3cc9ef", "#ffbe64"]]
 function dye(p,hue){
@@ -165,7 +198,7 @@ pivots.forEach((arm,j)=>arm.position.x=oldX[j]*(narrow ? .821 : .92))
 const saved=[],parts=[],pi=Math.PI,{sin,cos}=Math
 function hide(o){saved.push([o,o.visible]);o.visible=false}
 a.torso.children.filter(x=>x.name.startsWith('outfit-')).forEach(hide)
-a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&(len>=219||k>0)&&x.isMesh)hide(x)}))
+a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&x.isMesh)hide(x)}))
 a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||(pants&&i!==23))hide(x)}))
 let prev=a.legs.map(x=>x.children[0].material)
 a.legs.forEach((x,j)=>x.children[0].material=a.hands[j].material)
@@ -349,7 +382,8 @@ if(pants)for(let j=0;j<2;j++){
  attr.needsUpdate=true;geo.computeVertexNormals()
 }
 }
-return {count,parts,pose,dispose(){pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
+const restoreHands=wardrobeHands(T,a)
+return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
 const slots=[0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]

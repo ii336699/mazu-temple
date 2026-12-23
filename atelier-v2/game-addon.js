@@ -230,7 +230,7 @@ pivots.forEach((arm,j)=>arm.position.x=oldX[j]*(narrow ? .821 : .92))
 const saved=[],parts=[],pi=Math.PI,{sin,cos}=Math
 function hide(o){saved.push([o,o.visible]);o.visible=false}
 a.torso.children.filter(x=>x.name.startsWith('outfit-')).forEach(hide)
-a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&(narrow||k>0)&&x.isMesh)hide(x)}))
+a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&x.isMesh)hide(x)}))
 a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||[1,4,6,7,9,14,16,17,19,21,23,24].includes(i))hide(x)}))
 let prev=a.legs.map(x=>x.children[0].material)
 a.legs.forEach((x,j)=>x.children[0].material=a.hands[j].material)
@@ -518,7 +518,8 @@ const dy=y-.37,theta=angle*w*.22
 attr.setXYZ(k,x,.37+dy*cos(theta)-z*sin(theta),z*cos(theta)+dy*sin(theta)+dy*angle*.65*Math.min(1,Math.max(0,(-x-.075)/.118)))}
 attr.needsUpdate=true;geo.computeVertexNormals()
 }}
-return {count,parts,pose,dispose(){pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
+const restoreHands=wardrobeHands(T,a)
+return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
 const names=['翠羽流風','星月巡禮','櫻花茶會','琥珀旅人','緋夜蝶影',...catalog.map(x=>x[0])]
