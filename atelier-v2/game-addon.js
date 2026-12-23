@@ -5,7 +5,7 @@ const catalog=[
 ['黑鍵奏鳴','30283b 746680 fff4db 191626 b33341 e7c782'],
 ['山城郵差','277463 61afa5 f6e3ba 193448 954726 f4c375'],
 ['極速櫻桃','ca233c ff5655 ffeee1 232335 4078a1 efbd68'],
-['白浪領航','124984 67aede fff7df 152846 e23846 ffd584'],
+['海獺拾貝','9e5736 d19159 fff0ce 532e25 339993 ffd185'],
 ['珍珠人魚','298e99 98e6e0 fff5e3 315488 b47fc7 ffe298'],
 ['雨蛙散步','76a939 c4da56 fff6cd 275d53 f4b92e ffd778'],
 ['南島假期','ed6542 fea24c fff1ce 126475 46b595 ebd674'],
@@ -85,7 +85,19 @@ case 1:stripes('#d39b4277',31);for(let s of [-1,1])strap(512+116*s,0,512+69*s,14
 case 2:vneck(207,w);for(let s of [-1,1]){shape(d,[512+s*130,0],[512+s*100,94],[512+s*122,90],[512,220]);line(g,3,[512+s*105,105],[512,220])}for(let y of [84,136,182])button(512,y,8);belt(240);break
 case 3:for(let x of [395,563])pocket(x,112,72,c);vneck(93,d);strap(343,0,668,300,36,b);strap(858,0,1080,300,36,b);belt(251);break
 case 4:band(85,86,w);diamonds(1024,168,21,d);band(0,84,c);band(169,135,c);rect(500,0,24,300,d);rect(510,0,4,300,g);badge(587,78,32);belt(242);break
-case 5:stripes('#4277a538',23);vneck(149,c);for(let s of [-1,1])line(w,5,[512+s*81,0],[512,114]);line(c,8,[435,215],[435,172]);line(c,6,[410,194],[435,220,460,194]);dot(435,168,8,c);band(254,50,d);break
+case 5:{
+band(0,300,c)
+for(let k=0;k<68;k++){let x=k*79%1024,y=26+k*47%270;dot(x,y,2,'#ffdeac3a',5,.36)}
+dot(512,250,104,w,116);dot(512,144,68,w,58)
+for(let u of [-1,1]){
+ dot(512+u*83,105,16,'#422321',20);dot(509+u*83,97,5,'#fffcf0')
+ dot(512+u*106,144,19,'#f39b7c',9)
+ for(let k of [-1,0,1])line(d,2,[512+u*44,146+9*k],[512+u*88,151+16*k])
+ line(d,4,[512,140],[512+u*9,164,512+u*24,148])
+}
+dot(512,129,19,d,12);dot(506,124,6,w,3)
+for(let k=0;k<7;k++)dot(78+k*142,283,4,g)
+break}
 case 6:waves(1024,300);for(let s of [-1,1]){dot(512+s*50,111,62,b,80,s*.48);for(let k=0;k<5;k++)line(w,3,[512,182],[512+s*(12+24*k),60+6*k])}for(let x=320;x<=714;x+=24)dot(x,209+40*Math.cos((x-512)*.009),9,w);break
 case 7:band(143,157,l);dot(513,175,85,w,115);line(d,6,[469,111],[513,148,557,111]);for(let x of [449,575])dot(x,116,16,'#ed9074',9);break
 case 8:for(let x=0;x<1024;x+=110){branch(x,238,.54,.5,d);flower(x+50,75,31,w);flower(x+94,162,29,g)}vneck(104,d);for(let y of [122,178,234])button(512,y,8);break
@@ -122,7 +134,8 @@ if(j===18||j===19){for(let k=0;k<45;k++)star(k*71%1024,k*43%272,8);for(let x=0;x
 edge(283)
 },16)
 area(0,600,400,256,[one(0,1,5,11,16)?w:l,one(0,1,5,16)?w:c,c],()=>{
-if(one(1,5,8))stripes(j===1?'#dfa741':c,42)
+if(j===5){band(0,240,c);band(184,63,b);edge(192)}
+if(one(1,8))stripes(j===1?'#dfa741':c,42)
 if(one(0,10,13))for(let x=0;x<400;x+=94)flower(x,147,32,j===0?l:g)
 if(one(4,17))diamonds(400,256,31,d)
 if(one(6,14))waves(400,240)
@@ -135,11 +148,12 @@ band(202,54,one(15,7)?w:d);edge(212);edge(243)
 area(400,600,300,256,[j===1?c:d,j===1?l:one(4,8,9,17)?c:d,d],()=>{
 if(one(1,3,9,16))pocket(121,45,71,c)
 if(j===8)for(let x=0;x<300;x+=70)flower(x,86,17,w)
-if(one(4,5,17))line(w,15,[74,0],[74,247])
+if(j===5){band(0,213,c);band(180,30,b);edge(189)}
+if(one(4,17))line(w,15,[74,0],[74,247])
 if(j===12)for(let x=0;x<300;x+=25)rect(x,0,5,256,c)
 band(208,48,one(11,15)?w:c);edge(210)
 },7)
-area(700,600,324,256,[one(7,9,10)?b:c,one(0,5,8,15)?w:d,d],()=>{
+area(700,600,324,256,[one(5,7,9,10)?b:c,one(0,5,8,15)?w:d,d],()=>{
 edge(21);band(195,65,d);edge(201)
 if(one(0,6,10,13))flower(162,99,31,w)
 else if(one(4,9,14,16,18))badge(162,71,24)
@@ -200,11 +214,12 @@ return cv}
 function dress(T,a,i,canvas){
 // Narrow only the dressed rig. Restore both arm pivots on unequip.
 const pivots=a.arms.slice(),oldX=pivots.map(arm=>arm.position.x)
-pivots.forEach((arm,j)=>arm.position.x=oldX[j]*.92)
+const narrow=i===0||i===7
+pivots.forEach((arm,j)=>arm.position.x=oldX[j]*(narrow ? .821 : .92))
 const saved=[],parts=[],pi=Math.PI,{sin,cos}=Math
 function hide(o){saved.push([o,o.visible]);o.visible=false}
 a.torso.children.filter(x=>x.name.startsWith('outfit-')).forEach(hide)
-a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&k>0&&x.isMesh)hide(x)}))
+a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&(narrow||k>0)&&x.isMesh)hide(x)}))
 a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||[1,4,6,7,9,14,16,17,19,21,23,24].includes(i))hide(x)}))
 let prev=a.legs.map(x=>x.children[0].material)
 a.legs.forEach((x,j)=>x.children[0].material=a.hands[j].material)
@@ -212,9 +227,23 @@ let tex=new T.CanvasTexture(canvas);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
 let mat=new T.MeshStandardMaterial({map:tex,roughness:.85,side:T.DoubleSide})
 let capeStart=-1,capeEnd=-1;let p=[],u=[],f=[],count=0
 function commit(parent,name){
+if(narrow&&parent===a.torso){
+ for(let k=0;k<p.length;k+=3){
+  let t=Math.min(1,Math.max(0,(p[k+1]-.195)/.214))
+  p[k]*=1-.159*t*t*(3-2*t)
+ }
+}
 if(parent===a.arms[0]||parent===a.arms[1]){
  for(let k=0;k<p.length;k+=3){
   const w=Math.min(1,Math.max(0,(p[k+1]+.14)/.13))
+  if(narrow){
+   const side=parent===a.arms[0]?-1:1
+   const top=Math.min(1,Math.max(0,(p[k+1]+.135)/.16))
+   const d=side*p[k]
+   p[k]=side*(d*(1-.17*top)-(i===0 ? .009 : .002)*(1-top))
+   p[k+1]-=top*(.008+Math.max(-.003,d*.27))
+   p[k+2]*=1-.09*top
+  }
   p[k]*=1-.095*w
   p[k+2]*=1-.055*w
  }
@@ -268,9 +297,9 @@ grid(4,3,6,(q,t)=>{
  return [X,Y,cloth(X,Y)+5+4*sin(q*pi)+2*t]})}
 orb(4,x,y,z+10,19*k,21*k,18*k,0,8,4)}
 if(i>=5){
-const j=i-5,one=(...ids)=>ids.includes(j),pants=one(1,2,3,4,8,9,11,12,14,16,18,19)
-let bottom=[120,2,80,0,25,128,126,29,10,15,129,-5,121,128,94,86,61,104,56,97][j]
-let width=one(1,3,4,8,9,11,7,15)?222:one(2,10,13,16,6)?178:199
+const j=i-5,one=(...ids)=>ids.includes(j),pants=one(1,2,3,4,5,8,9,11,12,14,16,18,19)
+let bottom=[120,2,80,0,25,12,126,29,10,15,129,-5,121,128,94,86,61,104,56,97][j]
+let width=one(1,3,4,5,8,9,11,7,15)?222:one(2,10,13,16,6)?178:199
 ring(body,24,[[434,88,85],[403,157,125],[350,177,145],[274,185,160],[(275+bottom)*.5,width,168],[bottom+12,width+8,width*.89],[bottom,width,width*.86]],0,0,([x,y,z,q,v],r,t)=>[x,y,z,q,v])
 function trimBand(y,r,col,h=25,z=0){ring(col,20,[[y+8,r-15,r*.83,0,z],[y,r,r*.89,0,z],[y-h,r+2,r*.89,0,z],[y-h-6,r-13,r*.83,0,z]])}
 function flare(tile,start,end,top,hem,F=8,pleat=.02,scallop=0,N=32,cut=0,bias=0){
@@ -304,7 +333,25 @@ case 3:{
  for(let k=start;k<p.length;k+=3)p[k+2]-=(p[k]-.106)*.48
  gem(106,73,199,16,4);break}
 case 4:scarf(3);for(let s of [-1,1]){pauldron(0,s,79);orb(2,s*170,341,67,34,14,9,-s*.23)}break
-case 5:flare(skirt,147,-66,181,304,12,.045,0,48);bow(0,297,178,.94);tail(4,1,-24,284,186,94,46);{const back=surface();grid(skirt,14,7,(q,t)=>{const x=(q-.5)*268,y=399-t*178;return[x,y,back(x,y,-1)-5]})}break
+case 5:{
+ const cloth=surface()
+ // Folded hood and rounded otter ears
+ orb(0,0,325,-136,158,111,73,0,12,6)
+ for(let side of [-1,1]){
+ orb(0,side*126,391,-135,48,45,34,0,8,4)
+ orb(1,side*126,391,-159,32,29,14,0,8,4)}
+ // Soft tapered tail
+ ring(0,12,[[128,21,26,0,-151],[69,69,43,0,-171],[5,78,49,13,-192],[-59,61,40,42,-209],[-96,32,27,70,-215],[-107,1,1,77,-215]])
+ // Pleated shell pouch
+ for(let k=0;k<7;k++){
+ const start=p.length
+ grid(k%2?4:1,4,5,(q,t)=>{
+ let r=((q+k)/7-.5)*2.39,R=8+t*(115+6*sin(q*pi))
+ let x=sin(r)*R,y=65+cos(r)*R
+ return [x,y,cloth(x,y)+4+12*sin(t*pi)+5*sin(q*pi)*t]})
+ }
+ orb(2,0,74,cloth(0,74)+7,15,16,14,0,8,4)
+ break}
 case 6:flare(skirt,152,-148,174,249,7,.022,9,35);flare(1,-74,-199,230,313,8,.05,25,40);flare(4,142,24,183,260,6,.02,42,36);gem(0,191,180,26,2);for(let s of [-1,1])orb(2,s*101,343,122,17,19,14,0,8,4);break
 case 7:ring(3,16,[[57,191,165],[3,198,166],[-59,186,155],[-67,126,106]]);flare(skirt,406,79,140,324,8,.018,21,40);scarf(0);for(let s of [-1,1]){orb(0,s*109,381,128,42,42,30);orb(2,s*109,386,152,32,33,14);orb(3,s*109,388,165,15,21,6,0,8,4)}orb(0,0,329,-155,150,128,80);break
 case 8:{const cloth=surface()
@@ -329,7 +376,7 @@ let sl=one(0,5,10,11,13,15,17,19)?14:12
 ring(sleeve,sl,[[52,20,36,-82*s],[41,62,68,-42*s],[19,76,80,-16*s],[-15,81,82,0],[-len*.56,r,r,s*10],[-len*.79,r*.46+h*.54,h,s*13],[-len*.84,h,h,s*15],[-len,h,h,s*18],[-len-4,49,49]],one(0,10,17)?7:6,one(0,10,17)?.04:.009,([x,y,z,q,v],r,t)=>[x,y-(one(13,12,19)?50:4)*t*t*sin(r)*s,z,q,v])
 commit(a.arms[k],k?'arm_R':'arm_L')}
 for(let k=0;k<2;k++){
-let y=[-134,-129,-221,-161,-196,-52,-125,-51,-91,-178,-165,-206,-148,-172,-178,-120,-155,-107,-225,-218][j]
+let y=[-134,-129,-221,-161,-196,-118,-125,-51,-91,-178,-165,-206,-148,-172,-178,-120,-155,-107,-225,-218][j]
 if(pants)ring(leg,16,[[94,83,87],[32,95,133],[-38,99,123],[y+43,one(2,4,19)?76:105,100],[y+24,one(2,4,19)?68:96,94],[y,one(2,4,19)?69:91,89],[y-4,60,63]],8,.019)
 
 let Y=one(7,9,14,15)?-156:one(1,3,4,10,12,16,18,19)?-204:-248
@@ -431,7 +478,7 @@ v.fromArray(src,k*3).applyQuaternion(bind).applyQuaternion(inv)
 attr.setXYZ(k,src[k*3]*(1-w)+v.x*w,y*(1-w)+v.y*w,src[k*3+2]*(1-w)+v.z*w)}
 attr.needsUpdate=true;geo.computeVertexNormals()
 }
-if([1,3,4,6,7,8,9,13,14,16,17,19,21,23,24].includes(i))for(let j=0;j<2;j++){
+if([1,3,4,6,7,8,9,10,13,14,16,17,19,21,23,24].includes(i))for(let j=0;j<2;j++){
  const geo=parts[3+j].geometry,attr=geo.attributes.position,src=rest[3+j]
  inv.copy(a.legs[j].quaternion).invert()
  for(let k=0;k<51;k++){
@@ -474,7 +521,7 @@ function fit(av,v,t){
  av._silk.pose()
 }
 function clear(av){if(av._silk){av._silk.dispose();av._silk=null}}
-const notes="翠羽金邊 星月短披肩 櫻色茶裙 琥珀旅行裝 緋蝶夜禮服 莓果格紋圍裙 向日葵吊帶褲 琴鍵燕尾服 山城郵包 菱格賽車服 海風水手領 珍珠魚尾裙 雨天小蛙裝 海島印花短褲 深海潛水裝 花鼓節慶裝 竹林熊貓裝 青竹劍士服 丹頂舞衣 龍鱗護甲 初雪暖絨裝 齒輪工作服 糖果馬戲裙 星環太空裝 蝙蝠夜行裝".split(" ")
+const notes="翠羽金邊 星月短披肩 櫻色茶裙 琥珀旅行裝 緋蝶夜禮服 莓果格紋圍裙 向日葵吊帶褲 琴鍵燕尾服 山城郵包 菱格賽車服 海獺連身褲與貝殼口袋 珍珠魚尾裙 雨天小蛙裝 海島印花短褲 深海潛水裝 花鼓節慶裝 竹林熊貓裝 青竹劍士服 丹頂舞衣 龍鱗護甲 初雪暖絨裝 齒輪工作服 糖果馬戲裙 星環太空裝 蝙蝠夜行裝".split(" ")
 function items(prices){return names.map((n,i)=>({n,price:prices[i],d:["幻蟲","小鎮","海島","東方","奇想"][Math.floor(i/5)]+"系列・"+notes[i]+"　含全套配色"}))}
 async function buy(v,price){
  if(owned(v)||bag.coins<price)return false
