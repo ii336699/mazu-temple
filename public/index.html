@@ -18833,9 +18833,7 @@ function build(){ if(R) return R; const S=new T.Scene(); const D={S};
   bx(RW,.12,.04,trim,0,.06,-RD/2+.02); bx(.04,.12,RD,trim,-RW/2+.02,.06,0); bx(.04,.12,RD,trim,RW/2-.02,.06,0);
   bx(RW+.3,.3,.15,dark,0,-.16,RD/2+.07); bx(RW+.3,.3,RD+.3,dark,0,-.16,0).position.y=-.16;
   /* a window and a door on the back wall */
-  D.skyTex=new T.CanvasTexture(Object.assign(document.createElement("canvas"),{width:384,height:288})); D.skyTex.encoding=T.sRGBEncoding; D.sky=new T.MeshBasicMaterial({map:D.skyTex}); /* the view out of the window is real: a small 3D landscape behind the back wall (grass, a path, trees, a temple down the hill, far hills,
-     sky with sun or moon), seen only through the window — the window pane marks the stencil, the landscape draws only there — so it
-     shifts properly as you turn the room */
+  /* Town window stencil */
   { const win=new T.Mesh(new T.PlaneGeometry(1.5,1.1),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp}));
     win.position.set(-1.2,1.55,-RD/2+.03); win.renderOrder=10; S.add(win); D.view=roomView(S); }
   /* the patch of light the window throws on the floor, and two faint sheets of light from the window down to it */
@@ -18855,55 +18853,115 @@ function build(){ if(R) return R; const S=new T.Scene(); const D={S};
   D.pl=[0,1,2].map(()=>{ const l=new T.PointLight("#ffcf8a",0,3.6,2); l.position.set(0,-5,0); S.add(l); return l; }); D.glows=[];
   D.cam=new T.PerspectiveCamera(36,1,.1,80); D.ray=new T.Raycaster(); D.plane=new T.Plane(new T.Vector3(0,1,0),0); R=D; return D; }
 /* the landscape behind the window (see build): plain unlit colours, shaded by vertex colour, recoloured for day / dusk / night */
-function roomView(S){ const V={g:new T.Group(),m:{},O:new T.Scene(),cam:new T.PerspectiveCamera(42,1,.1,300),wpos:new T.Vector3(-1.2,1.55,-RD/2),wc:new T.Vector3()}; V.O.add(V.g); let ro=11; /* (its own little scene, drawn after the room with its own camera looking straight out from the window — see o.render — and only where the window pane marked the stencil) */
-  const mat=(k,o={})=>V.m[k]||(V.m[k]=new T.MeshBasicMaterial(Object.assign({vertexColors:true,depthTest:false,depthWrite:false,stencilWrite:true,stencilWriteMask:0,stencilRef:1,stencilFunc:T.EqualStencilFunc},o)));
-  const shade=(g,top,bot,ax="y")=>{ g.computeBoundingBox(); const b=g.boundingBox, p=g.attributes.position, c=[]; const lo=b.min[ax], hi=b.max[ax]||1; for(let i=0;i<p.count;i++){ const v=(p["get"+ax.toUpperCase()](i)-lo)/((hi-lo)||1); c.push(bot+(top-bot)*v); } g.setAttribute("shade",new T.Float32BufferAttribute(c,1)); return g; };
-  const put=(g,k,x,y,z,order)=>{ const m=new T.Mesh(g,mat(k)); m.position.set(x,y,z); m.renderOrder=order??ro++; m.frustumCulled=false; V.g.add(m); return m; };
-  /* (drawn back to front: painter's order, since the window shows them over the wall) */
-  put(shade(new T.PlaneGeometry(160,70,1,8),1,0),"sky",0,24,-60,11);
-  V.sun=put(shade(new T.CircleGeometry(2.2,24),1,1),"sun",9,15,-58,12);
-  const ridge=(w,h,n,seed)=>{ const r=rnd(seed), P=[], I=[]; for(let i=0;i<=n;i++){ const x=-w/2+w*i/n, y=h*(.55+.45*Math.sin(i/n*7+seed)*.6+r()*.35); P.push(x,y,0,x,-2,0); if(i<n){ const a=i*2; I.push(a,a+1,a+2,a+1,a+3,a+2); } } const g=new T.BufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(P,3)); g.setIndex(I); return shade(g,1,.55); };
-  put(ridge(140,9,26,3),"hill3",0,-1,-48,13); put(ridge(110,6,22,7),"hill2",0,-1.2,-34,14); /* (the house stands up on a hill: the land falls away below the window) */
-  /* a temple down the hill: red walls and a curved tiled roof with swept-up ends */
-  { const tg=new T.Group(); tg.position.set(6,-1.4,-26); V.g.add(tg); const add=(g,k)=>{ const m=new T.Mesh(g,mat(k)); m.renderOrder=15; m.frustumCulled=false; tg.add(m); return m; };
-    add(shade(new T.BoxGeometry(6,2.2,3).translate(0,1.1,0),1,.7),"twall"); const roof=new T.CylinderGeometry(.01,1,1,4,1).rotateY(Math.PI/4).scale(4.6,1.5,2.6).translate(0,2.95,0); add(shade(roof,1,.65),"troof");
-    for(const s of [-1,1]) add(shade(new T.ConeGeometry(.2,.9,4).rotateZ(-s*1.1).translate(s*3.3,2.6,0),1,.7),"troof"); add(shade(new T.BoxGeometry(.5,.18,.18).translate(0,3.7,0),1,.7),"tgold");
-    V.lit=[]; for(const x of [-1.6,0,1.6]){ const w=add(new T.PlaneGeometry(.55,.75).translate(x,1.1,1.51),"twin"); V.lit.push(w); } }
-  put(ridge(80,2.5,18,11),"hill1",0,-1.6,-18,16);
-  /* the garden right outside: grass falling away from the house, a stone path, trees, a few flowers */
-  put(shade(new T.PlaneGeometry(90,40,1,6).rotateX(-Math.PI/2),.75,1,"z"),"grass",0,-1.2,-26,17);
-  { const sl=new T.PlaneGeometry(14,8,1,4).rotateX(-Math.PI/2); const p=sl.attributes.position; for(let i=0;i<p.count;i++){ const z=p.getZ(i); p.setY(i,z>0?-.35:-.35-Math.min(1,-z/4)*.85); } put(shade(sl,1,.7),"grass",0,0,-4,17); } /* the slope just outside: level by the house, then down */
-  put(shade(new T.PlaneGeometry(1.1,4).rotateX(-Math.PI/2),1,.85,"z"),"path",1.4,-.33,-2,18);
-  const tree=(x,z,s,seed,y=-.35)=>{ const r=rnd(seed); put(shade(new T.CylinderGeometry(.12*s,.18*s,1.6*s,6).translate(0,.8*s,0),1,.6),"trunk",x,y,z,ro++);
-    for(let i=0;i<4;i++) put(shade(new T.IcosahedronGeometry((.75+r()*.35)*s,1).translate((r()-.5)*1.1*s,(1.9+r()*.8)*s,(r()-.5)*.8*s),1,.55),i%2?"leaf2":"leaf",x,y,z,ro++); };
-  tree(-6,-14,1.6,2,-1.2); tree(5,-11,1.3,5,-1.2); tree(-2.8,-6,1,9,-1.2); tree(3.4,-4.2,.9,4,-.9); tree(-10,-19,1.8,7,-1.2);
-  const fr=rnd(21); for(let i=0;i<26;i++){ put(shade(new T.SphereGeometry(.09,6,4),1,.7),["fl1","fl2","fl3"][i%3],(fr()-.5)*6,-.28,-.4-fr()*1.4,ro++); }
-  V.stars=new T.Points(new T.BufferGeometry().setAttribute("position",new T.Float32BufferAttribute(Array.from({length:240},(_,i)=>i%3===0?(Math.random()-.5)*150:i%3===1?14+Math.random()*30:-59),3)),new T.PointsMaterial({color:"#ffffff",size:.35,depthTest:false,depthWrite:false,stencilWrite:true,stencilWriteMask:0,stencilRef:1,stencilFunc:T.EqualStencilFunc,transparent:true,opacity:.9})); V.stars.renderOrder=12; V.stars.frustumCulled=false; V.g.add(V.stars);
-  /* vertex colours: each material's colour times the shade attribute (set in roomViewTint) */
-  for(const o of V.g.children.concat(V.g.children.flatMap(c=>c.children||[]))) if(o.isMesh&&o.geometry.attributes.shade&&!o.geometry.attributes.color){ const s=o.geometry.attributes.shade.array; o.geometry.setAttribute("color",new T.Float32BufferAttribute(Array.from(s).flatMap(v=>[v,v,v]),3)); }
-  for(const k in V.m) if(!["sky"].includes(k)) V.m[k].vertexColors=true; return V; }
-function roomViewTint(V,mode){ const C={ /* day, dusk, night */
-    sky:["#7cc0f5","#f2925a","#0d1838"], sun:["#fff6d6","#ffd28a","#f6f0d8"], hill3:["#9cc4c8","#b98a8a","#1d2a48"], hill2:["#7fae86","#a0705e","#16233c"], hill1:["#5e9a62","#7a5a40","#112032"],
-    twall:["#c8423a","#a03a2c","#3a1c24"], troof:["#d8a04a","#b07a3a","#4a3a3a"], tgold:["#ffd24a","#ffb24a","#8a7040"], twin:["#5a2a20","#4a2418","#ffc870"],
-    grass:["#7cbc5e","#8a8a4a","#1c3428"], path:["#d8c8a8","#c09878","#3a3a48"], trunk:["#7a5232","#5a3a24","#1e1a20"], leaf:["#4f9e4e","#7a7a38","#16302a"], leaf2:["#63b45a","#8a6a34","#1a3a30"],
-    fl1:["#ff8fb8","#ff9a7a","#5a3a5a"], fl2:["#fff1a0","#ffd08a","#5a5a4a"], fl3:["#ffffff","#ffe0c0","#4a4a5a"] };
-  for(const k in V.m){ const c=C[k]; if(c) V.m[k].color.set(c[mode]).convertSRGBToLinear(); } /* (colours as they should look on screen) */
-  /* the sky: lighter towards the horizon */ const sk=V.g.children[0].geometry, sp=sk.attributes.position, top=new T.Color(["#4aa0ea","#7a4a8a","#050a20"][mode]), bot=new T.Color(["#d6efff","#ffcf98","#22305a"][mode]), col=[];
-  sk.computeBoundingBox(); for(let i=0;i<sp.count;i++){ const v=(sp.getY(i)-sk.boundingBox.min.y)/(sk.boundingBox.max.y-sk.boundingBox.min.y); const c=bot.clone().lerp(top,v).convertSRGBToLinear(); col.push(c.r,c.g,c.b); } sk.setAttribute("color",new T.Float32BufferAttribute(col,3)); V.m.sky.color.set("#ffffff");
-  V.sun.position.set(mode===1?-8:9,mode===1?3.5:15,-58); V.sun.scale.setScalar(mode===2?.8:1); V.stars.visible=mode===2; }
-/* the view from the window and the light in the room, by the hour in Taiwan: day, dusk or night */
-function daylight(force){ const D=R, h=new Date(Date.now()+288e5).getUTCHours(), mode=force!=null?force:h>=6&&h<17?0:h>=17&&h<19?1:2; const c=D.skyTex.image, x=c.getContext("2d"), W=c.width, H=c.height;
-  const sky=[["#6fb7f2","#d5eeff"],["#f08a4b","#ffd9a0"],["#0b1230","#27345e"]][mode], g=x.createLinearGradient(0,0,0,H*.75); g.addColorStop(0,sky[0]); g.addColorStop(1,sky[1]); x.fillStyle=g; x.fillRect(0,0,W,H);
-  if(mode===2){ const r=rnd(5); x.fillStyle="#fff"; for(let i=0;i<60;i++){ x.globalAlpha=.3+r()*.7; x.fillRect(r()*W,r()*H*.6,1.6,1.6); } x.globalAlpha=1; x.fillStyle="#fdf6d8"; x.beginPath(); x.arc(W*.78,H*.2,20,0,6.283); x.fill(); x.fillStyle=sky[0]; x.beginPath(); x.arc(W*.78+9,H*.2-5,18,0,6.283); x.fill(); }
-  else { x.fillStyle=mode?"#fff1c9":"#fffbe6"; x.beginPath(); x.arc(W*.2,mode?H*.5:H*.2,mode?26:20,0,6.283); x.fill(); x.fillStyle=mode?"rgba(255,220,190,.8)":"rgba(255,255,255,.9)"; for(const [cx,cy,s] of [[W*.55,H*.18,1],[W*.86,H*.3,.7],[W*.36,H*.34,.6]]) for(const [dx,dy,rr] of [[0,0,16],[16,4,13],[-15,5,12],[4,-8,12]]){ x.beginPath(); x.arc(cx+dx*s,cy+dy*s,rr*s,0,6.283); x.fill(); } }
-  const hill=(y,amp,col,ph)=>{ x.fillStyle=col; x.beginPath(); x.moveTo(0,H); for(let i=0;i<=W;i+=8) x.lineTo(i,y+Math.sin(i/W*6.283*1.3+ph)*amp+Math.sin(i/W*6.283*3.1+ph*2)*amp*.35); x.lineTo(W,H); x.closePath(); x.fill(); };
-  hill(H*.62,16,["#8fc0a0","#b9866a","#1a2a44"][mode],.4); hill(H*.72,12,["#5f9e72","#8a5a48","#12203a"][mode],2.1);
-  /* a temple roof down the hill, and the tree by the window */
-  const rc=["#b3261e","#8a2a1c","#3a1420"][mode]; x.fillStyle=rc; x.beginPath(); x.moveTo(W*.5,H*.7); x.quadraticCurveTo(W*.53,H*.63,W*.6,H*.62); x.lineTo(W*.78,H*.62); x.quadraticCurveTo(W*.85,H*.63,W*.9,H*.7); x.quadraticCurveTo(W*.84,H*.67,W*.8,H*.68); x.lineTo(W*.6,H*.68); x.quadraticCurveTo(W*.56,H*.67,W*.5,H*.7); x.fill();
-  x.fillStyle=["#e9dcc0","#c9a888","#2a2a40"][mode]; x.fillRect(W*.6,H*.68,W*.2,H*.12); if(mode===2){ x.fillStyle="#ffcf70"; x.fillRect(W*.64,H*.71,10,12); x.fillRect(W*.72,H*.71,10,12); }
-  hill(H*.84,8,["#3f7d4f","#5a4030","#0c1628"][mode],4.2);
-  x.fillStyle=["#5a3a22","#3a2416","#0a0a14"][mode]; x.fillRect(W*.06,H*.4,10,H*.6); x.fillStyle=["#3d8a4c","#7a5a2e","#0f2030"][mode]; for(const [cx,cy,rr] of [[W*.08,H*.38,40],[W*.0,H*.5,34],[W*.17,H*.5,30]]){ x.beginPath(); x.arc(cx,cy,rr,0,6.283); x.fill(); }
-  D.skyTex.needsUpdate=true; try{ roomViewTint(D.view,mode); }catch(err){}
+function buildTown(){
+ const data=[],PI=Math.PI, sin=Math.sin,cos=Math.cos;
+ let seed=72;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ const rgb=c=>[c>>16,c>>8&255,c&255];
+ function tri(a,b,c,k,s=1){
+ let [r,g,h]=rgb(Array.isArray(k)?k[0]:k),v=Array.isArray(k)?k.flatMap(rgb):[r,g,h,r*1.05+6,g*.69+7,h*.62+15,r*.23+10,g*.29+13,h*.48+31];
+ v=v.map(x=>Math.min(255,x*s));for(let p of [a,b,c])data.push(...p,...v)}
+ function quad(a,b,c,d,k,s){tri(a,b,c,k,s);tri(c,d,a,k,s)}
+ function box(x,y,z,w,h,d,k){
+ let p=Array.from({length:8},(_,i)=>[x+(i&1?.5:-.5)*w,y+(i&2?.5:-.5)*h,z+(i&4?.5:-.5)*d]);
+ for(let [a,b,c,e,s] of [[0,1,3,2,.94],[4,5,7,6,.76],[0,4,6,2,.8],[1,5,7,3,.69],[2,3,7,6,1.08],[0,1,5,4,.54]])quad(p[a],p[b],p[c],p[e],k,s)}
+ function orb(x,y,z,w,h,d,k,n=8,m=5){
+ function point(i,j){let a=2*PI*i/n,b=PI*(j/m-.5);return [x+w*cos(a)*cos(b),y+h*sin(b),z+d*sin(a)*cos(b)]}
+ for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+ let a=2*PI*(i+.5)/n,b=PI*((j+.5)/m-.5),s=.89+.22*sin(b)-.13*cos(a)*cos(b)-.06*sin(a)*cos(b);
+ let A=point(i,j),B=point(i+1,j),C=point(i+1,j+1),D=point(i,j+1);
+ if(j)tri(A,B,C,k,s);if(j<m-1)tri(A,C,D,k,s)}}
+ const gold=0xffc456,wood=0x824738,red=0xda4231,ink=0x393348,cream=0xffedc4,light=[0xffe9aa,0xffd477,0xffc25e],paper=[0xf84c32,0xff5426,0xff4620],green=0x599f70;
+ function lantern(x,y,z,r){
+ orb(x,y,z,r,r*1.2,r,paper,10,6);
+ for(let t of [-1,1]){box(x,y+t*r*1.13,z,r,.23*r,r,ink);box(x,y+t*r*.95,z,1.25*r,.12*r,1.25*r,light)}
+ box(x,y-1.55*r,z,.2*r,r,.2*r,gold)}
+ // Distant sky and mountains
+ for(let i=-32;i<49;i++){
+ let t=Math.max(0,Math.min(1,i/32)),mix=(a,b)=>rgb(a).reduce((v,c,j)=>v*256+Math.round(c*(1-t)+rgb(b)[j]*t),0);
+ box(0,i*2+1,99,350,2.01,.1,[mix(0xfff8d7,0x53baf4),mix(0xffc16e,0x8264b3),mix(0x536198,0x101939)])}
+ orb(6,16,42,2.5,2.5,2.5,[0xfff8c4,0xffdc79,0xfff8d3],24,14);
+ for(let i=0;i<16;i++){let x=rand()*70-35,y=9+rand()*12;for(let j=-1;j<=1;j++)orb(x+j*2,y,53+i,3,1.6-.85*Math.abs(j),2,[0xfffdf2,0xffbe99,0x384579])}
+ for(let i=0;i<2;i++)for(let j=-6;j<=6;j++)orb(j*7+rand()*4,-2,46-i*13+rand()*4,7,8+rand()*5-i*2,6,i?0x659e92:0x98c1bb,10,8);
+ box(0,-.14,18,60,.26,35,0x90bf75);
+ box(0,0,11,5.5,.06,21,0xad9584);
+ for(let j=0;j<24;j++)for(let i=-3;i<=3;i++)box(i*.87+(j%2)*.435,.04,2+j*.81,.85,.07,.79,[0xecd6b8,0xe1ceb8,0xe7d4bd,0xf2dfc5][Math.floor(rand()*4)]);
+ for(let t of [-1,1]){
+ box(t*4.6,.055,11,4,.22,21,0xd9b399);
+ for(let i=0;i<20;i++)box(t*2.58,.11,2+i,.25,.16,.98,cream)}
+ function roof(x,y,z,w,d,h,k,flare){
+ for(let i=-14;i<14;i++){
+ function p(j,u,v=0){let a=j/14;return [x+a*w*(1-.25*u),y+v+flare*Math.pow(a,4)*(1-u*.28)+h*u*u,z-d*(1-u)]}
+ for(let j=0;j<5;j++){let a=j/5,b=a+.2;quad(p(i,a),p(i+1,a),p(i+1,b),p(i,b),k,.92+.04*(i%2)+.025*j)}
+ for(let [a,b,c] of [[0,-.085,gold],[-.085,-.29,wood],[-.29,-.34,gold]])quad(p(i,0,a),p(i+1,0,a),p(i+1,0,b),p(i,0,b),c);
+ quad(p(i,1),p(i+1,1),p(i+1,1,.15),p(i,1,.15),gold);
+ quad(p(i,1),p(i+1,1),[x+w*(i+1)/14,y,z+d],[x+w*i/14,y,z+d],k,.7);
+ for(let a of [i,i+1])if(Math.abs(a)==14)tri(p(a,0),p(a,1),[x+w*a/14,y,z+d],wood)
+ }}
+ for(let i=0;i<5;i++)box(0,.12+i*.19,20+i*.37,10-i*.37,.24,1.2,0xe7c2a0);
+ box(0,2.65,24,10,3.6,5,0x983326);
+ for(let i=-2;i<=2;i++){box(i*1.95,2.4,21.43,1.5,2.75,.16,wood);box(i*1.95,2.59,21.32,1.22,2,.08,light);
+ for(let j=-2;j<=2;j++)box(i*1.95+j*.24,2.56,21.24,.065,2.2,.08,red);
+ for(let j=-1;j<=1;j++)box(i*1.95,2.57+j*.58,21.24,1.35,.085,.08,red)}
+ for(let x of [-4.6,-3,-1.47,1.47,3,4.6]){
+ box(x,2.61,20.83,.34,3.4,.38,red);for(let y of [1.12,3.88,4.13])box(x,y,20.83,.52,.2,.55,gold);
+ if(Math.abs(x)>1.5)lantern(x*.9,3.31,20.32,.3)}
+ box(0,4.16,21,10.8,.73,1.6,red);box(0,4,20.12,2.7,.88,.2,gold);box(0,4,19.98,2.56,.76,.12,0x184b4a);
+ for(let x of [-.72,0,.72])orb(x,4,19.88,.18,.23,.07,gold,6,4);
+ roof(0,4.78,23.8,6,4.1,1.28,0xde4a2b,1.14);
+ box(0,5.96,23.3,6,1.5,2.4,red);
+ for(let i=-4;i<=4;i++)box(i*.65,6,22,.44,.64,.18,light);
+ roof(0,6.74,24,4.3,2.85,1.19,0xe35532,1.07);
+ for(let x of [-3.25,0,3.25]){box(x,8.6,24,.15,1,.16,gold);orb(x,8.98,24,.24,.35,.24,gold)}
+ function tree(x,z,h){
+ let a=h/4;box(x,h*.38,z,.42*a,h*.76,.43*a,wood);
+ for(let j=0;j<8;j++){let b=j*2.4;orb(x+cos(b)*a*.98,h*(.7+j*.048),z+sin(b)*a*.92,1.21*a,1.13*a,1.24*a,[0x408c68,0x60aa62,0x8cc459,0xa3ce68][j>>1])}}
+ for(let t of [-1,1]){
+ for(let j=0;j<3;j++){
+ let x=t*(5.65+j*.52),z=10+j*5.2,y=[4.95,4.36,5.46][j]+t*.32;
+ box(x,y/2,z,4.3,y,4.6,[0xffddab,0xf9b492,0xffecce][j]);
+ box(x,y-.18,z,4.6,.32,4.95,wood);roof(x,y+.1,z,2.48,2.55,1.04,j===1?0xc86a47:0x44757e,.14);
+ for(let i=-1;i<=1;i++){
+ let u=x+i*1.31;box(u,1.4,z-2.34,1.22,2.51,.14,wood);box(u,1.52,z-2.44,1,1.66,.1,light);
+ box(u,y-.98,z-2.34,1.08,1.14,.15,wood);box(u,y-.98,z-2.45,.88,.98,.09,light);
+ box(u,y-.98,z-2.53,.08,1.08,.07,wood);
+ box(x-t*2.2,1.54,z+i*1.42,.21,2.88,1.32,wood);box(x-t*2.32,1.54,z+i*1.42,.1,2.25,1.1,light);box(x-t*2.4,1.53,z+i*1.42,.08,2.4,.08,wood);
+ box(x-t*2.37,2.12,z+i*1.42,.08,.09,1.2,wood)}
+ for(let i=-5;i<=5;i++){let u=x+i*.42,c=i%2?cream:t>0?0xea6751:0x459886;
+ quad([u-.21,3.22,z-2.4],[u+.21,3.22,z-2.4],[u+.21,2.79,z-3.27],[u-.21,2.79,z-3.27],c);box(u,2.67,z-3.27,.42,.25,.08,c)}
+ box(x-t*2.39,2.93,z,.65,.22,4.9,wood);lantern(x-t*2.57,2.32,z-2.2,.27)}
+ for(let z of [12.5,18,23,28])tree(t*(z*.38+1+rand()),z,5+rand()*3);
+ tree(t*5.15,6.55,4.75);
+ let x=t*2.79,z=6.55;
+ box(x,1.4,z,.12,2.7,.12,ink);box(x,.42,z,.33,.58,.33,ink);
+ box(x,2.88,z,.45,.67,.45,light);
+ for(let a of [-.22,.22])for(let b of [-.22,.22])box(x+a,2.88,z+b,.046,.72,.046,ink);
+ for(let y of [2.53,3.23])box(x,y,z,.67,.1,.67,ink);
+ orb(x,3.31,z,.42,.19,.42,ink);orb(x,3.52,z,.08,.1,.08,gold);
+ for(let j=0;j<32;j++){let x=t*(2.9+rand()*1.7),z=3+rand()*6;orb(x,.35,z,.53,.37+rand()*.34,.53,rand()>.45?green:0x8aba54,7,4);orb(x,.83,z,.105,.1,.12,j%2?0xff9690:cream,6,3)}
+ }
+ for(let i=-16;i<16;i++){let v=i=>[i*.32,6.59+.004*i*i,12.7];let [x,y,z]=v(i),[X,Y]=v(i+1);
+ quad(v(i),v(i+1),[X,Y-.04,z],[x,y-.04,z],wood);if(i%3===0){box(x,y-.13,z,.04,.28,.04,ink);lantern(x,y-.47,z,.22)}}
+ return new Float32Array(data)
+}
+
+let townWindowCache=null;
+function roomView(S){
+ if(townWindowCache){townWindowCache.wpos.z=-RD/2;return townWindowCache}
+ const V={O:new T.Scene(),cam:new T.PerspectiveCamera(42,1,.1,300),wpos:new T.Vector3(-1.2,1.55,-RD/2),wc:new T.Vector3()};
+ const a=buildTown();for(let i=2;i<a.length;i+=12)a[i]*=-1;
+ const g=new T.BufferGeometry(),buf=new T.InterleavedBuffer(a,12);
+ ['position','sunny','dusk','moon'].forEach((n,i)=>g.setAttribute(n,new T.InterleavedBufferAttribute(buf,3,3*i)));
+ V.phase={value:new T.Vector2(1,0)};
+ const mat=new T.ShaderMaterial({uniforms:{phase:V.phase},side:T.DoubleSide,stencilWrite:true,stencilRef:1,stencilFunc:T.EqualStencilFunc,stencilZPass:T.KeepStencilOp,
+ vertexShader:'attribute vec3 sunny,dusk,moon; uniform vec2 phase; varying vec3 tint; void main(){tint=(sunny*phase.x+moon*phase.y+dusk*(1.-phase.x-phase.y))/255.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 tint;void main(){gl_FragColor=vec4(tint,1.);}'});
+ V.O.add(new T.Mesh(g,mat));return townWindowCache=V
+}
+function daylight(force){
+ const D=R;if(arguments.length)D.view.override=force;const m=D.view.override;
+ const {day,night}=m!=null?{day:+(m===0),night:+(m===2)}:todPhase();
+ D.view.phase.value.set(day,night);const mode=day>.5?0:night>.5?2:1;
+ if(D.mode===mode&&D.base)return;
   const col=["#ffe9c0","#ffb070","#9fb6ff"][mode], op=[.2,.17,.06][mode]; D.patch.material.color.set(col); D.patch.material.opacity=op; D.shafts.forEach((m,i)=>{ m.material.color.set(col); m.material.opacity=[.05,.045,.015][mode]*(i?.75:1); });
   D.sun.color.set(["#ffe2b0","#ff9a55","#c9d4ff"][mode]); D.sun.intensity=[.42,.36,.07][mode]; D.hemi.intensity=[.7,.6,.56][mode]; D.hemi.color.set(["#fff1dc","#ffdcb8","#fff0e0"][mode]); /* (11/17 主委「回家裡的時候變藍的」: at night the room is lit by its own warm lights — only a faint moonbeam through the window is blue, so people and clothes keep their colours) */
   D.base={sun:D.sun.intensity,hemi:D.hemi.intensity}; D.mode=mode; wallLamp(); }
@@ -19131,7 +19189,7 @@ function css(){ if($("#rmCss")) return; const st=document.createElement("style")
 .rm-lab{font-size:12px;color:#cbb;margin:2px 2px 4px;font-weight:700}.rm-ttl{font-weight:900;font-size:16px;color:#ffe2a0;margin:0 2px 6px}`; document.head.appendChild(st); }
 RM.dbg=()=>R; RM.bi=n=>bedInfo(n); RM.hmap=n=>{ const g=R.fg.children[n], t=ST().it[n], F=FURN[t[0]]; g.updateMatrixWorld(true); const ms=meshesOf(g), o=[]; for(let z=-F.d/2;z<=F.d/2+.001;z+=F.d/10){ const row=[]; for(let x=-F.w/2;x<=F.w/2+.001;x+=F.w/6){ const y=probe(g,ms,x,z,F.h+.6); row.push(y==null?"-":y.toFixed(2)); } o.push(z.toFixed(2)+": "+row.join(" ")); } return o.join("\n"); }; RM.tint=m=>daylight(m); RM.blk=t=>blocked(t); RM.fs=t=>freeSpot(t); /* (for tests) */
 RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍等一下",2200); return; } RM.visit=null; if(vis&&vis.room){ const r=vis.room; for(const k in DEF) if(typeof r[k]!=="number") r[k]=DEF[k]; if(!Array.isArray(r.it)) r.it=[]; r.it=r.it.filter(t=>Array.isArray(t)&&FURN[t[0]]); r.inv={}; r.v=2; RM.visit={n:String(vis.n||"鄰居").slice(0,10),room:r}; } if(!vis&&!(RM.lot>=0)) RM.lot=-1; try{ let mine=true; try{ mine=!!RM.visit||!LIFE||!LIFE.homeLot||LIFE.homeLot()===RM.lot; }catch(e){} if(mine) ST().it.forEach(t=>{ if(FURN[t[0]]) clampIt(t); }); }catch(e){} const D=build(), s=ST(); css(); V={...s}; const o={exposure:1.0}; const el=SHOPX.enter("room",o); try{ statInc("roomOpen"); }catch(e){}
-  daylight();
+  daylight(null);
   apply(); furnDraw(-1);
   const av=new Avatar(me.look.slice(),{npc:true,x:1.9,z:-RD/2+.3}); scene.remove(av.root); D.S.add(av.root); av.isMe=true; try{ av.setLook(me.look.slice()); }finally{ av.isMe=false; } av.moveSpeed=1.7; av.path=[]; try{ av.setAcc(myEq()); }catch(e){} /* (11/23 主委「家裡為什麼沒有頭飾裝飾了」: what you wear outside, you wear at home) */ RM.av=av; av.update(0); av.root.position.y=0; av.root.visible=false; let tIn=0, went=false;
   let tab="l", yaw=-.38, drag=null, RZ=1; const PZ=new Map(); let pz0=0, rz0=1; /* RZ: 主委 11/30「家裡也要可以放大縮小」 — wheel, two fingers, or 🔍 */
@@ -19324,7 +19382,7 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
   }
   tIn+=dt; const op=tIn<2.3?Math.min(1,tIn/.45):Math.max(0,1-(tIn-2.3)/.5); D.door.rotation.y=-1.45*op*op*(3-2*op); if(!went&&tIn>.4){ went=true; av.root.visible=true; av.moveSpeed=1.7; goTo(RM.visit?-.3+Math.random()*.6:.9,RM.visit?.9:.5,-1); try{ tone(180,.12,.05,"sine"); }catch(e){} } if(tIn>3.2) av.moveSpeed=2.2; av.update(dt); try{ accTick(av,dt); }catch(e){} rmLbl(av); RPA.forEach(rmLbl); av.root.position.y=0; actTick(dt); fxTick(dt); hopTick(dt); RM.pos={x:av.root.position.x,z:av.root.position.z,r:av.rotY}; try{ peerTick(D,dt); }catch(e){} try{ homeCat(D,dt,av); }catch(e){ console.warn("home cat",e); } try{ discoTick(D,dt); }catch(e){} };
   o.render=dt=>{if(RM.craft59?.craft49){RM.craft59.craft49.draw(performance.now(),Math.min(.065,dt||.016),(s,c)=>renderer.render(s,c));return}
-    const c=D.cam, asp=innerWidth/innerHeight; c.aspect=asp; const ph=Math.min(.6,(($r("#rP").offsetHeight||220))/innerHeight); const vt=Math.tan(c.fov*Math.PI/360), ht=vt*asp;
+    daylight(); const c=D.cam, asp=innerWidth/innerHeight; c.aspect=asp; const ph=Math.min(.6,(($r("#rP").offsetHeight||220))/innerHeight); const vt=Math.tan(c.fov*Math.PI/360), ht=vt*asp;
     const need=Math.max((Math.max(RW/2+.5,Math.hypot(RW,RD)/2+.3))/ht,(RH+2.2)/(2*vt*Math.max(.3,1-ph))); const d0=Math.min(40,need), pit=.5; let k=Math.min(1,Math.max(0,(tIn-.5)/2.2)); k=k*k*(3-2*k);
     /* while you sleep, sit or change, the view moves in on you */ FOC.k+=((ACT.k&&ACT.ph!=="go"?1:0)-FOC.k)*Math.min(1,(dt||.016)*2.2); const fk=FOC.k*k*FOC.k*(3-2*FOC.k);
     let d=d0*(.5+.5*k)*(1-.42*fk)*RZ, tx=1.5*(1-k), tz=-1.2*(1-k), cy=1.0; if(RZ<1){ const zf=(1-RZ)/.6; let fp=null; try{ const its=ST().it; if(tab==="u"&&sel>=0&&its[sel]) fp={x:its[sel][1],z:its[sel][2]}; }catch(e){} if(!fp) fp={x:av.root.position.x,z:av.root.position.z}; tx+=(fp.x-tx)*zf*.8; tz+=(fp.z-tz)*zf*.8; } /* zoomed in: lean toward the piece you picked, or toward you */ if(fk>.001){ const fp=av.root.position; tx+=(fp.x-tx)*fk*.85; tz+=(fp.z-tz)*fk*.85; cy+=(fp.y+.42-cy)*fk; } const ty=cy-ph*d*vt*.95;
@@ -19332,9 +19390,12 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
     if(D.view){ /* the view out of the window: a camera standing at the window looking straight out (turning a little as you turn the room), its picture centred on the window */
       const V=D.view, C2=V.cam, W=innerWidth, H=innerHeight; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
       for(const [dx,dy] of [[-.75,-.55],[.75,-.55],[.75,.55],[-.75,.55]]){ V.wc.set(V.wpos.x+dx,V.wpos.y+dy,V.wpos.z).project(c); const sx=(V.wc.x*.5+.5)*W, sy=(V.wc.y*.5+.5)*H; x0=Math.min(x0,sx); x1=Math.max(x1,sx); y0=Math.min(y0,sy); y1=Math.max(y1,sy); }
-      if(x1>x0+2&&y1>y0+2){ C2.aspect=(x1-x0)/(y1-y0); C2.fov=48; C2.position.set(0,1.5,1); C2.rotation.set(-.03,yaw*.45,0,"YXZ"); C2.updateProjectionMatrix();
-        const vp=V.vp||(V.vp=new T.Vector4()); renderer.getViewport(vp); const ac=renderer.autoClear; renderer.autoClear=false; renderer.setViewport(x0,y0,x1-x0,y1-y0);
-        try{ renderer.render(V.O,C2); } finally{ renderer.autoClear=ac; renderer.setViewport(vp.x,vp.y,vp.z,vp.w); } } } };
+      if(x1>x0+2&&y1>y0+2){ C2.aspect=(x1-x0)/(y1-y0); const pan=Math.sin(yaw)*1.65;
+ C2.position.set(pan,2.52,0); C2.rotation.set(0,0,0);
+ C2.fov=2*Math.atan(1/(1.7*C2.aspect))*180/Math.PI; C2.updateProjectionMatrix();
+ C2.projectionMatrix.elements[8]=-1.7*pan/18;C2.projectionMatrix.elements[9]=.12;
+ const vp=V.vp||(V.vp=new T.Vector4()); renderer.getViewport(vp); const ac=renderer.autoClear; renderer.autoClear=false; renderer.setViewport(x0,y0,x1-x0,y1-y0);
+        try{ renderer.clearDepth(); renderer.render(V.O,C2); } finally{ renderer.autoClear=ac; renderer.setViewport(vp.x,vp.y,vp.z,vp.w); } } } };
   o.dispose=()=>{if(RM.craft59)RM.craft59.leaving=true;RM.craft59?.craft49?.cancel59?.(); RM.pos=null; RM.av=null;
     /* (11/17 主委「房間離開後請從門口出來」: leaving a room you step out of that house's front door, facing the street) */
     try{ const lot=RM.lot, B=(typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.B)||[], b=lot>=1000&&lot<1072?{x:62,z:-63,ry:Math.PI}:lot>=0?B.find(q=>q.lot===lot):B.find(q=>q.key==="tw:home"); /* (天后大廈: out of its front door) */ if(b&&meAv){ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), x=b.x+fx*1.6, z=b.z+fz*1.6; if(meAv.seat>=0) try{ standUp(); }catch(_){} meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=Math.atan2(fx,fz); } }catch(e){} try{ peerClear(D); }catch(e){} const wasVisit=!!RM.visit; if(!wasVisit){ try{ RM.onLeave&&RM.onLeave(); }catch(e){} } try{ sendPresence(true); }catch(e){} try{ commit(); }catch(e){} try{ quiltFree(ACT.q); }catch(e){} fxClear(); D.glows.forEach(sp=>sp.visible=false); D.pl.forEach(l=>{ l.intensity=0; }); PIX.clear(); if(D.base){ D.hemi.intensity=D.base.hemi; D.sun.intensity=D.base.sun; } while(D.fg.children.length) D.fg.remove(D.fg.children[0]); D.sel.visible=false; modelsFree(); D.S.remove(av.root); try{ av.dispose(); }catch(e){} saveBag(); markDirty(); try{ profSave(true); }catch(e){} V=null; RM.visit=null; RM.lot=-1; }; };
