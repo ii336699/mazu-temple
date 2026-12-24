@@ -84,7 +84,7 @@ for(const [i,v] of scrolls58.slice(1).entries())if($('#choices58').children[i])$
 function artUI58(){
  gallery58.hidden=zoneId!=='cloudlake';bar58.hidden=!zone?.bookView;$('#choices58').hidden=zoneId!=='shuge';
  if(zone?.bookView)view58(true);
- else if(zoneId==='shuge')tell('選一幅畫，或走近畫卷按 E。')
+ else if(zoneId==='shuge')tell('走到一幅畫的前面，就可以走進去。')
 }
 function nearest59(){
  const a=zone.landmarks.map(o=>Math.hypot(o.x-x,o.z-z));return Math.min(...a)<2.98?a.indexOf(Math.min(...a)):-1
