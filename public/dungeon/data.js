@@ -75,7 +75,7 @@ boon('guan','atk','hit','青龍斬',[.25,.38,.53],v=>`攻擊傷害 +${pct(v)}`,{
 boon('guan','skill','sk','偃月',[.45,.66,.92],v=>`技能傷害 +${pct(v)}，範圍大兩成`,{stat:v=>({skill:v,skArea:.2})});
 boon('guan','dash','da','單刀赴會',[.45,.66,.9],v=>`翻滾完的下一下一定會心，傷害再多 ${pct(v)}`,{dashEnd(c,v){ c.g.buff('sure',1.8,{v}); }});
 boon('guan','ult','ul','義薄雲天',[.45,.65,.88],v=>`放完大招 6 秒內，攻擊力 +${pct(v)}`,{ult(c,v){ c.g.buff('guan',6,{stat:{atk:v}}); }});
-boon('guan','p','gate','過關',[.012,.018,.025],v=>`每清完一間戰鬥房，攻擊力 +${(v*100).toFixed(1)}%（這一趟都有效）`,{clear(c,v){ c.b.st=(c.b.st||0)+1; c.g.restat(); },stat:(v,b)=>({atk:v*(b.st||0)}),note:b=>b.st?`已經 ${b.st} 間`:''});
+boon('guan','p','gate','過關',[.012,.018,.025],v=>`每清完一間戰鬥房，攻擊力 +${+(v*100).toFixed(1)}%（這一趟都有效）`,{clear(c,v){ c.b.st=(c.b.st||0)+1; c.g.restat(); },stat:(v,b)=>({atk:v*(b.st||0)}),note:b=>b.st?`已經 ${b.st} 間`:''});
 boon('guan','p','loy','忠義',[.2,.3,.42],v=>`對菁英和王的傷害 +${pct(v)}`,{stat:v=>({elite:v})});
 boon('guan','p','full','赤膽',[.15,.22,.31],v=>`生命在八成以上時，攻擊力 +${pct(v)}`,{stat:v=>({fullAtk:v})});
 
@@ -212,20 +212,20 @@ DG.ELITE={
 const C3=(a,b,c)=>[a,b,c];
 DG.CARDS={
   scarab:{v:C3(6,9,13),d:v=>`生命上限 +${v}`,stat:v=>({hp:v})},
-  mummy:{v:C3(.03,.045,.065),d:v=>`受到的傷害少 ${(v*100).toFixed(1)}%`,stat:v=>({def:v})},
-  scorpion:{v:C3(.03,.045,.065),d:v=>`會心率 +${(v*100).toFixed(1)}%`,stat:v=>({crit:v})},
+  mummy:{v:C3(.03,.045,.065),d:v=>`受到的傷害少 ${+(v*100).toFixed(1)}%`,stat:v=>({def:v})},
+  scorpion:{v:C3(.03,.045,.065),d:v=>`會心率 +${+(v*100).toFixed(1)}%`,stat:v=>({crit:v})},
   jar:{v:C3(.15,.25,.38),d:v=>`爆炸傷害 +${pct(v)}`,stat:v=>({boom:v})},
   cobra:{v:C3(.08,.12,.18),d:v=>`攻擊有 ${pct(v)} 機率讓敵人中毒`,hit(c,v){ if(c.g.rnd()<v) c.g.poison(c.m,.4,3); }},
-  croc:{v:C3(.03,.045,.065),d:v=>`攻擊力 +${(v*100).toFixed(1)}%`,stat:v=>({atk:v})},
+  croc:{v:C3(.03,.045,.065),d:v=>`攻擊力 +${+(v*100).toFixed(1)}%`,stat:v=>({atk:v})},
   vase:{v:C3(4,6,9),d:v=>`每進一間有敵人的房間，得到 ${v} 點護盾`,room(c,v){ c.g.shield(v); }},
   lotus:{v:C3(1,1.5,2.2),d:v=>`每清完一間房回 ${v} 點生命`,clear(c,v){ c.g.heal(v); }},
-  falcon:{v:C3(.03,.045,.065),d:v=>`走路快 ${(v*100).toFixed(1)}%`,stat:v=>({speed:v})},
+  falcon:{v:C3(.03,.045,.065),d:v=>`走路快 ${+(v*100).toFixed(1)}%`,stat:v=>({speed:v})},
   roller:{v:C3(.25,.4,.6),d:v=>`敵人撞牆的傷害 +${pct(v)}`,stat:v=>({wall:v})},
   jackal:{v:C3(.06,.09,.13),d:v=>`對菁英和王的傷害 +${pct(v)}`,stat:v=>({elite:v})},
   priest:{v:C3(.06,.09,.13),d:v=>`技能傷害 +${pct(v)}`,stat:v=>({skill:v})},
-  djinn:{v:C3(.02,.03,.045),d:v=>`閃過攻擊的機率 +${(v*100).toFixed(1)}%`,stat:v=>({dodge:v})},
-  golem:{v:C3(.05,.075,.11),d:v=>`攻擊範圍 +${(v*100).toFixed(1)}%`,stat:v=>({area:v})},
-  queen:{v:C3(.05,.075,.11),d:v=>`攻擊速度 +${(v*100).toFixed(1)}%`,stat:v=>({aspd:v})},
+  djinn:{v:C3(.02,.03,.045),d:v=>`閃過攻擊的機率 +${+(v*100).toFixed(1)}%`,stat:v=>({dodge:v})},
+  golem:{v:C3(.05,.075,.11),d:v=>`攻擊範圍 +${+(v*100).toFixed(1)}%`,stat:v=>({area:v})},
+  queen:{v:C3(.05,.075,.11),d:v=>`攻擊速度 +${+(v*100).toFixed(1)}%`,stat:v=>({aspd:v})},
   sunbug:{v:C3(.15,.22,.32),d:v=>`大招充能快 ${pct(v)}`,stat:v=>({ult:v})},
   mask:{v:C3(.06,.09,.13),d:v=>`攻擊力 +${pct(v)}`,stat:v=>({atk:v})}
 };
