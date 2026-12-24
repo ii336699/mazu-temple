@@ -1,12 +1,12 @@
 # every changed piece: pictures before / after → gal/sNN.jpg (tiles 480x240, one under another) + gal/items.json
 import json,cv2,numpy as np,os,glob,sys
 TAG=sys.argv[1]; O='/home/claude/work/opt/'; os.makedirs(O+'gal',exist_ok=True); [os.remove(f) for f in glob.glob(O+'gal/*')]
-S={str(o['g']):o for o in json.load(open(O+'simp.json'))}; A=json.load(open(O+f'ab_{TAG}.json')); lots=json.loads(open('/home/claude/work/live/in/lots.out').read())[1] if os.path.exists('/home/claude/work/live/in/lots.out') else json.load(open(O+'lots.json')); json.dump(lots,open(O+'lots.json','w')) if False else None
+S={str(o['g']):o for o in json.load(open(O+'simp.json'))}; A=json.load(open(O+f'ab_{TAG}.json')); lots=json.loads(open(O+'lots.out').read())[1]
 def lot(x,z):
   b=None
   for k,kd,lx,lz,w,nm in lots:
     if lx is None: continue
-    dx=abs(x-lx)-w/2; dz=abs(z-lz)
+    w=w or 6; dx=abs(x-lx)-w/2; dz=abs(z-lz)
     if dx<1.2 and dz<7.5 and (b is None or dz+max(dx,0)<b[0]): b=(dz+max(dx,0),kd,nm,k)
   return b
 HO={}
@@ -64,12 +64,13 @@ for f in sorted(glob.glob(O+'glbab/*.json')):
     p=O+f'glbab/{b}_{i}{"w" if whole else ""}.jpg'; im=cv2.imread(p); c=im.shape[0]//2; T=[]
     for v in (0,2,4,1,8) if not whole else (0,1,2,4): r0,c0=divmod(v,5); t=im[r0*c:(r0+1)*c,c0*2*c:(c0+1)*2*c]; T.append(cv2.resize(t,(480,240),interpolation=cv2.INTER_AREA))
     nm=info['n'][i] if isinstance(info['n'],list) else info['n'].get(r['nm'],r['nm']) if isinstance(info['n'],dict) else info['n']+(f' {i+1}' if len(R)>1 else ''); add(info['a'],nm,info.get('t0',r['a']) if whole else r['a'],info.get('t1',r['b']) if whole else r['b'],T,r['worst'])
+LAN={'lan14':'禪房街紅燈籠','lan17':'廟埕黃燈籠','lan18':'廟埕燈籠上下蓋','lan19':'廟埕紅燈籠','lan22':'小鎮街道紅燈籠','lan23':'小鎮燈籠上下蓋'}
 # people, hair, lanterns
 for f in sorted(glob.glob(O+'misc/*.json')):
   b=os.path.basename(f)[:-5]; r=json.load(open(f)); ims=[np.hstack([cv2.resize(cv2.imread(f'{O}misc/{b}_{i}{c}.jpg'),(240,240),interpolation=cv2.INTER_AREA) for c in 'ab']) for i in range(min(5,len(r['R'])))]
   if b.startswith('npc'): add('人',f'路人 {int(b[3:])+1}（一次畫完）',r['t0'],r['t1'],ims,max(r['R']),f"{r['c0']} 件 → {r['c1']} 件")
   elif b.startswith('hair'): add('人','髮型底層 '+b[4:],r['t0'],r['t1'],ims,max(r['R']))
-  else: add(r.get('a','廟'),r['n'],r['t0'],r['t1'],ims,max(r['R']),r.get('e',''))
+  elif b in LAN: add('燈',LAN[b],r['t0'],r['t1'],ims,max(r['R']),r.get('e',''))
 # number the ones with the same name
 C={}; [C.__setitem__(i['n'],C.get(i['n'],0)+1) for i in items]; N={}
 for i in items:
@@ -79,7 +80,7 @@ fi=0; cur=[];
 def flush():
   global fi,cur
   if not cur: return
-  T=[t for i in cur for t in i['_']]; cv2.imwrite(f'{O}gal/s{fi:03d}.jpg',np.vstack(T),[cv2.IMWRITE_JPEG_QUALITY,80]); n=len(T); q=0
+  T=[t for i in cur for t in i['_']]; cv2.imwrite(f'{O}gal/s{fi:03d}.jpg',np.vstack(T),[cv2.IMWRITE_JPEG_QUALITY,78]); n=len(T); q=0
   for i in cur: i['f']=fi; i['o']=q; i['m']=n; q+=len(i['_']); del i['_']
   fi+=1; cur=[]
 for i in items:

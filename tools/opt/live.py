@@ -14,7 +14,7 @@ UA="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 
 with sync_playwright() as p:
   b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--js-flags=--max-old-space-size=4096'])
   pg=b.new_page(viewport={"width":VW,"height":VH},is_mobile=MOB,has_touch=MOB,user_agent=UA if MOB else None); pg.set_default_timeout(280000)
-  pg.add_init_script('window.__errs=[]; window.addEventListener("error",e=>window.__errs.push((e.error&&e.error.stack||e.message).slice(0,500)))'+os.environ.get('INIT',''))
+  pg.add_init_script('window.__errs=[]; window.addEventListener("error",e=>window.__errs.push((e.error&&e.error.stack||e.message).slice(0,500)))'+';'+os.environ.get('INIT',''))
   pg.on('dialog',lambda d:d.accept())
   E=lambda c: pg.evaluate('c=>window.__ev(c)',c)
   def load(pagex=None):
