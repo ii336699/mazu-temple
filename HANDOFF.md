@@ -8,6 +8,16 @@
 
 
 
+## 2026-12-25 06:00 沙漠：故事《太陽卡住了》第一版（分支 `desert-test`，從 audio-fix 9e56b7a 開，未部署）
+主委 12/25 02:02：「以及完善沙漠地圖的故事邏輯 跟其他大任務小任務」。
+- 測試：https://desert-test-mazu-temple.harper88888.workers.dev/three-maps/?zone=desert （存檔只在那台手機的 `localStorage desert.story.v1`，獎勵只有名字）。企劃：https://claude.ai/artifact/LFVYYFZzPn5audvDEjAMDL ，存檔在 `docs/企劃-沙漠故事.md`。
+- **故事**：沙漠以前是海。怕黑的小國王（＝沙漠地下城的金面王）請推太陽的聖甲「再等一下下」，太陽就陷進沙裡，永遠是下午，三千年沒有人睡過覺。三個大任務：七隻駱駝（6 步）→ 早上開船，下午開沙（5 步）→ 倒過來的金字塔（6 步），做完沙漠第一次天黑，之後任務簿可以切白天、晚上。
+- **程式全在 `public/three-maps/des/`**：cast 人物（阿薩爺爺、棗娘、小砂、小國王、聖甲、七隻駱駝）、main 流程／任務簿／天色／叫小姐載你、water／ship／king 三個大任務、side 十個小任務。工具箱借曠野的 `bad/kit.js`（B.talk、B.ask、B.stage）。`bad/cast.js` 多匯出幾個零件、`bad/main.js` 名牌多認 `n.bang`，其他沒動。改了要把 index.html 最後那段的 ?v 加一。
+- 地形每次重排：地點一律用 `D.at('oasis')` 這種名字查，左右用 `D.sx`。海市蜃樓的航線是現場找的（`D.seaWay`，避開沙丘、屋頂、椰子樹），夕陽的位置也是現場挑的（`openSpot`）。
+- 接沙漠地下城：大任務三第 3 步從金字塔的門進去，玩完一趟（輸贏都算）才往下走。`public/dungeon/` 是從 `dungeon-test` 原封不動拿來的，**要改請改 dungeon-test 再拿過來**。單獨開地圖時主角是替身；接進主遊戲以後會改用 `MZ_DGN.go()`（主角是玩家自己，寶箱真的給東西），`MZ_DGN.onResult/onExit` 要在主遊戲那邊補。
+- 故意避開的：沒有鬼、沒有古墓的說法（地圖上原本叫「沉砂古墓・金面王室」的地方，任務裡只叫「金面王室」）。圖鑑（public/v35/field-guide.js）上的任務名和獎勵還是舊的，主委看過再一起改。
+- 測過：機器人從零玩到十個小任務都做完，沒有錯；每一關中途離開、重進地圖、換到雲湖和曠野再回來，沒有東西留在場上；用滑鼠真的拖太陽、撥沙、擦拓印可以過；直的 390×844、橫的 740×360 都看過。`python3 tests/three-maps/play-desert.py 600`。**沒測：真手機順不順、聲音、海市蜃樓在舊手機的速度。**
+
 ## 2026-12-25 03:05 雲湖：主委試玩回報第二批＋新人物（只在測試版）
 - **14 個人物全部換成主委 12/25 給的 GLB**。原檔是一排人、張開手；`tools/folk/rig.py` 拆成一人一檔、裝 10 根骨頭，貼圖四張共用（models/folk1..4.webp）。動作在 folk.js `liveSkin()`：走路腳會動（跟著實際速度）、揮手、害羞、摀臉、大笑、甩竿、鞠躬、跳。手上的東西在 `PROP`。舊的 Blender 人物不用了。水上飄的主角 xia 沿用香客那個紅衣少年。
 - 石頭重做（tools/folk/stone.py → models/stone.webp/json）：青苔、毛筆眼睛；花環 `SG.crown` 沿著表面繞，不浮空。

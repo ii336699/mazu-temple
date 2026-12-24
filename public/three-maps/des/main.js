@@ -59,6 +59,8 @@ D.quit=()=>{const s=side;B.abort();side=null;s?.clean&&s.clean();busy=false;D.go
 let away=[];D.back=()=>{for(const [n,x,z,f] of away)if(n.G.parent){n.x=x;n.z=z;n.face=f;n.home=[x,z];n.path=null;n.G.position.set(x,D.gy(x,z),z)}away=[]};
 D.come=async name=>{const n=B.byName(name);if(!n)return;if(hypot(n.x-X.x,n.z-X.z)>5&&!away.some(a=>a[0]===n))away.push([n,n.x,n.z,n.face]);else if(hypot(n.x-X.x,n.z-X.z)<=5)return;const a=X.yaw,p=D.near(X.x+sin(a+.9)*6,X.z-cos(a+.9)*6,5),q=D.near(X.x+sin(a)*2.5,X.z-cos(a)*2.5,3);n.x=p[0];n.z=p[1];n.G.position.set(p[0],D.gy(...p),p[1]);n.G.userData.run=1;await B.goTo(n,q[0],q[1],5.6);n.G.userData.run=0;B.faceMe(n)};
 /* 找人說話：走過去、按按鈕 */
+/* 演戲中間停一下，這時候玩家不能走開或接別的任務 */
+D.hold=async(id,ms)=>{B.lock=true;try{await B.wait(ms)}finally{B.lock=false}B.alive(id)};
 /* 按到了就把方向指示收起來（後面通常是演戲） */
 const off=p=>p.then(v=>{if(D.goal)D.goal={text:D.goal.text};return v});D.press=(...a)=>off(B.press(...a));D.reach=(...a)=>off(B.reach(...a));
 D.meet=(id,name,label)=>{const n=B.byName(name);D.goal={text:D.goal?.text,at:()=>[n.x,n.z]};return D.press(id,label||'跟'+name+'說話',()=>name==='守日石獅'?[D.at('sphinx').x,D.at('sphinx').z]:[n.x,n.z],name==='守日石獅'?8:3.8)};
@@ -77,7 +79,7 @@ B.onFrame.push((t,dt)=>{if(B.zone!=='desert'||placed!==B.scene)return;document.b
  for(const n of B.cast)n.bang=!side&&D.SIDE.some(s=>s.who===n.name&&!S.side[s.id]&&(!s.need||s.need()));
  hudT-=dt;if(hudT<0){hudT=.16;hud()}});
 D.tick=[];const q=s=>B.ui.querySelector(s);
-const hud=()=>{goalEl.hidden=!!(B.play&&!B.play.walk)||!q('.talk').hidden||!q('.letter').hidden||!!D.inside;const c=cur();let a,b,at;if(side){a='小任務・'+side.name;b=D.goal?.text||side.do}else if(c){a='大任務'+c.m.no+'・'+c.m.name;b=D.goal?.text||c.step.do}else{a='無盡沙漠';b='故事走完了。'+(D.SIDE.length>Object.keys(S.side).length?'還有小任務可以找大家玩':'可以再找大家玩')}at=D.goal?.at&&B.pos(D.goal.at);
+const hud=()=>{goalEl.hidden=!!(B.play&&!B.play.walk)||!q('.talk').hidden||!q('.letter').hidden||!!D.inside||B.lock;const c=cur();let a,b,at;if(side){a='小任務・'+side.name;b=D.goal?.text||side.do}else if(c){a='大任務'+c.m.no+'・'+c.m.name;b=D.goal?.text||c.step.do}else{a='無盡沙漠';b='故事走完了。'+(D.SIDE.length>Object.keys(S.side).length?'還有小任務可以找大家玩':'可以再找大家玩')}at=D.goal?.at&&B.pos(D.goal.at);
  const h='<small>'+a+'</small><b>'+(b||'')+'</b>'+(at&&hypot(at[0]-X.x,at[1]-X.z)>5?'<small class="w">'+B.way(at)+'</small>':'')+'<div><button data-d="book">任務簿</button>'+(side?'<button data-d="quit">先放下</button>':'')+(!side&&D.done('water')?'<button data-d="ride">叫小姐</button>':'')+'</div>';if(goalEl.dataset.h!==h){goalEl.dataset.h=h;goalEl.innerHTML=h}};
 /* 走近的人：可以接小任務、或聊聊（聊聊由 bad/main.js 用 B.TALK 處理） */
 const sign=B.signAct;B.signAct=list=>{if(B.zone!=='desert'){sign&&sign(list);return}if(B.busy||B.side||D.inside)return;if(!side){for(const s of D.SIDE){if(S.side[s.id]||s.need&&!s.need())continue;const n=B.byName(s.who);if(!n)continue;const a=s.who==='守日石獅'?D.at('sphinx'):n,d=hypot(a.x-X.x,a.z-X.z);if(d<(s.who==='守日石獅'?8:3.8)){for(let i=list.length;i--;)if(list[i].label==='跟'+s.who+'聊聊')list.splice(i,1);list.push({d:d+.6,label:s.name,go:()=>D.startSide(s)})}}
