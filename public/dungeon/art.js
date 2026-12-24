@@ -85,16 +85,19 @@ const PR=V.PROP={
 function pot(m,x,y,z,s,c,g){ m.lathe('pot',[[0,0],[.26,.02],[.42,.28],[.44,.46],[.3,.72],[.2,.8],[.27,.9],[.2,.92],[.12,.84]],c,x,y,z,s,V.hexMix(c,'#1a0c06',.5)); m.tor(.44*s,.035*s,g,x,y+.42*s,z,Math.PI/2); } V.pot=pot;
 V.hexMix=(a,b,t)=>{ const A=hx(a),B=hx(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
 
-/* ---------- 武器 ---------- */
-/* 手往前伸的時候，刀往上（本地 +z）、柄在手心 */
-V.weapon=(k,lv=0)=>{ const m=new Mold(), gd=lv>=5?'#fff0a0':lv>=3?'#ffd45a':'#d9a13f', st=['#d6dde2','#dfe6ea','#e6eef4','#f2ecc8','#f6e9a8','#fff4c0'][lv]||'#d6dde2', wd='#5a3420', tl='#2f9a94';
-  if(k==='khopesh'){ m.cyl(.028,.028,.26,wd,0,0,.02,Math.PI/2,0,0,null,8); m.sph(.045,gd,0,0,-.12); m.rb(.2,.06,.05,gd,0,0,.16); m.add(G('khb',()=>{ const g=new T.TubeGeometry(new T.CatmullRomCurve3([[0,0,.14],[-.015,0,.4],[.06,0,.56],[.17,0,.74],[.17,0,.95],[.02,0,1.1],[-.14,0,1.13]].map(p=>new T.Vector3(...p))),22,.062,7,false); g.scale(1,.3,1); return g; }),st,0,0,0); m.sph(.034,tl,0,.02,.16,1,1,1,null,1); m.cone(.062,.14,st,-.2,0,1.12,Math.PI/2,0,1.5,null,5); }
-  else if(k==='spear'){ m.cyl(.024,.024,2.1,wd,0,0,.35,Math.PI/2,0,0,null,8); m.tor(.15,.026,gd,0,0,1.42,0,0,0); m.sph(.07,gd,0,0,1.42,1,1,.5); m.cone(.085,.42,st,0,0,1.74,Math.PI/2,0,0,gd,4); for(let i=0;i<8;i++){ const a=i*.785; m.cone(.024,.1,gd,Math.cos(a)*.2,Math.sin(a)*.2,1.42,0,0,a-Math.PI/2,null,4); } m.sph(.04,gd,0,0,-.7); m.cyl(.034,.034,.18,tl,0,0,.1,Math.PI/2,0,0,null,8); }
-  else if(k==='bow'){ const pts=[]; for(let i=0;i<=10;i++){ const t=i/10*2-1; pts.push([0,(1-t*t)*-.34+.06,t*.72]); } m.tube('bow',pts,.026,'#8a4c22',0,0,0,null,18); m.sph(.05,gd,0,.06,.72); m.sph(.05,gd,0,.06,-.72); m.cyl(.007,.007,1.42,'#fff4d8',0,.06,0,Math.PI/2,0,0,null,5); m.cyl(.04,.04,.2,tl,0,-.28,0,Math.PI/2,0,0,null,8); for(const s of [-1,1]) for(let i=0;i<3;i++) m.cone(.04,.2,i%2?gd:tl,0,-.14+i*.045,s*(.34+i*.12),s*1.1,0,0,null,4); }
-  else if(k==='dagger'){ m.cyl(.024,.024,.17,wd,0,0,0,Math.PI/2,0,0,null,8); m.tor(.06,.017,gd,0,0,.1,Math.PI/2,0,0); m.tube('dg',[[0,0,.1],[.03,0,.26],[.01,0,.42],[-.09,0,.56]],.032,st,0,0,0,null,10); m.cone(.03,.12,'#7be06a',-.115,0,.6,Math.PI/2,0,.6,null,5); m.sph(.036,'#7be06a',0,0,-.1,1,1,1,null,1); }
-  else if(k==='hammer'){ m.cyl(.034,.034,1.2,wd,0,0,.3,Math.PI/2,0,0,null,8); m.rb(.74,.42,.42,'#8f8577',0,0,.92,0,0,0,'#5e564c'); m.box(.78,.1,.46,gd,0,0,.92); for(const s of [-1,1]){ m.rb(.12,.46,.46,gd,s*.38,0,.92); } m.sph(.09,tl,0,.2,.92); m.sph(.05,gd,0,0,-.3); }
-  else { m.cyl(.026,.03,1.7,'#6a3b7a',0,0,.2,Math.PI/2,0,0,null,8); m.tor(.2,.03,gd,0,0,1.16,0,0,0); m.sph(.12,'#46e0c8',0,0,1.16); for(const s of [-1,1]){ m.sphR(.1,gd,s*.24,0,1.24,0,0,s*.5,.4,.25,1.5); } m.sph(.045,gd,0,0,-.62); }
-  const g=m.mesh(V.mobMat()); g.name='武器'; return g; };
+/* ---------- 法器 ---------- */
+/* 手往前伸的時候，前端朝本地 +z、柄在手心。升級會變亮 */
+V.weapon=(k,lv=0)=>{ const m=new Mold(), gd=lv>=5?'#fff0a0':lv>=3?'#ffd45a':'#d9a13f', wd='#7a3a22', rd='#c8342a', PI=Math.PI;
+  const pole=(L=1.3)=>{ m.cyl(.03,.034,L,wd,0,0,L*.28,PI/2,0,0,null,8); m.sph(.05,gd,0,0,-L*.22); m.cyl(.04,.04,.2,rd,0,0,0,PI/2,0,0,null,8); };
+  if(k==='incense'){ pole(1.15); m.cyl(.14,.09,.16,gd,0,0,.94,PI/2,0,0,'#a8651c',10); m.tor(.14,.02,gd,0,0,1.02); for(const [x,y] of [[0,0],[-.05,.03],[.05,.03]]){ m.cyl(.012,.012,.42,'#8a2a1c',x,y,1.22,PI/2,0,0,null,5); m.sph(.03,'#ff8a3a',x,y,1.44,1,1,1,null,1); } }
+  else if(k==='talis'){ pole(.7); for(let q=0;q<4;q++){ m.rb(.2,.012,.44,q%2?'#ffe9a0':'#ffd76a',(q-1.5)*.06,q*.03,.72+q*.02,0,(q-1.5)*.22,0); m.box(.1,.016,.24,rd,(q-1.5)*.06,q*.03+.004,.72+q*.02,0,(q-1.5)*.22,0); } m.tor(.09,.03,gd,0,0,.5,PI/2); }
+  else if(k==='gourd'){ m.sph(.22,'#d9702a',0,0,.1,1,1,1,'#8a3a14'); m.sph(.15,'#e8883a',0,0,.4,1,1,1,'#b5521e'); m.tor(.12,.03,gd,0,0,.29); m.cyl(.05,.07,.12,'#8a3a14',0,0,.57,PI/2,0,0,null,8); m.sph(.05,'#ffd45a',0,0,.66); m.box(.05,.05,.26,rd,.16,-.06,.22,0,.5); m.sph(.05,gd,.24,-.1,.1); }
+  else if(k==='flag'){ pole(1.35); m.cone(.06,.2,gd,0,0,1.24,PI/2,0,0,null,6); m.box(.5,.016,.46,'#6a4ac8',.27,0,.84); for(const q of [.05,.5]) m.box(.06,.02,.48,gd,q,0,.84); m.box(.07,.024,.2,'#ffe27a',.25,.004,.93,0,.5); m.box(.07,.024,.2,'#ffe27a',.3,.004,.78,0,.5); }
+  else if(k==='vase'){ m.lathe('wv',[[0,-.24],[.1,-.24],[.17,-.1],[.18,.05],[.08,.2],[.06,.3],[.1,.36],[0,.36]],'#eaf6fa',0,0,0,1,'#9fc8d9'); m.tor(.1,.02,gd,0,.34,0,PI/2); m.tor(.17,.018,'#4aa8d0',0,.02,0,PI/2); m.tube('wl1',[[0,.3,0],[.06,.6,.05],[.2,.78,.12]],.015,'#4f9a4a'); m.tube('wl2',[[0,.3,0],[-.05,.62,.02],[-.16,.8,.1]],.015,'#4f9a4a'); for(let q=0;q<7;q++) m.sphR(.05,'#7ac86a',(q%2?1:-1)*(.05+q*.022),.48+q*.05,.05+q*.012,0,0,(q%2?-1:1)*.9,.5,1.4,.3); }
+  else if(k==='wheel'){ m.tor(.36,.05,gd,0,0,.42,PI/2); m.tor(.2,.03,rd,0,0,.42,PI/2); for(let q=0;q<4;q++) m.cyl(.022,.022,.68,gd,0,0,.42,PI/2,0,q*.785,null,6); for(let q=0;q<8;q++){ const a=q*.785; m.cone(.05,.16,'#ff8a3a',Math.cos(a)*.44,0,.42+Math.sin(a)*.44,Math.PI/2,0,Math.PI/2-a-Math.PI,null,4); } m.sph(.08,'#ffe27a',0,0,.42); }
+  else if(k==='compass'){ m.cyl(.34,.36,.07,'#8a4a22',0,0,.36,0,0,0,'#5a2a12',8); m.cyl(.28,.28,.02,gd,0,.045,.36,0,0,0,null,20); m.cyl(.15,.15,.02,'#f4ecd0',0,.06,.36,0,0,0,null,16); m.cone(.035,.17,rd,0,.08,.44,PI/2,0,0,null,4); m.cone(.035,.17,'#2f8a86',0,.08,.28,-PI/2,0,0,null,4); for(let q=0;q<8;q++) m.box(.03,.02,.07,'#2a1a30',Math.cos(q*.785)*.215,.06,.36+Math.sin(q*.785)*.215,0,-q*.785,0); }
+  else { m.cyl(.045,.04,1,wd,0,0,.18,PI/2,0,0,'#4a1f12',8); m.tor(.05,.018,gd,0,0,-.3,0,0,0); m.cyl(.06,.05,.1,gd,0,0,.7,PI/2,0,0,null,8); m.cone(.075,.36,'#f4ecd8',0,0,.93,PI/2,0,0,'#e0d4b8',9); m.cone(.045,.18,'#d8302a',0,0,1.03,PI/2,0,0,null,8); }
+  const g=m.mesh(V.mobMat()); g.name='法器'; return g; };
 
 /* ---------- 房間：地板、牆、門 ---------- */
 /* L：{th,hx,hz,cor:[[x,z,w,d]],obs:[{k,x,z,..}],doorS,doorN} 回傳 group，g.userData.doors */

@@ -16,9 +16,9 @@ const U=DG.U={
 };
 
 /* ---------- 存檔：主遊戲給 host.save／host.load（放進 bag.dgn，會跟著帳號走）；單獨開的時候放在這台裝置 ---------- */
-const blank=()=>({v:1,gold:0,tal:{},wp:{khopesh:1,spear:1,bow:1},wm:{},wx:{},sup:{},wsel:'khopesh',cards:{},eq:[],dex:{m:{},r:{},b:{}},heat:0,hmax:0,st:{runs:0,clears:0,floor:0,kills:0,best:0},run:null,dl:null,day:{d:'',c:0},opt:{auto:1,shake:1,num:1,vol:1,mus:1},seen:{}});
+const blank=()=>({v:2,gold:0,tal:{},wp:{incense:1,talis:1,gourd:1},wsel:'incense',dex:{m:{},r:{},b:{}},dl:{},heat:0,hmax:0,st:{runs:0,clears:0,floor:0,kills:0,best:0},run:null,day:{d:'',c:0},opt:{shake:1,num:1,vol:1,mus:1},seen:{}});
 DG.SV=blank();
-DG.loadSave=()=>{ let o=null; try{ o=DG.host&&DG.host.load?DG.host.load():JSON.parse(localStorage.getItem('mz.dgn')||'null'); }catch(e){} const b=blank(); if(o&&typeof o==='object'){ for(const k in b) if(o[k]!==undefined) b[k]=(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&o[k]&&typeof o[k]==='object')?Object.assign(b[k],o[k]):o[k]; } DG.SV=b; return b; };
+DG.loadSave=()=>{ let o=null; try{ o=DG.host&&DG.host.load?DG.host.load():JSON.parse(localStorage.getItem('mz.dgn')||'null'); }catch(e){} const b=blank(); /* 第一版（近戰）的存檔：古金和紀錄留著，其他重來 */ if(o&&o.v!==2) o={gold:o.gold|0,st:o.st,hmax:0}; if(o&&typeof o==='object'){ for(const k in b) if(o[k]!==undefined) b[k]=(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&o[k]&&typeof o[k]==='object')?Object.assign(b[k],o[k]):o[k]; } DG.SV=b; return b; };
 DG.save=now=>{ try{ if(DG.sim) return; if(DG.host&&DG.host.save) DG.host.save(DG.SV,now); else localStorage.setItem('mz.dgn',JSON.stringify(DG.SV)); }catch(e){} };
 
 /* ---------- 聲音：全部現場合成，不用下載 ---------- */
@@ -50,17 +50,17 @@ A.tick=()=>{ if(!A.ac||DG.sim||!M.mode||!DG.SV.opt.mus) return; const v=A.vol()*
     M.step++; if(M.step%16===0) M.bar++; M.next+=sp; } };
 
 /* ---------- 操作：左手搖桿、右手按鈕、鍵盤 ---------- */
-const I=DG.IN={mx:0,mz:0,atk:false,q:{},keys:new Set(),joy:null,lock:0};
+const I=DG.IN={mx:0,mz:0,q:{},keys:new Set(),joy:null,lock:0};
 I.take=k=>{ const t=I.q[k]; if(!t) return false; delete I.q[k]; return performance.now()-t<260; };
 I.press=k=>{ I.q[k]=performance.now(); };
 const KM={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
-I.reset=()=>{ I.keys.clear(); I.atk=false; I.q={}; I.joy=null; I.mx=I.mz=0; };
+I.reset=()=>{ I.keys.clear(); I.q={}; I.joy=null; I.mx=I.mz=0; };
 I.read=()=>{ let x=0,z=0; for(const k of I.keys) if(KM[k]){ x+=KM[k][0]; z+=KM[k][1]; } if(I.joy){ x+=I.joy.x; z+=I.joy.z; } const l=Math.hypot(x,z); if(l>1){ x/=l; z/=l; } I.mx=x; I.mz=z; };
 I.kd=e=>{ if(!DG.on||e.isComposing) return; const t=e.target; if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName)) return; const k=e.key.toLowerCase(); let use=true; A.resume();
   if(DG.UI&&DG.UI.key&&DG.UI.key(k,e)){ e.preventDefault(); e.stopPropagation(); return; }
-  if(KM[k]) I.keys.add(k); else if(k==='j') I.atk=true; else if(k==='k') I.press('skill'); else if(k===' '||k==='shift') I.press('dash'); else if(k==='l') I.press('ult'); else if(k==='e'||k==='enter') I.press('use'); else use=false;
+  if(KM[k]) I.keys.add(k); else if(k===' '||k==='shift') I.press('dash'); else if(k==='l'||k==='q') I.press('ult'); else if(k==='e'||k==='enter') I.press('use'); else use=false;
   if(use){ e.preventDefault(); e.stopPropagation(); } };
-I.ku=e=>{ if(!DG.on) return; const k=e.key.toLowerCase(); I.keys.delete(k); if(k==='j') I.atk=false; };
+I.ku=e=>{ if(!DG.on) return; const k=e.key.toLowerCase(); I.keys.delete(k); };
 I.bind=()=>{ addEventListener('keydown',I.kd,true); addEventListener('keyup',I.ku,true); addEventListener('blur',I.reset); };
 I.unbind=()=>{ removeEventListener('keydown',I.kd,true); removeEventListener('keyup',I.ku,true); removeEventListener('blur',I.reset); I.reset(); };
 DG.buzz=ms=>{ try{ navigator.vibrate&&navigator.vibrate(ms); }catch(e){} };
