@@ -250,7 +250,7 @@ g.fxAt=fxAt;
 
 /* ---------- 每一格 ---------- */
 DG.step=dt=>{ if(!W) return; W.t+=dt; for(let i=W.late.length-1;i>=0;i--){ const l=W.late[i]; if((l.t-=dt)<=0){ W.late.splice(i,1); l.f(); if(!W) return; } }
-  if(!W.cleared) DG.hook('tick',{dt}); DG.heroStep(dt); if(!W) return; DG.mobsStep(dt); if(!W) return; shots(dt); zones(dt); teles(dt); hazards(dt); drops(dt); for(const p of W.props) p.tick&&p.tick(p,dt); };
+  if(!W.cleared&&!W.L.camp) DG.hook('tick',{dt}); DG.heroStep(dt); if(!W) return; DG.mobsStep(dt); if(!W) return; shots(dt); zones(dt); teles(dt); hazards(dt); drops(dt); for(const p of W.props) p.tick&&p.tick(p,dt); };
 /* 開打／下一波／清完 */
 DG.go=()=>{ if(W.L.boss){ W.on=true; DG.boss(W.L.boss); } else if(W.waves.length){ W.on=true; wave(); } else W.cleared=1; };
 function wave(){ const L=W.waves.shift(); W.wn++; W.wt=0; if(!L) return; L.forEach((q,i)=>{ const o=q.x!=null?q:spotFar(); g.later(i*.07,()=>{ if(W) DG.spawn(q.k,o.x,o.z,{elite:q.e}); }); }); W.pendN=L.length; g.later(L.length*.07+.1,()=>{ if(W) W.pendN=0; }); }

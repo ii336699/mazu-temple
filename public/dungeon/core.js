@@ -16,7 +16,7 @@ const U=DG.U={
 };
 
 /* ---------- 存檔：主遊戲給 host.save／host.load（放進 bag.dgn，會跟著帳號走）；單獨開的時候放在這台裝置 ---------- */
-const blank=()=>({v:1,gold:0,tal:{},wp:{khopesh:1,spear:1,bow:1},wm:{},wsel:'khopesh',cards:{},eq:[],dex:{m:{},r:{},b:{}},heat:0,hmax:0,st:{runs:0,clears:0,floor:0,kills:0,best:0},run:null,day:{d:'',c:0},opt:{auto:1,shake:1,num:1,vol:1,mus:1},seen:{}});
+const blank=()=>({v:1,gold:0,tal:{},wp:{khopesh:1,spear:1,bow:1},wm:{},wx:{},sup:{},wsel:'khopesh',cards:{},eq:[],dex:{m:{},r:{},b:{}},heat:0,hmax:0,st:{runs:0,clears:0,floor:0,kills:0,best:0},run:null,day:{d:'',c:0},opt:{auto:1,shake:1,num:1,vol:1,mus:1},seen:{}});
 DG.SV=blank();
 DG.loadSave=()=>{ let o=null; try{ o=DG.host&&DG.host.load?DG.host.load():JSON.parse(localStorage.getItem('mz.dgn')||'null'); }catch(e){} const b=blank(); if(o&&typeof o==='object'){ for(const k in b) if(o[k]!==undefined) b[k]=(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&o[k]&&typeof o[k]==='object')?Object.assign(b[k],o[k]):o[k]; } DG.SV=b; return b; };
 DG.save=now=>{ try{ if(DG.sim) return; if(DG.host&&DG.host.save) DG.host.save(DG.SV,now); else localStorage.setItem('mz.dgn',JSON.stringify(DG.SV)); }catch(e){} };

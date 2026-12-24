@@ -192,6 +192,7 @@ DG.MOBS={
   priest:{n:'日輪祭司',fl:[3],hp:78,dmg:18,sp:1.7,r:.48,cost:3.5,d:'光束出來之前，地上會先亮一條線。'},
   djinn:{n:'沙靈',fl:[3],hp:82,dmg:17,sp:3,r:.5,cost:3,d:'一下子在這裡，一下子在那裡。'},
   golem:{n:'石像守衛',fl:[3],hp:210,dmg:26,sp:1.35,r:.85,cost:5,d:'很慢、很重，拳頭落下來一大圈。'},
+  dummy:{n:'稻草人',aux:1,fl:[],hp:1e7,dmg:0,sp:0,r:.45,cost:9,d:''},
   queen:{n:'大蠍后',boss:1,fl:[1],hp:1250,dmg:17,sp:2.3,r:1.35,d:'流沙長廊的主人。脾氣很大，聽說是因為沒睡飽。'},
   sunbug:{n:'滾日聖甲',boss:1,fl:[2],hp:2500,dmg:21,sp:2,r:1.4,d:'每天推著太陽走一圈，已經推了三千年，沒請過假。'},
   mask:{n:'金面王',boss:1,fl:[3],hp:4400,dmg:25,sp:2.2,r:1.5,d:'把日光鎖在金字塔底下的王。他只是怕黑。'}
@@ -257,6 +258,7 @@ DG.ROOM={
   event:{n:'奇遇',ic:'ask',c:'#b9a4ff',d:'不知道會遇到什麼'},
   trial:{n:'試煉',ic:'skullless',c:'#ff5f8a',d:'一波比一波難，可以見好就收'},
   boss:{n:'王',ic:'mask',c:'#ffcf4a',d:'這一層的主人'},
+  gate:{n:'入口',ic:'sun',c:'#ffd45a',d:''},
   secret:{n:'藏寶室',ic:'key',c:'#fff2a0',d:'三片破地圖拼起來的地方'}
 };
 DG.REWARD={
