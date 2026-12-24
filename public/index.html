@@ -11492,7 +11492,7 @@ function accState(){ if(!bag.acc||typeof bag.acc!=="object") bag.acc={owned:{},h
 function threadOn(){ return accState().wrist==="redthread"; }
 function jtgOn(){ try{ return accState().charm==="jtgfu"; }catch(e){ return false; } }
 function nmDay(){ const d=new Date(Date.now()+8*3600e3).toISOString().slice(0,10); if(!bag.nm||bag.nm.day!==d) bag.nm={day:d,fish:0,pWin:0,pCash:0}; return bag.nm; }
-function myEq(){ const a=accState(); return [capAllowed61(a.head)?a.head||0:0,a.hand||0,a.mouth||0,a.pet||0,a.back||0]; }
+function myEq(){ const a=accState(); return [ISL.on&&bag.isl&&bag.isl.hat&&bag.isl.hatOn?"hat_douli":capAllowed61(a.head)?a.head||0:0,a.hand||0,a.mouth||0,a.pet||0,a.back||0]; }
 /* the player's own adjustments: bag.pfit = {f:[6 face values], h:{hat id:[4 values]}} (see PF_R) */
 function myPf(hid){ const P=bag.pfit||{}, f=Array.isArray(P.f)?P.f:[], h=hid===undefined?myEq()[0]:hid, hv=(h&&P.h&&Array.isArray(P.h[h]))?P.h[h]:[]; const a=PF_R.map((r,i)=>i<4?(hv[i]??r[2]):(f[i-4]??r[2])); return pfClean(a); }
 function pfHat(av){ const g=av&&av.accHead; if(!g) return; const p=av.pf, s=p?p[0]:1, F=HAT_FIT[av.eq&&av.eq[0]]||{}; g.scale.setScalar(s); g.position.set((p?p[1]:0)-(s-1)*(F.x||0),(p?p[2]:0)-(s-1)*(F.y||0),(p?p[3]:0)-(s-1)*(F.z||0)); } /* (bigger or smaller round where the hat sits on the head, not round the middle of the head — or it floats off) */
@@ -22072,12 +22072,18 @@ const IS=(()=>{
   /* flat ground under the places (the little temple, 明叔's house, the wreck): [u, v, half length, half width, turn] */
   const PADS=[[-3,-56.5,4.8,3.2,0],[-6,-18.5,2.6,2.1,-.4]].map(p=>[...p,natural(p[0],p[1])]); /* (the little temple faces the lake; the house at the foot of the trail) */
   const padAt=(u,v)=>{ for(const p of PADS){ const c=Math.cos(p[4]), s=Math.sin(p[4]), du=u-p[0], dv=v-p[1], a=Math.abs(du*c-dv*s), b=Math.abs(du*s+dv*c); if(a<p[2]+2.5&&b<p[3]+2.5) return [p,sstep(p[2]+2.5,p[2]+.3,a)*sstep(p[3]+2.5,p[3]+.3,b)]; } return null; };
+  /* 東南岸的灘地 (12/24 遊戲小組第四輪: 「退潮區」, 主委 11/25): a flat 13 m wide just under the sea. Always ground you can stand on; when the tide is out
+     (twice an island day, about four minutes) the sea falls 23 cm and the flat, its pools and what lies on it are bare */
+  const SHA=.72, shelfK=(u,v)=>{ if(u<20||v<10) return 0; const a=Math.atan2(v,u), da=Math.abs(a-SHA); if(da>.47) return 0; const r=Math.hypot(u,v)-Rc(a); return r<0||r>17?0:sstep(.47,.33,da)*sstep(17,12.5,r); };
+  const TPOOL=[[-.24,5.5,1.5],[-.02,8.6,1.9],[.2,5,1.6],[.1,10.6,1.3]].map(([d,r,w])=>{ const a=SHA+d, R=Rc(a)+r; return [Math.cos(a)*R,Math.sin(a)*R,w]; }); /* the pools the sea leaves behind */
+  const tideK=()=>{ const t=window.MZ_TOD; if(!ISL.on||typeof t!=="number") return 0; for(const c of [.29,.79]){ const d=Math.abs(t-c); if(d<.11) return sstep(.11,.085,d); } return 0; };
   function hL(u,v){ let h=natural(u,v);
     { const p=padAt(u,v); if(p) h+=(p[0][5]-h)*p[1]; }
     { const [td,ty]=trailAt(u,v); if(td<4.8) h+=(ty-h)*sstep(4.8,2.3,td); } /* (a level path 4.5 m wide) */
     h=lakeCut(u,v,h); const pd=pondD(u,v);
     { const bn=segN(BROOK,u,v); if(bn[0]<4.6){ const d=bn[0], W=brookY(bn[3]); const t=d<1.8?W-.5+.5*sstep(.3,1.4,d)+.3*sstep(1.2,1.8,d):W+.3+.35*(d-1.8); let k=sstep(4.6,2.2,d); if(t>h) k*=sstep(.1,.8,h); if(pd<POND[2]+1.5) k*=sstep(POND[2]+.5,POND[2]+1.5,pd); h+=(t-h)*k; } }
     { const [a,w]=cvAW(u,v); if(a>-2.5&&a<CV.L+1.2&&Math.abs(w)<CV.W+1.4){ const hw=cvHW(Math.max(0,a)), k=sstep(hw+1.1,hw+.15,Math.abs(w))*sstep(-2.5,-1,a)*(a>CV.L-1.6?sstep(CV.L+.9,CV.L,a):1); h+=(CV.F-h)*k; const pq=Math.hypot(a-(CV.L-2.4),w-.5); if(pq<1) h-=.2*sstep(1,.3,pq); } } /* (and a puddle where it drips, at the back) */
+    { const k=shelfK(u,v); if(k>0){ let t=-.2+.04*Math.sin(u*.55+1)*Math.cos(v*.47); for(const p of TPOOL){ const d=Math.hypot(u-p[0],v-p[1]); if(d<p[2]) t-=.44*sstep(p[2],p[2]*.3,d); } if(t>h) h+=(t-h)*k; } }
     return h; }
   const waterAt=(u,v)=>{ const h=hL(u,v); if(pondD(u,v)<POND[2]+3.4&&h<PONDY) return PONDY; const b=brookAt(u,v); if(b[0]<2.4&&h<b[1]) return b[1]; if(h<ISL.seaY) return ISL.seaY; return null; };
   const slopeAt=(u,v)=>{ const e=.7; return Math.hypot(hL(u+e,v)-hL(u-e,v),hL(u,v+e)-hL(u,v-e))/(2*e); };
@@ -22277,14 +22283,14 @@ const IS=(()=>{
     SEAM=new T.ShaderMaterial({uniforms:W_UNI(),vertexShader:FOGV+mzCurveVS(vs),fragmentShader:FOGF+fs,defines:{WQ:wQ()},transparent:true,depthWrite:false,fog:true,side:T.DoubleSide}); W_MATS.push(SEAM); return SEAM; }
   function seaOn(on){ if(on&&!SEA){ const PH=typeof Q!=="undefined"&&Q.phone, NA=PH?128:176, F=[]; for(let f=.88;f<1.245;f+=.012) F.push(f); F.push(1.3,1.4,1.55,1.75,2,2.4,3,3.8,4.8);
       const NR=F.length, P=new Float32Array(NA*NR*3), A=new Float32Array(NA*NR*3), I=[];
-      for(let i=0;i<NA;i++){ const a=i/NA*Math.PI*2, R=Rc(a), ca=Math.cos(a), sa=Math.sin(a); for(let j=0;j<NR;j++){ const r=Math.min(F[j]*R,420), u=ca*r, v=sa*r, k=i*NR+j; P[k*3]=u; P[k*3+2]=v; let D=Math.max(SEA0-hL(u,v),(F[j]-1.05)*45); if(Math.max(Math.abs(u),Math.abs(v))>93) D=Math.max(D,6); A[k*3]=.05; A[k*3+1]=.03; A[k*3+2]=Math.min(30,D); } }
+      for(let i=0;i<NA;i++){ const a=i/NA*Math.PI*2, R=Rc(a), ca=Math.cos(a), sa=Math.sin(a); for(let j=0;j<NR;j++){ const r=Math.min(F[j]*R,420), u=ca*r, v=sa*r, k=i*NR+j; P[k*3]=u; P[k*3+2]=v; let D=shelfK(u,v)>.3?Math.max(.01,SEA0-hL(u,v)):Math.max(SEA0-hL(u,v),(F[j]-1.05)*45); if(Math.max(Math.abs(u),Math.abs(v))>93) D=Math.max(D,6); A[k*3]=.05; A[k*3+1]=.03; A[k*3+2]=Math.min(30,D); } }
       for(let i=0;i<NA;i++){ const i2=(i+1)%NA; for(let j=0;j<NR-1;j++){ const a0=i*NR+j, b0=i2*NR+j; I.push(a0,a0+1,b0,a0+1,b0+1,b0); } }
       const g=new T.BufferGeometry(); g.setAttribute("position",new T.BufferAttribute(P,3)); g.setAttribute("aW",new T.BufferAttribute(A,3)); g.setIndex(I); g.computeBoundingSphere();
       SEA=new T.Mesh(g,seaMatI()); SEA.position.set(cx,ISL.seaY,cz); SEA.renderOrder=1; SEA.userData.keep=1; SEA.raycast=()=>{}; SEA.frustumCulled=false; scene.add(SEA); }
     if(!on&&SEA){ scene.remove(SEA); SEA.geometry.dispose(); SEA=null; } }
-  let t=0, rip=0; function tick(dt){ t+=dt; if(SEA){ ISL.seaY=SEA0+.06*Math.sin(t*.45); SEA.position.y=ISL.seaY; } if(FALL.foot&&(rip-=dt)<=0){ rip=.9; try{ if(Math.hypot(camera.position.x-FALL.foot[0],camera.position.z-FALL.foot[1])<70) TW.ripple(FALL.foot[0]-Math.random()*1.4,FALL.foot[1]+(Math.random()-.5)*2.6,.8); }catch(e){} } } /* (rings spreading from where the falls land) */
+  let t=0, rip=0; function tick(dt){ t+=dt; if(SEA){ const K=ISL.tide=tideK(); ISL.seaY=SEA0-.23*K+.06*(1-.5*K)*Math.sin(t*.45); SEA.position.y=ISL.seaY; } if(FALL.foot&&(rip-=dt)<=0){ rip=.9; try{ if(Math.hypot(camera.position.x-FALL.foot[0],camera.position.z-FALL.foot[1])<70) TW.ripple(FALL.foot[0]-Math.random()*1.4,FALL.foot[1]+(Math.random()-.5)*2.6,.8); }catch(e){} } } /* (rings spreading from where the falls land) */
   let CUTF=null, STUMPG=null, STUMPM=null, ROCKGONE=null; const RKG=new Map();
-  return {seaOn,tick,hL,loc,base,LAND,TREES,PALMS,ROCKS,POND,BROOK,HILL,Rc,BAN,pondD,brookD:(u,v)=>segD(BROOK,u,v),cx,cz,MC,GV,CV,TRAIL,PONDY,waterAt,cliffU,natural,slopeAt,trailAt,cvAW,FALL,route:(a,b,c,d)=>TW.route(a,b,c,d),why:(u,v)=>{ const a=hL(u+.5,v), b=hL(u-.5,v), c=hL(u,v+.5), d=hL(u,v-.5); return [+hL(u,v).toFixed(2),+Math.hypot(a-b,c-d).toFixed(2),solidAt(u,v)?1:0,blockAt(u,v)?1:0,+trailAt(u,v)[0].toFixed(2),+trailAt(u,v)[1].toFixed(2)]; },walk:(x,z)=>TW.walk(x,z),water:(x,z)=>TW.water(x,z),phone:()=>typeof Q!=="undefined"&&!!Q.phone,
+  return {shelfK,TPOOL,SHA,seaOn,tick,hL,loc,base,LAND,TREES,PALMS,ROCKS,POND,BROOK,HILL,Rc,BAN,pondD,brookD:(u,v)=>segD(BROOK,u,v),cx,cz,MC,GV,CV,TRAIL,PONDY,waterAt,cliffU,natural,slopeAt,trailAt,cvAW,FALL,route:(a,b,c,d)=>TW.route(a,b,c,d),why:(u,v)=>{ const a=hL(u+.5,v), b=hL(u-.5,v), c=hL(u,v+.5), d=hL(u,v-.5); return [+hL(u,v).toFixed(2),+Math.hypot(a-b,c-d).toFixed(2),solidAt(u,v)?1:0,blockAt(u,v)?1:0,+trailAt(u,v)[0].toFixed(2),+trailAt(u,v)[1].toFixed(2)]; },walk:(x,z)=>TW.walk(x,z),water:(x,z)=>TW.water(x,z),phone:()=>typeof Q!=="undefined"&&!!Q.phone,
     setCut(f){ CUTF=f; }, setBlocks(L){ BLK=L||[]; okDone=false; }, setRockGone(f){ ROCKGONE=f; }, rockShow(k,on){ const g=RKG.get(k); if(g) g.visible=!!on; },
     /* (11/27 主委「砍樹畫面會閃白色 加上卡頓」: a felled tree used to rebuild its whole 64 m district — the ground vanished for half a second
        (the white flash) while every shader was prepared again (the stutter). Now only that tree's trunk and crown are hidden, and its stump is put down) */
@@ -22351,15 +22357,16 @@ const ISLE=(()=>{
   function mainHide(on){ if(on){ for(const o of scene.children){ if(HID.has(o)||!o.visible) continue; if(farFromIsl(o)){ o.visible=false; HID.add(o); } } } else { for(const o of HID) o.visible=true; HID.clear(); } }
   /* (11/28 主委「無人島的時間跟本島分開 無人島睡覺後真的會變白天」): the island keeps its own day (bag.isl.tod, the same 24-minute day
      as the town but its own clock); sleeping in the hut wakes you in the morning. The town's clock comes back when you leave */
-  let todPrev, todLast=0; const todOn=on=>{ const S=st(); if(on){ if(todPrev===undefined) todPrev=window.MZ_TOD===undefined?null:window.MZ_TOD; if(typeof S.tod!=="number") S.tod=.08; window.MZ_TOD=S.tod; todLast=Date.now(); } else if(todPrev!==undefined){ if(todPrev==null) delete window.MZ_TOD; else window.MZ_TOD=todPrev; todPrev=undefined; } };
+  let tideLo=false; let todPrev, todLast=0; const todOn=on=>{ const S=st(); if(on){ if(todPrev===undefined) todPrev=window.MZ_TOD===undefined?null:window.MZ_TOD; if(typeof S.tod!=="number") S.tod=.08; window.MZ_TOD=S.tod; todLast=Date.now(); } else if(todPrev!==undefined){ if(todPrev==null) delete window.MZ_TOD; else window.MZ_TOD=todPrev; todPrev=undefined; } };
   setInterval(()=>{ try{ if(!ISL.on) return; const S=st(), now=Date.now(), t0=typeof S.tod==="number"?S.tod:.08; S.tod=(t0+Math.min(5,(now-todLast)/1000)/1440)%1; todLast=now; window.MZ_TOD=S.tod;
     if(t0<.36&&S.tod>=.36&&!(S.b&&S.b.hut)&&!veilOn()) setTimeout(()=>{ try{ if(ISL.on) toast((S.b&&S.b.fire)?"🌇 太陽快下山了。把火生好，天黑可以靠著營火過夜":"🌇 太陽快下山了。先把營火做起來，天黑什麼都看不清楚",4600); }catch(e){} },200); /* (12/24: the first night came without a word and lasts 8½ minutes) */
+    { const lo=(ISL.tide||0)>.55; if(lo!==tideLo){ tideLo=lo; pkDirty=true; try{ pkBuild(); }catch(e){} if((S.q|0)>=3||S.back) toast(lo?"🌊 退潮了！東南邊的海露出一大片灘地":"🌊 海水慢慢漲回來了",3600); } }
     if(t0<.97&&S.tod>=.97){ S.dn=(S.dn|0)+1; S.wx=wxRoll(); window.MZ_WX=S.wx; const W=WXI[S.wx]; setTimeout(()=>{ try{ if(ISL.on) toast(`🌅 島上的第 ${S.dn+1} 天　${W[0]} ${W[1]}`,3200); }catch(e){} },S.slz?6000:400); S.slz=0; hudFill(); } }catch(e){} },1000); /* (morning on the island: a new day, a new weather) */
   /* 島上的天氣 (12/8 主委「不過冬天」「其他依照你說的改」): the island has its own — 晴天 50%, 陰天 30%, 下雨 20% — a new one every island morning.
      It is put into the town's weather (MZ_WX) while you are here, so the sky, the light and the rain follow it; the town's comes back when you leave */
   const WXI={clear:["☀️","晴天"],cloudy:["☁️","陰天"],rain:["🌧️","下雨"]}; const wxRoll=()=>{ const u=Math.random(); return u<.5?"clear":u<.8?"cloudy":"rain"; };
   let wxPrev; function islWx(on){ const S=st(); if(on){ if(!WXI[S.wx]) S.wx=wxRoll(); if(wxPrev===undefined) wxPrev=typeof window.MZ_WX==="string"?window.MZ_WX:null; window.MZ_WX=S.wx; } else if(wxPrev!==undefined){ if(wxPrev==null) delete window.MZ_WX; else window.MZ_WX=wxPrev; wxPrev=undefined; } }
-  function setOn(on,solo){ ISL.on=on; try{ todOn(on); }catch(e){} try{ islWx(on); }catch(e){} try{ if(WINTER.coat) WINTER.uSnow.value=on?0:WX.cover; }catch(e){} try{ window.MZ_ISL2&&MZ_ISL2.on(on); }catch(e){ console.warn("isl2",e); } islandSky35(on); if(!on){ try{ mainHide(false); }catch(e){} } else [1500,4000].forEach(ms=>setTimeout(()=>{ try{ if(ISL.on) mainHide(true); }catch(e){ console.warn("isl hide",e); } },ms)); setTimeout(()=>{ try{ if(ISL.on&&I().phone()) relTown(); }catch(e){ console.warn("isl rel",e); } },6500); /* (after the camera has come over to the island) */ ISL.solo=on&&!!solo; { const S=st(); S.on=on?1:0; S.solo=ISL.solo?1:0; } document.body.classList.toggle("isl-on",on); document.body.classList.toggle("isl-solo",ISL.solo); try{ TOWNX.isl.seaOn(on); }catch(e){ console.warn(e); } bgmHush=on; hudOn(on); waves(on); try{ if(on) setTimeout(()=>{ try{ mkAll(); }catch(e){ console.warn("isl build",e); } },300); else clearAll(); }catch(e){} try{ markDirty(); }catch(e){} }
+  function setOn(on,solo){ const hat0=(st().hat|0)&&st().hatOn; ISL.on=on; if(hat0) setTimeout(()=>{ try{ meAv.setAcc(myEq()); markDirty(); }catch(e){} },on?900:60); try{ todOn(on); }catch(e){} try{ islWx(on); }catch(e){} try{ if(WINTER.coat) WINTER.uSnow.value=on?0:WX.cover; }catch(e){} try{ window.MZ_ISL2&&MZ_ISL2.on(on); }catch(e){ console.warn("isl2",e); } islandSky35(on); if(!on){ try{ mainHide(false); }catch(e){} } else [1500,4000].forEach(ms=>setTimeout(()=>{ try{ if(ISL.on) mainHide(true); }catch(e){ console.warn("isl hide",e); } },ms)); setTimeout(()=>{ try{ if(ISL.on&&I().phone()) relTown(); }catch(e){ console.warn("isl rel",e); } },6500); /* (after the camera has come over to the island) */ ISL.solo=on&&!!solo; { const S=st(); S.on=on?1:0; S.solo=ISL.solo?1:0; } document.body.classList.toggle("isl-on",on); document.body.classList.toggle("isl-solo",ISL.solo); try{ TOWNX.isl.seaOn(on); }catch(e){ console.warn(e); } bgmHush=on; hudOn(on); waves(on); try{ if(on) setTimeout(()=>{ try{ mkAll(); }catch(e){ console.warn("isl build",e); } },300); else clearAll(); }catch(e){} try{ markDirty(); }catch(e){} }
   function place(x,z,face){ try{ if(meAv.seat>=0) meAv.seat=-1; }catch(e){} meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.gy=0; if(face!=null){ meAv.rotY=face; meAv.faceGoal=face; } try{ inputReset(); }catch(e){} }
   /* 翻船過場 (11/25 主委: GPT 圖、Q 版剪影、抖動、打雷閃光): five pictures — 出港 → 起霧 → 雷雨 → 翻船 → 漂到島上 — each slowly
      pushing in, with rain, shaking, white lightning, thunder and waves made in WebAudio, one line of words each. The island is built
@@ -22441,7 +22448,7 @@ const ISLE=(()=>{
        the fire is safe, raw water or raw fish may give you a stomach ache. Sea water cannot be drunk.
      · building: a see-through preview in front of you, then you hammer it together blow by blow. The fire burns down unless you feed it
        sticks. At night you need a torch or the fire's light to chop, strike or fish. ===== */
-  const IT={oil:["🫙","椰子油"],wick:["🕯️","燈芯"],gear:["⚙️","燈塔齒輪"],lens:["🔷","燈罩碎片"],handle:["🔧","銅把手"],stick:["🪵","枯枝"],stone:["🪨","石頭"],flint:["🔺","石片"],fiber:["🌿","草纖維"],shell:["🐚","貝殼"],coco:["🥥","椰子"],cshell:["🥣","空椰殼"],cwater:["💧","椰殼裝的生水"],bwater:["🫖","煮開的水"],leaf:["🍃","椰葉"],log:["🪓","木頭"],fish:["🐟","生魚"],cfish:["🍢","烤魚"],rope:["🧵","繩子"],torch:["🔥","火把"]};
+  const IT={oil:["🫙","椰子油"],wick:["🕯️","燈芯"],gear:["⚙️","燈塔齒輪"],lens:["🔷","燈罩碎片"],handle:["🔧","銅把手"],stick:["🪵","枯枝"],stone:["🪨","石頭"],flint:["🔺","石片"],fiber:["🌿","草纖維"],shell:["🐚","貝殼"],coco:["🥥","椰子"],cshell:["🥣","空椰殼"],cwater:["💧","椰殼裝的生水"],bwater:["🫖","乾淨的水"],leaf:["🍃","椰葉"],log:["🪓","木頭"],fish:["🐟","生魚"],cfish:["🍢","烤魚"],clam:["🐚","蛤蜊"],cclam:["🍲","烤蛤蜊"],rice:["🍙","飯糰"],rope:["🧵","繩子"],torch:["🔥","火把"]};
   const TOOLS={hammer:"🔨 石錘",knife:"🔪 石刀",axe:"🪓 石斧",spear:"🔱 木矛",rod:"🎣 簡易釣竿",net:"🦋 椰葉捕蟲網"};
   const DUR={hammer:300,knife:200,axe:250,spear:120,rod:9999,net:40}; /* (11/30 主委「工具耐久都太低了 現實也不會這麼容易壞掉」: was 40/30/30/15 — a stone axe now fells about 40 trees, a hammer builds a whole camp) */ const DUR0={hammer:40,knife:30,axe:30,spear:15};
   const REC=[ /* id, name, needs, where (hand / bench / fire / beach), what it is for */
@@ -22456,9 +22463,10 @@ const ISLE=(()=>{
     ["rod","簡易釣竿",{stick:3,rope:3,shell:2},"bench","貝殼磨成魚鉤，可以到深一點的水釣魚"],
     ["net","椰葉捕蟲網",{stick:2,rope:2,leaf:2},"bench","椰葉編成網袋綁在樹枝上，抓島上的昆蟲"],
     ["oil","椰子油",{coco:6},"fire","在點著的營火旁熬，點燈塔的燈要用"],
+    ["hat","椰葉斗笠",{leaf:4,fiber:3},"hand","戴著比較不會渴，下雨也不怕"],
     ["wick","燈芯",{fiber:6},"hand","草纖維搓成粗粗的燈芯"],
     ["hut","草屋",{log:6,leaf:8,rope:3},"bench","在工作台附近擺好位置，一下一下蓋起來"],
-    ["raft","木筏",{log:8,rope:6,leaf:4},"beach","在沙灘上擺好位置，綁好就能划回小鎮"]];
+    ["raft","木筏",{log:6,rope:4,leaf:4},"beach","在沙灘上擺好位置，綁好就能划回小鎮"]];
   const BUILD={fire:3,bench:5,hut:8,raft:10}; /* blows it takes to put up */
   const Q=[ /* the island's to-do list, in order */
     ["醒來了……先撿地上的枯枝和石頭（枯枝 4、石頭 3）",S=>(S.st.stick|0)>=4&&(S.st.stone|0)>=3],
@@ -22472,7 +22480,7 @@ const ISLE=(()=>{
     ["做一張工作台",S=>!!S.b.bench],
     ["在工作台做石斧，砍倒一棵樹",S=>(S.st.felled|0)>=1],
     ["割椰葉、收集木頭，蓋草屋並在裡面睡一覺",S=>(S.st.slept|0)>=1],
-    ["造一艘木筏（木頭 8、繩子 6、椰葉 4）",S=>!!S.raft],
+    ["造一艘木筏（木頭 6、繩子 4、椰葉 4）",S=>!!S.raft],
     /* 12/8 主委「其他依照你說的改」— 明叔的燈塔 (主委 11/30 的故事): after the raft, the island's ending */
     ["島的北邊有一根高高的塔……跟著小小黑去看看",S=>!!(S.lh&&S.lh.seen)],
     ["用石錘敲開燈塔門口的石塊",S=>!!(S.lh&&S.lh.door)],
@@ -22501,7 +22509,7 @@ const ISLE=(()=>{
   const seeOk=()=>{ if(!dark()||lightHere()) return true; toast("天太黑了，看不清楚……拿著火把，或待在營火旁",2600); return false; };
 
   /* ---------- things lying on the ground ---------- */
-  const PKK={stick:{n:"枯枝",gv:["stick",1],re:6},stone:{n:"石頭",gv:["stone",1],re:10},shell:{n:"貝殼",gv:["shell",1],re:8},fiber:{n:"草叢",gv:["fiber",3],re:8,pull:1},coco:{n:"椰子",gv:["coco",1],re:7},log:{n:"木頭",gv:["log",1]},flint:{n:"石片",gv:["flint",1]}};
+  const PKK={stick:{n:"枯枝",gv:["stick",1],re:6},stone:{n:"石頭",gv:["stone",1],re:10},shell:{n:"貝殼",gv:["shell",1],re:8},fiber:{n:"草叢",gv:["fiber",4],re:8,pull:1},coco:{n:"椰子",gv:["coco",1],re:7},log:{n:"木頭",gv:["log",1]},flint:{n:"石片",gv:["flint",1]},clam:{n:"蛤蜊",gv:["clam",1],re:14}};
   let PKL=null;
   const rng=s=>()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; /* (krng lives in the town module) */
   function pkList(){ if(PKL) return PKL; const L=I(), r=rng(77011), out=[], cnt={stone:0,shell:0,fiber:0};
@@ -22514,12 +22522,13 @@ const ISLE=(()=>{
     for(let t=0;t<9000;t++){ const a=r()*6.283, R=r()*92, u=Math.cos(a)*R, v=Math.sin(a)*R, h=L.hL(u,v); if(h<.04) continue;
       if(h<.75){ if(cnt.shell<70&&r()<.5&&add("shell",u,v)) cnt.shell++; continue; }
       if(h>9) continue; if(cnt.stone<60&&r()<.35){ if(add("stone",u,v)) cnt.stone++; } else if(cnt.fiber<80&&r()<.5){ if(add("fiber",u,v)) cnt.fiber++; } }
+    { /* 灘地 (bare only while the tide is out) */ let c=0; for(let t=0;t<900&&c<30;t++){ const a=L.SHA+(r()-.5)*.8, R=L.Rc(a)+3+r()*10, u=Math.cos(a)*R, v=Math.sin(a)*R, h=L.hL(u,v); if(L.shelfK(u,v)<.7||h<-.27||out.some(p=>p.tide&&Math.hypot(p.u-u,p.v-v)<1.5)) continue; const k=c%5===3?"shell":c%10===9?"stick":"clam"; out.push({id:k+":t"+c,k,u,v,ry:r()*6.283,s:.9+r()*.35,tide:1}); c++; } }
     PKL=out; return out; }
   /* (12/24) rocks and trees that have had their time stand again — before, a rock came back unseen and in your way, and a stump could be felled; and the notes of what you took are thrown away once they no longer matter */
   function tidy(S){ const now=Date.now(), L=I(); for(const k in S.pk) if(now-S.pk[k]>((PKK[k.split(":")[0]]||{}).re||10)*60e3) delete S.pk[k]; for(const k in S.pc) if(now-S.pc[k]>5*60e3) delete S.pc[k];
     for(const r of L.ROCKS||[]){ const k=keyOf(r); if(S.rk[k]&&now-S.rk[k]>=RKBACK){ delete S.rk[k]; try{ L.rockShow(r,true); }catch(e){} } }
     for(const t of L.TREES){ const k=keyOf(t); if(S.cut[k]&&now-S.cut[k]>=REGROW&&Math.hypot(t[0]+L.cx-meAv.pos.x,t[1]+L.cz-meAv.pos.y)>30){ delete S.cut[k]; try{ L.reload&&L.reload(t[0]+L.cx,t[1]+L.cz); }catch(e){} break; } } }
-  const pkHere=p=>{ const S=sv(), t=S.pk[p.id]; return !t||Date.now()-t>(PKK[p.k].re||10)*60e3; };
+  const pkHere=p=>{ if(p.tide&&!((ISL.tide||0)>.55)) return false; const S=sv(), t=S.pk[p.id]; return !t||Date.now()-t>(PKK[p.k].re||10)*60e3; };
   const dropAdd=(k,x,z)=>{ const S=sv(); S.gd.push({k,x:+x.toFixed(2),z:+z.toFixed(2),t:Date.now(),id:"d"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}); if(S.gd.length>90) S.gd.splice(0,S.gd.length-90); pkDirty=true; };
   /* drawn as one InstancedMesh per kind (a handful of draw calls for hundreds of things) */
   const PKG={}; let pkDirty=true, pkRoot=null, pkRing=null;
@@ -22531,6 +22540,7 @@ const ISLE=(()=>{
     shell:()=>[(()=>{ const g=new T.SphereGeometry(.1,8,5,0,Math.PI*2,0,Math.PI/2); g.scale(1,.55,1.3); return g; })(),"#f1ddc8"],
     fiber:()=>[tuftGeo(),"#6fa04a"],
     coco:()=>[(()=>{ const g=new T.SphereGeometry(.15,10,8); g.scale(1,.9,1.05); g.translate(0,.13,0); return g; })(),"#7a5a2c"],
+    clam:()=>[(()=>{ const g=new T.SphereGeometry(.12,9,6); g.scale(1.15,.5,.85); g.rotateZ(.18); g.translate(0,.05,0); return g; })(),"#c9b391"],
     log:()=>[(()=>{ const g=new T.CylinderGeometry(.16,.18,1.25,8); g.rotateZ(Math.PI/2); g.translate(0,.16,0); return g; })(),"#7a5233"],
     flint:()=>[(()=>{ const g=new T.OctahedronGeometry(.1,0); g.scale(1.3,.45,1); g.translate(0,.04,0); return g; })(),"#4c4d57"]};
   const M4=new T.Matrix4(), Qn=new T.Quaternion(), V1=new T.Vector3(), V2=new T.Vector3(1,1,1), EU=new T.Euler();
@@ -22548,8 +22558,11 @@ const ISLE=(()=>{
   /* the picking up itself: crouch, the thing rises into your hand and is gone */
   let pending=null;
   function pick(p){ if(busy||!p) return; const S=sv(); if(!spend(.15,.1)) return; const [x,z]=itemXZ(p), K=PKK[p.k]; meAv.rotY=Math.atan2(x-meAv.pos.x,z-meAv.pos.y);
-    work(K.pull?"pull":"pick",.75,()=>{ if(p.u!=null) S.pk[p.id]=Date.now(); else S.gd=S.gd.filter(d=>d!==p); pkDirty=true; pkBuild(); give(K.gv[0],K.gv[1]); fly(p.k,x,z);
+    work(K.pull?"pull":"pick",.75,()=>{ if(p.u!=null) S.pk[p.id]=Date.now(); else S.gd=S.gd.filter(d=>d!==p); pkDirty=true; pkBuild(); give(K.gv[0],K.gv[1]); fly(p.k,x,z); LPK=p.u!=null?{k:p.k,t:Date.now()}:null;
       toast(`${IT[K.gv[0]][0]} ${IT[K.gv[0]][1]} +${K.gv[1]}`,1300); try{ tone(720,.05,.04,"triangle"); tone(960,.05,.03,"triangle",.05); }catch(e){} },.45,()=>{ /* (halfway: it leaves the ground) */ if(p.u!=null) S.pk[p.id]=Date.now(); else S.gd=S.gd.filter(d=>d!==p); pkBuild(); flyUp(p.k,x,z); }); }
+  /* 「下一個」 (12/24: gathering was the dullest part — a hundred little walks): for 12 s after a pick, one tap walks you to the next of the same kind within 9 m and picks it up; any other tap or key stops it */
+  let LPK=null, GOP=0; const nextPk=()=>{ if(!LPK||Date.now()-LPK.t>12e3||!PKG[LPK.k]) return null; let b=null, bd=9; for(const p of PKG[LPK.k].items){ const [x,z]=itemXZ(p), d=Math.hypot(x-meAv.pos.x,z-meAv.pos.y); if(d<bd&&d>1.6){ bd=d; b=p; } } return b; };
+  function goPick(p){ clearInterval(GOP); const [x,z]=itemXZ(p), dx=meAv.pos.x-x, dz=meAv.pos.y-z, l=Math.hypot(dx,dz)||1; walkTo(x+dx/l*.7,z+dz/l*.7); const t0=Date.now(); let last=null; GOP=setInterval(()=>{ if(!ISL.on||busy||sheetKind||PL||Date.now()-t0>7000){ clearInterval(GOP); return; } const e=meAv.path&&meAv.path.length?meAv.path[meAv.path.length-1]:null, ex=e?(e.x??e[0]):meAv.target.x, ez=e?(e.y??e[1]):meAv.target.y; if(last&&Math.hypot(ex-last[0],ez-last[1])>.6){ clearInterval(GOP); return; } last=[ex,ez]; if(Math.hypot(x-meAv.pos.x,z-meAv.pos.y)<1.25){ clearInterval(GOP); meAv.path=[]; meAv.target.copy(meAv.pos); pick(p); } },90); }
   const FLY=[]; let flyRaf=0;
   function flyLoop(){ if(flyRaf) return; let last=performance.now(); const f=now=>{ const dt=Math.min(.05,(now-last)/1000); last=now; for(let i=FLY.length-1;i>=0;i--){ const o=FLY[i]; o.t+=dt; const k=Math.min(1,o.t/o.d); o.step(k,dt); if(k>=1){ scene.remove(o.m); o.m.geometry.dispose(); FLY.splice(i,1); o.end&&o.end(); } } flyRaf=FLY.length?requestAnimationFrame(f):0; }; flyRaf=requestAnimationFrame(f); }
   function flyUp(k,x,z){ const [geo,col]=PKLOOK[k](), m=new T.Mesh(geo,MAT("l",col)); const y0=(()=>{ try{ return groundAt({},x,z); }catch(e){ return 0; } })(); m.position.set(x,y0,z); scene.add(m);
@@ -22671,7 +22684,8 @@ const ISLE=(()=>{
         if(PL.blows>=BUILD[k]){ if(!has(needB(k))){ placeEnd(); toast("材料不夠了，再收集一下",2200); return; } take(needB(k)); /* (12/24: paid for with the last blow — half built and the game closed used to eat everything) */ const at=PL.at; placeEnd(); S.b[k]=[+at[0].toFixed(2),+at[1].toFixed(2),0,+at[2].toFixed(2)]; if(k==="fire") S.b.fire[4]=0; if(k==="raft"){ S.raft=1; hudOn(true); } mk(k); toast(`✨ ${R[1]}蓋好了！`,2200); try{ [523,659,784].forEach((f,i)=>tone(f,.1,.05,"triangle",i*.08)); }catch(e){} hudFill(); saveBag(); } },k==="fire"?null:"hammer"); } }
   const mini=on=>{ document.body.classList.toggle("isl-mini",!!on); if(on&&chipBox) chipBox.hidden=true; }; /* (a mini-game has the screen to itself: the other buttons step aside) */
   /* ---------- 鑽木取火: tap fast — smoke, then sparks, then flame; stop and it dies down ---------- */
-  function lightGame(){ const S=sv(); if(!S.b.fire) return; if((S.inv.stick|0)<1&&S.b.fire[5]){ toast("要一根枯枝當柴才能再點",2200); return; } let v=0, done=false; const box=document.createElement("div"); box.id="islFireG"; box.style.cssText="position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;pointer-events:none";
+  function lightGame(){ const S=sv(); if(!S.b.fire) return; if((S.inv.stick|0)<1&&S.b.fire[5]){ toast("要一根枯枝當柴才能再點",2200); return; }
+    if((S.st.lit|0)>=3){ work("cook",1.6,()=>{ if(!S.b.fire) return; if(S.b.fire[5]) S.inv.stick--; S.b.fire[2]=1; S.b.fire[4]=Date.now()+5*60e3; S.b.fire[5]=1; S.st.lit++; mk("fire"); toast("🔥 手很熟了，一下就生起火來",2200); hudFill(); saveBag(); },.6,()=>chips(S.b.fire[0],S.b.fire[1],"#ffb030",.4,5,true)); return; } /* (12/24: you know how by now) */ let v=0, done=false; const box=document.createElement("div"); box.id="islFireG"; box.style.cssText="position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;pointer-events:none";
     box.innerHTML=`<div style="pointer-events:auto;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 96px);background:rgba(20,26,28,.82);border:1px solid var(--gold);border-radius:16px;padding:12px 16px;width:min(86vw,340px);text-align:center;color:#f4ead2">
       <div id="fgT" style="font-size:14px;margin-bottom:8px">用力搓！越快越熱</div><div style="height:12px;border-radius:6px;background:#3a3026;overflow:hidden"><div id="fgB" style="height:100%;width:0;background:linear-gradient(90deg,#c9a06a,#ff9a3a,#ffd25a)"></div></div>
       <div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="glass isl-chip" id="fgGo" style="font-size:17px;padding:12px 26px">🔥 搓！</button><button class="glass isl-chip" id="fgNo">✖</button></div></div>`;
@@ -22724,7 +22738,9 @@ const ISLE=(()=>{
   function chipsUI(){ if(!ISL.on||document.getElementById("csBox")||PL||document.getElementById("islSpear")||document.getElementById("islFireG")){ if(chipBox) chipBox.hidden=true; return; } if(!chipBox){ chipBox=document.createElement("div"); chipBox.id="islAct"; chipBox.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 100px);z-index:9;display:flex;flex-direction:column-reverse;gap:8px;align-items:center"; document.body.appendChild(chipBox); }
     const P=spot(), S=sv(), A=[]; const pk=pkNear(1.7); { const qe=quickEat(S); if(qe) A.push(qe); } try{ if(window.MZ_ISLCHIPS) MZ_ISLCHIPS(P,S).forEach(a=>A.push(a)); }catch(e){ console.warn("isl chips",e); }
     if(pk) A.push(["pick",(PKK[pk.k].pull?"✋ 拔起":"✋ 撿起")+PKK[pk.k].n]);
-    if(P.fire&&fireOn()&&dark()&&!S.b.hut) A.unshift(["nap","🔥 靠著營火過夜"]); if(P.fire&&S.b.fire){ if(!S.b.fire[2]) A.push(["light","🔥 鑽木取火"]); else { const left=Math.max(0,Math.round((S.b.fire[4]-Date.now())/60e3)); if((S.inv.stick|0)>0) A.push(["fuel",`🪵 添柴（還能燒 ${left} 分）`]); if((S.inv.fish|0)>0) A.push(["cook",S.tool.knife?"🍢 剖魚來烤":"🍢 烤魚（要先有石刀剖開）"]); if((S.inv.cwater|0)>0) A.push(["boil","♨️ 把椰殼裡的水煮開"]); } }
+    if(P.fire&&fireOn()&&dark()&&!S.b.hut) A.unshift(["nap","🔥 靠著營火過夜"]); if(P.fire&&S.b.fire){ if(!S.b.fire[2]) A.push(["light","🔥 鑽木取火"]); else { const left=Math.max(0,Math.round((S.b.fire[4]-Date.now())/60e3)); if((S.inv.stick|0)>0) A.push(["fuel",`🪵 添柴（還能燒 ${left} 分）`]); if((S.inv.fish|0)>0) A.push(["cook",S.tool.knife?"🍢 剖魚來烤":"🍢 烤魚（要先有石刀剖開）"]); if((S.inv.clam|0)>0) A.push(["clam",`🍲 烤蛤蜊（${Math.min(5,S.inv.clam|0)} 顆）`]); if((S.inv.cwater|0)>0) A.push(["boil","♨️ 把椰殼裡的水煮開"]); } }
+    if(!pk){ const q=nextPk(); if(q) A.push(["next",`👣 下一個${PKK[q.k].n}`]); }
+    if(S.wx==="rain"&&(S.inv.cshell|0)>0&&(S.water<80||(S.inv.bwater|0)<2)) A[S.water<60?"unshift":"push"](["rainw","🌧️ 用空椰殼接雨水"]);
     if(P.hut) A.push(["hutIn","🛖 進草屋"]);
     if(P.bench) A.push(["bench","🛠️ 工作台"]);
     if(P.rock){ A.push(S.tool.hammer?["strike",`🔨 敲岩石（${HPR.get(keyOf(P.rock))??4}）`]:["x","🪨 大岩石：要石錘才敲得開"]); }
@@ -22747,6 +22763,9 @@ const ISLE=(()=>{
     if(k==="light"){ lightGame(); return; }
     if(k==="fuel"){ if((S.inv.stick|0)<1) return; S.inv.stick--; S.b.fire[4]=Math.min(Date.now()+10*60e3,Math.max(S.b.fire[4]||0,Date.now())+2*60e3); work("pick",.6,()=>{ toast("🪵 添了一根柴，火旺起來了",1600); },.6,()=>chips(S.b.fire[0],S.b.fire[1],"#ffb030",.4,4,true)); return; }
     if(k==="cook"){ if(!S.tool.knife){ toast("生魚要先用石刀剖開、去掉內臟，才能烤",2600); return; } if(!spend(.3,.2)) return; S.inv.fish--; work("cook",3,()=>{ give("cfish",1); wear("knife"); toast("🍢 魚烤好了，香噴噴的（🎒 背包裡可以吃）",2400); },.4,()=>chips(S.b.fire[0],S.b.fire[1],"#ffd27a",.5,4,true),"knife"); return; }
+    if(k==="clam"){ const n=Math.min(5,S.inv.clam|0); if(!n||!spend(.3,.2)) return; S.inv.clam-=n; work("cook",3,()=>{ give("cclam",n); toast(`🍲 蛤蜊「啵、啵」開了 ${n} 顆`,2400); },.4,()=>chips(S.b.fire[0],S.b.fire[1],"#ffe0a0",.5,5,true)); return; }
+    if(k==="rainw"){ if((S.inv.cshell|0)<1) return; S.inv.cshell--; work("drink",1.6,()=>{ give("bwater",1); toast("🌧️ 接了一殼雨水，乾乾淨淨，可以直接喝",2600); }); return; }
+    if(k==="next"){ const q=nextPk(); if(q) goPick(q); return; }
     if(k==="boil"){ S.inv.cwater--; work("cook",3.4,()=>{ give("bwater",1); S.st.boiled=(S.st.boiled|0); toast("🫖 水煮開了，可以安心喝（🎒 背包）",2400); },.5,()=>chips(S.b.fire[0],S.b.fire[1],"#e0f0ff",.6,5)); return; }
     if(k==="fill"){ S.inv.cshell--; work("pick",1,()=>{ give("cwater",1); toast("💧 裝了一殼水（生水直接喝可能會肚子痛，煮開比較安全）",2600); },.5,()=>chips(meAv.pos.x+Math.sin(meAv.rotY)*.8,meAv.pos.y+Math.cos(meAv.rotY)*.8,"#bfe8ff",.1,6,true)); return; }
     if(k==="hutIn"){ const h=S.b.hut; if(!h) return; closeSheet(); veil([],()=>{ place(h[0],h[1],(h[3]||0)+Math.PI); },()=>{ const ph=(()=>{ try{ return ["清晨","白天","黃昏","夜晚"][LIFE.slot()]; }catch(e){ return ""; } })();
@@ -22767,37 +22786,42 @@ const ISLE=(()=>{
   /* ---------- making things ---------- */
   function craft(id){ if(busy||PL) return; const R=REC.find(r=>r[0]===id); if(!R) return; const S=sv(), P=spot();
     if(R[3]==="bench"&&!P.bench){ toast("要站在工作台旁邊才能做",2200); return; } if(R[3]==="fire"&&!(P.fire&&fireOn())){ toast("要在點著的營火旁邊做",2200); return; }
-    if(TOOLS[id]&&S.tool[id]&&id!=="rod"){ toast(`已經有${R[1]}了（壞掉再做）`,1800); return; } if(id==="rod"&&S.tool.rod){ toast("已經有釣竿了",1400); return; } if(id==="raft"&&S.b[id]){ toast("已經蓋好了",1400); return; } const need=BUILD[id]?needB(id):R[2];
+    if(TOOLS[id]&&S.tool[id]&&id!=="rod"){ toast(`已經有${R[1]}了（壞掉再做）`,1800); return; } if(id==="rod"&&S.tool.rod){ toast("已經有釣竿了",1400); return; } if(id==="raft"&&S.b[id]){ toast("已經蓋好了",1400); return; } if(id==="hat"&&S.hat){ toast("已經有斗笠了",1400); return; } const need=BUILD[id]?needB(id):R[2];
     { const rs=ropeShort(need); if(rs>0){ S.inv.fiber-=rs*3; S.inv.rope=(S.inv.rope|0)+rs; toast(`🧵 先把草纖維搓成 ${rs} 條繩子`,1800); } }
     if(!has(need)){ toast("材料不夠",1600); return; }
     if(BUILD[id]){ closeSheet(); placeStart(id); toast(id==="raft"?"走到沙灘上，選好位置":"選好位置，按「🔨 蓋在這裡」",2200); return; }
     if(!spend(1,.6)) return; take(R[2]); closeSheet();
-    work("cut",1.8,()=>{ if(TOOLS[id]){ S.tool[id]=DUR[id]; S.st["mk_"+id]=(S.st["mk_"+id]|0)+1; } else { give(id,1); if(id==="torch"){ S.torchOn=1; S.tl=8*60; torchSet(); } }
+    work("cut",1.8,()=>{ if(TOOLS[id]){ S.tool[id]=DUR[id]; S.st["mk_"+id]=(S.st["mk_"+id]|0)+1; } else if(id==="hat"){ S.hat=1; S.hatOn=1; hatSet(); } else { give(id,1); if(id==="torch"){ S.torchOn=1; S.tl=8*60; torchSet(); } }
       toast(`✨ 做好了：${R[1]}${TOOLS[id]&&id!=="rod"?`（可以用 ${DUR[id]} 次）`:""}`,2200); try{ [523,659,784].forEach((f,i)=>tone(f,.1,.05,"triangle",i*.08)); }catch(e){} }); }
   HANDLERS.islCraft=v=>craft(v);
+  /* the hat you wear on the island (the same 竹斗笠 as in the wardrobe; your own head-piece comes back when you leave — see myEq) */
+  const hatSet=()=>{ try{ meAv.setAcc(myEq()); markDirty(); }catch(e){ console.warn("isl hat",e); } }; HANDLERS.islHat=()=>{ const S=sv(); S.hatOn=S.hatOn?0:1; hatSet(); saveBag(); toast(S.hatOn?"👒 戴上斗笠":"👒 把斗笠收起來",1400); HANDLERS.islBag(); };
   HANDLERS.islEat=v=>{ if(busy) return; const S=sv(); if((S.inv[v]|0)<1) return; const done=(msg)=>{ toast(msg,2400); try{ tone(660,.08,.05,"triangle"); }catch(e){} hudFill(); saveBag(); if(sheetKind==="islBag") HANDLERS.islBag(); };
     if(v==="coco"){ if(!S.tool.hammer&&(S.inv.stone|0)<1){ toast("椰子殼很硬，要拿一顆石頭（或石錘）才敲得開",2600); return; } closeSheet(); S.inv.coco--; work("strike",.7,()=>{ work("drink",1.2,()=>{ S.water=Math.min(FMAX,S.water+25); S.food=Math.min(FMAX,S.food+8); give("cshell",1); S.st.drank=(S.st.drank|0)+1; done("🥥 喝了椰子水、吃了椰肉（水分 +25、飽足 +8），留下一個空椰殼"); }); },.5,()=>{ chips(meAv.pos.x+Math.sin(meAv.rotY)*.5,meAv.pos.y+Math.cos(meAv.rotY)*.5,"#f6f0e0",.6,5); try{ tone(200,.08,.08,"square"); }catch(e){} },S.tool.hammer?"hammer":null); return; }
-    if(v==="bwater"){ closeSheet(); S.inv.bwater--; work("drink",1.2,()=>{ S.water=Math.min(FMAX,S.water+35); give("cshell",1); S.st.boiled=(S.st.boiled|0)+1; done("🫖 喝了煮開的水（水分 +35）"); }); return; }
+    if(v==="bwater"){ closeSheet(); S.inv.bwater--; work("drink",1.2,()=>{ S.water=Math.min(FMAX,S.water+35); give("cshell",1); S.st.boiled=(S.st.boiled|0)+1; done("🫖 喝了乾淨的水（水分 +35）"); }); return; }
     if(v==="cwater"){ closeSheet(); S.inv.cwater--; work("drink",1.2,()=>{ S.water=Math.min(FMAX,S.water+30); give("cshell",1); if(Math.random()<.5){ S.sick=Date.now()+3*60e3; done("💧 喝了生水……肚子咕嚕咕嚕，開始痛了（3 分鐘內餓得快、渴得快）"); try{ meAv.say("肚子好痛……","#e8f4f2",3); }catch(e){} } else done("💧 喝了生水（水分 +30），還好沒事"); }); return; }
+    if(v==="cclam"){ closeSheet(); S.inv.cclam--; work("drink",.9,()=>{ S.food=Math.min(FMAX,S.food+12); S.water=Math.min(FMAX,S.water+3); S.st.ate=(S.st.ate|0)+1; done("🍲 鮮甜！湯汁也喝光了（飽足 +12、水分 +3）"); }); return; }
+    if(v==="rice"){ closeSheet(); S.inv.rice--; work("drink",1,()=>{ S.food=Math.min(FMAX,S.food+30); done("🍙 飯糰裡包了肉鬆（飽足 +30）"); }); return; }
+    if(v==="clam"){ toast("蛤蜊要在點著的營火旁烤開才能吃",2200); return; }
     if(v==="cfish"){ closeSheet(); S.inv.cfish--; work("drink",1,()=>{ S.food=Math.min(FMAX,S.food+35); S.st.ate=(S.st.ate|0)+1; done("🍢 好吃！（飽足 +35）"); }); return; }
     if(v==="fish"){ closeSheet(); S.inv.fish--; work("drink",1,()=>{ S.food=Math.min(FMAX,S.food+10); if(Math.random()<.7){ S.sick=Date.now()+3*60e3; done("🐟 吃了生魚……肚子痛起來了（飽足 +10）"); try{ meAv.say("嗚……","#e8f4f2",3); }catch(e){} } else done("🐟 吃了生魚（飽足 +10），腥腥的"); }); return; } };
   HANDLERS.islTorch=()=>{ const S=sv(); S.torchOn=S.torchOn?0:1; if(S.torchOn&&!S.tl) S.tl=8*60; torchSet(); hudFill(); if(sheetKind==="islBag") HANDLERS.islBag(); };
   HANDLERS.islBag=()=>{ const S=sv(), P=spot(); const inv=Object.keys(IT).filter(k=>(S.inv[k]|0)>0).map(k=>`<span class="chip" aria-pressed="false">${IT[k][0]} ${IT[k][1]} ×${S.inv[k]}</span>`).join("")||`<p class="note">還什麼都沒有。地上的枯枝、石頭、貝殼、草叢、掉下來的椰子，走過去就能撿。</p>`;
     const tools=Object.keys(TOOLS).filter(k=>S.tool[k]).map(k=>`<span class="chip">${TOOLS[k]}${k==="rod"?"":`　${S.tool[k]}/${DUR[k]}`}</span>`).join("")||`<span class="note">還沒有工具</span>`;
-    const where={hand:"隨地",bench:"工作台旁",fire:"營火旁",beach:"沙灘上"};
-    const gr=(GOALR[S.q]||[]).concat((()=>{ try{ return LIFE.slot()>=2&&LIFE.slot()<=3&&!(S.inv.torch|0)&&S.b.fire?["torch"]:[]; }catch(e){ return []; } })()), mvR=r=>!!(BNEED2[r[0]]&&S.b[r[0]]), nd=r=>BUILD[r[0]]?needB(r[0]):r[2], dn=r=>(TOOLS[r[0]]&&S.tool[r[0]])||(r[0]==="raft"&&S.b.raft), okR=r=>has(nd(r))||ropeShort(nd(r))>0, rank=r=>dn(r)?5:mvR(r)?4:gr.includes(r[0])?(okR(r)?0:1):okR(r)?2:3; /* (12/8: what you can make first, the goal's marked, what is done at the bottom) */
+    const hatC=S.hat?`<button type="button" class="chip" data-act="islHat" aria-pressed="${S.hatOn?"true":"false"}">👒 ${S.hat===2?"竹斗笠":"椰葉斗笠"}　${S.hatOn?"戴著":"收起來"}</button>`:""; const where={hand:"隨地",bench:"工作台旁",fire:"營火旁",beach:"沙灘上"};
+    const gr=(GOALR[S.q]||[]).concat((()=>{ try{ return LIFE.slot()>=2&&LIFE.slot()<=3&&!(S.inv.torch|0)&&S.b.fire?["torch"]:[]; }catch(e){ return []; } })()), mvR=r=>!!(BNEED2[r[0]]&&S.b[r[0]]), nd=r=>BUILD[r[0]]?needB(r[0]):r[2], dn=r=>(TOOLS[r[0]]&&S.tool[r[0]])||(r[0]==="raft"&&S.b.raft)||(r[0]==="hat"&&!!S.hat), okR=r=>has(nd(r))||ropeShort(nd(r))>0, rank=r=>dn(r)?5:mvR(r)?4:gr.includes(r[0])?(okR(r)?0:1):okR(r)?2:3; /* (12/8: what you can make first, the goal's marked, what is done at the bottom) */
     const rows=REC.slice().sort((a,b)=>rank(a)-rank(b)).map(r=>{ const done=dn(r), mv=mvR(r); const N=nd(r), ok=okR(r), rs=ok&&!has(N)?ropeShort(N):0; const need=Object.keys(N).map(k=>`${IT[k][0]}${IT[k][1]} ${(S.inv[k]|0)}/${N[k]}`).join("　");
       return `<div class="good" style="display:block;padding:8px 10px;margin:6px 0;${done?"opacity:.5":""}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${r[1]}${gr.includes(r[0])&&!done?'<span class="isl-goalb">📜 目標</span>':""}${rs>0?`<span class="isl-goalb" style="background:#e4f3d0;color:#3a5a1a">會先搓 ${rs} 條繩子</span>`:""}</b><button class="${ok&&!done?"primary":"secondary"}" data-act="islCraft" data-v="${r[0]}" ${done?"disabled":""}>${done?(TOOLS[r[0]]?"還能用":"已完成"):mv?"換地方":BUILD[r[0]]?"擺位置":"製作"}</button></div><div class="note" style="margin:3px 0 0">${need}　·　${where[r[3]]}　·　${mv?"已經蓋好了，可以搬到別的地方":r[4]}</div></div>`; }).join("");
-    const eat=[]; if((S.inv.coco|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="coco">🥥 敲開椰子喝</button>`); if((S.inv.bwater|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="bwater">🫖 喝開水</button>`); if((S.inv.cwater|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="cwater">💧 直接喝生水</button>`); if((S.inv.cfish|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="cfish">🍢 吃烤魚</button>`); if((S.inv.fish|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="fish">🐟 吃生魚</button>`);
-    openSheet("islBag","🎒 背包・製作",`<p class="lead">🍖 飽足 ${Math.round(S.food)}　💧 水分 ${Math.round(S.water)}${sick()?"　🤢 肚子痛":""}　·　目標：${Q[S.q]?Q[S.q][0]:"都完成了！"}</p><div class="group"><span class="group-label">身上的東西</span><div class="chips">${inv}</div></div><div class="group"><span class="group-label">工具（用久了會壞）</span><div class="chips">${tools}${(S.inv.torch|0)>0?`<button class="chip" data-act="islTorch" aria-pressed="${!!S.torchOn}">🔥 火把 ${S.torchOn?"拿著":"收起"}</button>`:""}</div></div>
+    const eat=[]; if((S.inv.coco|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="coco">🥥 敲開椰子喝</button>`); if((S.inv.bwater|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="bwater">🫖 喝水</button>`); if((S.inv.cwater|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="cwater">💧 直接喝生水</button>`); if((S.inv.cfish|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="cfish">🍢 吃烤魚</button>`); if((S.inv.cclam|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="cclam">🍲 吃烤蛤蜊</button>`); if((S.inv.rice|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="rice">🍙 吃飯糰</button>`); if((S.inv.fish|0)>0) eat.push(`<button class="secondary" data-act="islEat" data-v="fish">🐟 吃生魚</button>`);
+    openSheet("islBag","🎒 背包・製作",`<p class="lead">🍖 飽足 ${Math.round(S.food)}　💧 水分 ${Math.round(S.water)}${sick()?"　🤢 肚子痛":""}　·　目標：${Q[S.q]?Q[S.q][0]:"都完成了！"}</p><div class="group"><span class="group-label">身上的東西</span><div class="chips">${inv}</div></div><div class="group"><span class="group-label">工具（用久了會壞）</span><div class="chips">${tools}${hatC}${(S.inv.torch|0)>0?`<button class="chip" data-act="islTorch" aria-pressed="${!!S.torchOn}">🔥 火把 ${S.torchOn?"拿著":"收起"}</button>`:""}</div></div>
       ${eat.length?`<div class="group"><span class="group-label">吃喝</span><div class="row" style="flex-wrap:wrap">${eat.join("")}</div></div>`:""}
       ${(()=>{ try{ const N=MZ_ISLCOUNT(); return `<div class="row" style="margin:8px 0"><button class="secondary" data-act="lfIslDex">📖 夢見島圖鑑　🐟 ${N.f}/${N.fn}　🦋 ${N.b}/${N.bn}　🧺 ${N.c}/${N.cn}　📜 ${N.p}/9</button></div>`; }catch(e){ return ""; } })()}
       <div class="group"><span class="group-label">製作</span>${rows}</div>`); };
   /* ===== 12/8 主委「琢磨一下之前的夢見島」→「其他依照你說的改」: less looking, less counting, fewer trips to the bag ===== */
   /* low on 飽足 or 水分: the right thing to eat or drink comes up as a button by itself */
   function quickEat(S){ const lowW=S.water<35, lowF=S.food<35; if(!lowW&&!lowF) return null; const crack=!!S.tool.hammer||(S.inv.stone|0)>0;
-    if(lowW){ if((S.inv.bwater|0)>0) return ["eat:bwater","🫖 喝開水"]; if((S.inv.coco|0)>0&&crack) return ["eat:coco","🥥 敲開椰子喝"]; }
-    if(lowF){ if((S.inv.cfish|0)>0) return ["eat:cfish","🍢 吃烤魚"]; if((S.inv.coco|0)>0&&crack) return ["eat:coco","🥥 敲開椰子吃"]; }
+    if(lowW){ if((S.inv.bwater|0)>0) return ["eat:bwater","🫖 喝水"]; if((S.inv.coco|0)>0&&crack) return ["eat:coco","🥥 敲開椰子喝"]; }
+    if(lowF){ if((S.inv.cfish|0)>0) return ["eat:cfish","🍢 吃烤魚"]; if((S.inv.rice|0)>0) return ["eat:rice","🍙 吃飯糰"]; if((S.inv.cclam|0)>0) return ["eat:cclam","🍲 吃烤蛤蜊"]; if((S.inv.coco|0)>0&&crack) return ["eat:coco","🥥 敲開椰子吃"]; }
     if(lowW&&(S.inv.cwater|0)>0) return ["eat:cwater","💧 喝生水"]; return null; }
   /* a faint ring round everything you could pick up within 9 m (the nearest one has the brighter ring) */
   let RG=null; function ringsAll(skip){ const L=I(); if(!RG){ const g=new T.RingGeometry(.2,.27,18); g.rotateX(-Math.PI/2); RG=new T.InstancedMesh(g,new T.MeshBasicMaterial({color:"#fff1b8",transparent:true,opacity:.3,depthWrite:false,blending:T.AdditiveBlending}),48); RG.userData.islKeep=1; RG.userData.noMerge=1; RG.frustumCulled=false; RG.raycast=()=>{}; scene.add(RG); }
@@ -22849,7 +22873,7 @@ const ISLE=(()=>{
 
       if(S.b.fire&&S.b.fire[2]&&S.b.fire[4]&&Date.now()>S.b.fire[4]){ S.b.fire[2]=0; mk("fire"); toast("🔥 營火熄了……要再生一次火（記得常添柴）",2800); hudFill(); saveBag(); }
       if(S.torchOn&&(S.inv.torch|0)>0){ S.tl=(S.tl==null?8*60:S.tl)-.5; if(S.tl<=0){ S.inv.torch--; S.tl=8*60; if(!(S.inv.torch>0)){ S.torchOn=0; toast("🔥 火把燒完了",2200); } torchSet(); hudFill(); } }
-      if(!freeE()){ const k=(sick()?2:1)*(window.MZ_ISLSLOW?MZ_ISLSLOW():1); if((foodT+=.5*k)>=25){ foodT=0; S.food=Math.max(0,S.food-1); hudFill(); } if((waterT+=.5*k*(S.wx==="clear"&&!dark()?1.15:S.wx==="rain"?.8:1))>=18){ waterT=0; S.water=Math.max(0,S.water-1); hudFill(); }
+      if(!freeE()){ const k=(sick()?2:1)*(window.MZ_ISLSLOW?MZ_ISLSLOW():1); if((foodT+=.5*k)>=25){ foodT=0; S.food=Math.max(0,S.food-1); hudFill(); } if((waterT+=.5*k*(S.hat&&S.hatOn&&!dark()?.75:1)*(S.wx==="clear"&&!dark()?1.15:S.wx==="rain"?.8:1))>=18){ waterT=0; S.water=Math.max(0,S.water-1); hudFill(); }
         if((S.food<15||S.water<15)&&(warnT+=.5)>=60){ warnT=0; try{ meAv.say(S.water<15?"好渴……":"好餓……","#e8f4f2",2.5); }catch(e){} }
         if(S.food<=0||S.water<=0){ S.zt=(S.zt||0)+.5; if(S.zt===60) toast("⚠️ 再不吃點東西、喝點水，就要昏倒了",3400); if(S.zt>=180&&!busy&&!veilOn()) faint(); } else S.zt=0; }
       try{ lineTick(S); }catch(e){ console.warn("isl line",e); } if((hintT+=.5)>=2){ hintT=0; const h=hud&&hud.querySelector("#islHint"); if(h){ const t=nearHint(S); if(h.textContent!==t) h.textContent=t; h.hidden=!t; } } }catch(e){ console.warn("isl tick",e); } },500);
@@ -22858,7 +22882,7 @@ const ISLE=(()=>{
   function enter(opt){ opt=opt||{}; const S=st(), first=opt.first!=null?opt.first:!S.n; const L=ISL.land; S.tk=0; /* (島上的魚、蟲 taken home this trip) */
     if(first){ capsize(()=>{ if(!S.n){ S.food=55; S.water=30; } /* (you wake thirsty: 「敲開椰子喝」 comes up by itself) */ S.n=(S.n||0)+1; setOn(true,true); place(L[0],L[1],Math.PI); saveBag(); try{ TOWNX.isl.prep(); }catch(e){ console.warn(e); } },()=>{ try{ meAv.say("這裡……沒有人。","#e8f4f2",4); }catch(e){} }); return; }
     const lit=!!(S.lh&&S.lh.lit), dog2=!!(S.lh&&S.lh.dog>=2); const lines=first?["海上起霧了……","雷聲很近。","……船翻了。"]:lit?["遠遠的，先看到一道光。","往那道光划過去……"]:["划進霧裡……","霧散了。"];
-    veil(lines,()=>{ /* (12/24: the fare is taken as you set foot on the island and saved before the land is built — a crash on the way used to keep the 300) */ if(opt.fee) bag.coins-=opt.fee; if(!S.n||S.raft) S.n=(S.n||0)+1; setOn(true,first||!S.raft); place(L[0],L[1],Math.PI); saveBag(); try{ TOWNX.isl.prep(); }catch(e){ console.warn(e); } },()=>{
+    veil(lines,()=>{ /* (12/24: the fare is taken as you set foot on the island and saved before the land is built — a crash on the way used to keep the 300) */ if(opt.fee) bag.coins-=opt.fee; if(!S.n||S.raft) S.n=(S.n||0)+1; setOn(true,first||!S.raft); if(!first&&S.raft) try{ packOf(S).forEach(k=>PACK[k][3]()); }catch(e){ console.warn("isl pack",e); } try{ if(S.hat) hatSet(); }catch(e){} place(L[0],L[1],Math.PI); saveBag(); try{ TOWNX.isl.prep(); }catch(e){ console.warn(e); } },()=>{
       if(first){ try{ meAv.say("這裡……沒有人。","#e8f4f2",4); }catch(e){} } else { try{ const W=WXI[st().wx]||WXI.clear; toast(`🏝️ 回到夢見島了　今天${W[0]} ${W[1]}`,2600); }catch(e){} if(dog2) setTimeout(()=>{ try{ if(ISL.on){ MZ_ISL2.greet(); islLine("小小黑早就坐在沙灘上等你了。",4600); } }catch(e){} },1500); setTimeout(()=>{ try{ if(ISL.on&&!sheetKind&&!busy&&MZ_ISLDAY()&&S.dsh!==S.dy.d){ S.dsh=S.dy.d; MZ_ISL2.daySheet(); } }catch(e){ console.warn("isl day",e); } },dog2?7600:2600); } },{fog:1,waitZ:1}); }
   function leave(force,home){ closeSheet(); if(!force&&!st().raft){ toast("還沒有船，回不去……",2400); return; } const S0=st(), home1=!S0.back, dog=((S0.lh||{}).dog|0)>=2;
     veil(home1?["把木筏推下水，往霧裡划……",dog?"沙灘上，小小黑一直站著，<br>看你越划越遠。":"沙灘越來越小，浪聲越來越輕。","霧散了。<br>遠遠看得到廟的燈。"]:["划進霧裡……","小鎮到了。"],()=>{ try{ home?home():MZ_ISLHOME(); }catch(e){ console.warn("isl home",e); } setOn(false); st().back=1; try{ TOWNX.isl.drop(); }catch(e){} place(28,-129.6,Math.PI); /* (the plank pier by 老王) */ saveBag(); },()=>{ try{ if(home1) welcome(); else toast("⚓ 回到碼頭了",2600); }catch(e){} },{fog:1}); }
@@ -22869,9 +22893,13 @@ const ISLE=(()=>{
   HANDLERS.islLeave=()=>{ const S=st(); if(MZ_ISLBASKET()>10){ HANDLERS.islPick(); return; } if(!S.back&&!S.got1&&!S.askB){ S.askB=1; openSheet("islBack","🛶 回小鎮",`<p class="lead">籃子還是空的。要不要抓一隻回去給大家看？</p><p class="note">在工作台做「簡易釣竿」或「椰葉捕蟲網」，就抓得到這座島才有的魚和昆蟲。</p><div class="row"><button class="primary" data-act="islStay">再抓一下</button><button class="secondary" data-act="islLeave">直接回家</button></div>`); return; } leave(); }; HANDLERS.islStay=()=>closeSheet();
   /* 碼頭的老王 (企劃: 第一次免費，之後每趟 300) */
   const FARE=300;
+  /* 小行囊 (12/24 遊戲小組第四輪, 主委 11/25 「第二趟起可以帶一個小行囊」): three things from home, the last choice remembered */
+  const PACK={rice:["🍙","飯糰 ×2","飽足 +30",()=>give("rice",2)],water:["🫖","乾淨的水 ×2","水分 +35",()=>give("bwater",2)],stick:["🪵","一捆枯枝 ×8","生火、做工具",()=>give("stick",8)],rope:["🧵","繩子 ×4","蓋東西",()=>give("rope",4)],flint:["🔺","石片 ×3","做刀、做斧頭",()=>give("flint",3)],torch:["🔥","火把","晚上照路",()=>give("torch",1)]};
+  const packOf=S=>{ const a=(Array.isArray(S.pkb)?S.pkb:["rice","water","torch"]).filter(k=>PACK[k]).slice(0,3); return a; };
+  HANDLERS.islPack=v=>{ const S=st(); let a=packOf(S); if(a.includes(v)) a=a.filter(k=>k!==v); else if(a.length<3) a.push(v); else { toast("行囊只放得下 3 樣，先拿掉一樣",1600); return; } S.pkb=a; saveBag(); HANDLERS.islBoat(); };
   HANDLERS.islBoat=()=>{ const S=st(), first=!S.n;
     openSheet("islBoat","🛶 老王的舢舨",first||!S.raft?`<p class="lead">老王：「想出海？外海那邊常常起大霧……舢舨借你，天氣好的話，一個鐘頭就能到外海那座島。」</p><p class="lead">老王：「我先講喔，那邊聽不到岸上的聲音。船要是壞了，就要自己綁一艘木筏才回得來。今天的功課、家裡的貓，先顧好再出發。」</p><p class="note">第一次出海大約要玩 40 分鐘。中途可以關掉遊戲，下次打開會在原地繼續。</p><div class="row"><button class="primary" data-act="islGo">出海</button><button class="secondary" data-act="islStay">改天再說</button></div>`
-      :`<p class="lead">老王：「又要去那座霧裡的島？你說有就有啦……船費 ${FARE} 平安幣，我幫你把舢舨推下水。」</p><div class="row"><button class="primary" data-act="islGo">付 ${FARE} 幣出海</button><button class="secondary" data-act="islStay">改天再說</button></div>`); };
+      :`<p class="lead">老王：「又要去那座霧裡的島？你說有就有啦……船費 ${FARE} 平安幣，我幫你把舢舨推下水。雨傘就別帶了，那邊風大，一開就翻。」</p><h4 style="margin:4px 0">🎒 小行囊　${packOf(S).length} / 3</h4><div class="chips">${Object.keys(PACK).map(k=>`<button type="button" class="chip" data-act="islPack" data-v="${k}" aria-pressed="${packOf(S).includes(k)}">${PACK[k][0]} ${PACK[k][1]}<small style="opacity:.75">　${PACK[k][2]}</small></button>`).join("")}</div><div class="row"><button class="primary" data-act="islGo">付 ${FARE} 幣出海</button><button class="secondary" data-act="islStay">改天再說</button></div>`); };
   HANDLERS.islGo=()=>{ const S=st(), first=!S.n, fee=!first&&S.raft&&!me.sp?FARE:0; if(fee&&(bag.coins||0)<fee){ toast(`平安幣不夠，船費要 ${FARE} 幣`,2600); return; } closeSheet(); enter({first,fee}); }; /* (no fare for somebody who came back without building the raft: the first trip is not over) */
   /* 測試站的捷徑 (12/24): only on a test server — jump to a part of the island without playing up to it. Reached from 📋 任務清單 and from 主委工具 */
   HANDLERS.tstIsl=v=>{ if(!TESTHOST) return; const S=sv(); closeSheet();
@@ -22893,7 +22921,7 @@ const ISLE=(()=>{
     const at=Array.isArray(S.at)&&islIn(S.at[0],S.at[1])?S.at:ISL.land; setOn(true,!!S.solo); place(at[0],at[1],Math.PI); try{ TOWNX.isl.prep(); }catch(e){} }
   let lastAt=0; setInterval(()=>{ try{ if(!ISL.on) return; try{ if((hidT=(hidT+1)%2)===0) mainHide(true); }catch(e){} const S=st(); S.at=[+meAv.pos.x.toFixed(1),+meAv.pos.y.toFixed(1)]; if(Date.now()-lastAt>20000){ lastAt=Date.now(); saveBag(); } }catch(e){} },4000);
   setTimeout(()=>{ try{ resume(); }catch(e){ console.warn("isl resume",e); } },0);
-  return {enter,leave,bail,waves,st,resume,mainHide,HID,islLine,veil,place,hudFill,wave:()=>wav,_t:{pkList,PKG,sv,act,craft,spot,placeAct,pkNear,mk,placeStart,nearHint,quickEat,give,IT,TOOLS,REC,Q,work,chips,dropAdd,pkBuild,busy:()=>busy,spend,seeOk,wear,relTown,wxRoll,WXI}}; /* (_t: for the simulator tests) */
+  return {enter,leave,bail,waves,st,resume,mainHide,HID,islLine,veil,place,hudFill,wave:()=>wav,_t:{nextPk,packOf,pkList,PKG,sv,act,craft,spot,placeAct,pkNear,mk,placeStart,nearHint,quickEat,give,IT,TOOLS,REC,Q,work,chips,dropAdd,pkBuild,busy:()=>busy,spend,seeOk,wear,relTown,wxRoll,WXI}}; /* (_t: for the simulator tests) */
 })();
 
 /* ===== 🏝️ 夢見島 v3 (12/8 主委「琢磨一下之前的夢見島 看一下操作模式 遊玩狀態 趣味性 帶入感」→「不過冬天 故事做完才開 不用免費 其他依照你說的改
@@ -23061,6 +23089,11 @@ const ISL2=(()=>{
   let BTL=null; function bottleMark(){ if(BTL){ if(BTL.parent) BTL.parent.remove(BTL); BTL.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); o.material.dispose(); } }); BTL=null; } const D=st().dy; if(!SG||!D||D.b||!DAYS.b) return; const [x,z,y]=P2(DAYS.b[0],DAYS.b[1]); const g=BTL=new T.Group();
     /* (drawn in code, small and plain, until the chair makes one) */ const gm=new T.MeshLambertMaterial({color:"#8fd6c8",transparent:true,opacity:.62}); const b=new T.Mesh(new T.CylinderGeometry(.085,.085,.3,12),gm); b.position.y=0; const nk=new T.Mesh(new T.CylinderGeometry(.034,.07,.1,10),gm); nk.position.y=.2; const ck=new T.Mesh(new T.CylinderGeometry(.03,.03,.07,8),mat("#a9744a")); ck.position.y=.27; const pp=new T.Mesh(new T.CylinderGeometry(.04,.04,.2,8),mat("#f4e8c8")); const q=new T.Group(); q.add(b,nk,ck,pp); q.rotation.z=1.25; q.position.y=.09; q.scale.setScalar(1.35); g.add(q);
     const rg=new T.RingGeometry(.42,.5,28); rg.rotateX(-Math.PI/2); const r=new T.Mesh(rg,new T.MeshBasicMaterial({color:"#dffaff",transparent:true,opacity:.6,depthWrite:false})); r.position.y=.05; g.add(r); /* (the same soft ring as the things you pick up — a glow burned out white on the sand) */ g.position.set(x,Math.max(y,ISL.seaY)+.02,z); g.userData.islKeep=1; SG.add(g); }
+  /* 潮池、石頭上的斗笠 */
+  const tideId=()=>{ const S=st(); return (S.dn|0)*2+((S.tod||0)>.5?1:0); };
+  const TPT=[["clam",3,"🫧 石頭下面壓著三顆大蛤蜊"],["shell",2,"🫧 一隻寄居蟹換了新房子，舊殼留給你"],["clam",2,"🫧 一群藍色小魚繞著手指轉了一圈，躲回石縫裡"],["shell",1,"🫧 海星慢慢爬過手背，癢癢的"],["clam",2,"🫧 小蝦透明透明的，差點沒看到"]];
+  const HATP=()=>{ const L=I(), a=L.SHA+.06, R=L.Rc(a)+6.6; return [Math.cos(a)*R,Math.sin(a)*R]; };
+  let HTM=null; function hatMark(){ if(HTM){ if(HTM.parent) HTM.parent.remove(HTM); HTM.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); o.material.dispose(); } }); HTM=null; } if(!SG) return; const p=HATP(), [x,z]=P2(p[0],p[1]), y=I().hL(p[0],p[1]); const g=HTM=new T.Group(); [[0,0,.62,.5],[.62,.3,.4,.32],[-.5,.42,.34,.24]].forEach(([dx,dz,w,h],i)=>{ const m=new T.Mesh(new T.DodecahedronGeometry(w,0),mat(i?"#8b867c":"#7d786f")); m.scale.set(1.15,h/w,1); m.rotation.y=i*1.3; m.position.set(dx,h*.55,dz); m.castShadow=true; g.add(m); }); if(!st().hat2){ const c=new T.Mesh(new T.ConeGeometry(.42,.24,20,1,true),new T.MeshLambertMaterial({color:"#d8b878",side:T.DoubleSide})); c.position.set(.05,.68,0); c.rotation.set(.22,0,-.3); g.add(c); } g.position.set(x,y,z); g.userData.islKeep=1; SG.add(g); }
   const dayLeft=D=>D?(D.b?0:1)+(D.g&1?0:1)+(D.g&2?0:1):0;
   function daySheet(){ const D=dayGet(); if(!D) return; const n=(D.g&1)+((D.g>>1)&1), tip=D.t&&TIPS[D.t], F=(bag.lf||{}).fish||{}, B=(bag.lf||{}).bug||{}, tipOk=D.t&&((F[D.t]&&F[D.t][0])||(B[D.t]&&B[D.t][0])); const N=(()=>{ try{ return MZ_ISLCOUNT(); }catch(e){ return null; } })();
     openSheet("islDay","🏝️ 今天的島",`<div class="lf-row"><div class="t"><b>🍾 漂流瓶</b>　${D.b?"✓ 看過了":"沙灘上有東西在發亮"}<br><small>${D.b?"明天海浪會再送一個來。":DAYS.b?`在島的${dn8(DAYS.b)}邊沙灘。`:""}</small></div></div>
@@ -23082,7 +23115,7 @@ const ISL2=(()=>{
     /* each spot settles on land (a little toward the middle if it came out in the water) */
     const L=I(); for(const d of DIGS){ if(d[0].startsWith("day")) continue; for(let k=0;k<20&&L.hL(d[1],d[2])<.35;k++){ d[1]*=.95; d[2]*=.95; } }
     try{ { const L=I(); if(L.CV){ PL.cv=[L.CV.E[0]+L.CV.A[0]*3.2,L.CV.E[1]+L.CV.A[1]*3.2]; } } lighthouse(); temple(); wreckShip(); house(); lookout(); cave(); carved("k1s",...PL.k1); carved("k2s",...PL.k2); pageMarks(); }catch(e){ console.warn("isl story build",e); }
-    try{ DOG.day=-1; DAYS.d=""; dayGet(); }catch(e){ console.warn("isl day",e); }
+    try{ hatMark(); }catch(e){ console.warn("isl hat",e); } try{ DOG.day=-1; DAYS.d=""; dayGet(); }catch(e){ console.warn("isl day",e); }
     try{ const Lo=layGet(); for(const [k,id] of [["lh","lh"],["tp","tp"],["hs","hs"],["lk","lk"],["k1","k1s"],["k2","k2s"],["ship","ship"],["cvp","cv"]]){ const g=SM[id], o=Lo[k]; if(!g||!o) continue; if(o[2]!=null) g.rotation.y=o[2]; if(o[3]) g.scale.setScalar(o[3]); } }catch(e){ console.warn("isl lay",e); }
     try{ const sh=SHIPAT(), tr=layRot("tp",0), ts=laySz("tp"), sr=layRot("ship",.32), ss=laySz("ship"), lt=(a,b)=>[PL.tp[0]+(a*Math.cos(tr)+b*Math.sin(tr))*ts,PL.tp[1]+(-a*Math.sin(tr)+b*Math.cos(tr))*ts]; L.setBlocks&&L.setBlocks([[PL.lh[0],PL.lh[1],2.5*laySz("lh")],[...lt(0,-.6),3.9*ts,1.9*ts,-tr],[...lt(-3.9,2.1),.7*ts],[...lt(3.9,2.1),.7*ts],[sh[0],sh[1],7.4*ss,2.3*ss,-sr]]); }catch(e){ console.warn("isl blocks",e); } /* (the lighthouse, the temple's walls and its two lions, the ship) */
     try{ if(SM.lhRubble) SM.lhRubble.traverse(o=>o.userData.keepApart=1); if(SM.flag) SM.flag.userData.keepApart=1; for(const k of ["lh","hs","lk","cv","k1s","k2s"]) if(SM[k]) mergeG(SM[k]); }catch(e){ console.warn("isl merge",e); } }
@@ -23093,7 +23126,7 @@ const ISL2=(()=>{
     for(const [q,col,o] of parts){ P.set(q.attributes.position.array,off*3); Nn.set(q.attributes.normal.array,off*3); C.set(col.array,off*3); off+=q.attributes.position.count; q.dispose(); if(o.parent) o.parent.remove(o); o.geometry.dispose(); o.material.dispose(); }
     const geo=new T.BufferGeometry(); geo.setAttribute("position",new T.BufferAttribute(P,3)); geo.setAttribute("normal",new T.BufferAttribute(Nn,3)); geo.setAttribute("color",new T.BufferAttribute(C,3)); geo.computeBoundingSphere();
     const mm=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})); mm.castShadow=true; mm.userData.islKeep=1; g.add(mm); }
-  function unbuild(){ if(!SG) return; scene.remove(SG); SG.traverse(o=>{ if(o.isMesh||o.isSprite){ if(o.geometry&&o.geometry!==MOUND) o.geometry.dispose(); if(o.material&&o.material!==PAPER) o.material.dispose(); } }); SG=null; for(const k in SM) delete SM[k]; for(const k in PGM) delete PGM[k]; for(const k in DGM) delete DGM[k]; FALLM=null; BTL=null; dogOff(); }
+  function unbuild(){ if(!SG) return; scene.remove(SG); SG.traverse(o=>{ if(o.isMesh||o.isSprite){ if(o.geometry&&o.geometry!==MOUND) o.geometry.dispose(); if(o.material&&o.material!==PAPER) o.material.dispose(); } }); SG=null; for(const k in SM) delete SM[k]; for(const k in PGM) delete PGM[k]; for(const k in DGM) delete DGM[k]; FALLM=null; BTL=null; HTM=null; dogOff(); }
   /* ---------- 小小黑 ---------- */
   const DOG={day:-1,g:null,B:null,x:0,z:0,ry:0,mode:"",ld:0,t:0,tgt:null,bark:0,dig:-1,ph:0};
   function dogOn(){ if(DOG.g||DOG.ld) return; DOG.ld=1; loadShared("husky",m=>{ DOG.ld=0; if(!ISL.on||DOG.g) return; const d=(src=>{ const c=src.clone(true), B={}; c.traverse(o=>{ if(o.isBone) B[o.name]=o; }); c.traverse(o=>{ if(o.isSkinnedMesh){ const sk=o.skeleton; o.bind(new T.Skeleton(sk.bones.map(b=>B[b.name]||b),sk.boneInverses.map(m=>m.clone())),o.bindMatrix); } }); return {g:c,B}; })(m); /* (a skinned copy, the way the sled's huskies are made) */ d.g.traverse(q=>{ if(q.isMesh){ q.material=q.material.clone(); q.material.color=new T.Color("#3a3a3e"); if(q.material.map) q.material.color.set("#55555a"); q.material.userData.noSnow=1; q.castShadow=true; q.frustumCulled=false; } }); const w=new T.Group(); w.scale.setScalar(.58); w.add(d.g); w.userData.islKeep=1; w.userData.noMerge=1; scene.add(w); DOG.g=w; DOG.B=d.B; const L=I(); if(!DOG.x){ DOG.x=meAv.pos.x+6; DOG.z=meAv.pos.y+6; } }); }
@@ -23127,6 +23160,7 @@ const ISL2=(()=>{
   /* ---------- the buttons the story adds (ISLE asks for them: MZ_ISLCHIPS) ---------- */
   function chips(P,S){ if(!SG) return []; const H=LH(), A=[];
     for(const k in PGM){ const g=PGM[k]; if(Math.hypot(g.position.x-meAv.pos.x,g.position.z-meAv.pos.y)<2.2&&Math.abs(g.position.y-meAv.root.position.y)<5){ A.push(["isl2:page:"+k,"📖 撿起一張舊紙"]); break; } }
+    if((ISL.tide||0)>.6){ const L=I(), id=tideId(); L.TPOOL.forEach((p,i)=>{ if(dist(p)<p[2]+1.5&&!(S.tpk===id&&(S.tpm&(1<<i)))) A.push(["isl2:tpool:"+i,"🫧 看看潮池"]); }); if(!S.hat2&&dist(HATP())<2.2) A.push(["isl2:hat","👒 石頭上有一頂斗笠"]); }
     if(BTL&&DAYS.b&&dist(DAYS.b)<2.4) A.push(["isl2:bottle","🍾 撿起漂流瓶"]);
     if(H.dog>=2&&dogNear(2.4)&&DOG.day<0&&DOG.dig<0&&!(H.door&&!H.fix)){ const D=dayGet(); if(D&&(D.g&3)!==3) A.push(["isl2:lead","🐕 小小黑，帶路！"]); }
     if(H.dog===1&&dogNear(3)) A.push(["isl2:dogmeet","🐕 黑色的小狗"]);
@@ -23275,6 +23309,8 @@ const ISL2=(()=>{
     if(a[1]==="in"){ inside(a[2]); return true; }
     if(a[1]==="page"){ const i=+a[2]; T5.work("pick",.8,()=>gotPage(i)); return true; }
     if(a[1]==="read"){ const p=PLACES.find(q=>q[0]===a[2]); if(p) openSheet("islCarve","✍️ "+p[2],`<p class="note">石頭上刻著字，刻得很深，邊邊被風吹得圓圓的。</p><div class="isl-page" style="text-align:center;transform:none">${p[5].join("<br>")}</div>`); if(!document.getElementById("islPgCss")){ const s=document.createElement("style"); s.id="islPgCss"; s.textContent=PAPERCSS; document.head.appendChild(s); } return true; }
+    if(a[1]==="tpool"){ const i=+a[2], id=tideId(); if(S.tpk!==id){ S.tpk=id; S.tpm=0; } if(S.tpm&(1<<i)) return true; if(!T5.spend(.2,.1)) return true; T5.work("pick",1.2,()=>{ S.tpm|=1<<i; const q=TPT[(Math.random()*TPT.length)|0]; T5.give(q[0],q[1]); toast(`${q[2]}（${T5.IT[q[0]][1]} +${q[1]}）`,3600); saveBag(); }); return true; }
+    if(a[1]==="hat"){ T5.work("pick",1,()=>{ S.hat2=1; S.hat=2; S.hatOn=1; hatMark(); try{ meAv.setAcc(myEq()); markDirty(); }catch(e){} saveBag(); openSheet("islHatS","👒 我的斗笠",`<p class="lead">翻船那天被風吹走的斗笠，卡在石頭縫裡，曬得乾乾的。</p><p class="lead">帽緣少了一小角，戴起來還是剛剛好。</p><p class="note">戴著比較不會渴。在「🎒 背包・製作」可以收起來。</p><div class="row"><button class="primary" data-act="closeSheet">戴上</button></div>`); }); return true; }
     if(a[1]==="bottle"){ T5.work("pick",.9,()=>bottleGet()); return true; }
     if(a[1]==="lead"){ lead(); return true; }
     if(a[1]==="dogmeet"){ const fish=(S.inv.cfish|0)>0?"cfish":(S.inv.fish|0)>0?"fish":null; openSheet("islDog","🐕 黑色的小狗",`<p class="lead">一隻黑色的小狗，脖子上沒有項圈，尾巴搖個不停。牠盯著你，又盯著營火。</p>${fish?`<div class="row"><button class="primary" data-act="isl2Feed" data-v="${fish}">${fish==="cfish"?"🍢 分牠一塊烤魚":"🐟 分牠一條生魚"}</button><button class="secondary" data-act="isl2Pat">摸摸頭</button></div>`:`<div class="row"><button class="secondary" data-act="isl2Pat">摸摸頭</button></div><p class="note">牠好像餓了。有魚的話，分牠一點吧。</p>`}`); return true; }
