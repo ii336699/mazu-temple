@@ -132,7 +132,7 @@ function house(x,y,z,w=5,d=4,h=3,open=false,rot=0){
   for(let j=-2;j<3;j++)beam([j*w*.241,h-.793,s*d*.481],[j*w*.241,h+.078,s*(d*.5+.585)],.082,wood,.052,4);
   if(v===2||v===4)for(let j of [-1,1])silk59(j*w*.376,h-.41,s*(d*.5+.33),.658,v===2?0xc65e31:0xf6ca75)
  }
- tileRoof(0,h,0,w+1.4,d+1.45,h*.495,[0x4d4743,0x5e5850,0x635348,0x484445,0x605656][v])
+ tileRoof(0,h,0,w+1.4,d+1.45,h*.495,[0x5a4a3b,0x695947,0x6b5541,0x574a3e,0x66564a][v])
  }else tileRoof(0,h,0,w+1.4,d+1.45,h*.495)
  })}
 function tree(x,y,z,h,bare=false){
@@ -204,7 +204,7 @@ if(!room){
  vec3 c=mix(base,mirror,.26+.42*edge)+(.048*wave+.073*f);
  c+=vec3(.29,.219,.14)*smoothstep(.32,.49,.78*f+.34*wave)*(1.-smoothstep(8.,36.,d));
  if(bow.z>.04)c+=vec3(.18,.27,.236)*pow(max(0.,sin(14.*d-t*6.+wave*4.)),6.)*smoothstep(.78,1.18,d)*(1.-smoothstep(1.,3.,d))*bow.z;
- ${town?"if(match==0.) c=mix(c,vec3(.909,.763,.556),smoothstep(82.,225.,d));":""}
+ ${town?"float rq=q.y*1.02+1.5*noise(q*vec2(.21,.5)+vec2(t*.045,0.))+.42*noise(q*vec2(.9,1.6)+7.);float rl=abs(fract(rq)-.5)*2.;float rm=smoothstep(.40,.62,noise(q*vec2(.33,1.3)+vec2(19.+t*.03,3.)));float rw=match>.5?.17:.055+.0016*d;c=mix(c,vec3(.33,.245,.15),(match>.5?.40:.34)*(1.-smoothstep(rw*.45,rw,rl))*rm*(1.-smoothstep(match>.5?900.:42.,match>.5?1000.:95.,d)));if(match==0.) c=mix(c,vec3(.909,.763,.556),smoothstep(82.,225.,d));":""}
  finish(c);}`);
  rt=new T.WebGLRenderTarget(480,300,{depthBuffer:true});mir.value=rt.texture;
  let floor=new T.PlaneGeometry(1080,1080);floor.rotateX(-PI/2);
@@ -765,18 +765,22 @@ if(town){
  beam(cross(a,j,-.23),cross(b,j,-1.24),.177,wood);
  beam(cross(a,j,-1.24),cross(b,j,-.23),.163,warm)
  }}
+ function crane58(x,y,z,a){local(x,y,z,a,()=>{for(let k of [-1,1])beam([k*.035,0,0],[k*.05,.33,0],.012,0x3a332c);ball(0,.45,0,.12,.115,.21,0xf1e8d2,10,6);beam([0,.47,-.16],[0,.42,-.36],.075,0x3c3a38,.02);beam([0,.5,.15],[0,.72,.22],.045,0xf1e8d2,.03);beam([0,.72,.22],[0,.86,.17],.03,0xf1e8d2,.028);ball(0,.89,.19,.045,.045,.055,0xf1e8d2,8,5);ball(0,.925,.185,.026,.02,.03,0xc4402b,7,4);beam([0,.885,.23],[0,.865,.40],.016,0x8a7a4a,.004)})}
  for(let i of [.027,.964])for(let s of [-1,1]){
  let [x,y,z]=path(i,s*4.62);
- beam([x,y,z],[x,y+5.4,z],.106,wood,.066);
+ beam([x,y,z],[x,y+9.2,z],.135,wood,.07,8);
  for(let a of [0,1.57])beam([x-.83*sin(a),y+4.56,z-.83*cos(a)],[x+.83*sin(a),y+4.56,z+.83*cos(a)],.056,warm);
- ball(x,y+5.48,z,.12,.21,.12,0xd8c59d)}
+ // 原畫的華表：頂端斜斜的十字木，上面站一隻鶴
+ for(let k of [-1,1])beam([x-.62,y+7.75-k*.36,z],[x+.62,y+7.75+k*.36,z],.055,warm);
+ beam([x,y+9.2,z],[x,y+9.28,z],.24,deep,.24,12);crane58(x,y+9.28,z,i<.5?.4:2.7)}
  flush('汴河 · 貫木虹橋');
  // Warehouses and old shopfronts
  for(let s of [-1,1])for(let j=0;j<3;j++){
  let rowZ=s>0?32+j*11:-24-j*11;
  for(let x=-78;x<82;){
  let w=r(5.4,10.7),z=rowZ+(j>0?r(-1.22,1.22):0);x+=w*.5;
- if(abs(x-(x0+(z-z0)*dx/dz))>w*.5+5.9&&abs(x-(s>0?-23:18))>w*.5+4.7){
+ const market=s>0&&(x-w*.5<-29.4&&x>-62||j>0&&x+w*.5>-12&&x-w*.5<60);
+ if(!market&&abs(x-(x0+(z-z0)*dx/dz))>w*.5+5.9&&abs(x-(s>0?-23:18))>w*.5+4.7){
  let h=r(2.96,4.96);house(x,1.28,z,w,j===0?6.2:r(4.3,6.3),h,false,r(-.103,.103));
  if(j>0&&w>7.6&&r()<.29){house(x,1.28+h+.42,z,w*.65,3.94,2.9,false)}
  if(j>0&&r()<.37)tree(x+w*.3,1.23,z+4,r(4.52,9.28),true);
@@ -788,8 +792,14 @@ if(town){
  }}
  x+=w*.5+r(.54,2.82)+(j&&r()<.22?r(4,8):0)
  }}
- for(let [x,z,h] of [[40,28,13],[34,26,11],[51,27,12],[23,29,10],[-47,-19,9],[-41,-17,11],[35,-20,13],[-48,26,9],[-40,27,8],[-9,-19,9],[-27,-21,12]]){
+ for(let [x,z,h] of [[23,29,10],[-47,-19,9],[-41,-17,11],[35,-20,13],[-9,-19,9],[-27,-21,12]]){
  tree(x,1.22,z,h,true);stop(x,z,.36,.41)}
+ // 畫面前景的大瓦房，一間朝一個方向，不排成一列
+ for(let [x,z,w,d,h,a] of [[-2.5,45.5,15.5,10.5,4.9,.40],[20.5,46,18.5,11,4.8,-.07],[45,47,16.5,11,5.1,.27],[9.5,58.5,12.5,8,3.8,-.24],[33.5,59.5,14,8.4,4,.13],[58,60,12,8,3.9,-.2]])house(x,1.28,z,w,d,h,false,a);
+ // 右下角的老柳樹：樹幹粗、長滿瘤，細枝往上撒開
+ function willow58(x,z,h,lean,k=1){const y=1.1,bark=0x5d4836;let p=[x,y-.3,z],R=.62*k;for(let i=1;i<=7;i++){let q=[x+lean*h*.06*i+.26*k*sin(i*2.2),y+h*.082*i,z+.22*k*cos(i*1.7)],e=R*(1-.07*i);beam(p,q,e,bark,e*.94,12);ball(q[0]+e*.5*sin(i*3),q[1]-.05,q[2]+e*.55*cos(i*2.4),e*.62,e*.5,e*.6,shade(bark,.9),8,5);p=q;R=e}
+ for(let i=0;i<9;i++){const a=i*.7+.3,t=.35+.65*((i*5)%9)/9,L=h*(.20+.10*((i*3)%4)/4),q=[p[0]+L*.62*cos(a),p[1]+L*t,p[2]+L*.62*sin(a)];beam(p,q,R*.42,bark,R*.13,7);for(let j=0;j<6;j++){const b=a+(j-2.5)*.33,m=[q[0]+L*.34*cos(b),q[1]+L*(.24+.1*(j%3)),q[2]+L*.34*sin(b)];beam(q,m,R*.11,bark,R*.035,4);for(let n=0;n<13;n++){const c=b+(n-6)*.17,g=L*(.55+.35*r()),u=[];for(let v=0;v<=5;v++){const w=v/5;u.push([m[0]+g*.62*w*cos(c)+.03*sin(v*3+n),m[1]+g*(.92*w-.30*w*w),m[2]+g*.62*w*sin(c)])}stroke(u,0x6e5a44)}}}stop(x,z,.8*k,.8*k)}
+ willow58(37.5,28.2,8.6,-.9);willow58(52.5,27.6,7.6,.5,.85);willow58(-55,29.5,7.4,.6,.8);
  flush('兩岸 · 瓦舍茶肆與枯柳');
  function parasol(x,y,z,w){
  beam([x,y,z],[x,y+2.8,z],.041,wood);
@@ -923,6 +933,41 @@ if(town){
  flag(x+.66,5.3,z,0,i,.96);
  beam([x,1.27,z],[x,1.63,z],.213,0x634432,.153)
  }
+  // ===== 橋南集市：照原畫補上草蓆棚、大傘、牛車、驢子、豬、轎子、藍白酒旗 =====
+ const G0=1.27;
+ // 草蓆棚：竹竿撐著一張斜斜的蓆子，下面是貨和矮桌
+ function mat58(x,z,w,d,h,a,tilt=.5,kind=0){local(x,G0,z,a,()=>{for(let i of [-1,1])for(let k of [-1,1])beam([i*w*.44,0,k*d*.42],[i*w*.44,h+(k>0?tilt:-tilt)*.5,k*d*.42],.055,wood,.045);const f=(u,v)=>[(u-.5)*w,h+tilt*(v-.5)+.06-.10*sin(PI*u)*sin(PI*v),(v-.5)*d],c=[0xa67c4c,0x916a40,0xb48d5a][kind%3];surface(16,8,f,(u,v)=>shade(c,.84+.12*sin(u*60)+.10*sin(v*44)));for(let i=0;i<=Math.round(w/.42);i++)line(6,v=>{const p=f(i/Math.round(w/.42),v);p[1]+=.02;return p},shade(c,.52));for(let i=0;i<=Math.round(d/.42);i++)line(8,u=>{const p=f(u,i/Math.round(d/.42));p[1]+=.02;return p},shade(c,.6));for(let k of [0,1])beam(f(0,k),f(1,k),.045,warm);
+  box(0,.42,0,w*.62,.07,d*.36,wood);for(let i of [-1,1])for(let k of [-1,1])beam([i*w*.27,0,k*d*.14],[i*w*.27,.42,k*d*.14],.035,deep);
+  if(kind===0)for(let i=0;i<5;i++)vase((i-2)*w*.13,.46,.05*sin(i*3),.24+.07*(i%2),[0x528577,0x8a5236,0xcbbd9f][i%3],i%3);else if(kind===1)for(let i=0;i<7;i++)ball((i-3)*w*.09,.55,.1*cos(i*2),.13,.10,.13,[0xc77931,0xa4a443,0xb14226][i%3],8,5);else for(let i=0;i<4;i++)box((i-1.5)*w*.15,.55,0,.3,.2,.36,[0x677d6a,0xbc5639,0x526065,0xe0c48c][i]);
+  for(let i=0;i<4;i++)sack58((i-1.5)*w*.2,-d*.30-.1*(i%2),i)});stop(x,z,w*.46,d*.42)}
+ function sack58(x,z,i=0){bag58(x,0,z,1,i)}
+ // 布袋：底下寬、肩膀斜、袋口綁一圈草繩
+ function bag58(x,y,z,k,i){const R=[.17,.25,.265,.245,.19,.075,.065,.115],H=[0,.03,.13,.27,.40,.47,.50,.60],c=[0x8f6f45,0x7d603c,0x9a7b50][abs(i)%3];surface(11,14,(u,v)=>{const q=v*6.999,j=Math.floor(q),f=q-j,e=(mix(R[j],R[j+1],f)*(1+.06*sin(u*tau*3+i*2)+.05*sin(v*9+i)))*k;return [x+e*cos(u*tau),y+mix(H[j],H[j+1],f)*k,z+e*.86*sin(u*tau)]},(u,v)=>shade(c,.72+.34*v+.08*sin(u*tau*5+i)));for(let q of [.475,.495])line(12,u=>[x+.078*k*cos(u*tau),y+q*k,z+.07*k*sin(u*tau)],0x3f2f1c)}
+ // 大傘
+ function brolly58(x,z,w){parasol(x,G0,z,w);local(x,G0,z,x,()=>{box(0,.36,0,w*.8,.07,.7,wood);for(let i=0;i<4;i++)ball((i-1.5)*w*.18,.47,.1*sin(i*4),.12,.1,.12,[0xc77931,0xa4a443,0xb14226,0xcf9f39][i],8,5);sack58(w*.55,-.2,i58++);sack58(w*.68,.15,i58++)});stop(x,z,w*.5,w*.42)}
+ let i58=0;
+ // 四隻腳的動物，同一副骨架：牛、驢、豬
+ function beast58(x,z,a,k,load=0){const o={ox:[1.0,.40,.34,.62,0x6b4a33],calf:[.72,.29,.25,.5,0x8a6242],ass:[.78,.27,.25,.66,0x6f665c],pig:[.44,.2,.19,.24,0x4c433d]}[k],[L,H,W,G,c]=o;local(x,G0,z,a,()=>{ball(0,G+H*.8,0,W,H,L*.62,c,14,9);ball(0,G+H*1.02,L*.34,W*.86,H*.86,L*.30,shade(c,1.04),12,7);for(let i of [-1,1])for(let q of [-1,1]){const zz=q*L*.40;beam([i*W*.6,G+H*.5,zz],[i*W*.62,G*.5,zz+.03*q*i],W*.30,c,W*.19,8);beam([i*W*.62,G*.5,zz+.03*q*i],[i*W*.6,.02,zz+.06*i],W*.19,shade(c,.85),W*.17,8);ball(i*W*.6,.03,zz+.07*i,W*.2,.045,W*.24,0x2c241e,7,4)}
+  const hy=k==='ox'||k==='calf'?G+H*1.15:k==='ass'?G+H*1.9:G+H*.7,hz=L*.92;beam([0,G+H*1.05,L*.45],[0,hy,hz-.08],W*.62,c,W*.42,10);ball(0,hy,hz,W*.42,W*.44,W*.56,c,10,7);ball(0,hy-W*.18,hz+W*.52,W*.30,W*.28,W*.36,shade(c,k==='pig'?1.3:.8),9,6);for(let i of [-1,1]){beam([i*W*.34,hy+W*.18,hz-W*.1],k==='ass'?[i*W*.42,hy+W*1.25,hz-W*.15]:[i*W*.92,hy+W*.18,hz-W*.2],W*.13,shade(c,.9),W*.03,6);ball(i*W*.30,hy+W*.10,hz+W*.36,W*.07,W*.08,W*.05,0x17120f,6,4);if(k==='ox'){beam([i*W*.24,hy+W*.34,hz],[i*W*.74,hy+W*.72,hz+.02],W*.10,0xcbb892,W*.07,7);beam([i*W*.74,hy+W*.72,hz+.02],[i*W*.62,hy+W*1.15,hz+.08],W*.07,0xcbb892,W*.015,7)}}
+  stroke([[0,G+H*1.1,-L*.62],[.03,G+H*.7,-L*.74],[0,G*.8,-L*.76]],shade(c,.6));beam([0,G+H*1.05,-L*.60],[.02,G*.95,-L*.75],W*.07,c,W*.05,5);
+  if(load){for(let i of [-1,1]){ball(i*W*1.28,G+H*1.0,0,W*.6,H*.86,L*.34,[0xb08f5e,0x9c5b39,0x5f7363][load%3],11,7);for(let q of [-.14,.14])line(12,u=>[i*W*1.28+W*.62*cos(u*tau),G+H*1.0+H*.88*sin(u*tau),q],deep)}box(0,G+H*1.72,0,W*1.7,.06,L*.42,0x8c4a30)}});stop(x,z,k==='pig'?.3:.62,k==='pig'?.3:.62)}
+ function wheel58(x,y,z,R){for(let i=0;i<22;i++){const p=q=>[x,y+R*sin(q/22*tau),z+R*cos(q/22*tau)];beam(p(i),p(i+1),.062,wood,.062,6)}for(let i=0;i<14;i++)beam([x,y,z],[x,y+R*sin(i/14*tau),z+R*cos(i/14*tau)],.028,warm,.022,5);beam([x-.12,y,z],[x+.12,y,z],.13,deep,.13,10)}
+ // 牛車：兩個大輪子、拱形的蓆篷，前面一頭牛拉
+ function cart58(x,z,a,kind){local(x,G0,z,a,()=>{for(let i of [-1,1])wheel58(i*.78,.74,0,.74);beam([-.86,.74,0],[.86,.74,0],.06,deep);box(0,.98,0,1.18,.12,2.05,wood);for(let i of [-1,1]){beam([i*.48,.98,.9],[i*.40,.95,2.9],.045,warm);for(let k=0;k<6;k++)beam([i*.58,1.02,-.95+k*.38],[i*.58,1.45,-.95+k*.38],.025,deep);beam([i*.58,1.45,-1.0],[i*.58,1.45,1.0],.035,wood)}beam([-.42,.98,2.86],[.42,.98,2.86],.055,deep);if(kind){const f=(u,v)=>[.62*cos(u*PI),1.4+.78*sin(u*PI),2.1*(v-.5)];surface(18,8,f,(u,v)=>shade(0xa98c5c,.85+.12*sin(v*50)));for(let i=0;i<=8;i++)line(16,u=>f(u,i/8),0x6b5230);for(let i=0;i<=9;i++)line(6,v=>f(i/9,v),0x7a5f39)}else for(let i=0;i<11;i++)sackAt(((i%3)-1)*.36,1.26+.33*Math.floor(i/6),-.7+.36*(i%5),i)});const c=cos(a),s=sin(a),wx=(u,v)=>[x+u*c-v*s,z+u*s+v*c];const[a1,b1]=wx(0,2.35);beast58(a1,b1,a,'ox');stop(x,z,1.1,1.2)}
+ function sackAt(x,y,z,i){bag58(x,y-.2,z,.78,i)}
+ // 轎子：烏木小屋，兩根長槓
+ function sedan58(x,y,z,a){local(x,y,z,a,()=>{for(let i of [-1,1])for(let k of [-1,1])beam([i*.42,.12,k*.44],[i*.42,1.5,k*.44],.04,deep);box(0,.18,0,.92,.09,.96,deep);for(let i of [-1,1]){box(i*.43,.62,0,.04,.82,.86,0x5a3426);for(let k=-3;k<=3;k++)box(i*.43,1.24,k*.12,.05,.34,.02,wood);beam([i*.52,.78,-1.7],[i*.52,.78,1.7],.035,wood)}box(0,.62,-.45,.84,.82,.04,0x5a3426);surface(6,4,(u,v)=>[(u-.5)*.8,.2+1.24*(1-v),.46+.03*sin(u*19)],(u,v)=>shade(0x8e3a2a,.9+.16*sin(u*38)));tileRoof(0,1.5,0,1.25,1.3,.34,0x4d4743);ball(0,1.93,0,.07,.1,.07,brass,8,5)})}
+ // 藍白直條的大酒旗，掛在高竿上（原畫左邊那一面）
+ function banner58(x,z,h){beam([x,G0,z],[x,G0+h,z],.10,wood,.06,8);beam([x-.15,G0+h-.3,z],[x+2.5,G0+h-.3,z],.05,deep);for(let i=0;i<5;i++){const c=i%2?0xe9dcbc:0x3f5a78;surface(3,14,(u,v)=>{const q=(i+u)/5;return [x+.12+q*2.2+.10*v*sin(v*4),G0+h-.36-v*4.3,z+.20*v*sin(q*4+v*5)]},(u,v)=>shade(c,.92+.1*sin(v*17)))}beam([x-.3,G0,z],[x+.3,G0,z],.24,0x634432,.2,8)}
+ for(let q of [[-35.4,31.6,5.6,3.4,2.75,.16,.75,0],[-43.6,30.6,6.2,3.6,2.9,-.22,-.8,1],[-51.4,32.5,5.4,3.6,2.7,.3,.7,2],[-39.2,38.6,6.4,3.8,3.0,-.12,.8,2],[-48.6,40.6,5.8,3.6,2.8,.36,-.7,0],[-32.6,41.4,4.6,3.2,2.6,.1,.6,1]])mat58(...q);
+ for(let q of [[-31.2,35.6,2.1],[-46.2,35.4,2.3],[-37.4,45.2,2.4],[-55.4,37,2.2],[-43.2,48.4,2.1],[-31.6,52.6,2.4],[-28.6,55.8,2.2],[-38.8,55,2.3]])brolly58(...q);
+ cart58(-34.2,48.6,1.15,1);cart58(-50.4,50.6,1.35,0);cart58(-44.6,55.4,-1.9,1);
+ for(let q of [[-41.6,34.8,.8,'ass',1],[-33.6,37.9,2.2,'ass',2],[-52.8,45,-.6,'ass',3],[-38.6,50.6,.5,'calf',0]])beast58(...q);
+ for(let i=0;i<6;i++)beast58(-47.4+(i%3)*.95+.3*sin(i*5),44.6+Math.floor(i/3)*1.0,1.3+.35*sin(i*3),'pig');
+ banner58(-52.6,42.6,8.2);sedan58(-28.6,1.28,30.4,1.45);stop(-28.6,30.4,.9,.8);
+ // 原畫裡，兩邊橋頭也擠著棚子
+ for(let q of [[-9.6,28.0,4.4,2.8,2.6,.08,.55,1],[6.4,28.2,4.8,2.8,2.6,-.1,.6,0]])mat58(...q);
+ flush('橋南集市 · 草蓆棚、大傘、牛車');
   for(let i=0;i<12;i++)for(let s of [-1,1]){
  if((s===1&&[2,3,8].includes(i))||(s<0&&[5,10].includes(i)))continue;
  if(i===0&&s>0){nStalls++;continue}let x=-23+s*(5.17+.55*sin(i*5.4)),z=25+i*2.83;stall(x,1.27,z,PI*s/2+.12*sin(i),i%3===1||s>0&&i%4===0);stop(x,z,1.06,1.29)}
@@ -1530,16 +1575,17 @@ if(town){
  jobs.push({x,z,yaw:theta+PI/2,bridge:true,kind:'browse',clock:i*1.8,role:i%2?2:5})
  }
  // Small groups look over the river, chat and cool themselves.
- for(let t of [.044,.22,.262,.353,.419,.548,.62,.687,.948,.301,.58,.827,.14,.47,.9,.08,.747,.39,.182,.78,.65,.972,.233,.853,.701]){
+ for(let t of [.044,.22,.262,.353,.419,.548,.62,.687,.948,.301,.58,.827,.14,.47,.9,.08,.747,.39,.182,.78,.65,.972,.233,.853,.701,.51,.325,.445,.565,.605,.665,.725,.285,.37,.495,.53,.64]){
  for(let s of [1,-1]){
- if(jobs.length>=174)break;
+ if(jobs.length>=196)break;
  if(s<0&&bridgeStalls.some(v=>abs(t-v)<.044)||s>0&&abs(t-.5)<.035)continue;
  let [x,,z]=path(t,s*(3.475+.164*sin(t*132)));
  if(jobs.some(j=>!j.route&&hypot(x-j.x,z-j.z)<.946))continue;
  let kind=jobs.length%4===0?'talk':jobs.length%3===0?'fan':'watch';
  jobs.push({x,z,bridge:true,yaw:theta-s*PI/2+(kind==='talk'?1.27:.25)*sin(t*58),kind,role:[9,2,1,8,5,7,4][jobs.length%7]})
  }}
- if(jobs.length!==174)throw Error('汴河排班 '+jobs.length);
+ for(let [x,z,yaw,kind,role] of [[-35.2,34.6,3.1,'browse',5],[-43.4,33.9,3.3,'browse',2],[-42.4,40.9,-.6,'talk',1],[-41.3,40.7,1.2,'talk',4],[-37.2,42.0,3.0,'browse',8],[-33.4,46.3,.7,'watch',3],[-48.4,42.9,2.2,'watch',6],[-49.0,48.2,1.2,'watch',3],[-40.2,49.6,-.9,'fan',9],[-32.0,44.0,2.8,'browse',0]])jobs.push({x,z,yaw,kind,role,clock:x});
+ if(jobs.length>206)throw Error('汴河排班 '+jobs.length);
  for(let job of jobs)person(job);
  batch('市井行旅 · 挑擔與買賣');
   // Facing the channel, moving on the same transform as the gunwales.
@@ -1550,13 +1596,18 @@ if(town){
  yaw:k*.84,kind:'boat',role:3,ship,oar:k!==0?Math.sign(k):0};
  jobs.push(job);person(job)
  }}
+  // 原畫的主角：大漕船要過橋，桅杆正在放倒，滿船的人撐篙、拉繩、大喊
+ function grain58(l,b){const h=b*.192,c=0xa98c5c;for(let [z0,z1,k] of [[-.40,-.22,.9],[.33,.44,.8]]){const f=(u,v)=>[b*.40*k*cos(u*PI),h+.25+b*.36*k*sin(u*PI),l*mix(z0,z1,v)];surface(16,6,f,(u,v)=>shade(c,.86+.1*sin(v*40)));for(let i=0;i<=6;i++)line(16,u=>f(u,i/6),0x6b5230);for(let i=0;i<=8;i++)line(5,v=>f(i/8,v),0x7a5f39)}
+  const piv=[0,h+1.2,l*.02],tip=[.4,h+4.7,-l*.60];beam(piv,tip,.19,wood,.10,10);for(let i=1;i<6;i++){const p=[0,1,2].map(q=>mix(piv[q],tip[q],i/6));beam([p[0],p[1]-.09,p[2]],[p[0],p[1]+.09,p[2]],.2,warm,.2,10)}for(let s of [-1,1]){beam([s*.34,h,l*.02],[s*.30,h+2.2,l*.02],.10,deep,.08);for(let i=0;i<7;i++)stroke([[s*b*.42,h+.35,l*(-.30+.10*i)],tip],0x5b4632)}for(let i=0;i<5;i++)stroke([[(i-2)*.5,h+.5,l*.46],[piv[0],h+2.2,piv[2]],tip],0x5b4632);
+  for(let s of [-1,1])for(let i=0;i<9;i++){const z=l*(-.42+.10*i);beam([s*b*.47,h+.05,z],[s*b*.47,h+.78,z],.045,deep);if(i<8)beam([s*b*.47,h+.72,z],[s*b*.47,h+.72,z+l*.10],.04,wood)}beam([0,h+.5,-l*.47],[0,h-.2,-l*.60],.12,wood,.30,8);for(let i=0;i<8;i++)ball(((i%3)-1)*.55,h+.34,l*(.27+.02*(i%2))+.5*Math.floor(i/3),.32,.27,.36,[0x8f6f45,0x7d603c][i%2],9,6)}
+ function crew58(ship,b,l){const deck=b*.192+.02;[[-.42,.30,1.4,1],[-.42,.16,1.5,1],[-.42,.02,1.6,1],[.42,.27,-1.4,-1],[.42,.13,-1.5,-1],[.42,-.02,-1.5,-1],[-.12,.45,.1,0],[.14,.42,-.2,0],[-.1,-.45,2.9,0],[.16,-.43,3.3,0],[0,-.02,.15,2],[.2,.06,-.3,2],[-.22,.04,.4,2]].forEach(([u,v,yaw,o],i)=>{const job={x:u*b,y:o===2?deck+b*.36+.05:deck,z:l*v,yaw,kind:'boat',role:[3,6,3,0][i%4],ship,oar:o===2?0:o};jobs.push(job);person(job)})}
   const mkHull=(x,z,l,b,a,speed)=>{
  const boat={slot:jointId++,x,z,l,b,a,speed,frame:matrix(),index:hulls.length};
  hulls.push(boat);return boat
  };
- for(let [x,z,l,b,a,speed] of [[12,5.15,23,4.54,PI/2,-1.56],[66,5.15,14,3.1,PI/2,-1.56],[-47,5.15,16,3.6,PI/2,-1.56],[-36,15,12,3.07,1.78,0],[-17,-2,14,3.53,-PI/2,1.83],[39,-2,16,3.61,-PI/2,1.83],[25,14.8,7,1.91,1.3,0]]){
+ for(let [x,z,l,b,a,speed] of [[16.2,1.3,25,5.2,1.10,0],[66,11.2,14,3.0,PI/2,-1.2],[-47,11.2,16,3.2,PI/2,-1.2],[-36,16.6,12,3.07,1.78,0],[-17,-8,14,3.1,-PI/2,1.4],[39,-8,16,3.2,-PI/2,1.4],[25,16.6,7,1.91,1.3,0]]){
  let ship=mkHull(x,z,l,b,a,speed);
- vessel(0,0,0,l,b,0,l>20||x===66||x===-47);
+ vessel(0,0,0,l,b,0,l>20||x===66||x===-47);if(l>20)grain58(l,b);
  local(0,0,0,0,()=>{
  // Open cargo skiffs, reed barges, boat cabins and steering oars.
  let big=l>20,h=b*.192;
@@ -1590,10 +1641,10 @@ if(town){
  for(let j of [-1,1])stroke([[j*b*.34,b*.2,-l*.24],p,[j*b*.26,b*.21,l*.44]],deep);
  for(let i=0;i<9;i++)ball(r(-.74,.74),1.04,r(-9.87,-8.24),.45,.33,.54,warm,8,5)
  }});
- bind(ship.slot);board(ship,b,l)
+ bind(ship.slot);board(ship,b,l);if(l>20)crew58(ship,b,l)
  }
  // Moored square riggers move on their lines outside the two navigable lanes.
- for(let [x,z,a,len] of [[48,14.88,1.34,14],[66,-8.77,1.49,12],[-57,-8.34,-1.56,18],[-83,14.15,1.37,14],[77,14,1.46,17]]){
+ for(let [x,z,a,len] of [[48,14.88,1.34,14],[66,-11.6,1.55,12],[-57,-11.4,-1.56,18],[-83,14.15,1.37,14],[77,14,1.46,17]]){
  const ship=mkHull(x,z,len,3.11,a,0);vessel(0,0,0,len,3.11,0);
  local(0,0,0,0,()=>{
   const M=len*.71;

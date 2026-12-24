@@ -235,7 +235,7 @@ function animate(t){
  if(boat58>0){if(pressed.size||jx||jy||flying)boat58=0;else{boat58-=dt;const p=z-dt*2.06*Math.sin(Math.PI*Math.max(0,boat58)/2.55);if(allowed(x,p))z=p}}
  forestQuality(t,ms);
  const LH=window.LakeHook,hold=LH?.lock,a=hold?0:jx+k('d')-k('a'),b=hold?0:jy+k('w')-k('s');
- const speed=dt*(flying?6.1:pressed.has('shift')?8.25:4.3)*gears[speedIndex]/Math.max(1,Math.hypot(a,b));
+ const speed=dt*(window.LakeHook?.slow||1)*(flying?6.1:pressed.has('shift')?8.25:4.3)*gears[speedIndex]/Math.max(1,Math.hypot(a,b));
  const dx=(a*Math.cos(yaw)+b*Math.sin(yaw))*speed,dz=(a*Math.sin(yaw)-b*Math.cos(yaw))*speed;
  const sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));
  for(let i=0;i<sub;i++){if(allowed(x+dx/sub,z))x+=dx/sub;if(allowed(x,z+dz/sub))z+=dz/sub;if(!flying)zone.onStep?.(x,z);}
