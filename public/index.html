@@ -928,7 +928,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s4":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s4":file==="town/join"||file==="walker"?"35.9.78-i1":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -30297,7 +30297,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.71-m4":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s4":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"||f==="walker.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s4":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
@@ -30982,7 +30982,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moo
     /* (18:13 主委「到底為什麼還是暗的」 — inside 禪房 at night the rooms were still lit by the cold blue moon and sky: while the camera is inside
        the building, the sky light turns warm and the moonlight is turned well down, just for drawing — outside is untouched) */
     { const HEMI=gw.getObjectByName("Preview Ambient"), SUN=gw.getObjectByName("Preview Sun"); if(HEMI&&HEMI.isHemisphereLight&&SUN){ const WARM=new T.Color("#ffd7a3"), WG=new T.Color("#b9814c"), hc=new T.Color(), hg=new T.Color();
-        let mix0=0; const R0=renderer.render; renderer.render=function(sc,cam){ let ins=0; if(cam===camera){ const p=cam.position; ins=(p.x>37.3&&p.x<60.7&&p.z>-39.7&&p.z<-15.3&&p.y<10.5)?1:0; } mix0+=(ins-mix0)*.12; if(mix0<.003) mix0=0;
+        let mix0=0; const R0=renderer.render; renderer.render=function(sc,cam){ let ins=0; if(cam===camera){ const p=cam.position; const m=meAv&&meAv.pos; ins=(p.x>37.3&&p.x<60.7&&p.z>-39.7&&p.z<-15.3&&p.y<10.5)||(m&&m.x>37.2&&m.x<60.8&&m.y>-39.8&&m.y<-15.2)?1:0; /* (12/25 00:17 主委「禪房一樓燈會閃」: the camera backs out through a wall while you are still inside, and the rooms went dark and bright again as you turned — it stays warm for as long as you are in) */ } mix0+=(ins-mix0)*.12; if(mix0<.003) mix0=0;
           if(!mix0||cam!==camera) return R0.apply(this,arguments); const k=NK(), hi=HEMI.intensity, si=SUN.intensity; hc.copy(HEMI.color); hg.copy(HEMI.groundColor);
           HEMI.color.lerp(WARM,mix0); HEMI.groundColor.lerp(WG,mix0); HEMI.intensity=hi+(Math.max(hi,1.05+.15*k)-hi)*mix0; SUN.intensity=si*(1-mix0*(.35+.5*k));
           try{ return R0.apply(this,arguments); } finally{ HEMI.color.copy(hc); HEMI.groundColor.copy(hg); HEMI.intensity=hi; SUN.intensity=si; } }; R.innLight=1; } }
