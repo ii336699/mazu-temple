@@ -379,10 +379,10 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #arrivalPick{position:absolute;top:24%;width:100%;left:0}
 .arrival-maps{display:flex;justify-content:center;gap:min(3vw,4.6vh);margin:4vh auto}
 .arrival-map{
-  position:relative;width:min(40vw,68vh,600px);height:min(27vw,48vh,400px);
+  position:relative;width:min(29vw,60vh,470px);height:min(20vw,42vh,320px);
   display:flex;justify-content:space-between;align-items:flex-end;overflow:hidden;
-  background:#4c130a;border:2px solid #f1c374;padding:min(2.3vw,3.5vh,36px);
-  border-radius:min(2.1vw,3vh);font:700 min(4vw,5.9vh,53px)/1.1 var(--brush);
+  background:#4c130a;border:2px solid #f1c374;padding:min(1.8vw,3vh,28px);
+  border-radius:min(2.1vw,3vh);font:700 min(3.2vw,5.4vh,46px)/1.1 var(--brush);
   box-shadow:0 0 0 4px #541608,0 0 0 5px #be783f,0 12px 30px #260100b0;
   text-shadow:0 2px 4px #280700;letter-spacing:.09em;transition:transform .2s,border-color .2s;
 }
@@ -390,7 +390,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .arrival-map img{width:100%;height:100%;object-fit:cover}
 .arrival-map::before{z-index:1;background:linear-gradient(transparent 45%,#290b0538 62%,#260801e8 100%)}
 .arrival-map::after{z-index:1;inset:5px;border:1px solid #fff0b49e;border-radius:inherit}
-.arrival-map span{position:relative;z-index:2}
+.arrival-map span{position:relative;z-index:2;text-align:left}
+.arrival-map em{display:block;font:500 clamp(12px,.34em,17px)/1.4 var(--f-ui);letter-spacing:.04em;margin-top:.35em;color:#ffe8bf}
 .arrival-map i{width:.95em;height:.95em;border-radius:50%;border:1px solid #ffde93;display:grid;place-items:center;background:#42150b88;z-index:2}
 .arrival-map i::after{content:"";width:.26em;height:.26em;transform:translateX(-15%) rotate(45deg);border:solid #ffedbd;border-width:2px 2px 0 0}
 .arrival-map:focus-visible{outline:3px solid #fff7df;outline-offset:7px}
@@ -415,10 +416,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
   .arrival-title{font-size:min(10vw,7vh);top:max(10.5%,calc(env(safe-area-inset-top) + 24px))}
   .arrival-legend{font-size:min(5.1vw,3vh)}
   #arrivalPick{top:21%}
-  .arrival-maps{flex-direction:column;align-items:center;gap:2.7vh;margin:2.8vh auto}
-  .arrival-map{width:min(81vw,47vh);height:min(50vw,26vh);font-size:min(7.6vw,4.3vh);padding:min(4.6vw,2.7vh);border-radius:17px}
+  .arrival-maps{flex-direction:column;align-items:center;gap:2.3vh;margin:2.4vh auto}
+  .arrival-map{width:min(81vw,47vh);height:min(42vw,18.4vh);font-size:min(7vw,3.7vh);padding:min(4vw,2vh);border-radius:17px}
   #arrivalWait{padding-top:12vh;padding-bottom:max(8vh,calc(env(safe-area-inset-bottom) + 12px))}
   .arrival-bar{width:72vw}
+  #arrivalPick small{font-size:min(3.5vw,2.1vh,19px);padding:.54em 1.1em;letter-spacing:.03em}
 }
 @media(max-height:460px) and (orientation:landscape){
   #arrivalPick{top:21%}.arrival-legend{font-size:4.1vh}.arrival-maps{margin:3vh auto}.arrival-map{height:46vh}
@@ -680,8 +682,9 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
       <div class="arrival-maps">
         <button class="arrival-map" type="button" data-map="35"><img alt="" data-src="/v35/arrival/new.jpg"><span>新地圖</span><i aria-hidden="true"></i></button>
         <button class="arrival-map" type="button" data-map="0"><img alt="" data-src="/v35/arrival/classic.jpg"><span>舊地圖</span><i aria-hidden="true"></i></button>
+        <button class="arrival-map" type="button" data-map="35p"><img alt="" data-src="/v35/arrival/phone.jpg"><span>手機版<em>新地圖，跑起來比較順</em></span><i aria-hidden="true"></i></button>
       </div>
-      <small>兩種外觀都能前往望月丘陵，任務與背包共用</small>
+      <small>每一種都能前往望月丘陵，任務與背包共用</small>
     </div>
     <div id="arrivalWait" hidden>
       <div class="arrival-legend" id="arrivalName"></div>
@@ -696,7 +699,10 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
 const MZ_ENTRY=(()=>{
   const enabled=true;
   const byId=id=>document.getElementById(id),cover=byId("loading"),pick=byId("arrivalPick");
-  const bar=cover.querySelector(".arrival-bar"),line=byId("arrivalLine"),buttons=pick.querySelectorAll("button");
+  const bar=cover.querySelector(".arrival-bar"),line=byId("arrivalLine"),NAMES={"35":"新地圖","0":"舊地圖","35p":"手機版"};
+  /* (on a phone 手機版 comes first) */
+  if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)))pick.querySelector(".arrival-maps").prepend(pick.querySelector('[data-map="35p"]'));
+  const buttons=[...pick.querySelectorAll("button")];
   const url=new URL(location.href),map=url.searchParams.get("map");
   let selected=null,startGame=null;
   cover.classList.add("arrival");
@@ -782,17 +788,17 @@ const MZ_ENTRY=(()=>{
     pick.hidden=true;
     cover.removeAttribute("data-pick");
     byId("arrivalWait").hidden=false;
-    byId("arrivalName").textContent=value==="35"?"新地圖":"舊地圖";
+    byId("arrivalName").textContent=NAMES[value];
     stage("正在準備天后宮…");
     launch();
   }
   function cycleFocus(e){
     if(e.key!=="Tab")return;
     e.preventDefault();
-    const active=document.activeElement;
-    buttons[active===buttons[0]||(!pick.contains(active)&&e.shiftKey)?1:0].focus();
+    const n=buttons.length,at=buttons.indexOf(document.activeElement);
+    buttons[at<0?(e.shiftKey?n-1:0):(at+(e.shiftKey?n-1:1))%n].focus();
   }
-  if(map==="35"||map==="0"){
+  if(Object.hasOwn?Object.hasOwn(NAMES,map):map in NAMES){
     url.searchParams.delete("map");
     try{history.replaceState(history.state,"",url.href);}catch(_){}
     choose(map);
@@ -913,7 +919,8 @@ const MZ_ENTRY=(()=>{
 MZ_ENTRY.start(function(selectedMap,verifiedChair,verifyChair){
 
 "use strict";
-let MAPON=selectedMap==="35";
+const PHV=selectedMap==="35p"; /* (12/25 00:24 主委「在一開始的新地圖舊地圖選項中加上 手機版」: the new map with every reduced model — see public/mapx/phone.js; 新地圖 itself stays as it was) */
+let MAPON=selectedMap==="35"||PHV;
 // A home skin changes terrain and rendering only. Hill progression belongs to the player.
 const moonEntry72={x:67,z:-280.4};
 const moonClearing72=(x,z)=>Math.abs(x-moonEntry72.x)<2.75&&z>moonEntry72.z-2.6&&z<moonEntry72.z+8;
@@ -921,7 +928,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s1":file==="town/join"||file==="walker"?"35.9.78-i1":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s4":file==="town/join"||file==="walker"?"35.9.78-i1":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -1395,7 +1402,7 @@ function saveBag(){ save("mz.bag",bag); renderWallet(); }
 function sanitizeLook(l,allowChair=false){ const out=[]; for(let i=0;i<LOOK_RANGE.length;i++){ const v=Array.isArray(l)?l[i]|0:0; out.push(Math.max(0,Math.min(LOOK_RANGE[i]-1, Number.isFinite(v)?v:0))); } if(!allowChair&&out[3]===16) out[3]=0; if(EYE_DROP(out[7])) out[7]=0; return out; }
 
 /* ================= quality ================= */
-const Q={mode:load("mz.q","auto")}; const VIEW={k:+load("mz.view",0)||0}; /* (11/22 晚 主委「太卡的人可以把視野範圍縮小 只有附近的東西會生出來 其他都用迷霧」: 0 正常, 1 近, 2 很近) */ Q.smooth=Q.mode==="smooth"; Q.lite=Q.mode==="lite"||Q.smooth; Q.low=Q.mode==="low"||Q.lite; window.MZ_SMOOTH=Q.smooth; /* (12/23 21:49 主委「讓手機也能順玩 你可以做一個手機版本選項 畫面以能順跑為主」: 手機順暢 = 低配 + no water mirror (it drew the whole scene a second time), people halved, the town's nameless people drawn as one piece each, far pieces simpler sooner, no screen filter) */ Q.phone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); Q.safe=Date.now()-(+load("mz.crash",0)||0)<120*60e3; try{ if(Q.phone&&Date.now()-(+sessionStorage.getItem("mz.map35safe")||0)<120*60e3) Q.safe=true; }catch(_){} /* (12/23: the new map failed once in this tab: smaller pictures for the second try) */ Q.tame=load("mz.tame",0)==1; /* (11/21 主委「用 webgl1 開」之後「地板反光 開放世界 溪水都還原」: the phone-only workarounds of 11/18–20 (Standard floors, no cube reflections, plain water, all 相容測試 items off) are off unless mz.tame=1) */ { let v=load("mz.compat2",null); if(v==null) v=(Q.phone&&Q.tame)?1:""; /* (11/20 主委閃退一直沒停：手機預設回到主委 11/19 01:36 測過「正常了」的那一組——五項新效果全關。key 換新，舊的選擇不帶過來) */ Q.cx=new Set(["ao"]); /* (11/23 主委「13 預設水面特效 森林道具 手機縮圖 磁磚反光開 其他都關」: fixed for everyone, no switches — 樹下陰影 off; 新草地 is off by default anyway (草地・沙灘 starts on 原版), and that setting still lets a player choose) */ Q.off=k=>Q.cx.has(k); Q.compat=Q.cx.size>0; } /* (11/18 23:42 主委 iPhone 17 Pro 在廟裡被關掉: 設定 → 相容測試 turns off everything new from 11/18 at once to tell whether it is the cause) */ /* (11/18: 2 h, was 20 min — phones kept crashing again once it ran out) */ if(Q.safe&&Q.mode==="auto") Q.low=true; /* 閃退後省電 (KQ): when the phone itself closed the game (out of memory), the next visits start lighter instead of crashing the same way
+const Q={mode:load("mz.q","auto")}; const VIEW={k:+load("mz.view",0)||0}; /* (11/22 晚 主委「太卡的人可以把視野範圍縮小 只有附近的東西會生出來 其他都用迷霧」: 0 正常, 1 近, 2 很近) */ Q.smooth=Q.mode==="smooth"; Q.lite=Q.mode==="lite"||Q.smooth; Q.low=Q.mode==="low"||Q.lite; window.MZ_SMOOTH=Q.smooth; /* (12/23 21:49 主委「讓手機也能順玩 你可以做一個手機版本選項 畫面以能順跑為主」: 手機順暢 = 低配 + no water mirror (it drew the whole scene a second time), people halved, the town's nameless people drawn as one piece each, far pieces simpler sooner, no screen filter) */ Q.phone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); Q.phv=PHV; window.MZ_PHONE=PHV; /* (the reduced models are only in 手機版) */ Q.safe=Date.now()-(+load("mz.crash",0)||0)<120*60e3; try{ if(Q.phone&&Date.now()-(+sessionStorage.getItem("mz.map35safe")||0)<120*60e3) Q.safe=true; }catch(_){} /* (12/23: the new map failed once in this tab: smaller pictures for the second try) */ Q.tame=load("mz.tame",0)==1; /* (11/21 主委「用 webgl1 開」之後「地板反光 開放世界 溪水都還原」: the phone-only workarounds of 11/18–20 (Standard floors, no cube reflections, plain water, all 相容測試 items off) are off unless mz.tame=1) */ { let v=load("mz.compat2",null); if(v==null) v=(Q.phone&&Q.tame)?1:""; /* (11/20 主委閃退一直沒停：手機預設回到主委 11/19 01:36 測過「正常了」的那一組——五項新效果全關。key 換新，舊的選擇不帶過來) */ Q.cx=new Set(["ao"]); /* (11/23 主委「13 預設水面特效 森林道具 手機縮圖 磁磚反光開 其他都關」: fixed for everyone, no switches — 樹下陰影 off; 新草地 is off by default anyway (草地・沙灘 starts on 原版), and that setting still lets a player choose) */ Q.off=k=>Q.cx.has(k); Q.compat=Q.cx.size>0; } /* (11/18 23:42 主委 iPhone 17 Pro 在廟裡被關掉: 設定 → 相容測試 turns off everything new from 11/18 at once to tell whether it is the cause) */ /* (11/18: 2 h, was 20 min — phones kept crashing again once it ran out) */ if(Q.safe&&Q.mode==="auto") Q.low=true; /* 閃退後省電 (KQ): when the phone itself closed the game (out of memory), the next visits start lighter instead of crashing the same way
    again — iPhones that crash right while loading kept reloading into the same crash until Safari gave up ("重複發生問題").
    Closed within the first 1½ minutes, or twice within 10 minutes: one step lighter (1 = 省電, 2 = 低配). Three days without being
    closed: one step back. Phones only; picking a 畫質 by hand (or 維持原本 on the card) turns it off. */
@@ -1480,7 +1487,7 @@ if(Q.phone&&!Q.off("cap")) try{ const cap=(P,o)=>{ const g=P.getParameter; P.get
    "WebGL regression with texture uploads that specify a format and type" — that is the WebGL 2 upload path. On iOS 27 the game now starts
    on WebGL 1 (an older, separate path in the phone's browser engine); 設定 → 畫面濾鏡 → WebGL 1 相容模式 switches it.) */
 Q.gl1=(()=>{ const v=load("mz.gl1",null); if(v!=null) return v===1||v==="1"; return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); })(); /* (11/21 01:32 主委閃退紀錄寫 GL2: iOS no longer puts its real version in the browser's user agent, so "OS 27_" never matched — every iPhone / iPad now starts on WebGL 1) */
-const renderer=(()=>{ const o={canvas,antialias:!Q.lite&&!(Q.phone&&(Q.safe||Q.low)),powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
+const renderer=(()=>{ const o={canvas,antialias:PHV&&Q.phone?!Q.safe:!Q.lite&&!(Q.phone&&(Q.safe||Q.low)) /* (手機版; 12/24 00:31 主委「我希望手機還是可以開抗鋸齒」: phones keep anti-aliasing in every 畫質 — at their small drawing size it costs little — except right after a crash) */,powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
 try{ if(MZREL.on) MZREL.hook(); }catch(e){ console.warn("rel hook",e); } /* (pictures kept only on the graphics chip, phones) */
 /* (12/12 主委「好好整頓一下手機效能跟閃退」: the crash notes counted pictures but not their size, so the 128 px far copies (12/10) and
    any later saving could not be seen. Every device now keeps a running total of what sits on the graphics chip — pictures as sent
@@ -1579,7 +1586,7 @@ function crInfo(){ let m={}; try{ const r=renderer.info; m={geo:r.memory.geometr
   let heap=0; try{ heap=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0; }catch(e){}
   let pos=""; try{ pos=Math.round(meAv.pos.x)+","+Math.round(meAv.pos.y); }catch(e){} let mo=0; try{ mo=miniOpen?1:0; }catch(e){}
   let wx=""; try{ wx=WX.kind+(WX.wet>.05?"/濕":"")+(ZEN.refl?"/禪院鏡面":"")+(ZEN.cube?"/溪水":"")+(INN.cube?"/溫泉":""); }catch(e){}
-  return {mt:(CRB.mt||[]).join(" "),t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":""),dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
+  return {mt:(CRB.mt||[]).join(" "),t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":"")+(PHV?"/手機版":""),dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
 function crSend(k,info){ try{ if(typeof USE_CF==="undefined"||!USE_CF) return; const ua=navigator.userAgent, dev=/iPhone/.test(ua)?"iPhone":/iPad|Macintosh.*Mobile/.test(ua)||(navigator.maxTouchPoints>1&&/Mac/.test(ua))?"iPad":/Android/.test(ua)?"Android":"電腦";
   const app=/Line\//.test(ua)?"LINE":/FBAN|FBAV|FB_IAB/.test(ua)?"FB":/Instagram/.test(ua)?"IG":/CriOS|Chrome/.test(ua)?"Chrome":/Safari/.test(ua)?"Safari":"其他", os=(ua.match(/OS (\d+)_/)||ua.match(/Android (\d+)/)||[])[1]||"";
   fetch("/crash",{method:"POST",headers:{"content-type":"application/json"},keepalive:true,body:JSON.stringify((()=>{ const o={k,dev,app,os,mem:navigator.deviceMemory||0,scr:Math.round(screen.width*(devicePixelRatio||1))+"x"+Math.round(screen.height*(devicePixelRatio||1)),...info}; if(!o.msg&&o.mt) o.msg="記憶體（分:貼圖張數MB/形狀@哪裡）"+o.mt+(o.pg?"・最近新畫法 "+o.pg:""); delete o.mt; return o; })())}).catch(()=>{}); }catch(e){} }
@@ -2396,14 +2403,15 @@ function loadRaw(name,lite,cb){ if(!T.GLTFLoader||skipModel35(name)) return; /* 
 /* (12/13 主委「蝴蝶鳳冠跟機器人很難讀出來 都會變成沒東西」: phones kept the first hats8.glb (黑虎將軍 only) — a model file that changes gets a new ?v= here, with sw.js that now honours it) */
 const GLB_V={hats8:"1213b"}, GLB_FILE={hats8:"hats8b"}; /* (12/13 20:44: and a new file name — the offline copy on phones ignored ?v=) */
 const LITE_SAME=["hats","weiqiangfar","ghprops","xmas","husky","sled","hats4","reindeer","santaw","isltrees","islship","isltemple","hats5","hats6","hats7","hats8","hats9"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
-function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
+const PH_GLB=new Set(["hats","hats3","hats4","hats6","hats7","hats8","hats9","decor","bdx","stage","cat","husky","reindeer","santaw","sled","xmas","fish"]); /* (12/24 02:21 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西 … 這是給手機的優化」: phones load NAME-ph.glb — the same model, pictures and names with far fewer faces (hats6 28 萬 → 8.6 萬), made by tools/opt/glbsimp.mjs; statues and the lions are not among them) */
+function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const ph=PHV&&!lite&&!IN_ARTIFACT&&PH_GLB.has(name); const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const fix=g=>{ fin(); g.scene.traverse(o=>{ if(o.isMesh){ if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.envMapIntensity=.9; if(o.material.map) o.material.map.anisotropy=4; } }); cb(g.scene); };
   const viaScript=()=>{ { const key0="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite?"_LITE":""); if(window[key0]){ try{ const b=atob(window[key0]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } return; } } // already on the page
     const RH={sleepbag:"tent",ghprops:"ghostpet",xmas:"mazu",husky:"mazu",sled:"mazu",fish3:"fish",hats4:"hats3",reindeer:"mazu",santaw:"mazu",isltrees:"mazu",islship:"mazu",isltemple:"mazu",hats5:"hats3",hats6:"hats3",hats7:"hats3",hats8:"hats3",hats9:"hats3"}[name]; /* (test page: these ride inside another model's file — tools/test/publish_prep.py RIDE) */
     const sc=document.createElement("script"); sc.src=(RH?RH+"-model.js":name+(lite?"-lite":"")+"-model.js")+(GLB_V[name]?"?v="+GLB_V[name]:""); sc.async=true; const key="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite&&!RH?"_LITE":"");
     sc.onerror=()=>{ sc.remove(); const n=(loadRaw.tries[name]=(loadRaw.tries[name]||0)+1); if(n<5) setTimeout(viaScript,1500*n); else fin(); };
     sc.onload=()=>{ if(!window[key]){ sc.onerror(); return; } try{ const b=atob(window[key]||""); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); window[key]=null; try{ sc.remove(); }catch(_){ } /* (drop the script element too, so the page does not keep the model's text — 11/20) */ gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } }; document.head.appendChild(sc); };
-  if(IN_ARTIFACT) setTimeout(viaScript,300); else gl.load((GLB_FILE[name]||name)+(lite?"-lite":"")+".glb"+(GLB_V[name]?"?v="+GLB_V[name]:""),fix,undefined,()=>setTimeout(viaScript,100)); }
+  if(IN_ARTIFACT) setTimeout(viaScript,300); else { const full=()=>gl.load((GLB_FILE[name]||name)+(lite?"-lite":"")+".glb"+(GLB_V[name]?"?v="+GLB_V[name]:""),fix,undefined,()=>setTimeout(viaScript,100)); if(ph) gl.load(name+"-ph.glb",fix,undefined,full); else full(); } }
 loadRaw.tries={};
 /* 神像遠近分級: statues arrive as their light copy first (quick to download, few triangles); when you come within ~15 m the full
    copy is fetched once and swapped in — same mesh objects, same position and materials, only the shape and picture get finer —
@@ -4631,7 +4639,7 @@ function hairMap(v){v=1; /* (12/12 整頓手機記憶體: v never changed the dr
 function hairMaterial(col,v=1){const key=col+':'+v;if(!hairMaterialCache.has(key))hairMaterialCache.set(key,new T.MeshStandardMaterial({color:col,map:hairMap(v),roughness:.62,side:T.DoubleSide}));return hairMaterialCache.get(key);}
 // A single connected hair volume from crown to hem, not a cap with side attachments.
 function flowingHairShell(parent,col,v,covered){const geo=gx('flowing-mane-v6:'+v,()=>{
- const N=LOWPOLY?44:128,M=LOWPOLY?20:56,pos=[],uv=[],idx=[],R=.293,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ const N=LOWPOLY?44:PHV?72:128,M=LOWPOLY?20:PHV?30:56 /* (12/24 phones: 14,592 faces for one head of hair → 4,464, the ridges keep six points each) */,pos=[],uv=[],idx=[],R=.293,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
   const a=i/N*Math.PI*2,u=j/M,front=smooth((Math.cos(a)-.08)/.66),rear=1-front;
   const length=v===7?-.375:v===10?-.34:-.215;
@@ -4656,7 +4664,7 @@ function flowingHairShell(parent,col,v,covered){const geo=gx('flowing-mane-v6:'+
  });const m=mk(parent,geo,hairMaterial(col,v));m.name='continuous-scalp-cover';return m;}
 
 function hairShell(parent,col,v,covered){if([7,10,14].includes(v)) return flowingHairShell(parent,col,v,covered);const short=[13,16,20,22,24].includes(v),rad=short?.281:.289;
- const geo=gx('reference-shell-v7:'+v+':'+covered,()=>{const N=LOWPOLY?40:96,M=LOWPOLY?14:32,pos=[],uv=[],idx=[],smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ const geo=gx('reference-shell-v7:'+v+':'+covered,()=>{const N=LOWPOLY?40:PHV?72:96,M=LOWPOLY?14:PHV?24:32,pos=[],uv=[],idx=[],smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  const followsScalp=![5,12,18,19,23].includes(v);
  function edge(a){const f=Math.cos(a),front=smooth((f-.05)/.70);let brow=.14,rear=-.236;if([1,5,9,12].includes(v))brow=.13;if([3,4,6,15,17].includes(v))brow=.16;if([2,11,18,23].includes(v))brow=.16;if([5,18,19].includes(v))rear=-.24;if([12,23].includes(v))rear=-.29;if(v===16||v===20){brow=.17;rear=-.224;}if(v===22)brow=.17;
   const nape=.004*Math.cos(a*3+.6)+.003*Math.cos(a*7);return (rear+nape)*(1-front)+brow*front;}
@@ -5601,7 +5609,7 @@ const AV_ALL=new Set(); /* (11/17 主委「NPC下雨也會撐傘」) */
 function avNoSnow(av){ av.root.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); }
 if(WINTER.coat) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
 class Avatar{
-  constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp; if(Q.smooth&&this.npc&&!this.isMe) this.autoBake=true; /* (手機順暢: a nameless or demo person is drawn as one piece, like other players already are) */
+  constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp; if((Q.smooth||PHV)&&this.npc&&!this.isMe) this.autoBake=true; /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」: on every phone — the same way other players have always been drawn: 30 draws a person → 3) */ /* (手機順暢: a nameless or demo person is drawn as one piece, like other players already are) */
     this.pos=new T.Vector2(o.x||0,o.z||0); this.target=this.pos.clone(); this.root.position.set(this.pos.x,0,this.pos.y); this.rotY=o.r||Math.PI; this.root.rotation.y=this.rotY;
     this.state="stand"; this.act=-1; this.actT=0; this.seat=-1; this.bowT=-1; this.t=Math.random()*10; this.kneel=0; this.hold=0; this.burnT=-1; this.headYaw=0; this.headGoal=0; this.smokeT=Math.random();
     const sh=new T.Mesh(shadowGeo,shadowMat); sh.position.y=.015; this.root.add(sh); this.shadow=sh;
@@ -8190,16 +8198,16 @@ HANDLERS.fps60=(v,b)=>{ PACE.smooth=!PACE.smooth; save("mz.fps60",PACE.smooth); 
 /* 與進場共用站點和目前地圖判斷。切換時直接進場，不寫入下次偏好。 */
 function MAPPICK(){
   if(!MZ_ENTRY.enabled)return "";
-  return '<div class="group"><span class="group-label">地圖</span><p class="lead">切換外觀會重新載入遊戲，任務進度和背包共用。</p><div class="chips">'+
-    [["35","🏮 新地圖"],["0","🏯 舊地圖"]].map(([v,name])=>{
-      const on=(v==="35")===MAPON;
+  return '<div class="group"><span class="group-label">地圖</span><p class="lead">切換會重新載入遊戲，任務進度和背包共用。手機版是新地圖，跑起來比較順。</p><div class="chips">'+
+    [["35","🏮 新地圖"],["0","🏯 舊地圖"],["35p","📱 手機版"]].map(([v,name])=>{
+      const on=v===selectedMap;
       return '<button class="chip'+(on?' on':'')+'" data-act="mapPick" data-v="'+v+'">'+name+(on?' ✓':'')+'</button>';
     }).join("")+'</div></div>';
 }
 HANDLERS.mapPick=(v,el)=>{
   const want=el?.dataset.v||v;
-  if(!MZ_ENTRY.enabled||(want!=="35"&&want!=="0"))return;
-  if((want==="35")===MAPON){toast("已經是這個地圖了",1600);return;}
+  if(!MZ_ENTRY.enabled||!["35","0","35p"].includes(want))return;
+  if(want===selectedMap){toast("已經是這個地圖了",1600);return;}
   const u=new URL(location.href);
   u.searchParams.set("map",want);
   location.replace(u.href);
@@ -29555,7 +29563,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       button.onclick=action;panel.querySelector("section div").appendChild(button);
     };
     if(slow)add("繼續等待",()=>{closeRecovery26();arm35();},true);
-    add("重試新地圖",()=>enter("35"),!slow);
+    add(PHV?"重試手機版":"重試新地圖",()=>enter(selectedMap),!slow);
     add("進入舊地圖",()=>enter("0"));
     document.body.appendChild(panel);panel.querySelector('button').focus();
   }
@@ -29594,7 +29602,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
        stop35();
       M.firstView35=performance.now();
        if(held35.size)setTimeout(trimLinks35,15000);
-       setTimeout(()=>{if(M.on)lodSetup();},Q.smooth?8000:30000); /* (手機順暢: start the simpler copies sooner) */
+       setTimeout(()=>{if(M.on)lodSetup();},window.MZ_OPT35?.on?2500:Q.smooth||PHV?8000:30000); /* (手機順暢: start the simpler copies sooner) */
       loading35?.setAttribute("data-done","");
       }; ready();
     };
@@ -29686,6 +29694,10 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
      drawn. The copies share the original's points (only a shorter list of faces), so they take little memory. Built in the background. */
   M.lod=[]; let LODF=900;
   async function lodSetup(){ try{
+    if(window.MZ_OPT35?.on){ /* (phones: the simpler copies came ready-made, nothing to work out) */ M.lodCand=MZ_OPT35.lod.length; M.lodKids=0;
+      for(const {o,R} of MZ_OPT35.lod){ if(!o.parent) continue; const g=o.geometry; if(R.kids){ for(const k of R.kids){ const c=new T.Mesh(k.g0,o.material); c.castShadow=o.castShadow; c.receiveShadow=o.receiveShadow; c.renderOrder=o.renderOrder; c.userData.lodKid=1; o.add(c); M.lodKids++; M.lod.push({o:c,g0:k.g0,L:k.L,cur:0,c:new T.Vector3(),parent:o,pg:g}); } o.userData.lodSplit=1; o.layers.disableAll(); regScan(o); }
+        else M.lod.push({o,g0:g,L:R.L,cur:0,c:new T.Vector3()}); }
+      MZ_OPT35.lod=[]; M.lodN=M.lod.length; M.lodP=null; M.lodCursor35=0; for(const t of [4000,14000,40000]) setTimeout(instSetup,t); return; }
     /* (the work is done on a background thread, so the game does not stop while it runs) */
     const W=new Worker("/mapx/lodw.js?v=3"); let seq=0; const wait=new Map(); W.onmessage=e=>{ const f=wait.get(e.data.id); if(f){ wait.delete(e.data.id); f(e.data); } };
     let stopped=false;
@@ -29694,12 +29706,12 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const ask=(msg,tr)=>new Promise(f=>{const id=++seq,timer=setTimeout(halt,15000);wait.set(id,r=>{clearTimeout(timer);f(r);});W.postMessage(Object.assign({id},msg),tr);});
     const OBR=T.Object3D.prototype.onBeforeRender, seen=new Map(), list=[];
     M.gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.onBeforeRender!==OBR||o.userData.lodKid) return; const g=o.geometry, P=g&&g.attributes.position; if(!P||P.isInterleavedBufferAttribute||g.morphAttributes&&Object.keys(g.morphAttributes).length||(g.groups&&g.groups.length>1)) return;
-      const tri=g.index?g.index.count/3:P.count/3; if(tri>=(Q.smooth?3000:8000)) list.push(o); });
+      const tri=g.index?g.index.count/3:P.count/3; if(tri>=(Q.smooth||PHV?3000:8000)) list.push(o); }); /* (12/24 主委「廟外觀跟裡面能不能簡化」「沙灘地面要改」: on every phone) */
     M.lodCand=list.length; M.lodKids=0; const t0=performance.now();
     const f32=A=>{ if(!A||A.isInterleavedBufferAttribute) return null; if(A.array instanceof Float32Array&&A.itemSize===3&&!A.normalized) return A.array.slice(); const n=A.count, r=new Float32Array(n*3); for(let i=0;i<n;i++){ r[3*i]=A.getX(i); r[3*i+1]=A.getY(i); r[3*i+2]=A.getZ(i); } return r; };
     const share=(g,ix,sph)=>{ const lg=new T.BufferGeometry(); for(const k in g.attributes) lg.setAttribute(k,g.attributes[k]); lg.setIndex(new T.BufferAttribute(ix,1)); lg.boundingSphere=sph; lg.boundingBox=g.boundingBox; return lg; };
     for(const o of list){ if(!M.on||stopped) break; const g=o.geometry; let R=seen.get(g);
-      if(R===undefined){ R=null; try{ if(!g.boundingSphere) g.computeBoundingSphere(); o.updateMatrixWorld(); const sc=new T.Vector3().setFromMatrixScale(o.matrixWorld), ws=Math.max(sc.x,sc.y,sc.z)||1, errs=Q.smooth?[.02,.08,.25]:[.02,.08]; /* (手機順暢: a third, plainer copy — 25 cm — for what is farther away) */
+      if(R===undefined){ R=null; try{ if(!g.boundingSphere) g.computeBoundingSphere(); o.updateMatrixWorld(); const sc=new T.Vector3().setFromMatrixScale(o.matrixWorld), ws=Math.max(sc.x,sc.y,sc.z)||1, errs=Q.smooth||PHV?[.02,.08,.25]:[.02,.08]; /* (手機順暢: a third, plainer copy — 25 cm — for what is farther away) */
           const tri=g.index?g.index.count/3:g.attributes.position.count/3, big=tri>=30000&&g.boundingSphere.radius*ws>12&&!o.material.transparent; /* (big pieces spread over a hall are cut into ~14 m blocks first: the near blocks stay sharp, the far ones get simpler, the ones behind you are skipped) */
           const pos=f32(g.attributes.position), idx0=g.index?Uint32Array.from(g.index.array):null, nrm=idx0?null:f32(g.attributes.normal);
           const r=await ask({pos,idx0,nrm,errs:errs.map(e=>e/ws),cell:big?14/ws:0},[pos.buffer].concat(idx0?[idx0.buffer]:[]).concat(nrm?[nrm.buffer]:[]));
@@ -29713,6 +29725,23 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       else M.lod.push({o,g0:g,L:R.L,cur:0,c:new T.Vector3()}); }
     W.terminate(); M.lodT=Math.round(performance.now()-t0); M.lodN=M.lod.length;
   }catch(e){ M.lodErr=String(e&&e.message||e).slice(0,200); console.warn("新地圖簡化",e); } }
+  /* (12/24, phones only) shapes drawn many times over a wide area — 小鎮夜景's and 廟埕's lanterns and bulbs, 禪房街's red lanterns … — were drawn whole every
+     frame wherever you looked (r128 cannot tell where the copies stand). They are sorted into 32 m squares: squares outside the picture are skipped, and
+     far squares use the simpler copies from phone.wasm. Same places, same paint; close up the original shape. */
+  function instSetup(){ const U=window.MZ_OPT35; if(!PHV||!U||!U.on||!M.on||!M.gw) return 0; const list=[], OBR=T.Object3D.prototype.onBeforeRender; let n=0;
+    for(const root of [M.gw,scene.getObjectByName("小鎮夜景")]) if(root) root.traverse(o=>{ if(!o.isInstancedMesh||o.userData.lodKid||o.userData.lodSplit||o.userData.instBad>1||o.userData.kind||Array.isArray(o.material)||o.children.length||o.onBeforeRender!==OBR||/草間小花/.test(o.name)) return;
+      const g=o.geometry, A=g&&g.attributes.position; if(!A||A.isInterleavedBufferAttribute||g.morphAttributes&&g.morphAttributes.position||o.instanceMatrix.usage===T.DynamicDrawUsage) return; const t=(g.index?g.index.count:A.count)/3; if(o.count<20||t*o.count<4000) return; for(const k in g.attributes) if(g.attributes[k].isInstancedBufferAttribute) return; if(!list.includes(o)) list.push(o); });
+    const m=new T.Matrix4(), v=new T.Vector3(), w=new T.Vector3();
+    for(const o of list) try{ const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); o.updateWorldMatrix(true,false); const cells=new Map(); for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m); v.copy(g.boundingSphere.center).applyMatrix4(m); w.copy(v).applyMatrix4(o.matrixWorld); if(!Number.isFinite(w.x)) return n; const k=Math.floor(w.x/32+.5)+","+Math.floor(w.z/32+.5); (cells.get(k)||cells.set(k,[]).get(k)).push([i,v.clone(),g.boundingSphere.radius*m.getMaxScaleOnAxis()]); }
+      const far=U.far(T,g)||[]; if(cells.size<2&&!far.some(Boolean)) continue;
+      const share=(ix,sph)=>{ const l=new T.BufferGeometry(); for(const k in g.attributes) l.setAttribute(k,g.attributes[k]); if(ix) l.setIndex(ix); l.boundingSphere=sph; l.boundingBox=g.boundingBox; l.userData.lodOf=g; return l; };
+      const CI=o.instanceColor, iv=o.instanceMatrix.version;
+      for(const L of cells.values()){ const b=new T.Box3(); for(const [,c,r] of L){ b.expandByPoint(v.copy(c).addScalar(r)); b.expandByPoint(v.copy(c).addScalar(-r)); } const sph=b.getBoundingSphere(new T.Sphere()), g0=share(g.index,sph), c=new T.InstancedMesh(g0,o.material,L.length);
+        L.forEach(([i],j)=>{ for(let q=0;q<16;q++) c.instanceMatrix.array[16*j+q]=o.instanceMatrix.array[16*i+q]; }); if(CI){ const z=CI.itemSize, a=new Float32Array(L.length*z); L.forEach(([i],j)=>{ for(let q=0;q<z;q++) a[z*j+q]=CI.array[z*i+q]; }); c.instanceColor=new T.InstancedBufferAttribute(a,z); }
+        c.castShadow=o.castShadow; c.receiveShadow=o.receiveShadow; c.renderOrder=o.renderOrder; c.customDepthMaterial=o.customDepthMaterial; c.name=o.name; c.raycast=o.raycast; c.frustumCulled=true; c.matrixAutoUpdate=false; c.userData.lodKid=1; o.add(c); c.updateMatrixWorld(true);
+        M.lod.push({o:c,g0,L:far.map(f=>f?{g:share(f.ix,sph),err:f.err}:null),cur:0,c:new T.Vector3(),parent:o,pg:g,iv,pc:o.count}); }
+      o.userData.lodSplit=1; o.layers.disableAll(); regScan(o); n++; }catch(e){ M.lodErr=M.lodErr||"inst "+String(e&&e.message||e).slice(0,120); }
+    M.instN=(M.instN||0)+n; M.lodP=null; M.lodCursor35=0; return n; }
   const _lv=new T.Vector3();
   function lodTick(cam){ const H=renderer.getDrawingBufferSize(_lv).y||900; LODF=H/(2*Math.tan(cam.fov*Math.PI/360)); if(HALOM) HALOM.uniforms.fpx.value=LODF; if(!M.lod.length) return; const cp=cam.position;
     /* (16:16 主委「最有可能的就是遠處簡化」: it was — a piece right at the edge between two versions switched back and forth while standing still
@@ -29725,10 +29754,10 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     // Keep the same camera sample throughout one pass, including its last batch.
     const end35=Math.min(M.lod.length,M.lodCursor35+128);
-    while(M.lodCursor35<end35){const e=M.lod[M.lodCursor35++]; const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
+    while(M.lodCursor35<end35){const e=M.lod[M.lodCursor35++]; const o=e.o; if(e.parent){ const P=e.parent; if(P.geometry!==e.pg||o.parent!==P||e.iv!=null&&(P.instanceMatrix.version!==e.iv||P.count!==e.pc)){ if(o.parent) o.parent.remove(o); if(P.userData.lodSplit){ P.userData.lodSplit=0; P.layers.enableAll(); if(e.iv!=null) P.userData.instBad=(P.userData.instBad||0)+1; } e.dead=1; continue; } if(o.material!==P.material) o.material=P.material; o.castShadow=P.castShadow; o.receiveShadow=P.receiveShadow; } /* (a block follows its piece: GPT changing the piece's paint or shape is respected) */
       else if(o.geometry!==e.g0&&!e.L.some(l=>l&&l.g===o.geometry)){ e.dead=1; continue; } /* (GPT replaced it itself: leave it alone) */
       const bs=e.g0.boundingSphere; e.c.copy(bs.center).applyMatrix4(o.matrixWorld); const d=Math.max(.1,M.lodP.distanceTo(e.c)-bs.radius*(o.matrixWorld.getMaxScaleOnAxis?o.matrixWorld.getMaxScaleOnAxis():1));
-      let lv=Q.smooth&&e.L[0]?1:0; /* (手機順暢: the 2 cm copy even up close — the biggest pieces are a tenth of their faces in it, and 2 cm does not show on a phone) */ for(let k=e.L.length-1;k>=lv;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)*(Q.smooth?6:1)){ /* (手機順暢: the simpler copy from where it is off by under 2–4 pixels) */ lv=k+1; break; } }
+      let lv=(Q.smooth||PHV&&!window.MZ_OPT35?.on)&&e.L[0]?1:0; /* (手機順暢: the 2 cm copy even up close — the biggest pieces are a tenth of their faces in it, and 2 cm does not show on a phone) */ for(let k=e.L.length-1;k>=lv;k--){ const l=e.L[k]; if(l&&l.err*LODF/d<(k+1<=e.cur?.95:.6)*(PHV?Q.smooth?3:1.5:Q.smooth?6:1)){ /* (手機順暢: the simpler copy from where it is off by under 2–4 pixels) */ lv=k+1; break; } }
       const want=lv?e.L[lv-1].g:e.g0; if(o.geometry!==want) o.geometry=want; e.cur=lv; }
     if(M.lodCursor35<M.lod.length)return; M.lodCursor35=0;
     if(M.lod.some(e=>e.dead)) M.lod=M.lod.filter(e=>!e.dead); }
@@ -30315,11 +30344,11 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     /* (12/23) say why in the chair's 閃退紀錄; then once per tab clear the memory and try again by itself with smaller pictures */
     const down35=/^(?:下載失敗|讀不到) /.test(M.err)||/網路|fetch|network|load failed/i.test(M.err);
     try{const at=String(e?.stack||"").split("\n").filter(q=>q&&!q.includes(M.err)).slice(0,3).map(q=>q.trim().replace(/https?:\/\/[^/]+/g,"").slice(0,60)).join(" < ");
-      crSend("err",{w:"新地圖載入",min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":""),msg:"新地圖載入失敗："+M.step35+"｜"+(e?.name||"")+" "+M.err.slice(0,150)+"｜畫布 "+CV2D.mb()+"MB 缺"+CV2D.low+" 空白"+CV2D.blank+(typeof CTXL!=="undefined"&&CTXL.gone?"・畫面曾中斷":"")+"｜"+at});}catch(_){}
+      crSend("err",{w:"新地圖載入",min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":"")+(PHV?"/手機版":""),msg:"新地圖載入失敗："+M.step35+"｜"+(e?.name||"")+" "+M.err.slice(0,150)+"｜畫布 "+CV2D.mb()+"MB 缺"+CV2D.low+" 空白"+CV2D.blank+(typeof CTXL!=="undefined"&&CTXL.gone?"・畫面曾中斷":"")+"｜"+at});}catch(_){}
     let again35=false;
     try{again35=Q.phone&&!down35&&!sessionStorage.getItem("mz.map35safe");if(again35)sessionStorage.setItem("mz.map35safe",String(Date.now()));}catch(_){again35=false;}
     if(again35){stage35("正在整理記憶體，再試一次…");M.st="fail";M.on=false;console.warn("新地圖",e);
-      setTimeout(()=>{try{CV2D.drop();}catch(_){}const u=new URL(location.href);u.searchParams.set("map","35");location.replace(u.href);},900);return;}
+      setTimeout(()=>{try{CV2D.drop();}catch(_){}const u=new URL(location.href);u.searchParams.set("map",selectedMap);location.replace(u.href);},900);return;}
     showRecovery26(e||Error("地圖載入失敗"));M.st="fail";M.on=false;
     console.warn("新地圖",e);
   };
@@ -30342,10 +30371,12 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         }
       }
     }
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s1":f==="walker.js"?"?v=35.9.78-i1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
+    const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
+    const txt=f=>readMap43(B+f+(f==="town/join.js"||f==="walker.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s4":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
-    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join("'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
+    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
     /* GPT's colour film, frost, snow and Christmas lights live inside walker.js: take just that part (installSeason27) and run it on its own */
@@ -30361,7 +30392,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const amb=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85), sun=new T.DirectionalLight(0xffe2ba,1.18); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(-45,75,35); sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024); sun.shadow.normalBias=.05; sun.shadow.bias=-.00032; Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250}); gw.add(amb,sun,sun.target);
     const sky35=typeof sky!=="undefined"&&sky?.setSkyPhase35?sky:null;
-    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); const zone=await Z.joinTown(T,gw,forest,camera,renderer,Q.phone,label=>{stage35(label);crumb(label);});
+    const forest=await Z.forest(T,gw,{combined:true,sky35}); M.buildMoonArch68=forest.buildMoonArch68;M.portalVeil69=forest.portalVeil69; stage35("正在建立天后宮與小鎮…"); const zone=await Z.joinTown(T,gw,forest,camera,renderer,Q.phone,label=>{stage35(label);crumb(label);}); if(opt35) try{ await opt35; await window.MZ_OPT35?.apply(T,gw); }catch(e){ console.warn("手機減面",e); }
     if(!zone||typeof zone.ground!=="function") throw Error("新地圖沒有地面資料");
     // Use the existing seat indices for multiplayer. Each hit follows the slope of the sand.
     for(const i of TOWNX.lounge||[]){
