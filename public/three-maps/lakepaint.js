@@ -3,21 +3,21 @@
 window.LakePaint=(()=>{
 const T=THREE,N=160,{hypot,min,max,floor,random,PI,sin,asin,tan,atan}=Math,clamp=x=>min(1,max(0,x));
 /* 畫裡的位置。k：0 山、1 樹、2 房子。c 中心、R 半徑、dir 看過去的方向 */
-const THING={山:{k:0,c:[116.6,12.5,79],R:23,dir:[-.93,.10,-.36]},樹:{k:1,c:[29.25,3.2,32.1],R:2.6,dir:[.42,.20,.85]},房子:{k:2,c:[19.4,3.3,36.7],R:3.5,dir:[.45,.15,.88]}};
+const THING={山:{k:0,c:[107,11.5,8],R:22,V:15.5,dir:[-.80,-.17,.56]},樹:{k:1,c:[91.63,3.3,40.68],R:2.5,dir:[.42,.02,-.90]},房子:{k:2,c:[86,3.2,31.05],R:3.3,dir:[.30,.06,.95]}};
 const GROUP=[['青綠山河',0],['石青石綠',0],['雙坡長橋',1],['江村',2]];
 const U={lkS:{value:new T.Vector3(1,1,1)},lkMask:{value:null},lkVP:{value:new T.Matrix4()},lkCol:{value:new T.Color(1,1,1)},lkId:{value:0}};
 const CODE=`
 uniform vec3 lkS,lkCol;uniform sampler2D lkMask;uniform mat4 lkVP;uniform float lkId,lkKind,lkLine;
 vec3 lkBlank(vec3 c){
  float w=0.,s=1.;
- if(lkS.x!=1.||lkId>0.){float q=(1.-smoothstep(28.,33.,length(P.xz-vec2(116.6,79.))))*smoothstep(.7,2.3,P.y);if(lkKind<1.5&&q>w){w=q;s=lkS.x;}}
- if(lkKind>.5&&lkKind<1.5){float d=length(P.xz-vec2(29.25,32.1));float q=(1.-step(3.0,d))*max(step(1.95,P.y),1.-step(.75,d));if(q>w){w=q;s=lkS.y;}}
- if(lkKind>1.5){vec2 d=abs(P.xz-vec2(19.4,36.7));float q=(1.-step(2.85,d.x))*(1.-step(2.75,d.y));if(q>w){w=q;s=lkS.z;}}
+ if(lkS.x!=1.||lkId>0.){vec2 md=P.xz-vec2(110.,9.);float q=(1.-smoothstep(.93,1.04,length(md/vec2(21.5,md.y<0.?19.:29.))))*smoothstep(1.3,3.4,P.y);if(lkKind<1.5&&q>w){w=q;s=lkS.x;}}
+ if(lkKind>.5&&lkKind<1.5){float d=length(P.xz-vec2(91.63,40.68));float q=(1.-step(3.0,d))*max(step(1.95,P.y),1.-step(.75,d));if(q>w){w=q;s=lkS.y;}}
+ if(lkKind>1.5){vec2 d=abs(P.xz-vec2(86.,31.05));float q=(1.-step(2.85,d.x))*(1.-step(2.75,d.y));if(q>w){w=q;s=lkS.z;}}
  if(lkId>0.)return w>.5?vec3(1.,0.,1.):vec3(0.);
  if(w<=0.||s==1.)return c;
  vec3 n=normalize(N+vec3(.00001)),eye=normalize(cameraPosition-P);
  float e=abs(dot(n,eye)),light=dot(n,normalize(vec3(-.52,.81,.31))),tl=dot(tone,vec3(.3,.59,.11)),big=lkKind<.5?1.:0.;
- float an=atan(P.z-79.,P.x-116.6)*64.+5.*noise(P.xz*.13),yy=P.y*.17+1.6*noise(P.xz*.10);float rock=noise(vec2(an,yy))*.62+noise(vec2(an*2.3,yy*2.1+7.))*.38;
+ float an=atan(P.z-9.,P.x-110.)*64.+5.*noise(P.xz*.13),yy=P.y*.17+1.6*noise(P.xz*.10);float rock=noise(vec2(an,yy))*.62+noise(vec2(an*2.3,yy*2.1+7.))*.38;
  float cun=big*smoothstep(.55,.82,rock)*(1.-smoothstep(.25,.95,light))*.60;
  float rim=(1.-smoothstep(.02,mix(.30,.24,big),e))*.80;
  float dark=(1.-big)*(1.-smoothstep(.10,.42,tl))*.34;
@@ -38,7 +38,7 @@ function attach(scene){if(sc===scene)return true;sc=scene;own=[];const by=new Ma
  if(!tex){buf=new Uint8Array(N*N*4);tex=new T.DataTexture(buf,N,N,T.RGBAFormat);tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;U.lkMask.value=tex;arr=new Float32Array(N*N)}return own.length>0}
 const set=(name,v)=>U.lkS.value.setComponent(THING[name].k,v);
 /* 看著目標、讓它剛好放滿畫面 */
-function eye(name,cam,fit=1.0){const t=THING[name],c=new T.Vector3(...t.c),v=cam.fov*PI/360,h=atan(tan(v)*cam.aspect),d=t.R*fit/sin(min(v,h));const p=c.clone().addScaledVector(new T.Vector3(...t.dir).normalize(),d);if(name==='山')p.y=max(p.y,4);return {p,c,d,near:max(.15,d-t.R*1.45)}}
+function eye(name,cam,fit=1.0){const t=THING[name],c=new T.Vector3(...t.c),v=cam.fov*PI/360,h=atan(tan(v)*cam.aspect),d=max(t.R*fit/sin(h),(t.V||t.R)*fit/sin(v));const p=c.clone().addScaledVector(new T.Vector3(...t.dir).normalize(),d);if(name==='山')p.y=max(p.y,4.6);return {p,c,d,near:max(.15,d-t.R*1.45)}}
 const lens=(name,e)=>{const c=new T.PerspectiveCamera(2*asin(min(.95,THING[name].R*1.12/e.d))*180/PI,1,e.near,900);c.position.copy(e.p);c.lookAt(e.c);c.updateMatrixWorld();c.updateProjectionMatrix();return c};
 function shot(renderer,cam,n){const rt=new T.WebGLRenderTarget(n,n),old=renderer.getRenderTarget(),b=new Uint8Array(n*n*4);try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(sc,cam);renderer.readRenderTargetPixels(rt,0,0,n,n,b)}finally{renderer.setRenderTarget(old);rt.dispose()}return b}
 /* 原本的樣子：一張小圖，加上主要顏色 */

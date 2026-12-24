@@ -1518,7 +1518,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
         }
       }
     }
-    sign(-23,76.2,surface(-23,76.2)-.19,'雲湖',.64);sign(6.1,46.65,surface(6.1,46.65)-.13,'霧汀棧道',-.35);sign(52.6,-59,surface(52.6,-59)-.13,'雲邊茶亭',-.45);
+    /* 12/25 主委：不要亂放地名木板。原本的「雲湖、霧汀棧道、雲邊茶亭」三塊拿掉了 */
     // Small fans rooted in world space. Group by hillside for frustum culling.
     const beds=new Map(),bladeMat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
     // The outer triangle is only a carrier. Clip a rounded blade out of it in
