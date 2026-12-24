@@ -240,7 +240,7 @@ CAST=dict(
  mei=dict(robe='#e58ca0',dark='#b8566f',trim='#fff1ef',sash='#b8566f',style='fairy',hair='#4a2630',acc='plum',accc='#ff7f9f',lady=1,prop='branch',hold=(.75,-2.3,4.0),gap=.40,mouthm='smile',cheek=.8),
  lan=dict(robe='#9490d6',dark='#6660ad',trim='#f0f0ff',sash='#6660ad',style='fairy',hair='#2f2c4c',acc='orchid',accc='#c9b8ff',lady=1,prop='fan',gap=.40,cheek=.8,browz=.14,brow=1.1),
  ju=dict(robe='#eab94a',dark='#c07f24',trim='#fff6da',sash='#c07f24',style='fairy',hair='#5a3a1c',acc='daisy',accc='#fffdf4',lady=1,prop='bouquet',gap=.44,hold=(0,-2.5,4.45),mouthm='smile',cheek=1,browp=[(-.28,.16),(-.02,.09),(.32,-.08)]),
- zhu=dict(robe='#69a862',dark='#3f7a45',trim='#e8f3d3',sash='#3f7a45',style='part',hair='#24382a',acc='bamboo',hold=(0,-2.62,5.72),gap=.42,wide=.8,eyes='smile',cheek=1,browp=[(-.30,.10),(-.05,.12),(.30,-.02)]),
+ zhu=dict(robe='#69a862',dark='#3f7a45',trim='#e8f3d3',sash='#3f7a45',style='fairy',hair='#24382a',acc='bamboo',lady=1,hold=(0,-2.62,5.72),gap=.42,wide=.8,eyes='smile',cheek=1,browp=[(-.30,.10),(-.05,.12),(.30,-.02)]),
  heshang=dict(robe='#c68a4a',dark='#8a5628',trim='#e8c98d',sash='#a8432f',style='bald',kasaya=1,beads=1,fat=1.12,hold=(0,-2.35,4.35),gap=.24,brow=1.5,browc='#4a3626',cheek=.6),
  xingjiao=dict(robe='#8a8474',dark='#5f5a4e',trim='#d3c8a8',sash='#6b5238',style='bald',hat='straw',prop='staff',hold=(-1.0,-2.15,4.1),gap=.30,stag=.30,browc='#4a3626',brow=1.3,eyes='calm',mouthm='smile',cheek=.35,beads=1),
  popo=dict(robe='#8a6479',dark='#5e4054',trim='#efe0cf',sash='#c79a4b',style='low',hair='#dedad2',browc='#cfc9be',eyes='smile',mouthm='open',old=1,prop='pot',propc='#a5563c',gap=.80,fat=1.06,skin='#f3cdac'),
