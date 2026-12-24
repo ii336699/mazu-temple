@@ -60,7 +60,7 @@ let away=[];D.back=()=>{for(const [n,x,z,f] of away)if(n.G.parent){n.x=x;n.z=z;n
 D.come=async name=>{const n=B.byName(name);if(!n)return;if(hypot(n.x-X.x,n.z-X.z)>5&&!away.some(a=>a[0]===n))away.push([n,n.x,n.z,n.face]);else if(hypot(n.x-X.x,n.z-X.z)<=5)return;const a=X.yaw,p=D.near(X.x+sin(a+.9)*6,X.z-cos(a+.9)*6,5),q=D.near(X.x+sin(a)*2.5,X.z-cos(a)*2.5,3);n.x=p[0];n.z=p[1];n.G.position.set(p[0],D.gy(...p),p[1]);n.G.userData.run=1;await B.goTo(n,q[0],q[1],5.6);n.G.userData.run=0;B.faceMe(n)};
 /* 找人說話：走過去、按按鈕 */
 /* 演戲中間停一下，這時候玩家不能走開或接別的任務 */
-D.hold=async(id,ms)=>{B.lock=true;try{await B.wait(ms)}finally{B.lock=false}B.alive(id)};
+D.hold=async(id,ms)=>{B.lock=true;document.body.classList.add('bdtalk');try{await B.wait(ms)}finally{B.lock=false;document.body.classList.remove('bdtalk')}B.alive(id)};
 /* 按到了就把方向指示收起來（後面通常是演戲） */
 const off=p=>p.then(v=>{if(D.goal)D.goal={text:D.goal.text};return v});D.press=(...a)=>off(B.press(...a));D.reach=(...a)=>off(B.reach(...a));
 D.meet=(id,name,label)=>{const n=B.byName(name);D.goal={text:D.goal?.text,at:()=>[n.x,n.z]};return D.press(id,label||'跟'+name+'說話',()=>name==='守日石獅'?[D.at('sphinx').x,D.at('sphinx').z]:[n.x,n.z],name==='守日石獅'?8:3.8)};
