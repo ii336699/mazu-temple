@@ -37,19 +37,19 @@
 | 正式網址 | `mazu-temple.harper88888.workers.dev` |
 | 文件 | `docs/`：12/11 的企劃書、檢討文件（原本是舊帳號的 Claude 文件，新帳號打不開，所以匯出放這裡）、社群介紹文 |
 
-**注意：`main` 和 `audio-fix` 的歷史是分開的**（部署是把 audio-fix 的檔案整包複製到 main 上再 commit），所以 `git log main..audio-fix` 會列出一大堆，沒有意義。要看差多少用 `git diff --stat origin/main origin/audio-fix`。
+**注意（12/24 改）：`main` 和 `audio-fix` 的歷史是分開的，而且 `main` 現在有很多 `audio-fix` 沒有的東西**（服飾店新衣服、十套家具、手機順暢、主委工具 2、新存檔）。**不要再用 `git checkout origin/audio-fix -- .` 整包蓋過去**，那會把正式站的新功能全部洗掉，也會把還沒要開放的地圖帶上去。
 
-**部署（只有主委說「部署」時）**：
+**部署（只有主委說「部署」時）**：一律從最新的 main 開始，只把這次要上的東西加進去。
 ```
 git fetch origin
 git checkout -B deploy origin/main
-git checkout origin/audio-fix -- .          # 整包帶過去
+git cherry-pick <這次要上的 commit>          # 不要帶 package.json、wrangler.jsonc
 grep -n "const ISL_OPEN" public/index.html  # 一定要是 false
 bash tools/test/chk.sh && node --check src/worker.js
-git commit -am "部署：…（簡短說這次有什麼）"   # 加兩行 trailer
+node atelier-v2/build.cjs && node cozy/build.cjs && git checkout -- public src   # 兩個 build 都要過，產物不要 commit
 git push origin deploy:main
-git checkout audio-fix                       # 回來，HANDOFF 加一行「deployNN（main xxxxxxx）＝…」
 ```
+改正式版的東西要先給主委看：從 main 切到 `main-test` 分支，最上面放一個「只給測試伺服器」的 commit（wrangler 4.173.1＋`previews`），push 後就有自己的測試網址，存檔和正式站分開。
 Cloudflare 會自動建置部署。檢查建置：`gh api repos/ii336699/mazu-temple/commits/<sha>/check-runs`（選推送之後開始的那筆「Workers Builds: mazu-temple」）。12/11 這個帳號的 `gh` token 失效，查不到；`git push` 正常。
 
 ## 三、現在的狀態（12/12 01:00）

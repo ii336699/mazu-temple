@@ -1,6 +1,6 @@
 // Apply the wardrobe to the current checkout. Fail closed on drift.
 const fs=require('node:fs'),path=require('node:path')
-if(process.env.CF_WORKERS_BRANCH && process.env.CF_WORKERS_BRANCH!=="main")process.exit(0)
+if(process.env.CF_WORKERS_BRANCH && !["main","main-test"].includes(process.env.CF_WORKERS_BRANCH))process.exit(0) // main-test: the test server of the live version (12/24)
 const read=p=>fs.readFileSync(p,'utf8')
 const client='public/index.html',server='src/worker.js'
 let h=read(client),w=read(server)
@@ -32,12 +32,12 @@ H('me.look=sanitizeLook(draftLook,!!me.sp); meAv.setLook(me.look);','if(SilkV2.h
 H('me.look=sanitizeLook(d.look,!!me.sp); const nm=cleanName(d.name); if(!me.sp) me.name=[SP_NAME,SP_OLD].includes(nm)?"":nm; if(d.no)', 'me.look=sanitizeLook(d.look,!!me.sp); if(SilkV2.has(me.look[3])&&!styleOwned(me.look[3]))me.look[3]=3; const nm=cleanName(d.name); if(!me.sp) me.name=[SP_NAME,SP_OLD].includes(nm)?"":nm; if(d.no)')
 H('l:me.look,x:+PG[0]', 'l:SilkV2.has(me.look[3])&&!styleOwned(me.look[3])?me.look.map((x,j)=>j===3?3:x):me.look,x:+PG[0]')
 H('c.push(["clo","👘 服裝"', 'c.push(["silk","🦋 幻蟲服裝・主委贈禮",()=>SilkV2.names.map((n,i)=>["silk"+i,n])]);c.push(["clo","👘 服裝"')
-H('function giftXName(k){','function giftXName(k){ if(/^silk[0-4]$/.test(k))return SilkV2.names[+k[4]];')
-H('function giftXApply(k,n){','function giftXApply(k,n){ if(/^silk[0-4]$/.test(k))return SilkV2.owned(51+(+k[4]));')
+H('function giftXName(k){','function giftXName(k){ if(/^silk(?:[0-9]|1[0-9]|2[0-4])$/.test(k))return SilkV2.names[+k.slice(4)];')
+H('function giftXApply(k,n){','function giftXApply(k,n){ if(/^silk(?:[0-9]|1[0-9]|2[0-4])$/.test(k))return SilkV2.owned(51+(+k.slice(4)));')
 H('const j=await r.json(); let any=false;', 'const j=await r.json(); if(j.ok&&Number.isInteger(j.silk))SilkV2.sync(j.silk);let any=false;')
 H('if(j.ok&&j.p&&applySnap(readCode(j.p.snap)))','if(j.ok&&j.p){SilkV2.sync(0);giftFetch()}if(j.ok&&j.p&&applySnap(readCode(j.p.snap)))')
 H('async function giftGo(g){',`async function giftGo(g){
-  const silk=g.kind==="x"&&/^silk[0-4]$/.test(g.k)
+  const silk=g.kind==="x"&&/^silk(?:[0-9]|1[0-9]|2[0-4])$/.test(g.k)
   if(silk){ if(!NET_ME()||GIFT_TO[0]==="all"){toast("幻蟲服裝請連線後指定一位收件人");return}g.n=1 }`)
 H('if(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM))','if(!silk&&(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM)))')
 H('save("mz.rk",key); toast(GIFT_TO','save("mz.rk",key); if(silk&&GIFT_TO[0]==="me")giftFetch();toast(GIFT_TO')
@@ -67,11 +67,11 @@ W('if (url.pathname === "/me" || url.pathname === "/me/claim"',`if(url.pathname=
 }
 if (url.pathname === "/me" || url.pathname === "/me/claim"`)
 W('const xt = it ? { it } : ct ? { cat: ct } : {};',`if(kind==="x"&&k.startsWith("silk")){
- if(to==="all"||!/^silk[0-4]$/.test(k)||k!==b.k||n!==1)return json({ok:false})
+ if(to==="all"||!/^silk(?:[0-9]|1[0-9]|2[0-4])$/.test(k)||k!==b.k||n!==1)return json({ok:false})
  const owner=to==="me"?uid:await this.ctx.storage.get("I:"+to)
  if(!owner)return json({ok:false,nouser:true})
  await this.ctx.storage.transaction(async tx=>{
- const key="silk:"+owner, bit=1<<Number(k[4])
+ const key="silk:"+owner, bit=1<<Number(k.slice(4))
  const mask=(await tx.get(key))|0
  if(mask&bit)return
  const gifts=await tx.get("G:"+owner)||[]
@@ -149,7 +149,9 @@ W('const full = b.full; if (!full ||',`if(b.silkBuy!==undefined&&url.pathname===
  const bag={...full.bag,coins:full.bag.coins-price}
  await tx.put("F:"+uid,{full:{...full,bag},at:now,play:now})
  await tx.put(key,silk|bit)
- return {ok:true,silk:silk|bit,paid:price}
+ profile.sid=crypto.randomUUID().slice(0,12)
+ await tx.put("P:"+uid,profile)
+ return {ok:true,silk:silk|bit,paid:price,sid:profile.sid}
  }))
 }
 const full = b.full; if (!full ||`)

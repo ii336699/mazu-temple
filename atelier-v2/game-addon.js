@@ -571,9 +571,10 @@ async function buy(v,price){
  const body=JSON.stringify({sid:SAVE.sid,v:2,silkBuy:v,expected:bag.coins})
  SAVE.silk=true
  try{
-  const r=await fetch("/save",{method:"POST",headers:{"content-type":"application/json"},body})
+  const r=await fetch("/save",{method:"POST",headers:mzHead(),body})
   const j=await r.json()
   if(!j.ok||!Number.isInteger(j.silk)){if(j.other)saveDead();else toast("購買未完成，請重新整理後再試");return false}
+  if(j.sid){SAVE.sid=j.sid;SAVE.jd=-1} // the server took the coins: a copy of the bag from before no longer counts as newer
   if(j.paid===price){bag.coins-=price;saveBag();SAVE.last=""}
   sync(j.silk)
   if(!j.paid){toast("已擁有這套服裝");return false}

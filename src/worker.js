@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { buildPaper } from "../public/paper-gen.js";
 import NPCN from "../public/npc-names.json";
+import { guardSave, giftSum, closedFurn } from "./guard.js";
 /* (12/10 20:25 主委「假人也要加入聊天室 平均三小時偶爾喊一下快捷鍵就好」): now and then (on average every 3 hours) a townsperson-pilgrim says one of the quick phrases in the 聊天室 */
 const CR_PHRASES = ["媽祖保庇", "平安順遂", "感恩", "大家好", "一起拜拜", "加油", "闔家平安", "謝謝"];
 function botName() { try { const c = NPCN, pats = c.patterns.filter(p => p.weight > 0 && p.parts.every(k => Array.isArray(c.pools[k]) && c.pools[k].length)), tot = pats.reduce((a, p) => a + p.weight, 0), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -25,6 +26,7 @@ const histOf = P => (Array.isArray(P.fh) ? P.fh : []).map(h => ({ at: h.at, coin
 function snapInfo(str) { try { const raw = atob(String(str).slice(3).replace(/-/g, "+").replace(/_/g, "/")); const bits = []; for (const ch of raw) { const b = ch.charCodeAt(0); for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); } let p = 0; const get = n => { let v = 0; for (let i = 0; i < n; i++) v = v * 2 + (bits[p++] || 0); return v; };
   if (get(4) !== 1) return {}; get(65); const coins = get(16); get(30); get(1); const pn = get(3); get(pn * 6); get(24); const nl = get(4); let name = ""; for (let i = 0; i < nl; i++) name += String.fromCharCode(get(16)); return { name, coins }; } catch { return {}; } }
 const HALLS = 10, CAP = 100, MAX_MSG = 4000;
+const RANK_MAX = { burger: 2000, ice: 20000, drink: 20000, congee: 20000, herb: 20000, book: 20000, flower: 20000, dish: 5000, cook: 20000 }; /* (scores nobody can reach by playing) */
 const GU_R = 28000, GU_A = 25000, RPS_R = 10000, RPS_P = 6000; /* (猜拳淘汰賽: a round every 12 s, picks for the first 7 — must match the page) */
 /* 猜拳: pairs = the sorted alive ids rotated by the round number, taken two by two; odd one out gets a bye. Must match rpsPairs() in the page. */
 /* (12/15 19:50 主委「猜拳比賽 三戰兩勝制」) each pairing is a match of up to 3 throws: 2 wins goes through; a tie scores nobody; after 3
@@ -58,9 +60,9 @@ function watchNote(P, F, full, now) {
 }
 function watchBrief(P, F) {
   const b = F && F.full && F.full.bag || {}, lf = b.lf || {}, qs = lf.qs && typeof lf.qs === "object" ? lf.qs : {}, inv = b.room && b.room.inv, rm = []; if (inv && typeof inv === "object") for (const k in inv) if (Number(inv[k]) > 0) rm.push([+k, Number(inv[k])]);
-  return { id: P.pid || P.id || "", n: clean(F && F.full && F.full.me && F.full.me.name, 12) || "", at: F && F.at || P.at || 0, c: Math.floor(Number(b.coins) || 0), g: Math.floor(Number(b.gacha) || 0), a: wtOwned(b), q: Object.keys(qs).filter(k => qs[k] && qs[k].done), xd: Object.keys(lf.xq && lf.xq.d || {}), xh: lf.xhat ? 1 : 0, i: wtCount(lf.gi), rm, w: P.w || null, h: (Array.isArray(P.fh) ? P.fh : []).map(h => [h.at || h.saved || 0, h.c || 0]), ga: P.ga || null };
+  return { id: P.pid || P.id || "", n: clean(F && F.full && F.full.me && F.full.me.name, 12) || "", at: F && F.at || P.at || 0, c: Math.floor(Number(b.coins) || 0), g: Math.floor(Number(b.gacha) || 0), a: wtOwned(b), q: Object.keys(qs).filter(k => qs[k] && qs[k].done), xd: Object.keys(lf.xq && lf.xq.d || {}), xh: lf.xhat ? 1 : 0, i: wtCount(lf.gi), rm, w: P.w || null, hold: P.hold || null, gn: Array.isArray(P.gn) ? P.gn : [], h: (Array.isArray(P.fh) ? P.fh : []).map(h => [h.at || h.saved || 0, h.c || 0]), ga: P.ga || null };
 }
-const LOBBY_PATHS = ["/lookup/watch", "/reload", "/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const LOBBY_PATHS = ["/where", "/wsticket", "/lookup/hold", "/lookup/watch", "/reload", "/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -76,7 +78,7 @@ export default {
 
 // 角色存檔 and 主委送禮. A long-lived cookie (set by this server, so Safari keeps it) names each player's saved character;
 // the lobby keeps the save, a short 取回碼 for moving to another app or phone, and any gifts waiting to be opened.
-const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/xbox"];
+const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/save/keep", "/xbox"];
 async function profile(req, env, url) {
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); let uid = m ? m[1] : "";
   if (!uid) { const h = String(req.headers.get("x-mzu") || ""); if (/^[a-f0-9]{24,40}$/.test(h)) uid = h; } /* (11/23 玩家「手機跟電腦紀錄還是分開的」: a browser that dropped its cookie comes back as the same character — the page keeps a copy) */
@@ -87,16 +89,26 @@ async function profile(req, env, url) {
   return new Response(body, { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": `mzu=${uid}; Max-Age=34560000; Path=/; HttpOnly; Secure; SameSite=Lax` } });
 }
 
+/* (12/24) whose page this is: the long-lived cookie this server set — nobody else can send it — or the copy the page keeps for browsers that drop cookies */
+const uidOf = req => { const m = String(req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); if (m) return m[1]; const h = String(req.headers.get("x-mzu") || ""); return /^[a-f0-9]{24,40}$/.test(h) ? h : ""; };
+/* a hall connection may only use a player ID that is its own (or that nobody owns yet). Someone else's ID gets a throw-away guest ID instead: the real
+   player is not thrown out, and whispers, gifts and 召喚 keep going to them. 主委's page brings a one-time ticket got with the key. */
+async function wsReq(req, env, url) {
+  const id = (url.searchParams.get("id") || "").replace(/[^a-z0-9]/g, "").slice(0, 16), tk = (url.searchParams.get("tk") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); let own = 1, sp = 0;
+  if (id) try { const r = await env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch("https://lobby/whois?id=" + id + (tk ? "&tk=" + tk : ""), { headers: { "x-uid": uidOf(req) } }); const j = await r.json(); own = j.own; sp = j.sp; } catch {}
+  const u = new URL(req.url); u.searchParams.delete("tk"); if (!own) u.searchParams.set("id", "g" + crypto.randomUUID().replace(/-/g, "").slice(0, 12)); const h = new Headers(req.headers); h.delete("x-sp"); if (sp) h.set("x-sp", "1");
+  return new Request(new Request(u.toString(), req), { headers: h }); }
+
 async function api(req, env, url) {
     if (PROFILE_PATHS.includes(url.pathname)) return profile(req, env, url);
     if (url.pathname === "/rws") { /* (12/14 跑步大賽) every runner, from whichever hall, talks to the one race room */
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
-      return env.HALL.get(env.HALL.idFromName("race")).fetch(req);
+      return env.HALL.get(env.HALL.idFromName("race")).fetch(await wsReq(req, env, url));
     }
     if (url.pathname === "/ws") {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
       const h = Math.max(0, Math.min(HALLS - 1, parseInt(url.searchParams.get("hall") || "0", 10) || 0));
-      return env.HALL.get(env.HALL.idFromName("hall-" + h)).fetch(req);
+      return env.HALL.get(env.HALL.idFromName("hall-" + h)).fetch(await wsReq(req, env, url));
     }
     // Shared read-only lists are cached in this worker's memory so thousands of players don't each wake the Durable Object.
     if (req.method === "GET" && MEMO_TTL[url.pathname]) {
@@ -118,7 +130,8 @@ async function api(req, env, url) {
     return env.ASSETS.fetch(req);
 }
 
-const evtClean = e => { const now = Date.now(); e = e || {}; return { fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; };
+const evtClean = e => { const now = Date.now(); e = e || {}; return { fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 90) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; };
+const T2_OPEN = false;
 export class Hall extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
   async fetch(req) {
@@ -154,6 +167,7 @@ export class Hall extends DurableObject {
       for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok");
     }
     if (url.pathname === "/hb") { const out = await req.text(); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); } /* (from the lobby: a message for everyone in this hall — the chair's chat room) */
+    if (url.pathname === "/whereis") { const to = String(url.searchParams.get("id") || "").replace(/[^a-z0-9]/g, "").slice(0, 16); for (const w of to ? this.ctx.getWebSockets(to) : []) { const a = w.deserializeAttachment() || {}; if (a.gone || a.race) continue; const p = a.p || {}; return new Response(JSON.stringify({ on: 1, x: Number(p.x) || 0, z: Number(p.z) || 0, hm: Number.isInteger(p.hm) ? p.hm : -1, n: String(p.n || "").slice(0, 12) })); } return new Response("{}"); } /* (for the chair's 瞬移: is this player in this hall, and where) */
     if (url.pathname === "/h1") { let b = {}; try { b = await req.json(); } catch {} const to = String(b.to || "").replace(/[^a-z0-9]/g, "").slice(0, 16); let n = 0; if (to) { const out = JSON.stringify(b.m || {}); for (const w of this.ctx.getWebSockets(to)) { const at = w.deserializeAttachment() || {}; if (at.gone) continue; try { w.send(out); n++; } catch {} } } return new Response(String(n)); } /* (from the lobby: a message for one player — the chair pulling someone along) */
     /* ---- 12/14 跑步大賽 (主委「能不能做一個活動 我點開後玩家可以自己選擇要不要參加 進入後 倒數三分鐘 時間到了就開始比賽跑步…」) ----
        The lobby opens a race: every hall shows the invitation (/raceb, kept for whoever arrives later). Runners connect to the hall named
@@ -199,7 +213,7 @@ export class Hall extends DurableObject {
     const active = this.liveCount();
     const pair = new WebSocketPair(); const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [id]);
-    server.serializeAttachment({ id, h, p: null, u: 1, at: Date.now() });
+    server.serializeAttachment({ id, h, p: null, u: 1, at: Date.now(), sp: req.headers.get("x-sp") === "1" ? 1 : 0 });
     if (active >= CAP) { server.send(JSON.stringify({ t: "full" })); server.close(4000, "full"); return new Response(null, { status: 101, webSocket: client }); }
     // send everyone already here to the newcomer
     const peers = [];
@@ -309,14 +323,16 @@ export class Hall extends DurableObject {
         await this.ctx.storage.put("R", R); return; }
       if (el < k * RPS_R + RPS_P) return; const nw = rpsUpTo(R, k + 1); if (nw.length) { await this.ctx.storage.put("R", R); nw.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } else if (R.res && R.res[k]) ws.send(JSON.stringify({ t: "rres", k, r: R.res[k] })); return; }
     if (m.t === "rg") { const k = m.k | 0; if (k < 0 || k > 40 || R.g[k]) return; R.g[k] = a.id; this.rAll({ t: "rg", k, id: a.id, n: me.n }); return; } }
+  /* a page sends a few messages a second; one sending far more (a script flooding the hall) is ignored, then disconnected */
+  flood(ws) { const M = this.fl || (this.fl = new WeakMap()), now = Date.now(); let o = M.get(ws); if (!o || now - o.t > 5000) { o = { t: now, n: 0 }; M.set(ws, o); } o.n++; if (o.n > 600) { try { ws.close(4008, "slow down"); } catch {} } return o.n > 150; }
   async webSocketMessage(ws, msg) {
-    if (typeof msg !== "string" || msg.length > 80000) return;
+    if (typeof msg !== "string" || msg.length > 80000 || this.flood(ws)) return;
     { const a0 = ws.deserializeAttachment() || {}; if (a0.race) { let m0; try { m0 = JSON.parse(msg); } catch { return; } if (!a0.gone && m0 && typeof m0.t === "string") await this.raceMsg(ws, a0, m0); return; } } /* (a drawing for the 畫圖比賽 is bigger than any other message) */
     if (msg.length > MAX_MSG) return;
     let m; try { m = JSON.parse(msg); } catch { return; }
     if (!m || m.t !== "st" || typeof m.p !== "object" || !m.p) return;
     const a = ws.deserializeAttachment() || {};
-    const p = m.p; const u = p.u === 0 ? 0 : 1; const was = a.u;
+    const p = m.p; const u = p.u === 0 ? 0 : 1; if (!a.sp) { /* (only a page that proved it with the key is 主委 on other people's screens: gold name, 財神爺, whole-sky fireworks and lanterns, flying) */ if (p.q === 1) p.q = 0; if (p.fs) p.fs = 0; if (p.sm) p.sm = 0; if (p.cs) p.cs = 0; if (p.fl && p.pl !== 1) p.fl = 0; if (Array.isArray(p.l) && p.l[3] === 16) p.l[3] = 0; } const was = a.u;
     const s = JSON.stringify(p);
     if (a.gone) return;
     a.p = s.length < 1900 ? p : null; a.u = u; a.at = Date.now();
@@ -388,6 +404,10 @@ export class Lobby extends DurableObject {
     for (let k = 0; k < 8 && !P.pid; k++) { const c = Math.random().toString(36).slice(2, 12); if (ok(c) && !(await this.ctx.storage.get("I:" + c))) P.pid = c; }
     if (!P.pid) return P.id || "";
     P.id = P.pid; await this.ctx.storage.put("I:" + P.pid, uid); return P.pid; }
+  /* does this player ID belong to the page asking? (an ID nobody owns yet is fine: a new player has none until the first save) */
+  async mine(req, id) { id = String(id || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!id) return true; const o = await this.ctx.storage.get("I:" + id); if (!o || o === (String(req.headers.get("x-uid") || "") || uidOf(req))) return true; return req.headers.get("x-key") ? !!(await this.checkKey(req)).ok : false; }
+  async houseMark(uid) { const P = await this.ctx.storage.get("P:" + uid); if (P) { P.hx = Date.now(); await this.ctx.storage.put("P:" + uid, P); } } /* (a house changed hands: the next saves may jump by its price) */
+  async hallsAll(path, body) { return Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall" + path, body ? { method: "POST", body: JSON.stringify(body) } : undefined).then(r => r.text()).catch(() => ""))); }
   async ownerOfPid(pid) { /* (11/29 主委「他會說找不到這個玩家」: the player ID → save owner map (I:) is only written when a 造型代碼 is saved, so some players had none — look through the players once and remember it) */
     let o = await this.ctx.storage.get("I:" + pid); if (o) return o;
     for (const [pk, P] of await this.ctx.storage.list({ prefix: "P:", limit: 20000 })) if (P && (P.pid === pid || (!P.pid && P.id === pid))) { o = pk.slice(2); await this.ctx.storage.put("I:" + pid, o); return o; }
@@ -415,7 +435,7 @@ export class Lobby extends DurableObject {
       const h = async t => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
       const [a, b] = await Promise.all([h(given), h(secret)]); let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
       if (!given) return { ok: false };
-      if (diff !== 0) { const wh = Array.from(a.slice(0, 6)).join("."); f.w = Array.isArray(f.w) ? f.w : []; if (!f.w.includes(wh)) { f.w.push(wh); f.n++; await this.ctx.storage.put(fk, f); } return { ok: false }; }
+      if (diff !== 0) { const wh = Array.from(a.slice(0, 6)).join("."); f.w = Array.isArray(f.w) ? f.w : []; if (!f.w.includes(wh)) { f.w.push(wh); f.n++; await this.ctx.storage.put(fk, f); } return { ok: false, badkey: true }; }
     return { ok: true };
   }
 
@@ -459,7 +479,7 @@ export class Lobby extends DurableObject {
     const now = Date.now(), e = evtClean(await this.ctx.storage.get("evt")), mins = Math.max(1, Math.min(240, Number(b.min) || 30)), until = now + mins * 60000; // (12/13 21:25 主委: op "free" = 無限暢玩 — fishing, bugs and digging cost no 體力 and have no limits until then)
     const str = v => String(v || "").replace(/[^a-z0-9_]/gi, "").slice(0, 24);
     if (b.op === "fish") e.fish = b.off ? 0 : until;
-    else if (b.op === "bug") e.bug = b.off ? { until: 0, ids: [] } : { until, ids: (Array.isArray(b.ids) ? b.ids : []).map(str).filter(Boolean).slice(0, 60) };
+    else if (b.op === "bug") e.bug = b.off ? { until: 0, ids: [] } : { until, ids: (Array.isArray(b.ids) ? b.ids : []).map(str).filter(Boolean).slice(0, 90) };
     else if (b.op === "dig") e.dig = b.off ? 0 : until;
     else if (b.op === "free") e.free = b.off ? 0 : until;
     else if (b.op === "drop") { const x = Number(b.x), z = Number(b.z); if (!isFinite(x) || !isFinite(z)) return null; e.drops.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), k: b.k === "dig" ? "dig" : "bug", b: str(b.b), n: Math.max(1, Math.min(20, Number(b.n) || 1)), x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, until }); e.drops = e.drops.slice(-40); }
@@ -533,6 +553,13 @@ export class Lobby extends DurableObject {
     // 每日統計: things only the server sees are counted here; the pages send their own tallies to POST /stat
     const SRV_ST = { "/wish": "wish", "/lamp": "lamp", "/msg": "msg", "/zhan": "zhan", "/lanterns": "lanterns", "/reply": "reply", "/letters": "letter", "/hongbao": "hongbao", "/hbclaim": "hbclaim", "/nmrec": "nightMarket" };
     if (req.method === "POST" && SRV_ST[url.pathname]) { try { await this.stAdd({ [SRV_ST[url.pathname]]: 1 }); } catch {} }
+    if (url.pathname === "/whois") { const id = String(url.searchParams.get("id") || ""), tk = String(url.searchParams.get("tk") || ""), T = this.tks && this.tks.get(tk); let sp = 0; if (T) { this.tks.delete(tk); if (T > Date.now()) sp = 1; } return json({ own: sp || (await this.mine(req, id)) ? 1 : 0, sp }); }
+    if (url.pathname === "/wsticket" && req.method === "POST") { const auth = await this.checkKey(req); if (!auth.ok) return json(auth); const M = this.tks || (this.tks = new Map()), now = Date.now(); for (const [k, v] of M) if (v < now) M.delete(k); const tk = crypto.randomUUID().replace(/-/g, ""); M.set(tk, now + 60e3); return json({ ok: true, tk }); } /* (one use, one minute) */
+    if (url.pathname === "/where" && req.method === "POST") { const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {} const id = String(b.to || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!id) return json({ ok: false }); const R = await this.hallsAll("/whereis?id=" + id); for (let h = 0; h < R.length; h++) { try { const j = JSON.parse(R[h] || "{}"); if (j.on) return json({ ok: true, h, ...j }); } catch {} } return json({ ok: true, on: 0 }); }
+    if (url.pathname === "/lookup/hold" && req.method === "POST") { /* what the server kept back from a player: hand it over (as a gift) or drop it */
+      const auth = await this.checkKey(req); if (!auth.ok) return json(auth); let b = {}; try { b = await req.json(); } catch {} const pid = String(b.pid || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16), owner = pid ? await this.ownerOfPid(pid) : null, P = owner ? await this.ctx.storage.get("P:" + owner) : null; if (!P || !P.hold) return json({ ok: false, none: true });
+      const H = P.hold; delete P.hold; if (b.op === "give") { const G = (await this.ctx.storage.get("G:" + owner)) || [], at = Date.now(), add = (kind, n) => { while (n > 0) { const k = Math.min(kind === "gacha" ? 999 : 100000, n); G.push({ g: Math.random().toString(36).slice(2, 10), kind, k: "", n: k, from: "主委", at }); n -= k; if (G.length > 78) break; } }; if (H.c > 0) add("coins", Math.min(2e6, Math.floor(H.c))); if (H.g > 0) add("gacha", Math.min(999, Math.floor(H.g))); await this.ctx.storage.put("G:" + owner, G.slice(-80)); }
+      await this.ctx.storage.put("P:" + owner, P); if (b.op === "give") await this.hallsAll("/giftping", { to: pid }); return json({ ok: true }); }
     if (url.pathname === "/nev" && req.method === "POST") { // a named happening from a page (only these kinds, one per player per 10 s)
       let b = {}; try { b = await req.json(); } catch {} const k = String(b.k || ""), id = clean(b.id, 16), name = clean(b.name, 10) || "香客", v = Math.max(0, Math.min(1e6, Math.floor(Number(b.v) || 0)));
       if (!["tudi500", "pkBig"].includes(k) || !id) return json({ ok: false }); this.nvLast = this.nvLast || new Map(); const now = Date.now(); if (now - (this.nvLast.get(id) || 0) < 10000) return json({ ok: false, slow: true }); this.nvLast.set(id, now);
@@ -768,7 +795,7 @@ export class Lobby extends DurableObject {
         if (op === "open") { const t = String(b.title || "").replace(/[<>]/g, "").slice(0, 24).trim(); if (!t) return json({ ok: false }); Object.assign(CR, { title: t, open: 1, at: now, msgs: b.keep === false ? [] : CR.msgs }); } else { CR.msgs = []; } /* (always open now: 「close」 only clears the lines) */
         await this.ctx.storage.put("cr", CR); await all({ t: "croom", cr: pub() }); return json({ ok: true, cr: pub() }); }
       if (!CR.open) return json({ ok: false, closed: true });
-      const n = String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客", id = String(b.id || "").replace(/[^a-z0-9]/g, "").slice(0, 16);
+      const n = String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客"; let id = String(b.id || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (id && !(await this.mine(req, id))) id = ""; /* (nobody speaks under another player's ID) */
       if (op === "join" || op === "leave") { CR.mem = CR.mem.filter(m => m.id !== id); if (op === "join") CR.mem.push({ id, n, at: now }); CR.mem = CR.mem.slice(-60); await this.ctx.storage.put("cr", CR); await all({ t: "croom", cr: pub() }); return json({ ok: true, cr: pub(), msgs: CR.msgs.slice(-150) }); }
       if (op === "say") { let t = String(b.t || "").replace(/[<>]/g, "").slice(0, 120).trim(); if (!t) return json({ ok: false });
         { if (!this.gib) this.gib = (await this.ctx.storage.get("gib")) || {}; if (this.gib[id] && !GIB_L.includes(t)) t = GIB_L[(Math.random() * GIB_L.length) | 0]; } /* (語無倫次: even an old page cannot get his own words into the chat room) */
@@ -786,7 +813,7 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/wsp" && req.method === "POST") { let b = {}; try { b = await req.json(); } catch {}
       const clean = v => String(v || "").replace(/[^a-z0-9]/g, "").slice(0, 16), to = clean(b.to), from = clean(b.from), now = Date.now(); const t = String(b.t || "").replace(/[<>]/g, "").slice(0, 200).trim(); if (!to || !from || !t) return json({ ok: false });
       this.wspLast = this.wspLast || new Map(); if (now - (this.wspLast.get(from) || 0) < 1500) return json({ ok: false, slow: true }); this.wspLast.set(from, now);
-      let sp = 0; if (req.headers.get("x-key")) { const auth = await this.checkKey(req); if (!auth.ok) return json(auth); sp = 1; }
+      if (!(await this.mine(req, from))) return json({ ok: false, noreply: true }); let sp = 0; if (req.headers.get("x-key")) { const auth = await this.checkKey(req); if (!auth.ok) return json(auth); sp = 1; }
       if (sp) await this.ctx.storage.put("wsp:" + to, { c: from, at: now });
       else { const w = await this.ctx.storage.get("wsp:" + from); if (!w || w.c !== to || now - w.at > 6 * 3600e3) return json({ ok: false, noreply: true }); }
       const m = { t: "wsp", from, n: String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客", sp, at: now, x: t }; /* (x: the words — t is the message kind) */
@@ -896,7 +923,7 @@ export class Lobby extends DurableObject {
       return json({ ok: true });
     }
     if (url.pathname === "/letters") {
-      const id = clean(url.searchParams.get("id"), 16); if (!id) return json({ letters: [] });
+      const id = clean(url.searchParams.get("id"), 16); if (!id || !(await this.mine(req, id))) return json({ letters: [] }); /* (12/24: anyone who knew a player ID could read and delete 主委's letters to them) */
       const key = "L:" + id, now = Date.now(), box = (await this.ctx.storage.get(key)) || [];
       let live = box.filter(l => now - l.at < LETTER_TTL);
       if (req.method === "POST" && url.searchParams.get("del") === "1") { const at = Number(url.searchParams.get("at")) || 0; live = live.filter(l => l.at !== at); }
@@ -962,7 +989,7 @@ export class Lobby extends DurableObject {
     // 神明小遊戲排行榜: fastest time per player for each god game, top 20 kept (lower is better)
     if (url.pathname === "/lb") {
       const GAMES = ["wenchang", "tudi", "guanyin", "zhusheng", "doumu", "jiutian", "dizang"];
-      let b = {}; if (req.method === "POST") { try { b = await req.json(); } catch {} }
+      let b = {}; if (req.method === "POST") { try { b = await req.json(); } catch {} if (b.id && !(await this.mine(req, b.id))) return json({ ok: false }); }
       const g = String((req.method === "POST" ? b.g : url.searchParams.get("g")) || ""); if (!GAMES.includes(g)) return json({ ok: false });
       // 文昌 ranks by total = average score ×10 + time bonus (0–240), ties by time; kept under its own key so the old time board is left alone
       if (g === "wenchang") {
@@ -990,7 +1017,7 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/zhan" && req.method === "POST") {
       let b = {}; try { b = await req.json(); } catch {}
       const score = Math.max(0, Math.min(999, b.score | 0)) /* no 120 cap any more; 999 only stops made-up requests */, name = clean(b.name, 10) || "香客", id = clean(b.id, 16) || "anon";
-      this.lastZhan = this.lastZhan || new Map(); const now = Date.now(); const ok = now - (this.lastZhan.get(id) || 0) > 12000; this.lastZhan.set(id, now);
+      if (id !== "anon" && !(await this.mine(req, id))) return json({ ok: false, top: ((await this.ctx.storage.get("zhan")) || []).slice(0, 10) }); this.lastZhan = this.lastZhan || new Map(); const now = Date.now(); const ok = now - (this.lastZhan.get(id) || 0) > 12000; this.lastZhan.set(id, now);
       let top = (await this.ctx.storage.get("zhan")) || [];
       if (ok) { const cur = top.find(e => e.id === id); if (!cur) top.push({ id, name, score, at: now }); else if (score > cur.score) { cur.score = score; cur.name = name; cur.at = now; } else cur.name = name;
         top.sort((a, b) => b.score - a.score || a.at - b.at); top = top.slice(0, 20); await this.ctx.storage.put("zhan", top); }
@@ -1058,6 +1085,8 @@ export class Lobby extends DurableObject {
       X.list.push({ u: uid, n: clean(b.n, 10) || "香客", at: Date.now() }); if (X.list.length > 300) X.list = X.list.slice(-300); X.day[uid] = 1; await this.ctx.storage.put("XB", X);
       return json({ ok: true, from: got ? got.n : "", fu: got ? got.u.slice(-8) : "" }); }
     /* ===== 12/11 鎮上評分 (/town), 博物館 (/mus), 公共佈置 (/tdeco), 煙火工坊 (/pfw). The same rules as townCore in index.html. ===== */
+    /* (12/15 主委「12/11那批先全下架」; 12/24: the pages were closed but these stayed open to anyone who called them.) Set T2_OPEN to true together with T2ON in the page. */
+    if (!T2_OPEN && ["/town", "/mus", "/tdeco", "/pfw"].includes(url.pathname) && !(req.headers.get("x-key") && (await this.checkKey(req)).ok)) return json(url.pathname === "/tdeco" ? { ok: true, spots: [] } : { ok: false, off: true });
     if (url.pathname === "/town") {
       const PER = 40, wk = Math.floor((Date.now() + 8 * 3600e3 - (3 * 864e5 + 20 * 3600e3)) / (7 * 864e5));
       let S = (await this.ctx.storage.get("town")) || { wk, un: 0, act: {}, sc: 0, pp: {} }; let ch = false, fw = false;
@@ -1126,8 +1155,9 @@ export class Lobby extends DurableObject {
       this.lastHouse = this.lastHouse || new Map(); const now = Date.now(); if (now - (this.lastHouse.get(uid) || 0) < 1500) return json({ ok: false, slow: true }); this.lastHouse.set(uid, now);
       let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), have = mine();
       if (op === "buy") { const l = Math.floor(Number(b.l)); if (!((l >= 0 && l < 200) || (l >= 1000 && l < 1072))) return json({ ok: false }); /* (12/16 天后大廈: flats 1000–1071, 2F–10F) */ /* (11/23: 天后新村 40 + 住宅巷's houses) */ if (HS[l] && HS[l].u !== uid) return json({ ok: false, taken: true, n: HS[l].n }); if (have >= 0 && have !== l) return json({ ok: false, have });
+        if (have < 0) { const F = await this.ctx.storage.get("F:" + uid), c = F && F.full && F.full.bag ? Number(F.full.bag.coins) || 0 : null, least = l >= 1000 ? ((l - 1000) % 8 < 5 ? 9000 : 20000) : 9000; if (c !== null && c < least) return json({ ok: false, poor: true }); await this.houseMark(uid); } /* (12/24: a house could be taken with no 平安幣 at all by calling this directly) */
         HS[l] = { u: uid, n: clean(b.n, 10) || "香客", pub: !!b.pub, at: now }; await this.ctx.storage.put("HS", HS); return json({ ok: true }); }
-      if (op === "soldAck") { await this.ctx.storage.delete("HSOLD:" + uid); return json({ ok: true }); }
+      if (op === "sell" || op === "soldAck") await this.houseMark(uid); if (op === "soldAck") { await this.ctx.storage.delete("HSOLD:" + uid); return json({ ok: true }); }
       if (have < 0) return json({ ok: false, none: true });
       if (op === "sell") { delete HS[have]; await this.ctx.storage.put("HS", HS); await this.ctx.storage.delete("HR:" + have); return json({ ok: true, l: have }); }
       if (op === "up") { if (have < 0) return json({ ok: false }); HS[have].up = 1; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have }); } /* (11/26 主委「買小間房子的人 可以在裡面加蓋成大間 外觀也會變成兩層樓」「付完錢馬上完成」) */
@@ -1136,7 +1166,7 @@ export class Lobby extends DurableObject {
       if (op === "room") { const r = String(b.room || ""); if (r.length > 24000) return json({ ok: false, big: true }); await this.ctx.storage.put("HR:" + have, r); return json({ ok: true }); }
       return json({ ok: false });
     }
-    if (url.pathname === "/save" || url.pathname === "/save/migrate") { /* (11/23 主委「只能有一個檔案」): the whole progress (bag + me) lives here, one copy per character.
+    if (url.pathname === "/save" || url.pathname === "/save/migrate" || url.pathname === "/save/keep") { /* (11/23 主委「只能有一個檔案」): the whole progress (bag + me) lives here, one copy per character.
         GET /save?s=1 — the page opening: a new session id (an older device's saves are refused from now on) and the save.
         POST /save — saving: only from the current session. POST /save/migrate — a device's own progress from before this, offered once. */
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
@@ -1147,11 +1177,26 @@ export class Lobby extends DurableObject {
           let first = F; const old = H.slice().sort((a, b) => (a.saved || 0) - (b.saved || 0))[0]; if (old) { const O = await this.ctx.storage.get("FH:" + uid + ":" + old.k); if (O && O.full) first = O; }
           await this.ctx.storage.put("F0:" + uid, first); P.f0 = { at: first.at || 0, c: coinsOf(first.full) }; } const last = H[H.length - 1]; if (why !== "force" && last && now - last.saved < 30 * 60e3) return;
         const k = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + uid + ":" + k, F); P.fh = H.filter(h => h.k !== k).concat([{ at: F.at || 0, c: coinsOf(F.full), k, saved: now, why: why || "" }]).slice(-12); P.fk = k + 1; };
-      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid; const pid = P.code ? await this.pidFor(uid, P) : ""; await this.ctx.storage.put("P:" + uid, P); const F = await this.ctx.storage.get("F:" + uid); return json({ ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "", pfresh: F && F.pfresh ? 1 : 0, pid }); }
+      const p0 = JSON.stringify(P), putP = async () => { if (JSON.stringify(P) !== p0) await this.ctx.storage.put("P:" + uid, P); }; /* (written only when something in it changed: one row less per save) */
+      if (req.method === "GET" && url.searchParams.has("chk")) return json({ ok: true, live: !P.sid || P.sid === url.searchParams.get("chk") ? 1 : 0 });
+      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); let F = await this.ctx.storage.get("F:" + uid); const was = P.sid || "";
+        /* (12/24 主委「換設備任務就出問題 跑不見 錢變少」) the character is open on another device right now: ask it for its last bit first (it answers in well under a second), then take over and tell it to stop */
+        let on = 0; if (was && was !== "restored" && P.pid && F && url.searchParams.get("p") !== was) { const at0 = F.at || 0; on = (await this.hallsAll("/h1", { to: P.pid, m: { t: "svflush", s: was } })).reduce((a, t) => a + (parseInt(t, 10) || 0), 0); if (on) for (let i = 0; i < 7; i++) { await new Promise(r => setTimeout(r, 170)); const G = await this.ctx.storage.get("F:" + uid); if (G && (G.at || 0) > at0) { F = G; break; } } }
+        const P1 = (await this.ctx.storage.get("P:" + uid)) || {}; P1.sid = sid; const pid = P1.code ? await this.pidFor(uid, P1) : ""; await this.ctx.storage.put("P:" + uid, P1); if (on) this.ctx.waitUntil(this.hallsAll("/h1", { to: P1.pid, m: { t: "svother", s: was } }));
+        return json({ was, ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "", pfresh: F && F.pfresh ? 1 : 0, pid }); }
       let b = {}; let raw = ""; try { raw = await req.text(); if (raw.length > 1600000) return json({ ok: false, big: true }); /* (11/24: was 120 KB — a full bag stopped saving; this store holds up to 2 MB a value) */ b = JSON.parse(raw); } catch { return json({ ok: false }); }
       if (!b.sid || b.sid !== P.sid) return json({ ok: false, other: true });
+      const F = await this.ctx.storage.get("F:" + uid); if (b.q && F && F.sid === b.sid && (F.q | 0) >= b.q) return json({ ok: true, at: F.at, old: 1 }); /* (an earlier request that arrived late) */
+      if (b.set && typeof b.set === "object") { /* only the pieces that changed: "me", "b.<key>" of the bag, "l.<key>" of bag.lf */
+        if (!F || !F.full || !F.full.bag) return json({ ok: false, need: 1 }); const g = { bag: { ...F.full.bag }, me: F.full.me }; const lf = () => { if (!g.lf) { g.lf = 1; g.bag.lf = { ...(g.bag.lf && typeof g.bag.lf === "object" ? g.bag.lf : {}) }; } return g.bag.lf; };
+        const bad = k => k === "__proto__" || k === "constructor" || k === "prototype"; for (const k of Object.keys(b.set)) { const q = k.slice(2); if (k === "me") g.me = b.set[k]; else if (bad(q)) continue; else if (k.startsWith("b.")) g.bag[q] = b.set[k]; else if (k.startsWith("l.")) lf()[q] = b.set[k]; }
+        for (const k of Array.isArray(b.del) ? b.del : []) { const q = String(k).slice(2); if (String(k).startsWith("b.")) delete g.bag[q]; else if (String(k).startsWith("l.")) delete lf()[q]; } b.full = { bag: g.bag, me: g.me }; }
       const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });
-      const F = await this.ctx.storage.get("F:" + uid);
+      if (url.pathname === "/save/keep") { /* progress a device still held when another one had already gone on: kept among the earlier saves, where 主委 can bring it back */
+        const H = Array.isArray(P.fh) ? P.fh : [], lk = H.filter(h => h.why === "conflict").pop(); if (lk && now - lk.saved < 10 * 60e3) return json({ ok: true, kept: 0 }); if (F && JSON.stringify(F.full) === JSON.stringify(full)) return json({ ok: true, kept: 0 });
+        await keepOld({ full, at: now }, "force"); P.fh[P.fh.length - 1].why = "conflict"; await putP(); return json({ ok: true, kept: 1 }); }
+      if (!F && raw.length > 400000) return json({ ok: false, big: true }); /* (a brand new character cannot be this big) */
+      let fix = null; try { let base = 300; if (!F) { try { base = Math.max(300, snapInfo(P.snap).coins || 0); } catch {} } fix = guardSave(P, F, full, now, base); } catch {}
       try { /* (11/30 玩家「扭蛋幣早上有增加 晚上打開又回到昨天的上限」: a page still running the version from before 11/29 cuts 扭蛋幣 at 255 on every win — a save without the new version mark never lowers a count above 255 to 255 or less) */
         if (!b.v && F && F.full && F.full.bag && (F.full.bag.gacha | 0) > 255 && (full.bag.gacha | 0) <= 255) full.bag.gacha = F.full.bag.gacha; } catch {}
       if (url.pathname === "/save/migrate") {
@@ -1161,7 +1206,7 @@ export class Lobby extends DurableObject {
         await keepOld({ full, at: now }, "force"); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, used: "server", full: F.full, at: F.at });
       }
       try { watchNote(P, F, full, now); } catch {}
-      await keepOld(F); await this.ctx.storage.put("F:" + uid, { full, at: now, play: now }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, at: now });
+      await keepOld(F); await this.ctx.storage.put("F:" + uid, { full, at: now, play: now, sid: b.sid, q: Math.floor(Number(b.q) || 0) }); await putP(); return json(fix ? { ok: true, at: now, fix } : { ok: true, at: now });
     }
     if (url.pathname === "/me" || url.pathname === "/me/claim" || url.pathname === "/gift" || url.pathname === "/gifts" || url.pathname === "/pgift") {
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
@@ -1185,16 +1230,18 @@ export class Lobby extends DurableObject {
         let b = {}; try { b = await req.json(); } catch {} const code = String(b.code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 7);
         const owner = code.length === 7 ? await this.ctx.storage.get("C:" + code) : null; const P = owner ? await this.ctx.storage.get("P:" + owner) : null;
         if (!P) { await this.ctx.storage.put(tk, tries + 1); return json({ ok: false }); }
+        const F = await this.ctx.storage.get("F:" + owner), one = !!(F && F.full && F.full.bag && F.full.me) ? 1 : 0;
+        if (b.peek) { await this.ctx.storage.put(tk, tries + 0.34); const d = snapInfo(P.snap); let on = 0; if (owner !== uid && P.pid) on = (await this.hallsAll("/whereis?id=" + P.pid)).some(t => t.includes('"on":1')) ? 1 : 0; return json({ ok: true, same: owner === uid ? 1 : 0, n: clean(one ? F.full.me.name : d.name, 12), c: one ? Math.floor(Number(F.full.bag.coins) || 0) : d.coins || 0, at: Math.max(F && F.at || 0, P.at || 0), on }); }
         const had = P.pid, pid = await this.pidFor(owner, P); if (!had && pid) await this.ctx.storage.put("P:" + owner, P);
-        return json({ ok: true, switchTo: owner, p: { code: P.code, snap: P.snap, pid } });
+        return json({ ok: true, one, switchTo: owner, p: { code: P.code, snap: P.snap, pid } });
       }
       if (url.pathname === "/gift" && req.method === "POST") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
         let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), kind = b.kind === "item" ? "item" : b.kind === "acc" ? "acc" : b.kind === "gacha" ? "gacha" : b.kind === "x" ? "x" : b.kind === "pk" ? "pk" : b.kind === "cat" ? "cat" : "coins"; /* x: rods, bait, furniture, 大還丹 — "<kind><index>" */
-        const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z_]/g, "").slice(0, 16) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" || kind === "cat" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
+        const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z0-9_]/g, "").slice(0, 24) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" || kind === "cat" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
         if (!to || ((kind === "item" || kind === "acc" || kind === "x") && !k)) return json({ ok: false });
         /* (12/9 主委「為什麼我還是不能送昆蟲 魚類 跟挖掘道具??」): pk — insects, fish, things dug up, the same lines as a player's gift */
-        let it = null; if (kind === "pk") { it = []; for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" ? q[0] : "", kk = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !kk) continue; if (/^(?:mf50|mf55|mb50)_/.test(kk)) return json({ ok: false, bound: true }); if (c === "f") it.push([c, kk, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); else it.push([c, kk, Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0)))]); } if (!it.length) return json({ ok: false }); }
+        let it = null; if (kind === "pk") { it = []; for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" ? q[0] : "", kk = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !kk) continue; /* (12/24 主委「我有一堆新的東西不能送」: 望月丘陵's fish and insects are fine from 主委; players still cannot trade them) */ if (c === "f") it.push([c, kk, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); else it.push([c, kk, Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0)))]); } if (!it.length) return json({ ok: false }); }
         let ct = null; if (kind === "cat") { /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」): sd = a cat from his save now or an earlier one, copied from the server's own save; otherwise a new cat of coat t */
           if (to === "all") return json({ ok: false }); const ow = await this.ctx.storage.get("I:" + to); if (!ow) return json({ ok: false, nouser: true });
           if (b.sd !== undefined && b.sd !== null && b.sd !== "") { const S = await catSavesOf(this.ctx.storage, ow); let p = null; for (const f of [S.cur && S.cur.full, ...S.hist.map(h => h.full)]) { p = catOfSave(f && f.bag, b.sd); if (p) break; } if (!p) return json({ ok: false, why: "no cat" }); ct = JSON.parse(JSON.stringify(p)); delete ct.nw; }
@@ -1212,6 +1259,7 @@ export class Lobby extends DurableObject {
           return json({ ok: true });
         }
         const owner = await this.ctx.storage.get("I:" + to); if (!owner) return json({ ok: false, nouser: true });
+        if (kind === "x" && /^furn\d+$/.test(k) && closedFurn(+k.slice(4))) return json({ ok: false, off: true });
         if (kind === "acc" || kind === "coins") try { const GP = await this.ctx.storage.get("P:" + owner); if (GP) { GP.ga = GP.ga && typeof GP.ga === "object" ? GP.ga : { a: {}, c: [] }; if (kind === "acc") GP.ga.a[k] = Date.now(); else GP.ga.c = GP.ga.c.concat([[Date.now(), n]]).slice(-10); await this.ctx.storage.put("P:" + owner, GP); } } catch {} /* (異常偵測: what the chair gave is not suspicious) */
         const G = (await this.ctx.storage.get("G:" + owner)) || []; G.push({ g: Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: Date.now() }); await this.ctx.storage.put("G:" + owner, G.slice(-80));
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
@@ -1232,6 +1280,7 @@ export class Lobby extends DurableObject {
         for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" ? q[0] : "", k = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !k) continue; if (/^(?:mf50|mf55|mb50)_/.test(k)) return json({ ok: false, bound: true });
           if (c === "f") { it.push([c, k, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); tot += 1; } else { const n = Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0))); it.push([c, k, n]); tot += n; } }
         if (!it.length || tot > 100) return json({ ok: false });
+        { const F = await this.ctx.storage.get("F:" + uid), L = F && F.full && F.full.bag && F.full.bag.lf; if (L) { const gi = L.gi || {}, inv = (Array.isArray(L.inv) ? L.inv : []).map(q => String(q && q[0])), left = {}; for (const [c, k, n] of it) { const kk = c === "f" ? k : (c === "b" ? "bug:" : "dig:") + k; if (left[c + kk] === undefined) left[c + kk] = c === "f" ? inv.filter(v => v === k).length : Number(gi[kk]) || 0; left[c + kk] -= n; if (left[c + kk] < 0) return json({ ok: false, stale: true }); } } } /* (12/24: things nobody had could be sent) */
         const day = Math.floor((now + 8 * 3600e3) / 864e5), dk = "PGD:" + uid, D = (await this.ctx.storage.get(dk)) || {}; if (D.d !== day) { D.d = day; D.n = 0; } if (D.n >= 20) return json({ ok: false, limit: true });
         const G = (await this.ctx.storage.get("G:" + owner)) || []; if (G.filter(g => g.kind === "pk").length >= 40) return json({ ok: false, full: true });
         let nm = ""; try { nm = snapInfo(P.snap).name || ""; } catch {}
@@ -1240,7 +1289,11 @@ export class Lobby extends DurableObject {
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
         return json({ ok: true, name: clean(toName, 16), left: 20 - D.n });
       }
-      if (url.pathname === "/gifts") { let G = (await this.ctx.storage.get("G:" + uid)) || []; if (G.length) await this.ctx.storage.delete("G:" + uid);
+      if (url.pathname === "/gifts" && req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} const P = await this.ctx.storage.get("P:" + uid), ids = new Set((Array.isArray(b.ack) ? b.ack : []).map(String)); if (!P || P.sid !== b.sid || !ids.size) return json({ ok: false }); const G0 = (await this.ctx.storage.get("G:" + uid)) || [], G = G0.filter(g => !g || !ids.has(String(g.g))); if (G.length !== G0.length) { if (G.length) await this.ctx.storage.put("G:" + uid, G); else await this.ctx.storage.delete("G:" + uid); } return json({ ok: true }); }
+      if (url.pathname === "/gifts") { let G = (await this.ctx.storage.get("G:" + uid)) || []; const v2 = url.searchParams.get("v") === "2"; /* (12/24) a page of the new version says which session it is; its gifts stay here until a save that has them is confirmed (the POST above) */
+        const PX = await this.ctx.storage.get("P:" + uid); if (v2 && PX && PX.sid && PX.sid !== url.searchParams.get("sid")) return json({ ok: true, gifts: [] });
+        { const GA0 = ((await this.ctx.storage.get("GA")) || []).filter(g => Date.now() - g.at < 14 * 86400000), FX = GA0.length ? await this.ctx.storage.get("F:" + uid) : null, took = new Set(FX && FX.full && FX.full.bag && FX.full.bag.gaSeen || []), S = giftSum(G.concat(GA0.filter(g => !took.has(g.g)))); if (PX && (S.c || S.g)) { PX.gx = { at: Date.now(), ...S }; const A = GA0.filter(g => g.kind === "acc").map(g => g.k); if (A.length) { PX.ga = PX.ga && typeof PX.ga === "object" ? PX.ga : { a: {}, c: [] }; A.forEach(k => { PX.ga.a[k] = PX.ga.a[k] || Date.now(); }); } await this.ctx.storage.put("P:" + uid, PX); } }
+        if (!v2 && G.length) await this.ctx.storage.delete("G:" + uid);
         /* (12/9 00:35 主委「現在玩家送我東西我收不到」: the chair's page never saves a character (profSave skips 主委), so the browser it plays on
            may not be the one its player ID was given to — gifts sent to that ID sat in another box. With the chair's key, the box behind the
            page's own player ID is emptied too) */
@@ -1266,9 +1319,9 @@ export class Lobby extends DurableObject {
       const GAMES = ["burger", "ice", "drink", "congee", "herb", "book", "flower", "dish", "cook", "fish", "bug", "fishL", "bugL"], TW = () => Math.floor((Date.now() + 8 * 3600e3) / 864e5);
       const top = t => Object.entries(t || {}).map(([u, v]) => [u, v[0], v[1]]).sort((a, b) => b[1] - a[1]);
       if (req.method === "GET") { const g = url.searchParams.get("g"); if (!GAMES.includes(g)) return json({ ok: false }); const d = TW() - (url.searchParams.get("y") ? 1 : 0); const t = await this.ctx.storage.get("rk:" + g + ":" + d); const L = top(t); return json({ ok: true, d, n: L.length, top: L.slice(0, 20).map(r => [r[2], r[1]]) }); }
-      let b = {}; try { b = await req.json(); } catch {} const g = String(b.g || ""), uid = clean(b.uid, 40) || "", name = clean(b.name, 10) || "香客"; if (!GAMES.includes(g) || !uid) return json({ ok: false });
+      let b = {}; try { b = await req.json(); } catch {} const g = String(b.g || ""), uid = clean(b.uid, 40) || "", name = clean(b.name, 10) || "香客"; if (!GAMES.includes(g) || !uid || !(await this.mine(req, uid))) return json({ ok: false });
       if (url.pathname === "/rankclaim") { const d = TW() - 1, ck = "rkc:" + g + ":" + d, got = (await this.ctx.storage.get(ck)) || {}; if (got[uid]) return json({ ok: true, done: true }); const L = top(await this.ctx.storage.get("rk:" + g + ":" + d)); const i = L.findIndex(r => r[0] === uid); if (i < 0) return json({ ok: true, none: true }); got[uid] = 1; await this.ctx.storage.put(ck, got); return json({ ok: true, rank: i + 1, n: L.length }); }
-      const sc = Math.floor(Number(b.s)); if (!(sc >= 0 && sc < 1e7)) return json({ ok: false }); const d = TW(), k = "rk:" + g + ":" + d; const t = (await this.ctx.storage.get(k)) || {};
+      const sc = Math.floor(Number(b.s)); if (!(sc >= 0 && sc < 1e7) || sc > (RANK_MAX[g] || 1e7)) return json({ ok: false }); const d = TW(), k = "rk:" + g + ":" + d; const t = (await this.ctx.storage.get(k)) || {};
       if (!t[uid] || sc > t[uid][0]) { t[uid] = [sc, name]; const L = top(t); if (L.length > 400) { for (const r of L.slice(400)) delete t[r[0]]; } await this.ctx.storage.put(k, t); try { await this.ctx.storage.delete("rk:" + g + ":" + (d - 3)); await this.ctx.storage.delete("rkc:" + g + ":" + (d - 3)); } catch {} }
       const L = top(t), i = L.findIndex(r => r[0] === uid); return json({ ok: true, rank: i + 1, n: L.length, best: t[uid][0], top: L.slice(0, 10).map(r => [r[2], r[1]]) });
     }

@@ -1,5 +1,5 @@
 const fs=require("fs"),read=f=>fs.readFileSync(f,"utf8");
-if(process.env.CF_WORKERS_BRANCH&&process.env.CF_WORKERS_BRANCH!=='main')process.exit(0);
+if(process.env.CF_WORKERS_BRANCH&&!['main','main-test'].includes(process.env.CF_WORKERS_BRANCH))process.exit(0); // main-test: the test server of the live version (12/24)
 let h=read("public/index.html"),w=read("src/worker.js");
 if(h.includes("// cozy-v1.")&&w.includes('cozy:'+String.fromCharCode(34)+'+owner'))process.exit(0);
 function sub(s,a,b,n=1){if(s.split(a).length!==n+1)throw Error(a+' found '+(s.split(a).length-1));return s.split(a).join(b)}
