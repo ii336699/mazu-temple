@@ -22,7 +22,7 @@ window.MirrorFish55=(()=>{
  ['01','櫻花錦鯉',4,118,'地瓜玉米餌','循著落櫻游近潭岸，只肯吃帶著甜香的餌團。',8,.003]
  ].map(([key,n,r,max,bait,habit,gate=0,chance=0],i)=>({
  site:site(key),key,n,r,bait,gate,chance,habit,id:key==='moon'?'mf50_6':'mf55_'+key,w:'r',sh:max<20?1:max<42?2:max<80?3:4,
- p:key==='moon'?5400:key==='01'?6000:[0,25,60,120,240][r], /* 兩種傳說的賣價比照小鎮的傳說（12/24 主委「太便宜了吧 請參照其他傳說」） */sz:[Math.ceil(max*.42),max],icon:path+key+'.webp',
+ p:key==='moon'?5400:key==='01'?6000:[0,25,60,240,240][r], /* 兩種傳說的賣價比照小鎮的傳說（12/24 主委「太便宜了吧 請參照其他傳說」）；稀有 120 → 240（18:27 主委「調高一倍就好」） */sz:[Math.ceil(max*.42),max],icon:path+key+'.webp',
  d:site(key)+'　'+habit+'　'+(gate?'丘陵累計登錄 '+gate+' 種魚後，限定使用':'偏好')+bait+(gate?(key==='moon'?'或月尾螢幼蟲':'或櫻蜜蠶'):'')+'。'+(gate?'一天只會釣到一條。':'')
  }));
  const byId=Object.fromEntries(list.map(f=>[f.id,f]));
