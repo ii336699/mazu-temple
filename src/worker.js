@@ -48,14 +48,14 @@ const GIB_L = ["主委好帥，帥到媽祖都點頭了！", "今天也是愛主
 const wtCount = o => { let n = 0; if (o && typeof o === "object") for (const k in o) { const v = Number(o[k]); if (v > 0) n += v; } return n; };
 const wtOwned = b => { const o = b && b.acc && b.acc.owned; return o && typeof o === "object" ? Object.keys(o).filter(k => o[k]) : []; };
 function wtUps(a, b) { let n = 0; a = a && typeof a === "object" ? a : {}; if (b && typeof b === "object") for (const k in b) { const d = (Number(b[k]) || 0) - (Number(a[k]) || 0); if (d > 0) n += d; } return n; }
-function watchNote(P, F, full, now) {
+function watchNote(P, F, full, now, sold = 0) {
   const A = F && F.full && F.full.bag, B = full && full.bag; if (!A || !B) return;
   const day = Math.floor((now + 8 * 3600e3) / 864e5); let W = P.w && typeof P.w === "object" ? P.w : null;
-  if (!W || W.d !== day) W = { d: day, c: 0, g: 0, i: 0, f: 0, a: [], j: W && Array.isArray(W.j) ? W.j : [], y: W ? { d: W.d, c: W.c, g: W.g, i: W.i, f: W.f, a: W.a } : null };
+  if (!W || W.d !== day) W = { d: day, c: 0, g: 0, i: 0, f: 0, a: [], j: W && Array.isArray(W.j) ? W.j : [], y: W ? { d: W.d, c: W.c, g: W.g, i: W.i, f: W.f, a: W.a, s: W.s || 0 } : null };
   const la = A.lf || {}, lb = B.lf || {}, up = (x, y) => Math.max(0, Math.floor((Number(y) || 0) - (Number(x) || 0)));
   const c = up(A.coins, B.coins), g = up(A.gacha, B.gacha), i = wtUps(la.gi, lb.gi), f = wtUps(A.room && A.room.inv, B.room && B.room.inv), had = new Set(wtOwned(A)), a = wtOwned(B).filter(k => !had.has(k));
-  W.c += c; W.g += g; W.i += i; W.f += f; if (a.length) W.a = [...new Set([...(W.a || []), ...a])].slice(-60);
-  if (c >= 8000 || g >= 60 || i >= 80 || f >= 15 || a.length >= 3) { const e = { at: now, s: Math.round((now - (F.at || now)) / 1000), c, g, i, f, a: a.slice(0, 20) }; const ha = la.hm && la.hm.cur, hb = lb.hm && lb.hm.cur; if (ha !== hb) e.h = 1; /* (house bought or sold in this save) */ W.j = W.j.concat([e]).slice(-12); }
+  W.c += c; if (sold > 0) W.s = (W.s || 0) + Math.min(c, sold); /* (12/24: that much of it came from selling fish, insects and dug-up things) */ W.g += g; W.i += i; W.f += f; if (a.length) W.a = [...new Set([...(W.a || []), ...a])].slice(-60);
+  if (c >= 8000 || g >= 60 || i >= 80 || f >= 15 || a.length >= 3) { const e = { at: now, s: Math.round((now - (F.at || now)) / 1000), c, g, i, f, a: a.slice(0, 20) }; const ha = la.hm && la.hm.cur, hb = lb.hm && lb.hm.cur; if (ha !== hb) e.h = 1; if (sold > 0) e.v = Math.min(c, sold); /* (house bought or sold in this save) */ W.j = W.j.concat([e]).slice(-12); }
   P.w = W;
 }
 function watchBrief(P, F) {
@@ -406,6 +406,8 @@ export class Lobby extends DurableObject {
     P.id = P.pid; await this.ctx.storage.put("I:" + P.pid, uid); return P.pid; }
   /* does this player ID belong to the page asking? (an ID nobody owns yet is fine: a new player has none until the first save) */
   async mine(req, id) { id = String(id || "").replace(/[^a-z0-9]/g, "").slice(0, 16); if (!id) return true; const o = await this.ctx.storage.get("I:" + id); if (!o || o === (String(req.headers.get("x-uid") || "") || uidOf(req))) return true; return req.headers.get("x-key") ? !!(await this.checkKey(req)).ok : false; }
+  /* what 主委 sent to everyone online in the last 20 minutes (it goes straight down the connections and is not kept anywhere else): the next saves may hold it */
+  async onlineGifts(now) { if (!this.gon) this.gon = (await this.ctx.storage.get("GON")) || []; const L = this.gon.filter(g => now - g.at < 20 * 60e3); return L.length ? { ...giftSum(L), a: L.filter(g => g.kind === "acc").map(g => g.k) } : null; }
   async houseMark(uid) { const P = await this.ctx.storage.get("P:" + uid); if (P) { P.hx = Date.now(); await this.ctx.storage.put("P:" + uid, P); } } /* (a house changed hands: the next saves may jump by its price) */
   async hallsAll(path, body) { return Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall" + path, body ? { method: "POST", body: JSON.stringify(body) } : undefined).then(r => r.text()).catch(() => ""))); }
   async ownerOfPid(pid) { /* (11/29 主委「他會說找不到這個玩家」: the player ID → save owner map (I:) is only written when a 造型代碼 is saved, so some players had none — look through the players once and remember it) */
@@ -1196,7 +1198,7 @@ export class Lobby extends DurableObject {
         const H = Array.isArray(P.fh) ? P.fh : [], lk = H.filter(h => h.why === "conflict").pop(); if (lk && now - lk.saved < 10 * 60e3) return json({ ok: true, kept: 0 }); if (F && JSON.stringify(F.full) === JSON.stringify(full)) return json({ ok: true, kept: 0 });
         await keepOld({ full, at: now }, "force"); P.fh[P.fh.length - 1].why = "conflict"; await putP(); return json({ ok: true, kept: 1 }); }
       if (!F && raw.length > 400000) return json({ ok: false, big: true }); /* (a brand new character cannot be this big) */
-      let fix = null; try { let base = 300; if (!F) { try { base = Math.max(300, snapInfo(P.snap).coins || 0); } catch {} } fix = guardSave(P, F, full, now, base); } catch {}
+      let fix = null, sold = 0; try { let base = 300; if (!F) { try { base = Math.max(300, snapInfo(P.snap).coins || 0); } catch {} } ({ fix, sold } = guardSave(P, F, full, now, base, await this.onlineGifts(now))); } catch (e) { console.log("guard", String(e && e.message || e)); }
       try { /* (11/30 玩家「扭蛋幣早上有增加 晚上打開又回到昨天的上限」: a page still running the version from before 11/29 cuts 扭蛋幣 at 255 on every win — a save without the new version mark never lowers a count above 255 to 255 or less) */
         if (!b.v && F && F.full && F.full.bag && (F.full.bag.gacha | 0) > 255 && (full.bag.gacha | 0) <= 255) full.bag.gacha = F.full.bag.gacha; } catch {}
       if (url.pathname === "/save/migrate") {
@@ -1205,7 +1207,7 @@ export class Lobby extends DurableObject {
         if (t > (F.play || F.at || 0)) { /* (11/23 主委「不要因為錢比較多變新存檔」: the one played most recently wins, not the richer one) */ await keepOld(F, "force"); await this.ctx.storage.put("F:" + uid, { full, at: now, play: t }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, used: "mine" }); }
         await keepOld({ full, at: now }, "force"); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, used: "server", full: F.full, at: F.at });
       }
-      try { watchNote(P, F, full, now); } catch {}
+      try { watchNote(P, F, full, now, sold); } catch {}
       await keepOld(F); await this.ctx.storage.put("F:" + uid, { full, at: now, play: now, sid: b.sid, q: Math.floor(Number(b.q) || 0) }); await putP(); return json(fix ? { ok: true, at: now, fix } : { ok: true, at: now });
     }
     if (url.pathname === "/me" || url.pathname === "/me/claim" || url.pathname === "/gift" || url.pathname === "/gifts" || url.pathname === "/pgift") {
@@ -1249,6 +1251,7 @@ export class Lobby extends DurableObject {
         const xt = it ? { it } : ct ? { cat: ct } : {};
         if (to === "all" && b.online) { /* 只有現在在線上的人: sent straight down every open connection, not stored */
           const gift = { g: "n" + Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: Date.now() };
+          await this.onlineGifts(Date.now()); this.gon = this.gon.filter(g => Date.now() - g.at < 20 * 60e3).concat([{ kind, k, n, it: it || undefined, at: gift.at }]).slice(-40); await this.ctx.storage.put("GON", this.gon);
           await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ all: 1, gift }) }).catch(() => {})));
           return json({ ok: true });
         }
@@ -1292,7 +1295,7 @@ export class Lobby extends DurableObject {
       if (url.pathname === "/gifts" && req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} const P = await this.ctx.storage.get("P:" + uid), ids = new Set((Array.isArray(b.ack) ? b.ack : []).map(String)); if (!P || P.sid !== b.sid || !ids.size) return json({ ok: false }); const G0 = (await this.ctx.storage.get("G:" + uid)) || [], G = G0.filter(g => !g || !ids.has(String(g.g))); if (G.length !== G0.length) { if (G.length) await this.ctx.storage.put("G:" + uid, G); else await this.ctx.storage.delete("G:" + uid); } return json({ ok: true }); }
       if (url.pathname === "/gifts") { let G = (await this.ctx.storage.get("G:" + uid)) || []; const v2 = url.searchParams.get("v") === "2"; /* (12/24) a page of the new version says which session it is; its gifts stay here until a save that has them is confirmed (the POST above) */
         const PX = await this.ctx.storage.get("P:" + uid); if (v2 && PX && PX.sid && PX.sid !== url.searchParams.get("sid")) return json({ ok: true, gifts: [] });
-        { const GA0 = ((await this.ctx.storage.get("GA")) || []).filter(g => Date.now() - g.at < 14 * 86400000), FX = GA0.length ? await this.ctx.storage.get("F:" + uid) : null, took = new Set(FX && FX.full && FX.full.bag && FX.full.bag.gaSeen || []), S = giftSum(G.concat(GA0.filter(g => !took.has(g.g)))); if (PX && (S.c || S.g)) { PX.gx = { at: Date.now(), ...S }; const A = GA0.filter(g => g.kind === "acc").map(g => g.k); if (A.length) { PX.ga = PX.ga && typeof PX.ga === "object" ? PX.ga : { a: {}, c: [] }; A.forEach(k => { PX.ga.a[k] = PX.ga.a[k] || Date.now(); }); } await this.ctx.storage.put("P:" + uid, PX); } }
+        { const GA0 = ((await this.ctx.storage.get("GA")) || []).filter(g => Date.now() - g.at < 14 * 86400000), FX = GA0.length ? await this.ctx.storage.get("F:" + uid) : null, took = new Set(FX && FX.full && FX.full.bag && FX.full.bag.gaSeen || []), S = giftSum(G.concat(GA0.filter(g => !took.has(g.g)))); if (PX && (S.c || S.g || S.v)) { PX.gx = { at: Date.now(), ...S }; const A = GA0.filter(g => g.kind === "acc").map(g => g.k); if (A.length) { PX.ga = PX.ga && typeof PX.ga === "object" ? PX.ga : { a: {}, c: [] }; A.forEach(k => { PX.ga.a[k] = PX.ga.a[k] || Date.now(); }); } await this.ctx.storage.put("P:" + uid, PX); } }
         if (!v2 && G.length) await this.ctx.storage.delete("G:" + uid);
         /* (12/9 00:35 主委「現在玩家送我東西我收不到」: the chair's page never saves a character (profSave skips 主委), so the browser it plays on
            may not be the one its player ID was given to — gifts sent to that ID sat in another box. With the chair's key, the box behind the

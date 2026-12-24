@@ -13,3 +13,5 @@ for i, b in enumerate(re.findall(r'<script>(.*?)</script>', s, re.S)):
     if r.returncode: bad = 1; print('script', i, r.stderr[:900])
 print('SYNTAX OK' if not bad else 'BAD')
 P
+node tools/test/prices.mjs --check
+node tools/test/guard.mjs | tail -1
