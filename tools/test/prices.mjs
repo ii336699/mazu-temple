@@ -13,7 +13,7 @@ const DIGS = vm.runInContext("(()=>{" + cut("const DIGS=[ /* id, name, picture, 
 const hb = S.indexOf("const hillBugs50="), hr = vm.runInContext(/r=(\[[\d,]+\])\[i\]/.exec(S.slice(hb, hb + 1500))[1], W), hp = vm.runInContext(/k!=="flat",(\[[\d,]+\])\[r\]/.exec(S.slice(hb, hb + 2500))[1], W);
 const f = {}, b = {}, d = {}, name = {};
 const hill = W.MirrorFish55.list; for (const q of FISH.concat(hill)) { f[q.id] = Math.ceil(q.p * priceK(q) * 1.2); name[q.id] = q.n; }
-for (const q of BUGS) { b[q[0]] = q[8]; name[q[0]] = q[1]; } hr.forEach((r, i) => { b["mb50_" + i] = hp[r]; });
+for (const q of BUGS) { b[q[0]] = q[8]; name[q[0]] = q[1]; } const hl = vm.runInContext("(" + /const HILL_LEG=(\{[^}]*\})/.exec(S)[1] + ")", W); hr.forEach((r, i) => { b["mb50_" + i] = hl[i] || hp[r]; });
 for (const q of DIGS.concat(W.HillDig57.all)) if (q[3] !== "special" && q[4] > 0) { d[q[0]] = q[4]; name[q[0]] = q[1]; }
 const out = `/* 產生的檔案，不要手改：node tools/test/prices.mjs（賣價改了就重跑）。每樣東西一個最多能賣多少平安幣。 */\nexport const PRICE = ${JSON.stringify({ f, b, d })};\n`;
 const F = new URL("src/prices.js", root);
