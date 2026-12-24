@@ -11,7 +11,7 @@ BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor
   if(D.err&&!window.__err){window.__err=D.err;note('錯誤 '+D.err)}
   if(B.play&&!B.play.over){if(B.play.auto){try{B.play.auto()}catch(e){note('auto 錯 '+e.message)}}return}
   if(B.lock)return;
-  const acts=B.acts();if(acts.length){const a=acts.find(a=>!/聊聊$|搭火車/.test(a.label)&&!D.SIDE.some(s=>s.name===a.label))||null;if(a){a.go();return}}
+  const acts=B.acts();if(acts.length){const a=acts.find(a=>!/聊聊$|搭火車/.test(a.label)&&!(D.S.n.king>2&&a.label==="進沙漠地下城")&&!D.SIDE.some(s=>s.name===a.label))||null;if(a){a.go();return}}
   if(!c&&!D.side){const s=D.SIDE.find(s=>!D.S.side[s.id]&&(!s.need||s.need()));if(!s){if(!window.__done){window.__done=true;note('全部做完')}return}const n=B.byName(s.who);X.put(...D.near(n.x+1.4,n.z+1.4,5),n.x,n.z);D.startSide(s);return}
   const at=D.goal&&D.goal.at&&B.pos(D.goal.at);if(at&&Math.hypot(at[0]-X.x,at[1]-X.z)>1.6){const q=D.near(at[0]+(Math.random()-.5)*2,at[1]+(Math.random()-.5)*2,6);X.put(q[0],q[1],at[0],at[1])}
   if(busyT===240)note('卡很久 '+k+' lock='+B.lock+' play='+!!B.play+' goal='+(D.goal&&D.goal.text));
