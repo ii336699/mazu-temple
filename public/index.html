@@ -7519,7 +7519,7 @@ function giftXName(k){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) re
 function giftXApply(k,n){ const m=String(k||"").match(/^([a-z]+)(\d+)$/); if(!m) return false; const i=+m[2]; n=Math.max(1,n|0);
   if(m[1]==="rod"){ if(!LIFE.RODS[i]) return false; const d=LIFE.LF(); d.rods=(d.rods|0)|(1<<i); return true; }
   if(m[1]==="bait"){ if(!LIFE.BAITS[i]) return false; const d=LIFE.LF(); d.bait[i]=Math.min(127,(d.bait[i]|0)+n); return true; }
-  if(m[1]==="noel")return ROOMX.receiveNoel(i,n); if(m[1]==="furn") return ROOMX.giveF(i,n);
+  if(m[1]==="noel")return ROOMX.receiveNoel(i,n); if(m[1]==="furn"){ const ok=ROOMX.giveF(i,n); if(ok&&LIFE.xqGot) LIFE.xqGot(i); return ok; }
   if(m[1]==="clo"){ if(!STYLEX[i]) return false; cloSet(i); return true; }
   if(m[1]==="dht"){ const d=LIFE.LF(); d.dhtI=(d.dhtI|0)+n; return true; }
   if(m[1]==="sact"){ if(!ACTS[i]||!ACTS[i].sp) return false; bag.sact=(bag.sact|0)|(1<<(i-SACT0)); return true; }
@@ -23643,8 +23643,13 @@ function fishInk35(){
  const m=new T.MeshBasicMaterial({map:fin35,transparent:true,opacity:0,depthWrite:false});
  m.userData.noSnow=1;
  const beat={value:0};m.userData.beat35=beat;
+ /* 望月丘陵的魚影 (12/24 主委「都直接上線 調過的魚影」): dark ink on the dark blue water of the hills could not be seen; there the same shape is pale moonlight. The town keeps its ink */
+ const pale={value:field39()?1:0};
  m.onBeforeCompile=sh=>{
-  sh.uniforms.beat35=beat;
+  sh.uniforms.beat35=beat;sh.uniforms.pale35=pale;
+  sh.fragmentShader='uniform float pale35;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.6,1.)+diffuseColor.rgb*.4,pale35);
+  `);
   sh.vertexShader='uniform float beat35;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    float tail35=1.-smoothstep(-.57,.31,position.y);
    transformed.x+=.137*tail35*tail35*sin(beat35+position.y*5.4);
@@ -27357,6 +27362,8 @@ function xqGive(nd,why,quiet){ const Q=XQ(); if(Q.d[nd]||xqOff(nd)) return false
   try{ tone(1047,.12,.05,"triangle"); tone(1319,.14,.05,"triangle",.1); tone(1568,.3,.05,"triangle",.2); }catch(e){} if(!quiet) toast(`🎄 ${why||"聖誕任務完成"}！得到家具「${n}」，回家可以擺出來`,3600); return true; }
 function xqAdd(k,v,set){ if(!WINTER.on) return; const Q=XQ(); Q.c[k]=set?v:(Q.c[k]|0)+(v||1); XQT.forEach(t=>{ if(t[2]===k&&(Q.c[k]|0)>=t[3]&&!Q.d[t[0]]) xqGive(t[0]); }); save(); }
 L.xqAdd=xqAdd; L.xqGive=xqGive;
+/* 主委送的聖誕襪 also finishes the 冰池 task (12/24 23:52 主委「都直接上線」): the furniture alone left the task open, so 禮物袋 could not be bought */
+L.xqGot=i=>{ try{ if((ROOMX.FURN[i]||{}).id===xqId("stocking")&&!XQ().d.stocking){ XQ().d.stocking=Date.now(); save(); } }catch(e){ console.warn("xqGot",e); } };
 /* (12/2 主委「任務難度讓我自己選 在任務旁邊放按鈕 我來判斷難度」): the chair sets each task's level with the three buttons beside it;
    kept on this device (mz.xqlv) and copied out as XQLV{…} to be written into the game (XQLV0) */
 const XQLV0={stocking:2,bell:1,star:3,lantern:1,lights:1,giftbox:1,penguin:2,soldier:1,nutcracker:2}; /* (12/2 11:49 主委貼的難度) */
