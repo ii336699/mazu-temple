@@ -97,6 +97,7 @@ B.animFolk=(G,t,dt)=>{const d=G.userData;if(!d.mine){F&&F.animate(G,t,dt);return
  const k=min(1,dt*14);for(const [a,v] of[[u.arms[0],a0],[u.arms[1],a1]]){a.rotation.x+=(v[0]-a.rotation.x)*k;a.rotation.z+=(v[2]-a.rotation.z)*k}
  u.H.rotation.set(hx+(d.headX||0),hy*(d.speak>0?.3:1)+(d.headY||0),hz);u.B.scale.y=1+.008*br;b.rotation.x=bx;b.rotation.z=(d.tilt||0)+.05*sin(q)*w;b.position.y+=(up-b.position.y)*min(1,dt*26);
  const [op,sm]=u.mouth.children;u.mo=(u.mo||.4)+(my-(u.mo||.4))*min(1,dt*22);op.visible=u.mo>.62;op.scale.set(1.15*mx,.5*u.mo,.35);sm.visible=!op.visible;sm.rotation.z=d.sad?PI*.07:PI*1.07;sm.position.y=d.sad?-u.r*.12:u.r*.13;u.wink-=dt;if(u.wink<-.12)u.wink=1.6+random()*3.6;u.eyes.scale.y=(u.wink<0||d.laugh>0)?.12:1;u.eyes.position.y=(1-u.eyes.scale.y)*u.r*.03};
+Object.assign(B,{DRESS,brim,cap,stache,glasses,lathe}); /* 沙漠（des/）也用這些零件 */
 /* 手上拿東西 */
 B.hold=(n,o,i=1)=>{const u=n.G.userData.body.userData;if(!u||!u.arms)return o;o.position.set(0,u.hand??-.3,.06);u.arms[i].add(o);return o};
 })();

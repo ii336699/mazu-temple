@@ -1,0 +1,30 @@
+"""無盡沙漠的機器人：從頭玩到尾，按真的按鈕，小遊戲用每一關自己的 auto()。
+   先開靜態站：python3 -m http.server 8940 --directory public
+   python3 tests/three-maps/play-desert.py [秒數上限] [直的寬x高] [拍照資料夾]
+   印出每一步花多久、有沒有錯；任務做完或時間到就停。"""
+import sys, json, os
+from playwright.sync_api import sync_playwright
+LIM=int(sys.argv[1]) if len(sys.argv)>1 else 600; W,H=map(int,(sys.argv[2] if len(sys.argv)>2 else '390x700').split('x')); OUT=sys.argv[3] if len(sys.argv)>3 else ''; ONLY=sys.argv[4] if len(sys.argv)>4 else ''
+BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor(Math.random()*o.length);window.__log=[];let last='',t0=performance.now(),busyT=0,fr=0;
+ const note=s=>{__log.push(((performance.now()-t0)/1000).toFixed(0)+'s '+s)};window.__done=false;
+ setInterval(()=>{if(B.zone!=='desert'||window.__done||D.inside)return;const c=D.cur(),k=D.side?'小 '+D.side.name:c?c.k+c.n+' '+(typeof c.step.do==='function'?'':c.step.do):'大任務全部完成';if(k!==last){last=k;note(k);busyT=0;window.__step=k}busyT++;
+  if(D.err&&!window.__err){window.__err=D.err;note('錯誤 '+D.err)}
+  if(B.play&&!B.play.over){if(B.play.auto){try{B.play.auto()}catch(e){note('auto 錯 '+e.message)}}return}
+  if(B.lock)return;
+  const acts=B.acts();if(acts.length){const a=acts.find(a=>!/聊聊$|搭火車/.test(a.label)&&!D.SIDE.some(s=>s.name===a.label))||null;if(a){a.go();return}}
+  if(!c&&!D.side){const s=D.SIDE.find(s=>!D.S.side[s.id]&&(!s.need||s.need()));if(!s){if(!window.__done){window.__done=true;note('全部做完')}return}const n=B.byName(s.who);X.put(...D.near(n.x+1.4,n.z+1.4,5),n.x,n.z);D.startSide(s);return}
+  const at=D.goal&&D.goal.at&&B.pos(D.goal.at);if(at&&Math.hypot(at[0]-X.x,at[1]-X.z)>1.6){const q=D.near(at[0]+(Math.random()-.5)*2,at[1]+(Math.random()-.5)*2,6);X.put(q[0],q[1],at[0],at[1])}
+  if(busyT===240)note('卡很久 '+k+' lock='+B.lock+' play='+!!B.play+' goal='+(D.goal&&D.goal.text));
+ },110)}'''
+with sync_playwright() as p:
+    b=p.chromium.launch(args=['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--mute-audio']); pg=b.new_page(viewport={'width':W,'height':H}); pg.set_default_timeout(300000); E=[]
+    pg.on('pageerror',lambda e:E.append(str(e)[:300])); pg.on('console',lambda m:E.append(m.text[:300]) if m.type=='error' else None)
+    pg.goto('http://127.0.0.1:8940/three-maps/?zone=desert'); pg.wait_for_function('window.DES&&BD.zone==="desert"'); pg.evaluate("()=>{if("+json.dumps(ONLY)+"){const S=DES.S,o=JSON.parse("+json.dumps(ONLY or '{}')+");Object.assign(S.n,o)}else DES.S.n={water:0,ship:0,king:0};DES.save()}"); pg.wait_for_timeout(2500); pg.evaluate(BOT); last=''
+    n=0; seen=0
+    for i in range(LIM*2):
+        pg.wait_for_timeout(500); s=pg.evaluate("()=>[window.__step,window.__done,!!BD.play,__log.slice("+str(seen)+")]")
+        for l in s[3]: print(l,flush=True)
+        seen+=len(s[3])
+        if OUT and s[2] and i%3==0: pg.screenshot(path=f'{OUT}/r{n:03d}.jpg',type='jpeg',quality=70); n+=1
+        if s[1] or '全部完成' in (s[0] or '') and not pg.evaluate('DES.SIDE.length'): break
+    print('錯誤',list(dict.fromkeys(E))[:6]); print(pg.evaluate("()=>JSON.stringify([DES.S.n,Object.keys(DES.S.side),DES.S.got.map(g=>g.name)])")); b.close()
