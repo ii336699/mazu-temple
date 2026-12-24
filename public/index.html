@@ -27394,6 +27394,7 @@ function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="goo
   try{ const g=GQ(); if(g.s>0&&g.s<GQ_N){ const st=GQ_STEP[g.s]; add("⛲","女神泉",g.d===td?tmr+"女神泉。":`帶${st?st.ask:"東西"}去女神泉。`); } }catch(e){}
   try{ for(const nid in NQ){ const c=nqCur(nid); if(!c||c.done||!c.open) continue; const have=nqItems(c.q[1]).length; add("📜",`${NB[nid]?NB[nid].n:nid}的委託`,`要 ${nqName(c.q[1])} ×${c.q[2]}（有 ${Math.min(have,c.q[2])}）${have>=c.q[2]?"——拿去給"+(NB[nid]?NB[nid].n:"他")+"。":"。"}`); } }catch(e){ console.warn("ql nq",e); }
   try{ if(window.MZ_QUEST&&MZ_QUEST.rows) MZ_QUEST.rows(add); }catch(e){ console.warn("ql quest",e); } /* (12/19: the new quest engine's quests join the same list) */
+  try{ lmRow(add); }catch(e){ console.warn("ql lm",e); }
   const bk=(()=>{ try{ return WINTER.on?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="xqBook">🎄 看聖誕任務冊</button></div>`:""; }catch(e){ return ""; } })(); /* (12/2 主委「聖誕任務冊也放進去任務清單讓玩家檢閱」) */
   openSheet("qlist","📋 任務清單",bk+(L2.length?L2.join(""):`<p class="lead">現在身上沒有任務。</p><p class="note">跟鎮上的人多聊聊，他們有事會拜託你。</p>`)); }
 HANDLERS.qlist=()=>questList(); L.questList=questList;
@@ -27606,12 +27607,14 @@ const LM_M=[56.4,-156.3], LM_TOWN=[46.6,-87.4], LM_SPRING=[87,-246];
    孢子罐放狐狸神殿旁、彩虹傘躺在大聖誕樹下; 01:18 苔蘚改女神泉神社的石燈籠旁、印章改正殿供桌上、要進書店跟文雄老闆買) — q[5] "shop": not on the ground, you get it
    from someone; q[6] a fixed height (the altar table's top); q[7] "in": inside the temple */
 const LM_C1=[[84.2,-251.95,"🌿","發光苔蘚","女神泉岸邊的石燈籠下面——香菇族的湯底一定要有它"],[137.3,-50.2,"🪨","圓圓的溪石","東村小溪邊、小木橋旁的草地上——放在鍋底，湯才會一直暖暖的"],[63.5,-205,"💧","山頂的晨露","天后山頂營火旁的一株小草上——是一整晚的星光凝成的"]];
-const LM_C2=[[12,-118.5,"🌰","橡實魔杖頭","西公園的大樹下——族長魔杖頂端的那顆橡實"],[1.7,-10.45,"🍄","蘑菇印章","天后宮正殿的供桌上——不知道是誰把它供在那裡的蘑菇印章",0,1.06,"in"],[0,0,"📖","菇菇歌本","小鎮的書店裡——寫滿「菇菇嘎嘎」的歌本","shop"],[-68.4,-238.2,"🫙","星星孢子罐","森林深處的狐狸神殿旁——裝著會發光的星星孢子"],[48.6,-90.4,"☂️","彩虹蘑菇傘","美食廣場的大聖誕樹下——一把收起來的彩虹小傘"]];
+/* (12/24: there is no big tree by the acorn any more — it lies in front of the 涼亭; the big Christmas tree is only there in winter) */
+const LM_C2=[[12,-121.1,"🌰","橡實魔杖頭","西公園的涼亭前面——族長魔杖頂端的那顆橡實"],[1.7,-10.45,"🍄","蘑菇印章","天后宮正殿的供桌上——不知道是誰把它供在那裡的蘑菇印章",0,1.06,"in"],[0,0,"📖","菇菇歌本","小鎮的書店裡——寫滿「菇菇嘎嘎」的歌本","shop"],[-68.4,-238.2,"🫙","星星孢子罐","森林深處的狐狸神殿旁——裝著會發光的星星孢子"],[48.6,-90.4,"☂️","彩虹蘑菇傘",()=>(WINTER.on?"美食廣場的大聖誕樹下":"美食廣場的地上")+"——一把收起來的彩虹小傘"]];
 const LM_RED=t=>`<b style="color:#e0282e">${t}</b>`;
 window.MZ_LM={LM,LMS,get set(){ return lmSetStage; },C1:LM_C1,C2:LM_C2,item:n=>lmItem(n)}; /* (for tests) */
 function lmSetStage(s){ const S=LMS(); S.s=s; save(); lmSync(); }
-function lmTalk(who,pages,done){ LM.pages=pages.slice(); LM.done=done||null; LM.who=who; lmPage(); }
-function lmPage(){ let pg=LM.pages.shift(), who=LM.who; { const m=pg!=null&&String(pg).match(/^([^｜<]{1,8})｜/); if(m){ who=m[1]; pg=String(pg).slice(m[0].length); } } /* (12/20: 「名字｜話」 = that page is said by someone else — 蒔明 and 你 taking turns) */ if(pg==null){ closeSheet(); const d=LM.done; LM.done=null; if(d) try{ d(); }catch(e){ console.warn(e); } return; }
+/* must: 1 = what comes after her words happens even if the player closes the panel half way (12/24: closing 露咪's last talk left her glowing with no button until a reload) */
+function lmTalk(who,pages,done,must){ LM.pages=pages.slice(); LM.done=done||null; LM.must=must?1:0; LM.who=who; lmPage(); }
+function lmPage(){ let pg=LM.pages.shift(), who=LM.who; { const m=pg!=null&&String(pg).match(/^([^｜<]{1,8})｜/); if(m){ who=m[1]; pg=String(pg).slice(m[0].length); } } /* (12/20: 「名字｜話」 = that page is said by someone else — 蒔明 and 你 taking turns) */ if(pg==null){ const d=LM.done; LM.done=null; LM.must=0; closeSheet(); if(d) try{ d(); }catch(e){ console.warn(e); } return; }
   try{ if(who==="呼嚕"&&window.MZ_REGX?.k==="moon")MZ_QUEST.hoot49?.();else if(who!=="你"&&window.MZ_BABBLE) window.MZ_BABBLE(Math.min(1.8,.4+String(pg).replace(/<[^>]+>/g,"").length*.03),who==="露咪"?1.55:who==="阿嬤"?.85:1.1,who==="露咪"?1:0); }catch(e){}
   openSheet("lmTalk",who,`<p style="margin:6px 0;line-height:1.7">${pg}</p><div class="row" style="margin-top:12px"><button class="primary" data-act="lmNext">${LM.pages.length?"繼續 ▸":"好"}</button></div>`); }
 HANDLERS.lmNext=()=>lmPage();
@@ -27635,7 +27638,7 @@ function lmBeams(){ LM.beams.forEach(b=>scene.remove(b)); LM.beams=[]; const S=L
   L0.forEach((q,i)=>{ if(bits&(1<<i)||q[5]) return; const g=new T.Group(); let y=0; try{ y=q[6]!=null?q[6]:bugGround(q[0],q[1]); }catch(e){} g.userData.q=q; g.position.set(q[0],y,q[1]); /* (12/14 19:44 主委「物品不要轉 放在位置上就好 也不要用光柱 淡淡發光就好」) */ const it=lmItem(q[3]); let lo=0; it.updateMatrixWorld(true); const bx=new T.Box3(); it.traverse(o=>{ if(o.isMesh){ o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); if(!bx.isEmpty()) lo=bx.min.y; it.position.y=-lo-.01; g.add(it); g.userData.sp=it; g.userData.noMerge=1; scene.add(g); LM.beams.push(g); }); }
 function lmSync(){ const S=LMS(); if(S.s<5) lmDrop(); lmBeams(); if(LM.av){ const [x,z]=S.s>=9?LM_TOWN:[LM_M[0]+.6,LM_M[1]+.4]; LM.av.pos.set(x,z); LM.av.target.copy(LM.av.pos); } }
 const lmNear=(x,z,r)=>Math.hypot(meAv.pos.x-x,meAv.pos.y-z)<r;
-const lmList=(L0,bits)=>L0.map((q,i)=>`${bits&(1<<i)?"✅":"⬜"} ${q[2]} ${q[3]}：${q[4]}`).join("<br>");
+const lmList=(L0,bits)=>L0.map((q,i)=>`${bits&(1<<i)?"✅":"⬜"} ${q[2]} ${q[3]}：${typeof q[4]==="function"?q[4]():q[4]}`).join("<br>");
 /* (12/14 18:21 主委「蒐集任務 你要做出來啊 不是只有光柱欸 發光青苔你就要做發光青苔出來啊 其他東西也是」): each thing you collect is a little model of
    itself, slowly turning just above the ground; the purple beam stays only so you can find it from far away */
 function lmItem(nm){ const g=new T.Group(), M=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o||{})), add=(geo,m,x,y,z)=>{ const o=new T.Mesh(geo,m); o.position.set(x||0,y||0,z||0); g.add(o); return o; };
@@ -27671,22 +27674,22 @@ function lmItem(nm){ const g=new T.Group(), M=(c,o)=>new T.MeshStandardMaterial(
 /* the steps */
 function lmStudy(){ lmTalk("你",["這朵蘑菇……跟旁邊的蘑菇長得一模一樣，可是好像哪裡不太一樣？","你蹲下來仔細看：傘上的白點排成一圈一圈，像小星星；用手指碰一下，暖暖的，還一鼓一鼓的，好像在呼吸。","把耳朵靠過去……好像聽到很小很小的打呼聲。","這到底是什麼蘑菇？去問問花店的雅琪店長好了，她最懂植物。"],()=>{ lmSetStage(1); toast("🍄 去小鎮的花店問雅琪店長",3200); }); }
 function lmYaqi(){ lmTalk("雅琪店長",["蘑菇？會呼吸、還會打呼的蘑菇？","我在花店工作十幾年了，什麼稀奇的植物都看過，就是沒看過這種。","你去問問收藏家小潘吧！他收了一大堆奇奇怪怪的東西，說不定他知道。"],()=>{ lmSetStage(2); toast("🍄 去收藏家小屋問小潘",3200); }); }
-function lmPan(){ lmTalk("小潘",["會打呼的蘑菇！？聽起來好想收藏……","可是我把所有圖鑑都翻遍了，也沒看過這種蘑菇耶。","這種很老很老的事，去問阿嬤吧！小鎮以前的事她什麼都知道。"],()=>{ lmSetStage(3); toast("🍄 去找阿嬤（她常在河邊的花圃附近）",3200); }); }
+function lmPan(){ lmTalk("小潘",["會打呼的蘑菇！？聽起來好想收藏……","可是我把所有圖鑑都翻遍了，也沒看過這種蘑菇耶。","這種很老很老的事，去問阿嬤吧！小鎮以前的事她什麼都知道。"],()=>{ lmSetStage(3); toast("🍄 去找阿嬤（她常在住宅巷散步）",3200); }); }
 function lmPo(){ lmTalk("阿嬤",["會打呼的蘑菇喔……阿嬤想起來了。","老一輩的人說過，很久很久以前，小鎮外面住著一群長得像香菇的魔法師——香菇族。","是魔法師喔，不是魔神仔，不用怕啦。","後來有一年淹了一場好大好大的水，大水退了以後，就再也沒有人看過他們了。","這也是阿嬤的阿嬤講給阿嬤聽的，到底是真的還是假的，阿嬤也不知道。","只是阿嬤的阿嬤說，香菇族有一個奇怪的習慣：以前經過他們身邊，他們都會說"+LM_RED("「菇菇嘎嘎」")+"。不知道是不是他們打招呼的方式？","要不然……你去試著跟那朵香菇說"+LM_RED("「菇菇嘎嘎」")+"看看？<br><span style='font-size:13px;color:#9a8a70'>（站在那朵蘑菇旁邊，用聊天室打「菇菇嘎嘎」）</span>"],()=>{ lmSetStage(4); }); }
-function lmHear(text){ const S=LMS(); if(S.s!==4||!/菇菇嘎嘎/.test(String(text))) return; if(!lmNear(LM_M[0],LM_M[1],3.2)){ if(lmNear(LM_M[0],LM_M[1],14)) toast("🍄 好像離蘑菇太遠了，走近一點再說一次",2600); return; }
+function lmHear(text){ const S=LMS(); if(S.s!==4||LM.waking||!lmOn(S)) return; const said=String(text).replace(/[\s，,、。.!！~～…]/g,""); if(!/菇菇嘎嘎/.test(said)){ if(/[咕姑辜估菇][咕姑辜估菇]嘎嘎/.test(said)&&lmNear(LM_M[0],LM_M[1],14)) toast("🍄 蘑菇動了一下……好像差一點點，是香菇的「菇」",3000); return; } if(!lmNear(LM_M[0],LM_M[1],3.2)){ if(lmNear(LM_M[0],LM_M[1],14)) toast("🍄 好像離蘑菇太遠了，走近一點再說一次",2600); return; }
   /* the mushroom swells, bursts into sparkles and smoke — and 露咪 tumbles out and sits down, dizzy */
   /* (12/14 18:21 主委「玩家輸入菇菇嘎嘎的時候 聊天介面會擋住 看不到他跳出來的動畫」: the chat closes first, and her words wait until you have seen her tumble out) */
   try{ const ci=$("#chatInput"); if(ci) ci.blur(); closeSheet(); }catch(e){}
-  LM.poofT=1.2; try{ const p=LM.mush.position; for(let i=0;i<16;i++) spawnSmoke(p.x+rand(-.4,.4),p.y+rand(.1,1),p.z+rand(-.4,.4),{mat:new T.SpriteMaterial({map:softTex,color:new T.Color("#f6ecff"),transparent:true,opacity:.9,depthWrite:false}),size:rand(.4,.7),grow:.9,life:rand(.8,1.3),op:.9,vy:rand(.2,.6),vx:rand(-.3,.3)}); }catch(e){}
+  LM.waking=1; LM.poofT=1.2; try{ const p=LM.mush.position; for(let i=0;i<16;i++) spawnSmoke(p.x+rand(-.4,.4),p.y+rand(.1,1),p.z+rand(-.4,.4),{mat:new T.SpriteMaterial({map:softTex,color:new T.Color("#f6ecff"),transparent:true,opacity:.9,depthWrite:false}),size:rand(.4,.7),grow:.9,life:rand(.8,1.3),op:.9,vy:rand(.2,.6),vx:rand(-.3,.3)}); }catch(e){}
   try{ [523,659,784,1047].forEach((f,i)=>tone(f,.18,.06,"triangle",i*.09)); }catch(e){}
-  setTimeout(()=>{ S.s=5; save(); try{ if(LM.mush){ scene.remove(LM.mush); LM.mush=null; } }catch(e){} lmMake(); lmSync(); LM.sit=1;
+  setTimeout(()=>{ LM.waking=0; S.s=5; save(); try{ if(LM.mush){ scene.remove(LM.mush); LM.mush=null; } }catch(e){} lmMake(); lmSync(); LM.sit=1;
     try{ const q=LM.av.root.position; for(let i=0;i<10;i++) spawnSmoke(q.x+rand(-.5,.5),q.y+rand(.2,1.2),q.z+rand(-.5,.5),{mat:new T.SpriteMaterial({map:softTex,color:new T.Color("#ffe6f6"),transparent:true,opacity:.85,depthWrite:false}),size:rand(.3,.6),grow:.8,life:rand(.7,1.1),op:.85,vy:rand(.3,.7),vx:rand(-.3,.3)}); }catch(e){}
     setTimeout(()=>lmTalk("露咪",["……菇……菇菇嘎嘎……","頭好暈……世界一直在轉……","水……水……女神泉的水……<br><span style='font-size:13px;color:#9a8a70'>（女神泉在天后山後面，去幫她裝一點泉水回來）</span>"]),2400); },1300); }
 window.MZ_LMHEAR=lmHear;
 function lmWater(){ const S=LMS(); S.s=6; save(); try{ tone(988,.12,.05,"sine"); tone(1319,.16,.05,"sine",.1); }catch(e){} toast("💧 你用竹筒裝了一筒清涼的女神泉水，快拿回去給她",3200); }
 function lmDrink(){ lmTalk("露咪",["咕嘟咕嘟咕嘟……呼——！活過來了！","謝謝你！我是露咪，香菇族的見習魔法師。"+LM_RED("菇菇嘎嘎")+"！（這是我們的「你好」喔）","一百年前那場大水，把我們的村子整個沖走了。大家逃散的時候，我用最後一點魔力把自己變成一朵蘑菇躲起來……結果一睡就睡到現在。","我的魔力只剩一點點，連站久一點都會頭暈。可以再幫我一個忙嗎？","我要煮一鍋「菇菇回神湯」，需要三樣東西：<br>"+lmList(LM_C1,0)+"<br><span style='font-size:13px;color:#9a8a70'>（地上淡淡發光的就是，走過去撿起來）</span>"],()=>{ const S=LMS(); S.s=7; S.c1=0; save(); LM.sit=0; lmBeams(); }); }
 function lmSoup(){ lmTalk("露咪",["發光苔蘚、溪石、晨露……全部到齊了！","（露咪揮了揮小手，鍋子冒出一陣亮晶晶的煙……咕嘟咕嘟）","喝下回神湯……我想起來了！大水那天，族裡的五樣寶物被沖到小鎮各個角落……","幫我找回來好不好？找齊了，我就能在小鎮重新住下來！<br>"+lmList(LM_C2,0)],()=>{ const S=LMS(); S.s=8; S.c2=0; save(); lmBeams(); }); }
-function lmFinal(){ /* (12/15 00:31 主委「最後完成任務時 要有個魔力匯集在他身上的特效 說完話後飛起來往城裡飛去（伴隨魔法特效） 到那邊後變成NPC」) */ lmGather(()=>lmTalk("露咪",["全部都找回來了！","（露咪把蘑菇印章蓋在歌本上，橡實魔杖頭亮了起來，彩虹蘑菇傘慢慢張開，星星孢子飄滿了天空……）","我的魔力回來了！"+LM_RED("菇菇嘎嘎")+"——！","從今天起，我就住在美食廣場旁邊。我會一種好玩的魔法：可以把你變成別的樣子，還可以讓你變大變小！","當然要收一點點材料費啦，嘿嘿。想變的時候就來找我喔！<br><span style='font-size:13px;color:#9a8a70'>（露咪只有你看得到）</span>"],()=>lmFly())); }
+function lmFinal(){ /* (12/15 00:31 主委「最後完成任務時 要有個魔力匯集在他身上的特效 說完話後飛起來往城裡飛去（伴隨魔法特效） 到那邊後變成NPC」) */ lmGather(()=>lmTalk("露咪",["全部都找回來了！","（露咪把蘑菇印章蓋在歌本上，橡實魔杖頭亮了起來，彩虹蘑菇傘慢慢張開，星星孢子飄滿了天空……）","我的魔力回來了！"+LM_RED("菇菇嘎嘎")+"——！","從今天起，我就住在美食廣場旁邊。我會一種好玩的魔法：可以把你變成別的樣子，還可以讓你變大變小！","當然要收一點點材料費啦，嘿嘿。想變的時候就來找我喔！<br><span style='font-size:13px;color:#9a8a70'>（露咪只有你看得到）</span>"],()=>lmFly(),1)); }
 /* the magic coming home: sparks of every colour swirl in from all around and gather into her, and she lights up */
 /* (normal blending: added light vanishes against the snow) */
 function lmGather(done){ const av=LM.av; if(!av){ done(); return; } LM.sit=0; LM.glowT=99; const p=av.root.position, C=["#ffd34a","#ff7ad9","#7ad0ff","#b6ff7a","#c98bff","#ffffff"];
@@ -27710,9 +27713,13 @@ function lmFxTick(dt){ const av=LM.av; for(let i=LM.fxp.length-1;i>=0;i--){ cons
   else if(LM.halo){ try{ LM.halo.parent&&LM.halo.parent.remove(LM.halo); }catch(e){} LM.halo=null; } }
 /* (12/15 主委「菇菇歌本放在書店裡 要找老闆要 老闆說要賣你2000（不要提示）」) */
 window.MZ_LMBK={ can:()=>{ const S=LMS(), bi=LM_C2.findIndex(q=>q[5]==="shop"); return (LM_OPEN||me.sp)&&S.s===8&&bi>=0&&!(S.c2&(1<<bi)); }, ask:()=>lmBook(LM_C2.findIndex(q=>q[5]==="shop")) }; /* (01:18 主委「文雄老闆要進去才能對話買書」: asked from inside the shop — the 書店 sheet) */
+/* 任務清單 (12/24: her quest was in no list — after the first toast there was nothing to say what to do next) */
+function lmRow(add){ const S=LMS(); if(!lmOn(S)||!(S.s>0&&S.s<9)) return; const n=(L0,b)=>L0.filter((q,i)=>b&(1<<i)).length;
+  add("🍄",S.s<5?"會呼吸的蘑菇":"露咪的請求",["","去小鎮的花店，問雅琪店長那是什麼蘑菇。","去收藏家小屋，問小潘有沒有看過。","去找阿嬤，她常在住宅巷散步。","回到森林那朵蘑菇旁邊，用聊天室打「菇菇嘎嘎」。","露咪頭好暈。去天后山後面的女神泉，幫她裝水。","把女神泉的水拿給森林裡的露咪。",
+    "煮菇菇回神湯（"+n(LM_C1,S.c1)+" / "+LM_C1.length+"）"+(n(LM_C1,S.c1)>=LM_C1.length?"——到齊了，拿給露咪。":"<br>"+lmList(LM_C1,S.c1)),"找回香菇族的寶物（"+n(LM_C2,S.c2)+" / "+LM_C2.length+"）"+(n(LM_C2,S.c2)>=LM_C2.length?"——到齊了，拿給露咪。":"<br>"+lmList(LM_C2,S.c2))][S.s]); }
 function lmBook(i){ lmTalk("文雄老闆",["菇菇歌本？……你怎麼知道我有這本？","這是好多年前大水退了以後，我在河邊撿到的。封面畫著一朵紅蘑菇，裡面寫滿了「菇菇嘎嘎」，看都看不懂，可是我一直捨不得丟。","你想要啊？嗯……這本我收了好久耶。","這樣吧，2000 平安幣，就賣你。"],()=>{
   openSheet("lmBook","💬 文雄老闆",`<p style="margin:6px 0;line-height:1.7">2000 平安幣，要不要？</p><p class="note">💰 你有 ${bag.coins} 平安幣</p><div class="row" style="gap:8px;margin-top:10px"><button class="primary" data-act="lmBuyBook" data-v="${i}">買下（2000 平安幣）</button><button class="secondary" data-act="lmNoBook">再想想</button></div>`); }); }
-HANDLERS.lmBuyBook=v=>{ if(bag.coins<2000){ closeSheet(); lmTalk("文雄老闆",["錢不夠喔，存夠了再來找我吧。"]); return; } bag.coins-=2000; saveBag(); try{ renderWallet(); }catch(e){} try{ markDirty(); }catch(e){} closeSheet(); lmTalk("文雄老闆",["好，成交！拿去吧，要好好對待它喔。"],()=>lmPick(+v)); };
+HANDLERS.lmBuyBook=v=>{ if(LMS().c2&(1<<+v)) return closeSheet(); if(bag.coins<2000){ closeSheet(); lmTalk("文雄老闆",["錢不夠喔，存夠了再來找我吧。"]); return; } bag.coins-=2000; saveBag(); try{ renderWallet(); }catch(e){} try{ markDirty(); }catch(e){} closeSheet(); lmPick(+v); lmTalk("文雄老闆",["好，成交！拿去吧，要好好對待它喔。"]); }; /* (12/24: the book came after his last line — closing the panel there took the 2000 and gave nothing) */
 HANDLERS.lmNoBook=()=>{ closeSheet(); lmTalk("文雄老闆",["慢慢想沒關係，我一直都在這裡。"]); };
 function lmPick(i){ const S=LMS(), c=S.s===7, L0=c?LM_C1:LM_C2, k=c?"c1":"c2"; if(S[k]&(1<<i)) return; S[k]|=1<<i; save(); lmBeams(); try{ tone(880,.08,.05,"triangle"); tone(1175,.12,.05,"triangle",.08); }catch(e){} const n=L0.filter((q,j)=>S[k]&(1<<j)).length; toast(`${L0[i][2]} 找到「${L0[i][3]}」（${n} / ${L0.length}）`,2600); if(n>=L0.length) toast("🍄 全部找到了！拿回去給露咪",3200); }
 /* 露咪's magic, once she lives in town: 變身 (500 for 2 hours, 1000 for 4) or 變大變小 (0.5–3×, 30 minutes, 1500 — no quake) */
@@ -27730,10 +27737,11 @@ function lmShop(){ const S=LMS(), pk=LM.pick??8000, sz=LM.sz??15; const on=S.mu>
     <p class="note">💰 你有 ${bag.coins} 平安幣。時間到會自動變回來。</p>`);
   const r=document.getElementById("lmSz"); if(r) r.oninput=()=>{ LM.sz=+r.value; const b=document.getElementById("lmSzV"); if(b) b.textContent=(LM.sz/10).toFixed(1)+" 倍"; }; }
 HANDLERS.lmPick=v=>{ LM.pick=+v; lmShop(); };
-HANDLERS.lmMo=v=>{ const h=+v, price=h===4?1000:500, k=LM.pick??8000; if(bag.coins<price){ toast(`平安幣不夠（要 ${price}）`,2400); return; } bag.coins-=price; saveBag(); const S=LMS(); S.mu=Date.now()+h*3600e3; S.mk=k; save(); try{ renderWallet(); }catch(e){} closeSheet(); morphMine(k,"self"); toast(`🍄 露咪：菇菇嘎嘎！變成${moName(k)}，持續 ${h} 小時`,3200); };
-HANDLERS.lmSize=()=>{ const p=Math.round((LM.sz??15)*10); if(bag.coins<1500){ toast("平安幣不夠（要 1500）",2400); return; } bag.coins-=1500; saveBag(); const S=LMS(); S.su=Date.now()+30*60e3; S.sp=p; save(); try{ renderWallet(); }catch(e){} SIZE.nq=1; closeSheet(); sizeMine(p,"self"); toast(`🍄 露咪：菇菇嘎嘎！${p/100} 倍，持續 30 分鐘`,3200); };
+HANDLERS.lmMo=v=>{ const h=+v, price=h===4?1000:500, k=LM.pick??8000; if(bag.coins<price){ toast(`平安幣不夠（要 ${price}）`,2400); return; } bag.coins-=price; saveBag(); const S=LMS(), more=S.mk===k&&S.mu>Date.now(); S.mu=(more?S.mu:Date.now())+h*3600e3; S.mk=k; /* (12/24: buying the same shape again adds the time instead of starting over) */ save(); try{ renderWallet(); }catch(e){} closeSheet(); morphMine(k,"self"); toast(more?`🍄 露咪：菇菇嘎嘎！再加 ${h} 小時，還有 ${lmLeft(S.mu)}`:`🍄 露咪：菇菇嘎嘎！變成${moName(k)}，持續 ${h} 小時`,3200); };
+HANDLERS.lmSize=()=>{ const p=Math.round((LM.sz??15)*10); if(p===100){ toast("1.0 倍就是原本的大小，拉一下再按",2400); return; } if(bag.coins<1500){ toast("平安幣不夠（要 1500）",2400); return; } bag.coins-=1500; saveBag(); const S=LMS(), more=S.sp===p&&S.su>Date.now(); S.su=(more?S.su:Date.now())+30*60e3; S.sp=p; save(); try{ renderWallet(); }catch(e){} SIZE.nq=1; closeSheet(); sizeMine(p,"self"); toast(more?`🍄 露咪：菇菇嘎嘎！再加 30 分鐘，還有 ${lmLeft(S.su)}`:`🍄 露咪：菇菇嘎嘎！${p/100} 倍，持續 30 分鐘`,3200); };
 HANDLERS.lmBack=()=>{ const S=LMS(); if(S.mu>Date.now()&&MO.me===S.mk) morphMine(0,"self"); if(S.su>Date.now()&&SIZE.me===S.sp){ sizeMine(100,"self"); } S.mu=0; S.su=0; SIZE.nq=0; save(); closeSheet(); };
 function lmTimers(){ const S=LMS(), now=Date.now();
+  if(!LM.t0){ LM.t0=1; if(lmOn(S)){ /* (12/24: the shape and the size are kept on the phone, the paid time in the save — on another phone the time was thrown away) */ if(S.mu>now&&S.mk&&!MO.me) morphMine(S.mk,"self"); if(S.su>now&&S.sp&&SIZE.me===100){ SIZE.nq=1; sizeMine(S.sp,"self"); } } }
   if(S.mu){ if(MO.me!==S.mk){ S.mu=0; save(); } else if(now>S.mu){ S.mu=0; save(); morphMine(0,"self"); toast("🍄 露咪的魔法時間到了，你變回原本的樣子",3200); } }
   if(S.su){ if(SIZE.me!==S.sp){ S.su=0; SIZE.nq=0; save(); } else if(now>S.su){ S.su=0; save(); SIZE.nq=0; sizeMine(100,"self"); toast("🍄 露咪的魔法時間到了，你變回原本的大小",3200); } else SIZE.nq=1; } else if(SIZE.nq) SIZE.nq=0; }
 const q7=q=>q[7]==="in"?"拿起":"撿起";
@@ -27744,6 +27752,7 @@ const q7=q=>q[7]==="in"?"拿起":"撿起";
 const LM_OPEN=false;
 function lmOn(S){ if(LM_OPEN||me.sp) return true; try{ return T2ON; }catch(e){ return false; } } /* (23:58 主委「解完的也先不要看到」: hidden from every player on the real site, finished or not — saves untouched) */
 function lmTick(dt){ const S=LMS(); if(!lmOn(S)){ if(LM.mush){ try{ scene.remove(LM.mush); }catch(e){} LM.mush=null; } if(LM.av&&!LM.fly) lmDrop(); LM.beams.forEach(b=>scene.remove(b)); LM.beams=[]; if(LM.chip) LM.chip.hidden=true; LM.tt=(LM.tt||0)-dt; if(LM.tt<=0){ LM.tt=1; try{ lmTimers(); }catch(e){} } return; } try{ lmFxTick(dt); }catch(e){} /* (a 露咪 shape someone is wearing still turns back on time) */ LM.tt=(LM.tt||0)-dt; if(LM.tt<=0){ LM.tt=1; try{ lmTimers(); }catch(e){} }
+  if(LM.must&&LM.done&&sheetKind!=="lmTalk"){ const d=LM.done; LM.done=null; LM.must=0; LM.pages=[]; try{ d(); }catch(e){ console.warn(e); } }
   const out=document.body.classList.contains("out-temple"), p=meAv.pos;
   /* the mushroom: there only before she wakes, and only made when you are near the forest */
   const nearF=Math.hypot(p.x-LM_M[0],p.y-LM_M[1])<70; if(S.s<5&&nearF) lmMush(); else if(LM.mush&&(S.s>=5||!nearF)){ scene.remove(LM.mush); LM.mush=null; }
@@ -27760,10 +27769,10 @@ function lmTick(dt){ const S=LMS(); if(!lmOn(S)){ if(LM.mush){ try{ scene.remove
   let txt=null, act=null;
   if(out){ if(S.s===0&&LM.mush&&lmNear(LM_M[0],LM_M[1],2.2)){ txt="🍄 這朵蘑菇怪怪的"; act=lmStudy; }
     else if(S.s===4&&LM.mush&&lmNear(LM_M[0],LM_M[1],2.2)){ txt="🍄 蘑菇"; act=()=>lmTalk("你",["阿嬤說，試著跟這朵香菇說"+LM_RED("「菇菇嘎嘎」")+"……<br><span style='font-size:13px;color:#9a8a70'>（打開聊天室，打「菇菇嘎嘎」送出）</span>"]); }
-    else if(S.s===1){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf("tw:flower"); if(st&&lmNear(st[0],st[1],5)){ txt="🍄 問雅琪店長蘑菇的事"; act=lmYaqi; } }
-    else if(S.s===2){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf("tw:soon:收藏家小屋"); if(st&&lmNear(st[0],st[1],5)){ txt="🍄 問小潘蘑菇的事"; act=lmPan; } }
-    else if(S.s===3){ const n=NL.po&&NL.po.av; if(n&&Math.hypot(n.pos.x-p.x,n.pos.y-p.y)<3.2){ txt="🍄 問阿嬤蘑菇的事"; act=lmPo; } }
-    else if(S.s===5&&lmNear(LM_SPRING[0],LM_SPRING[1],9)){ txt="💧 裝一筒女神泉的水"; act=lmWater; }
+    else if(S.s===1){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf("tw:flower"); if(st&&lmNear(st[0],st[1],5)){ txt="🍄 問雅琪店長"; act=lmYaqi; } }
+    else if(S.s===2){ const st=TOWNX&&TOWNX.stOf&&TOWNX.stOf("tw:soon:收藏家小屋"); if(st&&lmNear(st[0],st[1],5)){ txt="🍄 問小潘"; act=lmPan; } }
+    else if(S.s===3){ const n=NL.po&&NL.po.av; if(n&&Math.hypot(n.pos.x-p.x,n.pos.y-p.y)<3.2){ txt="🍄 問阿嬤"; act=lmPo; } }
+    else if(S.s===5&&lmNear(LM_SPRING[0],LM_SPRING[1],9)){ txt="💧 裝女神泉水"; act=lmWater; }
     if(!txt&&LM.av&&!LM.fly&&!LM.glowT&&lmNear(LM.av.pos.x,LM.av.pos.y,2.6)){
       if(S.s===5){ txt="💬 露咪"; act=()=>lmTalk("露咪",["水……女神泉的水……<br><span style='font-size:13px;color:#9a8a70'>（女神泉在天后山後面）</span>"]); }
       else if(S.s===6){ txt="💧 把泉水給露咪"; act=lmDrink; }
