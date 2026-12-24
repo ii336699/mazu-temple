@@ -9,33 +9,33 @@ const pct=v=>Math.round(v*100)+'%';
 DG.WEAPONS={
   khopesh:{n:'沙彎刀',d:'三刀一組，第三刀轉一圈。好上手，什麼都打得到。',atk:22,crit:.05,free:1,stat:{def:.12},
     combo:[{t:.34,at:.12,kind:'arc',r:2.5,a:2.1,m:1,k:2.5},{t:.32,at:.11,kind:'arc',r:2.5,a:2.1,m:1,k:2.5,flip:1},{t:.5,at:.2,kind:'circle',r:2.75,m:1.7,k:6,spin:1}],
-    skill:{n:'旋沙斬',d:'衝出去一路砍過去',cd:4.2,m:2.2},
+    skill:{n:'旋沙斬',d:'衝出去一路砍過去，接著直接打第三刀',cd:4.2,m:2.8},
     forge:[[{k:'crescent',n:'月牙',d:'第三刀會飛出一道刀氣'},{k:'drink',n:'飲沙',d:'第三刀打中敵人回 1 點生命（一間房最多 12）'}],
-           [{k:'whirl',n:'旋風',d:'第三刀轉兩圈，範圍大三成'},{k:'sunburn',n:'烈日',d:'每一刀都會讓敵人燒起來'}]]},
-  spear:{n:'日輪長槍',d:'刺得遠、刺得直，一次穿過好幾個。',atk:26.5,crit:.06,free:1,stat:{def:.08},
+           [{k:'whirl',n:'旋風',d:'第三刀轉兩圈（每圈八成傷害），範圍大三成'},{k:'sunburn',n:'烈日',d:'每一刀都會讓敵人燒起來'}]]},
+  spear:{n:'日輪長槍',d:'刺得遠、刺得直，一次穿過好幾個。',atk:27.5,crit:.06,free:1,stat:{def:.08},
     combo:[{t:.36,at:.13,kind:'line',r:4.1,w:.95,m:1,k:3},{t:.36,at:.13,kind:'line',r:4.1,w:.95,m:1,k:3},{t:.55,at:.22,kind:'line',r:4.9,w:1.35,m:1.75,k:8}],
     skill:{n:'擲日',d:'把長槍丟出去再飛回來，來回都會打到',cd:4.6,m:1.7},
     forge:[[{k:'long',n:'穿雲',d:'刺得更遠，距離多三成五'},{k:'flurry',n:'連刺',d:'第三下變成連刺三下'}],
-           [{k:'pierce',n:'破甲',d:'一直刺同一個敵人，傷害越來越高（最多多四成）'},{k:'burst',n:'日輪',d:'槍尖的地方會爆開一圈'}]]},
-  bow:{n:'隼羽弓',d:'站遠遠地射，第三箭一次三支。',atk:14.5,crit:.09,free:1,
+           [{k:'pierce',n:'破甲',d:'同一個敵人被刺越多下越痛（最多多四成）'},{k:'burst',n:'日輪',d:'槍尖的地方會爆開一圈'}]]},
+  bow:{n:'隼羽弓',d:'站遠遠地射，第三箭一次三支。',atk:14.5,crit:.09,free:1,stat:{def:.06},
     combo:[{t:.38,at:.16,kind:'shot',n:1,m:1,k:1.5,sp:17,r:11},{t:.38,at:.16,kind:'shot',n:1,m:1,k:1.5,sp:17,r:11},{t:.52,at:.22,kind:'shot',n:3,sprd:.24,m:.95,k:2.5,sp:17,r:11}],
     skill:{n:'箭雨',d:'一大片箭從天上落下來',cd:5.2,m:.75},
-    forge:[[{k:'twin',n:'雙羽',d:'每次多射一支箭'},{k:'hawk',n:'獵隼',d:'箭會自己追敵人，會心率 +10%'}],
+    forge:[[{k:'twin',n:'雙羽',d:'每次多射一支箭，每支的傷害剩七成二'},{k:'hawk',n:'獵隼',d:'箭會自己追敵人，攻擊傷害 +12%，會心率 +10%'}],
            [{k:'through',n:'穿楊',d:'箭可以再穿過兩個敵人'},{k:'boom',n:'爆羽',d:'第三箭打中會爆炸'}]]},
-  dagger:{n:'雙蠍匕',d:'出手最快，很容易打出會心。要貼近一點。',atk:13.5,crit:.15,stat:{dodge:.08},cost:120,
+  dagger:{n:'雙蠍匕',d:'出手最快，很容易打出會心。要貼近一點。',atk:14.6,crit:.15,stat:{dodge:.12},cost:120,
     combo:[{t:.2,at:.07,kind:'arc',r:2.05,a:1.7,m:1,k:.8},{t:.2,at:.07,kind:'arc',r:2.05,a:1.7,m:1,k:.8,flip:1},{t:.2,at:.07,kind:'arc',r:2.05,a:1.7,m:1,k:.8},{t:.34,at:.12,kind:'line',r:2.7,w:1.3,m:2,k:3.5}],
     skill:{n:'影襲',d:'閃到最近的敵人背後連刺三下',cd:3.4,m:1.25},
     forge:[[{k:'venom',n:'毒牙',d:'打中會讓敵人中毒'},{k:'quick',n:'疾影',d:'連續打中會越打越快（最多快兩成四）'}],
-           [{k:'back',n:'背刺',d:'從背後打，傷害多一半'},{k:'fling',n:'殘影',d:'第四刀會多丟出兩把匕首'}]]},
-  hammer:{n:'石王戰鎚',d:'慢，但是一鎚一大片，敵人會飛出去。',atk:36,crit:.04,cost:180,stat:{def:.12},
+           [{k:'back',n:'背刺',d:'從旁邊、背後打，傷害多七成'},{k:'fling',n:'殘影',d:'第四刀會多丟出兩把匕首'}]]},
+  hammer:{n:'石王戰鎚',d:'慢，但是一鎚一大片，敵人會飛出去。',atk:35,crit:.04,cost:180,stat:{def:.12},
     combo:[{t:.62,at:.3,kind:'slam',off:1.7,r:2.15,m:1,k:8},{t:.62,at:.3,kind:'slam',off:1.7,r:2.15,m:1,k:8,flip:1},{t:.85,at:.42,kind:'slam',off:1.8,r:3,m:1.8,k:13}],
-    skill:{n:'地裂',d:'往前劈出一條裂縫，打暈敵人',cd:5.4,m:2.1},
+    skill:{n:'地裂',d:'往前劈出一條裂縫，打暈敵人（王只會變慢）',cd:5.4,m:2.1},
     forge:[[{k:'quake',n:'震地',d:'每一鎚外面再多一圈震波'},{k:'heavy',n:'重錘',d:'敵人飛得更遠，撞到牆會暈'}],
            [{k:'meteor',n:'隕石',d:'第三鎚會叫下一塊大石頭'},{k:'iron',n:'鐵壁',d:'揮鎚的時候受到的傷害少四成'}]]},
-  staff:{n:'聖甲法杖',d:'放出會追人的光球，範圍跟技能都很強。',atk:16,crit:.05,cost:240,
+  staff:{n:'聖甲法杖',d:'放出會追人的光球，範圍跟技能都很強。',atk:17,crit:.05,cost:240,stat:{def:.1},
     combo:[{t:.42,at:.17,kind:'orb',n:1,m:1,k:1.5,sp:10,r:10},{t:.42,at:.17,kind:'orb',n:1,m:1,k:1.5,sp:10,r:10},{t:.6,at:.26,kind:'orb',n:3,sprd:.5,m:.9,k:2,sp:10,r:10}],
     skill:{n:'落日',d:'叫下一顆小太陽，砸出一片火海',cd:6,m:2.6},
-    forge:[[{k:'double',n:'雙星',d:'每次多放一顆光球'},{k:'big',n:'凝光',d:'光球變大，打中會炸開'}],
+    forge:[[{k:'double',n:'雙星',d:'每次多放一顆光球，每顆的傷害剩七成二'},{k:'big',n:'凝光',d:'光球變大，打中會炸開'}],
            [{k:'orbit',n:'環日',d:'兩顆日輪一直繞著你轉'},{k:'beam',n:'聚能',d:'每第四次攻擊放出一道光束'}]]}
 };
 DG.WORDER=['khopesh','spear','bow','dagger','hammer','staff'];
@@ -68,8 +68,8 @@ boon('mazu','skill','sk','推潮',[.7,1,1.35],v=>`放技能時掀起大浪，把
 boon('mazu','dash','da','踏浪',[.55,.78,1.05],v=>`翻滾時濺起水花，碰到的敵人受到 ${pct(v)} 傷害，走路變慢`,{dash(c,v){ c.g.trail(v,{r:1.5,slow:[.5,2],fx:'splash'}); }});
 boon('mazu','ult','ul','海不揚波',[10,15,21],v=>`大招讓全部敵人慢下來 5 秒，自己回 ${v} 點生命`,{ult(c,v){ c.g.heal(v); c.g.each(m=>c.g.slow(m,.55,5)); }});
 boon('mazu','p','sh','平安護佑',[12,18,25],v=>`每進一間有敵人的房間，得到 ${v} 點護盾`,{room(c,v){ c.g.shield(v); }});
-boon('mazu','p','re','潤澤',[2,3,4.5],v=>`每清完一間房回 ${v} 點生命，其他治療多三成`,{stat:v=>({heal:.3}),clear(c,v){ c.g.heal(v); }});
-boon('mazu','p','lo','定風波',[.25,.35,.46],v=>`生命低於三成五時，受到的傷害少 ${pct(v)}`,{stat:v=>({lowDef:v})});
+boon('mazu','p','re','潤澤',[2,3,4.5],v=>`每清完一間房回 ${v} 點生命，其他治療多三成`,{stat:v=>({heal:.3}),clear(c,v){ c.g.heal(v,1); }});
+boon('mazu','p','lo','定風波',[.25,.35,.46],v=>`生命低於三成五時，受到的傷害少 ${pct(v)}`,{cap:.6,stat:v=>({lowDef:v})});
 
 boon('guan','atk','hit','青龍斬',[.25,.38,.53],v=>`攻擊傷害 +${pct(v)}`,{stat:v=>({atkDmg:v})});
 boon('guan','skill','sk','偃月',[.45,.66,.92],v=>`技能傷害 +${pct(v)}，範圍大兩成`,{stat:v=>({skill:v,skArea:.2})});
@@ -82,20 +82,20 @@ boon('guan','p','full','赤膽',[.15,.22,.31],v=>`生命在八成以上時，攻
 boon('tiger','atk','hit','虎爪',[.95,1.35,1.85],v=>`每打中四下，虎爪多抓一下，傷害 ${pct(v)}`,{hit(c,v){ c.b.n=(c.b.n||0)+1; if(c.b.n%4) return; const all=c.g.has('duo_dragon'); if(all) c.g.aoe(c.m.x,c.m.z,3,v*1.5,{src:'boon',fx:'claw'}); else c.g.strike(c.m,v,{src:'boon',fx:'claw'}); }});
 boon('tiger','skill','sk','猛虎撲',[1.25,1.75,2.35],v=>`放技能時，老虎的影子撲向最近的敵人，傷害 ${pct(v)}`,{skill(c,v){ const m=c.g.near(c.x,c.z,12); if(m) c.g.aoe(m.x,m.z,2.2,v,{src:'boon',knock:7,fx:'tiger'}); }});
 boon('tiger','dash','da','穿虎洞',[.85,1.2,1.65],v=>`翻滾穿過敵人時，傷害 ${pct(v)}`,{dash(c,v){ c.g.trail(v,{r:1.25,knock:3,fx:'claw'}); }});
-boon('tiger','ult','ul','虎嘯',[1.6,2.2,2.9],v=>`大招吼一聲，全部敵人暈 ${v} 秒`,{ult(c,v){ c.g.each(m=>c.g.stun(m,v)); }});
+boon('tiger','ult','ul','虎嘯',[1.6,2.2,2.9],v=>`大招吼一聲，全部敵人暈 ${v} 秒（王只會變慢）`,{ult(c,v){ c.g.each(m=>c.g.stun(m,v)); }});
 boon('tiger','p','coin','咬錢',[.16,.24,.33],v=>`打倒敵人有 ${pct(v)} 機率多掉沙幣`,{kill(c,v){ if(c.g.rnd()<v) c.g.drop('coin',c.m.x,c.m.z,3); }});
 boon('tiger','p','cub','護駕',[.5,.72,.98],v=>`小虎跟著你，每兩秒咬一次敵人，傷害 ${pct(v)}`,{tick(c,v,dt){ c.g.cub(v,dt); }});
 boon('tiger','p','step','貓步',[.08,.12,.17],v=>`走路快 ${pct(v)}，踩到機關只受一半傷害`,{stat:v=>({speed:v,trap:.5})});
 
-boon('yue','atk','hit','牽線',[.2,.29,.4],v=>`打中會綁上紅線 5 秒。綁住的敵人，一個受傷，其他的也跟著受 ${pct(v)}`,{hit(c,v){ c.g.link(c.m,5,v); }});
-boon('yue','skill','sk','紅線亂舞',[.18,.26,.36],v=>`技能會綁住周圍所有敵人。綁住的敵人受傷多 ${pct(v)}`,{skill(c,v){ c.g.each(m=>{ if(c.g.d2(m,c.x,c.z)<25) c.g.link(m,6,.2); }); },stat:v=>({linkDmg:v})});
-boon('yue','dash','da','擦身而過',[2,3,4],v=>`翻滾時綁住最近的 ${v} 個敵人，並造成一半攻擊力的傷害`,{dashEnd(c,v){ c.g.nearest(c.x,c.z,7,v).forEach(m=>{ c.g.link(m,5,.22); c.g.strike(m,.5,{src:'boon',fx:'thread'}); }); }});
+boon('yue','atk','hit','牽線',[.15,.21,.29],v=>`打中會綁上紅線 5 秒。綁住的敵人，一個受傷，其他的也跟著受 ${pct(v)}`,{hit(c,v){ c.g.link(c.m,5,v); }});
+boon('yue','skill','sk','紅線亂舞',[.18,.26,.36],v=>`技能會綁住周圍所有敵人。綁住的敵人受傷多 ${pct(v)}`,{skill(c,v){ c.g.each(m=>{ if(c.g.d2(m,c.x,c.z)<25) c.g.link(m,6,.12); }); },stat:v=>({linkDmg:v})});
+boon('yue','dash','da','擦身而過',[2,3,4],v=>`翻滾時綁住最近的 ${v} 個敵人，並造成一半攻擊力的傷害`,{int:1,dashEnd(c,v){ c.g.nearest(c.x,c.z,7,v).forEach(m=>{ c.g.link(m,5,.22); c.g.strike(m,.5,{src:'boon',fx:'thread'}); }); }});
 boon('yue','ult','ul','天作之合',[1.1,1.55,2.1],v=>`大招把敵人拉在一起綁好，傷害 ${pct(v)}`,{ult(c,v){ c.g.pull(c.x,c.z,9,7); c.g.each(m=>{ c.g.link(m,7,.25); c.g.strike(m,v,{src:'boon',fx:'thread'}); }); }});
 boon('yue','p','book','姻緣簿',[.13,.19,.27],v=>`打綁住的敵人，會心率 +${pct(v)}`,{stat:v=>({linkCrit:v})});
 boon('yue','p','red','喜糖',[1,1.5,2],v=>`打倒綁住的敵人回 ${v} 點生命（一間房最多 6 次）`,{kill(c,v){ if(c.m.link>0&&c.g.cap('red',6)) c.g.heal(v); }});
 boon('yue','p','pair','成雙成對',[.1,.15,.21],v=>`攻擊有 ${pct(v)} 機率打兩次`,{stat:v=>({twice:v})});
 
-boon('wen','atk','hit','朱批',[1.2,1.7,2.3],v=>`打中會畫一筆，畫滿五筆就炸開，傷害 ${pct(v)}`,{hit(c,v){ c.g.mark(c.m,v); }});
+boon('wen','atk','hit','朱批',[1,1.4,1.9],v=>`打中會畫一筆，畫滿五筆就炸開，傷害 ${pct(v)}`,{hit(c,v){ c.g.mark(c.m,v); }});
 boon('wen','skill','sk','振筆疾書',[.18,.26,.36],v=>`技能冷卻 −${pct(v)}`,{stat:v=>({cdr:v})});
 boon('wen','dash','da','墨影',[.8,1.15,1.55],v=>`翻滾時在原地留下墨影，一下子就爆開，傷害 ${pct(v)}`,{dash(c,v){ c.g.later(.45,()=>c.g.aoe(c.x,c.z,2.4,v,{src:'boon',fx:'ink'})); }});
 boon('wen','ult','ul','金榜題名',[.22,.32,.44],v=>`放大招後技能馬上能用，8 秒內會心率 +${pct(v)}`,{ult(c,v){ c.g.skillReady(); c.g.buff('wen',8,{stat:{crit:v}}); }});
@@ -105,14 +105,14 @@ boon('wen','p','flow','文思泉湧',[.3,.45,.62],v=>`打出會心時，技能�
 
 boon('cai','atk','hit','撒金',[.13,.19,.26],v=>`攻擊有 ${pct(v)} 機率撒出金幣，砸周圍的敵人（傷害 110%）`,{hit(c,v){ if(c.g.rnd()<v&&c.g.icd('gold',.1)) c.g.aoe(c.m.x,c.m.z,2.2,1.1,{src:'boon',fx:'gold'}); }});
 boon('cai','skill','sk','散財',[.22,.33,.46],v=>`技能傷害 +${pct(v)}，打中的敵人會掉沙幣（一間房最多 10 枚）`,{stat:v=>({skill:v}),skillHit(c){ if(c.g.cap('scat',10)) c.g.drop('coin',c.m.x,c.m.z,1); }});
-boon('cai','dash','da','財氣',[4,6,9],v=>`翻滾會把掉在地上的東西全部吸過來，並得到 ${v} 點護盾（最多疊到 30）`,{dash(c,v){ c.g.magnet(); c.g.shield(v,30); }});
+boon('cai','dash','da','財氣',[4,6,9],v=>`翻滾會把掉在地上的東西全部吸過來，並得到 ${v} 點護盾（一間房最多 8 次）`,{dash(c,v){ c.g.magnet(); if(c.g.W.on&&c.g.cap('cai_da',8)) c.g.shield(v,60); }});
 boon('cai','ult','ul','五路進財',[.95,1.35,1.8],v=>`大招落下金元寶雨，每顆傷害 ${pct(v)}`,{ult(c,v){ for(let i=0;i<9;i++) c.g.later(.15+i*.13,()=>{ const m=c.g.anyMob(); if(m) c.g.fall(m.x,m.z,2.1,v,'ingot'); }); }});
 boon('cai','p','rich','錢能通神',[.05,.07,.1],v=>`身上每 100 沙幣，攻擊力 +${pct(v)}（最多五成）`,{stat:(v,b,p)=>({atk:Math.min(.5,v*Math.floor((p?p.coin:0)/100))})});
 boon('cai','p','deal','討價還價',[.15,.22,.3],v=>`商店便宜 ${pct(v)}`,{stat:v=>({shop:v})});
 boon('cai','p','int','利滾利',[.07,.1,.14],v=>`每清完一間房，多拿手上沙幣的 ${pct(v)}（最多 25）`,{clear(c,v){ c.g.coin(Math.min(25,Math.ceil(c.g.P.coin*v))); }});
 
-boon('lei','atk','hit','連環雷',[.24,.31,.4],v=>`打中會放出閃電，跳到附近三個敵人身上，各 ${pct(v)}`,{hit(c,v){ if(c.g.icd('chain',.3)) c.g.chain(c.m,3,v); }});
-boon('lei','skill','sk','落雷',[.8,1.15,1.55],v=>`放技能時落下三道雷，傷害 ${pct(v)}`,{skill(c,v){ c.g.nearest(c.x,c.z,11,3).forEach((m,i)=>c.g.later(i*.12,()=>c.g.thunder(m,v))); }});
+boon('lei','atk','hit','連環雷',[.24,.31,.4],v=>`打中會放出閃電，跳到附近三個敵人身上，各 ${pct(v)}；旁邊沒有別人就打回同一隻`,{hit(c,v){ if(c.g.icd('chain',.3)) c.g.chain(c.m,3,v); }});
+boon('lei','skill','sk','落雷',[.8,1.15,1.55],v=>`放技能時落下三道雷，傷害 ${pct(v)}，重複打同一隻剩六成`,{skill(c,v){ const l=c.g.nearest(c.x,c.z,11,3); if(l.length) for(let i=0;i<3;i++) c.g.later(i*.14,()=>{ const m=l[i%l.length]; c.g.thunder(m.dead?(c.g.near(c.x,c.z,11)||m):m,i<l.length?v:v*.6); }); }});
 boon('lei','dash','da','電光',[.7,1,1.35],v=>`翻滾停下來的地方放電，傷害 ${pct(v)}，敵人會麻一下`,{dashEnd(c,v){ c.g.aoe(c.x,c.z,2.6,v,{src:'boon',stun:.6,fx:'spark'}); }});
 boon('lei','ult','ul','雷霆萬鈞',[.7,1,1.35],v=>`大招之後 4 秒，雷一直打，每道傷害 ${pct(v)}`,{ult(c,v){ for(let i=0;i<13;i++) c.g.later(.2+i*.3,()=>{ const m=c.g.anyMob(); if(m) c.g.thunder(m,v); }); }});
 boon('lei','p','rain','雷雨',[.95,1.35,1.8],v=>`戰鬥中每 3 秒打一道雷，傷害 ${pct(v)}`,{tick(c,v,dt){ c.b.t=(c.b.t||0)+dt; if(c.b.t>3){ c.b.t=0; const m=c.g.anyMob(); if(m) c.g.thunder(m,v); } }});
@@ -198,9 +198,9 @@ DG.MOBS={
   mask:{n:'金面王',boss:1,fl:[3],hp:4400,dmg:25,sp:2.2,r:1.5,d:'把日光鎖在金字塔底下的王。他只是怕黑。'}
 };
 /* 平衡旋鈕：機器人跑過的數字，見 tools/dungeon/sim.cjs */
-DG.BAL={hp:1.68,boss:1.75,dmg:.72,bdmg:.56,bud:1.6};
+DG.BAL={hp:1.76,boss:1.95,dmg:.8,bdmg:.64,bud:1.6};
 DG.BOSS=['queen','sunbug','mask'];
-DG.FLOOR=[{n:'流沙長廊',sub:'第一層',hp:1,dmg:1},{n:'聖池地宮',sub:'第二層',hp:1.85,dmg:1.22},{n:'金面王室',sub:'第三層',hp:3.05,dmg:1.45}];
+DG.FLOOR=[{n:'流沙長廊',sub:'第一層',hp:1,dmg:1},{n:'聖池地宮',sub:'第二層',hp:1.85,dmg:1.22},{n:'金面王室',sub:'第三層',hp:3.3,dmg:1.45}];
 // 菁英詞綴
 DG.ELITE={
   giant:{n:'巨大',d:'又大又耐打',hp:1.5,size:1.35},swift:{n:'迅捷',d:'跑得快、打得快',sp:1.45,rate:1.4},
@@ -238,14 +238,14 @@ DG.TALENT=[
   {k:'heal',n:'隨身水壺',d:l=>`每清完一間房回 ${l} 點生命`,max:3,cost:[30,60,100]},
   {k:'forge',n:'撿銅砂',d:l=>`一開始多 ${2*l} 份銅砂`,max:2,cost:[30,60]},
   {k:'reroll',n:'再想一下',d:l=>`每趟可以重抽 ${l} 次`,max:3,cost:[25,50,90]},
-  {k:'luck',n:'好手氣',d:l=>`加護比較容易出稀有的（+${l*6}%）`,max:3,cost:[35,65,110]},
+  {k:'luck',n:'好手氣',d:l=>`加護比較容易出稀有的（機會多 ${l*9}%）`,max:3,cost:[35,65,110]},
   {k:'slot',n:'卡片夾',d:l=>`可以插 ${1+l} 張怪物卡`,max:2,cost:[40,110]},
   {k:'start',n:'行前準備',d:()=>'出發前先選一樣聖物',max:1,cost:[90]},
   {k:'dash',n:'多滾一圈',d:()=>'翻滾次數 +1',max:1,cost:[130],stat:l=>({dash:l})},
   {k:'revive',n:'爬起來',d:()=>'倒下時可以站起來一次，回三成生命',max:1,cost:[160]}
 ];
 /* 難度沙漏 */
-DG.HEAT=['剛剛好的難度','敵人生命多一成五','菁英出現得更多','敵人傷害多一成五','綠洲只回七成','機關更快、更痛','王的生命多兩成五，出招更快','商店貴兩成','每間戰鬥房多來一波'];
+DG.HEAT=['剛剛好的難度','敵人生命多一成五','菁英出現得更多','敵人傷害多一成五','綠洲回的生命少三成','機關更快、更痛','王的生命多兩成五，出招更快','商店貴兩成','每間戰鬥房多來一波'];
 
 /* ---------- 房間 ---------- */
 DG.ROOM={
@@ -292,7 +292,7 @@ DG.EVENTS=[
     {n:'把牠推出來',d:'阿薩爺爺會記得',do:g=>{ g.P.flags.camel=1; return '牠一路小跑回去找阿薩爺爺。下次遇到商隊，東西一定比較便宜。'; }},
     {n:'借牠背上的水喝',d:'回 20 點生命',do:g=>{ g.heal(20); return '水溫溫的，有一點駱駝的味道。你選擇不去想（生命 +20）。'; }}]},
   {k:'trade',n:'守墓人',t:'穿黑袍的守墓人伸出手，攤開掌心：「你一樣，我一樣。」',o:[
-    {n:'拿一樣聖物跟他換',d:'換到更稀有的',ok:g=>g.P.relics.some(r=>DG.RELICS[r.id].r<3),do:g=>g.tradeRelic()},
+    {n:'拿一樣聖物跟他換',d:g=>`用「${g.tradeName()}」換更稀有的`,ok:g=>g.P.relics.some(r=>DG.RELICS[r.id].r<3),do:g=>g.tradeRelic()},
     {n:'用 15 點生命上限換',d:'得到一樣聖物',ok:g=>g.P.maxHp>50,do:g=>{ g.maxHp(-15); return g.giveRelic('他點點頭。你拿到了'); }},
     {n:'搖搖頭',d:'什麼都不換',do:g=>{ g.coin(20); return '他也搖搖頭，在你手心放了幾枚沙幣，走回黑暗裡（沙幣 +20）。'; }}]},
   {k:'dice',n:'沙漏賭局',t:'兩個小沙靈蹲在地上玩沙漏：「猜哪一邊先漏完！輸了要學駱駝叫喔。」',o:[
@@ -303,12 +303,12 @@ DG.EVENTS=[
     {n:'撿走，當抓背的',d:'攻擊範圍 +10%',do:g=>{ g.P.extra.area=(g.P.extra.area||0)+.1; g.restat(); return '意外地順手（攻擊範圍 +10%）。背後好像有人在嘆氣。'; }}]},
   {k:'delivery',n:'千年外送',t:'一個便當盒放在門口，上面的紙條寫著：「三樓金面王室，麻煩幫我拿上去。放很久了，不好意思。」',o:[
     {n:'幫忙送',d:'帶著走，見到金面王時會有用',ok:g=>!g.P.flags.bento,do:g=>{ g.P.flags.bento=1; return '你把便當盒背在身上。有點重，還有一點香。'; }},
-    {n:'自己吃掉',d:'回三成五的生命',do:g=>{ g.heal(g.P.maxHp*.35); return '放了一千年還是熱的。這是什麼保溫盒？'; }}]},
+    {n:'自己吃掉',d:'回三成五的生命',do:g=>{ g.heal(g.P.maxHp*.35); return '放了三千年還是熱的。這是什麼保溫盒？'; }}]},
   {k:'lotus',n:'會說話的睡蓮',t:'水面上的睡蓮打開一半：「噓——我在練習安靜。你要不要也安靜一下？」',o:[
     {n:'跟著深呼吸',d:'生命上限 +8',do:g=>{ g.maxHp(8); return '吸——吐——。你忽然發現自己剛剛一直咬著牙（生命上限 +8）。'; }},
     {n:'問牠路',d:'得到一片破地圖',do:g=>{ g.shard(1); return '「我又不會走路。」牠想了想，從花瓣底下推出一片破地圖。'; }}]},
   {k:'mirror',n:'照得到明天的鏡子',t:'鏡子裡的你，手上拿著不一樣的武器，看起來有點得意。',o:[
-    {n:'伸手去拿',d:'武器附刻一條詞條',do:g=>{ const a=g.addAffix(); return a?`鏡子裡的你笑了一下，武器上多了一行字：${a}。`:'武器上已經刻滿了，鏡子裡的你聳聳肩。'; }},
+    {n:'伸手去拿',d:'武器附刻一條詞條',ok:g=>g.P.affix.length<3,do:g=>{ const a=g.addAffix(); return a?`鏡子裡的你笑了一下，武器上多了一行字：${a}。`:'武器上已經刻滿了，鏡子裡的你聳聳肩。'; }},
     {n:'跟他揮揮手',d:'回 15 點生命',do:g=>{ g.heal(15); return '他也跟你揮揮手，嘴型說的是：「等一下小心左邊。」（生命 +15）'; }}]},
   {k:'boulder',n:'推球的甲蟲',t:'一隻老甲蟲推著比牠大十倍的球，停下來喘氣：「上坡……永遠都是上坡……」',o:[
     {n:'幫牠推一段',d:'走路快 6%',do:g=>{ g.P.extra.speed=(g.P.extra.speed||0)+.06; g.restat(); return '推完這一段，你的腿好像更有力了（走路快 6%）。牠說：「明天同一時間？」'; }},
