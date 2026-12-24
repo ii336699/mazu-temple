@@ -263,6 +263,7 @@ DG.MOBS={
   mask:{n:'金面王',boss:1,fl:[3],hp:5200,dmg:23,sp:2.2,r:1.5,d:'把日光鎖在金字塔底下的王。他只是怕黑。'},
   sphinx:{n:'守日石獅',boss:1,fl:[3],hp:5400,dmg:23,sp:2,r:1.6,d:'三千年沒動過。一動起來，整座金字塔都在抖。'}
 };
+/* 公仔：一般的打倒幾隻、王打贏幾次 */ DG.DOLL=[40,2];
 DG.BAL={hp:1.4,boss:1.9,dmg:.8,bdmg:.72,bud:2.7};
 DG.BOSS=[['queen','kingcac'],['sunbug','hippok'],['mask','sphinx']];
 DG.FLOOR=[{n:'流沙長廊',sub:'第一層',hp:1,dmg:1},{n:'聖池地宮',sub:'第二層',hp:1.9,dmg:1.22},{n:'金面王室',sub:'第三層',hp:3.3,dmg:1.45}];
