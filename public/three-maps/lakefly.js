@@ -42,7 +42,7 @@ async function glide(id,k,o={}){const from=o.from||[-2,29.6],to=o.to||[-11.9,-19
   for(const l of leaves){l.b=max(0,l.b-dt*1.3);l.g.position.y=W0+.02-.16*sin(l.b*PI*3)*l.b;l.g.rotation.z=.05*sin(T0*1.3+l.x)+.18*l.b*sin(l.b*20)}
   if(hat&&bt){bt.position.x=hat.x;bt.position.z=hat.z;cj.y=.80+.06*sin(T0*.78)}
   const t=tl(),show=st==='fly'&&vy<3.2&&!lock;mark.visible=close.visible=dot.visible=show;if(show){const mx=x+sin(head)*v*t,mz=z+cos(head)*v*t,ok=X.zone.ground(mx,mz)<W0+.1;mark.visible=close.visible=dot.visible=ok;for(const m of [mark,close,dot])m.position.set(mx,W0+.03,mz);mark.scale.setScalar(.62);const hot=t<=.13;close.scale.setScalar(.62+max(0,t-.06)*2.7);close.material.color.set(hot?'#fff2a8':t<=.30?'#ffffff':'#bfe3ff');dot.material.opacity=hot?.55:.16}
-  /* 身體 */const air=st==='fly'?1:0;hero.position.set(x,y-(st==='sink'?.15:0),z);hero.rotation.y=head;const pit=air?clamp(.42-vy*.055,.05,.85):st==='sink'?-.5:0;hero.rotation.x+=((pit+(flip>0?PI*2*(1-(1-flip))*0:0))-hero.rotation.x)*min(1,dt*8);hero.rotation.z+=((steer*.5)-hero.rotation.z)*min(1,dt*6);const rig=hero.userData.body?.userData?.rig;F.animate(hero,T0,dt);if(tl_)tl_.userData.segs.forEach((s,i)=>{s.rotation.z=sin(T0*3.4-i*.6)*.17*(i?1:.5);s.rotation.x=(i?-.30:-1.15)+(st==='fly'?-.05*vy*.25*(i?1:.4):0)});if(rig){rig.arms.rotation.x=air?clamp(-vy*.10,-.5,.55):.1;rig.arms.rotation.z=.06*sin(T0*5);rig.head.rotation.x=-pit*.55}
+  /* 身體 */const air=st==='fly'?1:0;hero.position.set(x,y-(st==='sink'?.15:0),z);hero.rotation.y=head;const pit=air?clamp(.42-vy*.055,.05,.85):st==='sink'?-.5:0;hero.rotation.x+=((pit+(flip>0?PI*2*(1-(1-flip))*0:0))-hero.rotation.x)*min(1,dt*8);hero.rotation.z+=((steer*.5)-hero.rotation.z)*min(1,dt*6);const rig=hero.userData.body?.userData?.rig;F.animate(hero,T0,dt);if(tl_){tl_.rotation.y=.24*sin(T0*3.1);tl_.rotation.x=.08*cos(T0*4.2)+(st==='fly'?clamp(-vy*.05,-.25,.3):0)}if(rig){rig.arms.rotation.x=air?clamp(-vy*.10,-.5,.55):.1;rig.arms.rotation.z=.06*sin(T0*5);rig.head.rotation.x=-pit*.55}
   if(flip>0){const a=(1-flip)*PI*2,hc=.72;hero.rotation.x=pit+a;hero.position.y=y+hc-cos(a)*hc;const s=sin(a)*hc;hero.position.x=x-sin(head)*s;hero.position.z=z-cos(head)*s}
   hero.updateMatrixWorld();const side=new T.Vector3(cos(head),0,-sin(head)),at=(a,b,c)=>hero.localToWorld(new T.Vector3(a,b,c));rb[0].set(at(-.36,.60,-.06),side,T0,dt);rb[1].set(at(.36,.70,-.06),side,T0+1,dt);rb[2].set(at(0,.44,-.2),side,T0+2,dt);
   const far=st==='ready'?4.6:st==='land'?4.0:4.4+zoom*.8,up=st==='ready'?1.5:1.45+max(0,y-W0)*.42;const tp=new T.Vector3(x-sin(head)*far+cos(head)*(st==='ready'?1.3:.0),max(W0+.55,y*.55+W0*.45+up),z-cos(head)*far-sin(head)*(st==='ready'?1.3:.0));const gg=X.zone.ground(tp.x,tp.z)+1.0;if(tp.y<gg)tp.y=gg;eye.lerp(tp,1-Math.exp(-dt*(st==='ready'?3:7.5)));look.lerp(new T.Vector3(x+sin(head)*3.2,y*.72+1.0,z+cos(head)*3.2),1-Math.exp(-dt*7));roll=-steer*.06;wide=fov0+zoom*9+air*3;fx.tick(dt)};
@@ -67,7 +67,25 @@ function prints(){const N=1024,cv=document.createElement('canvas');cv.width=N*.7
  /* 大字形 */const X0=W*.5,Y0=262;blob(X0,Y0-128,44,50,0,.55);blob(X0,Y0-10,56,86,0,.55);c.strokeStyle=col(.55);c.lineWidth=36;for(const d of [-1,1]){c.beginPath();c.moveTo(X0+d*34,Y0-62);c.quadraticCurveTo(X0+d*110,Y0-96,X0+d*158,Y0-122);c.stroke();hand(X0+d*180,Y0-138,d*.95,1.05);c.beginPath();c.moveTo(X0+d*26,Y0+52);c.quadraticCurveTo(X0+d*66,Y0+116,X0+d*98,Y0+172);c.stroke();blob(X0+d*108,Y0+190,17,30,-d*.5,.55)}blob(X0,Y0-122,9,13,0,.95);blob(X0-6,Y0-113,3.5,3,0,.98);blob(X0+6,Y0-113,3.5,3,0,.98);c.filter='none';
  const cv2=document.createElement('canvas');cv2.width=W;cv2.height=N;const c2=cv2.getContext('2d');c2.save();c2.shadowColor='rgba(214,205,178,.95)';c2.shadowBlur=5;c2.shadowOffsetX=5;c2.shadowOffsetY=7;c2.drawImage(cv,0,0);c2.restore();c2.drawImage(cv,0,0);const w=1.62,h=w*N/W,geo=new T.PlaneGeometry(w,h,26,34);geo.rotateX(-PI/2);const m=new T.Mesh(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(cv2),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));m.renderOrder=3;m.userData.lay=(x,z,ry)=>{m.position.set(x,0,z);m.rotation.y=ry;m.updateMatrixWorld();const p=geo.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){v.set(p.getX(i),0,p.getZ(i)).applyMatrix4(m.matrixWorld);p.setY(i,max(W0-.05,X.zone.ground(v.x,v.z))+.035)}p.needsUpdate=true;geo.computeBoundingSphere()};return m}
 /* 狐狸尾巴：跟主遊戲狐狸面具那一條同樣的做法 */
-function tail(){const g=new T.Group(),fur=PL.M('#e8761e',{roughness:.9}),tip=PL.M('#fff6ea',{roughness:.9}),segs=[];let par=g;for(let i=0;i<6;i++){const s=new T.Group();s.position.set(0,i?.075:0,0);s.rotation.x=i?-.30:-1.15;par.add(s);const r=[.05,.07,.085,.09,.08,.06][i],m=PL.mk(new T.SphereGeometry(r,16,12),i>=5?tip:fur,0,.04,0);m.scale.set(1,1.25,1);s.add(m);segs.push(s);par=s}g.userData.segs=segs;g.scale.setScalar(1.45);return g}
+/* 狐狸尾巴裝飾（silver59）：小銀的銀白狐尾。silverTail 是主遊戲 public/v35/moon67/rewards59.js 的 Hill59.tail，原樣搬來 */
+function silverTail(T){
+   const g=new T.Group(),path=new T.CatmullRomCurve3([[0,0,0],[.08,-.079,-.15],[.21,-.075,-.33],[.31,.044,-.43],[.34,.22,-.45],[.30,.344,-.49]].map(v=>new T.Vector3(...v)));
+   const geo=new T.TubeGeometry(path,32,1,16,false),pos=geo.attributes.position,cols=[];
+   const pearl=new T.Color(0xe9ecff).convertSRGBToLinear(),root=new T.Color(0xa2afcc).convertSRGBToLinear();
+   for(let j=0;j<pos.count;j++){
+     const t=Math.floor(j/17)/32,a=j%17*Math.PI/8,p=path.getPointAt(t),r=(.035*(1-t)+.149*Math.pow(Math.sin(t*Math.PI),.8)*(.53+.85*t))*(1+.047*Math.cos(6*a+3*t));
+     const v=new T.Vector3().fromBufferAttribute(pos,j).sub(p).multiplyScalar(r).add(p);
+     pos.setXYZ(j,v.x,v.y,v.z);
+     cols.push(...root.clone().lerp(pearl,Math.min(1,.22+t+.07*Math.cos(a*6+3*t))).multiplyScalar(t>.7+.045*Math.sin(a*5)?1.36:1).toArray());
+   }
+   geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.computeVertexNormals();
+   const fur=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,emissive:0x28304c,roughness:.84}));
+   g.add(fur);
+   const shell=new T.Mesh(geo,new T.MeshBasicMaterial({transparent:true,opacity:.15,side:T.BackSide,color:0xc8ddff,blending:T.AdditiveBlending,depthWrite:false}));
+   shell.scale.setScalar(1.055);g.add(shell);g.position.set(0,.09,-.132);
+   g.traverse(o=>o.userData.noMerge=true);return g;
+ }
+function tail(){const g=new T.Group();g.add(silverTail(T));g.scale.setScalar(1.25);return g}
 /* 撲通：任何時候都能用的一次水花 */
 function splash(x,z,big=1){const fx=build();fx.drops(x,W0,z,70*big|0,2.1,4.8);for(let i=0;i<4;i++)fx.ring(x,z,1.8+i*1.0,1,'#ffffff',i*.12);PL.hiss(.8,700,.17);G.tone(98,.5,'sine',.17);let l=performance.now(),e=l+2600;const f=()=>{const n=performance.now();fx.tick(min(.05,(n-l)/1000));l=n;if(n<e)requestAnimationFrame(f);else fx.clear()};f()}
 const bubbles=(n=8)=>{for(let i=0;i<n;i++){const t=i*.12+random()*.05,f=150+random()*170;G.tone(f,.10,'sine',.11,t);G.tone(f*1.55,.07,'sine',.08,t+.045)}};
