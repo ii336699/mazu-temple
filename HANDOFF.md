@@ -37,7 +37,7 @@
 - 稀有還沒決定。賣價：魚 672–3,600（夢見島霧鰭旗魚到 5,760），昆蟲 300–665。
 
 **六頂贊助頭飾加速**（主委 12/24 23:56；12/25 00:06 主委說「上」，已上正式站＝main 5a8e04f，部署 main-test 時不用再帶）
-- `SPON_RUN`：hb_crown、hb_duck、hb_btiger、hb_bfly、hb_mech、hb_phoenix 走路＝雪橇速度 `sdSpd()`；騎車、坐雪橇時只算坐騎的速度。
+- `SPON_RUN`：hb_crown、hb_duck、hb_btiger、hb_bfly、hb_mech、hb_phoenix，加上 hb_twinravens、hb_lunaria、hb_hanami（12/25 00:10 主委「這幾頂也要」）走路＝雪橇速度 `sdSpd()`；騎車、坐雪橇時只算坐騎的速度。
 - 順手修：開網頁 1.5 秒後 `applyChairSpeed()` 會把頭飾和《疾走之書》的加速洗掉。
 
 **12/24 23:58 已上正式站**（main 28d4a31；部署 main-test 時這些不用再帶）
