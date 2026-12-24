@@ -36,7 +36,7 @@ H.banner=(a,b)=>{ const e=$('.dg-bn'); e.innerHTML=`<b>${esc(a)}</b>${b?`<span>$
 H.card=(k,n)=>{ const C=DG.CARDS[k], l=R.cardLv(n), nx=n<3?3:n<6?6:0; H.toast(`怪物卡「${DG.MOBS[k].n}」${n===1?'到手':'　Lv.'+l}${nx?`（${n} / ${nx}）`:''}`,'cards'); };
 H.boss=m=>H.banner(m.D.n,DG.FLOOR[P().floor].n+'的主人');
 H.next=(label,fn)=>{ if(!el) return; const b=$('.dg-next'); H._next=label?fn:null; b.classList.toggle('on',!!label); if(label) b.innerHTML=`<span>${esc(label)}</span>${svg('arrow','#3a2010',20)}`; };
-H.enter=L=>{ H.next(null); sayT=0; $('.dg-say').classList.remove('on'); last={}; $('.dg-toasts').innerHTML=''; if(L.camp) return; const r=DG.ROOM[L.t]; if(L.t!=='boss'&&L.t!=='gate'&&L.t!=='fight') H.banner(r.n,r.d); if(L.t==='fight'&&!SV().seen.fight){ SV().seen.fight=1; setTimeout(()=>H.say(DG.phone?'左邊滑動走路，靠近敵人會自己攻擊。看到地上變紅就翻滾閃開。':'WASD 走路，靠近敵人會自己攻擊。看到地上變紅就按空白鍵翻滾。','小砂'),900); } };
+H.enter=L=>{ H.next(null); $('.dg-bn').classList.remove('on'); sayT=0; $('.dg-say').classList.remove('on'); last={}; $('.dg-toasts').innerHTML=''; if(L.camp) return; const r=DG.ROOM[L.t]; if(L.t!=='boss'&&!['gate','fight','treasure','secret'].includes(L.t)) H.banner(r.n,r.d); if(L.t==='fight'&&!SV().seen.fight){ SV().seen.fight=1; setTimeout(()=>H.say(DG.phone?'左邊滑動走路，靠近敵人會自己攻擊。看到地上變紅就翻滾閃開。':'WASD 走路，靠近敵人會自己攻擊。看到地上變紅就按空白鍵翻滾。','小砂'),900); } };
 H.fade=fn=>{ const f=$('.dg-fade'); if(!f){ fn(); return; } f.classList.add('on'); DG.frozen=1; setTimeout(()=>{ if(!DG.on) return; DG.frozen=0; fn(); setTimeout(()=>f.classList.remove('on'),60); },230); };
 
 /* ---------- 面板 ---------- */

@@ -133,6 +133,7 @@ V.altarMesh=c=>{ const g=new T.Group(), m=new Mold(); m.cyl(1.25,1.35,.18,'#8a6a
 V.signSprite=(ic,c,s=1)=>{ const sp=new T.Sprite(new T.SpriteMaterial({map:V.sign(ic,c,'none'),transparent:true,depthWrite:false,fog:false})); sp.scale.set(s,s,1); return sp; };
 V.orb=(ic,c)=>{ const g=new T.Group(); const h=new T.Sprite(V.glowMat(c,.75)); h.scale.set(2.1,2.1,1); g.add(h); const s=V.signSprite(ic,'#fffaf0',.72); g.add(s); g.userData.spin=s; return g; };
 /* 每一間離開時把這間的東西還給顯示卡 */
+/* 離開的時候把共用的形狀從顯示卡還回去（下次再送） */ V.purge=()=>{ for(const g of geos.values()) g&&g.dispose(); if(V._k) for(const g of V._k.values()) g.dispose(); if(LAM) LAM.dispose(); };
 V.free=o=>{ if(!o) return; o.traverse(q=>{ if(q.geometry&&!q.geometry.userData.keep) q.geometry.dispose(); const ms=Array.isArray(q.material)?q.material:[q.material]; for(const m of ms) if(m&&m!==LAM&&!m.userData.keep) m.dispose(); }); if(o.parent) o.parent.remove(o); };
 V.G=G;
 })();
