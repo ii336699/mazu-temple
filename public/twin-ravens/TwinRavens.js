@@ -11,7 +11,7 @@
     if (!shared) {
       shared = Promise.all([
         import(new URL('CrownFX.mjs', base).href),
-        new T.GLTFLoader().loadAsync(new URL('TwinRavens.glb', base).href)
+        (window.MZ_PHONE ? new T.GLTFLoader().loadAsync(new URL('TwinRavens-ph.glb', base).href).catch(() => new T.GLTFLoader().loadAsync(new URL('TwinRavens.glb', base).href)) : new T.GLTFLoader().loadAsync(new URL('TwinRavens.glb', base).href))
       ]).catch(err => { shared = undefined; throw err; });
     }
     return shared;

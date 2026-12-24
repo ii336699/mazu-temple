@@ -611,7 +611,7 @@ function staticView35(T,roots,sky,sun){
   root.updateWorldMatrix(true,true);
   const entries=[];
   root.traverse(o=>{
-   if(!o.isMesh||o.isSkinnedMesh||o.children.length||Array.isArray(o.material)||o.material.isShaderMaterial)return;
+   if(!o.isMesh||o.isSkinnedMesh||o.children.length||Array.isArray(o.material)||o.material.isShaderMaterial&&!(window.MZ_PHONE&&o.parent.name==='媽祖巨神像・天后宮後殿'))return; /* (the giant statue's shader moves nothing: on phones it is skipped too while a solid wall is in the way) */
    const g=o.geometry,idx=g?.index,p=g?.attributes?.position;
    if(!p||g.morphAttributes?.position||(!o.isInstancedMesh&&(idx||p).count<2700))return;
    if(!g.boundingBox)g.computeBoundingBox();
@@ -670,7 +670,7 @@ function staticView35(T,roots,sky,sun){
     if(!batch.root.visible)continue;
     for(const e of batch.entries){
      const {o,box}=e;
-     if(!o.visible||(shadows&&o.castShadow&&(!sun||lightPlanes.intersectsBox(box)))||o.geometry!==e.g||o.children.length&&!o.userData.lodSplit||
+     if(!o.visible||(shadows&&o.castShadow&&(!sun||lightPlanes.intersectsBox(box)))||(o.geometry!==e.g&&!(window.MZ_PHONE&&o.geometry.userData.lodOf===e.g))||o.children.length&&!o.userData.lodSplit||
         e.count!==o.count||e.version!==o.instanceMatrix?.version||!e.world.equals(o.matrixWorld))continue;
      let outside=!planes.intersectsBox(box);
      if(!outside&&back&&box.max.z<back-.4){
