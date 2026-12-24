@@ -34,7 +34,7 @@ RM.syncCozy=data=>{
  const visit=RM.visit;RM.visit=null;
  try{
  const s=ST(),next={};
- for(const f of FURN.slice(cozyStart)){
+ for(const f of FURN.slice(cozyStart).filter(f=>f.gift)){
  const i=FURN.indexOf(f),n=Math.min(MAXOWN,Math.max(0,data[f.gift]|0));
  if(n)s.inv[i]=next[f.gift]=n;else delete s.inv[i];
  }
