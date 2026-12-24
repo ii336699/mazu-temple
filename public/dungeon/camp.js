@@ -1,4 +1,4 @@
-/* 沉砂地下城：營地。研究、武器、補給、石碑、沙漏、入口 */
+/* 沙漠地下城：營地。研究、武器、補給、石碑、沙漏、入口 */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U, V=DG.V, FX=DG.FX, g=DG.G, R=DG.RUN, SV=()=>DG.SV, UI=()=>DG.UI, snd=k=>DG.AU.play(k);

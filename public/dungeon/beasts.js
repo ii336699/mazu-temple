@@ -1,4 +1,4 @@
-/* 沉砂地下城：怪物模型和動作。零件形狀每種只捏一次，之後共用 */
+/* 沙漠地下城：怪物模型和動作。零件形狀每種只捏一次，之後共用 */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U, V=DG.V; const D={}, GEO=new Map(); const S=Math.sin, C=Math.cos, PI=Math.PI;

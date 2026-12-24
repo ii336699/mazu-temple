@@ -1,4 +1,4 @@
-/* 沉砂地下城：小工具、亂數、存檔、聲音、操作 */
+/* 沙漠地下城：小工具、亂數、存檔、聲音、操作 */
 (function(){
 'use strict';
 const DG=window.DG=window.DG||{};

@@ -1,4 +1,4 @@
-/* 沉砂地下城：怪物的腦袋、菁英、三個王 */
+/* 沙漠地下城：怪物的腦袋、菁英、三個王 */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U, FX=DG.FX, V=DG.V, AU=DG.AU, g=DG.G, PI=Math.PI, hyp=Math.hypot;

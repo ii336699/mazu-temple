@@ -1,4 +1,4 @@
-# 沉砂地下城：試玩怎麼跑
+# 沙漠地下城：試玩怎麼跑
 
 看得到畫面的測試（不用開整個小鎮，比較快）
 1. `cp` 或連結：public/_dev.html → tools/dungeon/dev.html、public/_bot.js → tools/dungeon/bot.js、public/three.min.js（three r128）、public/_gltf.js（GLTFLoader r128）。這四個不進版本。

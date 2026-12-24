@@ -1,4 +1,4 @@
-/* 沉砂地下城：開場、鏡頭、燈光、主迴圈。主遊戲把 THREE、renderer、畫面元素和「玩家的樣子」交給 DG.boot */
+/* 沙漠地下城：開場、鏡頭、燈光、主迴圈。主遊戲把 THREE、renderer、畫面元素和「玩家的樣子」交給 DG.boot */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U, V=DG.V, FX=DG.FX, AU=DG.AU, HR=DG.HERO; let cam=null, acc=0, look=null, L={}, ov=null, ox=null;

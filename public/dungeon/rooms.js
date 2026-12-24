@@ -1,4 +1,4 @@
-/* 沉砂地下城：房間的樣子、怪物怎麼排、尋寶四種玩法、商隊、爐子、綠洲、奇遇、試煉 */
+/* 沙漠地下城：房間的樣子、怪物怎麼排、尋寶四種玩法、商隊、爐子、綠洲、奇遇、試煉 */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U, g=DG.G, V=DG.V, FX=DG.FX, AU=DG.AU, R=DG.RUN, PI=Math.PI, hyp=Math.hypot;

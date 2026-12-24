@@ -1,4 +1,4 @@
-/* 沉砂地下城：機關、尋寶道具、奇遇的東西、營地 */
+/* 沙漠地下城：機關、尋寶道具、奇遇的東西、營地 */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U, V=DG.V, PI=Math.PI; const T=()=>DG.T, M=()=>new V.Mold();

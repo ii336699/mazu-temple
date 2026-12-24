@@ -1,4 +1,4 @@
-/* 沉砂地下城：圖示。24×24 的向量圖，介面用 SVG、貼圖用 Path2D，同一份資料。f 填色、s 只描線、數字＝線寬 */
+/* 沙漠地下城：圖示。24×24 的向量圖，介面用 SVG、貼圖用 Path2D，同一份資料。f 填色、s 只描線、數字＝線寬 */
 (function(){
 'use strict';
 const DG=window.DG=window.DG||{};

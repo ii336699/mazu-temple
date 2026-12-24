@@ -1,4 +1,4 @@
-/* 沉砂地下城：材質、貼圖、場景零件、房間、武器 */
+/* 沙漠地下城：材質、貼圖、場景零件、房間、武器 */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U; let T=null;

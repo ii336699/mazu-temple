@@ -1,4 +1,4 @@
-/* 沉砂地下城：主角的動作。人是主遊戲給的（玩家自己的樣子），這裡只管怎麼擺 */
+/* 沙漠地下城：主角的動作。人是主遊戲給的（玩家自己的樣子），這裡只管怎麼擺 */
 (function(){
 'use strict';
 const DG=window.DG, U=DG.U, V=DG.V, FX=DG.FX, PI=Math.PI, S=Math.sin, C=Math.cos; const hr=DG.HERO={fig:null,wp:null,wk:''};
