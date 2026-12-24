@@ -28,11 +28,12 @@ return mix(mix(seed(a),seed(a+vec2(1.,0.)),f.x),mix(seed(a+vec2(0.,1.)),seed(a+1
 void finish(vec3 c){
  vec2 uv=vec2(.5+P.x/${W.toFixed(3)},1.-${A}-(P.z*${S}-P.y*${C})/${H});
  float d=length(cameraPosition-P);
- vec3 haze=${blue?'vec3(.85,.767,.569)':town?'vec3(.846,.711,.531)':'vec3(.79,.739,.519)'};
- if(${!room})c=mix(c,haze,smoothstep(${blue?'24.,221.':lotus?'11.,67.':'19.,94.'},d)*.72*(1.-smoothstep(310.,340.,d))*(1.-step(.001,match)));
+ vec3 haze=${blue?'vec3(.85,.767,.569)':town?'vec3(.79,.64,.43)':'vec3(.79,.739,.519)'};
+ if(${!room})c=mix(c,haze,smoothstep(${blue?'24.,221.':lotus?'11.,67.':town?'30.,170.':'19.,94.'},d)*${town?'.66':'.72'}*(1.-smoothstep(310.,340.,d))*(1.-step(.001,match)));
  if(match>0.){
   ${blue?'float mist=smoothstep(57.,155.,-P.z)+.15*smoothstep(98.,146.,abs(P.x)); c=mix(c,vec3(.776,.636,.377),clamp(mist*.966,0.,1.));':town?'c=mix(c,vec3(.772,.598,.4),smoothstep(23.,79.,-P.z)*.84);':'c=mix(c,vec3(.54,.421,.239),smoothstep(17.,47.,-P.z)*.965);'}
  }
+ ${town?'if(match<1.){float l=dot(c,vec3(.299,.587,.114)),l2=mix(.17+.70*l,.26+.56*l,smoothstep(6.,45.,d));vec3 g=mix(c*(l2/max(.03,l)),vec3(1.20,.96,.65)*l2,.55);c=mix(c,g,(1.-match)*mix(.50,.95,smoothstep(4.,40.,d)));}':''}
  vec2 px=gl_FragCoord.xy;
  if(match>.001){
   vec3 dye=texture2D(pigment,uv).rgb;
@@ -40,7 +41,7 @@ void finish(vec3 c){
   c=mix(c,dye,match*${blue?'.905':town?'.914':'mix(.935,1.,smoothstep(.446,.48,length(uv-.5)))'});
  }
  float grain=seed(px)-.5;
- c+=grain*.038+.009*sin(px.y*2.21)+.006*sin(px.x*1.95);
+ c+=grain*.038+${town?'.018':'.009'}*sin(px.y*2.21)+${town?'.012':'.006'}*sin(px.x*1.95);
  gl_FragColor=vec4(c,1.);
 }`;
 const vert=`varying vec3 P,N,tone; attribute vec3 color; void main(){
@@ -53,7 +54,7 @@ const paint=shader(`void main(){
  vec2 st=vec2(P.x+.433*P.z,P.y+.76*P.z);
  float grain=noise(st*2.3);float brush=noise(st*vec2(18.,5.)+grain*1.4);
  vec3 c=tone*(.905+.184*light+.074*(grain-.5)+.109*(brush-.5));
- c*=.76+.24*smoothstep(.004,.168,edge);
+ ${town?'c=mix(vec3(.38,.27,.17),c,smoothstep(.07,.26+.10*noise(st*6.),edge));':'c*=.76+.24*smoothstep(.004,.168,edge);'}
  ${room?'c*=.85+.24*smoothstep(-1.,3.,P.y)+.11*cos(length(P.xz)*1.28);if(P.y<.035)c*=.85+.12*noise(vec2(P.x*2.,P.z*25.))+.14*smoothstep(.1,1.,abs(n.y));':''}
  finish(c);}`);
 const ink=shader('void main(){finish(tone);}');
@@ -86,32 +87,34 @@ function ball(x,y,z,w,h,d,c,n=9,m=6){surface(n,m,(u,v)=>[x+w*cos(u*tau)*sin(PI*v
 function line(n,f,c){stroke(Array.from({length:n+1},(_,i)=>f(i/n)),c)}
 const wood=0x855036,deep=0x4d3327,warm=0xb5804b,brass=0xd7a555,wall=0xecd099,slate=blue?0x374e51:0x535154;
 let bounds,spawn,lookAt,pitch=-.06,ground=()=>0,walkable=()=>true,landmarks=[],motion=[],obstacles=[];
-function stop(x,z,w,d){obstacles.push([x,z,w,d])}
-const free=(x,z)=>!obstacles.some(([a,b,w,d])=>abs(a-x)<w&&abs(b-z)<d);
+function stop(x,z,w,d,a){obstacles.push(a?[x,z,w,d,a]:[x,z,w,d])}/* a＝轉的角度，玩家照轉過的方塊擋；路人照舊 */
+const free=(x,z)=>!obstacles.some(([a,b,w,d,q])=>{if(!q)return abs(a-x)<w&&abs(b-z)<d;const c=cos(q),s=sin(q),i=x-a,j=z-b;return abs(i*c+j*s)<w&&abs(j*c-i*s)<d});
 function spot(name,x,z,a,b,t=-.056){landmarks.push({name,x,z,lookAt:[a,b],pitch:t})}
 function tileRoof(x,y,z,w,d,h,glaze=slate){
  for(let side of [-1,1]){
- let f=(u,v)=>[x+(u-.5)*w*(.84+.16*v),y+h*(1-v)**2+.118*h*v+.32*h*pow(abs(2*u-1),5)*(.31+v),z+side*v*d/2];
+ let f=(u,v)=>[x+(u-.5)*w*(.84+.16*v),y+h*(1-v)**2+.118*h*v+(town?.10:.32)*h*pow(abs(2*u-1),5)*(.31+v),z+side*v*d/2];
  surface(22,8,f,(u,v)=>shade(glaze,.84+.18*v+.1*cos(u*37)));
  let n=Math.ceil(w/.17);
- for(let i=0;i<=n;i++)line(7,v=>f(i/n,v),shade(glaze,i%4?1.38:1.12));
- for(let i=1;i<=7;i++)line(14,u=>f(u,i/7),shade(glaze,.63));
+ for(let i=0;i<=n;i++)line(7,v=>f(i/n,v),shade(glaze,town?(i%4?.66:.52):i%4?1.38:1.12));
+ for(let i=1,m=town?17:7;i<=m;i++)line(14,u=>f(u,i/m),shade(glaze,town?.70:.63));
  for(let i=0;i<16;i++){let a=f(i/16,1),b=f((i+1)/16,1);beam(a,b,.085,deep);beam([a[0],a[1]-.14,a[2]],[b[0],b[1]-.14,b[2]],.054,warm)}
  for(let i of [0,1])for(let j=0;j<7;j++)beam(f(i,j/7),f(i,(j+1)/7),.085,shade(glaze,1.42))
  }
  beam([x-w*.447,y+h+.08,z],[x+w*.447,y+h+.08,z],.124,glaze);
  for(let s of [-1,1])beam([x+s*w*.388,y+h+.085,z],[x+s*w*.462,y+h+.41,z],.131,glaze,.043)}
+/* 方的東西沒有弧面，墨線要自己描 */
+function inkBox(x,y,z,w,h,d,c=0x61462c){const a=w/2,b=h/2,e=d/2;for(const i of [-1,1]){for(const k of [-1,1])stroke([[x+i*a,y-b,z+k*e],[x+i*a,y+b,z+k*e]],c);stroke([[x-a,y+i*b,z-e],[x+a,y+i*b,z-e],[x+a,y+i*b,z+e],[x-a,y+i*b,z+e],[x-a,y+i*b,z-e]],c)}}
 function house(x,y,z,w=5,d=4,h=3,open=false,rot=0){
- if(!open)stop(x,z,w*.48,d*.5);
+ if(!open)rot?stop(x,z,w*.5+.25,d*.45+.25,rot):stop(x,z,w*.48,d*.5);
  local(x,y,z,rot,()=>{
  box(0,.13,0,w+.2,.34,d+.33,0x807460);
- if(!open)box(0,h*.5,0,w*.94,h,d*.83,wall);
+ if(!open)box(0,h*.5,0,w*.94,h,d*.83,town?0xc9a573:wall);
  for(let s of [-1,1]){
  for(let i=0;i<5;i++){
- const xx=w*(i*.25-.5);box(xx,h/2,s*d*.49,.145,h,.145,deep);
+ const xx=w*(i*.25-.5);box(xx,h/2,s*d*.49,.145,h,.145,town?0x7a5a3c:deep);
  box(xx,h-.22,s*d*.49,.35,.27,.37,wood);
  if(!open&&i<4){let mid=xx+w*.125,zz=s*d*.426;
- box(mid,h*.51,zz,w*.205,h*.66,.08,deep);
+ box(mid,h*.51,zz,w*.205,h*.66,.08,town?0x6e5238:deep);
  box(mid,h*.6,zz+.05*s,w*.178,h*.394,.053,i===1?0x553627:0xd7a86b);
  for(let k=-2;k<=2;k++)box(mid+k*w*.033,h*.6,zz+s*.081,.031,h*.41,.038,wood);
  for(let k of [.47,.71])box(mid,h*k,zz+s*.081,w*.182,.047,.046,wood);
@@ -130,9 +133,9 @@ function house(x,y,z,w=5,d=4,h=3,open=false,rot=0){
   box(s*w*.436,h-.052,0,.155,.239,d+.21,deep);
   box(s*w*.44,h+.47*h*.5,0,.13,.51*h,.16,wood);
   for(let j=-2;j<3;j++)beam([j*w*.241,h-.793,s*d*.481],[j*w*.241,h+.078,s*(d*.5+.585)],.082,wood,.052,4);
-  if(v===2||v===4)for(let j of [-1,1])silk59(j*w*.376,h-.41,s*(d*.5+.33),.658,v===2?0xc65e31:0xf6ca75)
+  if((v===2||v===4)&&w<11)for(let j of [-1,1])silk59(j*w*.376,h-.41,s*(d*.5+.33),.658,v===2?0xc65e31:0xf6ca75)
  }
- tileRoof(0,h,0,w+1.4,d+1.45,h*.495,[0x5a4a3b,0x695947,0x6b5541,0x574a3e,0x66564a][v])
+ tileRoof(0,h,0,w+1.4,d+1.45,h*.495,[0x9a7a58,0xa08060,0x94754f,0xa68863,0x8f7252][v]);inkBox(0,h*.5,0,w*.945,h,d*.835);inkBox(0,.13,0,w+.21,.35,d+.34)
  }else tileRoof(0,h,0,w+1.4,d+1.45,h*.495)
  })}
 function tree(x,y,z,h,bare=false){
@@ -184,8 +187,8 @@ if(!room){
  const sky=shader(`void main(){
  vec3 v=normalize(P-cameraPosition);if(match>0.)v.y+=.22;
  float cloud=noise(v.xz*4.+moment*.002+v.y*4.)*.58+noise(v.xz*7.+v.y*16.)*.3+noise(v.xz*14.+v.y*37.)*.12;
- vec3 c=mix(vec3(.94,.82,.604),${blue?'vec3(.326,.558,.616)':lotus?'vec3(.387,.53,.446)':'vec3(.57,.456,.354)'},smoothstep(-.035,.68,v.y+.36*(cloud-.5)));
- c+=.115*smoothstep(.41,.79,cloud)+.18*smoothstep(.996,.999,dot(v,normalize(vec3(-.44,.32,-1.))));
+ vec3 c=mix(${town?'vec3(.80,.65,.43)':'vec3(.94,.82,.604)'},${blue?'vec3(.326,.558,.616)':lotus?'vec3(.387,.53,.446)':'vec3(.74,.59,.39)'},smoothstep(-.035,.68,v.y+.36*(cloud-.5)));
+ c+=${town?'.03*smoothstep(.41,.79,cloud)':'.115*smoothstep(.41,.79,cloud)+.18*smoothstep(.996,.999,dot(v,normalize(vec3(-.44,.32,-1.))))'};
  finish(c);}`);
  sky.side=T.BackSide;dome=new T.Mesh(new T.SphereGeometry(353,40,32),sky);scene.add(dome);dome.renderOrder=-3;dome.frustumCulled=false;
  const liquid=shader(`void main(){
@@ -200,11 +203,11 @@ if(!room){
  vec3 mirror=texture2D(reflection58,clamp(st,.002,.998)).rgb;
  if(match>0.)mirror=mix(vec3(.32,.43,.367),vec3(.89,.79,.51),.3);
  float edge=pow(1.-abs(normalize(cameraPosition-P).y),3.);
- vec3 base=${lotus?'vec3(.139,.346,.304)':blue?'vec3(.194,.494,.467)':'vec3(.517,.407,.266)'};
- vec3 c=mix(base,mirror,.26+.42*edge)+(.048*wave+.073*f);
- c+=vec3(.29,.219,.14)*smoothstep(.32,.49,.78*f+.34*wave)*(1.-smoothstep(8.,36.,d));
+ vec3 base=${lotus?'vec3(.139,.346,.304)':blue?'vec3(.194,.494,.467)':'vec3(.75,.60,.40)'};
+ ${town?'mirror=vec3(.80,.65,.43);':''}vec3 c=mix(base,mirror,${town?'.06+.16*edge':'.26+.42*edge'})+(.048*wave+.073*f)${town?'*.45':''};
+ c+=vec3(.29,.219,.14)*smoothstep(.32,.49,.78*f+.34*wave)*(1.-smoothstep(8.,36.,d))${town?'*.25':''};
  if(bow.z>.04)c+=vec3(.18,.27,.236)*pow(max(0.,sin(14.*d-t*6.+wave*4.)),6.)*smoothstep(.78,1.18,d)*(1.-smoothstep(1.,3.,d))*bow.z;
- ${town?"float rq=q.y*1.02+1.5*noise(q*vec2(.21,.5)+vec2(t*.045,0.))+.42*noise(q*vec2(.9,1.6)+7.);float rl=abs(fract(rq)-.5)*2.;float rm=smoothstep(.40,.62,noise(q*vec2(.33,1.3)+vec2(19.+t*.03,3.)));float rfar=max(match,smoothstep(190.,250.,d));float rw=mix(.055+.0016*min(d,95.),.17,rfar);c=mix(c,vec3(.33,.245,.15),mix(.34,.40,rfar)*(1.-smoothstep(rw*.45,rw,rl))*rm*max(rfar,1.-smoothstep(42.,95.,d)));if(match==0.) c=mix(c,vec3(.909,.763,.556),smoothstep(82.,225.,d));":""}
+ ${town?"float rq=q.y*1.7+1.9*noise(q*vec2(.21,.5)+vec2(t*.045,0.))+.42*noise(q*vec2(.9,1.6)+7.);float rl=abs(fract(rq)-.5)*2.;float rm=smoothstep(.22,.45,noise(q*vec2(.33,1.3)+vec2(19.+t*.03,3.)));float rfar=max(match,smoothstep(190.,250.,d));float rw=mix(.055+.0016*min(d,95.),.17,rfar);c=mix(c,vec3(.38,.27,.17),mix(.60,.46,rfar)*(1.-smoothstep(rw*.45,rw,rl))*rm*max(rfar,1.-smoothstep(70.,140.,d)));if(match==0.) c=mix(c,vec3(.909,.763,.556),smoothstep(82.,225.,d));":""}
  finish(c);}`);
  rt=new T.WebGLRenderTarget(480,300,{depthBuffer:true});mir.value=rt.texture;
  let floor=new T.PlaneGeometry(1080,1080);floor.rotateX(-PI/2);
@@ -215,7 +218,7 @@ let wasBook=false,prevX=0,prevZ=0,effort=0,last=-5;
 function update(t,dt,camera,renderer){
  now.value=t;
  let x=camera.position.x,z=camera.position.z;
- const book=camera.userData.scroll58;
+ const book=camera.userData.scroll58;scene.userData.me58=book?null:[x,z];
  match.value=book?book.strength:0;
  effort=mix(effort,clamp(hypot(x-prevX,z-prevZ)*8),.18);prevX=x;prevZ=z;
  for(let cb of motion)cb(t,dt);
@@ -229,7 +232,7 @@ function update(t,dt,camera,renderer){
  blade.position.copy(craft.position);blade.rotation.set(.28*effort*cos(4*t),yaw+.55*effort*sin(4*t),.06,'YXZ');
  }blade.visible=craft.visible;axis.value.set(x,z,craft.visible?effort:0)
  }
- if(!book&&renderer.getRenderTarget&&(!wasBook||t-last>.047)){
+ if(!town&&!book&&renderer.getRenderTarget&&(!wasBook||t-last>.047)){/* 清明上河圖的水幾乎不照影子，不用把整個城再畫一次 */
  last=t;
  let cam=mirrorCam;cam.position.set(x,-camera.position.y,z);
  let dir=camera.getWorldDirection(V());dir.y*=-1;
@@ -348,8 +351,8 @@ if(lotus){
  const main=[[3,8,-20,5],[-15,8,-16,5.8],[-6,11,-16,4.8],[-11,5.3,-10,6.7],[-4,7,-8,6.3],[1,5,-6,4],[11,8,-15,7.4],[15,7,-5,4.3],[14,5,1,4.1],[8,6,-7,4.8],[-18,4,1,4],[1,3.75,4,2.8],[-8,7,3,6.9],[-4,4,9,4.65],[9,4,8,4.6],[14,6,12,4.2]];
  main.forEach(([x,y,z,w],i)=>leaf(x,y,z,w,r(-.48,.48),r(.14,.82),i));
  for(let i=0;i<47;i++){
- let a=tau*i/47,x=27*cos(a)+r(-4,4),z=32*sin(a)+r(-3,3),h=r(3,12);
- leaf(x,h,z,r(3,6),a,r(.18,.92),i);if(i%3===0)flower(x-2,h+1,z+1,r(.94,2.16),i%2)}
+ let a=tau*i/47,x=27*cos(a)+r(-4,4),z=32*sin(a)+r(-3,3),h=i%2?r(3,11):r(1.5,4.6);/* 一半長得矮，葉子一片疊一片，遮住遠遠的水平線 */
+ leaf(x,h,z,r(3,6),a,i%2?r(.18,.92):r(.62,1.05),i);if(i%3===0)flower(x-2,h+1,z+1,r(.94,2.16),i%2)}
  for(let [x,y,z,w,a,b] of [[-9.26,10,0,2.04],[-14,10,-8,1.39,0,1],[-17,8.5,-6,1.47,1],[-4.9,14,-14,1.26],[3.2,10.7,-12,1.85,1],[15.2,9,4,2],[11.6,6,8,.88,0,1],[.2,11,-16,.95,0,1],[-13,13,-18,1,0,1],[-3,7,8,.91,0,1],[17,5,16,1.56,1],[-14,7,22,1.8]])flower(x,y,z,w,a,b);
  for(let i=0;i<185;i++){
  let x=r(-25,25),z=r(-24,26),w=r(.26,1.7);
@@ -358,6 +361,9 @@ if(lotus){
  for(let j=0;j<11;j++){let a=r(0,6.28),k=r(.04,.16);
  ball(x+cos(a)*(w+.2),.022,z+sin(a)*(w+.2),k,.025,k,0x93a945,5,2)}
  }
+ // 原畫水面撒滿帶黑邊的小浮萍，還有幾片掉下來的花瓣
+ for(let g=0;g<64;g++){const gx=r(-13,13),gz=r(-9,22);for(let i=0,n=Math.floor(r(6,20));i<n;i++){const a=i*2.4,d=.13*sqrt(i)+r(0,.05),x=gx+d*cos(a)*1.5,z=gz+d*sin(a),w=r(.05,.13);surface(7,1,(u,v)=>[x+w*(.25+.75*v)*cos(u*tau),.030+.002*(i%3),z+w*(.25+.75*v)*sin(u*tau)],(u,v)=>v?0x3a4a2c:0x7d9a52)}}
+ for(let i=0;i<22;i++){const x=r(-7,7),z=r(0,21),a=r(0,6),w=r(.13,.24);local(x,0,z,a,()=>surface(5,5,(u,v)=>{const q=2*u-1,l=sin(PI*(.08+.84*v));return [w*q*l*.62,.045+.09*w*(q*q+v*v*3),w*(v-.5)*1.9]},(u,v)=>tint(0xffe3da,0xe0638a,clamp(v*1.1-.1))))}
  flower(-4.35,3.31,14,1.75,0,0);flower(4.8,3.76,12.2,1.48,1,0);flower(3.71,2.67,13.3,.87,0,1);
  for(let [x,z,w] of [[-4,15,1.8],[5,13,1.45],[-3.6,12,1.21],[3.24,15,.94],[-5,16.9,.85]])leaf(x,.19,z,w,r(-2,2),.06,6);
  flush('太液池 · 風荷與浮萍');
@@ -694,6 +700,7 @@ if(blue){
  }else{
  let w=r(.36,1.54);ball(x,y-.29,z,w,w*r(.89,1.83),w*1.2,(u,v)=>tint(0x996834,0x408ca3,v),9,6)
  }}
+ for(const x of [33.4,69.3])for(const z of [46.3,49.7])stop(x,z,1.3,.25);
  flush('雙坡長橋 · 江亭水村');
  scene.userData.lanes=lanes;scene.userData.plots=plots;
  const span=(x,z)=>x>=31&&x<=73&&abs(z-48)<1.47;
@@ -704,7 +711,7 @@ if(blue){
 }
 
 if(town){
- bounds=[-66,66,-49,58];spawn=[-23,31];lookAt=[-12,14];pitch=.055;
+ bounds=[-66,66,-49,58];spawn=[-23,54.4];lookAt=[-15.5,14];pitch=.06;
  // Parallel river banks, arch in a diagonal street. No centre pier in the channel.
  let bank=x=>1.2*sin(x*.095)+.52*cos(x*.32);
  function shore(x,z){return max(z-21-bank(x),-13-z+bank(x)*.45)}
@@ -747,8 +754,8 @@ if(town){
  function cross(t,w,h){let p=path(t,w);p[1]+=h;return p}
  for(let i=0;i<118;i++){
  let a=i/118,b=(i+1)/118;
- surface(1,1,(u,v)=>path(mix(a,b,u),9.4*v-4.7),shade(0xc5935b,r(.89,1.09)));
- stroke([cross(a,-4.7,.012),cross(a,4.7,.012)],0x68432a);
+ surface(1,1,(u,v)=>path(mix(a,b,u),9.4*v-4.7),shade(0xc9a26c,r(.94,1.05)));
+ stroke([cross(a,-4.7,.012),cross(a,4.7,.012)],0xa27c50);
  for(let j of [-1,1]){
  for(let k of [0,-.36,-.75])beam(cross(a,j*4.62,k),cross(b,j*4.62,k),.216,k===0?warm:wood);
  for(let h of [.44,1.04])beam(cross(a,j*4.49,h),cross(b,j*4.49,h),.065,deep);
@@ -773,13 +780,15 @@ if(town){
  // 原畫的華表：頂端斜斜的十字木，上面站一隻鶴
  for(let k of [-1,1])beam([x-.62,y+7.75-k*.36,z],[x+.62,y+7.75+k*.36,z],.055,warm);
  beam([x,y+9.2,z],[x,y+9.28,z],.24,deep,.24,12);crane58(x,y+9.28,z,i<.5?.4:2.7)}
+ // 原畫橋的側面：一條寬寬的淺色弧，下面一條深一點的木頭
+ for(let j of [-1,1]){const e=j*4.79;surface(90,1,(u,v)=>cross(u,e,.12-.30*v),0xd0a878);surface(90,1,(u,v)=>cross(u,e-j*.03,-.18-.78*v),(u,v)=>shade(0xaa855e,.93+.1*sin(u*230)));for(let h of [.125,-.18,-.96])line(90,u=>cross(u,e+j*.012,h),0x61462c);for(let i=1;i<46;i++)stroke([cross(i/46,e+j*.012,-.18),cross(i/46,e+j*.012,-.96)],0x7a5a3c)}
  flush('汴河 · 貫木虹橋');
  // Warehouses and old shopfronts
  for(let s of [-1,1])for(let j=0;j<3;j++){
  let rowZ=s>0?32+j*11:-24-j*11;
  for(let x=-78;x<82;){
  let w=r(5.4,10.7),z=rowZ+(j>0?r(-1.22,1.22):0);x+=w*.5;
- const market=s>0&&(x-w*.5<-29.4&&x>-62||j>0&&x+w*.5>-12&&x-w*.5<60);
+ const market=s>0&&(x-w*.5<-29.4&&x>-62||j>0&&x+w*.5>-12&&x-w*.5<60||j===0&&x+w*.5>-14&&x-w*.5<62);
  if(!market&&abs(x-(x0+(z-z0)*dx/dz))>w*.5+5.9&&abs(x-(s>0?-23:18))>w*.5+4.7){
  let h=r(2.96,4.96);house(x,1.28,z,w,j===0?6.2:r(4.3,6.3),h,false,r(-.103,.103));
  if(j>0&&w>7.6&&r()<.29){house(x,1.28+h+.42,z,w*.65,3.94,2.9,false)}
@@ -854,7 +863,7 @@ if(town){
  for(let t of [.39,.657,.702,.974])line(16,u=>shape(u,t),t>.9?brass:deep);
  beam([x,y+s*.974,z],[x,y+s*.995,z],s*rad[7]*.425,0x442c20,s*rad[7]*.425,12)
  }
- let nStalls=0;
+ let nStalls=0;const far58=[9,10,15,16];/* 原畫的人都擠在橋上，對岸只留四個攤 */
  function provision(style){
  const woven=[0x946038,0xbe9052,0xb68a55],silk=[0xbc5639,0x677d6a,0xe9bd83,0x92504c,0x526065];
  if(style===0||style===3){
@@ -939,7 +948,7 @@ if(town){
  function mat58(x,z,w,d,h,a,tilt=.5,kind=0){local(x,G0,z,a,()=>{for(let i of [-1,1])for(let k of [-1,1])beam([i*w*.44,0,k*d*.42],[i*w*.44,h+(k>0?tilt:-tilt)*.5,k*d*.42],.055,wood,.045);const f=(u,v)=>[(u-.5)*w,h+tilt*(v-.5)+.06-.10*sin(PI*u)*sin(PI*v),(v-.5)*d],c=[0xa67c4c,0x916a40,0xb48d5a][kind%3];surface(16,8,f,(u,v)=>shade(c,.84+.12*sin(u*60)+.10*sin(v*44)));for(let i=0;i<=Math.round(w/.42);i++)line(6,v=>{const p=f(i/Math.round(w/.42),v);p[1]+=.02;return p},shade(c,.52));for(let i=0;i<=Math.round(d/.42);i++)line(8,u=>{const p=f(u,i/Math.round(d/.42));p[1]+=.02;return p},shade(c,.6));for(let k of [0,1])beam(f(0,k),f(1,k),.045,warm);
   box(0,.42,0,w*.62,.07,d*.36,wood);for(let i of [-1,1])for(let k of [-1,1])beam([i*w*.27,0,k*d*.14],[i*w*.27,.42,k*d*.14],.035,deep);
   if(kind===0)for(let i=0;i<5;i++)vase((i-2)*w*.13,.46,.05*sin(i*3),.24+.07*(i%2),[0x528577,0x8a5236,0xcbbd9f][i%3],i%3);else if(kind===1)for(let i=0;i<7;i++)ball((i-3)*w*.09,.55,.1*cos(i*2),.13,.10,.13,[0xc77931,0xa4a443,0xb14226][i%3],8,5);else for(let i=0;i<4;i++)box((i-1.5)*w*.15,.55,0,.3,.2,.36,[0x677d6a,0xbc5639,0x526065,0xe0c48c][i]);
-  for(let i=0;i<4;i++)sack58((i-1.5)*w*.2,-d*.30-.1*(i%2),i)});stop(x,z,w*.46,d*.42)}
+  for(let i=0;i<4;i++)sack58((i-1.5)*w*.2,-d*.30-.1*(i%2),i)});stop(x,z,w*.33,d*.22,a||.001);for(const i of [-1,1])for(const k of [-1,1])stop(x+i*w*.44*cos(a)-k*d*.42*sin(a),z+i*w*.44*sin(a)+k*d*.42*cos(a),.24,.24)}
  function sack58(x,z,i=0){bag58(x,0,z,1,i)}
  // 布袋：底下寬、肩膀斜、袋口綁一圈草繩
  function bag58(x,y,z,k,i){const R=[.17,.25,.265,.245,.19,.075,.065,.115],H=[0,.03,.13,.27,.40,.47,.50,.60],c=[0x8f6f45,0x7d603c,0x9a7b50][abs(i)%3];surface(11,14,(u,v)=>{const q=v*6.999,j=Math.floor(q),f=q-j,e=(mix(R[j],R[j+1],f)*(1+.06*sin(u*tau*3+i*2)+.05*sin(v*9+i)))*k;return [x+e*cos(u*tau),y+mix(H[j],H[j+1],f)*k,z+e*.86*sin(u*tau)]},(u,v)=>shade(c,.72+.34*v+.08*sin(u*tau*5+i)));for(let q of [.475,.495])line(12,u=>[x+.078*k*cos(u*tau),y+q*k,z+.07*k*sin(u*tau)],0x3f2f1c)}
@@ -947,32 +956,41 @@ if(town){
  function brolly58(x,z,w){parasol(x,G0,z,w);local(x,G0,z,x,()=>{box(0,.36,0,w*.8,.07,.7,wood);for(let i=0;i<4;i++)ball((i-1.5)*w*.18,.47,.1*sin(i*4),.12,.1,.12,[0xc77931,0xa4a443,0xb14226,0xcf9f39][i],8,5);sack58(w*.55,-.2,i58++);sack58(w*.68,.15,i58++)});stop(x,z,w*.5,w*.42)}
  let i58=0;
  // 四隻腳的動物，同一副骨架：牛、驢、豬
- function beast58(x,z,a,k,load=0){const o={ox:[1.0,.40,.34,.62,0x6b4a33],calf:[.72,.29,.25,.5,0x8a6242],ass:[.78,.27,.25,.66,0x6f665c],pig:[.44,.2,.19,.24,0x4c433d]}[k],[L,H,W,G,c]=o;local(x,G0,z,a,()=>{ball(0,G+H*.8,0,W,H,L*.62,c,14,9);ball(0,G+H*1.02,L*.34,W*.86,H*.86,L*.30,shade(c,1.04),12,7);for(let i of [-1,1])for(let q of [-1,1]){const zz=q*L*.40;beam([i*W*.6,G+H*.5,zz],[i*W*.62,G*.5,zz+.03*q*i],W*.30,c,W*.19,8);beam([i*W*.62,G*.5,zz+.03*q*i],[i*W*.6,.02,zz+.06*i],W*.19,shade(c,.85),W*.17,8);ball(i*W*.6,.03,zz+.07*i,W*.2,.045,W*.24,0x2c241e,7,4)}
-  const hy=k==='ox'||k==='calf'?G+H*1.15:k==='ass'?G+H*1.9:G+H*.7,hz=L*.92;beam([0,G+H*1.05,L*.45],[0,hy,hz-.08],W*.62,c,W*.42,10);ball(0,hy,hz,W*.42,W*.44,W*.56,c,10,7);ball(0,hy-W*.18,hz+W*.52,W*.30,W*.28,W*.36,shade(c,k==='pig'?1.3:.8),9,6);for(let i of [-1,1]){beam([i*W*.34,hy+W*.18,hz-W*.1],k==='ass'?[i*W*.42,hy+W*1.25,hz-W*.15]:[i*W*.92,hy+W*.18,hz-W*.2],W*.13,shade(c,.9),W*.03,6);ball(i*W*.30,hy+W*.10,hz+W*.36,W*.07,W*.08,W*.05,0x17120f,6,4);if(k==='ox'){beam([i*W*.24,hy+W*.34,hz],[i*W*.74,hy+W*.72,hz+.02],W*.10,0xcbb892,W*.07,7);beam([i*W*.74,hy+W*.72,hz+.02],[i*W*.62,hy+W*1.15,hz+.08],W*.07,0xcbb892,W*.015,7)}}
+ function beast58(x,z,a,k,load=0,G0=1.27){const o={ox:[1.0,.40,.34,.62,0x6b4a33],calf:[.72,.29,.25,.5,0x8a6242],ass:[.78,.27,.25,.66,0x6f665c],pig:[.44,.2,.19,.24,0x4c433d]}[k],[L,H,W,G,c]=o;local(x,G0,z,a,()=>{ball(0,G+H*.8,0,W,H,L*.62,c,14,9);ball(0,G+H*1.02,L*.34,W*.86,H*.86,L*.30,shade(c,1.04),12,7);for(let i of [-1,1])for(let q of [-1,1]){const zz=q*L*.40;beam([i*W*.58,G+H*.55,zz],[i*W*.62,G*.54,zz+(q>0?.05:-.06)],W*.36,c,W*.17,9);ball(i*W*.62,G*.52,zz+(q>0?.05:-.06),W*.19,W*.17,W*.19,shade(c,.92),8,5);beam([i*W*.62,G*.52,zz+(q>0?.05:-.06)],[i*W*.6,.05,zz+.02*i],W*.15,shade(c,.82),W*.12,8);ball(i*W*.6,.03,zz+.07*i,W*.2,.045,W*.24,0x2c241e,7,4)}
+  const hy=k==='ox'||k==='calf'?G+H*1.15:k==='ass'?G+H*1.9:G+H*.7,hz=L*.92;beam([0,G+H*1.05,L*.45],[0,hy,hz-.08],W*.62,c,W*.42,10);ball(0,hy,hz,W*.42,W*.44,W*.56,c,10,7);ball(0,hy-W*.18,hz+W*.52,W*.30,W*.28,W*.36,shade(c,k==='pig'?1.3:.8),9,6);for(let i of [-1,1]){beam([i*W*.34,hy+W*.18,hz-W*.1],k==='ass'?[i*W*.42,hy+W*1.25,hz-W*.15]:[i*W*.92,hy+W*.18,hz-W*.2],W*.13,shade(c,.9),W*.03,6);ball(i*W*.30,hy+W*.10,hz+W*.36,W*.07,W*.08,W*.05,0x17120f,6,4);if(k==='ox'){for(let j=0;j<6;j++){const g=j=>[i*W*(.24+.62*sin(j/6*2.1)),hy+W*(.34+.92*(1-cos(j/6*1.9))*.62),hz+.09*sin(j/6*2.4)];beam(g(j),g(j+1),W*.115*(1-j/7),0x9a8562,W*.115*(1-(j+1)/7),7)}}}
   stroke([[0,G+H*1.1,-L*.62],[.03,G+H*.7,-L*.74],[0,G*.8,-L*.76]],shade(c,.6));beam([0,G+H*1.05,-L*.60],[.02,G*.95,-L*.75],W*.07,c,W*.05,5);
   if(load){for(let i of [-1,1]){ball(i*W*1.28,G+H*1.0,0,W*.6,H*.86,L*.34,[0xb08f5e,0x9c5b39,0x5f7363][load%3],11,7);for(let q of [-.14,.14])line(12,u=>[i*W*1.28+W*.62*cos(u*tau),G+H*1.0+H*.88*sin(u*tau),q],deep)}box(0,G+H*1.72,0,W*1.7,.06,L*.42,0x8c4a30)}});stop(x,z,k==='pig'?.3:.62,k==='pig'?.3:.62)}
  function wheel58(x,y,z,R){for(let i=0;i<22;i++){const p=q=>[x,y+R*sin(q/22*tau),z+R*cos(q/22*tau)];beam(p(i),p(i+1),.062,wood,.062,6)}for(let i=0;i<14;i++)beam([x,y,z],[x,y+R*sin(i/14*tau),z+R*cos(i/14*tau)],.028,warm,.022,5);beam([x-.12,y,z],[x+.12,y,z],.13,deep,.13,10)}
  // 牛車：兩個大輪子、拱形的蓆篷，前面一頭牛拉
- function cart58(x,z,a,kind){local(x,G0,z,a,()=>{for(let i of [-1,1])wheel58(i*.78,.74,0,.74);beam([-.86,.74,0],[.86,.74,0],.06,deep);box(0,.98,0,1.18,.12,2.05,wood);for(let i of [-1,1]){beam([i*.48,.98,.9],[i*.40,.95,2.9],.045,warm);for(let k=0;k<6;k++)beam([i*.58,1.02,-.95+k*.38],[i*.58,1.45,-.95+k*.38],.025,deep);beam([i*.58,1.45,-1.0],[i*.58,1.45,1.0],.035,wood)}beam([-.42,.98,2.86],[.42,.98,2.86],.055,deep);if(kind){const f=(u,v)=>[.62*cos(u*PI),1.4+.78*sin(u*PI),2.1*(v-.5)];surface(18,8,f,(u,v)=>shade(0xa98c5c,.85+.12*sin(v*50)));for(let i=0;i<=8;i++)line(16,u=>f(u,i/8),0x6b5230);for(let i=0;i<=9;i++)line(6,v=>f(i/9,v),0x7a5f39)}else for(let i=0;i<11;i++)sackAt(((i%3)-1)*.36,1.26+.33*Math.floor(i/6),-.7+.36*(i%5),i)});const c=cos(a),s=sin(a),wx=(u,v)=>[x+u*c-v*s,z+u*s+v*c];const[a1,b1]=wx(0,2.35);beast58(a1,b1,a,'ox');stop(x,z,1.1,1.2)}
+ function cart58(x,z,a,kind){local(x,G0,z,a,()=>{for(let i of [-1,1])wheel58(i*.78,.74,0,.74);beam([-.86,.74,0],[.86,.74,0],.06,deep);box(0,.98,0,1.18,.12,2.05,wood);for(let i of [-1,1]){beam([i*.48,.98,.9],[i*.40,.95,2.9],.045,warm);for(let k=0;k<6;k++)beam([i*.58,1.02,-.95+k*.38],[i*.58,1.45,-.95+k*.38],.025,deep);beam([i*.58,1.45,-1.0],[i*.58,1.45,1.0],.035,wood)}beam([-.42,.98,2.86],[.42,.98,2.86],.055,deep);if(kind){const f=(u,v)=>[.62*cos(u*PI),1.4+.78*sin(u*PI),2.1*(v-.5)];surface(18,8,f,(u,v)=>shade(0xa98c5c,.85+.12*sin(v*50)));for(let i=0;i<=8;i++)line(16,u=>f(u,i/8),0x6b5230);for(let i=0;i<=9;i++)line(6,v=>f(i/9,v),0x7a5f39)}else for(let i=0;i<11;i++)sackAt(((i%3)-1)*.36,1.26+.33*Math.floor(i/6),-.7+.36*(i%5),i)});const c=cos(a),s=sin(a),wx=(u,v)=>[x+u*c-v*s,z+u*s+v*c];const[a1,b1]=wx(0,2.35);beast58(a1,b1,a,'ox');const[a2,b2]=wx(0,1.3);stop(a2,b2,1.05,2.75,a)}
  function sackAt(x,y,z,i){bag58(x,y-.2,z,.78,i)}
  // 轎子：烏木小屋，兩根長槓
  function sedan58(x,y,z,a){local(x,y,z,a,()=>{for(let i of [-1,1])for(let k of [-1,1])beam([i*.42,.12,k*.44],[i*.42,1.5,k*.44],.04,deep);box(0,.18,0,.92,.09,.96,deep);for(let i of [-1,1]){box(i*.43,.62,0,.04,.82,.86,0x5a3426);for(let k=-3;k<=3;k++)box(i*.43,1.24,k*.12,.05,.34,.02,wood);beam([i*.52,.78,-1.7],[i*.52,.78,1.7],.035,wood)}box(0,.62,-.45,.84,.82,.04,0x5a3426);surface(6,4,(u,v)=>[(u-.5)*.8,.2+1.24*(1-v),.46+.03*sin(u*19)],(u,v)=>shade(0x8e3a2a,.9+.16*sin(u*38)));tileRoof(0,1.5,0,1.25,1.3,.34,0x4d4743);ball(0,1.93,0,.07,.1,.07,brass,8,5)})}
  // 藍白直條的大酒旗，掛在高竿上（原畫左邊那一面）
- function banner58(x,z,h){beam([x,G0,z],[x,G0+h,z],.10,wood,.06,8);beam([x-.15,G0+h-.3,z],[x+2.5,G0+h-.3,z],.05,deep);for(let i=0;i<5;i++){const c=i%2?0xe9dcbc:0x3f5a78;surface(3,14,(u,v)=>{const q=(i+u)/5;return [x+.12+q*2.2+.10*v*sin(v*4),G0+h-.36-v*4.3,z+.20*v*sin(q*4+v*5)]},(u,v)=>shade(c,.92+.1*sin(v*17)))}beam([x-.3,G0,z],[x+.3,G0,z],.24,0x634432,.2,8)}
+ function banner58(x,z,h){beam([x,G0,z],[x,G0+h,z],.10,wood,.06,8);beam([x-.15,G0+h-.3,z],[x+2.5,G0+h-.3,z],.05,deep);for(let i=0;i<5;i++){const c=i%2?0xe9dcbc:0x3f5a78;surface(3,14,(u,v)=>{const q=(i+u)/5;return [x+.12+q*2.2+.10*v*sin(v*4),G0+h-.36-v*4.3,z+.20*v*sin(q*4+v*5)]},(u,v)=>shade(c,.92+.1*sin(v*17)))}beam([x-.3,G0,z],[x+.3,G0,z],.24,0x634432,.2,8);stop(x,z,.28,.28)}
  for(let q of [[-35.4,31.6,5.6,3.4,2.75,.16,.75,0],[-43.6,30.6,6.2,3.6,2.9,-.22,-.8,1],[-51.4,32.5,5.4,3.6,2.7,.3,.7,2],[-39.2,38.6,6.4,3.8,3.0,-.12,.8,2],[-48.6,40.6,5.8,3.6,2.8,.36,-.7,0],[-32.6,41.4,4.6,3.2,2.6,.1,.6,1]])mat58(...q);
- for(let q of [[-31.2,35.6,2.1],[-46.2,35.4,2.3],[-37.4,45.2,2.4],[-55.4,37,2.2],[-43.2,48.4,2.1],[-31.6,52.6,2.4],[-28.6,55.8,2.2],[-38.8,55,2.3]])brolly58(...q);
+ for(let q of [[-31.2,35.6,2.1],[-46.2,35.4,2.3],[-37.4,45.2,2.4],[-55.4,37,2.2],[-43.2,48.4,2.1],[-31.6,52.6,2.4],[-38.8,55,2.3],[-8.6,30.6,2.7],[7.7,35.2,2.6],[3.6,29.6,2.2],[22.6,29.0,2.3],[33.4,30.6,2.4]])brolly58(...q);
  cart58(-34.2,48.6,1.15,1);cart58(-50.4,50.6,1.35,0);cart58(-44.6,55.4,-1.9,1);
  for(let q of [[-41.6,34.8,.8,'ass',1],[-33.6,37.9,2.2,'ass',2],[-52.8,45,-.6,'ass',3],[-38.6,50.6,.5,'calf',0]])beast58(...q);
  for(let i=0;i<6;i++)beast58(-47.4+(i%3)*.95+.3*sin(i*5),44.6+Math.floor(i/3)*1.0,1.3+.35*sin(i*3),'pig');
- banner58(-52.6,42.6,8.2);sedan58(-28.6,1.28,30.4,1.45);stop(-28.6,30.4,.9,.8);
+ banner58(-52.6,42.6,8.2);
+ // 轎子和馱貨的驢子也在橋上，靠左邊走，中間留給人
+ {const g=(t,w)=>path(t,w);let p=g(.34,-2.95);sedan58(p[0],p[1]+.02,p[2],-angle-PI/2);for(const [t,l] of [[.45,1],[.60,3]]){p=g(t,-2.8);beast58(p[0],p[2],-angle+PI/2+.12,'ass',l,p[1])}}
  // 原畫裡，兩邊橋頭也擠著棚子
- for(let q of [[-9.6,28.0,4.4,2.8,2.6,.08,.55,1],[6.4,28.2,4.8,2.8,2.6,-.1,.6,0]])mat58(...q);
+ for(let q of [[-31,27.9,4.6,2.8,2.6,.06,.55,1],[-.6,34.6,6.4,4.2,3.0,.04,.5,0],[9.8,39.6,4.8,3.4,2.7,-.12,.7,2],[17.5,30.2,5.2,3.2,2.7,.10,.6,1],[27.5,31.4,4.8,3.0,2.6,-.16,.6,0]])mat58(...q);
+ vessel(32,.02,18.0,16,3.3,PI/2-.05);vessel(-3.5,.02,18.6,9,2.3,PI/2+.10);
+ // 城南的矮房子和枯樹：擋住後面的空地，很省的模型
+ const hut58=(x,z,w,d,h,a)=>local(x,1.2,z,a,()=>{box(0,h/2,0,w*.92,h,d*.86,0xc4a06f);inkBox(0,h/2,0,w*.925,h,d*.865);for(let i=-1;i<=1;i++){box(i*w*.27,h*.45,-d*.44,w*.17,h*.74,.06,0x7a5a3c);box(i*w*.27,h*.45,d*.44,w*.17,h*.74,.06,0x7a5a3c)}for(let q of [-1,1]){const f=(u,v)=>[(u-.5)*w*1.12,h+h*.62*(1-v)**1.6,q*v*d*.62];surface(12,5,f,(u,v)=>shade(0x967652,.86+.16*v+.05*sin(u*40)));for(let i=0;i<=30;i++)line(4,v=>f(i/30,v),0x5f4931);for(let i=1;i<9;i++)line(8,u=>f(u,i/9),0x6f573b)}beam([-w*.56,h*1.63,0],[w*.56,h*1.63,0],.13,0x6b5136)});
+ for(let i=0;i<11;i++){const x=-68+i*13.4+2*sin(i*3);hut58(x,70+2.4*sin(i*2.3),9+2.6*sin(i*1.7),6.2,2.9+.5*sin(i*4),.10*sin(i*5))}
+ for(let i=0;i<5;i++)hut58(-71-1.5*sin(i*3),27+i*8.6,6.4,8.5,2.8+.4*sin(i*2),.08*sin(i*4));
+ for(let i=0;i<15;i++){const x=-62+i*8.9+2*sin(i*4);if(abs(x+23)<5)continue;tree(x,1.2,63.2+1.8*sin(i*2.7),6.5+2.2*sin(i*3.1),true)}
+ for(let i=0;i<6;i++)tree(-64.2+1.3*sin(i*3),1.2,25+i*6.6,7+2*sin(i*2),true);
  flush('橋南集市 · 草蓆棚、大傘、牛車');
   for(let i=0;i<12;i++)for(let s of [-1,1]){
  if((s===1&&[2,3,8].includes(i))||(s<0&&[5,10].includes(i)))continue;
- if(i===0&&s>0){nStalls++;continue}let x=-23+s*(5.17+.55*sin(i*5.4)),z=25+i*2.83;stall(x,1.27,z,PI*s/2+.12*sin(i),i%3===1||s>0&&i%4===0);stop(x,z,1.06,1.29)}
+ if(i===0&&s>0){nStalls++;continue}let x=-23+s*(5.62+1.05*sin(i*5.4)),z=25+i*2.83;stall(x,1.27,z,PI*s/2+.32*sin(i*2.3),i%3===1||s>0&&i%4===0);stop(x,z,1.06,1.29)}
  for(let i=0;i<22;i++){
- let x=-52+i*5.1;if(abs(x-13)<9)continue;stall(x,1.27,-16.49,0,i%2);stop(x,-16.49,1.25,.67)}
+ let x=-52+i*5.1;if(!far58.includes(i)){nStalls++;continue}stall(x,1.27,-16.49,0,i%2);stop(x,-16.49,1.25,.67)}
  const stallOffset=-3.62,bridgeStalls=[.106,.161,.741,.815,.889];
  for(let t of bridgeStalls)stall(...path(t,stallOffset),angle,t<.2);
  // Six Blender portrait bases × ten sculpted nasal profiles. Ink and rouge are drawn into one atlas.
@@ -1038,7 +1056,7 @@ if(town){
  m.vertexShader=rigVert;
  m.uniforms={...uniform,...m.uniforms,poses60:{value:rigTex}};
  // Preserve the moving silhouettes against the nearly aligned still pigment.
- m.fragmentShader=m.fragmentShader.replace('match*.914','match*.63');
+ m.fragmentShader=m.fragmentShader.replace('match*.914','match*.63').replace(/void main\(\)\s*\{/,'void main(){if(match<.001){float nd=distance(P,cameraPosition);if(nd<.72+.42*fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453))discard;}');/* 太靠近鏡頭就變透明 */
  return m
  }
  const robes=rigMaterial(shader(paint.fragmentShader.slice(common.length))),hatching=rigMaterial(shader(ink.fragmentShader.slice(common.length)));
@@ -1126,7 +1144,7 @@ if(town){
  }}
  const census=[],seen=new Set();
  scene.userData.census=census;scene.userData.wardrobe=names59;
- const hue59=[0x355752,0x5f7375,0x804435,0xaa683c,0x7e6860,0x856048,0x3d505b,0x73694a,0x996d5f,0x555153,0x846649,0x994638,0x646953,0x9b8769];
+ const hue59=[0x6f6a58,0x5f7375,0x8a6147,0xaa683c,0x7e6860,0x856048,0x746c60,0x73694a,0x996d5f,0x555153,0x846649,0x9a6a4c,0x646953,0x9b8769];
  // Common head atlas contains only the soft colour and brow washes.
  // Lids, irises and expressive lips are resolved after the animated pose.
  function portrait(m){
@@ -1549,7 +1567,7 @@ if(town){
  arrivals(x0+dx*.034,z0+dz*.034,x1-dx*.034,z1-dz*.034,.79,34,true,5);
  arrivals(-48.37,24.419,-33.16,24.419,.54,11);
  arrivals(1.32,24.667,25.84,24.667,.57,14,false,6);
- arrivals(-44.68,-18.595,-23,-18.595,.54,12,false,5);
+ arrivals(-44.68,-18.595,-23,-18.595,.54,5,false,5);
 
  const behind=(x,z,yaw,d)=>[x+d*sin(yaw),z+d*cos(yaw)];
  function atStall(x,z,yaw,i,bank){
@@ -1561,12 +1579,12 @@ if(town){
  }
  for(let i=0;i<12;i++)for(let s of [-1,1]){
  if((s===1&&[2,3,8].includes(i))||(s<0&&[5,10].includes(i)))continue;
- let u=-23+s*(5.17+.55*sin(i*5.4)),v=25+i*2.83;
+ let u=-23+s*(5.62+1.05*sin(i*5.4)),v=25+i*2.83;
  if(i===0&&s>0)continue;
- atStall(u,v,-PI*s/2-.12*sin(i),i+(s>0?11:0),0)
+ atStall(u,v,-PI*s/2-.32*sin(i*2.3),i+(s>0?11:0),0)
  }
  for(let i=0;i<22;i++){
- let x=-52+i*5.1;if(abs(x-13)<9)continue;
+ let x=-52+i*5.1;if(!far58.includes(i))continue;
  atStall(x,-16.49,0,i,1)
  }
  let theta=Math.atan2(dx,dz);
@@ -1574,18 +1592,14 @@ if(town){
  let [x,,z]=path(t,-2.46);
  jobs.push({x,z,yaw:theta+PI/2,bridge:true,kind:'browse',clock:i*1.8,role:i%2?2:5})
  }
- // Small groups look over the river, chat and cool themselves.
- for(let t of [.044,.22,.262,.353,.419,.548,.62,.687,.948,.301,.58,.827,.14,.47,.9,.08,.747,.39,.182,.78,.65,.972,.233,.853,.701,.51,.325,.445,.565,.605,.665,.725,.285,.37,.495,.53,.64]){
- for(let s of [1,-1]){
- if(jobs.length>=196)break;
- if(s<0&&bridgeStalls.some(v=>abs(t-v)<.044)||s>0&&abs(t-.5)<.035)continue;
- let [x,,z]=path(t,s*(3.475+.164*sin(t*132)));
- if(jobs.some(j=>!j.route&&hypot(x-j.x,z-j.z)<.946))continue;
- let kind=jobs.length%4===0?'talk':jobs.length%3===0?'fan':'watch';
- jobs.push({x,z,bridge:true,yaw:theta-s*PI/2+(kind==='talk'?1.27:.25)*sin(t*58),kind,role:[9,2,1,8,5,7,4][jobs.length%7]})
- }}
+ // 原畫的焦點：橋上右邊欄杆擠滿了人，全部看著那艘要撞上來的大船，指著、喊著
+ const onRail=(t,w,kind,role,yaw)=>{const [x,,z]=path(t,w);jobs.push({x,z,bridge:true,yaw:yaw??Math.atan2(16-x,1.3-z)+.22*sin(t*97),kind,role,clock:t*31})};
+ {let n=0;for(let t=.215;t<.805;t+=.0192){if(t>.462&&t<.538)continue;onRail(t,3.56+.12*sin(t*132),['watch','talk','watch','fan','watch','talk'][n%6],[9,2,1,8,5,7,4,0][n%8]);n++}
+ for(let i=0;i<14;i++){const t=.232+i*.0404;if(t>.455&&t<.545)continue;onRail(t,2.62+.10*sin(i*3),['watch','talk','watch'][i%3],[1,5,0,4,2,8][i%6])}
+ for(const [i,t] of [.044,.205,.262,.40,.52,.66,.70,.935,.965].entries()){if(bridgeStalls.some(v=>abs(t-v)<.044))continue;onRail(t,-3.5,i%2?'talk':'fan',[9,2,5,7,1][i%5],theta+PI/2+.4*sin(i*3))}}
+ for(let i=0;i<10;i++){const x=-16.6+(i%5)*1.28+.3*sin(i*4),z=28.6+Math.floor(i/5)*1.5+.3*cos(i*3);jobs.push({x,z,yaw:Math.atan2(16-x,1.3-z)+.3*sin(i*5),kind:i%3===1?'talk':'watch',role:[2,8,1,5,0,9,4,6,2,7][i],clock:i*2.1})}
  for(let [x,z,yaw,kind,role] of [[-35.2,34.6,3.1,'browse',5],[-43.4,33.9,3.3,'browse',2],[-42.4,40.9,-.6,'talk',1],[-41.3,40.7,1.2,'talk',4],[-37.2,42.0,3.0,'browse',8],[-33.4,46.3,.7,'watch',3],[-48.4,42.9,2.2,'watch',6],[-49.0,48.2,1.2,'watch',3],[-40.2,49.6,-.9,'fan',9],[-32.0,44.0,2.8,'browse',0]])jobs.push({x,z,yaw,kind,role,clock:x});
- if(jobs.length>206)throw Error('汴河排班 '+jobs.length);
+ while(jobs.length>200){const i=jobs.map(j=>j.kind).lastIndexOf('fan');jobs.splice(i<0?jobs.length-1:i,1)}
  for(let job of jobs)person(job);
  batch('市井行旅 · 挑擔與買賣');
   // Facing the channel, moving on the same transform as the gunwales.
@@ -1600,12 +1614,12 @@ if(town){
  function grain58(l,b){const h=b*.192,c=0xa98c5c;for(let [z0,z1,k] of [[-.40,-.22,.9],[.33,.44,.8]]){const f=(u,v)=>[b*.40*k*cos(u*PI),h+.25+b*.36*k*sin(u*PI),l*mix(z0,z1,v)];surface(16,6,f,(u,v)=>shade(c,.86+.1*sin(v*40)));for(let i=0;i<=6;i++)line(16,u=>f(u,i/6),0x6b5230);for(let i=0;i<=8;i++)line(5,v=>f(i/8,v),0x7a5f39)}
   const piv=[0,h+1.2,l*.02],tip=[.4,h+4.7,-l*.60];beam(piv,tip,.19,wood,.10,10);for(let i=1;i<6;i++){const p=[0,1,2].map(q=>mix(piv[q],tip[q],i/6));beam([p[0],p[1]-.09,p[2]],[p[0],p[1]+.09,p[2]],.2,warm,.2,10)}for(let s of [-1,1]){beam([s*.34,h,l*.02],[s*.30,h+2.2,l*.02],.10,deep,.08);for(let i=0;i<7;i++)stroke([[s*b*.42,h+.35,l*(-.30+.10*i)],tip],0x5b4632)}for(let i=0;i<5;i++)stroke([[(i-2)*.5,h+.5,l*.46],[piv[0],h+2.2,piv[2]],tip],0x5b4632);
   for(let s of [-1,1])for(let i=0;i<9;i++){const z=l*(-.42+.10*i);beam([s*b*.47,h+.05,z],[s*b*.47,h+.78,z],.045,deep);if(i<8)beam([s*b*.47,h+.72,z],[s*b*.47,h+.72,z+l*.10],.04,wood)}beam([0,h+.5,-l*.47],[0,h-.2,-l*.60],.12,wood,.30,8);for(let i=0;i<8;i++)ball(((i%3)-1)*.55,h+.34,l*(.27+.02*(i%2))+.5*Math.floor(i/3),.32,.27,.36,[0x8f6f45,0x7d603c][i%2],9,6)}
- function crew58(ship,b,l){const deck=b*.192+.02;[[-.42,.30,1.4,1],[-.42,.16,1.5,1],[-.42,.02,1.6,1],[.42,.27,-1.4,-1],[.42,.13,-1.5,-1],[.42,-.02,-1.5,-1],[-.12,.45,.1,0],[.14,.42,-.2,0],[-.1,-.45,2.9,0],[.16,-.43,3.3,0],[0,-.02,.15,2],[.2,.06,-.3,2],[-.22,.04,.4,2]].forEach(([u,v,yaw,o],i)=>{const job={x:u*b,y:o===2?deck+b*.36+.05:deck,z:l*v,yaw,kind:'boat',role:[3,6,3,0][i%4],ship,oar:o===2?0:o};jobs.push(job);person(job)})}
+ function crew58(ship,b,l){const deck=b*.192+.02;[[-.42,.30,1.4,1],[-.42,.16,1.5,1],[-.42,.02,1.6,1],[.42,.27,-1.4,-1],[.42,.13,-1.5,-1],[.42,-.02,-1.5,-1],[-.12,.45,.1,0],[.14,.42,-.2,0],[-.1,-.45,2.9,0],[.16,-.43,3.3,0],[0,-.02,.15,2],[.2,.06,-.3,2],[-.22,.04,.4,2],[-.30,.38,.2,0],[.28,.40,-.3,0],[-.05,.36,.0,0],[.30,-.30,2.4,0],[-.32,-.26,-2.6,0],[.02,-.10,.3,2]].forEach(([u,v,yaw,o],i)=>{const job={x:u*b,y:o===2?deck+b*.36+.05:deck,z:l*v,yaw,kind:'boat',role:[3,6,3,0][i%4],ship,oar:o===2?0:o};jobs.push(job);person(job)})}
   const mkHull=(x,z,l,b,a,speed)=>{
  const boat={slot:jointId++,x,z,l,b,a,speed,frame:matrix(),index:hulls.length};
  hulls.push(boat);return boat
  };
- for(let [x,z,l,b,a,speed] of [[16.2,1.3,25,5.2,1.10,0],[66,11.2,14,3.0,PI/2,-1.2],[-47,11.2,16,3.2,PI/2,-1.2],[-36,16.6,12,3.07,1.78,0],[-17,-8,14,3.1,-PI/2,1.4],[39,-8,16,3.2,-PI/2,1.4],[25,16.6,7,1.91,1.3,0]]){
+ for(let [x,z,l,b,a,speed] of [[16.2,1.3,25,5.2,1.10,0],[66,11.2,14,3.0,PI/2,-1.2],[-47,11.2,16,3.2,PI/2,-1.2],[-36,16.6,12,3.07,1.78,0],[-17,-8,14,3.1,-PI/2,1.4],[39,-8,16,3.2,-PI/2,1.4],[14.5,16.4,7,1.91,1.3,0]]){
  let ship=mkHull(x,z,l,b,a,speed);
  vessel(0,0,0,l,b,0,l>20||x===66||x===-47);if(l>20)grain58(l,b);
  local(0,0,0,0,()=>{
@@ -1926,6 +1940,7 @@ if(town){
  let ax=steer*z-(pressure+.29*avoid)*x,az=-steer*x-(pressure+.29*avoid)*z;
  a.fx+=ax;a.fz+=az;b.fx-=ax;b.fz-=az
  }}
+ /* 路人也會繞開玩家 */{const me=scene.userData.me58;if(me)for(const a of people){const x=a.x-me[0],z=a.z-me[1],d=hypot(x,z);if(d<1.7&&d>.01){const p=2.6*max(0,1.55-d);a.fx+=x/d*p-z/d*.35;a.fz+=z/d*p+x/d*.35}}}
  for(let a of people){
  let travel=a.mode==='travel';
  const steerScale=a.detour>clock?.18:1;
@@ -2144,12 +2159,14 @@ if(town){
  finishFaces();finishSigns();flush('汴河船隊 · 放倒桅杆');
  // The full deck is walkable between rails. Only the actual booths cut
  // into the left shoulder. NPC passing lanes never constrain the camera.
+ for(let k=0;k<12;k++){const x=-11+4.26*k,z=26.7+.71*sin(k);k%4===0?stop(x,z,.36,.36):k%2===0?stop(x,z,1.25,.7):stop(x,z,.2,.2)}
  const on=(t,w)=>t>=0&&t<=1&&abs(w)<4.19;
  ground=(x,z)=>{let [t,w]=foot(x,z);return on(t,w)?arch(t):max(.02,rise(x,z))};
  walkable=(x,z)=>{
  const [t,w]=foot(x,z);
  if(t<0||t>1||abs(w)>4.93)return free(x,z)&&shore(x,z)>1.23;
  if(!on(t,w))return false; // rail posts at 4.49, including shoulder clearance
+ for(const t0 of [.34,.45,.60]){const a=max(0,abs(t-t0)*L-(t0===.34?1.7:.85)),b=max(0,abs(w+2.85)-.5);if(a*a+b*b<.3*.3)return false}
  if(w>stallOffset+.83)return true;
  for(const booth of bridgeStalls){
  const along=max(0,abs(t-booth)*L-1.18);
