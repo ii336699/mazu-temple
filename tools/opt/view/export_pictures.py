@@ -1,0 +1,6 @@
+import json
+r=E('''(async()=>{ const T=THREE,M=MZ_MAPX; const need=%s; const out={},inf=[]; const S=new Set(),done=new Set(); M.gw.traverse(o=>{ if(o.isMesh) for(const m of [].concat(o.material)) S.add([m,o]); });
+ const get=im=>new Promise(res=>{ const R=im.__rel; if((im.width|0)>2) return res(im); if(!R) return res(null); const t=setTimeout(()=>res(null),20000); R.load(i=>{ clearTimeout(t); res(i); }); });
+ for(const [m,o] of S){ if(!m.map||!m.map.image) continue; const k=need[m.name]!==undefined&&m.name?need[m.name]:(/沙灘地面|continuous_ground/.test(o.name)&&!m.name?129:-1); if(k<0||done.has(k)) continue; const i=await get(m.map.image); if(!i){ inf.push([k,"none",!!m.map.image.__rel]); continue; } done.add(k); const cv=document.createElement("canvas"); const w=Math.min(2048,i.width),h=Math.round(i.height*w/i.width); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(i,0,0,w,h); out[k]=cv.toDataURL("image/png"); inf.push([k,i.width,i.height,m.map.repeat.toArray(),m.map.flipY]); }
+ await fetch("/ext.tex.json",{method:"POST",body:JSON.stringify(out)}); return JSON.stringify(inf); })()''' % json.dumps({m['n']:m['map'] for k,m in enumerate(json.load(open('/home/claude/work/opt/ext.view.json'))['MM']) if m['map'] in (52,53,58,70,71,72,75,76,78,80,81,82,83,84)}))
+print(r)

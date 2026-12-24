@@ -7,6 +7,15 @@
 
 
 
+
+## 12/24 16:40 A page to look at every reduced model (test site only)
+主委 15:16「能開一個測試網頁 是讓我看優化過的所有模組嗎」→ `public/models/` on audio-fix: https://audio-fix-mazu-temple.harper88888.workers.dev/models/ . Never copy this folder to main (38 MB).
+- 249 models: turn / zoom, 原本／優化後／並排／遠處用, parts, mark「這個差太多」and copy the list to paste back. `#名稱` opens one directly.
+- `mNNN.bin` = points once + original faces + new faces + far faces (meshopt); `list.json` = the list; `t*/x*.webp` = pictures; `thN.webp` = small pictures, 64 on each.
+- Built by `tools/opt/view/` (needs the dumps that `tools/opt/` makes): export_models → export_pictures (the game lets big pictures go after sending them to the chip, ask `canvas.__rel.load` for them) → export_ground (forest floor colours come from a shader, drawn from above once) → viewfix → build.sh → render_all.py → mkth.py.
+- viewfix matters: models that arrive over the network (statues, temple shell) get a different number each time; it finds the right one by its size. (The game itself is not affected: phone.js checks size and four points before touching a piece.)
+- Statues are shown for context only; they and the stone lions are NOT reduced. The production site has none of the reduction yet: waits for 主委「部署」.
+
 ## 12/24 16:00 雲湖「水上飄」換故事（只在測試服，未部署）
 - 主委選的「輕功大師」搞笑版：老漁翁吹牛會輕功 → 玩家真的飛過去 → 島上只有吹牛的刻字，旁邊留著他忘記收的證據（手印、葫蘆、花褲子）→ 回渡口盤問，他承認是游過去的。**原本船家點燈的故事已刪掉。** 刻字上不能有他自己寫的證據（主委：要吹牛的人不會刻下證據）。
 - **隱藏條件：要穿望月丘陵的狐狸尾巴才飛得起來**（沒穿：點得再準也沉，給五句提示，不說破）。判斷在 lake.js 的 ENV.tail：`S.tail`（任務簿測試開關）或 `LakeHook.wear('foxtail')`（接主遊戲時補）。
