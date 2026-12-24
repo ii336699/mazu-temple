@@ -18,6 +18,7 @@ const TOP = { f: Math.max(...Object.values(PRICE.f)), b: Math.max(...Object.valu
 const worth = k => { const t = PRICE[k[0]], v = t[k.slice(2)]; return v === undefined ? TOP[k[0]] : v; };
 function stock(bag) { const o = {}, lf = bag && bag.lf || {}, add = (k, n) => { if (n > 0) o[k] = (o[k] || 0) + Math.min(1e6, n); };
   for (const L of [lf.inv, lf.frz && lf.frz.it]) if (Array.isArray(L)) for (const q of L) if (Array.isArray(q)) add("f:" + q[0], 1);
+  if (bag && bag.isl && Array.isArray(bag.isl.bk)) for (const q of bag.isl.bk) if (Array.isArray(q)) add((q[0] === "b" ? "b:" : "f:") + q[1], 1); /* (夢見島: caught, still in the basket on the island) */
   if (lf.gi && typeof lf.gi === "object") for (const k in lf.gi) if (k.startsWith("bug:")) add("b:" + k.slice(4), num(lf.gi[k])); else if (k.startsWith("dig:")) add("d:" + k.slice(4), num(lf.gi[k])); return o; }
 function moved(a, b) { const A = stock(a), B = stock(b); let out = 0, got = 0; for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) { const d = (B[k] || 0) - (A[k] || 0); if (d < 0) out += -d * (worth(k) * 1.3 + 15); else if (d > 0) got += d * worth(k); } return { out: Math.ceil(out), got: Math.ceil(got) }; }
 
