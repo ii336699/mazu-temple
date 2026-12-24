@@ -196,6 +196,8 @@ DG.MOBS={
   sunbug:{n:'滾日聖甲',boss:1,fl:[2],hp:2500,dmg:21,sp:2,r:1.4,d:'每天推著太陽走一圈，已經推了三千年，沒請過假。'},
   mask:{n:'金面王',boss:1,fl:[3],hp:4400,dmg:25,sp:2.2,r:1.5,d:'把日光鎖在金字塔底下的王。他只是怕黑。'}
 };
+/* 平衡旋鈕：機器人跑過的數字，見 tools/dungeon/sim.cjs */
+DG.BAL={hp:1.6,boss:1.6,dmg:.74,bdmg:.66,bud:1.6};
 DG.BOSS=['queen','sunbug','mask'];
 DG.FLOOR=[{n:'流沙長廊',sub:'第一層',hp:1,dmg:1},{n:'聖池地宮',sub:'第二層',hp:1.75,dmg:1.22},{n:'金面王室',sub:'第三層',hp:2.7,dmg:1.45}];
 // 菁英詞綴
