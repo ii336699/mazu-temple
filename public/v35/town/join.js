@@ -75,7 +75,11 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
   if(box.isEmpty())box.setFromObject(o);
   const shell=box.min.x<37.3||box.max.x>60.6||box.min.z< -39.6||box.max.z> -15.4;
   o.traverse(m=>{if(m.isMesh){m.receiveShadow=true;m.castShadow=shell&&!m.material.transparent;}});
-  return [o,box,shell?92:18];
+  // 12/25: lamps and glows popped in and out 14 m from the camera, inside the same room. They are cheap, so they stay lit through the whole building.
+  let glow=false;o.traverse(m=>{const q=m.material;if(m.isSprite||q&&!Array.isArray(q)&&q.emissive&&(q.emissiveIntensity||0)>.3&&q.emissive.r+q.emissive.g>.6)glow=true;});
+  // A glow always turns to face you: its box needs the same width every way, or it is cut at the edge of the view.
+  if(o.isSprite){const r=Math.max(box.max.x-box.min.x,box.max.y-box.min.y,box.max.z-box.min.z)/2;const c=box.getCenter(new T.Vector3());box.min.copy(c).addScalar(-r);box.max.copy(c).addScalar(r);}
+  return [o,box,shell?92:18,glow];
  });
  let upstairs=false;
  function selectFloor(loc){upstairs=loc?.spot==='suite';}
@@ -454,7 +458,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
    temple.visible=full||z> -176;statue.update(cam);
    garden.street.update(view,cam.position);
    garden.east.visible=full||temple.visible&&Math.hypot(x-47,z+27)<119;
-   if(garden.east.visible)for(const [o,b,d] of rooms)o.visible=full?view.intersectsBox(b):b.distanceToPoint(cam.position)<(indoors?Math.min(14,d):d)&&view.intersectsBox(b)
+   if(garden.east.visible)for(const [o,b,d,glow] of rooms)o.visible=full?view.intersectsBox(b):b.distanceToPoint(cam.position)<(glow?Math.max(36,indoors?0:d):indoors?Math.min(14,d):d)&&view.intersectsBox(b)
      &&(!indoors||(inSuite?b.max.y>=5.8:b.min.y<=5.96));
    garden.west.visible=full||!indoors&&temple.visible&&Math.hypot(x+54,z+27)<112;
    for(const tree of cherries)tree.visible=(full||tree.position.distanceToSquared(cam.position)<94**2)&&view.intersectsSphere(tree.userData.viewBounds);
