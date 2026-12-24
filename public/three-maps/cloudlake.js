@@ -1344,13 +1344,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       const [x,,z]=pos(1.37,.6,i*2.6);mesh(new T.CylinderGeometry(.39,.39,.1,12),warmCloth,x,.6,z,pavilion);
       mesh(new T.CylinderGeometry(.11,.15,.39,10),dark,x,.36,z,pavilion);
     }
-    for(let i=0;i<2;i++){
-      const x=-.19+.41*i;mesh(new T.CylinderGeometry(.114,.088,.13,10),teaCream,x,1.13,.34,pavilion);
-      mesh(new T.CylinderGeometry(.087,.087,.011,10),dark,x,1.203,.34,pavilion);
-    }
-    mesh(new T.SphereGeometry(.18,13,8),teaGreen,.22,1.177,-.13,pavilion);
-    beam([.32,1.17,-.14],[.49,1.25,-.14],.042,teaGreen,pavilion);
-    mesh(new T.TorusGeometry(.105,.026,6,12),teaGreen,.055,1.18,-.13,pavilion);
+    /* 12/25 主委：桌上原本的茶壺和杯子會擋住倒茶、泡茶的任務，拿掉 */
 
     // Peaked ribbed hull, seats and mooring rope.
     const boat=new T.Group();boat.name='繫舟';boat.position.set(3.9,.58,30.75);boat.rotation.y=.39;root.add(boat);
