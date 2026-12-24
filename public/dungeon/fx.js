@@ -77,7 +77,7 @@ void main(){ vec2 p=gl_PointCoord*2.-1.; p.y=-p.y; float c=cos(vK.y), s=sin(vK.y
  else if(k<23.5){ vec2 b=abs(q)-.42; float d=max(b.x,b.y); a=1.-ss(.0,.04,d); O=vec3(.97,.93,.8); float ln=min(min(abs(q.y-.2)+step(.26,abs(q.x)),abs(q.y+.06)+step(.3,abs(q.x))),min(abs(q.x)+step(.32,abs(q.y)),abs(q.y+.26)+step(.2,abs(q.x)))); O=mix(vec3(.12,.05,.2),O,ss(.035,.065,ln)); O=mix(O,C,ss(-.07,-.03,d)); gl*=1.2; }
  else if(k<24.5){ a=0.; for(int i=0;i<3;i++){ float y=q.y-(float(i)-1.)*.3; float w=.1*(1.-q.x*q.x*1.3); a=max(a,(1.-ss(w,w+.05,abs(y+q.x*q.x*.2)))*step(abs(q.x),.86)); } O=mix(C,W,a*.4); }
  else { vec2 t=vec2(q.x<.1?(q.x-.1)*.62:(q.x-.1)*1.25,q.y*1.15); float d=length(t)+.05*sin(q.x*14.+T*26.); a=1.-ss(.46,.52,d); O=mix(vec3(1.,.95,.6),C,ss(.1,.32,d)); O=mix(O,vec3(.22,.02,.02),ss(.38,.45,d)); }
- if(r>1.) gl=0.; a=clamp(a,0.,1.); vec3 o=O*a+C*gl*(1.-a); float al=a+gl*.3*(1.-a); if(al<.01) discard; gl_FragColor=vec4(o,al);
+ gl*=1.-ss(.35,1.,r); a=clamp(a,0.,1.); vec3 o=O*a+C*gl*(1.-a); float al=a+gl*.3*(1.-a); if(al<.01) discard; gl_FragColor=vec4(o,al);
  #include <tonemapping_fragment>
  #include <encodings_fragment>
 }`;

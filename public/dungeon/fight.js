@@ -81,7 +81,7 @@ g.coin=(n)=>{ let k=n; if(n>0){ const q=n*(1+DG.ST.coin)+(P.cf||0); k=Math.floor
 const S_=()=>DG.ST;
 function hurtMob(m,d,o={}){ if(m.dead||m.hid||m.inv||!(d>0)) return 0; const S=S_(); let k=1;
   if(m.boss||m.elite) k+=S.elite; if(m.burnT>0) k+=S.burnDmg; if(m.weak>0) k*=1.35; if(m.lock) k*=.12;
-  let blk=0; if(m.front>0&&!o.pure&&o.fx!=null&&m.stunT<=0){ const a=Math.atan2(o.fx-m.x,o.fz-m.z); if(Math.abs(U.dang(m.ang,a))<1.15){ k*=.3; blk=1; } }
+  let blk=0; if(m.front>0&&!o.pure&&o.fx!=null&&m.stunT<=0){ const a=Math.atan2(o.fx-m.x,o.fz-m.z); if(Math.abs(U.dang(m.ang,a))<1.15){ k*=.5; blk=1; } }
   d*=k*(.94+W.rnd()*.12); if(m.gs>0){ const q=Math.min(m.gs,d); m.gs-=q; d-=q; m.gsT=6; if(m.gs<=0){ m.gs=0; if(!sim()){ FX.wave(m.x,m.z,1.6,'#8fe0ff'); snd('glass'); } } if(d<=0){ if(!sim()) FX.num(m.x,m.top,m.z,Math.round(q),'#a8e6ff',0); return 0; } }
   m.hp-=d; W.dmg+=d; m.flash=1; if(!sim()){ { const cl=o.crit?1:0, q=m.nm&&m.nm[cl]; /* 連續打中就加在同一個數字上，不會滿天都是字 */ if(q&&q.t<.2&&q.hits<9){ q.sum+=d; q.hits++; q.s=String(Math.round(q.sum)); q.t=Math.min(q.t,.06); q.b=q.sum>90?2:q.b; } else { const z=FX.num(m.x,m.top+.1,m.z,Math.max(1,Math.round(d)),blk?'#b8b0a8':o.crit?'#ffd84a':o.col||(o.src==='atk'?'#fff6e4':'#ffe08a'),o.crit?1:d>90?2:0); if(z){ z.sum=d; z.hits=1; (m.nm=m.nm||[])[cl]=z; } } } if(blk){ snd('spike',.5); FX.burst(m.x,.9,m.z,4,'#ffe9b0',{sp:3,s:.1,l:.25}); } }
   if(m.link>0&&!o.n){ const q=d*m.linkS; for(const e of W.mobs.slice()) if(e!==m&&e.link>0&&alive(e)) hurtMob(e,q,{n:1,src:'link',col:'#ffb0cf'}); }
@@ -120,7 +120,7 @@ g.magnet=()=>{ for(const d of W.drops) d.go=1; };
 
 /* ---------- 打到主角 ---------- */
 g.hurt=(d,o={})=>{ if(!W||H.dead||P.hp<=0) return 0; if(W.bossDead||(W.cleared&&W.fight)) return -1; if(H.inv>0||H.dash>0||H.ultT>0) return -1; const S=S_(); if(o.shot){ const q=P.relics.find(r=>DG.RELICS[r.id].guardShot&&r.on); if(q){ q.on=0; H.inv=.4; if(!sim()){ FX.num(H.x,1.9,H.z,'擋下','#ffe9b0',1); snd('shield'); } return -1; } } if(H.bub){ H.bub=0; H.inv=.7; if(!sim()){ FX.num(H.x,1.9,H.z,'水泡擋下了','#9fe8f8',1); FX.wave(H.x,H.z,2,'#9fe8f8',.35); snd('glass'); } if(g.has('duo_pop')) g.aoe(H.x,H.z,4,3,{knock:10,fx:'bigwave'}); return -1; } if(W.rnd()<S.dodge){ H.inv=.35; if(!sim()) FX.num(H.x,1.9,H.z,'閃過','#d8f0ff',1); return -1; }
-  const heat=P.heat|0; let k=o.trap?1:DG.FLOOR[W.floor].dmg; if(heat>=3) k*=1.15; if(o.trap) k*=Math.max(.1,1-S.trap); if(o.shot) k*=1-Math.min(.6,S.shotDef); d*=k; const c={g,x:H.x,z:H.z}; for(const h of DG.HK.guard){ c.b=h.b; d=h.f(c,d); }
+  const heat=P.heat|0; let k=o.trap?1:DG.FLOOR[W.floor].dmg; if(heat>=3) k*=1.35; if(o.trap) k*=Math.max(.1,1-S.trap); if(o.shot) k*=1-Math.min(.6,S.shotDef); d*=k; const c={g,x:H.x,z:H.z}; for(const h of DG.HK.guard){ c.b=h.b; d=h.f(c,d); }
   let red=1-Math.min(.65,S.def); d=Math.max(1,d*red);
   if(H.sh>0){ const q=Math.min(H.sh,d); H.sh-=q; d-=q; } H.inv=.55; H.hurtT=.4; H.en=Math.min(100,H.en+5); d=Math.round(d); W.took+=d; if(d>0){ P.hp-=d; P.took=(P.took|0)+d; }
   if(o.kx!=null){ H.vx=o.kx; H.vz=o.kz; } if(!sim()){ snd('hurt'); FX.kick(.7); FX.hold(.05); DG.buzz(35); if(d>0) FX.num(H.x,1.8,H.z,'−'+d,'#ff7a6a',1); FX.burst(H.x,.8,H.z,9,'#ff8a6a',{sp:3.4}); DG.UI&&DG.UI.hurt&&DG.UI.hurt(); }
