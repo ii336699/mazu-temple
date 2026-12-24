@@ -1,6 +1,6 @@
 # 沙漠地下城 進度（中斷後從這裡接）
 
-**狀態：做完了，先放著。等沙漠地圖好了主委會再說（12/24 22:48）。**
+**狀態：12/25 01:58 主委要改成「發射子彈法術」、變簡單、怪物聖物變多、有東西帶回小鎮。照 docs/dungeon/PLAN2.md 做，做到哪裡看那份的勾。**
 
 工作目錄 /home/claude/dungeon，分支 dungeon-test（從 main-test 開）。只放測試站，正式站要等主委說「部署」。
 企劃：docs/dungeon/PLAN.md。程式：public/dungeon/。開發用頁面和機器人：tools/dungeon/。
