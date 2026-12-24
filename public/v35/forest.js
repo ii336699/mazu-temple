@@ -1457,8 +1457,22 @@ zones.forest=async function(T,scene,options={}) {
  // Trace the actual triangular surface at fixed drops from the crest.
  // The shaded fold in each leaf and the stem are one opaque batch.
  const ivyFaces=[];
+ // (12/24 主委「就拉一條藤蔓 用貼圖貼葉子」「請依照原本的排列擺 還有顏色」): on phones every leaf hangs exactly where, as big, as turned and
+ // in the colour it always had, but it is one triangle with the leaf's six folded facets in a small picture instead of six faces.
+ const ivyTex=window.MZ_PHONE?(()=>{
+  const N=64,px=new Uint8Array(N*N*4),K=[.42,0],E=[[0,0],[.02,-.29],[.31,-.43],[1,0],[.38,.41],[.03,.29]],L=[.53,.89,.98,.94,.69,.72];
+  const X=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+   const P=[(y+.5)/N*1.08-.04,((x+.5)/N-.5)*1.38];let k=.85,on=0;
+   for(let e=0;e<6;e++){const A=E[e],B=E[(e+1)%6],D=X(K,A,B),wa=X(P,B,K)/D,wb=X(P,K,A)/D,wc=1-wa-wb;
+    if(wa>=0&&wb>=0&&wc>=0){on=1;k=wa*L[e]+wb*L[(e+1)%6]+wc*1.17;break;}}
+   const v=k/1.2,g=Math.round(255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055)),o=(y*N+x)*4;
+   px[o]=px[o+1]=px[o+2]=g;px[o+3]=on?255:0;
+  }
+  const t=new T.DataTexture(px,N,N,T.RGBAFormat);t.encoding=T.sRGBEncoding;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;
+ })():null;
  for(const [side,name,seed] of [[0,'西山河岸・垂藤',71684],[1,'西山背坡・垂藤',71685],[2,'西山北端・垂藤',71686],[3,'西山南端・垂藤',71687]]){
-  const r=seeded(seed),verts=[],colors=[],indices=[],farIndex=[];
+  const r=seeded(seed),verts=[],colors=[],indices=[],farIndex=[],uvs=[];
   let angle=side===1?Math.PI:0;
   const point=(u,v)=>{
    const U=(side===2?25.5:side===3?-25.5:0)+Math.cos(angle)*u+Math.sin(angle)*v;
@@ -1474,6 +1488,11 @@ zones.forest=async function(T,scene,options={}) {
   const tones=[0x437950,0x628f44,0x82a949,0x488047,0x356d46,0xa2be56].map(t=>C(t).convertSRGBToLinear());
   function leaf(u,v,y,size,dir,tone){
    const a=dir*(.28+r()*.98),dx=Math.sin(a),dy=Math.cos(a),tilt=.17+r()*.3;
+   if(ivyTex){
+    const lum=1.2*(.93+r()*.16);
+    for(const [i,j] of [[-.04,-.69],[1.04,0],[-.04,.69]]){indices.push(pin(u+size*(dx*i+dy*j),v+size*(tilt*i+.08),y+size*(dx*j-dy*i),tone,lum));uvs.push(j/1.38+.5,(i+.04)/1.08);}
+    return;
+   }
    const make=(i,j,b,k)=>pin(u+size*(dx*i+dy*j),v+size*(tilt*i+b),y+size*(dx*j-dy*i),tone,k);
    const c=make(.42,0,.19,1.17),lum=.86+r()*.16;
    make(0,0,0,.53);make(.02,-.29,.05,.89);make(.31,-.43,.04,.98);
@@ -1501,8 +1520,10 @@ zones.forest=async function(T,scene,options={}) {
      v=h+.095+.08*Math.sin(phase+d)*Math.sin(phase+d);
     }
     y+=.06;
-    const m=pin(u-.031,v,y,stem,1);pin(u+.031,v,y,stem,.74);
-    if(prev!==-1)indices.push(prev,prev+1,m,m,m+1,prev+1);prev=m;
+    if(!ivyTex||j%2===0){
+     const m=pin(u-.031,v,y,stem,1);pin(u+.031,v,y,stem,.74);if(ivyTex)uvs.push(.5,.42,.5,.42);
+     if(prev!==-1)indices.push(prev,prev+1,m,m,m+1,prev+1);prev=m;
+    }
     const sz=(.46+r()*.31)*(1-.44*d/drop);
     const hue=tones[r()<.32?(r()*6|0):shade];
     leaf(u,v+.04,y,sz,j%2?1:-1,hue);
@@ -1510,15 +1531,16 @@ zones.forest=async function(T,scene,options={}) {
    }
   }
   const g=geo(verts,indices);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  const ivy=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+  if(ivyTex)g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  const ivy=new T.Mesh(g,new T.MeshLambertMaterial(ivyTex?{map:ivyTex,alphaTest:.45,vertexColors:true,side:T.DoubleSide}:{vertexColors:true,side:T.DoubleSide}));
   ivy.name=name;g.computeBoundingBox();ivyFaces.push(ivy);ivy.receiveShadow=true;group.add(ivy);
   // Same vertices and leaf tips from afar, skip the folded facets and stems.
   const far=new T.BufferGeometry();
   for(const key of ['position','normal','color'])far.setAttribute(key,g.attributes[key]);
   far.setIndex(farIndex);far.boundingBox=g.boundingBox;
-  ivy.userData.near=g;ivy.userData.far=far;
+  ivy.userData.near=g;ivy.userData.far=ivyTex?g:far;
   const dispose=ivy.material.dispose.bind(ivy.material);
-  ivy.material.dispose=()=>{(ivy.geometry===g?far:g).dispose();dispose();};
+  ivy.material.dispose=()=>{(ivy.geometry===g?far:g).dispose();if(ivyTex)ivyTex.dispose();dispose();};
  }
  const treePalette=[0x548b62,0x6e9b57,0x408464,0x88ac64,0x518767,0x7da45d];
  const groveTones=[treePalette,[0x448363,0x528f65,0x3c7260,0x71a872],[0x79a459,0x86af60,0x64985d,0xa6bd6b],[0x5c906c,0x709e69,0x4b8463,0x91b46c]];
