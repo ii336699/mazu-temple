@@ -19,6 +19,10 @@ const LOOK=B.LOOK={
  linshi:{name:'林老師',h:1.4,hair:'#3f3028',top:'#4f7ea6',skirt:'#40566e',boots:'#5a3a2a',collar:'#fffaf0',fem:1,tail:1},
  dadou:{name:'大豆',h:.98,hair:'#33241e',top:'#d2503c',pants:'#4d6480',boots:'#7a4a2c',cheek:1,kid:1},xiaodou:{name:'小豆',h:.95,hair:'#33241e',top:'#4c9a6c',pants:'#6a553c',boots:'#7a4a2c',cheek:1,kid:1},
  azhun:{name:'車掌阿準',h:1.46,hair:'#231c1a',top:'#7a2232',pants:'#2c2a34',boots:'#1f1a1c',brass:1,collar:'#f3e6c6'},
+ /* 車掌到哪一站，就換哪一站的衣服 */
+ azhun_lake:{name:'車掌阿準',h:1.46,hair:'#231c1a',top:'#5f7680',skirt:'#4e646e',boots:'#2f2a28',collar:'#f4efe2',belt:'#8d9a86'},
+ azhun_des:{name:'車掌阿準',h:1.46,hair:'#231c1a',top:'#f1e6cc',pants:'#c9a56e',boots:'#8a5a34',scarf:'#c9563a'},
+ azhun_moon:{name:'車掌阿準',h:1.46,hair:'#231c1a',top:'#39426b',pants:'#2b3150',boots:'#1f1a1c',scarf:'#f2e3a6',brass:1},
  zhanggui:{name:'便當伯',h:1.34,hair:'#a8a298',top:'#e6d8b4',pants:'#5a5a68',apron:'#c2582f',boots:'#3c2c26',wide:1.2,squint:1,brow:'#a8a298'}};
 Object.assign(B.voice,{鐵枝伯:150,阿郵:330,大角叔:120,銅伯:175,阿風:190,燈婆:235,骨頭博士:260,小麥:430,陳師傅:165,秀枝姨:290,阿樹:140,林老師:310,大豆:450,小豆:480,車掌阿準:210,便當伯:180});
 if(F)for(const k in LOOK)F.LOOK[k]={name:LOOK[k].name,h:LOOK[k].h,robe:LOOK[k].top,hair:LOOK[k].hair};
@@ -41,6 +45,9 @@ const DRESS={
  chenshi(p){p.H.add(cyl('#ffffff',p.r*.95,p.r*.86,p.r*.5,0,p.r*.86,0,0,0,0,20));for(let i=0;i<7;i++)p.H.add(ball('#ffffff',p.r*.46,cos(i*.9)*p.r*.55,p.r*1.3,sin(i*.9)*p.r*.55,12));stache(p.H,p.r,'#3a2a22')},
  ashu(p){p.H.add(cyl('#4c6a48',p.r*1.08,p.r*1.14,p.r*.42,0,p.r*.62,0,0,0,0,22),mesh(new T.SphereGeometry(p.r*1.08,20,10,0,PI*2,0,PI*.5),'#4c6a48',0,p.r*.78,0),ball('#d7c08e',p.r*.2,0,p.r*1.85,0,10));stache(p.H,p.r,'#2f231c');const x=new T.Group();x.add(cyl('#8a6a3c',.02,.022,.62,0,0,0),box('#6a6a72',.2,.09,.03,.06,.28,0));x.position.set(-p.w*.4,p.y(.6),-p.w*1.05);x.rotation.z=.5;p.B.add(x)},
  linshi(p){glasses(p.H,p.r,'#6d4426')},azhun(p){cap(p.H,p.r,'#5f1822');p.A[1].add(cyl('#f0c65a',.045,.045,.016,0,-p.al-.02,.06,PI/2,0,0,16))},
+ azhun_lake(p){const H=p.H,r=p.r;H.add(cyl('#c7b384',.02,r*1.75,r*.78,0,r*1.05,0,0,0,0,28),cyl('#a8935f',r*1.72,r*1.78,r*.05,0,r*.66,0,0,0,0,28),ball('#8a744a',r*.09,0,r*1.46,0,8));p.A[1].add(cyl('#f0c65a',.045,.045,.016,0,-p.al-.02,.06,PI/2,0,0,16))},
+ azhun_des(p){const H=p.H,r=p.r;H.add(mesh(new T.SphereGeometry(r*1.16,22,12,0,PI*2,0,PI*.52),'#fbf3df',0,r*.2,0),mesh(new T.TorusGeometry(r*1.08,r*.13,8,26),'#c9563a',0,r*.36,0,PI/2));const v=box('#fbf3df',r*1.7,r*1.5,r*.12,0,-r*.35,-r*1.02,.12);H.add(v)},
+ azhun_moon(p){cap(p.H,p.r,'#2b3150','#f2e3a6')},
  xiuzhi(p){p.B.add(mesh(new T.TorusGeometry(p.w*.55,.012,6,20),'#ffd35c',0,p.y(.86),.03,1.3));p.H.add(ball('#ff8fa8',p.r*.2,p.r*.8,p.r*.55,p.r*.35,10))},
  dadou(p){brim(p.H,p.r,'#b8442f','#fff0d8',1,{curl:.2})},xiaodou(p){brim(p.H,p.r,'#3f8a5f','#fff0d8',1,{curl:.2})},
  zhanggui(p){p.H.add(cyl('#fff4dc',p.r*1.03,p.r*1.06,p.r*.22,0,p.r*.5,0,-.1,0,0,22))}};
@@ -86,7 +93,7 @@ B.animFolk=(G,t,dt)=>{const d=G.userData;if(!d.mine){F&&F.animate(G,t,dt);return
  if(d.shout>0){d.shout-=dt;hx-=.34;my=3;mx=1.15;a0=[-2.3,0,-.5];a1=[-2.3,0,.5]}
  if(d.shy>0){d.shy-=dt;hx+=.2;a0=[-1.0,0,.35];a1=[-1.0,0,-.35]}
  if(d.hop>0){d.hop-=dt;up+=abs(sin(t*8.5))*.2;a0[0]=a1[0]=-1.6}
- if(d.pose==='point'){a1=[-1.55,0,.1]}else if(d.pose==='hold'){a0=[-1.25,.0,.12];a1=[-1.25,.0,-.12]}else if(d.pose==='hips'){a0=[.2,0,-.75];a1=[.2,0,.75]}else if(d.pose==='cheer'){a0=[-2.8+.2*sin(t*9),0,-.3];a1=[-2.8+.2*cos(t*9),0,.3];my=1.6}else if(d.pose==='hug'){a0=[-1.5,0,-.35];a1=[-1.5,0,.35]}else if(d.pose==='strum'){a0=[-1.2,0,-.35];a1=[-.95+.18*sin(t*9.6),0,-.35]}else if(d.pose==='sit'){u.legs[0].rotation.x=u.legs[1].rotation.x=-1.5;up-=u.h*.2}
+ if(d.pose==='point'){a1=[-1.55,0,.1]}else if(d.pose==='hold'){a0=[-1.25,.0,.12];a1=[-1.25,.0,-.12]}else if(d.pose==='hips'){a0=[.2,0,-.75];a1=[.2,0,.75]}else if(d.pose==='cheer'){a0=[-2.8+.2*sin(t*9),0,-.3];a1=[-2.8+.2*cos(t*9),0,.3];my=1.6}else if(d.pose==='hug'){a0=[-1.5,0,-.35];a1=[-1.5,0,.35]}else if(d.pose==='strum'){a0=[-1.2,0,-.35];a1=[-.95+.18*sin(t*9.6),0,-.35]}else if(d.pose==='rub'){a1=[-1.25+.12*cos(t*8),0,.25*sin(t*8)];hx+=.12}else if(d.pose==='sit'){u.legs[0].rotation.x=u.legs[1].rotation.x=-1.5;up-=u.h*.2}
  const k=min(1,dt*14);for(const [a,v] of[[u.arms[0],a0],[u.arms[1],a1]]){a.rotation.x+=(v[0]-a.rotation.x)*k;a.rotation.z+=(v[2]-a.rotation.z)*k}
  u.H.rotation.set(hx+(d.headX||0),hy*(d.speak>0?.3:1)+(d.headY||0),hz);u.B.scale.y=1+.008*br;b.rotation.x=bx;b.rotation.z=(d.tilt||0)+.05*sin(q)*w;b.position.y+=(up-b.position.y)*min(1,dt*26);
  const [op,sm]=u.mouth.children;u.mo=(u.mo||.4)+(my-(u.mo||.4))*min(1,dt*22);op.visible=u.mo>.62;op.scale.set(1.15*mx,.5*u.mo,.35);sm.visible=!op.visible;sm.rotation.z=d.sad?PI*.07:PI*1.07;sm.position.y=d.sad?-u.r*.12:u.r*.13;u.wink-=dt;if(u.wink<-.12)u.wink=1.6+random()*3.6;u.eyes.scale.y=(u.wink<0||d.laugh>0)?.12:1;u.eyes.position.y=(1-u.eyes.scale.y)*u.r*.03};
