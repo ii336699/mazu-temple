@@ -8,6 +8,17 @@
 
 
 
+
+## 12/25 01:00 正式站上架「手機版」（main c1d041a）
+主委 12/25 00:24「幫我上架 並在一開始的新地圖舊地圖選項中加上 手機版」。
+- 開頭三個選項：新地圖 `35`、舊地圖 `0`、手機版 `35p`（`selectedMap`）。手機打開時手機版排第一個，電腦排第三個。設定裡的「地圖」也有三個。
+- `PHV`＝選了手機版。**減面的東西全部只看 PHV**（`window.MZ_PHONE=PHV`）：phone.js／phone.wasm、`-ph.glb`、垂藤、遠處簡化、燈籠分格、路人一次畫完、抗鋸齒。新地圖、舊地圖跟上架前一樣。電腦也能選手機版。
+- 閃退紀錄的畫質欄會多「/手機版」。
+- 備份：分支 `backup-prod-1225-0050`（7f83023）。要退回：把 main 改回那一版。
+- 部署時 Cloudflare 會先跑 `atelier-v2/build.cjs` 和 `cozy/build.cjs` 改 index.html，所以線上的檔案比 repo 長；要比對先在本機跑這兩支。
+- 模擬器測過：三個選項、設定裡切換、手機和電腦尺寸，沒有錯誤；679 個物件全部換到。同樣站在廟門口附近，手機版一個畫面約 70 萬面，新地圖約 130 萬面。**真手機沒測。**
+- 測試站（audio-fix）還是舊的進場方式，沒有這個選單；手機開 ?map=35 就是減過面的。
+
 ## 12/24 16:40 A page to look at every reduced model (test site only)
 主委 15:16「能開一個測試網頁 是讓我看優化過的所有模組嗎」→ `public/models/` on audio-fix: https://audio-fix-mazu-temple.harper88888.workers.dev/models/ . Never copy this folder to main (38 MB).
 - 249 models: turn / zoom, 原本／優化後／並排／遠處用, parts, mark「這個差太多」and copy the list to paste back. `#名稱` opens one directly.
