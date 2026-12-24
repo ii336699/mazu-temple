@@ -10,7 +10,7 @@ let rs=null; const rnd=()=>{ const v=rs(); P().rs=rs.state(); return v; }; R.rnd
 /* ---------- 路線圖 ---------- */
 R.genMap=floor=>{ const p=P(), heat=p.heat|0, rows=[]; const lanes=4; const at=[]; for(let r=0;r<ROWS;r++) at.push(new Map());
   const np=4; for(let i=0;i<np;i++){ let c=i<lanes?i:(rnd()*lanes)|0; if(i===3&&rnd()<.35) c=(rnd()*lanes)|0; for(let r=0;r<ROWS;r++){ if(!at[r].has(c)) at[r].set(c,{c,to:new Set()}); if(r<ROWS-1){ let n=U.clamp(c+((rnd()*3)|0)-1,0,lanes-1); for(const [a,q] of at[r]) if((a<c&&[...q.to].some(t=>t>n))||(a>c&&[...q.to].some(t=>t<n))) n=c; at[r].get(c).to.add(n); c=n; } } }
-  for(let r=0;r<ROWS;r++){ const l=[...at[r].values()].sort((a,b)=>a.c-b.c); rows.push(l.map(q=>({c:q.c,jx:(rnd()-.5)*.36,t:'fight',to:[...q.to]}))); }
+  for(let r=0;r<ROWS;r++){ const l=[...at[r].values()].sort((a,b)=>a.c-b.c); rows.push(l.map(q=>({c:q.c,jx:(rnd()-.5)*.24,t:'fight',to:[...q.to]}))); }
   for(let r=0;r<ROWS-1;r++) for(const q of rows[r]) q.to=q.to.map(c=>rows[r+1].findIndex(z=>z.c===c)).filter(i=>i>=0);
   const mid=[]; for(let r=1;r<ROWS-1;r++) rows[r].forEach((q,i)=>{ if(r===3){ q.t=rnd()<.62?'treasure':'fight'; return; } mid.push([r,q]); });
   if(!rows[3].some(q=>q.t==='treasure')) rows[3][(rnd()*rows[3].length)|0].t='treasure';
