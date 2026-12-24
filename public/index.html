@@ -10562,7 +10562,7 @@ function flyCtlTick(dt){ let d=flyDir; if(keys.has(" ")) d=1; else if(keys.has("
 function flyClamp(x,z){ if(x>2600) return [x,z]; /* (望月丘陵) */ const B=WORLD_BOX; return [Math.max(B.x0+1,Math.min(B.x1+20,x)),Math.max(B.z0+1,Math.min(B.z1-1,z))]; } /* (was ±140: flying stopped dead short of 天后山 and the coast, 11/16) — over the sea up to 20 m out */ /* flying goes anywhere, walls and closed areas included */
 /* 主委 walking speed: 1× (normal) up to 5×, remembered on this device; only ever applies while signed in as 主委 */
 const CHAIR_SPDS=[1,1.5,2,3,5,8]; let CHAIR_SPD=load("mz.spd",1); if(!CHAIR_SPDS.includes(CHAIR_SPD)) CHAIR_SPD=1;
-function applyChairSpeed(){ if(!meAv) return; const sk=window.MZ_SZWALK?window.MZ_SZWALK():1, ch=me&&me.sp&&CHAIR_SPD>1?CHAIR_SPD:1; meAv.moveSpeed=ch===1&&sk===1?undefined:4.97*ch*sk; } /* (12/12: a giant takes longer strides) */
+function applyChairSpeed(){ if(!meAv) return; const sk=window.MZ_SZWALK?window.MZ_SZWALK():1, ch=me&&me.sp&&CHAIR_SPD>1?CHAIR_SPD:1; meAv.moveSpeed=ch===1&&sk===1?undefined:4.97*ch*sk; if(ch===1&&sk===1&&window.MZ_LFSPEED) window.MZ_LFSPEED(); /* (this runs 1.5 s after the page opens and wiped the speed of a hat already on) */ } /* (12/12: a giant takes longer strides) */
 HANDLERS.chairSpeed=()=>{ if(!me.sp) return; CHAIR_SPD=CHAIR_SPDS[(CHAIR_SPDS.indexOf(CHAIR_SPD)+1)%CHAIR_SPDS.length]; save("mz.spd",CHAIR_SPD); applyChairSpeed(); toast(`移動速度 ${CHAIR_SPD}×`); openChair(); };
 setTimeout(applyChairSpeed,1500);
 /* 主委：白天黑夜 (11/16) — 自動 (the game's own clock) → 白天 → 黃昏 → 夜晚 → 自動; only on this device, for the chair */
@@ -11188,11 +11188,13 @@ function phxTick(s,h,av,t,dt,near){ const P=s.userData.phx; PHX_T.value=t;
   if(P.birds) P.birds.forEach(B=>{ const vis=fly&&near; B.obj.visible=vis; if(!vis) return; B.mix.update(dt*2); phxPath(B.sign,u,B.obj.position); B.obj.scale.setScalar(.125*Math.min(1,u*8,(1-u)*7));
     phxPath(B.sign,u+.002,_phA).sub(B.obj.position).normalize(); _phS.copy(_phA).cross(_phY).normalize(); _phU.copy(_phS).cross(_phA); _phM.makeBasis(_phA,_phU,_phS); B.obj.quaternion.setFromRotationMatrix(_phM); });
   if(near&&Math.random()<dt*3){ s.updateMatrixWorld(true); _phB.set((Math.random()-.5)*.6,.3+Math.random()*.6,(Math.random()-.5)*.4); s.localToWorld(_phB); try{ fwEmit(_phB.x,_phB.y,_phB.z,(Math.random()-.5)*.2,.25+Math.random()*.3,(Math.random()-.5)*.2,"#fff2b0","#ffcf61",.5+Math.random()*.4,.05,.2,-.1,.9); }catch(e){} } } /* (gold dust drifting up off the crown) */
+/* 贊助頭飾 (12/24 23:56 主委「都幫他們加上速度跟雪橇一樣 但不會跟其他坐騎速度重疊 從璀璨黃金王冠 到錦繡雙鳳冠」): wearing one walks at the sled's own speed; on the bike or the sled only the ride's speed counts (lfSpeed) */
+const SPON_RUN=new Set(["hb_crown","hb_duck","hb_btiger","hb_bfly","hb_mech","hb_phoenix"]);
 function hfxTick(av,dt,near){ const h=av.accHead, id=h&&h.userData.hfx; let F=id&&HFX[id]; if(id==="h_xsanta"&&av.look&&av.look[3]===28&&HFX.h_xset) F=HFX.h_xset; /* (聖誕帽＋聖誕老公公裝 together: the set's own effect) */
   if(F&&F.claw) clawFloat(av,dt); else if(av._clw){ av._clw=null; if(av.seat<0&&!(av.act>=0)&&!av.innLie&&!av._hop){ av.parts.rotation.set(0,0,0); av.parts.position.set(0,0,0); } }
   foxTail(av,!!(F&&F.tail)&&!av.back59?.parent); if(av.foxTail){ const t=performance.now()/1000+(av.t||0); av.foxTail.userData.segs.forEach((s,i)=>{ s.rotation.z=Math.sin(t*2.2-i*.55)*.16*(i?1:.5); }); }
   if(id!=="h_xsanta2"&&av._snowF){ if(av._snowF.g) scene.remove(av._snowF.g); av._snowF=null; } /* (the snowman goes when the hat comes off) */
-  { const run=id==="h_xantler"; if(run!==!!av._runHat){ av._runHat=run; av.walkCadence=run?18:undefined; if(av===meAv){ window.MZ_RUNHAT=run; try{ window.MZ_LFSPEED&&window.MZ_LFSPEED(); }catch(e){} } } }
+  { const run=id==="h_xantler"?1:SPON_RUN.has(id)?2:0; if(run!==(av._runHat|0)){ av._runHat=run; av.walkCadence=run?18:undefined; if(av===meAv){ window.MZ_RUNHAT=run; try{ window.MZ_LFSPEED&&window.MZ_LFSPEED(); }catch(e){} } } }
   if(!F) return;
   { const G5=h.userData.h5g; if(G5){ const t=performance.now()/1000; const v=G5.f==="flicker"?Math.max(.45,.82+.16*Math.sin(t*11)*Math.sin(t*6.7)+.08*Math.sin(t*23)):.72+.28*Math.sin(t*2.6); for(const m of G5.mats) m.userData.uG.value=v; for(const s of G5.sp){ s.material.opacity=.3+.55*v; s.scale.setScalar(s.userData.s0*(.8+.35*v)); } } }
   if(F.ghost&&av.walking&&near&&av.root.visible) ghostTick(av,F.ghost);
@@ -25468,7 +25470,7 @@ const RECIPES=["當歸鴨麵線","四物雞湯","滷肉飯","牛肉麵","香菇�
 function bookPrize(d){ const r=Math.random(); if(r<.3){ energy(20); return "老闆送你《元氣百科》，翻一翻精神都來了（體力 +20）。"; } if(r<.45&&(d.spd|0)<15){ d.spd=(d.spd|0)+1; lfSpeed(); return `老闆送你《疾走之書》，走路永久變快 1%（現在 +${d.spd}%）。`; }
   if(r<.75){ const left=RECIPES.filter(n=>!(d.rcp||[]).includes(n)); if(left.length){ const n=left[(Math.random()*left.length)|0]; d.rcp=(d.rcp||[]).concat(n); return `老闆送你一本食譜《${n}》，回家的廚房就能煮。`; } }
   const c=100+((Math.random()*5)|0)*100; bag.coins+=c; return `老闆送你一本舊書，翻開掉出 ${c} 平安幣！`; }
-function lfSpeed(){ try{ const d=LF(); if(me.sp&&typeof CHAIR_SPD!=="undefined"&&CHAIR_SPD>1) return; let rid=false; try{ rid=BK.on||SLD.on; }catch(e){} if(rid) return; meAv.moveSpeed=window.MZ_RUNHAT?4.97*BK_X*(2/3)*(1+(d.spd|0)/100):(d.spd|0)?4.97*(1+(d.spd|0)/100):undefined; }catch(e){} } window.MZ_LFSPEED=()=>lfSpeed(); /* (🦌 麋鹿角髮箍: running, a third slower than the bike) */
+function lfSpeed(){ try{ const d=LF(); if(me.sp&&typeof CHAIR_SPD!=="undefined"&&CHAIR_SPD>1) return; let rid=false; try{ rid=BK.on||SLD.on; }catch(e){} if(rid) return; meAv.moveSpeed=window.MZ_RUNHAT===2?sdSpd():window.MZ_RUNHAT?4.97*BK_X*(2/3)*(1+(d.spd|0)/100):(d.spd|0)?4.97*(1+(d.spd|0)/100):undefined; }catch(e){} } window.MZ_LFSPEED=()=>lfSpeed(); /* (🦌 麋鹿角髮箍: running, a third slower than the bike) */
 setTimeout(lfSpeed,3000);
 
 GL["tw:flower"]=()=>{ openSheet("lfFlw","💐 心語花店",`<p class="lead">雅琪店長：「工讀生來啦！今天的訂單麻煩你囉。客人要什麼花、什麼顏色、什麼感覺，照著包就對了。」</p><div class="row"><button class="primary" data-act="lfFlwGo">開始打工</button><button class="secondary" data-act="lfFlwShop">買種子</button><button class="secondary" data-act="lfRank" data-v="flower">今日排名</button></div><p class="note">每張單照星星發打工費：★★★ 500、★★ 300、★ 200 平安幣。</p>`); };
