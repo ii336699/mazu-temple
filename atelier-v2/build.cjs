@@ -1,6 +1,6 @@
 // Apply the wardrobe to the current checkout. Fail closed on drift.
 const fs=require('node:fs'),path=require('node:path')
-if(process.env.CF_WORKERS_BRANCH && !["main","main-test"].includes(process.env.CF_WORKERS_BRANCH))process.exit(0) // main-test: the test server of the live version (12/24)
+if(process.env.CF_WORKERS_BRANCH && !["main","main-test","isl-test"].includes(process.env.CF_WORKERS_BRANCH))process.exit(0) // main-test: the test server of the live version (12/24)
 const read=p=>fs.readFileSync(p,'utf8')
 const client='public/index.html',server='src/worker.js'
 let h=read(client),w=read(server)
