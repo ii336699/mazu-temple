@@ -23,7 +23,7 @@ DG.restat=()=>{ const s={}; for(const k of KEYS) s[k]=0; const add=o=>{ if(o) fo
   if(H) for(const k in H.buff) if(H.buff[k].stat) add(H.buff[k].stat);
   const wm=Math.min(10,SV.wm[P.w]|0); s.atk+=P.pure?0:wm*.02;
   const old=P.maxHp; P.maxHp=Math.max(30,Math.round(100+s.hp+(P.hpAdd||0))); if(old&&P.maxHp>old) P.hp+=P.maxHp-old; P.hp=Math.min(P.hp,P.maxHp);
-  s.crit+=DG.WEAPONS[P.w].crit; if(DG.fk('hawk')) s.crit+=.1;
+  s.crit+=DG.WEAPONS[P.w].crit; add(DG.WEAPONS[P.w].stat); if(DG.fk('hawk')) s.crit+=.1;
   DG.ST=s; DG.HK=hk; if(H){ H.dashMax=1+Math.max(0,s.dash); } };
 g.restat=DG.restat;
 const run=(k,c)=>{ const L=DG.HK[k]; if(!L.length) return c; const was=c.b; for(const h of L.slice()){ c.b=h.b; h.f(c,h.v,c.dt); } c.b=was; return c; };
@@ -90,7 +90,7 @@ function kill(m,o={}){ if(m.dead) return; if(m.k==='jar'&&!m.blown){ m.hp=1; m.b
   DG.onKill&&DG.onKill(m,o); }
 g.kill=kill;
 /* 來源 src：atk 普攻、skill 技能、ult、boon、relic、trap */
-function strike(m,mul,o={}){ if(!m||m.dead||m.hid) return 0; const S=S_(), src=o.src||'atk', c={g,m,mul,crit:false,x:H.x,z:H.z}; let cr=0;
+function strike(m,mul,o={}){ if(!m||m.dead||m.hid||m.inv) return 0; const S=S_(), src=o.src||'atk', c={g,m,mul,crit:false,x:H.x,z:H.z}; let cr=0;
   if(src==='atk'){ c.mul*=1+S.atkDmg; run('pre',c); if(DG.fk('back')&&Math.abs(U.dang(m.ang,Math.atan2(H.x-m.x,H.z-m.z)))>1.9) c.mul*=1.5; if(DG.fk('pierce')){ if(H.pt===m) H.pn=Math.min(5,(H.pn|0)+1); else { H.pt=m; H.pn=0; } c.mul*=1+.08*H.pn; } if(H.buff.sure){ cr=1; c.mul*=1+H.buff.sure.v; if(!H.buff.sure.used){ H.buff.sure.used=1; H.buff.sure.t=Math.min(H.buff.sure.t,.12); } } }
   if(src==='skill') c.mul*=1+S.skill;
   if(src==='atk'||src==='skill'||src==='ult') if(cr||W.rnd()<S.crit+(m.link>0?S.linkCrit:0)){ c.crit=true; c.mul*=1.6+S.cdmg; }
@@ -202,7 +202,7 @@ function take(d){ if(d.k==='coin'){ g.coin(d.v); snd('coin',.7); } else if(d.k==
 const WP=()=>DG.WEAPONS[P.w];
 const reach=()=>{ const s=WP().combo[0], a=1+S_().area; return s.kind==='arc'||s.kind==='circle'?s.r*a+.1:s.kind==='line'?s.r*a*(DG.fk('long')?1.35:1):s.kind==='slam'?(s.off+s.r*.8)*a:8.6; };
 DG.reach=reach;
-function target(R){ const ix=DG.IN.mx, iz=DG.IN.mz, mv=hyp(ix,iz)>.2; let b=null,q=1e9; for(const m of W.mobs){ if(!alive(m)||m.spawn>0) continue; const d=at(m.x,m.z,H.x,H.z)-m.r; if(d>R) continue; let s=d; if(mv){ const c=((m.x-H.x)*ix+(m.z-H.z)*iz)/((d+m.r)||1); s-=c*1.1; } if(m===H.tg) s-=.7; if(m.k==='lotus') s-=.6; if(s<q){ q=s; b=m; } } return b; }
+function target(R){ const ix=DG.IN.mx, iz=DG.IN.mz, mv=hyp(ix,iz)>.2; let b=null,q=1e9; for(const m of W.mobs){ if(!alive(m)||m.spawn>0||m.inv) continue; const d=at(m.x,m.z,H.x,H.z)-m.r; if(d>R) continue; let s=d; if(mv){ const c=((m.x-H.x)*ix+(m.z-H.z)*iz)/((d+m.r)||1); s-=c*1.1; } if(m===H.tg) s-=.7; if(m.k==='lotus') s-=.6; if(s<q){ q=s; b=m; } } return b; }
 function begin(){ const w=WP(), S=S_(), n=w.combo.length; if(H.ct<=0) H.combo=0; const i=H.combo%n, st=w.combo[i]; const tg=target(reach()+1.2); H.tg=tg; const mv=hyp(DG.IN.mx,DG.IN.mz)>.2; let a=H.ang; if(tg) a=Math.atan2(tg.x-H.x,tg.z-H.z); else if(mv) a=Math.atan2(DG.IN.mx,DG.IN.mz); H.ang=a; H.act={k:'atk',i,st,t:0,done:0,a}; H.gain=0; H.atkN++;
   const sp=st.kind==='shot'||st.kind==='orb'; if(!sp){ const d=tg?at(tg.x,tg.z,H.x,H.z)-tg.r-.5:.6; const L=tg?U.clamp(d-.3,0,i===n-1?1.4:.9):(DG.IN.atk?.35:0); H.lun=L/.12; H.lunT=.12; H.lx=Math.sin(a); H.lz=Math.cos(a); } if(!sim()){ snd(st.kind==='slam'?'heavy':st.kind==='shot'?'shot':st.kind==='orb'?'orb':'swing'); } }
 function hitArea(kind,o,mul,x){ let n=0; for(const m of W.mobs.slice()) if(alive(m)){ const h=kind==='arc'?inArc(o,m.x,m.z,m.r):kind==='circle'?at(m.x,m.z,o.x,o.z)<o.r+m.r:inLine(o,m.x,m.z,m.r); if(h){ strike(m,mul,x); n++; } } if(kind==='circle') breakAt(o.x,o.z,o.r); else for(const h of W.haz.slice()) if((h.k==='pot'||h.k==='jar')&&!h.dead&&!h.fuse&&(kind==='arc'?inArc(o,h.x,h.z,h.r):inLine(o,h.x,h.z,h.r))) breakAt(h.x,h.z,.05); return n; }

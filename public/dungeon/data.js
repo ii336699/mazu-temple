@@ -7,32 +7,32 @@ const pct=v=>Math.round(v*100)+'%';
 /* ---------- 武器 ---------- */
 // combo: t 一刀多久、at 何時打到、kind arc/line/circle/shot、r 距離、a 角度(弧度)、w 寬、m 倍率、k 擊退
 DG.WEAPONS={
-  khopesh:{n:'沙彎刀',d:'三刀一組，第三刀轉一圈。好上手，什麼都打得到。',atk:20,crit:.05,free:1,
+  khopesh:{n:'沙彎刀',d:'三刀一組，第三刀轉一圈。好上手，什麼都打得到。',atk:22,crit:.05,free:1,stat:{def:.12},
     combo:[{t:.34,at:.12,kind:'arc',r:2.5,a:2.1,m:1,k:2.5},{t:.32,at:.11,kind:'arc',r:2.5,a:2.1,m:1,k:2.5,flip:1},{t:.5,at:.2,kind:'circle',r:2.75,m:1.7,k:6,spin:1}],
     skill:{n:'旋沙斬',d:'衝出去一路砍過去',cd:4.2,m:2.2},
     forge:[[{k:'crescent',n:'月牙',d:'第三刀會飛出一道刀氣'},{k:'drink',n:'飲沙',d:'第三刀打中敵人回 1 點生命（一間房最多 12）'}],
            [{k:'whirl',n:'旋風',d:'第三刀轉兩圈，範圍大三成'},{k:'sunburn',n:'烈日',d:'每一刀都會讓敵人燒起來'}]]},
-  spear:{n:'日輪長槍',d:'刺得遠、刺得直，一次穿過好幾個。',atk:23,crit:.06,free:1,
+  spear:{n:'日輪長槍',d:'刺得遠、刺得直，一次穿過好幾個。',atk:26.5,crit:.06,free:1,stat:{def:.08},
     combo:[{t:.36,at:.13,kind:'line',r:4.1,w:.95,m:1,k:3},{t:.36,at:.13,kind:'line',r:4.1,w:.95,m:1,k:3},{t:.55,at:.22,kind:'line',r:4.9,w:1.35,m:1.75,k:8}],
     skill:{n:'擲日',d:'把長槍丟出去再飛回來，來回都會打到',cd:4.6,m:1.7},
     forge:[[{k:'long',n:'穿雲',d:'刺得更遠，距離多三成五'},{k:'flurry',n:'連刺',d:'第三下變成連刺三下'}],
            [{k:'pierce',n:'破甲',d:'一直刺同一個敵人，傷害越來越高（最多多四成）'},{k:'burst',n:'日輪',d:'槍尖的地方會爆開一圈'}]]},
-  bow:{n:'隼羽弓',d:'站遠遠地射，第三箭一次三支。',atk:16,crit:.09,free:1,
+  bow:{n:'隼羽弓',d:'站遠遠地射，第三箭一次三支。',atk:14.5,crit:.09,free:1,
     combo:[{t:.38,at:.16,kind:'shot',n:1,m:1,k:1.5,sp:17,r:11},{t:.38,at:.16,kind:'shot',n:1,m:1,k:1.5,sp:17,r:11},{t:.52,at:.22,kind:'shot',n:3,sprd:.24,m:.95,k:2.5,sp:17,r:11}],
     skill:{n:'箭雨',d:'一大片箭從天上落下來',cd:5.2,m:.75},
     forge:[[{k:'twin',n:'雙羽',d:'每次多射一支箭'},{k:'hawk',n:'獵隼',d:'箭會自己追敵人，會心率 +10%'}],
            [{k:'through',n:'穿楊',d:'箭可以再穿過兩個敵人'},{k:'boom',n:'爆羽',d:'第三箭打中會爆炸'}]]},
-  dagger:{n:'雙蠍匕',d:'出手最快，很容易打出會心。要貼近一點。',atk:12.5,crit:.15,cost:120,
+  dagger:{n:'雙蠍匕',d:'出手最快，很容易打出會心。要貼近一點。',atk:13.5,crit:.15,stat:{dodge:.08},cost:120,
     combo:[{t:.2,at:.07,kind:'arc',r:2.05,a:1.7,m:1,k:.8},{t:.2,at:.07,kind:'arc',r:2.05,a:1.7,m:1,k:.8,flip:1},{t:.2,at:.07,kind:'arc',r:2.05,a:1.7,m:1,k:.8},{t:.34,at:.12,kind:'line',r:2.7,w:1.3,m:2,k:3.5}],
     skill:{n:'影襲',d:'閃到最近的敵人背後連刺三下',cd:3.4,m:1.25},
     forge:[[{k:'venom',n:'毒牙',d:'打中會讓敵人中毒'},{k:'quick',n:'疾影',d:'連續打中會越打越快（最多快兩成四）'}],
            [{k:'back',n:'背刺',d:'從背後打，傷害多一半'},{k:'fling',n:'殘影',d:'第四刀會多丟出兩把匕首'}]]},
-  hammer:{n:'石王戰鎚',d:'慢，但是一鎚一大片，敵人會飛出去。',atk:38,crit:.04,cost:180,
+  hammer:{n:'石王戰鎚',d:'慢，但是一鎚一大片，敵人會飛出去。',atk:36,crit:.04,cost:180,stat:{def:.12},
     combo:[{t:.62,at:.3,kind:'slam',off:1.7,r:2.15,m:1,k:8},{t:.62,at:.3,kind:'slam',off:1.7,r:2.15,m:1,k:8,flip:1},{t:.85,at:.42,kind:'slam',off:1.8,r:3,m:1.8,k:13}],
     skill:{n:'地裂',d:'往前劈出一條裂縫，打暈敵人',cd:5.4,m:2.1},
     forge:[[{k:'quake',n:'震地',d:'每一鎚外面再多一圈震波'},{k:'heavy',n:'重錘',d:'敵人飛得更遠，撞到牆會暈'}],
            [{k:'meteor',n:'隕石',d:'第三鎚會叫下一塊大石頭'},{k:'iron',n:'鐵壁',d:'揮鎚的時候受到的傷害少四成'}]]},
-  staff:{n:'聖甲法杖',d:'放出會追人的光球，範圍跟技能都很強。',atk:17,crit:.05,cost:240,
+  staff:{n:'聖甲法杖',d:'放出會追人的光球，範圍跟技能都很強。',atk:16,crit:.05,cost:240,
     combo:[{t:.42,at:.17,kind:'orb',n:1,m:1,k:1.5,sp:10,r:10},{t:.42,at:.17,kind:'orb',n:1,m:1,k:1.5,sp:10,r:10},{t:.6,at:.26,kind:'orb',n:3,sprd:.5,m:.9,k:2,sp:10,r:10}],
     skill:{n:'落日',d:'叫下一顆小太陽，砸出一片火海',cd:6,m:2.6},
     forge:[[{k:'double',n:'雙星',d:'每次多放一顆光球'},{k:'big',n:'凝光',d:'光球變大，打中會炸開'}],
@@ -198,9 +198,9 @@ DG.MOBS={
   mask:{n:'金面王',boss:1,fl:[3],hp:4400,dmg:25,sp:2.2,r:1.5,d:'把日光鎖在金字塔底下的王。他只是怕黑。'}
 };
 /* 平衡旋鈕：機器人跑過的數字，見 tools/dungeon/sim.cjs */
-DG.BAL={hp:1.6,boss:1.6,dmg:.74,bdmg:.66,bud:1.6};
+DG.BAL={hp:1.68,boss:1.75,dmg:.72,bdmg:.56,bud:1.6};
 DG.BOSS=['queen','sunbug','mask'];
-DG.FLOOR=[{n:'流沙長廊',sub:'第一層',hp:1,dmg:1},{n:'聖池地宮',sub:'第二層',hp:1.75,dmg:1.22},{n:'金面王室',sub:'第三層',hp:2.7,dmg:1.45}];
+DG.FLOOR=[{n:'流沙長廊',sub:'第一層',hp:1,dmg:1},{n:'聖池地宮',sub:'第二層',hp:1.85,dmg:1.22},{n:'金面王室',sub:'第三層',hp:3.05,dmg:1.45}];
 // 菁英詞綴
 DG.ELITE={
   giant:{n:'巨大',d:'又大又耐打',hp:1.5,size:1.35},swift:{n:'迅捷',d:'跑得快、打得快',sp:1.45,rate:1.4},

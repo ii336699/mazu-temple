@@ -58,7 +58,7 @@ DG.mobsStep=dt=>{ const w=W(); DG.waves(dt); if(!W()) return;
     if(m.poiT>0){ m.poiT-=dt; m.pk=(m.pk||0)-dt; if(m.pk<=0){ m.pk=.6; g.hurtMob(m,DG.pow()*m.poiM*m.poiN*.6,{src:'dot',pure:1,col:'#9be86a'}); if(!DG.sim) FX.burst(m.x,.7,m.z,2,'#8be06a',{sp:.5,up:1.6,g:0}); } if(m.dead) continue; }
     if(m.elite==='guard'&&m.gs<m.gsM){ if((m.gsT-=dt)<=0&&m.gs<=0){ m.gs=m.gsM; m.gsT=9; if(!DG.sim) FX.wave(m.x,m.z,1.6,'#8fe0ff'); } } if(m.elite==='burn'&&m.mv>.4&&(m.fk=(m.fk||0)-dt)<=0){ m.fk=.55; g.zone({x:m.x,z:m.z,r:.75,l:2,own:'m',dmg:m.dmg*.35,kind:'fire'}); }
     /* 被打飛 */ const kv=hyp(m.kx||0,m.kz||0); if(kv>.15){ m.x+=m.kx*dt; m.z+=m.kz*dt; const h=g.push(m,m.r*.8,false); if(h&&kv>4.6&&!m.kw&&!m.boss){ m.kw=1; g.hurtMob(m,DG.pow()*.7*(1+DG.ST.wall),{src:'trap',pure:1,col:'#ffd0a0'}); if(!m.dead) g.stun(m,DG.fk('heavy')?1:.35); if(!DG.sim){ FX.burst(m.x,.6,m.z,8,'#e8c48a',{sp:3,hard:1}); snd('hit',.8); FX.kick(.3); } g.breakAt(m.x,m.z,m.r); m.kx*=-.25; m.kz*=-.25; } const e=Math.exp(-6.5*dt); m.kx*=e; m.kz*=e; if(m.dead) continue; }
-    if(m.stunT>0&&!m.boss){ m.wu*=.8; m.ss*=.8; continue; }
+    if(m.stunT>0&&!m.boss&&m.s!=='fuse'){ m.wu*=.8; m.ss*=.8; continue; }
     m.st+=dt;
     if(m.s==='fuse'){ m.wu=Math.min(1,m.st/m.fuse); if(m.fw) m.fw.set(m.wu,{x:m.x,z:m.z,r:2.35}); if(m.st>=m.fuse){ m.fw&&m.fw.end(); m.blown=1; m.inv=0; const self=m; g.blast(m.x,m.z,2.35,34*DG.FLOOR[w.floor].hp*1.6,m.dmg,{from:m}); if(!self.dead) g.kill(self,{}); } continue; }
     if(m.boss){ BOSS[m.k](m,dt); if(!W()) return; g.push(m,m.r*.7,m.ghost); continue; }

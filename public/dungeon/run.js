@@ -4,7 +4,7 @@
 const DG=window.DG, U=DG.U, g=DG.G, AU=DG.AU, R=DG.RUN={};
 const snd=k=>{ if(!DG.sim) AU.play(k); };
 const P=()=>DG.P, UI=()=>DG.UI, SV=()=>DG.SV, tal=k=>P().pure?0:(SV().tal[k]|0);
-const ROWS=7; R.ROWS=ROWS;
+const ROWS=8; R.ROWS=ROWS;
 let rs=null; const rnd=()=>{ const v=rs(); P().rs=rs.state(); return v; }; R.rnd=rnd;
 
 /* ---------- 路線圖 ---------- */
@@ -14,8 +14,8 @@ R.genMap=floor=>{ const p=P(), heat=p.heat|0, rows=[]; const lanes=4; const at=[
   for(let r=0;r<ROWS-1;r++) for(const q of rows[r]) q.to=q.to.map(c=>rows[r+1].findIndex(z=>z.c===c)).filter(i=>i>=0);
   const mid=[]; for(let r=1;r<ROWS-1;r++) rows[r].forEach((q,i)=>{ if(r===3){ q.t=rnd()<.62?'treasure':'fight'; return; } mid.push([r,q]); });
   if(!rows[3].some(q=>q.t==='treasure')) rows[3][(rnd()*rows[3].length)|0].t='treasure';
-  const W={fight:44,event:20,elite:heat>=2?17:12,shop:9,forge:9,trial:floor?7:4}; for(const [r,q] of mid){ const l=Object.keys(W).filter(k=>!((k==='elite'||k==='trial')&&r<2)&&!((k==='shop'||k==='forge')&&r<2)); q.t=U.weigh(l,k=>W[k],rnd); }
-  const need=(k,lo,hi)=>{ if(mid.some(([r,q])=>q.t===k)) return; const l=mid.filter(([r,q])=>r>=lo&&r<=hi&&(q.t==='fight'||q.t==='event')&&!q.fx); if(l.length){ const q=l[(rnd()*l.length)|0][1]; q.t=k; q.fx=1; } }; need('shop',4,5); need('forge',2,5); need('elite',4,5); need('event',1,5); need('fight',1,2);
+  const W={fight:58,event:17,elite:heat>=2?18:12,shop:9,forge:9,trial:floor?7:4}; for(const [r,q] of mid){ const l=Object.keys(W).filter(k=>!((k==='elite'||k==='trial')&&r<2)&&!((k==='shop'||k==='forge')&&r<2)); q.t=U.weigh(l,k=>W[k],rnd); }
+  const need=(k,lo,hi)=>{ if(mid.some(([r,q])=>q.t===k)) return; const l=mid.filter(([r,q])=>r>=lo&&r<=hi&&(q.t==='fight'||q.t==='event')&&!q.fx); if(l.length){ const q=l[(rnd()*l.length)|0][1]; q.t=k; q.fx=1; } }; need('shop',4,6); need('forge',2,6); need('elite',4,6); need('event',1,6); need('fight',1,2);
   rows[ROWS-1].forEach(q=>{ q.t='rest'; }); rows[0].forEach(q=>{ q.t='fight'; });
   rows.forEach((l,r)=>{ const used=[]; l.forEach(q=>{ if(q.t==='fight'){ q.rw=rollRw(used,floor,r); used.push(q.rw.k+(q.rw.g||'')); } if(q.t==='trial') q.rw={k:'stack'}; if(q.t==='elite') q.rw={k:'relic'}; }); });
   p.map={rows}; p.row=-1; p.node=-1; p.path=[]; };
@@ -46,7 +46,7 @@ const pickEv=()=>{ const p=P(); let l=DG.EVENTS.filter(e=>!p.ev.includes(e.k)&&!
 
 /* 打完了 */
 DG.onClear=()=>{ const p=P(), w=DG.W, t=p.room.t; if(p.room.done) return; p.gold+=t==='boss'?[26,42,75][p.floor]:t==='elite'?8:t==='trial'?0:3; if(t==='trial'){ DG.trialNext(); return; } if(w.rnd()<.3) g.drop('cu',DG.H.x,DG.H.z,1);
-  if(t==='boss'){ g.mat('cu',3); g.mat('ob',2); g.mat('au',1); R.reward({k:'big'},()=>stairs()); } else if(t==='elite'){ g.mat('cu',2); if(rnd()<.6) g.mat('ob',1); g.coin(10); R.reward({k:'relic3'},R.open); } else R.reward(p.room.rw||{k:'coin'},R.open); };
+  if(t==='boss'){ g.mat('cu',3); g.mat('ob',2); g.mat('au',1); g.then('boon'); p.bl=.5; R.reward({k:'big'},()=>stairs()); } else if(t==='elite'){ g.mat('cu',2); if(rnd()<.6) g.mat('ob',1); g.coin(10); g.then('level'); R.reward({k:'relic3'},R.open); } else R.reward(p.room.rw||{k:'coin'},R.open); };
 /* 獎勵：先出現在房間裡，走過去就拿 */
 R.reward=(rw,cb)=>{ const c=rw.k==='boon'?DG.GODS[rw.g]:DG.REWARD[rw.k==='relic3'||rw.k==='big'?'relic':rw.k]; const h=DG.H, q=Math.hypot(h.x,h.z)||1, s=DG.freeSpot(h.x-h.x/q*Math.min(q,2.4),h.z-h.z/q*Math.min(q,2.4)); DG.useAt({x:s.x,z:s.z,r:1.25,auto:1,ic:c.ic,c:c.c,orb:1,label:c.n,fn:()=>{ P().room.done=1; R.take(rw,()=>R.pend(cb)); }}); };
 R.open=()=>{ P().stage='map'; R.save(); DG.openDoor(()=>R.openMap()); };
@@ -58,11 +58,11 @@ R.pend=cb=>{ const p=P(), k=(p.pend||[]).shift(); if(!k){ cb(); return; } const 
 /* ---------- 加護 ---------- */
 const val=b=>DG.boonV(b); const rnum=v=>typeof v==='number'?Math.round(v*1000)/1000:v;
 R.boonIt=(b,x)=>{ const B=DG.BOONS[b.id], G=DG.GODS[B.g]; return Object.assign({ic:B.duo?DG.GODS[B.g2].ic:G.ic,c:G.c,name:B.n,desc:B.d(rnum(val(b))),tag:B.duo?`${G.n}＋${DG.GODS[B.g2].n}`:DG.SLOT[B.slot],tag2:B.duo?'雙神加護':DG.RAR[b.r].n,c2:B.duo?'#ffe27a':DG.RAR[b.r].c,lv:b.lv||1},x); };
-const rar=()=>{ const l=tal('luck')*.06+P().floor*.05, k=rnd(); return k<.05+l*.5?2:k<.3+l*1.5?1:0; };
+const rar=()=>{ const l=tal('luck')*.06+P().floor*.05+(P().bl||0), k=rnd(); return k<.05+l*.5?2:k<.3+l*1.5?1:0; };
 R.offer=(god,n)=>{ const p=P(), have=new Map(p.boons.map(b=>[b.id,b])), slot={}; for(const b of p.boons){ const B=DG.BOONS[b.id]; if(B.slot!=='p') slot[B.slot]=b; } let l=Object.values(DG.BOONS).filter(B=>B.g===god&&!B.duo&&!have.has(B.id)); const out=[]; const gods=new Set(p.boons.filter(b=>!DG.BOONS[b.id].duo).map(b=>DG.BOONS[b.id].g)); const du=Object.values(DG.BOONS).filter(B=>B.duo&&!have.has(B.id)&&(B.g===god||B.g2===god)&&gods.has(B.g)&&gods.has(B.g2)); if(du.length&&p.boons.length>=4&&rnd()<.38) out.push({id:U.pick(du,rnd).id,r:2,lv:1});
   while(out.length<n&&l.length){ const B=U.weigh(l,B=>B.slot==='p'?1:slot[B.slot]?.28:p.boons.length<4?1.7:1.2,rnd); l=l.filter(x=>x!==B); const o=slot[B.slot]; out.push({id:B.id,r:B.slot!=='p'&&o?Math.max(rar(),Math.min(2,o.r+(rnd()<.6?1:0))):rar(),lv:1,sw:B.slot!=='p'&&o?o.id:null}); } return out; };
 R.addBoon=o=>{ const p=P(); if(o.sw) p.boons=p.boons.filter(b=>b.id!==o.sw); p.boons.push({id:o.id,r:o.r,lv:o.lv||1}); if(!DG.sim) SV().dex.b[o.id]=1; DG.restat(); };
-R.boon=(god,cb)=>{ const p=P(), G=DG.GODS[god], n=3+(DG.ST.pick|0); if(!p.off||p.off.god!==god){ p.off={god,l:R.offer(god,n)}; R.save(); } const show=()=>UI().pick({title:G.n,sub:G.s,say:U.pick(G.hi),ic:G.ic,c:G.c,god,items:p.off.l.map(o=>R.boonIt(o,{warn:o.sw?`會換掉「${DG.BOONS[o.sw].n}」`:''})),reroll:p.reroll,onReroll:()=>{ p.reroll--; p.off={god,l:R.offer(god,n)}; R.save(); show(); },skip:'先不用（+15 沙幣）'},i=>{ const o=i>=0?p.off.l[i]:null; p.off=null; if(o){ R.addBoon(o); snd('relic'); } else g.coin(15); cb(); }); show(); };
+R.boon=(god,cb)=>{ const p=P(), G=DG.GODS[god], n=3+(DG.ST.pick|0); if(!p.off||p.off.god!==god){ p.off={god,l:R.offer(god,n)}; R.save(); } const show=()=>UI().pick({title:G.n,sub:G.s,say:U.pick(G.hi),ic:G.ic,c:G.c,god,items:p.off.l.map(o=>R.boonIt(o,{warn:o.sw?`會換掉「${DG.BOONS[o.sw].n}」`:''})),reroll:p.reroll,onReroll:()=>{ p.reroll--; p.off={god,l:R.offer(god,n)}; R.save(); show(); },skip:'先不用（+15 沙幣）'},i=>{ const o=i>=0?p.off.l[i]:null; p.off=null; p.bl=0; if(o){ R.addBoon(o); snd('relic'); } else g.coin(15); cb(); }); show(); };
 R.level=cb=>{ const p=P(), l=p.boons.filter(b=>!DG.BOONS[b.id].duo); if(!l.length){ g.coin(30); UI().toast('還沒有加護，換成沙幣 +30','coin'); cb(); return; } const c=U.shuffle(l,rnd).slice(0,3+(DG.ST.pick|0)); UI().pick({title:'香火',sub:'選一個加護升一級',ic:'incense',c:'#ffb27a',items:c.map(b=>{ const B=DG.BOONS[b.id], n={id:b.id,r:b.r,lv:(b.lv||1)+1}; return R.boonIt(n,{was:B.d(rnum(val(b)))}); }),force:1},i=>{ c[i].lv=(c[i].lv||1)+1; DG.restat(); snd('level'); cb(); }); };
 
 /* ---------- 聖物 ---------- */
