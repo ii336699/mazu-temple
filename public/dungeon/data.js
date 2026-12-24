@@ -9,17 +9,17 @@ const dm=v=>Math.round(SP*v);
 /* ---------- 法器：全部自己射 ---------- */
 /* atk 一顆的傷害、rate 幾秒射一次、cnt 幾顆、sp 飛多快、r 多大、l 射多遠、kind 長相。s 裡的是子彈的特性（跟加持同一套） */
 DG.WEAPONS={
-  incense:{n:'香火杖',d:'直直射出光彈，最好上手',atk:15,rate:.33,cnt:1,sp:16,r:.3,l:11,kind:'light',c:'#ffd76a',free:1,s:{},
+  incense:{n:'香火杖',d:'直直射出光彈，最好上手',atk:14,rate:.33,cnt:1,sp:16,r:.3,l:11,kind:'light',c:'#ffd76a',free:1,s:{},
     up:[[{n:'雙管',d:'每次多射 1 顆',s:{shots:1}},{n:'穿透',d:'子彈多穿過 2 隻怪物',s:{pierce:2}}],[{n:'爆裂',d:'子彈打中會爆炸',s:{boomB:.5}},{n:'連發',d:'射得快四成',s:{aspd:.4}}]]},
   talis:{n:'平安符',d:'符紙會自己轉彎追怪物',atk:16,rate:.44,cnt:1,sp:11,r:.34,l:13,kind:'talis',c:'#ffe48a',free:1,s:{homeB:6},
     up:[[{n:'一疊符',d:'每次多射 1 張',s:{shots:1}},{n:'定身符',d:'一成五機率讓怪物停住',s:{stunB:.15}}],[{n:'連環符',d:'打中會裂成兩張小的',s:{splitN:2}},{n:'火符',d:'怪物會著火',s:{burnB:.8}}]]},
-  gourd:{n:'火葫蘆',d:'一次噴出五團火，越近越痛',atk:9.5,rate:.62,cnt:5,sprd:.17,sp:13,r:.32,l:6.8,kind:'fire',c:'#ff8a3a',free:1,s:{},
+  gourd:{n:'火葫蘆',d:'一次噴出五團火，越近越痛',atk:10.5,rate:.6,cnt:5,sprd:.17,sp:13,r:.32,l:7.4,kind:'fire',c:'#ff8a3a',free:1,s:{},
     up:[[{n:'大口',d:'每次多噴 2 團',s:{shots:2}},{n:'長頸',d:'噴得遠五成',s:{range:.5}}],[{n:'烈酒',d:'怪物會著火',s:{burnB:.7}},{n:'炸酒',d:'火團打中會爆炸',s:{boomB:.4}}]]},
   flag:{n:'雷令旗',d:'雷球打中會跳到旁邊兩隻',atk:15,rate:.46,cnt:1,sp:15,r:.32,l:11,kind:'bolt',c:'#c7b0ff',cost:80,s:{chainN:2,chainM:.45},
     up:[[{n:'多跳',d:'再多跳 2 隻',s:{chainN:2}},{n:'麻痺',d:'一成五機率讓怪物停住',s:{stunB:.15}}],[{n:'雙雷',d:'每次多射 1 顆',s:{shots:1}},{n:'高壓',d:'子彈傷害 +45%',s:{bul:.45}}]]},
-  vase:{n:'淨水瓶',d:'大顆水球，穿過所有怪物',atk:23,rate:.78,cnt:1,sp:9,r:.62,l:12,kind:'water',c:'#7fdcf2',cost:120,s:{pierce:99},
+  vase:{n:'淨水瓶',d:'大顆水球，穿過所有怪物',atk:26,rate:.74,cnt:1,sp:9,r:.62,l:12,kind:'water',c:'#7fdcf2',cost:120,s:{pierce:99},
     up:[[{n:'大瓶',d:'水球大四成',s:{size:.4}},{n:'冰水',d:'怪物會走很慢',s:{slowB:.4}}],[{n:'兩瓶',d:'每次多射 1 顆',s:{shots:1}},{n:'急流',d:'射得快四成',s:{aspd:.4}}]]},
-  wheel:{n:'日輪',d:'飛出去再飛回來，兩趟都會打到',atk:19,rate:.74,cnt:1,sp:14,r:.5,l:8.5,kind:'wheel',c:'#ffb63a',cost:160,s:{pierce:99},back:1,
+  wheel:{n:'日輪',d:'飛出去再飛回來，兩趟都會打到',atk:17.5,rate:.76,cnt:1,sp:14,r:.5,l:8.5,kind:'wheel',c:'#ffb63a',cost:160,s:{pierce:99},back:1,
     up:[[{n:'雙輪',d:'每次多丟 1 個',s:{shots:1}},{n:'大輪',d:'飛輪大四成',s:{size:.4}}],[{n:'快手',d:'射得快四成',s:{aspd:.4}},{n:'燒紅',d:'怪物會著火',s:{burnB:.7}}]]},
   compass:{n:'羅盤',d:'往八個方向一起射',atk:13,rate:.6,cnt:8,sp:12,r:.28,l:8.5,kind:'star',c:'#8ff0d8',cost:200,around:1,s:{},
     up:[[{n:'十二方',d:'變成十二個方向',s:{around:4}},{n:'穿透',d:'子彈多穿過 2 隻怪物',s:{pierce:2}}],[{n:'轉快點',d:'射得快四成',s:{aspd:.4}},{n:'彈牆',d:'子彈碰到牆會彈回來 2 次',s:{bounce:2}}]]},
@@ -263,7 +263,7 @@ DG.MOBS={
   mask:{n:'金面王',boss:1,fl:[3],hp:5200,dmg:23,sp:2.2,r:1.5,d:'把日光鎖在金字塔底下的王。他只是怕黑。'},
   sphinx:{n:'守日石獅',boss:1,fl:[3],hp:5400,dmg:23,sp:2,r:1.6,d:'三千年沒動過。一動起來，整座金字塔都在抖。'}
 };
-DG.BAL={hp:1.5,boss:1.9,dmg:.8,bdmg:.7,bud:2.1};
+DG.BAL={hp:1.4,boss:1.9,dmg:.8,bdmg:.72,bud:2.7};
 DG.BOSS=[['queen','kingcac'],['sunbug','hippok'],['mask','sphinx']];
 DG.FLOOR=[{n:'流沙長廊',sub:'第一層',hp:1,dmg:1},{n:'聖池地宮',sub:'第二層',hp:1.9,dmg:1.22},{n:'金面王室',sub:'第三層',hp:3.3,dmg:1.45}];
 DG.ELITE={
