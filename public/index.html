@@ -23599,13 +23599,15 @@ const chPw=t=>Math.min(1,t/1.4);
 function chargeTick(dt){ if(!CHG) return; CHG.t+=dt; const k=chPw(CHG.t); const i=CHG.el.querySelector("i"); if(i) i.style.width=Math.round(k*100)+"%"; CHG.el.querySelector("span").textContent=k>=1?"最遠了！放開拋竿":"蓄力中…放開拋竿"; try{ meAv.path=[]; meAv.target.copy(meAv.pos); }catch(e){} const st=Math.floor(k*6); if(st!==CHG.st){ CHG.st=st; try{ tone(380+st*70,.05,.025,"sine"); }catch(e){} } }
 /* 魚的位置 (11/16 主委「同一個地方釣過幾次就沒魚」): the water is cut into 6 m squares; each holds 2–4 fish, a caught or frightened
    fish is gone from it, and one comes back every 6 minutes */
-const SPOT_REGEN=6*60e3, spotKey=(k,x,z)=>k+Math.round(x/6)+","+Math.round(z/6);
+const SPOT_REGEN=6*60e3, /* 流螢潭（12/24 22:38 主委「你覺得合理就改」，玩家說魚很少）：潭只有 40 平方公尺，照大水域的算法只有七條好釣、魚影幾乎沒地方出現。
+   跟冰池一樣整個潭算一池：15 條、2 分鐘回來一條，釣到時不重算已經等的時間；魚影離岸 1.2 公尺 */
+ firePond=(x,z)=>x>2600&&Math.hypot((x-2963.14)*.755,z+74.91)<3.6&&!!field39()?.bait49, spotKey=(k,x,z)=>firePond(x,z)?"yp":k+Math.round(x/6)+","+Math.round(z/6);
 /* (12/2 主委「冰池釣四隻就沒魚正常嗎」: the whole ice pond — all three holes — lies in one 6 m square, so it held 2–4 fish like a single
    spot of river. The pond is its own place now: 15 fish, one back every 2 minutes) */
-const spotRegen=key=>key[0]==="i"?2*60e3:SPOT_REGEN;
-function spotCap(key){ if(key[0]==="i") return 15; let h=7; for(const c of key) h=(h*31+c.charCodeAt(0))|0; return 2+((h>>>0)%3); }
+const spotRegen=key=>key[0]==="i"||key==="yp"?2*60e3:SPOT_REGEN;
+function spotCap(key){ if(key[0]==="i"||key==="yp") return 15; let h=7; for(const c of key) h=(h*31+c.charCodeAt(0))|0; return 2+((h>>>0)%3); }
 function spotLeft(k,x,z){ const d=LF(), S=d.spots||(d.spots={}), key=spotKey(k,x,z), e=S[key], cap=spotCap(key); if(!e) return cap; return cap-Math.max(0,e[0]-Math.floor((Date.now()-e[1])/spotRegen(key))); }
-function spotUse(k,x,z){ const d=LF(), S=d.spots||(d.spots={}), key=spotKey(k,x,z), cap=spotCap(key), used=cap-spotLeft(k,x,z); S[key]=[used+1,Date.now()]; for(const q in S) if(Date.now()-S[q][1]>SPOT_REGEN*5) delete S[q]; save(); }
+function spotUse(k,x,z){ const d=LF(), S=d.spots||(d.spots={}), key=spotKey(k,x,z), cap=spotCap(key), used=cap-spotLeft(k,x,z), now=Date.now(); S[key]=[Math.min(cap,used+1),key==="yp"&&used>0?now-(now-S[key][1])%spotRegen(key):now]; for(const q in S) if(Date.now()-S[q][1]>SPOT_REGEN*5) delete S[q]; save(); }
 /* 魚影 (11/16 主委「水裡可以有些魚的陰影來告知這裡有魚，陰影做魚的形狀」): dark fish shapes drifting just under the surface where
    there are fish; cast near one and it comes to the bait quickly — where there is none you wait a long time, and an emptied spot
    gives nothing */
@@ -23647,12 +23649,12 @@ function fishInk35(){
  return m;
 }
 const FSH={list:[],t:0}, FSH_MAX=Q.phone?5:7;
-const shadowOK=()=>{ try{ return !!(TOWNX&&(TOWNX.on||meAv.pos.y>FRONT.walk1))&&!CHUTE; }catch(e){ return false; } };
+const shadowOK=()=>{ try{ return !!(TOWNX&&(TOWNX.on||meAv.pos.y>FRONT.walk1||field39()))&&!CHUTE; }catch(e){ return false; } }; /* (12/24: 望月丘陵的鏡湖在新地圖上不算小鎮，原本一個魚影都沒有) */
 function fshMake(x,z,w){ FGEO=FGEO||fishShapeGeo(); const m=new T.Mesh(FGEO,fishInk35()); m.rotation.x=-Math.PI/2; m.renderOrder=3; m.raycast=()=>{}; const L=.6+Math.random()*.6; m.scale.setScalar(L); scene.add(keepMoving35(m));
   return {m,x,z,y:w.y,k:w.k,h:Math.random()*6.283,v:.25+Math.random()*.35,t:Math.random()*9,life:0,max:30+Math.random()*40,op:0,chk:0,L}; }
 /* (11/22 晚 主委「魚的影子跑到沙灘上了 請讓他們離岸邊有點距離」): a shadow only lives where there is water all round it — 2.2 m out
    from the edge (1.2 m in the narrow brooks and pools) */
-const fshDeep=(x,z,k,y)=>{ const r=(k==="o"||k==="r")?2.2:1.2; for(let a=0;a<8;a++){ const u=x+Math.sin(a*.785)*r, v=z+Math.cos(a*.785)*r, w=waterAt(u,v); if(!w||w.k!==k||Math.abs(w.y-y)>.3) return false;
+const fshDeep=(x,z,k,y)=>{ const r=(k==="o"||k==="r")&&!firePond(x,z)?2.2:1.2; for(let a=0;a<8;a++){ const u=x+Math.sin(a*.785)*r, v=z+Math.cos(a*.785)*r, w=waterAt(u,v); if(!w||w.k!==k||Math.abs(w.y-y)>.3) return false;
   if(k==="o"&&v>FRONT.walk1){ try{ if(FRONT.h(u,v)>FRONT.seaY-.78) return false; }catch(e){} } } return true; };
 /* (12/12 主委「魚游到沙灘上了 修復」: the sea in front of the temple is clear and shallow for the first 6 m — the sand shows through it,
    so a shadow there looked as if it swam on the beach. Shadows now keep to where it is deep enough to look like sea) */
