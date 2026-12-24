@@ -204,7 +204,7 @@ if(!room){
  vec3 c=mix(base,mirror,.26+.42*edge)+(.048*wave+.073*f);
  c+=vec3(.29,.219,.14)*smoothstep(.32,.49,.78*f+.34*wave)*(1.-smoothstep(8.,36.,d));
  if(bow.z>.04)c+=vec3(.18,.27,.236)*pow(max(0.,sin(14.*d-t*6.+wave*4.)),6.)*smoothstep(.78,1.18,d)*(1.-smoothstep(1.,3.,d))*bow.z;
- ${town?"float rq=q.y*1.02+1.5*noise(q*vec2(.21,.5)+vec2(t*.045,0.))+.42*noise(q*vec2(.9,1.6)+7.);float rl=abs(fract(rq)-.5)*2.;float rm=smoothstep(.40,.62,noise(q*vec2(.33,1.3)+vec2(19.+t*.03,3.)));float rw=match>.5?.17:.055+.0016*d;c=mix(c,vec3(.33,.245,.15),(match>.5?.40:.34)*(1.-smoothstep(rw*.45,rw,rl))*rm*(1.-smoothstep(match>.5?900.:42.,match>.5?1000.:95.,d)));if(match==0.) c=mix(c,vec3(.909,.763,.556),smoothstep(82.,225.,d));":""}
+ ${town?"float rq=q.y*1.02+1.5*noise(q*vec2(.21,.5)+vec2(t*.045,0.))+.42*noise(q*vec2(.9,1.6)+7.);float rl=abs(fract(rq)-.5)*2.;float rm=smoothstep(.40,.62,noise(q*vec2(.33,1.3)+vec2(19.+t*.03,3.)));float rfar=max(match,smoothstep(190.,250.,d));float rw=mix(.055+.0016*min(d,95.),.17,rfar);c=mix(c,vec3(.33,.245,.15),mix(.34,.40,rfar)*(1.-smoothstep(rw*.45,rw,rl))*rm*max(rfar,1.-smoothstep(42.,95.,d)));if(match==0.) c=mix(c,vec3(.909,.763,.556),smoothstep(82.,225.,d));":""}
  finish(c);}`);
  rt=new T.WebGLRenderTarget(480,300,{depthBuffer:true});mir.value=rt.texture;
  let floor=new T.PlaneGeometry(1080,1080);floor.rotateX(-PI/2);
