@@ -20,10 +20,12 @@ B.birdHome=()=>{if(zone!=='badlands'||!S.side.s07||B.byName('鸚鵡'))return;con
 B.COWS=['老花','黑白','小黑','花花','近視','阿弟','紅襪子'];
 /* ---------- 跑步驟 ---------- */
 async function runStep(fn,after){const id=B.run();busy=true;try{await fn(id);if(id!==B.run())return false;busy=false;await after();return true}catch(e){if(e!==ABORT)console.error(e),B.err=String(e&&e.message||e);return false}finally{if(id===B.run())busy=false}}
+const ENDT={train:'赤砂號，準時發車',bones:'牠是搬家了',mail:'今天，寄出六十二封'};
 const cur=()=>{const k=S.track,m=B.MAIN[k];return m&&!done(k)?{k,m,n:S[k],step:m.steps[S[k]]}:null};B.cur=cur;
 const zoneOf=s=>s.zone||'badlands';
 function startMain(){if(B.introNeed&&B.introNeed()&&!busy&&!side){runStep(B.intro,async()=>{cool=.6});return}const c=cur();if(!c||busy||side||zoneOf(c.step)!==zone)return;if(c.step.need){const w=c.step.need();if(w)return}if(rest){if(hypot(X.x-rest[0],X.z-rest[1])<6)return;rest=null}
- runStep(id=>c.step.run(id),async()=>{if(S.track!==c.k||S[c.k]!==c.n)return;S[c.k]=c.n+1;B.goal=null;B.save();if(done(c.k)){B.sfx.fanfare();B.mid('大任務完成',2600,'big')}}).then(ok=>{cool=ok?.4:1.2;if(!ok&&zone===zoneOf(c.step)&&!side)rest=[X.x,X.z]})}
+ if(c.n===0&&!S.met['t_'+c.k]){S.met['t_'+c.k]=1;B.save();cool=3.4;B.title('大任務'+NUM[c.k],c.m.name);return}
+ runStep(id=>c.step.run(id),async()=>{if(S.track!==c.k||S[c.k]!==c.n)return;S[c.k]=c.n+1;B.goal=null;B.save();if(done(c.k)){B.sfx.fanfare();B.title('大任務'+NUM[c.k]+'　完成',ENDT[c.k]||c.m.name);const nx=['train','bones','mail'].find(k=>B.MAIN[k]&&!done(k));if(nx)setTimeout(()=>{if(S.track===c.k){B.setTrack(nx);B.say('下一個大任務：'+B.MAIN[nx].name,3000)}},4600)}}).then(ok=>{cool=ok?.4:1.2;if(!ok&&zone===zoneOf(c.step)&&!side)rest=[X.x,X.z]})}
 B.startSide=async s=>{if(S.side[s.id]&&!s.again)return;side=s;B.abort();rest=null;const before=!!S.side[s.id];const ok=await runStep(id=>s.run(id,before),async()=>{if(!before){S.side[s.id]=1;S.coins+=s.coin||100;B.save();B.give(s.gift,s.name);await B.wait(500);B.say('小任務完成　'+Object.keys(S.side).length+' / '+B.SIDE.length+'　・　'+s.gift,3600)}else{B.sfx.good();B.say('玩得真好！')}});side=null;s.clean&&s.clean();B.birdHome();cool=.6;return ok};
 B.replay=async r=>{side={id:'re_'+r.k,name:r.name,do:r.name,who:''};B.abort();rest=null;await runStep(id=>r.run(id),async()=>{});side=null;cool=.8};
 B.quit=()=>{const s=side;B.abort();side=null;s?.clean&&s.clean();busy=false;cool=.5;rest=[X.x,X.z];B.say('先放下了，隨時可以再回來。')};

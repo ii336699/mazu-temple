@@ -35,7 +35,7 @@ B.SIDE.push({id:'s02',name:'烤棉花糖',who:'阿風',gift:'烤棉花糖食譜'
   c.tick=(dt,t)=>{wt-=dt;if(wt<0){wt=2.4+random()*2;wind=(random()*2-1)*.62;if(abs(wind)>.3)sfx.wind()}c.w=(c.w||0)+(wind-(c.w||0))*min(1,dt*2);fl.forEach((s,i)=>{const k=i/4;s.position.x=fx+c.w*k*k+.03*sin(t*9+i);s.position.y=fy+.35+k*.72;s.scale.setScalar(.95-.55*k+.09*sin(t*13+i*2))});st.position.x+=(px-st.position.x)*min(1,dt*9);st.position.y+=(py-st.position.y)*min(1,dt*9);fr+=((flip?PI:0)-fr)*min(1,dt*9);mm.rotation.x=fr;
    const k=clamp((st.position.y-fy-.35)/.72,0,1.3),cx=fx+c.w*k*k,d=hypot(st.position.x-cx,(st.position.y-fy-.62)*.62),heat=max(0,.34-d)/.34,i=flip?0:1;if(!fire){a[i]+=heat*dt*.24;a[1-i]+=heat*dt*.035;if(heat>.5&&random()<dt*5)sfx.tap()}h.forEach((o,j)=>o.material.color.copy(hue(a[j]).clone().convertSRGBToLinear()));
    if(max(a[0],a[1])>1.18&&!fire){fire=1;f.visible=true;c.mid(pick(['阿風：「你看，煙燻。」','著火了！','阿風：「歡迎加入煙燻派。」']),1500);sfx.steam(.6);setTimeout(()=>{if(!c.over)reset()},1300)}if(fire)f.position.set(st.position.x,st.position.y+.2,st.position.z);B.meter('烤熟的程度（朝火那面）',a[i]/1.18,'#f0b95a',null)};
-  c.auto=()=>{const g=()=>{if(c.over)return;a=[(O[n][2]+O[n][3])/2,(O[n][2]+O[n][3])/2];c.el.querySelector('.btns').children[1].dispatchEvent(new Event('pointerdown'));setTimeout(g,350)};g()}});
+  c.auto=()=>{const g=()=>{if(c.over||!O[n])return;a=[(O[n][2]+O[n][3])/2,(O[n][2]+O[n][3])/2];c.el.querySelector('.btns').children[1].dispatchEvent(new Event('pointerdown'));setTimeout(g,350)};g()}});
  await B.talk(id,['阿風｜你烤得比我好。','阿風｜我把這個寫成一首歌好了。','你｜跟上次那首有什麼不一樣？','阿風｜這首是新歌。'])}});
 /* ================= 3 仙人掌的擁抱：抱的是礦場路邊那一棵真的仙人掌 ================= */
 const CA=[130,-43];

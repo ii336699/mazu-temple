@@ -75,12 +75,14 @@ const v3=V();B.toScreen=(x,y,z)=>{v3.set(x,y,z).project(X.camera);return [(v3.x*
 B.marks=[]; /* {x,y,z,html,far} 每格自己更新 */
 /* ---------- 現場小遊戲 ---------- */
 const playEl=q('.play');const camP=V(),camQ=new T.Quaternion(),mt=new T.Matrix4(),up=V(0,1,0);let camOn=0,fov0=null;
+/* 章節名：大任務開始和結束時出現，不擋操作 */
+B.title=(a,b)=>{ui.querySelector('.ttl')?.remove();const d=document.createElement('div');d.className='ttl';d.innerHTML='<small></small><b></b>';d.children[0].textContent=a;d.children[1].textContent=b;ui.append(d);B.sfx.good();setTimeout(()=>d.remove(),B.quick?200:3900)};
 B.stage=async(id,o,fn)=>{B.alive(id);if(B.play)B.play.done(false);
- const c={walk:!!o.walk,over:false,objs:[],t:0,o};B.play=c;B.lock=!o.walk;document.body.classList.toggle('bdplay',!o.walk);ui.classList.toggle('wk',!!o.walk);playEl.hidden=false;playEl.className='play'+(o.walk?' walk':'')+(o.cls?' '+o.cls:'');const p=playEl.querySelector('p'),bt=playEl.querySelector('.btns'),out=playEl.querySelector('.out');bt.innerHTML='';
+ const por=innerWidth<innerHeight*.8;if(por&&o.p)o={...o,...o.p};B.cardOff&&B.cardOff();const c={walk:!!o.walk,over:false,objs:[],t:0,o,por};B.play=c;B.lock=!o.walk;document.body.classList.toggle('bdplay',!o.walk);ui.classList.toggle('wk',!!o.walk);playEl.hidden=false;playEl.className='play'+(o.walk?' walk':'')+(o.cls?' '+o.cls:'');const p=playEl.querySelector('p'),bt=playEl.querySelector('.btns'),out=playEl.querySelector('.out');bt.innerHTML='';
  c.el=playEl;c.hint=s=>{p.textContent=s||'';p.hidden=!s;p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')};c.hint(o.hint);c.mid=B.mid;c.wait=B.wait;
  c.add=(m,x,y,z)=>{if(x!=null)m.position.set(x,y,z);B.scene.add(m);c.objs.push(m);return m};c.take=m=>{m.parent?.remove(m);c.objs=c.objs.filter(k=>k!==m)};
  c.btn=(label,f,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();ear();try{b.setPointerCapture(e.pointerId)}catch{}(f.down||f)(e)};b.onpointerup=b.onpointercancel=e=>{e.stopPropagation();f.up&&f.up(e)};b.oncontextmenu=e=>e.preventDefault();bt.append(b);return b};
- c.cam=(cp,look,w,fov)=>{B.rig={p:V(...cp),l:V(...look),w,fov}};if(o.cam)c.cam(o.cam,o.look,o.w,o.fov);
+ c.cam=(cp,look,w,fov)=>{if(por&&o.pw!=null)w=o.pw;if(por&&o.pf)fov=o.pf;B.rig={p:V(...cp),l:V(...look),w,fov}};if(o.cam)c.cam(o.cam,o.look,o.w,o.fov);
  const rc=new T.Raycaster(),m2=new T.Vector2();c.ray=e=>{m2.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);rc.setFromCamera(m2,X.camera);return rc};
  c.near=(e,list,px=80)=>{let b=-1,bd=px;list.forEach((g,i)=>{if(!g)return;const w=g.isVector3?g:g.getWorldPosition(V());const s=B.toScreen(w.x,w.y,w.z);if(s[2]>1)return;const d=hypot(s[0]-e.clientX,s[1]-e.clientY);if(d<bd){bd=d;b=i}});return b};
  c.onY=(e,y)=>{const r=c.ray(e).ray,t=(y-r.origin.y)/r.direction.y;return t>0?r.at(t,V()):null};c.onPlane=(e,n,pt)=>{const pl=new T.Plane().setFromNormalAndCoplanarPoint(n,pt);return c.ray(e).ray.intersectPlane(pl,V())};
