@@ -5,8 +5,8 @@
 ## 12/24 Claude：主委工具重整、存檔重做、防竄改、下架偷渡內容（分支 `main-test`，**未部署**，等主委說「部署」）
 主委 12/24：「主委功能有夠難用…增加下拉選單」「一堆新的東西不能送 新的昆蟲不能放」「點名子出現的主委互動介面都要有瞬移」「避免人家修改遊戲」「更好的存檔系統 讀取系統」「刪除我沒有要部署的」。
 
-**怎麼部署**：`main-test` 是從最新 `main` 切出來的，最上面一個 commit「只給測試伺服器」（package.json、wrangler.jsonc）**不要帶到 main**：`git checkout -B deploy origin/main && git cherry-pick origin/main..origin/main-test~1`（先 `git fetch`；main 有新東西就照 cherry-pick 的衝突處理），跑 `bash tools/test/chk.sh` 和兩個 build，再 push 到 main。
-測試伺服器：push `main-test` 會自動建 Worker Preview，有自己的 Hall/Lobby，存檔和正式站完全分開。兩個 build.cjs 都多認 `main-test` 這個分支。
+**怎麼部署**：`main-test` 是從最新 `main` 切出來的。`git fetch` → `git checkout -B deploy origin/main` → 用 `git log --oneline origin/main..origin/main-test` 看清單，除了「只給測試伺服器」那一筆（package.json、wrangler.jsonc，**不要帶到 main**）其他全部 `git cherry-pick`，跑 `bash tools/test/chk.sh` 和兩個 build，再 push 到 main。
+測試伺服器：https://main-test-mazu-temple.harper88888.workers.dev （12/24 09:31 確認打得開、存檔是空的）。push `main-test` 會自動建 Worker Preview，有自己的 Hall/Lobby，存檔和正式站完全分開。兩個 build.cjs 都多認 `main-test` 這個分支。
 
 **主委工具**（index.html 最後面 `主委工具 2` 那一段，`chairTools2()`）
 - 首頁：搜尋、「直接選一個工具」下拉、6 顆常用、其餘收成可展開的分組，沒有重複的按鈕。
@@ -33,7 +33,7 @@
 - 伺服器 `/town` `/mus` `/tdeco` `/pfw` 關閉（`T2_OPEN=false`）；露咪的書入口關閉。
 - **要開放時**：12/11 那批＝`T2ON=true`＋`T2_OPEN=true`＋從 `CLOSED_FC`、`closedFurn()` 拿掉；開放新頭飾＝`wtAcc()` 和 `LOCKED_ACC` 都要改。
 
-**驗證**：伺服器 65 項自動測試全過；兩個瀏覽器同時開（主委＋玩家）實際操作每個主委工具；換設備 5 種情況（關掉換手機、兩台同時開、閃退、領禮物後閃退、空間滿）都沒掉東西。**沒有用真的手機測過**。
+**驗證**：伺服器 65 項自動測試全過；兩個瀏覽器同時開（主委＋玩家）實際操作每個主委工具；換設備 5 種情況（關掉換手機、兩台同時開、閃退、領禮物後閃退、空間滿）新版 5 種都沒掉東西；同一套測試跑現在的正式版（9b24821），5 種有 4 種會掉（兩台同時開、閃退、領禮物後閃退、空間滿）。**沒有用真的手機測過**。
 
 ## 12/23 21:43 主委工具・複製給 Claude 補上最早紀錄（已上正式站）
 - 原本只取最新 20 筆，玩很久的人全是當天的紀錄。改成最新 5 筆＋每天一筆＋最早存檔（rcClaude 的 pick）。
