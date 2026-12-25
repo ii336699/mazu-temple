@@ -571,9 +571,10 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       if(!renderer?.setRenderTarget||!cam?.isPerspectiveCamera||cam.position.y<=level+.05)return;
       cam.updateMatrixWorld();
       if(!visibleLake.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(pond?pondBox:lakeBox))return;
-      if(!pond&&waterUniforms.ready.value&&lastEye.distanceToSquared(cam.position)<.01&&Math.abs(lastLook.dot(cam.quaternion))>.999996&&lastAspect===cam.aspect&&skyTime.value-lastT<.105)return;
+      /* 倒影一秒最多畫 20 次（跟清明上河圖一樣）；幾乎沒動的時候一秒 9 次 */const calm=(eye,look,t)=>{const a=skyTime.value-t;return a>=0&&(a<.047||a<.11&&eye.distanceToSquared(cam.position)<.0025&&Math.abs(look.dot(cam.quaternion))>.99999)};
+      if(!pond&&waterUniforms.ready.value&&lastAspect===cam.aspect&&calm(lastEye,lastLook,lastT))return;
       if(pond){
-        if(pondReady.value&&poolEye.distanceToSquared(cam.position)<.001&&Math.abs(poolLook.dot(cam.quaternion))>.999994&&skyTime.value-poolT<.088&&cam.aspect===poolAspect)return;
+        if(pondReady.value&&cam.aspect===poolAspect&&calm(poolEye,poolLook,poolT))return;
         poolEye.copy(cam.position);poolLook.copy(cam.quaternion);poolT=skyTime.value;poolAspect=cam.aspect;
       }else{
         lastEye.copy(cam.position);lastLook.copy(cam.quaternion);lastAspect=cam.aspect;lastT=skyTime.value;
@@ -584,7 +585,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       mirrorCamera.up.set(up.x,-up.y,up.z);look.y*=-1;
       mirrorCamera.lookAt(mirrorCamera.position.clone().add(look));
       mirrorCamera.near=cam.near;mirrorCamera.far=cam.far;
-      mirrorCamera.updateMatrixWorld();mirrorCamera.projectionMatrix.copy(cam.projectionMatrix);
+      mirrorCamera.updateMatrixWorld();mirrorCamera.projectionMatrix.copy(cam.projectionMatrix);/* 多畫一圈邊，轉頭時邊緣不會空掉 */mirrorCamera.projectionMatrix.elements[0]*=.86;mirrorCamera.projectionMatrix.elements[5]*=.93;
       (pond?pondMatrix:mirrorProjection).copy(mirrorUV).multiply(mirrorCamera.projectionMatrix).multiply(mirrorCamera.matrixWorldInverse);
       waterPlane.setFromNormalAndCoplanarPoint(V(0,1,0),V(0,level,0)).applyMatrix4(mirrorCamera.matrixWorldInverse);
       clip.set(waterPlane.normal.x,waterPlane.normal.y,waterPlane.normal.z,waterPlane.constant);
@@ -594,9 +595,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       clip.multiplyScalar(2/dot);e[2]=clip.x;e[6]=clip.y;e[10]=clip.z+1-.002;e[14]=clip.w;
       mirrorCamera.projectionMatrixInverse.copy(mirrorCamera.projectionMatrix).invert();
       const saved=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate;
-      for(const o of fineLayer)o.visible=false;water.visible=false;renderer.shadowMap.needsUpdate=false;
+      for(const o of fineLayer)o.visible=false;water.visible=false;renderer.shadowMap.needsUpdate=false;low60(true);
       try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,mirrorCamera);(pond?pondReady:waterUniforms.ready).value=1;}
-      finally{for(const o of fineLayer)o.visible=true;water.visible=true;renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;}
+      finally{low60(false);for(const o of fineLayer)o.visible=true;water.visible=true;renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;}
     }
 
     const bark=mat(0x63554b);
@@ -2617,6 +2618,100 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       }
       o.frustumCulled=true;
     });
+    /* ---------- 省力：遠的畫簡單一點，看不到的不畫。近的一點都不變 ---------- */
+    /* 併點：靠在一起的點當成同一點，壓扁的三角形丟掉。給了 c（顏色）就不同顏色不併，花心才不會不見 */
+    const lean=(p,ids,cell,c)=>{
+      const at=new Map(),rep=new Int32Array(p.count).fill(-1),O=[],a3=p.array,b=V(1e9,1e9,1e9);
+      for(let i=0;i<ids.length;i++){const q=ids[i]*3;b.x=Math.min(b.x,a3[q]);b.y=Math.min(b.y,a3[q+1]);b.z=Math.min(b.z,a3[q+2])}
+      const one=i=>{let j=rep[i];if(j<0){const q=i*3,k=(Math.round((a3[q]-b.x)/cell)*8192+Math.round((a3[q+1]-b.y)/cell))*8192+Math.round((a3[q+2]-b.z)/cell)+(c?(Math.round(c.getX(i)*3)*16+Math.round(c.getY(i)*3)*4+Math.round(c.getZ(i)*3))*2**40:0);j=at.get(k);if(j===undefined){j=i;at.set(k,i)}rep[i]=j}return j};
+      for(let i=0;i<ids.length;i+=3){const x=one(ids[i]),y=one(ids[i+1]),z=one(ids[i+2]);if(x!==y&&y!==z&&x!==z)O.push(x,y,z)}
+      return O;
+    };
+    const indexOf=g=>g.index?g.index.array:Uint32Array.from({length:g.attributes.position.count},(_,i)=>i);
+    /* 同一份點，後面接上簡單的清單；要畫哪一段用 drawRange 換 */
+    const chain=(g,ids,levels,box)=>{
+      const lists=[ids,...levels.map(l=>lean(g.attributes.position,ids,l[1]))],q=new T.BufferGeometry(),all=new Uint32Array(lists.reduce((n,l)=>n+l.length,0)),part=[];let n=0;
+      for(const l of lists){all.set(l,n);part.push([n,l.length]);n+=l.length}
+      for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);
+      q.setIndex(new T.BufferAttribute(all,1));q.setDrawRange(...part[0]);
+      if(box){q.boundingBox=box;q.boundingSphere=box.getBoundingSphere(new T.Sphere())}else{q.boundingBox=g.boundingBox;q.boundingSphere=g.boundingSphere}
+      q.userData.part=part;return q;
+    };
+    const ranged=[],scattered=[];
+    /* 一整塊的東西：照離多遠換清單。cell 有給就先切成一格一格，每格自己判斷看不看得到 */
+    function near60(o,levels,cell=0){
+      const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
+      const add=m=>ranged.push({m,g:m.geometry,far:levels.map(l=>l[0]),c:m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld),r:m.geometry.boundingSphere.radius});
+      if(!cell){o.updateMatrixWorld();o.geometry=chain(g,indexOf(g),levels);add(o);return}
+      const p=g.attributes.position,ids=indexOf(g),grid=new Map(),v=V();
+      for(let i=0;i<ids.length;i+=3){
+        const k=Math.floor((p.getX(ids[i])+p.getX(ids[i+1])+p.getX(ids[i+2]))/3/cell)+','+Math.floor((p.getZ(ids[i])+p.getZ(ids[i+1])+p.getZ(ids[i+2]))/3/cell);
+        let q=grid.get(k);if(!q)grid.set(k,q={ids:[],box:new T.Box3()});
+        for(let j=0;j<3;j++){q.ids.push(ids[i+j]);q.box.expandByPoint(v.fromBufferAttribute(p,ids[i+j]))}
+      }
+      const fine=fineLayer.indexOf(o),dad=o.parent;if(fine>=0)fineLayer.splice(fine,1);
+      for(const q of grid.values()){
+        const m=new T.Mesh(chain(g,q.ids,levels,q.box),o.material);
+        m.name=o.name;m.position.copy(o.position);m.quaternion.copy(o.quaternion);m.scale.copy(o.scale);
+        m.castShadow=o.castShadow;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.layers.mask=o.layers.mask;
+        dad.add(m);m.updateMatrixWorld();if(fine>=0)fineLayer.push(m);if(levels.length)add(m);
+      }
+      dad.remove(o);
+    }
+    /* 一大群一樣的東西：每一個自己看離多遠，近的留在原本那批，遠的搬到簡單的那批 */
+    function each60(o,levels,keep=()=>true){
+      const n=o.count,src=o.instanceMatrix.array.slice(0,n*16),col=o.instanceColor&&o.instanceColor.array.slice(0,n*3),g=o.geometry,ids=indexOf(g),set=[o],live=[];
+      for(let i=0;i<n;i++)if(keep(src[i*16+13]))live.push(i);
+      for(const [,cell] of levels){
+        const q=new T.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);
+        q.setIndex(lean(g.attributes.position,ids,cell,g.attributes.color));q.boundingBox=g.boundingBox;q.boundingSphere=g.boundingSphere;
+        const m=new T.InstancedMesh(q,o.material,n);if(col)m.instanceColor=new T.InstancedBufferAttribute(col.slice(),3);
+        m.name=o.name;m.castShadow=o.castShadow;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.frustumCulled=true;m.count=0;
+        o.parent.add(m);if(fineLayer.includes(o))fineLayer.push(m);set.push(m);
+      }
+      for(const m of set){m.raycast=()=>{};m.instanceMatrix.setUsage(T.DynamicDrawUsage)}
+      scattered.push({src,col,set,live,lv:new Int8Array(live.length).fill(-1),far:levels.map(l=>l[0])});
+    }
+    const lodEye=V(999,999,999);
+    function lod60(eye){
+      if(!eye||lodEye.distanceToSquared(eye)<1.2)return;lodEye.copy(eye);
+      for(const q of ranged){const d=q.c.distanceTo(eye)-q.r;let k=0;while(k<q.far.length&&d>q.far[k])k++;q.k=k;q.g.setDrawRange(...q.g.userData.part[k])}
+      for(const q of scattered){
+        const s=q.src,L=q.live,F=q.far;let turned=false;
+        for(let j=0;j<L.length;j++){
+          const a=L[j]*16,x=s[a+12]-eye.x,y=s[a+13]-eye.y,z=s[a+14]-eye.z,d=x*x+y*y+z*z;let k=0;while(k<F.length&&d>F[k]*F[k])k++;
+          if(q.lv[j]!==k){q.lv[j]=k;turned=true}
+        }
+        if(!turned)continue; // 沒有一朵換級就不用重排
+        const n=q.set.map(()=>0);
+        for(let j=0;j<L.length;j++){
+          const k=q.lv[j],m=q.set[k],A=m.instanceMatrix.array,a=L[j]*16,b=n[k]++;
+          for(let e=0;e<16;e++)A[b*16+e]=s[a+e];
+          if(q.col){const C=m.instanceColor.array;for(let e=0;e<3;e++)C[b*3+e]=q.col[L[j]*3+e]}
+        }
+        q.set.forEach((m,k)=>{m.count=n[k];if(!n[k])return;m.instanceMatrix.updateRange.count=n[k]*16;m.instanceMatrix.needsUpdate=true;if(q.col){m.instanceColor.updateRange.count=n[k]*3;m.instanceColor.needsUpdate=true}});
+      }
+    }
+    /* 倒影那張圖很小，全部用最簡單的 */
+    const low60=on=>{for(const q of ranged)q.g.setDrawRange(...q.g.userData.part[on?q.far.length:q.k||0])};
+    {
+      const size=o=>{const b=o.geometry.boundingBox||(o.geometry.computeBoundingBox(),o.geometry.boundingBox),s=b.getSize(V());return Math.max(s.x,s.y,s.z)};
+      const all=[];root.updateMatrixWorld(true);root.traverse(o=>{if(o.isMesh)all.push(o)});
+      for(const o of all){
+        const n=o.name;
+        if(n==='疏影・梅'){const s=size(o);each60(o,[[9,s*.04],[18,s*.12]])}
+        else if(n==='晴汀・雛菊'){const s=size(o);each60(o,[[11,s*.035],[26,s*.06]])}
+        else if(o===stones){const s=size(o);each60(o,[[20,s*.10],[44,s*.17]],y=>y>-5)}
+        else if(/^(無縫山湖地形|疊墨山脊|飛白山脊|雲外山嶺)$/.test(n)){if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();near60(o,[],o.geometry.boundingSphere.radius>250?170:66)}
+        else if(/^聽經廊・/.test(n))near60(o,[[26,.045],[48,.09]]);
+        else if(n==='聽經廊')near60(o,[[30,.07],[55,.12]]);
+        else if(n==='飛簷・筒瓦與斗栱')near60(o,[[42,.07],[80,.12]]);
+        else if(/^(松汀・淺水|竹徑・苔石|慈雲・依崖|飛霧崖石)$/.test(n))near60(o,[[22,.12],[45,.20]],17);
+        else if(n==='蘭澗・崖石')near60(o,[[45,.20]]); // 只接一段：清單超過 24 萬，lake.js 的視線檢查會跳過它
+        else if(/^(松壑・分泉|洞府・崖石|梅塢・崖石與虯枝|藏書與石榻)$/.test(n))near60(o,[[22,.12],[45,.20]]);
+        /* 整塊的東西接這裡 */
+      }
+    }
     // Unlit elements receive the same dusk and moonlight as the terrain.
     const skyBound=new Set();
     root.traverse(o=>{
@@ -2687,9 +2782,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       view47('plum50','疏影梅塢',-21.13,53.6,-14,55,.174),
       view47('orchid50','幽蘭石澗',51.62,-27,55.3,-27,-.164),
       view47('daisy50','晴汀雛菊原',26.4,43.8,27,49,-.158));
-    return {bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
+    return {stand,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
       update:(t,dt,camera,renderer)=>{
-        t=Number.isFinite(t)?t:0;skyTime.value=t;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;
+        t=Number.isFinite(t)?t:0;skyTime.value=t;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);
 
         boat.position.y=.58+Math.sin(t*.78)*.061;boat.rotation.z=.034*Math.sin(t*.81);
         if(camera?.position){sky.position.copy(camera.position);sky.updateMatrixWorld(true);}
@@ -2709,7 +2804,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
         }
         const enclosed=eye&&eye.x>lipX+1.5&&passage(eye.x,eye.z)&&eye.y<8.17;
         if(!enclosed){reflectLake(camera,renderer);if(eye)reflectLake(camera,renderer,true);}
-        for(let i=0;i<wings.length;i++){const a=t*.072+i*.117;wings[i].position.set(-23+25*Math.cos(a),22+Math.sin(a*3)*1.62+i*.31,-25+31*Math.sin(a));wings[i].rotation.set(.09*Math.sin(t*4.8+i),-a,.17*Math.sin(t*4.1+i));}
+        for(let i=0;i<wings.length;i++){const a=t*.072+i*.117;wings[i].position.set(2+30*Math.cos(a),15.5+Math.sin(a*3)*1.62+i*.45,-9+34*Math.sin(a));wings[i].rotation.set(.09*Math.sin(t*4.8+i),-a,.17*Math.sin(t*4.1+i));}
       }};
   };
 })();

@@ -60,7 +60,7 @@ vec3 brush(vec3 c,float amt,float near){vec2 q=scroll();if(ready<.5||q.x<.004||q
 void finish(vec3 c,float a){
   c=suiboku(c,vec2(P.x+P.z*.53,P.y*1.13+P.z*.37));
  float d=length(cameraPosition-P);
- float hz=match>0.?smoothstep(20.,80.,-P.z)*.55:smoothstep(14.,82.,d)*.80;
+ float hz=match>0.?smoothstep(20.,80.,-P.z)*.55:smoothstep(14.,82.,d)*(.80-.36*smoothstep(4.,11.,P.y)*step(.5,1.-step(-44.,P.z)));
  hz=clamp(hz+(match>0.?0.:.26*exp(-max(P.y-.2,0.)*.5)*smoothstep(10.,36.,d)),0.,1.);
  c=mix(c,paper,hz);
  if(match>.001&&ready>.5){vec2 uv=vec2(.5+P.x/${W.toFixed(2)},1.-${A.toFixed(3)}-(P.z*${S.toFixed(4)}-P.y*${C.toFixed(5)})/${H.toFixed(2)});
@@ -101,12 +101,12 @@ const M={
  rock:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float rim=abs(dot(n,e)),L=clamp(dot(n,normalize(vec3(-.55,.75,.3))),-1.,1.);
   vec2 q=vec2(P.x*1.1+P.z*.9,P.y*.55);float w=fbm(q*1.4);float cun=smoothstep(.50,.80,noise(vec2(q.x*7.+w*6.,q.y*1.5+w*2.)));
   float dry=noise(P.xz*26.+P.y*19.);float sh=clamp(.52-.55*L+.35*(w-.5),0.,1.);
-  vec3 c=mix(tone*1.04,vec3(.16,.165,.17),sh*.86);c=mix(c,vec3(.09,.09,.085),cun*(.28+.5*sh)*smoothstep(.22,.6,dry));
+  vec3 c=mix(tone*1.04,vec3(.16,.165,.17),sh*.98);c=mix(c,vec3(.09,.09,.085),cun*(.28+.5*sh)*smoothstep(.22,.6,dry));
   c=mix(vec3(.07),c,smoothstep(.07,.27,rim+.12*(w-.5)));
-  float mz=fbm(P.xz*1.1+P.y*1.7);float mf=noise(vec2(P.x*7.+P.z*5.,P.y*8.+P.z*3.));float moss=smoothstep(.60,.70,mf*.62+mz*.52)*smoothstep(.05,.7,n.y+.3*(w-.5))*mix(1.25,.9,step(.7,tone.r));c=mix(c,vec3(.05),moss*.9);c=brush(c,.62,1.);finish(c,1.);}`),
- land:mat(`void main(){float w=fbm(P.xz*.33),f=fbm(P.xz*1.9);vec3 c=mix(vec3(.87,.85,.80),vec3(.66,.65,.60),smoothstep(.36,.72,w)*(1.-tone.r));
+  float mz=fbm(P.xz*1.1+P.y*1.7);float mf=noise(vec2(P.x*7.+P.z*5.,P.y*8.+P.z*3.));float moss=smoothstep(.54,.64,mf*.62+mz*.52)*smoothstep(.05,.7,n.y+.3*(w-.5))*mix(1.25,.9,step(.7,tone.r));c=mix(c,vec3(.05),moss*.9);c=brush(c,.62,1.);finish(c,1.);}`),
+ land:mat(`void main(){float w=fbm(P.xz*.33),f=fbm(P.xz*1.9);vec3 c=mix(vec3(.87,.85,.80),vec3(.80,.785,.74),smoothstep(.36,.72,w)*(1.-tone.r));
   c=mix(c,vec3(.93,.91,.86),tone.r);c*=.93+.15*f;c=mix(c,vec3(.23,.235,.21),tone.g*(.55+.5*f));
-  float dot1=step(.80,noise(P.xz*9.))*(1.-tone.r)*(1.-tone.g);c=mix(c,vec3(.2),dot1*.45);finish(c,1.);}`),
+  float dot1=step(.80,noise(P.xz*9.))*(1.-tone.r)*(1.-tone.g);c=mix(c,vec3(.2),dot1*.28);finish(c,1.);}`),
  water:mat(`void main(){vec2 q=vec2(st.y*46.,(st.x-.5)*5.4);float w=noise(vec2(q.x*.35-now*.42,q.y*1.4));
   float l=sin(q.y*8.2+w*5.4+.8*sin(q.x*.8-now*1.1));float line=smoothstep(.84,.985,l)*smoothstep(.22,.58,noise(vec2(q.x*.8-now*.7,floor(q.y*1.4)*3.7)));
   vec3 c=mix(vec3(.93,.915,.87),vec3(.10),line*.88);c=mix(c,vec3(.52,.53,.53),smoothstep(1.7,2.6,abs(q.y))*.5);finish(c,1.);}`),
@@ -123,7 +123,7 @@ const M={
   c=mix(c,vec3(.893,.868,.815),smoothstep(.30,.0,t)*.85);c=brush(c,.95,0.);finish(c,1.);}`),
  back:mat(`void main(){vec3 c=paper;if(match>.001&&ready>.5){vec2 uv=vec2(.5+P.x/40.,1.-.8-(P.z*.42-P.y*.90752)/53.4);c=mix(c,texture2D(pigment,uv).rgb,match*.97);}gl_FragColor=vec4(c,1.);}`),
  tile:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);vec2 q=vec2(st.x*26.,st.y*9.);float row=fract(q.y);float jog=.5*mod(floor(q.y),2.);float gap=min(fract(q.x+jog),1.-fract(q.x+jog));
-  float b=noise(q*3.1);vec3 c=mix(vec3(.60,.60,.60),vec3(.80,.79,.75),b);c=mix(vec3(.07),c,smoothstep(.02,.13+.05*b,gap));c=mix(vec3(.06),c,smoothstep(.0,.24+.1*b,row));finish(c,1.);}`),
+  float b=noise(q*3.1);if(!gl_FrontFacing){float rf=abs(fract(st.x*13.)-.5);vec3 u=vec3(.70,.69,.65)*(.92+.16*(b-.5));u=mix(vec3(.12),u,smoothstep(.06,.11,rf));finish(u,1.);return;}vec3 c=mix(vec3(.60,.60,.60),vec3(.80,.79,.75),b);c=mix(vec3(.07),c,smoothstep(.02,.13+.05*b,gap));c=mix(vec3(.06),c,smoothstep(.0,.24+.1*b,row));finish(c,1.);}`),
  slab:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float w=fbm(P.xz*1.5+P.y*2.);float L=clamp(dot(n,normalize(vec3(-.5,.8,.35))),0.,1.);vec3 c=vec3(.89,.875,.83)*mix(.55,1.,L)*(.86+.28*(w-.3));float cr=smoothstep(.47,.5,noise(vec2(P.x*1.2+w*4.,P.z*3.+P.y*9.)))*(1.-smoothstep(.5,.54,noise(vec2(P.x*1.2+w*4.,P.z*3.+P.y*9.))));c=mix(c,vec3(.12),cr*.75);c=mix(vec3(.06),c,smoothstep(.02,.16,abs(dot(n,e))));finish(c,1.);}`),
  plain:mat(`void main(){float b=fbm(P.xy*1.3+P.z);finish(tone*(.93+.13*(b-.5)),1.);}`),
  hill:mat(`void main(){float w=fbm(P.xy*.075+P.z);float t=st.y;float cun=smoothstep(.5,.86,noise(vec2(P.x*.55+w*5.,P.y*.13+w*2.)));
@@ -163,11 +163,11 @@ relief('右嶺',[[.555,.45],[.585,.40],[.64,.29],[.66,.215],[.685,.165],[.725,.1
 relief('左崖',[[-.16,.50],[-.06,.36],[.0,.335],[.025,.298],[.055,.283],[.10,.288],[.145,.305],[.185,.34],[.27,.405],[.33,.45],[.37,.485],[.405,.525],[.43,.572]],[[-.2,.585],[.43,.585]],-35.5,-26.8,M.crag,.8,{y0:-1,edge:.05});
 /* rocks, set where the scroll has them */
 const rock=(x,z,s,sy=.75,up=0,dark=0,solid=1)=>{const g=new T.SphereGeometry(1,22,15),p=g.attributes.position,a=r(0,9);for(let i=0;i<p.count;i++){const v=V().fromBufferAttribute(p,i),n=1+.17*sin(v.x*3.1+a)*cos(v.z*2.7+a*2)+.12*sin(v.y*5.3+a*3+v.x*3)+.05*sin(v.z*9+a);v.multiplyScalar(n);const f=max(abs(v.x),abs(v.y),abs(v.z));v.multiplyScalar(mix(1,.86/f,.42));if(v.y<-.45)v.y=-.45;p.setXYZ(i,v.x*s,v.y*s*sy,v.z*s*.82)}
- g.computeVertexNormals();const o=put(col(g,dark?[.63,.625,.605]:[.90,.88,.84]),M.rock,x,ground(x,z)+s*sy*.28+up,z);if(solid)block(x,z,s*.84);return o};
+ g.computeVertexNormals();const o=put(col(g,dark?[.55,.545,.53]:[.76,.74,.70]),M.rock,x,ground(x,z)+s*sy*.28+up,z);if(solid)block(x,z,s*.84);return o};
 for(const [u,v,q,t] of DATA.rocks){const heap=sm(.70,.80,v)*sm(.99,.86,v)*sm(.17,.33,u)*sm(.80,.60,u),y=.25+heap*1.25+(t>.62?.25:0),[x,z]=at(u,v,y);if((z>hall.z-3&&z<-11.4&&x>3.4&&x<17.2)||onPath(x,z)<q*.98+1.05||streamD(x,z)<1.0||deck(x,z)!==null)continue;rock(x,z,q*(.80+.18*r()),r(.62,.98)*(heap>.4?.85:1),heap*1.0,t<.42?1:0)}
 for(const [x,z,s] of [[-7.4,-13,1.0],[-8.2,-10.6,1.1],[19,-12.6,1.5],[-1.4,-41,1],[-7.6,-37,1.4],[-2.2,-20,.9]])rock(x,z,s,.8);
 /* the terrace edge: laid slabs */
-for(let i=0;i<26;i++){const t=i/25,x=mix(-7.6,-1.2,t),z=mix(-9.4,-8.2,t);for(let k=0;k<3;k++){const g=new T.BoxGeometry(r(.8,1.5),.42,r(.8,1.3),4,2,3),p=g.attributes.position;for(let j=0;j<p.count;j++)p.setXYZ(j,p.getX(j)+r(-.04,.04),p.getY(j)+r(-.04,.04),p.getZ(j)+r(-.05,.05));g.computeVertexNormals();const o=put(col(g,[.62,.61,.60]),M.slab,x+r(-.2,.2),.28+k*.46,z+r(-.2,.2)-k*.12);o.rotation.y=r(-.2,.2)}}
+for(let i=0;i<26;i++){const t=i/25,x=mix(-7.6,-1.2,t),z=mix(-9.4,-8.2,t);if(onPath(x,z)<1.7)continue;/* 路要通過的地方留空 */block(x,z,.55);for(let k=0;k<3;k++){const g=new T.BoxGeometry(r(.8,1.5),.42,r(.8,1.3),4,2,3),p=g.attributes.position;for(let j=0;j<p.count;j++)p.setXYZ(j,p.getX(j)+r(-.04,.04),p.getY(j)+r(-.04,.04),p.getZ(j)+r(-.05,.05));g.computeVertexNormals();const o=put(col(g,[.62,.61,.60]),M.slab,x+r(-.2,.2),.28+k*.46,z+r(-.2,.2)-k*.12);o.rotation.y=r(-.2,.2)}}
 /* stone bridge: two long slabs over a boulder pier */
 for(const s of [-1,1])for(let i=0;i<7;i++){const x=BR.x-BR.w+(i+.5)*BR.w*2/7,g=new T.BoxGeometry(1.14,.34,1.16,5,2,4),p=g.attributes.position;for(let j=0;j<p.count;j++)p.setXYZ(j,p.getX(j)+r(-.03,.03),p.getY(j)+r(-.03,.03),p.getZ(j)+r(-.03,.03));g.computeVertexNormals();const o=put(col(g,[.86,.845,.10]),M.slab,x,deck(x,BR.z)-.17,BR.z+s*.6);o.rotation.z=-.34*sin((x-BR.x)/BR.w*PI/2)*PI/2/BR.w}
 for(const x of [-13.2,-10.5,-7.8])for(const z of [-.55,.55])rock(x,BR.z+z,.62,1.0,-.55,0,0); /* 橋墩在橋面下，不擋橋面上的人 */
@@ -208,7 +208,7 @@ function person(x,z,face,o={}){const G=new T.Group(),y=(o.y??ground(x,z));G.posi
  if(o.staff)put(col(new T.CylinderGeometry(.022,.026,1.75,6),WOOD),M.wash,.42,.86,.3,G);
  scene.add(G);people.push({G,ph:r(0,6)});block(x,z,o.thin||(seat?.55:.36));return G}
 {const WHT=[.95,.935,.89],GR=[.66,.665,.665],y=floorY;
- person(-9.6,BR.z-.95,-1.3,{thin:.12,y:deck(-9.6,BR.z),robe:WHT,staff:1,beard:1,hat:INK});
+ person(-4.4,-6.1,-1.8,{robe:WHT,staff:1,beard:1,hat:INK});
  person(11.4,hall.z+.55,1.2,{seat:1,y,robe:WHT,beard:1});person(13.9,hall.z+.35,-1.4,{seat:1,y,robe:WHT,hat:INK});person(12.6,hall.z-.75,0,{seat:1,y,robe:GR,old:1,beard:1});
  person(8.6,hall.z+1.1,.2,{y,robe:WHT,up:1});
  const p1=at(.575,.315,8.8),p2=at(.35,.34,8.2);for(const [q,o] of [[p1,{robe:WHT,beard:1}],[[p1[0]+1.35,p1[1]-.2],{robe:GR,hat:INK}],[p2,{robe:WHT,old:1,beard:1}]]){const Y=ground(...q);person(q[0],q[1],o.robe===GR?-1.3:1.1,{seat:1,y:Y-.12,...o})}}

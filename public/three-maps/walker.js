@@ -57,20 +57,25 @@ const scrolls58=[
  {id:'bian',title:'清明上河圖',script:'scrolls.js',action:'走入汴京'},
  {id:'zhulin',title:'竹林雅聚',script:'zhulin.js',action:'走進竹林'}];
 const gallery58=$('#gallery58'),bar58=$('#bar58'),book58=$('#book58');
-let viewing58=false,yaw58=0,tilt58=0,boat58=0;
+let viewing58=false,yaw58=0,tilt58=0,boat58=0,auto58=0,pan58=0;
+/* 直式手機看橫幅的畫：放大，像攤開手卷一樣慢慢移過去 */
+const PAN58={bian:1.1,qianli:-.75};
+function size58(){const a=innerWidth/innerHeight,b=zone.ratio,h=Math.min(.95,Math.max(.48,1-146/innerHeight),.955*a/b),wide=a<.8&&b>1.6;return {h:wide?Math.min(.52,Math.max(.48,1-146/innerHeight)):h,wide}}
 function fit58(){
  if(!renderer?.domElement?.style)return;
  const st=renderer.domElement.style;
  if(!viewing58){st.clipPath='';return}
- let a=innerWidth/innerHeight,b=zone.ratio,h=Math.min(.95,Math.max(.48,1-146/innerHeight),.955*a/b),w=h*b/a;
+ let a=innerWidth/innerHeight,b=zone.ratio,{h}=size58(),w=Math.min(1,h*b/a);
  st.clipPath='inset('+(50-50*h)+'% '+(50-50*w)+'%)';
  document.body.style.setProperty('--scroll58',h);
 }
-function view58(mode){
- viewing58=mode;yaw58=tilt58=0;boat58=0;resetInput();
+function view58(mode,auto=0){
+ viewing58=mode;yaw58=tilt58=0;boat58=0;auto58=mode?auto:0;resetInput();
+ if(mode&&zone){const s=size58(),m=s.h*zone.ratio/(innerWidth/innerHeight)-1,e=PAN58[zoneId]||0;pan58=s.wide?{on:true,from:e>0?-m:m,to:Math.max(-m,Math.min(m,e)),lim:m,x:e>0?-m:m,t:0}:{x:0}}
+ $('#turn58').hidden=$('#align58').hidden=!!auto;
  if(camera){camera.userData.scroll58=null;camera.updateProjectionMatrix()}
  document.body?.classList?.toggle('book58',mode);fit58();book58.hidden=!mode;
- if(mode){$('#landmarks').hidden=true;$('#status').textContent='';$('#enter58').textContent=entry.action;$('#title58').textContent=entry.title}
+ if(mode){$('#landmarks').hidden=true;$('#status').textContent='';$('#enter58').textContent='走進畫裡';$('#title58').textContent=entry.title}
 }
 function enterPainting58(){if(viewing58){view58(false);if(zoneId==='taiye'&&z>22)boat58=2.55;focusGame()}}
 function tower58(){if(viewing58)view58(false);enter(scrolls58[0])}
@@ -83,7 +88,7 @@ $('#gallery58').onclick=()=>{if(Math.hypot(x-2,z+9)<7.4)tower58();else teleport(
 for(const [i,v] of scrolls58.slice(1).entries())if($('#choices58').children[i])$('#choices58').children[i].onclick=()=>enter(v);
 function artUI58(){
  gallery58.hidden=zoneId!=='cloudlake';bar58.hidden=!zone?.bookView;$('#choices58').hidden=zoneId!=='shuge';
- if(zone?.bookView)view58(true);
+ if(zone?.bookView)view58(true,window.LakeQuick?.3:3.4);
  else if(zoneId==='shuge')tell('走到一幅畫的前面，就可以走進去。')
 }
 function nearest59(){
@@ -144,7 +149,7 @@ function makeRenderer(){
  const onLook=renderer.domElement;onLook.tabIndex=0;onLook.setAttribute('aria-label','遊戲畫面：WASD 移動，滑鼠拖曳轉向');
  onLook.addEventListener('pointerdown',e=>{focusGame();look=[e.pointerId,e.clientX,e.clientY];onLook.setPointerCapture(e.pointerId)});
  onLook.addEventListener('pointermove',e=>{if(!look||e.pointerId!==look[0])return;
- if(viewing58){yaw58=clamp(yaw58-(e.clientX-look[1])*.0018,-.38,.38);tilt58=clamp(tilt58+(e.clientY-look[2])*.0013,-.092,.245);look=[e.pointerId,e.clientX,e.clientY];return}yaw+=(e.clientX-look[1])*.006;pitch=clamp(pitch-(e.clientY-look[2])*.0055,-1.33,1.15);look=[e.pointerId,e.clientX,e.clientY]});
+ if(viewing58){auto58=0;$('#turn58').hidden=$('#align58').hidden=false;if(pan58.on){pan58.t=1;pan58.x=clamp(pan58.x+(e.clientX-look[1])/innerWidth*2,-pan58.lim,pan58.lim)}else yaw58=clamp(yaw58-(e.clientX-look[1])*.0018,-.38,.38);tilt58=clamp(tilt58+(e.clientY-look[2])*.0013,-.092,.245);look=[e.pointerId,e.clientX,e.clientY];return}yaw+=(e.clientX-look[1])*.006;pitch=clamp(pitch-(e.clientY-look[2])*.0055,-1.33,1.15);look=[e.pointerId,e.clientX,e.clientY]});
  onLook.addEventListener('lostpointercapture',()=>look=null);
  onLook.addEventListener('webglcontextlost',e=>{e.preventDefault();contextPaused=true;look=null;resetInput();tell('3D 畫面暫停，等待瀏覽器恢復。',false);});
  onLook.addEventListener('webglcontextrestored',()=>{contextPaused=false;prev=0;renderer.shadowMap.needsUpdate=true;zone?.onContextRestored?.();tell('畫面已恢復。');});
@@ -175,7 +180,7 @@ function inBounds(a,b){
 function walkSurface(a,b){
  return inBounds(a,b)&&!zone.collides?.(a,b)&&(!zone.walkable||zone.walkable(a,b))&&Number.isFinite(zone.ground(a,b));
 }
-function allowed(a,b){return flying?inBounds(a,b):walkSurface(a,b)&&Math.abs(zone.ground(a,b)-zone.ground(x,z))<.79;}
+function allowed(a,b){return flying?inBounds(a,b):walkSurface(a,b)&&!zone.body?.(a,b,x,z)&&Math.abs(zone.ground(a,b)-zone.ground(x,z))<.79;}
 function closestWalk(a,b,limit=16){
  if(walkSurface(a,b))return [a,b];
  for(let r=.45;r<=limit;r+=.45){let n=Math.ceil(13+r*1.7);
@@ -223,10 +228,12 @@ function animate(t){
  const ms=t-(prev||t), dt=Math.min(.055,ms/1000);prev=t;
  if(!zone||!atlas.hidden||contextPaused||document.hidden)return;
  if(viewing58){
-  const saved=zone.ratio,fit=Math.min(.95,Math.max(.48,1-146/innerHeight),.955*camera.aspect/saved);
+  const saved=zone.ratio,fit=size58().h;if(auto58>0){auto58-=dt;if(auto58<=0){enterPainting58();return}}
+  if(pan58.on&&pan58.t<1){pan58.t=Math.min(1,pan58.t+dt/2.9);const q=pan58.t;pan58.x=pan58.from+(pan58.to-pan58.from)*q*q*(3-2*q)}
   zone.bookView(camera,yaw58,tilt58);
   camera.projectionMatrix.elements[0]*=fit*Math.max(1,saved/camera.aspect);
   camera.projectionMatrix.elements[5]*=fit*Math.max(1,saved/camera.aspect);
+  camera.projectionMatrix.elements[12]+=pan58.x||0;
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   zone.update(t/1000,dt,camera,renderer);renderer.render(scene,camera);return
  }
@@ -301,7 +308,7 @@ async function enter(v,opts={}){
     button.onclick=()=>teleport(o);row.append(button);return row;
   }));
   $('#portal').hidden=true;closeAtlas();renderer.shadowMap.needsUpdate=true;if(!frame)frame=requestAnimationFrame(animate);
-  tell(v.id==='desert'&&zone.seed!=null?'本次沙漠地圖：'+zone.seed:'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
+  tell(v.id==='desert'&&zone.seed!=null?'本次沙漠地圖：'+zone.seed:scrolls58.some(s=>s.id===v.id)||v.id==='cloudlake'?(sessionStorage.lkHint?'':(sessionStorage.lkHint=1,'手指在畫面上拖，可以轉頭看。')):'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
   artUI58();
   if(v.id==='bian'&&['market','ferry','pottery'].includes(opts.spot)){
    const key={market:'南市入口',ferry:'汴河行舟',pottery:'陶坊買賣'}[opts.spot];
