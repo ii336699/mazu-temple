@@ -83,6 +83,18 @@ function beam(a,b,h,c,end=h,n=6){
  const o=V(...a),d=V(...b).sub(o),s=V(0,1,0);if(abs(d.y)>.97*d.length())s.set(1,0,0);
  let q=s.cross(d).normalize(),k=d.clone().cross(q).normalize();
  surface(n,1,(u,v)=>o.clone().addScaledVector(d,v).addScaledVector(q,mix(h,end,v)*cos(u*tau)).addScaledVector(k,mix(h,end,v)*sin(u*tau)).toArray(),c)}
+/* 樹幹、樹枝：一整根連續的（12/25 21:08 主委「樹很多都這樣斷很多塊 沒接合上」）。P＝[x,y,z,半徑]…，每一圈共用同一組點，彎的地方不會裂開，末端收圓。直筒 beam 一節一節接會裂，樹不要用。 */
+function limb(P,c,n=8,sub=3,knot=0){
+ const K=P.length-1,N=K*sub,C=new T.CatmullRomCurve3(P.map(p=>V(p[0],p[1],p[2]))),rows=[];let e=V(1,0,0);
+ for(let i=0;i<=N;i++){
+ const t=i/N,g=min(K-1,Math.floor(t*K)),w=t*K-g,d=C.getTangent(t).normalize();
+ if(!i&&abs(d.x)>.9)e.set(0,0,1);
+ const k=d.clone().cross(e).normalize();e=k.clone().cross(d).normalize();
+ rows.push([C.getPoint(t),e.clone(),k.negate(),mix(P[g][3],P[g+1][3],w),d])}
+ const [o,a,b,R,d]=rows[N];for(const [q,z] of [[.72,.5],[.02,.72]])rows.push([o.clone().addScaledVector(d,R*z),a,b,R*q,d]);
+ const M=rows.length-1;
+ surface(n,M,(u,v)=>{const j=Math.round(v*M),[o,a,b,R]=rows[j],t=u*tau,q=R*(1+knot*(.6*sin(3*t+j*.55)+.4*sin(5*t-j*.9)));
+ return o.clone().addScaledVector(a,q*cos(t)).addScaledVector(b,q*sin(t)).toArray()},c)}
 function ball(x,y,z,w,h,d,c,n=9,m=6){surface(n,m,(u,v)=>[x+w*cos(u*tau)*sin(PI*v),y-h*cos(PI*v),z+d*sin(tau*u)*sin(PI*v)],c)}
 function line(n,f,c){stroke(Array.from({length:n+1},(_,i)=>f(i/n)),c)}
 const wood=0x855036,deep=0x4d3327,warm=0xb5804b,brass=0xd7a555,wall=0xecd099,slate=blue?0x374e51:0x535154;
@@ -140,9 +152,9 @@ function house(x,y,z,w=5,d=4,h=3,open=false,rot=0){
  })}
 function tree(x,y,z,h,bare=false){
  const trunk=bare?0x594231:0x4b4230;
- let b=[x,y-.19,z];const sign=r(-.22,.22);
+ const P=[[x,y-.19,z,h*.0535],[x,y+.03*h,z,h*.0425]];const sign=r(-.22,.22);
  for(let i=1;i<=5;i++){
- let a=[x+sign*i*h/5+.056*h*sin(i*1.2),y+h*i/5,z+.04*h*sin(i)];beam(b,a,h*(6.3-i)*.008,trunk,h*(5.4-i)*.008);b=a;
+ let a=[x+sign*i*h/5+.056*h*sin(i*1.2),y+h*i/5,z+.04*h*sin(i)];P.push([...a,h*(5.4-i)*.008]);
  if(i===1)continue;
  for(let j=0;j<(bare?4:2);j++){
  let angle=r(0,tau),w=h*r(.16,.34)*(1.4-.15*i),q=[a[0]+w*cos(angle),a[1]+w*r(.4,.92),a[2]+w*sin(angle)];
@@ -152,7 +164,8 @@ function tree(x,y,z,h,bare=false){
  if(bare){for(let t=0;t<4;t++)stroke([a,q,p,[p[0]+r(-.6,.6),p[1]+r(.4,1.75),p[2]+r(-.5,.5)]],0x654c36)}
  else{stroke([q,p],trunk);ball(...p,w*.54,w*.32,w*.53,pick([0x485e39,0x526840,0x839052,0x364f3b]),6,4)}
  }
- }}}
+ }}
+ limb(P,trunk,7,2)}
 
 function silk59(x,y,z,h=1,c=0xffbc58){
  local(x,y,z,0,()=>{
@@ -649,20 +662,19 @@ if(blue){
  let leaf=(1-sm(.43,1.47,hypot(a-.38,b+.07)))*(.72+.17*sin(a*14+b*7)+.11*cos(b*11-a));
  pixels[k]=max(pixels[k],Math.floor(253*clamp(.75*fall+.51*leaf)))
  }
-  let drift=r(-.36,.36),prev=[x,y-.27,z];stop(x,z,.169,.169);
+  let drift=r(-.36,.36),P=[[x,y-.27,z,.047*h]];stop(x,z,.169,.169);
  for(let s=0;s<5;s++){
  let a=tau*s/5,xx=x+.43*cos(a),zz=z+.43*sin(a);
  beam([x,y+.3,z],[xx,land(xx,zz)-.097,zz],.106,bark,.02)}
  for(let j=1;j<=6;j++){
  let p=[x+drift*j/6+.155*sin(j*1.56),y+h*j*.144,z+.101*cos(j)];
- beam(prev,p,.041*h*(1.1-j*.123),bark,.037*h*(1.14-j*.149),8);prev=p;
+ P.push([...p,.039*h*(1.12-j*.141)]);
  if(j<3)continue;
  for(let s=0;s<2;s++){
  let a=2.413*(j*2+s)+x,L=h*r(.285,.426)*(1.48-.153*j);
  let q=[p[0]+.57*L*cos(a),p[1]+L*.163,p[2]+.57*L*sin(a)];
- beam(p,q,.049,bark,.033);
  for(let t of [-1,1]){
- let dx=cos(a+.61*t),dz=sin(a+.61*t),end=[q[0]+L*.54*dx,q[1]+L*r(.2,.47),q[2]+L*.54*dz];beam(q,end,.039,bark,.012);
+ let dx=cos(a+.61*t),dz=sin(a+.61*t),end=[q[0]+L*.54*dx,q[1]+L*r(.2,.47),q[2]+L*.54*dz];limb([t<0?[...p,.049]:[mix(p[0],q[0],.6),mix(p[1],q[1],.6),mix(p[2],q[2],.6),.036],[...q,.036],[...end,.012]],bark,6,2);
  let shade0=autumn?pick([0x88552e,0x975d2c,0x99843a]):willow?pick([0x62793a,0x758644,0x547940]):pick([0x345342,0x486143,0x315847,0x476341]);
  if(willow){
  for(let m=0;m<4;m++){
@@ -678,7 +690,8 @@ if(blue){
  for(let k=0;k<4;k++){let w=h*r(.077,.149),u=end[0]+.27*cos(2*k),v=end[2]+.22*sin(k*2),m=end[1]+.22*(k%2);
  surface(13,6,(a,t)=>{let r=w*sin(PI*t)*(1+.16*sin(31.4159*a+k)+.138*sin(12*t+4*PI*a));return [u+r*cos(tau*a),m-w*(autumn?.62:.415)*cos(PI*t)+.033*sin(18*a),v+r*.79*sin(tau*a)]},(a,t)=>shade(shade0,.61+.54*t+.165*sin(19*a)))}
  }}
- }}}
+ }}
+ limb(P,bark,8,2)}
  for(let [x,z,h,k] of [[80.39,45.27,4.61,1],[87.16,45.18,4.3,1],[92.37,45.36,3.33,0],[84.88,50.39,4.45,0],[87.89,49.71,3.64,1],[94.57,44.65,4.58,0],[94.65,48.83,4.46,1],[90.45,54.9,3.81,0],[23.74,45.52,4.33,1],[16.1,44,4,0],[27.27,50.55,4.52,1],[29.87,46.08,4.38,0],[25,38,3.73,0],[91.63,40.68,4.42,0],[78.91,41,4.78,1]])tree59(x,z,h,k,false,true);
  for(let [x,z,h,f] of [[30.1,45.17,4.25,1],[28.2,51.2,4.84,0],[21,50.2,3.33,1],[16.2,48.89,3.84,0],[15.31,42.57,3.5,0],[29.04,41.65,4.17,0],[17,33.16,3.3,0],[75.41,45.81,4.68,1],[75.4,51.25,4.32,0],[80.35,50.03,3.62,0],[87.11,45.53,3.63,0],[91,45.8,3.77,0],[87.72,41.52,3.13,0],[93.22,50.04,4.43,1],[85.14,52.14,4.38,0],[80.12,41.13,4.01,0],[88.15,32.45,4.8,0],[92.6,36.67,4.94,0],[78.7,54.81,3.5,0]])tree59(x,z,h,f,r()<.19);
  for(let i=0;i<68;i++){let [x,z]=pick([[19,40],[84,39],[87,53],[-58,56],[93,-11],[-44,-3],[-81,71]]);tree59(x+r(-12,12),z+r(-9,11),r(2,4),false,r()<.24)}
@@ -806,8 +819,10 @@ if(town){
  // 畫面前景的大瓦房，一間朝一個方向，不排成一列
  for(let [x,z,w,d,h,a] of [[-2.5,45.5,15.5,10.5,4.9,.40],[20.5,46,18.5,11,4.8,-.07],[45,47,16.5,11,5.1,.27],[9.5,58.5,12.5,8,3.8,-.24],[33.5,59.5,14,8.4,4,.13],[58,60,12,8,3.9,-.2]])house(x,1.28,z,w,d,h,false,a);
  // 右下角的老柳樹：樹幹粗、長滿瘤，細枝往上撒開
- function willow58(x,z,h,lean,k=1){const y=1.1,bark=0x5d4836;let p=[x,y-.3,z],R=.62*k;for(let i=1;i<=7;i++){let q=[x+lean*h*.06*i+.26*k*sin(i*2.2),y+h*.082*i,z+.22*k*cos(i*1.7)],e=R*(1-.07*i);beam(p,q,e,bark,e*.94,12);ball(q[0]+e*.5*sin(i*3),q[1]-.05,q[2]+e*.55*cos(i*2.4),e*.62,e*.5,e*.6,shade(bark,.9),8,5);p=q;R=e}
- for(let i=0;i<9;i++){const a=i*.7+.3,t=.35+.65*((i*5)%9)/9,L=h*(.20+.10*((i*3)%4)/4),q=[p[0]+L*.62*cos(a),p[1]+L*t,p[2]+L*.62*sin(a)];beam(p,q,R*.42,bark,R*.13,7);for(let j=0;j<6;j++){const b=a+(j-2.5)*.33,m=[q[0]+L*.34*cos(b),q[1]+L*(.24+.1*(j%3)),q[2]+L*.34*sin(b)];beam(q,m,R*.11,bark,R*.035,4);for(let n=0;n<13;n++){const c=b+(n-6)*.17,g=L*(.55+.35*r()),u=[];for(let v=0;v<=5;v++){const w=v/5;u.push([m[0]+g*.62*w*cos(c)+.03*sin(v*3+n),m[1]+g*(.92*w-.30*w*w),m[2]+g*.62*w*sin(c)])}stroke(u,0x6e5a44)}}}stop(x,z,.8*k,.8*k)}
+ function willow58(x,z,h,lean,k=1){const y=1.1,bark=0x5d4836;let p=[x,y-.3,z],R=.62*k;const P=[[...p,R*1.34],[x+.02*k,y+.12,z+.06*k,R*1.06]];
+ for(let i=1;i<=7;i++){p=[x+lean*h*.06*i+.2*k*sin(i*2.2),y+h*.082*i,z+.22*k*cos(i*1.7)];R*=1-.07*i;P.push([...p,R*(1+.12*sin(i*2.6))])}
+ limb(P,(u,v)=>shade(bark,.9+.12*sin(u*tau*3+v*17)),14,5,.13);
+ for(let i=0;i<9;i++){const a=i*.7+.3,t=.35+.65*((i*5)%9)/9,L=h*(.20+.10*((i*3)%4)/4),q=[p[0]+L*.62*cos(a),p[1]+L*t,p[2]+L*.62*sin(a)];limb([[...p,R*.62],[p[0]+L*.27*cos(a),p[1]+L*t*.55,p[2]+L*.27*sin(a),R*.4],[...q,R*.15]],bark,7,3);for(let j=0;j<6;j++){const b=a+(j-2.5)*.33,m=[q[0]+L*.34*cos(b),q[1]+L*(.24+.1*(j%3)),q[2]+L*.34*sin(b)];beam(q,m,R*.11,bark,R*.035,4);for(let n=0;n<13;n++){const c=b+(n-6)*.17,g=L*(.55+.35*r()),u=[];for(let v=0;v<=5;v++){const w=v/5;u.push([m[0]+g*.62*w*cos(c)+.03*sin(v*3+n),m[1]+g*(.92*w-.30*w*w),m[2]+g*.62*w*sin(c)])}stroke(u,0x6e5a44)}}}stop(x,z,.8*k,.8*k)}
  willow58(37.5,28.2,8.6,-.9);willow58(52.5,27.6,7.6,.5,.85);willow58(-55,29.5,7.4,.6,.8);
  flush('兩岸 · 瓦舍茶肆與枯柳');
  function parasol(x,y,z,w){

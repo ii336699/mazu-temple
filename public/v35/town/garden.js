@@ -298,7 +298,8 @@ function linen11(x,y,z,w,h,d,hex,type,small=false){
       cyl(w*.48,w,v.length(),bark15,q.x,q.y,q.z,mp,8).quaternion.setFromUnitVectors(V(0,1,0),v.normalize())
     }
     limb15([0,.04,0],[-.18,.84,.02],.116)
-    limb15([-.18,.84,.02],[.23,1.57,.06],.079)
+    limb15([-.18,.84,.02],[.23,1.57,.06],.066)
+    for(const [x,y,z,r] of [[-.18,.84,.02,.066],[.23,1.57,.06,.044]]){const b=new T.Mesh(new T.SphereGeometry(r,9,7),bark15);b.position.set(x,y,z);mp.add(b)}
     let foliage15=new T.InstancedMesh(new T.PlaneGeometry(.64,.62),ZEN.leafMat,144),m15=new T.Object3D()
     for(let j=0;j<6;j++){
       let a=j*2.401,k=1.07-.15*j,X=Math.cos(a)*k,Y=1.22+j*.215,Z=Math.sin(a)*k

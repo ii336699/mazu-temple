@@ -397,11 +397,13 @@ window.TianhouZones.desert=function(T,scene,opts={}){
   function palm(x,z,h,angle){
     const a=group(x,terrain(x,z)-.13,z);
     const k=range(.70,1.2),bend=range(.27,1.04),dx=Math.cos(angle)*bend,dz=Math.sin(angle)*bend;
-    let old=[0,0,0];
-    for(let j=1;j<=10;j++){
-      const t=j/10, v=[dx*t*t,h*t,dz*t*t];
-      rod(a,j%3===0?trunkLight:trunk,old,v,(.32-.16*t)*k,(.31-.16*t)*k);old=v;
-    }
+    /* 一整根連續的樹幹，深淺兩色共用同一圈點，節與節不會裂開（12/25 21:08 主委） */
+    {const tp=[],ti=[[],[]],N=10;
+    for(let j=0;j<=11;j++){const t=Math.min(1,j/10),r=(.33-.16*t)*k*(j>10?.05:1);
+      for(let i=0;i<N;i++){const u=i*tau/N,l=j*N+i,q=j*N+(i+1)%N;tp.push(dx*t*t+r*Math.cos(u),h*t+(j>10?.06:0),dz*t*t+r*Math.sin(u));
+        if(j)ti[j%3===0?1:0].push(l-N,l,q-N,q-N,l,q);}}
+    const all=new T.BufferGeometry();all.setAttribute('position',new T.Float32BufferAttribute(tp,3));all.setIndex(ti[0].concat(ti[1]));all.computeVertexNormals();
+    ti.forEach((ix,i)=>{const tg=new T.BufferGeometry();tg.setAttribute('position',all.attributes.position);tg.setAttribute('normal',all.attributes.normal);tg.setIndex(ix);mesh(tg,i?trunkLight:trunk,0,0,0,a);});}
     for(let j=0;j<10;j++){
       const th=j*tau/10+range(-.17,.17),len=range(2.5,4.5)*k;
       const p=[],indices=[];

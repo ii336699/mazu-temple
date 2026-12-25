@@ -583,12 +583,13 @@ zones.moon=function(T,scene){
  function fork(a,dir,L,rad,depth){
    let p=V(...a),dv=V(...dir).normalize(),ar=[a];
    for(let k=1;k<=4;k++){dv.add(V((trR()-.48)*.43,(trR()-.42)*.38,(trR()-.5)*.54)).normalize();p=p.clone().addScaledVector(dv,L/4);ar.push(p.toArray())}
-   const branch=branchTube(ar,rad,Math.max(.008,rad*.21),depth===2&&trR()>.82?litRidge:dryBark,tree,depth===0?9:6);
+   const branch=branchTube(ar,rad,Math.max(.008,rad*(depth===2?.21:.38)),depth===2&&trR()>.82?litRidge:dryBark,tree,depth===0?9:6);
    branch.castShadow=depth===0;
    if(depth===2){tips.push([p.toArray(),dv.toArray()]);return}
+   obj(new T.SphereGeometry(rad*.39,8,6),dryBark,p.x,p.y,p.z,tree); /* 分岔的地方補圓，不會斷開 */
    const off=trR()*3.2;
    for(let j=0;j<(depth===0?3:2);j++){
-     let az=off+j*2.4, nd=dv.clone().add(V(.73*Math.cos(az),.26+trR()*.29,.72*Math.sin(az))).normalize();fork(ar[j<1?3:4],nd.toArray(),L*(.42+trR()*.27),rad*.39,depth+1)
+     let az=off+j*2.4, nd=dv.clone().add(V(.73*Math.cos(az),.26+trR()*.29,.72*Math.sin(az))).normalize();fork(ar[j<1?3:4],nd.toArray(),L*(.42+trR()*.27),rad*.36,depth+1)
    }
  }
  for(const [a,d,L,R] of [[[-.81,3.45,-.15],[-1,.34,.28],5.72,.59],[[-.21,4.22,-.26],[1,.34,.33],6.35,.62],[[.3,5.07,-.52],[-.83,.36,-.56],5.16,.48],[[.9,6.23,-.66],[.72,.45,-.85],5.6,.39],[[1.37,7.18,-.77],[-.52,.54,.42],4.41,.32],[[1.56,9.14,-1.08],[.64,.72,.19],3.78,.26],[[1.49,10.62,-1.19],[-.57,.66,-.23],3.03,.21]])fork(a,d,L,R,0);

@@ -721,16 +721,29 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
           }
         }
       }
+      /* 整根連續的樹幹／樹枝：每一圈共用，轉彎不會裂開（12/25 21:08 主委） */
+      function limb(pts,rs,sub){
+        const n=near?6:4,N=(pts.length-1)*sub,curve=new T.CatmullRomCurve3(pts.map(p=>V(...p))),p0=P.length/3;let u=V(1,0,0);
+        for(let j=0;j<=N;j++){
+          const t=j/N,g=Math.min(pts.length-2,Math.floor(j/sub)),R=mix(rs[g],rs[g+1],j/sub-g),d=curve.getTangent(t).normalize(),o=curve.getPoint(t);
+          if(!j&&Math.abs(d.x)>.9)u.set(0,0,1);
+          const v=d.clone().cross(u).normalize();u=v.clone().cross(d).normalize();
+          for(let i=0;i<n;i++){
+            const a=6.2832*i/n,k=p0+j*n+i,q=p0+j*n+(i+1)%n;
+            col(o.clone().addScaledVector(u,Math.cos(a)*R).addScaledVector(v,Math.sin(a)*R).toArray(),bark,1.18+.30*Math.cos(a-.8));
+            if(j)I.push(k-n,q-n,k,q-n,q,k);
+          }
+        }
+      }
       function crown([x,y,z],w,id,shade){
         sprayInk(P,C,I,x,y+.107*w,z,w*(1.085+.44*field(key,id,591)),.98*w,id+key,near?1:0,shade*(.83+.34*field(key,13,11)));
       }
       const k=[1,-1,1,-1][kind],l=[.19,.27,.08,.115][kind]*k*(.64+.74*field(key,0,745)),pts=[[0,-.119,0],[l*.16,.29,.026],[l*.81,.49,-.05],[l*.59,.68,-.022],[l*1.24,.806,.025],[l*1.6,.93,.05]];
-      for(let i=0;i<5;i++){
-        log(pts[i],pts[i+1],[.077,.048,.037,.026,.019][i],[.048,.037,.026,.019,.008][i]);
-        if(!i)continue;
+      limb(pts,[.077,.048,.037,.026,.019,.008],near?3:1);
+      for(let i=1;i<5;i++){
         const [x,y,z]=pts[i],a=i*2.63+kind*.97+1.58*(field(key,i,81)-.5),w=[0,.42,.335,.273,.188][i]*(.72+.58*field(key,i,45)),u=Math.cos(a)*w,v=Math.sin(a)*w;
         let b=[x+u*.68,y-.025,z+v*.69],c=[x+u,y+.038+.128*field(key,i,547),z+v];
-        if(near){log(pts[i],b,.025,.016);log(b,c,.016,.008)}else log(pts[i],c,.027,.009);
+        if(near)limb([pts[i],b,c],[.025,.016,.008],2);else log(pts[i],c,.027,.009);
         crown(c,w*.46+.07,kind*33+i,.62+i*.102);
         // Short secondary growth fills the exposed elbow of selected limbs.
         // Keep the brightest and longest needles at the outer end.
@@ -2470,6 +2483,17 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
     mesh(new T.CircleGeometry(2.115,90),window50,54,8.246,59.48,cave50);
     // Three individual botanical studies, with multi-row curved petals and a separate throat.
     const blossomTrees=[];
+    /* 整根連續、會彎的枝幹：P＝[x,y,z,半徑]… */
+    function bent58(P,n,sub){
+      const N=(P.length-1)*sub,curve=new T.CatmullRomCurve3(P.map(p=>V(p[0],p[1],p[2]))),pos=[],ix=[];let e=V(1,0,0);
+      for(let j=0;j<=N+1;j++){
+        const cap=j>N,t=Math.min(1,j/N),g=Math.min(P.length-2,Math.floor(t*(P.length-1))),d=curve.getTangent(t).normalize(),o=curve.getPoint(t);let r=mix(P[g][3],P[g+1][3],t*(P.length-1)-g);
+        if(!j&&Math.abs(d.x)>.9)e.set(0,0,1);
+        const f=d.clone().cross(e).normalize();e=f.clone().cross(d).normalize();if(cap){o.addScaledVector(d,r*.6);r*=.05}
+        for(let i=0;i<n;i++){const a=i/n*Math.PI*2,k=j*n+i,l=j*n+(i+1)%n;pos.push(...o.clone().addScaledVector(e,r*Math.cos(a)).addScaledVector(f,r*Math.sin(a)).toArray());if(j)ix.push(k-n,l-n,k,l-n,l,k)}
+      }
+      const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(ix);geo.computeVertexNormals();return geo;
+    }
     {
       let key=7231;
       const rand=()=>((key=(Math.imul(1664525,key)+1013904223)>>>0)/4294967296);
@@ -2550,10 +2574,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
           const Y=surface(X,Z)-.18;blossomTrees.push([X,Z]);
           const p=(x,y,z)=>[X+x*S,Y+y*S,Z+z*S];
           const q=[p(0,0,0),p(.18,.64,-.42),p(.22,1.49,-.32),p(.55,1.99,.28),p(.27,2.53,.61),p(.18,3.44,.73)];
-          for(let i=1;i<6;i++){
-            let w=.32-.047*i;
-            R(wood,q[i-1],q[i],(w+.047)*S,w*S,10);E(wood,...q[i],w*S,w*S,w*S,0,0,9)
-          }
+          bake(bent58(q.map((p,i)=>[...p,(.32-.047*i)*S]),10,4),[0,0,0],wood,[]);
           for(let j=0;j<7;j++){
             const a=tau*j/7,x=X+S*Math.sin(a),z=Z+S*Math.cos(a);
             R(wood,q[0].map((v,i)=>i===1?v+.44:v),[x,surface(x,z)-.073,z],.182*S,.031*S)
@@ -2562,11 +2583,11 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
             const a=j*2.4+X,t=1+j%4,u=Math.sin(a),v=Math.cos(a),w=1.96+1.086*rand(),n=q[t];
             const mid=[n[0]+u*.71*S,n[1]+.85*S,n[2]+v*.71*S];
             const end=[n[0]+u*w*S,n[1]+S*(.85+.69*rand()),n[2]+v*w*S];
-            R(wood,n,mid,.129*S,.079*S);R(wood,mid,end,.089*S,.028*S);
+            bake(bent58([[...n,.129*S],[...mid,.084*S],[...end,.028*S]],7,3),[0,0,0],wood,[]);
             for(let k=0;k<6;k++){
               let p=V(...mid).lerp(V(...end),k/5),a2=a+1.3*(rand()-.5)*3.1;
               const b=p.clone().add(V(Math.sin(a2)*S*.611,S*(.51+.78*rand()),Math.cos(a2)*S*.66));
-              R(wood,p.toArray(),b.toArray(),.033*S,.006*S,5);
+              R(wood,p.toArray(),b.toArray(),.026*S,.006*S,5);
               for(let i=0;i<11;i++){
                 let o=p.clone().lerp(b,.17+.87*rand());
                 let s=(.079+.062*rand())*S;
