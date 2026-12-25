@@ -18,16 +18,19 @@ D.look=(n,x,z)=>{n.face=atan2(x-n.x,z-n.z)};
 /* ---------- 人物 ---------- */
 D.HOME={asa:['阿薩爺爺','oasis',1.6,-1.4],zaoniang:['棗娘','bazaar',-2.6,-4],xiaosha:['小砂','pyramid',2.0,-2.6],jia:['聖甲','scarab',-3.4,1.2],lion:['守日石獅','sphinx',0,-1]};
 D.CAMELS=[['小姐',{c:'#e0b483',rug:'#d8486c',bow:1,bell:1}],['會計',{c:'#c08a54',rug:'#2f6f86',glass:1}],['總務',{c:'#b27a46',rug:'#5d7f56',k:1.08}],['司機',{c:'#cf9d63',rug:'#e6b23c',hat:1}],['警衛',{c:'#9c6a40',rug:'#3b3f63',k:1.12}],['大箱',{c:'#d2a36c',rug:'#a8566f',k:1.04}],['工讀生',{c:'#ecca98',rug:'#4c9a6c',k:.58,baby:1}]];
-D.person=(id,x,z,o={})=>{const n=id==='jia'?B.put('jia',x,z,{...o,G:D.scarab(),name:'聖甲'}):B.put(id,x,z,o);if(id==='jia')n.own=(t,dt)=>D.animScarab(n,t,dt);return n};
-D.camelAt=(i,x,z,o={})=>{const [name,look]=D.CAMELS[i],n=B.put('camel'+i,x,z,{G:D.camel(look),name,tag:false,...o});n.camel=i;n.own=(t,dt)=>D.animCamel(n,t,dt);return n};
+/* 同一個人只會有一份：已經在場上，就回傳場上的那一個（要他去哪裡用 D.go，在 actor.js） */
+D.person=(id,x,z,o={})=>{const h=D.HOME[id],old=B.cast.find(n=>n.id===id&&!n.peer)||h&&B.byName(h[0]);if(old&&old.G.parent)return old;const n=id==='jia'?B.put('jia',x,z,{...o,G:D.scarab(),name:'聖甲'}):B.put(id,x,z,o);if(id==='jia')n.own=(t,dt)=>D.animScarab(n,t,dt);return n};
+D.camelAt=(i,x,z,o={})=>{const [name,look]=D.CAMELS[i],old=B.byName(name);if(old&&old.G.parent)return old;const n=B.put('camel'+i,x,z,{G:D.camel(look),name,tag:false,...o});n.camel=i;n.own=(t,dt)=>D.animCamel(n,t,dt);return n};
 D.lion=()=>{const G=new T.Group();G.userData={name:'守日石獅',h:2.4,body:{userData:{h:9.6}}};const o=D.at('sphinx'),n=B.put('lion',o.marker[0],o.marker[1]+4.5,{G,name:'守日石獅',exact:1,y:D.gy(o.x,o.z)});n.own=()=>{};return n};
 D.done=k=>D.MAIN[k].steps.length>0&&S.n[k]>=D.MAIN[k].steps.length;
-D.populate=()=>{D.sx=Math.sign(D.at('bazaar').x)||1;D.skyInit();
- for(const id in D.HOME){const [,s,dx,dz]=D.HOME[id];if(id==='lion'){D.lion();continue}const [x,z]=D.p(s,dx,dz),o=D.at(s),n=D.person(id,x,z);D.look(n,o.x,o.z+(id==='zaoniang'?6:4))}
- if(D.done('water'))D.herd();if(D.done('king')){const [x,z]=D.p('bazaar',1.4,-3.6),n=D.person('king',x,z);D.look(n,x,z+5)}
+D.populate=()=>{D.sx=Math.sign(D.at('bazaar').x)||1;D.follow=null;D.skyInit();
+ for(const id in D.HOME){if(id==='lion'){D.lion();continue}const p=D.post(D.HOME[id][0]);const n=D.person(id,...p.at);D.place(n,...p.at,p.face)}
+ if(D.done('water'))D.herd();if(D.done('king')){const p=D.post('小國王'),n=D.person('king',...p.at);D.place(n,...p.at,p.face)}
  D.onPlace.forEach(f=>f());D.skySnap(S.night&&D.done('king')?2:0)};
 D.onPlace=[];
-D.herd=()=>{D.CAMELS.forEach((c,i)=>{if(B.byName(c[0]))return;const a=.6+i*.62,[x,z]=D.p('oasis',-7+4.2*sin(a*1.7),-3+5*cos(a*1.3)+i*.4);const n=D.camelAt(i,x,z,{walk:3,face:random()*6});n.G.userData.sit=i===4||i===1})};
+/* 駱駝隊平常站在綠洲的哪裡 */
+D.camelSpot=i=>{const a=.6+i*.62;return D.p('oasis',-7+4.2*sin(a*1.7),-3+5*cos(a*1.3)+i*.4)};
+D.herd=()=>{D.CAMELS.forEach((c,i)=>{const [x,z]=D.camelSpot(i),n=D.camelAt(i,x,z,{walk:2.6,face:random()*6});n.G.userData.sit=i===4||i===1})};
 /* ---------- 天色：0 下午、1 黃昏、2 晚上 ---------- */
 const col=c=>new T.Color(c).convertSRGBToLinear();
 const SKY=[{dust:'#efceab',horizon:'#cce7ee',zenith:'#2f64be',highBlue:'#649fe1',sunlight:'#ffefca',cirrus:'#f3f8f6',fog:'#edc5b4',fd:.0072,sun:'#ffdfaa',si:1.06,amb:'#ffebde',gnd:'#b791a7',ai:.65,ci:.22,st:0},
@@ -52,12 +55,9 @@ const cur=()=>{for(const k of D.ORDER)if(!D.done(k))return {k,m:D.MAIN[k],n:S.n[
 async function runStep(fn,after){const id=B.run();busy=true;try{await fn(id);if(id!==B.run())return false;busy=false;await after();return true}catch(e){if(e!==ABORT){console.error(e);D.err=String(e&&e.message||e)}return false}finally{if(id===B.run())busy=false}}
 function startMain(){const c=cur();if(!c||busy||side)return;if(rest){if(hypot(X.x-rest[0],X.z-rest[1])<5)return;rest=null}
  if(c.n===0&&!S.met['t_'+c.k]){S.met['t_'+c.k]=1;D.save();cool=3.4;B.title('大任務'+c.m.no,c.m.name);return}
- runStep(id=>c.step.run(id),async()=>{if(S.n[c.k]!==c.n)return;S.n[c.k]=c.n+1;D.goal=null;D.save();if(D.done(c.k)){sfx.fanfare();B.title('大任務'+c.m.no+'　完成',c.m.end);c.m.gift.split('、').forEach((g,i)=>setTimeout(()=>D.give(g,c.m.name),1500+i*1900));S.coins+=c.m.coin||600;D.save();cool=6}}).then(ok=>{if(cool<1)cool=ok?.4:1.2;if(!ok&&!side)rest=[X.x,X.z]})}
+ runStep(id=>c.step.run(id),async()=>{if(S.n[c.k]!==c.n)return;S.n[c.k]=c.n+1;D.goal=null;D.save();if(D.done(c.k)){sfx.fanfare();B.title('大任務'+c.m.no+'　完成',c.m.end);c.m.gift.split('、').forEach((g,i)=>setTimeout(()=>D.give(g,c.m.name),1500+i*1900));S.coins+=c.m.coin||600;D.save();cool=6}D.settle()}).then(ok=>{if(!ok&&!side)D.settle();if(cool<1)cool=ok?.4:1.2;if(!ok&&!side)rest=[X.x,X.z]})}
 D.startSide=async s=>{if(S.side[s.id]&&!s.again)return;side=s;B.abort();D.goal=null;rest=null;const before=!!S.side[s.id];const ok=await runStep(id=>s.run(id,before),async()=>{if(!before){S.side[s.id]=1;S.coins+=s.coin||120;D.give(s.gift,s.name);await B.wait(700);B.say('小任務完成　'+Object.keys(S.side).length+' / '+D.SIDE.length+'　・　'+s.gift,3400)}else{sfx.good();B.say('玩得真好！')}});side=null;D.goal=null;s.clean&&s.clean();D.back();cool=.8;return ok};
 D.quit=()=>{const s=side;B.abort();side=null;s?.clean&&s.clean();busy=false;D.goal=null;cool=.6;rest=[X.x,X.z];B.say('先放下了，隨時可以再回來。')};
-/* 叫人跑過來：小任務在別的地方玩完，委託人跑過來講話，結束後回原位 */
-let away=[];D.back=()=>{for(const [n,x,z,f] of away)if(n.G.parent){n.x=x;n.z=z;n.face=f;n.home=[x,z];n.path=null;n.G.position.set(x,D.gy(x,z),z)}away=[]};
-D.come=async name=>{const n=B.byName(name);if(!n)return;if(hypot(n.x-X.x,n.z-X.z)>5&&!away.some(a=>a[0]===n))away.push([n,n.x,n.z,n.face]);else if(hypot(n.x-X.x,n.z-X.z)<=5)return;const a=X.yaw,p=D.near(X.x+sin(a+.9)*6,X.z-cos(a+.9)*6,5),q=D.near(X.x+sin(a)*2.5,X.z-cos(a)*2.5,3);n.x=p[0];n.z=p[1];n.G.position.set(p[0],D.gy(...p),p[1]);n.G.userData.run=1;await B.goTo(n,q[0],q[1],5.6);n.G.userData.run=0;B.faceMe(n)};
 /* 找人說話：走過去、按按鈕 */
 /* 演戲中間停一下，這時候玩家不能走開或接別的任務 */
 D.hold=async(id,ms)=>{B.lock=true;document.body.classList.add('bdtalk');try{await B.wait(ms)}finally{B.lock=false;document.body.classList.remove('bdtalk')}B.alive(id)};
