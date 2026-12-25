@@ -672,7 +672,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       const tex=new T.CanvasTexture(sheet);tex.anisotropy=4;return tex;
     })();
     const pineMat=mat(0xffffff,{map:pineAtlas,vertexColors:true,alphaTest:.37,side:T.DoubleSide,roughness:.94});
-    pineMat.onBeforeCompile=sh=>{
+    /* 松針、梅花貼到鏡頭前會整片擋住，靠太近就慢慢變透 */const near58=s=>{s.fragmentShader=s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+{float dz58=1./gl_FragCoord.w;if(dz58<1.7&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(.55,1.7,dz58))discard;}`)};
+    pineMat.onBeforeCompile=sh=>{near58(sh);
       sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>',`
         if(vUv.x>.014)gl_FragColor.rgb=gl_FragColor.rgb*.46+diffuseColor.rgb*.33;
         #include <tonemapping_fragment>`);
@@ -2596,7 +2598,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
         bloom(2,x,y-.029,z,.38+.19*rand()+.157*patch,tau*rand(),rand()*.43,j%3)
       }
       const petals=mat(0xffffff,{vertexColors:true,side:T.DoubleSide});
-      petals.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <tonemapping_fragment>',`gl_FragColor.rgb+=diffuseColor.rgb*.31;
+      petals.onBeforeCompile=s=>{near58(s);s.fragmentShader=s.fragmentShader.replace('#include <tonemapping_fragment>',`gl_FragColor.rgb+=diffuseColor.rgb*.31;
          #include <tonemapping_fragment>`)};
       lists.forEach((l,j)=>{
         const k=Math.floor(j/3),o=new T.InstancedMesh(study(k,j%3),petals,l.length);
