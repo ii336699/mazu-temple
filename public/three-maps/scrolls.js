@@ -706,11 +706,15 @@ if(blue){
  let [xx,zz]=pick([[-45,14],[-43,-15],[-70,58],[-17,22],[-10,14],[8,30],[103,-18],[-20,63],[-87,16]]),x=xx+r(-11,11),z=zz+r(-7,7),y=land(x,z);
  if(y<-.26||y>11.2||abs(land(x+.5,z)-y)>.73)continue;
  if(y>1.36&&j%3){
- let h=r(.86,2.38);
- beam([x,y-.28,z],[x+.092,y+h,z],.057,deep,.012,4);
- for(let i=-1;i<2;i++)ball(x+.18*i,y+h-.41*abs(i),z+.2*i,.35,.196,.33,0x315247,6,3);
- }else{
- let w=r(.36,1.54);ball(x,y-.29,z,w,w*r(.89,1.83),w*1.2,(u,v)=>tint(0x996834,0x408ca3,v),9,6)
+ /* 小松：一根連續的彎樹幹，上面疊幾層扁扁的松葉，跟原畫山上的小樹一樣 */
+ let h=r(1.1,2.5),bend=r(-.22,.22),dir=r(0,6.28),bx=bend*cos(dir),bz=bend*sin(dir),layers=3+(j%2);
+ limb([[x,y-.3,z,.075],[x+bx*.9,y+h*.45,z+bz*.9,.056],[x+bx*.4,y+h*.98,z+bz*.4,.02]],deep,5,2);
+ for(let i=0;i<layers;i++){const f=i/(layers-1),a=dir+i*2.3,s=(1-.52*f)*r(.42,.60),q=.30*(1-f);
+ ball(x+bx*(.9-.5*f)+q*cos(a),y+h*(.52+.50*f),z+bz*(.9-.5*f)+q*sin(a),s,.105+.03*(1-f),s*.86,(u,v)=>tint(0x1f3f38,0x4c7d5a,.15+.8*v+.12*sin(u*31+j)),9,4)}
+ }else if(y<2.1){
+ /* 水邊的石頭：有稜角、腳赭黃、頭石青（圓球放在山頂看起來像皮球，拿掉） */
+ let w=r(.34,1.0),t=w*r(.62,1.05),a0=r(0,6.28),k=j*1.7;
+ surface(9,5,(u,v)=>{const a=a0+u*tau,p=1-v,e=.80+.24*sin(a*3+k)+.13*sin(a*5+k*2),q=w*e*(1-pow(v,2.4))*(1+.10*sin(v*9+a*4+k));return[x+q*cos(a),y-.26+t*(v*1.06+.09*sin(a*2+k)*v*p*4),z+q*sin(a)*1.15]},(u,v)=>tint(tint(0x9a6a3a,0x6d9f7e,sm(.12,.46,v+.08*sin(u*23+k))),0x2d6cae,sm(.46,.82,v+.07*sin(u*17+k))))
  }}
  for(const x of [33.4,69.3])for(const z of [46.3,49.7])stop(x,z,1.3,.25);
  flush('雙坡長橋 · 江亭水村');
