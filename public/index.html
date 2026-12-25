@@ -6005,15 +6005,31 @@ function addHit(key,x,y,z,r,h){
   else scene.add(m);
   pickables.push(m); return m;
 }
-function onTap(cx,cy){ ensureAudio(); if(POSF.on){ POSF.tap(cx,cy); return; } if(customizing||(SHOPX&&SHOPX.on)) return; if(sheetKind){ closeSheet(); return; } const r=canvas.getBoundingClientRect(); ndc.set((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1); raycaster.setFromCamera(ndc,camera);
+/* 點畫面只走得到附近、看得到的地方 (12/25 21:32 主委「滑鼠只能點附近看的到的範圍 不能點去奇怪的地方」): a click used to take whatever ground lay on the
+   line of sight, straight through shop walls and as far as the horizon (over 100 m). tapWalk35 is on only while a click or touch is being
+   handled, so the map's buttons, 任務 and 走向玩家 still walk any distance; flying is not limited. */
+const TAP_FAR=25; let tapWalk35=false;
+const tapNo35=t=>{ toast(t,1500); if(CAT.pend) CAT.pend=null; return false; };
+function tapSees35(ray,g){ /* is a wall, a roof or a tree in front of the clicked ground? What stands between the camera and yourself does not count */
+  if(!MAPON||ISL.on||!MAPX.gw||!MAPX.gw.visible) return true;
+  const me0=Math.hypot(camera.position.x-meAv.pos.x,camera.position.z-meAv.pos.y)+.5, n=raycaster.near, f=raycaster.far;
+  try{ raycaster.near=Math.min(me0,g.d); raycaster.far=Math.max(raycaster.near,g.d-.6);
+    return !raycaster.intersectObject(MAPX.gw,true).some(h=>{ for(let q=h.object;q;q=q.parent) if(!q.visible) return false; const m=h.object.material; if(m&&m.transparent&&m.opacity<.5) return false; const y=MAPX.zone.ground(h.point.x,h.point.z); return !(h.point.y-y<1.2); }); }
+  catch(e){ console.warn("tap sees",e); return true; } finally{ raycaster.near=n; raycaster.far=f; } }
+function tapGround35(ray,g){ if(myFly||window.MZ_GLIDE){ walkTo(g.x,g.z); return; }
+  let x=g.x, z=g.z; if(Math.hypot(x-meAv.pos.x,z-meAv.pos.y)<=TAP_FAR){ if(!tapSees35(ray,g)){ tapNo35("那裡被擋住了，請點看得到的地面"); return; }
+    if(!tapGy&&!walkable(x,z)){ const w=offWalkTo(x,z); if(!w||Math.hypot(w[0]-x,w[1]-z)>2.5){ tapNo35("那裡走不過去"); return; } x=w[0]; z=w[1]; } }
+  walkTo(x,z); }
+function onTap(cx,cy){ tapWalk35=true; try{ onTap0(cx,cy); } finally{ tapWalk35=false; } }
+function onTap0(cx,cy){ ensureAudio(); if(POSF.on){ POSF.tap(cx,cy); return; } if(customizing||(SHOPX&&SHOPX.on)) return; if(sheetKind){ closeSheet(); return; } const r=canvas.getBoundingClientRect(); ndc.set((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1); raycaster.setFromCamera(ndc,camera);
   if(hbTap(raycaster)) return;
   try{ if(window.MZ_ISLTAP&&window.MZ_ISLTAP(raycaster)) return; }catch(e){ console.warn("isl tap",e); }
   try{ if(window.MZ_BELLTAP&&window.MZ_BELLTAP(raycaster)) return; }catch(e){}
   if(giftTap(raycaster)) return;
   if(buildTap(raycaster)) return;
-  if(window.MZ_REGX&&MZ_REGX.k){ const g=MZ_REGX.rayGround(raycaster.ray); if(g){ tapGy=0; tapGyS=-1; walkTo(g.x,g.z); } return; } /* (望月丘陵: its own ground) */
+  if(window.MZ_REGX&&MZ_REGX.k){ const g=MZ_REGX.rayGround(raycaster.ray); if(g){ tapGy=0; tapGyS=-1; tapGround35(raycaster.ray,g); } return; } /* (望月丘陵: its own ground) */
   let hits; if(MAPON&&MAPX.zone){ /* (新地圖: tapping the ground walks there — found on the new map's own ground; the old floors are not used) */ const hs=raycaster.intersectObjects(pickables,true).filter(h=>!MAPX.floorOnly(h.object)), g=MAPX.rayGround(raycaster.ray);
-    if(g&&(!hs.length||g.d<hs[0].distance)){ tapGy=innUp(g.x-INN.DX,g.z)&&MAPX.zone.ground(g.x,g.z)>2.3?INN.F2:0; tapGyS=tapGy?innSuiteAt(g.x,g.z):-1; walkTo(g.x,g.z); return; } hits=hs; }
+    if(g&&(!hs.length||g.d<hs[0].distance)){ tapGy=innUp(g.x-INN.DX,g.z)&&MAPX.zone.ground(g.x,g.z)>2.3?INN.F2:0; tapGyS=tapGy?innSuiteAt(g.x,g.z):-1; tapGround35(raycaster.ray,g); return; } hits=hs; }
   else hits=raycaster.intersectObjects(pickables,true); if(!hits.length) return; let h=hits[0];
   let o=h.object, act=null; while(o){ if(o.userData&&o.userData.act){ act=o.userData.act; break; } o=o.parent; }
   if(act&&act.startsWith("sj:")){ sjTap(+act.slice(3)); return; }
@@ -6190,7 +6206,7 @@ function bankPath28(start,end,l,r,t,b,ok){
 
 function walkTo(x,z,stationKey){
  if(directionHeld35()&&!window.MZ_GLIDE)return;
- keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:window.MZ_REGX?.k?[[x,z]]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0;
+ keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; const lim=tapWalk35&&!myFly; if(lim&&Math.hypot(x-meAv.pos.x,z-meAv.pos.y)>TAP_FAR) return tapNo35("太遠了，點近一點的地方"); try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:window.MZ_REGX?.k?[[x,z]]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0;
  if(!myFly&&window.MZ_REGX?.k){
    if(!walkable(x,z))return;
    const [west,east,north,south]=window.MZ_REGX.journey?window.MZ_REGX.zone.bounds:[-96,96,-93,98];
@@ -6211,10 +6227,12 @@ function walkTo(x,z,stationKey){
      markDirty();return;
    }
  }
+ if(lim){ /* close by, but only by a long way round (behind a row of shops, over the river) */ let L=0, a=meAv.pos.x, b=meAv.pos.y; for(const q of pth){ L+=Math.hypot(q[0]-a,q[1]-b); a=q[0]; b=q[1]; }
+   if(L>Math.max(20,Math.hypot(x-meAv.pos.x,z-meAv.pos.y)*2)){ tapMark.visible=false; return tapNo35("那裡要繞很遠，請先走過去再點"); } }
  if(!myFly&&zoneOf(x,z)==="R"){ const si=tapGyS; tapGyS=-1; if(si>=0&&innLockedBy(si)==="other"&&innSuiteAt(meAv.pos.x,meAv.pos.y)!==si){ toast("這間套房有人鎖門了",2400); return; } } meAv.moveTo(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); meAv.faceGoal=null; pendingStation=stationKey||null; meAv.hold=meAv.hold&&!stationKey?meAv.hold:meAv.hold; markDirty(); updateStandBtn(); }
-function goStation(k){ const s=stations[k]; walkTo(s.approach.x,s.approach.y,k); const h=STATION_HINT[k]||(STATION_LABEL[k]?"走向"+STATION_LABEL[k]:""); if(h) toast(h); } /* (11/17 晚 主委「黑點…在跳出對話框之前會先跳」: the town's spots have no 走向… line, so an empty toast showed as a dark dot) */
+function goStation(k){ const s=stations[k]; if(walkTo(s.approach.x,s.approach.y,k)===false) return; const h=STATION_HINT[k]||(STATION_LABEL[k]?"走向"+STATION_LABEL[k]:""); if(h) toast(h); } /* (11/17 晚 主委「黑點…在跳出對話框之前會先跳」: the town's spots have no 走向… line, so an empty toast showed as a dark dot) */
 const STATION_HINT={gacha:"走向扭蛋機",innDesk:"走向禪房櫃台",xuantian:"走向玄天上帝",guangong:"走向關聖帝君",cats:"走向小貓",fountain:"走向觀音噴泉",wish:"走向許願樹",jieqian:"走向解籤處",tiangong:"走向天公爐",caishen:"走向財神爺",yuelao:"走向月老",huye:"走向虎爺",lamp:"走向光明燈",lampR:"走向光明燈",bell:"走去敲鐘",drum:"走去擊鼓",altar:"走向供桌",lot:"走向籤詩櫃",shop:"走向服務處",burn:"走向金爐",donate:"走向香油錢箱"};
-function trySit(i){ if(sjGuard(()=>trySit(i))) return; { const S0=SEATS[i]; statInc("sit_"+(S0&&(S0.kind||(S0.zen?"zen":""))||"mat")); } { const S=SEATS[i]; if(S&&S.kind==="futon"&&!(bag.gd&&bag.gd.bedding)){ toast("先到櫃台跟阿姨領床具，才能鋪床睡覺喔",3000); return; } if(S&&S.suite!=null&&innLockedBy(S.suite)==="other"){ toast("這間套房有人鎖門了",2400); return; } } if(seatTakenByPeer(i)){ toast("這個拜墊已經有人了"); return; } closeSheet(); showTap(SEATS[i].x,SEATS[i].y); pendingStation=null; meAv.sitAt(i); { const pth=planPath(meAv.pos.x,meAv.pos.y,SEATS[i].x,SEATS[i].y,meAv.gy||0,SEATS[i].gy||0); meAv.target.set(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); } meAv.faceGoal=null; npcYield(i); markDirty(); updateStandBtn(); }
+function trySit(i){ if(tapWalk35&&!myFly&&SEATS[i]&&Math.hypot(SEATS[i].x-meAv.pos.x,SEATS[i].y-meAv.pos.y)>TAP_FAR){ tapNo35("太遠了，點近一點的地方"); return; } if(sjGuard(()=>trySit(i))) return; { const S0=SEATS[i]; statInc("sit_"+(S0&&(S0.kind||(S0.zen?"zen":""))||"mat")); } { const S=SEATS[i]; if(S&&S.kind==="futon"&&!(bag.gd&&bag.gd.bedding)){ toast("先到櫃台跟阿姨領床具，才能鋪床睡覺喔",3000); return; } if(S&&S.suite!=null&&innLockedBy(S.suite)==="other"){ toast("這間套房有人鎖門了",2400); return; } } if(seatTakenByPeer(i)){ toast("這個拜墊已經有人了"); return; } closeSheet(); showTap(SEATS[i].x,SEATS[i].y); pendingStation=null; meAv.sitAt(i); { const pth=planPath(meAv.pos.x,meAv.pos.y,SEATS[i].x,SEATS[i].y,meAv.gy||0,SEATS[i].gy||0); meAv.target.set(pth[0][0],pth[0][1]); meAv.path=pth.slice(1); } meAv.faceGoal=null; npcYield(i); markDirty(); updateStandBtn(); }
 /* the small dot above the joystick: camera back behind your character at the normal height and distance */
 $("#camReset").onclick=()=>{ rotAnim={to:camYaw+wrapA(meAv.rotY+Math.PI-camYaw)}; camPitch=.3; camDist=4.6; };
 function arrivedCheck(){ if(pendingStation&&!(meAv.path&&meAv.path.length)&&meAv.pos.distanceTo(meAv.target)<.05){ const k=pendingStation; pendingStation=null; if(!stations[k]) return; /* (the spot went away while you walked there, e.g. the 土地公 treasure ended) */ meAv.faceGoal=stations[k].face; { const want=stations[k].face+Math.PI; rotAnim={to:camYaw+wrapA(want-camYaw)}; camPitch=Math.max(camPitch,.28); } if(AUTO.on) AUTO.arrived=k; else openStation(k); } }
@@ -7139,7 +7157,7 @@ const MVL=window.MZ_MV=(()=>{
   window.addEventListener("keydown",kd,true); window.addEventListener("keyup",kd,true);
   window.addEventListener("blur",()=>ev("blur")); window.addEventListener("focus",()=>ev("focus")); window.addEventListener("contextmenu",()=>ev("menu"),true); document.addEventListener("visibilitychange",()=>ev(document.hidden?"hide":"show"));
   /* ---- in words ---- */
-  const FN=[[/\bonTap\b|MZ_ISLTAP|MZ_BELLTAP|hbTap/,"tap"],[/followTick/,"正在跟隨別的玩家"],[/town35Tick|TW\.tick/,"走到地圖邊界，自動往回走"],[/autoGo|autoWorship/,"一鍵參拜"],[/bikeTick/,"腳踏車喘完，接著騎原本的路"],[/summonMsg|pullMsg|MZ_PULLTICK/,"被主委召喚或拉走"],[/jail/,"禁閉"],[/zoneVeil|\bbar:/,"換區讀取完，接著走原本的路"],[/crWho|whoList/,"點名單走向玩家"],[/standBtn/,"按了站起來"]];
+  const FN=[[/\bonTap0?\b|MZ_ISLTAP|MZ_BELLTAP|hbTap/,"tap"],[/followTick/,"正在跟隨別的玩家"],[/town35Tick|TW\.tick/,"走到地圖邊界，自動往回走"],[/autoGo|autoWorship/,"一鍵參拜"],[/bikeTick/,"腳踏車喘完，接著騎原本的路"],[/summonMsg|pullMsg|MZ_PULLTICK/,"被主委召喚或拉走"],[/jail/,"禁閉"],[/zoneVeil|\bbar:/,"換區讀取完，接著走原本的路"],[/crWho|whoList/,"點名單走向玩家"],[/standBtn/,"按了站起來"]];
   const near=(L,t,f)=>{ for(let i=L.length-1;i>=0;i--) if(L[i][0]<=t&&f(L[i])) return L[i]; return null; };
   function goWhy(L,e){ const w=e[2]; for(const [re,s] of FN) if(re.test(w)){ if(s!=="tap") return s; const u=near(L,e[0]+5,q=>q[1]==="up"&&q[2]==="畫面"), d=u&&near(L,u[0],q=>q[1]==="down"&&q[2]==="畫面"); let o=(u&&u[3]==="mouse"?"滑鼠點":u?"手指點":"點")+"畫面"; const r=near(L,e[0],q=>q[1]==="held"&&!q[2]||q[1]==="up"&&q[2]==="搖桿"); if(r&&e[0]-r[0]<1000&&e[0]>r[0]) o+="（放開"+(r[1]==="up"?"搖桿":"按鍵")+"後 "+((e[0]-r[0])/1000).toFixed(1)+" 秒）"; if(d&&d[6]>250) o+="（當時畫面卡住，慢了 "+(d[6]/1000).toFixed(1)+" 秒才處理）"; return o; }
     if(/goStation/.test(w)) return "按按鈕走去某個地方"; if(/trySit/.test(w)) return "走去坐下"; return "系統自動（"+w.split("<").slice(0,3).join(" ← ")+"）"; }
