@@ -5663,7 +5663,7 @@ class Avatar{
   applyPose(){ if(!this.hips) return; }
   update(dt){ this.t+=dt; if(this.isMe&&dt>0){ const lp=this._lp||(this._lp={x:this.pos.x,z:this.pos.y}); const v=Math.hypot(this.pos.x-lp.x,this.pos.y-lp.z)/dt; this._spd=(this._spd||0)+(Math.min(60,v)-(this._spd||0))*Math.min(1,dt*3); lp.x=this.pos.x; lp.z=this.pos.y; } const d=this.target.clone().sub(this.pos); const dist=d.length(); if(this.remoteP&&dist<=.04&&!(this.path&&this.path.length)) this._vs=null; const speed=(this.moveSpeed??(this.isMe||this.remoteP?4.97:3.6)) /* (12/10 主委「看其他玩家移動會卡卡鈍鈍的」: other players walk at the players' own speed, not the old 3.6) */ /* (11/22 主委「玩家走路速度提高50%」: 3.31 → 4.97) */*(this._moon||this.rise61?1.5:1); /* (太空人頭盔 + 太空人裝: 50% faster) */
     let walking=false;
-    if(dist<=.04&&this.path&&this.path.length){ const n=this.path.shift(); this.target.set(n[0],n[1]); if(this.isMe) markDirty(); }
+    if(dist<=.04&&this.path&&this.path.length){ const n=this.path.shift(), mv=this.isMe&&window.MZ_MV; if(mv) mv.quiet=1; this.target.set(n[0],n[1]); if(mv) mv.quiet=0; if(this.isMe) markDirty(); }
     if(dist>.04){ walking=true; let sp1=speed*(this.isMe||this.moveSpeed!=null?1:Math.min(3,1+dist)); if(this.remoteP&&!this.isMe){ let rem=dist; if(this.path) { let px=this.target.x, pz=this.target.y; for(const q of this.path){ rem+=Math.hypot(q[0]-px,q[1]-pz); px=q[0]; pz=q[1]; } } const want=Math.max(speed*.6,Math.min(speed*2,rem/.85)); this._vs=this._vs==null?speed:this._vs+(want-this._vs)*Math.min(1,dt*3); sp1=Math.max(.3,this._vs); } const step=Math.min(dist,sp1*dt); /* (12/10 主委「其他玩家…卡卡鈍鈍 有點像瞬移」: another player's figure paces itself to reach the point it was sent in about the time until the next message — a smoothly changing speed, never a stop-and-sprint) */ const want=Math.atan2(d.x,d.y); this.pos.add(d.multiplyScalar(step/dist)); this.rotY=lerpAngle(this.rotY,want,Math.min(1,dt*10)); } /* (11/30 玩家「手機騎腳踏車 有時候會突然打橫 或是變成後退 但騎行方向是正常的」: the facing was worked out after the step — on a fast bike a step often lands right on the joystick's point, leaving no direction at all, and the rider turned to face north; now it faces the way it is going) */
     else if(this.seat>=0||this.faceGoal!=null){ this.rotY=lerpAngle(this.rotY,this.seat>=0?(SEATS[this.seat]&&SEATS[this.seat].face!=null?SEATS[this.seat].face:Math.PI):this.faceGoal,Math.min(1,dt*6)); }
     const kneelGoal=(!walking&&this.seat>=0)?1:0; this.kneel+= (kneelGoal-this.kneel)*Math.min(1,dt*6);
@@ -5954,7 +5954,8 @@ canvas.addEventListener("pointermove",e=>{ if(!pointers.has(e.pointerId)||viewLo
 function endPointer(e){
   if(!pointers.has(e.pointerId))return;
   const start=dragStart, mouse=e.pointerType==="mouse";
-  const tap=pointers.size===1&&start&&!moved&&!viewLocked()&&performance.now()-start.t<500&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7;
+  const tap=pointers.size===1&&start&&!moved&&!viewLocked()&&performance.now()-start.t<500&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7&&
+    !(e.timeStamp-start.stamp28>500); /* (12/25: when the picture froze, a finger's down and up were handled together and a long hold passed for a tap: he walked off to that spot) */
   pointers.delete(e.pointerId);if(!pointers.size)dragStart=null;
   // A WASD look gesture must never enter the tap handler. Station taps can
   // start a route directly, before the ordinary ground-click check runs.
@@ -7062,6 +7063,13 @@ function releaseInput35(){
   for(const id of pointers.keys())try{canvas.releasePointerCapture(id);}catch{}
   pointers.clear();
 }
+/* (12/25 主委「走路走一走會失控 往某個方向跑去」) A Mac sends no keyup for a key let go while ⌘ is down (⌘C, a ⌘⇧4 screenshot…), so W stayed
+   "held", the character ran on by himself and clicks on the ground were refused. ⌘ going down or up now lets every walking key go. */
+const heldAs35=new Map();
+for(const t of ["keydown","keyup"])window.addEventListener(t,e=>{
+  if(e.key!=="Meta"&&e.key!=="OS"||!keys.size)return;
+  keys.clear();heldAs35.clear();followView25=false;finishKeyStep35();
+},true);
 window.addEventListener("keydown",e=>{
   if(window.moonBusy29||editing35(e.target)||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.code==="KeyF"||(!e.code&&e.key?.toLowerCase()==="f")){
@@ -7071,7 +7079,7 @@ window.addEventListener("keydown",e=>{
   const k=movementKey35(e);
   if(MOVE_KEYS.includes(k)){
     if(e.repeat&&!keys.has(k))return;
-    keys.add(k);e.preventDefault();
+    keys.add(k);if(e.code)heldAs35.set(e.code,k);e.preventDefault();
     if(dragStart&&navigating35())dragStart.manual=true;
     if(directionHeld35()&&/^(w|a|s|d|arrowup|arrowdown)$/.test(k)){
       if(joy.mouse23)joy.reset();
@@ -7087,7 +7095,9 @@ window.addEventListener("keydown",e=>{
 });
 // Release in capture phase, including when an input consumes keyup or the IME changes e.key.
 window.addEventListener("keyup",e=>{
-  if(!keys.delete(movementKey35(e)))return;
+  /* the number pad's 8 comes down as "ArrowUp" and, once Shift or NumLock changed, goes up as "8": let go of what this key pressed */
+  const was=heldAs35.get(e.code);heldAs35.delete(e.code);
+  if(!keys.delete(was||movementKey35(e)))return;
   if(!directionHeld35())followView25=false;
   if(!navigating35())lastRelease22=e.timeStamp;
   finishKeyStep35();
@@ -7096,6 +7106,71 @@ window.addEventListener("focusin",e=>{if(editing35(e.target))releaseInput35();},
 window.addEventListener("blur",releaseInput35);
 window.addEventListener("pagehide",releaseInput35);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseInput35();});
+/* ================= 走路軌跡 (12/25 21:11 主委「做一個軌跡紀錄系統 我要看為什麼有時候走路走一走會失控 往某個方向跑去」) =================
+   Only on the chair's own page, only in memory (a marked one is kept in localStorage mz.mv, newest 5): nothing goes to the server.
+   E = what happened: raw keys / mouse / fingers, every change of where the character is heading with the function that asked for it (from the
+   call stack), lost focus, frozen frames. TR = the trail, five times a second. Read it in 主委工具 → 走路軌跡; 複製 gives MZMOVE:{…} */
+const MVL=window.MZ_MV=(()=>{
+  const E=[], TR=[], KEEP=180000, r1=v=>Math.round(v*10)/10, now=()=>Math.round(performance.now()), P=()=>meAv.pos, G=meAv.target;
+  const O={E,TR,quiet:0}; let pend=null, lastK="", lastKd=0, ft=0, st=0, lx=null, lz=0, said=0, sideT=0, sideN=0, lastS="";
+  const on=()=>!!(me&&me.sp);
+  const ev=(k,...d)=>{ if(!on()) return null; const e=[now(),k,...d]; E.push(e); if(E.length>900) E.splice(0,200); return e; };
+  function who(){ const L=String(new Error().stack||"").split("\n"), out=[]; for(const s of L){ const m=s.match(/^\s*at (?:async )?(?:(.+?) \()?.*?:(\d+):\d+\)?$/)||s.match(/^(.*?)@.*?:(\d+):\d+$/); if(!m) continue; const f=String(m[1]||"").replace(/^(Object|window|Window|HTML\w+|Avatar)\./,"").replace(/ \[as .*/,"").slice(0,28); if(/^(who|note)$|MV_/.test(f)) continue; out.push((f||"?")+":"+m[2]); if(out.length>5) break; } return out.join("<"); }
+  function note(x,z){ if(O.quiet||!on()||!isFinite(x)||!isFinite(z)||Math.hypot(x-G.x,z-G.y)<.02) return; const d=Math.hypot(x-P().x,z-P().y);
+    if(d<.06){ if(Math.hypot(G.x-P().x,G.y-P().y)>.3||(meAv.path&&meAv.path.length)) ev("stop",who()); return; }
+    const w=who(), L=E[E.length-1]; if(L&&L[1]==="go"&&L[2]===w&&now()-L[0]<1500){ L[7]=(L[7]||1)+1; pend=L; return; }
+    pend=ev("go",w,r1(P().x),r1(P().y),r1(x),r1(z)); }
+  G.set=function MV_set(x,z){ note(x,z); return T.Vector2.prototype.set.call(this,x,z); };
+  G.copy=function MV_copy(v){ note(v.x,v.y); return T.Vector2.prototype.copy.call(this,v); };
+  const dirs=()=>directionHeld35()||keys.has("a")||keys.has("d");
+  /* what the stick or keys asked for against the step really taken: more than 50 degrees off for a while is written down */
+  O.step=(mx,mz,nx,nz)=>{ const x=nx-P().x, z=nz-P().y, L=Math.hypot(x,z); if(L<.05||(x*mx+z*mz)/L>.64){ sideN=0; return; } if(!sideN) sideN=now(); else if(now()-sideN>400&&now()-sideT>2500){ sideT=now(); ev("side",Math.round(Math.acos(Math.max(-1,Math.min(1,(x*mx+z*mz)/L)))*57.3)); } };
+  O.frame=()=>{ if(!on()) return; const t=now(), p=P(); if(ft&&t-ft>450&&!document.hidden) ev("lag",t-ft); ft=t;
+    if(pend){ const q=meAv.path; pend[5]=r1(q&&q.length?q[q.length-1][0]:G.x); pend[6]=r1(q&&q.length?q[q.length-1][1]:G.y); pend=null; }
+    if(lx!=null&&Math.hypot(p.x-lx,p.y-lz)>4) ev("jump",r1(lx),r1(lz),r1(p.x),r1(p.y)); lx=p.x; lz=p.y;
+    const k=[...keys].join("+"); if(k!==lastK){ ev("held",k); lastK=k; said=0; }
+    if(dirs()&&!said&&t-lastKd>2500){ said=1; ev("stuck",k,t-lastKd); } /* a key really held down repeats many times a second; silence means its release may have been lost */
+    if(t-st>=200){ st=t; const far=(meAv.path&&meAv.path.length)||Math.hypot(G.x-p.x,G.y-p.y)>.06, s=window.MZ_HOLD?"h":joy.on?"j":dirs()?"k":far?"a":"-"; if(s!=="-"||lastS!=="-"){ TR.push([t,r1(p.x),r1(p.y),s,Math.round(camYaw*57.3)]); } lastS=s; while(TR.length&&(t-TR[0][0]>KEEP||TR.length>1000)) TR.shift(); } };
+  /* raw input, before the game's own handlers see it */
+  const nm=e=>{ const t=e.target; if(t===canvas) return "畫面"; if(!t||!t.closest) return "?"; if(t.closest("#joy")) return "搖桿"; if(t.closest("#mvMark")) return "失控按鈕"; const b=t.closest("button,[data-act]"); return b?"按鈕 "+(b.id||b.dataset.act||"").slice(0,16):"面板"; };
+  for(const k of ["pointerdown","pointerup","pointercancel"]) window.addEventListener(k,e=>{ if(k==="pointerdown"||k==="pointerup"||k==="pointercancel") ev(k.slice(7),nm(e),e.pointerType,Math.round(e.clientX),Math.round(e.clientY),Math.max(0,Math.round(performance.now()-e.timeStamp))); },{capture:true,passive:true});
+  const modk=/^(Meta|Control|Alt|Shift|OS|CapsLock|Process)/;
+  const kd=e=>{ if(editing35(e.target)) return; const k=movementKey35(e), mv=MOVE_KEYS.includes(k); if(mv&&e.type==="keydown") lastKd=now(); if(e.repeat||!(mv||modk.test(e.key||""))) return; ev(e.type==="keydown"?"kd":"ku",mv&&!modk.test(e.key||"")?k:e.key,(e.metaKey?"⌘":"")+(e.ctrlKey?"^":"")+(e.altKey?"⌥":"")+(e.shiftKey?"⇧":"")); };
+  window.addEventListener("keydown",kd,true); window.addEventListener("keyup",kd,true);
+  window.addEventListener("blur",()=>ev("blur")); window.addEventListener("focus",()=>ev("focus")); window.addEventListener("contextmenu",()=>ev("menu"),true); document.addEventListener("visibilitychange",()=>ev(document.hidden?"hide":"show"));
+  /* ---- in words ---- */
+  const FN=[[/\bonTap\b|MZ_ISLTAP|MZ_BELLTAP|hbTap/,"tap"],[/followTick/,"正在跟隨別的玩家"],[/town35Tick|TW\.tick/,"走到地圖邊界，自動往回走"],[/autoGo|autoWorship/,"一鍵參拜"],[/bikeTick/,"腳踏車喘完，接著騎原本的路"],[/summonMsg|pullMsg|MZ_PULLTICK/,"被主委召喚或拉走"],[/jail/,"禁閉"],[/zoneVeil|\bbar:/,"換區讀取完，接著走原本的路"],[/crWho|whoList/,"點名單走向玩家"],[/standBtn/,"按了站起來"]];
+  const near=(L,t,f)=>{ for(let i=L.length-1;i>=0;i--) if(L[i][0]<=t&&f(L[i])) return L[i]; return null; };
+  function goWhy(L,e){ const w=e[2]; for(const [re,s] of FN) if(re.test(w)){ if(s!=="tap") return s; const u=near(L,e[0]+5,q=>q[1]==="up"&&q[2]==="畫面"), d=u&&near(L,u[0],q=>q[1]==="down"&&q[2]==="畫面"); let o=(u&&u[3]==="mouse"?"滑鼠點":u?"手指點":"點")+"畫面"; const r=near(L,e[0],q=>q[1]==="held"&&!q[2]||q[1]==="up"&&q[2]==="搖桿"); if(r&&e[0]-r[0]<1000&&e[0]>r[0]) o+="（放開"+(r[1]==="up"?"搖桿":"按鍵")+"後 "+((e[0]-r[0])/1000).toFixed(1)+" 秒）"; if(d&&d[6]>250) o+="（當時畫面卡住，慢了 "+(d[6]/1000).toFixed(1)+" 秒才處理）"; return o; }
+    if(/goStation/.test(w)) return "按按鈕走去某個地方"; if(/trySit/.test(w)) return "走去坐下"; return "系統自動（"+w.split("<").slice(0,3).join(" ← ")+"）"; }
+  const word=(L,e)=>{ switch(e[1]){
+    case "go": return ["往 "+e[5]+", "+e[6]+" 走（"+Math.round(Math.hypot(e[5]-e[3],e[6]-e[4]))+" 公尺外）："+goWhy(L,e)+(e[7]>1?" ×"+e[7]:""),1];
+    case "stop": return ["停下"]; case "stuck": return ["⚠️ 按鍵「"+e[2]+"」一直算按住，但鍵盤已經 "+(e[3]/1000).toFixed(1)+" 秒沒有反應，可能卡住",1];
+    case "side": return ["⚠️ 被牆或東西擋到，往旁邊滑開 "+e[2]+" 度",1]; case "lag": return e[2]>800?["⚠️ 畫面卡住 "+(e[2]/1000).toFixed(1)+" 秒",1]:null;
+    case "jump": return ["瞬間移動到 "+e[4]+", "+e[5],1]; case "kd": return ["按下 "+e[2]]; case "ku": return ["放開 "+e[2]];
+    case "down": return e[2]==="畫面"||e[2]==="搖桿"||/^按鈕/.test(e[2])?[(e[3]==="mouse"?"滑鼠按":"手指按")+" "+e[2]]:null; case "up": return e[2]==="畫面"||e[2]==="搖桿"?["放開 "+e[2]]:null; case "cancel": return ["觸控被系統中斷",1];
+    case "blur": return ["視窗失去焦點"]; case "hide": return ["切到別的畫面"]; default: return null; } };
+  O.snap=()=>{ const t=now(); return {v:1,at:Date.now(),t,dev:devName(),map:window.MZ_REGION||"home",E:E.filter(e=>t-e[0]<90000),TR:TR.filter(e=>t-e[0]<90000)}; };
+  O.word=word;
+  O.verdict=S=>{ const L=S.E.filter(e=>S.t-e[0]<20000), a=near(L,S.t,e=>e[1]==="stuck"), g=near(L,S.t,e=>e[1]==="go"), s=near(L,S.t,e=>e[1]==="side"), h=near(S.E,S.t,e=>e[1]==="held"), last=S.TR[S.TR.length-1];
+    if(a&&h&&h[0]<=a[0]&&h[2]) return "按鍵「"+a[2]+"」可能卡住：鍵盤沒反應了，遊戲還當成按著"; if(last&&last[3]==="j") return "搖桿還在推"+(s?"，而且被牆擋到往旁邊滑":""); if(h&&h[2]&&last&&last[3]==="k") return "按鍵「"+h[2]+"」還按著"+(s?"，而且被牆擋到往旁邊滑":""); if(g) return goWhy(S.E,g); if(s) return "被牆擋到，往旁邊滑"; return "最近 20 秒沒有自動走動"; };
+  O.draw=(cv,S)=>{ const x=cv.getContext("2d"), W=cv.width, H=cv.height, R=S.TR; x.fillStyle="#17110d"; x.fillRect(0,0,W,H); if(!R.length){ x.fillStyle="#cbb"; x.font="26px sans-serif"; x.fillText("還沒有走動紀錄",30,50); return; }
+    const goes=S.E.filter(e=>e[1]==="go"&&S.t-e[0]<30000); let a=1e9,b=-1e9,c=1e9,d=-1e9; for(const q of R){ a=Math.min(a,q[1]); b=Math.max(b,q[1]); c=Math.min(c,q[2]); d=Math.max(d,q[2]); } for(const g of goes){ a=Math.min(a,g[5]); b=Math.max(b,g[5]); c=Math.min(c,g[6]); d=Math.max(d,g[6]); }
+    const k=Math.min((W-70)/Math.max(6,b-a),(H-70)/Math.max(6,d-c)), X=v=>W/2+(v-(a+b)/2)*k, Y=v=>H/2+(v-(c+d)/2)*k; x.lineWidth=6; x.lineCap="round";
+    for(let i=1;i<R.length;i++){ if(Math.hypot(R[i][1]-R[i-1][1],R[i][2]-R[i-1][2])>6) continue; x.strokeStyle={j:"#6fd08c",k:"#6fd08c",a:"#ff9d3c"}[R[i][3]]||"#8a7a6c"; x.beginPath(); x.moveTo(X(R[i-1][1]),Y(R[i-1][2])); x.lineTo(X(R[i][1]),Y(R[i][2])); x.stroke(); }
+    x.lineWidth=3; x.strokeStyle="#ff5a4a"; for(const g of goes){ const u=X(g[5]), v=Y(g[6]); x.beginPath(); x.moveTo(u-8,v-8); x.lineTo(u+8,v+8); x.moveTo(u+8,v-8); x.lineTo(u-8,v+8); x.stroke(); }
+    const e=R[R.length-1]; x.fillStyle="#fff"; x.beginPath(); x.arc(X(e[1]),Y(e[2]),9,0,7); x.fill(); };
+  O.btn=()=>{ let b=document.getElementById("mvMark"); const show=on()&&load("mz.mvBtn",1); if(!show){ if(b) b.remove(); return; } if(b) return; b=document.createElement("button"); b.id="mvMark"; b.className="near-chip side-act"; b.style.bottom="calc(env(safe-area-inset-bottom,0px) + 378px)"; b.textContent="剛剛失控"; b.onclick=()=>{ const L=load("mz.mv",[]); L.unshift(O.snap()); save("mz.mv",L.slice(0,5)); mvShow(0); }; document.body.appendChild(b); };
+  setInterval(()=>{ try{ O.btn(); }catch(e){} },2000);
+  return O; })();
+let MV_TXT="";
+function mvShow(i){ if(!me.sp) return; const L=load("mz.mv",[]), S=i>=0&&L[i]?L[i]:MVL.snap(), T0=v=>((v-S.t)/1000).toFixed(1), hm=v=>{ const d=new Date(v+288e5); return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,"0")}:${String(d.getUTCMinutes()).padStart(2,"0")}`; };
+  MV_TXT="MZMOVE:"+JSON.stringify(S); const rows=S.E.map(e=>[e,MVL.word(S.E,e)]).filter(q=>q[1]).slice(-80).reverse();
+  openSheet("chair","走路軌跡",`${backBtn}<p class="lead">最後的走動原因：<b>${esc(MVL.verdict(S))}</b></p><canvas id="mvCv" width="640" height="420" style="width:100%;max-width:460px;border-radius:10px;display:block"></canvas>
+  <p class="note">綠線是你用按鍵或搖桿走的，橘線是人物自己走的（點畫面、跟隨、系統），紅叉是當時要去的地方，白點是最後的位置。上面是北邊。</p>
+  <div class="chips"><button class="chip" data-act="mvCopy">📋 複製給 Claude</button><button class="chip" data-act="mvOpen" data-v="-1" aria-pressed="${!(i>=0&&L[i])}">現在</button>${L.map((q,k)=>`<button class="chip" data-act="mvOpen" data-v="${k}" aria-pressed="${k===i}">${hm(q.at)}</button>`).join("")}<button class="chip" data-act="mvBtn">${load("mz.mvBtn",1)?"隱藏":"顯示"}「剛剛失控」按鈕</button></div>
+  <ul class="sp-list">${rows.map(([e,w])=>`<li><span style="${w[1]?"":"opacity:.6"}"><small>${T0(e[0])} 秒</small>　${esc(w[0])}</span></li>`).join("")||"<li>還沒有紀錄，走一走再看</li>"}</ul>`);
+  const cv=document.getElementById("mvCv"); if(cv) MVL.draw(cv,S); }
 $("#lookBtn").onclick=()=>openLook(false);
 $("#sayBtn").onclick=()=>{ if(USE_CF||window.MZ_SIM||true) crOpen(); else openSay(); }; /* (12/3 主委: the chat room replaces the old chat) */
 
@@ -7123,6 +7198,7 @@ setInterval(()=>{ if(document.hidden||typeof meAv==="undefined"||!meAv) return; 
   if(x<-23.5) statInc("minZen"); else if(x>26&&z<-14) statInc("minInn"); else if(z<RY0) statInc("minRear"); else statInc("minFront");
   if(meAv.seat>=0) statInc("minSitting"); try{ const sh=shownTotal(), hh="s"+String(new Date(Date.now()+288e5).getUTCHours()).padStart(2,"0"); STATQ.m=STATQ.m||{}; STATQ.m.sp=Math.max(STATQ.m.sp||0,sh); STATQ.m[hh]=Math.max(STATQ.m[hh]||0,sh); }catch(e){} if(typeof wxNow==="function"){ const w=wxNow(); if(w==="rain"||w==="storm") statInc("minInRain"); } },60000);
 const HANDLERS={};
+HANDLERS.mvOpen=v=>mvShow(v==null?-1:+v); HANDLERS.mvBtn=()=>{ save("mz.mvBtn",load("mz.mvBtn",1)?0:1); MVL.btn(); mvShow(-1); }; HANDLERS.mvCopy=async()=>{ let ok=false; try{ await navigator.clipboard.writeText(MV_TXT); ok=true; }catch(e){} if(!ok) prompt("複製這段給 Claude：",MV_TXT); else toast("已複製，貼給 Claude 就可以",2600); };
 // ---- 聯絡作者: anyone can leave a private message; only the chair (unlocked on this device) can read them ----
 const msgName=()=>(me.name||(me.no?`香客${me.no}`:"香客")).slice(0,16);
 function openContact(){
@@ -7191,7 +7267,7 @@ function openChair(){ if(!me.sp) return;
   <div class="ct-group"><span class="group-label">訊息</span><div class="ct-grid">${ctTile("msgsOpen","📬","香客留言")}${ctTile("annOpen","📢","全服公告","跑馬燈")}${ctTile("boardOpen","📋","公告欄",board.text?"有公告":"空白")}</div></div>
   <div class="ct-group"><span class="group-label">玩家</span><div class="ct-grid">${ctTile("onlineOpen","👥","線上玩家","看誰在哪、瞬移過去")}${ctTile("jailList","🧱","禁閉名單","關在海邊的人、放人")}${ctTile("rcFind","🔑","查取回碼","幫玩家找回角色")}${ctTile("wtOpen","🔎","異常偵測","錢太多、沒開放的頭飾")}</div></div>
   <div class="ct-group"><span class="group-label">頭飾</span><div class="ct-grid">${ctTile("hatFitOpen","🎩","頭飾定位","調整每頂帽子戴的位置")}${ctTile("faceFitOpen","💇","造型定位","髮型、眼睛、鼻子、嘴巴的位置與大小")}</div></div>
-  <div class="ct-group"><span class="group-label">報紙與統計</span><div class="ct-grid">${ctTile("sponsorOpen","🧧","贊助登報","登上報紙頭版")}${ctTile("paperReroll","🔄","換報紙內容","今天的報紙換別的新聞")}${ctTile("honorEdit","🪨","榮譽功德榜","新增・修改・刪除")}${ctTile("statOpen","📊","每日統計","今天・近 14 天")}${ctTile("crashOpen","📱","閃退紀錄","閃退、卡頓與程式錯誤")}</div></div>
+  <div class="ct-group"><span class="group-label">報紙與統計</span><div class="ct-grid">${ctTile("sponsorOpen","🧧","贊助登報","登上報紙頭版")}${ctTile("paperReroll","🔄","換報紙內容","今天的報紙換別的新聞")}${ctTile("honorEdit","🪨","榮譽功德榜","新增・修改・刪除")}${ctTile("statOpen","📊","每日統計","今天・近 14 天")}${ctTile("crashOpen","📱","閃退紀錄","閃退、卡頓與程式錯誤")}${ctTile("mvOpen","👣","走路軌跡","人物自己亂跑時看原因")}</div></div>
   <div class="ct-group"><span class="group-label">表演與活動</span><div class="ct-grid">${ctTile("ahOpen","🎉","活動中心","全部活動在這裡：選活動、時長、日期、時間")}${ctTile("fwedOpen","🎼","煙火編排器","自己排")}${ctTile("marketOpen","🏮","夜市攤位","一攤一攤開關"+(Object.keys(MK.open).length?`・${Object.keys(MK.open).length} 攤營業中`:""))}${ctTile("reloadAll","🔄","大家更新","倒數 1 分鐘，所有人自動重新整理")}</div></div>
 
   <div class="ct-group"><span class="group-label">環境</span><div class="ct-grid">${ctTile("wxOpen","🌦️","天氣",WX_KINDS[wxNow()].n)}${ctTile("noFog","🌫️",NOFOG.on?"恢復霧氣":"除霧",NOFOG.on?"目前無霧":"看清遠方")}${ctTile("toggleCats","🐱",CATS.off?"放出貓咪":"收起貓咪",CATS.off?"已收起":"跳舞中")}</div></div>
@@ -7650,7 +7726,7 @@ function followChip(){ let c=document.getElementById("followChip"); const av=PEE
   if(!av){ if(c) c.remove(); return; } if(!c){ c=document.createElement("button"); c.id="followChip"; c.className="near-chip side-act glass"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 320px)"; c.onclick=()=>stopFollow(true); document.body.appendChild(c); } c.textContent=`⏹ 停止跟隨 ${String(av.name||"香客").slice(0,6)}`; }
 function stopFollow(say){ if(!PEER.follow) return; PEER.follow=null; PEER.crumbs=null; PEER.fHead=null; PEER.fPlan=0; followChip(); if(say) toast("不跟了",1400); }
 HANDLERS.pFollow=v=>{ closeSheet(); if(PEER.follow===v){ stopFollow(true); return; } if(PEER.pull){ toast("主委正帶著你，現在不能跟別人",2200); return; } const av=peerAv(v); if(!av) return; if(av.sp&&!me.sp){ toast("主委不能被跟隨",1800); return; } /* (12/3 主委「我也不能被跟隨」) */ PEER.follow=v; followChip(); toast(`🚶 跟著 ${isFake(v)?fakeName(av):av.name||"香客"} 走（自己一動就會停）`,2400); };
-setInterval(()=>{ try{ if(!PEER.follow) return; const av=peerAv(PEER.follow); if(!av||!av.root.visible){ stopFollow(); toast("跟丟了……",1800); return; } if(av.sp&&!me.sp){ stopFollow(); return; }
+setInterval(function followTick(){ try{ if(!PEER.follow) return; const av=peerAv(PEER.follow); if(!av||!av.root.visible){ stopFollow(); toast("跟丟了……",1800); return; } if(av.sp&&!me.sp){ stopFollow(); return; }
     if((typeof keys!=="undefined"&&keys.size)||(typeof joy!=="undefined"&&joy.on)){ stopFollow(true); return; }
     const d=Math.hypot(av.pos.x-meAv.pos.x,av.pos.y-meAv.pos.y); if(d<2.2) return; if(d>60){ stopFollow(); toast("他走太遠了，跟丟了",1800); return; }
     if(myFly){ const k=1.6/d, tx=av.pos.x+(meAv.pos.x-av.pos.x)*k, tz=av.pos.y+(meAv.pos.y-av.pos.y)*k; const q=flyClamp(tx,tz); meAv.moveTo(q[0],q[1]); meAv.path=[]; meAv.faceGoal=null; markDirty(); return; }
@@ -13263,9 +13339,10 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     if(keys.has("q")||keys.has("arrowleft")){ camYaw+=dt*1.8; rotAnim=null; } if(keys.has("e")||keys.has("arrowright")){ camYaw-=dt*1.8; rotAnim=null; }
     if(f||r){ const walkYaw=walkHeading25(),fx=-Math.sin(walkYaw),fz=-Math.cos(walkYaw); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
       if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } pendingStation=null; meAv.faceGoal=null; tapMark.visible=false;
-      { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; meAv.target.set(nx,nz);
+      { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; MVL.step(mx,mz,nx,nz); MVL.quiet=1; meAv.target.set(nx,nz); MVL.quiet=0;
         keyStep35.active=!joy.on;
       } markDirty(); } }
+  MVL.frame();
   if(rotAnim){ camYaw+=(rotAnim.to-camYaw)*Math.min(1,dt*7); if(Math.abs(rotAnim.to-camYaw)<.005){ camYaw=rotAnim.to; rotAnim=null; } }
   // head follows where the camera looks
   // head follows where the camera looks; when the camera swings round in front, the character looks into the lens instead (with hysteresis so it doesn't flip-flop)
