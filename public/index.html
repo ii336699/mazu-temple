@@ -7066,12 +7066,15 @@ const movementCodes35={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",KeyQ:"q",KeyE:"e",Arr
 let lastRelease22=-Infinity;
 // A held key need not repeat (IME, a second key, OS accessibility settings).
 // Follow the camera shown on screen during a mouse + keyboard gesture.
-let followView25=false;
+let followView25=false, viewYaw26=0;
+/* (12/26 主委抓到失控) The heading used to be read off the camera itself. The camera trails a walking character, so walking sideways turned it,
+   which turned the walk, and holding D ran a curve. Follow only the turn the mouse asked for, eased like the camera (5 per second). */
+function viewTick26(dt){ viewYaw26+=wrapA(camYaw-viewYaw26)*Math.min(1,dt*5); }
 function walkHeading25(){
-  if(!followView25||joy.on||myFly||window.MZ_GLIDE)return camYaw;
-  const right=camera.matrixWorld.elements;
-  return Math.atan2(-right[2],right[0]);
+  return !followView25||joy.on||myFly||window.MZ_GLIDE?camYaw:viewYaw26;
 }
+/* two opposite keys held: the one pressed last wins (keys keeps the order they went down) */
+function keyAxis26(neg,pos){ let v=0; for(const k of keys){ if(neg.includes(k)) v=-1; else if(pos.includes(k)) v=1; } return v; }
 const movementKey35=e=>movementCodes35[e.code]||String(e.key||"").toLowerCase();
 function finishKeyStep35(){
   if(!keyStep35.active||directionHeld35()||joy.on)return;
@@ -13361,9 +13364,10 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     const nc=$("#nearChip"); if(best!==nearKey){ nearKey=best; if(best){ nc.textContent=best==="cats"?"🐾 一起祈求":"點我："+(STATION_LABEL[best]||STATION_HINT[best]||best).replace(/^走(向|去)/,""); nc.hidden=false; } else nc.hidden=true; } }
   // camera
   if(!customizing&&(keys.size||joy.on)&&sjMine()){ keys.clear(); joy.reset(); sjGuard(()=>{}); }
-  if(window.MZ_GLIDE){ let f=0,r=0; if(joy.on){ f-=joy.y; r+=joy.x; } if(keys.has("w")||keys.has("arrowup")) f++; if(keys.has("s")||keys.has("arrowdown")) f--; if(keys.has("a")) r--; if(keys.has("d")) r++;
+  viewTick26(dt);
+  if(window.MZ_GLIDE){ let f=0,r=0; if(joy.on){ f-=joy.y; r+=joy.x; } f+=keyAxis26(["s","arrowdown"],["w","arrowup"]); r+=keyAxis26(["a"],["d"]);
     if(f||r){ const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw); window.MZ_GLIDE.dir=[fx*f-fz*r, fz*f+fx*r]; window.MZ_GLIDE.tap=null; } else window.MZ_GLIDE.dir=null; } /* (12/1 主委「雪橇往下滑翔要可以控制方向」: the stick and keys steer the glide) */
-  if(!customizing&&!window.MZ_HOLD&&!(SHOPX&&SHOPX.on)&&(keys.size||joy.on)){ /* (11/22 晚 主委「在商店內時不會操控到外面的人物」: inside a shop or a room the joystick and keys no longer walk you away outside) */ let f=0,r=0; /* (MZ_HOLD: fishing — you stand still, 11/14) */ if(joy.on){ f-=joy.y; r+=joy.x; } if(keys.has("w")||keys.has("arrowup")) f++; if(keys.has("s")||keys.has("arrowdown")) f--; if(keys.has("a")) r--; if(keys.has("d")) r++;
+  if(!customizing&&!window.MZ_HOLD&&!(SHOPX&&SHOPX.on)&&(keys.size||joy.on)){ /* (11/22 晚 主委「在商店內時不會操控到外面的人物」: inside a shop or a room the joystick and keys no longer walk you away outside) */ let f=0,r=0; /* (MZ_HOLD: fishing — you stand still, 11/14) */ if(joy.on){ f-=joy.y; r+=joy.x; } f+=keyAxis26(["s","arrowdown"],["w","arrowup"]); r+=keyAxis26(["a"],["d"]);
     if(keys.has("q")||keys.has("arrowleft")){ camYaw+=dt*1.8; rotAnim=null; } if(keys.has("e")||keys.has("arrowright")){ camYaw-=dt*1.8; rotAnim=null; }
     if(f||r){ const walkYaw=walkHeading25(),fx=-Math.sin(walkYaw),fz=-Math.cos(walkYaw); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
       if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } pendingStation=null; meAv.faceGoal=null; tapMark.visible=false;
