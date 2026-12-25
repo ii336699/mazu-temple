@@ -7536,7 +7536,7 @@ function openGift(id,name){ if(!me.sp) return; GIFT_TO=[id,name]; GIFT_D=null; c
     <div class="group"><span class="group-label">道具</span><div class="chips" id="giftItems">${it}</div>
       <div class="mail-row"><input class="mail-box" id="giftQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="item">送道具</button></div></div>
     <div class="group"><span class="group-label">丹藥（無限暢玩）</span><div class="chips" id="giftDans">${MZ_DAN.list.map(d=>`<button class="chip" data-act="giftDan" data-v="${d[0]}" aria-pressed="false">${d[1]}（${MZ_DAN.t(d[2])}）</button>`).join("")}</div>
-      <div class="mail-row"><input class="mail-box" id="giftDQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="dan">送丹藥</button></div><p class="note">一次最多 20 顆，每種最多存 99 顆。只能送一位玩家、自己，或現在線上的人。</p></div>
+      <div class="mail-row"><input class="mail-box" id="giftDQty" type="text" inputmode="numeric" maxlength="2" value="1" placeholder="數量"><button class="primary" data-act="giftSend" data-v="dan">送丹藥</button></div><p class="note">一次最多 20 顆，每種最多存 99 顆。送全部玩家時每人只領一次，送出之後才新建立的角色不會收到。</p></div>
     <div class="group"><span class="group-label">飾品（頭飾・髮型・手持）</span><div class="chips" id="giftAccs">${ACC_IDS.filter(k=>!ACC[k].gone).map(k=>`<button class="chip" data-act="giftAcc" data-v="${k}" aria-pressed="false">${esc(ACC[k].name)}</button>`).join("")}</div>
       <button class="primary" data-act="giftSend" data-v="acc">送飾品</button><p class="note">飾品每種一件，收到後在背包「飾品」裡戴上。</p></div>
     <div class="group"><span class="group-label">釣具・服裝・家具・任務道具・料理・其他全部</span><div class="chips" id="giftXC">${giftXCats().map((c,i)=>`<button class="chip" data-act="giftXCat" data-v="${i}" aria-pressed="false">${c[1]}</button>`).join("")}</div><div class="chips" id="giftXI" style="max-height:180px;overflow:auto"></div>
@@ -7575,13 +7575,13 @@ HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return;
   if(kind==="coins"&&n>100000){ toast("一次最多 100000"); return; } if(kind==="item"&&n>99){ toast("一次最多 99 個"); return; }
   return giftGo({kind,k:kind==="item"?GIFT_K:"",n,from:SP_NAME}); };
 async function danGive(to,k,n){ if(!NET_ME()){ MZ_DAN.give(k,n); return {ok:1,t:"單機測試：放進你自己的背包預覽"}; } const key=ck(); if(!key) return {t:"請先到主委工具最下面「密碼與設備」輸入密碼"}; const rid=MZ_DAN.rid();
-  for(let t=0;t<3;t++){ try{ const r=await fetch("/dan",{method:"POST",headers:{...mzHead(),"x-key":key},body:JSON.stringify({op:"give",to,k,n,rid})}); if(r.status!==503){ const j=await r.json().catch(()=>({})); forgetKey(r,j); if(j.ok){ save("mz.rk",key); if(j.dan) MZ_DAN.set(j.dan); return {ok:1,t:to==="online"?`💊 已送給 ${j.sent} 位在線上的玩家`:to==="me"?"💊 已放進你的背包":"💊 已送出，不在線上的話下次進來就會收到"}; }
+  for(let t=0;t<3;t++){ try{ const r=await fetch("/dan",{method:"POST",headers:{...mzHead(),"x-key":key},body:JSON.stringify({op:"give",to,k,n,rid})}); if(r.status!==503){ const j=await r.json().catch(()=>({})); forgetKey(r,j); if(j.ok){ save("mz.rk",key); if(j.dan) MZ_DAN.set(j.dan); return {ok:1,t:to==="all"?"💊 已送給全部玩家，不在線上的人 14 天內進來也會收到":to==="online"?`💊 已送給 ${j.sent} 位在線上的玩家`:to==="me"?"💊 已放進你的背包":"💊 已送出，不在線上的話下次進來就會收到"}; }
     return {t:j.nouser?"找不到這位玩家的存檔（剛進來的話等一分鐘再送）":j.full?"他這種丹藥已經有 99 顆，放不下了":j.locked?"密碼錯太多次，今天先鎖住了":j.unset?"伺服器讀不到密碼設定（不是你打錯）":j.badkey||j.devbad?"主委密碼不對，請重新輸入":"密碼不對，沒有送出"}; } }catch(e){} await new Promise(f=>setTimeout(f,900)); } /* (the same number each try: it cannot arrive twice) */
   return {t:"連不上伺服器，不確定有沒有送到，請先問一下玩家再補送"}; }
 let GIFT_D=null; HANDLERS.giftDan=(v,b)=>{ GIFT_D=v; document.querySelectorAll("#giftDans .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b))); };
 async function giftDanGo(k,q){ const n=Math.floor(Number(q)||0), D=MZ_DAN.list.find(d=>d[0]===k), id=GIFT_TO[0]; if(!D){ toast("先選要送的丹藥"); return; } if(n<1||n>20){ toast("丹藥一次 1 到 20 顆"); return; }
-  if(id==="all"&&!GIFT_ONLINE){ toast("丹藥不能送全部玩家，請改選「只有現在線上的人」",3200); return; } if(id==="all"&&!confirm(`確定要送「${D[1]}」× ${n} 給現在線上的每一位玩家嗎？`)) return;
-  if(giftDanGo.busy) return; giftDanGo.busy=1; try{ const a=await danGive(id==="all"?"online":id,k,n); toast(a.ok&&id!=="all"&&id!=="me"?`💊 已送「${D[1]}」× ${n} 給 ${GIFT_TO[1]}`:a.t,3200); }finally{ giftDanGo.busy=0; } }
+  if(id==="all"&&!confirm(`確定要送「${D[1]}」× ${n} 給${GIFT_ONLINE?"現在線上的每一位":"全部"}玩家嗎？`)) return;
+  if(giftDanGo.busy) return; giftDanGo.busy=1; try{ const a=await danGive(id==="all"?(GIFT_ONLINE?"online":"all"):id,k,n); toast(a.ok&&id!=="all"&&id!=="me"?`💊 已送「${D[1]}」× ${n} 給 ${GIFT_TO[1]}`:a.t,3200); }finally{ giftDanGo.busy=0; } }
 async function giftGo(g){ if(g.kind==="x"&&/^noel/.test(g.k)&&(!me.sp||!NET_ME()))return toast("請由主委連線贈送");
   if(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM)){ giftApply(g); try{ profSave(true); }catch(e){} toast(GIFT_TO[0]==="me"?"🎁 已放進你的背包":"單機測試：送給自己預覽",2600); return; }
   const key=ck(); if(!key){ toast("請先在主委工具輸入密碼"); return; }
