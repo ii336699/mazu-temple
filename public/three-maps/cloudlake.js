@@ -1769,8 +1769,11 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       for(let side of [-1,1]){
         let x=-24.5+side*3.35;
         box(2.74,5.1,.52,white46,x,a+1.48,66);
-        for(let i=0;i<6;i++)box(.113,1.91,.093,verm,x-.69+i*.271,a+2.23,66.31);
-        for(let i of [1.28,3.19])box(1.62,.113,.093,verm,x,a+i,66.31);
+        // 花窗兩面都有，從湖邊走回來也看得到
+        for(const f of [66.31,65.69]){
+          for(let i=0;i<6;i++)box(.113,1.91,.093,verm,x-.69+i*.271,a+2.23,f);
+          for(let i of [1.28,3.19])box(1.62,.113,.093,verm,x,a+i,f);
+        }
         for(let j=0;j<8;j++)beam([x+side*(j-4)*.37,a+4.22+(j/7)**2*.52,66],[x+side*(j-3)*.37,a+4.22+((j+1)/7)**2*.52,66],.21,tile46);
         lamp(x+side*1.51,a,66.62,1.22);
       }
@@ -1869,21 +1872,21 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
         const timber=0x723126,x=s*3.35;
         B(0x666a61,x,.117,0,2.85,.43,.67);
         B(0xa59a7c,x,.379,0,2.84,.087,.71);
-        for(let q of [-1,1]){
-          B(timber,x+q*1.223,2.149,.33,.129,3.511,.132);
-          B(timber,x+q*.82,2.214,.35,.13,2.07,.126);
-          B(0x52665c,x,.979*q+2.24,.354,1.888,.132,.267);
+        for(let f of [1,-1])for(let q of [-1,1]){
+          B(timber,x+q*1.223,2.149,.33*f,.129,3.511,.132);
+          B(timber,x+q*.82,2.214,.35*f,.13,2.07,.126);
+          B(0x52665c,x,.979*q+2.24,.354*f,1.888,.132,.267);
           for(let k=-2;k<=2;k++){
-            B(timber,x+k*.279,2.25+.51*q,.356,.05,.546,.051,0,.55*q);
-            B(timber,x+k*.279,2.25+.51*q,.356,.05,.546,.051,0,-.55*q);
+            B(timber,x+k*.279,2.25+.51*q,.356*f,.05,.546,.051,0,.55*q);
+            B(timber,x+k*.279,2.25+.51*q,.356*f,.05,.546,.051,0,-.55*q);
           }
         }
         for(let k=0;k<17;k++){
           const x=s*(1.92+k*.179),y=4.203+.572*(k/16)**2;
           for(let j of [-1,1])R(0x254948,[x,y+.069,0],[x,y-.25,j*.616],.111,.095,8);
-          E(0xad8d59,x,y-.246,.649,.057,.057,.028,0,0,7);
+          for(let f of [1,-1])E(0xad8d59,x,y-.246,.649*f,.057,.057,.028,0,0,7);
         }
-        B(timber,x,3.762,.218,2.98,.154,.338);
+        for(let f of [1,-1])B(timber,x,3.762,.218*f,2.98,.154,.338);
       }
     });
     // Batch solid props locally so the woodwork detail does not create hundreds of draw calls.
@@ -2568,7 +2571,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       }
       const lists=Array.from({length:9},()=>[]);
       const bloom=(type,x,y,z,size,a,r,variant)=>lists[type*3+variant].push([x,y,z,size,a,r]);
-      craft47(root,'梅塢・崖石與虯枝',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
+      const plum58=craft47(root,'梅塢・崖石與虯枝',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
         const wood=0x3e302d;
         for(let [X,Z,S,c] of [[-14.4,55,1.14,0],[-11.43,51.18,.83,1],[-11,58.7,.84,2],[-17.7,59.3,.71,1],[-15.23,50.68,.63,2]]){
           const Y=surface(X,Z)-.18;blossomTrees.push([X,Z]);
@@ -2601,6 +2604,8 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
           crag48(bake,x,surface(x,z)-.19,z,.51+rand()*.56,.53+rand()*.39,.493,j)
         }
       });
+      /* 梅樹的樹枝穿過鏡頭會變成一大塊黑的，太近就變透 */{const m=plum58.material,b=m.onBeforeCompile;m.onBeforeCompile=sh=>{b(sh);sh.fragmentShader=sh.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+{float dzp=1./gl_FragCoord.w;if(dzp<1.15&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(.42,1.15,dzp))discard;}`)}}
       craft47(root,'蘭澗・崖石',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
         for(let j=0;j<29;j++){
           const z=-31.62+j*.34,x=56.5+Math.sin(j*.49)*.74+rand()*.472;
@@ -2756,6 +2761,8 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       if(x>51&&x<lipX&&Math.abs(z-glade48(x))<2.6)return surface(x,z);
       if(onBridge46(x,z))return deck46(x);
       if(x>shoreX&&bankPath52(x,z))return surface(x,z);
+      // 聽經廊下面兩條路高低差一公尺，走路照畫面上的坡走，不會一腳踩空
+      if(x>54&&x<63&&z>-46&&z<-37)return surface(x,z);
       if(Math.hypot(x-2,z+9)<7.6)return 1.75;const [dg,y]=dockInfo(x,z);if(dg<1.65&&z<=shoreZ&&z>28.9)return y;
       if(ferryPath(x,z)<2.12&&z>=shoreZ)return surface(x,z);const p=pavilion.worldToLocal(V(x,pavilion.position.y,z));if(Math.hypot(p.x,p.z)<4.45)return Math.max(h(x,z),15.09);return h(x,z);}
     function walkable(x,z){
