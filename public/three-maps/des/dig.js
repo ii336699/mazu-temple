@@ -18,7 +18,7 @@ D.digReset=()=>{for(const k of [...vis.keys()])kill(k);tmp=null};
 let ht=0;D.tick.push((t,dt)=>{const zn=X.zone;if(!zn.sand)return;ht-=dt;if(ht<0){ht=.3;const now=Date.now();N.holes=N.holes.filter(h=>now-h[2]<LIFE);const L=N.holes.map(h=>[hypot(h[0]-X.x,h[1]-X.z),h]).filter(a=>a[0]<58).sort((a,b)=>a[0]-b[0]).slice(0,20),keep=new Set(L.map(a=>a[1][0]+','+a[1][1]));for(const k of vis.keys())if(k!=='tmp'&&!keep.has(k))kill(k);for(const [,h] of L){const k=h[0]+','+h[1];if(!vis.has(k)){vis.set(k,Object.assign(build(h[0],h[1]),{h}))}}}
  for(const [k,v] of vis)shape(v,k==='tmp'?v.want:max(life(v.h),v.min||0));
  const U=zn.sand.digs;let i=0;for(const f of D.digFx){const e=f.cut&&f.cut();if(e)U[i++].set(...e)}for(const v of vis.values()){if(i>=24)break;const r=v.k>.01?1.32:0;U[i++].set(v.x,v.z,r,r)}for(;i<24;i++)U[i].set(0,0,0,0)});
-B.onPopulate.push(z=>{if(z==='desert'){vis.clear();tmp=null;D.digFx.length=0;if(N.offline&&N.seed0!==X.zone.seed){N.holes=[];N.seed0=X.zone.seed}if(X.zone.sand)X.zone.digAt=digAt;geo=null;digBtn.hidden=false;hand=null}});
+B.onPopulate.push(z=>{if(z==='desert'){vis.clear();tmp=null;/* 換地圖回來、按「重新進入」的時候，大坑已經先擺好了，它的不能清掉 */{const P=D.pit&&D.pit(),keep=D.digFx.filter(f=>P&&P.fx&&P.fx.includes(f));D.digFx.length=0;D.digFx.push(...keep)}if(N.offline&&N.seed0!==X.zone.seed){N.holes=[];N.seed0=X.zone.seed}if(X.zone.sand)X.zone.digAt=digAt;geo=null;digBtn.hidden=false;hand=null}});
 B.onLeave.push(z=>{if(z==='desert'){vis.clear();digBtn.hidden=true;stop()}});
 N.on.push((k,o)=>{if(k==='state')D.digReset()});
 /* 可以挖的地方：腳邊一圈都走得到、不是水、不是有地板的房子裡 */

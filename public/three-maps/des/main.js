@@ -52,7 +52,7 @@ D.MAIN={water:{no:'一',name:'七隻駱駝',gift:'旅人頭巾、駱駝鈴鐺',e
 D.SIDE=[];let busy=false,side=null,cool=1.6,rest=null;
 Object.defineProperties(D,{busy:{get:()=>busy},side:{get:()=>side}});
 const cur=()=>{for(const k of D.ORDER)if(!D.done(k))return {k,m:D.MAIN[k],n:S.n[k],step:D.MAIN[k].steps[S.n[k]]};return null};D.cur=cur;
-async function runStep(fn,after){const id=B.run();busy=true;try{await fn(id);if(id!==B.run())return false;busy=false;await after();return true}catch(e){if(e!==ABORT){console.error(e);D.err=String(e&&e.message||e)}return false}finally{if(id===B.run())busy=false}}
+async function runStep(fn,after){const id=B.run();busy=true;try{await fn(id);if(id!==B.run())return false;busy=false;await after();return true}catch(e){if(e!==ABORT){console.error(e);D.err=String(e&&e.message||e);/* 真的出錯：把畫面放開，過一下再從這一步重來 */B.abort()}return false}finally{if(id===B.run())busy=false}}
 function startMain(){const c=cur();if(!c||busy||side)return;if(rest){if(hypot(X.x-rest[0],X.z-rest[1])<5)return;rest=null}
  if(c.n===0&&!S.met['t_'+c.k]){S.met['t_'+c.k]=1;D.save();cool=3.4;B.title('大任務'+c.m.no,c.m.name);return}
  runStep(id=>c.step.run(id),async()=>{if(S.n[c.k]!==c.n)return;S.n[c.k]=c.n+1;D.goal=null;D.save();if(D.done(c.k)){sfx.fanfare();B.title('大任務'+c.m.no+'　完成',c.m.end);c.m.gift.split('、').forEach((g,i)=>setTimeout(()=>D.give(g,c.m.name),1500+i*1900));S.coins+=c.m.coin||600;D.save();cool=6}D.settle()}).then(ok=>{if(!ok&&!side)D.settle();if(cool<1)cool=ok?.4:1.2;if(!ok&&!side)rest=[X.x,X.z]})}
