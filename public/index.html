@@ -9100,6 +9100,7 @@ let FW_LEN=218;
    climax and a breath of empty sky, one 神明 drawn in sparks on its own so nothing crosses it ---- */
 const FW_SHOWS=[{n:"經典煙火秀",d:"3 分 36 秒・媽祖",len:218,song:"fwsong.mp3"},{n:"春櫻",d:"1 分 30 秒",len:97,song:"fw1.mp3"},{n:"龍騰",d:"2 分鐘",len:126,song:"fw2.mp3"},{n:"眾神",d:"3 分鐘",len:186,song:"fw3.mp3"},{n:"2027 跨年",d:"3 分鐘・五個地區各放一套",len:184,song:"fw3.mp3",ny:1}];
 /* 2027 跨年煙火 (12/25 16:02 主委): its own engine and programmes, in ny2027.js, fetched when the show is announced. Here: which area this player stands in, the camera, sound. */
+window.MZ_NYTEST=/[?&]fireworks\b/.test(location.search)&&/^(main-test-|localhost|127\.)/.test(location.hostname);
 const NYF={on:false,api:null,req:null,k:"T",tk:0,sn:0};
 const FWSKY={get on(){ return FW.on||(NYF.on&&FW.pendingAt>0); },get pendingAt(){ return FW.pendingAt; }}; /* (the countdown is seen in a night sky) */
 function nyArea(){ if(window.MZ_REGX&&MZ_REGX.k) return "M"; if(LAKE.on) return NYF.k; const z=meAv.pos.y, k=NYF.k, h=q=>k===q?3:0; if(z>58-h("S")) return "S"; if(z<-145+h("F")) return "F"; if(z<-52+h("W")) return "W"; return "T"; }
@@ -9116,6 +9117,17 @@ function nyTick(){ if(!NYF.api) return; const t0=FW.pendingAt||FW.t0, t=(perform
   if(!NYF.api.tick(t,NYF.k)){ nyStop(); NYF.on=false; } }
 /* the fixed viewpoints: during the 2027 show the first one is the whole of the area you are in */
 function fwSpots(){ if(!NYF.on||!NYF.api) return FW_SPOTS; const v=NYF.api.view(NYF.k); return NYF.k==="T"?[v,...FW_SPOTS]:[v]; }
+/* 跨年煙火測試頁 (12/25 20:45 主委「煙火有測試頁面可以看嗎」): the test site opened with ?fireworks. Plays the 2027 show on this phone only, in any area, from any part. Never on the live site. */
+if(window.MZ_NYTEST){ const AR=[["T","天后宮",[0,38]],["W","小鎮",[29,-62]],["S","海邊",[0,80]],["F","森林",[58,-150]],["M","望月丘陵",[3000,60]]], PT=[["倒數",-10],["開場",12.5],["百花",31],["錦扇",51.5],["銀瀑",73.5],["主角",95],["高潮",141],["2027",157.5]];
+  const st=document.createElement("style"); st.textContent=`#nyt{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:60;padding:10px;border-radius:16px;background:rgba(24,8,10,.86);border:1px solid var(--gold-soft);color:var(--ink);font-size:14px}#nyt[hidden]{display:none}#nyt .r{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}#nyt button{flex:1 1 21%;min-height:42px;padding:4px 2px;border-radius:11px;border:1px solid var(--gold-soft);background:rgba(255,255,255,.07);color:var(--ink);font-size:15px;white-space:nowrap}#nyt .r.a button{flex:1 1 17%}#nyt button.on{border-color:var(--gold);color:var(--gold);background:rgba(142,28,20,.6);font-weight:700}#nytOpen{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:60;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--gold-soft);background:rgba(24,8,10,.7);color:var(--gold);font-size:15px}#nytOpen[hidden]{display:none}#fwBtns{display:none!important}`; document.head.append(st);
+  const box=document.createElement("div"), op=document.createElement("button"); box.id="nyt"; op.id="nytOpen"; op.textContent="選段落"; box.hidden=op.hidden=true; let ar="T", pt=0, busy=false;
+  const draw=()=>{ box.innerHTML=`<b>跨年煙火測試</b>　只有你自己看得到<div class="r a">${AR.map(q=>`<button data-a="${q[0]}" class="${q[0]===ar?"on":""}">${q[1]}</button>`).join("")}</div><div class="r">${PT.map((q,i)=>`<button data-p="${i}" class="${i===pt?"on":""}">${q[0]}</button>`).join("")}</div><div class="r"><button data-x="1">${LAKE.on?"離開煙火視角，自己走動":"收起"}</button></div>`; };
+  const land=async(x,z,hill)=>{ if(meAv.seat>=0) try{ standUp(); }catch(e){} const X=window.MZ_REGX; if(hill!==!!(X&&X.k)){ if(!X||!X.goTo||!(await X.goTo(hill?"moon":"home",hill?[x-3000,z]:[x,z]))) return false; await new Promise(r=>setTimeout(r,900)); } meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; markDirty(); return true; };
+  const play=async()=>{ if(busy) return; busy=true; try{ ensureAudio(); const A=AR.find(q=>q[0]===ar), hill=ar==="M"; if(sheetKind) closeSheet(); if(LAKE.on){ FWV=0; lakeSet(false); }
+      if(nyArea()!==ar){ toast(`正在前往${A[1]}…`,2400); let ok=false; for(let i=0;i<12&&!ok;i++){ ok=await land(A[2][0],A[2][1],hill); if(!ok) await new Promise(r=>setTimeout(r,1000)); } if(!ok){ toast("那張地圖還沒載入完，請再按一次",2800); box.hidden=false; op.hidden=true; return; } for(let i=0;i<40&&nyArea()!==ar;i++) await new Promise(r=>setTimeout(r,100)); await new Promise(r=>setTimeout(r,700)); }
+      FW.on=false; FW.pendingAt=0; NYF.k=ar; fwStart(1+(Math.random()*2e9|0),PT[pt][1]*1000,4,""); for(let i=0;i<60&&!NYF.api;i++) await new Promise(r=>setTimeout(r,100)); if(NYF.api){ NYF.k=ar; FWV=1; lakeSet(true,fwSpots()[0]); renderSparkBtn(); } else toast("煙火沒載入成功，請再按一次",2800); }finally{ busy=false; } };
+  box.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.x){ box.hidden=true; op.hidden=false; fwLeaveSpot(); return; } if(b.dataset.a) ar=b.dataset.a; else pt=+b.dataset.p; draw(); box.hidden=true; op.hidden=false; play(); }; op.onclick=()=>{ draw(); box.hidden=false; op.hidden=true; }; draw(); document.body.append(box,op);
+  const w=setInterval(()=>{ const l=$("#loading"); if(l&&!l.hasAttribute("data-done")&&l.isConnected&&getComputedStyle(l).display!=="none") return; if(!meAv||sheetKind) return; clearInterval(w); box.hidden=false; },500); }
 const FW_GOD_NAMES=["mazu","guangong","xuantian","guanyin","yuelao","tudi","caishen","wenchang","zhusheng","dizang","doumu","jiutian","huye"];
 const FW_GOD_LABEL={mazu:"天上聖母",guangong:"關聖帝君",xuantian:"玄天上帝",guanyin:"觀世音菩薩",yuelao:"月下老人",tudi:"福德正神",caishen:"武財神",wenchang:"文昌帝君",zhusheng:"註生娘娘",dizang:"地藏王菩薩",doumu:"斗姥元君",jiutian:"九天玄女",huye:"虎爺"};
 let FW_GODS=null, fwGodsReq=null;
@@ -30747,7 +30759,7 @@ const RGX=(()=>{
   /* ---- going in and out ---- */
   function fadeDo(mid){mid();}
   let armed=true, busy=false;
-  async function go(to,land,yaw=null){ if(busy||(to==="moon"&&!entranceOpen()&&!me.sp)) return false; busy=true; try{ if(meAv.seat>=0) try{ standUp(); }catch(e){}
+  async function go(to,land,yaw=null){ if(busy||(to==="moon"&&!entranceOpen()&&!me.sp&&!window.MZ_NYTEST)) return false; busy=true; try{ if(meAv.seat>=0) try{ standUp(); }catch(e){}
       if(to==="moon"){await load();}
       fadeDo(()=>{ const x=to==="moon"?RGX_OX+land[0]:land[0], z=land[1]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ meAv.gy=0; }catch(e){}
         R.k=to==="moon"?(localField34||"moon"):null; window.MZ_REGION=R.k||undefined; try{syncPeers(roster70);sendPresence(true)}catch(e){console.warn("Region presence",e)} R.journey?.entered(!!R.k);
