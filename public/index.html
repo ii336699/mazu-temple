@@ -904,7 +904,7 @@ const MZ_ENTRY=(()=>{
   <div class="sheet-body" id="sheetBody"></div>
 </section>
 
-<script src="/v35/moon67/caps61.js?v=66"></script>
+<script src="/v35/moon67/caps61.js?v=67"></script>
 <script src="/v35/moon67/gifts60.js?v=35.9.69"></script>
 <script src="/v35/moon67/rewards59.js?v=35.9.69"></script>
 <script src="/v35/moon67/dig/items.js?v=35.9.69"></script>
@@ -4441,13 +4441,17 @@ setTimeout(wxPoll,4000); setInterval(wxPoll,120000);
 const _zv=new T.Vector3(), _zc=new T.Color();
 /* 雨傘: out in the rain everyone holds an umbrella (shared shapes, a few colours) */
 const UMB={geo:null,stick:null,mats:[]};
+/* the shaft goes through the hand that holds it, whatever the clothes or the step; it leans in over the head, clear of the face. While that hand is busy (dancing, an action) the umbrella stays where it was */
+function umbHold(av){ const g=av.umb; if(!g||!g.visible) return; const a=av.arms[av.umbArm||1], h=av.hands&&av.hands[av.umbArm||1], sd=Math.sign(a.position.x)||1;
+  if(av._umbH&&!(av.danceT>0)&&!(av.act>=0)&&!av._hop&&!av.custPose&&h){ const v=UMB.v||(UMB.v=new T.Vector3()); v.set(0,h.position.y,0); for(let o=a;o&&o!==av.root;o=o.parent){ o.updateMatrix(); v.applyMatrix4(o.matrix); } g.position.copy(v); }
+  else if(!g.userData.set) g.position.set(sd*.33,.68,.27); g.userData.set=1; }
 function umbTick(av,wet){ if(!av||!av.root) return; const need=!av.noUmb&&wet&&av.root.visible&&av.seat<0&&!((av.flyCur||0)>.3)&&wxOutdoor(av.pos.x,av.pos.y);
   if(!need){ if(av.umb) av.umb.visible=false; return; }
-  if(!av.umb){ if(!UMB.geo){ UMB.geo=new T.SphereGeometry(.62,8,4,Math.PI/8,Math.PI*2,0,Math.PI/2.6); UMB.stick=new T.CylinderGeometry(.013,.013,1.45,6); /* eight flat panels, like a real umbrella */
+  if(!av.umb){ if(!UMB.geo){ UMB.geo=new T.SphereGeometry(.62,8,4,Math.PI/8,Math.PI*2,0,Math.PI/2.6); UMB.stick=new T.CylinderGeometry(.013,.013,1.55,6); /* eight flat panels, like a real umbrella */
       UMB.mats=["#c8263a","#2a5aa8","#e8b830","#3a3a44","#7a3ab0","#e87aa0","#2a8a8a","#f2eee6"].map(c=>new T.MeshStandardMaterial({color:c,roughness:.55,flatShading:true,side:T.DoubleSide,map:cvs(64,32,(x,w,h)=>{ x.fillStyle="#ffffff"; x.fillRect(0,0,w,h); x.fillStyle="rgba(0,0,0,.18)"; for(let k=0;k<8;k++) x.fillRect(Math.round(k*w/8),0,1,h); x.fillStyle="rgba(0,0,0,.22)"; x.fillRect(0,h-2,w,2); })})); }
-    const hs=(+av.npcId||String(av.npcId||"").length)+(av.isMe?3:0)+(av.name?String(av.name).length:0), g=new T.Group(), m=UMB.mats[(Math.abs(hs|0))%UMB.mats.length]||UMB.mats[0]; /* (11/23: a townsfolk's npcId is a word, not a number — the sum came out NaN, the umbrella had no material, and in the rain the whole picture stopped. 「畫面錯誤 …reading 'visible'」 in the crash log) */ const top=new T.Mesh(UMB.geo,m); g.userData.top=top; g.userData.m0=m; top.position.y=.5; top.scale.y=.75; g.add(top);
-    const st=new T.Mesh(UMB.stick,mat("#3a2a1a")); st.position.y=.25; g.add(st); const tip=new T.Mesh(new T.SphereGeometry(.03,6,4),mat("#3a2a1a")); tip.position.y=.99; g.add(tip); /* (11/17 主委「雨傘跟傘柄分開了」: the shaft now runs from the hand right up through the canopy to the tip on top) */
-    const arm=av.arms&&av.arms[1], sd=arm?Math.sign(arm.position.x)||1:1; g.position.set(sd*.2,1.05,.16); g.rotation.z=-sd*.06; g.userData.noMerge=1; av.root.add(g); av.umb=g; av.umbArm=1; }
+    const hs=(+av.npcId||String(av.npcId||"").length)+(av.isMe?3:0)+(av.name?String(av.name).length:0), g=new T.Group(), m=UMB.mats[(Math.abs(hs|0))%UMB.mats.length]||UMB.mats[0]; /* (11/23: a townsfolk's npcId is a word, not a number — the sum came out NaN, the umbrella had no material, and in the rain the whole picture stopped. 「畫面錯誤 …reading 'visible'」 in the crash log) */ const top=new T.Mesh(UMB.geo,m); g.userData.top=top; g.userData.m0=m; top.position.y=.84; top.scale.y=.75; g.add(top);
+    const st=new T.Mesh(UMB.stick,mat("#3a2a1a")); st.position.y=.54; g.add(st); const tip=new T.Mesh(new T.SphereGeometry(.03,6,4),mat("#3a2a1a")); tip.position.y=1.33; g.add(tip); /* (11/17 主委「雨傘跟傘柄分開了」: the shaft now runs from the hand right up through the canopy to the tip on top) */
+    const arm=av.arms&&av.arms[1], sd=arm?Math.sign(arm.position.x)||1:1; g.position.set(sd*.33,.68,.27); g.rotation.set(-.16,0,sd*.17); g.userData.noMerge=1; av.root.add(g); av.umb=g; av.umbArm=1; }
   { const k=av.isMe?umbMine():(typeof av.umbC==="number"?av.umbC:-1), top=av.umb.userData.top; if(top&&av.umbK!==k){ av.umbK=k; top.material=(k>=0&&k<8?UMB.mats[k]:k===8?umbRainbow():av.umb.userData.m0)||UMB.mats[0]; } } /* (11/22 晚 主委「雜貨店新增賣雨傘 買了之後可以更換雨傘顏色」) */
   av.umb.visible=true; }
 const UMB_N=["紅","藍","黃","黑","紫","粉紅","青綠","米白","彩虹"];
@@ -5700,7 +5704,7 @@ class Avatar{
       else { this.hips.position.y=.3; this.legs[0].rotation.x=this.legs[1].rotation.x=-1.5*z; this.arms[0].rotation.x=this.arms[1].rotation.x=-.3; this.torso.rotation.x=0; } }
     else if(this.legs[0].rotation.y||this.legs[1].rotation.y){ this.legs[0].rotation.y=this.legs[1].rotation.y=0; }
     if(!(innK>.01)&&this.innLie){ this.innLie=0; this.parts.rotation.set(0,0,0); this.parts.position.set(0,0,0); if(this.quilt) this.quilt.visible=false; }
-    if(this.umb&&this.umb.visible&&!holding){ const a=this.arms[this.umbArm||1], sd=Math.sign(a.position.x)||1; a.rotation.x=-2.3; a.rotation.z=-sd*.25; } /* holding the umbrella up */
+    if(this.umb&&this.umb.visible&&!holding){ const a=this.arms[this.umbArm||1], sd=Math.sign(a.position.x)||1; a.rotation.x=-1.5; a.rotation.z=sd*.52; this._umbH=1; } else this._umbH=0; /* holding the umbrella: the hand in front and out to the side (it was up inside the face — 12/25 21:30 主委「這手都在臉裡面了」); umbHold puts the shaft in it */
     if(this.danceT>0&&!holding){ // same timeline as the cats, so everyone moves together
       const P=4, cyc=CATS.t%(P*3), ph=Math.floor(cyc/P), tt=CATS.t*1.25;
       let A0=0,A1=0,bY=0,bZ=0,hop=0;
@@ -5727,6 +5731,7 @@ class Avatar{
       if(this._moon&&walking&&!hop){ /* on the moon: long, slow, floating bounds */ this.moonT=(this.moonT||0)+dt; const ph=Math.abs(Math.sin(this.moonT*3.4)); this.parts.position.y=ph*.34; const sw=Math.sin(this.moonT*3.4)*.55; this.legs[0].rotation.x=sw; this.legs[1].rotation.x=-sw; this._mw=1; }
       else if(this._mw){ this._mw=0; this.parts.position.y=0; } }
     if(this.rise61||this.eq?.[0]==="cap61_antler")Caps61.pose(T,this,this.eq?.[0]==="cap61_antler"&&this.seat<0&&!(this.act>=0)&&!this.innLie&&!this._hop&&!this.custPose&&!((this.flyCur||0)>.3),this.t);
+    if(this.umb) umbHold(this);
     this.incense.visible=!!this.hold&&this.root.visible;
     if(this.incense.visible){ this.root.updateMatrixWorld(true);
       this.hands[0].getWorldPosition(_v1); this.hands[1].getWorldPosition(_v2); _v1.add(_v2).multiplyScalar(.5);

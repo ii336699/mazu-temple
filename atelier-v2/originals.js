@@ -299,7 +299,7 @@ if(pants)for(let j=0;j<2;j++){
  attr.needsUpdate=true;geo.computeVertexNormals()
 }
 }
-const restoreHands=wardrobeHands(T,a)
+const restoreHands=wardrobeHands(T,a,parts)
 return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});vest?.dispose();mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 

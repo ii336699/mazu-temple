@@ -2,13 +2,16 @@
 // Reuse two mirrored buffers without changing the grip pivot or any attachments.
 const wardrobeHands=(()=>{
  const pool=new WeakMap()
- function shape(T,side){
+ // cut 1: a short sleeve, 2: a long one. The arm then starts a little lower and narrower inside the sleeve — with the
+ // arm raised (an umbrella, waving) its round top stood out through the shoulder of the clothes (12/25 21:30).
+ function shape(T,side,cut=0){const key=side+cut*10
   let pair=pool.get(T)
   if(!pair)pool.set(T,pair=new Map())
-  if(pair.has(side))return pair.get(side)
+  if(pair.has(key))return pair.get(key)
   const p=[],f=[],uv=[],n=12
   // height, width, depth, lateral bias, forward bias, thumb projection
   const rows=[[12,1,1,0,0,0],[-2,43,43,0,0,0],[-35,54,53,1,0,0],[-98,53,52,3,0,0],[-155,51,51,4,0,0],[-209,45,46,4,0,0],[-239,40,43,5,0,0],[-253,39,43,6,1,3],[-266,43,48,7,3,16],[-279,45,51,8,5,20],[-290,45,51,9,6,14],[-298,44,49,9,6,2],[-313,40,44,8,7,0],[-326,32,36,6,8,0],[-335,19,22,3,8,0],[-339,0,0,2,8,0]]
+  if(cut)rows.splice(0,3+(cut>1),...(cut>1?[[-84,1,1,3,0,0],[-90,24,24,3,0,0],[-122,45,45,4,0,0]]:[[-30,1,1,0,0,0],[-36,26,26,0,0,0],[-62,44,44,2,0,0]]))
   for(let j=0;j<rows.length;j++){
    const [y,w,d,x,z,b]=rows[j]
    for(let k=0;k<n;k++){
@@ -23,11 +26,13 @@ const wardrobeHands=(()=>{
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(f);g.computeVertexNormals()
-  pair.set(side,g);return g
+  pair.set(key,g);return g
  }
- return (T,a)=>{
+ return (T,a,parts)=>{
+  // how far down the sleeve reaches (the clothes' own arm pieces hang on the arm's pivot)
+  const cut=a.arms.map(arm=>{let low=0;for(const o of parts||[])if(o.parent===arm){const y=o.geometry.attributes.position;for(let k=0;k<y.count;k++)low=Math.min(low,y.getY(k))}return low<-.17?2:low<-.095?1:0})
   const old=a.hands.map(h=>h.geometry)
-  a.hands.forEach((h,j)=>h.geometry=shape(T,j?1:-1))
+  a.hands.forEach((h,j)=>h.geometry=shape(T,j?1:-1,cut[j]))
   return ()=>a.hands.forEach((h,j)=>h.geometry=old[j])
  }
 })()
@@ -382,7 +387,7 @@ if(pants)for(let j=0;j<2;j++){
  attr.needsUpdate=true;geo.computeVertexNormals()
 }
 }
-const restoreHands=wardrobeHands(T,a)
+const restoreHands=wardrobeHands(T,a,parts)
 return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 

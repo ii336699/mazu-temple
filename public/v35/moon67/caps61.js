@@ -141,8 +141,8 @@ window.Caps61=(()=>{
    // gliding along: the body leans into it a little; standing still: it drifts gently from side to side
    av.lean61=(av.lean61||0)+((av.walking?.12:0)-(av.lean61||0))*Math.min(1,dt*4);av.parts.rotation.x=av.lean61;av.parts.rotation.z=.022*r;
    av.hips.position.y=.30;av.legs[0].rotation.x=HIP[0]+.05*q;av.legs[1].rotation.x=HIP[1]+.04*s;
-   // arms hang loose, a little away from the body (an open umbrella floats beside them, as before)
-   if(!av.hold&&!(av.bowT>=0)&&!(av.burnT>=0)&&!av.fuAnim&&!(av.danceT>0))av.arms.forEach((a,i)=>{const d=i?1:-1;a.rotation.x=(i?.10:-.13)+.08*Math.sin(t*1.85+i*.7);a.rotation.z=d*(.15+.025*Math.sin(t*1.85+1.3+i*.4))});
+   // arms hang loose, a little away from the body (the one with an open umbrella keeps holding it)
+   if(!av.hold&&!(av.bowT>=0)&&!(av.burnT>=0)&&!av.fuAnim&&!(av.danceT>0))av.arms.forEach((a,i)=>{if(av._umbH&&i===(av.umbArm||1))return;const d=i?1:-1;a.rotation.x=(i?.10:-.13)+.08*Math.sin(t*1.85+i*.7);a.rotation.z=d*(.15+.025*Math.sin(t*1.85+1.3+i*.4))});
  }
  // The petals lie in the world, but only their wearer moved them on: when that player went offline, walked out of the
  // part that is drawn or took the thing off, nobody did and they stayed for ever (12/25 21:19). Trails nobody has

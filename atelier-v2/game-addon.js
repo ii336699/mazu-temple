@@ -518,7 +518,7 @@ const dy=y-.37,theta=angle*w*.22
 attr.setXYZ(k,x,.37+dy*cos(theta)-z*sin(theta),z*cos(theta)+dy*sin(theta)+dy*angle*.65*Math.min(1,Math.max(0,(-x-.075)/.118)))}
 attr.needsUpdate=true;geo.computeVertexNormals()
 }}
-const restoreHands=wardrobeHands(T,a)
+const restoreHands=wardrobeHands(T,a,parts)
 return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
