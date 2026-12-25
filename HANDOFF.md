@@ -13,6 +13,7 @@
   1. 進望月丘陵一格要準備 51 個材質（iPhone 一個約 0.25 秒，紀錄裡卡 11～20 秒，有的就被關掉）。`MZ_MEM35` 的 renderBufferDirect 改成一格花超過 45 毫秒就把剩下的留到後面幾格；第一次進丘陵、進商店有 `veil` 幕（id veil35）和進度條。只畫一次到隱藏畫布的東西不跳過。
   2. 離開商店會丟材質（gpuFree 的 m.dispose），每次進出都重做。手機新地圖不丟了。
   3. 商店裡做出來的人、名牌（LBL.set）、沒 dispose 就丟掉的形狀一直留著（three 的 bindingStates 會抓住）：`avsOut`、LBL.weak、FinalizationRegistry 收回。逛一輪以前多 36 MB，現在 9 MB。
+- 測試網址：從 main 開的分支一定要換成 audio-fix 的 package.json（wrangler 4.173.1）和 wrangler.jsonc（previews），不然 build 會失敗、網址打不開（`crash-1225` 就是這樣）。這次用 `phone-test` 分支＝同一份程式＋那兩個檔，**不要合併到 main**；存檔跟正式站分開。
 - `MZ_MEM35.cfg`＝現在畫哪個場景（w 世界、h 丘陵、H 丘陵裡的人、s＋店名），新場景要自己的代號。
 
 
