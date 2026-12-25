@@ -14,6 +14,7 @@ sub("""		let cachedUniforms;
 		this.getUniforms = function () {""", """		let cachedUniforms;
 		const parallel = gl.getExtension('KHR_parallel_shader_compile');
 		let ready = parallel === null, asked = - 1;
+		const born35 = performance.now(); // 顯示卡一直不說好了（驅動程式有問題）：20 秒後就照原來的方式等
 
 		this.ready35 = function (frame) {
 			if (ready === false && asked !== frame) {
@@ -21,7 +22,7 @@ sub("""		let cachedUniforms;
 				if (ask35.ms > 3) return false;
 				const t = performance.now();
 				asked = frame;
-				ready = gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) !== false;
+				ready = gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) !== false || t - born35 > 20000;
 				ask35.ms += performance.now() - t;
 			}
 
