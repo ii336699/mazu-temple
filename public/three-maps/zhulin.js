@@ -97,7 +97,7 @@ const M={
   float b=noise(vec2(st.x*9.,P.y*5.));vec3 c=tone*(.72+.5*smoothstep(.2,1.,rim)+.16*(b-.5));
   float seg=fract(st.y*11.);float node=smoothstep(.0,.035,seg)*(1.-smoothstep(.965,1.,seg));c=mix(c*.32,c,node);
   float fly=step(.965,noise(vec2(st.x*24.,P.y*1.9)));c=mix(c,vec3(.80,.77,.69),fly*.45);finish(c,1.);gl_FragColor.rgb=mark(gl_FragColor.rgb);}`,{defines:{STALK:1}}),
- leaf:mat(`void main(){float b=noise(P.xy*7.+P.z);finish(tone*(.8+.45*b)*mix(1.,.72,st.y),1.);gl_FragColor.rgb=mark(gl_FragColor.rgb);}`),
+ /* 竹葉貼到鏡頭前會擋住人，靠近就變透 */leaf:mat(`void main(){float dz=1./gl_FragCoord.w;if(dz<3.4&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(1.1,3.4,dz))discard;float b=noise(P.xy*7.+P.z);finish(tone*(.8+.45*b)*mix(1.,.72,st.y),1.);gl_FragColor.rgb=mark(gl_FragColor.rgb);}`),
  rock:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float rim=abs(dot(n,e)),L=clamp(dot(n,normalize(vec3(-.55,.75,.3))),-1.,1.);
   vec2 q=vec2(P.x*1.1+P.z*.9,P.y*.55);float w=fbm(q*1.4);float cun=smoothstep(.50,.80,noise(vec2(q.x*7.+w*6.,q.y*1.5+w*2.)));
   float dry=noise(P.xz*26.+P.y*19.);float sh=clamp(.52-.55*L+.35*(w-.5),0.,1.);
