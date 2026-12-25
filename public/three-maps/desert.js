@@ -17,7 +17,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
         };
       });return model;
     };
-  const [mask48,lion48]=await Promise.all([read48('mask'),read48('sphinx')]);
+  const [mask48,lion48,head48]=await Promise.all([read48('mask'),read48('sphinx'),read48('des/head')]);
   const input=opts.seed??((Date.now()^Math.random()*0x100000000)>>>0);
   const seed=typeof input==='number'?input>>>0:String(input).split('').reduce((x,c)=>Math.imul(x^c.charCodeAt(0),16777619)>>>0,2166136261);
   let ran=seed||0x47d05231; const random=()=>{ran^=ran<<13;ran^=ran>>>17;ran^=ran<<5;return (ran>>>0)/4294967296};
@@ -76,6 +76,10 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   const group=(x,y,z)=>{const o=new T.Group();o.position.set(x,y,z);g.add(o);return o};
   const mat=(hex,roughness=.87,more={})=>new T.MeshStandardMaterial({color:c(hex),roughness,...more});
   const palette=['#d29a76','#e2b589','#d5a27f','#b78369','#ecc49d','#c78e72','#d8a789','#ba8a76'];
+  // 12/25 20:31 主委「外觀要有石質反光 不要只是平面貼圖」：石頭有凹凸、會照到天空和太陽（des/build.js 的 gloss）
+  const envTop=window.DesertBuild.env(T,window.Lake.ctx.renderer);window.DesertBuild.lit.length=0;
+  const shiny=(m,k=.42,o={})=>{if(m.userData.env0)return m;const old=m.onBeforeCompile;m.onBeforeCompile=sh=>{old&&old(sh);if(!sh.vertexShader.includes('stoneP')){sh.vertexShader='varying vec3 stoneP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstoneP=(modelMatrix*vec4(position,1.)).xyz;');sh.fragmentShader='varying vec3 stoneP;\n'+sh.fragmentShader}window.DesertBuild.gloss(sh,'stoneP',o)};m.envMap=envTop;m.envMapIntensity=m.userData.env0=k;m.customProgramCacheKey=()=>'desertShiny1'+JSON.stringify(o);window.DesertBuild.lit.push(m);return m};
+  lion48.traverse(o=>{if(o.isMesh)shiny(o.material,.5,{a:.16,b:.05,r:.86})});
   function cutStone(h){
     const m=mat(h,.94);
     m.onBeforeCompile=shader=>{
@@ -87,10 +91,12 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
         float grain=fract(sin(dot(floor(stoneP*31.),vec3(17.13,9.29,50.71)))*43758.5453)-.5;
         diffuseColor.rgb *= 1.+bands*.062*(1.-smoothstep(.018,.12,px))+grain*.112*(1.-smoothstep(.008,.044,px));
         diffuseColor.rgb*=.969+.055*sin(v*3.2+stoneP.x*.55)*sin(stoneP.z*.32); `);
+      window.DesertBuild.gloss(shader,'stoneP');
     };
-    m.customProgramCacheKey=()=>'desertCutSandstone3';return m;
+    m.envMap=envTop;m.envMapIntensity=m.userData.env0=.42;window.DesertBuild.lit.push(m);
+    m.customProgramCacheKey=()=>'desertCutSandstone4';return m;
   }
-  const blocks=palette.map(cutStone);const rust=mat('#ae7059'),terracotta=mat('#b66c57');
+  const blocks=palette.map(cutStone);const rust=shiny(mat('#ae7059')),terracotta=mat('#b66c57');
   const rockM=['#b57963','#d39473','#e0a482','#b98677','#be8066'].map(v=>mat(v));
   const bark=new T.MeshStandardMaterial({vertexColors:true,roughness:.94});
   const leaf=['#487751','#5b8959','#7ca067','#adad7a','#356e65'].map(h=>mat(h));
@@ -98,13 +104,15 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   const xSide=random()<.5?-1:1;
   const spawn=[range(-6,6),101];
   const oasis=[range(44,62)*xSide,range(31,55)];
-  const pyramid=[range(24,48)*-xSide,range(-39,-21)];
-  const tomb=[pyramid[0]+range(30,39)*xSide,pyramid[1]-range(1,12)];
+  // 12/25 20:31 主委「讓地圖多一點建築…金字塔要大一點」：新的建築放哪裡都在 des/build.js 的 plan()
+  const royal=window.DesertBuild.plan(xSide,range,oasis),HP=window.DesertBuild.HALF;
+  const pyramid=royal.pyramid;
+  const tomb=royal.tomb;
   const stoneGate=[range(-12,12),72];
   const passage=[range(3,17)*xSide,range(3,14)];
   const end=[range(24,44)*xSide,-85];
   const basin={x:oasis[0]+18*xSide,z:oasis[1]-5,rx:27.1,rz:20.8,y:.29};
-  const path=[spawn,stoneGate,[oasis[0]-13*xSide,oasis[1]+6],[oasis[0]-15*xSide,oasis[1]-10],passage,[pyramid[0],pyramid[1]+21],[tomb[0],Math.max(pyramid[1]+21,tomb[1]+18)],[tomb[0],tomb[1]+9],[tomb[0]+20*xSide,tomb[1]+4],[end[0],end[1]+16],end];
+  const path=[spawn,stoneGate,[oasis[0]-13*xSide,oasis[1]+6],[oasis[0]-15*xSide,oasis[1]-10],passage,[pyramid[0],pyramid[1]+HP+7],[tomb[0],Math.max(pyramid[1]+HP+7,tomb[1]+18)],[tomb[0],tomb[1]+9],[tomb[0]+20*xSide,tomb[1]+4],[end[0],end[1]+16],end];
   const dist=(a,b,x,z)=>{const u=b[0]-a[0],v=b[1]-a[1],t=sat(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1));return Math.hypot(x-a[0]-t*u,z-a[1]-t*v)};
   const distPath=(x,z)=>{let v=Infinity;for(let i=1;i<path.length;i++)v=Math.min(v,dist(path[i-1],path[i],x,z));return v};
   const ellipse=(lx,lz,rx,rz)=>Math.hypot(lx/rx,lz/rz);
@@ -124,6 +132,20 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     for(let j=1;j<trail.length;j++)d=Math.min(d,dist(trail[j-1],trail[j],x,z));
     return d;
   }
+  // 哪裡整平過（路、建築）：0 是沒動過的沙丘，1 是完全平的
+  function evened(x,z){
+    let flatten=1-sm(2.34,14,distPath(x,z));
+    const setArea=(L,rx,rz)=>1-sm(.99,1.45,ellipse(x-L[0],z-L[1],rx,rz));
+    flatten=Math.max(flatten,setArea([oasis[0]-10*xSide,oasis[1]+11],6.4,8),setArea(tomb,16,19),setArea(stoneGate,10,8),setArea(end,12,10));
+    if(z<-80)flatten=Math.max(flatten,1-sm(2.45,12,caravan(x,z)),setArea(dial,10,10),setArea(wreck,15,11));
+    if(z<-140)flatten=Math.max(flatten,setArea([town46,-185],31,25),setArea([-9*xSide,-214],31,33));
+    const p47=x*xSide;
+    const spur47=Math.min(dist([spawn[0],101],[-12*xSide,85],x,z),dist([87,-121],[87,-97],p47,z),dist([26,-187],[26,-207],p47,z));
+    flatten=Math.max(flatten,1-sm(3,9,spur47),1-sm(.86,2.2,ellipse(x+25*xSide,z-85,18,9)),1-sm(.91,1.88,ellipse(x-87*xSide,z+98,11,13)),setArea([26*xSide,-209],10,14));
+    flatten=Math.max(flatten,royal.flat(x,z));
+    return flatten;
+  }
+  const swells=opts.swells?opts.swells(sm,mix):null; // 找船的那片沙漠：船藏在沙丘裡，沙丘要夠高（des/net.js 給）
   function height(x,z){
     const s=x*.61+z*.38+5.9*Math.sin(z*.034+p2), q=z*.79-x*.56;
     const drift=field(x*.026-9,z*.022+13,80)-.5;
@@ -136,20 +158,14 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     const long=Math.pow(.5+.5*Math.sin(s*.054-q*.026+p2+1.45*drift),1.86);
     const horn=field(x*.021-q*.013,z*.018,82);
     const h=1.27+(3.63+6.8*horn)*up+(1.87+3.69*field(x*.018+5,z*.015-6,83))*long;
-    let flatten=1-sm(2.34,14,distPath(x,z));
-    const setArea=(L,rx,rz)=>1-sm(.99,1.45,ellipse(x-L[0],z-L[1],rx,rz));
-    flatten=Math.max(flatten,setArea([oasis[0]-10*xSide,oasis[1]+11],6.4,8),setArea(pyramid,20,21),setArea(tomb,16,19),setArea(stoneGate,10,8),setArea(end,12,10));
-    if(z<-80)flatten=Math.max(flatten,1-sm(2.45,12,caravan(x,z)),setArea(dial,10,10),setArea(wreck,15,11));
-    if(z<-140)flatten=Math.max(flatten,setArea([town46,-185],31,25),setArea([-9*xSide,-214],31,33));
-    const p47=x*xSide;
-    const spur47=Math.min(dist([spawn[0],101],[-12*xSide,85],x,z),dist([87,-121],[87,-97],p47,z),dist([26,-187],[26,-207],p47,z));
-    flatten=Math.max(flatten,1-sm(3,9,spur47),1-sm(.86,2.2,ellipse(x+25*xSide,z-85,18,9)),1-sm(.91,1.88,ellipse(x-87*xSide,z+98,11,13)),setArea([26*xSide,-209],10,14));
+    const flatten=evened(x,z);
     let out=mix(h,1.12+.14*Math.sin(x*.037+z*.035),flatten);
+    if(swells)for(const w of swells)out=w(x,z,out);
     // Dune tails roll up the casing. Keep the approach flat on every seed.
     const east=x-pyramid[0],south=z-pyramid[1];
-    if(Math.max(Math.abs(east),Math.abs(south))<20 && south>9 && Math.abs(east)>3){
-      const fan=(a,b,w,l)=>Math.max(0,1-((east-a+.46*(south-b))/w)**2-((south-b)/l)**2)**2;
-      out+=(1.57*fan(9.4,13.37,7.6,4.12)+.98*fan(-11.15,13.55,5.46,4.09)+.51*fan(5.76,14.72,3.31,3.55))*sm(3.2,5.55,Math.abs(east))*sm(2.1,3.86,distPath(x,z));
+    if(Math.max(Math.abs(east),Math.abs(south))<HP+8){
+      const fan=(a,b,w,l,u=east,v=south)=>Math.max(0,1-((u-a)/w)**2-((v-b)/l)**2)**2;
+      out+=2.3*fan(20,HP-1,9,6)+1.5*fan(-22,HP-1,8,5.4)+1.9*fan(-6,HP-.6,15,5.8,south,-east)+2.1*fan(7,HP-.6,14,6.4,south,east)+1.7*fan(4,HP-.8,20,6.2,east,-south);
     }
     if(z<-126){
       const X=x-wreck[0],Z=z-wreck[1];
@@ -159,13 +175,13 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     const b=basinR(x,z);
     const bFloor=mix(-.51,.17,sm(.31,.862,b))+1.01*sm(.82,1.21,b)+.075*(field(x*.32,z*.25,51)-.5);
     out=mix(out,bFloor,1-sm(1.18,1.62,b));
-    return out;
+    return royal.shape(x,z,out);
   }
 
   // One indexed surface. Colors use world-scale harmonics and slope; nothing is a stacked path plane.
   const xmin=-142.2,zmin=-257.2,step=1.45,n=197,m=270,hh=new Float32Array(n*m);
   const verts=[], colors=[], inds=[], col=new T.Color(), sandA=c('#c2764a'), sandB=c('#f1b16f'), sandC=c('#a55149'),
-    pathA=c('#fac47a'), pathB=c('#dca77e'), waterRim=c('#e8bd83'), lagoonFloor=c('#739e87');
+    pathA=c('#fac47a'), pathB=c('#dca77e'), waterRim=c('#e8bd83'), lagoonFloor=c('#739e87'), harborBed=c('#b98f72');
   for(let iz=0;iz<m;iz++)for(let ix=0;ix<n;ix++){
     const x=xmin+ix*step,z=zmin+iz*step,y=height(x,z);hh[iz*n+ix]=y;verts.push(x,y,z);
     const s=Math.hypot(height(x+.45,z)-height(x-.45,z),height(x,z+.45)-height(x,z-.45))/0.9;
@@ -175,7 +191,8 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     col.lerp(sandC,sm(.18,.68,s)*.26+.22*lee+.031*(1-softness));
     col.lerp(pathA,sm(3.2,9.8,y)*(1-lee)*.47);
     const edgeShift=(field(x*.28,z*.24,84)-.5)*1.05;
-    col.lerp(pathA,(1-sm(1.76,4.6,Math.min(distPath(x,z),caravan(x,z))+edgeShift))*(.48+.22*breadth));
+    col.lerp(pathA,(1-sm(1.76,4.6,Math.min(distPath(x,z),caravan(x,z),royal.road(x,z))+edgeShift))*(.48+.22*breadth));
+    {const e=ellipse(x-royal.harbor[0],z-royal.harbor[1],royal.harbor[2],royal.harbor[3]);if(e<1.2)col.lerp(harborBed,(1-sm(.62,1.14,e))*(.42+.4*field(x*.21,z*.19,97))*sm(.8,-.1,y-1.0));}
     const wet=1-sm(.93,1.20,basinR(x,z));col.lerp(waterRim,wet*.58);col.lerp(lagoonFloor,1-sm(.61,1,basinR(x,z)));
     const crestLight=sm(2.0,9.2,y)*(1-lee),shade=sm(.14,.80,lee);
     col.lerp(pathA,crestLight*.25).multiplyScalar(.97+.104*crestLight-.16*shade);
@@ -230,13 +247,19 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   // 挖掘 (12/25 主委「地形真的會慢慢挖出一個洞」): the surface is cut away inside up to 24 ellipses (x,z,rx,rz);
   // des/dig.js draws a finer patch with the real depth in the same material (digMat never cuts itself).
   const digU={value:Array.from({length:24},()=>new T.Vector4())},digOff={value:Array.from({length:24},()=>new T.Vector4())};
+  const harborU={value:new T.Vector4(royal.harbor[0],royal.harbor[1],royal.harbor[2],royal.harbor[3])},insideU={value:new T.Vector4(pyramid[0],pyramid[1],HP-3.2,HP-3.2)};
   const dune=(digs,dry)=>{const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96});
   groundMat.onBeforeCompile=h=>{
-    h.uniforms.digs=digs;
+    h.uniforms.digs=digs;h.uniforms.harbor=harborU;h.uniforms.inside=insideU;
     h.vertexShader='varying vec3 desertWorld;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndesertWorld=position;');
-    h.fragmentShader='varying vec3 desertWorld;uniform vec4 digs[24];\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    h.fragmentShader='varying vec3 desertWorld;uniform vec4 digs[24];uniform vec4 harbor,inside;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
      for(int i=0;i<24;i++){vec4 d=digs[i];if(d.z>0.){vec2 q=(desertWorld.xz-d.xy)/d.zw;if(dot(q,q)<1.)discard;}}
+     {vec2 q=abs(desertWorld.xz-inside.xy);if(q.x<inside.z&&q.y<inside.w)discard;} /* 金字塔裡面有自己的地板 */
      vec2 w=desertWorld.xz;float pixel=max(fwidth(w.x),fwidth(w.y));
+     /* 以前的海底：乾掉裂開的泥巴 */
+     float bay=1.-smoothstep(.74,1.12,length((w-harbor.xy)/harbor.zw));bay*=smoothstep(1.15,.75,desertWorld.y);
+     if(bay>.01){vec2 cq=w*.62+vec2(sin(w.y*.7),cos(w.x*.6))*.25,ci=floor(cq),cf=fract(cq);float f1=9.,f2=9.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 o=vec2(float(a),float(b)),r=o+.5+.42*sin(6.2831*fract(sin(vec2(dot(ci+o,vec2(127.1,311.7)),dot(ci+o,vec2(269.5,183.3))))*43758.5))-cf;float d=dot(r,r);if(d<f1){f2=f1;f1=d;}else if(d<f2)f2=d;}
+      float crack=1.-smoothstep(.0,.075,sqrt(f2)-sqrt(f1));diffuseColor.rgb*=1.-bay*(.52*crack*(1.-smoothstep(.05,.3,pixel))-.07*sin(f1*9.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.70,.56),bay*.22*smoothstep(.35,.0,f1));}
      // Break ripple trains into small windward patches. No common linear
      // carrier crosses the basin, the flat approaches or the lee of a dune.
      vec3 surfaceN=normalize(cross(dFdx(desertWorld),dFdy(desertWorld)));
@@ -265,7 +288,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
       // with the projected footprint, keeping motion stable at grazing angles.
       vec2 stone44=desertWorld.xz;
       float pixel44=max(fwidth(stone44.x),fwidth(stone44.y));
-      float wet44=${dry?'0.':'1.-smoothstep(.4,1.04,desertWorld.y)'};
+      float wet44=${dry?'0.':'(1.-smoothstep(.4,1.04,desertWorld.y))*smoothstep(.95,1.2,length((desertWorld.xz-harbor.xy)/harbor.zw))'};
       float bed44=.52+.24*sin(stone44.x*1.3+sin(stone44.y*1.7))+.24*cos(stone44.y*2.46+stone44.x*.85);
       float mix44=(.5+.5*wet44);
       vec2 uv44=stone44*7.25;
@@ -295,7 +318,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
       roughnessFactor=mix(.89,.438,clamp(mica44+.83*wet44,0.,1.));
 `);
   };
-  groundMat.customProgramCacheKey=()=>dry?'quartzDunes45dry':'quartzDunes45';return groundMat};
+  groundMat.customProgramCacheKey=()=>dry?'quartzDunes46dry':'quartzDunes46';return groundMat};
   const groundMat=dune(digU),digMat=dune(digOff,true);
   const mesh=(geo,m,x=0,y=0,z=0,parent=g)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o};
   const groundMesh=mesh(groundGeo,groundMat);groundMesh.name='沙漠連續地形';groundMesh.receiveShadow=true;
@@ -328,89 +351,8 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   const solid=[];
   const wall=(x0,x1,z0,z1)=>solid.push({x0,x1,z0,z1});
   const disk=(x,z,r)=>solid.push({x,z,r});
-  // Footings are based on the highest terrain sample under each structure.
-  const P=group(...[pyramid[0],terrain(...pyramid)-.09,pyramid[1]]);
-  const base=29.0; const layers=24,dy=.78;
-  const capstone=mat('#d7ab78',.66), trim=mat('#eab98b');
-  // Weathered monolithic outer casing. Long, quiet planes alternate with
-  // localized erosion; do not repeat the same unit across all four elevations.
-  const bodyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.91});
-  bodyMat.onBeforeCompile=sh=>{
-    sh.vertexShader='varying vec3 casingPoint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncasingPoint=position;');
-    sh.fragmentShader='varying vec3 casingPoint;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      float a=max(abs(casingPoint.x),abs(casingPoint.z));
-      float x=abs(casingPoint.x)<abs(casingPoint.z)?casingPoint.x:casingPoint.z;
-      float v=casingPoint.y*1.52+.082*sin(casingPoint.y*2.57)+.024*sin(x*2.2+a*.37);
-      v+=.046*sin(x*.59+1.3*sin(v));
-      float u=x/(1.2+.55*fract(sin(floor(v)*4.13)*471.))+floor(v)*.63;
-      u+=.123*sin(2.11*x+3.94*floor(v))+.033*sin(v*4.7+1.75*x);
-      float cut=min(abs(fract(u+.5)-.5)*1.45,abs(fract(v+.5)-.5));
-      float gap=(1.-smoothstep(.008,.027+min(.076,fwidth(v)),cut))*(1.-smoothstep(.045,.24,fwidth(v)));
-      float block=fract(317.1*sin(dot(floor(vec2(u,v)),vec2(43.1,17.4))));
-      diffuseColor.rgb*=(.77+.25*block)*(1.-.40*gap);
-      float lip=(1.-smoothstep(.02,.075,cut))*smoothstep(.0,.032,fract(v))*(1.-smoothstep(.06,.18,fwidth(v)));
-      diffuseColor.rgb+=lip*vec3(.092,.053,.012);
-      diffuseColor.rgb*=.61+.39*smoothstep(-.12,2.39,casingPoint.y);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.51,.09),smoothstep(16.91,17.04,casingPoint.y));`);
-  };
-  const exposed=c('#bd876d'),creamStone=c('#e1b68c'),vein=c('#b67762'),rise=layers*dy+.10;
-  const sampleLevels=[0,.36,.84,1.41,1.92,2.49,3.08,3.79,4.45,5.19,6.04,7.12,8.31,9.72,11.02,12.45,14.03,15.64,17.05,18.07,rise],NX=36;
-  const pd=[],pc=[],pii=[];
-  function pyramidHalf(y){return mix(base*.5,.79,Math.max(0,y)/rise);}
-  for(let f=0;f<4;f++){
-    const a=f*pi*.5,sn=Math.sin(a),cs=Math.cos(a),off=pd.length/3;
-    for(let j=0;j<sampleLevels.length;j++){
-      const y=sampleLevels[j],half=pyramidHalf(y);
-      for(let i=0;i<=NX;i++){
-        const u=(i/NX)*2-1, can=sm(.0,.10,1-Math.abs(u))*(1-sm(15.4,rise,y)),x=u*half;
-        const chip=field(x*.39+f*22,y*.48,79)-.50;
-        const wash=field(x*.137-5*f,y*.35+2*f,90);
-        const detail=field(x*.64+f*19,y*.67,89);
-        const worn=(1-sm(1.1,13.5,y));
-        // The south-west foot lost more of its casing. Break it along a
-        // fault that climbs obliquely through one face, not a wallpaper band.
-        const line=-9.75+(.52+f*.06)*y+1.26*(wash-.5);
-        const broken=(f===0?1:f===3?.72:.22)*(1-sm(1.4,4.3,Math.abs(x-line)))*(1-sm(6.8,11.9,y))*can;
-        const spill=(1-sm(.35,1.44,Math.abs(x-5.7+.22*y+1.8*(wash-.5))))*sm(1.9,3.8,y)*(1-sm(8.3,13.6,y))*can;
-        const eroded=worn*sm(.39,.75,wash)*can;
-        const brokenLip=sm(.30,.66,detail)*broken;
-        const d=half+can*.14*(wash-.50)+eroded*(-.21+.52*chip)-brokenLip*.58-spill*.12;
-        const ledge=can*(field(x*.35,y*.41+11*f,86)-.50)*(.13+broken*.27);
-        pd.push(x*cs+d*sn,y+ledge,d*cs-x*sn);
-        const col=creamStone.clone().lerp(exposed,eroded*.76+.21*(1-wash)+broken*.33);
-        col.lerp(vein,brokenLip*.32+spill*.15);
-        if(f===1||f===2)col.multiply(new T.Color(.61,.58,.68));
-        else col.multiply(new T.Color(1.11,1.07,.99));
-        col.multiplyScalar(.91+.123*wash+.033*chip+.024*detail);pc.push(col.r,col.g,col.b);
-        if(i&&j){const d=off+j*(NX+1)+i,q=d-NX-1;pii.push(q-1,q,d-1,q,d,d-1);}
-      }
-    }
-  }
-  const casing=new T.BufferGeometry();
-  casing.setAttribute('position',new T.Float32BufferAttribute(pd,3));casing.setAttribute('color',new T.Float32BufferAttribute(pc,3));casing.setIndex(pii);casing.computeVertexNormals();
-  mesh(casing,bodyMat,0,0,0,P).name='金字塔整面磨蝕砂岩';
-  // Local repair fragments are retained only beside the base of the windward face.
-  for(const [x,y,w,d] of [[-10.6,.44,3.32,.81],[-7.7,.39,2.19,.77],[-5.62,.38,1.70,.64],[-10.25,1.18,2.74,.66],[-8.05,1.12,1.47,.62],[-10.52,1.87,2.09,.60],[8.70,.37,2.76,.72],[11.20,.44,1.96,.86]]){
-    const o=dressed(P,blocks[fieldHash(Math.floor(x*10),Math.floor(y*10),86)>.5?0:2],x,y,pyramidHalf(y)-.19,w,.55+d*.18,d);o.rotation.z=.012*(x>0?-1:1);
-  }
-  dressed(P,trim,0,layers*dy+.105,0,1.74,.21,1.74);
-  const summit=mesh(new T.ConeGeometry(1.18,1.28,4,1),capstone,0,layers*dy+.84,0,P);summit.rotation.y=pi/4;
-  // Subtle split through a few facing stones, not decorative bevels on every block.
-  P.name='風化砂岩覆面與金字塔覆頂石';disk(pyramid[0],pyramid[1],0);
-  wall(pyramid[0]-base/2-.35,pyramid[0]+base/2+.35,pyramid[1]-base/2-.35,pyramid[1]+base/2+.35);
-  const Pdoor=group(pyramid[0],terrain(pyramid[0],pyramid[1]+16)-.07,pyramid[1]+16);
-  const bronze=mat('#c88756',.72,{metalness:.10}), teal=mat('#477e77'), dark=mat('#695447');
-  for(let side of [-1,1]){
-    dressed(Pdoor,blocks[0],side*2.29,.25,-.08,1.18,.49,1.92);
-    dressed(Pdoor,blocks[2],side*2.16,2.37,-.30,.94,3.78,1.88);
-    dressed(Pdoor,blocks[1],side*2.16,4.32,-.22,1.16,.29,1.73);
-    if(side<0)box(Pdoor,teal,side*2.16,2.66,.649,.105,1.26,.027);
-  }
-  block(Pdoor,blocks[4],0,4.43,0,5.52,.69,1.27);
-  block(Pdoor,trim,0,4.89,0,5.91,.23,1.43);
-  box(Pdoor,dark,0,1.74,-.19,3.22,3.8,.14);
-  const seal=mesh(new T.CylinderGeometry(.60,.60,.10,24),bronze,0,2.42,-.07,Pdoor);seal.rotation.x=pi/2;
-  for(let i=0;i<9;i++){const a=tau*i/9;box(Pdoor,teal,Math.sin(a)*.36,2.42+Math.cos(a)*.36,0,.074,.10,.036).rotation.z=-a;}
+  // 12/25 20:31：原本的金字塔（貼圖畫的石縫）換成 des/build.js 用一塊一塊石頭疊的，連同燈塔、碼頭那些新建築在下面 royal.raise 蓋。
+  const trim=shiny(mat('#eab98b')),bronze=shiny(mat('#c88756',.72,{metalness:.35}),.6,{a:.02,b:.01,r:.72}), teal=shiny(mat('#477e77'),.5,{a:.02,b:.01,r:.6});
   // The separate tomb is entered through an aligned doorway. Its columns are not decor-only.
   const groundT=terrain(...tomb)-.10, Q=group(tomb[0],groundT,tomb[1]);
   const W=11.6,D=12.0,h=3.57,back=-5.5,front=6.0;
@@ -708,20 +650,20 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     disk(x,z,3.7*s);
   }
   const ridges=[[-90,-62],[-83,35],[-70,81],[67,-80],[87,-59],[87,1],[82,77],[-33,-91]];
-  ridges.forEach(([x,z])=>{const a=x+range(-6,6),b=z+range(-7,7),k=range(.96,1.75);if(distPath(a,b)>9*k){
+  ridges.forEach(([x,z])=>{const a=x+range(-6,6),b=z+range(-7,7),k=range(.96,1.75);if(distPath(a,b)>9*k&&!royal.busy(a,b,6*k)){
       // Retreat from the palm roots without changing the number of RNG draws.
       const shift=Math.max(0,31+8*k-Math.hypot(a-basin.x,b-basin.z)),west=a+Math.sign(a)*shift;
       const cx=distPath(west,b)>9*k?west:a;
       // Leave enough room for the broad base as well as the collision disk.
-      if(caravan(cx,b)<10*k)outcrop(86*Math.sign(cx),Math.max(-96,b),k);
-      else outcrop(cx,b,k);
+      if(caravan(cx,b)<10*k){if(!royal.busy(86*Math.sign(cx),Math.max(-96,b),6*k))outcrop(86*Math.sign(cx),Math.max(-96,b),k)}
+      else if(!royal.busy(cx,b,6*k))outcrop(cx,b,k);
     }});
   const iw=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),minor[2],540);
   const dummy=new T.Object3D();
   function inst(obj,i,x,z,w,h,d,y=0){dummy.position.set(x,terrain(x,z)+y,z);dummy.rotation.set(range(-.14,.14),range(0,tau),range(-.16,.16));dummy.scale.set(w,h,d);dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix)}
   for(let i=0,j=0;i<iw.count&&j<2400;j++){
     const x=range(-109,109),z=range(-104,108),scale=range(.10,.59);
-    if(basinR(x,z)<.98||distPath(x,z)<1.6||ellipse(x-pyramid[0],z-pyramid[1],17,17)<1||ellipse(x-tomb[0],z-tomb[1],9,9)<1)continue;
+    if(basinR(x,z)<.98||distPath(x,z)<1.6||Math.max(Math.abs(x-pyramid[0]),Math.abs(z-pyramid[1]))<HP+4||royal.busy(x,z,-1)||ellipse(x-tomb[0],z-tomb[1],9,9)<1)continue;
     const dx=caravan(x,z)<2?4*xSide:0;
     inst(iw,i++,x+dx,z,scale,scale*.55,scale*.59,-scale*.12);
   }
@@ -800,7 +742,6 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     disk(x,z,.93*k);
   }
   for(let s of [-1,1]){
-    const sx=pyramid[0]+s*5.3,sz=pyramid[1]+17.3;if(distPath(sx,sz)>2.0)statue(sx,sz,-s*.143,.88);
     const tx=tomb[0]+s*5.3,tz=tomb[1]+7.87;if(distPath(tx,tz)>1.7)statue(tx,tz,s*.11,.62);
   }
   // Lanterns and route markers provide landmarks through haze, without walls of visual clutter.
@@ -937,7 +878,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     {name:'商隊遺營',x:camp[0],z:camp[1]},
     {name:'回音綠洲',x:path[2][0],z:path[2][1]},
     {name:'日影石柱',x:passage[0],z:passage[1]},
-    {name:'沉砂金字塔',x:pyramid[0],z:pyramid[1]+21},
+    {name:'沉砂金字塔',x:pyramid[0],z:pyramid[1]+HP+7},
     {name:'古墓前庭',x:tomb[0],z:tomb[1]+9},
     {name:'歸途石門',x:end[0],z:end[1]}
   ];
@@ -990,20 +931,16 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     }
     for(let j=0;j<6;j++){
       box(lintel,j%2?teal:gilt,s*1.65,.87+j*.331,6.53,.237,.172,.074).rotation.z=j*.6;
-      box(Pdoor,bronze,s*1.31,.49+j*.47,-.067,.265,.283,.088).rotation.z=pi/4;
     }
-    box(Pdoor,lapis,s*.86,1.8,-.09,.064,3.48,.077);
-    box(Pdoor,gilt,s*.05,1.8,-.09,.045,3.48,.071);
     for(let j=0;j<4;j++){
       dressed(lintel,blocks[j],s*(2.86+j*.256),3.67-j*.167,6.33,.327,.51,.59);
-      box(Pdoor,j===0?teal:gilt,s*(.75+j*.419),4.38,.68,.382,.24-j*.036,.106).rotation.z=-s*.31;
     }
     dressed(lintel,inset,s*3.19,1.85,6.54,.93,2.39,.13);
     rosette(lintel,s*3.19,2.22,6.63,.288);
     for(let j=-1;j<=1;j++)box(lintel,gilt,s*3.19+j*.212,1.29,6.637,.079,.51-Math.abs(j)*.21,.07);
     for(let j=0;j<5;j++)box(Q,lapis,s*(1.58+j*.67),.133,-1.12,.48,.025,.207);
   }
-  rosette(lintel,0,3.35,6.67,.234);rosette(Pdoor,0,2.42,.06,.63);
+  rosette(lintel,0,3.35,6.67,.234);
 
   block(lintel,blocks[5],0,4.03,6.06,12.61,.46,1.51);
   block(lintel,bronze,0,4.31,6.05,12.87,.121,1.65);
@@ -1078,7 +1015,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     ['camp',camp[0]+xSide*3.6,camp[1]+8,...camp,.047],
     ['oasis',...path[2],basin.x,basin.z,.029],
     ['sundial',...passage,...pyramid,.095],
-    ['pyramid',pyramid[0],pyramid[1]+37,...pyramid,.24],
+    ['pyramid',pyramid[0],pyramid[1]+HP+25,...pyramid,.30],
     ['tomb',tomb[0],tomb[1]+15,...tomb,.154],
     ['return',end[0],end[1]+12,...end,.109]
   ];
@@ -1334,7 +1271,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   }
   // A sandbound dhow. Strakes curve together at bow and stern.
   // The ship can be left out (opts.wreck===false: nobody has dug it out yet) or built again somewhere else (zone.ship).
-  let shipG=null,shipW=null,env60=null;const ship60=[],shipEnv=()=>env60||(env60=window.Sunscarab.env(window.Lake.ctx.renderer));
+  let shipG=null,shipW=null,env60=null;const ship60=[],shipEnv=()=>env60||(env60=window.DesertBuild.env(T,window.Lake.ctx.renderer));
   if(opts.wreck!==false){
   // 「曜砂號」 (主委's own model, des/sunscarab.js) replaces the dhow that used to be drawn here.
   const S60=window.Sunscarab,z60=wreck[1]+S60.SZ;let k60=0;for(const [a,b] of [[-6,6.4],[0,6.6],[6,6.4],[-6,-4.6],[0,-4.8],[6,-4.4]])k60+=terrain(wreck[0]+a,z60+b)/6;k60-=1.35;
@@ -1351,7 +1288,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   for(let j=-13;j<=13;j+=2){const n=solid.length;disk(wreck[0]+j,wreck[1]+S60.SZ+.7,1.2+4.4*(1-(j/15)**2));ship60.push(solid[n])} // only while things are being placed; shipW does the real job
   }
   for(const [X,Z,k] of [[-68,-137,2.22],[12,-152,2.9],[61,-153,1.97],[-119,-92,2.03],[118,-63,2.32],[-122,61,1.57],[119,68,1.9]]){
-    if(caravan(X,Z)>10*k&&Math.hypot(X-wreck[0],Z-wreck[1])>13+7*k&&Math.hypot(X-dial[0],Z-dial[1])>10+7*k)outcrop(X,Z,k);
+    if(!royal.busy(X,Z,6*k)&&caravan(X,Z)>10*k&&Math.hypot(X-wreck[0],Z-wreck[1])>13+7*k&&Math.hypot(X-dial[0],Z-dial[1])>10+7*k)outcrop(X,Z,k);
   }
   for(let i=1;i<8;i++){
     const [x,z]=trail[i],u=x+3.36*xSide,v=z+3.37;
@@ -1531,7 +1468,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
    const geo=new T.BufferGeometry();
    for(const [key,buf] of [['position',P],['normal',N],['color',C]])geo.setAttribute(key,new T.Float32BufferAttribute(buf,3));
    geo.setIndex(I);geo.computeBoundingSphere();
-   const obj=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.82}));
+   const obj=new T.Mesh(geo,shiny(new T.MeshStandardMaterial({vertexColors:true,roughness:.82}),.5,{a:.05,b:.02,r:.72}));
    obj.name=name;obj.rotation.y=bearing;obj.position.set(x,y,z);obj.castShadow=obj.receiveShadow=true;parent.add(obj);return obj;
  }
   const sand47=0xda995b,cream47=0xfad291,ochre47=0xb96e39,eye47=0x39262a,blue47=0x266565,aur47=0xe6ac42;
@@ -1581,6 +1518,11 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     stop47('scarab','金甲蟲聖池',scar,-115,scar,-98,.149),
     landmarks[8],landmarks[9],stop47('sphinx','守日獅身像',sph47,-191,sph47,-209,.244),
     {...landmarks[10],name:'雙王太陽神殿・列柱廊'});
+  {const E=royal.E,S=royal.S,q=royal.quay,L=royal.light;landmarks.push(
+    stop47('light','燈塔・老碼頭',q.x-E*8,56,L[0],L[1],.2),stop47('quarry','採石場',royal.quarry[0]-E*4,royal.quarry[1]+17,royal.quarry[0],royal.quarry[1]-4,.06),
+    stop47('colossi','兩尊大石像',E*53.5,-129,E*53.5,-149,.24),stop47('avenue','公羊大道',royal.avenue.x,-126,royal.avenue.x,-160,.02),
+    stop47('fallen','倒下的大石像',royal.fallen[0]+E*3,royal.fallen[1]+13,royal.fallen[0],royal.fallen[1],-.02),stop47('village','鴿子村',royal.village[0]-S*3,royal.village[1]+13,royal.village[0],royal.village[1]-6,.08),
+    stop47('kiosk','湖邊涼亭',royal.kiosk[0]-S*7,royal.kiosk[1]-6,royal.kiosk[0],royal.kiosk[1],.06));}
   // A felucca moored beside the palms. The spar follows the sloping lateen sail.
   const fel=group(basin.x-8*xSide,.305,basin.z+2.1);fel.rotation.y=-xSide*1.19;fel.scale.setScalar(1.24);
   for(let j=0;j<16;j++){
@@ -1601,6 +1543,8 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(ind);geom.computeVertexNormals();
     const m=k===1||k===12?wine46:lime46;m.side=T.DoubleSide;mesh(geom,m,0,0,0,fel);
   }
+  // 新的建築（des/build.js 排位置、des/sites.js 蓋）
+  const built=window.DesertBuild.raise({T,g,terrain,wall,disk,P:royal,env:shipEnv(),head:(()=>{let q;head48.traverse(o=>{if(o.isMesh)q=o.geometry});return q})(),seed,basin,basinR,town46,oasis});
   // Batch static props by material within spatial cells; the raw art is not decimated.
   g.updateMatrixWorld(true);
   const batches=new Map(), v0=new T.Vector3(), n0=new T.Vector3(), nf=new T.Matrix3();
@@ -1659,13 +1603,20 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     if(ball.radius<35)farProps.push([o,ball.center,(ball.radius+251)**2]);
   }
   // model transform, textures, ambient and route metadata stay local to the returned scene.
-  function update(t,dt,camera,renderer){if(Number.isFinite(t)){time.value=t;skyClock.value=t%8192;}if(camera&&camera.position){skyDome.position.copy(camera.position);for(let [o,p,max] of farProps)o.visible=p.distanceToSquared(camera.position)<max;if(shipG)shipG.userData.look(shipG.position.distanceTo(camera.position));}reflectLake(camera,renderer);}
+  // 影子跟著玩家走（原本只有地圖中間有影子）。一格一格移，邊緣才不會抖
+  const shD=sun.position.clone().normalize(),shR=new T.Vector3().crossVectors(new T.Vector3(0,1,0),shD).normalize(),shU=new T.Vector3().crossVectors(shD,shR),shHalf=66,shC=new T.Vector3();
+  if(sun.shadow){const c=sun.shadow.camera;Object.assign(c,{left:-shHalf,right:shHalf,top:shHalf,bottom:-shHalf,near:1,far:330});c.updateProjectionMatrix()}
+  function shade(p){const q=shHalf*2/(sun.shadow?.mapSize?.x||1024),a=Math.round(p.dot(shR)/q)*q,b=Math.round(p.dot(shU)/q)*q,d=p.dot(shD);shC.set(0,0,0).addScaledVector(shR,a).addScaledVector(shU,b).addScaledVector(shD,Math.round(d/4)*4);sun.target.position.copy(shC);sun.position.copy(shC).addScaledVector(shD,170);sun.target.updateMatrixWorld();}
+  const look61=new T.Vector3();
+  function update(t,dt,camera,renderer){if(Number.isFinite(t)){time.value=t;skyClock.value=t%8192;}if(camera&&camera.position){if(renderer&&!camera.userData.fixed61){camera.getWorldDirection(look61);look61.y=0;shade(look61.multiplyScalar(22).add(camera.position))}skyDome.position.copy(camera.position);for(let [o,p,max] of farProps)o.visible=p.distanceToSquared(camera.position)<max;if(shipG)shipG.userData.look(shipG.position.distanceTo(camera.position));}reflectLake(camera,renderer);}
   // One boat as its own group, merged per material: the crew digs it out of the pit (des/hunt.js).
   if(shipG)g.add(shipG,shipG.userData.plank);
   for(const o of ship60)solid.splice(solid.indexOf(o),1);
   const ship=(hull,rig)=>window.Sunscarab.make(hull?'hull':'rig',shipEnv());
   const sandColor=(x,z)=>{const i=Math.max(0,Math.min(n-1,Math.round((x-xmin)/step))),j=Math.max(0,Math.min(m-1,Math.round((z-zmin)/step))),k=(j*n+i)*3;return [colors[k],colors[k+1],colors[k+2]]};
-  const zone={spawn,pitch:.095,lookAt:stoneGate,digAt:null,blockAt:null,base:terrain,ground:(x,z)=>(shipW?shipW.top(x,z):terrain(x,z))-(zone.digAt?zone.digAt(x,z):0),onContextRestored(){waterUniforms.ready.value=0},bounds,landmarks,update,seed,walkable:(x,z)=>walkable(x,z)&&!(shipW&&shipW.block(x,z))&&!(zone.blockAt&&zone.blockAt(x,z)),onShip:(x,z)=>{if(!shipW)return false;const u=window.Sunscarab.out(x-wreck[0]),v=z-wreck[1]-window.Sunscarab.SZ;return !!u&&v>u[0]-.6&&v<u[1]+.6},route:path.concat(trail.slice(1)),ship,sand:{digs:digU.value,mat:digMat,color:sandColor,step}};
+  // 地面那張網子在這一點的高度、方向、顏色（跟畫出來的三角形完全一樣）。挖開的坑邊緣要跟它對齊，才看不到接縫。
+  const sandAt=(x,z)=>{const G=groundMesh.geometry.attributes,u=Math.max(0,Math.min(n-1.001,(x-xmin)/step)),v=Math.max(0,Math.min(m-1.001,(z-zmin)/step)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*n+i,W=a+b<=1?[[k,1-a-b],[k+1,a],[k+n,b]]:[[k+n+1,a+b-1],[k+1,1-b],[k+n,1-a]],o=[0,0,0,0,0,0,0];for(const [q,w] of W){o[0]+=hh[q]*w;for(let c=0;c<3;c++){o[1+c]+=G.normal.array[q*3+c]*w;o[4+c]+=G.color.array[q*3+c]*w}}const l=1/Math.hypot(o[1],o[2],o[3]);o[1]*=l;o[2]*=l;o[3]*=l;return o};
+  const zone={evened,solidAt,spawn,pitch:.095,lookAt:stoneGate,digAt:null,blockAt:null,base:terrain,ground:(x,z)=>(shipW?shipW.top(x,z):terrain(x,z))-(zone.digAt?zone.digAt(x,z):0),onContextRestored(){waterUniforms.ready.value=0},bounds,landmarks,update,seed,walkable:(x,z)=>walkable(x,z)&&!(shipW&&shipW.block(x,z))&&!(zone.blockAt&&zone.blockAt(x,z)),onShip:(x,z)=>{if(!shipW)return false;const u=window.Sunscarab.out(x-wreck[0]),v=z-wreck[1]-window.Sunscarab.SZ;return !!u&&v>u[0]-.6&&v<u[1]+.6},route:path.concat(trail.slice(1)),roads:royal.roads,royal,built,stones:iw,pyramid:{x:pyramid[0],z:pyramid[1],half:HP,top:window.DesertBuild.TOP},ship,sand:{digs:digU.value,mat:digMat,color:sandColor,at:sandAt,step}};
   return zone;
 };
 })();

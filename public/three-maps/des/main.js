@@ -66,7 +66,7 @@ const off=p=>p.then(v=>{if(D.goal)D.goal={text:D.goal.text};return v});D.press=(
 D.meet=(id,name,label)=>{const n=B.byName(name);D.goal={text:D.goal?.text,at:()=>[n.x,n.z]};return D.press(id,label||'跟'+name+'說話',()=>name==='守日石獅'?[D.at('sphinx').x,D.at('sphinx').z]:[n.x,n.z],name==='守日石獅'?8:3.8)};
 D.set=(text,at)=>{D.goal={text,at}};
 /* ---------- 小姐載你 ---------- */
-D.PLACES=[['gate','風沙石門'],['oasis','回音綠洲'],['pyramid','沉砂金字塔'],['orrery','追日星盤'],['scarab','聖池'],['dhow','沉船'],['bazaar','棗椰市集'],['sphinx','守日石獅'],['pylons','太陽神殿']];
+D.PLACES=[['gate','風沙石門'],['oasis','回音綠洲'],['pyramid','沉砂金字塔'],['orrery','追日星盤'],['scarab','聖池'],['dhow','沉船'],['bazaar','棗椰市集'],['sphinx','守日石獅'],['pylons','太陽神殿'],['light','燈塔・老碼頭'],['village','鴿子村'],['kiosk','湖邊涼亭'],['quarry','採石場'],['colossi','兩尊大石像'],['avenue','公羊大道'],['fallen','倒下的大石像']];
 D.rideTo=async s=>{if(s==='pit')return D.ridePit();const o=D.at(s);B.lock=true;await B.fade(async()=>{for(let i=0;i<4;i++){B.tone(988,.2,'triangle',.05,i*.22);B.noise(.09,500,.06,.7,i*.22+.1)}await B.wait(900);const k=o.lookAt||o.marker;X.put(o.x,o.z,k[0],k[1]);B.camReset()},500,'#d9a261');B.lock=false;B.say(pick(['小姐收了一顆椰棗。','小姐看了你一眼，走了。','小姐嘆了一口氣。','小姐說不用謝。（你猜的）']),2200)};
 /* 把玩家帶著走，但鏡頭不動（X.put 會把鏡頭搬到玩家眼睛的位置） */
 D.carry=(x,z)=>{const c=X.camera,p=c.position.clone(),r=c.quaternion.clone();X.put(x,z);c.position.copy(p);c.quaternion.copy(r)};

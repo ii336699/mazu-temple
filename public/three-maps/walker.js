@@ -640,7 +640,8 @@ window.Lake={
   teleport(loc.spot&&zone.landmarks.find(o=>o.spot===loc.spot)||loc);
  }, resetInput, tell,
  ctx:{get zone(){return zone},get scene(){return scene},get camera(){return camera},get renderer(){return renderer},get x(){return x},get z(){return z},get yaw(){return yaw},get pitch(){return pitch},get elev(){return elev},walk:walkSurface,near:closestWalk,enter:id=>enter(trips.find(v=>v.id===id)),into:enterPainting58,
-  put(a,b,lookX,lookZ,p=0){x=a;z=b;elev=zone.ground(a,b);if(lookX!=null)yaw=Math.atan2(lookX-a,b-lookZ);pitch=p;setCamera()},look(a,b){yaw=a;pitch=b}}
+  put(a,b,lookX,lookZ,p=0){x=a;z=b;elev=zone.ground(a,b);if(lookX!=null)yaw=Math.atan2(lookX-a,b-lookZ);pitch=p;setCamera()},look(a,b){yaw=a;pitch=b},
+  /* 自動走路（沙漠挖沉船）：跟手指推搖桿一樣，走不過去就不動，回傳真的走了多遠。hop 是翻過欄杆，高度自己給 */step(dx,dz){const x0=x,z0=z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));for(let i=0;i<n;i++){if(allowed(x+dx/n,z))x+=dx/n;if(allowed(x,z+dz/n))z+=dz/n}return Math.hypot(x-x0,z-z0)},hop(a,b,e){x=a;z=b;elev=e;setCamera()},get moving(){return !!(jx||jy||pressed.has('w')||pressed.has('a')||pressed.has('s')||pressed.has('d'))}}
 };
 window.Lake.fallback=()=>{
  atlas.hidden=true;controls.hidden=true;$('#flightTools').hidden=true;$('#landmarks').hidden=true;
