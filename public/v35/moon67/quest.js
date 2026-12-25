@@ -219,7 +219,11 @@ async function mountMoon(T,scene,zone,progress=()=>{}){
  }
  const moBase47=mo.position.y-zone.ground(mo.position.x,mo.position.z);
  models.Astronomer.rotation.y=-.44;
- const personal={complete:false,mirror:false,festival:true},lamp=new T.PointLight(0xffde8c,1,4);models.MoonLantern.add(lamp);
+ const personal={complete:false,mirror:false,festival:true},lamp=new T.PointLight(0xffde8c,1,4);scene.add(lamp);
+ // Always one lamp in the count of lights, dark while the lantern is not shown. A lamp that
+ // came and went with the lantern had every paint of the hills made again (12/25).
+ lamp.updateMatrixWorld=()=>{const L=models.MoonLantern;L.updateWorldMatrix(true,false);lamp.matrixWorld.copy(L.matrixWorld)};
+ Object.defineProperty(lamp,'intensity',{get(){for(let o=models.MoonLantern;o;o=o.parent){if(!o.visible)return 0;if(o===scene)return 1}return 0},set(){}});
  const sun=new T.DirectionalLight(0xffead1,0);sun.position.set(-40,70,22);scene.add(sun);
  let lastAction;function play(name){
  let clip=heroine.userData.clips.find(o=>o.name===name);if(!clip)return;
