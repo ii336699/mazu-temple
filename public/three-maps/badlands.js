@@ -1239,7 +1239,7 @@ const [fossil48,balloon49]=await Promise.all([read48('fossil'),read48('balloon49
       railPart(oak,i*2.1,-depth*.5,j*1.03,.31,depth,.32);
       railPart(iron,i*2.1,-.3,j*1.03,.33,.12,.35);
     }
-    for(let k of [-.74,.74])railPart(iron,0,.05,k,22.7,.11,.124);
+    for(let k of [-.81,.81])railPart(iron,0,.05,k,22.7,.11,.124);
     // 任務用：火車自己一組，才能修、能開（零件、尺寸都和原本一樣）
     const loco61=new T.Group();loco61.name='銅礦蒸汽車';loco61.position.set(77,bed46,19);root.add(loco61);
     const locoPart=(mat,x,y,z,w,h,d,geo=boxGeo,rx=0,rz=0)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,0,rz,'YXZ');o.scale.set(w,h,d);o.castShadow=o.receiveShadow=true;loco61.add(o);return o};

@@ -1,7 +1,7 @@
 /* 寂寞曠野：動物、火車與鐵軌、水輪、夜晚。場景裡原本有的東西（火車、水輪、風車、化石、熱氣球）都用原件。
    人物在 cast.js。 */
 (()=>{'use strict';
-const B=window.BD,{X,T,F,V,clamp,ease,lerp,pick,wrap,mat,mesh,box,cyl,ball}=B,{sin,cos,PI,hypot,min,max,abs,floor,random,atan2}=Math;
+const B=window.BD,{X,T,F,V,S,clamp,ease,lerp,pick,wrap,mat,mesh,box,cyl,ball}=B,{sin,cos,PI,hypot,min,max,abs,floor,random,atan2}=Math;
 /* ================= 動物 ================= */
 const glasses=(H,r,c='#2d2320')=>{for(const s of[-1,1])H.add(mesh(new T.TorusGeometry(r*.25,r*.045,6,18),c,s*r*.36,r*.03,r*1.0));H.add(box(c,r*.22,r*.05,r*.05,0,r*.05,r*1.02))};
 B.cow=(o={})=>{const G=new T.Group(),c=o.c||'#8a4a2a',p=o.p||'#f3e4c6',k=o.k||1;const body=new T.Group(),head=new T.Group(),legs=[];G.add(body,head);
@@ -21,9 +21,14 @@ B.animBeast=(G,t,dt)=>{const u=G.userData,m=u.moving?1:0,w=t*(u.beast==='hen'?16
 B.weed=(r=.55)=>{const g=new T.Group(),m=mat('#b08a4e',{roughness:1});for(let i=0;i<13;i++){const o=new T.Mesh(new T.TorusGeometry(r*(.55+.45*((i*37%11)/11)),.018,5,16,PI*1.5),m);o.rotation.set(i*1.9,i*2.7,i*.8);o.castShadow=true;g.add(o)}B.fuse(g);return g};
 /* ================= 場景 ================= */
 const W=B.W={};
-const RAIL=[[60,19],[66,19],[77,19],[88.4,19],[96,19.2],[103,18],[109,14.2],[112,8],[112,0],[112.3,-6],[118.5,-15.5],[127,-20],[134.5,-23.5],[139.5,-30],[141,-38],[141,-46]];
-W.track=null;W.pose=s=>{const c=W.track,L=c.len,u=clamp(s/L,0,1);return {p:c.getPointAt(u),t:c.getTangentAt(u)}};
-W.setTrain=s=>{W.s=s;for(const [g,off] of[[W.loco,0],[W.tender,-9.1]]){const {p,t}=W.pose(s+off);g.position.copy(p);g.rotation.set(0,atan2(-t.z,t.x)+PI,0,'YXZ');g.rotation.z=-atan2(t.y,hypot(t.x,t.z));g.updateMatrixWorld(true)}};
+const E=8,TR=B.TRAIN,RAIL=[[52,19],[60,19],[66,19],[77,19],[88.4,19],[96,19.2],[103,18],[109,14.2],[112,8],[112,0],[112.3,-6],[118.5,-15.5],[127,-20],[134.5,-23.5],[139.5,-30],[141,-38],[141,-46]];
+/* s＝從 x=60 起算的路程；整列車比較長，鐵軌往西多接了 E 公尺，所以 s 可以是負的 */
+W.track=null;W.pose=s=>{const c=W.track,u=clamp((s+E)/c.full,0,1);return {p:c.getPointAt(u),t:c.getTangentAt(u)}};
+/* 每一節用前後兩個轉向架在鐵軌上的位置決定方向，轉彎才自然；輪子轉多少照實際走了多遠 */
+W.n=2;W.setTrain=s=>{const d=s-(W.s??s);W.s=s;W.cars.forEach((g,i)=>{const h=TR.CARS[i][2]*TR.K,a=W.pose(s+TR.OFF[i]+h).p,b=W.pose(s+TR.OFF[i]-h).p,dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z;g.position.copy(a).add(b).multiplyScalar(.5);g.rotation.set(0,atan2(-dz,dx)+PI,0,'YXZ');g.rotation.z=-atan2(dy,hypot(dx,dz));g.visible=i<W.n;g.updateMatrixWorld(true)});if(W.rig&&d>0&&d<3){W.rig.roll(d);W.rolled=(W.rolled||0)+d}};
+/* 火車現在修到哪裡：1 損壞、2 開始修、3 大致修好、4 接近完工、5 修好會跑 */
+let tok=0;W.toStage=async n=>{if(W.stage===n)return W.staging;W.stage=n;const my=++tok,lo=W.loco;return W.staging=(async()=>{let r;try{r=n>4?await TR.running(W.cars):await TR.fixing(n,W.cars[0],W.cars[1])}catch(e){console.warn('火車模型讀不到',e);if(my===tok)W.stage=0;return}if(my!==tok||W.loco!==lo){r.off();return}W.rig&&W.rig.off();W.rig=r;W.setTrain(W.s);W.dressTrain&&W.dressTrain()})()};
+W.wantStage=()=>S.train>=6?5:S.train===5?(B.today()>(S.part.dry||0)?5:4):S.train===4?3:S.train===3?(Object.keys(S.part).filter(k=>k.startsWith('p_')).length>=4?3:2):1;
 W.S0=22; /* 停在月台旁邊的位置 */
 const nightDome=()=>{const m=new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,fog:false,uniforms:{k:{value:0},tm:{value:0},sea:{value:0}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform float k,tm,sea;
 float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -33,16 +38,16 @@ void main(){vec3 n=normalize(d);float e=max(0.,n.y);vec3 c=mix(vec3(.075,.07,.16
  float m=dot(n,normalize(vec3(-.42,.52,-.74)));c=mix(c,vec3(1.,.96,.82)*(.93+.07*h(floor(n*70.))),smoothstep(.9966,.9972,m));c+=vec3(.55,.5,.36)*exp(-(1.-m)*190.)*.55;float ry=.5+.5*sin(n.x*26.+sin(tm*.5)*2.+n.z*17.);vec3 wt=mix(vec3(.006,.07,.12),vec3(.09,.46,.52),smoothstep(-.15,.9,n.y))+vec3(.10,.22,.20)*ry*smoothstep(.15,.95,n.y);c=mix(c,wt,sea);gl_FragColor=vec4(c,k);}`});const o=new T.Mesh(new T.SphereGeometry(144,32,18),m);o.renderOrder=-5;o.frustumCulled=false;return o};
 B.night=0;let nk=0;W.nightNow=()=>nk;W.dim=1;W.nightSnap=(v,dim=1)=>{B.night=nk=v;W.dim=dim;applyNight()};
 W.setup=()=>{const s=B.scene,z=X.zone;W.zone=z;const find=n=>s.getObjectByName(n);
- /* 火車：原本朝西，鐵軌要往東接到礦場，所以整台掉頭；煤水車分開，轉彎才自然 */
- const lo=find('銅礦蒸汽車');W.bed=lo.position.y;const te=new T.Group();te.name='煤水車';lo.parent.add(te);for(const c of[...lo.children])if(c.position.x>4.35){lo.remove(c);c.position.x-=9.1;te.add(c)}W.rods=[];for(const c of lo.children)if(abs(c.scale.x-3.27)<.01){c.userData.keep=1;W.rods.push(c);c.userData.p0=c.position.clone()}W.coal=new T.Group();for(const c of[...te.children])if(abs(c.scale.x-.64)<.01){te.remove(c);W.coal.add(c)}B.fuse(lo);B.fuse(te);te.add(W.coal);B.fuse(W.coal);W.loco=lo;W.tender=te;
- const G0=z.ground,ys=RAIL.map(([x,zz])=>{const b=W.bed;if(x<89)return b;if(zz<-40)return 4.56+.02;let g=-9;for(const a of[-1.2,0,1.2])for(const c of[-1.2,0,1.2])g=max(g,G0(x+a,zz+c));return g+.2});W.track=new T.CatmullRomCurve3(RAIL.map(([x,zz],i)=>V(x,ys[i],zz)),false,'centripetal');W.track.arcLengthDivisions=900;W.track.len=W.track.getLength();
- const sl=[],ra=[],dm=new T.Object3D();for(let d=28.6;d<W.track.len-1;d+=.72){const {p,t}=W.pose(d),a=atan2(-t.z,t.x);dm.position.copy(p).y-=.13;dm.rotation.set(0,a+.03*sin(d*7),0);dm.scale.set(.27,.2,2.2);dm.updateMatrix();sl.push(dm.matrix.clone());for(const k of[-.74,.74]){dm.position.set(p.x-sin(a)*k*-1,p.y+.05,p.z-cos(a)*k*-1);dm.rotation.set(0,a,atan2(t.y,1));dm.scale.set(.76,.11,.124);dm.updateMatrix();ra.push(dm.matrix.clone())}}
+ /* 火車：車頭朝鐵軌往東的方向。舊的方塊火車拿掉，換成主委的新火車（loco.js） */
+ const lo=find('銅礦蒸汽車');W.bed=lo.position.y;for(const c of[...lo.children])lo.remove(c);W.cars=[lo];for(const n of['第一節車廂','第二節車廂','第三節車廂']){const g=new T.Group();g.name=n;lo.parent.add(g);W.cars.push(g)}W.loco=lo;W.tender=W.cars[1];W.coal=new T.Group();W.rig=null;W.stage=0;W.s=undefined;W.rolled=0;W.n=S.train>=9?4:2;
+ const G0=z.ground,ys=RAIL.map(([x,zz])=>{const b=W.bed;if(x<89)return b;if(zz<-40)return 4.56+.02;let g=-9;for(const a of[-1.2,0,1.2])for(const c of[-1.2,0,1.2])g=max(g,G0(x+a,zz+c));return g+.2});W.track=new T.CatmullRomCurve3(RAIL.map(([x,zz],i)=>V(x,ys[i],zz)),false,'centripetal');W.track.arcLengthDivisions=900;W.track.full=W.track.getLength();W.track.len=W.track.full-E;
+ const sl=[],ra=[],dm=new T.Object3D();for(let d=28.6;d<W.track.len-1;d+=.72){const {p,t}=W.pose(d),a=atan2(-t.z,t.x);dm.position.copy(p).y-=.13;dm.rotation.set(0,a+.03*sin(d*7),0);dm.scale.set(.27,.2,2.2);dm.updateMatrix();sl.push(dm.matrix.clone());for(const k of[-.81,.81]){dm.position.set(p.x-sin(a)*k*-1,p.y+.05,p.z-cos(a)*k*-1);dm.rotation.set(0,a,atan2(t.y,1));dm.scale.set(.76,.11,.124);dm.updateMatrix();ra.push(dm.matrix.clone())}}
  const g1=new T.BoxGeometry(1,1,1);for(const [l,m] of[[sl,mat('#5b3a2a')],[ra,mat('#3c3236',{metalness:.4,roughness:.5})]]){const o=new T.InstancedMesh(g1,m,l.length);l.forEach((q,i)=>o.setMatrixAt(i,q));o.castShadow=o.receiveShadow=true;o.frustumCulled=false;s.add(o)}
- for(let x=58.6;x<65.6;x+=.7)s.add(box('#5b3a2a',.26,.2,2.2,x,W.bed-.13,19));for(const k of[-.74,.74])s.add(box(mat('#3c3236',{metalness:.4,roughness:.5}),7.2,.11,.124,62,W.bed+.05,19+k));for(let x=59;x<66;x+=2.1)for(const k of[-1,1]){const g=G0(x,19+k);s.add(box('#6d4630',.3,max(.2,W.bed-g),.3,x,(W.bed+g)/2-.2,19+k))}
+ for(let x=51.6;x<65.6;x+=.7)s.add(box('#5b3a2a',.26,.2,2.2,x,W.bed-.13,19));for(const k of[-.81,.81])s.add(box(mat('#3c3236',{metalness:.4,roughness:.5}),14.4,.11,.124,58.4,W.bed+.05,19+k));for(let x=52;x<66;x+=2.1)for(const k of[-1,1]){const g=G0(x,19+k);s.add(box('#6d4630',.3,max(.2,W.bed-g),.3,x,(W.bed+g)/2-.2,19+k))}
  for(let x=89;x<97;x+=2){const {p}=W.pose(x-60);for(const k of[-1,1]){const g=G0(x,19+k);if(p.y-g>.35)s.add(box('#6d4630',.28,p.y-g,.28,x,(p.y+g)/2-.15,19+k))}}
- W.setTrain(W.S0);
+ W.setTrain(W.S0);W.toStage(W.wantStage());
  /* 擋路：可以自己加、自己拿掉 */
- B.blocks=[];const c0=z.collides,lb=z.blocker.find(o=>o.id==='loco');W.locoBlock=lb;W.fossilBlock=z.blocker.find(o=>o.id==='fossil');z.collides=(x,zz)=>c0(x,zz)||B.blocks.some(o=>o.r?hypot(x-o.x,zz-o.z)<o.r:abs(x-o.x)<o.w&&abs(zz-o.z)<o.d);
+ B.blocks=[];const c0=z.collides,lb=z.blocker.find(o=>o.id==='loco');W.locoBlock=lb;W.fitBlock=()=>{if(!lb)return;const f=82+5*TR.K,r=82+TR.OFF[W.n-1]-TR.CARS[W.n-1][1]/2*TR.K;lb.x=(f+r)/2;lb.w=(f-r)/2;lb.d=1.3};W.fitBlock();W.fossilBlock=z.blocker.find(o=>o.id==='fossil');z.collides=(x,zz)=>c0(x,zz)||B.blocks.some(o=>o.r?hypot(x-o.x,zz-o.z)<o.r:abs(x-o.x)<o.w&&abs(zz-o.z)<o.d);
  /* 高台（月台、坡道）：改地面高度 */
  B.decks=[];z.ground=(x,zz)=>{let g=G0(x,zz);for(const d of B.decks){if(x<d.x0||x>d.x1||zz<d.z0||zz>d.z1)continue;if(d.f){g=max(g,d.f(x,zz));continue}const e=min(1,(x-d.x0)/(d.ramp||.01),(d.x1-x)/(d.ramp||.01));g=max(g,lerp(g,d.y,clamp(e)))}return g};W.G0=G0;
  /* 水輪：轉的和不轉的分開 */
@@ -59,8 +64,8 @@ W.nightTo=async(v,ms=2600)=>{B.night=v;await B.wait(ms)};
 W.puff=0;W.update=(t,dt,cam)=>{if(cam)W.dome.position.copy(cam.position);W.dome.material.uniforms.tm.value=t;if(abs(nk-B.night)>.002){nk+=clamp(B.night-nk,-dt*.55,dt*.55);applyNight()}
  if(W.wheel){W.wheelV+=((W.wheelOn?.55:0)-W.wheelV)*min(1,dt*.8);W.wheel.rotation.z-=W.wheelV*dt}
  if(W.wind){W.windA=(W.windA||0)+dt*(W.windV??.61);W.wind.rotation.z=W.windA}
- const v=W.v||0;if(W.rods&&W.loco){W.rodA=(W.rodA||0)-v*dt/.59;for(const r of W.rods){r.position.x=r.userData.p0.x+cos(W.rodA)*.2;r.position.y=r.userData.p0.y+sin(W.rodA)*.2}}
- if(W.steam){W.puff-=dt*(1+abs(v)*.9);if(W.puff<0){W.puff=.55;const p=W.loco.localToWorld(V(-2.89,4.5,0));W.smoke(p.x,p.y,p.z,W.steam)}}for(const o of smokes){if(!o.visible)continue;const d=o.userData;d.t+=dt;o.position.y+=dt*(1.5-.3*d.t);o.position.x-=dt*.5;o.scale.setScalar(d.s*(1+d.t*1.4));o.material.opacity=.5*max(0,1-d.t/d.L);if(d.t>d.L)o.visible=false}};
+ const v=W.v||0;/* 跑起來用模型自己的白煙；停著的時候才用小煙圈 */W.fast=lerp(W.fast||0,(W.rolled||0)/max(.001,dt),min(1,dt*5));W.rolled=0;const run=W.rig&&W.rig.puff&&W.fast>.7;W.rig&&W.rig.puff&&W.rig.puff(run);
+ if(W.steam&&!run){W.puff-=dt*(1+abs(v)*.9);if(W.puff<0){W.puff=.55;const p=W.loco.localToWorld(TR.stack.clone());W.smoke(p.x,p.y,p.z,W.steam)}}for(const o of smokes){if(!o.visible)continue;const d=o.userData;d.t+=dt;o.position.y+=dt*(1.5-.3*d.t);o.position.x-=dt*.5;o.scale.setScalar(d.s*(1+d.t*1.4));o.material.opacity=.5*max(0,1-d.t/d.L);if(d.t>d.L)o.visible=false}};
 const smokes=[];W.smoke=(x,y,z,k=1,c='#f3e6da')=>{let o=smokes.find(s=>!s.visible&&s.parent===B.scene);if(!o){if(smokes.length>46)return;o=new T.Sprite(new T.SpriteMaterial({map:B.glow().material.map,transparent:true,depthWrite:false}));B.scene.add(o);smokes.push(o)}o.visible=true;o.material.color.set(c);o.userData={t:0,L:1.9+random(),s:.9*k};o.position.set(x+(random()-.5)*.3,y,z+(random()-.5)*.3)};
 W.clear=()=>{W.dim=1;smokes.length=0;W.steam=0;W.v=0;nk=0;B.night=0;W.wheelOn=0;W.windV=undefined};
 /* 走路時地面一圈亮光：吃到、放對的回饋 */
