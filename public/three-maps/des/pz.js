@@ -37,7 +37,7 @@ D.table=(id,o,fn)=>{o={...o};if(o.near)Object.assign(o,room(o));const sc=o.sc||1
   c.shake=async(m=G)=>{const p=m.position.clone(),d=r.clone();await c.move01(320,k=>{const s=sin(k*22)*.045*(1-k);if(m===G)m.position.copy(p).addScaledVector(d,s);else m.position.x=p.x+s},k=>k);m.position.copy(p)};
   /* 卡住的時候才會出現的提示 */c.tries=0;let help=null,ht=null;c.helper=(f,label='給我一點提示')=>{help=f;clearTimeout(ht);ht=setTimeout(()=>c.offer&&c.offer(),75000);c.offer=()=>{if(c.over||c.hb)return;c.hb=c.btn(label,()=>{const h=help&&help();if(h===false)return;c.hb&&c.hb.remove();c.hb=null;c.tries=max(0,c.tries-1);clearTimeout(ht);ht=setTimeout(()=>c.offer&&c.offer(),40000)},'b')}};c.miss=()=>{c.tries++;c.lost=(c.lost||0)+1;if(c.tries>=3&&help)c.offer&&c.offer()};
   const end=()=>{removeEventListener('resize',c.fit);clearTimeout(ht);c.note(null);G.traverse(m=>{if(m.geometry&&!m.geometry.userData.keep)m.geometry.dispose();if(m.userData&&m.userData.own&&m.material&&m.material.map){m.material.map.dispose();m.material.dispose()}})};
-  const v=fn(c),e0=c.end;c.end=()=>{end();e0&&e0()};return v})};
+  /* 板子從沙子裡長出來，不要突然跳出來 */if(!B.quick){const t0=performance.now();G.scale.setScalar(sc*.02);(function up(){const k=min(1,(performance.now()-t0)/360);if(c.over)return;const e=1-(1-k)**3;G.scale.setScalar(sc*(e+.05*sin(PI*k)));if(k<1)requestAnimationFrame(up);else{G.scale.setScalar(sc);G.updateMatrixWorld()}})()}const v=fn(c),e0=c.end;c.end=()=>{end();e0&&e0()};return v})};
 /* ================= 打完一局：三顆星 ================= */
 const card=document.createElement('div');card.className='pzstar';card.hidden=true;B.ui.append(card);
 /* k 哪一種、n 幾顆星（1–3）、s 一句話 */
