@@ -23,7 +23,7 @@ B.onLeave.push(z=>{if(z==='desert'){vis.clear();digBtn.hidden=true;stop()}});
 N.on.push((k,o)=>{if(k==='state')D.digReset()});
 /* 可以挖的地方：腳邊一圈都走得到、不是水、不是有地板的房子裡 */
 const FLOOR=[['tomb',12,15],['pylons',17,24]];
-D.digOK=(x,z)=>{const zn=X.zone;if(zn.base(x,z)<.35)return 'water';for(const [s,a,b] of FLOOR){const o=D.at(s);if(!o)continue;const c=o.lookAt||o.marker;if(abs(x-c[0])<a&&abs(z-c[1])<b)return 'floor'}for(let i=0;i<8;i++)if(!X.walk(x+sin(i*.785)*1.15,z+cos(i*.785)*1.15))return 'block';return ''};
+D.digOK=(x,z)=>{const zn=X.zone;if(zn.base(x,z)<.35)return 'water';if(zn.onShip&&zn.onShip(x,z))return 'floor';for(const [s,a,b] of FLOOR){const o=D.at(s);if(!o)continue;const c=o.lookAt||o.marker;if(abs(x-c[0])<a&&abs(z-c[1])<b)return 'floor'}for(let i=0;i<8;i++)if(!X.walk(x+sin(i*.785)*1.15,z+cos(i*.785)*1.15))return 'block';return ''};
 /* ================= 鏟子和「挖」 ================= */
 const digBtn=document.createElement('button');digBtn.id='digbtn';digBtn.hidden=true;digBtn.setAttribute('aria-label','挖');digBtn.innerHTML='<i></i><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="#fff3d6" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M34 6l8 8M38 10L24 24"/><path d="M27 21c-3-3-8-3-11 0L8 33c-2 4 3 9 7 7l12-8c3-3 3-8 0-11z" fill="#c98f3a"/></svg><b>挖</b>';document.body.append(digBtn);D.digBtn=digBtn;
 let hold=false,prog=0,target=null,swing=0,hand=null,sx=0,sz=0,done=false;const NEED=2.05;

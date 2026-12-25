@@ -5,10 +5,14 @@
 // a position at most every 0.7 s while walking, one message per dig.
 import { SITES, HUNT_SEED, LM } from "./desert-sites.js";
 
-export const PIT = { nx: 33, nz: 23, hw: 16, hd: 11, max: 5.8, unit: .024 }; // grid points one metre apart, centred on the ship
+export const PIT = { nx: 37, nz: 27, hw: 18, hd: 13, rx: 17.2, rz: 12.4, max: 5.4, unit: .022, keel: 5.2 }; // grid points one metre apart, centred on the ship（曜砂號，船底最後離地面 5.2 公尺；頁面 des/hunt.js 有同一組數字）
 const HOUR = 3600e3, PERIOD = 2 * HOUR, HOLE_MS = 9 * 60e3, HOLE_MAX = 300, DIG_MS = 1900, PIT_MS = 1250, AFTER_MS = 12 * 60e3;
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const CAP = (() => { const a = new Float32Array(PIT.nx * PIT.nz); for (let j = 0; j < PIT.nz; j++) for (let i = 0; i < PIT.nx; i++) { const x = i - PIT.hw, z = j - PIT.hd, e = Math.hypot(x / 15.6, z / 10.6); let c = PIT.max * (1 - sm(.36, 1, e)); /* over the deck there is less sand to take away */ if (Math.abs(x) < 7.2 && Math.abs(z) < 2.2 * (1 - (x / 7.4) ** 2)) c = Math.min(c, 3.5); a[j * PIT.nx + i] = c; } return a; })();
+/* 船身的外框和甲板高度：跟 public/three-maps/des/sunscarab.js 的 OUT、deck 一樣（z 已經移到坑的中間） */
+const HULL = [[-14, .9, 1.9], [-12, -.4, 3.1], [-10, -2, 4.1], [-8, -3.1, 4.8], [-6, -3.6, 5.4], [-4, -4.2, 5.8], [-2, -4.35, 6], [5, -4.3, 6.1], [7, -4, 6.1], [9, -3.7, 5.8], [11, -3.2, 5.3], [13, -2, 4.5], [15, .6, 2.4]];
+const inside = (x, z) => { z += .75; if (x <= -14 || x >= 15) return -9; let i = 1; while (HULL[i][0] < x) i++; const a = HULL[i - 1], b = HULL[i], k = (x - a[0]) / (b[0] - a[0]); return Math.min(z - a[1] - (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k - z); };
+const deckDown = (x, z) => PIT.keel - (5.08652 + .0951 * x - .23179 * (z + .75) + .00953 * x * x);
+export const CAP = (() => { const a = new Float32Array(PIT.nx * PIT.nz); for (let j = 0; j < PIT.nz; j++) for (let i = 0; i < PIT.nx; i++) { const x = i - PIT.hw, z = j - PIT.hd, e = Math.hypot(x / PIT.rx, z / PIT.rz); let c = PIT.max * (1 - sm(.42, 1, e)); /* 船身裡面只要挖到甲板；靠船邊的兩公尺要挖深，沙子才不會從船身跑出來 */ const q = inside(x, z); if (q > .2 && Math.abs(x) < 12) { const d = Math.max(.25, Math.min(1.6, deckDown(x, z) + .3)); if (d < c) c += (d - c) * sm(.2, 2.6, q); } a[j * PIT.nx + i] = c; } return a; })();
 const CAPSUM = CAP.reduce((p, c) => p + c, 0);
 const mixSeed = n => { let h = (n ^ 0x9e3779b9) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x21f0aaad); h = Math.imul(h ^ (h >>> 15), 0x735a2d97); return ((h ^ (h >>> 15)) >>> 0) || 7; };
 const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 4096) s += String.fromCharCode(...u8.subarray(i, i + 4096)); return btoa(s); };
@@ -25,11 +29,11 @@ const MAPSPOT = ["gate", "falcon", "oasis", "pyramid", "sundial", "scarab", "orr
 const test = url => !/^mazu-temple\.harper88888\.workers\.dev$/.test(url.hostname);
 const nearLM = (x, z) => { let b = "", d = 1e9; for (const k in LM) { const e = Math.hypot(LM[k][0] - x, LM[k][1] - z); if (e < d) { d = e; b = k; } } return b; };
 
-const fresh = () => ({ v: 1, phase: "hunt", site: Math.floor(R() * SITES.length), pieces: [], order: [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => R() - .5), lastP: 0, hits: 0, hitBy: {}, wood: [], digs: 0, start: Date.now(), found: 0, foundBy: "", done: 0, who: {}, rock: null, rocks: 0, speed: 1 });
+const fresh = () => ({ v: 2, phase: "hunt", site: Math.floor(R() * SITES.length), pieces: [], order: [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => R() - .5), lastP: 0, hits: 0, hitBy: {}, wood: [], digs: 0, start: Date.now(), found: 0, foundBy: "", done: 0, who: {}, rock: null, rocks: 0, speed: 1 });
 async function ensure(H) {
   if (H.des) return H.des;
-  const S = (await H.ctx.storage.get("des")) || fresh(), c = await H.ctx.storage.get("desc"), cells = new Float32Array(PIT.nx * PIT.nz);
-  if (c) { const u = unb64(c); for (let i = 0; i < cells.length; i++) cells[i] = u[i] * PIT.unit; }
+  let S = await H.ctx.storage.get("des"), c = await H.ctx.storage.get("desc"); if (!S || S.v !== 2) { S = fresh(); c = null; } const cells = new Float32Array(PIT.nx * PIT.nz);
+  if (c) { const u = unb64(c); for (let i = 0; i < cells.length; i++) cells[i] = (u[i] || 0) * PIT.unit; }
   return H.des = { S, cells, holes: [], recent: new Map(), seen: new Map() };
 }
 const save = (H, now) => { const D = H.des; const go = () => { D.timer = null; H.ctx.storage.put({ des: D.S, desc: b64(pack(D.cells)) }); }; if (now) { clearTimeout(D.timer); go(); } else if (!D.timer) D.timer = setTimeout(go, 12000); };
@@ -92,7 +96,7 @@ export async function desertMsg(H, ws, a, m) {
     const n = diggers(D), eff = CAPSUM * .965 / 11250 * Math.pow(5 / n, .4) * (mate ? 1.35 : 1) * S.speed, before = pct(D), set = scoop(D.cells, x, z, 1.6, eff), p = pct(D);
     if (!set.size) { to(ws, { t: "r", k: "deep" }); return; }
     const o = { t: "c", i: a.id, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, c: cellsOut(D, set), p, m: mate ? 1 : 0 };
-    const RK = [.2, .45, .7]; if (!S.rock && S.rocks < 3 && p >= RK[S.rocks]) { S.rocks++; for (let k = 0; k < 40; k++) { const rx = (R() - .5) * 20, rz = (R() - .5) * 12, c = (Math.round(rz) + PIT.hd) * PIT.nx + Math.round(rx) + PIT.hw; if (CAP[c] - D.cells[c] > .8 || k === 39) { S.rock = { x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, hp: 24 + 14 * Math.min(12, n), max: 24 + 14 * Math.min(12, n) }; break; } } o.rock = S.rock; }
+    const RK = [.2, .45, .7]; if (!S.rock && S.rocks < 3 && p >= RK[S.rocks]) { S.rocks++; for (let k = 0; k < 40; k++) { const rx = (R() - .5) * 22, rz = (R() < .3 ? -1 : 1) * (5.8 + R() * 2.4), c = (Math.round(rz) + PIT.hd) * PIT.nx + Math.round(rx) + PIT.hw; if (CAP[c] > 2 && inside(rx, rz) < -.9 || k === 39) { S.rock = { x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, hp: 24 + 14 * Math.min(12, n), max: 24 + 14 * Math.min(12, n) }; break; } } o.rock = S.rock; }
     all(H, o); if (R() < .012) to(ws, { t: "r", k: roll(LOOT.slice(6, 14)), pit: 1 });
     if (p >= 1) { S.phase = "done"; S.done = now; S.rock = null; const r = pub(D); r.t = "done"; r.top = top(S); all(H, r); save(H, true); return; }
     if (Math.floor(before * 20) !== Math.floor(p * 20)) save(H, true); else save(H); return; }
