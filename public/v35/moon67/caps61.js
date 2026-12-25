@@ -144,16 +144,39 @@ window.Caps61=(()=>{
    // arms hang loose, a little away from the body (an open umbrella floats beside them, as before)
    if(!av.hold&&!(av.bowT>=0)&&!(av.burnT>=0)&&!av.fuAnim&&!(av.danceT>0))av.arms.forEach((a,i)=>{const d=i?1:-1;a.rotation.x=(i?.10:-.13)+.08*Math.sin(t*1.85+i*.7);a.rotation.z=d*(.15+.025*Math.sin(t*1.85+1.3+i*.4))});
  }
+ // The petals lie in the world, but only their wearer moved them on: when that player went offline, walked out of the
+ // part that is drawn or took the thing off, nobody did and they stayed for ever (12/25 21:19). Trails nobody has
+ // touched for a moment now fade out by themselves and are cleared away.
+ const live=new Set();let sweeper=0,swept=0;
+ function drop(pool){for(const o of pool.items){pool.world.remove(o);o.material.dispose()}pool.items.length=0;pool.gone=true;live.delete(pool)}
+ function age(pool,dt){
+   const paper=pool.kind==='crane',bird=pool.kind==='owl';let left=0;
+   for(const o of pool.items){
+     o.age+=dt;const t=o.age/(paper?.91:1.32);
+     o.visible=t<1;if(!o.visible)continue;left++;
+     o.position.y-=dt*(paper?.13:bird?.54:.76);
+     o.position.x+=dt*.21*Math.sin(5*t+o.seed);o.position.z+=dt*.16*Math.cos(4*t+o.seed);
+     o.material.rotation=bird?.87*Math.sin(t*5+o.seed):o.seed+t*2;
+     o.material.opacity=Math.min(1,9*t,2*(1-t));o.scale.setScalar((paper?.066:bird?.16:.102)*o.es*(1-.39*t));
+   }
+   return left;
+ }
+ function sweep(){
+   const now=performance.now(),dt=Math.min(.5,(now-swept)/1000);swept=now;
+   for(const pool of [...live])if(now-pool.seen>250&&!age(pool,dt))drop(pool);
+   if(!live.size){clearInterval(sweeper);sweeper=0}
+ }
  // A short world-space trail remains behind when the wearer turns.
  function trail(T,av,world,dt,kind,anchor,moving){
    const field=kind==='crane'?'paperTrail61':'hatTrail61';
    let pool=av[field];
-   if(pool&&(!anchor||pool.kind!==kind||pool.world!==world)){
-     for(const o of pool.items){pool.world.remove(o);o.material.dispose()}
+   if(pool&&(pool.gone||!anchor||pool.kind!==kind||pool.world!==world)){
+     if(!pool.gone)drop(pool);
      pool=av[field]=null;
    }
    if(!world||!anchor)return;
    if(!pool)pool=av[field]={world,kind,items:[],elapsed:0,next:0};
+   pool.seen=performance.now();live.add(pool);if(!sweeper){swept=pool.seen;sweeper=setInterval(sweep,60)}
    const paper=kind==='crane',bird=kind==='owl';
    pool.elapsed-=dt;
    if(moving&&pool.elapsed<=0){
@@ -170,14 +193,7 @@ window.Caps61=(()=>{
      if(f)o.position.add(new T.Vector3(f.x+f.ex,f.y-defaults(kind).y+f.ey,f.z-defaults(kind).z+f.ez));
      o.es=f?f.es:1;anchor.localToWorld(o.position);world.worldToLocal(o.position);
    }
-   for(const o of pool.items){
-     o.age+=dt;const t=o.age/(paper?.91:1.32);
-     o.visible=t<1;if(!o.visible)continue;
-     o.position.y-=dt*(paper?.13:bird?.54:.76);
-     o.position.x+=dt*.21*Math.sin(5*t+o.seed);o.position.z+=dt*.16*Math.cos(4*t+o.seed);
-     o.material.rotation=bird?.87*Math.sin(t*5+o.seed):o.seed+t*2;
-     o.material.opacity=Math.min(1,9*t,2*(1-t));o.scale.setScalar((paper?.066:bird?.16:.102)*o.es*(1-.39*t));
-   }
+   age(pool,dt);
  }
  return {names,make,pose,unbend,bent,trail,defaults,apply,saved,ready};
 })();
