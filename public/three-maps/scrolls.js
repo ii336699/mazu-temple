@@ -28,7 +28,7 @@ return mix(mix(seed(a),seed(a+vec2(1.,0.)),f.x),mix(seed(a+vec2(0.,1.)),seed(a+1
 void finish(vec3 c){
  vec2 uv=vec2(.5+P.x/${W.toFixed(3)},1.-${A}-(P.z*${S}-P.y*${C})/${H});
  float d=length(cameraPosition-P);
- vec3 haze=${blue?'vec3(.85,.767,.569)':town?'vec3(.79,.64,.43)':'vec3(.79,.739,.519)'};
+ vec3 haze=${/* 千里江山圖：天空、遠山、水都用原畫那塊絹布的顏色 */blue?'vec3(.80,.655,.42)':town?'vec3(.79,.64,.43)':'vec3(.79,.739,.519)'};
  if(${!room})c=mix(c,haze,smoothstep(${blue?'24.,221.':lotus?'11.,67.':town?'30.,170.':'19.,94.'},d)*${town?'.66':'.72'}*(1.-smoothstep(310.,340.,d))*(1.-step(.001,match)));
  if(match>0.){
   ${blue?'float mist=smoothstep(57.,155.,-P.z)+.15*smoothstep(98.,146.,abs(P.x)); c=mix(c,vec3(.776,.636,.377),clamp(mist*.966,0.,1.));':town?'c=mix(c,vec3(.772,.598,.4),smoothstep(23.,79.,-P.z)*.84);':'c=mix(c,vec3(.54,.421,.239),smoothstep(17.,47.,-P.z)*.965);'}
@@ -200,8 +200,8 @@ if(!room){
  const sky=shader(`void main(){
  vec3 v=normalize(P-cameraPosition);if(match>0.)v.y+=.22;
  float cloud=noise(v.xz*4.+moment*.002+v.y*4.)*.58+noise(v.xz*7.+v.y*16.)*.3+noise(v.xz*14.+v.y*37.)*.12;
- vec3 c=mix(${town?'vec3(.80,.65,.43)':'vec3(.94,.82,.604)'},${blue?'vec3(.326,.558,.616)':lotus?'vec3(.387,.53,.446)':'vec3(.74,.59,.39)'},smoothstep(-.035,.68,v.y+.36*(cloud-.5)));
- c+=${town?'.03*smoothstep(.41,.79,cloud)':'.115*smoothstep(.41,.79,cloud)+.18*smoothstep(.996,.999,dot(v,normalize(vec3(-.44,.32,-1.))))'};
+ vec3 c=mix(${blue?'vec3(.865,.705,.455)':town?'vec3(.80,.65,.43)':'vec3(.94,.82,.604)'},${blue?'vec3(.60,.525,.325)':lotus?'vec3(.387,.53,.446)':'vec3(.74,.59,.39)'},smoothstep(-.035,.68,v.y+.36*(cloud-.5)));
+ c+=${town||blue?'.03*smoothstep(.41,.79,cloud)':'.115*smoothstep(.41,.79,cloud)+.18*smoothstep(.996,.999,dot(v,normalize(vec3(-.44,.32,-1.))))'};
  finish(c);}`);
  sky.side=T.BackSide;dome=new T.Mesh(new T.SphereGeometry(353,40,32),sky);scene.add(dome);dome.renderOrder=-3;dome.frustumCulled=false;
  const liquid=shader(`void main(){
@@ -216,9 +216,9 @@ if(!room){
  vec3 mirror=texture2D(reflection58,clamp(st,.002,.998)).rgb;
  if(match>0.)mirror=mix(vec3(.32,.43,.367),vec3(.89,.79,.51),.3);
  float edge=pow(1.-abs(normalize(cameraPosition-P).y),3.);
- vec3 base=${lotus?'vec3(.139,.346,.304)':blue?'vec3(.194,.494,.467)':'vec3(.75,.60,.40)'};
- ${town?'mirror=vec3(.80,.65,.43);':''}vec3 c=mix(base,mirror,${town?'.06+.16*edge':'.26+.42*edge'})+(.048*wave+.073*f)${town?'*.45':''};
- c+=vec3(.29,.219,.14)*smoothstep(.32,.49,.78*f+.34*wave)*(1.-smoothstep(8.,36.,d))${town?'*.25':''};
+ vec3 base=${lotus?'vec3(.139,.346,.304)':blue?'vec3(.47,.475,.30)':'vec3(.75,.60,.40)'};
+ ${town?'mirror=vec3(.80,.65,.43);':''}vec3 c=mix(base,mirror,${town?'.06+.16*edge':blue?'.17+.33*edge':'.26+.42*edge'})+(.048*wave+.073*f)${town?'*.45':''};
+ c+=vec3(.29,.219,.14)*smoothstep(.32,.49,.78*f+.34*wave)*(1.-smoothstep(8.,36.,d))${town?'*.25':blue?'*.5':''};
  if(bow.z>.04)c+=vec3(.18,.27,.236)*pow(max(0.,sin(14.*d-t*6.+wave*4.)),6.)*smoothstep(.78,1.18,d)*(1.-smoothstep(1.,3.,d))*bow.z;
  ${town?"float rq=q.y*1.7+1.9*noise(q*vec2(.21,.5)+vec2(t*.045,0.))+.42*noise(q*vec2(.9,1.6)+7.);float rl=abs(fract(rq)-.5)*2.;float rm=smoothstep(.22,.45,noise(q*vec2(.33,1.3)+vec2(19.+t*.03,3.)));float rfar=max(match,smoothstep(190.,250.,d));float rw=mix(.055+.0016*min(d,95.),.17,rfar);c=mix(c,vec3(.38,.27,.17),mix(.60,.46,rfar)*(1.-smoothstep(rw*.45,rw,rl))*rm*max(rfar,1.-smoothstep(70.,140.,d)));if(match==0.) c=mix(c,vec3(.909,.763,.556),smoothstep(82.,225.,d));":""}
  finish(c);}`);
@@ -475,9 +475,8 @@ if(blue){
  let height=0;for(let [a,b,c,w] of P)if(abs(a-x)<1.42*w&&abs(c-z)<1.65*w)height=max(height,b);
  let str=sin(1.32*x+.44*z+sin(z*.3)+.124*y),h=y/max(height,6);
  let c=tint(0xbd9354,0x829e66,sm(.2,2.8,y));
- c=tint(c,0x65aa92,sm(.11,.65,h+.13*noise(x*.31,z*.24)));
- c=tint(c,0x206eac,sm(.46,.93,h+.14*sin(x*.28)+str*.065));
- return tint(shade(c,1+.074*str+.078*noise(x,z)),0xc6bb82,sm(92,164,max(abs(x),abs(z)))*.87)});
+ {/* 山腳赭黃、中間石綠、山頂石青，跟原畫一樣三層 */const g=h+.10*noise(x*.31,z*.24);c=tint(c,0xb0854a,sm(.6,3.2,y));c=tint(c,0x74ab84,sm(.26,.46,g));c=tint(c,0x2a6cbb,sm(.50,.74,h+.12*sin(x*.28)+str*.06))}
+ return tint(shade(c,1+.074*str+.078*noise(x,z)),0xa08d62,sm(92,164,max(abs(x),abs(z)))*.87)});
  // A terrain-space road mask, baked once, with soft skirts and contact shading.
  const wash=flush('青綠山河 · 披麻皴').children[0],mw=1008,mh=384,pixels=new Uint8Array(mw*mh*4);
  for(let j=0;j<mh;j++)for(let i=0;i<mw;i++){

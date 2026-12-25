@@ -104,5 +104,5 @@ function stroke(){const g=open('小盞的影子','扶著爺爺的筆，從紅點
  const path=n=>{c.beginPath();P.slice(0,n).forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p))};let a=0;
  g.loop((dt,T)=>{paper(c,360,430);if(g.won){a=min(1,a+dt*.75);path(P.length);c.save();c.clip();const q=c.createRadialGradient(180,302,4,180,302,20+190*a);q.addColorStop(0,'#26252aee');q.addColorStop(.75,'#2c2b30cc');q.addColorStop(1,'#2c2b3000');c.fillStyle=q;c.fillRect(0,280,360,150);c.restore()}else{c.setLineDash([5,8]);c.strokeStyle='#8f836aaa';c.lineWidth=3;path(P.length);c.stroke();c.setLineDash([])}
   c.strokeStyle='#1c1b1d';c.lineCap=c.lineJoin='round';for(let i=1;i<at;i++){c.globalAlpha=g.won?1-a*.7:1;c.lineWidth=6+3.5*sin(i*.45);c.beginPath();c.moveTo(...P[i-1]);c.lineTo(...P[i]);c.stroke()}c.globalAlpha=1;boy(c,180,205,2.1,1);if(at<P.length){c.fillStyle='#9a3f2e';c.beginPath();c.arc(...P[at],7+2*sin(T*5),0,tau);c.fill()}});return g.p}
-return {statue,mixing,paste,TUBES,cups,wheels,lamp,rhythm,still,tea,guess,petals,simon,ferry,dragon,stroke,mixOf,css,tone,bell,tok,good,bad,buzz,cup,get current(){return cur}};
+return {statue,mixing,paste,alike,lab,TUBES,cups,wheels,lamp,rhythm,still,tea,guess,petals,simon,ferry,dragon,stroke,mixOf,css,tone,bell,tok,good,bad,buzz,cup,get current(){return cur}};
 })();

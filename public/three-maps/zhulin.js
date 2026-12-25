@@ -35,22 +35,22 @@ const onHall=(x,z)=>abs(x-hall.x)<hall.w/2-.25&&abs(z-hall.z)<hall.d/2-.2;
 const DATA=await fetch('zhulin.json?v=2').then(r=>r.json());
 /* ---------- ink ---------- */
 const tex=await new T.TextureLoader().loadAsync('zhulin.jpg?v=3').catch(()=>null);if(tex)tex.anisotropy=4;
-const U={now:{value:0},match:{value:0},pigment:{value:tex},wind:{value:1},ready:{value:tex?1:0},cand:{value:new Float32Array(8).fill(-9)},candOn:{value:0},pick:{value:-9},area:{value:new T.Vector3(0,0,1)},shake:{value:new T.Vector2(-9,0)}};
+const U={now:{value:0},match:{value:0},pigment:{value:tex},wind:{value:1},ready:{value:tex?1:0},/* 清場：這一段路（從 xy 到 zw）旁邊的竹子縮進地裡，空出地方玩 */lane:{value:new T.Vector4(0,0,0,1)},laneR:{value:new T.Vector2(4,0)},/* 天黑、油燈、雲影 */dusk:{value:0},lampP:{value:new T.Vector4(0,-99,0,0)},shade:{value:0}};
 const common=`
 varying vec3 P,N,tone;varying vec2 st;varying float kind;
-uniform float now,match,ready;uniform sampler2D pigment;
+uniform float now,match,ready,dusk,shade;uniform vec4 lampP;uniform sampler2D pigment;
+vec3 night(vec3 c){if(match>0.)return c;float d=length(lampP.xyz-P);return c*mix(vec3(1.),vec3(.34,.38,.50)+lampP.w*vec3(1.25,.90,.52)/(1.+.24*d*d),dusk)*(1.-.17*shade);}
 float seed(vec2 p){vec3 v=fract(p.xyx*vec3(.1031,.11369,.13787));v+=dot(v,v.yzx+19.19);return fract((v.x+v.y)*v.z);}
 float noise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(seed(a),seed(a+vec2(1.,0.)),f.x),mix(seed(a+vec2(0.,1.)),seed(a+1.),f.x),f.y);}
 float fbm(vec2 p){return .55*noise(p)+.28*noise(p*2.1+3.1)+.17*noise(p*4.3+7.7);}
-uniform float cand[8];uniform float candOn,pick;uniform vec3 area;
-/* 畫是墨色的，只有能敲的竹子有顏色；附近其他竹子退成淡墨 */
-vec3 mark(vec3 c){if(candOn<.01||kind<-.5||match>.001)return c;float is=0.;for(int i=0;i<8;i++)is=max(is,1.-step(.5,abs(kind-cand[i])));
- float l=dot(c,vec3(.33,.5,.17));if(is<.5){float d=length(P.xz-area.xy);return mix(c,vec3(.893,.868,.815),candOn*.72*(1.-smoothstep(area.z,area.z+5.,d)));}
- vec3 g=mix(vec3(.10,.30,.16),vec3(.52,.76,.42),smoothstep(.05,.75,l));if(abs(kind-pick)<.5)g=mix(vec3(.16,.50,.18),vec3(.80,1.,.52),smoothstep(.02,.6,l))+.05*sin(now*7.);return mix(c,g,candOn*.94);}
 const vec3 paper=vec3(.893,.868,.815);
 /* 墨分五色: a tone settles into one of five washes; each wash has a wandering, darker drying edge */
 vec3 suiboku(vec3 c,vec2 w){
- float l=dot(c,vec3(.33,.5,.17));float g=noise(w*1.7)*.6+noise(w*6.3)*.4;l=clamp(l+(g-.5)*.17,0.,1.);
+ float l=dot(c,vec3(.33,.5,.17));float g=noise(w*1.7)*.6+noise(w*6.3)*.4;
+#ifdef CLEAN
+ /* 房子的牆、柱子、地板：不要一塊一塊的花斑 */l=clamp(l+(g-.5)*.035,0.,1.);return mix(vec3(.10,.103,.105),paper*1.03,smoothstep(.02,.95,l))*mix(vec3(1.),c/max(l,.06),.20);
+#endif
+ l=clamp(l+(g-.5)*.17,0.,1.);
  float k=l*5.,f=fract(k),q=(floor(k)+smoothstep(.0,.42,f))/5.;float rim=smoothstep(.0,.09,f)*(1.-smoothstep(.09,.3,f));
  q-=rim*.075*step(.9,k);vec3 inkc=mix(vec3(.075,.078,.08),paper*1.02,clamp(q*1.24-.13,0.,1.));
  return mix(inkc,inkc*(c/max(l,.06))*1.02,.20);}
@@ -62,30 +62,39 @@ void finish(vec3 c,float a){
  float d=length(cameraPosition-P);
  float hz=match>0.?smoothstep(20.,80.,-P.z)*.55:smoothstep(14.,82.,d)*(.80-.36*smoothstep(4.,11.,P.y)*step(.5,1.-step(-44.,P.z)));
  hz=clamp(hz+(match>0.?0.:.26*exp(-max(P.y-.2,0.)*.5)*smoothstep(10.,36.,d)),0.,1.);
+#ifdef BAMBOO
+ /* 竹林一層一層退進霧裡：近的濃墨，遠的淡墨，才不會黑成一片 */if(match<=0.)hz=max(hz,smoothstep(4.,30.,d)*.80);
+#endif
  c=mix(c,paper,hz);
  if(match>.001&&ready>.5){vec2 uv=vec2(.5+P.x/${W.toFixed(2)},1.-${A.toFixed(3)}-(P.z*${S.toFixed(4)}-P.y*${C.toFixed(5)})/${H.toFixed(2)});
   c=mix(c,texture2D(pigment,uv).rgb,match*.97);}
  float fib=noise(gl_FragCoord.xy*vec2(.035,.9))*.5+noise(gl_FragCoord.xy*vec2(.8,.05))*.5;
- c+=(seed(gl_FragCoord.xy)-.5)*.032+(fib-.5)*.026;gl_FragColor=vec4(c,a);
+ c+=(seed(gl_FragCoord.xy)-.5)*.016+(fib-.5)*.022;gl_FragColor=vec4(night(c),a);
 }`;
 const vert=`varying vec3 P,N,tone;varying vec2 st;varying float kind;attribute vec3 color;
 uniform float now,wind,match;
 #ifdef USE_INSTANCING
-attribute vec4 root;attribute vec3 bend;uniform float cand[8];uniform float candOn;uniform vec2 shake;
+attribute vec4 root;attribute vec3 bend;uniform vec4 lane;uniform vec2 laneR;
 #endif
 void main(){vec4 q=vec4(position,1.);vec3 n=normal;st=uv;tone=color;kind=-1.;
 #ifdef USE_INSTANCING
-#ifdef STALK
- {float is=0.;for(int i=0;i<8;i++)is=max(is,1.-step(.5,abs(bend.z-cand[i])));q.xz*=1.+is*candOn*1.15;}
+  {vec3 ic=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+#ifdef SPRAY
+  /* 竹葉貼到鏡頭前就縮起來（以前是打洞，看起來像雜點） */q.xyz*=match>0.?1.:smoothstep(.7,2.5,distance(ic,cameraPosition));
 #endif
- q=instanceMatrix*q;n=mat3(instanceMatrix)*n;
+  vec2 a=ic.xz-lane.xy,b=lane.zw-lane.xy;float u=clamp(dot(a,b)/max(.001,dot(b,b)),0.,1.);q.xyz*=1.-laneR.y*(1.-smoothstep(laneR.x-1.1,laneR.x,length(a-b*u)));
+  /* 一叢濃、一叢淡 */
+#ifdef BAMBOO
+  float cl=fract(sin(dot(floor(ic.xz*.42+.5),vec2(12.9,78.2)))*43758.5);tone=color*mix(.85,2.1,cl*cl);
+#endif
+  }
+  q=instanceMatrix*q;n=mat3(instanceMatrix)*n;
 #endif
  q=modelMatrix*q;P=q.xyz;N=mat3(modelMatrix)*n;
 #ifdef USE_INSTANCING
  float h=clamp((P.y-root.x)/root.y,0.,1.3);kind=bend.z;
  float gust=(.55+.45*sin(now*.7-P.x*.06+root.z*.3))*wind*(1.-step(.001,match));
  vec2 blow=vec2(.95,.24)*gust*root.w+.07*vec2(sin(now*1.9+root.z),cos(now*1.6+root.z*1.7))*wind;
- blow+=(1.-step(.5,abs(bend.z-shake.x)))*shake.y*vec2(sin(now*41.),cos(now*33.))*.16;
  P.xz+=(bend.xy+blow)*h*h;P.y-=.12*dot(bend.xy+blow,bend.xy+blow)*h*h;
 #endif
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
@@ -96,8 +105,10 @@ const M={
  stalk:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float rim=abs(dot(n,e));
   float b=noise(vec2(st.x*9.,P.y*5.));vec3 c=tone*(.72+.5*smoothstep(.2,1.,rim)+.16*(b-.5));
   float seg=fract(st.y*11.);float node=smoothstep(.0,.035,seg)*(1.-smoothstep(.965,1.,seg));c=mix(c*.32,c,node);
-  float fly=step(.965,noise(vec2(st.x*24.,P.y*1.9)));c=mix(c,vec3(.80,.77,.69),fly*.45);finish(c,1.);gl_FragColor.rgb=mark(gl_FragColor.rgb);}`,{defines:{STALK:1}}),
- /* 竹葉貼到鏡頭前會擋住人，靠近就變透 */leaf:mat(`void main(){float dz=1./gl_FragCoord.w;if(dz<3.4&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(1.1,3.4,dz))discard;float b=noise(P.xy*7.+P.z);finish(tone*(.8+.45*b)*mix(1.,.72,st.y),1.);gl_FragColor.rgb=mark(gl_FragColor.rgb);}`),
+  float fly=step(.965,noise(vec2(st.x*24.,P.y*1.9)));c=mix(c,vec3(.80,.77,.69),fly*.45);finish(c,1.);}`,{defines:{BAMBOO:1}}),
+ leaf:mat(`void main(){float b=noise(P.xy*7.+P.z);finish(tone*(.8+.45*b)*mix(1.,.72,st.y),1.);}`,{defines:{BAMBOO:1,SPRAY:1}}),
+ grass:mat(`void main(){finish(tone*mix(1.9,1.1,st.y),1.);}`,{defines:{BAMBOO:1,SPRAY:1}}),
+ eye:mat(`void main(){finish(tone,1.);}`),
  rock:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float rim=abs(dot(n,e)),L=clamp(dot(n,normalize(vec3(-.55,.75,.3))),-1.,1.);
   vec2 q=vec2(P.x*1.1+P.z*.9,P.y*.55);float w=fbm(q*1.4);float cun=smoothstep(.50,.80,noise(vec2(q.x*7.+w*6.,q.y*1.5+w*2.)));
   float dry=noise(P.xz*26.+P.y*19.);float sh=clamp(.52-.55*L+.35*(w-.5),0.,1.);
@@ -116,16 +127,21 @@ const M={
   c=mix(c,vec3(.17,.175,.18),ink1*(.30+.55*smoothstep(.1,.85,t)));
   float crown=smoothstep(.60,.93,t+.20*(w-.5));float blot=smoothstep(.38,.6,fbm(vec2(a*2.7,P.y*1.5)));c=mix(c,vec3(.075),crown*blot*.9);
   float md=noise(vec2(a*6.3,P.y*3.9))*.60+fbm(vec2(a*.9,P.y*.5))*.55;c=mix(c,vec3(.05),smoothstep(.64,.72,md)*smoothstep(.40,.85,t+.25*(w-.5))*.95);
-  c=mix(vec3(.05),c,smoothstep(.02,.20,rim+.10*(w-.5)));c=brush(c,.86,.55);finish(c,1.);}`),
+  c=mix(vec3(.05),c,smoothstep(.02,.20,rim+.10*(w-.5)));c=brush(c,.86,.55);if(match<=0.){float nr=1.-smoothstep(5.,24.,length(cameraPosition-P));c=mix(c,mix(vec3(.40,.405,.41),vec3(.80,.79,.755),smoothstep(.25,.75,w+.18*(fall-.5))),nr*.72);}finish(c,1.);}`),
  far:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float a=st.x*30.,t=st.y;float w=fbm(vec2(a*.4,P.y*.16));
   float fly=noise(vec2(a*6.5+w*2.,P.y*.42))*.6+noise(vec2(a*22.,P.y*2.1))*.4;vec3 c=mix(vec3(.47,.48,.495),vec3(.585,.59,.60),w);
   c=mix(c,vec3(.80,.79,.765),smoothstep(.60,.78,fly)*smoothstep(1.,.25,t)*.8);c=mix(c,vec3(.36,.37,.385),smoothstep(.34,.10,abs(dot(n,e)))*.45);
   c=mix(c,vec3(.893,.868,.815),smoothstep(.30,.0,t)*.85);c=brush(c,.95,0.);finish(c,1.);}`),
- back:mat(`void main(){vec3 c=paper;if(match>.001&&ready>.5){vec2 uv=vec2(.5+P.x/40.,1.-.8-(P.z*.42-P.y*.90752)/53.4);c=mix(c,texture2D(pigment,uv).rgb,match*.97);}gl_FragColor=vec4(c,1.);}`),
+ ring:mat(`void main(){if(match>0.)discard;float a=atan(P.x,-(P.z+14.)),h=(P.y+3.)/60.;vec3 c=paper;
+  for(int i=0;i<3;i++){float k=float(i);float s1=noise(vec2(a*(1.9+k*.7)+k*17.,k)),s2=noise(vec2(a*(5.3+k*1.6)+k*9.,k+4.)),s3=noise(vec2(a*(24.+k*9.),k+8.));float top=(.52-.15*k)*(.35+.95*s1)*(.72+.42*s2)+.016*s3;
+   float in_=smoothstep(top+.006,top-.012,h);float w=noise(vec2(a*31.+k*3.,h*9.))*.6+noise(vec2(a*90.,h*24.))*.4;float body=clamp(h/max(top,.01),0.,1.);vec3 ink=mix(vec3(.80,.785,.745),vec3(.655-.05*k,.65-.05*k,.63-.05*k),smoothstep(.15,1.,body)*(.75+.5*(w-.5)));c=mix(c,ink,in_*smoothstep(.02,.55,body)*(.62+.13*k));}
+  float fib=noise(gl_FragCoord.xy*vec2(.035,.9))*.5+noise(gl_FragCoord.xy*vec2(.8,.05))*.5;c+=(fib-.5)*.026;gl_FragColor=vec4(night(c),1.);}`),
+ back:mat(`void main(){vec3 c=paper;if(match>.001&&ready>.5){vec2 uv=vec2(.5+P.x/40.,1.-.8-(P.z*.42-P.y*.90752)/53.4);c=mix(c,texture2D(pigment,uv).rgb,match*.97);}gl_FragColor=vec4(night(c),1.);}`),
  tile:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);vec2 q=vec2(st.x*26.,st.y*9.);float row=fract(q.y);float jog=.5*mod(floor(q.y),2.);float gap=min(fract(q.x+jog),1.-fract(q.x+jog));
-  float b=noise(q*3.1);if(!gl_FrontFacing){float rf=abs(fract(st.x*13.)-.5);vec3 u=vec3(.70,.69,.65)*(.92+.16*(b-.5));u=mix(vec3(.12),u,smoothstep(.06,.11,rf));finish(u,1.);return;}vec3 c=mix(vec3(.60,.60,.60),vec3(.80,.79,.75),b);c=mix(vec3(.07),c,smoothstep(.02,.13+.05*b,gap));c=mix(vec3(.06),c,smoothstep(.0,.24+.1*b,row));finish(c,1.);}`),
- slab:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float w=fbm(P.xz*1.5+P.y*2.);float L=clamp(dot(n,normalize(vec3(-.5,.8,.35))),0.,1.);vec3 c=vec3(.89,.875,.83)*mix(.55,1.,L)*(.86+.28*(w-.3));float cr=smoothstep(.47,.5,noise(vec2(P.x*1.2+w*4.,P.z*3.+P.y*9.)))*(1.-smoothstep(.5,.54,noise(vec2(P.x*1.2+w*4.,P.z*3.+P.y*9.))));c=mix(c,vec3(.12),cr*.75);c=mix(vec3(.06),c,smoothstep(.02,.16,abs(dot(n,e))));finish(c,1.);}`),
- plain:mat(`void main(){float b=fbm(P.xy*1.3+P.z);finish(tone*(.93+.13*(b-.5)),1.);}`),
+  float b=noise(q*3.1);if(!gl_FrontFacing){float rf=abs(fract(st.x*13.)-.5);vec3 u=vec3(.70,.69,.65)*(.92+.16*(b-.5));u=mix(vec3(.12),u,smoothstep(.06,.11,rf));finish(u,1.);return;}vec3 c=mix(vec3(.60,.60,.60),vec3(.80,.79,.75),b);c=mix(vec3(.07),c,smoothstep(.02,.13+.05*b,gap));c=mix(vec3(.06),c,smoothstep(.0,.24+.1*b,row));finish(c,1.);}`,{defines:{CLEAN:1}}),
+ /* 茅草：順著屋頂往下的筆觸 */thatch:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float b=noise(vec2(st.x*46.,st.y*3.5))*.6+noise(vec2(st.x*120.,st.y*7.))*.4;vec3 c=gl_FrontFacing?tone:tone*.8;c*=.80+.34*b;float layer=fract(st.y*5.+.06*noise(vec2(st.x*30.,3.)));c*=mix(.74,1.,smoothstep(.0,.16,layer));finish(c,1.);}`,{defines:{CLEAN:1}}),
+ slab:mat(`void main(){vec3 n=normalize(N+1e-5),e=normalize(cameraPosition-P);float w=fbm(P.xz*1.5+P.y*2.);float L=clamp(dot(n,normalize(vec3(-.5,.8,.35))),0.,1.);vec3 c=vec3(.86,.845,.80)*mix(.55,1.,L)*(.86+.28*(w-.3));float q1=noise(vec2(P.x*.9+w*1.4,P.z*1.6+P.y*3.));float cr=smoothstep(.485,.5,q1)*(1.-smoothstep(.5,.515,q1))*smoothstep(.45,.62,noise(P.xz*.8+7.));c=mix(c,vec3(.30),cr*.45);c=mix(vec3(.06),c,smoothstep(.02,.16,abs(dot(n,e))));finish(c,1.);}`),
+ plain:mat(`void main(){vec3 n=normalize(N+1e-5);float b=fbm(P.xy*1.3+P.z),L=clamp(dot(n,normalize(vec3(-.45,.8,.45))),-1.,1.);finish(tone*(.90+.10*L+.10*(b-.5)),1.);}`,{defines:{CLEAN:1}}),
  hill:mat(`void main(){float w=fbm(P.xy*.075+P.z);float t=st.y;float cun=smoothstep(.5,.86,noise(vec2(P.x*.55+w*5.,P.y*.13+w*2.)));
   vec3 c=mix(paper,tone,smoothstep(.02,.95,t)*(.72+.7*(w-.3)));c=mix(c,suiboku(c,P.xy*.09),.75);c=mix(c,c*.55,cun*t*t*.6);c=mix(c,paper,.10+.62*pow(1.-t,1.5));
   float fib=noise(gl_FragCoord.xy*.7);c+=(fib-.5)*.02;
@@ -147,6 +163,8 @@ const free=(x,z,pad=.26)=>!(grid.get(key(floor(x/cell),floor(z/cell)))||[]).some
  /* the water ribbon */
  const n=70,q=new T.CatmullRomCurve3(stream.map(([x,z])=>V(x,0,z))),P=[],U2=[],I=[],N2=[];for(let i=0;i<=n;i++){const t=i/n,c=q.getPoint(t),d=q.getTangent(t),wd=2.7+.5*sin(t*9);for(const k of [0,1]){const f=(k-.5)*2*wd;P.push(c.x-d.z*f,-.22+.012*i%.02,c.z+d.x*f);U2.push(k,t);N2.push(0,1,0)}if(i<n){const b=i*2;I.push(b,b+1,b+2,b+1,b+3,b+2)}}
  const w=new T.BufferGeometry();w.setAttribute('position',new T.Float32BufferAttribute(P,3));w.setAttribute('normal',new T.Float32BufferAttribute(N2,3));w.setAttribute('uv',new T.Float32BufferAttribute(U2,2));w.setIndex(I);put(col(w,PALE),M.water).name='溪水'}
+/* 走在畫裡的時候，四周有淡墨的遠山（觀畫的時候不畫） */
+{const o=put(new T.CylinderGeometry(150,150,86,128,1,true).translate(0,30,-14),M.ring);col(o.geometry,PALE);o.name='四周遠山';o.renderOrder=-2;o.frustumCulled=false}
 /* mountains: the painted outline, given depth. Depth moves along the picture's own sight line, so seen from the front every point still sits on its brush mark */
 const yAt=(v,z)=>((A-v)*H+z*S)/C;
 const relief=(name,top,foot,zr,zf,m,fold,o={})=>{const nu=150,nt=64,P=[],U2=[],I=[],u0=top[0][0],u1=top[top.length-1][0],edge=o.edge||.10;
@@ -171,47 +189,44 @@ for(let i=0;i<26;i++){const t=i/25,x=mix(-7.6,-1.2,t),z=mix(-9.4,-8.2,t);if(onPa
 /* stone bridge: two long slabs over a boulder pier */
 for(const s of [-1,1])for(let i=0;i<7;i++){const x=BR.x-BR.w+(i+.5)*BR.w*2/7,g=new T.BoxGeometry(1.14,.34,1.16,5,2,4),p=g.attributes.position;for(let j=0;j<p.count;j++)p.setXYZ(j,p.getX(j)+r(-.03,.03),p.getY(j)+r(-.03,.03),p.getZ(j)+r(-.03,.03));g.computeVertexNormals();const o=put(col(g,[.86,.845,.10]),M.slab,x,deck(x,BR.z)-.17,BR.z+s*.6);o.rotation.z=-.34*sin((x-BR.x)/BR.w*PI/2)*PI/2/BR.w}
 for(const x of [-13.2,-10.5,-7.8])for(const z of [-.55,.55])rock(x,BR.z+z,.62,1.0,-.55,0,0); /* 橋墩在橋面下，不擋橋面上的人 */
-/* the house: a tiled wing on the left, a gabled hall on the right, both open to the garden */
-{const G=new T.Group();G.position.set(0,floorY,0);scene.add(G);const zf=hall.z+hall.d/2,zb=hall.z-hall.d/2,beam=(a,b,t,c=INK,m=M.plain)=>{const A1=V(...a),B1=V(...b),g=new T.BoxGeometry(t,t,A1.distanceTo(B1));const o=put(col(g,c),m,0,0,0,G);o.position.copy(A1).lerp(B1,.5);o.lookAt(o.position.clone().add(B1.clone().sub(A1)));return o};
- put(col(new T.BoxGeometry(hall.w+.7,.3,hall.d+.8),[.84,.82,.77]),M.plain,hall.x,-.15,hall.z,G);
- const X=[4.9,7.6,10.4,13.2,15.9];for(const x of X)for(const z of [zf,zb]){beam([x,0,z],[x,3.1,z],.17);block(x,z,.13)}
- for(const z of [zf,zb]){beam([X[0],3.1,z],[X[4],3.1,z],.2);beam([X[0],2.6,z],[X[4],2.6,z],.08)}
- put(col(new T.PlaneGeometry(hall.w,3),[.90,.88,.83]),M.plain,hall.x,1.5,zb+.05,G);for(let i=0;i<=20;i++)beam([X[0]+i*.55,.05,zb+.1],[X[0]+i*.55,3,zb+.1],.035);for(let i=0;i<7;i++)beam([X[0],.45+i*.42,zb+.1],[X[4],.45+i*.42,zb+.1],.03);
- for(const s of [0,4]){for(let k=0;k<3;k++)beam([X[s],.35+k*.36,zf],[X[s],.35+k*.36,zb],.06)}
- for(let k=0;k<3;k++)beam([X[0],.3+k*.34,zf],[X[1]+.1,.3+k*.34,zf],.06);for(let i=0;i<9;i++)beam([X[0]+i*.34,0,zf],[X[0]+i*.34,1,zf],.045);
- const roof=(pts,m=M.tile,c=PALE)=>{const g=new T.BufferGeometry(),P=[],U2=[],I=[];const n=14;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const u=i/n,v=j/n,a=V(...pts[0]).lerp(V(...pts[1]),u),b=V(...pts[3]).lerp(V(...pts[2]),u),q=a.lerp(b,v);q.y-=.32*sin(v*PI);P.push(q.x,q.y,q.z);U2.push(u,v)}for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i;I.push(a,a+1,a+n+1,a+1,a+n+2,a+n+1)}g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U2,2));g.setIndex(I);g.computeVertexNormals();return put(col(g,c),m,0,0,0,G)};
- /* wing */ roof([[4.6,5.0,hall.z],[10.6,5.0,hall.z],[10.6,2.95,zf+1.1],[3.7,2.95,zf+1.1]]);roof([[4.6,5.0,hall.z],[10.6,5.0,hall.z],[10.6,2.95,zb-1],[3.7,2.95,zb-1]]);roof([[4.6,5,hall.z],[4.6,5,hall.z],[3.7,2.95,zf+1.1],[3.7,2.95,zb-1]]);
- /* hall: gable faces the garden, with a tiled skirt under it */
- const gx=13.1,gw=3.7,gy=6.5;roof([[9.3,3.0,zf+1.3],[16.9,3.0,zf+1.3],[16.0,4.05,zf-.1],[10.2,4.05,zf-.1]]);
- {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([gx-gw,3.95,zf-.1,gx+gw,3.95,zf-.1,gx,gy,zf-.1],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1],2));g.setIndex([0,1,2]);g.computeVertexNormals();put(col(g,[.93,.915,.87]),M.plain,0,0,0,G);
-  beam([gx-gw,3.95,zf],[gx,gy,zf],.17);beam([gx+gw,3.95,zf],[gx,gy,zf],.17);beam([gx-1.7,4.75,zf],[gx+1.7,4.75,zf],.11);beam([gx-1.0,5.45,zf],[gx+1.0,5.45,zf],.1);beam([gx-.75,4.75,zf],[gx-.75,5.45,zf],.1);beam([gx+.75,4.75,zf],[gx+.75,5.45,zf],.1);beam([gx-1.6,4.1,zf],[gx-1.6,4.75,zf],.1);beam([gx+1.6,4.1,zf],[gx+1.6,4.75,zf],.1);beam([gx,5.45,zf],[gx,gy,zf],.1)}
- for(const s of [-1,1])roof([[gx,gy+.12,zf+.35],[gx,gy+.12,zb-.6],[gx+s*(gw+.45),3.6,zb-.6],[gx+s*(gw+.45),3.6,zf+.35]],M.plain,[.80,.785,.74]);beam([gx,gy+.16,zf+.4],[gx,gy+.16,zb-.6],.15);
- /* a low table and screens inside */ put(col(new T.BoxGeometry(1.7,.09,.95),[.36,.34,.32]),M.plain,12.6,.62,hall.z+.3,G);for(const a of [-.7,.7])for(const b of [-.35,.35])beam([12.6+a,0,hall.z+.3+b],[12.6+a,.6,hall.z+.3+b],.07);block(12.6,hall.z+.3,.85);
- for(const x of [12.1,12.6,13.1])put(col(new T.CylinderGeometry(.075,.05,.09,12),PALE),M.wash,x,.71,hall.z+.3,G);const tp=put(col(new T.SphereGeometry(.16,16,12),[.2,.2,.2]),M.wash,12.45,.78,hall.z+.05,G);tp.scale.y=.8;
+/* 竹裡館：左邊一段瓦頂矮屋，右邊一間人字頂的廳，前面整片打開。以前格子、欄杆、屋梁全部疊在一起很亂，現在只留柱子、白牆、圓窗、茶桌 */
+{const G=new T.Group();G.position.set(0,floorY,0);scene.add(G);const zf=hall.z+hall.d/2,zb=hall.z-hall.d/2,beam=(a,b,t,c=INK,m=M.plain)=>{const A1=V(...a),B1=V(...b),g=new T.BoxGeometry(t,t,A1.distanceTo(B1));const o=put(col(g,c),m,0,0,0,G);o.position.copy(A1).lerp(B1,.5);o.lookAt(o.position.clone().add(B1.clone().sub(A1)));return o},LIME=[.93,.915,.87],WD=[.40,.375,.345];
+ put(col(new T.BoxGeometry(hall.w+.9,.42,hall.d+1.0),[.70,.685,.65]),M.plain,hall.x,-.21,hall.z,G);put(col(new T.BoxGeometry(hall.w+.5,.03,hall.d+.6),[.88,.865,.82]),M.plain,hall.x,.0,hall.z,G);
+ put(col(new T.BoxGeometry(2.4,.2,.5),[.80,.785,.74]),M.plain,10.4,-.30,zf+.72,G);
+ const X=[4.9,7.6,10.4,15.9];for(const x of X)for(const z of [zf,zb]){const c=put(col(new T.CylinderGeometry(.10,.11,3.1,10),INK),M.plain,x,1.55,z,G);put(col(new T.CylinderGeometry(.17,.19,.14,12),[.62,.61,.58]),M.plain,x,.08,z,G);block(x,z,.15)}
+ for(const z of [zf,zb])beam([X[0]-.2,3.12,z],[X[3]+.2,3.12,z],.20);for(const x of [X[0],X[3]])beam([x,3.12,zf],[x,3.12,zb],.18);
+ /* 白牆，廳的正中間開一個圓窗，窗裡是遠遠的淡墨 */
+ {const sh=new T.Shape();sh.moveTo(X[0],0);sh.lineTo(X[3],0);sh.lineTo(X[3],3.1);sh.lineTo(X[0],3.1);sh.closePath();const h=new T.Path();h.absarc(13.15,1.72,.86,0,tau,true);sh.holes.push(h);const g=new T.ShapeGeometry(sh,40);put(col(g,LIME),M.plain,0,0,zb+.06,G);const rg=put(col(new T.TorusGeometry(.88,.055,10,60),INK),M.plain,13.15,1.72,zb+.08,G);
+  put(col(new T.BoxGeometry(hall.w,.34,.08),WD),M.plain,hall.x,.17,zb+.10,G);
+  /* 牆上掛一幅直的畫 */put(col(new T.PlaneGeometry(.92,1.9),[.80,.78,.72]),M.plain,6.25,1.78,zb+.09,G);put(col(new T.PlaneGeometry(.74,1.36),[.95,.935,.895]),M.plain,6.25,1.78,zb+.11,G);for(const [x,h0,l] of [[-.12,1.24,1.02],[.06,1.20,1.10],[.18,1.30,.7]])beam([6.25+x,h0,zb+.13],[6.25+x+.05,h0+l,zb+.13],.018);for(let k=0;k<9;k++){const a=(k%2?1:-1)*(.5+.1*k),o=put(col(new T.PlaneGeometry(.035,.24),[.20,.205,.20]),M.plain,6.25+[-.12,.06,.18][k%3]+.05+(k%2?.07:-.07),1.62+k*.075,zb+.135,G);o.rotation.z=a}}
+ /* 左右兩面矮牆 */
+ for(const x of [X[0],X[3]]){put(col(new T.BoxGeometry(.10,.95,hall.d),LIME),M.plain,x,.475,hall.z,G);put(col(new T.BoxGeometry(.18,.09,hall.d+.1),WD),M.plain,x,.98,hall.z,G)}
+ const roof=(pts,m=M.tile,c=PALE,sag=.30)=>{const g=new T.BufferGeometry(),P=[],U2=[],I=[];const n=14;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const u=i/n,v=j/n,a=V(...pts[0]).lerp(V(...pts[1]),u),b=V(...pts[3]).lerp(V(...pts[2]),u),q=a.lerp(b,v);q.y-=sag*sin(v*PI);P.push(q.x,q.y,q.z);U2.push(u,v)}for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i;I.push(a,a+1,a+n+1,a+1,a+n+2,a+n+1)}g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U2,2));g.setIndex(I);g.computeVertexNormals();return put(col(g,c),m,0,0,0,G)};
+ /* 左邊瓦頂：前後兩片、左邊一片，屋脊收乾淨 */
+ roof([[5.6,4.75,hall.z],[10.2,4.75,hall.z],[10.2,2.98,zf+1.15],[3.6,2.98,zf+1.15]]);roof([[5.6,4.75,hall.z],[10.2,4.75,hall.z],[10.2,2.98,zb-1.0],[3.6,2.98,zb-1.0]]);roof([[5.6,4.75,hall.z],[5.6,4.75,hall.z],[3.6,2.98,zf+1.15],[3.6,2.98,zb-1.0]]);beam([5.5,4.80,hall.z],[10.2,4.80,hall.z],.17);beam([5.6,4.78,hall.z],[3.6,3.02,zf+1.15],.11);beam([5.6,4.78,hall.z],[3.6,3.02,zb-1.0],.11);
+ /* 右邊廳：人字頂，正面是一整片白牆 */
+ const gx=13.15,gw=3.45,gy=6.35,ze=zf+.95;
+ {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([gx-gw,3.18,zf-.02,gx+gw,3.18,zf-.02,gx,gy-.12,zf-.02],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1],2));g.setIndex([0,1,2]);g.computeVertexNormals();put(col(g,LIME),M.plain,0,0,0,G);const g2=g.clone();put(col(g2,LIME),M.plain,0,0,zb-zf+.04,G);
+  beam([gx,4.05,zf+.02],[gx,gy-.2,zf+.02],.11);beam([gx-1.75,4.55,zf+.02],[gx+1.75,4.55,zf+.02],.11)}
+ for(const s of [-1,1]){roof([[gx,gy,ze],[gx,gy,zb-.7],[gx+s*(gw+.75),2.80,zb-.7],[gx+s*(gw+.75),2.80,ze]],M.thatch,[.80,.785,.74],.16);beam([gx,gy+.02,ze+.01],[gx+s*(gw+.75),2.82,ze+.01],.13)}
+ beam([gx,gy+.08,ze+.05],[gx,gy+.08,zb-.75],.17);
+ /* 茶桌和杯子 */ put(col(new T.BoxGeometry(1.8,.09,1.0),WD),M.plain,12.6,.62,hall.z+.3,G);for(const a of [-.75,.75])for(const b of [-.38,.38])beam([12.6+a,0,hall.z+.3+b],[12.6+a,.6,hall.z+.3+b],.08,WD);block(12.6,hall.z+.3,.9);
+ for(const x of [12.1,12.6,13.1])put(col(new T.CylinderGeometry(.075,.05,.09,12),PALE),M.wash,x,.71,hall.z+.3,G);const tp=put(col(new T.SphereGeometry(.16,16,12),[.30,.30,.30]),M.wash,12.45,.78,hall.z+.05,G);tp.scale.y=.8;
  G.name='竹裡館'}
 /* the hillside pavilion */
 {const G=new T.Group(),y=ground(pav.x,pav.z);G.position.set(pav.x,y,pav.z);scene.add(G);for(const a of [-1,1])for(const b of [-1,1]){put(col(new T.CylinderGeometry(.08,.09,2.3,8),INK),M.plain,a*1.5,1.15,b*1.3,G);block(pav.x+a*1.5,pav.z+b*1.3,.12)}
  const g=new T.ConeGeometry(2.75,1.75,4,8,true);g.rotateY(PI/4);g.computeVertexNormals();put(col(g,[.62,.615,.60]),M.plain,0,3.1,0,G);for(let i=0;i<4;i++){const a=i*PI/2+PI/4,o=put(col(new T.CylinderGeometry(.045,.045,3.25,6),INK),M.plain,1.375*sin(a),3.1,1.375*cos(a),G);o.quaternion.setFromUnitVectors(V(0,1,0),V(-2.75*sin(a),1.75,-2.75*cos(a)).normalize())}G.name='山亭'}
 /* 石板路：讓人一眼看出往哪走 */
-for(const L of [trail,trail2])for(let i=1;i<L.length;i++){const [a,b]=L[i-1],[c,e]=L[i],n=max(1,Math.round(hypot(c-a,e-b)/1.05));for(let k=0;k<n;k++){const t=(k+.5)/n,s=k%2?1:-1,x=mix(a,c,t)+(e-b)/hypot(c-a,e-b)*.20*s,z=mix(b,e,t)-(c-a)/hypot(c-a,e-b)*.20*s;if(deck(x,z)!==null||streamD(x,z)<1.9||z<-13.6&&x>3.6)continue;const g=new T.CylinderGeometry(1,1.06,.09,11,1),p=g.attributes.position,q=r(0,6);for(let j=0;j<p.count;j++){const an=Math.atan2(p.getZ(j),p.getX(j)),m=1+.10*sin(an*3+q)+.06*sin(an*5+q*2);p.setX(j,p.getX(j)*m);p.setZ(j,p.getZ(j)*m)}g.computeVertexNormals();const y=ground(x,z),gx=(ground(x+.4,z)-ground(x-.4,z))/.8,gz=(ground(x,z+.4)-ground(x,z-.4))/.8,o=put(col(g,[.80,.785,.74]),M.slab,x,y+.012,z);o.scale.set(r(.40,.50),1,r(.34,.44));o.rotation.set(Math.atan(gz),0,-Math.atan(gx));}}
-/* people */
+for(const L of [trail,trail2])for(let i=1;i<L.length;i++){const [a,b]=L[i-1],[c,e]=L[i],n=max(1,Math.round(hypot(c-a,e-b)/1.05));for(let k=0;k<n;k++){const t=(k+.5)/n,s=k%2?1:-1,x=mix(a,c,t)+(e-b)/hypot(c-a,e-b)*.20*s,z=mix(b,e,t)-(c-a)/hypot(c-a,e-b)*.20*s;if(deck(x,z)!==null||streamD(x,z)<1.9||z<-13.6&&x>3.6)continue;const g=new T.CylinderGeometry(1,1.06,.09,11,1),p=g.attributes.position,q=r(0,6);for(let j=0;j<p.count;j++){const an=Math.atan2(p.getZ(j),p.getX(j)),m=1+.10*sin(an*3+q)+.06*sin(an*5+q*2);p.setX(j,p.getX(j)*m);p.setZ(j,p.getZ(j)*m)}g.computeVertexNormals();const y=ground(x,z),gx=(ground(x+.4,z)-ground(x-.4,z))/.8,gz=(ground(x,z+.4)-ground(x,z-.4))/.8,o=put(col(g,[.80,.785,.74]),M.slab,x,y+.004,z);o.scale.set(r(.42,.52),1,r(.36,.46));/* 整塊石頭的上面跟坡面一樣斜 */o.quaternion.setFromUnitVectors(V(0,1,0),V(-gx,1,-gz).normalize());}}
+/* 畫裡的人：跟雲湖的人同一種小人，衣服只用墨色和白，臉看得清楚（以前是白白的假人） */
 const people=[];
-function person(x,z,face,o={}){const G=new T.Group(),y=(o.y??ground(x,z));G.position.set(x,y,z);G.rotation.y=face;const seat=o.seat,robe=o.robe||PALE,h=seat?.98:1.42;
- const prof=(seat?[[.50,0],[.56,.16],[.50,.42],[.33,.62],[.31,.86],[.13,1.0]]:[[.36,0],[.38,.1],[.32,.55],[.26,.92],[.30,1.2],[.12,1.42]]).map(p=>new T.Vector2(...p));
- const g=new T.LatheGeometry(prof,30),p=g.attributes.position;for(let i=0;i<p.count;i++){const X=p.getX(i),Y=p.getY(i),Zz=p.getZ(i),a=Math.atan2(X,Zz),t=1-Y/h,k=1+.085*t*sin(a*9+Y*3)+(seat?.32*t*max(0,cos(a)):0);p.setX(i,X*k);p.setZ(i,Zz*k*.86)}g.computeVertexNormals();put(col(g,(X,Y)=>robe.map(v=>v*(.80+.2*Y/h))),M.wash,0,0,0,G);
- put(col(new T.TorusGeometry(seat?.33:.285,.028,6,26),INK),M.wash,0,seat?.62:.93,0,G).rotation.x=PI/2;
- const hy=h+.17;const head=put(col(new T.SphereGeometry(.185,20,16),[.90,.80,.69]),M.wash,0,hy,.015,G);head.scale.set(.94,1.08,.96);
- const hair=put(col(new T.SphereGeometry(.2,18,10,0,tau,0,1.45),o.old?[.80,.78,.72]:INK),M.wash,0,hy+.035,-.03,G);hair.rotation.x=-.42;put(col(new T.SphereGeometry(.075,10,8),o.hat||INK),M.wash,0,hy+.25,-.05,G);if(o.hat)put(col(new T.CylinderGeometry(.13,.17,.13,14),o.hat),M.wash,0,hy+.2,-.03,G);
- for(const s of [-1,1])put(col(new T.SphereGeometry(.018,6,5),[.05,.05,.05]),M.leaf,s*.065,hy+.02,.185,G);
- if(o.beard){const b=put(col(new T.ConeGeometry(.075,.32,8),o.old?[.86,.84,.78]:INK),M.wash,0,hy-.25,.13,G);b.rotation.x=PI-.22}
- for(const s of [-1,1]){const g=new T.CylinderGeometry(.075,.165,.56,10);const m=put(col(g,robe.map(v=>v*.93)),M.wash,s*.29,h*.70+(o.up===s?.18:0),.18,G);m.rotation.set(o.up===s?-1.75:-1.0,0,s*.32)}
- if(o.staff)put(col(new T.CylinderGeometry(.022,.026,1.75,6),WOOD),M.wash,.42,.86,.3,G);
- scene.add(G);people.push({G,ph:r(0,6)});block(x,z,o.thin||(seat?.55:.36));return G}
-{const WHT=[.95,.935,.89],GR=[.66,.665,.665],y=floorY;
- person(-4.4,-6.1,-1.8,{robe:WHT,staff:1,beard:1,hat:INK});
- person(11.4,hall.z+.55,1.2,{seat:1,y,robe:WHT,beard:1});person(13.9,hall.z+.35,-1.4,{seat:1,y,robe:WHT,hat:INK});person(12.6,hall.z-.75,0,{seat:1,y,robe:GR,old:1,beard:1});
- person(8.6,hall.z+1.1,.2,{y,robe:WHT,up:1});
- const p1=at(.575,.315,8.8),p2=at(.35,.34,8.2);for(const [q,o] of [[p1,{robe:WHT,beard:1}],[[p1[0]+1.35,p1[1]-.2],{robe:GR,hat:INK}],[p2,{robe:WHT,old:1,beard:1}]]){const Y=ground(...q);person(q[0],q[1],o.robe===GR?-1.3:1.1,{seat:1,y:Y-.12,...o})}}
+function person(x,z,face,o={}){const F=window.LakeFolk;if(!F)return;const y=(o.y??ground(x,z)),G=F.make('crowd',{h:o.h||1.36,robe:o.robe||'#e9e4d6',trim:o.trim||'#4a4a48',hair:o.old?'#d9d5c9':'#2a2a2a',skin:'#efdcc6',hat:o.hat||0,wide:0,beard:o.beard?(o.old?'#e4e0d4':'#33312f'):0,buns:o.buns?.8:0});G.position.set(x,y-(o.seat?.30:0),z);G.rotation.y=face;G.scale.setScalar(1);
+ if(o.staff){const st=put(col(new T.CylinderGeometry(.018,.022,1.7,7),WOOD),M.plain,.44,.85,.22,G);st.name='杖'}scene.add(G);G.traverse(q=>{q.castShadow=false});people.push({G,ph:r(0,6)});block(x,z,o.seat?.5:.34);return G}
+{const WHT='#ece7da',GR='#8f918f',DK='#5b5d5c',y=floorY;
+ person(-4.9,-6.6,-1.2,{robe:WHT,staff:1,beard:1,hat:'#3a3a38'});
+ person(11.35,hall.z+.55,1.2,{seat:1,y,robe:WHT,beard:1});person(13.95,hall.z+.35,-1.4,{seat:1,y,robe:DK,trim:'#d8d3c4'});person(12.6,hall.z-.80,0,{seat:1,y,robe:GR,old:1,beard:1});
+ person(8.4,hall.z+.9,.2,{y,robe:GR,buns:1,h:1.22});
+ person(3.5,-45.6,.9,{seat:1,y:ground(3.5,-45.6),robe:GR,beard:1});person(5.0,-45.3,-1.0,{seat:1,y:ground(5.0,-45.3),robe:DK,trim:'#d8d3c4',old:1,beard:1})}
 /* ---------- bamboo ---------- */
 const stalks=[];const tryStalk=(x,z,h,q,gap)=>{if(streamD(x,z)<2.5||onPath(x,z)<1.1||inDome(x,z,.80)||(abs(x-hall.x)<hall.w/2+1.2&&z>hall.z-hall.d/2-1.4&&z<hall.z+hall.d/2+4.6&&!(x<4.6&&z<-13))||hypot(x-pav.x,z-pav.z)<2.6||!free(x,z,gap))return;block(x,z,q+.02);stalks.push({x,z,y:ground(x,z)-.1,h,q,ph:r(0,tau),bx:r(-.75,.75),bz:r(-.3,.55),sgn:1})};
 const clump=(cx,cz,n,R)=>{for(let i=0;i<n;i++){const a=r(0,tau),d=R*sqrt(r());tryStalk(cx+d*sin(a),cz+d*cos(a),r(4.4,7.6),r(.042,.078),.2)}};
@@ -232,7 +247,7 @@ for(const [u,v,y0] of DATA.bamboo){let y=y0,x,z;const h=r(3.4,6.0);for(let k=0;k
  const gp=[],gc=[],gu=[],gn=[],gi=[];for(let j=0;j<6;j++){const a=r(0,tau),h=r(.18,.42),b=gp.length/3,l=r(.05,.2);for(const [x,y] of [[-.012,0],[.012,0],[0,1]]){gp.push(x*cos(a)+sin(a)*l*y,h*y,-x*sin(a)+cos(a)*l*y);gc.push(.2,.2,.19);gu.push(0,y);gn.push(0,1,0)}gi.push(b,b+1,b+2)}
  const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(gp,3));gg.setAttribute('normal',new T.Float32BufferAttribute(gn,3));gg.setAttribute('color',new T.Float32BufferAttribute(gc,3));gg.setAttribute('uv',new T.Float32BufferAttribute(gu,2));gg.setIndex(gi);
  const spots=[];for(let i=0;i<2600;i++){const x=r(-20,20),z=r(-40,14);if(streamD(x,z)>2.3&&onPath(x,z)>.9&&!inDome(x,z,.9)&&!(abs(x-hall.x)<hall.w/2+.8&&abs(z-hall.z)<hall.d/2+.8)&&r()>sm(2,14,z)*.8)spots.push([x,z])}
- const G=inst(gg,M.leaf,spots.length);G.name='竹下草';spots.forEach(([x,z],i)=>{const y=ground(x,z);m.compose(V(x,y,z),qt.setFromEuler(e.set(0,r(0,6),0)),V(1,1,1).multiplyScalar(r(.7,1.7)));set(G,i,m,{y,h:3,ph:r(0,6),sgn:1,bx:0,bz:0,id:-1})})}
+ const G=inst(gg,M.grass,spots.length);G.name='竹下草';spots.forEach(([x,z],i)=>{const y=ground(x,z);m.compose(V(x,y,z),qt.setFromEuler(e.set(0,r(0,6),0)),V(1,1,1).multiplyScalar(r(.7,1.7)));set(G,i,m,{y,h:3,ph:r(0,6),sgn:1,bx:0,bz:0,id:-1})})}
 /* one draw call per material for everything that never moves */
 {const byMat=new Map();scene.updateMatrixWorld(true);scene.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.name||people.some(p=>{let q=o;while(q){if(q===p.G)return true;q=q.parent}return false}))return;byMat.has(o.material)||byMat.set(o.material,[]);byMat.get(o.material).push(o)});
  for(const [m,L] of byMat){if(L.length<4)continue;let nv=0,ni=0;for(const o of L){nv+=o.geometry.attributes.position.count;ni+=o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count}const P=new Float32Array(nv*3),N=new Float32Array(nv*3),K=new Float32Array(nv*3),U2=new Float32Array(nv*2),I=new Uint32Array(ni);let a=0,b=0;const v=V(),nm=new T.Matrix3();for(const o of L){const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,k=g.attributes.color,u=g.attributes.uv;nm.getNormalMatrix(o.matrixWorld);for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).toArray(P,(a+i)*3);v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize().toArray(N,(a+i)*3);K[(a+i)*3]=k.getX(i);K[(a+i)*3+1]=k.getY(i);K[(a+i)*3+2]=k.getZ(i);if(u){U2[(a+i)*2]=u.getX(i);U2[(a+i)*2+1]=u.getY(i)}}if(g.index)for(let i=0;i<g.index.count;i++)I[b++]=a+g.index.getX(i);else for(let i=0;i<p.count;i++)I[b++]=a+i;a+=p.count;o.parent.remove(o);g.dispose()}
@@ -241,7 +256,7 @@ const bounds=[-20,20,-50,21],spawn=[-16.6,-2.2],lookAt=[-3,-9],pitch=.05;
 const surf=(x,z)=>{const d=deck(x,z);if(d!==null)return d;if(onHall(x,z)||(abs(x-hall.x)<hall.w/2+.4&&abs(z-hall.z)<hall.d/2+.5))return floorY;return ground(x,z)};
 /* 路：從溪邊過橋，一路上到山亭，中間一公尺寬都不會被擋 */
 const walkable=(x,z)=>{const post=abs(x-pav.x)<2.2&&abs(z-pav.z)<2||z<-13.6&&x>3.6;if(onPath(x,z)<1.05&&!post&&(deck(x,z)!==null||streamD(x,z)>1.75))return true;if(!free(x,z))return false;if(deck(x,z)!==null)return true;if(z<hall.z-hall.d/2+.4&&z>hall.z-hall.d/2-.4&&abs(x-hall.x)<hall.w/2+.3)return false;return streamD(x,z)>1.75&&!inDome(x,z,.93)};
-let book=false;const update=(t,dt,camera)=>{U.now.value=t;const s=camera.userData.scroll58;U.match.value=s?s.strength:0;book=!!s;for(const p of people)p.G.scale.y=1+.008*sin(t*1.6+p.ph)};
+let book=false,lit=null;const update=(t,dt,camera)=>{U.now.value=t;{const d=U.dusk.value;scene.background.setRGB(.893*(1-.64*d),.868*(1-.60*d),.815*(1-.48*d));if(!lit){lit=[];scene.children.forEach(o=>o.isLight&&lit.push([o,o.intensity]))}for(const [o,i] of lit)o.intensity=i*(1-.52*d)}const s=camera.userData.scroll58;U.match.value=s?s.strength:0;book=!!s;for(const p of people){p.G.visible=!s;p.G.scale.y=1+.010*sin(t*1.6+p.ph)}};
 function bookView(cam,angle,lift){const aspect=cam.aspect,tw=max(W,H*aspect),th=tw/aspect;cam.projectionMatrix.makeOrthographic(-tw/2,tw/2,th/2,-th/2,.01,970);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
  const tilt=Math.asin(S)+lift;cam.position.set(480*cos(tilt)*sin(angle),480*sin(tilt)+(A-.5)*H/cos(tilt),480*cos(tilt)*cos(angle));cam.rotation.set(-tilt,angle,0,'YXZ');cam.userData.scroll58={strength:max(.0001,1-sm(.002,.173,hypot(angle,lift)))}}
 const spot=(name,x,z,a,b,p=.02)=>({name,x,z,lookAt:[a,b],pitch:p});
