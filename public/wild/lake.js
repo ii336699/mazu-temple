@@ -1,0 +1,45 @@
+/* 雲湖跟主遊戲的連接（12/26 主委）：圖鑑多一頁「雲湖」（20 種魚、20 種昆蟲），在雲湖抓到、釣到的收進背包。
+   名單在 three-maps/lakewild/data.js，兩邊共用。LX 是 index.html 給的工具箱（window.MZ_LIFEX）。只有測試站會載入。 */
+(()=>{'use strict';
+const LX=window.MZ_LIFEX,Y=window.YunhuWild;if(!LX||!Y||!LX.BUGDEX)return;const {T,HANDLERS,openSheet,toast,LF,GI,giAdd,FBY,BUG_BY,save}=LX;
+const RN=Y.RN,star=r=>'★'.repeat(r)+'☆'.repeat(4-r);
+/* ---------- 讓主遊戲認得這 40 種（背包、收購、送禮、炫耀、昆蟲園都用得到） ---------- */
+LX.BUG_WHERE.yunhu='雲湖';LX.WN.y='雲湖';
+const kind={fly:'fly',hover:'hover',trunk:'wall',stele:'wall',ring:'flat',rock:'flat',flower:'flat',water:'flat'};
+for(const b of Y.bugs){BUG_BY[b.id]=[b.id,b.n,b.k==='fly'?'🦋':'🐞',0,b.r,'yunhu','',b.k==='fly'||b.k==='hover'?1:0,b.p,b.d,'yunhu'];LX.BUGK[b.id]=kind[b.k];LX.BUG_SZ[b.id]=b.s/2;LX.BUGSZ[b.id]=b.sz;LX.GINFO['bug:'+b.id]={n:b.n,ic:b.pic,cat:'bug',tags:b.r>=3?['rare']:[],d:b.d}}
+for(const f of Y.fish){FBY[f.id]={id:f.id,n:f.n,w:'y',r:f.r,t:'',need:'',sz:f.sz,p:f.p,sh:f.sh,c:['#8aa','#fff','#567'],mk:'plain',d:f.d};LX.FMODEL[f.id]=1}
+/* 魚的模型：第一次要拿在手上的時候才下載 */
+const hold=LX.L.fishMeshOf;if(hold)LX.L.fishMeshOf=f=>{want(f&&f.id);return hold(f)};
+const want=id=>{const f=Y.fishBy[id],G=LX.FGLB&&LX.FGLB();if(!f||!G||G[id])return;Y.model(T,f).then(m=>{G[id]=m}).catch(()=>{})};
+setInterval(()=>{const G=LX.FGLB&&LX.FGLB();if(!G)return;for(const e of LF().inv)if(Y.fishBy[e[0]]&&!G[e[0]]){want(e[0]);break}},4000);
+/* ---------- 收進背包 ---------- */
+const js=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+function receive(){const W=js(Y.KEY);if(!W||!W.q)return;const me=js('mz.id')||'';if(W.who&&me&&W.who!==me)return;const q=W.q,nb=(q.b||[]).length,nf=(q.f||[]).length,use=q.en||q.cast||Object.keys(q.net||{}).length||Object.keys(q.bait||{}).length;if(!nb&&!nf&&!use)return;
+ /* 先把待收清單清空再收，重開也不會收兩次 */W.q={b:[],f:[],net:{},bait:{},en:0,cast:0};W.who=me||W.who;try{localStorage.setItem(Y.KEY,JSON.stringify(W))}catch(e){return}
+ const d=LF(),dx=LX.BUGDEX(),bag=LX.bag();let nLeg=0,fLeg=0,full=0;
+ for(const [id,cm,at] of q.b||[]){const b=Y.bugBy[id];if(!b)continue;const e=dx[id]||(dx[id]=[0,at||Date.now()]);e[0]++;if(!(e[2]>=cm))e[2]=cm;giAdd('bug:'+id,1);if(b.r>=4)nLeg++}
+ for(const [id,cm,at] of q.f||[]){const f=Y.fishBy[id];if(!f)continue;const e=d.fish[id]||(d.fish[id]=[0,0,at||Date.now()]);e[0]++;e[1]=Math.max(e[1],cm);if(d.inv.length<60)d.inv.push([id,cm]);else full++;const day=LX.fishDay();if(Math.floor(((at||0)+288e5)/864e5)===LX.today())day.n++;if(f.r>=4)fLeg++}
+ for(const t in q.net||{}){const N=LX.NETD(),n=q.net[t]|0;if(+t===N.t)N.u=Math.max(0,N.u-n);else N.st[t]=Math.max(0,(N.st[t]|0)-n)}
+ for(const i in q.bait||{})d.bait[i]=Math.max(0,(d.bait[i]|0)-(q.bait[i]|0));
+ if(q.en&&!LX.boss())bag.en=Math.max(0,(bag.en??100)-q.en);
+ save();try{if(nb)LX.statInc('bugCatch',nb);if(nf)LX.statInc('lfFish',nf);if(q.cast)LX.statInc('lfCast',q.cast);if(nb){const D=LX.DAY3('bgR');D.n+=nb;LX.rankPost('bug',D.n)}if(nLeg){const D=LX.DAY3('bgL');D.n+=nLeg;LX.rankPost('bugL',D.n)}if(nf)LX.rankPost('fish',LX.fishDay().n);if(fLeg){const D=LX.DAY3('fsL');D.n+=fLeg;LX.rankPost('fishL',D.n)}save()}catch(e){console.warn('雲湖統計',e)}LX.profSave();
+ if(nb||nf)toast('從雲湖帶回來：'+[nb?'昆蟲 '+nb+' 隻':'',nf?'魚 '+nf+' 條':''].filter(Boolean).join('、')+(full?'（背包滿了，'+full+' 條先放生）':''),4200)}
+/* 等開場的讀取畫面收起來再收，提示才看得到 */const loading=()=>{const l=document.getElementById('loading');if(!l||l.hidden)return false;const c=getComputedStyle(l);return c.display!=='none'&&c.visibility!=='hidden'&&+c.opacity>.05};
+let tries=0;const wait=setInterval(()=>{if(++tries>900)clearInterval(wait);if(loading()||!LX.meAv()||document.hidden)return;clearInterval(wait);receive()},700);
+addEventListener('storage',e=>{if(e.key===Y.KEY)setTimeout(()=>loading()||receive(),400)});addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>loading()||receive(),300)});
+/* ---------- 圖鑑的「雲湖」分頁 ---------- */
+let tab='f',top='';const got=(k,id)=>k==='b'?LX.BUGDEX()[id]:LF().fish[id],num=k=>(k==='b'?Y.bugs:Y.fish).filter(q=>got(k,q.id)?.[0]).length;
+const regions=()=>'<div class="row" style="flex-wrap:wrap">'+top+'<button class="primary" aria-pressed="true" data-act="lfDexTab" data-v="yunhu">雲湖</button></div>';
+function page(){const L=tab==='b'?Y.bugs:Y.fish;openSheet('lfDex','📖 雲湖',regions()+'<div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:9px 0">'+[['f','魚'],['b','昆蟲']].map(([k,n])=>'<button class="'+(tab===k?'primary':'secondary')+'" data-act="yunhuTab" data-v="'+k+'">'+n+'<br><small style="color:inherit">'+num(k)+' / 20</small></button>').join('')+'</div><p class="note">沒遇過的只看得到黑影，點一下看牠住在哪裡。登錄 8、12、16 種以後，才有機會遇到三種傳說。</p><div class="lf-dex">'+L.map(q=>{const e=got(tab,q.id)?.[0];return '<button data-act="yunhuOne" data-v="'+q.id+'" class="'+(e?'':'no')+'"><img alt="" src="'+(tab==='b'?q.pic:e?q.icon:q.dark)+'?v=1" style="'+(tab==='b'?'height:64px;'+(e?'':'filter:brightness(0) opacity(.4)'):'')+'"><b>'+(e?q.n:'？？？')+'</b><small>'+(e?e+(tab==='b'?' 隻':' 條'):'★'.repeat(q.r))+'</small></button>'}).join('')+'</div>')}
+HANDLERS.yunhuTab=v=>{tab=v==='b'?'b':'f';page()};
+HANDLERS.yunhuOne=id=>{const b=Y.bugBy[id],q=b||Y.fishBy[id];if(!q)return;const k=b?'b':'f',e=got(k,id),n=e?.[0],big=b?e?.[2]:e?.[1];openSheet('lfDexOne','📖 '+(n?q.n:'？？？'),'<div class="lf-card"><div style="text-align:center"><img alt="" src="'+(b?q.pic:n?q.icon:q.dark)+'?v=1" style="'+(b?'width:140px;height:140px;object-fit:contain;'+(n?'':'filter:brightness(0) opacity(.4)'):'')+'"></div><div class="nm">'+(n?q.n:b?'還沒抓到':'還沒釣到')+'</div><div class="st">'+star(q.r)+'　'+RN[q.r]+(b?'':'・淡水魚')+'</div><p class="lead" style="margin:8px 0">'+(n?q.d:b?'還不知道是什麼樣的蟲。':'還不知道是什麼樣的魚。')+'</p><p class="note">住在：'+(b?q.at:q.where)+(b?'':'<br>'+(q.gate?'只吃：':'愛吃：')+Y.baits[q.bait])+(q.gate?'<br>登錄 '+q.gate+' 種雲湖的'+(b?'昆蟲':'魚')+'以後，才有機會遇到。':'')+(n?'<br>'+(b?'抓過 '+n+' 隻':'釣過 '+n+' 條')+(big?'，最大 '+big+' 公分':'')+(b?'・小潘收購 '+q.p+' 幣':''):'')+'</p></div><div class="row"><button class="secondary" data-act="yunhuTab" data-v="'+k+'">回圖鑑</button></div>')};
+/* 每次打開圖鑑，在上面那一排按鈕最後面補一顆「雲湖」（正式版的排法不一樣，兩種都認得） */
+const inject=()=>{const s=document.querySelector('[data-act="lfDexTab"][data-v="s"]'),row=s&&s.parentElement;if(!row||row.querySelector('[data-v="yunhu"]'))return;top=[...row.children].map(b=>{const c=b.cloneNode(true);c.className='secondary';c.setAttribute('aria-pressed','false');return c.outerHTML}).join('');const b=s.cloneNode(false);b.className='secondary';b.setAttribute('aria-pressed','false');b.dataset.v='yunhu';b.textContent='雲湖';row.append(b);if(getComputedStyle(row).display==='grid')row.style.gridTemplateColumns='repeat('+row.children.length+',minmax(0,1fr))';else row.style.flexWrap='wrap'};
+for(const k of ['lfDex','lfDexTab','bagDex67']){const f=HANDLERS[k];if(!f)continue;HANDLERS[k]=(v,...a)=>{if(k==='lfDexTab'&&v==='yunhu')return page();const r=f(v,...a);inject();return r}}
+if(LX.L.dex){const f=LX.L.dex;LX.L.dex=(...a)=>{const r=f(...a);inject();return r}}
+/* 從別的地方點到雲湖的蟲或魚，也看這裡的介紹 */
+for(const k of ['lfBugOne','lfDexOne']){const f=HANDLERS[k];if(f)HANDLERS[k]=(v,...a)=>Y.bugBy[v]||Y.fishBy[v]?HANDLERS.yunhuOne(v):f(v,...a)}
+/* 小潘那邊寫的「昆蟲圖鑑 幾／幾」是小鎮的，雲湖的分開寫 */
+{const f=HANDLERS.lfBugCol;if(f)HANDLERS.lfBugCol=(...a)=>{const r=f(...a),n=num('b');if(n)for(const p of document.querySelectorAll('.note'))if(/昆蟲圖鑑 \d+\/\d+/.test(p.innerHTML)){p.innerHTML=p.innerHTML.replace(/昆蟲圖鑑 (\d+)\/(\d+)/,(m,c,t)=>'昆蟲圖鑑 '+Math.max(0,c-n)+'/'+t+'、雲湖 '+n+'/20');break}return r}}
+window.MZ_YUNHU={page,receive};
+})();
