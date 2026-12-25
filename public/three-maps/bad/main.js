@@ -20,7 +20,7 @@ B.birdHome=()=>{if(zone!=='badlands'||!S.side.s07||B.byName('鸚鵡'))return;con
 B.COWS=['老花','黑白','小黑','花花','近視','阿弟','紅襪子'];
 /* ---------- 跑步驟 ---------- */
 async function runStep(fn,after){const id=B.run();busy=true;try{await fn(id);if(id!==B.run())return false;busy=false;await after();return true}catch(e){if(e!==ABORT)console.error(e),B.err=String(e&&e.message||e);return false}finally{if(id===B.run())busy=false}}
-const ENDT={train:'枕木號，準時發車',bones:'牠是搬家了',mail:'今天，寄出六十二封'};
+const ENDT={train:'赤砂號，準時發車',bones:'牠是搬家了',mail:'今天，寄出六十二封'};
 const cur=()=>{const k=S.track,m=B.MAIN[k];return m&&!done(k)?{k,m,n:S[k],step:m.steps[S[k]]}:null};B.cur=cur;
 const zoneOf=s=>s.zone||'badlands';
 function startMain(){if(B.introNeed&&B.introNeed()&&!busy&&!side){runStep(B.intro,async()=>{cool=.6});return}const c=cur();if(!c||busy||side||zoneOf(c.step)!==zone)return;if(c.step.need){const w=c.step.need();if(w)return}if(rest){if(hypot(X.x-rest[0],X.z-rest[1])<6)return;rest=null}

@@ -12,8 +12,8 @@ def arr(j,bin_,i):
     a=j['accessors'][i]; v=j['bufferViews'][a['bufferView']]; t=CT[a['componentType']]; c=NC[a['type']]; o=v.get('byteOffset',0)+a.get('byteOffset',0); st=v.get('byteStride')
     if st and st!=c*t().nbytes: return np.stack([np.frombuffer(bin_,t,c,o+k*st) for k in range(a['count'])])
     return np.frombuffer(bin_,t,c*a['count'],o).reshape(a['count'],c)
-def tex(j,bin_,k,name,q):
-    v=j['bufferViews'][j['images'][k]['bufferView']]; o=v.get('byteOffset',0); im=Image.open(io.BytesIO(bin_[o:o+v['byteLength']])); im=im.convert('RGB'); im.save(out+name,'WEBP',quality=q,method=6); return im
+def tex(j,bin_,k,name,q,fix=None):
+    v=j['bufferViews'][j['images'][k]['bufferView']]; o=v.get('byteOffset',0); im=Image.open(io.BytesIO(bin_[o:o+v['byteLength']])); im=im.convert('RGB'); im=fix(im) if fix else im; im.save(out+name,'WEBP',quality=q,method=6); return im
 def pack(f,name):
     j,b=load(f); new=[]; blob=bytearray(); views=[]; mode={}
     for m in j['meshes']:
@@ -45,10 +45,20 @@ def pack(f,name):
     while len(blob)%4: blob.append(0)
     j['buffers']=[{'byteLength':len(blob)}]; s=json.dumps(j,separators=(',',':'),ensure_ascii=False).encode(); s+=b' '*(-len(s)%4)
     open(out+name,'wb').write(struct.pack('<III',0x46546C67,2,12+8+len(s)+8+len(blob))+struct.pack('<II',len(s),0x4E4F534A)+s+struct.pack('<II',len(blob),0x004E4942)+blob); print(name,os.path.getsize(f),'→',os.path.getsize(out+name))
+def plate(im):
+    """車頭前面的牌子：枕木號 → 赤砂號（主委 12/26 00:37）。只蓋掉前兩個字，號、翅膀、金框照原圖"""
+    import cv2; from PIL import ImageDraw,ImageFont
+    a=np.asarray(im).copy(); x0,x1,y0,y1=150,292,674,744; r=a[y0:y1,x0:x1].astype(int); m=((r[...,0]>95)&(r[...,0]>r[...,2])).astype(np.uint8)*255
+    col=tuple(int(v) for v in np.median(r[(r[...,0]>240)],0)); m=cv2.dilate(m,np.ones((5,5),np.uint8)); a[y0:y1,x0:x1]=cv2.inpaint(a[y0:y1,x0:x1].copy(),m,5,cv2.INPAINT_TELEA)
+    # 蓋掉的地方補回旁邊一樣的細紋
+    n=a[y0:y1,364:374].astype(int); n=n-n.mean(1,keepdims=True); k=np.tile(n,(1,15,1))[:,:x1-x0]; a[y0:y1,x0:x1]=np.where(m[...,None]>0,np.clip(a[y0:y1,x0:x1]+k,0,255),a[y0:y1,x0:x1]).astype(np.uint8)
+    S=4; L=Image.new('L',(im.width*S//2,128*S),0); d=ImageDraw.Draw(L); f=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc',59*S,index=3)
+    for c,cx in (('赤',182.5),('砂',256)): d.text((cx*S,(705.2-640)*S),c,fill=255,font=f,anchor='mm')
+    L=L.resize((im.width//2,128),Image.LANCZOS); o=Image.fromarray(a); o.paste(Image.new('RGB',L.size,col),(0,640),L); return o
 rep,run=sys.argv[1:3]
 for i in range(1,5): pack(f'{rep}/Models/Engine{i}.glb',f'e{i}.glb'); pack(f'{rep}/Models/Coach{i}.glb',f'c{i}.glb')
 pack(run+'/Sleeper07.glb','run.glb')
 def rough(j,b,name):
     v=j['bufferViews'][j['images'][1]['bufferView']]; o=v.get('byteOffset',0); Image.open(io.BytesIO(b[o:o+v['byteLength']])).convert('RGB').save(out+name,'WEBP',lossless=True)
 j,b=load(rep+'/Models/Engine1.glb'); tex(j,b,0,'skin_fix.webp',88); rough(j,b,'mr_fix.webp')
-j,b=load(run+'/Sleeper07.glb'); tex(j,b,0,'skin_run.webp',90); rough(j,b,'mr_run.webp')
+j,b=load(run+'/Sleeper07.glb'); tex(j,b,0,'skin_run.webp',90,plate); rough(j,b,'mr_run.webp')
