@@ -132,6 +132,7 @@ async function api(req, env, url) {
 
 const evtClean = e => { const now = Date.now(); e = e || {}; return { now, fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 90) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; };
 const T2_OPEN = false;
+const NY27 = Date.UTC(2026, 11, 31, 16, 0, 0); /* 2027/1/1 00:00 in Taiwan */
 export class Hall extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
   async fetch(req) {
@@ -449,10 +450,10 @@ export class Lobby extends DurableObject {
 
   // 全服煙火 (from the chair, or from the timetable): starts 10 s from now so every phone can fetch the song first; not while one is still running
   async runFw(shIn, txtIn, cuIn) {
-    const LENS = [218, 97, 126, 186], txt = plain(txtIn, 24); let sh = LENS[shIn | 0] ? shIn | 0 : 0, len = LENS[sh], cu = "";
+    const LENS = [218, 97, 126, 186, 184], txt = plain(txtIn, 24); let sh = LENS[shIn | 0] ? shIn | 0 : 0, len = LENS[sh], cu = "";
     if (cuIn) { cu = String(cuIn).replace(/[^a-z0-9]/g, "").slice(0, 12); const show = cu && await this.ctx.storage.get("fwc:" + cu); if (!show) return { ok: false, gone: true }; sh = show.song | 0; len = show.len || LENS[sh]; }
-    const last = (await this.ctx.storage.get("fwAt")) || 0, lastLen = (await this.ctx.storage.get("fwLen")) || 218; if (Date.now() - last < (lastLen + 16) * 1000) return { ok: false, busy: true };
-    const at = Date.now() + 10000; await this.ctx.storage.put("fwAt", at); try { await this.newsAdd({ k: "fw", g: sh, x: txt }); } catch {} /* for tomorrow's paper */ await this.ctx.storage.put("fwLen", len); const seed = (Math.random() * 4294967295) >>> 0;
+    const last = (await this.ctx.storage.get("fwAt")) || 0, lastLen = (await this.ctx.storage.get("fwLen")) || 218; const ny = sh === 4 && !cu; if (!ny && Date.now() - last < (lastLen + 16) * 1000) return { ok: false, busy: true }; /* (the New Year show is never skipped because another one is still running) */
+    const toNY = NY27 - Date.now(), at = ny && toNY > 2000 && toNY < 16000 ? NY27 : Date.now() + 10000; /* (on the night itself the countdown ends exactly at midnight) */ await this.ctx.storage.put("fwAt", at); try { await this.newsAdd({ k: "fw", g: sh, x: txt }); } catch {} /* for tomorrow's paper */ await this.ctx.storage.put("fwLen", len); const seed = (Math.random() * 4294967295) >>> 0;
     await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/fireworks", { method: "POST", body: JSON.stringify({ seed, at, sh, txt, len, cu }) }).catch(() => {})));
     return { ok: true };
   }
@@ -470,6 +471,8 @@ export class Lobby extends DurableObject {
   // The night market's default hours, set once: open 17:00, close at midnight, Taiwan time, every day. The chair can change or delete them under 定時活動.
   async schedSeed() {
     if (this._seeded) return; this._seeded = true;
+    /* 2027 跨年煙火 (12/25 16:02 主委): put on the timetable once, for 12/31 23:59:50 Taiwan time; the chair can move or delete it there like any other entry */
+    if (Date.now() < NY27 - 20000 && !(await this.ctx.storage.get("ny27"))) { const l = (await this.ctx.storage.get("sched")) || []; l.push({ id: "ny27", at: NY27 - 10000, k: "fw", sh: 4, txt: "", daily: false, cu: "" }); await this.ctx.storage.put("sched", l); await this.ctx.storage.put("ny27", 1); await this.schedArm(l); }
     if (await this.ctx.storage.get("schedSeed1")) return;
     const tw = 8 * 3600000, day = 86400000, now = Date.now();
     const nx = h => { let t = Math.floor((now + tw) / day) * day + h * 3600000 - tw; while (t <= now) t += day; return t; };
@@ -880,7 +883,7 @@ export class Lobby extends DurableObject {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       if (req.method === "POST") {
         let b = {}; try { b = await req.json(); } catch {} const now = Date.now();
-        const list = (Array.isArray(b.items) ? b.items : []).slice(0, 60).map(e => ({ id: clean(e.id, 12) || Math.random().toString(36).slice(2, 10), at: Number(e.at) || 0, k: ["fw", "mkOpen", "mkClose", "ev", "sl"].includes(e.k) ? e.k : "fw", op: ["fish", "bug", "dig", "free"].includes(e.op) ? e.op : "", min: Math.max(1, Math.min(240, Number(e.min) || 30)), ids: (Array.isArray(e.ids) ? e.ids : []).map(v => String(v || "").replace(/[^a-z0-9_]/gi, "").slice(0, 24)).filter(Boolean).slice(0, 60), nm: plain(e.nm, 24), sh: (e.sh | 0) & 3, txt: plain(e.txt, 24), daily: !!e.daily, cu: String(e.cu || "").replace(/[^a-z0-9]/g, "").slice(0, 12) }))
+        const list = (Array.isArray(b.items) ? b.items : []).slice(0, 60).map(e => ({ id: clean(e.id, 12) || Math.random().toString(36).slice(2, 10), at: Number(e.at) || 0, k: ["fw", "mkOpen", "mkClose", "ev", "sl"].includes(e.k) ? e.k : "fw", op: ["fish", "bug", "dig", "free"].includes(e.op) ? e.op : "", min: Math.max(1, Math.min(240, Number(e.min) || 30)), ids: (Array.isArray(e.ids) ? e.ids : []).map(v => String(v || "").replace(/[^a-z0-9_]/gi, "").slice(0, 24)).filter(Boolean).slice(0, 60), nm: plain(e.nm, 24), sh: Math.max(0, Math.min(4, e.sh | 0)), txt: plain(e.txt, 24), daily: !!e.daily, cu: String(e.cu || "").replace(/[^a-z0-9]/g, "").slice(0, 12) }))
           .filter(e => e.at > now - 60000 && e.at < now + 31 * 86400000);
         await this.ctx.storage.put("sched", list); await this.schedArm(list); return json({ ok: true, items: list });
       }

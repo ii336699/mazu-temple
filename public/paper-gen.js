@@ -467,7 +467,7 @@ export function buildPaper(data) {
   if ((c.ftDone || 0) >= 3) { const w = top("ftDone"); add("ft", 41, { v: c.ftDone, y: w && w.v >= 2 ? `${w.n} 連算了 ${w.v} 次，據說是在問姻緣。` : "" }, "廟務", "🔮"); }
   if ((c.sit_tub || 0) >= 3) { const w = top("sit_tub"); add("onsen", 37, { v: c.sit_tub, y: w ? `最愛泡的是 ${w.n}。` : "" }, "生活", "♨️"); }
   /* fireworks shows that night */
-  const fws = ev.filter(e => e.k === "fw"); if (fws.length) { const SH = ["經典煙火秀", "春櫻煙火秀", "龍騰煙火秀", "眾神煙火秀"], e = fws[fws.length - 1], at = new Date((e.at || 0) + 8 * 3600e3);
+  const fws = ev.filter(e => e.k === "fw"); if (fws.length) { const SH = ["經典煙火秀", "春櫻煙火秀", "龍騰煙火秀", "眾神煙火秀", "2027 跨年煙火秀"], e = fws[fws.length - 1], at = new Date((e.at || 0) + 8 * 3600e3);
     const hm = String(at.getUTCHours()).padStart(2, "0") + ":" + String(at.getUTCMinutes()).padStart(2, "0");
     add("fw", 66, { x: fws.length > 1 ? `${fws.length} 場煙火` : SH[e.g | 0] || "煙火秀", y: hm, m: e.x ? `煙火最後打出主委的話：「${e.x}」。` : "" }, "娛樂", "🎆"); }
   /* made-up little stories of temple life, never the same one twice in a month or so */

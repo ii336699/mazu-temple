@@ -6854,7 +6854,7 @@ function cutSfx(){ if(AU.bus){ try{ AU.bus.disconnect(); }catch(e){} AU.bus=null
 const ZEN_SONGS=[["music.mp3","廟裡音樂","廟裡音樂"],["rearsong.mp3","後殿音樂","廟裡音樂"],["catsong.mp3","貓咪歌","廟裡音樂"],
   ["fwsong.mp3","經典煙火歌","煙火"],["fw1.mp3","春櫻","煙火"],["fw2.mp3","龍騰","煙火"],["fw3.mp3","眾神","煙火"],
   ...[0,10,9,8,11,7,6,5,4,3,2,1].map(i=>["busk/b"+String(i+1).padStart(2,"0")+".m4a",["記得我忘記","慢慢欣賞","可鹽可甜","妳沒有說","龜毛先生","詩情難忘","一個人的旅程","禁止正常","撲火","晚安以前","那個我","城市停電了"][i],"街頭藝人玖玖"])];
-const areaTrack39=()=>window.MZ_REGION==="moon"?"moon":null;
+const areaTrack39=()=>window.MZ_REGION==="moon"?(typeof FW!=="undefined"&&FW.on&&FW_SHOWS[FW.sh]&&FW_SHOWS[FW.sh].ny?"fw":"moon"):null;
 const TRK_SRC={moon:"/v35/moon67/audio/suno_d_2.m4a",race:"racesong.mp3",main:"music.mp3",rear:"rearsong.mp3",cat:"catsong.mp3",fw:"fwsong.mp3",claw:"clawsong.mp3",out:WINTER.on?((window.IMG_PACK&&IMG_PACK["xmassong.mp3"])||"xmassong.mp3"):"outsong.mp3", /* (12/1 主委「聖誕音樂我給你了」: in winter, outside the temple — the town, the shop street, the beach — plays the chair's two Christmas songs, one after the other) */room:"roomsong.mp3",forest:WINTER.on?((window.IMG_PACK&&IMG_PACK["xmassong.mp3"])||"xmassong.mp3"):"forestsong.mp3", /* (12/1 主委「森林的歌為什麼沒換」: the forest plays the Christmas songs in winter too) */spring:"springsong.mp3",journey:"busk/b07.m4a",zen:(()=>{ try{ const v=JSON.parse(localStorage.getItem("mz.zenSong")); if(ZEN_SONGS.some(q=>q[0]===v)) return v; }catch(e){} return "rearsong.mp3"; })()}, TRK_TOP={moon:.32,cloudlake:.34,race:.45,main:.38,rear:.38,cat:.55,fw:.6,claw:.5,zen:.4,out:.25,room:.26,forest:.3,spring:.32,journey:.38} /* (out, room: the chair's songs are mixed about 3.5 dB louder than music.mp3) */;
 const TRK={main:bgm}, TRG={}, MIX={moon:0,cloudlake:0,main:1,race:0,rear:0,cat:0,fw:0,claw:0,zen:0,out:0,room:0,forest:0,spring:0,journey:0}, STALL={t:0,last:-1,n:0}; let duckF=1;
 function trkRoute(n){ if(!ac||TRG[n]!==undefined||!TRK[n]) return; try{ const sN=ac.createMediaElementSource(TRK[n]), g=ac.createGain(); g.gain.value=0; sN.connect(g).connect(audioOut(ac)); TRK[n].volume=1; TRG[n]=g; }catch(e){ TRG[n]=null; } }
@@ -9098,7 +9098,24 @@ let FW_LEN=218;
 /* ---- three more shows (1:30 / 2:00 / 3:00), each cut to its own song. New pieces: 吊車／風火輪 (spinning wheels, hanging or flying up),
    彩千輪, 巨型 (giant shells), 拖尾 (comets that leave their own colour behind), 閃爍 (strobing stars), low shells, and at the end, after the
    climax and a breath of empty sky, one 神明 drawn in sparks on its own so nothing crosses it ---- */
-const FW_SHOWS=[{n:"經典煙火秀",d:"3 分 36 秒・媽祖",len:218,song:"fwsong.mp3"},{n:"春櫻",d:"1 分 30 秒",len:97,song:"fw1.mp3"},{n:"龍騰",d:"2 分鐘",len:126,song:"fw2.mp3"},{n:"眾神",d:"3 分鐘",len:186,song:"fw3.mp3"}];
+const FW_SHOWS=[{n:"經典煙火秀",d:"3 分 36 秒・媽祖",len:218,song:"fwsong.mp3"},{n:"春櫻",d:"1 分 30 秒",len:97,song:"fw1.mp3"},{n:"龍騰",d:"2 分鐘",len:126,song:"fw2.mp3"},{n:"眾神",d:"3 分鐘",len:186,song:"fw3.mp3"},{n:"2027 跨年",d:"3 分鐘・五個地區各放一套",len:184,song:"fw3.mp3",ny:1}];
+/* 2027 跨年煙火 (12/25 16:02 主委): its own engine and programmes, in ny2027.js, fetched when the show is announced. Here: which area this player stands in, the camera, sound. */
+const NYF={on:false,api:null,req:null,k:"T",tk:0,sn:0};
+const FWSKY={get on(){ return FW.on||(NYF.on&&FW.pendingAt>0); },get pendingAt(){ return FW.pendingAt; }}; /* (the countdown is seen in a night sky) */
+function nyArea(){ if(window.MZ_REGX&&MZ_REGX.k) return "M"; if(LAKE.on) return NYF.k; const z=meAv.pos.y, k=NYF.k, h=q=>k===q?3:0; if(z>58-h("S")) return "S"; if(z<-145+h("F")) return "F"; if(z<-52+h("W")) return "W"; return "T"; }
+function nyLoad(){ return NYF.req||(NYF.req=new Promise((ok,no)=>{ if(window.MZ_NY2027) return ok(); const c=document.createElement("script"); c.src="/ny2027.js?v=1"; c.onload=ok; c.onerror=()=>{ NYF.req=null; c.remove(); no(Error("ny2027")); }; document.head.append(c); })); }
+function nyStart(seed,n=0){ nyLoad().then(()=>{ if(!NYF.on||FW.seed!==seed) return; nyStop(); const v=new T.Vector3(); NYF.on=true; NYF.api=MZ_NY2027({T,scene,low:Q.low,aspect:()=>window.innerWidth/Math.max(1,window.innerHeight),px:()=>2/Math.max(1,window.innerHeight),
+    eye:()=>{ camera.getWorldDirection(v); const l=Math.hypot(v.x,v.z)||1; return {x:camera.position.x,y:camera.position.y,z:camera.position.z,fx:v.x/l,fz:v.z/l,fov:camera.fov,asp:window.innerWidth/Math.max(1,window.innerHeight)}; },
+    ground:(x,z)=>{ try{ return MZ_REGX.ground(3000+x,z); }catch(e){ return 0; } },
+    sound:(k,x,y,z)=>{ const now=performance.now(); if(now-NYF.sn<(k==="big"?60:130)) return; NYF.sn=now; fwSound(k,x,y,z); },
+    tick:n=>{ try{ tone(n>3?660:880,.22,.07,"triangle"); if(n<=3) tone(1320,.22,.035,"sine"); }catch(e){} }}); NYF.api.seed(seed); }).catch(e=>{ if(n<4&&NYF.on&&FW.seed===seed) setTimeout(()=>nyStart(seed,n+1),1500); }); }
+function nyStop(){ if(NYF.c){ NYF.c=0; fwClean(false); } NYF.w=0; if(NYF.api) try{ NYF.api.end(); }catch(e){} NYF.api=null; }
+function nyTick(){ if(!NYF.api) return; const t0=FW.pendingAt||FW.t0, t=(performance.now()-t0)/1000; if((NYF.tk++&15)===0){ const k=nyArea(); if(k!==NYF.k){ NYF.k=k; renderSparkBtn(); } } 
+  /* the countdown and the last words are for looking at: the buttons step aside by themselves (the eye in the corner brings them back) and return afterwards */
+  const w=t<2.5?1:t>159.5&&t<181.5?2:0; if(w!==NYF.w){ NYF.w=w; if(w&&!sheetKind&&!document.body.classList.contains("fwclean")){ fwClean(true); NYF.c=1; } else if(!w&&NYF.c){ NYF.c=0; fwClean(false); } }
+  if(!NYF.api.tick(t,NYF.k)){ nyStop(); NYF.on=false; } }
+/* the fixed viewpoints: during the 2027 show the first one is the whole of the area you are in */
+function fwSpots(){ if(!NYF.on||!NYF.api) return FW_SPOTS; const v=NYF.api.view(NYF.k); return NYF.k==="T"?[v,...FW_SPOTS]:[v]; }
 const FW_GOD_NAMES=["mazu","guangong","xuantian","guanyin","yuelao","tudi","caishen","wenchang","zhusheng","dizang","doumu","jiutian","huye"];
 const FW_GOD_LABEL={mazu:"天上聖母",guangong:"關聖帝君",xuantian:"玄天上帝",guanyin:"觀世音菩薩",yuelao:"月下老人",tudi:"福德正神",caishen:"武財神",wenchang:"文昌帝君",zhusheng:"註生娘娘",dizang:"地藏王菩薩",doumu:"斗姥元君",jiutian:"九天玄女",huye:"虎爺"};
 let FW_GODS=null, fwGodsReq=null;
@@ -9294,7 +9311,7 @@ function todPhase(){ let p=(Date.now()/1000%TOD_LEN)/TOD_LEN; if(typeof window.M
 const _dn={night:0,day:0};
 function dayNight(dt){ const want=(FW.on||LAKE.on)?{night:.6,day:0}:todPhase(); /* the show sky: a darker dusk so the colours stand out */ const k=_dn.init?Math.min(1,dt*.5):1; _dn.init=1; _dn.night+=(want.night-_dn.night)*k; _dn.day+=(want.day-_dn.day)*k;
   // Once connected, the world clock and the sun are both set by forest.setPhase.
-  if(!window.MZ_MAPX?.zone)sky.setSkyPhase35(sky.gamePhase35(TOD_LEN,FW,LAKE,ISL),sky.clock35);
+  if(!window.MZ_MAPX?.zone)sky.setSkyPhase35(sky.gamePhase35(TOD_LEN,FWSKY,LAKE,ISL),sky.clock35);
   if(sunLight){
   sunLight.intensity=.75*(1-_dn.night)+.5*_dn.day; sunLight.color.setRGB(1,.6+.38*_dn.day,.32+.6*_dn.day);
   /* inside the 偏殿, the rear hall and the side halls the fill light comes up (no lights added, so nothing recompiles) */
@@ -9318,12 +9335,12 @@ function fwCountdown(at){ if(!fwCountEl){ fwCountEl=document.createElement("div"
     fwCountEl.hidden=false; fwCountEl.innerHTML=`🎆 「${esc(FW_SHOWS[FW.sh].n)}」${Math.ceil(left)} 秒後開始<small>${pct>=100?"音樂已備妥":"正在下載煙火音樂 "+pct+"%"}，請到廟外廣場</small>`; setTimeout(tick,250); }; tick(); }
 async function fwStart(seed,elapsedMs,sh,txt,cu){ if(FWED.on) fwedExit(true); sh=FW_SHOWS[sh]?(sh|0):0; let S=FW_SHOWS[sh]; const el=(elapsedMs||0)/1000; if(el>S.len+30||seed===FW.seed) return;
   let cust=null; if(cu){ cust=await fwedGet(cu); if(cust){ sh=cust.song|0; S={...FW_SHOWS[sh],n:cust.name,len:cust.len||FW_SHOWS[sh].len}; } } if(el>S.len||seed===FW.seed) return; seenOnce("f"+seed);
-  FW.seed=seed; FW.sh=sh; FW.cust=cust; FW.txt=String(txt||"").slice(0,24); FW_LEN=S.len; fwSong(S.song); if(sh) fwGodsLoad();
-  if(el<0){ const at=performance.now()-el*1000; FW.pendingAt=at; fwSharp35(); fwCountdown(at); setTimeout(renderSparkBtn,0); toast(`主委即將施放「${cust?cust.name:S.n}」煙火，先幫你下載音樂`,4000); setTimeout(()=>{ if(FW.seed===seed&&!FW.on) fwGo(seed,0); },-el*1000); return; }
+  FW.seed=seed; FW.sh=sh; FW.cust=cust; FW.txt=String(txt||"").slice(0,24); FW_LEN=S.len; fwSong(S.song); nyStop(); NYF.on=!!(S.ny&&!cust); if(NYF.on){ NYF.k=nyArea(); nyStart(seed); } else if(sh) fwGodsLoad();
+  if(el<0){ const at=performance.now()-el*1000; FW.pendingAt=at; fwSharp35(); if(!NYF.on) fwCountdown(at); setTimeout(renderSparkBtn,0); toast(NYF.on?"跨年倒數開始，抬頭看天空！":`主委即將施放「${cust?cust.name:S.n}」煙火，先幫你下載音樂`,4000); setTimeout(()=>{ if(FW.seed===seed&&!FW.on) fwGo(seed,0); },-el*1000); return; }
   fwGo(seed,el); }
-function fwGo(seed,el){ /* someone who reloads mid-show picks it up where it is now (already-launched shells are skipped, see fwUpdate) */ sparkDismissed=false; FW.pendingAt=0; FW.endShown=false; FW.ev=FW.cust?fwedEngine(FW.cust,seed):FW.sh?fwProgramN(FW.sh,seed):fwProgram(seed); FW.i=0; FW.t0=performance.now()-el*1000; FW.on=true; FW.endAt=FW.t0+(FW_LEN+2)*1000; try{ trk("fw").currentTime=el; }catch(e){} /* the show song starts where the show is */ FW.rockets.length=0; FW.gerbs.length=0; FW.wheels.length=0; FW.sweeps=[]; FW.fanjets=[];
+function fwGo(seed,el){ /* someone who reloads mid-show picks it up where it is now (already-launched shells are skipped, see fwUpdate) */ sparkDismissed=false; FW.pendingAt=0; FW.endShown=false; FW.ev=NYF.on?[]:FW.cust?fwedEngine(FW.cust,seed):FW.sh?fwProgramN(FW.sh,seed):fwProgram(seed); FW.i=0; FW.t0=performance.now()-el*1000; FW.on=true; FW.endAt=FW.t0+(FW_LEN+2)*1000; try{ trk("fw").currentTime=el; }catch(e){} /* the show song starts where the show is */ FW.rockets.length=0; FW.gerbs.length=0; FW.wheels.length=0; FW.sweeps=[]; FW.fanjets=[];
   while(FW.i<FW.ev.length&&FW.ev[FW.i].t<el-.2) FW.i++;
-  showCaption(FW.cust?`煙火秀「${FW.cust.name}」開始！`:FW.sh?`煙火秀「${FW_SHOWS[FW.sh].n}」開始！`:"全服煙火秀開始！"); toast("主委施放全服煙火！到廟外廣場看，還可以拿仙女棒",4500); renderSparkBtn(); }
+  if(NYF.on){ renderSparkBtn(); return; } showCaption(FW.cust?`煙火秀「${FW.cust.name}」開始！`:FW.sh?`煙火秀「${FW_SHOWS[FW.sh].n}」開始！`:"全服煙火秀開始！"); toast("主委施放全服煙火！到廟外廣場看，還可以拿仙女棒",4500); renderSparkBtn(); }
 function fwStep35(dt){
   if(FW.halos35) fwHaloTick(dt);
   if(FW.on){ const now=performance.now(), t=(now-FW.t0)/1000;
@@ -9415,6 +9432,7 @@ function fwSharp35(){
 }
 function fwUpdate(dt){
   if(FW.on||FW.used35||FW.halos35) fwStep35(dt);
+  if(NYF.api) try{ nyTick(); }catch(e){ console.warn("跨年煙火",e); nyStop(); }
   // The frame hooks below belong to the world and always run.
   dayNight(dt); try{ shadowTick(dt); }catch(e){} try{ innTick(dt); }catch(e){ if(!innTick.err){ innTick.err=1; console.error(e); } } try{ incTick(dt); }catch(e){ if(!incTick.err){ incTick.err=1; console.error(e); } } try{ buskTick(dt); }catch(e){ if(!buskTick.err){ buskTick.err=1; console.error(e); } } try{ wxTick(dt); }catch(e){ if(!wxTick.err){ wxTick.err=1; console.error(e); } } if(FWED.on) try{ fwedTick(); }catch(e){} try{ zenTick(dt); }catch(e){ if(!zenTick.err){ zenTick.err=1; console.error(e); } }
 }
@@ -9518,7 +9536,7 @@ function trainSound(){ const a=ensureAudio(); if(!a) return; for(let k=0;k<6;k++
 function trainTo(on,spot){ if(trainBusy&&performance.now()-trainBusy<2100){ setTimeout(()=>trainTo(on,spot),400); return; } trainBusy=performance.now(); let ov=$("#trainOv"); if(!ov){ ov=document.createElement("div"); ov.id="trainOv"; ov.className="train-ov"; ov.innerHTML="<p>✨ 移動中…</p>"; document.body.appendChild(ov); }
   ov.hidden=false; void ov.offsetWidth; ov.classList.add("on"); trainSound();
   setTimeout(()=>{ if(on&&LAKE.on) lakeSet(false); lakeSet(on,spot); },600); setTimeout(()=>{ ov.classList.remove("on"); trainBusy=0; setTimeout(()=>{ ov.hidden=true; },600); },1400); }
-$("#fwViewBtn").onclick=()=>{ ensureAudio(); FWV=FWV%FW_SPOTS.length+1; trainTo(true,FW_SPOTS[FWV-1]); setTimeout(renderSparkBtn,700); };
+$("#fwViewBtn").onclick=()=>{ ensureAudio(); { const L=fwSpots(); FWV=FWV%L.length+1; trainTo(true,L[FWV-1]); } setTimeout(renderSparkBtn,700); };
 function fwLeaveSpot(){ if(LAKE.on){ FWV=0; trainTo(false); } }
 
 /* 隱藏介面: every button off the screen to just watch; the faint eye in the corner (or any tap on it) brings them back */
@@ -9528,7 +9546,7 @@ $("#fwExitBtn").onclick=()=>{ fwLeaveSpot(); setTimeout(renderSparkBtn,2200); };
 $("#fwCloseBtn").onclick=()=>{ sparkDismissed=true; fwLeaveSpot(); FW.endAt=-1e9; if(mySparkler){ mySparkler=false; meAv.sparkler=false; markDirty(); } renderSparkBtn(); };
 let sparkDismissed=false; const sparkAvail=()=>FW.on||(FW.endAt>0&&!sparkDismissed); let sparkTimer35=0;
 let fwFinale=false;
-function renderSparkBtn(){ const b=$("#sparkBtn"), on=sparkAvail(); if(!(on||FW.pendingAt||LAKE.on)&&document.body.classList.contains("fwclean")) fwClean(false); fwSharp35(); $("#fwBtns").hidden=!(on||FW.pendingAt||LAKE.on)||(fwFinale&&!LAKE.on); if(!FW.on&&fwView&&!fwFinale) setFwView(false); $("#fwViewBtn").hidden=!(FW.on||FW.pendingAt||LAKE.on); $("#fwViewBtn").textContent=FWV?`🎥 視角 ${FWV}／${FW_SPOTS.length}・${FW_SPOTS[FWV-1].n}`:"🎥 看煙火視角"; $("#fwWideBtn").hidden=true; if(!on&&mySparkler){ mySparkler=false; meAv.sparkler=false; markDirty(); } if(!mySparkler&&sparkTimer35){ clearTimeout(sparkTimer35); sparkTimer35=0; } b.textContent=mySparkler?"熄滅仙女棒":"🎇 拿起仙女棒"; $("#fwCloseBtn").hidden=FW.on; $("#fwExitBtn").hidden=!LAKE.on; }
+function renderSparkBtn(){ const b=$("#sparkBtn"), on=sparkAvail(); if(!(on||FW.pendingAt||LAKE.on)&&document.body.classList.contains("fwclean")) fwClean(false); fwSharp35(); $("#fwBtns").hidden=!(on||FW.pendingAt||LAKE.on)||(fwFinale&&!LAKE.on); if(!FW.on&&fwView&&!fwFinale) setFwView(false); $("#fwViewBtn").hidden=!(FW.on||FW.pendingAt||LAKE.on); $("#fwViewBtn").textContent=FWV&&fwSpots()[FWV-1]?`🎥 視角 ${FWV}／${fwSpots().length}・${fwSpots()[FWV-1].n}`:"🎥 看煙火視角"; $("#fwWideBtn").hidden=true; if(!on&&mySparkler){ mySparkler=false; meAv.sparkler=false; markDirty(); } if(!mySparkler&&sparkTimer35){ clearTimeout(sparkTimer35); sparkTimer35=0; } b.textContent=mySparkler?"熄滅仙女棒":"🎇 拿起仙女棒"; $("#fwCloseBtn").hidden=FW.on; $("#fwExitBtn").hidden=!LAKE.on; }
 $("#sparkBtn").onclick=()=>{ ensureAudio(); mySparkler=!mySparkler; meAv.sparkler=mySparkler; markDirty(); renderSparkBtn(); if(mySparkler){ meAv.say("✨","#ffe8a0",1.5);
   sparkTimer35=setTimeout(()=>{ sparkTimer35=0; if(!mySparkler) return; mySparkler=false; meAv.sparkler=false; markDirty(); renderSparkBtn(); toast("仙女棒燒完了",2200); },60000);
 } };
@@ -9757,7 +9775,7 @@ async function fwedDelete(id){ if(!USE_CF){ save("mz.fwc",load("mz.fwc",[]).filt
 /* ---- the list of the chair's shows ---- */
 HANDLERS.fwedOpen=async()=>{ await fwedList(); const rows=FWED.list.length?FWED.list.map(s=>`<div class="sched-row"><span>🎼 ${esc(s.name)}<small style="opacity:.7">　${esc((FW_SHOWS[s.song]||{}).n||"")}・${s.n??(s.ev||[]).length} 發</small></span><span><button class="chip" data-act="fwedEdit" data-v="${s.id}">編輯</button><button class="chip" data-act="fwedDel" data-v="${s.id}">刪除</button></span></div>`).join(""):`<p class="note">還沒有自己排的煙火。</p>`;
   openSheet("contact","煙火編排器",`${backBtn}<p class="lead">自己排一場煙火：選一首歌，播放時點天空哪裡，那一拍就在那裡炸開。存好後會出現在「全服煙火」和「定時活動」裡。</p><div class="sched-list">${rows}</div>
-    <span class="group-label">新增一場（選歌）</span><div class="fw-pick">${FW_SHOWS.map((S,i)=>`<button class="secondary" data-act="fwedNew" data-v="${i}">${esc(S.n)}<small>${Math.floor(S.len/60)} 分 ${S.len%60} 秒</small></button>`).join("")}</div>`); };
+    <span class="group-label">新增一場（選歌）</span><div class="fw-pick">${FW_SHOWS.map((S,i)=>S.ny?"":`<button class="secondary" data-act="fwedNew" data-v="${i}">${esc(S.n)}<small>${Math.floor(S.len/60)} 分 ${S.len%60} 秒</small></button>`).join("")}</div>`); };
 HANDLERS.fwedNew=v=>{ const S=FW_SHOWS[+v]||FW_SHOWS[0]; fwedEnter({id:"",name:"",song:+v,len:S.len,ev:[]}); };
 HANDLERS.fwedEdit=async id=>{ const s=await fwedGet(id); if(!s){ toast("讀不到這場煙火"); return; } fwedEnter(JSON.parse(JSON.stringify(s))); };
 HANDLERS.fwedDel=async id=>{ if(!(await fwedAsk("確定刪除這場煙火？",{yes:"刪除",no:"不要"}))) return; if(await fwedDelete(id)){ delete FWED_CACHE[id]; HANDLERS.fwedOpen(); } else toast("刪不掉，請稍後再試"); };
@@ -29464,7 +29482,7 @@ async function fwShopOpen(){ if(!bldOpen("fwshop")){ toast("煙火工坊還沒�
   openSheet("t2fw","🎆 煙火工坊",`<p class="lead">師傅：「自己排一場煙火給全鎮看！選一首歌，跟著音樂點天空，那一拍就在那裡炸開。」</p><p class="note">排好、存檔以後，選一個晚上的時段施放，付 20,000 平安幣。施放的時候全鎮都看得到，報紙也會登。</p>
    ${(PFW.taken||[]).length?`<span class="group-label">已經排定的煙火秀</span>${PFW.taken.map(e=>`<p class="note" style="margin:2px 0">🎆 ${fmtAt(e.at)}　${esc(e.name||"")}的煙火秀</p>`).join("")}`:""}
    ${S?`<div class="group"><span class="group-label">你排好的：「${esc(S.name||"我的煙火")}」（${S.ev.length} 發）</span><div class="row"><button class="secondary" data-act="pfwEdit">✏️ 再修改</button></div><span class="group-label">選施放時段（20,000）</span><div class="row" style="flex-wrap:wrap;gap:6px">${PFW_SLOTS().map(at=>`<button class="${taken.has(at)?"secondary":"primary"}" data-act="pfwBook" data-v="${at}" ${taken.has(at)||mine.length?"disabled":""}>${fmtAt(at)}${taken.has(at)?"（有人了）":""}</button>`).join("")}</div>${mine.length?`<p class="note">你已經排了一場，放完才能再排。</p>`:""}</div>`:""}
-   <span class="group-label">${S?"重新排一場":"開始排"}（選歌）</span><div class="fw-pick">${FW_SHOWS.map((s,i)=>`<button class="secondary" data-act="pfwNew" data-v="${i}">${esc(s.n)}<small>${Math.floor(s.len/60)} 分 ${s.len%60} 秒</small></button>`).join("")}</div>`); }
+   <span class="group-label">${S?"重新排一場":"開始排"}（選歌）</span><div class="fw-pick">${FW_SHOWS.map((s,i)=>s.ny?"":`<button class="secondary" data-act="pfwNew" data-v="${i}">${esc(s.n)}<small>${Math.floor(s.len/60)} 分 ${s.len%60} 秒</small></button>`).join("")}</div>`); }
 HANDLERS.pfwNew=v=>{ const s=FW_SHOWS[+v]||FW_SHOWS[0]; FWED.player=1; fwedEnter({id:"",name:"",song:+v,len:s.len,ev:[]}); };
 HANDLERS.pfwEdit=()=>{ const S=T2().pfw&&T2().pfw.show; if(!S) return; FWED.player=1; fwedEnter(JSON.parse(JSON.stringify(S))); };
 window.MZ_PFW=async show=>{ const t=T2(); if(!show.id||!String(show.id).startsWith("p")) show.id="p"+Math.random().toString(36).slice(2,10); t.pfw={show:JSON.parse(JSON.stringify(show))}; save(); return true; };
@@ -30094,7 +30112,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     for(const c of M.hid) c.visible=false;
     if(M.zone&&M.hid.size&&(fr%3)===0){ const now=performance.now(); let n=0; for(const c of M.hid){ if(!c.userData.mapFreed&&now-(c.userData.mapHidT||0)>6e3&&!keep(c)){ /* (18:31 主委「完全不建」: thrown away 6 s after it appears, not 20) */ c.userData.mapFreed=1; try{ strip(c); }catch(e){ console.warn("舊場景釋放",e); } scene.remove(c); M.hid.delete(c); M.hidA=null; M.gone=(M.gone|0)+1; /* (18:20 主委「新的就是要換掉舊的 你一直抓著不放到底是？」「只留那些互動 玩家那些」: the old map's art is taken out of the scene altogether, not kept hidden — the game no longer walks through its thousands of pieces every frame. What can be tapped keeps working: the tap test looks at the tappable pieces themselves, wherever they are) */ if(++n>=4||performance.now()-now>.6) break; } } }
     if(M.hid.size){ /* (one hidden piece a frame gets its place worked out again, so a tap still finds things that were moved after they were hidden) */ const A=M.hidA&&M.hidA.length===M.hid.size?M.hidA:(M.hidA=[...M.hid]); const c=A[(M.hidI=(M.hidI|0)+1)%A.length]; if(c&&c.parent===scene) try{ UMW.call(c,true); }catch(e){} } };
-  const phaseNow=Z=>Z.skyDome.gamePhase35(TOD_LEN,FW,LAKE,ISL);
+  const phaseNow=Z=>Z.skyDome.gamePhase35(TOD_LEN,FWSKY,LAKE,ISL);
   const sync=()=>{ const Z=M.zone,p=phaseNow(Z);
     if(p!==M.phase&&Z.setPhase){
       Z.setPhase(p,Z.skyDome.clock35); M.phase=p;
