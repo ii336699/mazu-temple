@@ -324,7 +324,7 @@ if(lotus){
  let stems=[];
  function stem(x,y,z,w,lean){
  let f=t=>[x+lean*(1-t*t),y*t-.025,z+.29*sin(t*PI)];
- for(let i=0;i<9;i++)beam(f(i/9),f((i+1)/9),w,i%2?0x778044:0x828e50,w,9);
+ /* 荷梗：一整根，顏色從水面往上慢慢變淡，不分節（分節看起來像竹子） */const P=[];for(let i=0;i<=7;i++)P.push([...f(i/7),w*(1.08-.18*i/7)]);limb(P,(u,v)=>tint(0x66733c,0x8d9a57,.18+.62*v+.10*sin(u*tau*2+v*5)),9,2);
  stems.push([x+lean,z,.91]);return f}
  function leaf(x,y,z,w,a,tilt,salt){
  stem(x,y,z,.066+.009*w,sin(salt)*.86);

@@ -20,7 +20,7 @@ def shot(n): c({'shot':'/tmp/lk/s/%s.jpg'%n,'ck':1})
 def tap(x,y): c({'tap':[x,y]}); 
 def st(): return js('HU.st()')
 def load(url='/three-maps/?zone=cloudlake',S=None,how=False,extra=None):
-    store={'yunhu.story.v2':dict({'main':0,'part':{},'side':{},'got':[],'seed':12345,'track':'main','v':3},**(S or {}))}
+    store={'yunhu.story.v2':dict({'main':0,'part':{},'side':{},'got':[],'seed':12345,'track':'main','v':4},**(S or {}))}
     if not how: store['yunhu.how']={k:1 for k in ('敲竹子','蘭花仙的扇子','看影子','四個人一首歌','五個茶杯','轉經輪','照影子','畫影子','補敲晨鐘','坐好','泡茶','聞聞看','接花瓣','編花環','聽竹子','送山羊過湖','釣龍魚')}
     else: store['yunhu.how']=None
     if extra: store.update(extra)
@@ -50,3 +50,17 @@ def act(label,mx=9000):  # 等按鈕出現再按
     if t is None: print('沒有按鈕',label,st()['acts'],st()['goal']); return None
     return press(label)
 def talking(mx=9000): return until("!document.getElementById('lkTalk').hidden",mx,150)
+def talkall(gap=2600):
+    out=[]
+    for _ in range(20):
+        if talking(gap) is None: break
+        out+=talk()
+    return out
+AFTER={'main':27,'shadow':1,'part':{'note':1}}
+def bookbtn(sel): js("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='任務簿');b.click()})()"); run(400); js("document.querySelector('%s').click()"%sel)
+def side(id,S=None):
+    load('/three-maps/?zone=cloudlake',S or AFTER); bookbtn('[data-side=%s]'%id); run(2600); r=act('說話'); t=talking(9000); return r,t
+def picks(): return js("[...document.querySelectorAll('#lkBrush .pick button')].map(b=>b.textContent)")
+def pick_(i): js("document.querySelectorAll('#lkBrush .pick button')[%d].click()"%i)
+def brush(mx=12000): return until("LakeStory.H.brush&&!document.querySelector('#lkBrush .how')",mx,200)
+def begin(): run(400); js("!!document.querySelector('#lkBrush .how')") and tap(195,700); run(500)
