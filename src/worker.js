@@ -1,5 +1,6 @@
 // 雲端天后宮 multiplayer: one Durable Object per hall relays player state over WebSockets.
 // Outgoing WebSocket messages are free; incoming ones are billed at 20:1, so the server only relays.
+import { desertFetch, desertMsg, desertLeave } from "./desert.js";
 import { DurableObject } from "cloudflare:workers";
 import { buildPaper } from "../public/paper-gen.js";
 import NPCN from "../public/npc-names.json";
@@ -66,7 +67,7 @@ const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/s
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === "/ws" || url.pathname === "/rws" || url.pathname === "/halls" || LOBBY_PATHS.includes(url.pathname) || PROFILE_PATHS.includes(url.pathname)) {
+    if (url.pathname === "/ws" || url.pathname === "/rws" || url.pathname.startsWith("/des/") || url.pathname === "/halls" || LOBBY_PATHS.includes(url.pathname) || PROFILE_PATHS.includes(url.pathname)) {
       try { return await api(req, env, url); }
       catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e).slice(0, 300) }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
     }
@@ -93,6 +94,7 @@ async function api(req, env, url) {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
       return env.HALL.get(env.HALL.idFromName("race")).fetch(req);
     }
+    if (url.pathname === "/des/ws" || url.pathname === "/des/state") return env.HALL.get(env.HALL.idFromName("desert")).fetch(req); /* 無盡沙漠：大家在同一片沙漠裡（src/desert.js） */
     if (url.pathname === "/ws") {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
       const h = Math.max(0, Math.min(HALLS - 1, parseInt(url.searchParams.get("hall") || "0", 10) || 0));
@@ -123,6 +125,7 @@ export class Hall extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith("/des/")) return desertFetch(this, req, url);
     if (url.pathname === "/fireworks") { // from the lobby: everyone here starts the same seeded 3-minute show
       let b = {}; try { b = await req.json(); } catch {}
       const fw = { seed: (b.seed | 0) >>> 0, at: Number(b.at) || Date.now(), sh: b.sh | 0, txt: String(b.txt || "").slice(0, 24), len: Number(b.len) || 218, cu: String(b.cu || "").replace(/[^a-z0-9]/g, "").slice(0, 12) }; await this.ctx.storage.put("fw", fw);
@@ -311,7 +314,7 @@ export class Hall extends DurableObject {
     if (m.t === "rg") { const k = m.k | 0; if (k < 0 || k > 40 || R.g[k]) return; R.g[k] = a.id; this.rAll({ t: "rg", k, id: a.id, n: me.n }); return; } }
   async webSocketMessage(ws, msg) {
     if (typeof msg !== "string" || msg.length > 80000) return;
-    { const a0 = ws.deserializeAttachment() || {}; if (a0.race) { let m0; try { m0 = JSON.parse(msg); } catch { return; } if (!a0.gone && m0 && typeof m0.t === "string") await this.raceMsg(ws, a0, m0); return; } } /* (a drawing for the 畫圖比賽 is bigger than any other message) */
+    { const a0 = ws.deserializeAttachment() || {}; if (a0.des) { if (msg.length > 600) return; let m0; try { m0 = JSON.parse(msg); } catch { return; } if (m0 && typeof m0.t === "string") await desertMsg(this, ws, a0, m0); return; } if (a0.race) { let m0; try { m0 = JSON.parse(msg); } catch { return; } if (!a0.gone && m0 && typeof m0.t === "string") await this.raceMsg(ws, a0, m0); return; } } /* (a drawing for the 畫圖比賽 is bigger than any other message) */
     if (msg.length > MAX_MSG) return;
     let m; try { m = JSON.parse(msg); } catch { return; }
     if (!m || m.t !== "st" || typeof m.p !== "object" || !m.p) return;
@@ -334,6 +337,7 @@ export class Hall extends DurableObject {
   async webSocketError(ws) { this.leave(ws); }
   leave(ws) {
     const a = ws.deserializeAttachment() || {};
+    if (a.des) return desertLeave(this, ws, a);
     if (a.race) { try { ws.close(1000, "bye"); } catch {} if (!a.gone && a.id) this.rAll({ t: "roff", id: a.id }, ws); return; } /* (a runner's connection: nothing to tell a hall — but the other runners hear that this one dropped (12/17 18:35 主委「如果有人斷線 有沒有辦法判斷 不然有些組隊賽的很可憐」); a replaced connection is not a drop) */
     if (a.gone) { try { ws.close(1000, "bye"); } catch {} this.report(a.h); return; } // replaced by a newer connection: that player is still here
     const out = JSON.stringify({ t: "leave", id: a.id });

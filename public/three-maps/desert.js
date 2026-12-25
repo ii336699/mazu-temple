@@ -227,10 +227,15 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   }
   const groundGeo=new T.BufferGeometry();groundGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
   groundGeo.setAttribute('color',new T.Float32BufferAttribute(colors,3));groundGeo.setIndex(inds);groundGeo.computeVertexNormals();
-  const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96});
+  // 挖掘 (12/25 主委「地形真的會慢慢挖出一個洞」): the surface is cut away inside up to 24 ellipses (x,z,rx,rz);
+  // des/dig.js draws a finer patch with the real depth in the same material (digMat never cuts itself).
+  const digU={value:Array.from({length:24},()=>new T.Vector4())},digOff={value:Array.from({length:24},()=>new T.Vector4())};
+  const dune=(digs,dry)=>{const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96});
   groundMat.onBeforeCompile=h=>{
+    h.uniforms.digs=digs;
     h.vertexShader='varying vec3 desertWorld;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndesertWorld=position;');
-    h.fragmentShader='varying vec3 desertWorld;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    h.fragmentShader='varying vec3 desertWorld;uniform vec4 digs[24];\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     for(int i=0;i<24;i++){vec4 d=digs[i];if(d.z>0.){vec2 q=(desertWorld.xz-d.xy)/d.zw;if(dot(q,q)<1.)discard;}}
      vec2 w=desertWorld.xz;float pixel=max(fwidth(w.x),fwidth(w.y));
      // Break ripple trains into small windward patches. No common linear
      // carrier crosses the basin, the flat approaches or the lee of a dune.
@@ -260,7 +265,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
       // with the projected footprint, keeping motion stable at grazing angles.
       vec2 stone44=desertWorld.xz;
       float pixel44=max(fwidth(stone44.x),fwidth(stone44.y));
-      float wet44=1.-smoothstep(.4,1.04,desertWorld.y);
+      float wet44=${dry?'0.':'1.-smoothstep(.4,1.04,desertWorld.y)'};
       float bed44=.52+.24*sin(stone44.x*1.3+sin(stone44.y*1.7))+.24*cos(stone44.y*2.46+stone44.x*.85);
       float mix44=(.5+.5*wet44);
       vec2 uv44=stone44*7.25;
@@ -290,7 +295,8 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
       roughnessFactor=mix(.89,.438,clamp(mica44+.83*wet44,0.,1.));
 `);
   };
-  groundMat.customProgramCacheKey=()=>'quartzDunes44';
+  groundMat.customProgramCacheKey=()=>dry?'quartzDunes45dry':'quartzDunes45';return groundMat};
+  const groundMat=dune(digU),digMat=dune(digOff,true);
   const mesh=(geo,m,x=0,y=0,z=0,parent=g)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o};
   const groundMesh=mesh(groundGeo,groundMat);groundMesh.name='沙漠連續地形';groundMesh.receiveShadow=true;
   function terrain(x,z){
@@ -1327,9 +1333,10 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     disk(dial[0]+x,dial[1]+z,.74);
   }
   // A sandbound dhow. Strakes curve together at bow and stern.
-  const skiff=group(wreck[0],terrain(...wreck)-.54,wreck[1]);
+  // The boat can be left out (opts.wreck===false: nobody has dug it out yet) or built again somewhere else (zone.ship).
+  const buildSkiff=(skiff,hull=true,rig=true)=>{
   const strake=(f,k,dir)=>[f*(7.3+.67*k),.29*k+2.27*f**4,dir*(1-f*f)*(2.04+.098*k)];
-  for(let k=-2;k<9;k++)for(let i=-8;i<8;i++){
+  if(hull)for(let k=-2;k<9;k++)for(let i=-8;i<8;i++){
     for(const dir of [-1,1]){
       const s=i/8,t=(i+1)/8,a=strake(s,k,dir),b=strake(t,k,dir);
       if(k>5&&i===-4&&dir===1)continue;
@@ -1338,8 +1345,9 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
       if(k===8&&i%2===0)rod(skiff,wood,strake(s,-1,dir),strake(s,8,dir),.114);
     }
   }
-  for(let j=-7;j<=7;j++)box(skiff,wood,j*1.14,2.15,0,1.16,.22,5.01*(1-(j/7.95)**2));
-  for(const dir of [-1,1])rod(skiff,wood,[dir*7.1,1.95,0],[dir*13.68,5.46,0],.39,.22);
+  if(hull)for(let j=-7;j<=7;j++)box(skiff,wood,j*1.14,2.15,0,1.16,.22,5.01*(1-(j/7.95)**2));
+  if(hull)for(const dir of [-1,1])rod(skiff,wood,[dir*7.1,1.95,0],[dir*13.68,5.46,0],.39,.22);
+  if(rig){
   rod(skiff,wood,[0,.01,0],[-.85,13.61,0],.33,.17);
   rod(skiff,wood,[-8,6.8,0],[7,13,0],.142);
   for(const d of [-1,1])rod(skiff,dark,[-.82,13.23,0],[d*10,3.23,0],.042);
@@ -1353,8 +1361,10 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex(ids);geo.computeVertexNormals();
     mesh(geo,cloth[j===0||j===9?2:j===2||j===3?0:1],0,0,0,skiff);
   }
+  }
   for(const side of [-1,1]){
-    rod(skiff,dark,[5,3.27,0],[side*8,2.85,1.04],.049);
+    if(rig)rod(skiff,dark,[5,3.27,0],[side*8,2.85,1.04],.049);
+    if(!hull)continue;
     for(let i=0;i<3;i++){
       const x=side*(4.32+i*1.06);
       const h=.91+.61*fieldHash(i,side);
@@ -1362,9 +1372,13 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
       for(let k of [-1,1])box(skiff,bronze,x+k*.31,2.22+h*.5,0,.09,h+.02,1.12);
     }
   }
+  if(rig){
   rod(skiff,bronze,[-.85,13.52,0],[-.94,14.7,0],.119);
   const banner=new T.BufferGeometry();
-  banner.setAttribute('position',new T.Float32BufferAttribute([-.94,14.67,0, -.85,13.51,0,-3.67,14.21,.38],3));banner.computeVertexNormals();mesh(banner,cloth[0],0,0,0,skiff);
+  banner.setAttribute('position',new T.Float32BufferAttribute([-.94,14.67,0, -.85,13.51,0,-3.67,14.21,.38],3));banner.computeVertexNormals();mesh(banner,cloth[0],0,0,0,skiff);}
+  };
+  if(opts.wreck!==false){
+  buildSkiff(group(wreck[0],terrain(...wreck)-.54,wreck[1]));
   for(const [a,b,k] of [[-8,5,1.31],[-6.7,5.34,.88],[8,4,.72],[8.88,4.7,1.14]]){
     const X=wreck[0]+a,Z=wreck[1]+b;
     const crate=group(X,terrain(X,Z)-.21,Z);crate.rotation.y=a*.25;
@@ -1373,6 +1387,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     disk(X,Z,k*.55);
   }
   for(let j=-11;j<=11;j+=2)disk(wreck[0]+j,wreck[1],.72+2.13*(1-(j/12)**2));
+  }
   for(const [X,Z,k] of [[-68,-137,2.22],[12,-152,2.9],[61,-153,1.97],[-119,-92,2.03],[118,-63,2.32],[-122,61,1.57],[119,68,1.9]]){
     if(caravan(X,Z)>10*k&&Math.hypot(X-wreck[0],Z-wreck[1])>13+7*k&&Math.hypot(X-dial[0],Z-dial[1])>10+7*k)outcrop(X,Z,k);
   }
@@ -1382,6 +1397,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     const ft=footing44(u,v,1.1,.99),q=group(u,ft.hi-.18,v);seat44(q,ft.lo,.96,.84);dressed(q,blocks[5],0,.29,0,1.03,.73,.91);lamp(q,0,1.16,0,1.18);disk(u,v,.51);
   }
   for(const [spot,name,mark,v,pitch] of [['orrery','追日星盤',dial,trail[2],.21],['dhow','沉帆沙海',wreck,trail[5],.215]]){
+    if(spot==='dhow'&&opts.wreck===false)continue;
     landmarks.push({spot,name,marker:v,x:v[0],z:v[1],lookAt:mark,pitch});
   }
   // The northern road passes a date bazaar before turning toward the two pylons.
@@ -1682,6 +1698,10 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   }
   // model transform, textures, ambient and route metadata stay local to the returned scene.
   function update(t,dt,camera,renderer){if(Number.isFinite(t)){time.value=t;skyClock.value=t%8192;}if(camera&&camera.position){skyDome.position.copy(camera.position);for(let [o,p,max] of farProps)o.visible=p.distanceToSquared(camera.position)<max;}reflectLake(camera,renderer);}
-  return {spawn,pitch:.095,lookAt:stoneGate,ground:terrain,onContextRestored(){waterUniforms.ready.value=0},bounds,landmarks,update,seed,walkable,route:path.concat(trail.slice(1))};
+  // One boat as its own group, merged per material: the crew digs it out of the pit (des/hunt.js).
+  const ship=(hull,rig)=>{const S=new T.Group();buildSkiff(S,hull,rig);S.updateMatrixWorld(true);const by=new Map(),v=new T.Vector3(),q=new T.Vector3(),nm=new T.Matrix3();S.traverse(o=>{if(!o.isMesh)return;const e=by.get(o.material)||{p:[],n:[],i:[]};by.set(o.material,e);const P=o.geometry.attributes.position,N=o.geometry.attributes.normal,I=o.geometry.index,k=e.p.length/3;nm.getNormalMatrix(o.matrixWorld);for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);q.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();e.p.push(v.x,v.y,v.z);e.n.push(q.x,q.y,q.z)}if(I)for(let i=0;i<I.count;i++)e.i.push(k+I.getX(i));else for(let i=0;i<P.count;i++)e.i.push(k+i)});const R=new T.Group();for(const [m,e] of by){const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(e.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(e.n,3));b.setIndex(e.i);const o=new T.Mesh(b,m);o.castShadow=o.receiveShadow=true;R.add(o)}return R};
+  const sandColor=(x,z)=>{const i=Math.max(0,Math.min(n-1,Math.round((x-xmin)/step))),j=Math.max(0,Math.min(m-1,Math.round((z-zmin)/step))),k=(j*n+i)*3;return [colors[k],colors[k+1],colors[k+2]]};
+  const zone={spawn,pitch:.095,lookAt:stoneGate,digAt:null,blockAt:null,base:terrain,ground:(x,z)=>terrain(x,z)-(zone.digAt?zone.digAt(x,z):0),onContextRestored(){waterUniforms.ready.value=0},bounds,landmarks,update,seed,walkable:(x,z)=>walkable(x,z)&&!(zone.blockAt&&zone.blockAt(x,z)),route:path.concat(trail.slice(1)),ship,sand:{digs:digU.value,mat:digMat,color:sandColor,step}};
+  return zone;
 };
 })();

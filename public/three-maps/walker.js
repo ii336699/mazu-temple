@@ -281,6 +281,8 @@ async function enter(v,opts={}){
   Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250});
   next.add(ambient,sun,sun.target);
   if(v.id==='moon'){ambient.color.set(0x9ebfea);ambient.groundColor.set(0x273e5c);ambient.intensity=.72;sun.color.set(0xa4bcfa);sun.intensity=.88;sun.position.set(26,46,-64)}
+  if(v.id==='desert'&&document.readyState==='loading')await new Promise(r=>addEventListener('DOMContentLoaded',r,{once:true}));
+  if(v.id==='desert'&&window.DES&&DES.world)opts={...await DES.world(),...opts}; /* 12/25：大家進到同一片沙漠（des/net.js 給種子） */
   let result=await build(T,next,united&&v.id==='forest'?{...opts,combined:true}:opts);
   if(united&&v.id==='forest'){
    tell('正在接上小鎮、天后宮與海岸…',false);
@@ -308,7 +310,7 @@ async function enter(v,opts={}){
     button.onclick=()=>teleport(o);row.append(button);return row;
   }));
   $('#portal').hidden=true;closeAtlas();renderer.shadowMap.needsUpdate=true;if(!frame)frame=requestAnimationFrame(animate);
-  tell(v.id==='desert'&&zone.seed!=null?'本次沙漠地圖：'+zone.seed:scrolls58.some(s=>s.id===v.id)||v.id==='cloudlake'?(sessionStorage.lkHint?'':(sessionStorage.lkHint=1,'手指在畫面上拖，可以轉頭看。')):'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
+  tell(v.id==='desert'&&zone.seed!=null?(window.DES&&DES.hello?DES.hello():'拖曳轉向，點地上走過去。'):scrolls58.some(s=>s.id===v.id)||v.id==='cloudlake'?(sessionStorage.lkHint?'':(sessionStorage.lkHint=1,'手指在畫面上拖，可以轉頭看。')):'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
   artUI58();
   if(v.id==='bian'&&['market','ferry','pottery'].includes(opts.spot)){
    const key={market:'南市入口',ferry:'汴河行舟',pottery:'陶坊買賣'}[opts.spot];
