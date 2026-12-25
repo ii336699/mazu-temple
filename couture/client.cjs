@@ -1,0 +1,64 @@
+'use strict'
+const fs=require('node:fs'),path=require('node:path')
+const rows=require('./items.json')
+const stamp='/* couture:gift-client-v1 */'
+module.exports=function install(h){
+  if(h.includes(stamp))return h
+  function sub(key,value,n=1){
+    const parts=h.split(key)
+    if(parts.length!==n+1)throw Error('Couture UI anchor count '+(parts.length-1)+' for '+key)
+    h=parts.join(value)
+  }
+  const before=(k,s)=>sub(k,s+k),after=(k,s)=>sub(k,k+s)
+  if(rows.length!==11||rows.some((r,i)=>r.style!==77+i||['h','c','b'].some(k=>r[k]!=='couture'+k+String(i).padStart(2,'0'))))
+    throw Error('Confirm couture style slots and item IDs')
+  if(!h.includes('/* prism:gift-client-v13 */')||!h.includes('const has=v=>Number.isInteger(v)&&v>=51&&v<76')||
+     (h.match(/\bSTYLES\.push\(/g)||[]).length!==2)
+    throw Error('Check style list before appending the couture catalog')
+  const moduleText=fs.readFileSync(path.join(__dirname,'grants.js'),'utf8')
+    .replace('/* COUTURE_ITEMS */[]',()=>JSON.stringify(rows))
+  before('const PrismGift=(()=>{',moduleText+'\n')
+  after('STYLES.push("霜蝶流霞");','\nSTYLES.push(...CoutureGift.names);')
+  // Reuse the authenticated gift workflow, including one-copy quantities,
+  // gift search, duplicate handling and the self-gift round trip.
+  sub('const has=id=>items.has(id)&&!!(mask&items.get(id).bit)',
+      'const has=id=>CoutureGift.has(id)||items.has(id)&&!!(mask&items.get(id).bit)')
+  sub('has,keys,epoch:()=>epoch,known:id=>items.has(id),',
+      'has,keys:keys.concat(CoutureGift.keys),epoch:()=>epoch,known:id=>items.has(id)||CoutureGift.known(id),')
+  sub('name:id=>items.get(id)?.name,','name:id=>items.get(id)?.name||CoutureGift.name(id),')
+  after('PrismGift.register(ACC);','CoutureGift.register(ACC);')
+  after('PrismGift.init(j.prism);','CoutureGift.receive(j.couture,true);')
+  sub('if(a.owned.prismgown)delete a.owned.prismgown\n    return a',
+      'if(a.owned.prismgown)delete a.owned.prismgown\n    return CoutureGift.own(a)')
+  after('function outfit(l){',"if(CoutureGift.style(l[3])&&!CoutureGift.ownsStyle(l[3]))l[3]=3;")
+  sub('function sync(bits,accountChange=false){','function sync(bits,accountChange=false,couture){')
+  sub('if(!Number.isInteger(bits)&&!accountChange)return\n    const before=mask\n    init(bits)\n    if(before===mask&&!accountChange&&!pending)return',
+      'const changed=CoutureGift.receive(couture,accountChange)\n    const before=mask\n    if(Number.isInteger(bits))init(bits)\n    if(!changed&&before===mask&&!accountChange&&(!pending||!Number.isInteger(bits)))return')
+  after('if(me.look[3]===76)me.look[3]=3','\n      CoutureGift.clear(a,me.look)')
+  after("if(me.look[3]===3&&pending.style===76&&has('prismgown'))me.look[3]=76",'\n      CoutureGift.restore(a,me.look,pending)')
+  sub('PrismGift.sync(j.prism,true);','PrismGift.sync(j.prism,true,j.couture);')
+  sub('PrismGift.sync(j.prism);','PrismGift.sync(j.prism,false,j.couture);')
+  // Targeted chair gifts only. Clear a stale selection when opening another recipient.
+  after('if(me.sp&&GIFT_TO&&GIFT_TO[0]!=="all")c.unshift(["prism","🦋 琉璃蝶影・三件",PrismGift.gifts]);',
+      'if(me.sp&&GIFT_TO&&GIFT_TO[0]&&GIFT_TO[0]!=="all"&&GIFT_TO[0]!=="online")c.unshift(...CoutureGift.cats);')
+  after('GIFT_TO=[id,name]; GIFT_D=null;', 'if(CoutureGift.known(GIFT_X))GIFT_X=null;if(CoutureGift.known(GIFT_S?.k))GIFT_S=null;')
+  after('async function giftGo(g){','\n  if(CoutureGift.known(g.k)&&(!GIFT_TO?.[0]||GIFT_TO[0]==="online"))return toast("請指定一位收件人")')
+  sub('/prism-${g.k.slice(5)}.webp','${CoutureGift.icon(g.k)}')
+  sub('/prism-${k.slice(5)}.webp','${CoutureGift.icon(k)}')
+  sub('g.k==="prismgown"?"在換造型','(g.k==="prismgown"||CoutureGift.slot(g.k)==="style")?"在換造型')
+  sub('g.k==="prismhat"?"在背包','(g.k==="prismhat"||CoutureGift.slot(g.k)==="head")?"在背包')
+  // The style list is shared for rendering other players. Local selectors,
+  // home wardrobe, recovery and presence each check the account grant.
+  after('function styleOwned(v){',' if(CoutureGift.style(v))return CoutureGift.ownsStyle(v);')
+  sub('if(l[3]===76||SilkV2.has(l[3]))l[3]=3;', 'if(CoutureGift.fixed(l[3])||SilkV2.has(l[3]))l[3]=3;')
+  sub('(i===76||SilkV2.has(i))&&!styleOwned(i)', '(CoutureGift.fixed(i)||SilkV2.has(i))&&!styleOwned(i)')
+  sub('(me.look[3]===76||SilkV2.has(me.look[3]))&&!styleOwned(me.look[3])', '(CoutureGift.fixed(me.look[3])||SilkV2.has(me.look[3]))&&!styleOwned(me.look[3])')
+  sub('if(i===3&&n===76&&!styleOwned(n))return;','if(i===3&&CoutureGift.fixed(n)&&!styleOwned(n))return;')
+  sub('const prismChange=i===3&&(draftLook[3]===76||n===76);','const prismChange=i===3&&(CoutureGift.fixed(draftLook[3])||CoutureGift.fixed(n));')
+  sub('body+=(draftLook[3]===76?"":','body+=(CoutureGift.fixed(draftLook[3])?"":')
+  sub('l[3]===76?"":SilkV2.shopStyle(l[3])','CoutureGift.fixed(l[3])?"":SilkV2.shopStyle(l[3])')
+  // Never let chair-owned accessories leak into a read-only lookup of another bag.
+  after('bagTab="all"; me.sp=0; list=bagEntries0(false);',
+      'list=list.filter(e=>!CoutureGift.known(e.ic));for(const id of CoutureGift.keys)if(B.acc?.owned?.[id])list.push({id:"a:"+id,name:ACC[id].name});')
+  return h
+}
