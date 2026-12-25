@@ -83,7 +83,7 @@ W('const xt = it ? { it } : ct ? { cat: ct } : {};',`if(kind==="x"&&k.startsWith
  return json({ok:true})
 }
 const xt = it ? { it } : ct ? { cat: ct } : {};`)
-W('return json({ ok: true, gifts: G.concat(GA) });','return json({ ok: true, silk:(await this.ctx.storage.get("silk:"+uid))|0, gifts: G.concat(GA) });')
+W('return json({ ok: true, gifts: G.concat(GA),','return json({ ok: true, silk:(await this.ctx.storage.get("silk:"+uid))|0, gifts: G.concat(GA),')
 const prices=[8,10,8,8,10,5,5,7,5,6,5,8,6,5,7,6,6,7,8,10,6,7,7,8,10].map(n=>n*10000)
 const start=h.indexOf('function clothStart(){'),end=h.indexOf('o.dispose=()=>{ D.R.remove(av.root); if(TH.av) D.R.remove(TH.av.root); }; }',start)
 if(start<0||end<start)throw Error("clothStart changed")
