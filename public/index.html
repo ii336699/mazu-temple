@@ -1485,16 +1485,18 @@ try{ if(MZREL.on) MZREL.hook(); }catch(e){ console.warn("rel hook",e); } /* (pic
 const GPUM=(()=>{ const R={tex:0,buf:0,on:false}; try{ const gl=renderer.getContext(), T=new WeakMap(), B=new WeakMap(), cur=[], bb={}; let unit=0, base=gl.TEXTURE0;
   const o={}; for(const k of ["activeTexture","bindTexture","texImage2D","compressedTexImage2D","generateMipmap","deleteTexture","bindBuffer","bufferData","deleteBuffer"]) o[k]=gl[k].bind(gl);
   const dims=a=>{ if(a.length>=8&&typeof a[3]==="number") return [a[3],a[4]]; const s=a[5]; return s?[s.videoWidth||s.width||s.naturalWidth||0,s.videoHeight||s.height||s.naturalHeight||0]:[0,0]; };
-  const setT=(x,b)=>{ R.tex+=b-(T.get(x)||0); T.set(x,b); };
+  /* (12/25: something the browser cleared away by itself, never deleted by name, stayed in the count for good) */
+  const FR=typeof FinalizationRegistry==="function"?new FinalizationRegistry(h=>{ R[h.k]-=h.b; h.b=0; }):null, held=new WeakMap(), note=(x,k,b)=>{ if(!FR) return; let h=held.get(x); if(!h){ h={k,b:0}; held.set(x,h); FR.register(x,h); } h.b=b; };
+  const setT=(x,b)=>{ R.tex+=b-(T.get(x)||0); T.set(x,b); note(x,"tex",b); };
   gl.activeTexture=u=>{ unit=u-base; return o.activeTexture(u); };
   gl.bindTexture=(t,x)=>{ cur[unit]=x; return o.bindTexture(t,x); };
   gl.texImage2D=function(t,lv){ try{ const x=cur[unit]; if(x&&lv===0){ const [w,h]=dims(arguments), f=t===gl.TEXTURE_2D?1:6, prev=T.get(x)||0; setT(x,t===gl.TEXTURE_2D?w*h*4:Math.max(prev,w*h*4*f)); } }catch(e){} return o.texImage2D.apply(null,arguments); };
   gl.compressedTexImage2D=function(t,lv,f,w,h,b,d){ try{ const x=cur[unit], n=(d&&d.byteLength)||0; if(x) setT(x,lv===0?n:(T.get(x)||0)+n); }catch(e){} return o.compressedTexImage2D.apply(null,arguments); };
   gl.generateMipmap=t=>{ try{ const x=cur[unit]; if(x) setT(x,Math.round((T.get(x)||0)*4/3)); }catch(e){} return o.generateMipmap(t); };
-  gl.deleteTexture=x=>{ try{ if(T.has(x)){ R.tex-=T.get(x); T.delete(x); } }catch(e){} return o.deleteTexture(x); };
+  gl.deleteTexture=x=>{ try{ if(T.has(x)){ R.tex-=T.get(x); T.delete(x); note(x,"tex",0); } }catch(e){} return o.deleteTexture(x); };
   gl.bindBuffer=(t,x)=>{ bb[t]=x; return o.bindBuffer(t,x); };
-  gl.bufferData=function(t,d){ try{ const x=bb[t], n=typeof d==="number"?d:(d&&d.byteLength)||0; if(x){ R.buf+=n-(B.get(x)||0); B.set(x,n); } }catch(e){} return o.bufferData.apply(null,arguments); };
-  gl.deleteBuffer=x=>{ try{ if(B.has(x)){ R.buf-=B.get(x); B.delete(x); } }catch(e){} return o.deleteBuffer(x); };
+  gl.bufferData=function(t,d){ try{ const x=bb[t], n=typeof d==="number"?d:(d&&d.byteLength)||0; if(x){ R.buf+=n-(B.get(x)||0); B.set(x,n); note(x,"buf",n); } }catch(e){} return o.bufferData.apply(null,arguments); };
+  gl.deleteBuffer=x=>{ try{ if(B.has(x)){ R.buf-=B.get(x); B.delete(x); note(x,"buf",0); } }catch(e){} return o.deleteBuffer(x); };
   R.on=true; }catch(e){ console.warn("gpum",e); } R.mb=()=>R.on?Math.round(R.tex/1048576):-1; R.bmb=()=>R.on?Math.round(R.buf/1048576):-1; window.MZ_GPUM=R; return R; })();
 /* (12/3 主委「為什麼網頁遊戲這麼容易沒記憶體」): pictures go to the graphics chip uncompressed, 4 bytes a dot (a third more for the smaller
    copies used at a distance) — one 1024×1024 picture inside a model is 5.6 MB, and a walk through the town keeps a few hundred pictures.
@@ -5352,6 +5354,10 @@ function lblInit(){ if(LBL.r!==null) return; try{ const cv=document.createElemen
     const x=cv.getContext("2d"); if(!x) throw 0; LBL.r=cv; LBL.x=x; lblSize(); }catch(e){ LBL.r=false; for(const s of LBL.set) s.layers.set(0); } }
 function lblRender(){ lblInit(); if(!LBL.r) return; const X=LBL.x, W=LBL.r.width, H=LBL.r.height, L=LBL.list; L.length=0;
   LBL.camRm=camRoom(camera.position.x,camera.position.z); const th=Math.tan(camera.fov*Math.PI/360)*2, ar=camera.aspect;
+  /* (12/25: a name tag on someone in a room that was left kept that whole person in memory. Three looks (a minute) without being in the world
+     and it is only remembered loosely; back in the world, it is drawn again) */
+  if(performance.now()-(LBL.t0||0)>2e4&&typeof WeakRef==="function"){ LBL.t0=performance.now(); const top=s=>{ let p=s; while(p.parent) p=p.parent; return p; }; const W=LBL.weak||(LBL.weak=[]); for(let i=W.length-1;i>=0;i--){ const s=W[i].deref(); if(!s||!s.parent){ W.splice(i,1); continue; } if(top(s)===scene){ LBL.set.add(s); W.splice(i,1); } }
+    for(const s of LBL.set) if(s.parent){ if(top(s)===scene) s._away=0; else if((s._away=(s._away||0)+1)>3){ s._away=0; LBL.set.delete(s); W.push(new WeakRef(s)); } } }
   for(const s of LBL.set){ if(!s.parent){ LBL.set.delete(s); continue; }
     let p=s, v=true; while(p&&p!==scene){ if(!p.visible){ v=false; break; } p=p.parent; } if(p!==scene||!v) continue;
     const m=s.material; if(!m||!m.map||!m.map.image||m.opacity<=.01) continue;
@@ -5595,6 +5601,7 @@ function avMerge2(av){ if(window.NO_AVMERGE2!==false) return; /* (11/22 晚: off
       const G2=new T.BufferGeometry(); G2.setAttribute("position",new T.BufferAttribute(P,3)); G2.setAttribute("normal",new T.BufferAttribute(N,3)); if(U) G2.setAttribute("uv",new T.BufferAttribute(U,2)); G2.setIndex(new T.BufferAttribute(nv>65535?I:new Uint16Array(I),1)); if(list.some(o=>!o.geometry.attributes.normal)) G2.computeVertexNormals(); G2.computeBoundingSphere();
       const m=new T.Mesh(G2,list[0].material); m.renderOrder=list[0].renderOrder; m.castShadow=list[0].castShadow; m.receiveShadow=list[0].receiveShadow; m.frustumCulled=list.every(o=>o.frustumCulled); list.forEach(o=>node.remove(o)); node.add(m); (av._mg||(av._mg=[])).push(G2); }); } }
 const AV_ALL=new Set(); /* (11/17 主委「NPC下雨也會撐傘」) */
+function avsOut(S){ try{ for(const av of [...AV_ALL]){ if(av===meAv||!av.root) continue; let p=av.root; while(p.parent) p=p.parent; if(p===S){ AV_ALL.delete(av); if(av.root.parent) av.root.parent.remove(av.root); av.dispose(); } } }catch(e){} } /* (12/25: a room or tent is built anew each time; the people in the old one are handed back) */
 /* (12/1 winter: people do not wear a snow cap — their hair and clothes keep their colours; also anything put on them later) */
 function avNoSnow(av){ av.root.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); }
 if(WINTER.coat) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
@@ -15597,16 +15604,16 @@ body.sheet-top .sheet{z-index:80} body.sheet-top .toast{z-index:81} body.sheet-t
 .shx-pip{position:absolute;right:10px;top:calc(env(safe-area-inset-top,0px) + 58px);border:2px solid rgba(255,255,255,.7);border-radius:10px;pointer-events:none}.shx-pip span{position:absolute;left:6px;top:4px;font-size:11px;font-weight:800;text-shadow:0 1px 2px #000}
 .shx-nav{position:absolute;top:42%;border:0;width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:26px;border:1px solid rgba(255,255,255,.35)}
 @media (min-width:700px){.shx-panel{left:50%;right:auto;width:560px;transform:translateX(-50%)}}`; document.head.appendChild(st); }
-function enterMode(mode,obj){ closeSheet(); try{ inputReset(); }catch(e){} shxCSS(); miniOpen=true; SX.on=true; SX.mode=mode; SX.cur=obj; document.body.classList.add("shopmode"); crumb("商店:"+mode);
+function enterMode(mode,obj){ closeSheet(); try{ inputReset(); }catch(e){} shxCSS(); miniOpen=true; SX.on=true; SX.mode=mode; SX.cur=obj; try{ obj.av0=new WeakSet(AV_ALL); }catch(e){} document.body.classList.add("shopmode"); crumb("商店:"+mode);
   const el=document.createElement("div"); el.className="shx"; el.innerHTML=`<div class="shx-touch"></div>`; document.body.appendChild(el); obj.el=el; obj.bubs=[]; return el; }
-function leaveMode(){ const o=SX.cur; SX.on=false; SX.busy=false; SX.cur=null; miniOpen=false; document.body.classList.remove("shopmode"); document.body.classList.remove("cr-in"); if(o){ try{ o.dispose&&o.dispose(); }catch(e){} if(o.el) o.el.remove(); if(o._scn&&(Q.phone||Q.lite)){ const L=[...o._scn]; o._scn=null; setTimeout(()=>{ for(const sc of L) gpuFree(sc); },60); } }
+function leaveMode(){ const o=SX.cur; SX.on=false; SX.busy=false; SX.cur=null; miniOpen=false; document.body.classList.remove("shopmode"); document.body.classList.remove("cr-in"); if(o){ try{ o.dispose&&o.dispose(); }catch(e){} try{ for(const av of [...AV_ALL]) if(av!==meAv&&av.root&&!av.root.parent&&!(o.av0&&o.av0.has(av))){ AV_ALL.delete(av); av.dispose(); } }catch(e){} /* (12/25: the people made for a shop, taken out of it above, were never handed back — about 1 MB each visit) */ if(o.el) o.el.remove(); if(o._scn&&(Q.phone||Q.lite)){ const L=[...o._scn]; o._scn=null; setTimeout(()=>{ for(const sc of L) gpuFree(sc); },60); } }
   try{ inputReset(); }catch(e){} renderer.setScissorTest(false); crumb("走動"); try{ markDirty(); }catch(e){} }
-SX.render=dt=>{ const o=SX.cur; if(!o) return; const ex=renderer.toneMappingExposure; renderer.toneMappingExposure=o.exposure||1; const r0=renderer.render; if(!o._scn) o._scn=new Set(); renderer.render=function(sc,cam){ if(sc&&sc!==scene){ o._scn.add(sc); try{ meMarkSync(); }catch(e){} } return r0.call(this,sc,cam); }; try{ o.render(dt); } finally{ renderer.render=r0; renderer.toneMappingExposure=ex; } };
+SX.render=dt=>{ const o=SX.cur; if(!o) return; const ex=renderer.toneMappingExposure; renderer.toneMappingExposure=o.exposure||1; const r0=renderer.render; if(!o._scn) o._scn=new Set(); renderer.render=function(sc,cam){ if(sc&&sc!==scene){ o._scn.add(sc); try{ meMarkSync(); }catch(e){} } return r0.call(this,sc,cam); }; const M35=window.MZ_MEM35; if(M35){ M35.cfg='s'+SX.mode; if(!o._v35){ o._v35=1; M35.veil&&M35.veil('正在開門…',7e3,5); } } try{ o.render(dt); } finally{ if(M35) M35.cfg='w'; renderer.render=r0; renderer.toneMappingExposure=ex; } };
 /* (12/4 閃退紀錄: on iPhones the picture memory climbs ~100 at each shop or the convenience-store shift and never comes back — each shop keeps its
    scene ready for next time. On phones and tablets, leaving a shop now hands its pictures and shapes back to the graphics chip; the scene itself stays,
    and three.js sends them again next visit (a moment's load instead of a crash later)) */
 function gpuFree(root){ const keep=new Set([scene.environment,scene.background].filter(Boolean)); const K=["map","alphaMap","normalMap","roughnessMap","metalnessMap","emissiveMap","aoMap","bumpMap","lightMap","specularMap","displacementMap"];
-  try{ root.traverse(q=>{ try{ if(q.geometry&&q.geometry.dispose) q.geometry.dispose(); const ms=Array.isArray(q.material)?q.material:[q.material]; for(const m of ms){ if(!m) continue; for(const k of K){ const t=m[k]; if(t&&t.dispose&&!keep.has(t)&&!t.isRenderTargetTexture&&!(t.image&&t.image.isWebGLRenderTarget)){ t.dispose(); window.MZ_GPUFREE=(window.MZ_GPUFREE|0)+1; } } if(m.dispose) m.dispose(); } }catch(e){} }); if(root.background&&root.background.isTexture&&!keep.has(root.background)) root.background.dispose(); }catch(e){} }
+  try{ root.traverse(q=>{ try{ if(q.geometry&&q.geometry.dispose) q.geometry.dispose(); const ms=Array.isArray(q.material)?q.material:[q.material]; for(const m of ms){ if(!m) continue; for(const k of K){ const t=m[k]; if(t&&t.dispose&&!keep.has(t)&&!t.isRenderTargetTexture&&!(t.image&&t.image.isWebGLRenderTarget)){ t.dispose(); window.MZ_GPUFREE=(window.MZ_GPUFREE|0)+1; } } if(m.dispose&&!(window.MZ_MEM35&&MZ_MEM35.on)) m.dispose(); /* (12/25: thrown-away paints had to be prepared again at every visit, 2–5 s on an iPhone; they take next to nothing) */ } }catch(e){} }); if(root.background&&root.background.isTexture&&!keep.has(root.background)) root.background.dispose(); }catch(e){} }
 const _v3=new T.Vector3();
 /* speech bubbles and bars over people's heads, drawn as page elements that follow the 3D point */
 function bubble(o,anchor,text,secs=2.6,cls=""){ let b=o.bubs.find(b=>b.anchor===anchor&&!b.bar); if(!b){ b={anchor,el:document.createElement("div")}; o.el.appendChild(b.el); o.bubs.push(b); } b.el.className="shx-bub "+cls; b.el.textContent=text; b.t=secs; return b; }
@@ -19532,7 +19539,7 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
       try{ renderer.clearDepth();renderer.render(D.view.O,c); }
       finally{ renderer.autoClear=ac; }
     }; };
-  o.dispose=()=>{if(RM.craft59)RM.craft59.leaving=true;RM.craft59?.craft49?.cancel59?.(); RM.pos=null; RM.av=null;
+  o.dispose=()=>{if(RM.craft59)RM.craft59.leaving=true;RM.craft59?.craft49?.cancel59?.(); RM.pos=null; RM.av=null; avsOut(D.S);
     /* (11/17 主委「房間離開後請從門口出來」: leaving a room you step out of that house's front door, facing the street) */
     try{ const lot=RM.lot, B=(typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.B)||[], b=lot>=1000&&lot<1072?{x:62,z:-63,ry:Math.PI}:lot>=0?B.find(q=>q.lot===lot):B.find(q=>q.key==="tw:home"); /* (天后大廈: out of its front door) */ if(b&&meAv){ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), x=b.x+fx*1.6, z=b.z+fz*1.6; if(meAv.seat>=0) try{ standUp(); }catch(_){} meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=Math.atan2(fx,fz); } }catch(e){} try{ peerClear(D); }catch(e){} const wasVisit=!!RM.visit; if(!wasVisit){ try{ RM.onLeave&&RM.onLeave(); }catch(e){} } try{ sendPresence(true); }catch(e){} try{ commit(); }catch(e){} try{ quiltFree(ACT.q); }catch(e){} fxClear(); D.glows.forEach(sp=>sp.visible=false); D.pl.forEach(l=>{ l.intensity=0; }); PIX.clear(); if(D.base){ D.hemi.intensity=D.base.hemi; D.sun.intensity=D.base.sun; } while(D.fg.children.length) D.fg.remove(D.fg.children[0]); D.sel.visible=false; modelsFree(); D.S.remove(av.root); try{ av.dispose(); }catch(e){} saveBag(); markDirty(); try{ profSave(true); }catch(e){} V=null; RM.visit=null; RM.lot=-1; }; };
 HANDLERS.roomOpen=()=>{ const c=(typeof LIFE!=="undefined"&&LIFE&&LIFE.homeLot)?LIFE.homeLot():-1; if(c<0){ toast("你還沒有自己的家，到天后新村挑一間買下來，就能佈置房間了",3200); return; } closeSheet(); HANDLERS.lfLotIn(String(c)); }; /* (11/23 主委「我是要大家自己去買家」: no free room any more — only the house you bought) */
@@ -24155,7 +24162,7 @@ function tentOpen(which){ if(!SHOPX||!SHOPX.enter) return; const S=new T.Scene()
     if(sleeping) inT+=dt; if(inT>=60){ inT-=60; let g=0; try{ g=SHOPX.enAdd(3); }catch(e){} gotT+=g; save(); try{ if(g>0) tone(784,.1,.04,"triangle"); }catch(e){} }
     const left=Math.ceil(60-inT); $t("#tP").textContent="體力 "+Math.round(bag.en??100); $t("#tTip").textContent=!sleeping?"鑽進睡袋裡休息，每分鐘恢復 3 體力。"+(gotT>0?`（這次已經 +${Math.round(gotT)}）`:""):"Zzz… "+((SHOPX.recLeft?SHOPX.recLeft()>0:true)?`再 ${left} 秒體力 +3`:"今天的體力恢復已經到上限了")+(gotT>0?`（這次已經 +${Math.round(gotT)}）`:""); }; /* (11/21 主委「帳棚要鑽進去睡袋才會恢復」) */
   o.render=dt=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); const sw=Math.sin(t*.4)*.05; cam.position.set(sw,1.85,1.72); cam.lookAt(0,.25,-.75); lan.rotation.z=Math.sin(t*1.3)*.08; const FC=window.MZ_FARCROWD, e0=FC&&FC.eye.value.clone(); if(FC) FC.eye.value.set(av.root.position.x,av.root.position.z); renderer.render(S,cam); if(FC) FC.eye.value.copy(e0); }; /* (11/22 主委「帳篷裡人物會變藍色」: the far-crowd shade measures from where you stand outside — in here, measure from you in the tent) */
-  o.dispose=()=>{ S.traverse(x=>{ if(x.isMesh){ x.geometry.dispose(); } }); }; }
+  o.dispose=()=>{ avsOut(S); S.traverse(x=>{ if(x.isMesh){ x.geometry.dispose(); } }); }; }
 /* 跳傘 */
 let CHUTE=null;
 function chuteAsk(){ if(CHUTE) return; openSheet("lfChute","🪂 滑翔傘",`<p class="lead">風從山頂往小鎮吹。背上滑翔傘，順著風滑下去，飛過森林和河，降落在進小鎮的大路上。</p><div class="row"><button class="primary" data-act="lfChuteGo">🪂 跳！</button><button class="secondary" data-act="lfLotNo">先不要</button></div>`); }
@@ -30298,7 +30305,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         // as on the main view. Each mirror manages its own shadow-update flags.
         renderer.toneMapping=T.NoToneMapping;
         renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false;
-        const now=performance.now(); if(c===camera&&now-lastU>4&&(!main35||M.warmCount35>=warmAngles35.length)){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.fullView31=NOFOG.on; Z.setWeather35?.(WX.wet,Math.min(1,WX.r||0)); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
+        const now=performance.now(); if(c===camera&&now-lastU>4&&(!main35||M.warmCount35>=warmAngles35.length)){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.fullView31=NOFOG.on; Z.setWeather35?.(WX.wet,Math.min(1,WX.r||0)); if(window.MZ_MEM35)MZ_MEM35.upd=1; Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } if(window.MZ_MEM35)MZ_MEM35.upd=0; try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
         M.lampTick35?.();
         scene.background=gw.background; if(typeof LAKE==="undefined"||!LAKE.on)scene.fog=gw.fog; scene.environment=null;
         if(c===camera&&(sh===0||fixedLast35!==Z.fixedSun35||(!Z.fixedSun35&&camera.position.distanceToSquared(SHP)>.64))){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); fixedLast35=Z.fixedSun35; sh=1; }
@@ -30440,7 +30447,20 @@ window.MZ_MEM35=(()=>{ const S={on:false,packed:0,rest:0,back:0,trim:0,adopt:0,B
   const TRV=T.Object3D.prototype.traverse, KEYS=["map","emissiveMap","normalMap","roughnessMap","metalnessMap","alphaMap","aoMap","bumpMap","specularMap","lightMap"], list=m=>Array.isArray(m)?m:m?[m]:[];
   /* when each shape and paint was last drawn (shadows and mirrors too: they all go through here) */
   let now=1; setInterval(()=>{ now=Math.round(performance.now()/100)/10; },500);
-  const D0=renderer.renderBufferDirect; renderer.renderBufferDirect=function(c,s,g,m,o,gr){ if(g) g._u35=now; if(m) m._u35=now; return D0.call(this,c,s,g,m,o,gr); };
+  /* shapes dropped without a word (a visitor's body, a shop's shelf): the engine keeps their lists and their copy on the graphics chip for good.
+     When the browser has cleared the shape itself, the rest is handed back too — unless another shape still uses the same lists */
+  const cnt=new WeakMap(), lists=g=>{ const L=[]; for(const k in g.attributes){ const a=g.attributes[k]; if(a) L.push(a); } if(g.index) L.push(g.index); return L; };
+  const FR=typeof FinalizationRegistry==="function"?new FinalizationRegistry(h=>{ try{ const A={}; let i=0; for(const a of h.L){ const n=(cnt.get(a)||1)-1; cnt.set(a,n); if(n<=0) A["a"+i++]=a; } if(!h.dead&&h.f){ h.f({target:{id:h.id,index:null,attributes:A,removeEventListener(){},isInstancedBufferGeometry:false}}); S.lost=(S.lost|0)+1; } }catch(e){} }):null;
+  let F0=null; const reg=g=>{ if(!FR||g._r35) return; const f=F0||(F0=((g._listeners&&g._listeners.dispose)||[]).find(q=>/releaseStatesOfGeometry/.test(String(q)))); if(!f) return; const h={id:g.id,L:lists(g),dead:0,f}; for(const a of h.L) cnt.set(a,(cnt.get(a)||0)+1); g._r35=h; g.addEventListener("dispose",()=>{ h.dead=1; }); FR.register(g,h); };
+  /* 5 new paints a few at a time. Preparing one takes an iPhone about a quarter of a second, and going into the moon hills asked for 50–67 at once:
+     11–20 s without a single frame, and the phone closed the page. Now whatever still needs a new paint waits for a following frame once this
+     frame has spent 45 ms on it; the rest of the picture is drawn meanwhile. */
+  let spent=0, skip=0; const known=new Set(), ids=new Map(), idOf=x=>{ let i=ids.get(x); if(!i) ids.set(x,i=ids.size+1); return i; }; S.cfg="w"; S.skip=0; S.spread=!Q.off("spread35"); const cfgN=new Map();
+  const tick=()=>{ S.skip=skip; skip=0; spent=0; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  const sig=(m,o)=>{ let h=m.type; for(const k of ["map","normalMap","emissiveMap","roughnessMap","metalnessMap","alphaMap","aoMap","bumpMap","lightMap","envMap","specularMap"]) h+=m[k]?m[k].encoding+"+":"-"; h+=[m.vertexColors?1:0,m.flatShading?1:0,m.side,m.alphaTest>0?1:0,m.transparent?1:0,m.fog?1:0,m.skinning?1:0,m.premultipliedAlpha?1:0,m.toneMapped?1:0,m.precision||"",o.isInstancedMesh?(o.instanceColor?2:1):0,o.receiveShadow?1:0,m.combine||0,m.sizeAttenuation?1:0].join(); if(m.defines) h+=JSON.stringify(m.defines); if(m.vertexShader) h+="v"+idOf(m.vertexShader)+"f"+idOf(m.fragmentShader); h+="k"+idOf(m.customProgramCacheKey?m.customProgramCacheKey():""); return h; };
+  const bit=()=>{ const k=S.cfg+(renderer.getRenderTarget()?1:0); let n=cfgN.get(k); if(n===undefined) cfgN.set(k,n=cfgN.size); return n>30?0:1<<n; };
+  const D0=renderer.renderBufferDirect; renderer.renderBufferDirect=function(c,s,g,m,o,gr){ if(m&&s&&S.spread){ const b=bit(); if(b&&!(m._c35&b)){ const k=b+sig(m,o); if(spent>45&&!known.has(k)&&MAPX.firstView35&&(S.upd||!renderer.getRenderTarget())){ skip++; return; } /* (a picture drawn only once into a hidden canvas — someone's far-away look — is never left half done) */ const t=performance.now(); D0.call(this,c,s,g,m,o,gr); spent+=performance.now()-t; known.add(k); m._c35|=b; if(g){ g._u35=now; reg(g); } m._u35=now; return; } }
+    if(m) m._u35=now; D0.call(this,c,s,g,m,o,gr); if(g){ if(!g._r35) reg(g); else if(g._r35.dead) g._r35.dead=0; g._u35=now; } };
   const geosOf=(...W)=>{ const G=new Set(), add=g=>{ if(g&&g.isBufferGeometry) G.add(g); }; for(const w of W) TRV.call(w,o=>add(o.geometry)); const lv=L=>{ for(const l of L||[]) if(l) add(l.g); }; for(const {R} of (window.MZ_OPT35&&MZ_OPT35.lod)||[]){ lv(R.L); for(const k of R.kids||[]){ add(k.g0); lv(k.L); } } for(const e of MAPX.lod||[]){ add(e.g0); lv(e.L); } return G; };
   S.pack=gw=>{ const N=new Map(); let was=0, is=0;
     const small=(a,k)=>{ if(N.has(a)) return N.get(a); let r=null; const A=a.array, n=a.count;
@@ -30457,6 +30477,12 @@ window.MZ_MEM35=(()=>{ const S={on:false,packed:0,rest:0,back:0,trim:0,adopt:0,B
   const places=()=>{ const X=new Map(); TRV.call(scene,o=>{ if(!o.material) return; let p; for(const m of list(o.material)) for(const k of KEYS){ const t=m[k]; if(!t||!t.isTexture||t.isCompressedTexture||t.isVideoTexture||t.isDataTexture||t.isCubeTexture) continue; const im=t.image; if(!im||im.nodeName!=="CANVAS") continue; let e=X.get(im); if(!e) X.set(im,e={T:new Set(),L:[]}); e.T.add(t); if(p===undefined) p=at(o); e.L.push(p); } }); return X; };
   const sent=t=>!!renderer.properties.get(t).__webglTexture;
   const shrink=c=>{ const R=c.__rel; if(R.busy||c.width<=1||Math.max(c.width,c.height)<=256) return 0; clearTimeout(R.t); if(!R.lo&&!R.redo) try{ R.lo=MZREL.small(c); }catch(e){ return 0; } const b=c.width*c.height*4; c.width=c.height=1; MZREL.bytes+=b; MZREL.n++; return b; };
+  /* the curtain while a new place gets its paints ready: it lifts by itself once nothing is waiting any more. few: do not bother when hardly
+     anything is waiting. ready: do not lift before this says so */
+  S.veil=(text,most,few,ready)=>{ if(!S.spread||S.vl) return; let el=null, n=0, clear=0, max=1, p=0; const t0=performance.now();
+    const show=()=>{ el=document.createElement("div"); el.id="veil35"; el.style.cssText="position:fixed;inset:0;z-index:2147480000;background:radial-gradient(120% 90% at 50% 30%,#2b3a63,#141a30 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#ffeec2;font:800 17px/1.5 "+(typeof UI_FONT!=="undefined"?UI_FONT:"sans-serif")+";transition:opacity .35s;touch-action:none"; el.innerHTML=`<div>${text}</div><div style="width:min(56vw,230px);height:7px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden"><i style="display:block;height:100%;width:4%;border-radius:9px;background:linear-gradient(90deg,#ffd97a,#ffb35c);transition:width .3s"></i></div>`; document.body.appendChild(el); };
+    if(!few) show(); S.vl=1; const end=()=>{ clearInterval(iv); S.vl=0; if(el){ el.style.opacity=0; el.style.pointerEvents="none"; setTimeout(()=>el.remove(),380); } };
+    const iv=setInterval(()=>{ n++; const ok=!ready||ready(), w=S.skip; if(performance.now()-t0>most) return end(); if(few&&!el){ if(w>few) show(); else if(n>8) return end(); } if(!ok){ p=Math.min(.35,p+.006); } else { max=Math.max(max,w); if(w===0){ if(++clear>4) return end(); } else clear=0; p=Math.max(p,.35+.63*(1-w/max)); } if(el) el.querySelector("i").style.width=Math.round(4+96*p)+"%"; },110); };
   /* 2: pictures from files (and those the game can draw again) that were never sent: only those within 45 m stay unpacked */
   const away=new Map(); S.away=away;
   S.sleep=()=>{ if(!MZREL.own) return; const X=places(), seen=new Set(); let n=0; for(const [c,e] of X){ seen.add(c); const R=c.__rel; if(!R||c.width<=1) continue; let up=false; for(const t of e.T) if(sent(t)) up=true; if(up){ MZREL.later(c); continue; } if(dist(e.L)<48) continue; const b=shrink(c); if(b){ n+=b; if(!R.redo) away.set(c,e.L); } }
@@ -30741,7 +30767,7 @@ const RGX=(()=>{
   function fadeDo(mid){mid();}
   let armed=true, busy=false;
   async function go(to,land,yaw=null){ if(busy||(to==="moon"&&!entranceOpen())) return false; busy=true; try{ if(meAv.seat>=0) try{ standUp(); }catch(e){}
-      if(to==="moon"){await load();}
+      if(to==="moon"){ if(!R.seen35){ R.seen35=1; window.MZ_MEM35?.veil?.("🌙 正在前往望月丘陵…",45e3,0,()=>!!R.k&&R.st==="ok"||R.st==="fail"); } await load();}
       fadeDo(()=>{ const x=to==="moon"?RGX_OX+land[0]:land[0], z=land[1]; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; try{ meAv.gy=0; }catch(e){}
         R.k=to==="moon"?(localField34||"moon"):null; window.MZ_REGION=R.k||undefined; try{syncPeers(roster70);sendPresence(true)}catch(e){console.warn("Region presence",e)} R.journey?.entered(!!R.k);
         document.body.classList.toggle('inMoon29',!!R.k);
@@ -30769,15 +30795,15 @@ const RGX=(()=>{
         R.maze31.draw(dt,(world,eye)=>R0.call(this,world,eye));
         return;
       }
-      try{ R.film33?.draw(now,dt,cam); R.crane48?.draw(now,dt,cam); R.wind48?.aim(cam,dt); R.journey?.frame?.(now/1000,dt,cam); R.zone.setFullView31?.(NOFOG.on); R.zone.update&&R.zone.update(now/1000,dt,cam,this); }catch(e){ if(!R.uerr) R.uerr=String(e&&e.message||e).slice(0,200); }
-      this.toneMapping=T.NoToneMapping; this.shadowMap.enabled=true; this.shadowMap.type=T.PCFSoftShadowMap; this.shadowMap.autoUpdate=false; if(now>R.shT){ R.shT=now+400; this.shadowMap.needsUpdate=true; }
+      const M35=window.MZ_MEM35||{}; M35.cfg='h'; M35.upd=1; try{ R.film33?.draw(now,dt,cam); R.crane48?.draw(now,dt,cam); R.wind48?.aim(cam,dt); R.journey?.frame?.(now/1000,dt,cam); R.zone.setFullView31?.(NOFOG.on); R.zone.update&&R.zone.update(now/1000,dt,cam,this); }catch(e){ if(!R.uerr) R.uerr=String(e&&e.message||e).slice(0,200); }
+      M35.upd=0; this.toneMapping=T.NoToneMapping; this.shadowMap.enabled=true; this.shadowMap.type=T.PCFSoftShadowMap; this.shadowMap.autoUpdate=false; if(now>R.shT){ R.shT=now+400; this.shadowMap.needsUpdate=true; }
       if(R.craft49){R.craft49.draw(now,dt,(s,c)=>R0.call(this,s,c));return} R0.call(this,R.sc,cam); if(R.bento48){this.autoClear=false;this.clearDepth();R.bento48.draw(now,cam,(s,c)=>R0.call(this,s,c));return} R.journey?.chapter?.afterRender?.(this,cam); R.journey?.renderDetail(this); /* (r128 keeps render on the renderer itself; the map's hook passes any other scene straight through) */
       this.toneMapping=keep.tm; this.shadowMap.enabled=keep.se; this.shadowMap.type=keep.st; this.shadowMap.autoUpdate=keep.au;
       if(R.film33||R.crane48||R.wind48||R.journey?.cinema)return;
       if(!MAPON&&sky)sky.visible=false;
-      scene.background=null; scene.fog=R.sc.fog; this.autoClear=false; MAPX.zone=null; if(MAPX.gw) MAPX.gw.visible=false;
+      M35.cfg='H'; scene.background=null; scene.fog=R.sc.fog; this.autoClear=false; MAPX.zone=null; if(MAPX.gw) MAPX.gw.visible=false;
       return R0.call(this,s,c);
-    } finally { if(!MAPON&&sky)sky.visible=keep.skyVisible; scene.background=keep.bg; scene.fog=keep.fog; this.autoClear=keep.ac; MAPX.zone=keep.z; if(MAPX.gw) MAPX.gw.visible=keep.gv; inside=0; } };
+    } finally { if(window.MZ_MEM35){ MZ_MEM35.cfg='w'; MZ_MEM35.upd=0; } if(!MAPON&&sky)sky.visible=keep.skyVisible; scene.background=keep.bg; scene.fog=keep.fog; this.autoClear=keep.ac; MAPX.zone=keep.z; if(MAPX.gw) MAPX.gw.visible=keep.gv; inside=0; } };
   /* tap on the hills' ground to walk there */
   R.rayGround=ray=>{ if(!R.zone) return null; const p=new T.Vector3(); for(let t=.5;t<240;t+=.5){ ray.at(t,p); if(!inR(p.x)) continue; const g=ground(p.x,p.z); if(p.y<=g+.02){ return {x:p.x,z:p.z,d:t}; } } return null; };
   R.ground=ground; R.canWalk=canWalk;  R.load=load; R.inR=inR; R.gates=GATES;
