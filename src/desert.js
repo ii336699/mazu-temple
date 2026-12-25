@@ -60,7 +60,7 @@ export async function desertFetch(H, req, url) {
   server.send(JSON.stringify(o)); all(H, { t: "j", i: id, n }, server);
   return new Response(null, { status: 101, webSocket: client });
 }
-export function desertLeave(H, ws, a) { try { ws.close(1000, "bye"); } catch {} if (!a.gone && a.id) all(H, { t: "l", i: a.id }, ws); }
+export function desertLeave(H, ws, a) { if (H.des && H.des.at && !a.gone) H.des.at.delete(a.id); try { ws.close(1000, "bye"); } catch {} if (!a.gone && a.id) all(H, { t: "l", i: a.id }, ws); }
 
 const diggers = D => { const lim = Date.now() - 5 * 60e3; let n = 0; for (const t of D.recent.values()) if (t.at > lim) n++; return Math.max(1, n); };
 // 沙子不會站成牆：比旁邊高太多就滑下來
@@ -69,7 +69,7 @@ function scoop(cells, x, z, r, vol) { const set = new Set(); let W = 0; const L 
 
 export async function desertMsg(H, ws, a, m) {
   const D = await ensure(H), S = D.S, now = Date.now(); if (a.gone) return;
-  if (m.t === "p") { if (now - (a.pt || 0) < 350) return; const x = +m.x, z = +m.z, f = +m.f; if (![x, z, f].every(Number.isFinite)) return; a.pt = a.at = now; a.p = [Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(f * 100) / 100, m.a | 0]; ws.serializeAttachment(a); all(H, { t: "p", i: a.id, p: a.p }, ws); return; }
+  if (m.t === "p") { if (now - (a.pt || 0) < 350) return; const x = +m.x, z = +m.z, f = +m.f; if (![x, z, f].every(Number.isFinite)) return; a.pt = a.at = now; a.p = [Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(f * 100) / 100, m.a | 0]; const far = !a.q || Math.hypot(a.q[0] - x, a.q[1] - z) > 40; if (far) a.q = [Math.round(x), Math.round(z)]; ws.serializeAttachment(a); /* 太遠的人看不到，走了 40 步才讓所有人知道一次 */ const W = D.at || (D.at = new Map()); W.set(a.id, a.p); const s = JSON.stringify({ t: "p", i: a.id, p: a.p }); for (const w of H.ctx.getWebSockets()) { if (w === ws) continue; const q = W.get(H.ctx.getTags(w)[0]); if (far || !q || Math.abs(q[0] - x) + Math.abs(q[1] - z) < 130) try { w.send(s); } catch {} } return; }
   if (m.t === "d") { // 隨便挖一個洞
     const x = Math.round(+m.x * 10) / 10, z = Math.round(+m.z * 10) / 10; if (!Number.isFinite(x) || !Number.isFinite(z)) return; if (now - (a.dt || 0) < DIG_MS) { to(ws, { t: "r", k: "slow" }); return; } a.dt = a.at = now; ws.serializeAttachment(a); sweepHoles(D);
     if (D.holes.some(h => Math.hypot(h[0] - x, h[1] - z) < 1.3)) { to(ws, { t: "r", k: "again" }); return; }

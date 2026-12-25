@@ -1,6 +1,7 @@
 """無盡沙漠的機器人：從頭玩到尾，按真的按鈕，小遊戲用每一關自己的 auto()。
    先開靜態站：python3 -m http.server 8940 --directory public
    python3 tests/three-maps/play-desert.py [秒數上限] [直的寬x高] [拍照資料夾]
+   BASE=http://127.0.0.1:8941 可以改打有伺服器的站（大家的沙漠）；靜態站等於連不上伺服器，會自己一個人玩。
    印出每一步花多久、有沒有錯；任務做完或時間到就停。"""
 import sys, json, os
 from playwright.sync_api import sync_playwright
@@ -11,7 +12,7 @@ BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor
   if(D.err&&!window.__err){window.__err=D.err;note('錯誤 '+D.err)}
   if(B.play&&!B.play.over){if(B.play.auto){try{B.play.auto()}catch(e){note('auto 錯 '+e.message)}}return}
   if(B.lock)return;
-  const acts=B.acts();if(acts.length){const a=acts.find(a=>!/聊聊$|搭火車/.test(a.label)&&!(D.S.n.king>2&&a.label==="進沙漠地下城")&&!D.SIDE.some(s=>s.name===a.label))||null;if(a){a.go();return}}
+  const acts=B.acts();if(acts.length){const a=acts.find(a=>!/聊聊$|搭火車|公告板|船長的畫|駱駝隊|挖船的人/.test(a.label)&&!(D.S.n.king>2&&a.label==="進沙漠地下城")&&!D.SIDE.some(s=>s.name===a.label))||null;if(a){a.go();return}}
   if(!c&&!D.side){const s=D.SIDE.find(s=>!D.S.side[s.id]&&(!s.need||s.need()));if(!s){if(!window.__done){window.__done=true;note('全部做完')}return}const n=B.byName(s.who);X.put(...D.near(n.x+1.4,n.z+1.4,5),n.x,n.z);D.startSide(s);return}
   const at=D.goal&&D.goal.at&&B.pos(D.goal.at);if(at&&Math.hypot(at[0]-X.x,at[1]-X.z)>1.6){const q=D.near(at[0]+(Math.random()-.5)*2,at[1]+(Math.random()-.5)*2,6);X.put(q[0],q[1],at[0],at[1])}
   if(busyT===240)note('卡很久 '+k+' lock='+B.lock+' play='+!!B.play+' goal='+(D.goal&&D.goal.text));
@@ -19,7 +20,7 @@ BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--mute-audio']); pg=b.new_page(viewport={'width':W,'height':H}); pg.set_default_timeout(300000); E=[]
     pg.on('pageerror',lambda e:E.append(str(e)[:300])); pg.on('console',lambda m:E.append(m.text[:300]) if m.type=='error' else None)
-    pg.goto('http://127.0.0.1:8940/three-maps/?zone=desert'); pg.wait_for_function('window.DES&&BD.zone==="desert"'); pg.evaluate("()=>{if("+json.dumps(ONLY)+"){const S=DES.S,o=JSON.parse("+json.dumps(ONLY or '{}')+");Object.assign(S.n,o)}else DES.S.n={water:0,ship:0,king:0};DES.save()}"); pg.wait_for_timeout(2500); pg.evaluate(BOT); last=''
+    pg.goto(os.environ.get('BASE','http://127.0.0.1:8940')+'/three-maps/?zone=desert'); pg.wait_for_function('window.DES&&BD.zone==="desert"'); pg.evaluate("()=>{if("+json.dumps(ONLY)+"){const S=DES.S,o=JSON.parse("+json.dumps(ONLY or '{}')+");Object.assign(S.n,o)}else DES.S.n={water:0,ship:0,king:0};DES.save()}"); pg.wait_for_timeout(2500); pg.evaluate(BOT); last=''
     n=0; seen=0
     for i in range(LIM*2):
         pg.wait_for_timeout(500); s=pg.evaluate("()=>[window.__step,window.__done,!!BD.play,__log.slice("+str(seen)+")]")
