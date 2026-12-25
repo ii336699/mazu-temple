@@ -329,7 +329,8 @@ const STG={T:{n:"天后宮",o:[0,0],f:1,c:[0,40,-14],y0:3,run:temple,view:{cam:[
 let ST=STG.T, key="", ci=0, lastT=-1e9, seed=1, dead=false;
 function build(k){ key=k; ST=STG[k]; OX=ST.o[0]; OZ=ST.o[1]; FL=ST.f; R=rng(seed^k.charCodeAt(0)*7919); CUE=[]; ST.run(); letters(); CUE.sort((a,b)=>a.t-b.t); ci=0; for(const P of [PS,PL]){ P.D.fill(0); for(let i=0;i<P.used;i++) P.D[i*20+3]=1e6; P.lo=0; P.hi=Math.max(0,P.used-1); P.head=0; P.used=0; P.end=-1e9; }
   const w=ST.water; roots.forEach(o=>{ o.visible=!!w; }); if(w){ uni.uL.value=w[0]; uni.uW.value.set(w[1],w[2],w[3],w[4]); } }
-function flush(P){ if(P.hi>=0){ P.b.updateRange.offset=P.lo*20; P.b.updateRange.count=(P.hi-P.lo+1)*20; P.b.needsUpdate=true; P.lo=1e9; P.hi=-1; } P.g.instanceCount=P.used; P.peak=Math.max(P.peak,P.used); }
+/* (three sets the range's count back to −1 once it has really sent it; until then — frames nobody drew — the new range is joined to the waiting one, so no star is lost) */
+function flush(P){ if(P.hi>=0){ const q=P.b.updateRange; let lo=P.lo*20, hi=(P.hi+1)*20; if(q.count>0){ lo=Math.min(lo,q.offset); hi=Math.max(hi,q.offset+q.count); } q.offset=lo; q.count=hi-lo; P.b.needsUpdate=true; P.lo=1e9; P.hi=-1; } P.g.instanceCount=P.used; P.peak=Math.max(P.peak,P.used); }
 /* t: seconds since midnight (negative: the countdown); k: which area this player is in */
 function tick(t,k){ if(dead) return false; if(k!==key||t<lastT-1){ build(k); } lastT=NOW=t; while(ci<CUE.length&&CUE[ci].t<=t+.02){ const q=CUE[ci++], late=t-q.t; if(late>21||(late>8&&q.t<155)) continue; q.f(late>.6); }
   if(PS.end<t&&PS.head){ PS.head=PS.used=0; } if(PL.end<t&&PL.head){ PL.head=PL.used=0; } flush(PS); flush(PL);
