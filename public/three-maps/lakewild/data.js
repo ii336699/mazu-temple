@@ -1,9 +1,13 @@
 /* 雲湖的 20 種昆蟲和 20 種魚（名單：主委 12/26 00:40；圖和模型：主委 12/26 02:49、02:55）。
    雲湖地圖和主遊戲的圖鑑都讀這一份。機率照望月丘陵（主委 02:49「參照望月丘陵」）：
    昆蟲：傳說 150 隻出 1 隻，同時只會有一隻；登錄 8、12、16 種，開啟第 1、2、3 種傳說。其他的，在牠住的地方每一種 1/13。
-   魚：常見 9、少見 5、稀有 2，用對餌 ×5；傳說要登錄夠多種、站對地方、用對餌，機率 0.3%、0.3%、0.5%。 */
+   魚：常見 9、少見 5、稀有 2，用對餌 ×5；傳說要登錄夠多種、站對地方、用對餌。
+   望月丘陵的傳說整天都釣得到（0.3%、0.5%）；這裡的水墨龍鯉只有清晨（一天的 11%）、霽月雲鰩只有夜晚（36%），
+   所以那段時間的機率放大成 2.5%、0.8%，整天算起來一樣是 0.3%。江山鯤整天都有，0.5%。 */
 window.YunhuWild=(()=>{
 const RN=['','常見','少見','稀有','傳說'];
+/* 什麼時候出來（名單上的時間；沒寫的整天都有）：0 清晨、1 白天、2 黃昏、3 夜晚。主委 12/26 04:01「分白天晚上」 */
+const BT={danqing:'3',liuli:'1',hexin:'03',modian:'03',yunsha:'2',muyu:'03',wuyu:'01'},FT={longli:'0',yunyao:'3',songwen:'03',jingying:'2',tideng:'03',yanzhi:'2',wuzhu:'03'};
 /* 編號, 名字, 動法, 稀有度, 最大公分, 畫面上多大(公尺), 住在哪, 說明 */
 const bugs=[
 ['danqing','丹青仙蛾','fly',4,20,.48,'湖心塔旁','翅膀是一幅青綠山水。飛過去的時候，像有人把畫卷打開。'],
@@ -26,7 +30,7 @@ const bugs=[
 ['cuizhu','翠竹節蟲','trunk',1,13,.55,'竹林','假裝自己是竹子，風一吹就搖錯邊。'],
 ['muyu','木魚蟋蟀','rock',1,3,.30,'石佛旁','叫聲「叩、叩、叩」，像在敲木魚。'],
 ['wuyu','霧羽蜻蜓','hover',1,7,.38,'湖面上','翅膀白白的，在霧裡幾乎看不見。']
-].map((a,i)=>({no:i+1,id:'lake_'+a[0],n:a[1],k:a[2],r:a[3],sz:[Math.round(a[4]*5.5)/10,a[4]],s:a[5],at:a[6],d:a[7],p:[0,12,28,60,125][a[3]],pic:'/bugs/lake_'+a[0]+'.webp',gate:a[3]===4?[8,12,16][i]:0}));
+].map((a,i)=>({no:i+1,id:'lake_'+a[0],n:a[1],k:a[2],r:a[3],sz:[Math.round(a[4]*5.5)/10,a[4]],s:a[5],at:a[6],t:BT[a[0]]||'',d:a[7],p:[0,12,28,60,125][a[3]],pic:'/bugs/lake_'+a[0]+'.webp',gate:a[3]===4?[8,12,16][i]:0}));
 /* 溪釣餌：順序跟主遊戲的 BAITS 前十種一樣，存檔用編號 */
 const baits=['練餌','蚯蚓','紅蟲','地瓜玉米餌','溪蝦肉','川蟲','毛鉤','雞肝','活餌小魚','路亞假餌'];
 /* 溪釣竿：跟主遊戲的 RODS 前六支一樣 */
@@ -54,9 +58,10 @@ const fish=[
 ['heye','荷葉魟',1,40,4,'12','橋塔','荷花旁','又圓又扁，青蛙常常坐錯。'],
 ['songzhen','松針魚',1,14,2,'13','西茶鐘','松樹下的湖岸','細細透明，像松針掉進水裡。'],
 ['luanshi','卵石鰕虎',1,12,1,'11','渡梅灣竹鐘茶西瀑塔','淺水的石頭邊','假裝自己是石頭，裝得很認真。']
-].map((a,i)=>{const [id,n,r,max,b,tex,at,where,d]=a;return {no:i+1,id:'lake_'+id,n,r,sz:[Math.ceil(max*.42),max],bait:b,tex,at:at.replace('far',''),far:at.includes('far'),where,d,p:[0,25,60,120,240][r],sh:max<20?1:max<42?2:max<80?3:4,gate:r===4?[8,12,16][i]:0,chance:r===4?[.003,.003,.005][i]:0,icon:'/fish/lake_'+id+'.webp',dark:'/fish/lake_'+id+'-d.webp',top:id==='yunyao'||id==='heye'}});
+].map((a,i)=>{const [id,n,r,max,b,tex,at,where,d]=a;return {no:i+1,id:'lake_'+id,n,r,sz:[Math.ceil(max*.42),max],bait:b,tex,at:at.replace('far',''),far:at.includes('far'),where,t:FT[id]||'',d,p:[0,25,60,120,240][r],sh:max<20?1:max<42?2:max<80?3:4,gate:r===4?[8,12,16][i]:0,chance:r===4?[.025,.008,.005][i]:0,icon:'/fish/lake_'+id+'.webp',dark:'/fish/lake_'+id+'-d.webp',top:id==='yunyao'||id==='heye'}});
 const by=o=>Object.fromEntries(o.map(q=>[q.id,q])),bugBy=by(bugs),fishBy=by(fish);
 /* 模型：一條魚一個檔，同一張貼圖共用。頭朝 -X、背朝 +Y、身長＝1 */
 const geo=new Map(),tx=new Map();
-const model=(T,f,base='/three-maps/models/fish/')=>{if(!geo.has(f.id)){const t=tx.get(f.tex)||new Promise((ok,no)=>new T.TextureLoader().load(base+'t'+f.tex+'.webp?v=1',q=>{q.encoding=T.sRGBEncoding;q.flipY=false;q.anisotropy=4;ok(q)},undefined,no));tx.set(f.tex,t);const g=new Promise((ok,no)=>new T.GLTFLoader().load(base+String(f.no).padStart(2,'0')+'.glb?v=1',ok,undefined,no));const p=Promise.all([g,t]).then(([g,map])=>{const m=g.scene.getObjectByProperty('isMesh',true);m.material=new T.MeshPhysicalMaterial({map,side:T.DoubleSide,roughness:.36,metalness:.035,clearcoat:.42,clearcoatRoughness:.22});m.name=f.id;return m});p.catch(()=>{geo.delete(f.id);tx.delete(f.tex)});geo.set(f.id,p)}return geo.get(f.id)};
-return {RN,bugs,fish,baits,rods,bugBy,fishBy,model,KEY:'yunhu.wild.v1'}})();
+const model=(T,f,base='/three-maps/models/fish/')=>{if(!geo.has(f.id)){const t=tx.get(f.tex)||new Promise((ok,no)=>new T.TextureLoader().load(base+'t'+f.tex+'.webp?v=1',q=>{q.encoding=T.sRGBEncoding;q.flipY=false;q.anisotropy=4;ok(q)},undefined,no));tx.set(f.tex,t);const g=new Promise((ok,no)=>new T.GLTFLoader().load(base+String(f.no).padStart(2,'0')+'.glb?v=1',ok,undefined,no));const p=Promise.all([g,t]).then(([g,map])=>{const m=g.scene.getObjectByProperty('isMesh',true);m.material=new T.MeshPhysicalMaterial({map,side:T.DoubleSide,roughness:.36,metalness:.035,clearcoat:.42,clearcoatRoughness:.22,emissive:new T.Color('#fff'),emissiveMap:map,emissiveIntensity:.08});m.name=f.id;return m});p.catch(()=>{geo.delete(f.id);tx.delete(f.tex)});geo.set(f.id,p)}return geo.get(f.id)};
+const when=t=>({'0':'清晨','1':'白天','2':'黃昏','3':'晚上','01':'清晨和白天','03':'晚上和清晨'})[t]||'整天';
+return {RN,when,bugs,fish,baits,rods,bugBy,fishBy,model,KEY:'yunhu.wild.v1'}})();

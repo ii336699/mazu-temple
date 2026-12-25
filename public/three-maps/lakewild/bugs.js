@@ -21,9 +21,9 @@ const sp=id=>Y.bugBy['lake_'+id];
 /* 傳說共用 1/150；其他住在這裡的，每一種 1/13；剩下的是常見的 */
 /* 玩家自己走到牠住的地方就算，不然住得很小塊的（聽經廊、石碑）幾乎不會出來 */
 const here=(b,x,z)=>{const h=HOME[b.id.slice(5)];return h(x,z)||h(X.x,X.z)};
-function pick(x,z){const n=Y.count('b'),L=Y.bugs.filter(b=>b.r===4&&n>=b.gate&&here(b,x,z));if(L.length&&!list.some(o=>o.b.r===4)&&random()<1/150)return L[floor(random()*L.length)];
- const M=Y.bugs.filter(b=>b.r>1&&b.r<4&&here(b,x,z));let q=random();for(const b of M)if((q-=1/13)<0)return b;
- const C=Object.keys(COMMON).map(k=>[k,COMMON[k](x,z)]).filter(c=>c[1]>0);let s=C.reduce((a,c)=>a+c[1],0)*random();for(const c of C)if((s-=c[1])<0)return sp(c[0]);return null}
+function pick(x,z){const n=Y.count('b'),L=Y.bugs.filter(b=>b.r===4&&n>=b.gate&&Y.isOut(b)&&here(b,x,z));if(L.length&&!list.some(o=>o.b.r===4)&&random()<1/150)return L[floor(random()*L.length)];
+ const M=Y.bugs.filter(b=>b.r>1&&b.r<4&&Y.isOut(b)&&here(b,x,z));let q=random();for(const b of M)if((q-=1/13)<0)return b;
+ const C=Object.keys(COMMON).filter(k=>Y.isOut(sp(k))).map(k=>[k,COMMON[k](x,z)]).filter(c=>c[1]>0);let s=C.reduce((a,c)=>a+c[1],0)*random();for(const c of C)if((s-=c[1])<0)return sp(c[0]);return null}
 /* ---------- 爬在樹、石頭、柱子上：從地圖本身的形狀量出來 ---------- */
 let solid=null;const SKIP=/坡岸花草|山泉瀑布|嵐|湖面|山脊|山湖地形|雲外|荷葉|粉蓮|垂岸|草坡|分泉映松|跳起|蝴蝶|落花|小鳥|魚影|彩虹|雛菊|梅$|蘭$|苔岸|連續屋面/;
 function solids(){if(solid)return solid;solid=[];const who=new Set(ST.cast.list.map(c=>c.G));const walk=(o,skip)=>{if(who.has(o))return;if(o.isMesh&&!o.isInstancedMesh&&!SKIP.test(o.name)&&o.layers.test(X.camera.layers)&&o.visible&&!(o.material.transparent&&o.material.opacity<.9)){const g=o.geometry,p=g.attributes.position;if(p&&p.count>20&&!o.isSkinnedMesh){const s=new T.Box3().setFromBufferAttribute(p).applyMatrix4(o.matrixWorld);solid.push([o,s])}}o.children.forEach(c=>walk(c))};X.scene.updateMatrixWorld();walk(X.scene);return solid}
@@ -78,7 +78,7 @@ function place(b,x,z){const id=b.id.slice(5),px=X.x,pz=X.z;lastWhy=b.n+'：這�
  if(b.k==='rock'){for(let i=0;i<7;i++){const a=random()*6.28,d=.4+random()*2.6,u=x+sin(a)*d,v=z+cos(a)*d;if(hypot(u-px,v-pz)<2.4||busySite(u,v)||!reachable(u,v,1.5))continue;const g=X.zone.ground(u,v),F=tris(Math.round(u/3)*3,Math.round(v/3)*3,2.6,/石|崖|礫|淺水/),al=V(sin(a+1.57),0,cos(a+1.57)),p=track(F,V(u,g+2.6,v),al,V(0,-1,0),3);if(!p)continue;const c=p[floor(p.length/2)];if(c.p.y-g<max(.12,grass(u,v))||c.p.y-g>1.7||c.n.y<.5)continue;return add(b,{path:p,u:p.length*.4,site:[u,v]})}
   /* 附近沒有石頭：白瓷瓢蟲就在路上走 */if(!X.walk(x,z))return null;return add(b,{k:'ground',x,z,home:[x,z],gy:X.zone.ground(x,z)})}
  return null}
-function spawn(id){let x,z,ok=false;for(let i=0;i<22&&!ok;i++){const a=random()*6.283,d=6+random()*16;x=clamp(X.x+sin(a)*d,X.x-11,X.x+11);z=clamp(X.z+cos(a)*d,X.z-11,X.z+11);ok=X.walk(x,z)&&hypot(x-X.x,z-X.z)>4&&abs(X.zone.ground(x,z)-X.elev)<5}if(!ok){lastWhy='附近沒有空地';return null}const b=id?sp(id):pick(x,z);if(!b){lastWhy='這裡沒有蟲住';return null}return place(b,x,z)}
+function spawn(id){let x,z,ok=false;for(let i=0;i<22&&!ok;i++){const a=random()*6.283,d=6+random()*16;x=clamp(X.x+sin(a)*d,X.x-11,X.x+11);z=clamp(X.z+cos(a)*d,X.z-11,X.z+11);ok=X.walk(x,z)&&hypot(x-X.x,z-X.z)>4&&abs(X.zone.ground(x,z)-X.elev)<5}if(!ok){lastWhy='附近沒有空地';return null}const b=id?sp(id):pick(x,z);if(!b){lastWhy='這裡沒有蟲住';return null}const o=place(b,x,z);if(o&&id)o.lab=1;return o}
 /* ---------- 動 ---------- */
 const _n=V(),_y=V(),_x=V(),_c=V(),_M=new T.Matrix4(),_q=new T.Quaternion();
 /* 第一人稱看過去，翅膀要朝著玩家才看得到花紋；頭朝飛的方向 */
@@ -118,7 +118,7 @@ function card(b,r,cm,N){const c=document.createElement('div');c.className='card'
 /* ---------- 每一格 ---------- */
 let wasIn=false;
 function frame(dt,free){const story=!!(H.cam||H.view||document.body.classList.contains('lkpaint'));for(const o of list)for(const q of [o.m,o.sh,o.gl,...(o.pals||[])])if(q)q.visible=!story;tick-=dt;if(tick<=0){tick=2;if(!story&&list.length<MAX)spawn()}
- let best=null,bd=9;for(const o of [...list]){o.age+=dt;const P=o.m.position;if(o.catching){_p.set(0,-.12,-.7).applyQuaternion(X.camera.quaternion).add(X.camera.position);P.lerp(_p,min(1,dt*8));o.m.scale.multiplyScalar(max(.5,1-dt*4));if(o.m.scale.x<.08)drop(o);continue}move(o,dt);const d=hypot(P.x-X.x,P.z-X.z);if(d>45||o.age>120&&d>5||o.age>200){drop(o);continue}const a=atan2(P.x-X.x,X.z-P.z)-X.yaw,off=abs(atan2(sin(a),cos(a))),R=o.k==='water'||o.b.id==='lake_hexin'||o.gy===.5&&FLY(o.k)?3.5:o.path?2.7:2.4;if(d<R&&(off<1.15||d<.8)&&!o.tx&&abs(P.y-X.elev-1.1)<2.6){const s=d+off*.8-(o.b.r>=3?1:0);if(s<bd){bd=s;best=o}}}
+ let best=null,bd=9;for(const o of [...list]){o.age+=dt;const P=o.m.position;o.em??=o.m.material.emissiveIntensity;o.m.material.emissiveIntensity=o.em+(o.b.id==='lake_danqing'?.12:.24)*Y.night();/* 晚上稍微亮一點，才找得到 */if(o.catching){_p.set(0,-.12,-.7).applyQuaternion(X.camera.quaternion).add(X.camera.position);P.lerp(_p,min(1,dt*8));o.m.scale.multiplyScalar(max(.5,1-dt*4));if(o.m.scale.x<.08)drop(o);continue}move(o,dt);const d=hypot(P.x-X.x,P.z-X.z);/* 時間過了，走遠一點就回家去 */if(d>45||o.age>120&&d>5||o.age>200||d>7&&!o.lab&&!Y.isOut(o.b)){drop(o);continue}const a=atan2(P.x-X.x,X.z-P.z)-X.yaw,off=abs(atan2(sin(a),cos(a))),R=o.k==='water'||o.b.id==='lake_hexin'||o.gy===.5&&FLY(o.k)?3.5:o.path?2.7:2.4;if(d<R&&(off<1.15||d<.8)&&!o.tx&&abs(P.y-X.elev-1.1)<2.6){const s=d+off*.8-(o.b.r>=3?1:0);if(s<bd){bd=s;best=o}}}
  near_=best;for(let i=inks.length-1;i>=0;i--){const q=inks[i];q[1]+=dt;q[0].material.opacity=.8*(1-max(0,q[1]-4)/4);if(q[1]>8)wipe(i)}if(swing)swingStep(dt);
  const show=!!best&&free&&!swing&&!Y.fishing?.();btn.hidden=!show;if(show){const N=Y.net(),t='🦋 抓'+(best.b.r>=3?'（'+Y.RN[best.b.r]+'！）':'')+(N?'':'（沒有網子）');if(btn.textContent!==t)btn.textContent=t}const two=show&&Y.nets().length>1;sw.hidden=!two;if(two){const N=Y.net(),t='🔁 '+Y.NETS[N.t].n.replace('捕蟲網','網')+' '+N.u+' 次（換）';if(sw.textContent!==t)sw.textContent=t}}
 function enter(){solid=stalks=heads=blades=null;tcache.clear();list=[];inks=[];tick=1.2;Y.bugs.forEach((b,i)=>setTimeout(()=>texOf(b),900+i*120))}
