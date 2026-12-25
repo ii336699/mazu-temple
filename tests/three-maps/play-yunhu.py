@@ -13,12 +13,12 @@ BOT="""()=>{const Q=LakeStory,X=Lake.ctx,H=Q.H,G=LakeGames;Q.quick(true);window.
   if(Lake.state().zoneId!==zone){ent=true;await X.enter(zone);X.into();ent=false;return}if(Lake.state().viewing58){X.into();return}
   if(H.lock)return;
   if(window.__side!=null&&!Q.busy){const q=Q.SIDE[window.__side],n=Q.cast.byName(q.who);if(n)Q.startSide(q);return}
-  if(H.ducks){const d=H.ducks.filter(d=>!d.in).sort((a,b)=>Math.hypot(a.n.x-H.pen[0],a.n.z-H.pen[1])-Math.hypot(b.n.x-H.pen[0],b.n.z-H.pen[1]))[0];if(d){const dx=d.n.x-H.pen[0],dz=d.n.z-H.pen[1],l=Math.hypot(dx,dz)||1;const p=X.near(d.n.x+dx/l*2.6,d.n.z+dz/l*2.6,3);if(p)X.put(p[0],p[1],d.n.x,d.n.z)}return}
+  if(H.ducks){const d=H.ducks.filter(d=>!d.in&&d.n.G.visible).sort((a,b)=>Math.hypot(a.n.x-H.pen[0],a.n.z-H.pen[1])-Math.hypot(b.n.x-H.pen[0],b.n.z-H.pen[1]))[0];if(d){const dx=d.n.x-H.pen[0],dz=d.n.z-H.pen[1],l=Math.hypot(dx,dz)||1;const p=X.near(d.n.x+dx/l*2.6,d.n.z+dz/l*2.6,3);if(p)X.put(p[0],p[1],d.n.x,d.n.z)}return}
   if(H.aim){const a=H.aim;X.put(a.p[0],a.p[1]);X.look(a.yaw,a.pi);return}
   if(H.target){const s=H.target;const c=[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].map(([a,b])=>[s.x+a*1.1,s.z+b*1.1]).filter(p=>X.walk(...p)).sort(()=>Math.random()-.5)[0];if(c){X.put(c[0],c[1],s.x,s.z);setTimeout(()=>{const p=Q.points.find(p=>p.any);if(p){const v=p.any();log.push('hit '+(v!=null&&Math.abs(X.zone.stalks[v].x-s.x)<.01));if(v!=null)p.fn(v)}},500)}else log.push('NO SIDE OF STALK');return}
   if(m&&m.k==='find'&&window.__side==null){if(H.quarry){const q=H.quarry(),p=X.near(q.at[0]+1.4,q.at[1],5)||q.at;X.put(p[0],p[1],...q.at);setTimeout(()=>{const p=Q.points.find(p=>p.any);if(p&&H.quarry){const v=p.any();log.push('ask '+(v===H.quarry().m));if(v)p.fn(v)}},120)}return}
   const a=Q.acts.find(a=>!a.label.startsWith('跟')&&a.label!=='回畫閣'&&a.label!=='小盞，敲鐘！'&&a.label!=='看看石頭')||Q.acts.find(a=>a.label==='小盞，敲鐘！');if(a){log.push('press '+a.label);a.go();if(a.label==='小盞，敲鐘！')setTimeout(()=>near([52,-1.5],0),900);return}
-  const p=Q.points.filter(p=>p.at&&p.run!=null&&p.r>0)[0];if(p&&p.label!=='小盞，敲鐘！'){const q=typeof p.at==='function'?p.at():p.at;near(q,p.r<1.2?0:1.2)}else if(p)near([48,-10])
+  const p=Q.points.filter(p=>p.at&&p.run!=null&&p.r>0)[0];if(p&&p.label!=='小盞，敲鐘！'){let q=typeof p.at==='function'?p.at():p.at;/* 小盞在帶路：跟著他走 */if(!q&&H.goal)q=typeof H.goal==='function'?H.goal():H.goal;if(q)near(q,p.r<1.2?0:1.2)}else if(p)near([48,-10]);else if(H.goal){/* 沒有按鈕、只有目標：走過去 */const q=typeof H.goal==='function'?H.goal():H.goal;if(q&&q[0]!=null)near(q,(window.__w=((window.__w||0)+1)%3)*.7+.6)}
  }catch(e){log.push('BOT '+e.message)}},260)}"""
 try:
   with sync_playwright() as p:
@@ -34,8 +34,8 @@ try:
     if st.get('side') is not None: pg.evaluate(f"window.__side={st['side']}")
     pg.evaluate(BOT); prev=None; t0=time.time(); lastc=time.time(); lim=float(sys.argv[3]) if len(sys.argv)>3 else 520
     while time.time()-t0<lim:
-        time.sleep(2); s=pg.evaluate("[LakeStory.S.main,window.__side??-1,LakeStory.H.lastError||null]")
+        time.sleep(2); s=pg.evaluate("[LakeStory.S.main,window.__side??-1,LakeStory.H.lastError||null,JSON.stringify(LakeStory.S.part).slice(0,260)]")
         if s!=prev: print(round(time.time()-t0),s,pg.evaluate("__log.splice(0).slice(-9).join(' / ')")[:400],flush=True); prev=s; lastc=time.time()
-        if s[0]>=26 and s[1]<0 or s[1]>=11: print('DONE',pg.evaluate("LakeStory.S.got.map(g=>g.name).join('、')")); break
-        if time.time()-lastc>170: print('STUCK',s,pg.evaluate("JSON.stringify([__log.slice(-14),Lake.state(),LakeStory.busy,LakeStory.H.lock,LakeStory.points.length,document.getElementById('lkGoal').innerText,LakeStory.S.part])")[:1500],flush=True); pg.screenshot(path='/tmp/zq_stuck.png'); break
+        if s[0]>=pg.evaluate('LakeStory.MAIN.length') and s[1]<0 or s[1]>=11: print('DONE',pg.evaluate("LakeStory.S.got.map(g=>g.name).join('、')")); break
+        if time.time()-lastc>240: print('STUCK',s,pg.evaluate("JSON.stringify([__log.slice(-14),Lake.state(),LakeStory.busy,LakeStory.H.lock,LakeStory.points.length,document.getElementById('lkGoal').innerText,LakeStory.S.part])")[:1500],flush=True); pg.screenshot(path='/tmp/zq_stuck.png'); break
 finally: srv.kill()
