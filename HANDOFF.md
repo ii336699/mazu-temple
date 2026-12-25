@@ -8,6 +8,19 @@
 
 
 
+## 12/26 02:20 兩個帳號同時在做：誰改哪裡（先看這段再動手）
+主委 12/26 01:57：「檢查一下另一個帳號做的 盡量不要衝突」。
+| 地圖 | 分支 | 只有這個分支改的檔案 |
+|---|---|---|
+| 雲湖和四張畫 | `lake-next` | `three-maps/lake*.js`、`lake.css`、`cloudlake.js`、`scrolls.js`、`zhulin.js`、`folk.js` |
+| 無盡沙漠 | `desert-test` | `three-maps/des/*`、`desert.js`、`hunt/`、`ship/`、`src/desert*.js`、`tools/desert/*` |
+| 寂寞曠野 | `audio-fix` | `three-maps/bad/*`、`badlands.js`、`models/train/` |
+| 主遊戲 | 從 `main` 開 | `public/index.html`、`src/worker.js` |
+
+- 大家都會碰到的只有 `three-maps/index.html`（程式清單）和 `walker.js`。**合併時不要整行選一邊**：以前全部擠在同一行，選錯一邊，另一張地圖的檔案就沒載入，整張地圖打不開（12/26 試合併時真的發生）。
+- 現在改成一個檔案一行。合併用 `python3 tools/three/merge-index.py 輸出檔 分支1 分支2 …`，會把每個分支的檔案都留著，版本號取最大的。
+- 12/26 02:10 試過把 `lake-next`、`audio-fix`、`audio-fix-all1225`、`desert-test` 合在一起：只有 `HANDOFF.md` 和程式清單會撞到，其他檔案都自動合得起來，三張地圖都進得去。
+
 ## 12/26 00:30 曠野火車換成主委的新模型，車名赤砂號 07（只在測試版，未部署）
 - 主委 12/25 23:16 給的 `Steam-Run.zip`、`Steam-Repair.zip`。原檔整理成 `public/three-maps/models/train/`（`tools/train/pack.py`，形狀、顏色、動畫沒改；貼圖共用、格式變省，每個階段約 0.7 MB）。
 - 程式：`public/three-maps/bad/loco.js`（讀模型、四個修復階段 `TR.fixing(1～4)`、會跑的整列車 `TR.running`、別張地圖用的 `B.trainSet`）。放進遊戲等比例縮成 .88 倍，座標跟舊火車同一套（車頭正中間＝0、車頭朝 −X）。
