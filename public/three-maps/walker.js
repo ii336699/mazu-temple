@@ -180,7 +180,7 @@ function inBounds(a,b){
 function walkSurface(a,b){
  return inBounds(a,b)&&!zone.collides?.(a,b)&&(!zone.walkable||zone.walkable(a,b))&&Number.isFinite(zone.ground(a,b));
 }
-function allowed(a,b){return flying?inBounds(a,b):walkSurface(a,b)&&Math.abs(zone.ground(a,b)-zone.ground(x,z))<.79;}
+function allowed(a,b){return flying?inBounds(a,b):walkSurface(a,b)&&!zone.body?.(a,b,x,z)&&Math.abs(zone.ground(a,b)-zone.ground(x,z))<.79;}
 function closestWalk(a,b,limit=16){
  if(walkSurface(a,b))return [a,b];
  for(let r=.45;r<=limit;r+=.45){let n=Math.ceil(13+r*1.7);

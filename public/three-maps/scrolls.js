@@ -182,7 +182,7 @@ function vessel(x,y,z,L,B,angle,awning=true){
  for(let i=0;i<18;i++)line(4,t=>f(i/18,t),0xc59d61);
  }
  })}
-let water,rt,craft,blade,dome;
+let water,rt,craft,blade,dome,seer=null;
 if(!room){
  const sky=shader(`void main(){
  vec3 v=normalize(P-cameraPosition);if(match>0.)v.y+=.22;
@@ -221,7 +221,7 @@ function update(t,dt,camera,renderer){
  const book=camera.userData.scroll58;scene.userData.me58=book?null:[x,z];
  match.value=book?book.strength:0;
  effort=mix(effort,clamp(hypot(x-prevX,z-prevZ)*8),.18);prevX=x;prevZ=z;
- for(let cb of motion)cb(t,dt);
+ seer=camera;for(let cb of motion)cb(t,dt);
  if(room)return;
  if(book)dome.position.set(0,0,0);else dome.position.copy(camera.position);
  if(craft){
@@ -1071,35 +1071,70 @@ if(town){
  // Geometry stays immutable. Only the few bounds for the moving groups and
  // the pose atlas change each frame. Crop in each camera, including reflections.
  const living=[];
+ /* 誰跟誰一起畫：同一條船一組，站著的人照位置每 12 公尺一組，走路的人 6 個一組 */
+ let team60=null;
+ function teams60(){
+ if(team60)return team60;
+ const of=new Int16Array(4096).fill(-1),keys=new Map(),list=[];let w=0;
+ census.forEach((m,i)=>{
+ const j=m.job,k=j.route?'w'+(w++/6|0):j.ship?'s'+hulls.indexOf(j.ship):'g'+Math.floor(j.x/12)+','+Math.floor(j.z/12);
+ let n=keys.get(k);if(n===undefined){n=list.length;keys.set(k,n);list.push([])}
+ list[n].push(m);for(let b=0;b<17;b++)of[m.base+b]=i
+ });
+ return team60={of,list}
+ }
+ /* 遠的人用簡單的清單：靠在一起的點當成同一點，壓扁的三角形丟掉。點還是原本那些 */
+ function lean60(g,ids,cell,rep){
+ const p=g.attributes.position.array,b=g.attributes.bone60.array,at=new Map(),out=[];
+ const one=i=>{let j=rep[i];if(j<0){const k=((b[i]*512+Math.round(p[i*3]/cell)+256)*512+Math.round(p[i*3+1]/cell)+256)*512+Math.round(p[i*3+2]/cell)+256;j=at.get(k);if(j===undefined){j=i;at.set(k,i)}rep[i]=j}return j};
+ for(let i=0;i<ids.length;i+=3){const x=one(ids[i]),y=one(ids[i+1]),z=one(ids[i+2]);if(x!==y&&y!==z&&x!==z)out.push(x,y,z)}
+ return Uint32Array.from(out)
+ }
  function divide(o){
- const g=o.geometry,index=g.index.array,bones=g.attributes.bone60.array;
- let bucket=-1,start=0;
- for(let end=0;end<=index.length;end+=3){
- const next=end<index.length?Math.min(29,Math.floor(bones[index[end]]/102)):-1;
- if(bucket===next)continue;
- if(end>0){
+ const g=o.geometry,index=g.index.array,bones=g.attributes.bone60.array,{of,list}=teams60(),own=census.map(()=>[]),rest=[],face=o.name.startsWith('汴京百相'),N=bones.length;
+ for(let i=0;i<index.length;i+=3){const n=of[bones[index[i]]],q=n<0?rest:own[n];q.push(index[i],index[i+1],index[i+2])}
+ const r1=new Int32Array(N).fill(-1),r2=new Int32Array(N).fill(-1),put=(ids,who,lists)=>{
  const piece=new T.BufferGeometry();
  for(let k in g.attributes)piece.setAttribute(k,g.attributes[k]);
- piece.setIndex(g.index);piece.setDrawRange(start,end-start);
+ piece.setIndex(new T.BufferAttribute(ids,1));piece.setDrawRange(0,ids.length);
  const mesh=new T.Mesh(piece,o.material);mesh.userData.rig=true;mesh.name=o.name;
- piece.boundingSphere=new T.Sphere();
- living.push({group:bucket,sphere:piece.boundingSphere});
+ piece.boundingSphere=new T.Sphere(V(0,1,0),150);
+ living.push({who,lists,now:who&&who.map(()=>0),sphere:piece.boundingSphere,geo:piece});
  o.parent.add(mesh)
+ };
+ for(let who of list){
+ const lists=who.map(m=>{const ids=Uint32Array.from(own[census.indexOf(m)]);return [ids,lean60(g,ids,face?.03:.05,r1),lean60(g,ids,face?.05:.085,r2)]});
+ const all=new Uint32Array(lists.reduce((n,l)=>n+l[0].length,0));let n=0;for(let l of lists){all.set(l[0],n);n+=l[0].length}
+ if(n)put(all,who,lists)
  }
- start=end;bucket=next
- }
+ if(rest.length)put(Uint32Array.from(rest),null,null);
  o.parent.remove(o)
  }
  const anchor=V(),box60=new T.Box3();
  function track60(){
  for(let rec of living){
- const id=rec.group;
- if(id===29){rec.sphere.center.set(0,1,0);rec.sphere.radius=150;continue}
+ if(!rec.who)continue;
  box60.makeEmpty();
- for(let j=id*6;j<id*6+6;j++){
- let m=census[j];box60.expandByPoint(anchor.set(m.x,m.y+.86,m.z))
- }
+ for(let m of rec.who)box60.expandByPoint(anchor.set(m.x,m.y+.86,m.z));
  box60.getBoundingSphere(rec.sphere);rec.sphere.radius+=2.48
+ }
+ crowd60()
+ }
+ /* 每個人照離鏡頭多遠決定細不細：19 公尺內原樣，再遠換簡單的。有人換了才重排那一組的清單 */
+ let sharp60=null;
+ function crowd60(){
+ const e=seer&&seer.position;if(!e)return;
+ for(let rec of living){
+ if(!rec.who)continue;
+ let turned=false;
+ rec.who.forEach((m,i)=>{
+ const d=hypot(m.x-e.x,m.y+1-e.y,m.z-e.z),was=rec.now[i],s=was?1.5:0,k=sharp60&&hypot(m.x-sharp60.x,m.z-sharp60.z)<7||d<19-s?0:d<38-(was>1?1.5:0)?1:2;
+ if(k!==was){rec.now[i]=k;turned=true}
+ });
+ if(!turned)continue;
+ const I=rec.geo.index;let n=0;
+ rec.lists.forEach((l,i)=>{const q=l[rec.now[i]];I.array.set(q,n);n+=q.length});
+ I.updateRange.offset=0;I.updateRange.count=n;I.needsUpdate=true;rec.geo.setDrawRange(0,n)
  }}
 
  function batch(name){
@@ -2018,7 +2053,7 @@ if(town){
  elapsed+=min(.116,max(0,t-prior));prior=t;
  stage(elapsed)
  });
- scene.userData.bian60={people:census,hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed};
+ scene.userData.bian60={people:census,hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed,sharp(v){sharp60=v||null;crowd60()}};
   // Root displacement follows distance, independent of frame rate. Legs solve
  // hip/knee angles toward a planted foot for the first half of each step.
 
