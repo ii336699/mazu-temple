@@ -21,7 +21,7 @@ D.dungeon=async()=>{if(B.quick)return {floor:1,win:false};if(window.MZ_DGN&&MZ_D
  return new Promise(done=>{D.inside=1;document.body.classList.add('dgnin');ld.textContent='';ld.className='';const R=X.renderer,exp=R.toneMappingExposure;let last=null,raf=0,t0=performance.now(),dead=false;const out=()=>{if(dead)return;dead=true;cancelAnimationFrame(raf);try{G.exit()}catch(e){console.warn(e)}R.toneMappingExposure=exp;ld.remove();document.body.classList.remove('dgnin');D.inside=0;dispatchEvent(new Event('resize'));done(last)};
   try{G.boot({T,renderer:R,el:ld,base:'../dungeon/',phone:matchMedia('(pointer:coarse)').matches,load:()=>S.dgn?JSON.parse(JSON.stringify(S.dgn)):null,save:d=>{S.dgn=d;D.save()},result:o=>{last=o},exit:out})}catch(e){console.error(e);out();return}
   R.toneMappingExposure=.95;const loop=t=>{if(dead)return;raf=requestAnimationFrame(loop);const dt=min(.05,(t-t0)/1000);t0=t;G.frame(dt);G.render()};raf=requestAnimationFrame(loop)})};
-const door=()=>D.near(D.pyr()[0],D.pyr()[1]+18.6,5);
+const door=()=>{const p=X.zone.pyramid;return D.near(p.x,p.z+p.half+3.4,5)};
 st.push({do:'進金字塔，去下面找小國王',async run(id){D.set('回金字塔，門開了',door);await D.press(id,'進沙漠地下城',door,5);if(!S.part.dg)await B.talk(id,['小砂｜門開了！裡面的怪物脾氣很差，因為牠們也三千年沒睡覺。','小砂｜你把牠們打倒，牠們就會睡著。算是在幫忙。','小砂｜船長留下來的香火也在下面，神明會幫你。']);S.part.dg=1;D.save();
  const r=await D.dungeon();B.alive(id);if(!r){B.say('要玩完一趟才會遇到他（輸了也算）',3200);throw B.ABORT}
  await B.wait(500);await B.talk(id,[r.win?'（你一路走到最下面，又一路走回來。）':'（你走了好一段路，被沙子送了回來。）','（背包裡多了一張紙條。字很小，寫得很用力。）']);await B.letter(id,'你好吵。\n可是你走了以後，又太安靜了。\n\n下次可以走旁邊的門，在金面王室的大面具後面。\n不用打那麼多怪物。\n\n不要跟別人說。','金面王（很可怕）');S.part.open=1}});
