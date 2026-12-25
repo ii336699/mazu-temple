@@ -110,6 +110,7 @@ export async function desertMsg(H, ws, a, m) {
     o.c = cellsOut(D, set); o.p = p; all(H, o); if (R() < .012) to(ws, { t: "r", k: roll(LOOT.slice(6, 14)), pit: 1 });
     if (p >= 1) { S.phase = "rig"; S.rig = 0; S.rocks = []; for (let i = 0; i < C.a.length; i++) D.cells[i] = C.a[i]; const r = pub(D); r.t = "rigging"; all(H, r); save(H, true); return; }
     if (Math.floor(before * 20) !== Math.floor(p * 20)) save(H, true); else save(H); return; }
+  if (m.t === "b") { /* 敲船鐘：同一片沙漠的人都聽得到，一個人十五秒一次 */ if (S.phase !== "done" || now - (a.bt || 0) < 15000) return; a.bt = a.at = now; ws.serializeAttachment(a); all(H, { t: "b", i: a.id, n: a.n }, ws); return; }
   if (m.t === "a") { // 把露出來的東西刷乾淨
     const k = String(m.k || ""), A = ARTS.find(q => q[0] === k); if (!A || S.phase === "hunt" || S.arts[k] || (S.phase === "dig" && surf(D, at(A[1], A[2])) > A[3] + .55)) return; S.arts[k] = a.n; const w = S.who[a.id] = S.who[a.id] || { n: a.n, c: 0 }; w.c += 15; all(H, { t: "art", k, n: a.n, i: a.id }); save(H, true); return; }
   if (m.t === "h") { // 拉繩子，把桅杆立起來

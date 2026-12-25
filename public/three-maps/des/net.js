@@ -24,7 +24,7 @@ function got(o){const k=o.t;if(k==='p')peerMove(o.i,o.p);else if(k==='j')peerJoi
  else if(k==='c'){if(o.p!=null)N.pct=o.p;if(o.i===S.uid)N.mine++;if(o.rock&&N.rocks[o.rock[0]])N.rocks[o.rock[0]].hp=o.rock[1];const p=N.peers.get(o.i);if(p)p.act=1.5;N.emit('scoop',o)}
  else if(k==='r')N.emit('result',o);
  else if(k==='say'){if(o.pieces)N.pieces=o.pieces;if(o.clues)N.clues=o.clues;if(o.k==='piece')say(o.n+' 挖到船長的畫，第 '+N.pieces.length+' 片！',4200);else if(o.k==='wood')say(o.n+' 在'+(NAMES[o.lm]||'沙漠')+'附近挖到'+(o.lv>1?'一塊舊木板':'一點木屑'),3400);else if(o.k==='hit'){N.hits=o.hits;if(o.hits<3)say(o.n+' 敲到很大的木頭！在'+(NAMES[o.lm]||'沙漠')+'附近，再 '+max(0,3-o.hits)+' 下就確定了',5200)}N.emit('say',o)}
- else if(k==='rig'){N.rig=o.p;N.emit('rig',o)}else if(k==='art'){N.arts[o.k]=o.n;N.emit('art',o)}
+ else if(k==='b')N.emit('bell',o);else if(k==='rig'){N.rig=o.p;N.emit('rig',o)}else if(k==='art'){N.arts[o.k]=o.n;N.emit('art',o)}
  else if(k==='found'||k==='rigging'||k==='done'){take(o);N.emit(k,o)}else if(k==='where')N.emit('where',o)}
 /* ---------- 其他人 ---------- */
 B.LOOK.peer={name:'',h:1.34,skin:'#e8b58a',hair:'#2c2320',top:'#5b8fb0',pants:'#6b5a48',boots:'#5a3f2c'};
@@ -36,7 +36,7 @@ const drop=p=>{if(p.c){B.gone(p.c);p.c=null}};const peerGone=i=>{const p=N.peers
 const make=p=>{const G=B.makeFolk('peer',lookOf(p.i)),n=B.put('peer',p.x,p.z,{G,name:'\u200b'+p.n,exact:1});n.peer=1;n.own=(t,dt)=>{const u=G.userData,dx=p.x-n.x,dz=p.z-n.z,d=hypot(dx,dz);if(d>14){n.x=p.x;n.z=p.z}else if(d>.05){const v=min(d,max(1.2,d*1.6)*dt);n.x+=dx/d*v;n.z+=dz/d*v}u.moving=d>.22;n.face=u.moving?atan2(dx,dz):PI-p.f;p.act=max(0,p.act-dt);u.pose=p.act>0&&!u.moving?'dig':'';const y=D.gy(n.x,n.z);G.position.set(n.x,G.position.y+(y-G.position.y)*min(1,dt*12),n.z);G.rotation.y+=wrap(n.face-G.rotation.y)*min(1,dt*9);B.animFolk(G,t,dt);if(p.act>0&&!u.moving){const w=sin(t*9);G.rotation.x=.16+.12*w;G.userData.speak=0}else G.rotation.x*=.8};p.c=n;return n};
 /* ---------- 每一格 ---------- */
 let tick=0,lx=0,lz=0,lf=0,beat=0,storm=0,hideT=0;D.tick.push((t,dt)=>{if(N.offline)return;if(!ws){retry-=dt;if(retry<=0){retry=6;open()}}
- tick-=dt;beat+=dt;if(tick<0&&N.online&&!D.inside){tick=.7;const mv=hypot(X.x-lx,X.z-lz)>.25||abs(wrap(X.yaw-lf))>.35;if(mv||beat>26){beat=0;lx=X.x;lz=X.z;lf=X.yaw;send({t:'p',x:+X.x.toFixed(2),z:+X.z.toFixed(2),f:+X.yaw.toFixed(2),a:D.doing?D.doing():0})}}
+ tick-=dt;beat+=dt;if(tick<0&&N.online&&!D.inside&&!D.away){tick=.7;const mv=hypot(X.x-lx,X.z-lz)>.25||abs(wrap(X.yaw-lf))>.35;if(mv||beat>26){beat=0;lx=X.x;lz=X.z;lf=X.yaw;send({t:'p',x:+X.x.toFixed(2),z:+X.z.toFixed(2),f:+X.yaw.toFixed(2),a:D.doing?D.doing():0})}}
  hideT-=dt;if(hideT<0){hideT=.5;const near=[...N.peers.values()].filter(p=>p.x!=null).map(p=>[hypot(p.x-X.x,p.z-X.z),p]).sort((a,b)=>a[0]-b[0]);near.forEach(([d,p],i)=>{if(i<SHOW&&d<75){if(!p.c)make(p)}else drop(p)});for(const p of N.peers.values())if(p.c)p.c.G.visible=!(B.play&&!B.play.walk)&&!(B.lock&&B.rig)}
  /* 沙丘換位置：大家一起換 */const now=Date.now()+N.skew;if(N.next&&now>N.next+800&&!storm&&!D.busyNow()){storm=1;blow()}if(N.seed!==N.want&&!storm&&!D.busyNow()){storm=1;blow()}});
 D.busyNow=()=>!!(B.lock||B.play||D.inside||D.side||B.rig||document.querySelector('#bd .book').offsetParent||D.panel);

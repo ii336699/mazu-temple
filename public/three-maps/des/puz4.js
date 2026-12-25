@@ -1,7 +1,7 @@
 /* 無盡沙漠解謎（四）：燈籠的影子、量水、星盤、哄魚。 */
 (()=>{'use strict';
 const D=window.DES,{B}=D,{T,V,X,clamp,ease,lerp,pick,wrap,sfx,mat,mesh,box,cyl,ball}=B,{sin,cos,tan,PI,hypot,min,max,abs,floor,round,random,atan2}=Math,S=D.S,Z=D.PZ,portrait=()=>innerWidth<innerHeight*.85;
-const O=(o,x)=>({at:o.at,near:o.near,reach:o.reach,y:o.y,face:o.face,...x,...o.view});
+const O=(o,x)=>({at:o.at,near:o.near,reach:o.reach,y:o.y,sc:o.sc,face:o.face,...x,...o.view});
 /* ================= 19 燈籠的影子：把燈籠拿到對的地方，每一根棒子的影子都要剛好指到圈圈 ================= */
 Z.sun3=(id,o)=>D.table(id,O(o,{tilt:.62,lift:1.2,w:4.4,h:4.9,hint:'拖著燈籠走，讓影子剛好指到圈圈'}),c=>{const G=c.G,LV=o.levels||[[2,0,.17],[3,1,.17],[3,1,.12]],NM=o.names||['早上九點','中午十二點','晚上八點'];let L=0,R=[],lx=0,ly=1.4,lz=1.7,tx=0,ty=1.4,tz=1.7,hold=0,fin=false,ans=null,up=0;
  const face=D.pic(4.2,4.2,(g,w)=>{g.fillStyle='#e9d3a6';g.beginPath();g.arc(w/2,w/2,w*.49,0,7);g.fill();g.strokeStyle='#a8743c';g.lineWidth=w*.012;for(const k of[.47,.36]){g.beginPath();g.arc(w/2,w/2,w*k,0,7);g.stroke()}g.fillStyle='#7a4522';D.font(g,w*.062,800);for(let i=0;i<12;i++){const a=i/12*PI*2;g.fillText(i||12,w/2+sin(a)*w*.415,w/2-cos(a)*w*.415+w*.005)}for(let i=0;i<60;i++){const a=i/60*PI*2;g.beginPath();g.moveTo(w/2+sin(a)*w*.35,w/2-cos(a)*w*.35);g.lineTo(w/2+sin(a)*w*.36,w/2-cos(a)*w*.36);g.stroke()}},170,{clear:1});G.add(mesh(new T.CylinderGeometry(2.12,2.25,.24,56),D.m('#c49a66'),0,0,-.14,PI/2),face);face.position.z=.0;

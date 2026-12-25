@@ -11,7 +11,7 @@ const D=window.DES,{B}=D,{T,V,X,clamp,ease,lerp,pick,wrap,sfx,mat,mesh,box,cyl}=
 /* ================= 看得到嗎 ================= */
 const cd=V();const view=()=>{const c=X.camera,p=c.position;c.getWorldDirection(cd);return {x:p.x,y:p.y,z:p.z,yaw:atan2(cd.x,-cd.z),half:atan(tan(c.fov*PI/360)*c.aspect)}};
 /* 站在 x,z 的人（高 h）現在會不會被看到。很近的不管轉哪一邊都算看得到（玩家一轉頭就看到了） */
-const see=D.see=(x,z,h=1.2,w=view())=>{const dx=x-w.x,dz=z-w.z,d=hypot(dx,dz);if(d<6)return true;if(d>82)return false;if(abs(wrap(atan2(dx,-dz)-w.yaw))>w.half+.16)return d<12;const y=X.zone.base(x,z)+h;let run=0;for(let s=1.5;s<d-1;s+=1){const q=s/d,px=w.x+dx*q,pz=w.z+dz*q;if(X.zone.base(px,pz)>lerp(w.y,y,q)+.1)return false;/* 房子、大石頭：連續擋住一公尺半以上才算擋住 */if(s>2.5&&X.zone.solidAt&&X.zone.solidAt(px,pz)){if(++run>1)return false}else run=0}return true};
+const see=D.see=(x,z,h=1.2,w=view())=>{const dx=x-w.x,dz=z-w.z,d=hypot(dx,dz);if(d<6||X.zone.room||D.inPyr&&D.inPyr())return true;if(d>82)return false;if(abs(wrap(atan2(dx,-dz)-w.yaw))>w.half+.16)return d<12;const y=X.zone.base(x,z)+h;let run=0;for(let s=1.5;s<d-1;s+=1){const q=s/d,px=w.x+dx*q,pz=w.z+dz*q;if(X.zone.base(px,pz)>lerp(w.y,y,q)+.1)return false;/* 房子、大石頭：連續擋住一公尺半以上才算擋住 */if(s>2.5&&X.zone.solidAt&&X.zone.solidAt(px,pz)){if(++run>1)return false}else run=0}return true};
 /* ================= 走得到嗎：一公尺一格，算過就記起來 ================= */
 const GX=-136,GZ=-246,GW=273,GH=368;let ok=null,ht=null,gz=null;const cell=(x,z)=>(Math.round(z)-GZ)*GW+Math.round(x)-GX;const cx=k=>k%GW+GX,cz=k=>floor(k/GW)+GZ;
 const reset=()=>{ok=new Int8Array(GW*GH);ht=new Float32Array(GW*GH);gz=X.zone};
