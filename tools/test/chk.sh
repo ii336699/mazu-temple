@@ -15,3 +15,7 @@ print('SYNTAX OK' if not bad else 'BAD')
 P
 node tools/test/prices.mjs --check
 node tools/test/guard.mjs | tail -1
+# 部署時會先跑的組裝（在暫存資料夾裡試一次；這裡沒過，網站就不會更新）
+B=$(mktemp -d); mkdir "$B/public"; cp -r atelier-v2 cozy src "$B/"; cp public/index.html "$B/public/"
+if (cd "$B" && node atelier-v2/build.cjs && node cozy/build.cjs) > "$B/log" 2>&1 && node --check "$B/src/worker.js"; then echo 組裝 OK; else echo 組裝失敗; grep -m1 Error "$B/log"; fi
+rm -rf "$B"
