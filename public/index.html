@@ -3748,6 +3748,7 @@ function makeSakura(seed){ let st=(seed>>>0)||1; const rnd=()=>{ st=(st+0x6D2B79
     const curve=new T.CatmullRomCurve3(pts), seg=depth<2?8:5, rad=depth<2?8:5, tg=new T.TubeGeometry(curve,seg,1,rad,false), P=tg.attributes.position, c=new T.Vector3(), v=new T.Vector3();
     for(let si=0;si<=seg;si++){ curve.getPointAt(si/seg,c); const rr=r0+(r1-r0)*(si/seg); for(let k=0;k<=rad;k++){ const idx=si*(rad+1)+k; v.fromBufferAttribute(P,idx).sub(c).multiplyScalar(rr).add(c); P.setXYZ(idx,v.x,v.y,v.z); } }
     tg.computeVertexNormals(); parts.push(tg.toNonIndexed()); const end=pts[4], endDir=end.clone().sub(pts[3]).normalize();
+    if(depth<4){ const jb=new T.SphereGeometry(r1*1.01,depth<2?9:6,depth<2?7:4).toNonIndexed(); jb.translate(end.x,end.y,end.z); parts.push(jb); } /* 分岔的地方補圓，枝和枝之間不會裂開（12/25 21:08 主委） */
     if(depth>=4){ tips.push(end, pts[3]); return; }
     const kids=depth===0?kids0+1:depth<3?(rnd()<.7?3:2):2;
     for(let k=0;k<kids;k++){ const a=(k/kids)*Math.PI*2+R(-.6,.6), spread=(depth===0?R(.7,1.05):R(.45,.85))*spreadK;
@@ -3782,6 +3783,7 @@ if(MAPON){
     for(let si=0;si<=seg;si++){ curve.getPointAt(si/seg,c); const rr=r0+(r1-r0)*(si/seg); for(let k=0;k<=rad;k++){ const idx=si*(rad+1)+k; v.fromBufferAttribute(P,idx).sub(c).multiplyScalar(rr).add(c); P.setXYZ(idx,v.x,v.y,v.z); } }
     tg.computeVertexNormals(); parts.push(tg.toNonIndexed());
     const end=pts[4], endDir=end.clone().sub(pts[3]).normalize();
+    if(depth<4){ const jb=new T.SphereGeometry(r1*1.01,depth<2?9:6,depth<2?7:4).toNonIndexed(); jb.translate(end.x,end.y,end.z); parts.push(jb); } /* 分岔的地方補圓，枝和枝之間不會裂開（12/25 21:08 主委） */
     if(depth>=4){ tips.push(end); tips.push(pts[3]); return; }
     const kids=depth===0?4:depth<3?3:2;
     for(let k=0;k<kids;k++){ const a=(k/kids)*Math.PI*2+R(-.5,.5), spread=depth===0?R(.75,1.05):R(.5,.85);
@@ -30353,7 +30355,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="town/join.js"||f==="walker.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s4":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"||f==="walker.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.71-s5":f==="town/hall.js"?"?v=35.9.71-h1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
@@ -30671,7 +30673,7 @@ const RGX=(()=>{
   const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
   let loading=null;
   function load(){ if(!entranceOpen()&&!R.k)return Promise.resolve(null); if(loading) return loading; R.st="load";
-    loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+(localField34==="desert"?"?v=35.9.41":localField34?"?v=35.9.39":localMoon29?(f==="chapter.js"?"?v=35.9.72":"?v=35.9.70"):"?v=35.9.33")); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+(localField34==="desert"?"?v=35.9.41":localField34?"?v=35.9.39":localMoon29?(f==="chapter.js"?"?v=35.9.72":f==="moon.js"?"?v=35.9.73":"?v=35.9.70"):"?v=35.9.33")); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
 
       const [mj,qj,cj,mirror31,hands31,ending33,crane48,story48,craft49,sounds49]=await Promise.all([txt("moon.js"),txt("quest.js"),txt("chapter.js"),txt("mirror.js"),txt("hands.js"),txt("ending.js"),txt("crane.js"),txt("story.js"),txt("craft.js"),txt("night.js")]);
       if(localMoon29){for(const file of ["field-guide","archive"])await run(await (await fetch("/v35/"+file+".js?v="+(file==="archive"?"35.9.75":"35.9.75"))).text());}

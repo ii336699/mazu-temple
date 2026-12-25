@@ -19,6 +19,7 @@ function cyl(a,b,h,m,x,y,z,g,n){let o=new T.Mesh(new T.CylinderGeometry(a,b,h,n)
     for(let si=0;si<=seg;si++){ curve.getPointAt(si/seg,c); const rr=r0+(r1-r0)*(si/seg); for(let k=0;k<=rad;k++){ const idx=si*(rad+1)+k; v.fromBufferAttribute(P,idx).sub(c).multiplyScalar(rr).add(c); P.setXYZ(idx,v.x,v.y,v.z); } }
     tg.computeVertexNormals(); parts.push(tg.toNonIndexed());
     const end=pts[4], endDir=end.clone().sub(pts[3]).normalize();
+    if(depth<4){ const jb=new T.SphereGeometry(r1*1.01,depth<2?9:6,depth<2?7:4).toNonIndexed(); jb.translate(end.x,end.y,end.z); parts.push(jb); } /* 分岔的地方補圓，枝和枝之間不會裂開（12/25 21:08 主委） */
     if(depth>=4){ tips.push(end); tips.push(pts[3]); return; }
     const kids=depth===0?4:depth<3?3:2;
     for(let k=0;k<kids;k++){ const a=(k/kids)*Math.PI*2+R(-.5,.5), spread=depth===0?R(.75,1.05):R(.5,.85);
