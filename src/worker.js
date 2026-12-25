@@ -170,7 +170,7 @@ export class Hall extends DurableObject {
       for (const old of this.ctx.getWebSockets(id)) { try { old.serializeAttachment({ race: 1, id, gone: 1 }); old.close(4001, "replaced"); } catch {} }
       const pair = new WebSocketPair(); const [client, server] = Object.values(pair); this.ctx.acceptWebSocket(server, [id]); server.serializeAttachment({ race: 1, id });
       await this.rLoad(); server.send(JSON.stringify({ t: "rs", R: this.rPub() })); return new Response(null, { status: 101, webSocket: client }); }
-    if (url.pathname === "/danids") { const S = new Set(); for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment() || {}; if (!a.gone && !a.race && /^[a-z0-9]{6,16}$/.test(a.id || "")) S.add(a.id); } return new Response(JSON.stringify([...S])); } /* (丹藥 for whoever is connected right now: the server itself says who that is) */
+    if (url.pathname === "/danids") { const S = new Set(); for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment() || {}; if (a.gone || a.race) continue; if (/^[a-f0-9]{24,40}$/.test(a.silkUid || "")) S.add("u:" + a.silkUid); else if (/^[a-z0-9]{6,16}$/.test(a.id || "")) S.add(a.id); } return new Response(JSON.stringify([...S])); } /* (丹藥 for whoever is connected right now: the server itself says who that is) */
     if (url.pathname === "/evtb") { // from the lobby: the chair started or ended an event (釣魚熱門、昆蟲、挖寶、放昆蟲／地洞)
       let b = {}; try { b = await req.json(); } catch {}
       const out = JSON.stringify({ t: "evt", e: b }); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok");
@@ -376,7 +376,7 @@ const json = o => new Response(JSON.stringify(o), { headers: { "content-type": "
 
 /* 丹藥: minutes of 無限暢玩 each gives; at most 99 of a kind */
 const DAN_MIN = { d1: 60, d2: 30, d3: 20, d4: 10, d5: 5 }, DAN_CAP = 99;
-const danOf = D => { D = D && typeof D === "object" ? D : {}; return { n: { ...(D.n || {}) }, until: Number(D.until) || 0, ur: Array.isArray(D.ur) ? D.ur : [], gr: Array.isArray(D.gr) ? D.gr : [], log: Array.isArray(D.log) ? D.log : [] }; };
+const danOf = D => { D = D && typeof D === "object" ? D : {}; return { n: { ...(D.n || {}) }, until: Number(D.until) || 0, ur: Array.isArray(D.ur) ? D.ur : [], gr: Array.isArray(D.gr) ? D.gr : [], ga: Array.isArray(D.ga) ? D.ga : [], log: Array.isArray(D.log) ? D.log : [] }; };
 const danView = D => { D = danOf(D); const n = {}; for (const k in DAN_MIN) if ((D.n[k] | 0) > 0) n[k] = D.n[k] | 0; return { n, left: Math.max(0, D.until - Date.now()) }; };
 
 export class Lobby extends DurableObject {
@@ -394,6 +394,15 @@ export class Lobby extends DurableObject {
     for (let k = 0; k < 8 && !P.pid; k++) { const c = Math.random().toString(36).slice(2, 12); if (ok(c) && !(await this.ctx.storage.get("I:" + c))) P.pid = c; }
     if (!P.pid) return P.id || "";
     P.id = P.pid; await this.ctx.storage.put("I:" + P.pid, uid); return P.pid; }
+  /* 丹藥 for every player (12/25 20:21 主委「我的無限暢玩丹藥沒辦法發送給全部的人 請修復」). One list, "DGA"; each character takes its share the first time the
+     server looks at its pills within 14 days, and the number is written in its own book (ga), so it can come only once. Only characters made before the
+     gift was sent: a new account opened afterwards gets nothing (otherwise clearing the cookies would be an endless supply). */
+  async danMine(uid) { const now = Date.now(), raw = await this.ctx.storage.get("DN:" + uid), L = ((await this.ctx.storage.get("DGA")) || []).filter(g => now - g.at < 14 * 864e5); if (!L.length) return raw;
+    const D = danOf(raw), due = L.filter(g => !D.ga.includes(g.g)); if (!due.length) return raw; const P = await this.ctx.storage.get("P:" + uid); if (!P || !P.code) return raw; let any = 0;
+    for (const g of due) { if (P.born > g.at) continue; this.danPut(D, g, now); any = 1; } if (!any) return raw; D.ga = D.ga.filter(i => L.some(g => g.g === i)); await this.ctx.storage.put("DN:" + uid, D); return D; }
+  danPut(D, g, now) { D.ga = D.ga.concat(g.g); const m = Math.min(g.n, DAN_CAP - (D.n[g.k] | 0)); if (m > 0) { D.n[g.k] = (D.n[g.k] | 0) + m; D.log = D.log.concat([[now, "+", g.k, m]]).slice(-60); } }
+  /* who is connected right now: by the character's own book when the hall knows it, else by player ID */
+  async danOnline() { const ids = new Set(), who = new Set(); for (const t of await this.hallsAll("/danids")) try { for (const i of JSON.parse(t)) ids.add(i); } catch {} for (const i of ids) { const o = i.startsWith("u:") ? i.slice(2) : await this.ctx.storage.get("I:" + i); if (o) who.add(o); } return [...who]; }
   async hallsAll(path, body) { return Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall" + path, body ? { method: "POST", body: JSON.stringify(body) } : undefined).then(r => r.text()).catch(() => ""))); }
   async ownerOfPid(pid) { /* (11/29 主委「他會說找不到這個玩家」: the player ID → save owner map (I:) is only written when a 造型代碼 is saved, so some players had none — look through the players once and remember it) */
     let o = await this.ctx.storage.get("I:" + pid); if (o) return o;
@@ -1176,18 +1185,21 @@ export class Lobby extends DurableObject {
        single step. Every request brings its own number (rid): sent twice, it counts once. */
     if (url.pathname === "/dan") {
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
-      if (req.method !== "POST") return json({ ok: true, dan: danView(await this.ctx.storage.get("DN:" + uid)) });
+      if (req.method !== "POST") return json({ ok: true, dan: danView(await this.danMine(uid)) });
       let b = {}; try { b = await req.json(); } catch {} if (!b || typeof b.k !== "string" || typeof b.rid !== "string") return json({ ok: false }); const k = b.k, rid = b.rid; if (!Object.hasOwn(DAN_MIN, k) || !/^[a-z0-9]{12,40}$/.test(rid)) return json({ ok: false });
       if (b.op === "give") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth); const n = b.n; if (!Number.isInteger(n) || n < 1 || n > 20) return json({ ok: false });
         let who = []; const to = String(b.to || ""); if (to === "me") who = [uid];
-        else if (to === "online") { const ids = new Set(); for (const t of await this.hallsAll("/danids")) try { for (const i of JSON.parse(t)) ids.add(i); } catch {} for (const i of ids) { const o = await this.ctx.storage.get("I:" + i); if (o && !who.includes(o)) who.push(o); } }
+        else if (to === "all") { const now = Date.now(), L = ((await this.ctx.storage.get("DGA")) || []).filter(g => now - g.at < 14 * 864e5), g = L.find(q => q.g === rid) || { g: rid, k, n, at: now }; if (!L.includes(g)) { L.push(g); await this.ctx.storage.put("DGA", L.slice(-20)); }
+          for (const o of new Set([uid, ...await this.danOnline()])) { const D = danOf(await this.ctx.storage.get("DN:" + o)); if (D.ga.includes(rid)) continue; this.danPut(D, g, now); await this.ctx.storage.put("DN:" + o, D); } /* (the sender and everyone connected at this moment, also those too new to have a saved character) */
+          await this.hallsAll("/giftping", { all: 1 }); return json({ ok: true, all: 1, dan: danView(await this.danMine(uid)) }); }
+        else if (to === "online") who = await this.danOnline();
         else if (/^[a-z0-9]{6,16}$/.test(to)) { const o = await this.ownerOfPid(to); if (!o) return json({ ok: false, nouser: true }); who = [o]; }
         if (!who.length) return json({ ok: false, nouser: true });
         let sent = 0; for (const o of who) { const D = danOf(await this.ctx.storage.get("DN:" + o)); if (D.gr.includes(rid)) { sent++; continue; } const m = Math.min(n, DAN_CAP - (D.n[k] | 0)); if (m <= 0) continue; D.n[k] = (D.n[k] | 0) + m; D.gr = D.gr.concat(rid).slice(-60); D.log = D.log.concat([[Date.now(), "+", k, m]]).slice(-60); await this.ctx.storage.put("DN:" + o, D); sent++; }
         if (!sent) return json({ ok: false, full: true });
         if (to !== "me") await this.hallsAll("/giftping", to === "online" ? { all: 1 } : { to }); return json({ ok: true, sent, ...(to === "me" ? { dan: danView(await this.ctx.storage.get("DN:" + uid)) } : {}) }); }
-      if (b.op === "use") { const D = danOf(await this.ctx.storage.get("DN:" + uid)), now = Date.now(); /* (nothing but storage is waited for between this read and the write below, so two requests can never both see the same pill) */
+      if (b.op === "use") { const D = danOf(await this.danMine(uid)), now = Date.now(); /* (nothing but storage is waited for between this read and the write below, so two requests can never both see the same pill) */
         if (D.ur.includes(rid)) return json({ ok: true, again: 1, dan: danView(D) }); if (!((D.n[k] | 0) > 0)) return json({ ok: false, none: 1, dan: danView(D) });
         D.n[k] = (D.n[k] | 0) - 1; if (!D.n[k]) delete D.n[k]; D.until = Math.max(D.until, now) + DAN_MIN[k] * 60e3; D.ur = D.ur.concat(rid).slice(-60); D.log = D.log.concat([[now, "-", k, 1]]).slice(-60); await this.ctx.storage.put("DN:" + uid, D); return json({ ok: true, dan: danView(D) }); }
       return json({ ok: false });
@@ -1199,7 +1211,7 @@ export class Lobby extends DurableObject {
         this.lastSave = this.lastSave || new Map(); const now = Date.now(); if (now - (this.lastSave.get(uid) || 0) < 8000) return json({ ok: false, slow: true }); this.lastSave.set(uid, now);
         let b = {}; try { b = await req.json(); } catch {} const snap = String(b.snap || ""); if (!/^MZ-[A-Za-z0-9_-]{10,3000}$/.test(snap)) return json({ ok: false });
         const P = (await this.ctx.storage.get("P:" + uid)) || {};
-        if (!P.code) { const AB = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; for (let k = 0; k < 12 && !P.code; k++) { let c = ""; for (let i = 0; i < 7; i++) c += AB[(Math.random() * AB.length) | 0]; if (!(await this.ctx.storage.get("C:" + c))) P.code = c; } if (!P.code) return json({ ok: false }); await this.ctx.storage.put("C:" + P.code, uid); }
+        if (!P.code) { const AB = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; for (let k = 0; k < 12 && !P.code; k++) { let c = ""; for (let i = 0; i < 7; i++) c += AB[(Math.random() * AB.length) | 0]; if (!(await this.ctx.storage.get("C:" + c))) P.code = c; } if (!P.code) return json({ ok: false }); P.born = now; /* (when this character was first saved: see danMine) */ await this.ctx.storage.put("C:" + P.code, uid); }
         if (P.snap && P.snap !== snap) { /* (11/23 主委「我要能查詢玩家之前造型代碼」: the code being replaced is kept — one every 30 minutes, the last 2 days whole, before that one a day, up to 80) */
           const SH = (await this.ctx.storage.get("SH:" + uid)) || []; const last = SH[SH.length - 1];
           if (!last || now - last.saved > 30 * 60e3) { SH.push({ at: P.at || now, snap: P.snap, saved: now }); const day = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 10), seenD = new Set();
@@ -1269,7 +1281,7 @@ export class Lobby extends DurableObject {
         await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {})));
         return json({ ok: true, name: clean(toName, 16), left: 20 - D.n });
       }
-      if (url.pathname === "/gifts") { let G = (await this.ctx.storage.get("G:" + uid)) || [], dan = danView(await this.ctx.storage.get("DN:" + uid)); if (G.length) await this.ctx.storage.delete("G:" + uid);
+      if (url.pathname === "/gifts") { let G = (await this.ctx.storage.get("G:" + uid)) || [], dan = danView(await this.danMine(uid)); if (G.length) await this.ctx.storage.delete("G:" + uid);
         /* (12/9 00:35 主委「現在玩家送我東西我收不到」: the chair's page never saves a character (profSave skips 主委), so the browser it plays on
            may not be the one its player ID was given to — gifts sent to that ID sat in another box. With the chair's key, the box behind the
            page's own player ID is emptied too) */

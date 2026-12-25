@@ -1986,12 +1986,25 @@ zones.forest=async function(T,scene,options={}) {
  for(const [x,z,h] of [[-76,-243.5,1.3],[-77.9,-248.5,1.43],[-73,-250,1.31],[-68,-249.5,1.6],[-65,-245.7,1.32],[-65.9,-241,1.08],[-74.8,-237.7,1.03],[-63.2,-236.3,1.24]])
    tree(x,z,h,false,false,false,foxSeed);
  const shadePine=seeded(178415);
+ /* 崖邊的松：整根連續的枝幹（12/25 21:08 主委「樹斷很多塊 沒接合上」） */
+ const cliffP=[],cliffC=[],cliffI=[];
+ function cliffLimb(P,color,n=7,sub=4){
+  const N=(P.length-1)*sub,cv=new T.CatmullRomCurve3(P.map(p=>new T.Vector3(p[0],p[1],p[2]))),k0=cliffP.length/3,tone=new T.Color(color).convertSRGBToLinear();let e=new T.Vector3(1,0,0);
+  for(let j=0;j<=N+1;j++){
+   const t=Math.min(1,j/N),g=Math.min(P.length-2,Math.floor(t*(P.length-1))),d=cv.getTangent(t).normalize(),o=cv.getPoint(t);let r=P[g][3]+(P[g+1][3]-P[g][3])*(t*(P.length-1)-g);
+   if(!j&&Math.abs(d.x)>.9)e.set(0,0,1);
+   const f=d.clone().cross(e).normalize();e=f.clone().cross(d).normalize();if(j>N){o.addScaledVector(d,r*.6);r*=.05;}
+   for(let i=0;i<n;i++){const a=TAU*i/n,k=k0+j*n+i,l=k0+j*n+(i+1)%n,b=.66+.14*t;
+    cliffP.push(...o.clone().addScaledVector(e,r*Math.cos(a)).addScaledVector(f,r*Math.sin(a)).toArray());cliffC.push(tone.r*b,tone.g*b,tone.b*b);
+    if(j)cliffI.push(k-n,l-n,k,l-n,l,k);}
+  }
+ }
  for(const [x,y,z,s,dir] of [[112,9,-252,1.18,-1],[111,4,-241,.91,1],[116,23,-251.9,.92,-1],[116,17,-240,1.07,1],[114,14,-257,1.31,-1],[109,2,-240.8,.79,1],[114,6,-236,1.24,1],[119,32,-251,.72,-1]]){
   const foot=[x+2.2,y-.81,z],elbow=[x-1.7*s,y+.16,z+dir*.59],tip=[x-2.45*s,y+1.52*s,z+dir*1.25];
-  tapered('bough',foot,elbow,.53*s,0x4c4132);tapered('bough',elbow,tip,.35*s,0x564633);
+  cliffLimb([[...foot,.36*s],[...elbow,.24*s],[...tip,.08*s]],0x514430);
   for(let j=0;j<5;j++){
    const a=2.4*j,X=tip[0]+Math.cos(a)*s*1.29,Y=tip[1]+s*(j===0?.8:shadePine()*.59),Z=tip[2]+Math.sin(a)*s*1.62;
-   tapered('bough',elbow,[X,Y,Z],.17*s,0x473b31);
+   cliffLimb([[...elbow,.13*s],[elbow[0]+(X-elbow[0])*.5,elbow[1]+(Y-elbow[1])*.62,elbow[2]+(Z-elbow[2])*.5,.08*s],[X,Y,Z,.03*s]],0x473b31,5,3);
    add('spray',X,Y,Z,1.65*s,(.61+.41*shadePine())*s,1.22*s,(y<18?ledgeMaple:[0x58704a,0x2e5341,0x49663e,0x648054,0x445b37])[j],.04,a,.09);
   }
  }
@@ -2140,6 +2153,8 @@ zones.forest=async function(T,scene,options={}) {
    inst.frustumCulled=false;inst.receiveShadow=true;inst.castShadow=k==='trunk'||k==='canopy'||k==='needles'||k==='crag';forestTiles.get(key).root.add(inst);
   }
  }
+ {const cg=new T.BufferGeometry();cg.setAttribute('position',new T.Float32BufferAttribute(cliffP,3));cg.setAttribute('color',new T.Float32BufferAttribute(cliffC,3));cg.setIndex(cliffI);cg.computeVertexNormals();
+  const cm=new T.Mesh(cg,new T.MeshStandardMaterial({color:0xffffff,roughness:.94,vertexColors:true}));cm.name='崖松・枝幹';cm.receiveShadow=true;group.add(cm);}
  const usedPlantGeom=new Set([...Object.values(shapes),...Object.values(lowParts),...crownViews]);
  const rootRelease=surfMat.dispose.bind(surfMat);
  surfMat.dispose=()=>{print.dispose();for(const g of usedPlantGeom)g.dispose();rootRelease();};

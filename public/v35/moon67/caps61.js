@@ -79,53 +79,104 @@ window.Caps61=(()=>{
    });
    return g;
  }
-// Rotate the lower leg at the knee, including shoes and cuffs.
- function knee(T,l,on){
-   if(on&&!l.hinge61){
-     const shank=l.children.find(o=>o.isMesh&&(o.geometry.type.includes('Cylinder')||o.geometry.type==='BufferGeometry')&&o.position.y===0);
-     if(!shank)return;
-     const h=new T.Group(),holders=l.children.filter(o=>o.position.y<-.17);
-     const lower=shank.clone(),cap=new T.Mesh(new T.SphereGeometry(.065,10,7),shank.material);
-     lower.scale.y*=.5;h.position.y=-.14;h.add(lower,cap);l.add(h);l.hinge61={h,shank,holders};
+/* ---- 櫻枝鹿角 floating pose (12/25 19:29 主委「我要的是一腳微微往後彎 不要那麼死板的浮空姿勢 念力漂浮 這個變成往前踢 有些裙子還會變成腳斷掉」)
+   Before, only the bare leg under the clothes was bent; trousers, socks and boots are pieces of their own and stayed straight.
+   Now every piece on the leg is bent together, point by point, at the knee and the ankle — for the wearer and for other
+   players (whose whole body is one skinned piece). Cuts are added around the joints so a straight tube bends round. */
+ const KY=-.14,KD=.045,AY=-.252,AD=.022,CUTS=[KY+KD,KY+KD/2,KY,KY-KD/2,KY-KD,AY+AD,AY,AY-AD];
+ const s01=v=>{v=v<0?0:v>1?1:v;return v*v*(3-2*v)};
+ // p: x,y,z of a point in the leg's own space; n: which way it faces. Turned about the ankle first, then about the knee.
+ function flex(p,n,knee,ankle){
+   for(const [y0,d,z0,a] of [[AY,AD,-.01,ankle],[KY,KD,-.012,knee]]){
+     const w=a*s01((y0+d-p.y)/(2*d));if(!w)continue;const c=Math.cos(w),s=Math.sin(w),y=p.y-y0,z=p.z-z0;
+     p.y=y0+y*c-z*s;p.z=z0+y*s+z*c;if(n){const ny=n.y;n.y=ny*c-n.z*s;n.z=ny*s+n.z*c}
    }
-   if(!l.hinge61)return;
-   const {h,shank,holders}=l.hinge61;
-   h.visible=on;shank.scale.y=on?.5:1;
-   for(const f of holders)if(f.parent!==(on?h:l)){(on?h:l).add(f);f.position.y+=on?.14:-.14}
-   h.rotation.x=1.65;
  }
- // Does the outfit hang below the hips (skirt, dress, long coat)? A wide piece reaching under the hips says so; arms are too thin to count.
- function skirt61(T,av){
-   if(!av.torso||!av.hips)return false;
-   const hp=new T.Vector3(),ws=new T.Vector3(),b=new T.Box3(),sz=new T.Vector3();av.torso.updateMatrixWorld(true);av.hips.getWorldPosition(hp);av.hips.getWorldScale(ws);const k=ws.y||1;let hit=false;
-   av.torso.traverse(o=>{if(hit||!o.isMesh||o.isSprite)return;b.setFromObject(o);if(b.isEmpty())return;b.getSize(sz);if(b.min.y<hp.y-.1*k&&Math.max(sz.x,sz.z)>.3*k)hit=true});
-   return hit;
+ /* A bent copy of one geometry. legs: [{m:into leg space, knee, ankle, bone}] — bone picks the points of one leg out of a skinned body. */
+ function bent(T,g,legs){
+   const names=Object.keys(g.attributes),src=names.map(k=>g.attributes[k]),sz=src.map(a=>a.itemSize),V=src.map(a=>{const o=[];for(let i=0;i<a.count;i++){o.push(a.getX(i));if(a.itemSize>1)o.push(a.getY(i));if(a.itemSize>2)o.push(a.getZ(i));if(a.itemSize>3)o.push(a.getW(i))}return o});
+   const iP=names.indexOf('position'),iN=names.indexOf('normal'),iB=names.indexOf('skinIndex');let n=src[iP].count,I=[];if(g.index)for(let i=0;i<g.index.count;i++)I.push(g.index.getX(i));else for(let i=0;i<n;i++)I.push(i);
+   const p=new T.Vector3(),q=new T.Vector3();
+   for(const L of legs){
+     const mine=i=>L.bone==null||V[iB][4*i]===L.bone,Y=[],yOf=i=>Y[i]===undefined?(Y[i]=p.fromArray(V[iP],3*i).applyMatrix4(L.m).y):Y[i];
+     for(const cut of CUTS){
+       const O=[],mid=new Map(),at=(a,b)=>{const k=a<b?a+'_'+b:b+'_'+a;let r=mid.get(k);if(r!==undefined)return r;const t=(cut-yOf(a))/(yOf(b)-yOf(a));r=n++;V.forEach((v,j)=>{for(let c=0;c<sz[j];c++){const x=v[a*sz[j]+c];v.push(names[j]==='skinIndex'?x:x+(v[b*sz[j]+c]-x)*t)}});Y[r]=cut;mid.set(k,r);return r};
+       for(let t=0;t<I.length;t+=3){
+         const T3=[I[t],I[t+1],I[t+2]];if(!mine(T3[0])){O.push(...T3);continue}
+         const S=T3.map(i=>{const d=yOf(i)-cut;return d>1e-5?1:d<-1e-5?-1:0});
+         if(!(S.includes(1)&&S.includes(-1))){O.push(...T3);continue}
+         const up=[],dn=[];for(let k=0;k<3;k++){const a=T3[k],b=T3[(k+1)%3],sa=S[k],sb=S[(k+1)%3];if(sa>=0)up.push(a);if(sa<=0)dn.push(a);if(sa*sb<0){const m=at(a,b);up.push(m);dn.push(m)}}
+         for(const P of [up,dn])for(let k=1;k+1<P.length;k++)O.push(P[0],P[k],P[k+1]);
+       }
+       I=O;
+     }
+     const back=new T.Matrix4().copy(L.m).invert(),r=new T.Matrix3().setFromMatrix4(L.m),rb=new T.Matrix3().setFromMatrix4(back);
+     for(let i=0;i<n;i++){if(!mine(i))continue;p.fromArray(V[iP],3*i).applyMatrix4(L.m);if(iN>=0)q.fromArray(V[iN],3*i).applyMatrix3(r);flex(p,iN>=0?q:null,L.knee,L.ankle);p.applyMatrix4(back).toArray(V[iP],3*i);if(iN>=0)q.applyMatrix3(rb).normalize().toArray(V[iN],3*i)}
+   }
+   const G=new T.BufferGeometry();names.forEach((k,j)=>{const flt=j===iP||j===iN,C=flt?Float32Array:src[j].array.constructor;G.setAttribute(k,new T.BufferAttribute(new C(V[j]),sz[j],!flt&&src[j].normalized))}); // (phones keep colours in 16 bits: same kind of numbers in the copy)
+  
+   G.setIndex(new T.BufferAttribute(n>65535?new Uint32Array(I):new Uint16Array(I),1));G.computeBoundingSphere();if(g.boundingSphere)G.boundingSphere.radius=Math.max(G.boundingSphere.radius,g.boundingSphere.radius);G.userData.bend61=1;return G;
  }
+ // 46 degrees: every one of the 76 outfits was checked with it, no foot comes out through a skirt, robe or cape (tools/test/antler.py)
+ const KNEE=46*Math.PI/180;
+ function unbend(av){if(!av.bend61)return;for(const [o,g0,g1] of av.bend61){if(o.geometry===g1)o.geometry=g0;g1.dispose()}av.bend61=null;av.bendKey61=''}
+ function bend(T,av){
+   const L=av.legs,skin=av.root.children.filter(o=>o.isSkinnedMesh&&o.userData.skinBake&&!o.userData.dead),key=L[0].id+':'+L[0].children.length+':'+skin.map(o=>o.id).join();
+   if(av.bend61&&av.bendKey61===key)return;
+   unbend(av);const J=[{knee:KNEE,ankle:.3},{knee:.1,ankle:.26}],list=[];
+   L[0].rotation.x=HIP[0];L[1].rotation.x=HIP[1];if(av._silk)av._silk.pose();
+   L.forEach((l,j)=>{l.updateMatrixWorld(true);const inv=new T.Matrix4().copy(l.matrixWorld).invert();l.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.geometry.attributes.position||o.geometry.morphAttributes.position)return;for(let q=o;q!==l;q=q.parent)if(!q.visible)return;list.push([o,o.geometry,bent(T,o.geometry,[{...J[j],m:new T.Matrix4().multiplyMatrices(inv,o.matrixWorld)}])])})});
+   for(const o of skin){const b=o.skeleton.bones,legs=L.map((l,j)=>({...J[j],bone:b.indexOf(l)})).filter(q=>q.bone>=0);for(const q of legs)q.m=new T.Matrix4().multiplyMatrices(o.skeleton.boneInverses[q.bone],o.bindMatrix);if(legs.length)list.push([o,o.geometry,bent(T,o.geometry,legs)])}
+   for(const [o,,g1] of list)o.geometry=g1;av.bend61=list;av.bendKey61=key;
+ }
+ const HIP=[-.05,.05];
  function pose(T,av,on,t){
    if(!on&&!av.rise61)return;
    if(!av.legs?.[0])return;
-   const leg=av.legs[0];
-   if(on!==av.rise61||on&&!leg.hinge61)knee(T,leg,on);
-   av.rise61=on;
-   if(!on){av.parts.position.y=0;return}
-   av.parts.position.y=.30+.031*Math.sin(t*1.85);
-   // (12/23 21:09 主委「裙子前面凸了一個圓柱體 戴鹿角頭飾跑出來的」: in a skirt, dress or long coat the knee lifted out through the front of it. There the knee stays under the hem.)
-   const tc=av.torso&&av.torso.children,nk=tc?av.torso.id+':'+tc.length+':'+(tc[0]?tc[0].id:0)+':'+(tc.length?tc[tc.length-1].id:0):'';if(av.skirt61n!==nk){av.skirt61n=nk;av.skirt61=skirt61(T,av)}
-   av.hips.position.y=.30;leg.rotation.x=(av.skirt61?-.26:-1.12)+.08*Math.sin(t*1.85);
-   if(leg.hinge61)leg.hinge61.h.rotation.x=av.skirt61?.62:1.65;
-   av.legs[1].rotation.x=(av.skirt61?.1:.19)+.07*Math.sin(t*1.85+.4);
-   if(!av.hold)av.arms.forEach((a,i)=>a.rotation.x=-.13+.11*Math.sin(t*1.85+i));
+   const dt=Math.max(0,Math.min(.1,t-(av.t61||t)));av.t61=t;
+   if(!on){av.rise61=on;unbend(av);av.parts.position.y=0;av.parts.rotation.x=av.parts.rotation.z=0;av.lean61=0;return}
+   av.rise61=on;bend(T,av);
+   const s=Math.sin(t*1.85),q=Math.sin(t*1.85+.9),r=Math.sin(t*1.1);
+   av.parts.position.y=.30+.034*s;
+   // gliding along: the body leans into it a little; standing still: it drifts gently from side to side
+   av.lean61=(av.lean61||0)+((av.walking?.12:0)-(av.lean61||0))*Math.min(1,dt*4);av.parts.rotation.x=av.lean61;av.parts.rotation.z=.022*r;
+   av.hips.position.y=.30;av.legs[0].rotation.x=HIP[0]+.05*q;av.legs[1].rotation.x=HIP[1]+.04*s;
+   // arms hang loose, a little away from the body (the one with an open umbrella keeps holding it)
+   if(!av.hold&&!(av.bowT>=0)&&!(av.burnT>=0)&&!av.fuAnim&&!(av.danceT>0))av.arms.forEach((a,i)=>{if(av._umbH&&i===(av.umbArm||1))return;const d=i?1:-1;a.rotation.x=(i?.10:-.13)+.08*Math.sin(t*1.85+i*.7);a.rotation.z=d*(.15+.025*Math.sin(t*1.85+1.3+i*.4))});
+ }
+ // The petals lie in the world, but only their wearer moved them on: when that player went offline, walked out of the
+ // part that is drawn or took the thing off, nobody did and they stayed for ever (12/25 21:19). Trails nobody has
+ // touched for a moment now fade out by themselves and are cleared away.
+ const live=new Set();let sweeper=0,swept=0;
+ function drop(pool){for(const o of pool.items){pool.world.remove(o);o.material.dispose()}pool.items.length=0;pool.gone=true;live.delete(pool)}
+ function age(pool,dt){
+   const paper=pool.kind==='crane',bird=pool.kind==='owl';let left=0;
+   for(const o of pool.items){
+     o.age+=dt;const t=o.age/(paper?.91:1.32);
+     o.visible=t<1;if(!o.visible)continue;left++;
+     o.position.y-=dt*(paper?.13:bird?.54:.76);
+     o.position.x+=dt*.21*Math.sin(5*t+o.seed);o.position.z+=dt*.16*Math.cos(4*t+o.seed);
+     o.material.rotation=bird?.87*Math.sin(t*5+o.seed):o.seed+t*2;
+     o.material.opacity=Math.min(1,9*t,2*(1-t));o.scale.setScalar((paper?.066:bird?.16:.102)*o.es*(1-.39*t));
+   }
+   return left;
+ }
+ function sweep(){
+   const now=performance.now(),dt=Math.min(.5,(now-swept)/1000);swept=now;
+   for(const pool of [...live])if(now-pool.seen>250&&!age(pool,dt))drop(pool);
+   if(!live.size){clearInterval(sweeper);sweeper=0}
  }
  // A short world-space trail remains behind when the wearer turns.
  function trail(T,av,world,dt,kind,anchor,moving){
    const field=kind==='crane'?'paperTrail61':'hatTrail61';
    let pool=av[field];
-   if(pool&&(!anchor||pool.kind!==kind||pool.world!==world)){
-     for(const o of pool.items){pool.world.remove(o);o.material.dispose()}
+   if(pool&&(pool.gone||!anchor||pool.kind!==kind||pool.world!==world)){
+     if(!pool.gone)drop(pool);
      pool=av[field]=null;
    }
    if(!world||!anchor)return;
    if(!pool)pool=av[field]={world,kind,items:[],elapsed:0,next:0};
+   pool.seen=performance.now();live.add(pool);if(!sweeper){swept=pool.seen;sweeper=setInterval(sweep,60)}
    const paper=kind==='crane',bird=kind==='owl';
    pool.elapsed-=dt;
    if(moving&&pool.elapsed<=0){
@@ -142,14 +193,7 @@ window.Caps61=(()=>{
      if(f)o.position.add(new T.Vector3(f.x+f.ex,f.y-defaults(kind).y+f.ey,f.z-defaults(kind).z+f.ez));
      o.es=f?f.es:1;anchor.localToWorld(o.position);world.worldToLocal(o.position);
    }
-   for(const o of pool.items){
-     o.age+=dt;const t=o.age/(paper?.91:1.32);
-     o.visible=t<1;if(!o.visible)continue;
-     o.position.y-=dt*(paper?.13:bird?.54:.76);
-     o.position.x+=dt*.21*Math.sin(5*t+o.seed);o.position.z+=dt*.16*Math.cos(4*t+o.seed);
-     o.material.rotation=bird?.87*Math.sin(t*5+o.seed):o.seed+t*2;
-     o.material.opacity=Math.min(1,9*t,2*(1-t));o.scale.setScalar((paper?.066:bird?.16:.102)*o.es*(1-.39*t));
-   }
+   age(pool,dt);
  }
- return {names,make,pose,trail,defaults,apply,saved,ready};
+ return {names,make,pose,unbend,bent,trail,defaults,apply,saved,ready};
 })();

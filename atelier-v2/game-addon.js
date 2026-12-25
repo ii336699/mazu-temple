@@ -518,7 +518,7 @@ const dy=y-.37,theta=angle*w*.22
 attr.setXYZ(k,x,.37+dy*cos(theta)-z*sin(theta),z*cos(theta)+dy*sin(theta)+dy*angle*.65*Math.min(1,Math.max(0,(-x-.075)/.118)))}
 attr.needsUpdate=true;geo.computeVertexNormals()
 }}
-const restoreHands=wardrobeHands(T,a)
+const restoreHands=wardrobeHands(T,a,parts)
 return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
@@ -560,7 +560,7 @@ function recolor(av,v,t){
  map.image=texture(v,t);map.needsUpdate=true;av.look[14]=t
  return true
 }
-function clear(av){if(av._silk){av._silk.dispose();av._silk=null}}
+function clear(av){if(av.bend61)Caps61.unbend(av); /* (櫻枝鹿角: put the straight legs back before the clothes are taken off) */if(av._silk){av._silk.dispose();av._silk=null}}
 const notes="翠羽金邊 星月短披肩 櫻色茶裙 琥珀旅行裝 緋蝶夜禮服 莓果格紋圍裙 向日葵吊帶褲 琴鍵燕尾服 山城郵包 球形泡泡袖與菱格小丑服 海獺連身褲與貝殼口袋 珍珠魚尾裙 雨天小蛙裝 海島印花短褲 深海潛水裝 花鼓節慶裝 竹林熊貓裝 青竹劍士服 丹頂舞衣 龍鱗護甲 初雪暖絨裝 齒輪工作服 糖果馬戲裙 星環太空裝 蝙蝠夜行裝".split(" ")
 function items(prices){return names.map((n,i)=>({n,price:prices[i],d:["幻蟲","小鎮","海島","東方","奇想"][Math.floor(i/5)]+"系列・"+notes[i]+"　含全套配色"}))}
 async function buy(v,price){

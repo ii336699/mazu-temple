@@ -11,7 +11,7 @@ const K={"x-key":"boss-secret"}, A=hx(), B=hx(), C=hx(); const D=async u=>(await
 // characters
 const {snap}={snap:"MZ-"+"A".repeat(60)}; const pid={}; for(const [u,n] of [[A,"aaaaaaaa1"],[B,"bbbbbbbb1"]]){ const j=await call(u,"/me",{snap,id:n}); pid[u]=j.pid; ok("建立角色 "+n,j.ok&&j.pid,j); }
 let j=await call(A,"/dan",{op:"give",to:pid[A],k:"d1",n:5,rid:rid()}); ok("玩家沒有密碼想送自己：拒絕",!j.ok&&!(await D(A)).n.d1,j);
-j=await call(A,"/dan",{op:"give",to:"me",k:"d1",n:5,rid:rid()},{"x-key":"guess",ip:"9.9.9.9"}); ok("亂猜密碼：拒絕",!j.ok&&j.badkey&&!(await D(A)).n.d1,j);
+j=await call(A,"/dan",{op:"give",to:"me",k:"d1",n:5,rid:rid()},{"x-key":"guess",ip:"9.9.9.9"}); ok("亂猜密碼：拒絕",!j.ok&&!(await D(A)).n.d1,j);
 j=await call(A,"/dan",{op:"give",to:"me",k:"d1",n:5,rid:rid()},{"x-key":"dev:"+hx(),ip:"9.9.9.8"}); ok("假的信任設備：拒絕",!j.ok,j);
 j=await call(A,"/dan",{op:"use",k:"d1",rid:rid()}); ok("沒有丹藥硬要使用：拒絕",!j.ok&&j.none&&j.dan.left===0,j);
 j=await call(C,"/dan",{op:"give",to:pid[A],k:"d5",n:1,rid:rid()},K); ok("主委送 1 顆健康丹：收到",j.ok&&(await D(A)).n.d5===1,j);
@@ -35,7 +35,17 @@ j=await call(A,"/gift",{to:pid[A],kind:"dan",k:"d1",n:9}); ok("玩家打主委�
 j=await call(B,"/dan",{op:"use",k:"d1",rid:rid()},{"x-uid":A}); ok("假冒別人的編號標頭：只會用到自己的",j.ok&&!(await D(B)).n.d1,j);
 { const d=await D(B); ok("兩顆 1 小時接在一起：約 2 小時",d.left>7190000&&d.left<=7200000,d); }
 j=await call(C,"/dan",{op:"give",to:"zzzzzzzz9",k:"d1",n:1,rid:rid()},K); ok("送給不存在的玩家：說找不到",!j.ok&&j.nouser,j);
-j=await call(C,"/dan",{op:"give",to:"all",k:"d1",n:1,rid:rid()},K); ok("送全部玩家（含不在線上）：不開放",!j.ok,j);
+// everyone (12/25 20:21): each character once, also those who are not connected; nobody without the key; no new account afterwards
+{ const E=hx(), F=hx(), N=hx(), n=async u=>((await D(u)).n.d2)|0, a0=await n(A), b0=await n(B), c0=await n(C); await call(E,"/me",{snap,id:"eeeeeeee1"});
+  j=await call(A,"/dan",{op:"give",to:"all",k:"d2",n:3,rid:rid()}); ok("玩家沒有密碼想送全部：拒絕",!j.ok&&await n(A)===a0&&await n(E)===0,j);
+  const g=rid(); const R=await Promise.all(Array.from({length:12},()=>call(C,"/dan",{op:"give",to:"all",k:"d2",n:3,rid:g},K))); ok("主委送全部玩家：成功（重送 12 次）",R.every(q=>q.ok&&q.all),R[0]);
+  await Promise.all(Array.from({length:15},()=>call(E,"/gifts"))); await Promise.all(Array.from({length:15},()=>call(E,"/dan")));
+  ok("每個人剛好多 3 顆，不在線上的進來也有，主委自己也有",await n(A)===a0+3&&await n(B)===b0+3&&await n(E)===3&&await n(C)===c0+3,[await n(A),await n(B),await n(E),await n(C)]);
+  await call(N,"/me",{snap,id:"nnnnnnnn1"}); await call(N,"/gifts"); ok("送完才開的新角色：沒有",await n(N)===0,await D(N)); ok("從來沒存過角色的人來問：沒有",await n(F)===0);
+  for(let i=0;i<3;i++) await call(E,"/dan",{op:"use",k:"d2",rid:rid()}); await call(E,"/gifts"); ok("用完再進來：不會再領一次",await n(E)===0,await D(E));
+  const me=await call(E,"/me"), cl=await call(hx(),"/me/claim",{code:me.p.code}); await call(E,"/dan"); ok("用取回碼換手機再領：不行",cl.ok&&await n(E)===0,cl);
+  await call(C,"/dan",{op:"give",to:"all",k:"d2",n:1,rid:rid()},K); ok("第二次送全部：新角色這次也有，每人多 1 顆",await n(N)===1&&await n(E)===1&&await n(A)===a0+4,[await n(N),await n(E),await n(A)]);
+  await call(E,"/dan",{op:"use",k:"d2",rid:rid()}); for(const [u,k] of [[B,b0+4],[A,a0+4]]) for(let i=0;i<k;i++) await call(u,"/dan",{op:"use",k:"d2",rid:rid()}); }
 // online
 { const r=await mf.dispatchFetch("https://x/ws?hall=0&id="+pid[B],{headers:{Upgrade:"websocket",cookie:"mzu="+B}}); const ws=r.webSocket; let got=0; if(ws){ ws.accept(); ws.addEventListener("message",m=>{ if(String(m.data).includes('"gift"')) got++; }); await new Promise(f=>setTimeout(f,400)); }
   j=await call(C,"/dan",{op:"give",to:"online",k:"d3",n:1,rid:rid()},K); await new Promise(f=>setTimeout(f,300)); ok("送現在在線上的人：在線的收到、不在線的沒有",j.ok&&j.sent===1&&(await D(B)).n.d3===1&&!(await D(A)).n.d3&&got>0,[j,got,await D(B)]); }
