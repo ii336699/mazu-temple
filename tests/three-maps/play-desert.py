@@ -20,7 +20,9 @@ BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--mute-audio']); pg=b.new_page(viewport={'width':W,'height':H}); pg.set_default_timeout(300000); E=[]
     pg.on('pageerror',lambda e:E.append(str(e)[:300])); pg.on('console',lambda m:E.append(m.text[:300]) if m.type=='error' else None)
-    pg.goto(os.environ.get('BASE','http://127.0.0.1:8940')+'/three-maps/?zone=desert'); pg.wait_for_function('window.DES&&BD.zone==="desert"'); pg.evaluate("()=>{if("+json.dumps(ONLY)+"){const S=DES.S,o=JSON.parse("+json.dumps(ONLY or '{}')+");Object.assign(S.n,o)}else DES.S.n={water:0,ship:0,king:0};DES.save()}"); pg.wait_for_timeout(2500); pg.evaluate(BOT); last=''
+    pg.goto(os.environ.get('BASE','http://127.0.0.1:8940')+'/three-maps/?zone=desert'); pg.wait_for_function('window.DES&&BD.zone==="desert"'); pg.evaluate("()=>{if("+json.dumps(ONLY)+"){const S=DES.S,o=JSON.parse("+json.dumps(ONLY or '{}')+");Object.assign(S.n,o)}else DES.S.n={water:0,ship:0,king:0};DES.S.part={};DES.save()}"); pg.wait_for_timeout(2500)
+    if not OUT: pg.evaluate("()=>{const R=Lake.ctx.renderer;R.setPixelRatio(.12);R.shadowMap.enabled=false}") # 不拍照的時候畫小一點，跑得快
+    pg.evaluate(BOT); last=''
     n=0; seen=0
     for i in range(LIM*2):
         pg.wait_for_timeout(500); s=pg.evaluate("()=>[window.__step,window.__done,!!BD.play,__log.slice("+str(seen)+")]")

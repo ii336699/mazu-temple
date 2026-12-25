@@ -25,7 +25,7 @@ D.lion=()=>{const G=new T.Group();G.userData={name:'守日石獅',h:2.4,body:{us
 D.done=k=>D.MAIN[k].steps.length>0&&S.n[k]>=D.MAIN[k].steps.length;
 D.populate=()=>{D.sx=Math.sign(D.at('bazaar').x)||1;D.follow=null;D.skyInit();
  for(const id in D.HOME){if(id==='lion'){D.lion();continue}const p=D.post(D.HOME[id][0]);const n=D.person(id,...p.at);D.place(n,...p.at,p.face)}
- if(D.done('water'))D.herd();if(D.done('king')){const p=D.post('小國王'),n=D.person('king',...p.at);D.place(n,...p.at,p.face)}
+ if(D.done('water')||S.part.cam)D.herd();if(D.done('king')){const p=D.post('小國王'),n=D.person('king',...p.at);D.place(n,...p.at,p.face)}
  D.onPlace.forEach(f=>f());D.skySnap(S.night&&D.done('king')?2:0)};
 D.onPlace=[];
 /* 駱駝隊平常站在綠洲的哪裡 */
