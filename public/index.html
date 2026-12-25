@@ -1174,7 +1174,7 @@ const CV2D=(()=>{ const C={low:0,blank:0,freed:0,own:[],all:[],drop(){},mb(){ret
   C.reg=c=>{ if(weak) C.own.push(new WeakRef(c)); };
   C.mb=()=>{ let n=0; each(C.all,c=>{ n+=c.width*c.height*4; }); return Math.round(n/1048576); };
   C.free=(keep)=>{ const L=[]; each(C.own,c=>{ const R=c.__rel; if(c!==keep&&R&&!R.busy&&c.width*c.height>65536) L.push(c); }); L.sort((a,b)=>b.width*b.height-a.width*a.height); let n=0;
-    for(const c of L){ const R=c.__rel; try{ if(!R.lo&&n){ const k=128/Math.max(c.width,c.height), l=document.createElement("canvas"); l.width=Math.max(1,Math.round(c.width*k)); l.height=Math.max(1,Math.round(c.height*k)); const x=g0.call(l,"2d"); if(x){ x.drawImage(c,0,0,l.width,l.height); R.lo=l; } } clearTimeout(R.t); const b=c.width*c.height*4; c.width=c.height=1; n+=b; MZREL.bytes+=b; MZREL.n++; }catch(e){} }
+    for(const c of L){ const R=c.__rel; try{ if(!R.lo&&!R.redo&&n){ const k=128/Math.max(c.width,c.height), l=document.createElement("canvas"), p2=v=>v<=1?1:Math.pow(2,Math.round(Math.log2(v))); l.width=p2(c.width*k); l.height=p2(c.height*k); const x=g0.call(l,"2d"); if(x){ x.drawImage(c,0,0,l.width,l.height); R.lo=l; } } clearTimeout(R.t); const b=c.width*c.height*4; c.width=c.height=1; n+=b; MZREL.bytes+=b; MZREL.n++; }catch(e){} }
     C.freed+=n; return n; };
   C.drop=()=>{ each(C.all,c=>{ try{ c.width=c.height=0; }catch(e){} }); };
   const blank=c=>{ let x=fake.get(c); if(x) return x; const o={canvas:c}, grad={addColorStop(){}}; const fn=k=>k==="measureText"?t=>({width:String(t).length*10,actualBoundingBoxAscent:8,actualBoundingBoxDescent:2,actualBoundingBoxLeft:0,actualBoundingBoxRight:10}):/^create(Linear|Radial|Conic)Gradient$/.test(k)?()=>grad:k==="createPattern"?()=>null:/ImageData$/.test(k)&&k!=="putImageData"?(a,b,w,h)=>{ const W=Math.max(1,(k==="createImageData"?a:w)|0), H=Math.max(1,(k==="createImageData"?b:h)|0); return {width:W,height:H,data:new Uint8ClampedArray(W*H*4)}; }:()=>{};
@@ -1193,13 +1193,19 @@ if(Q.phone&&!Q.off("rel")) try{ MZREL.on=true;
      Every texture marked for upload now joins the list of the picture it shows) */
   try{ const D=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate"); if(D&&D.set){ Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,get:D.get,set(v){ D.set.call(this,v); if(v===true){ try{ const im=this.image; if(im&&im.__rel) im.__rel.texs.add(this); }catch(e){} } }}); } }catch(e){}
   const cl0=T.Texture.prototype.copy; T.Texture.prototype.copy=function(src){ const r=cl0.call(this,src); try{ if(this.image&&this.image.__rel) this.image.__rel.texs.add(this); }catch(e){} return r; };
-  const relLater=c=>{ const R=c.__rel; if(Math.max(c.width,c.height)<=256) return; /* (small ones are kept: little to gain) */ clearTimeout(R.t); R.t=setTimeout(()=>{ if(R.busy||c.width<=1) return; try{ if(!R.lo&&Math.max(c.width,c.height)>256){ const k=128/Math.max(c.width,c.height), l=document.createElement("canvas"); l.width=Math.max(1,Math.round(c.width*k)); l.height=Math.max(1,Math.round(c.height*k)); l.getContext("2d").drawImage(c,0,0,l.width,l.height); R.lo=l; } }catch(e){} MZREL.bytes+=c.width*c.height*4; c.width=c.height=1; MZREL.n++; },2500); }; /* (R.lo: a 128-px copy kept for when the thing is far away, see texFar) */
-  const back=c=>{ const R=c.__rel; if(R.busy) return; R.busy=true; MZREL.nBack++; R.load(img=>{ R.busy=false; if(!img) return; c.width=R.w; c.height=R.h; const x=c.getContext("2d"); x.clearRect(0,0,R.w,R.h); x.drawImage(img,0,0,R.w,R.h); try{ img.close&&img.close(); }catch(e){} MZREL.bytes-=R.w*R.h*4; R.texs.forEach(t=>{ t.needsUpdate=true; }); }); };
-  MZREL.own=own; MZREL.back=back;
+  /* (12/25 主委 crash log, iPhone 17: the 128-px copy gets sides of 64/128 — iPhones run on WebGL 1, where a picture with other sides and smaller copies shows black until the full one is back) */
+  const p2=v=>v<=1?1:Math.pow(2,Math.round(Math.log2(v))), small=c=>{ const k=128/Math.max(c.width,c.height), l=document.createElement("canvas"); l.width=p2(c.width*k); l.height=p2(c.height*k); l.getContext("2d").drawImage(c,0,0,l.width,l.height); return l; };
+  const relLater=c=>{ const R=c.__rel; if(Math.max(c.width,c.height)<=256) return; /* (small ones are kept: little to gain) */ clearTimeout(R.t); R.t=setTimeout(()=>{ if(R.busy||c.width<=1) return; try{ if(!R.lo&&!R.redo&&Math.max(c.width,c.height)>256) R.lo=small(c); }catch(e){} MZREL.bytes+=c.width*c.height*4; c.width=c.height=1; MZREL.n++; },2500); }; /* (R.lo: a 128-px copy kept for when the thing is far away, see texFar) */
+  /* (12/25: at most four pictures are unpacked at a time — crossing from the temple to the town asked for a hundred at once) */
+  const BQ=[]; let bn=0; const redo=c=>{ const R=c.__rel; c.width=R.w; c.height=R.h; try{ R.redo(c.getContext("2d"),R.w,R.h); }catch(e){} MZREL.bytes-=R.w*R.h*4; };
+  const back=c=>{ const R=c.__rel; if(R.busy) return; if(R.redo){ redo(c); relLater(c); return; } if(bn>=4){ if(!R.wait){ R.wait=1; BQ.push(c); } return; } bn++; R.wait=0; R.busy=true; MZREL.nBack++; let end=0; const done=()=>{ if(end) return; end=1; bn--; while(BQ.length&&bn<4){ const q=BQ.shift(); q.__rel.wait=0; if(q.width<=1) back(q); } }; setTimeout(done,8000); R.load(img=>{ R.busy=false; setTimeout(done,0); if(!img) return; c.width=R.w; c.height=R.h; const x=c.getContext("2d"); x.clearRect(0,0,R.w,R.h); x.drawImage(img,0,0,R.w,R.h); try{ img.close&&img.close(); }catch(e){} MZREL.bytes-=R.w*R.h*4; R.texs.forEach(t=>{ t.needsUpdate=true; }); }); };
+  MZREL.own=own; MZREL.back=back; MZREL.later=relLater; MZREL.small=small;
+  /* a picture the game draws itself and can draw again at any time (faces, wooden signs): after it is sent it needs no canvas of its own */
+  MZREL.redo=(t,draw)=>{ try{ const c=t.image; if(!c||c.__rel||Math.max(c.width,c.height)<=256) return t; c.__rel={w:c.width,h:c.height,redo:draw,texs:new Set([t]),busy:false,t:0}; CV2D.reg&&CV2D.reg(c); }catch(e){} return t; };
   /* something drawing one of our let-go pictures into another picture: bring it back (it is drawn properly next time) */
-  try{ const D0=CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage=function(im){ try{ if(im&&im.__rel&&im.width<=1) back(im); }catch(e){} return D0.apply(this,arguments); }; }catch(e){}
+  try{ const flo=v=>Math.pow(2,Math.floor(Math.log2(v))); for(const K of [window.CanvasRenderingContext2D,window.OffscreenCanvasRenderingContext2D]){ if(!K) continue; const D0=K.prototype.drawImage; K.prototype.drawImage=function(im){ let sent=0; try{ if(im&&im.__rel){ if(im.width<=1) back(im); /* (12/25: iPhones run on WebGL 1, where the engine first copies a picture whose sides are not 128, 256, 512 … into its own hidden canvas — those pictures were never let go) */ else if(arguments.length===5&&this.canvas.width===flo(im.width)&&this.canvas.height===flo(im.height)&&(im.width!==this.canvas.width||im.height!==this.canvas.height)) sent=1; } }catch(e){} const r=D0.apply(this,arguments); if(sent) relLater(im); return r; }; } }catch(e){}
   /* uploads: a 1×1 canvas of ours is being sent → fetch the picture back; a full one was just sent → let it go a little later */
-  const hookState=()=>{ const st=renderer.state, f0=st.texImage2D; st.texImage2D=function(){ const A=[...arguments], im=A[A.length-1]; const R=im&&im.__rel; if(R&&im.width<=1&&im.height<=1){ back(im); if(R.lo) A[A.length-1]=R.lo; /* (12/10「雪橇變黑色」: while the full picture is fetched back, the chip gets the 128-px copy — never the empty 1×1, which shows black) */ } const r=f0.apply(this,A); if(R&&im.width>1) relLater(im); return r; }; };
+  const hookState=()=>{ const st=renderer.state, f0=st.texImage2D; st.texImage2D=function(){ const A=[...arguments], im=A[A.length-1]; const R=im&&im.__rel; if(R&&im.width<=1&&im.height<=1){ back(im); if(R.redo){ if(!renderer.capabilities.isWebGL2&&!(T.MathUtils.isPowerOfTwo(im.width)&&T.MathUtils.isPowerOfTwo(im.height))){ const l=document.createElement("canvas"); l.width=T.MathUtils.floorPowerOfTwo(im.width); l.height=T.MathUtils.floorPowerOfTwo(im.height); l.getContext("2d").drawImage(im,0,0,l.width,l.height); A[A.length-1]=l; } } else if(R.lo) A[A.length-1]=R.lo; /* (12/10「雪橇變黑色」: while the full picture is fetched back, the chip gets the 128-px copy — never the empty 1×1, which shows black) */ } const r=f0.apply(this,A); if(R&&im.width>1) relLater(im); return r; }; };
   MZREL.hook=hookState;
   /* files: the decoded picture is drawn into our canvas (shrunk to the cap), the file is fetched again from the cache when needed */
   const IL=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024;
@@ -1223,6 +1229,8 @@ if(Q.phone&&!Q.off("cap")) try{ const cap=(P,o)=>{ const g=P.getParameter; P.get
    on WebGL 1 (an older, separate path in the phone's browser engine); 設定 → 畫面濾鏡 → WebGL 1 相容模式 switches it.) */
 Q.gl1=(()=>{ const v=load("mz.gl1",null); if(v!=null) return v===1||v==="1"; return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); })(); /* (11/21 01:32 主委閃退紀錄寫 GL2: iOS no longer puts its real version in the browser's user agent, so "OS 27_" never matched — every iPhone / iPad now starts on WebGL 1) */
 const renderer=(()=>{ const o={canvas,antialias:Q.phone?!Q.safe:!Q.lite /* (12/24 00:31 主委「我希望手機還是可以開抗鋸齒」: phones keep anti-aliasing in every 畫質 — at their small drawing size it costs little — except right after a crash) */,powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
+/* (12/25 crash log: every model read keeps its whole file in memory — 24 MB in the new map. Once a model is made, its file is let go) */
+if(Q.phone&&T.GLTFLoader) try{ const P0=T.GLTFLoader.prototype.parse; T.GLTFLoader.prototype.parse=function(data,path,ok,bad){ return P0.call(this,data,path,g=>{ try{ const P=g&&g.parser; if(P) setTimeout(()=>{ try{ P.cache&&P.cache.removeAll&&P.cache.removeAll(); for(const k in P.extensions||{}) if(P.extensions[k]&&P.extensions[k].body) P.extensions[k].body=null; }catch(e){} },15e3); }catch(e){} ok&&ok(g); },bad); }; }catch(e){}
 try{ if(MZREL.on) MZREL.hook(); }catch(e){ console.warn("rel hook",e); } /* (pictures kept only on the graphics chip, phones) */
 /* (12/12 主委「好好整頓一下手機效能跟閃退」: the crash notes counted pictures but not their size, so the 128 px far copies (12/10) and
    any later saving could not be seen. Every device now keeps a running total of what sits on the graphics chip — pictures as sent
@@ -1321,7 +1329,7 @@ function crInfo(){ let m={}; try{ const r=renderer.info; m={geo:r.memory.geometr
   let heap=0; try{ heap=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0; }catch(e){}
   let pos=""; try{ pos=Math.round(meAv.pos.x)+","+Math.round(meAv.pos.y); }catch(e){} let mo=0; try{ mo=miniOpen?1:0; }catch(e){}
   let wx=""; try{ wx=WX.kind+(WX.wet>.05?"/濕":"")+(ZEN.refl?"/禪院鏡面":"")+(ZEN.cube?"/溪水":"")+(INN.cube?"/溫泉":""); }catch(e){}
-  return {mt:(CRB.mt||[]).join(" "),t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":""),dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
+  return {mt:(CRB.mt||[]).join(" "),t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":"")+(window.MZ_MEM35&&MZ_MEM35.on?"/省":"") /* (12/25: 「省」 = already on the version that gives memory back) */,dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
 function crSend(k,info){ try{ if(typeof USE_CF==="undefined"||!USE_CF) return; const ua=navigator.userAgent, dev=/iPhone/.test(ua)?"iPhone":/iPad|Macintosh.*Mobile/.test(ua)||(navigator.maxTouchPoints>1&&/Mac/.test(ua))?"iPad":/Android/.test(ua)?"Android":"電腦";
   const app=/Line\//.test(ua)?"LINE":/FBAN|FBAV|FB_IAB/.test(ua)?"FB":/Instagram/.test(ua)?"IG":/CriOS|Chrome/.test(ua)?"Chrome":/Safari/.test(ua)?"Safari":"其他", os=(ua.match(/OS (\d+)_/)||ua.match(/Android (\d+)/)||[])[1]||"";
   fetch("/crash",{method:"POST",headers:{"content-type":"application/json"},keepalive:true,body:JSON.stringify((()=>{ const o={k,dev,app,os,mem:navigator.deviceMemory||0,scr:Math.round(screen.width*(devicePixelRatio||1))+"x"+Math.round(screen.height*(devicePixelRatio||1)),...info}; if(!o.msg&&o.mt) o.msg="記憶體（分:貼圖張數MB/形狀@哪裡）"+o.mt+(o.pg?"・最近新畫法 "+o.pg:""); delete o.mt; return o; })())}).catch(()=>{}); }catch(e){} }
@@ -5048,7 +5056,7 @@ function faceTexture(l,lo,pf=FPF){ if(EYE_DROP(l[7])){ l=l.slice(); l[7]=0; } lo
     if(l[11]===12){ x.lineWidth=1.8; x.strokeStyle="#3a2a20"; for(const s of [-1,1]) for(const k of [-1,0,1]){ x.beginPath(); x.moveTo(cx+s*12,my-6+k*4); x.lineTo(cx+s*40,my-10+k*9); x.stroke(); } }
     if(l[11]===13){ x.fillStyle="#4a7fe0"; const sx=cx+40, sy=ey+20; x.beginPath(); for(let k=0;k<10;k++){ const r=k%2?3.5:8.5, a=-Math.PI/2+k*Math.PI/5; x.lineTo(sx+Math.cos(a)*r,sy+Math.sin(a)*r); } x.closePath(); x.fill(); }
   }; const fdraw=(x,w,h)=>{ const P0=FPF; FPF=pf; try{ fdraw0(x,w,h); } finally{ FPF=P0; } }; /* (a redraw later still uses this face's own pf) */ const t=lo?cvs(256,128,(x,w,h)=>{ x.setTransform(.5,0,0,.5,0,0); fdraw(x,512,256); x.setTransform(1,0,0,1,0,0); }):cvs(512,256,fdraw); /* (set, not added: the face is redrawn when the eye and mouth pictures arrive) */
-  faceCache.set(key,t); faceTrim(); return t; }
+  if(MZREL.redo) MZREL.redo(t,t._draw); /* (12/25: 0.5 MB for each face on screen — drawn again when needed) */ faceCache.set(key,t); faceTrim(); return t; }
 /* (12/9 閃退紀錄: every new face — skin, eyes, mouth… — of every passer-by was drawn once and kept for good; the town crowd keeps changing,
    so the faces piled up. Past FACE_MAX, the oldest faces nobody here is wearing now are thrown away; one is drawn again if it comes back.) */
 const FACE_MAX=()=>Q&&Q.phone?48:120;
@@ -28886,7 +28894,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     if(!a){
       const c=document.createElement("canvas");c.width=512;c.height=320;
       woodDraw(c,w.title,w.sub);
-      const tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;tx.anisotropy=8;
+      const tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;tx.anisotropy=8;if(MZREL.redo)MZREL.redo(tx,()=>woodDraw(c,w.title,w.sub));
       const mat=new T.MeshStandardMaterial({map:tx,roughness:.85});
       mat.userData.noSnow=1;
       a={key,tx,mat,refs:0};boardFaces35.set(key,a);
@@ -28962,9 +28970,9 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const gs=new Set(), ts=new Set(); for(const o of off){ if(o.geometry) gs.add(o.geometry); if(o.material) texOfM(o.material,t=>{ if(!used.has(t)) ts.add(t); }); }
     for(const e of M.lod) if(off.has(e.o)){ gs.add(e.g0); for(const l of e.L) if(l) gs.add(l.g); }
     gs.forEach(g=>{ try{ g.dispose(); }catch(e){} }); ts.forEach(t=>{ try{ t.dispose(); }catch(e){} }); M.freedG=(M.freedG||0)+gs.size; }
-  function regSet(k,free){ const prev=M.reg; M.reg=k; for(const kk in RO) for(const o of RO[kk]) regApply(o,o.userData.mzReg); for(const kk in SHELL) SHELL[kk].layers[kk[1]===k?"enable":"disable"](0);
+  function regSet(k,free){ const prev=M.reg; M.reg=k; const st=prev&&window.MZ_MEM35?.on?[]:null; for(const kk in RO) for(const o of RO[kk]){ if(st&&!(o.layers.mask&1)&&!o.userData.lodSplit&&!o.userData.mzShell&&regOn(o)){ st.push(o); continue; } regApply(o,o.userData.mzReg); } M.stage35=st&&st.length?MZ_MEM35.sort(st):null; for(const kk in SHELL) SHELL[kk].layers[kk[1]===k?"enable":"disable"](0);
     /* (18:34 主委 crash log: two kills at 29,−47 and 30,−47 — the 天后小鎮 arch, while walking. Each crossing let go of one part's shapes and pictures and sent the other part's to the graphics card again; going back and forth at the arch did it again and again, and the phone ran out of memory. The other parts are still not drawn, but what was sent to the graphics card is no longer thrown away and sent again) */ M.regN++; sh=0; }
-  const regTick=()=>{if(!M.reg)return;const k=regH(meAv.pos.x,meAv.pos.y,M.reg);if(k!==M.reg)regSet(k,true);};
+  const regTick=()=>{if(M.stage35&&!MZ_MEM35.step(M.stage35,o=>regApply(o,o.userData.mzReg)))M.stage35=null;if(!M.reg)return;const k=regH(meAv.pos.x,meAv.pos.y,M.reg);if(k!==M.reg)regSet(k,true);};
   /* things of ours (people, tags, bugs, props, Christmas pieces, effects) in the other blocks: not drawn — only while drawing, so the game's own showing and hiding is untouched */
   const RH=[]; let oZ=0; const objReg=c=>{ const u=c.userData; if(u.isAvatar||c.isSprite){ oZ=c.position.z; return regAt(c.position.x,c.position.z); } if(u.mzRC==null){ let r="g"; try{ if(c.isInstancedMesh) r=regOfObj(c); else { const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ const sz=bx.getSize(_rv); r=Math.hypot(sz.x,sz.z)>120?"g":"L"; } } }catch(e){} u.mzRC=r; } if(u.mzRC==="L"){ if(u.mzCX==null){ try{ const bx=new T.Box3().setFromObject(c); if(!bx.isEmpty()){ bx.getCenter(_rv); u.mzCX=_rv.x; u.mzCZ=_rv.z; } }catch(e){} if(u.mzCX==null){ c.getWorldPosition(_rv); u.mzCX=_rv.x; u.mzCZ=_rv.z; } } oZ=u.mzCZ; return regAt(u.mzCX,u.mzCZ); } /* (a still thing counts where its middle is, not where its group starts) */ oZ=u.mzZ; return u.mzRC; };
   const regHide=()=>{ RH.length=0; if(!M.reg||M.zone?.fullView31) return; for(const c of scene.children){ if(c===M.gw||c.setSkyPhase35||!c.visible||c.isLight||c.isCamera||c.isPoints&&!c.userData.mapKeep) continue; if(c===meAv.root) continue; const k=objReg(c); if(!seenFrom(k,oZ,M.reg)){ c.visible=false; RH.push(c); } } };
@@ -29154,6 +29162,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         renderer.toneMapping=T.NoToneMapping;
         renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false;
         const now=performance.now(); if(c===camera&&now-lastU>4&&(!main35||M.warmCount35>=warmAngles35.length)){ const dt=Math.min(.1,(now-(lastU||now))/1000); lastU=now; try{ sync(); }catch(e){} try{ Z.fullView31=!!me?.sp&&NOFOG.on; Z.setWeather35?.(WX.wet,Math.min(1,WX.r||0)); Z.update&&Z.update(now/1000,dt,c,renderer); M.added35?.(); }catch(e){ if(!M.uerr) M.uerr=String(e&&e.message||e).slice(0,200); } try{ Z.onStep&&Z.onStep(meAv.pos.x,meAv.pos.y); }catch(e){} try{ lodTick(c); }catch(e){} }
+        M.lampTick35?.();
         scene.background=gw.background; if(typeof LAKE==="undefined"||!LAKE.on)scene.fog=gw.fog; scene.environment=null;
         if(c===camera&&(sh===0||fixedLast35!==Z.fixedSun35||camera.position.distanceToSquared(SHP)>(Z.fixedSun35?5.76:.64))){ renderer.shadowMap.needsUpdate=true; SHP.copy(camera.position); fixedLast35=Z.fixedSun35; sh=1; }
         if(c===camera&&camera.far<420){ camera.far=420; camera.updateProjectionMatrix(); } }
@@ -29203,7 +29212,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.71-m3":f==="town/garden.js"?"?v=35.9.71-g1":f==="forest.js"?"?v=35.9.71-s4":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
-    const fix=s=>s.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(Q.phone?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
+    const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(Q.phone?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
     const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>{ no(Error(String(e.message||e))); }; window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
     const [fa,ro,fo,wk,...parts]=await Promise.all(["town/facades.js","town/v24/rounded.js","forest.js","walker.js",...["hall","v24-interior","land","outside","strand","ocean","garden","join"].map(f=>"town/"+f+".js")].map(txt));
     /* GPT's colour film, frost, snow and Christmas lights live inside walker.js: take just that part (installSeason27) and run it on its own */
@@ -29228,6 +29237,11 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       hit.scale.z=1.02;hit.updateMatrixWorld(true);
     }
     if(!zone.walkable&&zone.canWalk) zone.walkable=zone.canWalk;
+    /* (12/25 crash log「-23:1→0」: the town has one small lamp. Going so far that the town is put away — the forest, the moon hills, or while
+       loading — took it out of the count of lights, and every paint in the world was prepared again: 2–13 s frozen and a jump in memory.
+       One stand-in now shines in its place and is always counted; when the town is away it only goes dark) */
+    try{ const L0=[]; gw.traverse(o=>{ if(o.isPointLight) L0.push(o); }); if(L0.length){ const l0=L0[0], l=new T.PointLight(l0.color,0,l0.distance,l0.decay); l.name="固定燈"; l0.updateWorldMatrix(true,false); l0.getWorldPosition(l.position); l0.layers.set(31); gw.add(l); l.updateMatrixWorld(true); M.lamp35=l;
+      M.lampTick35=()=>{ let v=l0.visible; for(let p=l0.parent;v&&p&&p!==gw;p=p.parent) v=p.visible; l.intensity=v?l0.intensity:0; }; M.lampTick35(); } }catch(e){ console.warn("固定燈",e); }
     if(zone.sky!=null) gw.background=new T.Color(zone.sky); if(zone.fog&&zone.fog.length===3) gw.fog=new T.Fog(...zone.fog);
     if(zone.setPhase&&zone.snow27) window.__MZ_SEASON(T,renderer,gw)(gw,zone);
     if(typeof colProps35==="function")colProps35(zone);
@@ -29251,13 +29265,13 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       if(zone.setWinter){ zone.setWinter(WINTER.on,true); M.win=WINTER.on; roadClear(); zone.snowWeather35?.(WX.cover,WX.snow,WX.gust); } }catch(e){ console.warn("新地圖日夜",e); }
     await yieldF();
     if(sky35&&!(typeof ISL!=="undefined"&&ISL.on))gw.add(sky35);
-    try{ M.reg=regAt(meAv.pos.x,meAv.pos.y); M.regObjs=regScan(); }catch(e){ console.warn("分區",e); M.reg=null; } gw.visible=true;
+    try{ M.reg=regAt(meAv.pos.x,meAv.pos.y); M.regObjs=regScan(); }catch(e){ console.warn("分區",e); M.reg=null; } try{ window.MZ_MEM35?.pack(gw); }catch(e){ console.warn("形狀縮小",e); } gw.visible=true;
     if(typeof bindMainPads35==="function")bindMainPads35(gw);
     M.island35=on=>{
       if(!!M.onIsland35===!!on)return;
       M.onIsland35=!!on;
       const owner=on?scene:gw;
-      owner.add(amb,sun,sun.target);
+      owner.add(amb,sun,sun.target);if(M.lamp35)owner.add(M.lamp35);
       gw.visible=!on;
       if(on)gw.updateMatrixWorld=nop;
       else{thaw(gw);sh=0;lastU=0;}
@@ -29277,6 +29291,66 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     setTimeout(lotSigns,4e3); setInterval(lotSigns,3e4); try{ const R0=TOWNX.lotRefresh; TOWNX.lotRefresh=i=>{ try{ R0&&R0(i); }catch(e){} lotSigns(i); }; }catch(e){}
   }catch(e){ fail(e); } })();
   return M; })(); window.MZ_MAPX=MAPX;
+/* ===== 新地圖・手機記憶體 (12/25 主委「還是有人會閃退 頻率不低 手機是iphone17 算不錯了」) =====
+   What the crash log and a run in Safari's own engine showed: the new map never gave anything back. Shapes and pictures sent to the graphics
+   chip stayed for good (150 MB on arrival, 350–490 MB when it died), and about 180 MB of unpacked pictures waited in memory for things not
+   seen yet. Nothing here changes what is drawn:
+   1 pack   — before the first draw, colours and directions of the still shapes are kept in 8/16 bits instead of 32.
+   2 rest   — pictures nobody has looked at yet go back to their file, and are unpacked again when you come within 45 m.
+   3 trim   — above a limit, what has not been drawn for 25 s goes, oldest first (never by distance alone: far things in view stay).
+   4 step   — crossing into another part switches its things on a few per frame, near ones first, instead of all in one. */
+window.MZ_MEM35=(()=>{ const S={on:false,packed:0,rest:0,back:0,trim:0,adopt:0,BUD:0,pack(){},sort:a=>a,step(){return false;}}; if(!MAPON||!Q.phone||Q.off("mem35")) return S; S.on=true;
+  const TRV=T.Object3D.prototype.traverse, KEYS=["map","emissiveMap","normalMap","roughnessMap","metalnessMap","alphaMap","aoMap","bumpMap","specularMap","lightMap"], list=m=>Array.isArray(m)?m:m?[m]:[];
+  /* when each shape and paint was last drawn (shadows and mirrors too: they all go through here) */
+  let now=1; setInterval(()=>{ now=Math.round(performance.now()/100)/10; },500);
+  const D0=renderer.renderBufferDirect; renderer.renderBufferDirect=function(c,s,g,m,o,gr){ if(g) g._u35=now; if(m) m._u35=now; return D0.call(this,c,s,g,m,o,gr); };
+  const geosOf=(...W)=>{ const G=new Set(), add=g=>{ if(g&&g.isBufferGeometry) G.add(g); }; for(const w of W) TRV.call(w,o=>add(o.geometry)); const lv=L=>{ for(const l of L||[]) if(l) add(l.g); }; for(const {R} of (window.MZ_OPT35&&MZ_OPT35.lod)||[]){ lv(R.L); for(const k of R.kids||[]){ add(k.g0); lv(k.L); } } for(const e of MAPX.lod||[]){ add(e.g0); lv(e.L); } return G; };
+  S.pack=gw=>{ const N=new Map(); let was=0, is=0;
+    const small=(a,k)=>{ if(N.has(a)) return N.get(a); let r=null; const A=a.array, n=a.count;
+      if(!a.isInterleavedBufferAttribute&&!a.isInstancedBufferAttribute&&a.itemSize===3&&A instanceof Float32Array&&A.length===n*3&&a.usage===T.StaticDrawUsage&&n>=32){ let ok=true;
+        if(k==="normal"){ const B=new Int8Array(n*4); for(let i=0;i<n;i++){ const x=A[3*i], y=A[3*i+1], z=A[3*i+2], l=Math.sqrt(x*x+y*y+z*z); if(!(l>.98&&l<1.02)){ if(l!==0){ ok=false; break; } continue; } /* (a direction whose length is not 1 carries something else — the short grass keeps its height there — and stays as it is) */ const f=127/l; B[4*i]=Math.round(x*f); B[4*i+1]=Math.round(y*f); B[4*i+2]=Math.round(z*f); } if(ok) r=new T.InterleavedBufferAttribute(new T.InterleavedBuffer(B,4),3,0,true); }
+        else { const B=new Uint16Array(n*4); for(let i=0;i<n&&ok;i++) for(let q=0;q<3;q++){ const v=A[3*i+q]; if(!(v>=0&&v<=1)){ ok=false; break; } B[4*i+q]=Math.round(v*65535); } if(ok) r=new T.InterleavedBufferAttribute(new T.InterleavedBuffer(B,4),3,0,true); }
+        if(r){ was+=A.byteLength; is+=r.data.array.byteLength; } }
+      N.set(a,r); return r; };
+    for(const g of geosOf(gw)){ if(g.isInstancedBufferGeometry||g.morphAttributes&&(g.morphAttributes.normal||g.morphAttributes.position)) continue; for(const k of ["normal","color"]){ const a=g.attributes[k]; if(!a) continue; const r=small(a,k); if(r) g.setAttribute(k,r); } }
+    S.packed+=Math.round((was-is)/1048576); };
+  /* where each picture hangs: the middle and size of everything that shows it */
+  const sp=new T.Sphere(), at=o=>{ const g=o.geometry; if(!g||!g.attributes||!g.attributes.position||o.isSkinnedMesh||o.isInstancedMesh||o.frustumCulled===false) return null; if(!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return [sp.center.x,sp.center.z,sp.radius]; };
+  const dist=L=>{ let d=1e9; const x=meAv.pos.x, z=meAv.pos.y; for(const p of L){ const q=p?Math.hypot(p[0]-x,p[1]-z)-p[2]:0; if(q<d) d=q; } return d; };
+  const places=()=>{ const X=new Map(); TRV.call(scene,o=>{ if(!o.material) return; let p; for(const m of list(o.material)) for(const k of KEYS){ const t=m[k]; if(!t||!t.isTexture||t.isCompressedTexture||t.isVideoTexture||t.isDataTexture||t.isCubeTexture) continue; const im=t.image; if(!im||im.nodeName!=="CANVAS") continue; let e=X.get(im); if(!e) X.set(im,e={T:new Set(),L:[]}); e.T.add(t); if(p===undefined) p=at(o); e.L.push(p); } }); return X; };
+  const sent=t=>!!renderer.properties.get(t).__webglTexture;
+  const shrink=c=>{ const R=c.__rel; if(R.busy||c.width<=1||Math.max(c.width,c.height)<=256) return 0; clearTimeout(R.t); if(!R.lo&&!R.redo) try{ R.lo=MZREL.small(c); }catch(e){ return 0; } const b=c.width*c.height*4; c.width=c.height=1; MZREL.bytes+=b; MZREL.n++; return b; };
+  /* 2: pictures from files (and those the game can draw again) that were never sent: only those within 45 m stay unpacked */
+  const away=new Map(); S.away=away;
+  S.sleep=()=>{ if(!MZREL.own) return; const X=places(), seen=new Set(); let n=0; for(const [c,e] of X){ seen.add(c); const R=c.__rel; if(!R||c.width<=1) continue; let up=false; for(const t of e.T) if(sent(t)) up=true; if(up){ MZREL.later(c); continue; } if(dist(e.L)<48) continue; const b=shrink(c); if(b){ n+=b; if(!R.redo) away.set(c,e.L); } }
+    for(const w of CV2D.own){ const c=w.deref(); if(!c||seen.has(c)||c.width<=1) continue; n+=shrink(c); } S.rest=Math.round(n/1048576); };
+  setInterval(()=>{ if(document.hidden||!away.size) return; for(const [c,L] of away){ if(c.width>1){ away.delete(c); continue; } if(dist(L)<42){ away.delete(c); S.back++; MZREL.back(c); } } },900);
+  /* the map's own signs and murals, drawn once: kept as a packed file instead of a canvas, once they are on the graphics chip */
+  S.adopt=async()=>{ if(!MZREL.own) return; let n=0; const X=places(), pack=c=>new Promise(f=>{ try{ c.toBlob(b=>f(b),"image/png"); }catch(e){ f(null); } }); const inGw=new Set(); TRV.call(MAPX.gw,o=>{ for(const m of list(o.material)) for(const k of KEYS) if(m[k]&&m[k].image) inGw.add(m[k].image); });
+    for(const [c,e] of [...X].sort((a,b)=>b[0].width*b[0].height-a[0].width*a[0].height)){ if(c.__rel||!inGw.has(c)||c.width*c.height<49152||Math.max(c.width,c.height)<=256||c.isConnected) continue; let ok=true; for(const t of e.T) if(t._ctx||t.version>2) ok=false; if(!ok) continue; const v=[...e.T].map(t=>t.version).join();
+      const b=await pack(c); if(!b||c.__rel||c.width<=1||[...e.T].map(t=>t.version).join()!==v) continue; let up=false; for(const t of e.T) if(sent(t)) up=true;
+      c.__rel={w:c.width,h:c.height,texs:new Set(e.T),busy:false,t:0,load:cb=>{ createImageBitmap(b).then(cb,()=>cb(null)); }}; CV2D.reg&&CV2D.reg(c); n+=c.width*c.height*4; if(up) MZREL.later(c); else if(dist(e.L)>=48){ shrink(c); away.set(c,e.L); } await new Promise(f=>setTimeout(f,60)); }
+    S.adopted=Math.round(n/1048576); };
+  /* 3 */
+  S.BUD=Q.safe||Math.min(screen.width,screen.height)*(devicePixelRatio||1)<=1180?150:Q.low?170:190; /* (iPhones up to the 14 have about half the memory of the newer ones) */ let tT=0;
+  /* (everything on the graphics chip counts: the map, people and what they wear, the moon hills. Far things go first; what is within 30 m — just
+     behind your back, say — only when that was not enough. hard: just gone into a room or the hills, so the street is not on screen any more) */
+  S.doTrim=hard=>{ const have=()=>(GPUM.tex+GPUM.buf)/1048576, top=hard?S.BUD*.62:S.BUD, goal=hard?top:S.BUD*.82, old=hard?1.5:25; if(have()<top) return 0; const W=[scene], hs=window.MZ_REGX&&MZ_REGX.sc, mx=meAv.pos.x, mz=meAv.pos.y; if(hs) W.push(hs); if(MAPX.gw&&!MAPX.gw.parent) W.push(MAPX.gw);
+    const A=new Map(), X=new Map(), G=new Map(), keep=new Set(), t0=performance.now()/1000, ox=hs&&MZ_REGX.k?mx-(MZ_REGX.OX||3000):mx;
+    const far=(o,x)=>{ const p=at(o); return p?Math.max(0,Math.hypot(p[0]-x,p[1]-mz)-p[2]):20; }, putG=(g,d)=>{ if(g&&g.isBufferGeometry){ const v=G.get(g); if(v===undefined||d<v) G.set(g,d); } };
+    for(const w of W){ const x=w===hs?ox:mx; TRV.call(w,o=>{ if(!o.geometry&&!o.material) return; const d=far(o,x), k0=o.userData&&o.userData.keepGPU; if(o.geometry){ putG(o.geometry,d); if(k0) keep.add(o.geometry); } for(const m of list(o.material)) for(const k of KEYS){ const t=m[k]; if(!t||!t.isTexture) continue; if(k0){ keep.add(t); continue; } const im=t.image; if(t.isVideoTexture||t.isDataTexture||t.isCubeTexture||!im||!(t.isCompressedTexture?t.mipmaps&&t.mipmaps.length:im.nodeName&&(im.__rel||(im.width||im.naturalWidth)>1))) continue; const e=X.get(t); if(!e) X.set(t,[m._u35||0,d]); else { e[0]=Math.max(e[0],m._u35||0); e[1]=Math.min(e[1],d); } } }); }
+    for(const e of MAPX.lod||[]) if(e.o&&e.o.parent){ const d=far(e.o,mx); putG(e.g0,d); for(const l of e.L||[]) if(l) putG(l.g,d); }
+    for(const [g,d] of G){ const u=keep.has(g)?1e9:g._u35||0, put=a=>{ if(!a) return; const e=A.get(a); if(!e) A.set(a,[u,d]); else { e[0]=Math.max(e[0],u); e[1]=Math.min(e[1],d); } }; for(const k in g.attributes) put(g.attributes[k].data||g.attributes[k]); put(g.index); }
+    const C=[]; for(const [g,d0] of G){ if(!g._u35||g._off35===g._u35||keep.has(g)) continue; let u=g._u35, d=d0; for(const k in g.attributes){ const e=A.get(g.attributes[k].data||g.attributes[k]); u=Math.max(u,e[0]); d=Math.min(d,e[1]); } if(t0-u>old) C.push([d,g]); }
+    for(const [t,e] of X) if(e[0]&&t0-e[0]>old&&!keep.has(t)&&sent(t)) C.push([e[1],t]);
+    C.sort((a,b)=>b[0]-a[0]); let n=0; for(const [d,x] of C){ const h=have(); if(h<goal||(d<30&&!hard&&h<S.BUD*1.2)) break; try{ x.dispose(); if(x.isBufferGeometry) x._off35=x._u35; n++; }catch(e){} } S.trim+=n; return n; };
+  /* 4 */
+  S.sort=L=>{ const x=meAv.pos.x, z=meAv.pos.y; for(const o of L){ const p=at(o); o.userData.d35=p?Math.max(0,Math.hypot(p[0]-x,p[1]-z)-p[2]):0; } return L.sort((a,b)=>b.userData.d35-a.userData.d35); };
+  S.step=(L,f)=>{ let left=4, n=0; while(L.length&&left>0&&n++<70){ const o=L.pop(); if(!o.parent) continue; f(o); if(o.geometry&&!o.geometry._u35) left-=.25; for(const m of list(o.material)){ if(!m._u35) left-=1; for(const k of KEYS){ const t=m[k]; if(t&&t.isTexture&&!sent(t)) left-=1; } } } return L.length>0; };
+  /* the clock: first tidy up 3 s after the first picture, then look every 5 s */
+  let step=0, was35=false, tS=performance.now(); const idle=f=>window.requestIdleCallback?requestIdleCallback(()=>{ try{ f(); }catch(e){ S.err=String(e&&e.message||e); console.warn("記憶體",e); } },{timeout:1500}):setTimeout(f,0);
+  setInterval(()=>{ if(document.hidden||!MAPX.firstView35||MAPX.st!=="ok") return; const age=performance.now()-MAPX.firstView35; if(step===0&&age>3e3){ step=1; idle(S.sleep); } else if(step===1&&age>12e3){ step=2; tS=performance.now(); idle(()=>S.adopt().catch(e=>{ S.err=String(e&&e.message||e); console.warn("記憶體",e); })); } else if(step===2&&performance.now()-tS>45e3){ tS=performance.now(); idle(S.sleep); } const in35=!!((window.MZ_REGX&&MZ_REGX.k)||(SHOPX&&SHOPX.on)); if(in35!==was35){ was35=in35; if(in35) for(const t of [1800,5000,9000]) setTimeout(()=>{ if((window.MZ_REGX&&MZ_REGX.k)||(SHOPX&&SHOPX.on)) { idle(()=>S.doTrim(1)); if(t>8e3) idle(S.sleep); } },t); } if(performance.now()-tT>5e3&&age>15e3){ tT=performance.now(); if(GPUM.mb()+GPUM.bmb()>=S.BUD) idle(()=>{ if(!S.doTrim()) tT=performance.now()+1e4; }); } },1000);
+  return S; })();
 /* ===== 新地圖（測試站）：望月丘陵 — GPT's MoonHills-Shiming package (public/moon67/: moon.js, quest.js and its models), entered through a moon gate
    at 北岸森林・望月丘陵入口 (66,−220). (12/20 04:13 主委「把望月丘陵的任務處理一下 布置一下整個任務」; 12/18「新地圖都先不要部屬」: test server only.)
    The hills are their own Three scene at their own origin (GPT's code is written for that: its mirror, sky and water read the camera). The players stand
@@ -29299,7 +29373,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
   function load(){ if(loading) return loading; R.st="load";
     loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+"?v=1"); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
       const [mj,qj]=await Promise.all([txt("moon.js"),txt("quest.js")]);
-      await run(mj); await run(qj.split("'models/'").join("'"+B+"models/'")+"\nwindow.__mountMoon=mountMoon;");
+      await run(mj.replace("batch.castShadow=b.castShadow;\n }\n update(0);","batch.castShadow=b.castShadow;\n }\n bundles.clear();\n update(0);")) /* (12/25: 30 MB of lists the hills were built from, kept by accident) */; await run(qj.split("'models/'").join("'"+B+"models/'")+"\nwindow.__mountMoon=mountMoon;");
       if(!window.TianhouZones||!window.TianhouZones.moon||!window.__mountMoon) throw Error("望月丘陵程式沒有載入");
       const sc=new T.Scene(); sc.background=new T.Color(0x222c50); sc.fog=new T.FogExp2(0x222c50,.0065);
       const amb=new T.HemisphereLight(0x9ebfea,0x273e5c,.72), sun=new T.DirectionalLight(0xa4bcfa,.88); amb.name="Preview Ambient"; sun.name="Preview Sun"; sun.position.set(26,46,-64); sun.castShadow=true;
@@ -29309,7 +29383,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       R.sc=sc; R.zone=zone; toast("🌙 望月丘陵：擺放角色與道具…",2200);
       R.api=await window.__mountMoon(T,sc,zone,()=>{}); try{ R.api.play("TreeWait"); }catch(e){}
       gate(sc,"moonHome",GATES.moonHome,true);
-      R.st="ok"; try{ window.MZ_MOONX&&MZ_MOONX.ready(R); }catch(e){ console.warn("丘陵任務",e); } return R; })().catch(e=>{ R.st="fail"; R.err=String(e&&e.message||e); loading=null; console.warn("望月丘陵",e); toast("望月丘陵載入失敗："+R.err,3200); throw e; });
+      try{ window.MZ_MEM35?.pack(sc); }catch(e){ console.warn("形狀縮小",e); } R.st="ok"; try{ window.MZ_MOONX&&MZ_MOONX.ready(R); }catch(e){ console.warn("丘陵任務",e); } return R; })().catch(e=>{ R.st="fail"; R.err=String(e&&e.message||e); loading=null; console.warn("望月丘陵",e); toast("望月丘陵載入失敗："+R.err,3200); throw e; });
     return loading; }
   /* the main scene's own light for people while they are in the hills (the new town's lights are hidden then) */
   function lights(on){ if(!R.lit){ const g=new T.Group(); g.userData.mapKeep=1; g.userData.noMerge=1; g.add(new T.HemisphereLight(0xb8c8ee,0x34405c,.95)); const d=new T.DirectionalLight(0xc8d4ff,.7); d.position.set(RGX_OX+26,46,-64); d.target.position.set(RGX_OX,0,0); g.add(d,d.target); g.name="丘陵人物燈"; scene.add(g); R.lit=g; } R.lit.visible=on; }
@@ -29456,7 +29530,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       let moved=0; inv.copy(o.matrixWorld).invert();
       for(const x of bb.values()){ const sx=x[3]-x[0], sz=x[5]-x[2]; if(Math.max(sx,sz)>4.2||x[4]<.12||x[4]>1.7||x[1]<-.5||x[2]<11.15||x[5]>15.9||Math.abs(Math.abs(x[0]+x[3])/2-(BEDS.find(B=>Math.abs(Math.abs((x[0]+x[3])/2)-B[0])<.8)||[99])[0])>.8||sx>1.6) continue; const cx=(x[0]+x[3])/2, s=Math.sign(cx)||1, B=BEDS.find(B=>Math.abs(Math.abs(cx)-B[0])<.8); if(!B) continue;
         const k=(B[2]-B[1])/3.9; for(const i of x[6]){ const ax=Math.abs(W[i*3]), z=W[i*3+2], u=Math.max(0,z-11.25), w=ax-B[0]; v.set(s*(B[1]+u*k),W[i*3+1],11.86+w).applyMatrix4(inv); P.setXYZ(i,v.x,v.y,v.z); } moved++; }
-      if(moved){ seen.add(g); P.needsUpdate=true; g.computeBoundingBox(); g.computeBoundingSphere(); try{ g.computeVertexNormals&&0; }catch(e){} R.moved+=moved; R.meshes++; } });
+      if(moved){ seen.add(g); P.needsUpdate=true; g.computeBoundingBox(); g.computeBoundingSphere(); try{ g.computeVertexNormals&&0; }catch(e){} R.moved+=moved; R.meshes++; } }); seen.clear();
     /* (16:43 主委「文昌殿門口有一個細的柱子 拔掉 龍柱後面有重疊一根柱子也拔掉」): the thin dark post by the moon door of 文昌殿 (and its twin at
        福德祠), the two hairline strips on those front walls, and GPT's plain red columns standing inside the old dragon pillars — taken out of their shapes */
     const CUT=[ [3.55,4.25,16.8,17.6,5,"8e0f05"], [16.45,16.85,10.8,11.2,4,"4a0d09"], [16.8,17.0,10.45,10.7,4.5,"ffffff"], [13.4,13.6,10.45,10.7,4.5,"ffffff"] ]; /* |x| from–to, z from–to, at least this tall, colour */
@@ -29470,7 +29544,7 @@ const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(locati
       const bb=new Map(); for(const [t,a,b,c] of tri){ const r=f(kv(a)); let x=bb.get(r); if(!x){ x=[1e9,1e9,1e9,-1e9,-1e9,-1e9,[]]; bb.set(r,x); } for(const i of [a,b,c]) for(let d=0;d<3;d++){ x[d]=Math.min(x[d],W[i*3+d]); x[d+3]=Math.max(x[d+3],W[i*3+d]); } x[6].push(t); }
       let n=0; for(const x of bb.values()){ const cx=Math.abs((x[0]+x[3])/2), cz=(x[2]+x[5])/2, sy=x[4]-x[1]; if(!C2.some(q=>cx>q[0]&&cx<q[1]&&cz>q[2]&&cz<q[3]&&sy>q[4])) continue;
         for(const t of x[6]){ if(I){ const a=I.getX(t*3); I.setX(t*3+1,a); I.setX(t*3+2,a); } else { for(let k=1;k<3;k++) P.setXYZ(t*3+k,P.getX(t*3),P.getY(t*3),P.getZ(t*3)); } } n++; }
-      if(n){ seen2.add(g); if(I) I.needsUpdate=true; P.needsUpdate=true; R.cut+=n; } });
+      if(n){ seen2.add(g); if(I) I.needsUpdate=true; P.needsUpdate=true; R.cut+=n; } }); seen2.clear(); /* (12/25: these two lists kept the shapes from before the phone version's lighter ones — 7 MB) */
     window.MZ_WC=R; }
 })();
 
