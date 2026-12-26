@@ -206,6 +206,9 @@ function release(target){
 function setSpawn(){boat58=0;zone.selectFloor?.();
  beginSample();flying=false;flyHeight=0;syncFly();[x,z]=zone.spawn;const [tx,tz]=zone.lookAt||[x,z-1];yaw=Math.atan2(tx-x,z-tz);pitch=zone.pitch||0;elev=zone.ground(x,z);setCamera();
 }
+/* 雲湖和畫裡：碰到樹幹、石頭，自動沿著邊邊滑過去，不會卡住（主委 12/26）。side 記住剛剛往哪邊滑，才不會左右抖 */
+const SLIDE=new Set(['cloudlake','shuge','taiye','qianli','bian','zhulin']);let side57=1;
+function glide(a,b){if(!a&&!b)return;if(allowed(x+a,z+b)){x+=a;z+=b;return}for(const q of [.3,.6,.9,1.2,1.45])for(const s of [side57,-side57]){const c=Math.cos(q*s),d=Math.sin(q*s),k=Math.max(.35,Math.cos(q)),u=(a*c-b*d)*k,v=(a*d+b*c)*k;if(allowed(x+u,z+v)){x+=u;z+=v;side57=s;return}}}
 function setCamera(){camera.position.set(x,elev+1.55+(flying?flyHeight:0),z);camera.rotation.set(pitch,-yaw,0,'YXZ');}
 function inBounds(a,b){
  const [l,r,n,s]=zone.bounds;return Number.isFinite(a)&&Number.isFinite(b)&&(!zone.insideBounds||zone.insideBounds(a,b))&&a>=l+.25&&a<=r-.25&&b>=n+.25&&b<=s-.25;
@@ -279,7 +282,7 @@ function animate(t){
  const speed=dt*(window.LakeHook?.slow||1)*(flying?6.1:pressed.has('shift')?8.25:4.3)*gears[speedIndex]/Math.max(1,Math.hypot(a,b));
  const dx=(a*Math.cos(yaw)+b*Math.sin(yaw))*speed,dz=(a*Math.sin(yaw)-b*Math.cos(yaw))*speed;
  const sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));
- for(let i=0;i<sub;i++){if(allowed(x+dx/sub,z))x+=dx/sub;if(allowed(x,z+dz/sub))z+=dz/sub;if(!flying)zone.onStep?.(x,z);}
+ for(let i=0;i<sub;i++){if(SLIDE.has(zoneId)&&!flying)glide(dx/sub,dz/sub);else{if(allowed(x+dx/sub,z))x+=dx/sub;if(allowed(x,z+dz/sub))z+=dz/sub}if(!flying)zone.onStep?.(x,z);}
  if(flying){const v=k(' ')-k('c')+verticalTouch;flyHeight=clamp(flyHeight+v*dt*7*gears[speedIndex],1.6,90);}
  elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();LH?.frame?.(t/1000,dt);if(dolly58)dollyFrame58(dt);
  if(zoneId!=='moon'&&shadowFrame++%4===0)renderer.shadowMap.needsUpdate=true;

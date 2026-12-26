@@ -11,6 +11,6 @@ try:
         pg.add_init_script("localStorage.setItem('yunhu.story.v2',JSON.stringify({main:26,v:3,side:{},part:{stone:'洞'}}))")
         pg.goto(f'http://127.0.0.1:{port}/three-maps/?zone=cloudlake',wait_until='domcontentloaded')
         pg.wait_for_function("!!(window.LakeStory&&Lake.state().ready&&LakeStory.zone)",timeout=300000); time.sleep(3)
-        r=pg.evaluate(open(here+'/bake.page.js',encoding='utf8').read()); r.pop('png'); json.dump(r,open('/tmp/nav.json','w')); print({k:v for k,v in r.items() if k!='rle'})
+        r=pg.evaluate(open(here+'/bake.page.js',encoding='utf8').read()); r.pop('png'); json.dump(r,open('/tmp/nav.json','w')); print({k:v for k,v in r.items() if not k.startswith('rle')})
 finally: srv.kill()
 subprocess.check_call([sys.executable,here+'/pack.py','/tmp/nav.json'])

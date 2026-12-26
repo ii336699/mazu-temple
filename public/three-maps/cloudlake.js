@@ -2767,6 +2767,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       if(x>54&&x<63&&z>-46&&z<-37)return surface(x,z);
       if(Math.hypot(x-2,z+9)<7.6)return 1.75;const [dg,y]=dockInfo(x,z);if(dg<1.65&&z<=shoreZ&&z>28.9)return y;
       if(ferryPath(x,z)<2.12&&z>=shoreZ)return surface(x,z);const p=pavilion.worldToLocal(V(x,pavilion.position.y,z));if(Math.hypot(p.x,p.z)<4.45)return Math.max(h(x,z),15.09);return h(x,z);}
+    /* 主委 12/26 16:48「整張地圖有很多會卡的空氣牆…改為只有旁邊的大山坡度高才上不去」：
+       下面這幾塊是大山以內的地方，坡再陡都走得上去；細竹子、矮石頭、樹枝也不擋（石頭和樹在 tools/lake-nav） */
+    const INNER57=[[-57,56,36,87],[-78,-57,66,87],[34,62,-74,36],[62,72,-28,0],[-22,-4,-30,-13]],inner57=(x,z)=>INNER57.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d);
     function walkable(x,z){
       if(blossomTrees.some(([u,v])=>Math.hypot(x-u,z-v)<.372))return false;
 
@@ -2782,7 +2785,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       if(d<0&&d> -3.5&&Math.hypot(d+1.7,u-2.59)<.58)return false;
       if(d<0&&x>50&&Math.abs(z-glade48(x))<1.61)return true;
       if(d>=-1.5&&d<0&&u>=2.59&&u<8.6)return false;
-      if(Math.hypot(x+47,z-58)<3.52||Math.hypot((x-11)*.85,z-59.8)<3.96||trunks48.some(([a,b])=>(x-a)**2+(z-b)**2<.0625)||x>73.21&&x<74.79&&Math.abs(z+41)<4.94)return false;
+      if(Math.hypot(x+47,z-58)<3.52||Math.hypot((x-11)*.85,z-59.8)<3.96||x>73.21&&x<74.79&&Math.abs(z+41)<4.94)return false;
       if(onBridge46(x,z)||x>shoreX&&bankPath52(x,z))return true;
       const rd=Math.hypot(x-2,z+9);if(rd<7.56)return rd>4.12&&rd<7.19;
       if(Math.abs(z-66)<.58&&Math.abs(x+24.5)>1.5&&Math.abs(x+24.5)<4.91||Math.hypot(x-53,z+19)<3.77)return false;
@@ -2791,6 +2794,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       if((dg<1.53&&z>28.91&&z<=shoreZ)||(z>=shoreZ&&ferryPath(x,z)<1.66))return true;
       if(dp<2.59||Math.hypot(x-59,z+66)<5.2)return true;
       if(ground(x,z)<.97)return false;
+      if(inner57(x,z))return true;
       const a=(h(x+.45,z)-h(x-.45,z))/.9,b=(h(x,z+.45)-h(x,z-.45))/.9;
       return a*a+b*b<.93;
     }
@@ -2814,7 +2818,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       view47('plum50','疏影梅塢',-21.13,53.6,-14,55,.174),
       view47('orchid50','幽蘭石澗',51.62,-27,55.3,-27,-.164),
       view47('daisy50','晴汀雛菊原',26.4,43.8,27,49,-.158));
-    return {stand,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
+    return {stand,inner:inner57,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
       update:(t,dt,camera,renderer)=>{
         t=Number.isFinite(t)?t:0;skyTime.value=t;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);
 

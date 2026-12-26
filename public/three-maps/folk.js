@@ -880,7 +880,7 @@ function updateFace(r,d,dt){
  }else r.wait=0;
  const mood=d.sad||d.shy>0?2:d.laugh>0?1:(d.mood===1||d.mood===2?d.mood:r.teaChild&&d.mood!==3?2:0);
  if(!mouth&&mood)mouth=mood===1?5:6;
- if(r.teaChild&&d.cover>0)eye=3;
+ if(r.teaChild&&d.cover>0||d.sleep)eye=3;/* 睡著了，眼睛閉起來 */
  eye+=4*mood;
  const jaw=(r.beard?6:1.4)*(mouth===4?1:mouth===3?.70:mouth===2?.46:0);
  r.v.set(eye,mouth,r.v.z+(jaw-r.v.z)*Math.min(1,dt*18));
@@ -890,7 +890,7 @@ function loadSkin(id,G,sub){const f=FILE[id]||id;return model('models/'+f+'.glb?
 const setArm=(b,f,s,d,w,i,k)=>{b.rotation.set(-w,0,-s*d);f.rotation.set(0,-s*k,-s*i)};
 function pose(u,tw){const a=u.a,b=u.skin;setArm(b.armL,b.foreL,1,a[0],a[1],a[2],a[3]);setArm(b.armR,b.foreR,-1,a[4],a[5],a[6],a[7])}
 function liveSkin(G,u,t,dt){const d=G.userData,b=u.skin,p=u.ph,S=Math.sin,C=Math.min;dt=C(dt,.1);updateFace(u.face,d,dt);
- /* 走多快腳就動多快 */const x=G.position.x,z=G.position.z;if(u.lx!==null&&dt>0){const v=Math.hypot(x-u.lx,z-u.lz)/dt;u.vel+=((v>14?0:v)-u.vel)*C(1,dt*8)}u.lx=x;u.lz=z;const go=d.moving||u.vel>.35?1:0;u.mv+=(go-u.mv)*C(1,dt*9);u.sd+=((d.sad?1:0)-u.sd)*C(1,dt*3);const w=u.mv;u.step+=dt*C(15,Math.max(6.2,u.vel*3.1));const st=S(u.step),amp=C(.86,.42+u.vel*.085)*w;
+ /* 走多快腳就動多快 */const x=G.position.x,z=G.position.z;if(u.lx!==null&&dt>0){const v=Math.hypot(x-u.lx,z-u.lz)/dt;u.vel+=((v>14?0:v)-u.vel)*C(1,dt*8)}u.lx=x;u.lz=z;const go=d.moving||u.vel>.35?1:0;u.mv+=(go-u.mv)*C(1,dt*9);u.sd+=((d.sad||d.sleep?1:0)-u.sd)*C(1,dt*3);const w=u.mv;u.step+=dt*C(15,Math.max(6.2,u.vel*3.1));const st=S(u.step),amp=C(.86,.42+u.vel*.085)*w;
  const br=S(t*1.9+p);let hx=.04*S(t*.9+p)*(1-w)+.32*u.sd+.03*w,hy=.11*S(t*.53+p*2)*(1-u.sd)*(1-w*.6),hz=.04*S(t*1.1+p),up=Math.abs(st)*.040*w,lean=.07*w+C(.10,u.vel*.012)*w,twist=.10*st*w,roll=.022*S(u.step)*w,q=u.kind,sh=0,shz=0,fast=10,tail=0;
  let A=POSE[q];const twoHands=['bamboo','plum','teapot','cup','clasp','bouquet','incense','pray','flute'].includes(q);
  if(w>.05){const s=st*(twoHands?.10:.52)*w,r=POSE[twoHands?q:q==='rest'||q==='back'?'rest':q];A=r.slice();A[1]+=-s;A[5]+=(['oar','staff','fan','rod','brush'].includes(q)?.2:1)*s;A[3]+=.12*w;A[7]+=.12*w}
@@ -935,6 +935,8 @@ function live(G,u,t,dt){const d=G.userData,R=u.rig,p=u.ph,sad=d.sad?1:0,mv=d.mov
  if(d.fish>0){d.fish-=dt;if(!u.rod)u.rod=rodFor(R);u.rod.visible=true;const q=1-((d.fish%1.15)/1.15),e=q<.38?q/.38:q<.56?1-(q-.38)/.18*1.55:-.55+(q-.56)/.44*.55;ax=-.95*Math.max(e,-.25)-.15*Math.min(0,e);hx-=.22*Math.max(0,e);R.body.rotation.x=-.14*e;const L=u.rod.userData.l.geometry.attributes.position,tip=[0,1.02,.83],far=q<.38?.25:Math.min(1,(q-.38)/.3),cy=q<.5?.5:.12;for(let i=0;i<=14;i++){const f=i/14;L.setXYZ(i,.12*Math.sin(f*6+t*9)*(1-far)*f,tip[1]+cy*Math.sin(f*Math.PI)-f*(q<.38?-.1:1.15)*(q<.38?1:far),tip[2]+f*(q<.38?-1.1:2.3*far))}L.needsUpdate=true;u.rod.userData.b.position.set(L.getX(14),L.getY(14),L.getZ(14))}else if(u.rod)u.rod.visible=false;
  R.head.rotation.set(hx,hy,hz);R.arms.rotation.set(ax,ay,az);d.body.position.y=u.y0+up;
  u.wink-=dt;if(u.wink<-.13)u.wink=1.6+Math.random()*3.6;if(R.eyes&&!['yeye','popo','zhu','xingjiao','yuweng'].includes(d.id))R.eyes.scale.y=u.wink<0?.1:1}
-function animate(G,t,dt){const u=G.userData.body?.userData;if(u&&u.skin)return liveSkin(G,u,t,dt);if(u&&u.rig)return live(G,u,t,dt);if(!u||!u.H)return;const mv=G.userData.moving?1:0;u.B.scale.y=1+.012*Math.sin(t*2.1+u.ph);u.H.rotation.z=.04*Math.sin(t*1.3+u.ph);u.H.rotation.x=G.userData.sad?.32:.02*Math.sin(t*1.7+u.ph);G.userData.body.position.y=mv?Math.abs(Math.sin(t*9))*.07:(G.userData.hop>0?Math.abs(Math.sin(t*8))*.22:0);if(G.userData.hop>0)G.userData.hop-=dt;if(u.arms&&!u.fixed){const w=G.userData.wave>0;if(w)G.userData.wave-=dt;u.arms[0].rotation.x=mv?Math.sin(t*9)*.7:-.35;u.arms[1].rotation.x=w?-2.6+.35*Math.sin(t*11):mv?-Math.sin(t*9)*.7:-.35}}
+/* 睡著了頭上冒 Z（主委 12/26）：三個一個接一個，越飄越大、越飄越淡 */
+let zTex=null;function zzz(G,u,t){const d=G.userData;if(!d.sleep){if(d.zz)d.zz.visible=false;return}if(!d.zz){if(!zTex){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.font='900 78px "Trebuchet MS",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=12;g.strokeStyle='#2c3f52';g.strokeText('Z',48,50);g.fillStyle='#fff8e2';g.fillText('Z',48,50);zTex=new T.CanvasTexture(c)}d.zz=new T.Group();for(let i=0;i<3;i++){const s=new T.Sprite(new T.SpriteMaterial({map:zTex,transparent:true,depthWrite:false}));s.renderOrder=9;d.zz.add(s)}G.add(d.zz)}d.zz.visible=true;const h=u.h||1.1,m=d.body.children[0]?.layers.mask||1;d.zz.children.forEach((s,i)=>{const p=(t*.36+i/3)%1;s.layers.mask=m;s.position.set(.20+.26*p+.05*Math.sin(p*7+i),h*.98+.62*p,.10);s.scale.setScalar(.10+.17*p);s.material.opacity=Math.min(1,p*6)*(1-p*p);s.material.rotation=.28*Math.sin(p*5+i*2)})}
+function animate(G,t,dt){const u=G.userData.body?.userData;if(u&&u.skin){zzz(G,u,t);return liveSkin(G,u,t,dt)}if(u&&u.rig)return live(G,u,t,dt);if(!u||!u.H)return;const mv=G.userData.moving?1:0;u.B.scale.y=1+.012*Math.sin(t*2.1+u.ph);u.H.rotation.z=.04*Math.sin(t*1.3+u.ph);u.H.rotation.x=G.userData.sad?.32:.02*Math.sin(t*1.7+u.ph);G.userData.body.position.y=mv?Math.abs(Math.sin(t*9))*.07:(G.userData.hop>0?Math.abs(Math.sin(t*8))*.22:0);if(G.userData.hop>0)G.userData.hop-=dt;if(u.arms&&!u.fixed){const w=G.userData.wave>0;if(w)G.userData.wave-=dt;u.arms[0].rotation.x=mv?Math.sin(t*9)*.7:-.35;u.arms[1].rotation.x=w?-2.6+.35*Math.sin(t*11):mv?-Math.sin(t*9)*.7:-.35}}
 return {prepare,longShadow,make,animate,crowd,LOOK,person,POSE,SKIN};
 })();
