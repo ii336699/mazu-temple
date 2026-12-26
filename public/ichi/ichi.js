@@ -363,7 +363,7 @@ const draft=()=>{ try{ localStorage.setItem(DK,JSON.stringify({...ED,at:null,q:"
 async function chair(){ if(el) return; frame(); el.querySelector("h2").textContent="設定一番賞"; main.innerHTML='<p style="text-align:center;margin-top:30vh">讀取中…</p>'; const E0=el; let j;
   try{ j=await ask(); if(!CATL) CATL=G.catalog(); }catch(e){ console.warn("ichi",e); if(el===E0){ G.toast("連不上伺服器，請再試一次",2400); close(); } return; } if(el!==E0) return;
   D=j; let d=null; try{ d=JSON.parse(localStorage.getItem(DK)||"null"); }catch(e){}
-  const o=j.none?{name:"",px:{coin:10000,pearl:6,max:10},cnt:{D:14,E:30},last:0,pr:{}}:j, blank=g=>Array.from({length:"ABC".includes(g)?2:1},()=>({r:0,l:[]}));
+  const o=j.none?{name:"",px:{coin:10000,pearl:6,max:20},cnt:{D:14,E:30},last:0,pr:{}}:j, blank=g=>Array.from({length:"ABC".includes(g)?2:1},()=>({r:0,l:[]}));
   ED=d&&d.pr?d:{name:o.name,px:{...o.px},D:o.cnt.D,E:o.cnt.E,last:o.last,pr:JSON.parse(JSON.stringify(o.pr||{}))}; for(const g of [...GR,"L"]) if(!Array.isArray(ED.pr[g])||ED.pr[g].length!==blank(g).length) ED.pr[g]=blank(g); ED.at=null; ED.cat="頭飾"; ED.q=""; ED.dirty=!!(d&&d.pr); ED.sure=0; edPaint(); }
 const live=()=>D&&!D.none&&D.t.some(x=>!x);
 function edPaint(top){ if(!ED||!el) return; const y=top?0:main.scrollTop; foot.hidden=false; el.querySelector(".ich-top small").textContent=ED.at?"":D.none?"還沒上架":live()?"第 "+D.s+" 季　還剩 "+D.t.filter(x=>!x).length+" 張"+(D.off?"　暫停中":""):"第 "+D.s+" 季已經抽完"; el.querySelector("h2").textContent=ED.at?"選獎品":"設定一番賞";

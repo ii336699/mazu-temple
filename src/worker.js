@@ -387,7 +387,7 @@ const ichiOpt = b => { const px = b.px || {}, num = (v, d, m) => v == null || !N
   for (const g of [...ICHI_G, "L"]) pr[g] = Array.from({ length: "ABC".includes(g) ? 2 : 1 }, (_, i) => { const P = ((b.pr || {})[g] || [])[i] || {}; return { r: P.r ? 1 : 0, l: (Array.isArray(P.l) ? P.l : []).slice(0, 40).map(q => { q = q || {}; const t = String(q.t), k = String(q.k || ""), c = String(q.c || ""); if (!ICHI_T.includes(t) || !/^[a-zA-Z0-9_]{0,28}$/.test(k) || (!k && t !== "coins" && t !== "gacha") || (t === "pk" && !/^[bfdm]$/.test(c)) || (t === "dan" && !Object.hasOwn(DAN_MIN, k))) return null;
     return { t, k, n: Math.max(1, num(q.n, 1, t === "coins" ? 1e6 : t === "gacha" ? 999 : t === "acc" ? 1 : t === "pk" ? 20 : t === "dan" ? 20 : 99)), nm: clean(q.nm, 24), ...(c && t === "pk" ? { c } : {}), ...(c === "f" ? { z: num(q.z, 0, 9999) } : {}) }; }).filter(Boolean) }; });
   for (const g of last ? [...ICHI_G, "L"] : ICHI_G) for (let i = 0; i < pr[g].length; i++) if (!pr[g][i].l.length) return { why: "empty", g, i };
-  return { name: clean(b.name, 12), px: { coin: num(px.coin, 10000, 1e7), pearl: num(px.pearl, 6, 9999), max: num(px.max, 10, ICHI_N) }, cnt, last, pr }; };
+  return { name: clean(b.name, 12), px: { coin: num(px.coin, 10000, 1e7), pearl: num(px.pearl, 6, 9999), max: num(px.max, 20, ICHI_N) }, cnt, last, pr }; };
 export class Lobby extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
   /* (12/2 主委「玩家ID要跟角色走」: the player ID was the device's — every character played on one phone showed the same one, and each save
