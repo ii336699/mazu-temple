@@ -85,6 +85,19 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       fragmentShader:`varying vec3 dir;uniform vec2 hour;uniform vec3 sun;uniform float time;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float no(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+      // 星星（主委 12/27 00:41「雲湖晚上的天空為什麼沒星星」）：天空切成一格一格，每格最多一顆，大小跟著螢幕走，遠近都是清楚的小點
+      float stars(vec3 d,float px,float n,float few,float big){
+        vec3 a=abs(d);vec2 u;float face;
+        if(a.x>a.y&&a.x>a.z){u=d.yz/a.x;face=d.x>0.?11.:23.;}
+        else if(a.y>a.z){u=d.xz/a.y;face=37.;}
+        else{u=d.xy/a.z;face=d.z>0.?53.:71.;}
+        u*=n;vec2 i=floor(u);vec2 k=i+face*vec2(1.7,2.3);float pick=h(k);
+        if(pick>few)return 0.;
+        vec2 at=vec2(.2)+.6*vec2(h(k+19.3),h(k+47.1));
+        float r=max(px*n*1.45,big*n*(.55+.75*h(k+5.7)));
+        float tw=.80+.20*sin(time*(.5+1.5*h(k+3.1))+40.*pick);
+        return (.35+.65*h(k+81.))*tw*exp(-2.2*dot(u-i-at,u-i-at)/(r*r));
+      }
       void main(){
         vec3 d=normalize(dir);float altitude=clamp(d.y,0.,1.),s=max(0.,dot(d,sun));
         float east=pow(max(0.,dot(normalize(d.xz+.00001),normalize(sun.xz))),3.4);
@@ -108,6 +121,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         vec3 c=mix(mix(paper53,sunset,hour.x),indigo,hour.y);
         // Three receding traces dissolve at their feet.
         vec2 bearing=normalize(d.xz+vec2(.0001));
+        float behind=0.;
         for(int j=0;j<3;j++){
           float k=float(j);
           vec2 u=bearing*(5.35+1.62*k)+31.4*k;
@@ -118,6 +132,12 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
           vec3 tone=mix(vec3(.207,.283,.293),vec3(.006,.019,.038),hour.y);
           float feather=max(.0013,fwidth(thickness));
           c=mix(c,tone,smoothstep(-feather,feather,thickness)*(.19+.136*k)*(.27+.73*lift));
+          behind=max(behind,smoothstep(-feather,feather,thickness));
+        }
+        vec3 dd=fwidth(d);float px=length(dd)*.6;
+        if(hour.y>.45){
+          float open=smoothstep(.45,.95,hour.y)*(1.-behind)*smoothstep(.03,.22,d.y)*(1.-.5*breath)*(1.-smoothstep(.988,.9975,s));
+          c+=open*(vec3(.72,.82,1.)*.95*stars(d,px,30.,.42,.0015)+vec3(1.,.95,.84)*1.6*stars(d.zxy,px,10.,.42,.0032));
         }
         float disc=max(0.,1.-s);
         float show=1.-smoothstep(.17,.49,hour.y)+smoothstep(.51,.84,hour.y);
