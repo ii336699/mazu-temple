@@ -66,6 +66,7 @@ const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/s
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/couture-probe") return new Response(JSON.stringify({ byKey: env.COUTURE_CHAIR_BY_KEY || null }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     if (url.pathname === "/ws" || url.pathname === "/rws" || url.pathname === "/halls" || LOBBY_PATHS.includes(url.pathname) || PROFILE_PATHS.includes(url.pathname)) {
       try { return await api(req, env, url); }
       catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e).slice(0, 300) }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
