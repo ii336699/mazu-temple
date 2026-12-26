@@ -137,74 +137,9 @@ async function ferry(id,k){const boat=X.scene.getObjectByName('繫舟'),b0=boat.
     eye.lerp(E0.set(35.0,2.9,-32.9),1-Math.exp(-dt*1.6));look.lerp(new T.Vector3(gt.position.x,gt.position.y+.5,gt.position.z),1-Math.exp(-dt*2.4));if(land>6.2&&step===1){step=2;c.finish(true)}}})}finally{window.LakeWake.drop();boat.position.copy(b0);boat.rotation.set(0,br,0)}
  return r===false?false:hits===0?'clean':'ok'}
 /* ================= 釣龍魚：真的湖心，魚影在水底下 ================= */
-// THREE r128. Pass an independently loaded scene, with no parent transform baked in.
-function GoldenDragonFX(T,model,renderer){
- const root=new T.Group(),body=new T.Group();root.add(body);body.add(model);model.position.y=-.118
- const mesh=model.getObjectByProperty('isMesh',true),mat=mesh.material,pos=mesh.geometry.attributes.position,p0=pos.array.slice()
- const w=512,h=256,data=new Float32Array(w*h*4)
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  const u=i/w,v=j/h,strip=(a,b,c,d)=>Math.exp(-(((u-a)/c)**4+((v-b)/d)**4))
-  let key=4*strip(.72,.69,.24,.055)+2.6*strip(.24,.75,.21,.085)+3*strip(.58,.46,.025,.17)+1.7*strip(.89,.4,.024,.14)
-  let gold=2*strip(.72,.28,.23,.034)+1.7*strip(.18,.38,.19,.045)
-  const l=.12+.46*v+key
-  data.set([l+gold,l*.97+.57*gold,l*.94+.21*gold,1],4*(j*w+i))
- }
- const tex=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType);tex.needsUpdate=true
- const gen=new T.PMREMGenerator(renderer),env=gen.fromEquirectangular(tex);gen.dispose();tex.dispose()
- mat.envMap=env.texture;mat.envMapIntensity=1.08;mat.needsUpdate=true
- let seed=1826;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- const N=115,g=new T.BufferGeometry(),a=new Float32Array(N*3),params=new Float32Array(N*3)
- const seeds=Array.from({length:N},(_,i)=>[rnd(),rnd(),rnd(),rnd(),rnd(),rnd()])
- g.setAttribute('position',new T.BufferAttribute(a,3));g.setAttribute('traits',new T.BufferAttribute(params,3))
- const sm=new T.ShaderMaterial({uniforms:{factor:{value:1}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- vertexShader:`attribute vec3 traits;varying vec3 p;uniform float factor;void main(){p=traits;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(traits.x*factor*projectionMatrix[1][1]*length(modelMatrix[0].xyz)/(gl_Position.w),1.,60.);}`,
- fragmentShader:`varying vec3 p;void main(){vec2 v=abs(gl_PointCoord-.5)*2.;float d=length(v);float z=exp(-d*d*4.)*.28+exp(-d*d*38.)*1.6+p.z*pow(max(0.,1.-min(v.x,v.y)*15.),3.)*max(0.,1.-d);gl_FragColor=vec4(mix(vec3(1.,.52,.055),vec3(1.,.98,.66),max(0.,1.-d*4.)),p.y*z*smoothstep(0.,.18,1.-d));}`})
- const fx=new T.Points(g,sm);fx.frustumCulled=false;root.add(fx)
- const dims=new T.Vector2()
- function update(t){
-  body.position.y=.012*Math.sin(1.8*t);body.rotation.y=.095*Math.sin(t*1.6);body.rotation.z=.025*Math.sin(t*1.9)
-  for(let k=0;k<p0.length;k+=3){
-   let x=p0[k],q=x+.5
-   pos.array[k+2]=p0[k+2]+.116*q*q*Math.sin(4*t-6*q)
-   pos.array[k+1]=p0[k+1]+.011*q*Math.sin(3*t-6*q)
-  }
-  pos.needsUpdate=true;sm.uniforms.factor.value=renderer.getDrawingBufferSize(dims).y*.5
-  seeds.forEach(([s,b,c,d,e,f],i)=>{
-   let age=(s+t*(.38+.45*b))%1,tail=i%3===0,x=tail?.29+.19*d:-.39+.78*d
-   let y=(c>.5?1:-1)*(.035+Math.abs(c-.5)*.1)
-   a.set([x+age*(.13+.16*e),y+.012*Math.sin(t*1.8)+(f-.39)*age*.24+.012*Math.sin(t*2+i),.19*(e-.39)+.11*(x+.5)**2*Math.sin(4*t-6*(x+.5))],3*i)
-   const tw=.5+.5*Math.sin(t*(4+6*f)+i*7)
-   params.set([(i%9===0?.034:.007+.014*b)*(.7+.5*tw),Math.sin(age*Math.PI)*(.62+tw),i%9===0?1:0],3*i)
-  })
-  g.attributes.position.needsUpdate=g.attributes.traits.needsUpdate=true
- }
- return {root,update,particles:fx,dispose(){root.parent?.remove(root);g.dispose();sm.dispose();env.dispose();mat.map?.dispose();mat.dispose();mesh.geometry.dispose()}}
-}
-
 async function dragon(id,k){const C=[12.5,9.5],W=.5,boat=X.scene.getObjectByName('繫舟'),b0=boat.position.clone(),br=boat.rotation.y,yw=cast.byName('老漁翁'),y0=yw&&{x:yw.x,z:yw.z,y:yw.y,face:yw.face};
- const fs=new T.Group();let gold=null,legacy=null,r;
- try{
-   try {
-     const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),6000);
-     let bytes;
-     try {
-       const res=await fetch(new URL('models/cl-s10-gold.glb',document.baseURI),{signal:ac.signal});
-       if(!res.ok)throw Error('gold dragon '+res.status);
-       bytes=await res.arrayBuffer();
-     } finally {clearTimeout(timer)}
-     const asset=await new Promise((ok,no)=>new T.GLTFLoader().parse(bytes,'',ok,no));
-     gold=GoldenDragonFX(T,asset.scene,X.renderer);
-     gold.root.rotation.y=PI/2;
-     gold.root.scale.setScalar(6.5);
-     fs.add(gold.root);
-     gold.update(0);
-   } catch(err) {
-     console.warn('雲湖龍魚載入失敗，使用備援',err);
-     if(gold){gold.dispose();gold=null}
-     legacy=F.make('dragonfish');fs.add(legacy)
-   }
-   alive(id);
-boat.position.set(C[0],.58,C[1]);boat.rotation.y=PI*.80;if(yw){yw.x=C[0]+.80;yw.z=C[1]-1.10;yw.y=.74;yw.face=PI*.95}if(k){k.follow=false;k.x=C[0]-.80;k.z=C[1]+1.10;k.y=.74;k.face=PI*.90}
+ const fs=F.make('dragonfish');let r;for(let i=0;i<240&&!fs.userData.real;i++)await wait(50);alive(id);if(!fs.userData.real){env.say('網路有點慢，龍魚還沒游過來。等一下再試一次',3600);return false}
+ try{boat.position.set(C[0],.58,C[1]);boat.rotation.y=PI*.80;if(yw){yw.x=C[0]+.80;yw.z=C[1]-1.10;yw.y=.74;yw.face=PI*.95}if(k){k.follow=false;k.x=C[0]-.80;k.z=C[1]+1.10;k.y=.74;k.face=PI*.90}
  r=await PL.play(id,{c:[C[0]+.6,1.2,C[1]-3.4],R:3.3,w:4.1,dir:[.18,.34,1],hint:'魚累的時候按住收線。魚往外衝，就放開！',how:['釣龍魚','按住，把線收回來。','牠一衝就趕快放開，','不然線會斷！']},async c=>{const sh=new T.Group(),bl=[];for(let i=0;i<11;i++){const m=mk(new T.CircleGeometry(1,24),basic('#0a272c',.55));m.rotation.x=-PI/2;m.castShadow=false;m.renderOrder=5;const q=sin((i+.8)/11.6*PI)**.7;m.scale.set(.42*q+.05,.42,1);sh.add(m);bl.push({m,x:0,z:0})}for(const s of [-1,1]){const m=mk(new T.CircleGeometry(1,16),basic('#0c2f35',.32));m.rotation.x=-PI/2;m.scale.set(.5,.18,1);m.castShadow=false;sh.add(m);bl.push({m,fin:s})}c.add(sh,0,0,0);const lp=new Float32Array(20*3),lg=new T.BufferGeometry();lg.setAttribute('position',new T.BufferAttribute(lp,3));const ln=new T.Line(lg,new T.LineBasicMaterial({color:'#ffffff',transparent:true,opacity:.9}));ln.frustumCulled=false;c.add(ln,0,0,0);
    const rod=mk(new T.CylinderGeometry(.012,.035,2.6,8),M('#8fae5a'));c.add(rod,0,0,0);const base=new T.Vector3(C[0]+.86,1.50,C[1]-1.38);const bar=document.createElement('div');bar.className='tens';bar.innerHTML='<i></i><b></b>';c.el.append(bar);
    bl.forEach((b,i)=>{b.x=C[0]+.6;b.z=C[1]-7.4-i*.3});let a=0,dist=7.5,ten=.25,on=false,mode='tired',mt=1.6,round=0,over=false,auto=false,ripp=0,jump=0,jt=null;const drops=[];c.down=()=>on=true;c.up=()=>on=false;H.brush={auto(){auto=true},leap:()=>leap(),get st(){return {mode,dist,ten,round,over}}};const nextMode=()=>{if(mode==='tired'){mode='pull';mt=1.0+random()*.8;c.mid(['衝了！放開！','又來了！放開！','小心！'][floor(random()*3)],900);G.tone(130,.35,'sawtooth',.05);hiss(.5,500,.10)}else{mode='tired';mt=2.5+random()*1.1;c.mid('牠累了，按住收線！',1000)}gr=mode==='pull'?.28:0;if(gr)G.buzz([40,40,40,40,40,40,60])};let gr=0;
@@ -212,9 +147,9 @@ boat.position.set(C[0],.58,C[1]);boat.rotation.y=PI*.80;if(yw){yw.x=C[0]+.80;yw.
    const leap=async()=>{over=true;c.hint('');c.mid('牠要跳了——！',1200);c.shake=.8;await wait(900);sh.visible=false;ln.visible=false;c.add(fs,0,0,0);fs.scale.setScalar(1.35);c.look({c:[C[0]+.4,3.2,C[1]-6],R:5.6,w:6.5,dir:[.30,.16,1]},1.0);jt=0;hiss(1.4,600,.18);[196,294,392,587,784].forEach((f,i)=>G.tone(f,1.5,'sine',.10,i*.12));for(let i=0;i<5;i++)setTimeout(()=>ringAt(c,C[0]-5.2,W+.02,C[1]-6.5,'#ffffff',3+i*1.6),i*130)};
    const spray=(x,z,n,pw,up)=>{for(let i=0;i<n;i++){const m=drops.length<150?(()=>{const q=mk(new T.SphereGeometry(.05,8,6),basic('#f3fbff',.9));q.castShadow=false;c.add(q,0,-9,0);const o={m:q};drops.push(o);return o})():drops[floor(random()*drops.length)];const an=random()*6.28,s=pw*(.3+random());m.v=[cos(an)*s,up*(.4+random()*.7),sin(an)*s];m.m.position.set(x,W+.05,z);m.m.scale.setScalar(.5+random()*1.3)}};
    c.tick=(dt,t)=>{drops.forEach(d=>{if(!d.v)return;d.v[1]-=9*dt;d.m.position.x+=d.v[0]*dt;d.m.position.y+=d.v[1]*dt;d.m.position.z+=d.v[2]*dt;if(d.m.position.y<W-.1){d.v=null;d.m.position.y=-9}});boat.position.y=.58+.06*sin(t*.9);boat.rotation.z=.05*sin(t*1.3)+(on?.03:0);
-    if(jt!==null){const p=jt;jt+=dt/2.7;const q=min(1,jt),ang=q*PI,x=C[0]-5.2+11*q,yy=W-.6+5.0*sin(ang),z=C[1]-6.5;fs.position.set(x,yy,z);if(window.LakeStory)LakeStory.dev.fishY=yy;fs.rotation.order='YXZ';fs.rotation.set(-cos(ang)*.95,PI/2,.25*sin(t*3));if(gold)gold.update(jt*2.7);else (legacy.userData.body.userData.seg||[]).forEach((s,i)=>{if(s.rotation&&legacy.userData.real&&i){s.rotation.y=.17*sin(t*9-i*.8);s.rotation.x=-.10*cos(ang)*-1}});if(random()<dt*40)spray(x-random()*2,z,2,.6,1.2);if(p<.04||(p<.93&&jt>=.93)){spray(jt<.5?C[0]-5.2:C[0]+5.8,z,60,2.4,6);c.shake=.9;hiss(.9,480,.2)}if(jt>1.25&&!c.fin){c.fin=1;c.finish(true)}return}
+    if(jt!==null){const p=jt;jt+=dt/2.7;const q=min(1,jt),ang=q*PI,x=C[0]-5.2+11*q,yy=W-.6+5.0*sin(ang),z=C[1]-6.5;fs.position.set(x,yy,z);if(window.LakeStory)LakeStory.dev.fishY=yy;fs.rotation.order='YXZ';fs.rotation.set(-cos(ang)*.95,PI/2,.25*sin(t*3));fs.userData.swim(jt*2.7);if(random()<dt*40)spray(x-random()*2,z,2,.6,1.2);if(p<.04||(p<.93&&jt>=.93)){spray(jt<.5?C[0]-5.2:C[0]+5.8,z,60,2.4,6);c.shake=.9;hiss(.9,480,.2)}if(jt>1.25&&!c.fin){c.fin=1;c.finish(true)}return}
     if(over){return}if(auto){on=mode==='tired'&&ten<.85}mt-=dt;if(mt<0)nextMode();const pull=mode==='pull';gr-=dt;/* 剛開始衝的 0.28 秒不扣，來得及放手 */ten+=dt*(on?(pull?(gr>0?0:.62):.09):(pull?.02:-.60));ten=clamp(ten,.02,1.05);dist+=dt*(on?(pull?-.15:-2.35):(pull?.75:.05));dist=clamp(dist,1.8,10);a+=dt*(pull?1.7:.6)*(round%2?-1:1);const fx=C[0]+.6+sin(a)*dist*(PL.tall()?.46:.62),fz=C[1]-2.9-dist*.26+cos(a*1.3)*.7;
     for(let i=bl.length-3;i>=0;i--){const b=bl[i];if(i===0){b.x+=(fx-b.x)*min(1,dt*6);b.z+=(fz-b.z)*min(1,dt*6)}else{const q=bl[i-1],dx=b.x-q.x,dz=b.z-q.z,d=hypot(dx,dz)||1,L=.30;b.x=q.x+dx/d*L+cos(t*8-i*.7)*.012;b.z=q.z+dz/d*L}b.m.position.set(b.x,W+.012+i*.0004,b.z);/* 要衝之前影子先變深 */b.m.material.opacity=pull||mt<.4?.72:.46}bl.slice(-2).forEach(b=>{const q=bl[2],p=bl[1];const an=atan2(q.x-p.x,q.z-p.z);b.m.position.set(q.x+cos(an)*b.fin*.45,W+.011,q.z-sin(an)*b.fin*.45);b.m.rotation.z=an+b.fin*.5});
     ripp-=dt;if(ripp<0){ripp=pull?.16:.55;ringAt(c,bl[0].x,W+.02,bl[0].z,'#ffffff',pull?1.5:.8);if(pull)spray(bl[0].x,bl[0].z,5,1.1,2.4)}if(on&&!pull&&random()<dt*14)G.tone(900+random()*200,.03,'square',.012);
-    const bend=.25+ten*.55,dir=new T.Vector3(bl[0].x-base.x,0,bl[0].z-base.z).normalize(),ax=new T.Vector3(dir.x*sin(bend),cos(bend),dir.z*sin(bend));rod.position.copy(base).addScaledVector(ax,1.3);rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),ax);const tip=base.clone().addScaledVector(ax,2.6);for(let i=0;i<20;i++){const q=i/19,sg=(1-ten)*1.1*sin(q*PI);lp.set([mix(tip.x,bl[0].x,q)+(ten>.75?.02*sin(t*60+i):0),mix(tip.y,W+.05,q)-sg,mix(tip.z,bl[0].z,q)],i*3)}lg.attributes.position.needsUpdate=true;bar.firstChild.style.width=min(100,ten*100)+'%';bar.firstChild.style.background=ten>.78?'#e0563c':ten>.55?'#eab94a':'#8fc6a0';bar.lastChild.style.width=(10-dist)/8*100+'%';const msg='第 '+(round+1)+' / 4 回合　'+(pull?'牠在衝，放開手！':'按住，把線收回來！')+(ten>.75?'　線快斷了！':'');if(msg!==c.msg){c.msg=msg;c.el.querySelector('p').textContent=msg}if(ten>=1)snapLine();else if(dist<=2.0){round++;if(round>=4)leap();else{dist=6.4+round*.8;mode='pull';mt=1.3+.15*round;ten=.3;spray(bl[0].x,bl[0].z,30,1.6,4);c.thump(1);c.mid(['','牠從船底下游過去了！','牠看了小盞一眼！','牠用尾巴拍水，好像在玩！'][round],1500);if(k)k.G.userData.hop=1}}}})}finally{if(gold)gold.dispose();boat.position.copy(b0);boat.rotation.y=br;boat.rotation.z=0;if(yw)Object.assign(yw,y0);if(k){k.y=undefined;const p=X.near(X.x+1.4,X.z+.8,5);if(p)[k.x,k.z]=p}}return r}
+    const bend=.25+ten*.55,dir=new T.Vector3(bl[0].x-base.x,0,bl[0].z-base.z).normalize(),ax=new T.Vector3(dir.x*sin(bend),cos(bend),dir.z*sin(bend));rod.position.copy(base).addScaledVector(ax,1.3);rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),ax);const tip=base.clone().addScaledVector(ax,2.6);for(let i=0;i<20;i++){const q=i/19,sg=(1-ten)*1.1*sin(q*PI);lp.set([mix(tip.x,bl[0].x,q)+(ten>.75?.02*sin(t*60+i):0),mix(tip.y,W+.05,q)-sg,mix(tip.z,bl[0].z,q)],i*3)}lg.attributes.position.needsUpdate=true;bar.firstChild.style.width=min(100,ten*100)+'%';bar.firstChild.style.background=ten>.78?'#e0563c':ten>.55?'#eab94a':'#8fc6a0';bar.lastChild.style.width=(10-dist)/8*100+'%';const msg='第 '+(round+1)+' / 4 回合　'+(pull?'牠在衝，放開手！':'按住，把線收回來！')+(ten>.75?'　線快斷了！':'');if(msg!==c.msg){c.msg=msg;c.el.querySelector('p').textContent=msg}if(ten>=1)snapLine();else if(dist<=2.0){round++;if(round>=4)leap();else{dist=6.4+round*.8;mode='pull';mt=1.3+.15*round;ten=.3;spray(bl[0].x,bl[0].z,30,1.6,4);c.thump(1);c.mid(['','牠從船底下游過去了！','牠看了小盞一眼！','牠用尾巴拍水，好像在玩！'][round],1500);if(k)k.G.userData.hop=1}}}})}finally{fs.userData.dispose?.();boat.position.copy(b0);boat.rotation.y=br;boat.rotation.z=0;if(yw)Object.assign(yw,y0);if(k){k.y=undefined;const p=X.near(X.x+1.4,X.z+.8,5);if(p)[k.x,k.z]=p}}return r}
 return {bell,still,listen,breath,tea,pour,guess,petals,simon,wreath,crown,ferry,dragon}};

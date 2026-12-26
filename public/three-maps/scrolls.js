@@ -1075,7 +1075,7 @@ if(town){
  vec4 p=vec4(position,1.);
  vec4 extra=texture2D(poses60,uv+vec2(.01171875,0.));
  #ifdef PORTRAIT61
- eyelid=lids61*.0625-3.;lip=mouth61*.0625-3.;move61=extra;
+ eyelid=lids61*.0625-3.;lip=mouth61*.0625-3.;move61=extra;move61.x=-extra.x;
  float next=bone60+1.;
  float warmth=texture2D(poses60,(vec2(mod(next,64.)*4.+3.,floor(next/64.))+.5)/vec2(256.,64.)).w;
  lip.z+=1.48*warmth;
@@ -1130,10 +1130,16 @@ if(town){
  });
  return team60={of,list}
  }
- /* 遠的人用簡單的清單：靠在一起的點當成同一點，壓扁的三角形丟掉。點還是原本那些 */
- function lean60(g,ids,cell,rep){
+ /* 遠的人用簡單的清單：靠在一起的點當成同一點，壓扁的三角形丟掉。點還是原本那些。
+    頭（頭髮、帽子、鬍子、臉）用比較細的格子，而且一片一片分開算：以前頭髮和帽子黏在一起、陷進頭皮，遠看變光頭，走近才長出頭髮（主委 12/26） */
+ let skull60=null;const HC=[.026,.046],FC=[.034,.055];
+ function lean60(g,ids,cell,rep,fine){
  const p=g.attributes.position.array,b=g.attributes.bone60.array,at=new Map(),out=[];
- const one=i=>{let j=rep[i];if(j<0){const k=((b[i]*512+Math.round(p[i*3]/cell)+256)*512+Math.round(p[i*3+1]/cell)+256)*512+Math.round(p[i*3+2]/cell)+256;j=at.get(k);if(j===undefined){j=i;at.set(k,i)}rep[i]=j}return j};
+ if(!skull60){skull60=new Uint8Array(4096);for(let m of census)skull60[m.base+2]=1}
+ /* 頭上每一片（一頂帽子、一撮頭髮）各自一個號碼 */const own=g.userData.part60||(g.userData.part60=new Int32Array(b.length).fill(-1));
+ const top=i=>{while(own[i]!==i){own[i]=own[own[i]];i=own[i]}return i};
+ for(let i=0;i<ids.length;i+=3){if(!skull60[b[ids[i]]])continue;for(let k=0;k<3;k++)if(own[ids[i+k]]<0)own[ids[i+k]]=ids[i+k];const a=top(ids[i]);own[top(ids[i+1])]=a;own[top(ids[i+2])]=a}
+ const one=i=>{let j=rep[i];if(j<0){const s=skull60[b[i]],c=s?fine:cell,k=(((s?4096+top(i):b[i])*512+Math.round(p[i*3]/c)+256)*512+Math.round(p[i*3+1]/c)+256)*512+Math.round(p[i*3+2]/c)+256;j=at.get(k);if(j===undefined){j=i;at.set(k,i)}rep[i]=j}return j};
  for(let i=0;i<ids.length;i+=3){const x=one(ids[i]),y=one(ids[i+1]),z=one(ids[i+2]);if(x!==y&&y!==z&&x!==z)out.push(x,y,z)}
  return Uint32Array.from(out)
  }
@@ -1150,7 +1156,7 @@ if(town){
  o.parent.add(mesh)
  };
  for(let who of list){
- const lists=who.map(m=>{const ids=Uint32Array.from(own[census.indexOf(m)]);return [ids,lean60(g,ids,face?.03:.05,r1),lean60(g,ids,face?.05:.085,r2)]});
+ const lists=who.map(m=>{const ids=Uint32Array.from(own[census.indexOf(m)]);return [ids,lean60(g,ids,.05,r1,face?FC[0]:HC[0]),lean60(g,ids,.085,r2,face?FC[1]:HC[1])]});
  const all=new Uint32Array(lists.reduce((n,l)=>n+l[0].length,0));let n=0;for(let l of lists){all.set(l[0],n);n+=l[0].length}
  if(n)put(all,who,lists)
  }
@@ -1168,14 +1174,14 @@ if(town){
  crowd60()
  }
  /* 每個人照離鏡頭多遠決定細不細：19 公尺內原樣，再遠換簡單的。有人換了才重排那一組的清單 */
- let sharp60=null;
+ let sharp60=null,level60=null;/* level60：測試用，強迫全部的人用第幾種細緻度 */
  function crowd60(){
  const e=seer&&seer.position;if(!e)return;
  for(let rec of living){
  if(!rec.who)continue;
  let turned=false;
  rec.who.forEach((m,i)=>{
- const d=hypot(m.x-e.x,m.y+1-e.y,m.z-e.z),was=rec.now[i],s=was?1.5:0,k=sharp60&&hypot(m.x-sharp60.x,m.z-sharp60.z)<7||d<19-s?0:d<38-(was>1?1.5:0)?1:2;
+ const d=hypot(m.x-e.x,m.y+1-e.y,m.z-e.z),was=rec.now[i],s=was?1.5:0,k=level60!=null?level60:sharp60&&hypot(m.x-sharp60.x,m.z-sharp60.z)<7||d<19-s?0:d<38-(was>1?1.5:0)?1:2;
  if(k!==was){rec.now[i]=k;turned=true}
  });
  if(!turned)continue;
@@ -1405,7 +1411,7 @@ if(town){
  const focus=a?.partner?a.energy:0;
  const speak=focus?(m.walk62?a.answer:a.energy-a.answer):0;
  voice=voice*(1.-focus)+speak*syllable;
- palette[j]=blink;
+ /* 存成負的：正的會被袍子的算法當成裙襬，眨眼時頭髮和帽子整個被拉走，變成光頭（主委 12/26 19:37） */palette[j]=-blink;
  palette[j+1]=mix(gaze,.21*sin(glance*1.71),focus);
  palette[j+2]=mix(lookDown+.331*sin(clock*1.64),.122+.124*sin(clock*2.7),focus);
  palette[j+3]=voice;
@@ -2112,7 +2118,7 @@ if(town){
  elapsed+=min(.116,max(0,t-prior));prior=t;
  stage(elapsed)
  });
- scene.userData.bian60={people:census,hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed,sharp(v){sharp60=v||null;/* 畫像要畫的人剛好被藏起來：先讓他出現 */if(v)for(let m of census)if(m.veil60){pose(m,elapsed);expression(m,elapsed);m.veil60=false;rigTex.needsUpdate=true}crowd60()}};
+ scene.userData.bian60={people:census,hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed,level(v){level60=v;crowd60();return living.reduce((n,l)=>n+(l.who?l.geo.drawRange.count/3:0),0)},sharp(v){sharp60=v||null;/* 畫像要畫的人剛好被藏起來：先讓他出現 */if(v)for(let m of census)if(m.veil60){pose(m,elapsed);expression(m,elapsed);m.veil60=false;rigTex.needsUpdate=true}crowd60()}};
   // Root displacement follows distance, independent of frame rate. Legs solve
  // hip/knee angles toward a planted foot for the first half of each step.
 
