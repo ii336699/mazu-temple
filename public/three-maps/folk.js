@@ -1,6 +1,15 @@
-/* 雲湖人物：替身模型。models/list.json 的 ready 有這個代號時，改用 models/<代號>.glb */
+/* 雲湖人物。主委的模型在 models/<代號>.glb；還沒下載完的時候那個位置是空的，不再放舊的小人（主委 12/26「有時候一進去還會出現舊版NPC」） */
 window.LakeFolk=(()=>{
-const T=THREE,cache=new Map();let ready=[];const list=fetch('models/list.json?t='+Date.now()).then(r=>r.json()).then(j=>{ready=j.ready||[]}).catch(()=>{});
+const T=THREE,cache=new Map();
+/* 有模型檔的（不在 SKIN 裡的那兩種動物） */const GLB=['dragonfish','goat'];
+/* 下載：斷線、太久沒回應、拿到手機裡存的舊版，都會再抓一次。同一個檔案只抓一次，大家共用 */
+const files=new Map(),pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function grab(url){let err;for(const w of [0,400,1200,3000]){if(w)await pause(w);const c=window.AbortController&&new AbortController(),k=c&&setTimeout(()=>c.abort(),25000);try{const r=await fetch(url,c?{signal:c.signal}:{});if(!r.ok)throw Error(r.status+' '+url);const q=r.headers.get('x-mz-q');if(q!=null&&q!==new URL(url,document.baseURI).search)throw Error('舊版 '+url);return await r.arrayBuffer()}catch(e){err=e}finally{clearTimeout(k)}}throw err}
+const bytes=url=>{let p=files.get(url);if(!p){files.set(url,p=grab(url));p.catch(()=>files.delete(url))}return p};
+const picture=url=>bytes(url).then(b=>new Promise((ok,no)=>{const u=URL.createObjectURL(new Blob([b],{type:'image/webp'})),done=()=>{URL.revokeObjectURL(u);files.delete(url)};new T.TextureLoader().load(u,t=>{done();ok(t)},undefined,()=>{done();no(Error('圖片打不開 '+url))})}));
+const model=url=>bytes(url).then(b=>new Promise((ok,no)=>new T.GLTFLoader().parse(b,'models/',ok,no)));
+/* 沒抓到就隔一陣子再試，直到這個人被收走為止 */
+const insist=(G,fn,n=0)=>fn().catch(e=>{console.warn('模型載入失敗，等一下再試',G.userData.id,e&&e.message||e);setTimeout(()=>{let p=G;while(p.parent)p=p.parent;if(p.isScene||n<2)insist(G,fn,n+1)},Math.min(15000,2500*(n+1)))});
 const M=(c,o={})=>{const k=c+JSON.stringify(o);if(!cache.has(k))cache.set(k,new T.MeshStandardMaterial({color:c,roughness:.82,metalness:0,...o}));return cache.get(k)};
 const add=(G,g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;G.add(o);return o};
 const LOOK={ // [身高, 衣, 髮, 其他]
@@ -42,7 +51,7 @@ function duck(c='#f5ead0',crest){const G=new T.Group(),m=M(c);const b=add(G,new 
 function goat(){const G=new T.Group(),m=M('#efe8da');const b=add(G,new T.SphereGeometry(.36,18,14),m,0,.62,0);b.scale.set(.75,.8,1.25);for(const x of [-.17,.17])for(const z of [-.26,.26])add(G,new T.CylinderGeometry(.05,.045,.44,8),m,x,.22,z);const h=add(G,new T.SphereGeometry(.19,16,12),m,0,1.02,.44);h.scale.set(.8,.9,1.25);for(const s of [-1,1]){const k=add(G,new T.ConeGeometry(.045,.3,8),M('#8d7a5c'),s*.09,1.27,.36);k.rotation.x=-.7;add(G,new T.SphereGeometry(.024,8,8),M('#1d1a1a'),s*.12,1.07,.58)}add(G,new T.ConeGeometry(.06,.24,8),M('#d8cdb8'),0,.8,.58).rotation.x=Math.PI;G.userData={};return G}
 /* 石頭朋友（12/25 重做）：稜面石頭、頂上有青苔、兩個毛筆畫的眼睛。形狀和貼圖由 tools/folk/stone.py 算好 */
 let stoneD=null,stoneM=null;const STK=1.28;
-function stone(){const G=new T.Group(),m=stoneM||(stoneM=new T.MeshStandardMaterial({color:'#8d938c',roughness:.93}));G.userData={h:.62};(stoneD||(stoneD=fetch('models/stone.json?v=1').then(r=>r.json()).then(j=>{new T.TextureLoader().load('models/stone.webp?v=1',t=>{t.encoding=T.sRGBEncoding;t.anisotropy=8;t.wrapS=T.RepeatWrapping;m.map=t;m.color.set('#ffffff');m.needsUpdate=true});return j}))).then(j=>{const P=[],U=[],I=[],{w,h,r}=j;for(let y=0;y<=h;y++)for(let x=0;x<=w;x++){const a=x/w*2*Math.PI-Math.PI,b=Math.PI/2-y/h*Math.PI,q=r[y*(w+1)+x]*STK;P.push(Math.sin(a)*Math.cos(b)*q,Math.sin(b)*q+.255,Math.cos(a)*Math.cos(b)*q);U.push(x/w,1-y/h);if(x<w&&y<h){const o=y*(w+1)+x;I.push(o,o+w+1,o+1,o+1,o+w+1,o+w+2)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;G.add(o);
+function stone(){const G=new T.Group(),m=stoneM||(stoneM=new T.MeshStandardMaterial({color:'#8d938c',roughness:.93}));G.userData={h:.62};(stoneD||(stoneD=bytes('models/stone.json?v=1').then(b=>JSON.parse(new TextDecoder().decode(b))).then(j=>{picture('models/stone.webp?v=1').then(t=>{t.encoding=T.sRGBEncoding;t.anisotropy=8;t.wrapS=T.RepeatWrapping;m.map=t;m.color.set('#ffffff');m.needsUpdate=true},()=>{});return j}))).then(j=>{const P=[],U=[],I=[],{w,h,r}=j;for(let y=0;y<=h;y++)for(let x=0;x<=w;x++){const a=x/w*2*Math.PI-Math.PI,b=Math.PI/2-y/h*Math.PI,q=r[y*(w+1)+x]*STK;P.push(Math.sin(a)*Math.cos(b)*q,Math.sin(b)*q+.255,Math.cos(a)*Math.cos(b)*q);U.push(x/w,1-y/h);if(x<w&&y<h){const o=y*(w+1)+x;I.push(o,o+w+1,o+1,o+1,o+w+1,o+w+2)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;G.add(o);
  /* 任何方向的表面位置：花環要貼著石頭放 */G.userData.surf=(a,b)=>{const x=(a+Math.PI)/(2*Math.PI)*w,y=(Math.PI/2-b)/Math.PI*h,i=((Math.floor(x)%w)+w)%w,k=Math.min(h-1,Math.max(0,Math.floor(y))),u=x-Math.floor(x),v=y-k,R=(e,f)=>r[f*(w+1)+e],q=((R(i,k)*(1-u)+R(i+1,k)*u)*(1-v)+(R(i,k+1)*(1-u)+R(i+1,k+1)*u)*v)*STK;return new T.Vector3(Math.sin(a)*Math.cos(b)*q,Math.sin(b)*q+.255,Math.cos(a)*Math.cos(b)*q)};G.userData.ready=1;(G.userData.wait||[]).forEach(f=>f())});return G}
 /* 夕陽下的長影子：把同一個身體壓平在地上，跟著他一起走。d＝影子往哪邊倒、多長 */
 function longShadow(G){const U={g:{value:new THREE.Vector3()},d:{value:new THREE.Vector2(-.75,1.95)},s:{value:new THREE.Vector2()},o:{value:.62}},made=[];const mat=new THREE.MeshBasicMaterial({color:'#2b2a2c',transparent:true,skinning:true,depthWrite:false,stencilWrite:true,stencilRef:7,stencilFunc:THREE.NotEqualStencilFunc,stencilZPass:THREE.ReplaceStencilOp,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6});mat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uG:U.g,uD:U.d,uS:U.s,uO:U.o});s.vertexShader='uniform vec3 uG;uniform vec2 uD,uS;varying float vH;\n'+s.vertexShader.replace('#include <project_vertex>','vec4 wp=modelMatrix*vec4(transformed,1.);float hh=max(0.,wp.y-uG.y);vH=hh;wp.xz+=uD*hh;wp.y=uG.y+.045+dot(wp.xz-uG.xz,uS);vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;');s.fragmentShader='uniform float uO;varying float vH;\n'+s.fragmentShader.replace('#include <dithering_fragment>','gl_FragColor.a=uO*(1.-.45*smoothstep(0.,1.3,vH));')};
@@ -55,7 +64,7 @@ const SPECIAL={duck,goat,stone,dragonfish};
    models/<代號>.glb 只有形狀和骨頭，貼圖四張共用（folk1..4.webp）。做法見 tools/folk/rig.py */
 const SKIN={xiaozhan:'cup',yeye:'brush',moxiansheng:'back',mei:'plum',lan:'fan',ju:'bouquet',zhu:'bamboo',popo:'teapot',heshang:'rest',xingjiao:'staff',dizi:'flute',chuanjia:'oar',xiangke:'incense',yuweng:'rod',xia:'rest'},FILE={xia:'xiangke'},ATL={};
 const lite=window.MZ_YUNHU_TEXTURES==='mobile'||(window.MZ_YUNHU_TEXTURES!=='hd'&&window.matchMedia?.('(pointer: coarse)')?.matches);
-const atlas=n=>ATL[n]||(ATL[n]=new Promise((ok,no)=>new T.TextureLoader().load((lite?'models/lite/folk':'models/folk')+n+'.webp?v=yunhu33',t=>{t.flipY=false;t.encoding=T.sRGBEncoding;t.anisotropy=4;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;ok(new T.MeshStandardMaterial({map:t,roughness:.78,metalness:0,skinning:true}))},undefined,no)));
+const atlas=n=>ATL[n]||((ATL[n]=new Promise((ok,no)=>picture((lite?'models/lite/folk':'models/folk')+n+'.webp?v=yunhu33').then(t=>{t.flipY=false;t.encoding=T.sRGBEncoding;t.anisotropy=4;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;ok(new T.MeshStandardMaterial({map:t,roughness:.78,metalness:0,skinning:true}))},no))).catch(()=>{delete ATL[n]}),ATL[n]);
 const stick=(r0,r1,l,c)=>new T.Mesh(new T.CylinderGeometry(r0,r1,l,10),M(c)),AX=new T.Vector3(0,1,0),aim=(o,d)=>{o.quaternion.setFromUnitVectors(AX,new T.Vector3(...d).normalize());return o};
 /* 手上的東西。右手＝-x 那一側（人面向 +z），前臂往 -x 伸 */
 /* 雲湖衣袖與手掌。每臂一個網格，袖子從肩頭連到袖裡，袖緣隨前臂轉向。 */
@@ -678,7 +687,7 @@ function fitCostume(id,kind,b,e){
     case 'cup':center.set(0,.451+lift,.209);turn.x=.085;break;
     case 'bouquet':center.set(0,.403+lift,.187);turn.x=.18;turn.z=.035*br;break;
     case 'incense':center.set(0,.422+lift,.208);turn.x=.31;break;
-    case 'brush':center.set(-.168,.455+lift,.214);turn.set(-.56,-.25,.24+.07*br);break;
+    case 'brush':if(d.paint){/* 在桌上畫畫：筆尖跟著紙上那一點走 */const P=d.paint;turn.set(-.42,-.12,.16+.03*br);axis.set(0,-.156,0).applyEuler(turn);center.set(P.x/h-axis.x,.337+.050*P.up-axis.y,P.z/h-axis.z);break}center.set(-.168,.455+lift,.214);turn.set(-.56,-.25,.24+.07*br);break;
     case 'fan':center.set(-.148,.399+lift,.216);turn.set(.12,-.18,.16+.07*br);break;
     case 'staff':center.set(-.264,.511+.024*w+.024*st,.202);turn.set(.034+.08*st,0,.157);break;
     case 'oar':center.set(-.267,.487+.018*w+.015*st,.203);turn.set(.186+.06*st,-.10,.168);break;
@@ -826,10 +835,10 @@ const faceFS=`
 `;
 let exprShared;
 function expressions(){
- return exprShared||(exprShared=new Promise(ok=>new T.TextureLoader().load('models/expressions.webp?v=3',t=>{
+ return exprShared||(exprShared=new Promise(ok=>picture('models/expressions.webp?v=3').then(t=>{
    t.flipY=false;t.encoding=T.sRGBEncoding;t.minFilter=T.LinearFilter;t.generateMipmaps=false;
    t.magFilter=T.LinearFilter;ok(t);
- },undefined,()=>{exprShared=null;ok(null)})));
+ },()=>{exprShared=null;ok(null)})));
 }
 function installFace(id,sk,e,tex){
  const c=marks[id];if(!tex||!c)throw Error('角色表情貼圖無法載入');
@@ -877,7 +886,7 @@ function updateFace(r,d,dt){
  r.v.set(eye,mouth,r.v.z+(jaw-r.v.z)*Math.min(1,dt*18));
 }
 
-function loadSkin(id,G,sub){const f=FILE[id]||id;return new T.GLTFLoader().loadAsync('models/'+f+'.glb?v=yunhu33').then(async g=>{const e=g.parser.json.extras,[mat,expressionMap]=await Promise.all([atlas(e.atlas),expressions()]),b={},S=g.scene;let sk;S.traverse(o=>{if(o.isBone)b[o.name]=o;if(o.isSkinnedMesh)sk=o});sk.material=mat;sk.castShadow=sub.children[0]?.castShadow!==false;sk.geometry.computeBoundingSphere();sk.geometry.boundingSphere.radius*=1.55;const kind=SKIN[id],costume=fitCostume(f,kind,b,e),prop=costume.prop;S.traverse(o=>{if(o.isMesh)o.castShadow=sk.castShadow;o.layers.mask=sub.layers.mask});const a=POSE[kind].slice();S.userData={costume,face:installFace(f,sk,e,expressionMap),skin:b,h:e.h,e,ph:Math.random()*9,kind,prop,a,vel:0,step:0,y0:0,lx:null,mv:0,sd:0};G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(S);G.userData.body=S;G.userData.real=1;pose(S.userData,0);costume.solve(S.userData,G.userData,0,0);return G})}
+function loadSkin(id,G,sub){const f=FILE[id]||id;return model('models/'+f+'.glb?v=yunhu33').then(async g=>{const e=g.parser.json.extras,[mat,expressionMap]=await Promise.all([atlas(e.atlas),expressions()]),b={},S=g.scene;let sk;S.traverse(o=>{if(o.isBone)b[o.name]=o;if(o.isSkinnedMesh)sk=o});sk.material=mat;sk.castShadow=sub.children[0]?.castShadow!==false;sk.geometry.computeBoundingSphere();sk.geometry.boundingSphere.radius*=1.55;const kind=G.userData.hold||SKIN[id],costume=fitCostume(f,kind,b,e),prop=costume.prop;S.traverse(o=>{if(o.isMesh)o.castShadow=sk.castShadow;o.layers.mask=sub.layers.mask});const a=POSE[kind].slice();S.userData={costume,face:installFace(f,sk,e,expressionMap),skin:b,h:e.h,e,ph:Math.random()*9,kind,prop,a,vel:0,step:0,y0:0,lx:null,mv:0,sd:0};G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(S);G.userData.body=S;G.userData.real=1;pose(S.userData,0);costume.solve(S.userData,G.userData,0,0);return G})}
 const setArm=(b,f,s,d,w,i,k)=>{b.rotation.set(-w,0,-s*d);f.rotation.set(0,-s*k,-s*i)};
 function pose(u,tw){const a=u.a,b=u.skin;setArm(b.armL,b.foreL,1,a[0],a[1],a[2],a[3]);setArm(b.armR,b.foreR,-1,a[4],a[5],a[6],a[7])}
 function liveSkin(G,u,t,dt){const d=G.userData,b=u.skin,p=u.ph,S=Math.sin,C=Math.min;dt=C(dt,.1);updateFace(u.face,d,dt);
@@ -895,13 +904,21 @@ function liveSkin(G,u,t,dt){const d=G.userData,b=u.skin,p=u.ph,S=Math.sin,C=Math
  if(d.shy>0){d.shy-=dt;if(q!=='bouquet')A=POSE.shy;hx+=.20;hz+=.02*S(t*31);sh=.004*S(t*47);lean+=.05}
  if(d.laugh>0){d.laugh-=dt;A=POSE.laugh;up+=.016*Math.abs(S(t*17));hx+=.10+.07*S(t*17);lean+=.05*S(t*17);fast=14}
  if(d.fish>0){d.fish-=dt;lean+=.1*S(t*5);hx-=.14*S(t*5)}
+ if(d.paint){const P=d.paint;lean+=.13;hx=P.look?.16+.05*S(t*2.1):.34+.03*S(t*1.1);hy=P.look?.22*S(t*.8):-P.x*.55;hz=P.look?.10*S(t*.6):.03}
  if(d.fly){A=POSE.fly.slice();A[1]+=d.fly.vy*.035;A[5]+=d.fly.vy*.035;A[0]+=.05*S(t*5);A[4]-=.05*S(t*5);hx-=d.fly.pit*.55;lean=0;up=0;fast=8}
  for(let i=0;i<8;i++)u.a[i]+=(A[i]-u.a[i])*C(1,dt*fast);pose(u);
  const l=d.fly?0:st*amp;b.legL.rotation.x=d.fly?.55+.06*S(t*4):l;b.legR.rotation.x=d.fly?.30-.06*S(t*4):-l;
  b.hips.rotation.set(0,-twist*.7,roll);b.chest.rotation.set(lean,twist*1.5,-roll*1.4+sh);b.chest.scale.set(1+.004*br,1+.010*br,1+.006*br);b.head.rotation.set(hx-lean*.7,hy-twist*.7,hz);u.up=up;d.body.position.y=up;d.body.position.x=sh;
  u.costume.solve(u,d,t,dt)}
-function make(id,opt){const G=new T.Group();const sub=SPECIAL[id]?SPECIAL[id](opt):person({...(LOOK[id]||{}),...(opt||{})});G.add(sub);G.userData={id,body:sub,name:LOOK[id]?.name||''};
- list.then(()=>{if(SKIN[id]){loadSkin(id,G,sub).catch(e=>console.warn('模型載入失敗',id,e));return}if(!ready.includes(id))return;new T.GLTFLoader().loadAsync('models/'+id+'.glb?v=2').then(({scene})=>{const b=new T.Box3().setFromObject(scene),h=b.max.y-b.min.y,rig={};scene.traverse(o=>{if(['body','arms','head','eyes','mouth'].includes(o.name))rig[o.name]=o});const seg=[];for(let i=0;i<8;i++){const q=scene.getObjectByName('seg'+i);if(q)seg.push(q)}const k=id==='dragonfish'?1.45:id==='goat'?1.12:rig.head?(LOOK[id]?.h||1.3)/1.02:(LOOK[id]?.h||(id==='dragonfish'?2:id==='stone'?.6:.8))/Math.max(.001,h);scene.scale.setScalar(k);scene.position.y=id==='dragonfish'?0:-b.min.y*k;scene.traverse(o=>{if(o.isMesh)o.castShadow=sub.children[0]?.castShadow!==false;o.layers.mask=sub.layers.mask});G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(scene);G.userData.body=scene;if(rig.head)scene.userData={rig,ph:Math.random()*9,h:LOOK[id]?.h||1.3,wink:1+Math.random()*3,y0:scene.position.y};if(seg.length)scene.userData={seg,real:1};if(id==='goat')scene.userData={goat:rig.head||scene.getObjectByName('head'),h:1.1};G.userData.real=1}).catch(e=>console.warn('模型載入失敗',id,e))});return G}
+/* 模型還沒到之前的空位：什麼都看不到，只記住圖層和要不要影子 */
+function blank(h){const G=new T.Group(),o=new T.Mesh(new T.BufferGeometry(),M('#888888'));o.visible=false;o.castShadow=true;G.add(o);G.userData={h};return G}
+/* 進地圖以前先把這張地圖的人都下載好（walker.js 的 enter 會等，最多等 ms） */
+const CREW={cloudlake:['xiaozhan','yeye','heshang','xingjiao','popo','lan','ju','mei','dizi','chuanjia','xiangke','yuweng'],shuge:['xiaozhan','moxiansheng']};
+const crewP={};
+function prepare(zone,ms=15000){const l=CREW[zone];if(!l)return Promise.resolve();return crewP[zone]||(crewP[zone]=Promise.race([Promise.all([expressions(),...l.map(id=>bytes('models/'+(FILE[id]||id)+'.glb?v=yunhu33').then(b=>{const n=new DataView(b).getUint32(12,true);return atlas(JSON.parse(new TextDecoder().decode(new Uint8Array(b,20,n))).extras.atlas)}))]).catch(e=>console.warn('人物還沒到齊',e&&e.message||e)),pause(ms)]))}
+/* 一打開網頁就開始下載，不等地圖蓋好 */{const z=new URLSearchParams(location.search).get('zone');if(z)prepare(z)}
+function make(id,opt){const G=new T.Group();const sub=SKIN[id]?blank(LOOK[id]?.h):SPECIAL[id]?SPECIAL[id](opt):person({...(LOOK[id]||{}),...(opt||{})});if(GLB.includes(id))sub.children.forEach(o=>o.visible=false);G.add(sub);G.userData={id,body:sub,name:LOOK[id]?.name||'',hold:opt?.hold};
+ if(SKIN[id])insist(G,()=>loadSkin(id,G,sub));else if(GLB.includes(id))insist(G,()=>model('models/'+id+'.glb?v=2').then(({scene})=>{const b=new T.Box3().setFromObject(scene),h=b.max.y-b.min.y,rig={};scene.traverse(o=>{if(['body','arms','head','eyes','mouth'].includes(o.name))rig[o.name]=o});const seg=[];for(let i=0;i<8;i++){const q=scene.getObjectByName('seg'+i);if(q)seg.push(q)}const k=id==='dragonfish'?1.45:id==='goat'?1.12:rig.head?(LOOK[id]?.h||1.3)/1.02:(LOOK[id]?.h||(id==='dragonfish'?2:id==='stone'?.6:.8))/Math.max(.001,h);scene.scale.setScalar(k);scene.position.y=id==='dragonfish'?0:-b.min.y*k;scene.traverse(o=>{if(o.isMesh)o.castShadow=sub.children[0]?.castShadow!==false;o.layers.mask=sub.layers.mask});G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(scene);G.userData.body=scene;if(rig.head)scene.userData={rig,ph:Math.random()*9,h:LOOK[id]?.h||1.3,wink:1+Math.random()*3,y0:scene.position.y};if(seg.length)scene.userData={seg,real:1};if(id==='goat')scene.userData={goat:rig.head||scene.getObjectByName('head'),h:1.1};G.userData.real=1}));return G}
 /* 真模型：身體、手、頭、眼睛、嘴巴五個部分，讓他們呼吸、眨眼、講話、點頭、甩竿 */
 function rodFor(R){const g=new T.Group(),m=M('#8fae5a');const a=new T.Mesh(new T.CylinderGeometry(.004,.013,1.25,8),m);a.position.set(0,.55,.42);a.rotation.x=.72;g.add(a);const pts=[];for(let i=0;i<=14;i++)pts.push(new T.Vector3());const l=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:'#ffffff'}));l.frustumCulled=false;g.add(l);const b=new T.Mesh(new T.SphereGeometry(.03,12,10),M('#c9503f'));g.add(b);g.userData={l,b};g.position.set(0,-.12,.26);R.arms.add(g);return g}
 function live(G,u,t,dt){const d=G.userData,R=u.rig,p=u.ph,sad=d.sad?1:0,mv=d.moving?1:0;u.mv=(u.mv||0)+(mv-(u.mv||0))*Math.min(1,dt*9);u.sd=(u.sd||0)+(sad-(u.sd||0))*Math.min(1,dt*3);const w=u.mv,st=Math.sin(t*10+p);
@@ -919,5 +936,5 @@ function live(G,u,t,dt){const d=G.userData,R=u.rig,p=u.ph,sad=d.sad?1:0,mv=d.mov
  R.head.rotation.set(hx,hy,hz);R.arms.rotation.set(ax,ay,az);d.body.position.y=u.y0+up;
  u.wink-=dt;if(u.wink<-.13)u.wink=1.6+Math.random()*3.6;if(R.eyes&&!['yeye','popo','zhu','xingjiao','yuweng'].includes(d.id))R.eyes.scale.y=u.wink<0?.1:1}
 function animate(G,t,dt){const u=G.userData.body?.userData;if(u&&u.skin)return liveSkin(G,u,t,dt);if(u&&u.rig)return live(G,u,t,dt);if(!u||!u.H)return;const mv=G.userData.moving?1:0;u.B.scale.y=1+.012*Math.sin(t*2.1+u.ph);u.H.rotation.z=.04*Math.sin(t*1.3+u.ph);u.H.rotation.x=G.userData.sad?.32:.02*Math.sin(t*1.7+u.ph);G.userData.body.position.y=mv?Math.abs(Math.sin(t*9))*.07:(G.userData.hop>0?Math.abs(Math.sin(t*8))*.22:0);if(G.userData.hop>0)G.userData.hop-=dt;if(u.arms&&!u.fixed){const w=G.userData.wave>0;if(w)G.userData.wave-=dt;u.arms[0].rotation.x=mv?Math.sin(t*9)*.7:-.35;u.arms[1].rotation.x=w?-2.6+.35*Math.sin(t*11):mv?-Math.sin(t*9)*.7:-.35}}
-return {longShadow,make,animate,crowd,LOOK,person,POSE,SKIN};
+return {prepare,longShadow,make,animate,crowd,LOOK,person,POSE,SKIN};
 })();

@@ -77,7 +77,40 @@ function view58(mode,auto=0){
  document.body?.classList?.toggle('book58',mode);fit58();book58.hidden=!mode;
  if(mode){$('#landmarks').hidden=true;$('#status').textContent='';$('#enter58').textContent='走進畫裡';$('#title58').textContent=entry.title}
 }
-function enterPainting58(){if(viewing58){view58(false);if(zoneId==='taiye'&&z>22)boat58=2.55;focusGame()}}
+/* 進畫（主委 12/26「像是真的從畫推進去一樣」）
+   1 pushIn58：在畫閣裡朝那幅畫走近，畫框退到畫面外，整個畫面只剩那幅畫，這時才載入
+   2 flyIn58：新的場景一開始從很遠很遠看，看起來跟牆上那幅畫一模一樣（平的）；鏡頭一路往前，遠近慢慢跑出來，最後落在你站的地方 */
+const ZOOM58={taiye:1.36,qianli:1.05,bian:1.06,zhulin:1.06},SPOT58={taiye:-.006,qianli:.19,bian:-.197,zhulin:-.259}/* 你等一下會站的地方，在畫的左邊還右邊 */,GLOW58={taiye:.92,qianli:.94,bian:1.34};
+let dolly58=null,fly58=null;const smooth58=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a)));return t*t*(3-2*t)};
+const mist58=document.createElement('div');mist58.id='mist58';document.body.append(mist58);
+/* 畫面剛好被畫蓋滿：看得到畫的多高、中心偏左偏右多少（都是跟整幅畫比） */
+function cover58(id,ratio){const a=innerWidth/innerHeight,h=1/(ZOOM58[id]*Math.max(1,a/ratio)),lim=Math.max(0,(1-h*a/ratio)/2);return {h,off:Math.max(-lim,Math.min(lim,SPOT58[id]||0))}}
+async function pushIn58(v){
+ if(entering||dolly58)return;const p=zoneId==='shuge'&&scene.getObjectByName(v.title);
+ if(!p?.geometry?.parameters?.width||window.LakeQuick)return enter(v);
+ load(v).catch(()=>{});/* 走過去的時候就先下載 */
+ const {width:w,height:h}=p.geometry.parameters,c=cover58(v.id,w/h),n=new T.Vector3(0,0,1).applyQuaternion(p.quaternion),r=new T.Vector3(1,0,0).applyQuaternion(p.quaternion);
+ resetInput();document.body.classList.add('push58');window.LakeSound?.whoosh?.(1.9,.55);
+ try{await new Promise(done=>{dolly58={t:0,T:1.75,p0:camera.position.clone(),q0:camera.quaternion.clone(),p1:p.position.clone().addScaledVector(n,h*c.h/2/Math.tan(camera.fov*Math.PI/360)).addScaledVector(r,c.off*w),q1:p.quaternion.clone(),done}});await enter(v)}finally{dolly58=null;if(!fly58)document.body.classList.remove('push58')}
+}
+function dollyFrame58(dt){const d=dolly58;d.t=Math.min(1,d.t+dt/d.T);const e=d.t*d.t*(3-2*d.t),q=smooth58(0,.72,d.t);camera.position.lerpVectors(d.p0,d.p1,e*.35+e*e*.65);camera.quaternion.copy(d.q0).slerp(d.q1,q);if(d.t>=1&&d.done){d.done();d.done=null}}
+function flyIn58(T_){viewing58=true;auto58=0;pan58={x:0};yaw58=tilt58=0;resetInput();fit58();if(renderer?.domElement?.style)renderer.domElement.style.clipPath='';document.body.classList.add('push58');book58.hidden=true;fly58={t:0,T:T_,wait:.25};window.LakeSound?.whoosh?.(T_,1)}
+function flyFrame58(dt,t){
+ const f=fly58,a=camera.aspect;if(f.wait>0)f.wait-=dt;else f.t=Math.min(1,f.t+dt/f.T);
+ if(f.t>=1){enterPainting58();return false}
+ const F=(zone?.bookView?Math.min(96,Math.max(63,Math.atan(.5/a)*360/Math.PI)):63)*Math.PI/180,L=7,dir=q=>new T.Vector3(0,0,-1).applyQuaternion(q);
+ setCamera();const q1=camera.quaternion.clone(),Q=camera.position.clone().addScaledVector(dir(q1),L);
+ zone.bookView(camera,0,0);const tw=2/camera.projectionMatrix.elements[0],W=zone.ratio>a?tw:tw*zone.ratio/a,c=cover58(zoneId,zone.ratio),q0=camera.quaternion.clone(),r=new T.Vector3(1,0,0).applyQuaternion(q0),o=dir(q0);
+ f.spot=Q.clone().sub(camera.position).dot(r)/W;
+ const C0=camera.position.clone().addScaledVector(r,c.off*W);C0.addScaledVector(o,Q.clone().sub(C0).dot(o));
+ const e=f.t*f.t*f.t*(f.t*(6*f.t-15)+10),g=Math.pow(e,.88),d=Math.exp(Math.log(20000)*(1-g)+Math.log(L)*g),vh=Math.exp(Math.log(W/zone.ratio*c.h)*(1-e)+Math.log(2*L*Math.tan(F/2))*e);
+ camera.quaternion.copy(q0).slerp(q1,smooth58(.22,1,f.t));camera.position.copy(C0).lerp(Q,e).addScaledVector(dir(camera.quaternion),-d);
+ camera.fov=Math.atan(vh/2/d)*360/Math.PI;camera.near=Math.max(.15,d-240,d*.62*(1-smooth58(.52,.74,f.t)));camera.far=d+900;camera.updateProjectionMatrix();
+ /* 牆上看到的亮度跟這裡差一點，接起來才不會閃一下 */{const k=GLOW58[zoneId]||1,b=k+(1-k)*smooth58(.05,.55,f.t);renderer.domElement.style.filter=Math.abs(b-1)<.004?'':'brightness('+b.toFixed(3)+')'}
+ /* 牆上那幅畫的顏色慢慢退掉，換成畫裡真的山和房子；換過去的那一下有一陣薄霧 */const s=1-smooth58(.34,.80,f.t);camera.userData.scroll58=f.t<.84?{strength:Math.max(.0011,s)}:null;mist58.style.opacity=(.62*smooth58(.60,.82,f.t)*(1-smooth58(.86,1,f.t))).toFixed(3);
+ zone.update(t/1000,dt,camera,renderer);renderer.render(scene,camera);return true
+}
+function enterPainting58(){if(viewing58){if(fly58){fly58=null;renderer.domElement.style.filter='';document.body.classList.remove('push58');mist58.style.opacity=0;camera.near=.15;camera.far=Math.max(420,window.innerWidth*.39);view58(false);resize();setCamera()}else view58(false);if(zoneId==='taiye'&&z>22)boat58=2.55;focusGame()}}
 function tower58(){if(viewing58)view58(false);enter(scrolls58[0])}
 $('#enter58').onclick=enterPainting58;$('#close58').onclick=$('#back58').onclick=tower58;
 $('#align58').onclick=()=>yaw58=tilt58=0;
@@ -85,10 +118,10 @@ $('#turn58').onclick=()=>{yaw58=zoneId==='qianli'?.178:zoneId==='bian'?.165:.19;
 $('#view58').onclick=()=>view58(true);
 $('#leave58').onclick=()=>enter(available.find(v=>v.id==='cloudlake'),{tower:true});
 $('#gallery58').onclick=()=>{if(Math.hypot(x-2,z+9)<7.4)tower58();else teleport({name:'琉璃塔入口',x:7.9,z:-9,lookAt:[2,-9],pitch:.04})};
-for(const [i,v] of scrolls58.slice(1).entries())if($('#choices58').children[i])$('#choices58').children[i].onclick=()=>enter(v);
+for(const [i,v] of scrolls58.slice(1).entries())if($('#choices58').children[i])$('#choices58').children[i].onclick=()=>pushIn58(v);
 function artUI58(){
  gallery58.hidden=zoneId!=='cloudlake';bar58.hidden=!zone?.bookView;$('#choices58').hidden=zoneId!=='shuge';
- if(zone?.bookView)view58(true,window.LakeQuick?.3:3.4);
+ if(zone?.bookView)flyIn58(window.LakeQuick?.3:3.3);
  else if(zoneId==='shuge')tell('走到一幅畫的前面，就可以走進去。')
 }
 function nearest59(){
@@ -102,7 +135,7 @@ window.addEventListener('keydown',e=>{
  if(!atlas.hidden||!zone||entering||e.repeat)return;
  if(viewing58){if(e.key==='Escape')tower58();else if(['Enter','w','W',' '].includes(e.key))enterPainting58();return}
  if(e.code==='KeyE'){
- if(zoneId==='shuge'&&nearest59()>=0)enter(scrolls58[1+nearest59()]);
+ if(zoneId==='shuge'&&nearest59()>=0)pushIn58(scrolls58[1+nearest59()]);
  if(zoneId==='cloudlake'&&Math.hypot(x-2,z+9)<7.4)tower58()
  }
 });
@@ -228,6 +261,7 @@ function animate(t){
  const ms=t-(prev||t), dt=Math.min(.055,ms/1000);prev=t;
  if(!zone||!atlas.hidden||contextPaused||document.hidden)return;
  if(viewing58){
+  if(fly58){flyFrame58(dt,t);return}
   const saved=zone.ratio,fit=size58().h;if(auto58>0){auto58-=dt;if(auto58<=0){enterPainting58();return}}
   if(pan58.on&&pan58.t<1){pan58.t=Math.min(1,pan58.t+dt/2.9);const q=pan58.t;pan58.x=pan58.from+(pan58.to-pan58.from)*q*q*(3-2*q)}
   zone.bookView(camera,yaw58,tilt58);
@@ -241,13 +275,13 @@ function animate(t){
  near58();
  if(boat58>0){if(pressed.size||jx||jy||flying)boat58=0;else{boat58-=dt;const p=z-dt*2.06*Math.sin(Math.PI*Math.max(0,boat58)/2.55);if(allowed(x,p))z=p}}
  forestQuality(t,ms);
- const LH=window.LakeHook,hold=LH?.lock,a=hold?0:jx+k('d')-k('a'),b=hold?0:jy+k('w')-k('s');
+ const LH=window.LakeHook,hold=LH?.lock||!!dolly58,a=hold?0:jx+k('d')-k('a'),b=hold?0:jy+k('w')-k('s');
  const speed=dt*(window.LakeHook?.slow||1)*(flying?6.1:pressed.has('shift')?8.25:4.3)*gears[speedIndex]/Math.max(1,Math.hypot(a,b));
  const dx=(a*Math.cos(yaw)+b*Math.sin(yaw))*speed,dz=(a*Math.sin(yaw)-b*Math.cos(yaw))*speed;
  const sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));
  for(let i=0;i<sub;i++){if(allowed(x+dx/sub,z))x+=dx/sub;if(allowed(x,z+dz/sub))z+=dz/sub;if(!flying)zone.onStep?.(x,z);}
  if(flying){const v=k(' ')-k('c')+verticalTouch;flyHeight=clamp(flyHeight+v*dt*7*gears[speedIndex],1.6,90);}
- elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();LH?.frame?.(t/1000,dt);
+ elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();LH?.frame?.(t/1000,dt);if(dolly58)dollyFrame58(dt);
  if(zoneId!=='moon'&&shadowFrame++%4===0)renderer.shadowMap.needsUpdate=true;
  $('#portal').hidden=!(zone.portal&&forestNight&&Math.hypot(x-zone.portal.x,z-zone.portal.z)<4.5&&available.some(v=>v.id===zone.portal.target));
  if(profileForest&&zoneId==='forest'){
@@ -273,7 +307,7 @@ async function enter(v,opts={}){
  if(entering)return;entering=true;const ticket=++txn;let next;
  tell('正在載入：'+v.title,false);
  try {
-  makeRenderer();const build=await load(v);next=new T.Scene();
+  makeRenderer();window.LakeFolk?.prepare?.(v.id);const build=await load(v);next=new T.Scene();
   next.background=new T.Color(0xabc9ca);next.fog=new T.FogExp2(0xabc9ca,.0065);
   const ambient=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85),sun=new T.DirectionalLight(0xffe2ba,1.18);
   ambient.name='Preview Ambient';sun.name='Preview Sun';sun.position.set(-45,75,35);sun.castShadow=true;
@@ -289,6 +323,7 @@ async function enter(v,opts={}){
   }
   if(result&&!result.walkable&&result.canWalk)result.walkable=result.canWalk;if(result?.sky!=null)next.background=new T.Color(result.sky);if(result?.fog?.length===3)next.fog=new T.Fog(...result.fog);if(ticket!==txn){release(next);return;}
   if(!result||!Array.isArray(result.spawn)||!Array.isArray(result.bounds)||typeof result.ground!=='function'||!result.spawn.every(Number.isFinite)||!Number.isFinite(result.ground(...result.spawn)))throw Error('地形或出生點尚未完成');
+  /* 這張地圖的人都到齊了才開場 */await window.LakeFolk?.prepare?.(v.id);if(ticket!==txn){release(next);return}
   release(scene);scene=next;zone=result;zoneId=v.id;entry=v;resize();frameMean=16.7;qualityCount=0;qualityAt=0;if(zoneId!=='forest'&&renderDpr!==maxDpr()){renderDpr=maxDpr();renderer.setPixelRatio(renderDpr);resize();}describe(result.combined?{title:'小鎮・天后宮・北岸森林'}:v);setSpawn();resetInput();
   forestNight=false;
   $('#phases').hidden=$('#winter').hidden=zoneId!=='forest';
@@ -629,7 +664,7 @@ joy.addEventListener('pointercancel',()=>{finger=null;jx=jy=0;knob.style.transfo
 const trips=[...available,...scrolls58],start=trips.find(v=>v.id===query.get('zone'))||available[0];
 window.Lake={
  start:start.id,trips,point:(id,spot)=>id===zoneId&&zone?.landmarks.find(o=>o.spot===spot),
- state:()=>({x,z,zoneId,flying,ready:!!zone&&!entering&&atlas.hidden,viewing58}),
+ state:()=>({x,z,zoneId,flying,ready:!!zone&&!entering&&atlas.hidden,viewing58,push58:dolly58?1:fly58?2:0,spot58:fly58?.spot}),
  async jump(id,loc){
   if(entering)return;
   if(zoneId!==id)await enter([...available,...scrolls58].find(v=>v.id===id));

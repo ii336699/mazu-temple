@@ -16,7 +16,7 @@
         };
       });return model;
     };
-const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().loadAsync(new URL('bell52.glb',document.baseURI).href),new T.GLTFLoader().loadAsync(new URL('dharma52.glb',document.baseURI).href)]);
+const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoader().loadAsync(new URL('bell52.glb',document.baseURI).href),new T.GLTFLoader().loadAsync(new URL('dharma52.glb',document.baseURI).href)]);
     const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
     const mix=(a,b,t)=>a+(b-a)*t,clamp=(t,a=0,b=1)=>Math.min(b,Math.max(a,t));
     const smooth=(a,b,t)=>{ const f=clamp((t-a)/(b-a)); return f*f*(3-2*f);};
@@ -2021,8 +2021,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       fineLayer.push(o);
       }
     }
-    ci48.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.multiplyScalar(1.46);o.material.emissive.copy(o.material.color).multiplyScalar(.111)}});
-    ci48.position.set(-47,6.05,58);ci48.rotation.y=Math.PI*.5;root.add(ci48);
+    /* 慈雲石佛：主委 12/26 16:23 給的這一尊（本來 1 公尺高，放大成跟以前一樣高） */
+    ci48.traverse(o=>{if(o.isMesh){const m=o.material=o.material.clone();m.emissive.set('#ffffff');m.emissiveMap=m.map;m.emissiveIntensity=.10;if(m.map)m.map.anisotropy=4}});
+    ci48.scale.setScalar(8.11);ci48.position.set(-47,6.05,58);ci48.rotation.y=Math.PI*.5;root.add(ci48);
     function crag48(bake,x,y,z,w,h,d,i){
       const geo=new T.SphereGeometry(1,26,18),v=geo.attributes.position;
       for(let j=0;j<v.count;j++){

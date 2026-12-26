@@ -27,7 +27,9 @@ const lab=([r,g,b])=>{const f=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;[r,g,b]
 const alike=(a,b)=>{const p=lab(a),q=lab(b);return clamp(1-hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])/62)*100};const css=a=>'rgb('+a.map(v=>Math.round(clamp(v)*255)).join(',')+')';
 /* 顏料場：m 厚度、W 著色力、K 三個吸收量。W 和 K 一起搬、一起縮放，比例不會跑掉，揉再久顏色也不變 */
 function paste(N){const n2=N*N,mk=()=>new Float32Array(n2);let m=mk(),W=mk(),K=[mk(),mk(),mk()];const m2=mk(),W2=mk(),K2=[mk(),mk(),mk()],C=N/2,RAD=N*.47;
- const put=(k,x,y,r=N*.085)=>{const q=TUBES[k].map(KS),w=STR[k];for(let s=0;s<20;s++){const a=s*.95,rr=r*.075*s,x0=x+cos(a)*rr,y0=y+sin(a)*rr*.9,R=r*.62;for(let j=-Math.ceil(R);j<=R;j++)for(let i=-Math.ceil(R);i<=R;i++){const d=hypot(i,j)/R;if(d>=1)continue;const X=floor(x0+i),Y=floor(y0+j);if(X<2||Y<2||X>N-3||Y>N-3||hypot(X-C,Y-C)>RAD)continue;const o=Y*N+X,h=.105*(1-d*d);m[o]+=h;W[o]+=h*w;for(let e=0;e<3;e++)K[e][o]+=h*w*q[e]}}};
+ /* 擠一坨顏料：像擠鮮奶油，一條軟軟的膏繞兩圈半、越疊越高，最後收成一個尖。每一小段的量都一樣多，所以比例很準。
+    s0～s1 可以只擠其中一段（lakemix.js 用來做慢慢擠出來的樣子） */
+ const BEADS=54,put=(k,x,y,r=N*.085,s0=0,s1=BEADS)=>{const q=TUBES[k].map(KS),w=STR[k],R=r*.46,each=2.05*r*r/BEADS;for(let s=s0;s<s1;s++){const u=s/(BEADS-1),a=u*15.7+x,rr=r*1.02*(1-u)**.72,x0=x+cos(a)*rr,y0=y+sin(a)*rr,B=[];let sum=0;for(let j=-Math.ceil(R);j<=R;j++)for(let i=-Math.ceil(R);i<=R;i++){const X=floor(x0)+i,Y=floor(y0)+j,d=hypot(X-x0,Y-y0)/R;if(d>=1||X<2||Y<2||X>N-3||Y>N-3||hypot(X-C,Y-C)>RAD)continue;const h=(1-d*d)*(1+1.6*u*(1-d));B.push(Y*N+X,h);sum+=h}for(let n=0;n<B.length;n+=2){const o=B[n],h=B[n+1]*each/sum;m[o]+=h;W[o]+=h*w;for(let e=0;e<3;e++)K[e][o]+=h*w*q[e]}}};
  /* 推顏料。厚度、著色力、吸收量全部用同一套搬法（連抹平都一樣），所以有厚度的地方一定有顏色。
     碟子外面不收顏料，靠近邊緣推力慢慢變小。每一格的顏色不會跑出手指底下原本有的顏色範圍 */
  const rub=(x,y,dx,dy)=>{const R=N*.125,L=hypot(dx,dy);if(L<.15||hypot(x-C,y-C)>RAD)return;const f=min(1,R*.45/L);dx*=f;dy*=f;const x0=max(2,floor(x-R)),x1=min(N-3,Math.ceil(x+R)),y0=max(2,floor(y-R)),y1=min(N-3,Math.ceil(y+R));let sw=0,sk=[0,0,0],a0=0,a1=0,b0=0,b1=0,k0=[0,0,0],k1=[0,0,0];const lo=[1e9,1e9,1e9],hi=[0,0,0];
@@ -39,7 +41,7 @@ function paste(N){const n2=N*N,mk=()=>new Float32Array(n2);let m=mk(),W=mk(),K=[
  const stat=()=>{let w=0,q=[0,0,0];for(let o=0;o<n2;o++){w+=W[o];for(let e=0;e<3;e++)q[e]+=K[e][o]}if(w<.5)return {mean:null,vary:9};const mean=q.map(v=>unKS(v/w)),L=lab(mean);let v=0,s=0;for(let o=0;o<n2;o+=5)if(W[o]>.03){const a=lab([0,1,2].map(e=>unKS(K[e][o]/W[o])));v+=W[o]*hypot(a[0]-L[0],a[1]-L[1],a[2]-L[2]);s+=W[o]}return {mean,vary:s?v/s:9}};
  const clear=()=>[m,W,...K].forEach(a=>a.fill(0));
  const draw=D=>{for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const o=y*N+x,h=m[o],p=o*4;if(h<.012||W[o]<1e-4){D[p+3]=0;continue}const w=W[o],t=min(1,h*3),nx=(m[o-1]-m[o+1])*1.9,ny=(m[o-N]-m[o+N])*1.9,l=1/Math.sqrt(nx*nx+ny*ny+1),df=.80+.30*clamp((nx*-.55+ny*-.65+.66)*l),hz=max(0,(nx*-.36+ny*-.46+1)*l/1.16),sp=hz**60*.34*t*min(1,(abs(nx)+abs(ny))*2.2);for(let e=0;e<3;e++)D[p+e]=255*clamp(unKS(K[e][o]/w)*df+sp);D[p+3]=255*clamp((h-.012)*34)}};
- return {put,rub,stat,clear,draw,C,RAD,get m(){return m},get W(){return W},get K(){return K}}}
+ return {put,BEADS,rub,stat,clear,draw,C,RAD,N,get m(){return m},get W(){return W},get K(){return K}}}
 function mixing({name,recipe,ask='',picture=null,left=null,dose={}}){const target=mixOf(recipe),g=open('調出'+name+'的顏色',ask||'點顏料擠出來，再用手指揉勻。',360,430),c=g.c,N=176,P=paste(N),im=new ImageData(N,N),off=document.createElement('canvas');off.width=off.height=N;const oc=off.getContext('2d');let st={mean:null,vary:9},dirty=true,tm=0,used=0,calm=0,held=0,over_=false;const seen=new Set();
  const names=['石青','石綠','赭石','藤黃','白','墨'],slot=i=>{const a=i*2.4+.5;return [N/2+cos(a)*N*.17,N/2+sin(a)*N*.17]};
  const squeeze=(k,quiet)=>{if(!quiet)seen.add(k);for(let n=quiet?1:dose[k]||1;n--;){const [x,y]=slot(used++);P.put(k,x+(random()-.5)*6,y+(random()-.5)*6)}if(!quiet)buzz(10);tone(230+used*9,.12,'sine',.07);dirty=true;st=P.stat()};

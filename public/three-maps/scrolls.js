@@ -29,7 +29,7 @@ void finish(vec3 c){
  vec2 uv=vec2(.5+P.x/${W.toFixed(3)},1.-${A}-(P.z*${S}-P.y*${C})/${H});
  float d=length(cameraPosition-P);
  vec3 haze=${/* 千里江山圖：天空、遠山、水都用原畫那塊絹布的顏色 */blue?'vec3(.80,.655,.42)':town?'vec3(.79,.64,.43)':'vec3(.79,.739,.519)'};
- if(${!room})c=mix(c,haze,smoothstep(${blue?'24.,221.':lotus?'11.,67.':town?'30.,170.':'19.,94.'},d)*${town?'.66':'.72'}*(1.-smoothstep(310.,340.,d))*(1.-step(.001,match)));
+ if(${!room})c=mix(c,haze,smoothstep(${blue?'24.,221.':lotus?'11.,67.':town?'30.,170.':'19.,94.'},d)*${town?'.66':'.72'}*(1.-smoothstep(310.,340.,d))*(1.-smoothstep(.001,.30,match)));
  if(match>0.){
   ${blue?'float mist=smoothstep(57.,155.,-P.z)+.15*smoothstep(98.,146.,abs(P.x)); c=mix(c,vec3(.776,.636,.377),clamp(mist*.966,0.,1.));':town?'c=mix(c,vec3(.772,.598,.4),smoothstep(23.,79.,-P.z)*.84);':'c=mix(c,vec3(.54,.421,.239),smoothstep(17.,47.,-P.z)*.965);'}
  }
@@ -1041,6 +1041,34 @@ if(town){
  attribute float bone60;attribute vec3 color;
  varying vec3 P,N,tone;
  uniform highp sampler2D poses60;
+ #ifndef PORTRAIT61
+ /* 袍子跟著腿走：膝蓋頂到哪裡，布就撐到哪裡，腿不會穿出來（主委 12/26）。
+    腿的位置放在兩條腿那幾根骨頭用不到的格子，pose() 每一格寫一次 */
+ vec4 spare(float n){float i=bone60+n;return texture2D(poses60,(vec2(mod(i,64.)*4.+3.,floor(i/64.))+.5)/vec2(256.,64.));}
+ vec2 limb(vec4 a,vec4 b,float y){
+ float c,k,r,t,q,lo,hi;
+ if(y>a.z){t=clamp((b.w-y)/(b.w-a.z),0.,1.);c=a.y*t;k=a.y/(b.w-a.z);q=mix(b.z,.07,t);lo=min(0.,a.y);hi=max(0.,a.y);}
+ else{t=clamp((a.z-y)/(a.z-b.y),0.,1.);c=mix(a.y,a.w,t);k=(a.w-a.y)/(a.z-b.y);q=mix(.07,.055,t);lo=min(a.w,a.y);hi=max(a.w,a.y);}
+ r=q*sqrt(1.+k*k);
+ float bump=.03+.032*exp(-pow((y-a.z)*9.,2.)),shoe=1.-smoothstep(b.y+.07,b.y+.15,y);
+ float ahead=max(min(c+r,hi+q)+.15*shoe,a.y+.07-.3*max(0.,a.z-y)-9.*max(0.,y-a.z));
+ return vec2(ahead+bump,max(c-r,lo-q)-bump-.10*shoe);
+ }
+ vec4 drape(vec4 p,vec3 o,vec3 fold,float hem){
+ vec4 la=spare(1.),lb=spare(2.),cut=spare(3.),ra=spare(4.),rb=spare(5.),more=spare(6.);
+ float v=clamp((o.y-cut.y)/(cut.z-cut.y),0.,1.),w=mix(cut.w,more.y,v),y=p.y+lb.w-.766;
+ float side=clamp(o.z/(.722*w),-1.,1.);
+ float ref=.722*w*side*(1.+(.52+.42*fold.x)*hem)+hem*(.072-.067*fold.y*clamp(o.x*6.,-1.,1.));
+ vec2 l=limb(la,lb,y),r=limb(ra,rb,y);
+ float x=o.x,gl=1.3*max(0.,x+.02),gr=1.3*max(0.,.02-x),full=smoothstep(0.,.72,abs(side));
+ float reach=side>0.?max(l.x-gl,r.x-gr):min(l.y+gl,r.y+gr);
+ float push=reach*full-ref;
+ p.z+=(side>0.?max(0.,push):min(0.,push))*smoothstep(0.,.25,abs(side))*(1.-smoothstep(.93,1.,v));
+ float need=.086+mix(.07,lb.z,smoothstep(.42,.72,y))+.028;
+ p.x*=mix(max(1.,need/w),1.,smoothstep(.8,1.,v));
+ return p;
+ }
+ #endif
  void main(){
  vec2 uv=(vec2(mod(bone60,64.)*4.,floor(bone60/64.))+.5)/vec2(256.,64.);
  vec4 a=texture2D(poses60,uv),b=texture2D(poses60,uv+vec2(.00390625,0.)),c=texture2D(poses60,uv+vec2(.0078125,0.));
@@ -1065,6 +1093,7 @@ if(town){
  p.z*=1.+(.52+.42*fold.x)*hem;
  p.z+=hem*(.072-.067*fold.y*clamp(p.x*6.,-1.,1.));
  p.y+=lift*(.037+fold.z*.253);
+ p=drape(p,position,fold,hem);
  }
  #endif
  P=vec3(dot(a,p),dot(b,p),dot(c,p));N=vec3(dot(a.xyz,normal),dot(b.xyz,normal),dot(c.xyz,normal));tone=color;
@@ -1074,7 +1103,7 @@ if(town){
  m.vertexShader=rigVert;
  m.uniforms={...uniform,...m.uniforms,poses60:{value:rigTex}};
  // Preserve the moving silhouettes against the nearly aligned still pigment.
- m.fragmentShader=m.fragmentShader.replace('match*.914','match*.63').replace(/void main\(\)\s*\{/,'void main(){if(match<.001){float nd=distance(P,cameraPosition);if(nd<.72+.42*fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453))discard;}');/* 太靠近鏡頭就變透明 */
+ m.fragmentShader=m.fragmentShader.replace('match*.914','match*.63');
  return m
  }
  const robes=rigMaterial(shader(paint.fragmentShader.slice(common.length))),hatching=rigMaterial(shader(ink.fragmentShader.slice(common.length)));
@@ -1500,7 +1529,7 @@ if(town){
  const skirt=woman&&i!==2?m.skirt:robe;
  for(let s of [-1,1]){
  let i=m.base+(s<0?4:7),x=s*.086;
- beam([x,.766,0],[x,.42,0],m.coat===7?.122:.088,0x49352a,.067,8);
+ beam([x,.766,0],[x,.42,0],m.coat===7?.1:.088,0x49352a,.067,8);
  ball(x,.424,0,.068,.073,.066,0x47342b,7,4);bind(i);
  beam([x,.42,0],[x,.086,0],.068,hem>.28?0x695448:0x46352a,.053,8);
  if(hem>.28)for(let j=0;j<3;j++)beam([x,.125+.044*j,0],[x,.141+.044*j,0],.063,0xaa987b,.064,8);
@@ -1508,6 +1537,7 @@ if(town){
  ball(x,.057,.033,.067,.056,.138,0x322825,9,5);
  ball(x,.023,.05,.066,.019,.13,0x816343,9,3);bind(i+2)
  }
+ {const i=(m.base+6)*16+12;palette[i+1]=hem;palette[i+2]=waist;palette[i+3]=wide;palette[i+49]=belt}
  let f=(u,v)=>{let a=u*tau,w=mix(wide,belt,v)+(.012+.009*woman)*(1-v)*cos(fold*a+.6*v);
  return [w*sin(a),mix(hem,waist,v)+.017*sin(6*a)*(1-v),.722*w*cos(a)+.02*(1-v)*sin(a)]};
  surface(32,6,f,(u,v)=>shade(skirt,.92+.112*cos(u*fold*tau)+.043*sin(u*3*tau)));
@@ -2064,14 +2094,25 @@ if(town){
  h.px=x;h.pz=z;h.py=heave;write(h.slot,M)
  }
  for(let m of census){pose(m,time);expression(m,time)}
+ for(let m of census)if(veil60(m)){m.veil60=true;for(let k=0;k<17;k++)palette.fill(0,(m.base+k)*16,(m.base+k)*16+12)}else m.veil60=false;
  track60();rigTex.needsUpdate=true;
+ }
+ /* 鏡頭鑽進誰的身體裡，誰就整個不見，不會看到模型裡面；走開了再出現（主委 12/26）。挑擔的人連兩邊的籃子一起算 */
+ function veil60(m){
+ const e=seer&&seer.position;if(!e||sharp60)return false;
+ const dx=e.x-m.x,dz=e.z-m.z;if(abs(dx)>2||abs(dz)>2)return false;
+ const y=e.y-m.y;if(y<-.4||y>2.3)return false;
+ let d=hypot(dx,dz);const far=m.veil60?.98:.84;if(d<far)return true;
+ if(m.job.kind!=='porter')return false;
+ const s=sin(m.heading),c=cos(m.heading),a=dx*s+dz*c,b=dx*c-dz*s-.188;
+ return hypot(max(0,abs(a)-.83),b)<far-.38
  }
  motion.push(t=>{
  if(first===null){first=t;prior=t}
  elapsed+=min(.116,max(0,t-prior));prior=t;
  stage(elapsed)
  });
- scene.userData.bian60={people:census,hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed,sharp(v){sharp60=v||null;crowd60()}};
+ scene.userData.bian60={people:census,hulls,stage,routes:trajectories,slots:jointId,matrices:palette,seconds:()=>elapsed,sharp(v){sharp60=v||null;/* 畫像要畫的人剛好被藏起來：先讓他出現 */if(v)for(let m of census)if(m.veil60){pose(m,elapsed);expression(m,elapsed);m.veil60=false;rigTex.needsUpdate=true}crowd60()}};
   // Root displacement follows distance, independent of frame rate. Legs solve
  // hip/knee angles toward a planted foot for the first half of each step.
 
@@ -2139,6 +2180,7 @@ if(town){
  let shin=hinge(J[5],thigh,a,.42,0,angleA-angleB);
  let toe=hinge(J[6],root,a,.086,0,-Math.atan(grade)+lift*2.03*cos((u-.52)*tau),0,0,height-.086,forward);
  write(k,thigh);write(k+1,shin);write(k+2,toe);
+ if(walk){const i=k*16+12;palette[i+1]=.346*sin(angleA);palette[i+2]=.766+bob-.346*cos(angleA);palette[i+3]=forward;palette[i+17]=height;palette[i+18]=m.coat===7?.1:.088;palette[i+19]=.766+bob}
  let l=base+(side<0?10:12),{elbow,hand}=m.hands[side<0?0:1];
  let swing=0,flex=0,out=0;
  if(walk){
