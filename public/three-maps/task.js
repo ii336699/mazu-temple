@@ -43,7 +43,7 @@ function panel(title,html){api.resetInput();journal.innerHTML='<div class="row">
 function maps(){
  const flat=document.body.classList.contains('flat')?'&flat=1':'';
  const link=v=>'<a class="quest" href="?zone='+v.id+flat+'"><b>'+v.title+'</b><em>'+(api.state().zoneId===v.id?'重新進入':'進入 ›')+'</em></a>';
- panel('換地圖', (/audio-fix|127\.0\.0\.1|localhost/.test(location.hostname)?'<a class="quest" href="workshop.html?zone='+areaOf(api.state().zoneId).id+flat+'">委託人小遊戲 · 測試用 ›</a>':'')+'<p>換到別的地方，任務進度會幫你留著。</p>'+api.trips.slice(0,3).map(link).join('')+'<h3>雲湖 · 塔內畫閣</h3>'+api.trips.slice(3).map(link).join(''))
+ panel('換地圖', (/[a-z0-9]-mazu-temple\.|127\.0\.0\.1|localhost/.test(location.hostname)?'<a class="quest" href="workshop.html?zone='+areaOf(api.state().zoneId).id+flat+'">委託人小遊戲 · 測試用 ›</a>':'')+'<p>換到別的地方，任務進度會幫你留著。</p>'+api.trips.slice(0,3).map(link).join('')+'<h3>雲湖 · 塔內畫閣</h3>'+api.trips.slice(3).map(link).join(''))
 }
 function book(area=regionFor(current())){
  const list=tasks.filter(q=>regionFor(q)===area),count=list.filter(won).length;

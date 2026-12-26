@@ -669,7 +669,7 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
 "use strict";
 /* 新地圖（GPT v35）開關，只在測試站：網址 ?map=35 打開並記住、?map=0 關掉。開著的時候舊地圖不蓋（12/18 07:59 主委「我沒有要蓋舊地圖啊」）；新地圖載入失敗會變回 false，舊地圖照常蓋回來 */
 let MAPON=(()=>{
-  if(!/audio-fix|^127\.0\.0\.1$|^localhost$/.test(location.hostname))return false;
+  if(!/audio-fix|lake-next|^127\.0\.0\.1$|^localhost$/.test(location.hostname))return false;
   const q=new URLSearchParams(location.search).get("map");
   if(q==="35"||q==="0"){
     try{if(q==="35")localStorage.setItem("mz.map",q);else localStorage.removeItem("mz.map");}catch(_){}
@@ -7813,7 +7813,7 @@ setTimeout(async function autoPreDl(){ try{ if(PREDL.done||PREDL.busy||IN_ARTIFA
 HANDLERS.perfPanel=(v,b)=>{ perfPanel(!PERF.on); b.setAttribute("aria-pressed",String(PERF.on)); };
 HANDLERS.fps60=(v,b)=>{ PACE.smooth=!PACE.smooth; save("mz.fps60",PACE.smooth); b.setAttribute("aria-pressed",String(PACE.smooth)); toast(PACE.smooth?"流暢模式開啟：一直 60 格":"省電：沒在操作時降低格數"); };
 /* (12/20 15:47 主委「有辦法讓玩家 可以自己選要用新地圖還舊地圖玩嗎」): 設定裡選新／舊地圖，記在這支手機，重新載入後生效。只在有新地圖的站（目前只有測試站）才出現。 */
-function MAPPICK(){ if(!/audio-fix|^127\.0\.0\.1$|^localhost$/.test(location.hostname)) return ""; const on=MAPON; return `<div class="group"><span class="group-label">地圖</span><p class="lead">選好會重新載入，這支手機會記住。</p><div class="chips"><button class="chip${on?" on":""}" data-act="mapPick" data-v="35">🏮 新地圖${on?" ✓":""}</button><button class="chip${on?"":" on"}" data-act="mapPick" data-v="0">🏯 舊地圖${on?"":" ✓"}</button></div></div>`; }
+function MAPPICK(){ if(!/audio-fix|lake-next|^127\.0\.0\.1$|^localhost$/.test(location.hostname)) return ""; const on=MAPON; return `<div class="group"><span class="group-label">地圖</span><p class="lead">選好會重新載入，這支手機會記住。</p><div class="chips"><button class="chip${on?" on":""}" data-act="mapPick" data-v="35">🏮 新地圖${on?" ✓":""}</button><button class="chip${on?"":" on"}" data-act="mapPick" data-v="0">🏯 舊地圖${on?"":" ✓"}</button></div></div>`; }
 HANDLERS.mapPick=(v,el)=>{ const want=(el&&el.dataset&&el.dataset.v)||v; if((want==="35")===MAPON){ toast("已經是這個地圖了",1600); return; } try{ if(want==="35") localStorage.setItem("mz.map","35"); else localStorage.removeItem("mz.map"); }catch(_){ } toast(want==="35"?"換成新地圖，重新載入中…":"換回舊地圖，重新載入中…",2200); setTimeout(()=>{ const u=new URL(location.href); u.searchParams.set("map",want); location.replace(u.href); },900); };
 HANDLERS.quality=v=>{ if(KQ.lv){ KQ.lv=0; KQ.man=Date.now(); kqSave(); Q.mode=v; save("mz.q",v); toast("畫質已改好，重新載入中…",2200); setTimeout(()=>location.reload(),900); return; } if((v==="lite")!==Q.lite){ Q.mode=v; save("mz.q",v); toast(v==="lite"?"切換為低配，重新載入中…":"離開低配，重新載入中…",2500); setTimeout(()=>location.reload(),900); return; } applyQuality(v==="auto"?(perf.done&&Q.low?"low":"high"):v,false); if(v==="auto"){ Q.mode="auto"; save("mz.q","auto"); } openGfx(); toast(v==="low"?"已切換為省電畫質":v==="high"?"已切換為高畫質":"畫質改為自動偵測"); };
 HANDLERS.toggleNpc=(v,b)=>{ showNpc=!showNpc; save("mz.npc",showNpc); b.setAttribute("aria-pressed",String(showNpc)); buildNpcs(); toast(showNpc?"已顯示示範香客":"已隱藏示範香客"); };
@@ -27078,7 +27078,7 @@ setTimeout(()=>{ try{ lmBeams(); }catch(e){} },3000);
    Test server only for now (QON). The new maps (望月丘陵, 曠野, 沙漠, 雲湖) are not in the game yet, so their 40 quests wait in
    docs/quests-v67.json; what runs here is one test quest in town to try the engine.
    Step types: talk 對話 · visit 到點確認 · hold 按住 · collect 撿東西（地上會發光）· deliver 交東西 · mini 小遊戲（還沒做的先用「過關」代替，只在測試站）. ================= */
-const QON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
+const QON=/^(audio-fix-|lake-next-|v24-scene-|localhost|127\.)/.test(location.host);
 const QNPC={ po:{name:"阿嬤",nl:"po"} }; /* who a quest can talk to: a townsperson already in the game (nl = their NL id), or a fixed spot (xz) */
 const QDEF=[];
 const QMINI={}; /* QMINI[name]=(step,done)=>… — a mini game registers itself here; until then the test server shows a 「過關」 button */
@@ -27849,7 +27849,7 @@ setTimeout(()=>{ try{ const Q=XQ(); Object.keys(XHAT).forEach(nd=>{ if(Q.d[nd]) 
 if(WINTER.on) setTimeout(()=>{ try{ const Q=XQ(); XQT.forEach(t=>{ if(t[2]&&(Q.c[t[2]]|0)>=t[3]&&!Q.d[t[0]]) xqGive(t[0]); }); }catch(e){} try{ if(typeof bag!=="undefined"&&bag&&!XQ().d.cocoa){ xqAdd("login",1,true); setTimeout(()=>toast("🎄 冬天來了！背包裡的「聖誕任務」可以看怎麼拿聖誕家具",4200),3800); } }catch(e){} },9000);
 
 /* (12/15 23:34 主委「12/11那批先全下架」): the whole 12/11 batch below is switched off on the live site — only the test servers (audio-fix-…, v24-scene-…, local) still have it */
-const T2ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
+const T2ON=/^(audio-fix-|lake-next-|v24-scene-|localhost|127\.)/.test(location.host);
 /* ================= 12/11 鎮民的信、特別訪客、鎮上評分、四棟新建築 (主委 12/11 01:16「現在開始幫我寫以上所有系統」)
    All of it lives here, inside LIFE, so it can use the townsfolk (NPCS, NR), the bag (LF, GI) and the sheets. What is only yours
    (letters, what you bought, research, the bank) is in bag.lf.t2; what everyone shares (the week's town score, the museum's first
@@ -29414,7 +29414,7 @@ window.MZ_MEM35=(()=>{ const S={on:false,packed:0,rest:0,back:0,trim:0,adopt:0,B
    in the main world 3000 m east (x+RGX_OX): the hills are drawn first with the camera moved back by that much, then the main scene (everyone, their
    names, bubbles, quest marks) on top with the same depth — so several players in the hills see each other without anything else changing. ===== */
 const RGX_OX=3000, MUS_OX=5000; /* (12/21 主委「我想要他是獨立地圖 門口進去才會進到獨立地圖的博物館」: the museum's inside is a second map of the same kind, 5000 m east) */
-const RGX=(()=>{ const ON=/^(audio-fix-|v24-scene-|localhost|127\.)/.test(location.host);
+const RGX=(()=>{ const ON=/^(audio-fix-|lake-next-|v24-scene-|localhost|127\.)/.test(location.host);
   const R={on:ON,k:null,st:"off",sc:null,zone:null,api:null,cam:new T.PerspectiveCamera(),err:null,shT:0,lit:null};
   const B="/moon67/";
   const inR=x=>x>RGX_OX-400&&x<MUS_OX-400, inM=x=>x>MUS_OX-400;
