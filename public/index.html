@@ -23762,7 +23762,7 @@ function fshDrop(s){ scene.remove(s.m); s.m.material.dispose(); }
 function fshTick(dt){ const on=shadowOK(), p=meAv.pos; FSH.t-=dt;
   if(on&&FSH.t<=0){ FSH.t=.9; if(FSH.list.length<FSH_MAX) for(let tr=0;tr<6;tr++){ const a=Math.random()*6.283, d=2.5+Math.random()*12, x=p.x+Math.sin(a)*d, z=p.y+Math.cos(a)*d, w=waterAt(x,z); if(!w||(w.k==="g"&&!godOpen())) continue; if(spotLeft(w.k,x,z)<=0) continue; if(!fshDeep(x,z,w.k,w.y)) continue; if(FSH.list.some(q=>Math.hypot(q.x-x,q.z-z)<1.6)) continue; FSH.list.push(fshMake(x,z,w)); break; } }
   for(let i=FSH.list.length-1;i>=0;i--){ const s=FSH.list[i]; if(s.fid&&!s.gone) s.life=0; s.t+=dt; s.life+=dt; s.chk-=dt;
-    const dead=!on||s.life>s.max||Math.hypot(s.x-p.x,s.z-p.y)>19||s.gone; if(s.chk<=0){ s.chk=.3; const ax=s.x+Math.sin(s.h)*.9, az=s.z+Math.cos(s.h)*.9, w=waterAt(ax,az); if(!w||w.k!==s.k||Math.abs(w.y-s.y)>.3||!fshDeep(ax,az,s.k,s.y)) s.h+=Math.PI*(.6+Math.random()*.8); else s.h+=(Math.random()-.5)*.7; if(spotLeft(s.k,s.x,s.z)<=0) s.gone=1; }
+    const far=Math.hypot(s.x-p.x,s.z-p.y)>(s.did?42:19), dead=!on||s.life>s.max||far||s.gone; if(s.did&&far) EVSEEN.delete(s.did); if(s.chk<=0){ s.chk=.3; const ax=s.x+Math.sin(s.h)*.9, az=s.z+Math.cos(s.h)*.9, w=waterAt(ax,az); if(!w||w.k!==s.k||Math.abs(w.y-s.y)>.3||!fshDeep(ax,az,s.k,s.y)) s.h+=Math.PI*(.6+Math.random()*.8); else s.h+=(Math.random()-.5)*.7; if(spotLeft(s.k,s.x,s.z)<=0) s.gone=1; }
     const burst=Math.max(0,Math.sin(s.t*.7))*.6; s.x+=Math.sin(s.h)*s.v*(.4+burst)*dt; s.z+=Math.cos(s.h)*s.v*(.4+burst)*dt;
     s.op+=((dead?0:.46)-s.op)*Math.min(1,dt*(dead?2.5:1)); if(dead&&s.op<.015){ fshDrop(s); FSH.list.splice(i,1); continue; }
     s.m.material.opacity=s.op; s.m.position.set(s.x,s.y+.015,s.z); s.m.material.userData.beat35.value=s.t*5;s.m.rotation.z=s.h+Math.PI+Math.sin(s.t*5)*.027; } }
@@ -23780,7 +23780,7 @@ function localFish47(f){
   }
   return {...f,n,local39:true,legend47:legend,r:legend?4:region.legendary?Math.min(f.r,3):f.r};
 }
-function fishWait(){ const w=F.w, b=baitFor(w.w.k); F.fish=localFish47(roll(w.w.k,F.R,b)); { const q=FSH.list.find(s=>s.fid&&!s.gone&&Math.hypot(s.x-w.x,s.z-w.z)<4); if(q&&FBY[q.fid]){ F.fish=FBY[q.fid]; q.gone=1; } } /* (the chair put this one here: 圖鑑 → 放) */ F.hook55=new Map([[(b?.n||"")+!!F.R.moon57,F.fish]]); F.empty=!F.fish||spotLeft(w.w.k,w.x,w.z)<=0; const near=F.empty?null:fshTake(w.x,w.z), own=b&&F.fish&&b.t.includes(F.fish.id)?.75:1;
+function fishWait(){ const w=F.w, b=baitFor(w.w.k); F.fish=localFish47(roll(w.w.k,F.R,b)); { const q=FSH.list.find(s=>s.fid&&!s.gone&&Math.hypot(s.x-w.x,s.z-w.z)<4); if(q&&FBY[q.fid]){ F.fish=FBY[q.fid]; q.gone=1; dxTook(q.did); } } /* (the chair put this one here: 圖鑑 → 放) */ F.hook55=new Map([[(b?.n||"")+!!F.R.moon57,F.fish]]); F.empty=!F.fish||spotLeft(w.w.k,w.x,w.z)<=0; const near=F.empty?null:fshTake(w.x,w.z), own=b&&F.fish&&b.t.includes(F.fish.id)?.75:1;
   F.wt=(near?4+Math.random()*5:11+Math.random()*13)*own; if(F.empty) F.wt=14+Math.random()*4; F.came=near; F.an=null; F.lost=0; }
 /* ---------- fishing ---------- */
 let F=null;
@@ -26330,7 +26330,7 @@ function bugSwing(){ const o=bugNear; if(!o||BG2.swing) return; if(ISL.on){ cons
   const net=netMesh(N.t); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(net); net.position.set(0,-.05,0); net.rotation.set(-2.2,0,0);
   BG2.swing={o,net,t:0,done:0}; try{ tone(320,.16,.05,"sawtooth"); tone(520,.12,.04,"triangle",.08); }catch(e){} }
 function bugTry(o){ if(o.myst!=null) return mystTry(o); const FP=false||!ISL.on&&!!(window.MZ_FREEPLAY&&MZ_FREEPLAY()); if(ISL.on?!ISLE._t.spend(.3,.2):(!FP&&!enPay(1))) return; /* (11/22 主委「抓昆蟲每次扣1」) */ const N=ISL.on?{t:1,u:((bag.isl.tool||{}).net|0),isl:1}:NETD(), b=o.b, ok=Math.random()<NET_RATE[N.t][b[4]-1]; if(ok){if(field39()){field39().record(b[1]);}
- if(N.isl){ try{ ISLE._t.wear("net"); }catch(e){} N.u=(bag.isl.tool.net|0); } else if(!FP) N.u--; const dx=BUGDEX(), e=dx[b[0]]||(dx[b[0]]=[0,Date.now()]); const first=!e[0]; e[0]++; { const sz=bugSzRoll(b[0]), big=!first&&!(e[2]>=sz); if(!(e[2]>=sz)) e[2]=sz; BUG_LAST={sz,big}; } if(!window.MZ_ISLTAKE||MZ_ISLTAKE("bug:"+b[0])) giAdd("bug:"+b[0],1); save(); try{ if(b[10]==="w") xqAdd("wbug",1); }catch(e3){} try{ profSave(true); statInc("bugCatch"); const D=DAY3("bgR"); D.n++; rankPost("bug",D.n); }catch(_){} try{ if(b[4]>=4){ const L=DAY3("bgL"); L.n++; save(); rankPost("bugL",L.n); } }catch(_){} /* (legendary bugs of the day, for the paper) */
+ if(N.isl){ try{ ISLE._t.wear("net"); }catch(e){} N.u=(bag.isl.tool.net|0); } else if(!FP) N.u--; const dx=BUGDEX(), e=dx[b[0]]||(dx[b[0]]=[0,Date.now()]); const first=!e[0]; e[0]++; dxTook(o.did); { const sz=bugSzRoll(b[0]), big=!first&&!(e[2]>=sz); if(!(e[2]>=sz)) e[2]=sz; BUG_LAST={sz,big}; } if(!window.MZ_ISLTAKE||MZ_ISLTAKE("bug:"+b[0])) giAdd("bug:"+b[0],1); save(); try{ if(b[10]==="w") xqAdd("wbug",1); }catch(e3){} try{ profSave(true); statInc("bugCatch"); const D=DAY3("bgR"); D.n++; rankPost("bug",D.n); }catch(_){} try{ if(b[4]>=4){ const L=DAY3("bgL"); L.n++; save(); rankPost("bugL",L.n); } }catch(_){} /* (legendary bugs of the day, for the paper) */
     bugPuff(o.sp.position,b[4]>=3?"#ffe27a":"#bff0a0",b[4]>=3?26:14,b[4]>=3?2.4:1.6); o.catching=1; o.sp.scale.multiplyScalar(1.4);
     try{ (b[4]>=3?[784,988,1175,1568,2093]:[784,988,1175]).forEach((f,k)=>tone(f,.13,.05,"triangle",k*.07)); navigator.vibrate&&navigator.vibrate(b[4]>=3?[40,40,80]:40); }catch(_){}
     setTimeout(()=>bugCard(b,first,N),520); if(!N.isl&&N.u<=0) setTimeout(()=>toast(`${NETS[N.t].n}用壞了！`,2400),2600); }
@@ -26377,13 +26377,13 @@ function mystPick(){ const m=MQ(), w=[]; let t=0; for(let i=0;i<MYT;i++){ const 
 function mystSpot(){ const p=meAv.pos, y0=bugGround(p.x,p.y); for(let t=0;t<40;t++){ const a=Math.random()*6.283, d=4.5+Math.random()*5.5, x=p.x+Math.sin(a)*d, z=p.y+Math.cos(a)*d; let ok=!waterAt(x,z); for(let k=1;ok&&k<=d/.5;k++){ const u=Math.min(1,k*.5/d); ok=walkable(p.x+(x-p.x)*u,p.y+(z-p.y)*u); } if(!ok) continue; const y=bugGround(x,z); if(!Number.isFinite(y)||Math.abs(y-y0)>1.2) continue; return [x,z,y]; } return null; }
 const myFree=()=>!busy()&&!customizing&&!myFly&&!CHUTE&&!window.MZ_GLIDE&&!window.MZ_HOLD&&!(SHOPX&&SHOPX.on)&&!document.hidden;
 function mystSpawn(i,on){ if(!on&&(MYS.o||MYS.busy)) return; const at=on||mystSpot(); if(!at) return false; if(!on) MYS.busy=1;
-  myRig().then(()=>window.mystLoad(T,i)).then(g=>{ if(!on) MYS.busy=0; if(!on&&(MYS.o||!myFree()||Math.hypot(at[0]-meAv.pos.x,at[1]-meAv.pos.y)>30)){ g.scene.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); if(q.material.map) q.material.map.dispose(); q.material.dispose(); } }); return; }
+  myRig().then(()=>window.mystLoad(T,i)).then(g=>{ if(!on) MYS.busy=0; if(!on&&(MYS.o||!myFree()||Math.hypot(at[0]-meAv.pos.x,at[1]-meAv.pos.y)>30)||on&&BG2.list.some(q=>q.did&&q.did===on[3])){ g.scene.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); if(q.material.map) q.material.map.dispose(); q.material.dispose(); } }); return; }
     const fly=MYFLY.includes(i), rig=window.mystRig(T,g,{i,fly}), root=new T.Group(), S=fly?.78:.66; rig.body.scale.setScalar(S); root.add(rig.body);
     root.traverse(q=>{ q.userData.noMerge=1; q.userData.mapKeep=1; if(q.isMesh){ q.frustumCulled=false; if(q.material) q.material.userData.noSnow=1; if(q.material&&q.material.emissive){ q.material.emissive.set("#ffffff"); q.material.emissiveMap=q.material.map; q.material.emissiveIntensity=.3; } } });
     Object.assign(root.userData,{mapKeep:1,mzRC:"g",noBuild:1,zoneKeep:1,islKeep:1,noMerge:1,noPick:1});
     const [x,z,gy]=at, o={b:["myst"+i,MYN[i],"✨",0,MYR(i),"myst","",fly?1:0,0,"","myst"],myst:i,kind:"myst",fly,rig,m:root,sp:root,x,z,gy,h:fly?1.05:.13,ph:Math.random()*6,age:0,esc:0,tx:null,base:[x,z],st:.8,to:null,th:Math.random()*6.283,flee:0,face:1,vx:0,vz:0};
     /* (13:37 主委「我說的特效是昆蟲檔案裡面本來的那個特效 不用特別用光柱 太明顯了」: nothing but its own particles, from rig.js; a soft chime) */
-    root.position.set(x,gy+o.h,z); scene.add(root); BG2.list.push(o); if(on){ o.put=1; return; } MYS.o=o;
+    root.position.set(x,gy+o.h,z); scene.add(root); BG2.list.push(o); if(on){ o.put=1; o.did=on[3]||""; if(o.did&&!EVT.drops.some(d=>d.id===o.did)) mystGone(o); return; } MYS.o=o;
     const m=MQ(); m.left=Math.max(0,(m.left|0)-1); m.lv=1; m.wait=900+Math.random()*1500; save(); try{ [1319,1760].forEach((f,k)=>tone(f,.3,.018,"sine",k*.16)); }catch(e){}
   }).catch(e=>{ if(on) toast("沒有放出來：檔案下載失敗，再按一次",3000); else { MYS.busy=0; MYS.try=20; } console.warn("神秘昆蟲",e); }); return true; }
 function mystGone(o,puff){ if(puff) bugPuff(o.m.position,"#fff0c0",16,2); scene.remove(o.m); try{ o.rig.free(); }catch(e){} const k=BG2.list.indexOf(o); if(k>=0) BG2.list.splice(k,1); if(MYS.o===o){ MYS.o=null; const m=MQ(); if(m.lv){ m.lv=0; save(); } } }
@@ -26395,7 +26395,7 @@ function mystMove(o,dt){ const P=o.m.position; o.ph+=dt;
   if(vx||vz){ const w=Math.atan2(-vx,-vz); let d=w-o.th; d=Math.atan2(Math.sin(d),Math.cos(d)); o.th+=d*Math.min(1,dt*5); } o.m.rotation.set(0,o.th,0); o.rig.step(Math.min(.05,dt)); }
 /* swinging the net at it: the same 體力, the same net and the same chances as the other 稀有 / 傳說 ones, but three tries, not two */
 function mystTry(o){ const isl=ISL.on, FP=!isl&&!!(window.MZ_FREEPLAY&&MZ_FREEPLAY()); if(isl?!ISLE._t.spend(.3,.2):(!FP&&!enPay(1))) return; const N=isl?{t:1}:NETD(), i=o.myst;
-  if(Math.random()<NET_RATE[N.t][MYR(i)-1]){ if(isl){ try{ ISLE._t.wear("net"); }catch(e){} } else if(!FP) N.u--; const m=MQ(), e=m.d[i]||(m.d[i]=[0,Date.now()]), first=!e[0]; e[0]++; m.b[i]=(m.b[i]|0)+1; if(MYS.o===o) m.lv=0; const s0=m.s; if(!m.s) m.s=1; save(); try{ profSave(true); statInc("bugCatch"); }catch(_){}
+  if(Math.random()<NET_RATE[N.t][MYR(i)-1]){ if(isl){ try{ ISLE._t.wear("net"); }catch(e){} } else if(!FP) N.u--; const m=MQ(), e=m.d[i]||(m.d[i]=[0,Date.now()]), first=!e[0]; e[0]++; m.b[i]=(m.b[i]|0)+1; dxTook(o.did); if(MYS.o===o) m.lv=0; const s0=m.s; if(!m.s) m.s=1; save(); try{ profSave(true); statInc("bugCatch"); }catch(_){}
     bugPuff(o.m.position,"#ffe27a",34,2.8); o.catching=1; try{ [784,988,1175,1568,2093,2637].forEach((f,k)=>tone(f,.15,.05,"triangle",k*.08)); navigator.vibrate&&navigator.vibrate([40,40,80]); }catch(_){}
     setTimeout(()=>mystCard(i,first,s0),520); if(!isl&&N.u<=0) setTimeout(()=>toast(`${NETS[N.t].n}用壞了！`,2400),4200); return; }
   o.esc++; bugPuff(o.m.position,"#ffffff",10,1.4); try{ tone(260,.18,.05,"triangle"); tone(200,.2,.04,"triangle",.1); }catch(_){}
@@ -26444,9 +26444,20 @@ HANDLERS.dxT=v=>{ if(!me.sp) return; const [a,c,k]=String(v).split("|"), nm=dxN(
   if(a==="get"){ const d=LF(); if(c==="b"){ const e=BUGDEX()[k]||(BUGDEX()[k]=[0,Date.now()]); e[0]++; giAdd("bug:"+k,1); } else if(c==="m"){ mystAdd(+k,1); } else { const sz=L.pkFishSize(k), e=d.fish[k]||(d.fish[k]=[0,0,Date.now()]); e[0]++; e[1]=Math.max(e[1],sz); d.inv.push([k,sz]); } save(); toast(`🎒 拿到「${nm}」，在背包裡`,2000); return; }
   if(a==="gift"){ window.MZ_GIFTWANT={c,k,n:nm,ic:c==="f"?fishIcon(k):c==="m"?myPic(+k):bugPic(k)}; HANDLERS.giftList(); return; }
   if(SHOPX&&SHOPX.on){ toast("先離開店裡或房間，到外面再放",2600); return; }
-  if(c==="f"){ const p=meAv.pos, A0=dxAhead(); let at=null; for(let d=1.5;d<=17&&!at;d+=.7) for(let t=0;t<22&&!at;t++){ const a2=A0+(t%2?1:-1)*Math.ceil(t/2)*.29, x=p.x+Math.sin(a2)*d, z=p.y+Math.cos(a2)*d, w=waterAt(x,z); if(w&&fshDeep(x,z,w.k,w.y)) at=[x,z,w]; } if(!at||!shadowOK()){ toast("附近沒有水，走到河邊、池邊或海邊再放",3000); return; } closeSheet(); const s=fshMake(at[0],at[1],at[2]); s.fid=k; s.v=.12; FSH.list.push(s); toast(`🐟 放了一條「${nm}」，把魚線拋到那個魚影旁邊，咬的就是牠`,4600); return; }
-  closeSheet(); const at=dxSpot(), up=myFly?"（你在飛，牠在你下面的地上）":"，就在你前面"; if(c==="m"){ mystSpawn(+k,at); toast(`✨ 放出「${nm}」${up}`,3200); return; }
-  BUGPUT=1; let n0=BG2.list.length; try{ for(let t=0;t<6&&BG2.list.length===n0;t++) bugSpawn(k,true,[at[0],at[1]]); }catch(e){ console.warn("放昆蟲",e); } finally{ BUGPUT=0; } const o=BG2.list[BG2.list.length-1]; toast(BG2.list.length>n0?`🦋 放出「${nm}」${o.surf?"，在旁邊的樹幹或牆上":up}`:"這裡放不下，換個地方再試",3200); };
+  let at=null; if(c==="f"){ const p=meAv.pos, A0=dxAhead(); for(let d=1.5;d<=17&&!at;d+=.7) for(let t=0;t<22&&!at;t++){ const a2=A0+(t%2?1:-1)*Math.ceil(t/2)*.29, x=p.x+Math.sin(a2)*d, z=p.y+Math.cos(a2)*d, w=waterAt(x,z); if(w&&fshDeep(x,z,w.k,w.y)) at=[x,z]; } if(!at||!shadowOK()){ toast("附近沒有水，走到河邊、池邊或海邊再放",3000); return; } } else at=dxSpot();
+  closeSheet(); const r1=v=>Math.round(v*10)/10, x=r1(at[0]), z=r1(at[1]), solo=ISL.on||(typeof USE_CF!=="undefined"&&USE_CF&&!ck()); /* (夢見島 is each player's own) */
+  if(solo) dxPlace(c,k,x,z,""); else evtSend({op:"drop",k:"bug",b:c==="m"?"myst"+k:c==="f"?"fish_"+k:k,n:1,x,z,min:DXMIN,p:1},2);
+  toast((c==="f"?`🐟 放了一條「${nm}」，魚線拋到那個魚影旁邊，咬的就是牠`:`${c==="m"?"✨":"🦋"} 放出「${nm}」，${myFly?"你在飛，牠在你下面的地上":"就在你前面"}`)+(solo?ISL.on?"":"。只有你看得到：要大家都看到，請先在主委工具輸入密碼":`。附近的人都看得到，留 ${DXMIN} 分鐘`),4600); };
+/* (12/26 16:13 主委「維持各看各的 但我放的大家都看得到」): what the chair puts down goes to every page as one of the 活動 drops (worker /evt, p = put by hand) and
+   each page draws it at that spot; everyone can catch their own copy once (lf.pc remembers which, so opening the page again gives no second one) */
+const DXMIN=10, dxGot=()=>{ const d=LF(); if(!Array.isArray(d.pc)) d.pc=[]; return d.pc; }, dxTook=did=>{ if(!did) return; const L2=dxGot(); if(!L2.includes(did)){ L2.push(did); if(L2.length>60) L2.splice(0,L2.length-60); save(); } };
+function dxPlace(c,k,x,z,did){ if(c==="f"){ const w=waterAt(x,z); if(!w||!FBY[k]) return; const q=fshMake(x,z,w); q.fid=k; q.did=did; q.v=.12; FSH.list.push(q); return; }
+  if(c==="m"){ mystSpawn(+k,[x,z,bugGround(x,z),did]); return; } if(!BUG_BY[k]) return;
+  BUGPUT=1; const n0=BG2.list.length; try{ for(let t=0;t<6&&BG2.list.length===n0;t++) bugSpawn(k,true,[x,z]); }catch(e){ console.warn("放昆蟲",e); } finally{ BUGPUT=0; } if(BG2.list.length>n0) BG2.list[BG2.list.length-1].did=did; }
+let dxT0=0; function dxDrops(dt){ if((dxT0-=dt)>0) return; dxT0=.5; const now=Date.now(), p=meAv.pos, live=did=>EVT.drops.some(d=>d.id===did&&+d.until>now);
+  for(const o of BG2.list.slice()) if(o.did&&!o.catching&&!live(o.did)) bugRemove(o,true); for(const q of FSH.list) if(q.did&&!live(q.did)) q.gone=1; /* (time up, or 收回 in 活動中心) */
+  if(ISL.on||SHOPX&&SHOPX.on) return; const got=dxGot();
+  for(const d of EVT.drops){ if(!d.p||+d.until<now||EVSEEN.has(d.id)||got.includes(d.id)||Math.hypot(p.x-d.x,p.y-d.z)>40) continue; EVSEEN.add(d.id); const b=String(d.b||""), m=b.match(/^myst(\d+)$/), f=b.match(/^fish_(.+)$/); if(m){ if(+m[1]<MYT) dxPlace("m",m[1],d.x,d.z,d.id); } else if(f) dxPlace("f",f[1],d.x,d.z,d.id); else dxPlace("b",b,d.x,d.z,d.id); } }
 function mystAdd(i,n){ const m=MQ(), e=m.d[i]||(m.d[i]=[0,Date.now()]); e[0]+=n; m.b[i]=(m.b[i]|0)+n; if(!m.s) m.s=1; }
 { const st=document.createElement("style"); st.textContent=`.dxc{display:flex;flex-direction:column;gap:3px;min-width:0}.dxc>button{width:100%;flex:1}.dxs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}#sheet .lf-dex .dxs .dxb{min-width:0;min-height:30px;padding:0;border-radius:8px;border:1px solid #b8862f;background:#8e1c14;color:#fff;font-size:13px;font-weight:800;box-shadow:none}#sheet .dxr{margin:8px 0}#sheet .dxr button{padding:10px 4px;font-size:15px}`; document.head.append(st); }
 /* every frame: today's count, the wait, a word when a piece is ready */
@@ -26456,7 +26467,7 @@ function mystTick(dt){ if(!me) return; const m=MQ(), p=meAv.pos; if(m.day!==toda
   if(MYS.o||MYS.busy||(m.left|0)<=0) return; if(Math.hypot(p.x-MYS.px,p.y-MYS.pz)>.5){ MYS.px=p.x; MYS.pz=p.y; MYS.idle=0; } else MYS.idle+=dt; if(MYS.idle>45||document.hidden) return;
   m.wait=(+m.wait||0)-dt; if((MYS.sv+=dt)>30){ MYS.sv=0; save(); } if(m.wait>0||!myFree()) return; if((MYS.try-=dt)>0) return; MYS.try=3; mystSpawn(mystPick()); }
 L.mystDbg=()=>({FSH,mystTick,mystGone,MYS,MQ,mystSpawn,mystTry,mystPan,mystMei,mystPick,mystDex,mystSpot});
-let bugPre=false; function bugTick(dt){ try{ mystTick(dt); }catch(e){ console.warn("神秘昆蟲",e); } try{ ghqTick(dt); }catch(e){} const p=meAv.pos, inTown=BG2.list.some(o=>o.put||o.myst!=null)||!!field39()||(((TOWNX&&TOWNX.on)||(p.y>FRONT.walk1-3&&Math.abs(p.x)<120))&&!ISL.on)||(ISL.on&&islIn(p.x,p.y)); /* (12/8: the island has its own bugs now) */ const c=bugChip(); if(inTown&&!BG2.list.some(o=>o.put||o.myst!=null)&&!bugPre){ bugPre=true; BUGS.forEach(b=>bugTexOf(b[0])); }
+let bugPre=false; function bugTick(dt){ try{ mystTick(dt); dxDrops(dt); }catch(e){ console.warn("神秘昆蟲",e); } try{ ghqTick(dt); }catch(e){} const p=meAv.pos, inTown=BG2.list.some(o=>o.put||o.myst!=null)||!!field39()||(((TOWNX&&TOWNX.on)||(p.y>FRONT.walk1-3&&Math.abs(p.x)<120))&&!ISL.on)||(ISL.on&&islIn(p.x,p.y)); /* (12/8: the island has its own bugs now) */ const c=bugChip(); if(inTown&&!BG2.list.some(o=>o.put||o.myst!=null)&&!bugPre){ bugPre=true; BUGS.forEach(b=>bugTexOf(b[0])); }
   for(let i=BUGP.length-1;i>=0;i--){ const q=BUGP[i]; q.t+=dt; q.m.position.x+=q.vx*dt; q.m.position.y+=q.vy*dt; q.m.position.z+=q.vz*dt; q.vy-=3*dt; q.m.material.opacity=Math.max(0,1-q.t/q.l); if(q.t>q.l){ scene.remove(q.m); q.m.material.dispose(); BUGP.splice(i,1); } }
   if(!inTown){ while(BG2.list.length) bugRemove(BG2.list[0]); c.hidden=true; if(BG2.sw) BG2.sw.hidden=true; return; }
   const evB=EVT.bug.until>Date.now(); BG2.t-=dt; if(BG2.t<=0){ BG2.t=evB?1:2; if(BG2.list.length<(Q.phone?7:9)+(evB?6:0)) bugSpawn(evB?evPick():undefined,evB); } try{ evBugDrops(); }catch(e){ console.warn("evt bugs",e); } /* (11/22 晚 主委「昆蟲到底都在哪 很少看見」: a few more at a time) */
@@ -26464,7 +26475,7 @@ let bugPre=false; function bugTick(dt){ try{ mystTick(dt); }catch(e){ console.wa
   let best=null, bd=2.4; for(let i=BG2.list.length-1;i>=0;i--){ const o=BG2.list[i]; o.age+=dt; o.ph+=dt; const P=o.m.position;
     if(o.catching){ const hp=meAv.root.position; P.lerp(new T.Vector3(hp.x,(o.b[10]==="moon"?hp.y:0)+1.4,hp.z),Math.min(1,dt*8)); o.sp.scale.multiplyScalar(Math.max(.5,1-dt*4)); if(Math.abs(o.sp.scale.y)<.08){ bugRemove(o); } continue; }
     o.ph-=dt; bugMove(o,dt);
-    const d=Math.hypot(p.x-P.x,p.y-P.z); if(d>(o.myst!=null?70:45)||o.age>(o.put?600:o.myst!=null?240:120)){ bugRemove(o); continue; } if(d<bd&&!o.tx){ bd=d; best=o; } }
+    const d=Math.hypot(p.x-P.x,p.y-P.z); if(d>(o.myst!=null?70:45)||o.age>(o.put?660:o.myst!=null?240:120)){ if(o.did) EVSEEN.delete(o.did); /* (walked off: it is there again when you come back) */ bugRemove(o); continue; } if(d<bd&&!o.tx){ bd=d; best=o; } }
   bugNear=best; c.hidden=!(best&&!busy()&&!F&&!BG2.swing&&!CHUTE); if(best&&!c.hidden){ const N=ISL.on?{t:((bag.isl||{}).tool||{}).net?1:0}:NETD(); c.textContent=best.myst!=null?`✨ 抓住牠！${N.t?"":ISL.on?"（要先做椰葉捕蟲網）":"（沒有網子）"}`:`🦋 抓${best.b[4]>=3?"（"+BUG_RN[best.b[4]]+"！）":""}${N.t?"":ISL.on?"（要先做椰葉捕蟲網）":"（沒有網子）"}`; }
   { const sw=netSwChip(), own=netOwned(); sw.hidden=c.hidden||own.length<2; if(!sw.hidden){ const N=NETD(); sw.textContent=`🔁 ${N.t?NETS[N.t].n.replace("捕蟲網","網")+" "+N.u+" 次":"選網子"}（換）`; } }
   try{ if(chip&&!chip.hidden&&!c.hidden) chip.style.bottom="calc(env(safe-area-inset-bottom,0px) + 182px)"; else if(chip) chip.style.bottom=""; }catch(e){} }
@@ -26825,7 +26836,7 @@ function evPick(){ const ids=EVT.bug.ids.filter(k=>BUG_BY[k]); const L2=ids.leng
 function evtSet(e,quiet){ if(!e) return; const was={fish:evOn("fish"),bug:evOn("bug"),dig:evOn("dig"),free:evOn("free")}, oldIds=new Set(EVT.drops.map(d=>d.id));
   EVT.fish=+e.fish||0; EVT.bug=e.bug&&+e.bug.until?{until:+e.bug.until,ids:Array.isArray(e.bug.ids)?e.bug.ids:[]}:{until:0,ids:[]}; EVT.dig=+e.dig||0; EVT.free=+e.free||0; FREE_EV=slotOf(Math.max(0,EVT.free-(+e.now||Date.now()))); EVT.drops=Array.isArray(e.drops)?e.drops.filter(d=>+d.until>Date.now()):[];
   if(!quiet){ const say=[]; if(evOn("free")&&!was.free) say.push(`🎉 無限暢玩開始！到 ${evHM(EVT.free)} 釣魚、抓蟲、挖寶都不用體力、沒有次數限制（女神池除外）`); if(evOn("fish")&&!was.fish) say.push(`🎣 釣魚熱門時間開始！到 ${evHM(EVT.fish)} 稀有的魚機率加倍`); if(evOn("bug")&&!was.bug) say.push(`🦋 昆蟲大量出現！到 ${evHM(EVT.bug.until)} 小鎮到處都是${EVT.bug.ids.length&&EVT.bug.ids.length<=3?EVT.bug.ids.map(k=>BUG_BY[k]?BUG_BY[k][1]:"").filter(Boolean).join("、"):"昆蟲"}`); if(evOn("dig")&&!was.dig) say.push(`⛏️ 挖寶熱門時間開始！到 ${evHM(EVT.dig)} 地上的裂縫冒得特別多`);
-    for(const d of EVT.drops) if(!oldIds.has(d.id)) say.push(d.k==="dig"?"⛏️ 小鎮某處出現了一個發粉紅光的活動地洞！":`🦋 小鎮某處出現了一群${BUG_BY[d.b]?BUG_BY[d.b][1]:"昆蟲"}！`);
+    for(const d of EVT.drops) if(!oldIds.has(d.id)&&!d.p) say.push(d.k==="dig"?"⛏️ 小鎮某處出現了一個發粉紅光的活動地洞！":`🦋 小鎮某處出現了一群${BUG_BY[d.b]?BUG_BY[d.b][1]:"昆蟲"}！`);
     say.slice(0,3).forEach((t,i)=>setTimeout(()=>{ try{ toast(t,4200); }catch(e){} },i*4400)); if(say.length){ try{ [784,988,1175].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.09)); }catch(e){} } }
   evBadge(); try{ freeTimer(); }catch(e){} }
 window.MZ_EVTSET=evtSet;
@@ -26856,14 +26867,14 @@ function evBadge(){ let el=document.getElementById("evBadge"); const on=[]; if(e
 setInterval(()=>{ try{ evBadge(); }catch(e){} },30000);
 /* the drops: bugs once per drop on this phone; the hole until you dig it (once per player) */
 const EVSEEN=new Set();
-function evBugDrops(){ const p=meAv.pos, now=Date.now(); for(const d of EVT.drops){ if(d.k!=="bug"||+d.until<now||EVSEEN.has(d.id)) continue; if(Math.hypot(p.x-d.x,p.y-d.z)>38) continue; EVSEEN.add(d.id); for(let i=0;i<Math.min(20,d.n|0||1);i++) bugSpawn(BUG_BY[d.b]?d.b:evPick(),true,[d.x,d.z]); } }
+function evBugDrops(){ const p=meAv.pos, now=Date.now(); for(const d of EVT.drops){ if(d.k!=="bug"||d.p||+d.until<now||EVSEEN.has(d.id)) continue; if(Math.hypot(p.x-d.x,p.y-d.z)>38) continue; EVSEEN.add(d.id); for(let i=0;i<Math.min(20,d.n|0||1);i++) bugSpawn(BUG_BY[d.b]?d.b:evPick(),true,[d.x,d.z]); } }
 function evDigDrops(){ const p=meAv.pos, now=Date.now(), got=(LF().evd||{}); for(const o of DG.list.slice()) if(o.ev&&!EVT.drops.some(d=>d.id===o.ev&&+d.until>now)) digRemove(o);
   for(const d of EVT.drops){ if(d.k!=="dig"||+d.until<now||got[d.id]) continue; if(DG.list.some(o=>o.ev===d.id)) continue; if(Math.hypot(p.x-d.x,p.y-d.z)>45) continue; digSpawn([d.x,d.z],d.id); } }
 /* 主委：活動控制台 */
 let EVSEL=new Set(), EVN=5, EVMIN=30;
 function evApply(b){ const now=Date.now(), until=now+(b.min||30)*60000, e={fish:EVT.fish,bug:{...EVT.bug},dig:EVT.dig,free:EVT.free,drops:EVT.drops.slice()};
   if(b.op==="free") e.free=b.off?0:until; else if(b.op==="fish") e.fish=b.off?0:until; else if(b.op==="bug") e.bug=b.off?{until:0,ids:[]}:{until,ids:b.ids||[]}; else if(b.op==="dig") e.dig=b.off?0:until;
-  else if(b.op==="drop") e.drops.push({id:now.toString(36)+Math.random().toString(36).slice(2,6),k:b.k,b:b.b||"",n:b.n||1,x:b.x,z:b.z,until});
+  else if(b.op==="drop") e.drops.push({id:now.toString(36)+Math.random().toString(36).slice(2,6),k:b.k,b:b.b||"",n:b.n||1,x:b.x,z:b.z,until,...(b.p?{p:1}:{})});
   else if(b.op==="clear") e.drops=b.k?e.drops.filter(d=>d.k!==b.k):[]; else if(b.op==="stop"){ e.fish=0; e.bug={until:0,ids:[]}; e.dig=0; e.free=0; e.drops=[]; } return e; }
 const evtRe=hub=>{ if(hub===2) return; if(hub){ try{ if(sheetKind==="ah") HANDLERS.ahOpen(); }catch(e){} return; } evtOpen(); };
 async function evtSend(b,hub){ if(typeof USE_CF==="undefined"||!USE_CF){ evtSet(evApply(b)); evtRe(hub); return; } const key=ck(); if(!key){ toast("請先在主委工具輸入密碼",2400); return; }
