@@ -351,6 +351,15 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   const solid=[];
   const wall=(x0,x1,z0,z1)=>solid.push({x0,x1,z0,z1});
   const disk=(x,z,r)=>solid.push({x,z,r});
+  /* 12/26：有些東西看得到、可是擋不住人。大岩石是橢圓的，以前只有中間一個圓會擋，從長的那一頭可以走進石頭裡，看到一片一片懸空的三角形；
+     古墓的圓柱、大塊的石頭、小船的兩頭也是。這些先記在 late70，等東西都擺好了才加進去：擺東西的時候會看 solid，先加的話亂數順序就變了，
+     每一片沙漠（還有船長的畫）都會跟原來不一樣。 */
+  const late70=[],bulk70=[],rock70=[];
+  /* 照外形擋：在膝蓋到頭頂的高度，繞著中心一圈量最遠到哪裡。P 是頂點（世界座標）；rel＝高度已經是離地多高了 */
+  const bulk=(cx,cz,P,rel)=>{const n=96,R=new Float32Array(n);for(let i=0;i<P.length;i+=3){const x=P[i],z=P[i+2],h=rel?P[i+1]:P[i+1]>terrain(cx,cz)+5?9:P[i+1]-terrain(x,z);if(h<.35||h>2.1)continue;const d=Math.hypot(x-cx,z-cz),a=((Math.atan2(x-cx,z-cz)/tau+1)*n)%n,k=Math.floor(a);R[k]=Math.max(R[k],d)}
+    /* 沒有量到的角度，用兩邊的補 */if(!R.some(r=>r>0))return;const R0=R.slice();for(let k=0;k<n;k++)if(!R0[k]){let a=1,b=1;while(!R0[(k-a+n)%n])a++;while(!R0[(k+b)%n])b++;R[k]=(R0[(k-a+n)%n]*b+R0[(k+b)%n]*a)/(a+b)}
+    bulk70.push({x:cx,z:cz,R,n,far:Math.max(...R)+.6})};
+  const inBulk=(b,x,z,mob)=>{const dx=x-b.x,dz=z-b.z,d=Math.hypot(dx,dz);if(d>b.far+mob)return false;const a=((Math.atan2(dx,dz)/tau+1)*b.n+b.n-.5)%b.n,k=Math.floor(a),f=a-k;return d<b.R[k]*(1-f)+b.R[(k+1)%b.n]*f+mob+.1};
   // 12/25 20:31：原本的金字塔（貼圖畫的石縫）換成 des/build.js 用一塊一塊石頭疊的，連同燈塔、碼頭那些新建築在下面 royal.raise 蓋。
   const trim=shiny(mat('#eab98b')),bronze=shiny(mat('#c88756',.72,{metalness:.35}),.6,{a:.02,b:.01,r:.72}), teal=shiny(mat('#477e77'),.5,{a:.02,b:.01,r:.6});
   // The separate tomb is entered through an aligned doorway. Its columns are not decor-only.
@@ -625,7 +634,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     const shoreRock=basinR(x,z)<1.45;
     const o=mesh(shoreRock?beachRock:sphere,rockM[i%5],x,terrain(x,z)+k*.23+trimY,z);
     o.scale.set(k*range(.8,1.23),k*range(.54,.82),k*range(.77,1.40));
-    o.rotation.set(range(-.26,.26),range(0,tau),range(-.4,.44));return o;
+    o.rotation.set(range(-.26,.26),range(0,tau),range(-.4,.44));if(k*.23+trimY+o.scale.y>.8)late70.push({x,z,r:(o.scale.x+o.scale.z)*.46});return o;
   }
   // The escarpment is a single eroded profile with inclined sediment bands,
   // not a pile of round stacked primitive rocks.
@@ -645,7 +654,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
         if(k>0){let m=k*17+j,n=k*17+(j+1)%17;I.push(m-17,m,n-17,m,n,n-17)}
       }
     }
-    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.setIndex(I);geo.computeVertexNormals();const o=mesh(geo,sedimentMat,0,0,0,a);o.rotation.y=th;
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.setIndex(I);geo.computeVertexNormals();const o=mesh(geo,sedimentMat,0,0,0,a);o.rotation.y=th;rock70.push([x,z,a.position.y,th,P]);
     for(let j=0;j<6;j++){const a=tau*j/6,b=range(3,6)*s;stone(x+Math.sin(a)*b,z+Math.cos(a)*b,s*range(.74,1.24),j)}
     disk(x,z,3.7*s);
   }
@@ -866,7 +875,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     disk(x,z,.86);
   }
   const edge=(x,z)=>x>bounds[0]+.2&&x<bounds[1]-.2&&z>bounds[2]+.2&&z<bounds[3]-.2;
-  const solidAt=(x,z,mob=.265)=>solid.some(o=>o.r!=null?(o.r>0&&Math.hypot(o.x-x,o.z-z)<o.r+mob):(x>o.x0-mob&&x<o.x1+mob&&z>o.z0-mob&&z<o.z1+mob));
+  const solidAt=(x,z,mob=.265)=>solid.some(o=>o.r!=null?(o.r>0&&Math.hypot(o.x-x,o.z-z)<o.r+mob):(x>o.x0-mob&&x<o.x1+mob&&z>o.z0-mob&&z<o.z1+mob))||bulk70.some(b=>inBulk(b,x,z,mob));
   function walkable(x,z){
     if(!edge(x,z)||solidAt(x,z))return false;
     if(terrain(x,z)<basin.y-.07&&basinR(x,z)<1.0)return false;
@@ -916,7 +925,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     for(const z of [-3.01,-.45]){
       const x=s*3.91;
       block(Q,blocks[3],x,.29,z,1.03,.52,1.03);
-      rod(Q,blocks[1],[x,.48,z],[x,3.53,z],.35,.401);
+      rod(Q,blocks[1],[x,.48,z],[x,3.53,z],.35,.401);late70.push({x:tomb[0]+x,z:tomb[1]+z,r:.52});
       for(const Y of [.64,.83,2.94,3.21,3.46])rod(Q,gilt,[x,Y,z],[x,Y+.078,z],.448);
       block(Q,ochre46,x,3.57,z,1.2,.27,1.22);
     }
@@ -1544,7 +1553,7 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
     const m=k===1||k===12?wine46:lime46;m.side=T.DoubleSide;mesh(geom,m,0,0,0,fel);
   }
   // 新的建築（des/build.js 排位置、des/sites.js 蓋）
-  const built=window.DesertBuild.raise({T,g,terrain,wall,disk,P:royal,env:shipEnv(),head:(()=>{let q;head48.traverse(o=>{if(o.isMesh)q=o.geometry});return q})(),seed,basin,basinR,town46,oasis});
+  const bulkS=[],built=window.DesertBuild.raise({T,g,terrain,wall,disk,late:q=>late70.push(q),bulk:(cx,cz,P)=>bulkS.push([cx,cz,P]),P:royal,env:shipEnv(),head:(()=>{let q;head48.traverse(o=>{if(o.isMesh)q=o.geometry});return q})(),seed,basin,basinR,town46,oasis});
   // Batch static props by material within spatial cells; the raw art is not decimated.
   g.updateMatrixWorld(true);
   const batches=new Map(), v0=new T.Vector3(), n0=new T.Vector3(), nf=new T.Matrix3();
@@ -1612,6 +1621,10 @@ window.TianhouZones.desert=async function(T,scene,opts={}){
   // One boat as its own group, merged per material: the crew digs it out of the pit (des/hunt.js).
   if(shipG)g.add(shipG,shipG.userData.plank);
   for(const o of ship60)solid.splice(solid.indexOf(o),1);
+  /* 東西都擺好了：把看得到卻擋不住人的補上（late70 的說明在最上面） */
+  late70.push({x0:tomb[0]-5.3,x1:tomb[0]+5.3,z0:tomb[1]-5.2,z1:tomb[1]-4.74});solid.push(...late70);for(const q of bulkS)bulk(...q);
+  for(const [x,z,y,th,P] of rock70){const Q=[],C=Math.cos(th),S=Math.sin(th),at=(k,j,e)=>P[(k*17+j%17)*3+e];
+    for(let j=0;j<17;j++)for(let v=0;v<8;v++){const f=v/8,p=k=>{const a=[0,1,2].map(e=>at(k,j,e)*(1-f)+at(k,j+1,e)*f);return [x+a[0]*C+a[2]*S,y+a[1],z-a[0]*S+a[2]*C]};/* 高度換成離地多高（有的岩石一半埋在沙丘裡） */const q=k=>{const c=p(k);c[1]-=terrain(c[0],c[2]);return c};let a=q(0);for(let k=1;k<13&&a[1]<2.1;k++){const b=q(k);for(let u=0;u<=6;u++){const g=u/6;Q.push(a[0]*(1-g)+b[0]*g,a[1]*(1-g)+b[1]*g,a[2]*(1-g)+b[2]*g)}a=b}}bulk(x,z,Q,true)}
   const ship=(hull,rig)=>window.Sunscarab.make(hull?'hull':'rig',shipEnv());
   const sandColor=(x,z)=>{const i=Math.max(0,Math.min(n-1,Math.round((x-xmin)/step))),j=Math.max(0,Math.min(m-1,Math.round((z-zmin)/step))),k=(j*n+i)*3;return [colors[k],colors[k+1],colors[k+2]]};
   // 地面那張網子在這一點的高度、方向、顏色（跟畫出來的三角形完全一樣）。挖開的坑邊緣要跟它對齊，才看不到接縫。

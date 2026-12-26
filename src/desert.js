@@ -57,6 +57,8 @@ function pub(D) { // 每個頁面都可以知道的
   if (S.phase !== "hunt") { o.top = top(S); o.done = S.done; o.arts = S.arts; }
   return o;
 }
+/* 哪一片沙漠（種子的後 16 位）。沙丘換位置的時候，還在講話、解謎的人會晚一點才換，所以走路和挖洞都要帶著這個號碼，頁面只看跟自己同一片的 */
+const tag = m => (m.s >>> 0) & 65535;
 const all = (H, o, but) => { const m = JSON.stringify(o); for (const w of H.ctx.getWebSockets()) { if (w === but) continue; try { w.send(m); } catch {} } };
 const to = (w, o) => { try { w.send(JSON.stringify(o)); } catch {} };
 const sweepHoles = D => { const lim = Date.now() - HOLE_MS; D.holes = D.holes.filter(h => h[2] > lim).slice(-HOLE_MAX); };
@@ -83,11 +85,11 @@ const bare = (D, q) => surf(D, at(q.x, q.z)) < q.y + q.r * .5; // 石頭露出�
 
 export async function desertMsg(H, ws, a, m) {
   const D = await ensure(H), S = D.S, now = Date.now(); if (a.gone) return;
-  if (m.t === "p") { if (now - (a.pt || 0) < 350) return; const x = +m.x, z = +m.z, f = +m.f; if (![x, z, f].every(Number.isFinite)) return; a.pt = a.at = now; a.p = [Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(f * 100) / 100, m.a | 0]; const far = !a.q || Math.hypot(a.q[0] - x, a.q[1] - z) > 40; if (far) a.q = [Math.round(x), Math.round(z)]; ws.serializeAttachment(a); /* 太遠的人看不到，走了 40 步才讓所有人知道一次 */ const W = D.at || (D.at = new Map()); W.set(a.id, a.p); const s = JSON.stringify({ t: "p", i: a.id, p: a.p }); for (const w of H.ctx.getWebSockets()) { if (w === ws) continue; const q = W.get(H.ctx.getTags(w)[0]); if (far || !q || Math.abs(q[0] - x) + Math.abs(q[1] - z) < 130) try { w.send(s); } catch {} } return; }
+  if (m.t === "p") { if (now - (a.pt || 0) < 350) return; const x = +m.x, z = +m.z, f = +m.f; if (![x, z, f].every(Number.isFinite)) return; a.pt = a.at = now; a.p = [Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(f * 100) / 100, m.a | 0, tag(m)]; const far = !a.q || Math.hypot(a.q[0] - x, a.q[1] - z) > 40; if (far) a.q = [Math.round(x), Math.round(z)]; ws.serializeAttachment(a); /* 太遠的人看不到，走了 40 步才讓所有人知道一次 */ const W = D.at || (D.at = new Map()); W.set(a.id, a.p); const s = JSON.stringify({ t: "p", i: a.id, p: a.p }); for (const w of H.ctx.getWebSockets()) { if (w === ws) continue; const q = W.get(H.ctx.getTags(w)[0]); if (far || !q || Math.abs(q[0] - x) + Math.abs(q[1] - z) < 130) try { w.send(s); } catch {} } return; }
   if (m.t === "d") { // 隨便挖一個洞
     const x = Math.round(+m.x * 10) / 10, z = Math.round(+m.z * 10) / 10; if (!Number.isFinite(x) || !Number.isFinite(z)) return; if (now - (a.dt || 0) < DIG_MS) { to(ws, { t: "r", k: "slow" }); return; } a.dt = a.at = now; ws.serializeAttachment(a); sweepHoles(D);
-    if (D.holes.some(h => Math.hypot(h[0] - x, h[1] - z) < 1.3)) { to(ws, { t: "r", k: "again" }); return; }
-    D.holes.push([x, z, now]); all(H, { t: "h", i: a.id, x, z, at: now }); S.digs++;
+    const g = tag(m); if (D.holes.some(h => h[3] === g && Math.hypot(h[0] - x, h[1] - z) < 1.3)) { to(ws, { t: "r", k: "again" }); return; }
+    D.holes.push([x, z, now, g]); all(H, { t: "h", i: a.id, x, z, at: now, s: g }); S.digs++;
     if (m.map) { const M = a.maps && a.maps[m.map]; /* 照藏寶圖挖到了：頁面自己對位置，這裡只認這張圖是真的、沒用過 */ if (M && now - M > 25000) { delete a.maps[m.map]; ws.serializeAttachment(a); to(ws, { t: "r", k: "chest", it: [roll(CHEST), roll(CHEST), R() < .45 ? roll(CHEST) : "coin"] }); return; } to(ws, { t: "r", k: "none", c: 1 }); return; }
     if (S.phase === "hunt" && (m.s >>> 0) === HUNT_SEED) {
       const q = SITES[S.site].at, d = Math.hypot(q[0] - x, q[1] - z), only = H.ctx.getWebSockets().length < 2;

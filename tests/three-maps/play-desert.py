@@ -1,6 +1,7 @@
 """無盡沙漠的機器人：從頭玩到尾，按真的按鈕，小遊戲用每一關自己的 auto()。
    先開靜態站：python3 -m http.server 8940 --directory public
    python3 tests/three-maps/play-desert.py [秒數上限] [直的寬x高] [拍照資料夾]
+   SEED=77777 可以指定哪一片沙漠（每次跑都會先印出是哪一片，卡住的時候拿來重現）。
    BASE=http://127.0.0.1:8941 可以改打有伺服器的站（大家的沙漠）；靜態站等於連不上伺服器，會自己一個人玩。
    印出每一步花多久、有沒有錯；任務做完或時間到就停。"""
 import sys, json, os
@@ -21,7 +22,7 @@ BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--mute-audio']); pg=b.new_page(viewport={'width':W,'height':H}); pg.set_default_timeout(300000); E=[]
     pg.on('pageerror',lambda e:E.append(str(e)[:300])); pg.on('console',lambda m:E.append(m.text[:300]) if m.type=='error' else None)
-    pg.goto(os.environ.get('BASE','http://127.0.0.1:8940')+'/three-maps/?zone=desert'); pg.wait_for_function('window.DES&&BD.zone==="desert"'); pg.evaluate("()=>{if("+json.dumps(ONLY)+"){const S=DES.S,o=JSON.parse("+json.dumps(ONLY or '{}')+");Object.assign(S.n,o.n||o);if(o.side)o.side.forEach(k=>{S.side[k]=1})}else DES.S.n={water:0,ship:0,king:0};DES.S.part={};DES.save();Lake.ctx.enter('desert')}"); pg.wait_for_timeout(4500)
+    pg.goto(os.environ.get('BASE','http://127.0.0.1:8940')+'/three-maps/?zone=desert'); pg.wait_for_function('window.DES&&BD.zone==="desert"'); pg.evaluate("()=>{if("+json.dumps(ONLY)+"){const S=DES.S,o=JSON.parse("+json.dumps(ONLY or '{}')+");Object.assign(S.n,o.n||o);if(o.side)o.side.forEach(k=>{S.side[k]=1})}else DES.S.n={water:0,ship:0,king:0};DES.S.part={};DES.save();const sd="+(os.environ.get('SEED') or 'null')+";if(sd!=null)DES.world=async()=>({seed:sd});Lake.ctx.enter('desert')}"); pg.wait_for_timeout(4500); print('沙漠',pg.evaluate("()=>Lake.ctx.zone.seed"),flush=True)
     if not OUT: pg.evaluate("()=>{const R=Lake.ctx.renderer;R.setPixelRatio(.12);R.shadowMap.enabled=false}") # 不拍照的時候畫小一點，跑得快
     pg.evaluate(BOT); last=''
     n=0; seen=0
