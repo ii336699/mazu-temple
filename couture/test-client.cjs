@@ -123,6 +123,62 @@ async function main(){
   assert.equal(ui.listAcc61().some(cg.known),false)
   assert(!ui.styleOwned(last.style)&&!ui.styleOwned(76))
   assert.equal(ui.giftXApply('clo77',1),false)
-  console.log('Couture client ok. 36 independent grants, accessories, styles, gift requests, account change, prior Prism rights.')
+  find()
+  await door()
+  console.log('Couture client ok. 36 independent grants, accessories, styles, gift requests, account change, prior Prism rights, and the chair is never left without the newest set.')
+}
+// Live, 12/26 20:34: the chair could not find the newest set in the gift page. The names are at the top
+// now, and a wrong character in the search still leads to it.
+function find(){
+  const near=new Function('GIFT_IX',range('function giftNear(q){','function giftSearch(){')+';return giftNear')
+  me.sp=1;GIFT_TO[0]='player123'
+  const list=[...['午夜劇院整套（13 件）','午夜劇院・床','水花小黃鴨','一般便當','一通電話'].map((n,i)=>({k:'other'+i,n,cat:'其他'})),
+    ...ui.giftXCats().filter(c=>c[0].startsWith('couture')).flatMap(c=>c[2]().map(([k,n])=>({k,n,cat:c[1]})))]
+  const look=q=>near(list)(q).map(([e])=>e.k)
+  assert.deepEqual(look('夜鴉').slice(0,3),['coutureh11','couturec11','coutureb11'])
+  assert.equal(look('阿努比司')[0].slice(-2),'10')
+  assert.deepEqual(look('zzz'),[])
+  assert.deepEqual(look('亂打三個字'),[])
+  assert(cg.named('銀鴉')&&cg.named('霜羽披風')&&cg.named('典藏')&&!cg.named('便當')&&!cg.named(''))
+  assert(h.includes('data-act="giftHunt"')&&h.includes('HANDLERS.giftHunt=')&&h.includes('.mail-row[hidden]{display:none}'))
+  assert.deepEqual(cg.cats.map(c=>c[1].split(' ')[1]),['典藏頭飾','典藏服裝','典藏背飾'])
+}
+// Live, 12/26 20:18: the request at the door shared a ten second limit with the password check, was
+// dropped while the page was still downloading, and the chair was left without the newest set.
+async function door(){
+  const own=range('async function coutureOwn(key){','async function verifyChair(){')
+  assert(!/signal|abort/i.test(own),'no time limit on the request')
+  assert(h.includes('if(passed)coutureOwn(key);return passed;'),'the door does not wait for it')
+  assert(h.includes('addEventListener("mz-couture",()=>giftFetch());'))
+  const run=async answers=>{
+    const calls=[],waits=[],events=[]
+    await new Function('fetch','localStorage','window','Event','setTimeout',own+';return coutureOwn')(
+      async(url,o)=>{calls.push([url,o]);const a=answers[Math.min(calls.length,answers.length)-1];if(a instanceof Error)throw a;return {ok:a.status<400,json:async()=>a.body}},
+      {getItem:()=>'f'.repeat(32)},{dispatchEvent:e=>events.push(e.type)},class{constructor(t){this.type=t}},(fn,ms)=>{waits.push(ms);fn()})('the key')
+    return {calls,waits,events}
+  }
+  const yes={status:200,body:{ok:true}}
+  let r=await run([yes]);assert.equal(r.calls.length,1);assert.deepEqual(r.events,['mz-couture'])
+  const [url,o]=r.calls[0];assert.equal(url,'/gift');assert.equal(o.headers['x-key'],'the key');assert.deepEqual(JSON.parse(o.body),{to:'me',kind:'x',k:'couture',n:1,own:1});assert(!o.signal)
+  r=await run([Error('offline'),{status:503,body:{}},{status:200,body:{ok:false,unset:true}},yes]);assert.equal(r.calls.length,4);assert.deepEqual(r.events,['mz-couture']);assert(r.waits.every(ms=>ms>=3000))
+  r=await run([{status:200,body:{ok:false}}]);assert.equal(r.calls.length,1,'a refusal is final');assert.deepEqual(r.events,[])
+  r=await run([Error('offline')]);assert.equal(r.calls.length,12);assert.deepEqual(r.events,[])
+  // A remembered device on a busy line is asked for no password. A refusal still is, at once.
+  const gate=async(answers,saved='token')=>{
+    let calls=0,owned=0
+    const doc={createElement(){throw Error('password asked')}}
+    const f=async()=>{const a=answers[Math.min(calls++,answers.length-1)];if(a instanceof Error)throw a;return {ok:a.status<400,json:async()=>a.body}}
+    const enter=new Function('localStorage','fetch','coutureOwn','document','setTimeout','clearTimeout',range('async function verifyChair(){','  async function launch(){')+';return verifyChair')(
+      {getItem:k=>k==='mz.td'&&saved?JSON.stringify(saved):null},f,()=>owned++,doc,()=>0,()=>{})
+    const result=await enter().catch(e=>e.message)
+    return [result,calls,owned]
+  }
+  const slow=Error('aborted'),no={status:200,body:{ok:false}}
+  assert.deepEqual(await gate([yes]),[true,1,1])
+  assert.deepEqual(await gate([slow,slow,yes]),[true,3,1])
+  assert.deepEqual(await gate([no]),['password asked',1,0])
+  assert.deepEqual(await gate([slow,no]),['password asked',2,0])
+  assert.deepEqual(await gate([slow]),['password asked',3,0])
+  assert.deepEqual(await gate([yes],''),['password asked',0,0])
 }
 main().catch(e=>{console.error(e);process.exitCode=1})
