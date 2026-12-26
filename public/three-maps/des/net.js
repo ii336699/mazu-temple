@@ -17,7 +17,7 @@ const take=o=>{N.phase=o.phase;N.next=o.next||0;N.skew=(o.now||Date.now())-Date.
 const ask=async ms=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(base+'/des/state',{signal:c.signal,cache:'no-store'}),o=await r.json();if(!o||!o.phase)throw 0;return o}finally{clearTimeout(t)}};
 let first=null;D.world=async()=>{if(!first||Date.now()-first.at>4000){try{take(await ask(3500));N.offline=false;first={at:Date.now()}}catch{N.offline=true;N.phase='done';N.pit=false;N.want=0;N.next=0}}if(N.offline)return {};N.seed=N.want;return {seed:N.want,wreck:N.phase==='done'&&!N.pit,swells:N.want===D.HUNT?D.swells:null}};
 D.hello=()=>{document.body.classList.toggle('desnet',!N.offline);return N.offline?'現在連不上大家的沙漠，先自己逛逛。連上了，會帶你過去。':N.phase==='hunt'?'大家正在一起找沉船。船長的畫，找到 '+N.pieces.length+' 片了。':N.phase==='dig'?'沉船找到了，大家正在一起挖，挖出 '+floor(N.pct*100)+'%。':N.phase==='rig'?'沉船挖出來了，大家正在拉桅杆，快去幫忙！':'大家都在這片沙漠裡。'};
-/* 這一片沙漠的號碼：跟伺服器一樣，種子的後 16 位 */const tag=N.tag=()=>N.seed&65535,here=a=>a==null||a===tag();N.here=h=>here(h[3]);
+/* 這一片沙漠的號碼：跟伺服器一樣，種子的後 16 位 */const tag=N.tag=()=>N.seed&65535,/* 沒有號碼的（還開著舊頁面的人）照樣看得到 */here=a=>!a||a===tag();N.here=h=>here(h[3]);
 N.boat=()=>N.phase==='done'&&!N.pit; /* 地圖上看得到整艘船 */
 /* ---------- 連線 ---------- */
 let ws=null,tries=0,retry=0;const send=N.send=o=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true}return false};

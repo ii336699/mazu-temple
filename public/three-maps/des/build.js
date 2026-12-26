@@ -56,7 +56,7 @@ const skins=new Map();W.skin=(T,env,o={})=>{const key=(o.far||1)+':'+(o.cut||'')
  float n1=sn3(vW*vec3(.9,1.7,.9)),n2=sn3(vW*vec3(4.1,6.3,4.1)+7.),n3=near1>0.?sn3(vW*23.):.5;
  diffuseColor.rgb*=1.+stone*((n1-.5)*.30+(n2-.5)*.26*near2+(n3-.5)*.30*near1);
  diffuseColor.rgb*=1.-(1.-vF.y)*vF.x*.16*smoothstep(.52,.74,n2)*near2; /* 磨光的石頭裡有深色斑點 */`)
-  .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(.96,.17,vF.x)*(.80+.42*n1)+.12*(n2-.5),.12,1.);')
+  /* 很斜的角度反光收一點，不然整塊會反射成天空的灰白色 */.replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(.96,.17,vF.x)*(.80+.42*n1)+.12*(n2-.5),.12,1.);{float gz=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.92),smoothstep(.66,.94,gz));}')
   .replace('#include <metalnessmap_fragment>','float metalnessFactor=vF.y*.80;')
   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vF.y*vec3(.20,.17,.10);')
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -114,13 +114,13 @@ W.mason=(T,env)=>{const P=[],N=[],C=[],F=[],I=[],q=new T.Quaternion(),e=new T.Eu
     /* 墊底的盒子 */if(!o.nob)for(const [a0,a1] of (o.hole&&o.hole(k,y,yt,q0*tn)||[[-q0*tn,q0*tn]])){M.quad(W3(a0,q0,y),W3(a1,q0,y),W3(a1,q0,yt),W3(a0,q0,yt),bk,[.05,0]);if(q1<q0)M.quad(W3(a0,q0,yt),W3(a1,q0,yt),W3(cl(a1,q1),q1,yt),W3(cl(a0,q1),q1,yt),bk,[.05,0])}
     /* 先把這一排切好，才知道隔壁是什麼 */const L=rf*tn,R=[];let u=-L,i=0;while(u<L-.02){let w=o.w(y)*(.72+.56*rn());if(i===0&&j%2)w*=.6;if(u+w>L-o.w(y)*.45)w=L-u;const u1=u+w,F1=i===0,E1=u1>L-.02,edge=F1||E1,st=o.pick?o.pick(k,(u+u1)/2,y,yt,L,edge)||{}:{},t=st.skip===2?3:st.skip?2:st.slope?1:0;
      R.push({u,u1,F1,E1,st,t,d:t===0?(edge?rf:rf+(rn()-.5)*(o.j??.09)-(st.in||0)+(st.out||0)):t===1?1e3:t===2?q0:rf-1.2});u=u1;i++}
-    for(let i=0;i<R.length;i++)if(R[i].t===1&&(R[i].st.gap??1)&&(!i||R[i-1].t!==1)){let j2=i;while(R[j2+1]&&R[j2+1].t===1)j2++;const s0=R[i].st.slope-.035,e0=r0+s0,e1=r1+s0,a=R[i],b=R[j2];M.quad(W3(a.F1?-e0*tn:a.u,e0,y),W3(b.E1?e0*tn:b.u1,e0,y),W3(b.E1?e1*tn:b.u1,e1,yt),W3(a.F1?-e1*tn:a.u,e1,yt),a.st.c||bk,[.3,0],[.36,.36,.36,.36])}
+    for(let i=0;i<R.length;i++)if(R[i].t===1&&(R[i].st.gap??1)&&(!i||R[i-1].t!==1)){let j2=i;while(R[j2+1]&&R[j2+1].t===1)j2++;const s0=R[i].st.slope-.035,e0=r0+s0,e1=r1+s0,a=R[i],b=R[j2];M.quad(W3(a.F1?-e0*tn:a.u,e0,y),W3(b.E1?e0*tn:b.u1,e0,y),W3(b.E1?e1*tn:b.u1,e1,yt),W3(a.F1?-e1*tn:a.u,e1,yt),a.st.c||bk,[.06,0],[.36,.36,.36,.36])}
     R.forEach((p,i)=>{if(p.t===3)return;const {u,u1,F1,E1,st,d}=p,pl=R[i-1],pr=R[i+1];
      if(p.t===2){/* 缺一塊：看得到凹洞的地板和頂 */const A=F1?-rf*tn:u,B=E1?rf*tn:u1,c=M.tone(bk,.1);M.quad(W3(A,rf+.02,y+.004),W3(B,rf+.02,y+.004),W3(cl(B,q0),q0,y+.004),W3(cl(A,q0),q0,y+.004),c,[.08,0]);/* 頂只到上一層蓋得到的地方（最上面一排沒有頂） */const qe=top?0:min(rf,up+.06);if(qe>q0){const v=yt-.004,a0=cl(A,q0),b0=cl(B,q0),a1=cl(A,qe),b1=cl(B,qe);M.quad(W3(a0,q0,v),W3(b0,q0,v),W3(b1,qe,v),W3(a1,qe,v),c,[.05,0],[.6,.6,.6,.6]);M.quad(W3(a1,qe,v),W3(b1,qe,v),W3(b0,q0,v),W3(a0,q0,v),c,[.08,0])}return}
      const c=M.tone(st.c||o.c,st.a??o.a??.12),f=st.f||o.f||M.fin,ao=st.ao??1,S=[.74*ao,.74*ao,.86,.86];
-     if(p.t===1){const s0=st.slope,e0=r0+s0,e1=r1+s0,ri=q0,gs=(st.gap??1)*.0095,yc=y+(st.gap??1)*.008,A0=F1?-e0*tn:u+gs,A1=F1?-e1*tn:u+gs,B0=E1?e0*tn:u1-gs,B1=E1?e1*tn:u1-gs;
-      M.quad(W3(A0,e0,yc),W3(B0,e0,yc),W3(B1,e1,yb),W3(A1,e1,yb),c,f);M.quad(W3(A1,e1,yb),W3(B1,e1,yb),W3(cl(B1,din),din,yb),W3(cl(A1,din),din,yb),c,f);M.quad(W3(cl(A0,ri),ri,ya),W3(cl(B0,ri),ri,ya),W3(B0,e0,ya),W3(A0,e0,ya),c,f,[.5,.5,.5,.5]);
-      if(F1||pl&&pl.t!==1){const x=F1?-ri*tn:A0;M.quad(W3(x,ri,ya),W3(A0,e0,ya),W3(A1,e1,yb),W3(x,ri,yb),c,f,S)}if(E1||pr&&pr.t!==1){const x=E1?ri*tn:B0;M.quad(W3(B0,e0,ya),W3(x,ri,ya),W3(x,ri,yb),W3(B1,e1,yb),c,f,S)}return}
+     if(p.t===1){const s0=st.slope,e0=r0+s0,e1=r1+s0,ri=q0,gs=(st.gap??1)*.0095,yc=y+(st.gap??1)*.008,A0=F1?-e0*tn:u+gs,A1=F1?-e1*tn:u+gs,B0=E1?e0*tn:u1-gs,B1=E1?e1*tn:u1-gs,/* 只有朝外的那一面磨光；上緣、底、側面是粗的，不然斜斜看過去會反射成一條死白，像破圖 */fr=[.06,0];
+      M.quad(W3(A0,e0,yc),W3(B0,e0,yc),W3(B1,e1,yb),W3(A1,e1,yb),c,f);M.quad(W3(A1,e1,yb),W3(B1,e1,yb),W3(cl(B1,din),din,yb),W3(cl(A1,din),din,yb),c,fr,[.92,.92,.7,.7]);M.quad(W3(cl(A0,ri),ri,ya),W3(cl(B0,ri),ri,ya),W3(B0,e0,ya),W3(A0,e0,ya),c,fr,[.5,.5,.5,.5]);
+      if(F1||pl&&pl.t!==1){const x=F1?-ri*tn:A0;M.quad(W3(x,ri,ya),W3(A0,e0,ya),W3(A1,e1,yb),W3(x,ri,yb),c,fr,S)}if(E1||pr&&pr.t!==1){const x=E1?ri*tn:B0;M.quad(W3(B0,e0,ya),W3(x,ri,ya),W3(x,ri,yb),W3(B1,e1,yb),c,fr,S)}return}
      const b=min(o.b??.06,h*.22,(u1-u)*.2),A=F1?-d*tn:u,B=E1?d*tn:u1,Af=F1?A:A+b,Bf=E1?B:B-b,db=d-b,At=F1?-db*tn:A,Bt=E1?db*tn:B,kb=[.72*ao,.72*ao,1,1],gv=.5*ao;
      M.quad(W3(Af,d,ya),W3(Bf,d,ya),W3(Bf,d,yb-b),W3(Af,d,yb-b),c,f,kb);/* 上面那塊幾乎切齊的牆（塔門、燈塔）：縫的底下多一條深色的細線，石縫才俐落。像金字塔那樣退一階的不用 */const e=!top&&d-up<.22?min(.02,b*.45):0,dk=[.05,0];
      if(e){const Ae=F1?-(db+e)*tn:A+e,Be=E1?(db+e)*tn:B-e;M.quad(W3(Af,d,yb-b),W3(Bf,d,yb-b),W3(Be,db+e,yb-e),W3(Ae,db+e,yb-e),c,f,[1,1,.8*ao,.8*ao]);M.quad(W3(Ae,db+e,yb-e),W3(Be,db+e,yb-e),W3(Bt,db,yb),W3(At,db,yb),bk,dk,[.8,.8,.5,.5]);
