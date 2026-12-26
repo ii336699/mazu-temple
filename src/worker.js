@@ -76,13 +76,13 @@ export default {
 
 // 角色存檔 and 主委送禮. A long-lived cookie (set by this server, so Safari keeps it) names each player's saved character;
 // the lobby keeps the save, a short 取回碼 for moving to another app or phone, and any gifts waiting to be opened.
-const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/xbox", "/dan"];
+const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/xbox", "/dan", "/ichi"];
 async function profile(req, env, url) {
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); let uid = m ? m[1] : "";
   if (!uid) { const h = String(req.headers.get("x-mzu") || ""); if (/^[a-f0-9]{24,40}$/.test(h)) uid = h; } /* (11/23 玩家「手機跟電腦紀錄還是分開的」: a browser that dropped its cookie comes back as the same character — the page keeps a copy) */
   if (!uid) uid = crypto.randomUUID().replace(/-/g, "");
   const lobby = env.LOBBY.get(env.LOBBY.idFromName("lobby"));
-  const r = await lobby.fetch(new Request("https://lobby" + url.pathname + url.search, { method: req.method, headers: { "content-type": "application/json", "x-uid": uid, "x-key": req.headers.get("x-key") || "", "x-ip": req.headers.get("cf-connecting-ip") || "" }, body: req.method === "POST" ? await req.text() : undefined }));
+  const r = await lobby.fetch(new Request("https://lobby" + url.pathname + url.search, { method: req.method, headers: { "content-type": "application/json", "x-uid": uid, "x-key": req.headers.get("x-key") || "", "x-ip": req.headers.get("cf-connecting-ip") || "", "x-try": /-mazu-temple\.|^localhost$|^127\./.test(url.hostname) ? "1" : "" }, body: req.method === "POST" ? await req.text() : undefined }));
   let body = await r.text(); try { const j = JSON.parse(body); if (j && j.switchTo) { uid = j.switchTo; delete j.switchTo; } if (j && typeof j === "object") { j.u = uid; body = JSON.stringify(j); } } catch {}
   return new Response(body, { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": `mzu=${uid}; Max-Age=34560000; Path=/; HttpOnly; Secure; SameSite=Lax` } });
 }
@@ -379,6 +379,12 @@ const DAN_MIN = { d1: 60, d2: 30, d3: 20, d4: 10, d5: 5 }, DAN_CAP = 99;
 const danOf = D => { D = D && typeof D === "object" ? D : {}; return { n: { ...(D.n || {}) }, until: Number(D.until) || 0, ur: Array.isArray(D.ur) ? D.ur : [], gr: Array.isArray(D.gr) ? D.gr : [], ga: Array.isArray(D.ga) ? D.ga : [], log: Array.isArray(D.log) ? D.log : [] }; };
 const danView = D => { D = danOf(D); const n = {}; for (const k in DAN_MIN) if ((D.n[k] | 0) > 0) n[k] = D.n[k] | 0; return { n, left: Math.max(0, D.until - Date.now()) }; };
 
+/* 一番賞：A～F 賞，一季固定 100 張 */
+const ICHI_G = ["A", "B", "C", "D", "E", "F"], ICHI_N = 100, ICHI_CNT = { A: 2, B: 2, C: 2, D: 14, E: 30, F: 50 };
+const ichiOpt = b => { const px = b.px || {}, num = (v, d, m) => v == null || !Number.isFinite(+v) ? d : Math.max(0, Math.min(m, Math.floor(+v))), cnt = {}, pz = {};
+  for (const g of ICHI_G) { cnt[g] = num((b.cnt || {})[g], ICHI_CNT[g], ICHI_N); const L = (b.pz || {})[g]; pz[g] = (Array.isArray(L) ? L : []).slice(0, 2).map(t => clean(t, 16)); }
+  if (ICHI_G.reduce((a, g) => a + cnt[g], 0) !== ICHI_N) return null;
+  return { name: clean(b.name, 12), px: { coin: num(px.coin, 2000, 1e6), pearl: num(px.pearl, 5, 999), max: num(px.max, 10, ICHI_N) }, cnt, pz }; };
 export class Lobby extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
   /* (12/2 主委「玩家ID要跟角色走」: the player ID was the device's — every character played on one phone showed the same one, and each save
@@ -403,6 +409,41 @@ export class Lobby extends DurableObject {
   danPut(D, g, now) { D.ga = D.ga.concat(g.g); const m = Math.min(g.n, DAN_CAP - (D.n[g.k] | 0)); if (m > 0) { D.n[g.k] = (D.n[g.k] | 0) + m; D.log = D.log.concat([[now, "+", g.k, m]]).slice(-60); } }
   /* who is connected right now: by the character's own book when the hall knows it, else by player ID */
   async danOnline() { const ids = new Set(), who = new Set(); for (const t of await this.hallsAll("/danids")) try { for (const i of JSON.parse(t)) ids.add(i); } catch {} for (const i of ids) { const o = i.startsWith("u:") ? i.slice(2) : await this.ctx.storage.get("I:" + i); if (o) who.add(o); } return [...who]; }
+  /* 一番賞 (12/26 17:49 主委): 全服共用同一箱 100 張。每一張是什麼賞，開季時就洗好放在這裡（deck），沒抽走的絕不送到玩家那邊。
+     "ichi" = 現在第幾季；"ichi:<s>" = 那一季 {s,name,at,off,px:{coin,pearl,max},cnt,pz,deck,sold:{號碼:{u,n,at,r,o}}}。r = 這次購買的編號（同一編號送兩次只算一次），o = 撕開了。
+     錢和月光珠子跟遊戲其他地方一樣記在玩家的存檔裡，由頁面扣。得獎名單留在 sold，獎品定案後可以照名單補發。 */
+  async ichiNew(s, o) {
+    const deck = ICHI_G.flatMap(g => Array(o.cnt[g]).fill(g)), r = new Uint32Array(1);
+    for (let i = deck.length - 1; i > 0; i--) { const n = i + 1, lim = 4294967296 - 4294967296 % n; do crypto.getRandomValues(r); while (r[0] >= lim); const j = r[0] % n; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    const S = { s, name: o.name, at: Date.now(), off: 0, px: o.px, cnt: o.cnt, pz: o.pz, deck: deck.join(""), sold: {} };
+    await this.ctx.storage.put({ ["ichi:" + s]: S, ichi: s }); return S; }
+  ichiView(S, uid, prev) {
+    if (!S) return { ok: true, none: 1 };
+    const left = { ...S.cnt }, t = [], win = [], mine = []; let used = 0;
+    for (let i = 1; i <= ICHI_N; i++) { const q = S.sold[i], g = S.deck[i - 1]; if (!q) { t.push(0); continue; } left[g]--; if (q.u === uid) { used++; mine.push({ s: S.s, no: i, g, o: q.o ? 1 : 0 }); } t.push(q.o ? g : 1); if (q.o && "ABC".includes(g)) win.push({ g, no: i, n: q.n }); }
+    if (prev) for (const i in prev.sold) { const q = prev.sold[i]; if (q.u === uid && !q.o) mine.push({ s: prev.s, no: +i, g: prev.deck[i - 1], o: 0 }); }
+    return { ok: true, s: S.s, name: S.name, off: S.off ? 1 : 0, px: S.px, cnt: S.cnt, pz: S.pz, left, t, win, mine, used }; }
+  ichi(req) { const p = (this.ichiQ || Promise.resolve()).then(() => this.ichiDo(req)); this.ichiQ = p.catch(() => {}); return p; } /* 一個一個來：同時按到同一張，只有先到的人拿到 */
+  async ichiDo(req) {
+    const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
+    let b = {}; if (req.method === "POST") { try { b = await req.json() || {}; } catch {} }
+    const chair = ["new", "set", "log"].includes(b.op); if (chair) { const auth = await this.checkKey(req); if (!auth.ok) return json(auth); }
+    const st = this.ctx.storage, cur = (await st.get("ichi")) | 0; let S = cur ? await st.get("ichi:" + cur) : null; const prev = cur > 1 ? await st.get("ichi:" + (cur - 1)) : null;
+    if (!S && req.headers.get("x-try") === "1") S = await this.ichiNew(1, ichiOpt({})); /* 測試站自己開第 1 季；正式站等主委按「開新一季」 */
+    const view = (x = {}) => json({ ...this.ichiView(S, uid, prev), ...x });
+    if (b.op === "new") { if (S && !b.force && Object.keys(S.sold).length < ICHI_N) return view({ ok: false, why: "left" }); const o = ichiOpt(b); if (!o) return json({ ok: false, why: "count" }); const old = S; S = await this.ichiNew(cur + 1, o); return json({ ...this.ichiView(S, uid, old) }); }
+    if (!S) return json({ ok: true, none: 1 });
+    if (b.op === "set") { const o = ichiOpt({ ...b, cnt: S.cnt }); if (!o) return json({ ok: false, why: "count" }); S.name = o.name; S.px = o.px; S.pz = o.pz; S.off = b.off ? 1 : 0; await st.put("ichi:" + S.s, S); return view(); }
+    if (b.op === "log") { const L = []; for (const i in S.sold) { const q = S.sold[i], P = await st.get("P:" + q.u); L.push({ no: +i, g: S.deck[i - 1], n: q.n, id: P && (P.pid || P.id) || "", at: q.at, o: q.o ? 1 : 0 }); } return json({ ok: true, s: S.s, list: L.sort((x, y) => x.g < y.g ? -1 : x.g > y.g ? 1 : x.at - y.at) }); }
+    if (b.op === "buy") {
+      const rid = String(b.rid || ""), nos = [...new Set(Array.isArray(b.nos) ? b.nos : [])]; if (!/^[a-z0-9]{12,40}$/.test(rid) || !nos.length || nos.length > 10 || nos.some(n => !Number.isInteger(n) || n < 1 || n > ICHI_N)) return json({ ok: false, why: "bad" });
+      for (const Q of [S, prev]) if (Q) { const had = Object.keys(Q.sold).filter(i => Q.sold[i].r === rid && Q.sold[i].u === uid); if (had.length) return view({ got: had.map(i => ({ s: Q.s, no: +i, g: Q.deck[i - 1] })) }); }
+      const no = why => view({ ok: false, why }), pay = b.pay === "pearl" ? "pearl" : "coin", used = Object.values(S.sold).filter(q => q.u === uid).length;
+      if (S.off || b.s !== S.s) return no("shut"); if (nos.some(n => S.sold[n])) return no("taken"); if (S.px.max && used + nos.length > S.px.max) return no("max"); if (!(S.px[pay] > 0) || b.cost !== S.px[pay] * nos.length) return no("price");
+      const n = clean(b.name, 10) || "香客", at = Date.now(); for (const i of nos) S.sold[i] = { u: uid, n, at, r: rid, p: pay, o: 0 }; await st.put("ichi:" + S.s, S);
+      return view({ got: nos.map(i => ({ s: S.s, no: i, g: S.deck[i - 1] })) }); }
+    if (b.op === "open") { const Q = b.s === S.s ? S : prev && b.s === prev.s ? prev : null; if (!Q) return json({ ok: false }); let any = 0; for (const i of (Array.isArray(b.nos) ? b.nos : []).slice(0, ICHI_N)) { const q = Object.hasOwn(Q.sold, i) && Q.sold[i]; if (q && q.u === uid && !q.o) { q.o = 1; any = 1; } } if (any) await st.put("ichi:" + Q.s, Q); return view(); }
+    return view(); }
   async hallsAll(path, body) { return Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall" + path, body ? { method: "POST", body: JSON.stringify(body) } : undefined).then(r => r.text()).catch(() => ""))); }
   async ownerOfPid(pid) { /* (11/29 主委「他會說找不到這個玩家」: the player ID → save owner map (I:) is only written when a 造型代碼 is saved, so some players had none — look through the players once and remember it) */
     let o = await this.ctx.storage.get("I:" + pid); if (o) return o;
@@ -1204,6 +1245,7 @@ export class Lobby extends DurableObject {
         D.n[k] = (D.n[k] | 0) - 1; if (!D.n[k]) delete D.n[k]; D.until = Math.max(D.until, now) + DAN_MIN[k] * 60e3; D.ur = D.ur.concat(rid).slice(-60); D.log = D.log.concat([[now, "-", k, 1]]).slice(-60); await this.ctx.storage.put("DN:" + uid, D); return json({ ok: true, dan: danView(D) }); }
       return json({ ok: false });
     }
+    if (url.pathname === "/ichi") return this.ichi(req);
     if (url.pathname === "/me" || url.pathname === "/me/claim" || url.pathname === "/gift" || url.pathname === "/gifts" || url.pathname === "/pgift") {
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
       if (url.pathname === "/me" && req.method === "GET") { const P = await this.ctx.storage.get("P:" + uid); let pid = ""; if (P && P.code) { const had = P.pid; pid = await this.pidFor(uid, P); if (!had && pid) await this.ctx.storage.put("P:" + uid, P); } return json({ ok: true, p: P ? { code: P.code, snap: P.snap, at: P.at || 0, dev: P.id || "", pid } : null }); }
