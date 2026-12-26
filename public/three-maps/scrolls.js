@@ -64,20 +64,39 @@ let pos=[],col=[],idx=[],lp=[],lc=[],frame=[0,0,0,1,0];
 let unit59=1;
 const world=([x,y,z])=>[frame[0]+unit59*(x*frame[3]-z*frame[4]),y*unit59+frame[1],frame[2]+unit59*(x*frame[4]+z*frame[3])];
 function local(x,y,z,a,f){let old=frame;frame=[...world([x,y,z]),old[3]*cos(a)-old[4]*sin(a),old[4]*cos(a)+old[3]*sin(a)];f();frame=old}
-function point(p,c){pos.push(...world(p));col.push(...color(c));return pos.length/3-1}
+function point(p,c){const x=p[0],z=p[2],k=color(c);pos.push(frame[0]+unit59*(x*frame[3]-z*frame[4]),p[1]*unit59+frame[1],frame[2]+unit59*(x*frame[4]+z*frame[3]));col.push(k[0],k[1],k[2]);return pos.length/3-1}
 function stroke(points,c=0x45362a){
- let p=world(points[0]),k=color(c);for(let i=1;i<points.length;i++){let q=world(points[i]);lp.push(...p,...q);lc.push(...k,...k);p=q}}
+ let p=world(points[0]);const k=color(c),r=k[0],g=k[1],b=k[2];for(let i=1;i<points.length;i++){const q=world(points[i]);lp.push(p[0],p[1],p[2],q[0],q[1],q[2]);lc.push(r,g,b,r,g,b);p=q}}
+/* 跟 three 的 computeVertexNormals 一樣的算法，直接算陣列，開地圖快一點 */
+function normals64(g){const P=g.attributes.position.array,I=g.index.array,N=new Float32Array(P.length);for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,x=P[c]-P[b],y=P[c+1]-P[b+1],z=P[c+2]-P[b+2],u=P[a]-P[b],v=P[a+1]-P[b+1],w=P[a+2]-P[b+2],p=y*w-z*v,q=z*u-x*w,r=x*v-y*u;N[a]+=p;N[a+1]+=q;N[a+2]+=r;N[b]+=p;N[b+1]+=q;N[b+2]+=r;N[c]+=p;N[c+1]+=q;N[c+2]+=r}for(let i=0;i<N.length;i+=3){const l=Math.sqrt(N[i]*N[i]+N[i+1]*N[i+1]+N[i+2]*N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l}g.setAttribute('normal',new T.BufferAttribute(N,3))}
 let coarse64=1;/* 遠的牲口背的貨：同一個畫法，點少一點 */
 function surface(n,m,f,c){
  if(coarse64>1){n=max(3,Math.round(n/coarse64));m=m>1?max(2,Math.round(m/coarse64)):1}
+ const b0=pos.length/3,i0=idx.length;
  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
  const u=i/n,v=j/m,q=f(u,v),a=point(q,typeof c==='function'?c(u,v,q):c);
  if(i&&j)idx.push(a-n-2,a-1,a,a-n-2,a,a-n-1)
- }}
+ }if(grids64)grid64(b0,n,m,i0)}
+/* 畫人的時候把每一片的格子記下來（grids64 是陣列才記）：
+   1. 面有沒有朝外，畫反的自動翻正，不然那一片會比旁邊暗；2. 遠的人照格子抽掉幾排，不會像以前把點黏在一起、領子袖子破掉 */
+let grids64=null;
+function grid64(b,n,m,i0){
+ const W=n+1,B=b*3,D=(i,j)=>{const x=pos[i]-pos[j],y=pos[i+1]-pos[j+1],z=pos[i+2]-pos[j+2];return Math.sqrt(x*x+y*y+z*z)},rows=m<3?[0,m]:[0,Math.floor(m/2),m];let gap=0,Lu=0,Lv=0,score=0;
+ for(const j of rows){const r=B+j*W*3;gap=max(gap,D(r,r+n*3));let l=0;for(let i=0;i<n;i++)l+=D(r+i*3,r+i*3+3);Lu=max(Lu,l)}
+ const closed=n>2&&gap<.002;for(const i of [0,Math.floor(n/3),Math.floor(n*2/3)]){let l=0;for(let j=0;j<m;j++){const r=B+(j*W+i)*3;l+=D(r,r+W*3)}Lv=max(Lv,l)}
+ const sj=max(1,Math.floor(m/3)),si=max(1,Math.floor(n/6));
+ for(let j=0;j<m;j+=sj){let ox=0,oy=0,oz=0;if(closed)for(let i=0;i<n;i++){const r=B+(j*W+i)*3,q=r+W*3;ox+=pos[r]+pos[q];oy+=pos[r+1]+pos[q+1];oz+=pos[r+2]+pos[q+2]}ox/=n;oy/=n;oz/=n;
+ for(let i=0;i<n;i+=si){const a=B+(j*W+i)*3,e=a+W*3+3,c=a+3,d=a+W*3,ex=pos[e]-pos[a],ey=pos[e+1]-pos[a+1],ez=pos[e+2]-pos[a+2],dx=pos[d]-pos[c],dy=pos[d+1]-pos[c+1],dz=pos[d+2]-pos[c+2],x=pos[a]+pos[e]-ox,y=closed?pos[a+1]+pos[e+1]-oy:0,z=pos[a+2]+pos[e+2]-oz;score+=(dy*ez-dz*ey)*x+(dz*ex-dx*ez)*y+(dx*ey-dy*ex)*z}}
+ const flip=score<-2e-7;if(flip)for(let k=i0;k<idx.length;k+=3){const t=idx[k+1];idx[k+1]=idx[k+2];idx[k+2]=t}
+ grids64.push({b,n,m,i0,i1:idx.length,closed,flip,Lu,Lv})}
+/* 照格子抽點：每一格大約 e 公尺；整片小於 drop 就不畫 */
+function thin64(g,e,drop,out){
+ const {b,n,m,flip,closed,Lu,Lv}=g;if(max(closed?Lu/3:Lu,Lv)<drop)return;const a=min(n,max(closed?4:1,Math.ceil(Lu/e))),c=min(m,max(1,Math.ceil(Lv/e))),W=n+1,X=i=>Math.round(i*n/a),Y=j=>Math.round(j*m/c)*W+b;
+ for(let j=0;j<c;j++)for(let i=0;i<a;i++){const A=Y(j)+X(i),B=Y(j)+X(i+1),D=Y(j+1)+X(i),E=Y(j+1)+X(i+1);if(flip)out.push(A,E,D,A,B,E);else out.push(A,D,E,A,E,B)}}
 function flush(name){
  const group=new T.Group();scene.add(group);group.name=name;
  function buffers(p,c){let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g}
- if(idx.length){let g=buffers(pos,col);g.setIndex(idx);g.computeVertexNormals();group.add(new T.Mesh(g,paint))}
+ if(idx.length){let g=buffers(pos,col);g.setIndex(idx);normals64(g);group.add(new T.Mesh(g,paint))}
  if(lp.length){let g=buffers(lp,lc);g.setAttribute('normal',g.attributes.color);group.add(new T.LineSegments(g,ink))}
  pos=[];col=[];idx=[];lp=[];lc=[];return group}
 function box(x,y,z,w,h,d,c){
@@ -1237,7 +1256,7 @@ if(town){
  vec4 la=spare(1.),lb=spare(2.),cut=spare(3.),ra=spare(4.),rb=spare(5.),more=spare(6.);
  float v=clamp((o.y-cut.y)/(cut.z-cut.y),0.,1.),w=mix(cut.w,more.y,v),y=p.y+lb.w-.766;
  float side=clamp(o.z/(.722*w),-1.,1.);
- float ref=.722*w*side*(1.+(.52+.42*fold.x)*hem)+hem*(.072-.067*fold.y*clamp(o.x*6.,-1.,1.));
+ float go=smoothstep(.01,.2,fold.x),ref=.722*w*side*(1.+(.52+.42*fold.x)*hem*go)+hem*go*(.072-.067*fold.y*clamp(o.x*6.,-1.,1.));
  vec2 l=limb(la,lb,y),r=limb(ra,rb,y);
  float x=o.x,gl=1.3*max(0.,x+.02),gr=1.3*max(0.,.02-x),full=smoothstep(0.,.72,abs(side));
  float reach=side>0.?max(l.x-gl,r.x-gr):min(l.y+gl,r.y+gr);
@@ -1269,9 +1288,10 @@ if(town){
  if(fold.x>0.){
  float hem=1.-smoothstep(.22,.83,p.y);
  float lift=1.-smoothstep(.09,.31,p.y);
- p.z*=1.+(.52+.42*fold.x)*hem;
- p.z+=hem*(.072-.067*fold.y*clamp(p.x*6.,-1.,1.));
- p.y+=lift*(.037+fold.z*.253);
+ /* 站著的人 fold.x 只有 .001：袍子不張開，只負責讓膝蓋不要戳破（12/27） */float go=smoothstep(.01,.2,fold.x);
+ p.z*=1.+(.52+.42*fold.x)*hem*go;
+ p.z+=hem*go*(.072-.067*fold.y*clamp(p.x*6.,-1.,1.));
+ p.y+=lift*go*(.037+fold.z*.253);
  p=drape(p,position,fold,hem);
  }
  #endif
@@ -1300,17 +1320,18 @@ if(town){
  /* 誰跟誰一起畫：同一條船一組，站著的人照位置每 12 公尺一組，走路的人 6 個一組 */
  let team60=null;
  function teams60(){
- if(team60)return team60;
+ if(team60&&team60.n===census.length)return team60;skull60=null;
  const of=new Int16Array(4096).fill(-1),keys=new Map(),list=[];let w=0;
  census.forEach((m,i)=>{
  const j=m.job,k=j.route?'w'+(w++/6|0):j.ship?'s'+hulls.indexOf(j.ship):'g'+Math.floor(j.x/12)+','+Math.floor(j.z/12);
  let n=keys.get(k);if(n===undefined){n=list.length;keys.set(k,n);list.push([])}
  list[n].push(m);for(let b=0;b<17;b++)of[m.base+b]=i
  });
- return team60={of,list}
+ return team60={of,list,n:census.length}
  }
  /* 遠的人用簡單的清單：靠在一起的點當成同一點，壓扁的三角形丟掉。點還是原本那些。
     頭（頭髮、帽子、鬍子、臉）用比較細的格子，而且一片一片分開算：以前頭髮和帽子黏在一起、陷進頭皮，遠看變光頭，走近才長出頭髮（主委 12/26） */
+ const skull64=b=>{if(!skull60){skull60=new Uint8Array(4096);for(let m of census)skull60[m.base+2]=1}return skull60[b]};
  let skull60=null;const HC=[.026,.046],FC=[.034,.055];
  function lean60(g,ids,cell,rep,fine){
  const p=g.attributes.position.array,b=g.attributes.bone60.array,at=new Map(),out=[];
@@ -1322,9 +1343,10 @@ if(town){
  for(let i=0;i<ids.length;i+=3){const x=one(ids[i]),y=one(ids[i+1]),z=one(ids[i+2]);if(x!==y&&y!==z&&x!==z)out.push(x,y,z)}
  return Uint32Array.from(out)
  }
- function divide(o){
- const g=o.geometry,index=g.index.array,bones=g.attributes.bone60.array,{of,list}=teams60(),own=census.map(()=>[]),rest=[],face=o.name.startsWith('汴京百相'),N=bones.length;
- for(let i=0;i<index.length;i+=3){const n=of[bones[index[i]]],q=n<0?rest:own[n];q.push(index[i],index[i+1],index[i+2])}
+ function divide(o,G=[]){
+ const g=o.geometry,index=g.index.array,bones=g.attributes.bone60.array,{of,list}=teams60(),own=census.map(()=>[]),loose=census.map(()=>[]),thin=census.map(()=>[[],[],[]]),rest=[],face=o.name.startsWith('汴京百相'),N=bones.length,known=new Uint8Array(index.length/3);
+ for(const q of G){const n=of[bones[q.b]];if(n<0)continue;known.fill(1,q.i0/3,q.i1/3);const h=skull64(bones[q.b])?.62:1;[[.046,.02],[.080,.05],[.145,.09]].forEach(([e,d],k)=>thin64(q,e*h,d*h,thin[n][k]))}
+ for(let i=0;i<index.length;i+=3){const n=of[bones[index[i]]],q=n<0?rest:own[n];q.push(index[i],index[i+1],index[i+2]);if(n>=0&&!known[i/3])loose[n].push(index[i],index[i+1],index[i+2])}
  const r1=new Int32Array(N).fill(-1),r2=new Int32Array(N).fill(-1),put=(ids,who,lists)=>{
  const piece=new T.BufferGeometry();
  for(let k in g.attributes)piece.setAttribute(k,g.attributes[k]);
@@ -1335,12 +1357,19 @@ if(town){
  o.parent.add(mesh)
  };
  for(let who of list){
- const lists=who.map(m=>{const ids=Uint32Array.from(own[census.indexOf(m)]);return [ids,lean60(g,ids,.05,r1,face?FC[0]:HC[0]),lean60(g,ids,.085,r2,face?FC[1]:HC[1])]});
+ const lists=who.map(m=>{const n=census.indexOf(m),ids=Uint32Array.from(own[n]),L=Uint32Array.from(loose[n]),join=(a,b)=>{const o=new Uint32Array(a.length+b.length);o.set(a);o.set(b,a.length);return o};if(face)return [ids,ids,lean60(g,ids,.05,r1,FC[0]),lean60(g,ids,.085,r2,FC[1])];const [a,b,c]=thin[n];return [ids,join(a,L),join(b,lean60(g,L,.05,r1,HC[0])),join(c,lean60(g,L,.085,r2,HC[1]))]});
  const all=new Uint32Array(lists.reduce((n,l)=>n+l[0].length,0));let n=0;for(let l of lists){all.set(l[0],n);n+=l[0].length}
  if(n)put(all,who,lists)
  }
  if(rest.length)put(Uint32Array.from(rest),null,null);
  o.parent.remove(o)
+ }
+ function divideLines(o){
+ const g=o.geometry,bones=g.attributes.bone60.array,{of,list}=teams60(),own=census.map(()=>[]),rest=[];
+ for(let i=0;i<bones.length;i+=2){const n=of[bones[i]];(n<0?rest:own[n]).push(i,i+1)}
+ const put=(ids,who,lists)=>{const piece=new T.BufferGeometry();for(let k in g.attributes)piece.setAttribute(k,g.attributes[k]);piece.setIndex(new T.BufferAttribute(ids,1));piece.setDrawRange(0,ids.length);const mesh=new T.LineSegments(piece,o.material);mesh.userData.rig=true;mesh.name=o.name;piece.boundingSphere=new T.Sphere(V(0,1,0),150);living.push({who,lists,now:who&&who.map(()=>0),sphere:piece.boundingSphere,geo:piece});o.parent.add(mesh)};
+ for(let who of list){const lists=who.map(m=>{const all=own[census.indexOf(m)],some=[];for(let i=0;i<all.length;i+=2)if(bones[all[i]]!==m.base+2)some.push(all[i],all[i+1]);const S=Uint32Array.from(some);return [Uint32Array.from(all),S,S,new Uint32Array(0)]}),n=lists.reduce((n,l)=>n+l[0].length,0),all=new Uint32Array(n);let k=0;for(const l of lists){all.set(l[0],k);k+=l[0].length}if(n)put(all,who,lists)}
+ if(rest.length)put(Uint32Array.from(rest),null,null);o.parent.remove(o)
  }
  const anchor=V(),box60=new T.Box3();
  function track60(){
@@ -1352,7 +1381,7 @@ if(town){
  }
  crowd60()
  }
- /* 每個人照離鏡頭多遠決定細不細：19 公尺內原樣，再遠換簡單的。有人換了才重排那一組的清單 */
+ /* 每個人照離鏡頭多遠決定細不細：10 公尺內原樣，21、40 公尺各再省一次。有人換了才重排那一組的清單 */
  let sharp60=null,level60=null;/* level60：測試用，強迫全部的人用第幾種細緻度 */
  function crowd60(){
  const e=seer&&seer.position;if(!e)return;
@@ -1360,7 +1389,7 @@ if(town){
  if(!rec.who)continue;
  let turned=false;
  rec.who.forEach((m,i)=>{
- const d=hypot(m.x-e.x,m.y+1-e.y,m.z-e.z),was=rec.now[i],s=was?1.5:0,k=level60!=null?level60:sharp60&&hypot(m.x-sharp60.x,m.z-sharp60.z)<7||d<19-s?0:d<38-(was>1?1.5:0)?1:2;
+ const d=hypot(m.x-e.x,m.y+1-e.y,m.z-e.z),was=rec.now[i],k=level60!=null?level60:sharp60&&hypot(m.x-sharp60.x,m.z-sharp60.z)<7?0:[10,21,40].reduce((n,q,j)=>n+(d>q-(was>j?1.2:0)?1:0),0);
  if(k!==was){rec.now[i]=k;turned=true}
  });
  if(!turned)continue;
@@ -1370,9 +1399,11 @@ if(town){
  }}
 
  function batch(name){
- let group=flush(name);
+ let group=flush(name);const G=grids64||[];if(grids64)grids64=[];
+ /* 管子接縫那一排的法線接起來，不會有一條直直的痕跡 */{const N=group.children[0].geometry.attributes.normal.array;for(const g of G)if(g.closed)for(let j=0;j<=g.m;j++){const a=(g.b+j*(g.n+1))*3,b=a+g.n*3,x=N[a]+N[b],y=N[a+1]+N[b+1],z=N[a+2]+N[b+2],l=Math.sqrt(x*x+y*y+z*z)||1;N[a]=N[b]=x/l;N[a+1]=N[b+1]=y/l;N[a+2]=N[b+2]=z/l}}
  for(let o of group.children)moving(o,o.isMesh?boneI:lineI,o.isMesh?robes:hatching);
- if(name.startsWith('市井行旅'))divide(group.children[0]);
+ /* 線：近的全畫，中等距離不畫頭髮，再遠不畫。船上的人以前永遠用最細的（分組那時候他們還沒出生），12/27 一起分 */
+ for(const o of [...group.children])o.isMesh?divide(o,G):divideLines(o);
  boneI=[];lineI=[];
  }
  const matrix=()=>new T.Matrix4(),J=Array.from({length:20},matrix),temp=matrix(),angles=new T.Euler();
@@ -1406,7 +1437,7 @@ if(town){
  beam([.188,.318,z],[.188,.533,z],.15,0x7c4626,.201,16);
  for(let j=0;j<16;j++){
  let d=.159*sqrt(j/16),f=j*2.4;
- ball(.188+sin(f)*d,.652-.59*d,z+cos(f)*d,.057,.054,.059,shade((s>0)!==(m.id%2===0)?0xd7922d:0x879342,.87+.19*cos(j*3)),7,4)}
+ ball(.188+sin(f)*d,.652-.59*d,z+cos(f)*d,.057,.054,.059,shade((s>0)!==(m.id%2===0)?0xd7922d:0x879342,.90+.14*cos(j*3)),10,6);if(j<9)beam([.188+sin(f)*d,.698-.59*d,z+cos(f)*d],[.188+sin(f)*d+.008*sin(j),.726-.59*d,z+cos(f)*d+.006],.0045,0x5a4326,.003,4)}
  bind(m.base+(s>0?16:15))
  }}
  const census=[],seen=new Set();
@@ -1456,7 +1487,7 @@ if(town){
  // Softer inner edge and long tapered brow tails
  const e=eyes[eye],v=.56*Math.sin(id*23+s);
  c.translate(17.3,5.4+v-(woman?11.5:10.39));
- c.rotate((e[2]+.23)*.018+.044*Math.sin(38*id));
+ c.rotate((e[2]+.23)*.018+.044*Math.sin(38*id)+.085);/* 眉尾放下來一點，不要每個人都像在生氣（12/27） */
  c.scale(.964+.09*Math.cos(3.4*id),(woman?.758:1.02)+.097*Math.sin(id*11));
  const a=e[3]*.68+.37+.677*Math.sin(1.9*id),ink=age?'#58423a':woman?'#442924':'#352622';
  pen('M-11 1 Q-10 -.6 -8 -1 Q1 '+(-2.9-a)+' 6 '+(-2.47-a)+' Q11 '+(-2-a)+' 15 2 Q8 '+(-2-a*.76)+' 4 '+(.31-a)+' Q-8 2.15 -11 1',ink,0,.83);
@@ -1664,27 +1695,28 @@ if(town){
  ball(earX*s,1.486,.015,.016,.027,.014,shade(skin,.929),9,5);
  if(woman){let x=s*(earX+.004);ball(x,1.465,.032,.005,.005,.005,brass,6,4);beam([x,1.465,.032],[x,1.429,.032],.0023,brass);ball(x,1.425,.032,.0075,.012,.0075,0xffe8ae,8,5)}
  }
- // A few glossy combed strands follow the curved hairline, with varying edges.
- if(woman)for(let s of [-1,1])for(let i=0;i<5;i++){
- let a=(.21+.184*i)*s;
- surface(1,7,(u,t)=>{
- const theta=a-.254*wave*t+.019*(u-.5)*sin(PI*t);
- const [x,y,z]=cap(theta,1.-.55*t);
- return [x*1.008,y+.0017,z*1.009]},tint(hair,dye,.39))
- }
+ /* 梳過的頭髮：從髮際線往上（女生往髮髻）一絲一絲的線，工筆那種。遠的時候整批不畫 */
+ {const free=!caps63[j],nn=free?26:16;for(let i=0;i<nn;i++){const a=((i+.5)/nn-.5)*2*(PI-.06),top=free?.20+.10*abs(sin(i*2.7)):.62,c=i%3===1?tint(hair,dye,m.age?.75:.62):shade(hair,m.age?.66:.55);line(free?7:4,t=>{const v=mix(.992,top,t),[x,y,z]=cap(a*(1-.16*t*(free?1:0))+.05*sin(i*3)*t,v);return [x*1.012,y+.0022,.01+(z-.01)*1.012]},c)}}
 
  if(caps63[j])dressHead63(m,hw,ht);
  else{
- let gy=j===13?1.772:j===17?1.524:1.684,gz=j===17?-.117:-.061;
- if(j===11)for(let s of [-1,1])ball(s*.097,1.684,-.044,.068,.093,.074,hair,10);
- else ball(.016,gy,gz,j===15?.133:.099,j===13?.152:.101,.109,hair,12);
- if(j===14||j===16||j===13||j===10){
- beam([-.158,gy-.041,gz],[.195,gy+.044,gz],.009,brass,.006);
- for(let k=-2;k<=2;k++)ball(.151+k*.013,gy+.051-.008*k*k,gz,.014,.017,.016,0xf7ce7c,6,4);
- if(j===16)for(let k=0;k<3;k++)beam([.158+k*.017,gy+.041,gz],[.158+k*.017,gy-.133+.019*k,gz],.004,brass)
- }
- if(j===10||j===11||j===15||j===17)for(let i=0;i<5;i++)ball(-.102+.026*cos(tau*i/5),1.631+.021*sin(tau*i/5),.051,.02,.023,.021,j===10?0xbc4030:0xffdaab,7,4);
- if(j===17||j===11)for(let s of [-1,1])beam([.102*s,1.53,-.047],[.115*s,1.136,-.091],.037,hair,.017)
+ const gy=j===13?1.772:j===17?1.524:1.684,gz=j===17?-.117:-.061;
+ /* 髮髻：一束一束繞上去的 */
+ const coil=(x,y,z,w,h,d,turns=1.2,n=5)=>{const g=(u,v,k=1)=>{const q=u*tau,e=sin(PI*mix(.03,.97,v)),r=1+.055*cos(n*(q+turns*PI*v))*e;return [x+w*r*k*cos(q)*e,y-h*cos(PI*v),z+d*r*k*sin(q)*e]};surface(20,11,g,(u,v)=>tint(hair,dye,.08+.30*pow(.5+.5*cos(n*(u*tau+turns*PI*v)),2)+.10*v));for(let i=0;i<n;i++)line(9,v=>g((i+.5)/n-turns*v/2,mix(.10,.92,v),1.012),shade(hair,.5))};
+ const band=(x,y,z,w,d,c)=>limb(Array.from({length:13},(_,k)=>{const q=k/12*tau;return [x+w*cos(q),y,z+d*sin(q),.0085]}),c,5,1);
+ /* 小花：五片花瓣，貼著頭髮朝外開 */
+ const bloom=(p,n,k,c)=>{n=unit64(n);const a=unit64(cross64(n,[.13,1,.2])),b=cross64(n,a);for(let i=0;i<5;i++){const q=i*tau/5+k*9;surface(3,3,(u,v)=>{const w=(u-.5)*1.15*sin(PI*min(1,.12+.80*v)),r=k*v,x=r*cos(q)-k*.62*w*sin(q),y=r*sin(q)+k*.62*w*cos(q);return add64(add64(add64(p,a,x),b,y),n,k*(.10+.42*v*v-.25*w*w))},(u,v)=>shade(c,.80+.30*v))}ball(...add64(p,n,k*.16),k*.24,k*.24,k*.24,0xf2c65a,6,4)};
+ const onHair=(a,v)=>{const p=cap(a,v);return [p,[p[0],p[1]-1.56,p[2]-.01]]};
+ if(j===11)for(let s of [-1,1]){coil(s*.097,1.692,-.044,.066,.082,.070,s*1.2,4);band(s*.090,1.640,-.042,.046,.046,m.trim)}
+ else if(j===17){coil(.0,gy,gz,.099,.092,.080,.9,5);band(0,gy+.062,gz+.024,.060,.045,m.trim)}
+ else{const w=j===15?.133:.099,h=j===13?.152:.101;coil(.010,gy,gz,w,h,.104,j===13?2.1:1.3,j===15?6:5);band(.008,j===13?1.690:1.652,gz+.012,w*.70,.078,j===12||j===15?m.trim:brass);
+ if(j===12||j===15){const y0=1.700,z0=.052;surface(12,2,(u,v)=>{const q=(u-.5)*2.5;return [(.050+.016*v)*sin(q),y0-.012+(.020+.034*v)*cos(q),z0+.012-.020*v]},(u,v)=>shade(v>.9?0xf2d08a:brass,.84+.2*v));for(let k=-3;k<=3;k++)stroke([[.040*sin(k*.36),y0-.010+.020*cos(k*.36),z0+.016],[.064*sin(k*.36),y0-.012+.052*cos(k*.36),z0-.004]],0x7a5232)}} // 梳子
+ if(j===14||j===16||j===13||j===10){ // 髮簪：穿過髮髻，兩頭只露出一小截
+ const A=[-.104,gy-.026,gz+.012],Z=[.119,gy+.030,gz+.012];limb([[...A,.0045],[...mid64(A,Z,.5),.0055],[...Z,.0045]],brass,6,2);ball(...A,.010,.010,.010,brass,7,4);
+ bloom(Z,[.8,.45,.35],j===14?.027:.031,[0xf3e2c0,0xe89a86,0xf0c26a,0xd8d0e0][(m.id+j)%4]);if(j===13)bloom(add64(Z,[-.014,-.030,.018]),[.6,-.1,.75],.020,0xf3e2c0);
+ if(j===16)for(let k=0;k<3;k++){const x=Z[0]-.010+.011*k,y=Z[1]-.022,l=.052-.010*abs(k-1);beam([x,y,Z[2]+.010],[x,y-l,Z[2]+.012],.0016,brass,.0016,4);ball(x,y-l-.005,Z[2]+.012,.0052,.0075,.0052,k===1?0xc4402b:0xf0dca8,6,4)}}
+ if(j===10||j===11||j===15||j===17){const c=j===10?0xbc4030:0xf0cfa6,sd=j===11?1:-1;for(const [a,v,k] of [[1.02,.60,.030],[1.32,.70,.023],[.80,.50,.019]])bloom(...onHair(sd*a,v),k,k<.02?shade(c,1.12):c);for(const a of [1.16,.72])surface(3,3,(u,v)=>{const [p,n]=onHair(sd*(a+.10*(u-.5)*sin(PI*v)),.62+.16*v);return add64(p,unit64(n),.007+.010*v)},0x6f8450)}
+ if(j===17||j===11)for(let s of [-1,1]){limb([[.098*s,1.555,-.050,.030],[.112*s,1.42,-.066,.034],[.118*s,1.28,-.082,.028],[.114*s,1.150,-.090,.012]],(u,v)=>tint(hair,dye,.10+.24*pow(.5+.5*cos(u*tau*3+v*4),2)),9,3);limb(Array.from({length:9},(_,k)=>{const q=k/8*tau;return [.116*s+.032*cos(q),1.312,-.080+.032*sin(q),.0065]}),m.trim,5,1)}
  }
  if(!woman&&(m.age||m.role===7)&&j!==5){
  const h=m.age?.156+.044*sin(m.id*7):.081;
@@ -1708,10 +1740,28 @@ if(town){
  [.91,.545,.244,.071,0,.81],[.93,.191,.294,.098,0,.76],[.982,.103,.322,.112,1,.85],[.929,.163,.286,.128,2,.7],
  [.919,.257,.251,.092,0,.86],[1.122,.092,.331,.085,1,.97],[1.043,.154,.302,.118,0,.77],[.842,.482,.218,.079,2,.88],
  [.967,.278,.308,.142,2,.67],[1.066,.084,.337,.175,0,.71],[1.026,.171,.305,.076,1,.83],[.99,.157,.272,.063,0,.95]];
+ /* ===== 衣服、手（主委 12/27 03:52「人物可以修嗎」）=====
+    以前：身體、肩膀、袖子各是一塊硬塊，貼在一起會一塊深一塊淺；領子陷進胸口斷掉；手是一顆蛋。
+    現在：肩膀是斜的、袖子從肩膀一路順下來、領子貼著身體的面走、手有手掌和手指。骨頭的位置沒有動。 */
+ const add64=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],dot64=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit64=a=>{const l=hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l]},cross64=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mid64=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
+ /* 貼著曲面走的布條：領子、滾邊、飄帶。B(q,v) 是衣服的面，path(t) 給 [q,v] */
+ function tape64(B,path,n,half,lift,c,shift=0,edge=.62){
+ const e=.004,rows=Array.from({length:n+1},(_,j)=>{const t=j/n,[q,v]=path(t),p=B(q,v),du=add64(B(q+e,v),B(q-e,v),-1),dv=add64(B(q,min(1,v+e)),B(q,max(0,v-e)),-1);let N=unit64(cross64(du,dv));if(N[0]*sin(q)+N[2]*cos(q)<0)N=N.map(x=>-x);
+ const a=path(max(0,t-.01)),b=path(min(1,t+.01)),T=unit64(add64(B(b[0],b[1]),B(a[0],a[1]),-1));return [p,N,unit64(cross64(N,T)),typeof half==='function'?half(t):half]});
+ const P=(u,j,k=1)=>{const [p,N,S,h]=rows[j];return add64(add64(p,S,shift+(u-.5)*2*h),N,lift*k*(1-.42*pow(abs(2*u-1),3)))};
+ surface(2,n,(u,v)=>P(u,Math.round(v*n)),c);
+ if(edge)for(const u of [0,1])line(n,v=>P(u,Math.round(v*n),1.08),shade(c,edge))}
+ /* 手：d 手指的方向、n 手心朝哪裡、fold 手指彎多少（1＝握拳）、g 握著的東西的方向 */
+ function hand64(H,d,n,s,skin,fold,wide=1){
+ n=unit64(add64(n,d,-dot64(n,d)));const b=cross64(d,n).map(x=>x*s),at=(x,y,z)=>add64(add64(add64(H,d,x),n,y),b,z),k=wide,tip=shade(skin,1.03),R=[[-.062,.021,.019],[-.040,.022,.020],[-.016,.032,.021],[.012,.036,.019],[.030,.033,.014]],off=-.024*fold;
+ surface(9,4,(u,v)=>{const [x,w,h]=R[Math.round(v*4)],a=u*tau;return at(x*k,off*sm(-.05,.0,x)+h*k*sin(a),w*k*cos(a))},(u,v)=>shade(skin,.93+.06*sin(u*tau)+.03*v));
+ for(let i=0;i<4;i++){const z=(i-1.5)*.0168*k,l=[.050,.058,.054,.042][i]*k,f=fold*(1+.06*i)+.10,q=[f*.75,f*1.75,f*2.75];let x=.024*k,y=off;const P=[[...at(x-.010,y,z),.0100*k]];for(let j=0;j<3;j++){const L=l*[.44,.32,.26][j];x+=L*cos(q[j]);y+=L*sin(q[j]);P.push([...at(x,y,z*(1-.05*j)),[.0098,.0088,.0066][j]*k])}limb(P,(u,v)=>shade(v>.8?tip:skin,.90+.07*sin(u*tau)+.05*v),5,1)}
+ const f=.35+fold*.75;limb([[...at(-.018*k,off+.006,.026*k),.0125*k],[...at(.004*k,off+.016+.008*fold,.042*k),.0115*k],[...at(.026*k,off+.022+.018*fold,(.046-.020*fold)*k),.0100*k],[...at(.042*k,off+.026+.022*fold,(.040-.030*fold)*k),.0070*k]],(u,v)=>shade(skin,.92+.08*v),5,1)}
+
  function dress(m){
  const {coat:i,robe,trim,skin,woman,pose}=m;
- let [waist,hem,wide,cuff,lap,fall]=styles[i],chest=woman?.179:.199,belt=woman?.131:.15,fold=i===5||i===6||i===9?14:9;
- const skirt=woman&&i!==2?m.skirt:robe;
+ let [waist,hem,wide,cuff,lap,fall]=styles[i],chest=woman?.172:.194,belt=woman?.131:.15,fold=i===5||i===6||i===9?14:9;
+ const skirt=woman&&i!==2?m.skirt:robe,dark=shade(robe,.60),plain=0xe9dcc0;
  for(let s of [-1,1]){
  let i=m.base+(s<0?4:7),x=s*.086;
  beam([x,.766,0],[x,.42,0],m.coat===7?.1:.088,0x49352a,.067,8);
@@ -1719,65 +1769,101 @@ if(town){
  beam([x,.42,0],[x,.086,0],.068,hem>.28?0x695448:0x46352a,.053,8);
  if(hem>.28)for(let j=0;j<3;j++)beam([x,.125+.044*j,0],[x,.141+.044*j,0],.063,0xaa987b,.064,8);
  bind(i+1);
- ball(x,.057,.033,.067,.056,.138,0x322825,9,5);
- ball(x,.023,.05,.066,.019,.13,0x816343,9,3);bind(i+2)
+ /* 布鞋：鞋頭微微翹，白底，鞋口一圈 */
+ const f=(u,v)=>{const q=u*tau,z=-.085+.262*v,w=.058*pow(sin(PI*min(1,.10+v*.86)),.55)*(1-.22*v),h=mix(.058,.030,sm(.30,.85,v)),y=.022+h*.5+.020*sm(.72,1,v);return [x+w*cos(q)+.004*s*sin(PI*v),y+h*.62*sin(q)*(sin(q)<0?.62:1),z]};
+ surface(10,7,f,(u,v)=>shade(0x322825,.92+.22*max(0,sin(u*tau))));surface(12,1,(u,v)=>{const q=u*tau,z=.046+.133*cos(q),w=.056*pow(max(0,1-pow(abs(cos(q)),3.2)),.5)*(1-.16*cos(q));return [x+(w+.004)*Math.sign(sin(q)||1),.004+.022*v+.020*sm(.10,.18,z),z]},0xd8c8a6);
+ bind(i+2)
  }
  {const i=(m.base+6)*16+12;palette[i+1]=hem;palette[i+2]=waist;palette[i+3]=wide;palette[i+49]=belt}
- let f=(u,v)=>{let a=u*tau,w=mix(wide,belt,v)+(.012+.009*woman)*(1-v)*cos(fold*a+.6*v);
- return [w*sin(a),mix(hem,waist,v)+.017*sin(6*a)*(1-v),.722*w*cos(a)+.02*(1-v)*sin(a)]};
- surface(32,6,f,(u,v)=>shade(skirt,.92+.112*cos(u*fold*tau)+.043*sin(u*3*tau)));
- for(let p=0;p<fold;p++)line(6,v=>f((p+.4)/fold,.92*v),shade(skirt,.68));
- for(let t of [.015,.042])line(36,u=>f(u,t),i===3||i===9?trim:shade(skirt,.662));
- if(i===2||i===4||i===10||i===5){
+ /* 裙襬、袍襬。f0＝不算褶子的面，外面再加的東西都照 f0 往外放，才不會被褶子戳破 */
+ const plait=.012+.009*woman,f=(u,v,o=0)=>{let a=u*tau,w=mix(wide,belt,v)+o+(o?0:plait*(1-v)*cos(fold*a+.6*v));
+ return [w*sin(a),mix(hem,waist,v)+.017*sin(6*a)*(1-v),.722*w*cos(a)+.02*(1-v)*sin(a)]},N=fold===14?56:45,out=v=>.007+(plait+.010)*(1-v),over=(q,v)=>f(q/tau,v,out(v));
+ surface(N,6,(u,v)=>f(u,v),(u,v)=>shade(skirt,.92+.112*cos(u*fold*tau)+.043*sin(u*3*tau)));
+ for(let p=0;p<fold;p++)line(6,v=>f((p+.5)/fold,.94*v).map((x,j)=>j===1?x:x*1.004),shade(skirt,.68));
+ {const edge=i===3||i===9?color(trim):shade(skirt,.74);surface(N,1,(u,v)=>{const p=f(u,.052*v);return [p[0]*1.006,p[1],p[2]*1.008]},edge);line(N,u=>{const p=f(u,.052);return [p[0]*1.012,p[1],p[2]*1.014]},shade(edge,.62))}
+ const parted=i===2||i===4||i===10||i===5,jacket=v=>.012+(plait+.016)*sm(1,.62,v);
+ if(parted){
  let k=i===10?.63:i===5?.69:i===4?.29:.135;
  for(let s of [-1,1]){
- let side=(u,v)=>{let a=(.14+.184*(1-v)+u*2.987)*s;let p=f(a/tau,k+(1-k)*v);return [p[0]*1.075,p[1],p[2]*1.077]};
- surface(14,4,side,robe);line(8,v=>side(0,v),trim);line(16,u=>side(u,0),trim)}
- }
+ let side=(u,v)=>{let a=(.10+.20*(1-v)+u*(PI-.10-.20*(1-v)))*s,h=k+(1-k)*v,w=mix(wide,belt,h)+jacket(v)+.006*(1-v)*cos(a*7);return [w*sin(a),mix(hem,waist,h)+.010*sin(5*a)*(1-v),.722*w*cos(a)+.02*(1-h)*sin(a)]};
+ surface(26,6,side,(u,v)=>shade(robe,.95+.05*cos(u*22)*(1-v)));
+ surface(26,1,(u,v)=>{const p=side(u,.05*v/(1-k));return [p[0]*1.008,p[1],p[2]*1.010]},trim);line(26,u=>{const p=side(u,.05/(1-k));return [p[0]*1.014,p[1],p[2]*1.016]},shade(trim,.6));
+ surface(1,8,(u,v)=>{const p=side(.012*u+.0,v);return [p[0]+(u?.016*s:0),p[1],p[2]+.006]},trim);line(8,v=>{const p=side(.012,v);return [p[0]+.016*s,p[1],p[2]+.008]},shade(trim,.6));
+ if(s>0)line(7,v=>{const p=side(1,v*.96);return [p[0],p[1],p[2]-.004]},dark);for(let q of [.34,.55,.78])line(5,v=>{const p=side(q+.02*v,v*.86);return [p[0]*1.006,p[1],p[2]*1.008]},dark)}
+ }else if(!woman)tape64(over,t=>[.42-.16*t,.03+.95*t],8,.010,.004,i===3||i===9||i===1?color(trim):shade(robe,.80)); // 袍子前面那一片的邊
+ const tie=(q0,q1,l,c,w)=>tape64((q,v)=>f(q/tau,v,parted?jacket(max(0,(v-.3)/.7))+.014:out(v)+.004),t=>[mix(q0,q1,pow(t,.8)),.985-l/(waist-hem)*t],7,t=>w*(1+.35*t),.004,c);
+ if(woman)for(const s of [-1,1])tie(.07*s,(.20+.05*sin(m.id+s))*s,.37+.05*s,trim,.013);
+ else if(m.id%3===0){ // 腰上掛一塊玉佩
+ tie(.86,.90,.12,0x7a2f22,.004);const p=f(.90/tau,.985-.15/(waist-hem),out(.6)+.012);surface(10,1,(u,v)=>add64(p,[.024*v*cos(u*tau),.024*v*sin(u*tau),-.012*v*cos(u*tau)]),0x8fae97);tie(.90,.90,.20,0x7a2f22,.003)
+ }else if(m.id%3===1&&m.job.kind!=='boat'){const p=f(-.92/tau,.80,out(.8)+.030);ball(p[0],p[1]-.05,p[2],.040,.052,.026,shade(trim,.82),8,5);line(4,t=>[p[0]*(1-.03*t),p[1]+.07*t,p[2]*(1-.03*t)],dark)} // 小錢袋
  bind(m.base+3);
- // fitted body and overlapping collar
- let body=(u,v)=>{let q=2*PI*u,w=mix(belt,chest,sm(0,.77,v))*(1-.54*sm(.82,1,v));return [w*sin(q),mix(waist-.01,1.341,v),cos(q)*(.126+.012*woman)*w/chest]};
- surface(20,8,body,(u,v)=>shade(robe,.94+.045*cos(39*u)));
- beam([0,1.264,0],[0,1.458,.009],woman?.063:.072,shade(skin,.888),woman?.055:.067,15);
- if(lap===2)beam([0,1.301,0],[0,1.35,0],.102,trim,.092,14);
- else for(let s of [-1,1]){
- let band=(u,v)=>{let p=body(s*(lap===1?.053:.06-.2*v)+(u-.5)*.042,1-v*(lap===1?.994:s>0?.378:.83));return [p[0],p[1],p[2]+.009-.004*s]};
- surface(1,10,band,trim);line(11,v=>band(0,v),shade(trim,.65))}
- for(let j of [0,1])surface(20,1,(u,v)=>[(belt+.015)*sin(tau*u),waist-.045+.072*j+(.072-.059*j)*v,(belt*.76+.017)*cos(tau*u)],j?trim:woman?shade(m.skirt,.59):0x443128);
- box(.016,waist,.76*belt+.023,.053,.043,.015,brass);
- if(woman)for(let s of [-1,1])beam([.018*s,waist,.139],[s*.074,waist-.393,.212],.016,trim,.028,4);
+
+ /* 上身：腰、胸口、斜斜的肩膀、收到脖子，一整片 */
+ const deep0=.121+.010*woman,neckR=woman?.060:.068,B=(q,v)=>{let w,d,y;
+ if(v<.62){const t=v/.62;w=mix(belt-.004,chest,sm(0,.92,t));d=mix(belt*.74,deep0,sm(0,.92,t));y=mix(waist-.02,1.226,t)}
+ else{const t=(v-.62)/.38*PI/2,c=pow(cos(min(t,PI/2-.0001)),.92);w=neckR+(chest-neckR)*c;d=neckR*.98+(deep0-neckR*.98)*pow(cos(min(t,PI/2-.0001)),.75);y=1.226+.082*sin(t)+.058*pow(t/(PI/2),2)}
+ return [w*sin(q),y,d*cos(q)+(woman?.010*Math.exp(-pow((v-.50)*6,2))*max(0,cos(q)):0)]};
+ surface(26,13,(u,v)=>B(u*tau+PI,v),(u,v)=>shade(robe,.95+.035*cos(u*tau*3+1)*(1-v)));
+ for(const s of [-1,1]){line(6,t=>{const p=B(s*(1.22-.55*t),.60-.52*t);return [p[0]*1.012,p[1],p[2]*1.016]},dark);line(5,t=>{const p=B(s*(1.05-.28*t),.40-.32*t);return [p[0]*1.012,p[1],p[2]*1.016]},dark);line(6,t=>{const p=B(PI-s*(1.15-.70*t),.56-.40*t);return [p[0]*1.012,p[1],p[2]*1.016]},dark)}
+ /* 脖子：往下微微張開，接到衣服裡 */
+ limb([[0,1.300,-.004,neckR*1.10],[0,1.352,0,neckR*.93],[0,1.400,.005,neckR*.86],[0,1.462,.012,neckR*.90]],(u,v)=>shade(skin,.80+.13*sm(1,.25,v)),14,3);
+ if(lap===2){ // 圓領：白裡子、滾邊、右肩一顆布扣
+ tape64(B,t=>[t*tau+PI,.985],22,.012,.012,plain,.010);tape64(B,t=>[t*tau+PI,.935],22,.014,.013,trim);tape64(B,t=>[-.62-.62*t,.90-.30*t],7,.0045,.006,trim,0,0);for(const t of [.10,.55]){const p=B(-.62-.62*t,.90-.30*t);ball(p[0]*1.05,p[1],p[2]*1.08,.010,.009,.009,shade(trim,.8),6,4)}
+ }else if(lap===1){ // 對襟：兩條直的，從脖子後面繞過來直直往下
+ for(const s of [-1,1]){const go=t=>t<.42?[s*mix(PI,.42,t/.42),mix(.985,.90,pow(t/.42,3))]:[s*mix(.42,.115,sm(.42,.72,t)),mix(.90,.0,(t-.42)/.58)];tape64(B,go,22,.0125,.007,plain,s*-.017,0);tape64(B,go,22,.0165,.012,trim,s*.004)}
+ surface(4,6,(u,v)=>{const p=B((u-.5)*.30,.30+.60*v);return [p[0],p[1],p[2]+.004]},woman?shade(m.skirt,1.12):shade(plain,.93));
+ }else for(const s of [1,-1]){ // 交領：左邊蓋右邊，裡面露一截白領子
+ const end=s>0?.405:.03,q1=s>0?.085:-.62,go=t=>t<.40?[s*mix(PI,.62,t/.40),mix(.985,.915,pow(t/.40,3))]:[mix(s*.62,s*q1,(t-.40)/.60),mix(.915,end,pow((t-.40)/.60,.92))];
+ const up=s>0?.009:.015;tape64(B,go,22,.0120,up-.004,plain,s*-.019,0);tape64(B,go,22,.0165,up,trim,s*.003)}
+ /* 腰帶：中間鼓一點，打結或帶扣 */
+ const sash=woman?shade(m.skirt,.59):color(0x443128);surface(28,4,(u,v)=>{const b=sin(PI*v);return [(belt+.010+.010*b)*sin(tau*u+PI),waist-.040+.072*v,(belt*.75+.012+.010*b)*cos(tau*u+PI)]},(u,v)=>shade(sash,.88+.20*sin(PI*v)));
+ for(const v of [0,1])tape64((q,h)=>[(belt+.012)*sin(q),waist-.05+.10*h,(belt*.75+.014)*cos(q)],t=>[t*tau+PI,.10+.72*v],28,.0045,.004,v?trim:shade(sash,.7),0,0);
+ if(woman){const z=.75*belt+.030;for(const s of [-1,1])limb([[0,waist-.004,z,.010],[.026*s,waist+.016,z+.004,.013],[.044*s,waist+.004,z-.002,.011],[.026*s,waist-.012,z+.002,.008],[0,waist-.004,z,.007]],trim,6,2);ball(0,waist-.004,z+.004,.013,.014,.011,shade(trim,.9),7,5)}
+ else{box(0,waist-.004,.75*belt+.022,.050,.044,.012,brass);box(0,waist-.004,.75*belt+.028,.030,.024,.006,shade(brass,.62));for(const s of [-1,1])for(let j=1;j<4;j++){const q=s*(.42+.34*j);ball((belt+.021)*sin(q),waist-.004,(belt*.75+.023)*cos(q),.009,.010,.007,brass,6,4)}}
  bind(m.base+1);
- m.arm=chest-.047;
+
+ m.arm=(woman?.179:.199)-.047;
  for(let s of [-1,1]){
  const strong=m.job.kind==='porter'&&s>0,trade=m.job.kind==='vendor'&&s<0,work=m.job.kind==='boat',fan=pose===3&&s<0;
  let bend=strong||trade||work||pose===0||fan||pose===4&&s>0;
  let shoulder=[s*m.arm,1.243,0],elbow=strong?[.276,1.073,.142]:[s*(bend?.22:.245),1.014,bend?.07:.013];
  let hand=strong?[.19,1.311,.296]:work?[s*.15,1.062,.342]:trade?[-.168,1.111,.33]:bend?[s*(pose===0?.043:.15),pose===0?1.006:1.188,.264]:[s*.269,.787,.063];
  m.hands.push({elbow,hand});
- let c=i===5?m.skirt:robe,bi=m.base+(s<0?10:12);
- ball(...shoulder,.093,.073,.101,robe,10,5);
- beam(shoulder,elbow,.094,robe,cuff*.78+.031,10);
- ball(...elbow,cuff*.788+.03,.076,cuff*.86+.021,c,9,5);bind(bi);
- let p=hand.map((v,j)=>mix(elbow[j],v,fall)),end=hand.map((v,j)=>mix(elbow[j],v,.91));
- beam(elbow,p,cuff*.78+.031,c,cuff,12);beam(p,end,cuff,trim,cuff*.81,10);
- beam(end,hand,cuff*.77,shade(trim,.72),.046,9);
- ball(...hand,.044,.058,.051,skin,8,5);
+ let c=i===5?m.skirt:robe,bi=m.base+(s<0?10:12);const re=.058+.27*cuff,cloth=shade(robe,.955),d=unit64(add64(hand,elbow,-1)),ua=unit64(add64(elbow,shoulder,-1));
+ /* 上臂：從衣服裡面長出來，順著肩膀彎下去 */
+ limb([[s*(chest-.105),1.240,0,.050],[s*(m.arm-.008),1.240,0,.073],[...mid64(shoulder,elbow,.42),mix(.076,re,.42)],[...elbow,re]],(u,v)=>v>.96?shade(c,.955):cloth,12,3);
+ if(i===5){const o=elbow,a=unit64(cross64(ua,[0,0,1])),b=cross64(ua,a);limb(Array.from({length:13},(_,j)=>{const q=j/12*tau;return [...add64(add64(add64(o,ua,-.012),a,re*1.03*cos(q)),b,re*1.03*sin(q)),.010]}),trim,5,1)}
+ ball(...elbow,re*.965,re*.965,re*.965,shade(c,.955),10,6);bind(bi);
+ /* 袖子：越往袖口越寬，寬袖會垂下來 */
+ const hang=unit64(add64(abs(d[1])>.75?[s*.10,-.15,-1]:[0,-1,-.12],d,-dot64(abs(d[1])>.75?[s*.10,-.15,-1]:[0,-1,-.12],d))),flat=cross64(d,hang),Q=mid64(elbow,hand,.90),drop=max(0,cuff-.075),sl=(u,v,k=1)=>{const q=u*tau,cu=cos(q),k0=re*(1-.24*pow(1-min(1,v/.22),2)),h=mix(k0,cuff*.92+drop*.55,sm(0,1,v)),b=mix(k0,cuff*.60+.024,sm(0,1,v)),wave=1+.05*v*v*cos(5*q+m.id),low=max(0,cu);
+ return add64(add64(add64(mid64(elbow,Q,v),d,(.018-.10*drop)*0+.10*drop*low*v*v),hang,(h*cu*wave+drop*.72*v*v)*k),flat,b*sin(q)*wave*k)};
+ surface(16,7,(u,v)=>sl(u,v),(u,v)=>shade(c,.955-.05*max(0,cos(u*tau))*v+.035*cos(u*tau*5)*v));
+ const v0=min(.93,fall/.90);surface(16,2,(u,v)=>sl(u,mix(v0,1.0,v),1.022),(u,v)=>shade(trim,.97+.05*cos(u*tau*5)));for(const v of [v0,1])line(16,u=>sl(u,v,1.03),shade(trim,.6));
+ surface(16,2,(u,v)=>sl(u,mix(1,.80,v),mix(1,.10,v*v)),shade(trim,.44));
+ for(let j=0;j<3;j++)line(5,t=>sl(.18+.10*j+.05*t,.04+.13*j+.36*t,1.012),shade(c,.62));for(let j=0;j<2;j++)line(4,t=>sl(.70+.09*j-.04*t,.02+.10*j+.26*t,1.012),shade(c,.62));
+ limb([[...mid64(elbow,hand,.62),.036],[...mid64(elbow,hand,.86),.033],[...mid64(elbow,hand,.93),.031]],plain,9,1); // 白色的裡袖
+ /* 手 */
+ const inside=[-s,0,0];let n=inside,curl=.42;
+ if(trade){n=[0,1,.0];curl=m.id%2?.50:.62}else if(strong){n=cross64([0,0,1],d);curl=1;if(dot64(n,inside)<0)n=n.map(x=>-x)}else if(fan){n=cross64([0,1,0],d);curl=1;if(dot64(n,inside)<0)n=n.map(x=>-x)}else if(work){n=[0,-1,0];curl=m.job.oar?1:.5}else if(pose===0){n=[0,0,-1];curl=.30}else if(pose===2&&s>0){n=inside;curl=1}else if(bend){n=[-s*.75,.55,0];curl=.30}
+ hand64(trade?add64(hand,[0,-.022,0]):hand,d,n,s,skin,curl,woman?.93:1.06);
  if(trade){
  let [x,y,z]=hand;
- if(m.id%2){beam([x,y+.014,z],[x,y+.101,z],.04,0x5e937d,.076,12);ball(x,y+.106,z,.075,.012,.074,0xe2ca8d,12,3)}
- else ball(x,y+.074,z,.069,.069,.069,0xd68634)
+ if(m.id%2){lathe(x,y+.004,z+.018,[[0,.002],[.030,.002],[.034,.014],[.060,.050],[.076,.094],[.071,.094],[.054,.052],[0,.040]],(u,v)=>shade(0x5e937d,.84+.24*v),14);ball(x,y+.092,z+.018,.066,.016,.066,0xe2ca8d,10,4)}
+ else{fruit(x,y+.062,z+.020,.056,0xd68634,1,1)}
  }
  bind(bi+1);
  if(fan){
- let fan=(u,v)=>[hand[0]+.218*sin((u-.5)*1.83)*v,hand[1]+.237*cos((u-.5)*1.83)*v,hand[2]+v*.052];
- surface(18,2,fan,(u,v)=>shade(0xedd2a1,.88+.12*cos(u*9*PI)));for(let k=0;k<10;k++)stroke([hand,fan(k/9,1)],wood)
+ let fan=(u,v)=>[hand[0]+.218*sin((u-.5)*1.83)*v,hand[1]+.237*cos((u-.5)*1.83)*v,hand[2]+v*.052+.0055*(v>.3?1:0)*((Math.round(u*18)%2)*2-1)];
+ surface(18,3,fan,(u,v)=>shade(v<.36?0x9c6b40:0xf0dcb4,(Math.round(u*18)%2?.90:1.04)-.10*sm(.92,1,v)));for(let k=0;k<=18;k+=2)stroke([hand,fan(k/18,1)],wood);line(18,u=>fan(u,1),0x7a2f22);line(18,u=>fan(u,.36),0x7a5232)
  }
  if(pose===2&&s>0){
- let [x,y,z]=hand;
- line(14,t=>[x,y-.137+.166*sin(t*PI),z+.16*cos(t*PI)],deep);
- beam([x,y-.306,z],[x,y-.12,z],.111,0xb1783f,.18,12);
- for(let k=0;k<5;k++)line(14,u=>[x+(.118+.016*k)*cos(tau*u),y-.295+.042*k,z+(.118+.016*k)*sin(tau*u)],deep);
- ball(x,y-.124,z,.171,.049,.17,0x9a662f,9,4)
+ let [x,y,z]=hand;const w=(u,v)=>{const q=u*tau,r=mix(.105,.168,pow(v,.8))+.003*sin(q*12+(Math.floor(v*8)%2)*PI);return [x+r*cos(q),y-.302+.176*v,z+r*sin(q)]};
+ limb(Array.from({length:9},(_,j)=>{const t=j/8;return [x,y-.137+.148*sin(t*PI),z+.158*cos(t*PI),.0105]}),(u,v)=>shade(0x8a5a36,.86+.2*(Math.round(v*24)%2)),6,2);
+ surface(28,8,w,(u,v)=>shade(0xb1783f,.74+.24*((Math.floor(u*14+.01)+Math.floor(v*8+.01))%2)+.08*v));for(let k=0;k<5;k++)line(18,u=>w(u,k/5),deep);
+ limb(Array.from({length:17},(_,j)=>[...w(j/16,1),.013]),0xc49a5c,5,1);surface(12,1,(u,v)=>[x+.158*v*cos(u*tau),y-.150,z+.158*v*sin(u*tau)],0x4a3420);
+ if(m.id%3===0)for(let j=0;j<7;j++){const a=j*2.4,q=.105*sqrt(j/7);fruit(x+q*cos(a),y-.118+.018*(1-q*9),z+q*sin(a),.046,[0xd68634,0xb5432a,0x93a052][(m.id/3|0)%3],j,1)}
+ else if(m.id%3===1){for(let j=0;j<3;j++)limb([[x+.05*(j-1),y-.150,z-.06,.030],[x+.05*(j-1),y-.112,z,.034],[x+.05*(j-1),y-.135,z+.09,.028]],[0x7f9c86,0xb08d57,0x9c4a34][j],8,2)}
+ else surface(14,5,(u,v)=>[x+.150*v*cos(u*tau),y-.142+.060*(1-v*v)+.006*sin(u*tau*4)*v,z+.150*v*sin(u*tau)],(u,v)=>shade(0x5f7f8c,.86+.16*(1-v)+.06*sin(u*tau*4)))
  }
  if(work&&m.job.oar===s){
  const tip=[s*.702,-m.job.y-.264,1.493];
@@ -1868,7 +1954,7 @@ if(town){
  for(let i=0;i<10;i++){const x=-16.6+(i%5)*1.28+.3*sin(i*4),z=28.6+Math.floor(i/5)*1.5+.3*cos(i*3);jobs.push({x,z,yaw:Math.atan2(16-x,1.3-z)+.3*sin(i*5),kind:i%3===1?'talk':'watch',role:[2,8,1,5,0,9,4,6,2,7][i],clock:i*2.1})}
  for(let [x,z,yaw,kind,role] of [[-35.2,34.6,3.1,'browse',5],[-43.4,33.9,3.3,'browse',2],[-42.4,40.9,-.6,'talk',1],[-41.3,40.7,1.2,'talk',4],[-37.2,42.0,3.0,'browse',8],[-33.4,46.3,.7,'watch',3],[-48.4,42.9,2.2,'watch',6],[-49.0,48.2,1.2,'watch',3],[-40.2,49.6,-.9,'fan',9],[-32.0,44.0,2.8,'browse',0]])jobs.push({x,z,yaw,kind,role,clock:x});
  while(jobs.length>200){const i=jobs.map(j=>j.kind).lastIndexOf('fan');jobs.splice(i<0?jobs.length-1:i,1)}
- for(let job of jobs)person(job);
+ grids64=[];for(let job of jobs)person(job);
  batch('市井行旅 · 挑擔與買賣');
   // Facing the channel, moving on the same transform as the gunwales.
  function board(ship,b,l){
@@ -1936,7 +2022,7 @@ if(town){
  for(let i=0;i<=9;i++)line(14,u=>f(u,i/9),0x805b3b);
  for(let s of [-1,1])stroke([[s*1.1,.66,4],[0,M,-2.7],[s*1.2,.69,-5.5]],deep)
  });bind(ship.slot)}
- batch("篷船、漕船與舟子");
+ batch("篷船、漕船與舟子");grids64=null;
   // Broken foam streaks along the bow and a widening stern wake, anchored to
  // the moving ship. A single transparent pass is omitted from the mirror.
  for(let ship of hulls){
@@ -2352,7 +2438,7 @@ if(town){
  if(walk)neck+=.209*sin(v.yaw-a.oldYaw);
  write(base+2,hinge(J[2],body,0,1.362,0,nod-.51*bow,neck,-sway*.51));
  write(base+3,hinge(J[3],root,0,.796,0,walk?.018*lean:.017*slow,-turn*.55,.46*sway,bob));
- if(walk){palette[(base+3)*16+12]=.83+.17*abs(exc);palette[(base+3)*16+13]=exc;palette[(base+3)*16+14]=abs(grade)}
+ if(walk){palette[(base+3)*16+12]=.83+.17*abs(exc);palette[(base+3)*16+13]=exc;palette[(base+3)*16+14]=abs(grade)}else palette[(base+3)*16+12]=.001;
  for(let side of [-1,1]){
  let u=(step+(side>0?.5:0))%1,k=base+(side<0?4:7),a=side*.086;
  let forward=walk?mix(.054*side,gaitLength/s*.25*(u<.5?1-4*u:-cos((u-.5)*tau)),motionWeight):.066*side;
@@ -2365,7 +2451,7 @@ if(town){
  let shin=hinge(J[5],thigh,a,.42,0,angleA-angleB);
  let toe=hinge(J[6],root,a,.086,0,-Math.atan(grade)+lift*2.03*cos((u-.52)*tau),0,0,height-.086,forward);
  write(k,thigh);write(k+1,shin);write(k+2,toe);
- if(walk){const i=k*16+12;palette[i+1]=.346*sin(angleA);palette[i+2]=.766+bob-.346*cos(angleA);palette[i+3]=forward;palette[i+17]=height;palette[i+18]=m.coat===7?.1:.088;palette[i+19]=.766+bob}
+ {const i=k*16+12;palette[i+1]=.346*sin(angleA);palette[i+2]=.766+bob-.346*cos(angleA);palette[i+3]=forward;palette[i+17]=height;palette[i+18]=m.coat===7?.1:.088;palette[i+19]=.766+bob}
  let l=base+(side<0?10:12),{elbow,hand}=m.hands[side<0?0:1];
  let swing=0,flex=0,out=0;
  if(walk){
