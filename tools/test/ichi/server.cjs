@@ -17,7 +17,7 @@ async function check(){
  assert.equal((await call('a')).none,1,'主委上架前什麼都沒有');
  assert.equal((await call('a',cfg)).ok,false,'沒有密碼不能上架');assert.equal((await call('a')).none,1);
  assert.equal((await call('a',{...cfg,pr:{...PR,B:[PR.B[0]]}},K)).why,'empty');assert.equal((await call('a',{...cfg,D:60,E:40},K)).why,'count');
- let v=await call('a',cfg,K);assert.equal(v.started,1);assert.deepEqual(v.px,{coin:10000,pearl:6,max:10});assert.deepEqual(v.left,{A:2,B:2,C:2,D:14,E:30,F:50});assert(!JSON.stringify(v).includes('deck'));
+ let v=await call('a',cfg,K);assert.equal(v.started,1);assert.deepEqual(v.px,{coin:10000,pearl:6,max:20});assert.deepEqual(v.left,{A:2,B:2,C:2,D:14,E:30,F:50});assert(!JSON.stringify(v).includes('deck'));
  const S=()=>db.get('ichi2:1'),deck=S().deck,find=g=>[...deck].flatMap((x,i)=>x===g?[i+1]:[]);for(const [g,n] of Object.entries(v.cnt))assert.equal(find(g).length,n);
  const buy=(u,nos,o={})=>call(u,{op:'buy',s:1,nos,pay:'coin',cost:10000*nos.length,rid:rid(),name:u,...o});
  const A=find('A'),r=rid(),x=await buy('a',A,{rid:r});assert.deepEqual(x.slot.A,[0,0]);const w=x.got.map(q=>q.w);assert.equal(w[0][0].k,'h_star','第一個 A 是第一格');assert(/^furn[345]$/.test(w[1][0].k)&&w[1].length===1,'隨機只給一樣');
