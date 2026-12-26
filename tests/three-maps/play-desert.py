@@ -7,9 +7,10 @@
 import sys, json, os
 from playwright.sync_api import sync_playwright
 LIM=int(sys.argv[1]) if len(sys.argv)>1 else 600; W,H=map(int,(sys.argv[2] if len(sys.argv)>2 else '390x700').split('x')); OUT=sys.argv[3] if len(sys.argv)>3 else ''; ONLY=sys.argv[4] if len(sys.argv)>4 else ''
-BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor(Math.random()*o.length);window.__log=[];let last='',t0=performance.now(),busyT=0,fr=0;
+BOT='''()=>{const B=BD,D=DES,X=Lake.ctx;B.quick=true;B.askPick=(l,o)=>Math.floor(Math.random()*o.length);window.__log=[];let last='',t0=performance.now(),busyT=0,fr=0,stepT=t0;
  const note=s=>{__log.push(((performance.now()-t0)/1000).toFixed(0)+'s '+s)};window.__done=false;
- setInterval(()=>{if(B.zone!=='desert'||window.__done||D.inside)return;const c=D.cur(),k=D.side?'小 '+D.side.name:c?c.k+c.n+' '+(typeof c.step.do==='function'?'':c.step.do):'大任務全部完成';if(k!==last){last=k;note(k);busyT=0;window.__step=k}busyT++;
+ setInterval(()=>{if(B.zone!=='desert'||window.__done||D.inside)return;const c=D.cur(),k=D.side?'小 '+D.side.name:c?c.k+c.n+' '+(typeof c.step.do==='function'?'':c.step.do):'大任務全部完成';if(k!==last){last=k;note(k);busyT=0;window.__step=k;stepT=performance.now()}busyT++;
+  /* 同一步超過一分鐘：把現在的樣子印出來，才知道卡在哪 */if(performance.now()-stepT>60000){stepT=performance.now();const tk=B.ui.querySelector('.talk'),bk=B.ui.querySelector('.book');note('一分鐘沒進度 '+JSON.stringify({鎖住:B.lock,小遊戲:B.play?(B.play.auto?'有auto':'沒auto'):0,提示:(B.ui.querySelector('.play>p')||{}).textContent,講話:tk&&!tk.hidden?tk.innerText.slice(0,40):0,書:bk&&!bk.hidden,目標:D.goal&&D.goal.text,人:[+X.x.toFixed(1),+X.z.toFixed(1)],按鈕:B.acts().map(a=>a.label)}))}
   if(D.err&&!window.__err){window.__err=D.err;note('錯誤 '+D.err)}
   if(B.play&&!B.play.over){if(B.play.auto){try{B.play.auto()}catch(e){note('auto 錯 '+e.message)}}return}
   if(B.lock)return;

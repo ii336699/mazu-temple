@@ -46,4 +46,14 @@ st.push({do:'上船，跟大家一起開船',async run(id){await waitBoat(id);D.
   const py=X.zone.pyramid;if(!r.ok){await B.fade(()=>{X.put(...wh(),...D.aboard(-8,1));for(const n of[zn,xs,jia]){const p=D.post(n.name);D.place(n,...p.at,p.face)}B.camReset()},500,'#fff1d0');await B.talk(id,[pick(['棗娘｜海又跑掉了。沒關係，再喊一次就有了。','小砂｜海只有一下下。下次先看圖，再轉舵。','聖甲｜我以前也是這樣，追一追就不見了。'])]);const i=await B.ask(id,'棗娘｜再開一次？',['再開一次！','先休息一下']);if(i)throw B.ABORT;await B.talk(id,[()=>{U(zn).shout=2},'棗娘｜起錨囉——！']);continue}
   S.part.crate=r.got;await B.fade(()=>{const me=D.near(py.x+4,py.z+py.half+15,6),q=(dx,dz)=>D.near(me[0]+dx,me[1]+dz,2);X.put(me[0],me[1],py.x,py.z);D.place(xs,...q(.4,-3.4),me);D.place(zn,...q(2.3,-3.0),me);D.place(jia,...q(-1.8,-2.8),me);B.camReset()},600,'#fff1d0');await D.stars('voyage',r.got>=14?3:r.got>=7?2:1,'撿到 '+r.got+' 箱椰棗');break}
  delete S.part.sail0;await B.talk(id,['（海退了。大家站在金字塔前面。船自己滑回原來的地方，很有禮貌。）','棗娘｜……我們家的人，以前每天都這樣喔。','你｜好玩嗎？','棗娘｜我要再喊一次。起——錨——囉——！','（她喊得很大聲。這次她知道自己在喊什麼了。）',null,'小砂｜金字塔下面還有一座倒過來的。船長說的那個小孩，一定還在裡面。',()=>{U(jia).shy=2},'聖甲｜……','你｜聖甲，你是不是知道什麼？','聖甲｜太陽不是壞掉。','聖甲｜我只是……停了一下下而已。','（牠抱著頭跑掉了。）']);D.go(jia,...D.post('聖甲').at,{v:6})}});
+/* ---------- 每個月 1 號聖甲大掃除，船又被推走（12/26 18:25 主委「一個月一次」）。故事裡沙丘會換位置，本來就是牠每天在推沙 ----------
+   每個人平常聊天會講到：船不見的時候第一次一定講，之後偶爾講。任務二還沒做完的人不知道船的事，只有聖甲會講 */
+const gone=()=>!N.offline&&N.round>1&&N.phase!=='done',BROOM={
+ 聖甲:()=>!D.done('water')?null:gone()?['聖甲｜這個月的大掃除做完了。全部的沙都推過一遍。','你｜船呢？','聖甲｜……','聖甲｜我沒有弄丟。我只是不記得推到哪裡。']:D.sweepSoon()?['聖甲｜1 號要大掃除。你的東西要收好。','聖甲｜上次有人的鞋子，被我推到金字塔後面。']:null,
+ 棗娘:()=>D.done('ship')&&gone()?['棗娘｜起錨囉——！','你｜船又被推走了。','棗娘｜我知道。所以我喊大聲一點，看它會不會自己回來。']:null,
+ 小砂:()=>D.done('ship')&&gone()?['小砂｜我這次有記下來！船就在沙丘旁邊！','你｜哪一座沙丘？','小砂｜……就是那一座。','（你看了看四周。每一座都長得一樣。）']:null,
+ 阿薩爺爺:()=>D.done('ship')&&gone()?['阿薩爺爺｜船不見了？沒關係，我幫你數。','阿薩爺爺｜一艘……','阿薩爺爺｜好，數完了。']:null,
+ 守日石獅:()=>D.done('ship')&&gone()?['守日石獅｜我有聽到船被推過去的聲音。','你｜往哪邊？','守日石獅｜我不能轉頭。']:null,
+ 小國王:()=>gone()?['小國王｜船又被埋起來了嗎？','小國王｜對不起……','你｜這次真的不是你。','小國王｜……真的欸！']:null};
+for(const n in BROOM){const f=B.TALK[n];B.TALK[n]=()=>{const q=BROOM[n](),k=N.round+(gone()?'':'s'),m=S.seen.broom||(S.seen.broom={});if(!q||m[n]===k&&random()>.35)return typeof f==='function'?f():f;m[n]=k;D.save();return q}}
 })();

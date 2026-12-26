@@ -36,6 +36,11 @@ const ROCKS = [[-10.5, 9.6], [6.6, 10.4], [15.6, -7.4], [-14.6, -4.8]];
 const test = url => !/^mazu-temple\.harper88888\.workers\.dev$/.test(url.hostname);
 const nearLM = (x, z) => { let b = "", d = 1e9; for (const k in LM) { const e = Math.hypot(LM[k][0] - x, LM[k][1] - z); if (e < d) { d = e; b = k; } } return b; };
 
+/* 每個月 1 號晚上 8 點（台灣時間）聖甲大掃除，把全部的沙推一遍，船也被推到別的沙丘埋起來，大家再找一次、再挖一次（12/26 18:25 主委「一個月一次」）。
+   還在找、還在挖的時候不會動到；挖出來還不到七天的，等下個月 1 號，才不會剛挖好就不見。 */
+const TW = 8 * HOUR, KEEP = 7 * 24 * HOUR, SWEEP_H = 20;
+export const sweepAt = done => { const from = done + KEEP, d = new Date(from + TW), on = m => Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, 1, SWEEP_H) - TW; return on(0) >= from ? on(0) : on(1); };
+const sweep = S => S.phase === "done" ? S.sweep || sweepAt(S.done) : 0; // S.sweep 只有測試站的按鈕會寫
 const fresh = () => ({ v: V, phase: "hunt", site: Math.floor(R() * SITES.length), pieces: [], order: [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => R() - .5), lastP: 0, hits: 0, hitBy: {}, wood: [], digs: 0, start: Date.now(), found: 0, foundBy: "", done: 0, who: {}, rocks: [], arts: {}, rig: 0, speed: 1 });
 async function ensure(H) {
   if (H.des) return H.des;
@@ -48,13 +53,15 @@ const pack = c => { const u = new Uint8Array(c.length); for (let i = 0; i < c.le
 const pct = D => { const C = capOf(D.S.site); let s = 0; for (let i = 0; i < C.a.length; i++) s += Math.min(C.a[i], D.cells[i]); return Math.min(1, s / C.s / .97); };
 /* 現在那一格的沙面離船底多高 */
 const surf = (D, k) => { const C = capOf(D.S.site); return C.f[k] + C.a[k] - D.cells[k]; };
-const seedOf = D => { const S = D.S, now = Date.now(); if (S.phase !== "done" || now < S.done + AFTER_MS) return { seed: HUNT_SEED, next: S.phase === "done" ? S.done + AFTER_MS : 0, pit: S.phase !== "hunt" }; const k = Math.floor(now / PERIOD); return { seed: mixSeed(k), next: (k + 1) * PERIOD, pit: false }; };
+const seedOf = D => { const S = D.S, now = Date.now(); if (S.phase !== "done" || now < S.done + AFTER_MS) return { seed: HUNT_SEED, next: S.phase === "done" ? Math.min(S.done + AFTER_MS, sweep(S)) : 0, pit: S.phase !== "hunt" }; const k = Math.floor(now / PERIOD); return { seed: mixSeed(k), next: Math.min((k + 1) * PERIOD, sweep(S)), pit: false }; };
 const top = S => Object.values(S.who).sort((a, b) => b.c - a.c).slice(0, 40).map(w => [w.n, w.c]);
 const clues = S => { const t = SITES[S.site].clues, n = S.pieces.length, late = n >= 9 ? Math.floor((Date.now() - S.lastP) / (25 * 60e3)) : 0; return t.slice(0, Math.min(t.length, (n >= 3) + (n >= 6) + (n >= 9) + late)); };
 function pub(D) { // 每個頁面都可以知道的
-  const S = D.S, w = seedOf(D), o = { t: "s", phase: S.phase, seed: w.seed, next: w.next, now: Date.now(), pieces: S.pieces.map(k => [k, SITES[S.site].img[k]]), clues: clues(S), wood: S.wood.slice(-12), hits: S.hits, pct: S.phase === "hunt" ? 0 : pct(D), rig: S.rig };
+  const S = D.S, w = seedOf(D), o = { t: "s", phase: S.phase, seed: w.seed, next: w.next, now: Date.now(), pieces: S.pieces.map(k => [k, SITES[S.site].img[k]]), clues: clues(S), wood: S.wood.slice(-12), hits: S.hits, pct: S.phase === "hunt" ? 0 : pct(D), rig: S.rig, round: S.round || 1 };
   if (w.pit) { o.site = SITES[S.site].ship; o.cells = b64(pack(D.cells)); o.rocks = S.rocks; o.foundBy = S.foundBy; }
   if (S.phase !== "hunt") { o.top = top(S); o.done = S.done; o.arts = S.arts; }
+  if (S.phase === "done") o.sweep = sweep(S);
+  if (S.past) o.past = S.past;
   return o;
 }
 /* 哪一片沙漠（種子的後 16 位）。沙丘換位置的時候，還在講話、解謎的人會晚一點才換，所以走路和挖洞都要帶著這個號碼，頁面只看跟自己同一片的 */
@@ -63,14 +70,21 @@ const all = (H, o, but) => { const m = JSON.stringify(o); for (const w of H.ctx.
 const to = (w, o) => { try { w.send(JSON.stringify(o)); } catch {} };
 const sweepHoles = D => { const lim = Date.now() - HOLE_MS; D.holes = D.holes.filter(h => h[2] > lim).slice(-HOLE_MAX); };
 
+/* 大掃除的時間到了沒：有人進來、有人送訊息的時候看一次（在線上的頁面自己會在那個時間來問，沒有人在線上就等下一個人進來） */
+function turn(H) {
+  const D = H.des, S = D.S; if (S.phase !== "done" || Date.now() < sweep(S)) return;
+  const r = S.round || 1, used = [...(S.used || []), S.site].slice(-6), left = SITES.map((_, i) => i).filter(i => !used.includes(i)), who = {}; for (const id in S.who) who[id] = S.who[id].c;
+  D.S = { ...fresh(), site: pick(left), used, round: r + 1, past: [...(S.past || []), { r, at: S.done, by: S.foundBy, top: top(S).slice(0, 12).map(w => w[0]) }].slice(-12), owed: { r, who } }; // owed：上一次有挖、還沒進來領謝禮的人
+  D.cells.fill(0); D.holes = []; D.recent.clear(); D.pull.clear(); save(H, true); all(H, pub(D));
+}
 export async function desertFetch(H, req, url) {
-  const D = await ensure(H);
+  const D = await ensure(H); turn(H);
   if (url.pathname === "/des/state") { const o = pub(D); o.n = H.ctx.getWebSockets().length; return new Response(JSON.stringify(o), { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
   if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
   const id = String(url.searchParams.get("id") || "").replace(/[^a-z0-9]/g, "").slice(0, 16), n = String(url.searchParams.get("n") || "香客").replace(/[<>&"'\n\r]/g, "").slice(0, 10) || "香客"; if (id.length < 6) return new Response("bad id", { status: 400 });
   for (const w of H.ctx.getWebSockets(id)) { try { const a = w.deserializeAttachment() || {}; a.gone = 1; w.serializeAttachment(a); w.close(4001, "replaced"); } catch {} }
   const pair = new WebSocketPair(), [client, server] = Object.values(pair); H.ctx.acceptWebSocket(server, [id]); server.serializeAttachment({ des: 1, id, n, dbg: test(url) ? 1 : 0, at: Date.now() });
-  sweepHoles(D); const o = pub(D); o.me = id; o.mine = (D.S.who[id] || {}).c || 0; o.dbg = test(url) ? 1 : 0; o.holes = D.holes; o.peers = [];
+  sweepHoles(D); const o = pub(D); o.me = id; o.mine = (D.S.who[id] || {}).c || 0; o.owed = D.S.owed && D.S.owed.who[id] ? D.S.owed.r : 0; o.dbg = test(url) ? 1 : 0; o.holes = D.holes; o.peers = [];
   for (const w of H.ctx.getWebSockets()) { const a = w.deserializeAttachment() || {}; if (w !== server && a.des && !a.gone) o.peers.push([a.id, a.n, a.p || null]); }
   server.send(JSON.stringify(o)); all(H, { t: "j", i: id, n }, server);
   return new Response(null, { status: 101, webSocket: client });
@@ -84,7 +98,7 @@ function scoop(D, x, z, r, vol) { const C = capOf(D.S.site), c = D.cells, set = 
 const bare = (D, q) => surf(D, at(q.x, q.z)) < q.y + q.r * .5; // 石頭露出來了沒
 
 export async function desertMsg(H, ws, a, m) {
-  const D = await ensure(H), S = D.S, now = Date.now(); if (a.gone) return;
+  const D = await ensure(H); turn(H); const S = D.S, now = Date.now(); if (a.gone) return;
   if (m.t === "p") { if (now - (a.pt || 0) < 350) return; const x = +m.x, z = +m.z, f = +m.f; if (![x, z, f].every(Number.isFinite)) return; a.pt = a.at = now; a.p = [Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(f * 100) / 100, m.a | 0, tag(m)]; const far = !a.q || Math.hypot(a.q[0] - x, a.q[1] - z) > 40; if (far) a.q = [Math.round(x), Math.round(z)]; ws.serializeAttachment(a); /* 太遠的人看不到，走了 40 步才讓所有人知道一次 */ const W = D.at || (D.at = new Map()); W.set(a.id, a.p); const s = JSON.stringify({ t: "p", i: a.id, p: a.p }); for (const w of H.ctx.getWebSockets()) { if (w === ws) continue; const q = W.get(H.ctx.getTags(w)[0]); if (far || !q || Math.abs(q[0] - x) + Math.abs(q[1] - z) < 130) try { w.send(s); } catch {} } return; }
   if (m.t === "d") { // 隨便挖一個洞
     const x = Math.round(+m.x * 10) / 10, z = Math.round(+m.z * 10) / 10; if (!Number.isFinite(x) || !Number.isFinite(z)) return; if (now - (a.dt || 0) < DIG_MS) { to(ws, { t: "r", k: "slow" }); return; } a.dt = a.at = now; ws.serializeAttachment(a); sweepHoles(D);
@@ -119,9 +133,9 @@ export async function desertMsg(H, ws, a, m) {
     if (S.phase !== "rig" || now - (a.ht || 0) < 700) return; a.ht = now; ws.serializeAttachment(a); D.pull.set(a.id, now); let n = 0; for (const [id, t] of D.pull) if (now - t < 9000) n++; else D.pull.delete(id); const w = S.who[a.id] = S.who[a.id] || { n: a.n, c: 0 }; w.c += 3;
     S.rig = Math.min(1, S.rig + (m.q ? 1 : .45) * Math.max(1, S.speed / 4) / (46 * Math.pow(n, .55))); all(H, { t: "rig", i: a.id, p: Math.round(S.rig * 1e4) / 1e4, q: m.q ? 1 : 0, n }); if (S.rig >= 1) { finish(H); } else save(H); return; }
   if (m.t === "dbg" && a.dbg) { // 只有測試站有
-    const C = capOf(S.site); if (m.k === "speed") S.speed = Math.max(1, Math.min(200, +m.v || 1)); else if (m.k === "piece") { piece(H, "測試", ws); return; } else if (m.k === "found") { if (S.phase === "hunt") { found(H, a.n); return; } } else if (m.k === "reset") { const sp = S.speed; D.S = fresh(); if (Number.isInteger(m.v) && m.v > 0 && SITES[m.v - 1]) D.S.site = m.v - 1; D.S.speed = sp; D.cells.fill(0); D.holes = []; D.recent.clear(); }
+    const C = capOf(S.site); if (m.k === "speed") S.speed = Math.max(1, Math.min(200, +m.v || 1)); else if (m.k === "piece") { piece(H, "測試", ws); return; } else if (m.k === "found") { if (S.phase === "hunt") { found(H, a.n); return; } } else if (m.k === "reset") { const sp = S.speed; D.S = { ...fresh(), round: S.round || 1, past: S.past, used: S.used, owed: S.owed }; if (Number.isInteger(m.v) && m.v > 0 && SITES[m.v - 1]) D.S.site = m.v - 1; D.S.speed = sp; D.cells.fill(0); D.holes = []; D.recent.clear(); }
     else if (m.k === "pct") { /* 直接挖到百分之多少：從上面往下、一層一層 */ if (S.phase === "hunt") found(H, a.n); const T = Math.max(0, Math.min(.99, (+m.v || 0) / 100)); D.cells.fill(0); for (let lv = 16; lv > 0 && pct(D) < T; lv -= .25) for (let i = 0; i < C.a.length; i++) { const h = C.f[i] + C.a[i]; if (h > lv) D.cells[i] = Math.min(C.a[i], h - lv); } S.rocks.forEach(q => { if (pct(D) > .8) q.hp = 0; }); S.phase = "dig"; }
-    else if (m.k === "rig") { if (S.phase === "hunt") found(H, a.n); for (let i = 0; i < C.a.length; i++) D.cells[i] = C.a[i]; S.rocks = []; S.phase = "rig"; S.rig = 0; } else if (m.k === "done") { if (S.phase === "hunt") found(H, a.n); for (let i = 0; i < C.a.length; i++) D.cells[i] = C.a[i]; S.rocks = []; finish(H); return; } else if (m.k === "after") { S.phase = "done"; S.done = now - AFTER_MS - 1; for (const [k] of ARTS) S.arts[k] = S.arts[k] || "小砂"; } else if (m.k === "where") { to(ws, { t: "where", at: SITES[S.site].at }); return; }
+    else if (m.k === "rig") { if (S.phase === "hunt") found(H, a.n); for (let i = 0; i < C.a.length; i++) D.cells[i] = C.a[i]; S.rocks = []; S.phase = "rig"; S.rig = 0; } else if (m.k === "done") { if (S.phase === "hunt") found(H, a.n); for (let i = 0; i < C.a.length; i++) D.cells[i] = C.a[i]; S.rocks = []; finish(H); return; } else if (m.k === "after") { S.phase = "done"; S.done = now - AFTER_MS - 1; for (const [k] of ARTS) S.arts[k] = S.arts[k] || "小砂"; } else if (m.k === "sweep") { if (S.phase !== "done") return; S.sweep = now + 70e3; } else if (m.k === "where") { to(ws, { t: "where", at: SITES[S.site].at }); return; }
     save(H, true); all(H, { ...pub(D), dbg: 1 }); }
 }
 const cellsOut = (D, set) => { const o = []; for (const k of set) o.push(k, Math.min(255, Math.round(D.cells[k] / PIT.unit))); return o; };
