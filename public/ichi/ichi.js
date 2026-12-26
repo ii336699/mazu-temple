@@ -356,7 +356,7 @@ function close(){ if(!el) return; ED=null; if(STG) SHOPX.leave(); if(later){ lat
 /* ================= 主委：選獎品、上架 =================
    ED = 正在改的設定 {name,px,D,E,last,pr,at,cat,q}；at = null 是總表，不然是正在選的獎項 [g,i]。沒存的留在這台裝置 */
 let CATL=null;
-const SL=[["A",0],["A",1],["B",0],["B",1],["C",0],["C",1],["D",0],["E",0],["F",0],["L",0]], DK="mz.ichiDraft2";
+const SL=[["A",0],["A",1],["B",0],["B",1],["C",0],["C",1],["D",0],["E",0],["F",0],["L",0]], DK="mz.ichiDraft";
 const CATS=["錢幣","頭飾","服裝","背飾","飾品","髮型","家具","昆蟲","魚","挖掘物","坐騎","釣具","料理食材","種植","其他"];
 const sname=(g,i)=>title(g)+("ABC".includes(g)?" 第 "+(i+1)+" 個":""), same=(a,b)=>a.t===b.t&&a.k===b.k&&(a.c||"")===(b.c||"");
 const draft=()=>{ try{ localStorage.setItem(DK,JSON.stringify({...ED,at:null,q:""})); }catch(e){} };
