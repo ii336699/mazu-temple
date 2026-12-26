@@ -34,7 +34,7 @@ try:
     if st.get('side') is not None: pg.evaluate(f"window.__side={st['side']}")
     pg.evaluate(BOT); prev=None; t0=time.time(); lastc=time.time(); lim=float(sys.argv[3]) if len(sys.argv)>3 else 520
     while time.time()-t0<lim:
-        time.sleep(2); s=pg.evaluate("[LakeStory.S.main,window.__side??-1,LakeStory.H.lastError||null,JSON.stringify(LakeStory.S.part).slice(0,260)]")
+        time.sleep(2); s=pg.evaluate("[LakeStory.S.main,window.__side??-1,LakeStory.H.lastError||null,JSON.stringify({...LakeStory.S.part,mix:undefined,paint:undefined,wow:undefined}).slice(0,260)]")
         if s!=prev: print(round(time.time()-t0),s,pg.evaluate("__log.splice(0).slice(-9).join(' / ')")[:400],flush=True); prev=s; lastc=time.time()
         if s[0]>=pg.evaluate('LakeStory.MAIN.length') and s[1]<0 or s[1]>=11: print('DONE',pg.evaluate("LakeStory.S.got.map(g=>g.name).join('、')")); break
         if time.time()-lastc>240: print('STUCK',s,pg.evaluate("JSON.stringify([__log.slice(-14),Lake.state(),LakeStory.busy,LakeStory.H.lock,LakeStory.points.length,document.getElementById('lkGoal').innerText,LakeStory.S.part])")[:1500],flush=True); pg.screenshot(path='/tmp/zq_stuck.png'); break

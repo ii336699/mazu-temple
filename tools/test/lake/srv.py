@@ -30,7 +30,7 @@ with sync_playwright() as p:
                     pg.goto(BASE+'/three-maps/models/',wait_until='commit') if False else None
                     pg.add_init_script("if(!sessionStorage.z%d){sessionStorage.z%d=1;const o=%s;for(const k in o)o[k]===null?localStorage.removeItem(k):localStorage.setItem(k,typeof o[k]==='string'?o[k]:JSON.stringify(o[k]))}"%((int(time.time()*1000),)*2+(json.dumps(d['store']),)))
                 if globals().get('CK'): pg.clock.resume()
-                pg.goto(BASE+d['goto'],wait_until='domcontentloaded')
+                pg.goto(d['goto'] if d['goto'].startswith('http') else BASE+d['goto'],wait_until='domcontentloaded')
                 t=time.time()
                 while time.time()-t<d.get('wait',150):
                     time.sleep(.5)
