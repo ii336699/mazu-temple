@@ -1,13 +1,40 @@
-# 雲端天后宮：換帳號懶人包（2026-12-15 23:10 更新）
+# 雲端天后宮：換帳號懶人包（2026-12-27 05:20 更新）
 
-> 給新帳號的 Claude：**先把這份讀完**，再讀 `HANDOFF.md` 最後一段（12/7 之後；整份很長，前面是舊紀錄），需要時再看 `docs/`。
+> 給新帳號的 Claude：**先把這份讀完**，再讀 `HANDOFF.md` **最上面**有 ★ 的那一篇（新的都加在最上面，下面是舊紀錄），需要時再看 `docs/`。
 > 讀完後回覆主委時，先用三五句話說你掌握到的進度，再開始做事。
-> 這個 repo 要用 `add_repo`（owner `ii336699`、repo `mazu-temple`、access `push`）接上，clone 後切到 `audio-fix`。
+> 這個 repo 要用 `add_repo`（owner `ii336699`、repo `mazu-temple`、access `push`）接上，clone 後切到 `lake-next`（雲湖正在做；內容跟 `audio-fix` 一樣）。
 
 
 ---
 
-## ★ 12/15 交接（最新，先看這段）
+## ★ 12/27 交接（最新，先看這段）
+
+**現在在做**：雲湖地圖，做到片尾《還沒畫完的畫》。細節、還差什麼、主委講過的話，都在 `HANDOFF.md` 最上面那一篇。
+
+**哪個分支放什麼**（push 後一兩分鐘，測試站 `https://<分支>-mazu-temple.harper88888.workers.dev` 自己更新；測試站的存檔跟正式站分開）
+| 分支 | 內容 |
+|---|---|
+| `main` | 正式站。**推上去就直接上線**，只有主委說「部署／部屬」才推 |
+| `lake-next`＝`audio-fix` | 雲湖、曠野、畫裡的地圖。兩個分支每次都推一樣的；另一個帳號也會推，**推之前先 `git fetch`、先合併** |
+| `desert-test` | 無盡沙漠（挖沉船、藏寶圖） |
+| `dungeon-test` | 沙漠地下城（肉鴿） |
+| `main-test` | 主遊戲還沒部署的一批（主委工具、存檔、防竄改、夢見島） |
+| `couture-test`、`ichi-1226`、`color-1226` | 十二套服裝、一番賞、髮色：都已經部署，不用再動。`couture-test` 裡面有只給測試用的設定，不要合進 `main` |
+
+**雲湖測試網址**：https://lake-next-mazu-temple.harper88888.workers.dev/three-maps/?zone=cloudlake 。每次回報都要附網址。要看到自己的造型，先開同一個測試站的小鎮（網址後面不加東西），角色出來十秒後再開雲湖。
+
+**現在怎麼部署**：從最新的 `origin/main` 開一個新分支，只把主委同意的那一批合進去（`git merge` 或挑 commit），測好以後先把正式版備份成分支 `backup-prod-月日-時分`，再 `git push origin 新分支:main`，最後看 `gh api repos/ii336699/mazu-temple/commits/<sha>/check-runs` 有沒有成功。`main` 的組裝有四步：`node atelier-v2/build.cjs && node cozy/build.cjs && node prism/build.cjs && node couture/build.cjs`，**組好的 `index.html`、`worker.js` 絕對不要 commit**。**不要把 `audio-fix` 整包蓋到 `main`**（下面舊的步驟不要再用）。動到地圖、模型、燈光的，部署前跑 `python3 tools/test/memtour.py`。
+
+**主委後來加的規則**
+- 不用做模型（12/26「妳不用做模型」），他會給。任務劇情只照他同意的，不要自己加橋段。
+- 所有物品他都要能送；新飾品他自己要自動有一份。主委身分照以前的方式認，不要改（12/26「不用 照以前方式就好」）。
+- 小遊戲的說明和按鈕不要放表情符號；不要寫不吉利的東西；燈光不可以閃。
+- 不可以花他的錢；不要每十秒存一次檔。
+- 他等太久會急（12/26「在幹嘛為什麼這麼久」）：做久一點的東西，中間要傳短短的進度。
+
+---
+
+## 12/15 交接（舊）
 
 **部署方法**（主委說「部署／佈署／部屬」才做）：照下方「部署」步驟，但 **package.json、wrangler.jsonc 保留 main 的**（`git checkout origin/main -- package.json wrangler.jsonc`）；main 的 wrangler 已經有 `workers_dev`、`preview_urls` 兩行。檢查建置：`gh api repos/ii336699/mazu-temple/commits/<sha>/check-runs`（12/15 可用）。
 
@@ -75,7 +102,7 @@
 
 **注意：`main` 和 `audio-fix` 的歷史是分開的**（部署是把 audio-fix 的檔案整包複製到 main 上再 commit），所以 `git log main..audio-fix` 會列出一大堆，沒有意義。要看差多少用 `git diff --stat origin/main origin/audio-fix`。
 
-**部署（只有主委說「部署」時）**：
+**部署（12/11 的舊步驟，12/15 出過事，不要再照這個整包蓋過去，看最上面 12/27 那段）**：
 ```
 git fetch origin
 git checkout -B deploy origin/main
