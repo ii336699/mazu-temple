@@ -123,6 +123,28 @@ async function main(){
   assert.equal(ui.listAcc61().some(cg.known),false)
   assert(!ui.styleOwned(last.style)&&!ui.styleOwned(76))
   assert.equal(ui.giftXApply('clo77',1),false)
-  console.log('Couture client ok. 36 independent grants, accessories, styles, gift requests, account change, prior Prism rights.')
+  await door()
+  console.log('Couture client ok. 36 independent grants, accessories, styles, gift requests, account change, prior Prism rights, and the chair is never left without the newest set.')
+}
+// Live, 12/26 20:18: the request at the door shared a ten second limit with the password check, was
+// dropped while the page was still downloading, and the chair was left without the newest set.
+async function door(){
+  const own=range('async function coutureOwn(key){','async function verifyChair(){')
+  assert(!/signal|abort/i.test(own),'no time limit on the request')
+  assert(h.includes('if(passed)coutureOwn(key);return passed;'),'the door does not wait for it')
+  assert(h.includes('addEventListener("mz-couture",()=>giftFetch());'))
+  const run=async answers=>{
+    const calls=[],waits=[],events=[]
+    await new Function('fetch','localStorage','window','Event','setTimeout',own+';return coutureOwn')(
+      async(url,o)=>{calls.push([url,o]);const a=answers[Math.min(calls.length,answers.length)-1];if(a instanceof Error)throw a;return {ok:a.status<400,json:async()=>a.body}},
+      {getItem:()=>'f'.repeat(32)},{dispatchEvent:e=>events.push(e.type)},class{constructor(t){this.type=t}},(fn,ms)=>{waits.push(ms);fn()})('the key')
+    return {calls,waits,events}
+  }
+  const yes={status:200,body:{ok:true}}
+  let r=await run([yes]);assert.equal(r.calls.length,1);assert.deepEqual(r.events,['mz-couture'])
+  const [url,o]=r.calls[0];assert.equal(url,'/gift');assert.equal(o.headers['x-key'],'the key');assert.deepEqual(JSON.parse(o.body),{to:'me',kind:'x',k:'couture',n:1,own:1});assert(!o.signal)
+  r=await run([Error('offline'),{status:503,body:{}},{status:200,body:{ok:false,unset:true}},yes]);assert.equal(r.calls.length,4);assert.deepEqual(r.events,['mz-couture']);assert(r.waits.every(ms=>ms>=3000))
+  r=await run([{status:200,body:{ok:false}}]);assert.equal(r.calls.length,1,'a refusal is final');assert.deepEqual(r.events,[])
+  r=await run([Error('offline')]);assert.equal(r.calls.length,12);assert.deepEqual(r.events,[])
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

@@ -47,10 +47,24 @@ module.exports=function install(h){
   after('GIFT_TO=[id,name]; GIFT_D=null;', 'if(CoutureGift.known(GIFT_X))GIFT_X=null;if(CoutureGift.known(GIFT_S?.k))GIFT_S=null;')
   after('async function giftGo(g){','\n  if(CoutureGift.known(g.k)&&(!GIFT_TO?.[0]||GIFT_TO[0]==="all"||GIFT_TO[0]==="online"))return toast("請指定一位收件人")')
   // The chair has every piece, as with every other accessory. The password is checked at the door
-  // and not kept, so ask for them there, then fetch them when somebody becomes the chair mid-session.
-  sub('return res.ok&&(await res.json()).ok===true;',
-      'const passed=res.ok&&(await res.json()).ok===true;if(passed)try{const u=localStorage.getItem("mz.u");await fetch("/gift",{method:"POST",headers:{"content-type":"application/json","x-key":key,...(u?{"x-mzu":u}:{})},body:JSON.stringify({to:"me",kind:"x",k:"couture",n:1,own:1}),redirect:"error",mode:"same-origin",cache:"no-store",signal:controller.signal});}catch(_){}return passed;')
-  after('if(ok) toast("✨ 主委駕到 ✨",3200);','if(ok)setTimeout(giftFetch,800);')
+  // and not kept, so ask for them there. Never tie the request to the door's ten second limit: while
+  // the page is loading it can wait longer than that behind the downloads, and a lost request leaves
+  // the chair without the newest set. Ask again until the server has noted it, then fetch them.
+  before('async function verifyChair(){',`async function coutureOwn(key){
+    for(let i=0;i<12;i++){
+      try{
+        const u=localStorage.getItem("mz.u");
+        const r=await fetch("/gift",{method:"POST",headers:{"content-type":"application/json","x-key":key,...(u?{"x-mzu":u}:{})},body:JSON.stringify({to:"me",kind:"x",k:"couture",n:1,own:1}),redirect:"error",mode:"same-origin",cache:"no-store"});
+        const j=await r.json();
+        if(j?.ok){window.dispatchEvent(new Event("mz-couture"));return;}
+        if(r.ok&&!j?.unset)return;
+      }catch(_){}
+      await new Promise(done=>setTimeout(done,3000*Math.min(i+1,6)));
+    }
+  }
+  `)
+  sub('return res.ok&&(await res.json()).ok===true;','const passed=res.ok&&(await res.json()).ok===true;if(passed)coutureOwn(key);return passed;')
+  before('async function giftFetch(){','addEventListener("mz-couture",()=>giftFetch());\n')
   // A refused collection gift is not a wrong password: say why, and keep the remembered key.
   after('online:GIFT_TO[0]==="all"&&GIFT_ONLINE})}); const j=await r.json().catch(()=>({}));',
       ' if(j.bound)return toast("典藏款一次只能送一件給一位玩家，沒有送出",4200);')
