@@ -29,7 +29,7 @@
    const f=.5+.5*cos(a),r=.226+.071*f**2+.034*(1-v)+.084*(1-.42*v)*(1-f)**3+d;
    return V(r*sin(a),.161+.079*v+.054*f*f+.017*cos(5*a)*v,r*cos(a))
   }
-  grid('Velvet',40,4,(u,t)=>[mount(tau*u,t),mix(night,royal,t)]);
+  grid('Velvet',40,2,(u,t)=>[mount(tau*u,t),mix(night,royal,t)]);
   for(let k of [0,.87])grid('Metal',40,1,(u,t)=>[mount(tau*u,k+.139*t,.005),k?gold:sun]);
   for(let s of [-1,1]){
    const P=(x,y,z)=>V(x*s,y,z),base=P(.245,.193,.112);
@@ -45,7 +45,7 @@
     grid('Gem',2,7,(u,v)=>[flame(.185+.63*u,.18+.72*v,.0035),j%2?teal:royal])
    }
    const points=[P(.026,.234,.344),P(.117,.154,.335),P(.205,.138,.294),P(.272,.196,.141)];
-   tube(points,.0041,gold,'Metal',18,5);
+   tube(points,.0041,gold,'Metal',16,4);
    const curve=new T.CatmullRomCurve3(points);
    for(let j=1;j<7;j++){
     const p=curve.getPointAt(j/7);
@@ -56,7 +56,7 @@
     }
    }
    const back=[base,P(.294,.13,-.038),P(.265,.09,-.213),P(.147,.066,-.333),P(0,.125,-.349)];
-   tube(back,.0035,gold,'Metal',18,4);
+   tube(back,.0035,gold,'Metal',15,4);
    const chain=new T.CatmullRomCurve3(back);
    for(let j=1;j<8;j++){
     const p=chain.getPointAt(j/8);
@@ -66,7 +66,7 @@
    thread([base,P(.284,.165,-.134),P(.193,.144,-.271),P(0,.19,-.306)],16,P(.37,.23,-1));
    // Long temple pendants arch outside the loose curls.
    const hook=[base,P(.317,.166,.059),P(.365,.126,.035),P(.394,.04,.014),P(.389,-.081,.009)];
-   tube(hook,.0048,gold,'Metal',15,4);
+   tube(hook,.0048,gold,'Metal',13,4);
    const c=new T.CatmullRomCurve3(hook);
    for(let i=0;i<6;i++)jewel(c.getPointAt((i+1)/7),.01,.016,i%2?teal:sun);
    oval(hook[4],.021,.023,.02,gold,'Metal',0,8,4);
@@ -78,7 +78,7 @@
     jewel(p,.014,.021,i%2?teal:sun)
    }
   }
-  const edge=crescent(api,V(0,.342,.271),.122,2.252,0,.417,.023,[gold,sun,royal,rose],24,-.42);
+  const edge=crescent(api,V(0,.342,.271),.122,2.252,0,.417,.023,[gold,sun,royal,rose],22,-.42);
   for(let i of [0,1])jewel(edge(i,.5),.011,.02,sky);
   oval(V(0,.343,.274),.05,.069,.029,gold,'Metal',0,10,5);
   oval(V(0,.343,.294),.035,.054,.025,teal,'Gem',0,10,5);
@@ -98,7 +98,7 @@
   function star(p,r,stone){
    for(let i=0;i<8;i++){
     const a=tau*i/8;
-    grid('Metal',4,4,(u,t)=>{
+    grid('Metal',4,3,(u,t)=>{
      const y=t*r*(i%2?.65:1),x=(2*u-1)*(.22*r)*(1-t)**1.4;
      return [p.clone().add(V(x*cos(a)+y*sin(a),y*cos(a)-x*sin(a),r*(.093*(i%2)-.163*sin(u*PI)*(1-t)))),mix(gold,sun,u)]
     })
@@ -109,7 +109,7 @@
   const peak=V(left.x,.614,-.489),low=V(right.x,.41,-.494);
   const strand=(p,q,n)=>{
    const mid=p.clone().lerp(q,.5);mid.z-=.027;
-   tube([p,mid,q],.0032,gold,'Metal',8,4);
+   tube([p,mid,q],.0032,gold,'Metal',6,4);
    const rope=new T.CatmullRomCurve3([p,mid,q]);
    for(let i=1;i<n;i++)jewel(rope.getPoint(i/n),.008,.012,i%2?sun:teal)
   };
@@ -138,12 +138,12 @@
   for(let j=0;j<3;j++){
    const p=moon(.445+j*.084,.96,-.021),q=p.clone().add(V(0,j===1?-.111:-.082,-.004));
    strand(p,q,3);
-   oval(q,.014,.014,.014,gold,'Metal',0,8,4);
+   oval(q,.014,.014,.014,gold,'Metal',0,7,3);
    jewel(q.clone().add(V(0,-.038,0)),.017,.034,j===1?teal:violet)
   }
   // Tethers run from the harness to the crescent behind the scarf.
   for(let s of [-1,1]){
-   tube([V(.079*s,.292,-.153),V(.175*s,.246,-.251),moon(.512+s*.117,.38)],.007,gold,'Metal',10,5)
+   tube([V(.079*s,.292,-.153),V(.175*s,.246,-.251),moon(.512+s*.117,.38)],.007,gold,'Metal',9,4)
   }
  };
 })();

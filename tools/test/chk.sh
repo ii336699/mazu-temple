@@ -15,5 +15,5 @@ print('SYNTAX OK' if not bad else 'BAD')
 P
 # 部署時會先跑的組裝（在暫存資料夾裡試一次；這裡沒過，網站就不會更新）
 B=$(mktemp -d); mkdir "$B/public"; cp -r atelier-v2 cozy prism couture src "$B/"; cp public/index.html "$B/public/"
-if (cd "$B" && node atelier-v2/build.cjs && node cozy/build.cjs && node prism/build.cjs && node couture/build.cjs && node --check public/couture-v1/set.js && node couture/test-client.cjs public/index.html && node couture/test-worker.cjs src/worker.js && node --check public/prism-v13.js && node prism/test-prism-worker.cjs src/worker.js) > "$B/log" 2>&1 && node --check "$B/src/worker.js"; then echo 組裝 OK; else echo 組裝失敗; grep -m1 Error "$B/log"; fi
+if (cd "$B" && node atelier-v2/build.cjs && node cozy/build.cjs && node prism/build.cjs && node couture/build.cjs && node --check public/couture-v1/set.js && node couture/test-client.cjs public/index.html && node couture/test-worker.cjs src/worker.js && node couture/test-chair.cjs && node couture/test-seat.cjs src/worker.js && node --check public/prism-v13.js && node prism/test-prism-worker.cjs src/worker.js) > "$B/log" 2>&1 && node --check "$B/src/worker.js"; then echo 組裝 OK; else echo 組裝失敗; grep -m1 Error "$B/log"; fi
 rm -rf "$B"

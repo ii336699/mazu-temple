@@ -21,7 +21,7 @@ window.Looks[4]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    const r=.156+.047*t*t+.007*cos(a*22)*t+d;
    return V(r*sin(a),.041-(.224+.039*(1-cos(a))*.5)*t+.01*cos(7*a)*t,.84*r*cos(a)-.034*t*t);
  }
- grid('Silk',64,4,(u,t)=>[slip(tau*u,t),mix(ink,blue,.56+.35*cos(tau*u*22)),u,t,.12*t*t]);
+ grid('Silk',64,3,(u,t)=>[slip(tau*u,t),mix(ink,blue,.56+.35*cos(tau*u*22)),u,t,.12*t*t]);
  grid('Metal',64,1,(u,v)=>[slip(u*tau,.985+.016*v,.002),silver,u,v,.12]);
  for(const [a,b,c,k] of [[.951,.049,blue,'Silk'],[.948,.008,silver,'Metal'],[.987,.009,paper,'Jewel']]){
    grid(k,64,1,(u,v)=>[robe((u-.5)*tau,a+b*v,k==='Silk'?.003:.005),c,u,v,flex(a+b*v)])
@@ -31,34 +31,34 @@ window.Looks[4]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
  limb([[.415,.119,.114],[.422,.117,.113]],gilt,'Metal',28);
  const xy=t=>.025+1.984*(1-cos(t*PI*.5))-.45*t*t;
  function placket(t,k=0,d=.004){return robe(xy(t)+k,.038+.462*t,d)}
- grid('Velvet',3,20,(u,t)=>[placket((1-t),-.119+.238*u),blue]);
- for(let s of [-1,1])grid('Metal',1,20,(u,t)=>[placket(t,s*(.108+.027*u),.007),gilt]);
+ grid('Velvet',2,16,(u,t)=>[placket((1-t),-.119+.238*u),blue]);
+ for(let s of [-1,1])grid('Metal',1,16,(u,t)=>[placket(t,s*(.108+.027*u),.007),gilt]);
  for(let i=0;i<3;i++){
   const t=.143+.26*i, p=placket(t,0,.012),a=xy(t), N=V(sin(a),0,cos(a));
   const dz=placket(t+.011).sub(placket(t-.011)).normalize(), side=N.clone().cross(dz).normalize();
   const P=(x,y,h)=>p.clone().addScaledVector(side,x).addScaledVector(dz,y).addScaledVector(N,h);
   for(let s of [-1,1]){
    const loop=[[.001,0],[.022,-.006],[.043,-.01],[.053,.002],[.039,.011],[.019,.007],[.001,0]];
-   tube(loop.map(([x,y])=>P(x*s,y,.002-x*x*2)),.0043,ink,'Silk',11,4);
-   tube([P(.025*s,0,.005),P(.052*s,0,.002),P(.063*s,-.001,0)],.0025,gilt,'Metal',4,4)
+   tube(loop.map(([x,y])=>P(x*s,y,.002-x*x*2)),.0043,ink,'Silk',10,4);
+   tube([P(.025*s,0,.005),P(.052*s,0,.002),P(.063*s,-.001,0)],.0025,gilt,'Metal',2,4)
   }
-  oval(P(0,0,.006),.012,.012,.012,gilt,'Metal',0,7,4);
-  oval(P(0,0,.014),.009,.009,.009,jade,'Gem',0,7,4)
+  oval(P(0,0,.006),.012,.012,.012,gilt,'Metal',0,7,3);
+  oval(P(0,0,.014),.009,.009,.009,jade,'Gem',0,7,3)
  }
  // Narrow fitted sash ending under a camellia corsage.
  function sash(a,v,d=0){
    let r=.146+.006*(2*v-1)**2+d;return V(r*sin(a),.147+.048*v-.021*sin(a),.899*r*cos(a))
  }
- grid('Silk',38,3,(u,v)=>[sash(u*tau,v),mix(ink,blue,v)]);
- for(let k of [0,.87])grid('Metal',38,1,(u,v)=>[sash(tau*u,k+.127*v,.0026),gilt]);
- grid('Jewel',38,1,(u,v)=>[sash(tau*u,.41+.18*v,.003),celadon]);
+ grid('Silk',30,2,(u,v)=>[sash(u*tau,v),mix(ink,blue,v)]);
+ for(let k of [0,.87])grid('Metal',30,1,(u,v)=>[sash(tau*u,k+.127*v,.0026),gilt]);
+ grid('Jewel',30,1,(u,v)=>[sash(tau*u,.41+.18*v,.003),celadon]);
  // Scalloped ceramic petals curve around a gold cradle.
  function flower(p,r,az,base){
   const U=V(cos(az),0,-sin(az)),N=V(sin(az),0,cos(az)),W=V(0,1,0);
   for(let i=0;i<10;i++){
    let k=i<5?0:1,theta=(i+k*.5)*tau/5;
    const x=U.clone().multiplyScalar(cos(theta)).addScaledVector(W,sin(theta)),y=U.clone().multiplyScalar(-sin(theta)).addScaledVector(W,cos(theta));
-   grid('Jewel',4,5,(u,t)=>{
+   grid('Jewel',4,4,(u,t)=>{
     const v=(u-.5)*2,L=r*t*(1-.39*k)*(1-.11*v*v),h=r*.5*v*sin(t*PI*.86)**.58*(1-.32*k);
     let pos=p.clone().addScaledVector(x,L).addScaledVector(y,h).addScaledVector(N,r*(.125+.23*k+.21*t+.11*v*v+.15*sin(PI*t)));
     return [pos,mix(base,paper,.29+.71*t),u,t]
@@ -80,8 +80,8 @@ window.Looks[4]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
     const r=.032+.068*sin(PI*t)**.72+.021*t+.005*sin(a*8+.4*t)*t+d;
     return V(s*(r*sin(a)-.019*(1-t)**3),.052-.175*t-.012*t*sin(a),r*cos(a));
    }
-   grid('Print',32,8,(u,v)=>[puff(tau*u,v),white,tri(.5+u*2),1-v]);
-   grid('Mist',32,5,(u,v)=>[puff(u*tau,.1+.62*v+.07*v*cos(u*tau*8),.005+.015*v),mix(shell,sky,v),u,v,.04*v]);
+   grid('Print',32,7,(u,v)=>[puff(tau*u,v),white,tri(.5+u*2),1-v]);
+   grid('Mist',32,4,(u,v)=>[puff(u*tau,.1+.62*v+.07*v*cos(u*tau*8),.005+.015*v),mix(shell,sky,v),u,v,.04*v]);
    grid('Jewel',32,1,(u,v)=>[puff(u*tau,.717+.07*cos(u*tau*8)+.013*v,.022),paper]);
    limb([[-.193,.052,.052,0,.003],[-.125,.056],[-.111,.064]],shell,'Silk',16);
    limb([[-.138,.059],[-.126,.061],[-.109,.071]],blue,'Silk',18);

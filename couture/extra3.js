@@ -13,7 +13,7 @@ window.Hats[3]=function({V,PI,tau,sin,cos,pow,rgb,mix,grid,jewel,thread,tube,ova
  }
  grid('Silk',96,3,(u,t)=>[peak(tau*u,t),mix(night,blue,.5+.28*t+.21*cos(u*tau*8))]);
  for(const [t,w] of [[0,.021],[.039,.008]]){
-   grid('Metal',64,3,(u,v)=>{const p=peak(tau*u,0,.002+.008*sin(v*PI));p.y+=t+w*v;return [p,mix(gold,sun,v)]})
+   grid('Metal',48,3,(u,v)=>{const p=peak(tau*u,0,.002+.008*sin(v*PI));p.y+=t+w*v;return [p,mix(gold,sun,v)]})
  }
  grid('Metal',96,2,(u,t)=>[peak(u*tau,.91+.09*t,.004+.004*sin(t*PI)),mix(gold,sun,t)]);
  for(let i=0;i<8;i++){
@@ -31,9 +31,9 @@ window.Hats[3]=function({V,PI,tau,sin,cos,pow,rgb,mix,grid,jewel,thread,tube,ova
  }
  const p=peak(0,.51,.018);
  oval(p.clone().add(V(0,0,-.026)),.069,.069,.031,gold,"Metal",0,16,4);
- oval(p,.076,.076,.022,gold,'Metal',0,24,4);
- oval(p.clone().add(V(0,0,.016)),.067,.067,.018,night,'Velvet',0,24,4);
- for(let i=0;i<8;i++)grid('Metal',2,3,(u,t)=>{
+ oval(p,.076,.076,.022,gold,'Metal',0,20,4);
+ oval(p.clone().add(V(0,0,.016)),.067,.067,.018,night,'Velvet',0,20,4);
+ for(let i=0;i<8;i++)grid('Metal',2,2,(u,t)=>{
    const a=i*tau/8+(u-.5)*.82*(1-t),r=.012+t*(i%2?.049:.081);
    return [p.clone().add(V(sin(a)*r,cos(a)*r,.043+.022*sin(u*PI)*(1-t))),u<.5?gold:sun]
  });
@@ -63,7 +63,7 @@ window.Backs[3]=function({V,PI,tau,sin,cos,pow,rgb,mix,grid,jewel,thread,tube,ov
    return V(x,y,z)
  }
  const drift=t=>.39*t*t;
- grid('Print',48,22,(u,t)=>{
+ grid('Print',48,14,(u,t)=>{
    const k=.945+.084*cos(u*PI*10+.5*t)*sin(PI*t);
    return [panel(u,t),[k,k,k],1-u,1-t,drift(t)]
  });
@@ -71,8 +71,8 @@ window.Backs[3]=function({V,PI,tau,sin,cos,pow,rgb,mix,grid,jewel,thread,tube,ov
  for(let q of [-1,1]){
    for(let j of [0,1]){
      const a=j?.981:0;
-     grid('Metal',2,22,(u,t)=>[panel(a+.019*u,t,.004*q),mix(gold,light,sin(u*PI)),u,t,drift(t)]);
-     grid('Silk',1,22,(u,t)=>[panel((j?.970:.019)+.011*u,t,.003*q),blue,u,t,drift(t)])
+     grid('Metal',2,14,(u,t)=>[panel(a+.019*u,t,.004*q),mix(gold,light,sin(u*PI)),u,t,drift(t)]);
+     grid('Silk',1,14,(u,t)=>[panel((j?.970:.019)+.011*u,t,.003*q),blue,u,t,drift(t)])
    }
    for(let a of [0,.983])grid('Metal',48,1,(u,t)=>[panel(u,a+.017*t,.004*q),a?gold:light,u,t,drift(a+.017*t)]);
  }
@@ -84,9 +84,9 @@ window.Backs[3]=function({V,PI,tau,sin,cos,pow,rgb,mix,grid,jewel,thread,tube,ov
    p.lerp(collar,v);p.y+=.034*sin(PI*v);p.z-=.012*sin(PI*v);
    return p
  };
- grid('Velvet',32,8,(u,v)=>[yoke(u,v),mix(ink,blue,.44+.34*sin(v*PI))]);
- for(let v of [0,.13])grid('Metal',32,1,(u,t)=>[yoke(u,v+.052*t,.005),v?light:gold]);
- for(let side of [0,1])grid('Metal',1,10,(u,t)=>[yoke(.977*side+.023*u,t,.003),light]);
+ grid('Velvet',28,6,(u,v)=>[yoke(u,v),mix(ink,blue,.44+.34*sin(v*PI))]);
+ for(let v of [0,.13])grid('Metal',28,1,(u,t)=>[yoke(u,v+.052*t,.005),v?light:gold]);
+ for(let side of [0,1])grid('Metal',1,8,(u,t)=>[yoke(.977*side+.023*u,t,.003),light]);
  for(let i=0;i<2;i++){
    const pts=[0,.25,.5,.75,1].map(k=>{const p=yoke(.088+.80*k,0,.029);p.y-=sin(PI*k)*(.034+.033*i);p.z-=.072*sin(PI*k);return p});
    thread(pts,24,V(0,0,-1))
@@ -101,7 +101,7 @@ window.Backs[3]=function({V,PI,tau,sin,cos,pow,rgb,mix,grid,jewel,thread,tube,ov
  jewel(p,.017,.033,star);
  for(let j=0;j<9;j++){
    const u=.008+.984*j/8,p=panel(u,1),r=j%2?.011:.016;
-   grid('Metal',8,5,(u,t)=>{
+   grid('Metal',6,5,(u,t)=>{
      const w=(t<.3?.56:.94)*r*sin(PI*t);
      return [p.clone().add(V(w*cos(u*tau),-.056*t,w*sin(u*tau))),mix(gold,light,.55+.41*cos(6*PI*t)),u,t,drift(1)]
    });

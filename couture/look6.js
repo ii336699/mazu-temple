@@ -8,7 +8,7 @@ window.Looks[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
  pose({spread:.344,forward:.335,swing:.275,stride:.29});
  // Tapered botanical blades with a raised midrib and ramifying veins.
  function blade(path,width,N,colors,key='Silk',drift=0,kind=0){
-  const spline=new T.CatmullRomCurve3(path),n=kind?7:4,m=kind?6:4;
+  const spline=new T.CatmullRomCurve3(path),n=kind?7:4,m=4;
   const w=t=>t*t*drift;
   const fn=(u,t,h=0)=>{
    const p=spline.getPoint(t),axis=spline.getTangent(t),dir=N.clone().cross(axis).normalize(),normal=axis.clone().cross(dir).normalize();
@@ -43,20 +43,20 @@ window.Looks[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
   const r=.127+.015*cos(t*PI*.73)+.034*sin(PI*t)**1.7;
   return V(r*sin(a),.086+.335*t,.87*r*cos(a));
  };
- grid('Silk',32,6,(u,t)=>[suit((u-.5)*tau,t),blend(pine,jade,mint,t),u,t]);
+ grid('Silk',26,6,(u,t)=>[suit((u-.5)*tau,t),blend(pine,jade,mint,t),u,t]);
  const petti=(a,t,b=0)=>{
   const q=cos(12*a+.72*t);
   const r=.143+.116*sin(.573*PI*t)+(.001+.009*t)*q+b;
   return V(sin(a)*r,.175-t*(.247-.032*sin(a)+.017*(1-cos(a))+.006*q),cos(a)*r*.876-.026*t*t);
  };
  for(let k=0;k<2;k++){
-  grid('Print',24,7,(u,v)=>{
+  grid('Print',24,6,(u,v)=>{
    const a=PI*(u-.5+k),t=1-v;
    return [petti(a,t),mix(snow,white,.5+.5*cos(12*a+.72*t)),u,v,.23*t*t];
   });
  }
  grid('Metal',48,1,(u,t)=>[petti(u*tau,.981+.02*t,.0014),honey,u,t,.23]);
- grid('Silk',80,3,(u,t)=>{
+ grid('Silk',80,2,(u,t)=>{
   const a=u*tau,q=cos(20*a+.8),p=petti(a,.91+.09*t,-.007+.007*q*t);
   p.y-=.019*t+.006*q*t;
   return [p,mix(mint,cream,t),u,t,.23];
@@ -75,7 +75,7 @@ window.Looks[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    const r=.167+.019*(1-v)+.006*k;
    return V(r*sin(a),.162+.052*v+.015*sin(a*2+.4)+(k?.018*cos(a+.5):0),.934*r*cos(a));
   };
-  grid(k?'Silk':'Metal',32,2,(u,v)=>[fun(u*tau,v),k?mix(jade,mint,v):gold,u,v]);
+  grid(k?'Silk':'Metal',32,1,(u,v)=>[fun(u*tau,v),k?mix(jade,mint,v):gold,u,v]);
   grid('Metal',32,1,(u,v)=>[fun(u*tau,.915+.085*v),honey]);
  }
  for(let s of [-1,1]){
@@ -92,10 +92,10 @@ window.Looks[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
  // Two sprays, composed on opposite diagonals rather than mirrored.
  oval(V(0,.332,.157),.014,.019,.011,honey,'Jewel',0,7,3);
  const vine=[V(.121,.364,.119),V(.089,.331,.158),V(.018,.293,.172),V(-.069,.244,.173),V(-.101,.214,.145),V(-.061,.188,.172),V(.052,.16,.195),V(.16,.108,.201),V(.207,.042,.185)];
- tube(vine,.0048,gold,'Metal',21,5);
+ tube(vine,.0048,gold,'Metal',21,4);
  for(let [i,k] of [[1,.022],[2,.026],[3,.019],[6,.023],[7,.03],[8,.021]]){
   const a=vine[i],s=i===3||i===7?-1:1,p=a.clone().add(V(s*.016,-.018,.014));
-  tube([a,a.clone().add(V(s*.012,0,.009)),p],.0037,leaf,'Silk',5,4);
+  tube([a,a.clone().add(V(s*.012,0,.009)),p],.0037,leaf,'Silk',4,4);
   bell(p,k,s*.26);
  }
  oval(V(-.037,.189,.184),.032,.044,.018,gold,'Metal',-.37,9,4);
@@ -109,7 +109,7 @@ window.Looks[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    const r=.009+.063*bot(t*.8,.61)+.008*bot(t,.9)+.009*cos(6*a)*t;
    return P(r*sin(a),.042-t*(.172+.019*cos(6*a)),r*cos(a));
   };
-  grid('Silk',24,5,(u,t)=>[puff(tau*u,t),blend(leaf,snow,cream,t),u,t]);
+  grid('Silk',24,4,(u,t)=>[puff(tau*u,t),blend(leaf,snow,cream,t),u,t]);
   grid('Jewel',24,1,(u,t)=>[puff(tau*u,.964+.036*t),honey]);
   limb([[-.238,.053,.056,0,.022],[-.231,.057,.061,0,.021],[-.211,.056,.062,0,.02],[-.207,.052,.060,0,.018]],(t,a)=>blend(honey,jade,gold,t),'Metal',12);
   for(let k=0;k<3;k++)blade([P(.009,.021,.012),P(.042,.018,.044-.031*k),P(.084,-.049,.06-.054*k)],.025,V(s*.6,1,.7-k*.7),[pine,leaf,chart],'Silk',.06,0);
@@ -117,15 +117,15 @@ window.Looks[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
   joint(av.legs[s>0?1:0],'Leaf boot');
   limb([[-.2,.044],[-.128,.054],[.01,.059],[.034,.057]],cream,'Silk',12);
   limb([[-.28,.05,.052,0,.011],[-.246,.056,.057,0,.009],[-.22,.056,.055],[-.164,.062,.061],[-.149,.068,.062]],
-   (t,a)=>blend(bark,tobacco,pine,t),'Velvet',16);
+   (t,a)=>blend(bark,tobacco,pine,t),'Velvet',14);
   // Upturned curled toe, rather than a round generic shoe.
   const toe=(a,t)=>{
    const r=.067*bot(t,.55)*(1.24-.62*t);
    return P(.022*t*t+r*cos(a),-.269+.65*r*sin(a)+.066*t**4,-.068+.221*t);
   };
-  grid('Silk',14,8,(u,t)=>[toe(tau*u,t),blend(jade,fern,leaf,t),u,t]);
+  grid('Silk',12,8,(u,t)=>[toe(tau*u,t),blend(jade,fern,leaf,t),u,t]);
   oval(V(0,-.302,.016),.065,.018,.082,bark,'Velvet',0,12,4);
-  oval(toe(0,1),.015,.016,.015,honey,'Metal',0,7,4);
+  oval(toe(0,1),.015,.016,.015,honey,'Metal',0,7,3);
   limb([[-.176,.066],[-.165,.074],[-.147,.074],[-.143,.067]],(t,a)=>blend(gold,leaf,chart,t),'Jewel',14);
   for(let k of [-1,1])blade([P(.006,-.211,.061),P(.033*k,-.168,.065),P(.07*k,-.122,.04)],.024,front,[jade,leaf,chart],'Silk',.03,0);
   oval(P(.004,-.178,.064),.014,.016,.011,honey,'Metal',0,6,3);

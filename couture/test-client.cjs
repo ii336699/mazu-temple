@@ -41,8 +41,8 @@ const visible=()=>ui.chipRow('款式',3,ui.STYLES)
 const equip=(...pieces)=>pieces.forEach(k=>HANDLERS.accWear(k))
 const send=(k,kind='x')=>ui.giftGo({kind,k,n:5})
 async function main(){
-  assert.equal(new Set(ids).size,33)
-  assert.equal(ui.STYLES.length,88)
+  assert.equal(new Set(ids).size,36)
+  assert.equal(ui.STYLES.length,89)
   assert.deepEqual(Object.keys(deps.ACC),['legacy'])
   assert.deepEqual(ui.ACC_IDS,['legacy'])
   assert.equal(categories().length,0)
@@ -70,7 +70,7 @@ async function main(){
   }
   // The real gift search and picker both use this list.
   const list=categories()
-  assert.equal(list.length,33)
+  assert.equal(list.length,36)
   for(const row of rows)for(const k of [row.h,row.b,row.c]){
     assert(list.some(([id,name])=>id===k&&name.includes(row.name)&&name.includes(ui.giftXName(k))))
     assert(ui.bic(k).includes('/couture-v1/icons/'+k+'.webp'))
@@ -88,7 +88,7 @@ async function main(){
   assert.deepEqual(sent[0],['/gift',{to:'me',kind:'x',k:first.h,n:1,online:false}])
   GIFT_TO[0]='player123'
   for(const k of ids)await send(k)
-  assert.equal(sent.length,34)
+  assert.equal(sent.length,37)
   assert(sent.slice(1).every(([url,g])=>url==='/gift'&&g.to==='player123'&&g.n===1&&g.kind==='x'))
   assert(!cg.has(first.h))
   gr.sync(0,false,[first.h,first.c])
@@ -96,7 +96,7 @@ async function main(){
   assert.equal(ui.myEq()[4],0)
   assert.equal(me.look[3],first.style)
   assert(visible().includes('data-v="3:77"'))
-  assert(!visible().includes('data-v="3:87"'))
+  assert(!visible().includes('data-v="3:88"'))
   equip(first.b)
   assert.equal(ui.myEq()[4],0)
   me.sp=0
@@ -123,6 +123,6 @@ async function main(){
   assert.equal(ui.listAcc61().some(cg.known),false)
   assert(!ui.styleOwned(last.style)&&!ui.styleOwned(76))
   assert.equal(ui.giftXApply('clo77',1),false)
-  console.log('Couture client ok. 33 independent grants, accessories, styles, gift requests, account change, prior Prism rights.')
+  console.log('Couture client ok. 36 independent grants, accessories, styles, gift requests, account change, prior Prism rights.')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

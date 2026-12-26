@@ -24,7 +24,7 @@ class Store{
  async transaction(fn){return fn(this)}
 }
 const ctx={storage:new Store(),getWebSockets:()=>[]};
-const env={ADMIN_KEY:{get:async()=>key},HALL:{idFromName:x=>x,get:()=>({fetch:async()=>new Response('ok')})}};
+const env={COUTURE_CHAIR_UID:chair,ADMIN_KEY:{get:async()=>key},HALL:{idFromName:x=>x,get:()=>({fetch:async()=>new Response('ok')})}};
 const lobby=new Lobby(ctx,env);lobby.schedSeed=async()=>{};
 let probes=0,unavailable=false;
 env.LOBBY={idFromName:s=>s,get:()=>({fetch:(input,options)=>{
@@ -62,7 +62,7 @@ async function race(id,p){
  const {l,eq}=hall.R.rs[pid];return {l,eq};
 }
 (async()=>{
- assert.equal(all.length,33);assert.equal(new Set(all).size,33);
+ assert.equal(all.length,36);assert.equal(new Set(all).size,36);
  const get=(id=player)=>call(id,'/save');
  const check=async(id,p,expect)=>{
    assert.deepEqual(await connection(id)(p),expect);
@@ -95,7 +95,15 @@ async function race(id,p){
    assert.equal((await call(player,'/save',{sid:init.sid,silkBuy:row.style,expected:360000})).ok,false);
  }
  assert.deepEqual((await call(player,'/gifts')).gifts,[]);
- for(const id of [player,chair,other])assert.deepEqual((await get(id)).couture,[]);
+ for(const id of [player,other])assert.deepEqual((await get(id)).couture,[]);
+ assert.deepEqual((await get(chair)).couture,all);
+ assert.equal((await call(other,'/gift',{to:pid,n:1,kind:'x',k:last.h},key)).ok,false);
+ assert.deepEqual((await get(player)).couture,[]);
+ delete env.COUTURE_CHAIR_UID;
+ assert.equal((await give(first.c)).ok,false);
+ assert.deepEqual((await get(chair)).couture,[]);
+ env.COUTURE_CHAIR_UID=chair;
+ await check(chair,desired(last),desired(last));
  // Exercise the highest bits first, before any other grant.
  const ordered=[last,...items.slice(0,-1)],owned=[];
  for(const row of ordered){
@@ -123,8 +131,8 @@ async function race(id,p){
    }
  }
  const allGranted=await get();
- assert.equal(allGranted.couture.length,33);
- assert.equal(Object.keys(allGranted.full.bag.acc.owned).length,23);
+ assert.equal(allGranted.couture.length,36);
+ assert.equal(Object.keys(allGranted.full.bag.acc.owned).length,25);
  assert.deepEqual((await call(player,'/me')).couture,owned);
  assert.deepEqual((await call(other,'/me')).couture,[]);
  const claim=await call(other,'/me/claim',{code:'DEMO123'});
@@ -156,7 +164,7 @@ async function race(id,p){
  await check(player,mixed2,mixed2);
  assert.equal((await give(first.b,{to:'me'},'')).ok,false);
  assert.equal((await give(first.b,{to:'me'})).ok,true);
- assert.deepEqual((await call(chair,'/gifts')).couture,[first.b]);
+ assert.deepEqual((await call(chair,'/gifts')).couture,all);
  assert.deepEqual((await call(other,'/gifts')).couture,[]);
- console.log('OK: 33 independent chair grants, duplicates, transfer rejection, saves, claims, Hall, races, mixed slots, legacy gifts.');
+ console.log('OK: 36 independent chair grants, duplicates, transfer rejection, saves, claims, Hall, races, mixed slots, legacy gifts.');
 })().catch(err=>{console.error(err);process.exitCode=1});

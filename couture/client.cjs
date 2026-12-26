@@ -3,14 +3,17 @@ const fs=require('node:fs'),path=require('node:path')
 const rows=require('./items.json')
 const stamp='/* couture:gift-client-v1 */'
 module.exports=function install(h){
-  if(h.includes(stamp))return h
+  if(h.includes(stamp)){
+    if(!h.includes('"couturec11"'))throw Error('Stale Couture UI. Rebuild from clean game sources.')
+    return h
+  }
   function sub(key,value,n=1){
     const parts=h.split(key)
     if(parts.length!==n+1)throw Error('Couture UI anchor count '+(parts.length-1)+' for '+key)
     h=parts.join(value)
   }
   const before=(k,s)=>sub(k,s+k),after=(k,s)=>sub(k,k+s)
-  if(rows.length!==11||rows.some((r,i)=>r.style!==77+i||['h','c','b'].some(k=>r[k]!=='couture'+k+String(i).padStart(2,'0'))))
+  if(rows.length!==12||rows.some((r,i)=>r.style!==77+i||['h','c','b'].some(k=>r[k]!=='couture'+k+String(i).padStart(2,'0'))))
     throw Error('Confirm couture style slots and item IDs')
   if(!h.includes('/* prism:gift-client-v13 */')||!h.includes('const has=v=>Number.isInteger(v)&&v>=51&&v<76')||
      (h.match(/\bSTYLES\.push\(/g)||[]).length!==2)
@@ -42,7 +45,10 @@ module.exports=function install(h){
   after('if(me.sp&&GIFT_TO&&GIFT_TO[0]!=="all")c.unshift(["prism","🦋 琉璃蝶影・三件",PrismGift.gifts]);',
       'if(me.sp&&GIFT_TO&&GIFT_TO[0]&&GIFT_TO[0]!=="all"&&GIFT_TO[0]!=="online")c.unshift(...CoutureGift.cats);')
   after('GIFT_TO=[id,name]; GIFT_D=null;', 'if(CoutureGift.known(GIFT_X))GIFT_X=null;if(CoutureGift.known(GIFT_S?.k))GIFT_S=null;')
-  after('async function giftGo(g){','\n  if(CoutureGift.known(g.k)&&(!GIFT_TO?.[0]||GIFT_TO[0]==="online"))return toast("請指定一位收件人")')
+  after('async function giftGo(g){','\n  if(CoutureGift.known(g.k)&&(!GIFT_TO?.[0]||GIFT_TO[0]==="all"||GIFT_TO[0]==="online"))return toast("請指定一位收件人")')
+  // A refused collection gift is not a wrong password: say why, and keep the remembered key.
+  after('online:GIFT_TO[0]==="all"&&GIFT_ONLINE})}); const j=await r.json().catch(()=>({}));',
+      ' if(j.bound)return toast(j.chair===false?"這台設備還不是典藏款的主委帳號，沒有送出":"典藏款一次只能送一件給一位玩家，沒有送出",4200);')
   sub('/prism-${g.k.slice(5)}.webp','${CoutureGift.icon(g.k)}')
   sub('/prism-${k.slice(5)}.webp','${CoutureGift.icon(k)}')
   sub('g.k==="prismgown"?"在換造型','(g.k==="prismgown"||CoutureGift.slot(g.k)==="style")?"在換造型')
