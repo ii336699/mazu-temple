@@ -76,7 +76,7 @@ export default {
 
 // 角色存檔 and 主委送禮. A long-lived cookie (set by this server, so Safari keeps it) names each player's saved character;
 // the lobby keeps the save, a short 取回碼 for moving to another app or phone, and any gifts waiting to be opened.
-const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/xbox", "/dan"];
+const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/xbox", "/dan", "/ichi"];
 async function profile(req, env, url) {
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); let uid = m ? m[1] : "";
   if (!uid) { const h = String(req.headers.get("x-mzu") || ""); if (/^[a-f0-9]{24,40}$/.test(h)) uid = h; } /* (11/23 玩家「手機跟電腦紀錄還是分開的」: a browser that dropped its cookie comes back as the same character — the page keeps a copy) */
@@ -379,6 +379,15 @@ const DAN_MIN = { d1: 60, d2: 30, d3: 20, d4: 10, d5: 5 }, DAN_CAP = 99;
 const danOf = D => { D = D && typeof D === "object" ? D : {}; return { n: { ...(D.n || {}) }, until: Number(D.until) || 0, ur: Array.isArray(D.ur) ? D.ur : [], gr: Array.isArray(D.gr) ? D.gr : [], ga: Array.isArray(D.ga) ? D.ga : [], log: Array.isArray(D.log) ? D.log : [] }; };
 const danView = D => { D = danOf(D); const n = {}; for (const k in DAN_MIN) if ((D.n[k] | 0) > 0) n[k] = D.n[k] | 0; return { n, left: Math.max(0, D.until - Date.now()) }; };
 
+/* 一番賞：A～F 賞，一季固定 100 張。A、B、C 各 2 張，D、E 由主委定，F 是剩下的 */
+const ICHI_G = ["A", "B", "C", "D", "E", "F"], ICHI_N = 100, ICHI_T = ["coins", "gacha", "item", "acc", "x", "pk", "dan"], ichiCozy = q => q.t === "x" && /^(cozy|silk|prism|couture)/.test(q.k); /* 持有紀錄在伺服器的獎品 */
+const ichiRnd = n => { const r = new Uint32Array(1), lim = 4294967296 - 4294967296 % n; do crypto.getRandomValues(r); while (r[0] >= lim); return r[0] % n; };
+const ichiOpt = b => { const px = b.px || {}, num = (v, d, m) => v == null || !Number.isFinite(+v) ? d : Math.max(0, Math.min(m, Math.floor(+v))), D = num(b.D, 14, 92), E = num(b.E, 30, 92), cnt = { A: 2, B: 2, C: 2, D, E, F: ICHI_N - 6 - D - E }, last = b.last ? 1 : 0, pr = {};
+  if (D < 1 || E < 1 || cnt.F < 1) return { why: "count" };
+  for (const g of [...ICHI_G, "L"]) pr[g] = Array.from({ length: "ABC".includes(g) ? 2 : 1 }, (_, i) => { const P = ((b.pr || {})[g] || [])[i] || {}; return { r: P.r ? 1 : 0, l: (Array.isArray(P.l) ? P.l : []).slice(0, 40).map(q => { q = q || {}; const t = String(q.t), k = String(q.k || ""), c = String(q.c || ""); if (!ICHI_T.includes(t) || !/^[a-zA-Z0-9_]{0,28}$/.test(k) || (!k && t !== "coins" && t !== "gacha") || (t === "pk" && !/^[bfdm]$/.test(c)) || (t === "dan" && !Object.hasOwn(DAN_MIN, k))) return null;
+    return { t, k, n: Math.max(1, num(q.n, 1, t === "coins" ? 1e6 : t === "gacha" ? 999 : t === "acc" ? 1 : t === "pk" ? 20 : t === "dan" ? 20 : 99)), nm: clean(q.nm, 24), ...(c && t === "pk" ? { c } : {}), ...(c === "f" ? { z: num(q.z, 0, 9999) } : {}) }; }).filter(Boolean) }; });
+  for (const g of last ? [...ICHI_G, "L"] : ICHI_G) for (let i = 0; i < pr[g].length; i++) if (!pr[g][i].l.length) return { why: "empty", g, i };
+  return { name: clean(b.name, 12), px: { coin: num(px.coin, 10000, 1e7), pearl: num(px.pearl, 6, 9999), tok: num(px.tok, 80, 999), max: num(px.max, 20, ICHI_N) }, cnt, last, pr }; };
 export class Lobby extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
   /* (12/2 主委「玩家ID要跟角色走」: the player ID was the device's — every character played on one phone showed the same one, and each save
@@ -403,6 +412,59 @@ export class Lobby extends DurableObject {
   danPut(D, g, now) { D.ga = D.ga.concat(g.g); const m = Math.min(g.n, DAN_CAP - (D.n[g.k] | 0)); if (m > 0) { D.n[g.k] = (D.n[g.k] | 0) + m; D.log = D.log.concat([[now, "+", g.k, m]]).slice(-60); } }
   /* who is connected right now: by the character's own book when the hall knows it, else by player ID */
   async danOnline() { const ids = new Set(), who = new Set(); for (const t of await this.hallsAll("/danids")) try { for (const i of JSON.parse(t)) ids.add(i); } catch {} for (const i of ids) { const o = i.startsWith("u:") ? i.slice(2) : await this.ctx.storage.get("I:" + i); if (o) who.add(o); } return [...who]; }
+  /* 一番賞 (12/26 17:49、18:13 主委): 全服共用同一箱 100 張。每一張是什麼賞，開季時就洗好放在這裡（deck），沒抽走的絕不送到玩家那邊。
+     "ichi2" = 現在第幾季；"ichi2:<s>" = 那一季 {s,name,at,rev,off,px:{coin,pearl,tok,max},cnt,last,pr,deck,sold:{號碼:{u,n,at,r,o,w}}}。
+     pr = 每個獎項 [{r,l}]：A、B、C 各兩個，D、E、F、L（最後賞）一個；r=1 從 l 隨機給一樣，r=0 整組都給。w = 買的那一刻就決定好的獎品，r = 這次購買的編號（同一編號送兩次只算一次），o = 撕開了。
+     sold[0] = 最後賞。錢、珠子和一般獎品跟遊戲其他地方一樣記在玩家的存檔，由頁面扣和放；丹藥、主題家具和典藏類的持有紀錄在伺服器，撕開時由這裡放。 */
+  ichiG(S, i) { return +i ? S.deck[i - 1] : "L"; }
+  ichiSlot(S, i) { if (!+i || !"ABC".includes(S.deck[i - 1])) return 0; let n = 0; for (let k = 0; k < i - 1; k++) if (S.deck[k] === S.deck[i - 1]) n++; return n % 2; }
+  ichiWin(S, i) { const P = ((S.pr || {})[this.ichiG(S, i)] || [])[this.ichiSlot(S, i)]; if (!P || !P.l.length) return []; return P.r ? [P.l[ichiRnd(P.l.length)]] : P.l; }
+  ichiSold(S) { return Object.keys(S.sold).length - (S.sold[0] ? 1 : 0); }
+  async ichiNew(s, o) {
+    const deck = ICHI_G.flatMap(g => Array(o.cnt[g]).fill(g)); for (let i = deck.length - 1; i > 0; i--) { const j = ichiRnd(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    const S = { s, name: o.name, at: Date.now(), rev: Date.now(), off: 0, px: o.px, cnt: o.cnt, last: o.last, pr: o.pr, deck: deck.join(""), sold: {} };
+    /* 上上季就翻不到了：還沒撕的，獎品改用送禮寄給他 */
+    const old = s > 2 ? await this.ctx.storage.get("ichi2:" + (s - 2)) : null; if (old) { for (const i in old.sold) { const q = old.sold[i]; if (!q.o) { q.o = 1; await this.ichiMail(q.u, q.w || []); } } await this.ctx.storage.put("ichi2:" + old.s, old); }
+    await this.ctx.storage.put({ ["ichi2:" + s]: S, ichi2: s }); return S; }
+  /* 持有紀錄在伺服器的獎品。主題家具、幻蟲、琉璃蝶影、典藏走主委送禮原本那條路（同樣的檢查、同樣的上限）；已經有的換 10 枚扭蛋幣 */
+  async ichiGrant(uid, w) {
+    for (const q of w) {
+      if (q.t === "dan") { const D = danOf(await this.ctx.storage.get("DN:" + uid)), m = Math.min(q.n, DAN_CAP - (D.n[q.k] | 0)); if (m > 0) { D.n[q.k] = (D.n[q.k] | 0) + m; D.log = D.log.concat([[Date.now(), "+", q.k, m]]).slice(-60); await this.ctx.storage.put("DN:" + uid, D); } }
+      else if (ichiCozy(q)) { const a = this.env.ADMIN_KEY, key = String((a && typeof a.get === "function") ? await a.get() : (a || "")).trim(); const r = await this.fetch(new Request("https://lobby/gift", { method: "POST", headers: { "x-uid": uid, "x-key": key, "content-type": "application/json" }, body: JSON.stringify({ to: "me", kind: "x", k: q.k, n: q.n }) })); const j = await r.json(); if (!j.ok) throw new Error("grant"); if (j.duplicate) { const G = (await this.ctx.storage.get("G:" + uid)) || []; G.push({ g: crypto.randomUUID().slice(0, 12), kind: "gacha", k: "", n: 10, from: "一番賞", at: Date.now() }); await this.ctx.storage.put("G:" + uid, G.slice(-80)); } } } }
+  async ichiMail(uid, w) { await this.ichiGrant(uid, w); const L = w.filter(q => q.t !== "dan" && !ichiCozy(q)); if (!L.length) return; const G = (await this.ctx.storage.get("G:" + uid)) || [];
+    for (const q of L) G.push({ g: crypto.randomUUID().slice(0, 12), kind: q.t, k: q.k, n: q.n, ...(q.t === "pk" ? { k: "", n: 1, it: q.c === "f" ? Array.from({ length: q.n }, () => ["f", q.k, 1, q.z || 0]) : [[q.c, q.k, q.n]] } : {}), from: "一番賞", at: Date.now() }); await this.ctx.storage.put("G:" + uid, G.slice(-80)); }
+  ichiView(S, uid, prev, rev) {
+    if (!S) return { ok: true, none: 1 };
+    const left = { ...S.cnt }, slot = { A: [1, 1], B: [1, 1], C: [1, 1] }, t = [], win = [], mine = []; let used = 0;
+    for (let i = 1; i <= ICHI_N; i++) { const q = S.sold[i], g = S.deck[i - 1]; if (!q) { t.push(0); continue; } left[g]--; if (slot[g]) slot[g][this.ichiSlot(S, i)] = 0; if (q.u === uid) { used++; mine.push({ s: S.s, no: i, g, o: q.o ? 1 : 0, w: q.w || [] }); } t.push(q.o ? g : 1); if (q.o && slot[g]) win.push({ g, no: i, n: q.n, w: (q.w || []).map(x => x.nm).join("、") }); }
+    const l0 = S.sold[0]; if (l0) { if (l0.u === uid) mine.push({ s: S.s, no: 0, g: "L", o: l0.o ? 1 : 0, w: l0.w || [] }); if (l0.o) win.push({ g: "L", no: 0, n: l0.n, w: (l0.w || []).map(x => x.nm).join("、") }); }
+    if (prev) for (const i in prev.sold) { const q = prev.sold[i]; if (q.u === uid && !q.o) mine.push({ s: prev.s, no: +i, g: this.ichiG(prev, i), o: 0, w: q.w || [] }); }
+    return { ok: true, s: S.s, name: S.name, off: S.off ? 1 : 0, px: S.px, cnt: S.cnt, last: S.last ? 1 : 0, rev: S.rev, ...(rev === S.rev ? {} : { pr: S.pr }), left, slot, t, win, mine, used }; }
+  ichi(req) { const p = (this.ichiQ || Promise.resolve()).then(() => this.ichiDo(req)); this.ichiQ = p.catch(() => {}); return p; } /* 一個一個來：同時按到同一張，只有先到的人拿到 */
+  async ichiDo(req) {
+    const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
+    let b = {}; if (req.method === "POST") { try { b = await req.json() || {}; } catch {} } else b.v = Number(new URL(req.url).searchParams.get("v"));
+    if (["save", "off", "log"].includes(b.op)) { const auth = await this.checkKey(req); if (!auth.ok) return json({ ...auth, why: "key" }); }
+    const st = this.ctx.storage, cur = (await st.get("ichi2")) | 0; let S = cur ? await st.get("ichi2:" + cur) : null, prev = cur > 1 ? await st.get("ichi2:" + (cur - 1)) : null;
+    if (S && S.px.tok == null) S.px.tok = 80; /* (12/26 19:01 主委「一番賞扭蛋幣也可以轉 80扭蛋幣轉一次」) 之前上架的那一季也收 */
+    const view = (x = {}) => json({ ...this.ichiView(S, uid, prev, b.v), ...x });
+    if (b.op === "save") { const o = ichiOpt(b); if (o.why) return json({ ok: false, ...o }); const live = S && this.ichiSold(S) < ICHI_N;
+      if (!live || b.next) { prev = S; S = await this.ichiNew(cur + 1, o); return view({ started: 1 }); } /* 沒有正在賣的一季（或主委選換季）：儲存就上架新的一季 */
+      Object.assign(S, { name: o.name, px: o.px, pr: o.pr, last: o.last, off: 0, rev: Date.now() }); await st.put("ichi2:" + S.s, S); return view(); } /* 賣到一半：馬上換成新設定，已經抽走的不變 */
+    if (!S) return json({ ok: true, none: 1 });
+    if (b.op === "off") { S.off = b.off ? 1 : 0; await st.put("ichi2:" + S.s, S); return view(); }
+    if (b.op === "log") { const L = []; for (const i in S.sold) { const q = S.sold[i], P = await st.get("P:" + q.u); L.push({ no: +i, g: this.ichiG(S, i), n: q.n, id: P && (P.pid || P.id) || "", at: q.at, o: q.o ? 1 : 0, w: (q.w || []).map(x => x.nm + (x.n > 1 ? " × " + x.n : "")).join("、") }); } return json({ ok: true, s: S.s, list: L.sort((x, y) => x.at - y.at) }); }
+    if (b.op === "buy") {
+      const got = (Q, L) => L.map(i => ({ s: Q.s, no: +i, g: this.ichiG(Q, i), w: Q.sold[i].w || [] })).sort((x, y) => (x.no || 999) - (y.no || 999));
+      const rid = String(b.rid || ""), nos = [...new Set(Array.isArray(b.nos) ? b.nos : [])]; if (!/^[a-z0-9]{12,40}$/.test(rid) || !nos.length || nos.length > 10 || nos.some(n => !Number.isInteger(n) || n < 1 || n > ICHI_N)) return json({ ok: false, why: "bad" });
+      for (const Q of [S, prev]) if (Q) { const had = Object.keys(Q.sold).filter(i => Q.sold[i].r === rid && Q.sold[i].u === uid); if (had.length) return view({ got: got(Q, had) }); }
+      const no = why => view({ ok: false, why }), pay = b.pay === "pearl" || b.pay === "tok" ? b.pay : "coin", used = Object.keys(S.sold).filter(i => +i && S.sold[i].u === uid).length;
+      if (S.off || b.s !== S.s) return no("shut"); if (nos.some(n => S.sold[n])) return no("taken"); if (S.px.max && used + nos.length > S.px.max) return no("max"); if (!(S.px[pay] > 0) || b.cost !== S.px[pay] * nos.length) return no("price");
+      const n = clean(b.name, 10) || "香客", at = Date.now(), L = nos.slice(); for (const i of nos) S.sold[i] = { u: uid, n, at, r: rid, p: pay, o: 0, w: this.ichiWin(S, i) };
+      if (S.last && this.ichiSold(S) >= ICHI_N && !S.sold[0]) { S.sold[0] = { u: uid, n, at, r: rid, p: pay, o: 0, w: this.ichiWin(S, 0) }; L.push(0); }
+      await st.put("ichi2:" + S.s, S); return view({ got: got(S, L) }); }
+    if (b.op === "open") { const Q = b.s === S.s ? S : prev && b.s === prev.s ? prev : null; if (!Q) return json({ ok: false }); for (const i of (Array.isArray(b.nos) ? b.nos : []).slice(0, ICHI_N + 1)) { const q = Object.hasOwn(Q.sold, i) && Q.sold[i]; if (q && q.u === uid && !q.o) { try { await this.ichiGrant(uid, q.w || []); q.o = 1; await st.put("ichi2:" + Q.s, Q); } catch (e) { console.warn("ichi", e); } } } return view(); }
+    return view(); }
   async hallsAll(path, body) { return Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall" + path, body ? { method: "POST", body: JSON.stringify(body) } : undefined).then(r => r.text()).catch(() => ""))); }
   async ownerOfPid(pid) { /* (11/29 主委「他會說找不到這個玩家」: the player ID → save owner map (I:) is only written when a 造型代碼 is saved, so some players had none — look through the players once and remember it) */
     let o = await this.ctx.storage.get("I:" + pid); if (o) return o;
@@ -1204,6 +1266,7 @@ export class Lobby extends DurableObject {
         D.n[k] = (D.n[k] | 0) - 1; if (!D.n[k]) delete D.n[k]; D.until = Math.max(D.until, now) + DAN_MIN[k] * 60e3; D.ur = D.ur.concat(rid).slice(-60); D.log = D.log.concat([[now, "-", k, 1]]).slice(-60); await this.ctx.storage.put("DN:" + uid, D); return json({ ok: true, dan: danView(D) }); }
       return json({ ok: false });
     }
+    if (url.pathname === "/ichi") return this.ichi(req);
     if (url.pathname === "/me" || url.pathname === "/me/claim" || url.pathname === "/gift" || url.pathname === "/gifts" || url.pathname === "/pgift") {
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
       if (url.pathname === "/me" && req.method === "GET") { const P = await this.ctx.storage.get("P:" + uid); let pid = ""; if (P && P.code) { const had = P.pid; pid = await this.pidFor(uid, P); if (!had && pid) await this.ctx.storage.put("P:" + uid, P); } return json({ ok: true, p: P ? { code: P.code, snap: P.snap, at: P.at || 0, dev: P.id || "", pid } : null }); }

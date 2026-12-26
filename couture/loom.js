@@ -2,21 +2,23 @@
 // Uses the original wrist profiles of the game's Prism series.
 (function(){
 window.Looks=[];window.Hats=[];window.Backs=[];
-const names=['Print','Silk','Velvet','Jewel','Metal','Gem','Mist','Lace','Glow'];
-const vs=`
+const names=['Print','Silk','Velvet','Jewel','Metal','Gem','Mist','Lace','Glow','Down'];
+const vs=motion=>`
 attribute vec3 dye; attribute float drift,kind;
 varying vec3 tint,nn,eye,localPos; varying vec2 st; varying float id;
 uniform float time,pace;
+${motion?'uniform float mantle;':''}
 void main(){
  vec3 p=position;
  float f=time*1.83+p.y*7.4+p.x*4.7;
  p.x+=drift*(.030*sin(f)+.024*pace*cos(f*1.92));
  p.y+=drift*(.014*cos(f+p.z)+.01*pace);
  p.z+=drift*(.031*cos(f*.86)-pace*(.033+.035*sin(f*2.)));
+ ${motion ? 'vec3 bentNormal=normal;'+motion : ''}
  vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
- eye=-v.xyz;nn=normalMatrix*normal;tint=dye;st=uv;id=kind;localPos=p;
+ eye=-v.xyz;nn=normalMatrix*${motion?'bentNormal':'normal'};tint=dye;st=uv;id=kind;localPos=p;
 }`;
-const fs=`
+const fs=down=>`
 varying vec3 tint,nn,eye,localPos; varying vec2 st; varying float id;
 uniform sampler2D pattern;uniform float time;
 void main(){
@@ -31,7 +33,18 @@ void main(){
  float stripe=pow(.5+.5*cos(8.5*R.y+2.*R.x+1.2),6.);
  float flash=pow(max(0.,sin(26.*localPos.x-7.*localPos.y+9.*localPos.z+time*2.1)),14.);
  float a=1.;vec3 c=base;
- if(id<.5){
+ ${down?`if(id>8.5){
+   // Curled down. Keep the isolated barbs in the cutout instead of
+   // blending whole cards, so the back layer always shows through gaps.
+   vec4 f=texture2D(pattern,clamp(st,.002,.998));
+   if(f.a<.155) discard;
+   a=smoothstep(.1,.73,f.a);
+   float strand=dot(f.rgb,vec3(.28,.58,.14));
+   float dark=1.-smoothstep(.45,.74,tint.r);
+   float sheen=clamp((strand-.88)*mix(1.22,3.7,dark)+.91,.32,1.17);
+   float softEdge=.085*(1.-smoothstep(.25,.98,f.a));
+   c=tint*(.61+.43*diff)*sheen+(.024*shine+rim*.031+softEdge)*mix(vec3(1.),vec3(.69,.73,.84),dark);
+ }else ` : ''}if(id<.5){
    vec3 tx=texture2D(pattern,clamp(st,.002,.998)).rgb;
    c=base*tx+(.034*stripe+.052*rim+.095*shine)*(.36+.64*tx)+.075*flash*tx*smoothstep(.72,1.,tx.r);
  }else if(id<1.5){
@@ -60,7 +73,11 @@ if(!make)throw Error('Missing '+slot+' '+index);
 const {PI,sin,cos,pow}=Math,tau=2*PI,V=(...v)=>new T.Vector3(...v),timer={value:0},pace={value:0},uni={pattern:{value:tex},time:timer,pace};
 const groups=[],hidden=[],batches=new Map(),joints=new Map(),materials=[],actions=[],config={spread:.22,forward:.216,swing:.33,stride:.324};
 const pose=p=>Object.assign(config,p),update=fn=>actions.push(fn);
-function mat(i){return materials[i]||(materials[i]=new T.ShaderMaterial({uniforms:uni,vertexShader:vs,fragmentShader:fs,side:T.DoubleSide,transparent:i>0,depthWrite:i===0}))}
+// An outfit can opt into its own vertex motion without changing other materials.
+let motion='';
+if(index===11)uni.mantle={value:1};
+const clothMotion=body=>{motion=body};
+function mat(i){return materials[i]||(materials[i]=new T.ShaderMaterial({uniforms:uni,vertexShader:vs(motion),fragmentShader:fs(index===11),alphaToCoverage:index===11&&i===0,side:T.DoubleSide,transparent:i>0,depthWrite:i===0}))}
 function hide(m){if(m&&m.visible){hidden.push(m);m.visible=false}}
 if(garment){
 for(let o of av.torso.children)if(o.name.startsWith('outfit-'))hide(o)
@@ -109,12 +126,28 @@ function joint(o,name){
 }
 const rgb=hex=>[parseInt(hex.slice(0,2),16)/255,parseInt(hex.slice(2,4),16)/255,parseInt(hex.slice(4,6),16)/255];
 const mix=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f),white=rgb('fffcff'),pink=rgb('f6b8de'),mauve=rgb('9471bd'),iris=rgb('a197ee'),blue=rgb('98ddfd'),gold=rgb('e5b37d'),snow=rgb('dbeaff'),lilac=rgb('d4c0ff');
-function grid(key,n,m,fn){
+// Drop collapsed pole triangles only when the vertices share position and
+// motion. Retain the normal averaging across the seam of the remaining fan.
+function coincides(a,i,j){
+ const p=a.p, x=3*i, y=3*j;
+ return a.weight[i]===a.weight[j] && Math.abs(p[x]-p[y])<1e-10 &&
+        Math.abs(p[x+1]-p[y+1])<1e-10 && Math.abs(p[x+2]-p[y+2])<1e-10
+}
+function grid(key,n,m,fn,clipTip=0){
  const b=batches.get(owner),a=b[key]||(b[key]={p:[],uv:[],c:[],weight:[],i:[]}),base=a.weight.length;
  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
   const u=i/n,v=j/m,[p,col=white,s=u,t=v,w=0]=fn(u,v);
   a.p.push(p.x,p.y,p.z);a.uv.push(s,t);a.c.push(...col);a.weight.push(w);
-  if(i&&j){const k=base+j*(n+1)+i;a.i.push(k-n-2,k-n-1,k,k-n-2,k,k-1)}
+  if(i&&j){
+   const k=base+j*(n+1)+i,h=k-n-2;
+   if(clipTip && j===m && i===1)a.i.push(h,h+1,k);
+   else if(clipTip===2 && j===m && i===n)continue;
+   else if(key==='Down')a.i.push(h,h+1,k,h,k,k-1);
+   else if(!coincides(a,h,k)){
+    if(!coincides(a,h,h+1)&&!coincides(a,h+1,k))a.i.push(h,h+1,k);
+    if(!coincides(a,h,k-1)&&!coincides(a,k-1,k))a.i.push(h,k,k-1)
+   }
+  }
  }
 }
 function band(path,w,col,n=12,key='Jewel',normal=V(0,0,1),weight=()=>0){
@@ -175,7 +208,7 @@ function overlay(mesh,animate){
  overlays.push({mesh,animate});
  triangles+=mesh.geometry.index.count/3;calls++;
 }
-make({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thread,joint,white,body,limb,boot,tube,oval,update,pose,overlay});
+make({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thread,joint,white,body,limb,boot,tube,oval,update,pose,overlay,clothMotion});
 for(const [group,sets] of batches){
  for(let pass=0;pass<2;pass++){
   const pos=[],uv=[],dye=[],idx=[],kinds=[],drift=[];
@@ -228,7 +261,7 @@ function tick(t,step=0,moving=false,effects=true){
  }
 }
 tick(0);
-return {update:tick,groups,triangles,calls,dispose(){
+return {update:tick,groups,triangles,calls,showMantle:on=>{if(uni.mantle)uni.mantle.value=on?1:0},dispose(){
  if(disposed)return;disposed=true;fitHands(false);wrist?.dispose();
  for(const g of groups){const p=g.parent;p?.remove(g);g.children.forEach(m=>m.geometry.dispose());if(p&&p!==av.head&&p!==av.torso&&!av.arms.includes(p)&&!av.legs.includes(p)&&!p.children.length)p.parent?.remove(p)}
  for(const layer of overlays)layer.mesh.material.dispose();

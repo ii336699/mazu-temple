@@ -12,7 +12,7 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    return V(r*sin(a),.161-t*(.336+.036*back+.014*cos(a*6))+.008*t*t*sin(a*16),d*cos(a)-.013*f);
  }
  
- grid('Print',64,9,(u,t)=>{
+ grid('Print',64,7,(u,t)=>{
    const a=(u-.5)*tau,k=.92+.10*cos(16*a-.44*t+sin(a*3)*.45);
    return [hoop(a,t),[k,k,k],wave(u),1-t,.16*t*t]
  });
@@ -24,7 +24,7 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
      p.y+=.004-v*(.046+.009*sin(14*a+row*2)+.006*g);
      return p
    };
-   grid(row?'Silk':'Velvet',112,3,(u,v)=>[point(u*tau,v),row?mix(tea,cream,.36+.56*v):mix(ink,rgb('45253e'),v),u,v,.16+.09*v]);
+   grid(row?'Silk':'Velvet',112,1,(u,v)=>[point(u*tau,v),row?mix(tea,cream,.36+.56*v):mix(ink,rgb('45253e'),v),u,v,.16+.09*v]);
    grid(row?'Metal':'Silk',112,1,(u,v)=>[point(u*tau,.92+.08*v,.001),row?gold:rose,u,v,.25]);
  }
  // Rococo robe. Each side has two long velvet swags raised at the rosettes.
@@ -37,7 +37,7 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
   };
   grid('Velvet',38,10,(u,v)=>[swag(u,v),mix(claret,rose,.43+.29*cos(v*PI*6)+.11*sin(u*8*PI)-.21*v),u,v,.12*v*v]);
   for(const k of [.91,.985])grid('Metal',42,1,(u,v)=>[swag(u,k+.017*v,.002),gold,u,v,.12]);
-  grid('Silk',56,2,(u,v)=>{
+  grid('Silk',56,1,(u,v)=>{
     const p=swag(u,1,.004+v*.009*(1+cos(PI*36*u)));
     p.y-=v*(.027+.008*sin(PI*36*u));return [p,mix(tea,cream,v),u,v,.12];
   });
@@ -52,18 +52,18 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    const x=sin(a),c=cos(a),r=.143+.026*sin(PI*v)-.064*v**7+o;
    return V(x*(r+.041*x*x*sin(PI*v*.91)),.124+.305*v-.02*c*c*(1-v)**2,c*(r*.92+.015))
  }
- grid('Velvet',32,9,(u,v)=>[stay(u*tau,v),mix(ink,plum,v)]);
- grid('Silk',12,6,(u,v)=>[stay((u*2-1)*(.23+.25*v),.073+.66*v,.003),mix(claret,rose,v*.72)]);
+ grid('Velvet',32,8,(u,v)=>[stay(u*tau,v),mix(ink,plum,v)]);
+ grid('Silk',8,6,(u,v)=>[stay((u*2-1)*(.23+.25*v),.073+.66*v,.003),mix(claret,rose,v*.72)]);
  for(let s of [-1,1]){
   grid('Metal',1,8,(u,v)=>[stay(s*(.23+.25*v+.031*u),.073+.66*v,.007),gold]);
   for(let k=0;k<4;k++){
     grid('Silk',6,1,(u,v)=>[stay(s*(1-u*2)*(.23+.25*(k+u)/4),.073+.66*(k+u)/4+.013*v,.009),cream])
   }
  }
- grid('Silk',32,3,(u,v)=>[stay(tau*u,.04+.112*v,.012),mix(rose,claret,v)]);
+ grid('Silk',32,1,(u,v)=>[stay(tau*u,.04+.112*v,.012),mix(rose,claret,v)]);
  grid('Metal',32,1,(u,v)=>[stay(tau*u,.098+.02*v,.014),gold]);
  // Collar ruff, a fine choker and a cut garnet.
- for(let k=0;k<2;k++)grid('Silk',80,k?2:5,(u,v)=>{
+ for(let k=0;k<2;k++)grid('Silk',80,k?1:2,(u,v)=>{
    if(k)v=.73+.27*v;
    const a=u*tau,c=cos(a),x=sin(a);
    const r=.148+.069*v+.004*k+.009*v*cos(19*a),h=.429-.063*v-.041*c*c*v+.008*sin(16*a)*v-.022*k;
@@ -82,7 +82,7 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    }
    for(let ring=0;ring<(full?3:2);ring++){
     const lobes=[6,5,4][ring], scale=[1,.64,.35][ring];
-    for(let j=0;j<lobes;j++)grid('Silk',4,3,(u,v)=>{
+    for(let j=0;j<lobes;j++)grid('Silk',ring===0?4:3,3,(u,v)=>{
      const a=(j+u*1.36+ring*.46)/lobes*tau-.43*v;
      const w=.73+.27*sin(u*PI),d=scale*(.12+.73*sin(v*PI*.56)+.14*v*v)*w;
      return [local(d*cos(a),d*sin(a),(.22+ring*.17)+v*w*.52-.29*scale*v*v+.11*sin(PI*v)+.11*u),mix(claret,ring===2?pink:ruby,.11+.87*v*v+.07*sin(u*PI)),u,v]
@@ -94,7 +94,7 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
  for(let rear of [false,true]){
   const h=rear?-1:1,k=rear?1:.67;
   for(let s of [-1,1]){
-   grid('Silk',16,4,(u,v)=>{
+   grid('Silk',14,4,(u,v)=>{
     const w=sin(PI*u),fold=sin(tau*u);
     return [V(s*k*(.012+.132*w),.154+k*(.029*w+.096*(v-.5)*(.3+.94*w)+.008*sin(3*PI*v)),
     h*(.191+.045*w+k*(.038*fold+.01*cos(3*PI*v)*w))),mix(claret,rose,.49+.29*cos(3*PI*v)+.21*fold),u,v,.045*w];
@@ -105,7 +105,7 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
      const p=hoop(a,t*(.86-.08*Math.abs(2*u-1)),.049+.022*sin(t*8+u*PI));
      p.z-=.019+.027*sin(PI*t);return p
     };
-    grid('Silk',6,18,(u,t)=>[tail(u,t),mix(claret,rose,.4+.4*sin(PI*u)),u,t,.42*t*t]);
+    grid('Silk',4,18,(u,t)=>[tail(u,t),mix(claret,rose,.4+.4*sin(PI*u)),u,t,.42*t*t]);
     for(let l=0;l<2;l++)grid('Metal',1,18,(u,t)=>[tail(l*.961+u*.039,t).add(V(0,0,-.0015)),gold,u,t,.42*t*t])
    }
   }
@@ -120,11 +120,11 @@ window.Looks[2]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
     const f=sin(PI*v),r=.039+.060*pow(Math.max(0,f),.57)+.007*cos(8*a)*f+b;
     return V(s*(.012*f-.02*v+sin(a)*r),-.118+.178*v,r*cos(a));
    };
-   grid('Velvet',32,7,(u,v)=>[puff(tau*u,v),mix(claret,rose,.43+.27*cos(tau*u*8)+.22*v)]);
+   grid('Velvet',32,6,(u,v)=>[puff(tau*u,v),mix(claret,rose,.43+.27*cos(tau*u*8)+.22*v)]);
    for(let i=0;i<8;i++)grid('Metal',1,6,(u,v)=>[puff((i+u*.058)*tau/8,v,.0015),gold]);
    limb([[-.128,.06],[-.12,.068],[-.104,.068]],gold,'Metal',16);
    limb([[-.207,.063,.063,0,.022],[-.195,.067,.067,0,.022],[-.167,.062,.064,0,.014]],rose,'Silk',16);
-   grid('Silk',32,3,(u,v)=>{
+   grid('Silk',32,1,(u,v)=>{
      const a=tau*u,r=.059+.017*v+.01*v*cos(8*a);
      return [radial(a,r,-.193-v*(.047+.007*sin(8*a)),r).add(V(0,0,.02+.009*v)),mix(tea,cream,v),u,v,.055*v]
    });

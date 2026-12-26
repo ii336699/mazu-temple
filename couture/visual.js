@@ -1,14 +1,14 @@
 // Couture gift pieces, independent of legacy clothing and the Prism set.
 const CoutureVisual=(()=>{
   const tones=[
-    ['#ff6328','#ffe888'],['#41ebee','#ffc3ee'],['#ff6084','#ce99ff'],
-    ['#769dff','#ffe28a'],['#39ddc8','#a7eaff'],['#ffacc2','#fff0da'],
-    ['#62ffae','#faff80'],['#ffa842','#fff1b7'],['#c37bff','#ffd976'],
-    ['#f0bbff','#85edff'],['#12edec','#ffce53']
+    ['#ff6328','#ffe888'],['#41ebee','#ffc3ee'],['#ff3f62','#ffbeb4'],
+    ['#769dff','#ffe28a'],['#70baff','#e9f9ff'],['#ffacc2','#fff0da'],
+    ['#62ffae','#faff80'],['#ff8f3c','#ffe2aa'],['#ce83ff','#ffda64'],
+    ['#7edbff','#fdf7ff'],['#12edec','#ffce53']
   ]
-  const style=v=>Number.isInteger(v)&&v>=77&&v<=87
-  const hatId=k=>typeof k==='string'&&/^coutureh(0[0-9]|10)$/.test(k)
-  const backId=k=>typeof k==='string'&&/^coutureb(0[0-9]|10)$/.test(k)
+  const style=v=>Number.isInteger(v)&&v>=77&&v<=88
+  const hatId=k=>typeof k==='string'&&/^coutureh(0[0-9]|1[01])$/.test(k)
+  const backId=k=>typeof k==='string'&&/^coutureb(0[0-9]|1[01])$/.test(k)
 
   // Load only the images used by equipped pieces. No asynchronous attachment to
   // a character. An image that finishes late can only fill its original texture.
@@ -47,7 +47,7 @@ const CoutureVisual=(()=>{
     })
   }
   function make(av,i,slot){
-    const pattern=slot==='cloth'?'cloth/'+i+'.webp':i===10?'regalia.webp':
+    const pattern=i===11?'cloth/11-feather.webp':slot==='cloth'?'cloth/'+i+'.webp':i===10?'regalia.webp':
       (slot==='hat'?[7,9]:[3,4,7]).includes(i)?'cloth/'+i+'.webp':null
     const image=acquire(pattern)
     const piece=TenLoom.create(T,av,i,image?.tex||null,slot)
@@ -79,10 +79,65 @@ const CoutureVisual=(()=>{
       if(i>=0&&window.TenLoom)av._coutureBack=make(av,i,'back')
     }
   }
+  // Use a separate loader registry so legacy hb_twinravens keeps its own
+  // ownership and per-avatar tick. The slot, not the loaded GLB, is reparented.
+  function crown(av,mount){
+    const R=window.CoutureRaven
+    if(!R)throw Error('CoutureRaven loader missing')
+    const trail=new T.Group()
+    trail.name='CoutureRavenTrail'
+    Object.assign(trail.userData,{noMerge:1,noBake:1,mapKeep:1,mzRC:'g'})
+    const model=R.create(T,trail,R.defaults)
+    mount.add(model)
+    protect(mount)
+    let fx=null,last=null,dead=false
+    function reset(){
+      if(last!==null)fx?.resetTrail()
+      last=null
+      trail.visible=false
+    }
+    const piece={
+      reset,
+      update(t,_step,walk){
+        if(!fx||dead)return
+        if(!mount.visible||!av.root.visible||!mount.parent){reset();return}
+        let world=av.root
+        while(world.parent&&!world.isScene)world=world.parent
+        if(!world.isScene){reset();return}
+        if(trail.parent!==world){reset();world.add(trail)}
+        trail.visible=true
+        if(last!==null&&(t<last||t-last>.4))fx.resetTrail()
+        const dt=last===null?1/60:Math.min(.08,Math.max(0,t-last))
+        last=t
+        fx.update(dt,!!walk&&(av.flyCur||0)<.3&&(av.seat??-1)<0)
+      },
+      dispose(){
+        dead=true
+        R.dispose(model)
+        mount.remove(model)
+        trail.parent?.remove(trail)
+        fx=null
+      }
+    }
+    const obj={i:11,mount,piece}
+    obj.ready=R.ready(model).then(loaded=>{
+      if(!loaded||dead||av._coutureHat!==obj)return
+      fx=loaded
+      trGlow(fx.root)
+      protect(mount)
+      fx.setHalo(true)
+      fx.setTrail(true)
+      if(typeof accLiftFit==='function'&&av.accHead===mount)accLiftFit(av)
+      return fx
+    })
+    av._coutureHat=obj
+    return mount
+  }
   function head(av,id){
     if(av._coutureHat)return av._coutureHat.mount
     const mount=new T.Group()
     if(!window.TenLoom)return mount
+    if(id==='coutureh11')return crown(av,mount)
     // Keep nested pivots (including the tilted watchmaker hat) inside the
     // game's single accessory root so personal fitting and hiding work.
     const rig=Object.create(av)
@@ -99,6 +154,8 @@ const CoutureVisual=(()=>{
     const i=v-77,obj=av._coutureCloth=make(av,i,'cloth')
     for(const hand of av.hands)hand.userData.noBake=1
     av.thread.visible=!!av.hasThread
+    // Look 11 uses its own animated halo, trail and mantle, no atlas row 11.
+    if(i===11)return
     obj.atlas=acquire(i===10?'glyphs.webp':'embers.webp')
     const fx=obj.fx=AtelierFX.create(T,av,i,obj.atlas.tex,tones[i])
     protect(fx.group)
@@ -115,7 +172,7 @@ const CoutureVisual=(()=>{
     fx.update(av.t,0,false,camera)
   }
   function tick(av,step,moving,action){
-    if(!av.root.visible)return
+    if(!av.root.visible){av._coutureHat?.piece.reset?.();return}
     const t=av.t,obj=av._coutureCloth
     if(obj){
       // Let incense, sitting, dancing and props keep the game's hand poses.
@@ -127,10 +184,11 @@ const CoutureVisual=(()=>{
         obj.piece.update(t,step,moving)
         a.x=ax;a.z=az;b.x=bx;b.z=bz;l.x=lx;r.x=rx;av.torso.rotation.z=roll
       }else obj.piece.update(t,step,moving)
-      obj.fx.update(t,step,moving,obj.cam||camera)
+      obj.fx?.update(t,step,moving,obj.cam||camera)
     }
     av._coutureBack?.piece.update(t,step,moving)
     if(av._coutureHat?.mount.visible)av._coutureHat.piece.update(t,step,moving)
+    else av._coutureHat?.piece.reset?.()
   }
   return {style,hatId,head,outfit,sync,clear,tick}
 })()

@@ -62,7 +62,7 @@ async function race(id,p){
  const {l,eq}=hall.R.rs[pid];return {l,eq};
 }
 (async()=>{
- assert.equal(all.length,33);assert.equal(new Set(all).size,33);
+ assert.equal(all.length,36);assert.equal(new Set(all).size,36);
  const get=(id=player)=>call(id,'/save');
  const check=async(id,p,expect)=>{
    assert.deepEqual(await connection(id)(p),expect);
@@ -123,8 +123,8 @@ async function race(id,p){
    }
  }
  const allGranted=await get();
- assert.equal(allGranted.couture.length,33);
- assert.equal(Object.keys(allGranted.full.bag.acc.owned).length,23);
+ assert.equal(allGranted.couture.length,36);
+ assert.equal(Object.keys(allGranted.full.bag.acc.owned).length,25);
  assert.deepEqual((await call(player,'/me')).couture,owned);
  assert.deepEqual((await call(other,'/me')).couture,[]);
  const claim=await call(other,'/me/claim',{code:'DEMO123'});
@@ -158,5 +158,5 @@ async function race(id,p){
  assert.equal((await give(first.b,{to:'me'})).ok,true);
  assert.deepEqual((await call(chair,'/gifts')).couture,[first.b]);
  assert.deepEqual((await call(other,'/gifts')).couture,[]);
- console.log('OK: 33 independent chair grants, duplicates, transfer rejection, saves, claims, Hall, races, mixed slots, legacy gifts.');
+ console.log('OK: 36 independent chair grants, duplicates, transfer rejection, saves, claims, Hall, races, mixed slots, legacy gifts.');
 })().catch(err=>{console.error(err);process.exitCode=1});

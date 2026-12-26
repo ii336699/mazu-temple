@@ -30,7 +30,7 @@ window.Hats[1]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   coral([[.223,.301,.189],[.282,.31,.147],[.333,.348,.101],[.378,.36,.065]],.015);
   coral([[.318,.336,.117],[.349,.382,.109]],.012);
   const curl=[P(.026,.221,.314),P(.107,.228,.297),P(.142,.305,.237),P(.192,.338,.218),P(.24,.285,.19),P(.328,.223,.055)];
-  tube(curl,.005,sun,'Metal',21,4);
+  tube(curl,.005,sun,'Metal',17,4);
   for(let j=0;j<3;j++){
    const angle=.76+.293*j;
    const up=P(.053,.123-.027*j,-.045-.06*j),base=bandAt(s*angle,.012);
@@ -45,7 +45,7 @@ window.Hats[1]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   for(let j=0;j<5;j++){
    const axis=(a)=>L.clone().multiplyScalar(sin(a)).add(V(0,cos(a),0));
    const a=j*tau/5-.22;
-   grid('Silk',4,4,(u,t)=>{
+   grid('Silk',2,4,(u,t)=>{
     const d=(u*2-1),r=.086*t;
     return [center.clone().addScaledVector(axis(a+.26*t*t),r).addScaledVector(axis(a+PI/2),d*.029*(1-.97*t)).addScaledVector(N,(.027-.013*Math.abs(d))*(1-.66*t)),gradient(rose,peach,sun,t)];
    });
@@ -54,7 +54,7 @@ window.Hats[1]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   // Two pendant chains, the shorter one wrapping backwards around the ear.
   for(let j=0;j<2;j++){
    let drop=t=>P(.263+(.085+.049*j)*sin(t*1.73),.196-(.261-.095*j)*t,.208-(.029+.119*j)*t);
-   tube(path(12,drop),.003,gold,'Metal',10,3,t=>t*.4);
+   tube(path(12,drop),.003,gold,'Metal',8,3,t=>t*.4);
    for(let i=1;i<=4;i++){
     const t=.18*i,r=i%2?.012:.009;oval(drop(t),r,r,r,i%2?foam:lilac,'Jewel',0,5,3,t*.4)
    }
@@ -68,13 +68,13 @@ window.Hats[1]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   const x=sin(a)*r;
   return V(x,.214+r*cos(a)+.017*t,.334-.072*t+.023*lobes*t-.52*x*x+.004*sin(PI*t));
  };
- grid('Jewel',36,5,(u,t)=>[fan(u,t),gradient(violet,lagoon,mix(lilac,pink,sin(PI*9*u)**2),t)]);
+ grid('Jewel',36,3,(u,t)=>[fan(u,t),gradient(violet,lagoon,mix(lilac,pink,sin(PI*9*u)**2),t)]);
  grid('Metal',36,1,(u,v)=>[fan(u,.948+.052*v),sun]);
  for(let i=0;i<10;i++){
-  const u=i/9;grid('Jewel',1,6,(v,t)=>[fan(.005+.99*u+(v-.5)*.016,t).add(V(0,0,.001)),foam])
+  const u=i/9;grid('Jewel',1,4,(v,t)=>[fan(.005+.99*u+(v-.5)*.016,t).add(V(0,0,.001)),foam])
  }
  oval(V(0,.21,.34),.056,.055,.025,gold,'Metal',0,10,4);
- oval(V(0,.217,.355),.045,.045,.045,foam,'Jewel',0,10,6);
+ oval(V(0,.217,.355),.045,.045,.045,foam,'Jewel',0,10,5);
  jewel(V(0,.141,.367),.022,.036,sky);
 };
 // 潮歌幻鰭 · Scalloped twin betta trains, each rib bending with the flowing silk.
@@ -101,8 +101,8 @@ window.Backs[1]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
     return p
    };
    const w=t=>t*t*(k?.68:.48);
-   grid('Mist',24,9,(u,t)=>[at(u,t),grad(k?azur:lagoon,k?blue:lilac,k?lagoon:blue,t),u,t,w(t)]);
-   grid('Lace',24,3,(u,t)=>{
+   grid('Mist',24,7,(u,t)=>[at(u,t),grad(k?azur:lagoon,k?blue:lilac,k?lagoon:blue,t),u,t,w(t)]);
+   grid('Lace',24,2,(u,t)=>{
     const a=.51+.046*cos(12*PI*u)+.42*t;
     return [at(u,a,-.004),grad(k?ice:blue,ice,k?lilac:blush,t),u,t,w(a)];
    });
@@ -111,7 +111,7 @@ window.Backs[1]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    }
    for(let i=0;i<=6;i++){
     const a=.004+.992*i/6;
-    grid(i%3?'Jewel':'Metal',1,10,(u,t)=>[at(a+(u-.5)*.008,t,-.001),i%3?ice:sun,u,t,w(t)]);
+    grid(i%3?'Jewel':'Metal',1,8,(u,t)=>[at(a+(u-.5)*.008,t,-.001),i%3?ice:sun,u,t,w(t)]);
     if(i<6){
      const t=.838-.04*cos(10*a),p=at(a+.078,t,-.002),r=i%2?.009:.012;
      oval(p,r,r,r,i%2?ice:pearl,'Jewel',0,5,3,w(t));
@@ -127,7 +127,7 @@ window.Backs[1]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    const curve=new T.CatmullRomCurve3(tendrils[j].map(v=>P(...v)));
    const w=t=>.47*t*t;
    const p=t=>curve.getPoint(t);
-   tube(sample(19,p),t=>.009-.006*t,t=>grad(lagoon,ice,j===1?blush:lilac,t),'Jewel',19,4,w);
+   tube(sample(19,p),t=>.009-.006*t,t=>grad(lagoon,ice,j===1?blush:lilac,t),'Jewel',16,4,w);
    for(let i=0;i<4;i++){
     const t=1-.075*i,r=i===0?.024:.009;
     oval(p(t),r,r,r,i===0?pearl:ice,'Jewel',0,i===0?8:5,i===0?4:2,w(t))

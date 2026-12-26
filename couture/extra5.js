@@ -8,7 +8,7 @@ window.Hats[5]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   const petals=r>.07?11:7;
   for(let i=0;i<petals;i++){
    let k=i/(petals-1),a=i*2.4;
-   grid('Silk',r>.07?6:5,3,(u,v)=>{
+   grid('Silk',r>.07?6:4,3,(u,v)=>{
     const theta=a+(u-.5)*(2.84-.55*k)+.58*v;
     const h=sin(PI*u),radius=r*(.08+(k+.22)*(.34+.57*v*v*h));
     const depth=r*(.13+.81*v+.3*h*v-.51*k*k*v-.212*k*v**5);
@@ -22,7 +22,7 @@ window.Hats[5]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   const wire=(a,r,c=gold,n=12)=>tube(a.map(p=>P(...p)),r,c,'Metal',n,3);
   // The coronet's open central arch nests inside paired S-scrolls.
   const base=t=>P(.313*sin(1.39*t),.19+.035*sin(PI*t),.34*cos(1.32*t));
-  tube(sample(12,base),.011,gold,'Metal',12,5);
+  tube(sample(12,base),.011,gold,'Metal',12,4);
   for(let i=0;i<8;i++){
    const p=base((i+.55)/9);p.y+=.016;
    oval(p,.011,.012,.011,cream,'Jewel',0,6,3);
@@ -41,13 +41,13 @@ window.Hats[5]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
     const d=u*2-1,h=sin(PI*v),r=.052*pow(h,.7)*(1-.32*t);
     return a.clone().lerp(b,v).addScaledVector(L,r*d).add(P(.019*h,.018*h,.067*h+.016*h*(1-Math.abs(d))));
    };
-   grid('Jewel',4,7,(u,v)=>[quill(u,v),grad(rose,i%2?blush:baby,silk,v)]);
+   grid('Jewel',2,7,(u,v)=>[quill(u,v),grad(rose,i%2?blush:baby,silk,v)]);
    grid('Metal',1,7,(u,v)=>[quill(.48+.04*u,v).add(V(0,0,.001)),sun]);
   }
   bloom(P(.256,.19,.202),.091,P(.49,.15,.86).normalize());
   bloom(P(.322,.178,.106),.048,P(.86,.089,.49).normalize());
   const f=t=>P(.295+.059*sin(1.44*t),.176-.17*t,.18-.061*t);
-  tube(sample(8,f),.003,gold,'Metal',8,3,t=>.24*t);
+  tube(sample(8,f),.003,gold,'Metal',6,3,t=>.24*t);
   for(let i=1;i<=4;i++){
    let t=i*.181,r=.01+.001*i;
    oval(f(t),r,r,r,i===2?rose:cream,'Jewel',0,6,3,.24*t)
@@ -57,7 +57,7 @@ window.Hats[5]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
    const a=1.37+t*(PI-1.37),h=.199-.108*t-.021*sin(t*PI),r=.338+.023*t+.032*sin(PI*t);
    return P(r*sin(a),h,r*cos(a))
   };
-  tube(sample(16,arc),.004,sun,'Metal',16,4);
+  tube(sample(16,arc),.004,sun,'Metal',15,4);
   for(let i=0;i<10;i++){
    const t=.05+i*.1,r=.011+.006*t;
    oval(arc(t),r,r,r,i%4===1?blush:cream,'Jewel',0,5,3)
@@ -65,7 +65,7 @@ window.Hats[5]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
  }
  oval(V(0,.208,.339),.036,.042,.018,gold,'Metal',0,8,4);
  oval(V(0,.213,.351),.029,.035,.023,ruby,'Gem',0,8,4);
- tube([V(0,.403,.26),V(0,.342,.341)],.004,sun,'Metal',3,3);
+ tube([V(0,.403,.26),V(0,.342,.341)],.004,sun,'Metal',1,3);
  jewel(V(0,.308,.344),.026,.047,rose,.02);
  oval(V(0,.452,.205),.027,.031,.026,cream,'Jewel',0,9,5);
  jewel(V(0,.159,.355),.012,.018,cream);
@@ -122,20 +122,20 @@ window.Backs[5]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    plume(a,b,mid,.043,i,2)
   }
   // Silken underwing covers the roots of the projecting flight feathers.
-  grid('Silk',14,6,(u,t)=>{
+  grid('Silk',14,4,(u,t)=>{
    const p=primary.getPoint(u).lerp(P(.026,.02,-.064),1-.772*t);
    p.z-=.013*sin(t*PI);p.y-=.02*t*(1-u);
    return [p,mix(blush,ivory,t),u,t,.064*t*t]
   });
   const crest=new T.CatmullRomCurve3([[.002,.002,-.04],[.135,.138,-.097],[.267,.212,-.174],[.398,.23,-.151],[.512,.305,-.094]].map(v=>P(...v)));
-  tube(sample(17,t=>crest.getPoint(t)),t=>.007-.005*t,gold,'Metal',17,4,t=>.06*t);
+  tube(sample(17,t=>crest.getPoint(t)),t=>.007-.005*t,gold,'Metal',14,4,t=>.06*t);
   for(let i=1;i<9;i++){
    const f=i/9,r=.008+.007*sin(PI*f);
    oval(crest.getPoint(f),r,r,r,i%3?ivory:rose,'Jewel',0,6,3,.06*f);
   }
   // A draped chain fastens to the secondary row.
   const chain=new T.CatmullRomCurve3([[.019,.012,-.091],[.146,-.058,-.199],[.311,-.04,-.171],[.439,.083,-.117]].map(v=>P(...v)));
-  tube(sample(16,t=>chain.getPoint(t)),.003,sun,'Metal',16,3,t=>.09*t);
+  tube(sample(16,t=>chain.getPoint(t)),.003,sun,'Metal',12,3,t=>.09*t);
   const drop=chain.getPoint(.421);drop.y-=.021;
   oval(drop,.014,.028,.014,cream,'Jewel',0,7,4,.039);
   update((t,step,moving,pace)=>{

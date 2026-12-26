@@ -10,13 +10,13 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    const r=.133+.202*t**1.62+(.002+.013*t**1.5)*f+d;
    return V(r*sin(a),.177-t*(.407+.036*rear+.006*sin(a*8+t)),r*.85*cos(a)-(.026+.128*rear**2)*t*t);
  }
- grid('Print',72,8,(u,t)=>{
+ grid('Print',72,7,(u,t)=>{
    let a=(u-.5)*tau;
    const dye=1-.108*(1-cos(16*a+.65*t))-.058*t;
    return [bell(a,t),[dye,dye,dye],tri(.5+(u-.5)*4),1-t,.165*t*t]
  });
  for(let [k,w,c] of [[.999,.018,gold],[.974,.007,dew]])grid('Metal',72,1,(u,v)=>[bell((u-.5)*tau,k+w*v,.0026),c,u,v,.17]);
- grid('Silk',60,2,(u,v)=>{
+ grid('Silk',60,1,(u,v)=>{
    let a=(u-.5)*tau;return [bell(a,.963+v*(.071+.012*cos(12*a)),-.01),mix(shadow,carmine,v),u,v,.17]
  });
  // Back train. Each plume is curved twice, cupped along its shaft, and outlined
@@ -36,7 +36,7 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
     return P(x,y+d,z-d*.87-.014*f*(1-Math.abs(h)))
    }
    const w=t=>.05*t+.29*t*t;
-   grid('Silk',6,13,(u,t)=>[plume(u,t),mix((j&1)?blood:shadow,(j&1)?cinnabar:carmine,Math.min(1,t+.32*Math.abs(2*u-1))),u,t,w(t)]);
+   grid('Silk',4,13,(u,t)=>[plume(u,t),mix((j&1)?blood:shadow,(j&1)?cinnabar:carmine,Math.min(1,t+.32*Math.abs(2*u-1))),u,t,w(t)]);
    for(const b of [0,.943])grid('Metal',1,13,(u,t)=>[plume(b+.057*u,t,.0018),mix(copper,dew,t),u,t,w(t)]);
    grid('Metal',1,9,(u,v)=>{
      const t=.08+.91*v;return [plume(.478+.044*u,t,.0034),gold,u,t,w(t)]
@@ -54,8 +54,8 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    const p=bell(a,v,f);p.y+=.024+.052*u*t;
    return p
   }
-  grid('Silk',26,6,(u,t)=>[gore(u,t),mix(blood,cinnabar,.1+.8*t**.6),u,t,.23*t*t]);
-  grid('Print',4,9,(u,t)=>[gore(.105*u,t,.0023),white,.14+.45*t,.23*u,.23*t*t]);
+  grid('Silk',26,5,(u,t)=>[gore(u,t),mix(blood,cinnabar,.1+.8*t**.6),u,t,.23*t*t]);
+  grid('Print',3,8,(u,t)=>[gore(.105*u,t,.0023),white,.14+.45*t,.23*u,.23*t*t]);
   grid('Metal',1,11,(u,t)=>[gore(.013*u,t,.004),dew,u,t,.23*t*t]);
   grid('Metal',26,1,(u,v)=>[gore(u,.975+.025*v,.004),gold,u,v,.23]);
   // Split quills, with the same motion as the embroidered outer panel.
@@ -69,7 +69,7 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    let p=tail.getPoint(t),r=(u-.5)*(.043+.045*sin(t*PI));
    p.x+=s*r*cos(t*4.3);p.y+=r*sin(t*4.3);p.z+=r*cos(4*t+.45);return p
   }
-  grid('Mist',4,13,(u,t)=>[twist(u,t),mix(ruby,flame,t),u,t,.7*t]);
+  grid('Mist',2,13,(u,t)=>[twist(u,t),mix(ruby,flame,t),u,t,.7*t]);
   grid('Metal',1,13,(u,t)=>[twist(.05*u,t),gold,u,t,.7*t]);
  }
  // Crossover court jacket with a pale inner collar.
@@ -91,8 +91,8 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
   const y=.423-t*(.097+.052*(1-side))-.033*f*t*t+.013*sin(PI*t)+d;
   return V(x,y,cos(a)*(r-.013*side+.011*sin(PI*t)))
  }
- grid('Velvet',60,5,(u,t)=>[mantle(tau*u,t),mix(blood,carmine,1-t)]);
- grid('Metal',60,2,(u,t)=>[mantle(tau*u,.81+.205*t,.003),mix(copper,dew,t)]);
+ grid('Velvet',60,4,(u,t)=>[mantle(tau*u,t),mix(blood,carmine,1-t)]);
+ grid('Metal',60,1,(u,t)=>[mantle(tau*u,.81+.205*t,.003),mix(copper,dew,t)]);
  for(let i=0;i<10;i++){
   const a=tau*i/10;
   grid('Metal',4,6,(u,t)=>[mantle(a+(u-.5)*.518*sin(PI*t)**.77,.06+.85*t,.006+.005*sin(u*PI)),mix(gold,dew,u)]);
@@ -105,8 +105,8 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    let r=.162-.008*sin(t*PI)+d;
    return V(sin(a)*r,.137+.081*t-.013*cos(2*a),.973*r*cos(a))
  }
- grid('Velvet',36,4,(u,v)=>[belt(tau*u,v),mix(shadow,blood,v)]);
- for(let k of [0,.46,.91])grid('Metal',36,1,(u,v)=>[belt(tau*u,k+.09*v,.002),gold]);
+ grid('Velvet',32,3,(u,v)=>[belt(tau*u,v),mix(shadow,blood,v)]);
+ for(let k of [0,.46,.91])grid('Metal',32,1,(u,v)=>[belt(tau*u,k+.09*v,.002),gold]);
  for(let b of [-1,1]){
   // Feathered clasp: sculpted filigree wings, inlaid cabochon and silk drop.
   for(let s of [-1,1]){
@@ -117,8 +117,8 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
      const x=.013+.122*t-.015*j*t+.004*j;
      return P(x,.165+(.091-.039*j)*t*t+.018*sin(PI*t)+d,.181-.049*t*t+.004*j+.009*sin(PI*u)*sin(PI*t)+h)
     }
-    grid('Metal',4,6,(u,v)=>[vane(u,v),mix(copper,dew,u)]);
-    grid('Jewel',2,5,(u,v)=>[vane(.297+.406*u,v,.002),j===2?flame:gold]);
+    grid('Metal',3,5,(u,v)=>[vane(u,v),mix(copper,dew,u)]);
+    grid('Jewel',2,4,(u,v)=>[vane(.297+.406*u,v,.002),j===2?flame:gold]);
    }
    thread([P(.023,.132,.182),P(.064,.089,.181),P(.115,.078,.145),P(.162,.128,.06)],8,V(s*.65,0,b));
    jewel(P(.116,.066,.145),.009,.018,jade);
@@ -143,12 +143,12 @@ window.Looks[0]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
   }
   grid('Print',32,8,(u,t)=>[sleeve(u*tau,t),white,tri(.5+2*u),1-t,.255*t*t]);
   for(const k of [.924,.982])grid('Metal',32,1,(u,v)=>[sleeve(u*tau,k+.019*v,.003),k<.95?gold:dew,u,v,.25]);
-  grid('Silk',28,4,(u,t)=>{
+  grid('Silk',28,3,(u,t)=>{
    const a=u*tau,v=.11+.51*t+.056*t*cos(5*a);
    return [sleeve(a,v,.009+t*.021),mix(cinnabar,blood,t),u,t,.13*t*t]
   });
   grid('Metal',28,1,(u,t)=>[sleeve(u*tau,.602+.018*t+.056*cos(5*u*tau),.03),gold,u,t,.13]);
-  grid('Mist',26,4,(u,t)=>[sleeve(u*tau,.365+.382*t+.04*sin(tau*5*u)*t,.021+.029*t),mix(ruby,flame,t),u,t,.29*t*t]);
+  grid('Mist',26,3,(u,t)=>[sleeve(u*tau,.365+.382*t+.04*sin(tau*5*u)*t,.021+.029*t),mix(ruby,flame,t),u,t,.29*t*t]);
   joint(av.legs[s>0?1:0],'繡履');
   boot(carmine,blood,gold,-.206);
   jewel(V(0,-.255,.107),.018,.012,dew);

@@ -7,7 +7,7 @@ module.exports=function coutureAvatar(h){
     h=h.slice(0,i)+replacement+h.slice(i+anchor.length)
   }
   const script='<script src="./prism-v13.js"></script>'
-  patch(script,script+'\n<script src="./couture-v1/set.js"></script>')
+  patch(script,script+'\n<script src="./couture-v1/raven/TwinRavens.js"></script>\n<script src="./couture-v1/set.js"></script>')
   patch('class Avatar{',fs.readFileSync(path.join(__dirname,'visual.js'),'utf8')+'\nclass Avatar{')
   for(const key of ['_setLook(l)','dispose()']){
     patch(key+'{ PrismVisual.clear(this);',key+'{ CoutureVisual.clear(this); PrismVisual.clear(this);')

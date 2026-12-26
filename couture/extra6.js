@@ -12,7 +12,7 @@ window.Hats[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   const H=B.clone().multiplyScalar(cos(roll)).addScaledVector(A,-sin(roll));
   const at=(x,y,z)=>p.clone().addScaledVector(L,r*x).addScaledVector(H,r*y).addScaledVector(N,r*z);
   function petal(a,length,width,main,tilt=0){
-   const n=size===2?10:7,m=size===2?10:6;
+   const n=size===2?8:6,m=size===2?10:6;
    function blade(u,t,off=0){
     const d=u*2-1,h=arch(t,main?.54:.74);
     const w=width*(.65+.61*t)*h*(1+.093*cos(3*PI*t+2*u));
@@ -46,7 +46,7 @@ window.Hats[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
   if(size===2){
    // Paired petals curl up from the base of the column.
    for(let s of [-1,1]){
-    grid('Jewel',6,7,(u,t)=>{
+    grid('Jewel',4,6,(u,t)=>{
      const d=u*2-1,h=arch(t,.68);
      return [at(s*(.095+.292*t+.136*d*h),-.059-.26*t-.077*d*h,.242+.186*h+.336*t+.067*h*d*d),wash(rose,pink,cream,t),u,t];
     });
@@ -59,21 +59,21 @@ window.Hats[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
    return at(w*sin(a),-.073-.253*t+w*d,
     .254+.429*t-.081*d*t+.056*t*t*cos(5*a))
   };
-  grid('Jewel',size===2?16:12,5,(u,t)=>[mouth(u,t),wash(rose,gold,blush,t),u,t]);
+  grid('Jewel',size===2?16:12,4,(u,t)=>[mouth(u,t),wash(rose,gold,blush,t),u,t]);
   grid('Metal',size===2?16:12,1,(u,t)=>[mouth(u,.927+.073*t),sun,u,t]);
-  grid('Silk',6,5,(u,t)=>{
+  grid('Silk',4,5,(u,t)=>{
    const d=u*2-1;
    return [at(.226*d*arch(t,.58),-.379-.361*t+.1*d*d*(1-t),.556+.267*t+.066*sin(PI*t)),wash(rose,pink,cream,t),u,t];
   });
   // Anthers on fine filaments, nestled over the lip.
   for(let s of [-1,0,1]){
    const end=at(.157*s,.166-.086*Math.abs(s),.598-.05*Math.abs(s));
-   tube([at(0,0,.13),at(.061*s,-.008,.427),end],r*.027,sun,'Metal',6,3);
+   tube([at(0,0,.13),at(.061*s,-.008,.427),end],r*.027,sun,'Metal',4,3);
    const d=r*(s?.058:.082);
    oval(end,d,d*1.14,d,s?light:cream,'Glow',-.24*s,6,3)
   }
  }
- function sprout(path,w,mat,c,n=18,drift=0){
+ function sprout(path,w,mat,c,n=17,drift=0){
   const curve=new T.CatmullRomCurve3(path.map(v=>V(...v)));
   tube(curve.points,t=>w*(1-.65*t),c,mat,n,4,t=>t*t*drift);
   return curve
@@ -85,8 +85,8 @@ window.Hats[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
    const h=arch(t,.85),d=2*u-1,D=N.clone().cross(C.getTangent(t)).normalize();
    return C.getPoint(t).addScaledVector(D,w*d*h).addScaledVector(N,off+w*h*(.34-.43*Math.abs(d)+d*(t-.37)));
   };
-  grid('Silk',4,8,(u,t)=>[point(u,t),wash(jade,sea,mint,t),u,t]);
-  grid('Metal',1,8,(u,t)=>[point(.47+.06*u,t,.001),sun,u,t])
+  grid('Silk',4,7,(u,t)=>[point(u,t),wash(jade,sea,mint,t),u,t]);
+  grid('Metal',1,7,(u,t)=>[point(.47+.06*u,t,.001),sun,u,t])
  }
  const anchor=[-.219,.185,.208],crown=[-.105,.252,.183],side=[-.318,.153,.063];
  sprout([[-.306,.14,-.086],side,anchor,crown,[.008,.241,.132]],.009,'Metal',gold,18);
@@ -113,10 +113,10 @@ window.Hats[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
    if(j!==2){
     v.y+=(j===0?.76:-1.13);v.z+=.51;v.normalize();
     const q=p.clone().addScaledVector(v,.037);
-    tube([p,q],.0026,sun,'Metal',3,3);p.copy(q)
+    tube([p,q],.0026,sun,'Metal',1,3);p.copy(q)
    }
    const L=V(0,1,0).cross(v).normalize(),H=v.clone().cross(L);
-   grid('Jewel',8,5,(u,f)=>{
+   grid('Jewel',8,4,(u,f)=>{
     const a=u*tau,w=r*arch(f,.78)*(1.27-.59*f)*(1+.081*cos(4*a));
     return [p.clone().addScaledVector(L,w*cos(a)).addScaledVector(H,w*sin(a)).addScaledVector(v,r*f*2.62),wash(sea,j===1?blush:lilac,opal,f),u,f]
    })
@@ -129,7 +129,7 @@ window.Hats[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
  ];
  for(let i=0;i<wires.length;i++){
   const twig=sprout(wires[i],.0048,'Metal',sun);
-  oval(twig.getPoint(1),.011,.014,.011,light,'Glow',0,7,4)
+  oval(twig.getPoint(1),.011,.014,.011,light,'Glow',0,7,3)
  }
  // A pair of freely swaying pearl drops curving behind the temple.
  for(let j=0;j<2;j++){
@@ -141,7 +141,7 @@ window.Hats[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,threa
    oval(c.getPointAt(f),r,r,r,k===3?dew:opal,'Jewel',0,6,3,f*f*drift)
   }
   const r=j?.014:.019,tip=c.getPoint(1);
-  grid('Jewel',10,7,(u,t)=>{
+  grid('Jewel',8,7,(u,t)=>{
    const a=u*tau,d=r*arch(t,.748)*(.578+.864*t);
    return [tip.clone().add(V(d*sin(a),-t*r*2.95,d*cos(a))),wash(j?mauve:jade,j?lilac:dew,opal,t),u,t,drift]
   });
@@ -180,7 +180,7 @@ window.Backs[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
     return sweep(p);
    };
    const w=t=>t*t*(k?.51:.31);
-   grid(k?'Lace':'Mist',8,24,(u,t)=>[at(u,t),blend(k?jade:pine,k?chart:aqua,k?aqua:mint,t),u,t,w(t)]);
+   grid(k?'Lace':'Mist',6,24,(u,t)=>[at(u,t),blend(k?jade:pine,k?chart:aqua,k?aqua:mint,t),u,t,w(t)]);
    for(let e of [0,1]){
     grid(e?'Metal':'Jewel',1,24,(u,t)=>[at(e?1-u*.031:u*.032,t,-.0006),e?sun:mint,u,t,w(t)]);
     if(!k&&e)grid('Jewel',1,24,(u,t)=>[at(.876+.016*u,t,-.001),mint,u,t,w(t)]);
@@ -196,7 +196,7 @@ window.Backs[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    for(let i=0;i<5;i++){
     const b=.054+.128*i;
     for(let side of [-1,1]){
-     rib(t=>.5+.056*(1-t)+side*.487*t,t=>b+t*(.222+.019*side),7,0,.0028)
+     rib(t=>.5+.056*(1-t)+side*.487*t,t=>b+t*(.222+.019*side),6,0,.0028)
     }
    }
    for(let i=0;i<6;i++){
@@ -209,10 +209,10 @@ window.Backs[6]=function({T,av,V,PI,tau,sin,cos,pow,rgb,mix,grid,band,jewel,thre
    }
   }
   const tendril=[P(0,.001,0),P(.087,.18,-.05),P(.205,.33,-.077),P(.321,.421,-.063),P(.425,.477,-.044),P(.46,.45,-.05),P(.437,.433,-.056)].map(sweep);
-  tube(tendril,t=>.005*(1-.57*t),sun,'Metal',29,4,t=>.18*t*t);
+  tube(tendril,t=>.005*(1-.57*t),sun,'Metal',25,4,t=>.18*t*t);
   oval(tendril[6],.014,.015,.014,cream,'Glow',0,7,3,.18);
   const tail=[P(0,-.004,0),P(.072,-.03,-.035),P(.157,-.115,-.05),P(.164,-.219,-.083),P(.105,-.306,-.114)].map(sweep);
-  tube(tail,t=>.006-.004*t,gold,'Metal',13,4,t=>.53*t*t);
+  tube(tail,t=>.006-.004*t,gold,'Metal',12,4,t=>.53*t*t);
   oval(tail[4],.015,.033,.013,mint,'Gem',-.34*s,7,4,.53);
   update((t,step,moving,pace)=>{
    pivot.rotation.y=s*(.445+(.181+.088*pace)*sin(t*2.66+.88*pace*step));

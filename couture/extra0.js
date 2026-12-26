@@ -38,7 +38,7 @@ function tools({T,V,PI,tau,sin,cos,rgb,mix,grid,jewel,thread,tube,oval}){
    const az=tau*i/[6,4,3][j]+j*1.82+.17,scale=(1-.246*j)*(1+.08*cos(i*7.2+j));
    const A=X.clone().multiplyScalar(cos(az)).addScaledVector(Y,sin(az));
    const B=X.clone().multiplyScalar(-sin(az)).addScaledVector(Y,cos(az));
-   grid('Silk',layers===3?6:4,4,(u,t)=>{
+   grid('Silk',layers===3?6:4,j===0?4:3,(u,t)=>{
     const x=2*u-1,h=Math.abs(x),L=t*(1-.238*h*h+.027*cos(9*x+i)*t);
     const k=sin(PI*t*.793)**.72;
     const R=L*scale*r,side=(.65*x+.07)*k*r*scale;
@@ -53,7 +53,7 @@ function tools({T,V,PI,tau,sin,cos,rgb,mix,grid,jewel,thread,tube,oval}){
   }
  }
  function teardrop(p,r,h,col,t=0){
-  grid('Jewel',7,3,(u,v)=>{
+  grid('Jewel',6,3,(u,v)=>{
    const breadth=r*sin(PI*v)**.63*(1.2-.57*v),a=u*tau;
    return [p.clone().add(V(breadth*sin(a),h*(v-.5),breadth*cos(a))),mix(col,pearl,.26*(1-v)),u,v,t]
   })
@@ -70,7 +70,7 @@ window.Hats[0]=function(api){
   tube(bridge,.0066,gold,'Metal',16,4);
   thread([P(.301,.185,.111),P(.351,.136,-.003),P(.353,.14,-.131),P(.259,.218,-.226)],16,P(1,0,-.13));
   thread([P(.278,.236,-.203),P(.179,.164,-.277),P(.098,.177,-.298),P(0,.229,-.296)],13,P(.44,.27,-1));
-  tube([P(.281,.231,-.209),P(.168,.221,-.257),P(.084,.251,-.272),P(.06,.278,-.259),P(.095,.285,-.239),P(.112,.266,-.24)],t=>.0046-.002*t,gold,'Metal',15,4);
+  tube([P(.281,.231,-.209),P(.168,.221,-.257),P(.084,.251,-.272),P(.06,.278,-.259),P(.095,.285,-.239),P(.112,.266,-.24)],t=>.0046-.002*t,gold,'Metal',13,4);
   teardrop(P(.158,.14,-.282),.01,.034,pearl);
   // Each phoenix has a single rising neck profile, full breast, swept brow,
   // curved beak, a corneal highlight and three fine curling crest feathers.
@@ -79,7 +79,7 @@ window.Hats[0]=function(api){
    P(.118,.36,.283),P(.114,.401,.242),P(.084,.419,.244),P(.052,.411,.261)
   ]);
   const radii=[.004,.028,.04,.028,.018,.023,.036,.011];
-  grid('Metal',8,28,(u,t)=>{
+  grid('Metal',8,21,(u,t)=>{
    const i=Math.min(6,Math.floor(7*t)),r=radii[i]+(radii[i+1]-radii[i])*(7*t-i),a=tau*u;
    const F=neck.getTangent(t),U=F.clone().cross(V(0,0,1)).normalize(),W=U.clone().cross(F);
    const p=neck.getPoint(t).addScaledVector(U,r*cos(a)).addScaledVector(W,r*sin(a)*.81);
@@ -95,24 +95,24 @@ window.Hats[0]=function(api){
    const a=i*.5;
    plume([P(.081,.434,.245),P(.115,.457-.021*a,.221),P(.152,.457-.028*a,.194),
     P(.193+.033*a,.48-.058*a,.157),P(.202+.11*a,.535-.133*a,.119-.026*a)],
-    .015+.004*a,[red,i===1?flame:gold,light],normal,10,.08,-.19,'Metal',false);
+    .015+.004*a,[red,i===1?flame:gold,light],normal,9,.08,-.19,'Metal',false);
   }
   // Paired, rolled wing coverts on the miniature birds.
   for(let i=0;i<5;i++){
    const a=i/4;
    plume([P(.077,.268,.327),P(.14,.318-.061*a,.291+.009*a),P(.206,.345-.067*a,.228),
     P(.242+.089*a,.399-.098*a,.13-.031*a),P(.219+.143*a,.468-.198*a,.079-.16*a)],
-    .024+.006*sin(a*PI),[bronze,a>.5?flame:gold,light],P(.64,.13,1),11,.105,-.33*s,'Metal')
+    .024+.006*sin(a*PI),[bronze,a>.5?flame:gold,light],P(.64,.13,1),10,.105,-.33*s,'Metal')
   }
   for(let k=0;k<3;k++){
    const a=k/2;
    plume([P(.072,.276,.33),P(.128,.266+.023*a,.321),P(.164,.27+.037*a,.292),P(.202+.021*a,.302+.045*a,.251)],
-    .014,[cherry,red,apricot],normal,7,.03,.15,'Silk',false)
+    .014,[cherry,red,apricot],normal,6,.03,.15,'Silk',false)
   }
   // Chased gold filaments make open S-shaped cloud curls instead of a solid band.
-  tube([P(.098,.286,.321),P(.164,.374,.283),P(.247,.392,.185),P(.282,.347,.158),P(.252,.333,.204),P(.239,.352,.193)],t=>.0043-.002*t,gold,'Metal',18,4);
+  tube([P(.098,.286,.321),P(.164,.374,.283),P(.247,.392,.185),P(.282,.347,.158),P(.252,.333,.204),P(.239,.352,.193)],t=>.0043-.002*t,gold,'Metal',16,4);
   jewel(P(.238,.351,.195),.009,.012,pearl);
-  tube([P(.257,.235,.19),P(.331,.264,.12),P(.381,.333,.04),P(.363,.35,.021),P(.349,.34,.014),P(.347,.317,.014)],t=>.0048-.0026*t,gold,'Metal',22,4);
+  tube([P(.257,.235,.19),P(.331,.264,.12),P(.381,.333,.04),P(.363,.35,.021),P(.349,.34,.014),P(.347,.317,.014)],t=>.0048-.0026*t,gold,'Metal',18,4);
   jewel(P(.347,.317,.014),.011,.013,pearl);
   // Moutan peonies lie over the two bird tails at the temples.
   const flower=P(.272,.209,.186);
@@ -120,7 +120,7 @@ window.Hats[0]=function(api){
   for(let i=0;i<3;i++){
    const a=i*.5;
    plume([flower,P(.324,.197+.047*a,.119),P(.354,.222+.053*a,.045),P(.362,.261+.055*a,-.044-.038*a),
-     P(.293,.249+.062*a,-.187-.017*a)],.02,[bronze,gold,light],P(.93,.25,.27),10,.03,.27*s,'Metal',false)
+     P(.293,.249+.062*a,-.187-.017*a)],.02,[bronze,gold,light],P(.93,.25,.27),9,.03,.27*s,'Metal',false)
   }
   // Strings hang between fixed points with a little slack, each tassel has
   // separate strands and a curved, parted hem.
@@ -136,12 +136,12 @@ window.Hats[0]=function(api){
     teardrop(end,.013,.044,j?jade:pearl);
     continue
    }
-   oval(end,.014,.017,.014,gold,'Metal',0,8,4);
+   oval(end,.014,.017,.014,gold,'Metal',0,7,3);
    teardrop(P(x,end.y+.022,z),.012,.033,cherry);
    for(let k=-2;k<=2;k++){
     const controls=[P(x,end.y-.009,z),P(x+.006*k,end.y-.038,z+.004*cos(k*2)),
      P(x+.009*k+.004,end.y-.085,z-.011+.008*sin(k)),P(x+.013*k-.006,end.y-.151+.009*k*k,z-.024+.011*sin(k))];
-    band(controls,t=>.0135*sin(t*PI*.96)**.39,t=>stop(wine,k%2?red:cherry,coral,t),9,'Silk',P(.5,0,1),t=>.46*t*t)
+    band(controls,t=>.0135*sin(t*PI*.96)**.39,t=>stop(wine,k%2?red:cherry,coral,t),7,'Silk',P(.5,0,1),t=>.46*t*t)
    }
   }
  }
@@ -164,8 +164,8 @@ window.Backs[0]=function(api){
  // Two short straps cradle the instrument against the upper back.
  for(let s of [-1,1]){
   const pts=[V(.135*s,.366,-.071),V(.135*s,.297,-.183),P(s*.065,.143,-.146),P(s*.068,.143,-.088)];
-  tube(pts,.022,wine,'Silk',10,6);
-  tube(pts.map(p=>p.clone().add(V(.011*s,.017,-.004))),.0045,gold,'Metal',8,4)
+  tube(pts,.022,wine,'Silk',9,5);
+  tube(pts.map(p=>p.clone().add(V(.011*s,.017,-.004))),.0045,gold,'Metal',7,4)
  }
  // Cross sections from the tail block to the bent peg box.
  const rows=[
@@ -181,19 +181,19 @@ window.Backs[0]=function(api){
   return P(u*w,v,z+h)
  }
  const m=rows.length-1;
- grid('Silk',18,m,(u,t)=>{
+ grid('Silk',16,m,(u,t)=>{
   const x=2*u-1,b=Math.abs(x),v=rows[Math.round(t*m)][0];
   const grain=.055*sin(51*x+sin(11*v))+.025*cos(33*x+.6*sin(21*v));
   const col=v>=.299?mix(black,wood,.17+.42*b):stop(honey,cream,bronze,.57+.419*b*b+.091*Math.cos(v*8)+grain);
   return [face(x,t),col]
  });
- grid('Silk',18,m,(u,t)=>{
+ grid('Silk',14,m,(u,t)=>{
   const [v,w,d,z=0]=rows[Math.round(t*m)],b=u*PI;
   const color=stop(black,wood,honey,.19+.22*sin(b)+.125*cos(18*b));
   return [P(cos(b)*w,v,z-.024-d*sin(b)**.84),color]
  });
  for(const s of [-1,1]){
-  grid('Metal',3,m,(u,t)=>[face(s,t,-.024*u),stop(bronze,gold,light,sin(PI*u))]);
+  grid('Metal',2,m,(u,t)=>[face(s,t,-.024*u),stop(bronze,gold,light,sin(PI*u))]);
   for(const [off,width,c,height] of [[.917,.084,wood,.001],[.934,.041,gold,.002],[.886,.012,bronze,.001]]){
    grid('Metal',1,m,(u,t)=>[face(s*(off+width*u),t,height),c])
   }
@@ -206,13 +206,13 @@ window.Backs[0]=function(api){
  }
  // Low rosewood bridge and stepped, individually gilded frets.
  function bar(v,w,r,z,color){
-  grid('Silk',8,6,(u,t)=>{
+  grid('Silk',8,4,(u,t)=>{
    const x=2*u-1,h=r*(1-.17*x*x)*(.88+.24*cos(x*PI*2)),theta=t*PI;
    return [P(x*w,v+h*cos(theta),.002+(z-.002)*sin(theta)**.44),mix(color,black,x*x*.42)]
   })
  }
  bar(-.109,.077,.022,.024,wood);
- tube(path([[-.067,-.111],[0,-.106],[.067,-.111]],.025),.0047,gold,'Metal',6,5);
+ tube(path([[-.067,-.111],[0,-.106],[.067,-.111]],.025),.0047,gold,'Metal',4,4);
  for(let j=0;j<11;j++){
   const t=j/10,v=.128+.501*(.66*t+.34*t*t);
   const w=.058-.021*t,r=.004+.004*t;
@@ -224,7 +224,7 @@ window.Backs[0]=function(api){
   const tune=.671+.075*(+high)+(dir>0?.029:0);
   const line=path([[.081*x,-.121,.014],[.077*x,-.109,.029],[.064*x,.14,.025],[.052*x,.624,.02]]);
   band([P(.052*x,.624,.02),P(.068*x,.655,.004),P(.049*dir,tune,-.012-(tune-.669)*.37),P(.064*dir,tune,-.034-(tune-.669)*.36)],.0033,light,7,'Metal',N);
-  tube(line,.0025-j*.00024,j%2?cream:pearl,'Metal',9,4);
+  tube(line,.0025-j*.00024,j%2?cream:pearl,'Metal',6,4);
   jewel(line[0],.005,.005,light)
  }
  // Inlaid plum and peony scrolls, following the curve of the lower bout.
@@ -234,7 +234,7 @@ window.Backs[0]=function(api){
   band(sprig,t=>.004+.006*sin(t*PI),wood,16,'Metal',N);
   band([A(.08,-.071),A(.119,-.057),A(.143,-.015),A(.142,.031)],.004,wood,8,'Metal',N);
   for(const [x,y,dy,dx] of [[.053,-.17,.019,-.033],[.065,-.166,.013,.033],[.121,-.095,.043,.02],[.072,-.049,.023,.029],[.14,-.012,.045,-.01],[.063,-.026,.063,-.009]]){
-   grid('Jewel',2,5,(u,t)=>{
+   grid('Jewel',2,4,(u,t)=>{
     const k=(u-.5)*sin(PI*t)*.022;
     return [A(x+dx*t+k+.003*sin(PI*t),y+dy*t+.55*k,.005+.003*sin(u*PI)),stop(teal,jade,mint,t)]
    })
@@ -242,7 +242,7 @@ window.Backs[0]=function(api){
   function nacre(x,y,r){
    for(let j=0;j<5;j++){
     const a=j*tau/5+.13;
-    grid('Jewel',3,4,(u,t)=>{
+    grid('Jewel',3,3,(u,t)=>{
      const side=(u-.5)*1.35*r*sin(PI*t*.86)**.72,len=t*r*(1-.5*(2*u-1)**2);
      return [A(x+cos(a)*len-sin(a)*side,y+sin(a)*len+cos(a)*side,.008+.007*sin(t*PI)),stop(wine,coral,pearl,t)]
     })
@@ -255,7 +255,7 @@ window.Backs[0]=function(api){
  for(const s of [-1,1]){
   for(let j=0;j<2;j++){
    const v=.671+.075*j+(s>0?.029:0),z=-.038-.026*j-(s>0?.011:0);
-   grid('Metal',8,7,(u,t)=>{
+   grid('Metal',7,7,(u,t)=>{
     const k=Math.round(t*7),x=[.023,.051,.061,.073,.101,.114,.121,.123][k],r=[.009,.01,.017,.012,.023,.023,.015,0][k];
     return [P(s*x,v+r*sin(u*tau),z+r*cos(u*tau)),k===2||k>=5?gold:wood]
    });
@@ -266,7 +266,7 @@ window.Backs[0]=function(api){
  for(const s of [-1,1]){
   const curl=path([[.003,.788,-.064],[s*.048,.815,-.067],[s*.097,.829,-.072],[s*.108,.87,-.071],
     [s*.085,.89,-.07],[s*.068,.875,-.069],[s*.072,.858,-.067]]);
-  tube(curl,t=>.009-.005*t,gold,'Metal',15,4);
+  tube(curl,t=>.009-.005*t,gold,'Metal',13,4);
   teardrop(curl[6],.009,.027,jade);
   const vine=path([[.011*s,.55,-.07],[.032*s,.631,-.068],[.014*s,.7,-.098],[.03*s,.786,-.119],[0,.84,-.1]]);
   band(vine,t=>.006*sin(PI*t)**.43,gold,13,'Metal',N);
@@ -281,13 +281,13 @@ window.Backs[0]=function(api){
  const q=Q(-.039,.11,.038);
  for(let s of [-1,1]){
   const d=(x,y)=>q.clone().add(V(s*x,-y,0));
-  tube([d(0,-.009),d(.03,-.022),d(.041,.003),d(.021,.016),d(0,.029)],.006,red,'Silk',11,4)
+  tube([d(0,-.009),d(.03,-.022),d(.041,.003),d(.021,.016),d(0,.029)],.006,red,'Silk',9,4)
  }
  oval(q,.019,.024,.017,jade,'Gem',0,8,4);
  teardrop(Q(-.039,.149,.038),.017,.042,gold);
  for(let k=-3;k<=3;k++){
   const pts=[Q(-.039,.161,.038),Q(-.039+.004*k,.186,.043),Q(-.039+.008*k,.247,.039-.005*cos(k)),Q(-.053+.011*k,.316-.003*k*k,.046+.011*sin(k))];
-  band(pts,t=>.014*sin(t*PI*.96)**.39,t=>stop(wine,k%2?red:cherry,coral,t),10,'Silk',N,t=>.55*t*t)
+  band(pts,t=>.014*sin(t*PI*.96)**.39,t=>stop(wine,k%2?red:cherry,coral,t),8,'Silk',N,t=>.55*t*t)
  }
  // A narrow, folded ribbon tied at the peg box.
  for(let s of [0,1]){
@@ -298,7 +298,7 @@ window.Backs[0]=function(api){
    const w=(.021+.011*sin(t*PI))*(.76+.24*sin(t*PI*1.8));
    return [silk.getPoint(t).addScaledVector(across,(2*u-1)*w),stop(wine,s?red:cherry,flame,t),u,t,.55*t*t]
   }
-  grid('Silk',3,24,curve);
+  grid('Silk',1,24,curve);
   for(let b of [0,.914])grid('Metal',1,24,(u,t)=>{const v=curve(b+.086*u,t);v[1]=gold;return v})
  }
 };
