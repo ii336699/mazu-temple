@@ -77,7 +77,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         shift(previewAmbient.color,3);shift(previewAmbient.groundColor,6);
         previewAmbient.intensity=.72-.099*dusk-.31*night;
       }
-      rim.intensity=.33-.09*dusk-.18*night;
+      rim.intensity=.33-.09*dusk-.18*night+(window.LakeFilmFill||0); // 片尾最後大家面向鏡頭、背著夕陽，臉補一點光
       paper.emissiveIntensity=.24+.53*dusk+1.07*night;
       rice46.emissiveIntensity=.123+.32*dusk+.79*night;
       warm50.color.setRGB(1,.67+.19*night,.30+.12*night);

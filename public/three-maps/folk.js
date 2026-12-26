@@ -669,10 +669,10 @@ function fitCostume(id,kind,b,e){
  const axis=new V(),center=new V(),pt=new V(),turn=new T.Euler();
  function solve(u,d,t,dt){
   const w=u.mv||0,st=Math.sin(u.step||0)*w,br=Math.sin(1.9*t+u.ph),talk=d.speak>0||d.laugh>0;
-  const cast=d.fish>0,k=cast?'rod':kind;
+  const cast=d.fish>0&&!d.free,k=d.free?'rest':cast?'rod':kind;/* free：手上的東西先收起來，兩手空空（片尾大家一起揮手） */
   if(cast&&!rod&&kind!=='rod'){rod=make('rod');rod.traverse(o=>{o.layers.mask=chest.layers.mask;o.castShadow=!!prop?.children[0]?.castShadow})}
-  if(rod)rod.visible=cast;if(prop)prop.visible=!cast||kind==='rod';
-  const tool=cast&&rod?rod:prop;
+  if(rod)rod.visible=cast;if(prop)prop.visible=!d.free&&(!cast||kind==='rod');
+  const tool=d.free?null:cast&&rod?rod:prop;
   const lift=.003*br+.007*st;
   if(tool){
    turn.set(0,0,0);
@@ -761,10 +761,10 @@ function fitCostume(id,kind,b,e){
      }else pose(k==='rest'?.209:id==='chuanjia'?.226:.244,.252+lift+.024*w,.103+st*s*.086,.208,.365,.046+st*s*.038);
    }
    if(!holding){
-    a.wave+=(((d.wave>0&&s===(tool?1:-1))||d.hop>0||d.fly?1:0)-a.wave)*Math.min(1,dt*15);
+    a.wave+=(((d.wave>0&&s===(d.left?1:tool?1:-1))||d.hop>0||d.fly?1:0)-a.wave)*Math.min(1,dt*15);
     const reach=a.wave;
     if(reach>.001){
-     p.lerp(pt.set(s*(d.fly?.38:.29+.04*Math.sin(t*14)),d.fly?.46:.69,.15).multiplyScalar(h),reach);
+     p.lerp(pt.set(s*(d.fly?.38:.29+.04*Math.sin(t*14+(d.free?u.ph:0))),d.fly?.46:.69,.15).multiplyScalar(h),reach);
      j.lerp(pt.set(s*.248,.505,.10).multiplyScalar(h),reach)
     }
     if(d.cover>0||d.shy>0){

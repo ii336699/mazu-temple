@@ -5,7 +5,7 @@ import glob, io, os, shutil, sys
 from fontTools import merge, subset
 from fontTools.ttLib import TTFont
 
-TEXT = '還沒畫完的雲湖木頭人找補顏色鴨子上架敲鐘石板塔頂影梅蘭竹菊小盞爺'
+TEXT = '還沒畫完的雲湖木頭人找補顏色鴨子上架敲鐘石板塔頂影梅蘭竹菊小盞爺陪伴'
 src = sys.argv[1]
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/three-maps/film')
 left, parts = set(TEXT), []
