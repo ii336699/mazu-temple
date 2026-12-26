@@ -69,7 +69,7 @@ function populate(){cast.list=[];extras=[];kid=null;stoneN=null;points.forEach(p
  if(zoneId==='shuge'){LakeMo.enter(scene,put('moxiansheng',...LakeMo.AT,{exact:1,face:LakeMo.FACE,look:{hold:'brush'}}),X.zone);const a=MAIN.findIndex(m=>m.zone==='shuge'),b=MAIN.findIndex(m=>m.k==='sad');if(S.main>=a&&S.main<=b){const nx=MAIN.slice(S.main,b).find(m=>['bian','qianli','taiye'].includes(m.zone)),t=({bian:.98,qianli:.24,taiye:-.55})[nx?nx.zone:'taiye'];kid=put('xiaozhan',2.9*sin(t),-2.9*cos(t));ghost(kid.G,!S.shadow);kid.follow=false;faceMe(kid)}}
  if(zoneId==='qianli'&&S.main<=MAIN.findIndex(m=>m.k==='paint')){LP.attach(scene);for(const k in LP.THING)S.main===MAIN.findIndex(m=>m.k==='paint')?coatNow(k):LP.set(k,0)}}
 /* you have a shadow and a reflection; he has neither */
-let me=null,meShade=null,enterAt=0;/* 玩家自己：第 2 層只有湖面倒影看得到，第 5 層只有影子看得到（lakesun.js） */function bodies(){[me,meShade]=[2,5].map(n=>{const b=F.make('xia');b.traverse(o=>{o.layers.set(n);if(o.isMesh)o.castShadow=n===5});scene.add(b);return b})}
+let me=null,meShade=null,enterAt=0;/* 玩家自己：第 2 層只有湖面倒影看得到，第 5 層只有影子看得到（lakesun.js） */function bodies(){[me,meShade]=[2,5].map(n=>{const b=F.make('xia');b.traverse(o=>{o.layers.set(n);if(o.isMesh)o.castShadow=n===5});scene.add(b);return b});if(scene.userData.lakeSun)scene.userData.lakeSun.me=meShade}
 /* 一公尺高的影子會落在哪裡（真的太陽）。走進樹蔭，影子就不見 */const SH=()=>scene.userData.lakeSun?.flat||[-.75,1.95],lit=(g,on)=>{if((g.userData.lit!==false)===on)return;g.userData.lit=on;g.traverse(o=>{if(o.isMesh)o.castShadow=on})};
 /* ---------- the companion ---------- */
 /* 帶路：小盞走前面，你跟著他。你走太慢他會停下來等、回頭跟你揮手 */

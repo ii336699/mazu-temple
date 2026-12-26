@@ -60,6 +60,8 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const u=(elapsed50%480)/480;
       const goal=!picked50&&window.LakeClock?window.LakeClock():mode50===3?1+Math.sin(2*Math.PI*u):mode50;
       phase50+=(goal-phase50)*(1-Math.exp(-2.1*Math.min(.1,dt||0)));
+      if(typeof window.LakeFilmSky==='number')phase50=window.LakeFilmSky; // 片尾一格一格換時間，直接給（0 白天、1 傍晚、2 夜晚）
+      window.LakePhase=phase50;
       let night=smooth(1,2,phase50),dusk=smooth(0,1,phase50)-night;
       hour50.value.set(dusk,night);
       const twilight=4*night*(1-night);

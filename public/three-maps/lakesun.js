@@ -118,7 +118,7 @@ window.LakeSun=(scene,root,sun)=>{
   aim(v){const h=hypot(v.x,v.z);d.set(v.x,max(v.y,h*LOW),v.z).normalize();far.position.copy(d)},
   /* 一公尺高的人，影子落在哪裡 */get flat(){return [-e.x/e.y,-e.z/e.y]},
   dirty(){N.ok=false},on(r){R=r;const s=r.shadowMap;if(S.sm!==s){S.sm=s;N.ok=F.ok=false;N.job=F.job=null;if(!s.lake70){const go=s.lake70=s.render;s.render=function(l,sc,cam){const Q=sc&&sc.userData&&sc.userData.lakeSun;return Q?Q.hold||Q.draw(this,go,cam):go.call(this,l,sc,cam)}}}},
-  draw(s,f,cam){if(!s.enabled||!R)return;frame++;go=f;axes(d);eye.layers.mask=cam.layers.mask|32;/* 第 5 層：只有影子，畫面上看不到（玩家自己的影子） */
+  draw(s,f,cam){if(!s.enabled||!R)return;frame++;go=f;/* 玩家自己那個「只有影子」的身體，畫面上看不到，three.js 就不會幫他算骨頭（影子會整個不見），這裡補算 */if(S.me&&S.me.visible){let k=null;S.me.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton!==k){k=o.skeleton;k.update()}})}axes(d);eye.layers.mask=cam.layers.mask|32;/* 第 5 層：只有影子，畫面上看不到（玩家自己的影子） */
    /* 看哪裡：玩家前面幾公尺；低頭看地上，就是看到的那一塊 */const E=cam.matrixWorld.elements,fx=-E[8],fy=-E[9],fz=-E[10],h=max(.3,cam.position.y-(S.ground?S.ground(cam.position.x,cam.position.z):0)),run=fy<-.02?min(60,h/-fy):60,t=min(run,max(8,h*1.2)),k=run<8?1:hypot(fx,fz)||1;
    q.set(fx/k,run<8?fy:0,fz/k);p.copy(cam.position).addScaledVector(q,t);if(run>=8)p.y-=h;
    scan();const u=p.dot(ax),v=p.dot(ay),du=abs(u-N.u),dv=abs(v-N.v);

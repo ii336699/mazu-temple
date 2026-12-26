@@ -10,41 +10,47 @@ const {X,T,H,G,F,S,cast,P,TREAD,snap}=env,{sin,cos,PI,abs,min,max,hypot,atan2,fl
 const cl=(x,a=0,b=1)=>min(b,max(a,x)),sm=(a,b,x)=>{const t=cl((x-a)/(b-a));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const BASE='film/',END=92.6,OUT=.0;
 /* ---------- 紙、墨、顏色 ---------- */
-const NOISE=`
-float h2( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h2( i ), h2( i + vec2( 1., 0. ) ), f.x ), mix( h2( i + vec2( 0., 1. ) ), h2( i + 1. ), f.x ), f.y ); }
-float fb( vec2 p ) { return .5 * vn( p ) + .27 * vn( p * 2.03 + 7.1 ) + .15 * vn( p * 4.1 + 3.7 ) + .08 * vn( p * 8.3 ); }
-vec3 paper( vec2 q ) { float f = fb( vec2( q.x * 5., q.y * 46. ) ) * .5 + fb( vec2( q.x * 42., q.y * 4. ) ) * .5; vec3 c = mix( vec3( .905, .855, .745 ), vec3( .960, .925, .840 ), .35 + .65 * f ); return c * ( .985 + .03 * vn( q * 210. ) ) * ( .97 + .05 * fb( q * 1.3 + 4. ) ); }
+/* 紙和墨的紋路：開始前算好一張 256×256、可以無縫接起來的雜訊圖，每一點只要查圖，手機比較省力 */
+let NZ=null;const noise=()=>{if(NZ)return NZ;const N=256,out=new Uint8Array(N*N*4),chan=(base,oct,seed,spread)=>{const v=new Float32Array(N*N);let amp=1;for(let o=0;o<oct;o++,amp*=.55){const c=base<<o,g=new Float32Array(c*c*2);let r=seed*7919+o*104729+1;for(let i=0;i<c*c;i++){r=(r*16807)%2147483647;const a=r/2147483647*2*PI;g[i*2]=cos(a);g[i*2+1]=sin(a)}const s=c/N,f=t=>t*t*t*(t*(t*6-15)+10);for(let y=0;y<N;y++){const py=(y+.5)*s,iy=floor(py),fy=py-iy,wy=f(fy);for(let x=0;x<N;x++){const px=(x+.5)*s,ix=floor(px),fx=px-ix,wx=f(fx),d=(a,b)=>{const q=((iy+b)%c*c+(ix+a)%c)*2;return g[q]*(fx-a)+g[q+1]*(fy-b)};v[y*N+x]+=amp*mix(mix(d(0,0),d(1,0),wx),mix(d(0,1),d(1,1),wx),wy)}}}let m=0,q=0;for(const a of v)m+=a;m/=v.length;for(const a of v)q+=(a-m)**2;q=Math.sqrt(q/v.length);return v.map(a=>.5+(a-m)/q*spread)};
+ [chan(4,4,3,.155),chan(4,4,11,.155),chan(16,3,29,.17),chan(64,2,53,.19)].forEach((v,k)=>{for(let i=0;i<v.length;i++)out[i*4+k]=cl(v[i])*255});
+ NZ=new T.DataTexture(out,N,N,T.RGBAFormat);NZ.wrapS=NZ.wrapT=T.RepeatWrapping;NZ.magFilter=T.LinearFilter;NZ.minFilter=T.LinearMipmapLinearFilter;NZ.generateMipmaps=true;NZ.needsUpdate=true;return NZ};
+const NOISE=`uniform sampler2D nz;
+float fb( vec2 p ) { return texture2D( nz, p * .25 ).r; }
+vec2 fb2( vec2 p ) { return texture2D( nz, p * .25 ).rg; }
+float fine( vec2 p ) { return texture2D( nz, p * .0625 ).b; }
+float grain( vec2 p ) { return texture2D( nz, p * .015625 ).a; }
+vec3 paper( vec2 q ) { float f = fb( vec2( q.x * 5., q.y * 46. ) ) * .5 + fb( vec2( q.x * 42., q.y * 4. ) + .37 ) * .5; vec3 c = mix( vec3( .905, .855, .745 ), vec3( .960, .925, .840 ), .35 + .65 * f ); return c * ( .985 + .03 * grain( q * 210. ) ) * ( .97 + .05 * fb( q * 1.3 + 4. ) ); }
 `;
 /* 一格畫：a＝小圖，d＝深淺圖（遠近），k＝顏色擴散到多大，inkA＝墨線出來多少 */
 const PAINT_V='varying vec2 u,q;uniform vec2 wh;uniform float at,tall;void main(){u=uv;vec2 l=position.xy*wh;q=tall>.5?vec2(at-l.y,l.x):vec2(at-l.x,l.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const PAINT_F=`varying vec2 u,q;uniform sampler2D a,d,ma,mb;uniform vec2 px,o,wh,scr,slide;uniform vec3 z;uniform float k,inkA,seed,edge,style,port,grow,see,who;uniform vec3 pen[ 26 ];uniform float penN;
+const PAINT_F=`varying vec2 u,q;uniform sampler2D a,d,ma,mb;uniform vec2 px,o,wh,scr,slide;uniform vec3 z;uniform float k,inkA,seed,edge,style,port,grow,see,who,deep;uniform vec3 pen[ 26 ];uniform float penN;
 ${NOISE}
-float far( vec2 t ) { float v = texture2D( d, t ).r; return z.x * z.y / ( z.y - v * ( z.y - z.x ) ); }
+float iz( vec2 t ) { return ( z.y - texture2D( d, t ).r * ( z.y - z.x ) ) / ( z.x * z.y ); }
 float lum( vec3 c ) { return dot( c, vec3( .3, .55, .15 ) ); }
 float drawn( vec2 p ) { float m = 0.; for ( int i = 0; i < 25; i ++ ) { if ( float( i ) >= penN ) break; vec2 g = pen[ i ].xy, h = pen[ i + 1 ].xy - g; float t = clamp( dot( p - g, h ) / max( dot( h, h ), 1e-5 ), 0., 1. ) , e = min( 1., penN - float( i ) ); t = min( t, e ); m = max( m, 1. - smoothstep( .050, .078, length( ( p - g - h * t ) * vec2( wh.x / wh.y, 1. ) ) ) ); } return m; }
+// 一對一對看左右兩邊：兩邊都比較遠＝這裡是東西的邊邊；兩邊顏色差很多＝這裡有一條線
+void look( vec2 w, vec2 v, float i0, inout float far, inout float diff, inout vec3 sum ) { vec3 e = texture2D( a, w + v ).rgb, f = texture2D( a, w - v ).rgb; far += smoothstep( .045, .16, 2. - ( iz( w + v ) + iz( w - v ) ) / i0 ); diff = max( diff, length( e - f ) ); sum += e + f; }
 void main() {
 	vec2 t = mix( u, gl_FragCoord.xy / scr + slide, port );
-	float n1 = fb( q * 5.5 + seed ), n2 = vn( q * 31. + seed * 3. );
+	vec2 n = fb2( q * 5.5 + seed ); float n1 = n.x, n2 = fine( q * 31. + seed * 3. );
 	// 手畫的線不會筆直：取樣的地方輕輕晃一下
-	vec2 w = t + ( vec2( n1, vn( q * 7.3 + seed + 9. ) ) - .5 ) * .0075 * style + ( vec2( n2, vn( q * 29. + 5. ) ) - .5 ) * .0028 * style;
-	vec3 c0 = texture2D( a, w ).rgb;
-	vec3 col = c0;
+	vec2 w = t + ( fb2( q * 7.3 + seed + 9. ) - .5 ) * .0085 * style + ( texture2D( nz, q * 1.7 + 5. ).bg - .5 ) * .0022 * style;
+	vec3 c0 = texture2D( a, w ).rgb, col = c0;
 	if ( style > .001 ) {
-	float s = 1.15 + .75 * n1, z0 = far( w ), z1 = far( w + px * vec2( s, s ) ), z2 = far( w + px * vec2( - s, s ) ), z3 = far( w + px * vec2( s, - s ) ), z4 = far( w + px * vec2( - s, - s ) );
-	vec3 c1 = texture2D( a, w + px * vec2( s, s ) ).rgb, c2 = texture2D( a, w + px * vec2( - s, s ) ).rgb, c3 = texture2D( a, w + px * vec2( s, - s ) ).rgb, c4 = texture2D( a, w + px * vec2( - s, - s ) ).rgb;
-	float ed = ( abs( z1 + z4 - 2. * z0 ) + abs( z2 + z3 - 2. * z0 ) ) / max( z0, .4 ), ec = length( c1 - c4 ) + length( c2 - c3 );
-	float line = max( smoothstep( .014, .075, ed ) * ( 1. - smoothstep( 70., 200., z0 ) ), smoothstep( .16, .52, ec ) * .85 );
-	line *= .50 + .75 * smoothstep( .22, .62, fb( q * 13. + seed * 2. ) );
+	float i0 = iz( w ), far = 0., diff = 0., z0 = 1. / i0; vec3 sum = vec3( 0. ); vec2 s = px * ( .95 + 1.15 * n1 );
+	look( w, s * vec2( 1., .41 ), i0, far, diff, sum ); look( w, s * vec2( .41, 1. ), i0, far, diff, sum ); look( w, s * vec2( - .41, 1. ), i0, far, diff, sum ); look( w, s * vec2( - 1., .41 ), i0, far, diff, sum );
+	float air = smoothstep( 30., 170., z0 ), green = smoothstep( .012, .085, c0.g - max( c0.r, c0.b ) ), dark = smoothstep( - .025, .045, lum( sum ) * .125 - lum( c0 ) );
+	float dry = .42 + .95 * smoothstep( .30, .66, fb( q * 11. + seed * 2. ) );
+	float line = max( smoothstep( .06, .62, far * .25 ) * ( 1. - .62 * green ), smoothstep( .17, .50, diff ) * ( .30 + .70 * dark ) * .82 * ( 1. - .86 * green ) ) * min( 1., dry ) * ( 1. - .75 * air );
 	// 水墨：抹開來看深淺，一層一層
 	vec2 r = px * 5.5; vec3 b = ( c0 * 2. + texture2D( a, w + r * vec2( 1., 0. ) ).rgb + texture2D( a, w - r * vec2( 1., 0. ) ).rgb + texture2D( a, w + r * vec2( 0., 1. ) ).rgb + texture2D( a, w - r * vec2( 0., 1. ) ).rgb + texture2D( a, w + r * .7 ).rgb + texture2D( a, w - r * .7 ).rgb + texture2D( a, w + r * vec2( .7, - .7 ) ).rgb + texture2D( a, w - r * vec2( .7, - .7 ) ).rgb ) / 10.;
-	float air = smoothstep( 34., 190., z0 ), l = lum( b ) + ( n1 - .5 ) * .16 + ( n2 - .5 ) * .05, m = 1. - l;
-	m = mix( m, ( floor( m * 4. ) + smoothstep( .15, .85, fract( m * 4. ) ) ) / 4., .75 );
-	vec3 pap = paper( q ), ink = pap * mix( vec3( 1. ), vec3( .15, .145, .15 ), clamp( pow( max( m, 0. ), 1.55 ) * 1.05 * ( 1. - .72 * air ), 0., 1. ) );
-	ink = mix( ink, vec3( .085, .075, .075 ), line * ( 1. - .7 * air ) * .92 );
+	float m = 1. - lum( b ) - ( n1 - .5 ) * .20 - ( n2 - .5 ) * .06;
+	m = mix( m, ( floor( m * 4. ) + smoothstep( .12, .88, fract( m * 4. ) ) ) / 4., .6 ) * ( 1. - .34 * green );
+	vec3 pap = paper( q ), ink = pap * mix( vec3( 1. ), vec3( .16, .155, .165 ), clamp( pow( max( m - .10, 0. ), 1.5 ) * 1.18 * deep * ( 1. - .74 * air ), 0., .94 ) );
+	ink = mix( ink, vec3( .085, .075, .078 ), line * .90 );
 	// 上色：顏料吃進紙裡，線還在，只是變淡
-	vec3 wet = mix( c0, b, .55 ); float g = lum( wet ); wet = mix( vec3( g ), wet, 1.16 ); wet *= .93 + .16 * ( n1 - .5 ) + .10 * ( vn( q * 140. ) - .5 ); wet = mix( wet, wet * pap * 1.09, .62 );
-	wet = mix( wet, vec3( .16, .11, .09 ), line * .50 * ( 1. - .8 * air ) );
+	vec3 wet = mix( c0, b, .50 ); float g = lum( wet ); wet = mix( vec3( g ), wet, 1.14 ); wet *= .95 + .20 * ( n1 - .5 ) + .10 * ( grain( q * 140. ) - .5 ); wet = mix( wet, wet * pap * 1.12, .60 );
+	wet = mix( wet, vec3( .17, .115, .095 ), line * .56 );
 	float rr = length( ( u - o ) * vec2( wh.x / wh.y, 1. ) ), f = k * 1.9 - rr - ( fb( q * 3.4 + seed * 5. ) - .5 ) * .62 - ( n2 - .5 ) * .05, on = smoothstep( - .035, .045, f );
 	float rim = exp( - f * f * 420. ) * step( .001, k ) * ( 1. - smoothstep( .85, 1., k ) );
 	vec3 art = mix( ink, wet, on ); art *= 1. - .20 * rim;
@@ -55,7 +61,7 @@ void main() {
 	col = mix( c0, col, style );
 	}
 	// 畫的邊邊是暈開的，不是一個框
-	vec2 e2 = min( u, 1. - u ) * wh; float e = min( e2.x, e2.y ), al = smoothstep( 0., edge, e - ( fb( q * 4.2 + seed ) - .30 ) * edge * 1.25 );
+	vec2 e2 = min( u, 1. - u ) * wh; float e = min( e2.x, e2.y ), al = smoothstep( 0., edge, e - ( fb( q * 4.2 + seed ) - .28 ) * edge * 1.3 ) * smoothstep( 0., edge * .22, e );
 	al = max( al, smoothstep( 0., .06, grow * 2.4 - length( gl_FragCoord.xy / scr.y - scr / scr.y * .5 ) - ( fb( q * 3. + 2. ) - .5 ) * .5 ) );
 	gl_FragColor = vec4( col, al );
 }`;
@@ -130,7 +136,7 @@ const T_REAL=77.4,T_GROW=73.7;
 let lay={};const layout=()=>{const as=innerWidth/innerHeight,tall=as<1.02,W=2*as,o=tall?{HP:W*.955,A:W*.855,G:.42,HL:.92}:{HP:1.50,A:1.235,G:.54,HL:1.62};o.L=tall?min(1.16,o.A*1.42):min(1.86,W*.74);o.as=as;o.tall=tall;o.W=W;return lay=o},S_AT=i=>lay.HL+i*(lay.L+lay.G)+lay.L/2;
 
 /* ---------- 畫面：桌子、紙、捲軸、兩張小圖輪流 ---------- */
-let R3=null;const quad=()=>new T.PlaneGeometry(1,1),shade=(u,f,v=FLAT_V,o={})=>new T.ShaderMaterial({uniforms:u,vertexShader:v,fragmentShader:f,transparent:true,depthTest:false,depthWrite:false,...o});
+let R3=null;const quad=()=>new T.PlaneGeometry(1,1),shade=(u,f,v=FLAT_V,o={})=>new T.ShaderMaterial({uniforms:f.includes('sampler2D nz')?{...u,nz:{value:noise()}}:u,vertexShader:v,fragmentShader:f,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,...o});
 function rig(){const L=layout(),R=X.renderer,dpr=min(R.getPixelRatio(),1.6),H1=innerHeight/2*dpr,sc=new T.Scene(),cam=new T.OrthographicCamera(-L.as,L.as,1,-1,-10,10),roll=new T.Group(),r={sc,cam,roll,L,kill:[]};
  const add=(m,z,to=roll)=>{m.position.z=z;m.renderOrder=Math.round(z*100)+600;m.frustumCulled=false;to.add(m);return m};sc.add(roll);
  r.desk=add(new T.Mesh(quad(),shade({scr:{value:new T.Vector2(innerWidth,innerHeight)}},DESK_F)),-5,sc);r.desk.scale.set(2*L.as+.01,2.01,1);
@@ -142,15 +148,15 @@ function rig(){const L=layout(),R=X.renderer,dpr=min(R.getPixelRatio(),1.6),H1=i
  const pw=L.tall?L.A:L.L,ph=L.tall?L.L:L.A,rt=(w,h,depth)=>{const t=new T.WebGLRenderTarget(max(8,round(w)),max(8,round(h)),{minFilter:T.LinearFilter,magFilter:T.LinearFilter});t.texture.encoding=T.sRGBEncoding;if(depth&&(R.capabilities.isWebGL2||R.extensions.get('WEBGL_depth_texture'))){t.depthTexture=new T.DepthTexture(t.width,t.height);t.depthTexture.type=T.UnsignedIntType}r.kill.push(t);return t},round=Math.round;
  r.rt=[0,1].map(()=>rt(pw*H1,ph*H1,true));r.full=rt(innerWidth*dpr,innerHeight*dpr,true);r.ma=rt(innerWidth*dpr*.5,innerHeight*dpr*.5);r.mb=rt(innerWidth*dpr*.5,innerHeight*dpr*.5);
  r.scr=new T.Vector2(innerWidth*R.getPixelRatio(),innerHeight*R.getPixelRatio());
- r.page=[0,1].map(j=>{const m=add(new T.Mesh(quad(),shade({a:{value:null},d:{value:null},ma:{value:r.ma.texture},mb:{value:r.mb.texture},px:{value:new T.Vector2(ph/pw,1).multiplyScalar(1/(L.tall?900:760))},o:{value:new T.Vector2(.5,.4)},wh:{value:new T.Vector2(pw,ph)},scr:{value:r.scr},slide:{value:new T.Vector2()},z:{value:V(.1,900,0)},k:{value:0},inkA:{value:1},seed:{value:j},edge:{value:L.A*.17},style:{value:1},port:{value:0},grow:{value:0},see:{value:1},who:{value:0},pen:{value:Array.from({length:26},()=>V())},penN:{value:0},at:{value:0},tall:{value:+L.tall}},PAINT_F,PAINT_V)),-2+j*.1);m.scale.set(pw,ph,1);m.visible=false;return m});
+ r.page=[0,1].map(j=>{const m=add(new T.Mesh(quad(),shade({a:{value:null},d:{value:null},ma:{value:r.ma.texture},mb:{value:r.mb.texture},px:{value:new T.Vector2(ph/pw,1).multiplyScalar(1/(L.tall?900:760))},o:{value:new T.Vector2(.5,.4)},wh:{value:new T.Vector2(pw,ph)},scr:{value:r.scr},slide:{value:new T.Vector2()},z:{value:V(.1,900,0)},k:{value:0},inkA:{value:1},seed:{value:j},edge:{value:L.A*.17},style:{value:1},port:{value:0},grow:{value:0},see:{value:1},who:{value:0},pen:{value:Array.from({length:26},()=>V())},penN:{value:0},deep:{value:1},at:{value:0},tall:{value:+L.tall}},PAINT_F,PAINT_V)),-2+j*.1);m.scale.set(pw,ph,1);m.visible=false;return m});
  /* 紙上的題字和小印章 */
- const ink=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new T.CanvasTexture(c);t.anisotropy=4;r.kill.push(t);return t},BR='"YunhuBrush","Noto Serif TC",serif',plate=(t,w,h)=>{const m=add(new T.Mesh(quad(),new T.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false})),-1.5);m.scale.set(w,h,1);r.kill.push(m.material);return m};
+ const ink=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;r.kill.push(t);return t},BR='"YunhuBrush","Noto Serif TC",serif',plate=(t,w,h)=>{const m=add(new T.Mesh(quad(),new T.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false})),-1.5);m.scale.set(w,h,1);r.kill.push(m.material);return m};
  const seal=(g,x,y,w,txt)=>{g.fillStyle='#a8301f';g.beginPath();const q=w*.09;g.moveTo(x+q,y);g.lineTo(x+w-q*.6,y+q*.2);g.lineTo(x+w,y+w-q);g.lineTo(x+w-q,y+w);g.lineTo(x+q*.4,y+w-q*.3);g.lineTo(x,y+q);g.closePath();g.fill();g.fillStyle='#f3e9d2';g.textAlign='center';g.textBaseline='middle';g.font=(w*.74)+'px '+BR;g.fillText(txt,x+w/2,y+w*.54)};
  const put_=(m,s,t)=>{L.tall?m.position.set(t,-s,m.position.z):m.position.set(-s,t,m.position.z);return m};r.put=put_;
  r.caps=SHOTS.map((q,i)=>{if(!q.cap)return null;const n=q.cap.length,t=ink(150,150*n+110,g=>{g.fillStyle='#211b19';g.textAlign='center';g.textBaseline='middle';g.font='138px '+BR;[...q.cap].forEach((c,j)=>g.fillText(c,75,78+j*146));seal(g,46,150*n+30,58,'盞')}),k=(L.tall?.108:.150)/150,w=150*k,h=(150*n+110)*k,s=S_AT(i)-L.L/2-L.G/2;return put_(plate(t,w,h),s+(L.tall?.02:-.03),L.tall?L.A/2-w*.7:L.A/2-h/2-.03)});
  {const n=L.tall?.30:.52,t=ink(420,820,g=>{g.fillStyle='#1d1715';g.textAlign='center';g.textBaseline='middle';g.font='380px '+BR;g.fillText('雲',210,215);g.fillText('湖',210,600)});r.head=put_(plate(t,L.tall?.62:n,L.tall?1.21:n*820/420),L.HL*(L.tall?.40:.46),0);if(L.tall){r.head.scale.set(.36,.36*820/420,1)}}
  /* 筆：竹子的，沾了墨 */
- {const t=ink(128,900,g=>{const b=g.createLinearGradient(44,0,84,0);b.addColorStop(0,'#8a5c2c');b.addColorStop(.35,'#d8a765');b.addColorStop(1,'#6e451f');g.fillStyle=b;g.fillRect(48,0,32,700);g.fillStyle='#5a3417';for(const y of [150,330,520])g.fillRect(46,y,36,6);g.fillStyle='#3a2417';g.fillRect(45,690,38,34);const k=g.createLinearGradient(40,724,88,880);k.addColorStop(0,'#cfc3ae');k.addColorStop(.35,'#4b4240');k.addColorStop(1,'#100d0d');g.fillStyle=k;g.beginPath();g.moveTo(46,724);g.bezierCurveTo(34,790,50,850,64,896);g.bezierCurveTo(80,850,94,790,82,724);g.closePath();g.fill()});r.brush=add(new T.Group(),1,sc);const m=new T.Mesh(quad(),new T.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=900;const h=L.tall?.62:.86;m.scale.set(h*128/900,h,1);m.position.y=h/2;r.brush.add(m);r.brush.rotation.z=-.42;r.brush.visible=false;r.kill.push(m.material)}
+ {const t=ink(128,900,g=>{const b=g.createLinearGradient(44,0,84,0);b.addColorStop(0,'#8a5c2c');b.addColorStop(.35,'#d8a765');b.addColorStop(1,'#6e451f');g.fillStyle=b;g.fillRect(48,0,32,700);g.fillStyle='#5a3417';for(const y of [150,330,520])g.fillRect(46,y,36,6);g.fillStyle='#3a2417';g.fillRect(45,690,38,34);const k=g.createLinearGradient(40,724,88,880);k.addColorStop(0,'#cfc3ae');k.addColorStop(.35,'#4b4240');k.addColorStop(1,'#100d0d');g.fillStyle=k;g.beginPath();g.moveTo(46,724);g.bezierCurveTo(34,790,50,850,64,896);g.bezierCurveTo(80,850,94,790,82,724);g.closePath();g.fill()});r.brush=add(new T.Group(),1,sc);const m=new T.Mesh(quad(),new T.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));m.renderOrder=900;const h=L.tall?.62:.86;m.scale.set(h*128/900,h,1);m.position.y=h/2;r.brush.add(m);r.brush.rotation.z=-.42;r.brush.visible=false;r.kill.push(m.material)}
  return r}
 const unrig=()=>{if(!R3)return;for(const k of R3.kill){k.depthTexture?.dispose?.();k.dispose()}R3.sc.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.()});R3=null};
 
@@ -176,10 +182,10 @@ const TALK=SHOTS.filter(q=>q.say).map((q,i)=>[q.at+2.1,(SHOTS[i+1]||q).at-.15,..
 let on=null,ready=null;
 const pic=n=>new Promise(r=>new T.TextureLoader().load(BASE+n+'.webp?v=1',t=>{t.encoding=T.sRGBEncoding;t.generateMipmaps=false;t.minFilter=T.LinearFilter;PIC[n]=t;r()},undefined,()=>r()));
 /* 先把字、背景、演員準備好（問要不要開音樂的時候就在下載） */
-const prepare=()=>ready||(ready=(async()=>{const f=typeof FontFace==='function'?new FontFace('YunhuBrush','url('+BASE+'brush.woff2?v=1)').load().then(f=>document.fonts.add(f)).catch(()=>{}):0;A=troupe();await Promise.all([f,...['bian','qianli','taiye'].map(pic)]);for(let i=0;i<200&&Object.keys(WHO).some(k=>k!=='stone'&&!A[k].userData.real);i++)await env.wait(50)})());
+const prepare=()=>ready||(ready=(async()=>{const f=typeof FontFace==='function'?new FontFace('YunhuBrush','url('+BASE+'brush.woff2?v=1)').load().then(f=>document.fonts.add(f)).catch(()=>{}):0;noise();A=troupe();await Promise.all([f,...['bian','qianli','taiye'].map(pic)]);for(let i=0;i<200&&Object.keys(WHO).some(k=>k!=='stone'&&!A[k].userData.real);i++)await env.wait(50)})());
 async function play(id,o={}){if(on)return true;
  const el=document.createElement('section');el.id='lkFilm';el.setAttribute('aria-label','還沒畫完的畫');el.innerHTML='<style>'+CSS+'</style><div class="veil" style="opacity:0"></div><div class="title"><small>雲　湖</small><strong>還沒畫完的畫</strong></div><div class="seal"></div><div class="line" aria-live="polite"><b></b><span></span></div><nav hidden><button data-f="snd"></button><button data-f="hold">暫停</button><button data-f="skip">跳過</button></nav><div class="last"><button data-f="again">再看一次</button><button data-f="end">回到雲湖</button></div><div class="ask"><strong>還沒畫完的畫</strong><p>接下來是一段有音樂的動畫，<br>大約一分半。</p><button data-f="yes">開啟音樂觀看</button><button class="q" data-f="mute">靜音觀看</button><button class="q" data-f="later">等一下再看</button></div>';document.body.append(el);
- const $=q=>el.querySelector(q),C=X.camera,old={fov:C.fov,near:C.near,aspect:C.aspect,bg:X.scene.background,lock:H.lock,cam:H.cam,sky:H.sky,seen:cast.list.map(n=>[n,n.G.visible])};
+ const $=q=>el.querySelector(q),C=X.camera,old={fov:C.fov,near:C.near,aspect:C.aspect,bg:X.scene.background,lock:H.lock,cam:H.cam,sky:H.sky,phase:window.LakePhase??0,seen:cast.list.map(n=>[n,n.G.visible])};
  let pick,answer=new Promise(r=>pick=r);const press=k=>{if(k==='skip'||k==='end')return on&&(on.over=1);if(k==='again')return on&&(on.t=0,on.shot=-9,on.tail=0,seek(0),$('.last').classList.remove('on'));if(k==='hold'){if(!on)return;on.hold=!on.hold;$('[data-f=hold]').textContent=on.hold?'繼續':'暫停';on.hold?au.pause():sing();return}if(k==='snd'){au.muted=!au.muted;label();return}pick(k)};
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.f)});
  const au=new Audio('audio/lake.mp3?v=1');au.preload='auto';au.playsInline=true;const label=()=>$('[data-f=snd]').textContent=au.muted?'開啟音樂':'靜音',sing=()=>{const p=au.play();if(p)p.catch(()=>{on&&(on.mute=1)})},seek=t=>{try{au.currentTime=t}catch{}sing()};
@@ -191,9 +197,9 @@ async function play(id,o={}){if(on)return true;
  const kid0=cast.byName('小盞');const wasFollow=kid0&&kid0.follow;if(kid0)kid0.follow=false;
  H.cam={fix:1,apply(dt){try{frame(dt)}catch(e){console.error(e);on&&(on.over=1)}}};H.film=draw;if(o.dev==null)seek(0);
  const onSize=()=>{if(!on)return;unrig();R3=rig();on.shot=-9};addEventListener('resize',onSize);
- try{while(!on.over){await env.wait(60);env.alive(id);if(window.LakeQuick)on.over=1}return true}
+ try{while(!on.over){await env.wait(60);if(id!=null)env.alive(id);if(window.LakeQuick)on.over=1}return true}
  finally{removeEventListener('resize',onSize);$('.veil').style.cssText='opacity:1;transition:opacity .35s';const v0=au.volume;for(let i=0;i<8&&!window.LakeQuick;i++){au.volume=v0*(1-(i+1)/8);await new Promise(r=>setTimeout(r,45))}au.pause();au.removeAttribute('src');au.load?.();
-  clean();on=null;H.film=null;H.cam=old.cam;H.sky=old.sky;H.lock=old.lock;X.scene.background=old.bg;C.fov=old.fov;C.near=old.near;C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();old.seen.forEach(([n,v])=>{n.G.visible=v});if(kid0)kid0.follow=wasFollow;unrig();document.body.classList.remove('lkfilm');window.LakeSound?.duck?.(1,1.4);dispatchEvent(new Event('resize'));$('.veil').style.opacity=0;setTimeout(()=>el.remove(),420)}}
+  clean();on=null;H.film=null;H.cam=old.cam;H.sky=old.sky;window.LakeFilmSky=old.phase;setTimeout(()=>{if(!on)window.LakeFilmSky=null},250);H.lock=old.lock;X.scene.background=old.bg;C.fov=old.fov;C.near=old.near;C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();old.seen.forEach(([n,v])=>{n.G.visible=v});if(kid0)kid0.follow=wasFollow;unrig();document.body.classList.remove('lkfilm');window.LakeSound?.duck?.(1,1.4);dispatchEvent(new Event('resize'));$('.veil').style.opacity=0;setTimeout(()=>el.remove(),420)}}
 /* 右下角的紅印章：雲湖 */
 function stamp(box){const c=document.createElement('canvas');c.width=200;c.height=344;const g=c.getContext('2d');g.fillStyle='#b02c1c';g.beginPath();for(let i=0;i<=64;i++){const a=i/64*2*PI,x=cos(a),y=sin(a),e=.13,X_=Math.sign(x)*abs(x)**e,Y_=Math.sign(y)*abs(y)**e;g.lineTo(100+X_*(94+2.2*sin(i*2.7)),172+Y_*(166+2.4*sin(i*3.9)))}g.fill();g.fillStyle='#f6ead0';g.textAlign='center';g.textBaseline='middle';g.font='150px "YunhuBrush","Noto Serif TC",serif';g.fillText('雲',100,96);g.fillText('湖',100,250);g.strokeStyle='#f6ead0';g.lineWidth=5;g.strokeRect(17,17,166,310);g.globalCompositeOperation='destination-out';for(let i=0;i<150;i++){const x=(i*61.7)%200,y=(i*97.3)%344,r=.6+((i*13)%7)*.35;g.beginPath();g.arc(x,y,r,0,7);g.fill()}box.replaceChildren(c)}
 const clean=()=>{for(const g of everyone())g.visible=false;for(const q of SHOTS)q.off?.();if(floorM)floorM.visible=false;const w=X.scene.getObjectByName('雲湖');if(w)w.visible=true};
@@ -205,7 +211,7 @@ function frame(dt){const f=on,au=f.au;if(!f)return;
  for(const n of cast.list)n.G.visible=false;
  let i=-1;while(i+1<SHOTS.length&&t>=SHOTS[i+1].at)i++;
  const q=SHOTS[i],u=q?t-q.at:t,real=t<5.2||t>=T_REAL;f.mode=real?'real':'roll';
- if(i!==f.shot){for(const g of everyone()){g.visible=false;Object.assign(g.userData,{cover:0,hop:0,laugh:0,wave:0,speak:0,moving:false,sad:0,shy:0})}SHOTS[f.shot]?.off?.();const w=X.scene.getObjectByName('雲湖');w.visible=true;X.scene.background=f.sky0||(f.sky0=X.scene.background);if(floorM)floorM.visible=false;f.shot=i;if(q){H.sky=q.sky??0;if(q.pic)backdrop(q.pic,lay.tall);q.on(lay.tall)}else{H.sky=.55;table.on()}}
+ if(i!==f.shot){for(const g of everyone()){g.visible=false;Object.assign(g.userData,{cover:0,hop:0,laugh:0,wave:0,speak:0,moving:false,sad:0,shy:0})}SHOTS[f.shot]?.off?.();const w=X.scene.getObjectByName('雲湖');w.visible=true;X.scene.background=f.sky0||(f.sky0=X.scene.background);if(floorM)floorM.visible=false;f.shot=i;if(q){window.LakeFilmSky=H.sky=q.sky??0;if(q.pic)backdrop(q.pic,lay.tall);q.on(lay.tall)}else{window.LakeFilmSky=H.sky=.55;table.on()}}
  /* 顏色散開以前，畫裡的人是不動的 */live=!q||real?1:sm(2.0,3.1,u);const now=performance.now()/1000;
  if(q){const c=lay.tall?(q.t||q.w||q.cam):(q.w||q.cam);X.camera.near=.08;aim(q.pic?at0(c):c,u,q.drift||[0,0,0]);q.go(u-2.0,dt*live,lay.tall)}else table.go(t,dt);
  if(t>=T_REAL)finale(t,dt);
@@ -238,5 +244,5 @@ function draw(R,sc,C){const f=on,r=R3;if(!f||!r||f.mode==='real')return R.render
 const table={on(){},go(t,dt){aim([59,1.6,-63.2,59,.9,-65.9,46])}};
 /* 結尾：真的渡口 */
 function finale(t,dt){}
-return {play,prepare,dev:{SHOTS,TALK,get A(){return A},get on(){return on},at(t){if(on){on.t=t}},get R3(){return R3},lay:()=>lay},END};
+return {play,prepare,dev:{put,act,along,face,aim,F,X,T,WHO,hide:()=>{for(const g of everyone())g.visible=false},SHOTS,TALK,get A(){return A},get on(){return on},at(t){if(on){on.t=t}},get R3(){return R3},lay:()=>lay},END};
 };
