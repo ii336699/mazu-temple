@@ -13,6 +13,7 @@ for i, b in enumerate(re.findall(r'<script>(.*?)</script>', s, re.S)):
     if r.returncode: bad = 1; print('script', i, r.stderr[:900])
 print('SYNTAX OK' if not bad else 'BAD')
 P
+node tools/test/unit/hairdye.test.cjs || echo 髮色測試沒過
 # 部署時會先跑的組裝（在暫存資料夾裡試一次；這裡沒過，網站就不會更新）
 R=$PWD; B=$(mktemp -d); mkdir "$B/public"; cp -r atelier-v2 cozy prism couture src "$B/"; cp public/index.html "$B/public/"
 if (cd "$B" && node atelier-v2/build.cjs && node cozy/build.cjs && node prism/build.cjs && node couture/build.cjs && node --check public/couture-v1/set.js && node couture/test-client.cjs public/index.html && node couture/test-worker.cjs src/worker.js && node couture/test-chair.cjs src/worker.js && node couture/test-storm.cjs "$R/tools/test/sim/lib/three.min.js" && node --check public/prism-v13.js && node prism/test-prism-worker.cjs src/worker.js) > "$B/log" 2>&1 && node --check "$B/src/worker.js"; then echo 組裝 OK; else echo 組裝失敗; grep -m1 Error "$B/log"; fi
