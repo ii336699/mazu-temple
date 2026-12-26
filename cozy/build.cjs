@@ -38,7 +38,7 @@ H('if(window.MZ_FPACK&&F.c!=="noel")','if(F.gift||window.MZ_FPACK&&F.c!=="noel")
 H('if(!o.userData.km) o.material.metalness=0;', 'if(!F.gift&&!o.userData.km) o.material.metalness=0; if(F.id==="cozyh04"||F.id==="cozyh05"){o.material.transparent=true;o.material.opacity=.79;o.material.depthWrite=false;}');
 H('sc.updateMatrixWorld(true);\n    const bb=', 'if(F.id==="cozyb10"){const parts=[];sc.traverse(o=>{if(o.material?.name==="TVStand")parts.push(o)});parts.forEach(o=>o.parent.remove(o))}sc.updateMatrixWorld(true);\n    const bb=');
 H('F.id==="noel07"','F.id==="noel07"||F.gift&&F.k===6',2);
-H('const kindOf=F=>!F?"":','for(const f of FURN.slice(cozyStart))if(f.k===1)LAMPS[f.id]=[.78,f.theme===7?"#b6f1ff":"#ffda98"];\nconst kindOf=F=>!F?"":F.gift?(["bed","lamp","","seat","seat","","","","closet",""][F.k]):');
+H('const kindOf=F=>!F?"":','for(const f of FURN.slice(cozyStart))if(f.gift&&f.k===1)LAMPS[f.id]=[.78,f.theme===7?"#b6f1ff":"#ffda98"];\nconst kindOf=F=>!F?"":F.gift?(["bed","lamp","","seat","seat","","","","closet",""][F.k]):');
 H('o={...o,inv:{...o.inv},noelGifts:', 'o={...o,prev:local.prev,ru:Array.isArray(o.ru)?o.ru.filter(x=>!noelLocked("r",x.r)):[],inv:{...o.inv},noelGifts:');
 H('for(let j=0;j<8;j++)delete o.inv', 'for(const id of Object.keys(o.inv))if(+id>=cozyStart)delete o.inv[id];for(let j=0;j<8;j++)delete o.inv');
 H('if(FURN[i]?.c!=="noel")return true;', 'if(FURN[i]?.gift)return (seen[i]=(seen[i]||0)+1)<=invN(i);if(FURN[i]?.c!=="noel")return true;');

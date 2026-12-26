@@ -35,6 +35,7 @@ RM.syncCozy=data=>{
  try{
  const s=ST(),next={};
  for(const f of FURN.slice(cozyStart)){
+ if(!f.gift)continue; /* (12/26: the 神秘昆蟲 pieces stand after these and are not gifts) */
  const i=FURN.indexOf(f),n=Math.min(MAXOWN,Math.max(0,data[f.gift]|0));
  if(n)s.inv[i]=next[f.gift]=n;else delete s.inv[i];
  }
