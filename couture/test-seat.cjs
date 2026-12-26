@@ -8,7 +8,7 @@ const out=patch(fs.readFileSync(process.argv[2]||'src/worker.js','utf8'))
 const flat=out.replace(/^import .*;$/mg,'').replace('export default {','const worker={').replace(/export class/g,'class')
 const {worker,Hall,Lobby}=new Function('DurableObject',flat+'\nreturn {worker,Hall,Lobby}')(class{constructor(ctx,env){this.ctx=ctx;this.env=env}})
 const ids=items.flatMap(({h,c,b})=>[h,c,b]),sorted=a=>[...a].sort()
-const pc='1'.repeat(32),phone='2'.repeat(32),player='b'.repeat(32),other='c'.repeat(32),pid='player123',pid2='second007',key=crypto.randomUUID()
+const pc='1'.repeat(32),phone='2'.repeat(32),tablet='3'.repeat(32),player='b'.repeat(32),other='c'.repeat(32),pid='player123',pid2='second007',key=crypto.randomUUID()
 const db=new Map([['I:'+pid,player],['P:'+player,{pid,code:'DEMO123',snap:'MZ-0123456789'}],['C:DEMO123',player],['I:'+pid2,other],['P:'+other,{pid:pid2,snap:'MZ-0123456789'}]])
 class Store{
  async get(k){return structuredClone(db.get(k))}
@@ -57,6 +57,10 @@ const naked=p=>p.l[3]===3&&p.eq[0]===0&&p.eq[4]===0
  for(const uid of [pc,phone])for(const it of items){const p=await wear(uid)(it);assert.equal(p.l[3],it.style);assert.equal(p.eq[0],it.h);assert.equal(p.eq[4],it.b)}
  assert.deepEqual((await call(pc,'/me')).couture.length,36)
  assert(!db.has('couture:'+pc)&&!db.has('couture:'+phone),'the role is never written as gifts')
+ // The password typed at the door goes to /me once and is not kept: later requests carry none.
+ assert.deepEqual((await call(tablet,'/me',null,'')).couture,[]);assert.deepEqual((await call(tablet,'/me',null,'wrong')).couture,[])
+ assert.equal((await call(tablet,'/me',null,key)).couture.length,36);assert.equal((await own(tablet,'')).length,36)
+ assert.equal((await wear(tablet)(items[11])).eq[0],'coutureh11')
  // Only the chair gives, one piece to one person.
  assert.deepEqual(await own(player,''),[])
  for(const auth of ['','wrong','dev:'+'b'.repeat(48)])assert.equal((await give(player,'coutureh11',{to:pid2},auth)).ok,false)
@@ -71,11 +75,11 @@ const naked=p=>p.l[3]===3&&p.eq[0]===0&&p.eq[4]===0
  // The server failing to read its password must not strip the chair.
  secret=async()=>{throw Error('store offline')}
  assert.equal((await own(pc,key)).length,36);secret=async()=>key
- // A removed device, a page that is not the chair's, and an ordinary character lose the seat at once.
+ // A removed device, a wrong key and an ordinary character lose the seat at once.
  const id=Object.keys(db.get('TD'))[0];await call(pc,'/devtrust',{op:'del',id},key)
  assert.deepEqual(await own(phone,'dev:'+tok),[]);assert(naked(await wear(phone)(items[4])))
- assert.deepEqual(await own(pc,''),[]);assert.equal((await own(pc,key)).length,36)
- const save=await call(pc,'/save?s=1');assert.deepEqual(save.couture,[]);assert(naked(await wear(pc)(items[7])))
+ assert.equal((await own(pc,'')).length,36);assert.deepEqual(await own(pc,'old password'),[]);assert.deepEqual(await own(pc,''),[]);assert.equal((await own(pc,key)).length,36)
+ const save=await call(pc,'/save?s=1');assert.deepEqual(save.couture,[]);assert(naked(await wear(pc)(items[7])));assert.deepEqual(await own(pc,''),[])
  // Thirty days without a check.
  assert.equal((await own(pc,key)).length,36);const now=Date.now
  Date.now=()=>now()+31*864e5;assert(naked(await wear(pc)(items[0])));Date.now=now

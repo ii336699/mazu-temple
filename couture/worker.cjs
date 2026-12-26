@@ -22,11 +22,11 @@ function coutureChair(env,uid){
   return typeof bound==="string" && /^[a-f0-9]{24,40}$/.test(bound) && uid===bound;
 }
 // Optional second way to know the chair, OFF unless the Worker variable
-// COUTURE_CHAIR_BY_KEY is exactly "1": a browser whose LAST /gifts request passed
-// checkKey (chair password or trusted device) holds a seat. The chair's page has no
-// server save, so each of the chair's devices has a UID of its own and one bound UID
-// covers a single browser. No key, a wrong key, a removed device or starting as an
-// ordinary character gives the seat up. Names, public IDs and client flags are never read.
+// COUTURE_CHAIR_BY_KEY is exactly "1": a browser that passed checkKey (chair password or
+// trusted device) on /me or /gifts holds a seat. The chair's page has no server save, so
+// each of the chair's devices has a UID of its own and one bound UID covers a single
+// browser. A wrong key, a removed device or starting the game as an ordinary character
+// gives the seat up. Names, public IDs and client flags are never read.
 const COUTURE_SEATS="coutureSeats",COUTURE_SEAT_MS=30*864e5;
 const coutureByKey=env=>env?.COUTURE_CHAIR_BY_KEY==="1";
 async function coutureSeated(storage,uid,env){
@@ -160,11 +160,14 @@ module.exports=function patch(source){
   suffix('at: F ? F.at : 0, prism,',' couture,');
   one('prism:await prismMask(this.ctx.storage,uid)','prism:await prismMask(this.ctx.storage,uid), couture:await coutureList(this.ctx.storage,uid,this.env)',2);
   suffix('prism:await prismMask(this.ctx.storage,owner),',' couture:await coutureList(this.ctx.storage,owner,this.env),');
-  // The seat follows the key check of the chair page's own /gifts request, and an ordinary
-  // character's first /save gives it up. Both are no-ops while COUTURE_CHAIR_BY_KEY is off.
+  // The seat follows the key check of the chair page's own /me and /gifts requests (a password
+  // typed at the door is not remembered by the page, so later requests may carry none), and an
+  // ordinary character's first /save gives it up. No-ops while COUTURE_CHAIR_BY_KEY is off.
   if(source.includes('if (pp && req.headers.get("x-key")) {')){
     one('if (pp && req.headers.get("x-key")) { const auth = await this.checkKey(req); if (auth.ok) {',
-        'if (!req.headers.get("x-key")) await coutureSeat(this.ctx.storage,uid,this.env,false);\n        if (pp && req.headers.get("x-key")) { const auth = await this.checkKey(req); await coutureSeat(this.ctx.storage,uid,this.env,couturePassed(auth)); if (auth.ok) {');
+        'if (pp && req.headers.get("x-key")) { const auth = await this.checkKey(req); await coutureSeat(this.ctx.storage,uid,this.env,couturePassed(auth)); if (auth.ok) {');
+    one('if (url.pathname === "/me" && req.method === "GET") {',
+        'if (url.pathname === "/me" && req.method === "GET") { if (coutureByKey(this.env) && req.headers.get("x-key")) await coutureSeat(this.ctx.storage,uid,this.env,couturePassed(await this.checkKey(req)));');
     one('if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid;',
         'if (req.method === "GET") { await coutureSeat(this.ctx.storage,uid,this.env,false); const sid = crypto.randomUUID().slice(0, 12); P.sid = sid;');
   }else if(source.includes('export class Lobby'))throw Error('Couture seat anchor missing in /gifts');
