@@ -42,7 +42,7 @@ for(const name of ['CrownFX.mjs','TwinRavens.js','TwinRavens.glb','TwinRavens-ph
  }
  fs.copyFileSync(source,path.join(raven,name))
 }
-if(!h.includes('couture-v1/raven/TwinRavens.js') || !w.includes('COUTURE_CHAIR_UID'))throw Error('Discard old generated artifacts before building Couture v20')
+if(!h.includes('couture-v1/raven/TwinRavens.js') || !w.includes('"couturec11"'))throw Error('Discard old generated artifacts before building Couture v20')
 fs.writeFileSync(out+'/set.js',js)
 fs.writeFileSync(page,h)
 fs.writeFileSync(worker,w)
