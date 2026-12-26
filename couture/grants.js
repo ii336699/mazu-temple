@@ -60,5 +60,7 @@ const CoutureGift=(()=>{
     ["couturec","👘 典藏服裝",()=>rows.map(r=>[r.c,r.name])],
     ["coutureb","🎐 典藏背飾",()=>rows.map(r=>[r.b,r.name+'・'+r.back])]
   ]
-  return {names:rows.map(r=>r.name),cats,keys,known,has,style,fixed,ownsStyle,slot,name,icon,receive,register,own,clear,restore}
+  // Does this text name a collection piece? For the search of a gift to everybody, which cannot hold one.
+  const named=q=>!!q&&(q.startsWith("典藏")||rows.some(r=>(r.name+'・'+r.head+'・'+r.back).includes(q)))
+  return {names:rows.map(r=>r.name),named,cats,keys,known,has,style,fixed,ownsStyle,slot,name,icon,receive,register,own,clear,restore}
 })()

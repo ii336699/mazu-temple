@@ -65,6 +65,25 @@ module.exports=function install(h){
   `)
   sub('return res.ok&&(await res.json()).ok===true;','const passed=res.ok&&(await res.json()).ok===true;if(passed)coutureOwn(key);return passed;')
   before('async function giftFetch(){','addEventListener("mz-couture",()=>giftFetch());\n')
+  // The chair could not find the newest set in the gift page (主委 12/26 20:34「我在送禮清單裡面也沒看到
+  // 這套衣服阿」): the categories sit far down, the last names were below the edge of a 180 px box, a gift to
+  // everybody hides them without a word, and one wrong character in the search found nothing.
+  after('placeholder="例如：便當、金牌、雪橇、鍬形蟲、鮪魚" autocomplete="off">',
+      '${ALL?`<p class="note">典藏款一次只能送一個人：按最下面的「← 選別人」，選一位玩家或自己，就會出現。</p>`:`<div class="chips" style="margin-top:8px">${CoutureGift.cats.map(c=>`<button class="chip" data-act="giftHunt" data-v="${c[1].split(" ")[1]}">${c[1]}</button>`).join("")}</div>`}')
+  before('function giftSearch(){',`HANDLERS.giftHunt=v=>{const i=$("#giftQ");if(i){i.value=v;giftSearch();}};
+/* No exact match: offer the names that share the rarest of the typed characters, so 「夜鴉」 still leads to 銀鴉. */
+function giftNear(q){ const cs=[...new Set(q.replace(/\\s/g,""))], S=GIFT_IX.map(()=>[0,0]);
+  for(const c of cs){ const w=[]; GIFT_IX.forEach((e,i)=>{ if(e.n.toLowerCase().includes(c)) w.push(i); }); for(const i of w){ S[i][0]+=1/w.length; S[i][1]++; } }
+  return S.map((s,i)=>[GIFT_IX[i],i,s]).filter(x=>x[2][1]&&x[2][1]*2>=cs.length).sort((a,b)=>b[2][0]-a[2][0]||a[1]-b[1]).slice(0,9); }
+`)
+  sub('const q=(($("#giftQ")||{}).value||"").trim().toLowerCase(), el=$("#giftQR"); if(!el) return; GIFT_S=null;',
+      'const q=(($("#giftQ")||{}).value||"").trim().toLowerCase().replace("衣服","服裝"), el=$("#giftQR"); if(!el) return; GIFT_S=null;')
+  sub('GIFT_IX=giftIndex(); const hit=GIFT_IX.map((e,i)=>[e,i]).filter(([e])=>e.n.toLowerCase().includes(q)||e.cat.toLowerCase().includes(q));',
+      'GIFT_IX=giftIndex(); let hit=GIFT_IX.map((e,i)=>[e,i]).filter(([e])=>e.n.toLowerCase().includes(q)||e.cat.toLowerCase().includes(q)); const near=!hit.length; if(near&&!CoutureGift.named(q))hit=giftNear(q); el.style.maxHeight=q.startsWith("典藏")?"none":"210px";')
+  sub('el.innerHTML=hit.length?hit.slice(0,60)','el.innerHTML=(near&&hit.length?`<p class="note" style="flex-basis:100%">沒有「${esc(q)}」，名字比較像的有：</p>`:"")+(hit.length?hit.slice(0,60)')
+  sub('`<p class="note">找不到「${esc(q)}」。</p>`;','`<p class="note">${CoutureGift.named(q)?`「${esc(q)}」是典藏款，一次只能送一個人。請按最下面的「← 選別人」，選一位玩家或自己。`:`找不到「${esc(q)}」。`}</p>`);')
+  after('if(el&&c) el.innerHTML=c[2]().map(([k,n])=>`<button class="chip" data-act="giftXItem" data-v="${k}" aria-pressed="false">${esc(n)}</button>`).join("");',
+      'if(el&&c)el.style.maxHeight=/^couture/.test(c[0])?"none":"180px";')
   // A refused collection gift is not a wrong password: say why, and keep the remembered key.
   after('online:GIFT_TO[0]==="all"&&GIFT_ONLINE})}); const j=await r.json().catch(()=>({}));',
       ' if(j.bound)return toast("典藏款一次只能送一件給一位玩家，沒有送出",4200);')

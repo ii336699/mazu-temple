@@ -261,7 +261,7 @@ body.lakeview .top,body.lakeview .actions,body.lakeview .rot,body.lakeview .joy,
 .knot-hint{white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 64px);z-index:3;border-radius:999px;padding:9px 18px;font-size:15px;color:#ffe2a0;background:rgba(80,10,16,.85);border:1px solid #ffd27a}.knot-hint[hidden]{display:none}
 .sl-btn{bottom:calc(env(safe-area-inset-bottom,0px) + 150px);color:#ffd27a;border:1px solid #ffd27a;box-shadow:0 0 16px rgba(255,170,80,.5)}.sl-pad .mini-hint{max-width:300px}.sl-bar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:3;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 12px}.sl-bar button{border-radius:999px;padding:9px 14px;font-size:15px;color:#ffe2a0;background:rgba(60,12,10,.9);border:1px solid rgba(255,210,122,.5)}.sl-bar button.on{border-color:#ffd27a;box-shadow:0 0 10px rgba(255,200,100,.5)}.sl-bar .sl-done{background:#a8141a;color:#fff;border-color:#ffd27a}
 .mini{position:fixed;inset:0;z-index:70;background:#000;touch-action:none}.mini canvas{position:absolute;inset:0;touch-action:none}.mini-top{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:2;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 56px;text-align:center;pointer-events:none}.mini-top b{font-family:var(--f-display);font-size:24px;color:#ffe2a0}.mini-hint{font-size:14px;color:#f0e6d0;opacity:.85}.mini-x{position:absolute;right:14px;top:0;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,226,160,.5);background:rgba(0,0,0,.4);color:#ffe2a0;font-size:18px;pointer-events:auto}
-.give-red{color:#ff5a4f!important;font-weight:700;margin-bottom:10px}.lead.small{font-size:13px;margin:4px 0 12px}.mail-row{display:flex;gap:8px;margin:12px 0}.mail-box{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--gold-soft);background:rgba(255,255,255,.06);color:inherit;user-select:text;-webkit-user-select:text}.mail-copy{flex:none;align-items:center;justify-content:center}
+.give-red{color:#ff5a4f!important;font-weight:700;margin-bottom:10px}.lead.small{font-size:13px;margin:4px 0 12px}.mail-row{display:flex;gap:8px;margin:12px 0}.mail-row[hidden]{display:none}.mail-box{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--gold-soft);background:rgba(255,255,255,.06);color:inherit;user-select:text;-webkit-user-select:text}.mail-copy{flex:none;align-items:center;justify-content:center}
 .fold-btn .fo-shut{display:none}body.toolsfold .fold-btn .fo-shut{display:inline}body.toolsfold .fold-btn .fo-open{display:none}
 body.toolsfold .tools>.icon-btn:not(.fold-btn){display:none}body.toolsfold .tools{grid-template-columns:42px}
 body.toolsfold .fold-btn.ping::after{content:"";position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#ff4a3a;box-shadow:0 0 6px #ff4a3a}
@@ -733,10 +733,11 @@ const MZ_ENTRY=(()=>{
       try{
         const res=await fetch("/devtrust",{method:"GET",headers:{"x-key":key},redirect:"error",mode:"same-origin",cache:"no-store",signal:controller.signal});
         return res.ok&&(await res.json()).ok===true;
-      }catch(_){return false;}finally{clearTimeout(timer);}
+      }catch(_){return null;}finally{clearTimeout(timer);} // null: no answer in time, which is not a refusal
     };
-    const device=read("mz.td");
-    if(await valid(device?"dev:"+device:clean(read("mz.rk"))))return true;
+    const device=read("mz.td"),saved=device?"dev:"+device:clean(read("mz.rk"));
+    // A remembered device on a busy line: ask the server again before asking the chair for the password.
+    for(let i=0;i<3;i++){const ok=await valid(saved);if(ok)return true;if(ok===false)break;}
     return new Promise(resolve=>{
       const modal=document.createElement("dialog");
       modal.style.cssText="background:#321712;color:#ffedc7;border:1px solid #eebb72;border-radius:18px;width:min(86vw,340px);padding:20px";

@@ -154,8 +154,17 @@ const CoutureVisual=(()=>{
     const i=v-77,obj=av._coutureCloth=make(av,i,'cloth')
     for(const hand of av.hands)hand.userData.noBake=1
     av.thread.visible=!!av.hasThread
-    // Look 11 uses its own animated halo, trail and mantle, no atlas row 11.
-    if(i===11)return
+    // Look 11 has its own halo, trail and mantle, so the particle atlas has no row for it.
+    // Its black mist and red lightning live in storm.js.
+    if(i===11){
+      if(!window.RavenStorm)return
+      obj.atlas=acquire('mist.webp')
+      const storm=obj.fx=window.RavenStorm.create(T,av,obj.atlas.tex)
+      protect(storm.group)
+      storm.group.traverse(o=>{if(o.isMesh)o.onBeforeRender=(r,sc,cam)=>{obj.cam=cam}})
+      storm.update(av.t,0,false,camera)
+      return
+    }
     obj.atlas=acquire(i===10?'glyphs.webp':'embers.webp')
     const fx=obj.fx=AtelierFX.create(T,av,i,obj.atlas.tex,tones[i])
     protect(fx.group)
