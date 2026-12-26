@@ -8,21 +8,22 @@ LX.BUG_WHERE.yunhu='雲湖';LX.WN.y='雲湖';
 const kind={fly:'fly',hover:'hover',trunk:'wall',stele:'wall',ring:'flat',rock:'flat',flower:'flat',water:'flat'};
 for(const b of Y.bugs){BUG_BY[b.id]=[b.id,b.n,b.k==='fly'?'🦋':'🐞',0,b.r,'yunhu','',b.k==='fly'||b.k==='hover'?1:0,b.p,b.d,'yunhu'];LX.BUGK[b.id]=kind[b.k];LX.BUG_SZ[b.id]=b.s/2;LX.BUGSZ[b.id]=b.sz;LX.GINFO['bug:'+b.id]={n:b.n,ic:b.pic,cat:'bug',tags:b.r>=3?['rare']:[],d:b.d}}
 for(const f of Y.fish){FBY[f.id]={id:f.id,n:f.n,w:'y',r:f.r,t:'',need:'',sz:f.sz,p:f.p,sh:f.sh,c:['#8aa','#fff','#567'],mk:'plain',d:f.d};LX.FMODEL[f.id]=1}
-/* 江山竿：雲湖船家《擺渡》的獎勵。固定用第 13 格（12 是月櫻竿；沒有月櫻竿的版本那一格空著，不會出現在清單裡） */
-const JS=13,R0=LX.L.RODS;if(R0&&!R0[JS]){const r=Y.rods.find(r=>r.js);R0[JS]={k:'f',n:r.n,hid:1,p:0,ctl:r.ctl,pow:r.pow,luck:r.luck,win:r.win,mk:Y.rodJS,d:'船家在湖裡撿到的溪竿，竿身畫著青綠山水。在雲湖，稀有以上魚種的總機率增加 1 個百分點，江山鯤只有它釣得起來。'}}
-const rodGet=()=>{const W=js(Y.KEY);if(!R0||!W||!W.rod||LF().rods&(1<<JS))return;const me=js('mz.id')||'';if(W.who&&me&&W.who!==me)return;const d=LF();d.rods=(d.rods|0)|(1<<JS);d.eqF=JS+1;save();LX.profSave();toast('🎣 得到船家的「江山竿」！已經換上了',3600)};
+/* 江山竿：雲湖老漁翁《就差這一條》，拿傳說魚跟他換的。固定用第 13 格（12 是月櫻竿；沒有月櫻竿的版本那一格空著，不會出現在清單裡） */
+const JS=13,R0=LX.L.RODS;if(R0&&!R0[JS]){const r=Y.rods.find(r=>r.js);R0[JS]={k:'f',n:r.n,hid:1,p:0,ctl:r.ctl,pow:r.pow,luck:r.luck,win:r.win,mk:Y.rodJS,d:'老漁翁的寶貝溪竿，竿身畫著青綠山水。在雲湖，稀有以上魚種的總機率增加 1 個百分點，江山鯤只有它釣得起來。'}}
+const rodGet=()=>{const W=js(Y.KEY);if(!R0||!W||!W.rod||LF().rods&(1<<JS))return;const me=js('mz.id')||'';if(W.who&&me&&W.who!==me)return;const d=LF();d.rods=(d.rods|0)|(1<<JS);d.eqF=JS+1;save();LX.profSave();toast('🎣 老漁翁把「江山竿」換給你了！已經換上了',3600)};
 /* 魚的模型：第一次要拿在手上的時候才下載 */
 const hold=LX.L.fishMeshOf;if(hold)LX.L.fishMeshOf=f=>{want(f&&f.id);return hold(f)};
 const want=id=>{const f=Y.fishBy[id],G=LX.FGLB&&LX.FGLB();if(!f||!G||G[id])return;Y.model(T,f).then(m=>{G[id]=m}).catch(()=>{})};
 setInterval(()=>{const G=LX.FGLB&&LX.FGLB();if(!G)return;for(const e of LF().inv)if(Y.fishBy[e[0]]&&!G[e[0]]){want(e[0]);break}},4000);
 /* ---------- 收進背包 ---------- */
 const js=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
-function receive(){rodGet();const W=js(Y.KEY);if(!W||!W.q)return;const me=js('mz.id')||'';if(W.who&&me&&W.who!==me)return;const q=W.q,nb=(q.b||[]).length,nf=(q.f||[]).length,nd=(q.d||[]).length,use=q.en||q.cast||q.sh||Object.keys(q.net||{}).length||Object.keys(q.bait||{}).length;if(!nb&&!nf&&!nd&&!use)return;
- /* 先把待收清單清空再收，重開也不會收兩次 */W.q={b:[],f:[],d:[],net:{},bait:{},sh:0,en:0,cast:0};W.who=me||W.who;try{localStorage.setItem(Y.KEY,JSON.stringify(W))}catch(e){return}
+function receive(){rodGet();const W=js(Y.KEY);if(!W||!W.q)return;const me=js('mz.id')||'';if(W.who&&me&&W.who!==me)return;const q=W.q,nb=(q.b||[]).length,nf=(q.f||[]).length,nd=(q.d||[]).length,use=q.en||q.cast||q.sh||Object.keys(q.net||{}).length||Object.keys(q.bait||{}).length;if(!nb&&!nf&&!nd&&!use&&!(q.gv||[]).length)return;
+ /* 先把待收清單清空再收，重開也不會收兩次 */W.q={b:[],f:[],d:[],gv:[],net:{},bait:{},sh:0,en:0,cast:0};W.who=me||W.who;try{localStorage.setItem(Y.KEY,JSON.stringify(W))}catch(e){return}
  const d=LF(),dx=LX.BUGDEX(),bag=LX.bag();let nLeg=0,fLeg=0,full=0;const nk=(q.f||[]).filter(x=>!x[3]).length;
  for(const [id,cm,at] of q.b||[]){const b=Y.bugBy[id];if(!b)continue;const e=dx[id]||(dx[id]=[0,at||Date.now()]);e[0]++;if(!(e[2]>=cm))e[2]=cm;giAdd('bug:'+id,1);if(b.r>=4)nLeg++}
- for(const [id,cm,at,back] of q.f||[]){const f=Y.fishBy[id];if(!f)continue;const e=d.fish[id]||(d.fish[id]=[0,0,at||Date.now()]);e[0]++;e[1]=Math.max(e[1],cm);/* 江山鯤自己跳回湖裡了，只記圖鑑 */if(back){if(e[0]===1)setTimeout(()=>toast('🎣 圖鑑登錄「'+f.n+'」！得到稱號「神之釣手」，每天可以多釣 5 條魚',5200),4600)}else if(d.inv.length<60)d.inv.push([id,cm]);else full++;const day=LX.fishDay();if(Math.floor(((at||0)+288e5)/864e5)===LX.today())day.n++;if(f.r>=4)fLeg++}
+ for(const [id,cm,at,back] of q.f||[]){const f=Y.fishBy[id];if(!f)continue;const e=d.fish[id]||(d.fish[id]=[0,0,at||Date.now()]);e[0]++;e[1]=Math.max(e[1],cm);/* 江山鯤自己跳回湖裡了、傳說魚換給老漁翁了：只記圖鑑，不進背包 */if(back){if(f.need&&e[0]===1)setTimeout(()=>toast('🎣 圖鑑登錄「'+f.n+'」！得到稱號「神之釣手」，每天可以多釣 5 條魚',5200),4600)}else if(d.inv.length<60)d.inv.push([id,cm]);else full++;const day=LX.fishDay();if(Math.floor(((at||0)+288e5)/864e5)===LX.today())day.n++;if(f.r>=4)fLeg++}
  /* 挖到的：就是小鎮挖得到的那些（dig:…），今天挖幾次也算進小鎮的 15 次；yd＝在雲湖挖到過哪幾種 */if(nd){const Q=d.yd||(d.yd={});for(const [id,at] of q.d){if(!LX.DIG_BY[id]||!Y.digBy[id])continue;const e=Q[id]||(Q[id]=[0,at||Date.now()]);e[0]++;giAdd('dig:'+id,1);if(Math.floor(((at||0)+288e5)/864e5)===LX.today()){if(d.dgD!==LX.today()){d.dgD=LX.today();d.dgN=0}d.dgN=(d.dgN|0)+1}}}
+ /* 本來就在背包裡、換給老漁翁的那條 */for(const [id,cm] of q.gv||[]){const i=d.inv.findIndex(e=>e[0]===id&&e[1]===cm);if(i>=0)d.inv.splice(i,1)}
  if(q.sh&&d.sh)d.sh.u=Math.max(0,(d.sh.u|0)-q.sh);
  for(const t in q.net||{}){const N=LX.NETD(),n=q.net[t]|0;if(+t===N.t)N.u=Math.max(0,N.u-n);else N.st[t]=Math.max(0,(N.st[t]|0)-n)}
  for(const i in q.bait||{})d.bait[i]=Math.max(0,(d.bait[i]|0)-(q.bait[i]|0));

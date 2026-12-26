@@ -8,13 +8,23 @@
 
 
 
+## 12/26 20:00 雲湖：船家送回荷花盆栽；老漁翁新任務《就差這一條》（只在測試站）
+
+主委 12/26 19:20。
+
+- 船家《擺渡》獎勵改回「荷花盆栽」。做完過的人自動換（lake.js 開頭）。
+- 新小任務 `cl_s12`（小任務現在共 12 個）：身上有雲湖的傳說魚（水墨龍鯉、霽月雲鰩）時，老漁翁才有驚嘆號，拿江山竿跟你換。可以「我再想想」；魚在任務最後一刻才交出去。
+- `Y.legends()`＝身上的傳說魚（剛釣到還沒回小鎮的 `q.f`＋小鎮背包 `lf.inv`）；`Y.giveLeg()` 交出去：剛釣到的把第四格標成 1（只記圖鑑），小鎮背包裡的記在 `q.gv`，回小鎮時 `public/wild/lake.js` 從背包拿掉。圖鑑都保留。
+- `manifest.js` 的任務表不要加 cl_s11、cl_s12：task.js 會去找它自己的關卡資料，找不到就報錯。
+- 測試用：任務簿「水墨龍鯉｜給我一條」。`tests/three-maps/play-yunhu.py` 小任務改成 12 個。
+
 ## 12/26 19:00 雲湖第三批：蘭花、江山竿、江山鯤、痕跡、水上飄七下（只在測試站）
 
 主委 12/26 17:25 的兩則。分支 lake-next＝audio-fix，正式站沒有動。
 
 - **蘭花仙**：站到花的前面（`['lan',P.蘭[0]-.1,P.蘭[1]+.4]`）。香味強度改成螢幕正中間五朵花（`scentHud()`、`#lkScent`），會說「越來越香／變淡了」。小蘭花用 `CLUE.babyLan()`：直接拿「幽澗・蘭」的幾何縮小。找到以後用飛的走（`lanDash`），最後繞小盞兩圈、撒花瓣停下（`lanFly`）。
 - **新檔 `three-maps/lakeclue.js`**：小蘭花、花瓣軌跡、龍魚的三樣痕跡（大魚鱗、咬一口的槳、一路冒到湖心的泡泡）。物件的 `userData.every(dt,near)` 由 lake.js 的 frame 每格呼叫。`cl_s10` 改成每一樣走過去近看（`peekAt`），進度在 `S.part.clue`。
-- **江山竿**：船家《擺渡》的獎勵（原本漁翁斗笠，做完過的人自動換）。能力＝望月丘陵的月櫻竿；在雲湖稀有魚 +1 個百分點，江山鯤只有它釣得到（`fish.need`）。主遊戲固定用 `RODS[13]`（12 是月櫻竿；lake-next 的 index.html 還沒有 12，那格是空的，map/forEach 會跳過）。圖 `public/rods/r13.webp`、模型 `YunhuWild.rodJS(T)`。交接：雲湖存 `yunhu.wild.v1` 的 `rod:1` → `public/wild/lake.js` 的 `rodGet()`。
+- **江山竿**：（20:00 改成跟老漁翁換，見上一則）。能力＝望月丘陵的月櫻竿；在雲湖稀有魚 +1 個百分點，江山鯤只有它釣得到（`fish.need`）。主遊戲固定用 `RODS[13]`（12 是月櫻竿；lake-next 的 index.html 還沒有 12，那格是空的，map/forEach 會跳過）。圖 `public/rods/r13.webp`、模型 `YunhuWild.rodJS(T)`。交接：雲湖存 `yunhu.wild.v1` 的 `rod:1` → `public/wild/lake.js` 的 `rodGet()`。
 - **江山鯤** `three-maps/lakewild/kun.js`：拉的時間多兩倍（綠色窄 .08、力氣 ×1.25、進度 ×.42）。拉上來 → 26 公尺的鯤衝出湖面、繞塔一圈、對著玩家叫、跳回水裡（約 24 秒，可以跳過）→ 玩家三句話、退後 → 卡片。待收清單第四格 `1` 表示不進背包、只記圖鑑。
 - **稱號「神之釣手」**＝XTITLES 57、`ttlOwn(57)`＝圖鑑有江山鯤；每天釣魚次數 +5 也看圖鑑（index.html 的 `fishLeft`、雲湖 core.js 的 `fishLeft`）。併回正式站時，`TTL_COL`、`XTITLES`、`ttlOwn`、`ttlPick`、`fishLeft`、`rodModel` 這幾行兩邊都改過，要手動合。
 - **昆蟲大小**：data.js 的公尺數全部縮小（照小鎮的算法，最小 15 公分）。

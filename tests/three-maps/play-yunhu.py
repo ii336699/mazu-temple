@@ -12,7 +12,7 @@ BOT="""()=>{const Q=LakeStory,X=Lake.ctx,H=Q.H,G=LakeGames;Q.quick(true);window.
   const m=Q.MAIN[Q.S.main];const zone=window.__side!=null?'cloudlake':m&&m.zone;if(!zone)return;
   if(Lake.state().zoneId!==zone){ent=true;await X.enter(zone);X.into();ent=false;return}if(Lake.state().viewing58){X.into();return}
   if(H.lock)return;
-  if(window.__side!=null&&!Q.busy){const q=Q.SIDE[window.__side],n=Q.cast.byName(q.who);if(n)Q.startSide(q);return}
+  if(window.__side!=null&&!Q.busy){const q=Q.SIDE[window.__side],n=Q.cast.byName(q.who);if(q.id==='cl_s12'&&!YunhuWild.legends().length)YunhuWild.record('f',YunhuWild.fishBy.lake_longli,121);if(n)Q.startSide(q);return}
   if(H.ducks){const d=H.ducks.filter(d=>!d.in&&d.n.G.visible).sort((a,b)=>Math.hypot(a.n.x-H.pen[0],a.n.z-H.pen[1])-Math.hypot(b.n.x-H.pen[0],b.n.z-H.pen[1]))[0];if(d){const dx=d.n.x-H.pen[0],dz=d.n.z-H.pen[1],l=Math.hypot(dx,dz)||1;const p=X.near(d.n.x+dx/l*2.6,d.n.z+dz/l*2.6,3);if(p)X.put(p[0],p[1],d.n.x,d.n.z)}return}
   if(H.aim){const a=H.aim;X.put(a.p[0],a.p[1]);X.look(a.yaw,a.pi);return}
   if(H.target){const s=H.target;const c=[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].map(([a,b])=>[s.x+a*1.1,s.z+b*1.1]).filter(p=>X.walk(...p)).sort(()=>Math.random()-.5)[0];if(c){X.put(c[0],c[1],s.x,s.z);setTimeout(()=>{const p=Q.points.find(p=>p.any);if(p){const v=p.any();log.push('hit '+(v!=null&&Math.abs(X.zone.stalks[v].x-s.x)<.01));if(v!=null)p.fn(v)}},500)}else log.push('NO SIDE OF STALK');return}
@@ -36,6 +36,6 @@ try:
     while time.time()-t0<lim:
         time.sleep(2); s=pg.evaluate("[LakeStory.S.main,window.__side??-1,LakeStory.H.lastError||null,JSON.stringify({...LakeStory.S.part,mix:undefined,paint:undefined,wow:undefined}).slice(0,260)]")
         if s!=prev: print(round(time.time()-t0),s,pg.evaluate("__log.splice(0).slice(-9).join(' / ')")[:400],flush=True); prev=s; lastc=time.time()
-        if s[0]>=pg.evaluate('LakeStory.MAIN.length') and s[1]<0 or s[1]>=11: print('DONE',pg.evaluate("LakeStory.S.got.map(g=>g.name).join('、')")); break
+        if s[0]>=pg.evaluate('LakeStory.MAIN.length') and s[1]<0 or s[1]>=12: print('DONE',pg.evaluate("LakeStory.S.got.map(g=>g.name).join('、')")); break
         if time.time()-lastc>240: print('STUCK',s,pg.evaluate("JSON.stringify([__log.slice(-14),Lake.state(),LakeStory.busy,LakeStory.H.lock,LakeStory.points.length,document.getElementById('lkGoal').innerText,LakeStory.S.part])")[:1500],flush=True); pg.screenshot(path='/tmp/zq_stuck.png'); break
 finally: srv.kill()

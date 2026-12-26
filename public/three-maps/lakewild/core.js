@@ -7,7 +7,7 @@ const X=L.ctx,H=ST.H,T=THREE,{sin,cos,PI,abs,min,max,hypot,atan2,random,floor}=M
 const TEST=!/^mazu-temple\./.test(location.hostname);
 const js=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 /* ---------- 存檔 ---------- */
-const blank=()=>({v:1,who:'',b:{},f:{},d:{},q:{b:[],f:[],d:[],net:{},bait:{},sh:0,en:0,cast:0},fd:{d:0,n:0},spots:{},pick:{},dug:{d:0,L:[]}});
+const blank=()=>({v:1,who:'',b:{},f:{},d:{},q:{b:[],f:[],d:[],gv:[],net:{},bait:{},sh:0,en:0,cast:0},fd:{d:0,n:0},spots:{},pick:{},dug:{d:0,L:[]}});
 let W={...blank(),...js(Y.KEY,{})};W.q={...blank().q,...W.q};
 {const me=js('mz.id','')||'';if(W.who&&me&&W.who!==me){try{localStorage.setItem(Y.KEY+':'+W.who,JSON.stringify(W))}catch{}W={...blank(),...js(Y.KEY+':'+me,{})}}W.who=me||W.who}
 const save=()=>{try{localStorage.setItem(Y.KEY,JSON.stringify(W))}catch{}};
@@ -28,7 +28,7 @@ const netLeft=t=>{const N=lf().net||{};return max(0,((t===N.t?N.u:N.st?.[t])|0)-
 const nets=()=>[1,2,3].filter(t=>netLeft(t)>0);
 const net=()=>{const o=nets();if(!o.length)return TEST?{t:1,u:Infinity,lent:1}:null;const t=o.includes(W.pick.net)?W.pick.net:o.includes(lf().net?.t)?lf().net.t:max(...o);return {t,u:netLeft(t)}};
 const netNext=()=>{const o=nets(),n=net();if(o.length<2||!n)return;W.pick.net=o[(o.indexOf(n.t)+1)%o.length];save();toast('換上'+NETS[W.pick.net].n+'（還能用 '+netLeft(W.pick.net)+' 次）')};
-/* 江山竿：船家的《擺渡》送的，拿到就能用；測試版先借 */const hasJS=()=>!!(lf().rods&(1<<13))||ST.S.got.some(g=>g.name==='江山竿')||TEST&&ST.S.jsRod!==0;
+/* 江山竿：拿雲湖的傳說魚跟老漁翁換的，拿到就能用；測試版先借 */const hasJS=()=>!!(lf().rods&(1<<13))||ST.S.got.some(g=>g.name==='江山竿')||TEST&&ST.S.jsRod!==0;
 const rodsOwn=()=>{const d=lf(),m=d.rods|0||(d.rod?d.rod>=2?0b1000011:1:0);return Y.rods.map((r,i)=>i).filter(i=>Y.rods[i].js?hasJS():boss()||m&(1<<Y.rods[i].bit))};
 const rod=()=>{let o=rodsOwn();if(!o.length)return TEST?{...Y.rods[0],i:0,lent:1}:null;const e=Y.rods.findIndex(r=>r.bit===(lf().eqF|0)-1),i=o.includes(W.pick.rod)?W.pick.rod:o.includes(e)?e:o[o.length-1];return {...Y.rods[i],i}};
 const baitN=i=>boss()?99:max(0,((lf().bait||[])[i]|0)-(W.q.bait[i]|0));
@@ -40,7 +40,11 @@ const fishLeft=()=>{if(boss()||TEST)return 99;const d=lf().fd,m=d&&d.d===today()
 /* 鏟子、今天挖了幾次：跟小鎮一起算（一天 15 次） */
 const shovel=()=>max(0,(lf().sh?.u|0)-(W.q.sh|0));
 const digLeft=()=>{if(boss()||TEST)return 99;const d=lf(),t=today();return 15-(d.dgD===t?d.dgN|0:0)-W.q.d.filter(q=>floor((q[1]+288e5)/864e5)===t).length};
-const bagFull=()=>!TEST&&(lf().inv?.length||0)+W.q.f.length>=40;
+const bagFull=()=>!TEST&&(lf().inv?.length||0)+W.q.f.filter(q=>!q[3]).length>=40;
+/* 身上帶著的雲湖傳說魚（老漁翁想要）：剛釣到還沒回小鎮的，加上小鎮背包裡的。送給他以後，圖鑑還是算釣到過 */
+const isLeg=id=>{const f=Y.fishBy[id];return !!f&&f.r===4&&!f.need};
+const legends=()=>{const G=(W.q.gv||[]).map(g=>g.join()),L=W.q.f.filter(q=>!q[3]&&isLeg(q[0])).map(q=>({f:Y.fishBy[q[0]],cm:q[1],q}));for(const e of lf().inv||[])if(isLeg(e[0])){const i=G.indexOf(e[0]+','+e[1]);if(i>=0)G.splice(i,1);else L.push({f:Y.fishBy[e[0]],cm:e[1],e})}return L};
+const giveLeg=o=>{if(o.q){const q=W.q.f.find(q=>q[0]===o.q[0]&&q[2]===o.q[2]&&!q[3]);if(q)q[3]=1}else(W.q.gv||(W.q.gv=[])).push([o.e[0],o.e[1]]);save()};
 /* ---------- 聲音 ---------- */
 let own=null;const tone=(f,d=.1,v=.05,type='sine',at=0)=>{try{const S=window.LakeSound;if(S&&!S.on)return;const ac=S?.ctx||own||(own=new(window.AudioContext||webkitAudioContext)());if(ac.state!=='running')return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0003,t+max(.03,d));o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}catch{}};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
@@ -70,5 +74,5 @@ const region=(x,z)=>{if(inPool(x,z)<6)return '瀑';if(hypot(x-2,z+9)<17&&x<13)re
 const parts=[];let scene=null,on=false;const lakeOn=()=>{const s=L.state();return s.zoneId==='cloudlake'&&!s.viewing58&&!!X.scene};
 const hook=window.LakeHook,f0=hook.frame;hook.frame=function(t,dt){f0.call(hook,t,dt);try{const o=lakeOn();if(!o||X.scene!==scene){if(on)parts.forEach(p=>p.leave());fx.length=0;on=false;scene=X.scene;ui.hidden=true;if(!o)return}if(!on){if(!X.zone||!ST.zone||ST.zone!=='cloudlake')return;on=true;if(!W.rod&&ST.S.got.some(g=>g.name==='江山竿')){W.rod=1;save()}ui.hidden=false;parts.forEach(p=>p.enter())}dt=min(.06,dt);const f=free();for(const p of parts)p.frame(dt,f);fxStep(dt);layout()}catch(e){if(!Y.err){Y.err=String(e&&e.stack||e);console.error('雲湖抓蟲釣魚',e)}}};
 ui.hidden=true;
-Object.assign(Y,{TEST,X,H,ST,get W(){return W},save,have,count,record,energy,pay,NETS,RATE,net,nets,netNext,netLeft,rod,rodsOwn,hasJS,bait,baitN,baitsOwn,baitUse,fishLeft,shovel,digLeft,bagFull,tone,buzz,ui,chip,toast,free,tex,soft,star,puff,ring,water,deep,region,bridgeZ,parts,boss,lf,today});
+Object.assign(Y,{TEST,X,H,ST,get W(){return W},save,have,count,record,energy,pay,NETS,RATE,net,nets,netNext,netLeft,rod,rodsOwn,hasJS,bait,baitN,baitsOwn,baitUse,fishLeft,shovel,digLeft,bagFull,legends,giveLeg,tone,buzz,ui,chip,toast,free,tex,soft,star,puff,ring,water,deep,region,bridgeZ,parts,boss,lf,today});
 })();
