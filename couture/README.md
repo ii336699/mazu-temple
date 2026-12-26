@@ -4,7 +4,7 @@
 
 ## 主委限定
 
-詳見 CHAIR.md。正式環境須將主委的遊戲帳號綁定至 Worker 私密變數 `COUTURE_CHAIR_UID`。原有 `checkKey` 驗證繼續生效。未綁定或格式錯誤時不自動開放，也不接受新的典藏贈送。另有預設關閉的 `COUTURE_CHAIR_BY_KEY`，讓通過主委密碼的每台設備都算主委，見 CHAIR.md。既有合法單件授權繼續有效。
+詳見 CHAIR.md。認主委照原本的 `checkKey`（主委密碼或記住的設備），不用另外設定。主委登入就有 36 件，其他人只有主委送的那幾件，或一番賞抽到的那一件。
 
 ## 建置順序
 
@@ -17,10 +17,9 @@ node prism/build.cjs
 node couture/build.cjs
 node --check public/couture-v1/set.js
 node --check src/worker.js
-node couture/test-chair.cjs
-node couture/test-seat.cjs src/worker.js
 node prism/test-prism-worker.cjs src/worker.js
 node couture/test-worker.cjs src/worker.js
+node couture/test-chair.cjs src/worker.js
 node couture/test-client.cjs public/index.html
 ```
 

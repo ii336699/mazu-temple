@@ -15,38 +15,12 @@ const coutureSlots=new Map(COUTURE_ROWS.flatMap(([,h,c,b])=>[[h,0],[c,-1],[b,4]]
 // fit exactly in a JS Number. Never truncate them with 32-bit operators.
 const coutureBits=new Map(Array.from(coutureSlots.keys(),(id,i)=>[id,2**i]));
 const coutureKey=uid=>"couture:"+uid;
-// The chair role has virtual ownership. Never persist the role in a player save
-// or a per-account grant list. Absence or invalid configuration grants nothing.
-function coutureChair(env,uid){
-  const bound=env?.COUTURE_CHAIR_UID;
-  return typeof bound==="string" && /^[a-f0-9]{24,40}$/.test(bound) && uid===bound;
-}
-// Optional second way to know the chair, OFF unless the Worker variable
-// COUTURE_CHAIR_BY_KEY is exactly "1": a browser that passed checkKey (chair password or
-// trusted device) on /me or /gifts holds a seat. The chair's page has no server save, so
-// each of the chair's devices has a UID of its own and one bound UID covers a single
-// browser. A wrong key, a removed device or starting the game as an ordinary character
-// gives the seat up. Names, public IDs and client flags are never read.
-const COUTURE_SEATS="coutureSeats",COUTURE_SEAT_MS=30*864e5;
-const coutureByKey=env=>env?.COUTURE_CHAIR_BY_KEY==="1";
-async function coutureSeated(storage,uid,env){
-  if(!coutureByKey(env))return false;
-  const seats=await storage.get(COUTURE_SEATS),at=seats&&Object.hasOwn(seats,uid)?seats[uid]:0;
-  return typeof at==="number"&&at>0&&Date.now()-at<COUTURE_SEAT_MS;
-}
-async function coutureSeat(storage,uid,env,passed){
-  if(passed===null||!coutureByKey(env)||!/^[a-f0-9]{24,40}$/.test(uid||""))return;
-  const seats=await storage.get(COUTURE_SEATS)||{},at=Object.hasOwn(seats,uid)?seats[uid]:0,now=Date.now();
-  if(passed?now-at<36e5:!at)return; // At most one write an hour for each device.
-  if(passed)seats[uid]=now;else delete seats[uid];
-  await storage.put(COUTURE_SEATS,Object.fromEntries(Object.entries(seats).sort((a,b)=>b[1]-a[1]).slice(0,24)));
-}
-// A server that cannot read its own password right now (unset) or a locked connection says
-// nothing about who this is: leave the seat as it was.
-const couturePassed=auth=>auth?.ok===true?true:auth?.unset||auth?.locked?null:false;
-const coutureOwnsAll=async(storage,uid,env)=>coutureChair(env,uid)||await coutureSeated(storage,uid,env);
-const coutureList=async(storage,uid,env)=>{
-  if(await coutureOwnsAll(storage,uid,env))return Array.from(coutureSlots.keys());
+// The chair has every piece, as with every other accessory, for as long as this browser is in
+// the game as the chair. The mark is set at the door by the same checkKey as any chair gift and
+// cleared when the browser comes in as an ordinary character. It is never written as gifts.
+const coutureBoss=uid=>"coutureBoss:"+uid;
+const coutureList=async(storage,uid)=>{
+  if(await storage.get(coutureBoss(uid))===1)return Array.from(coutureSlots.keys());
   const list=await storage.get(coutureKey(uid));
   return Array.isArray(list)?list.filter(k=>coutureSlots.has(k)):[];
 };
@@ -109,17 +83,23 @@ async function couturePresence(hall,a,p){
   if(style&&!owns(style))p.l[3]=3;
   if(eq)for(let i=0;i<eq.length;i++)if(coutureSlots.has(eq[i])&&!owns(eq[i]))eq[i]=0;
 }
-async function coutureGive(lobby,uid,b,k,to,auth){
-  if(auth?.ok!==true||!(coutureChair(lobby.env,uid)||coutureByKey(lobby.env)))return json({ok:false,bound:true,chair:false});
+// The chair's page asks once, when the chair password or a trusted device is accepted at the
+// door. It can only ask for itself, and no letters pile up in the gift box.
+const coutureOwnAsk=b=>b?.own===1&&b.kind==="x"&&b.k==="couture"&&b.to==="me";
+async function coutureOwn(lobby,uid){
+  if(await lobby.ctx.storage.get(coutureBoss(uid))!==1)await lobby.ctx.storage.put(coutureBoss(uid),1);
+  return json({ok:true,couture:await coutureList(lobby.ctx.storage,uid)});
+}
+async function coutureLeave(storage,uid){
+  if(await storage.get(coutureBoss(uid))!==undefined)await storage.delete(coutureBoss(uid));
+}
+async function coutureGive(lobby,uid,b,k,to){
   if(b.kind!=="x"||k!==b.k||!coutureSlots.has(k)||b.n!==1||b.to!==to||b.online||
      to==="all"||to==="online"||(to!=="me"&&!/^[a-z0-9]{6,16}$/.test(to)))return json({ok:false,bound:true});
   const owner=to==="me"?uid:await lobby.ownerOfPid(to);
   if(!owner)return json({ok:false,nouser:true});
-  await coutureSeat(lobby.ctx.storage,uid,lobby.env,true);
-  if(await coutureOwnsAll(lobby.ctx.storage,owner,lobby.env))return json({ok:true,duplicate:true});
   const duplicate=await lobby.ctx.storage.transaction(async tx=>{
-    const prior=await tx.get(coutureKey(owner));
-    const list=Array.isArray(prior)?prior:[];
+    const list=await coutureList(tx,owner);
     if(list.includes(k))return true;
     const gifts=await tx.get("G:"+owner)||[];
     gifts.push({g:crypto.randomUUID(),kind:"x",k,n:1,from:"主委",at:Date.now()});
@@ -133,7 +113,7 @@ async function coutureGive(lobby,uid,b,k,to,auth){
 `;
 module.exports=function patch(source){
   if(source.includes(stamp)){
-    if(!source.includes('function coutureChair(')||!source.includes('"couturec11"'))throw Error('Stale Couture worker. Rebuild from clean game sources.');
+    if(!source.includes('"couturec11"'))throw Error('Stale Couture worker. Rebuild from clean game sources.');
     return source;
   }
   function one(before,after,n=1){
@@ -150,31 +130,25 @@ module.exports=function patch(source){
   prefix('if(url.pathname==="/prism-check"){',`
     if(url.pathname==="/couture-check"){
       const uid=req.headers.get("x-uid");
-      return json({couture:/^[a-f0-9]{24,40}$/.test(uid||"")?await coutureList(this.ctx.storage,uid,this.env):[]});
+      return json({couture:/^[a-f0-9]{24,40}$/.test(uid||"")?await coutureList(this.ctx.storage,uid):[]});
     }
     `);
+  // Only an ordinary character's page starts with GET /save. The chair's page never does.
+  one('if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid;',
+      'if (req.method === "GET") { await coutureLeave(this.ctx.storage,uid); const sid = crypto.randomUUID().slice(0, 12); P.sid = sid;');
   // Sanitize before writes, reads and migration conflict responses.
-  one('const prism=await prismMask(this.ctx.storage,uid);','const prism=await prismMask(this.ctx.storage,uid),couture=await coutureList(this.ctx.storage,uid,this.env);',2);
+  one('const prism=await prismMask(this.ctx.storage,uid);','const prism=await prismMask(this.ctx.storage,uid),couture=await coutureList(this.ctx.storage,uid);',2);
   one('prismSave(F?.full,prism);','prismSave(F?.full,prism);coutureSave(F?.full,couture);',2);
   suffix('prismSave(full,prism);','coutureSave(full,couture);');
   suffix('at: F ? F.at : 0, prism,',' couture,');
-  one('prism:await prismMask(this.ctx.storage,uid)','prism:await prismMask(this.ctx.storage,uid), couture:await coutureList(this.ctx.storage,uid,this.env)',2);
-  suffix('prism:await prismMask(this.ctx.storage,owner),',' couture:await coutureList(this.ctx.storage,owner,this.env),');
-  // The seat follows the key check of the chair page's own /me and /gifts requests (a password
-  // typed at the door is not remembered by the page, so later requests may carry none), and an
-  // ordinary character's first /save gives it up. No-ops while COUTURE_CHAIR_BY_KEY is off.
-  if(source.includes('if (pp && req.headers.get("x-key")) {')){
-    one('if (pp && req.headers.get("x-key")) { const auth = await this.checkKey(req); if (auth.ok) {',
-        'if (pp && req.headers.get("x-key")) { const auth = await this.checkKey(req); await coutureSeat(this.ctx.storage,uid,this.env,couturePassed(auth)); if (auth.ok) {');
-    one('if (url.pathname === "/me" && req.method === "GET") {',
-        'if (url.pathname === "/me" && req.method === "GET") { if (coutureByKey(this.env) && req.headers.get("x-key")) await coutureSeat(this.ctx.storage,uid,this.env,couturePassed(await this.checkKey(req)));');
-    one('if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid;',
-        'if (req.method === "GET") { await coutureSeat(this.ctx.storage,uid,this.env,false); const sid = crypto.randomUUID().slice(0, 12); P.sid = sid;');
-  }else if(source.includes('export class Lobby'))throw Error('Couture seat anchor missing in /gifts');
+  one('prism:await prismMask(this.ctx.storage,uid)','prism:await prismMask(this.ctx.storage,uid), couture:await coutureList(this.ctx.storage,uid)',2);
+  suffix('prism:await prismMask(this.ctx.storage,owner),',' couture:await coutureList(this.ctx.storage,owner),');
   const chair='if (url.pathname === "/gift" && req.method === "POST") {\n        const auth = await this.checkKey(req); if (!auth.ok) return json(auth);';
   const grant='if (prismId(k)||prismId(b.k))return prismGive(this,uid,b,k,to);';
   if(!source.includes(chair)||source.indexOf(grant)<source.indexOf(chair))throw Error('Couture requires the authenticated chair gift handler');
-  prefix(grant,`if(coutureReserved(k)||coutureReserved(b.k))return coutureGive(this,uid,b,k,to,auth);
+  prefix(grant,`if(coutureOwnAsk(b))return coutureOwn(this,uid);
+        if(k==="couture")return json({ok:false,bound:true});
+        if(coutureReserved(k)||coutureReserved(b.k))return coutureGive(this,uid,b,k,to);
         if(kind==="pk"&&couturePacket(b.it))return json({ok:false,bound:true});
         `);
   prefix('if(prismId(b.k)||prismInPacket(b.it))', 'if(coutureReserved(b.k)||couturePacket(b.it))return json({ok:false,bound:true});\n        ');

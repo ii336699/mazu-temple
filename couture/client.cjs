@@ -46,14 +46,14 @@ module.exports=function install(h){
       'if(me.sp&&GIFT_TO&&GIFT_TO[0]&&GIFT_TO[0]!=="all"&&GIFT_TO[0]!=="online")c.unshift(...CoutureGift.cats);')
   after('GIFT_TO=[id,name]; GIFT_D=null;', 'if(CoutureGift.known(GIFT_X))GIFT_X=null;if(CoutureGift.known(GIFT_S?.k))GIFT_S=null;')
   after('async function giftGo(g){','\n  if(CoutureGift.known(g.k)&&(!GIFT_TO?.[0]||GIFT_TO[0]==="all"||GIFT_TO[0]==="online"))return toast("請指定一位收件人")')
-  // The chair's password is checked at the door and not kept. Tell the account server in the same
-  // breath, then fetch the outfits when somebody becomes the chair in the middle of a session.
+  // The chair has every piece, as with every other accessory. The password is checked at the door
+  // and not kept, so ask for them there, then fetch them when somebody becomes the chair mid-session.
   sub('return res.ok&&(await res.json()).ok===true;',
-      'const passed=res.ok&&(await res.json()).ok===true;if(passed)try{const u=localStorage.getItem("mz.u");await fetch("/me",{headers:u?{"x-key":key,"x-mzu":u}:{"x-key":key},redirect:"error",mode:"same-origin",cache:"no-store",signal:controller.signal});}catch(_){}return passed;')
+      'const passed=res.ok&&(await res.json()).ok===true;if(passed)try{const u=localStorage.getItem("mz.u");await fetch("/gift",{method:"POST",headers:{"content-type":"application/json","x-key":key,...(u?{"x-mzu":u}:{})},body:JSON.stringify({to:"me",kind:"x",k:"couture",n:1,own:1}),redirect:"error",mode:"same-origin",cache:"no-store",signal:controller.signal});}catch(_){}return passed;')
   after('if(ok) toast("✨ 主委駕到 ✨",3200);','if(ok)setTimeout(giftFetch,800);')
   // A refused collection gift is not a wrong password: say why, and keep the remembered key.
   after('online:GIFT_TO[0]==="all"&&GIFT_ONLINE})}); const j=await r.json().catch(()=>({}));',
-      ' if(j.bound)return toast(j.chair===false?"這台設備還不是典藏款的主委帳號，沒有送出":"典藏款一次只能送一件給一位玩家，沒有送出",4200);')
+      ' if(j.bound)return toast("典藏款一次只能送一件給一位玩家，沒有送出",4200);')
   sub('/prism-${g.k.slice(5)}.webp','${CoutureGift.icon(g.k)}')
   sub('/prism-${k.slice(5)}.webp','${CoutureGift.icon(k)}')
   sub('g.k==="prismgown"?"在換造型','(g.k==="prismgown"||CoutureGift.slot(g.k)==="style")?"在換造型')
