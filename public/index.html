@@ -27626,8 +27626,8 @@ HANDLERS.xqBook=()=>xqBook(); L.xqBook=xqBook;
 HANDLERS.hill39=v=>{closeSheet();window.MZ_REGX?.moonLife39?.[v]?.()};
 HANDLERS.zoneTask39=v=>{closeSheet();window.MZ_REGX?.journey?.task(v)};
 function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="good" style="display:block;padding:9px 12px;margin:6px 0"><b>${ic} ${t}</b><br><small style="line-height:1.5">${nx}</small></div>`); const tmr="明天再來找", td=today();
-  const job=active58(),offer=job&&offer58(job);
-  if(offer)add("🌙","丘陵委託 · "+QNPC[job.host].name,hosts58[job.host]+offer.card+"交件可選平安幣或月光珠子。");
+  /* 六個人各要什麼、背包有沒有、今天交了幾件，一次看完再決定去找誰 */
+  if(qMap()==="moon"&&QI().moonComplete50){const J=jobs58();add("🌙","丘陵委託",J.length?J.map(job=>{const o=offer58(job);return o?`<div style="display:flex;gap:10px;align-items:center;margin:7px 0 0"><img width="38" height="38" style="flex:none;object-fit:contain" src="${o.item.icon}" alt=""><span><b>${QNPC[job.host].name}</b>（${hosts58[job.host]}）今天 ${job.n}／${MAX58} 件<br>要 ${o.item.name}，背包有 ${o.count}</span></div>`:""}).join("")+`<div style="margin-top:7px">不想做的可以當面換一個，每人一天能換 ${ROLL58} 次。</div>`:"今天的委託都做完了，明天再來。")}
   window.MZ_REGX?.journey?.rows(add);
   if(LF().wang57===1)add("🎣","誰的舊釣具？","老王好像在蒐集這些零件，回小鎮找他問問。");
   if(LF().wang57===2)add("🎣","月櫻竿 · 老王的舊釣具", (wangParts57().every(p=>p.have)?"找齊了！回小鎮交給老王。":"帶鏟子去望月丘陵，找地上會發光的裂縫。")+wangList57());
@@ -28269,8 +28269,15 @@ function pool58(kind){
  if(kind==="bug")return hillBugs50.filter(b=>b[4]<4).map(b=>({id:"bug:"+b[0],name:b[1],icon:bugPic(b[0]),value:b[8]}));
  return HillDig57.all.filter(q=>q[3]!=="tackle").map(q=>({id:"dig:"+q[0],name:q[1],icon:q[2],value:q[4]}));
 }
-/* (12/26 18:17 主委「委託任務改成不能無限接…每天每個NPC只有一個委託」): 每天六位各一件，當天就定好：挖、釣、抓各兩件。
-   l = 今天的六件 {host,kind,id,seq,done}，cur = 現在輪到哪一件。婉拒只是先看下一位，之後還會輪回來。 */
+/* 每天六位，每人三件；內容不喜歡可以換，每人一天能換五次（12/26 23:18 主委「改成每個NPC三次 但可以刷新任務內容5次 選想要的」；
+   18:17 那版是每人一件、一次只輪到一位）。六位都可以直接去找，不用排隊。
+   l = 今天的六位 {host,kind,id,seq,n 交了幾件,r 換了幾次,h 今天看過的,done 三件都交了}。早上第一輪挖、釣、抓各兩件，之後的隨機。 */
+const MAX58=3,ROLL58=5;
+function roll58(job,D){
+ job.h=(job.h||[]).concat(job.id);
+ const used=new Set(D.l.map(q=>q.id).concat(job.h)),ks=["dig","fish","bug"].sort(()=>Math.random()-.5);
+ for(const kind of ks){const list=pool58(kind).filter(q=>!used.has(q.id));if(list.length){job.kind=kind;job.id=list[Math.floor(Math.random()*list.length)].id;return}}
+}
 function day58(){
  const d=LF();let D=d.errands58;
  if(!D||D.d!==today()||!Array.isArray(D.l)){
@@ -28278,26 +28285,25 @@ function day58(){
   const kinds=mix(["dig","dig","fish","fish","bug","bug"]),used=new Set();
   D=d.errands58={d:today(),cur:0,l:mix(Object.keys(hosts58)).map((host,i)=>{
    const list=pool58(kinds[i]).filter(q=>!used.has(q.id)),id=list[Math.floor(Math.random()*list.length)].id;used.add(id);
-   return {host,kind:kinds[i],id,seq:today()*10+i,done:0};
+   return {host,kind:kinds[i],id,seq:today()*10+i,n:0,r:0,done:0};
   })};
   delete d.errand58;
  }
+ /* 改版那天已經交過一件的：算一件，接著給第二件 */
+ for(const q of D.l)if(q.n==null){q.n=q.done?1:0;q.r=0;if(q.done){q.done=0;roll58(q,D)}}
  return D;
 }
-function next58(){
- const D=day58(),n=D.l.length;
- for(let i=1;i<=n;i++){const j=(D.cur+i)%n;if(!D.l[j].done&&qNpcPos(D.l[j].host)){D.cur=j;return D.l[j]}}
+/* 現在在丘陵找得到、今天還沒做滿的人 */
+function jobs58(){
+ if(null||qMap()!=="moon"||!QI().moonComplete50)return [];
+ return day58().l.filter(q=>!q.done&&qNpcPos(q.host));
 }
-function active58(){
- if(null||qMap()!=="moon"||!QI().moonComplete50)return;
- const D=day58(),job=D.l[D.cur];
- return job&&!job.done&&qNpcPos(job.host)?job:next58();
-}
+const key58=job=>job.seq+"."+job.n+"."+job.r;
 MZ_QUEST.ensureErrand58=()=>{
  if(null||qMap()!=="moon"||!QI().moonComplete50)return;
  const D=LF().errands58;if(D&&D.d===today())return;
- if(!active58())return;
- save();qMarkAll();toast("今天丘陵有六個人想請你幫忙，看看任務清單吧。",3300);
+ if(!jobs58().length)return;
+ save();qMarkAll();toast("今天丘陵有六個人想請你幫忙，每人三件。看看任務清單吧。",3300);
 };
 function offer58(job){
  const item=pool58(job.kind).find(a=>a.id===job.id);if(!item)return;
@@ -28309,9 +28315,9 @@ function offer58(job){
  const card='<div class="lf-row"><img width="56" height="56" src="'+item.icon+'"><div class="t"><b>'+item.name+' × 1</b><br>背包有 '+count+(i>=0?'　交最小的 '+cm+' 公分':'')+'<br><small>'+({dig:'丘陵挖掘',fish:'丘陵釣魚',bug:'丘陵捕蟲'})[job.kind]+'</small></div></div>';
  return {i,count,coins,pearls,card,item};
 }
-function near58(job){return job&&job===active58()&&qNear(qNpcPos(job.host),3.6)}
+function near58(){let best,bd=3.6;for(const q of jobs58()){const p=qNpcPos(q.host),r=Math.hypot(meAv.pos.x-p[0],meAv.pos.y-p[1]);if(r<bd){bd=r;best=q}}return best}
 function speak58(job){
- if(!near58(job))return;
+ if(!job||near58()!==job)return;
  const o=offer58(job);if(!o)return;
  const request={
    cake49:["我把山裡的小物畫在餅袋上。這回想畫","小客人說要吃魚形的餅，還指定得像","新餅模上想刻隻"],
@@ -28321,23 +28327,31 @@ function speak58(job){
    xiaoli:["我和小影在比誰更會挖寶。你挖過","我在水裡看見一道影子，會不會是","草叢裡剛才有東西動了一下，會是"],
    hulu:["我想給小傢伙們上一堂尋寶課，還缺","小貓頭鷹問我，從天上怎麼認出","小貓頭鷹一直吵著要看"]
  }[job.host][["dig","fish","bug"].indexOf(job.kind)]+o.item.name+(job.host==="xiaoli"||job.host==="tuzhang"&&job.kind==="bug"?"？":"。");
- const pay=(v,label)=>'<button class="primary" data-act="hillPay58" data-v="'+job.seq+'-'+v+'" '+(o.count?'':'disabled')+'>'+label+'</button>';
- openSheet("hill58",QNPC[job.host].name+' · 丘陵委託','<p class="lead">'+request+'能帶來給我嗎？'+(job.kind==="dig"?"":"看完我會送牠回去。")+'</p>'+o.card+
- '<p>交一件，謝禮挑一種。'+(o.count?'':'帶來後再找我就好。')+'</p><div class="row" style="flex-wrap:wrap">'+pay("coin",o.coins+" 平安幣")+pay("pearl",'<img width="28" style="vertical-align:middle" src="'+HillDig57.path+'pearl58.webp"> 月光珠子 × '+o.pearls)+'</div><p class="note">月光珠子　好像可以換到什麼東西…？</p><button class="secondary" data-act="hillPay58" data-v="'+job.seq+'-skip">先看看其他人的委託</button>');
+ const pay=(v,label)=>'<button class="primary" data-act="hillPay58" data-v="'+key58(job)+'-'+v+'" '+(o.count?'':'disabled')+'>'+label+'</button>';
+ const left=ROLL58-job.r,other=qNow1(); /* （這個人身上還有別的任務時，也從這裡接） */
+ openSheet("hill58",QNPC[job.host].name,'<p class="note" style="margin:0 0 6px">丘陵委託　今天第 '+(job.n+1)+'／'+MAX58+' 件</p><p class="lead">'+request+'能帶來給我嗎？'+(job.kind==="dig"?"":"看完我會送牠回去。")+'</p>'+o.card+'<div class="row" style="margin:8px 0 0"><button class="secondary" data-act="hillPay58" data-v="'+key58(job)+'-roll" '+(left>0?'':'disabled')+'>'+(left>0?'換一個委託（還能換 '+left+' 次）':'今天不能再換了')+'</button></div>'+
+ '<p>交一件，謝禮挑一種。'+(o.count?'':'帶來後再找我就好。')+'</p><div class="row" style="flex-wrap:wrap">'+pay("coin",o.coins+" 平安幣")+pay("pearl",'<img width="28" style="vertical-align:middle" src="'+HillDig57.path+'pearl58.webp"> 月光珠子 × '+o.pearls)+'</div><p class="note">月光珠子　好像可以換到什麼東西…？</p>'+(other&&!other.hold?'<div class="row"><button class="secondary" data-act="hillOther58">'+other.t+'</button></div>':''));
 }
 HANDLERS.hillPay58=v=>{
- const job=active58();if(sheetKind!=="hill58"||!near58(job))return;
- const [seq,pay]=v.split("-");if(+seq!==job.seq||!["coin","pearl","skip"].includes(pay))return;
- const d=LF();let note="";
- if(pay!=="skip"){
-   const o=offer58(job);if(!o?.count)return speak58(job);
-   if(o.item.fish)d.inv.splice(o.i,1);else giAdd(job.id,-1);
-   if(pay==="coin"){bag.coins+=o.coins;note="平安幣 +"+o.coins}
-   else{d.moonPearls58=(d.moonPearls58|0)+o.pearls;note="月光珠子 +"+o.pearls}
-   job.done=1;
+ const job=near58();if(sheetKind!=="hill58"||!job)return;
+ const [key,pay]=v.split("-");if(!["coin","pearl","roll"].includes(pay))return;
+ if(key!==key58(job))return speak58(job); /* （畫面開著時換日，或按了兩下） */
+ const d=LF(),D=day58();
+ if(pay==="roll"){
+   if(job.r>=ROLL58)return;
+   job.r++;roll58(job,D);save();qMarkAll();try{profSave(false)}catch(_){}
+   return speak58(job);
  }
- const after=next58(),left=day58().l.filter(q=>!q.done).length;save();closeSheet();qMarkAll();try{profSave(true)}catch(_){}
- toast((note?note+"　":"")+(after?"下一份委託在"+hosts58[after.host]+"，今天還有 "+left+" 件":"今天的委託都完成了，明天再來"),3200);
+ const o=offer58(job);if(!o?.count)return speak58(job);
+ let note;
+ if(o.item.fish)d.inv.splice(o.i,1);else giAdd(job.id,-1);
+ if(pay==="coin"){bag.coins+=o.coins;note="平安幣 +"+o.coins}
+ else{d.moonPearls58=(d.moonPearls58|0)+o.pearls;note="月光珠子 +"+o.pearls}
+ job.n++;if(job.n>=MAX58)job.done=1;else roll58(job,D);
+ save();qMarkAll();try{profSave(true)}catch(_){}
+ if(!job.done){speak58(job);return toast(note+"　還有下一件",2600)}
+ closeSheet();const rest=D.l.filter(q=>!q.done);
+ toast(note+"　"+(rest.length?"這裡的三件都做完了":"今天全部做完了"),3000);
 };
 
 /* 一番賞 (12/26 17:49 主委)：畫面和撕紙在 public/ichi/ichi.js，打開才下載。這裡只給它錢包、存檔、聲音。 */
@@ -28392,7 +28406,10 @@ HANDLERS.ichiDoor=async()=>{ let j=null; try{ j=await (await fetch("/ichi",{head
   el.innerHTML='<div class="goods"><button class="good" data-act="ichiOpen"><span class="name">一番賞</span><span class="meta">'+(j.none?"還沒開季":n?"第 "+j.s+" 季　還剩 "+n+" 張":"第 "+j.s+" 季　全部抽完了")+'</span></button></div>'; };
 
 function qNow(){ if(myFly||window.moonBusy29) return null; /* 飛行中不算 */
-  const job=active58();if(near58(job))return {t:"❗ "+QNPC[job.host].name+" · 丘陵委託",f:()=>speak58(job)};
+  const job=near58();if(job)return {t:"❗ "+QNPC[job.host].name+" · 丘陵委託",f:()=>speak58(job)};
+  return qNow1(); }
+HANDLERS.hillOther58=()=>{ closeSheet(); const k=qNow1(); if(k&&!k.hold)k.f(); };
+function qNow1(){
   const list=qMap()==="moon"||null?QDEF.slice().sort((a,b)=>{
     const rank=q=>qData32().qt===q.id?0:QS()[q.id]?1:2;
     return rank(a)-rank(b);
@@ -28487,8 +28504,7 @@ function qMark(key,kind,xz,y,model){ let m=QV.marks.get(key); if(!m){ if(kind===
   m.userData.on=1; m.userData.xz=xz; m.userData.y=y; return m; }
 function qMarkAll(){ QV.tt=0; QV.now=null; if(QV.chip)QV.chip.hidden=true; }
 function qMarksTick(dt){ const t=performance.now()/1000; QV.marks.forEach(m=>m.userData.on=0);
-  const job=active58(),pos=job&&qNpcPos(job.host);
-  if(qNear(pos,24))qMark("moonErrand58","give",pos,1.9);
+  for(const job of jobs58()){const pos=qNpcPos(job.host);if(qNear(pos,24))qMark("moonErrand58:"+job.host,"give",pos,1.9)}
   for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
     if(!S&&qAvail(q)){ const p=qNpcPos(q.giver); if(p&&(q.map!=="moon"||qNear(p,24))) qMark("g:"+q.id,"give",p,q.mark49??({cake49:1.69,bloom49:1.69,altar49:1.66,yueya:1.87})[q.giver]); continue; }
     if(!S||S.done)continue;const st=qStep(q);if(!st)continue; const w=qWhere(st); if(!w||!qNear(w,90)) continue;
