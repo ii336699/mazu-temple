@@ -46,7 +46,7 @@ const css=document.createElement("style"); css.textContent=`
 .ich-pay{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px!important}
 .ich-pay button{border:1.5px solid rgba(243,207,134,.28);background:none;border-radius:6px;padding:7px 10px;text-align:left;min-height:50px;line-height:1.3}
 .ich-pay button[aria-pressed=true]{border-color:#f3cf86;background:rgba(243,207,134,.13)}
-.ich-pay strong{display:block;font-size:15px;white-space:nowrap}.ich-pay strong img{width:20px;height:20px;vertical-align:-4px;margin-right:3px}.ich-pay small{font-size:12px;color:#cbb08a}
+.ich-pay span{display:block;font-size:13px;color:#e7cfa8;white-space:nowrap}.ich-pay span img{width:16px;height:16px;vertical-align:-3px;margin-right:2px}.ich-pay strong{display:block;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.ich-pay small{font-size:12px;color:#cbb08a}
 .ich-go{width:100%;min-height:52px;border:0;border-radius:6px;background:#d8382a;color:#fff6e2!important;font-size:18px!important;font-weight:700!important;box-shadow:0 3px 0 #7d150e}
 .ich-go:active{transform:translateY(2px);box-shadow:0 1px 0 #7d150e}.ich-go:disabled{background:#4b2a24;color:#b89f86!important;box-shadow:none}
 .ich button:focus-visible{outline:3px solid #fff2c4;outline-offset:2px}
@@ -282,6 +282,9 @@ function stage(g,L,i){ if(STG||!L.length) return; if(SHOPX.on) return detail(g,1
   show(); }
 const prizes=g=>slots(g).flatMap((P,i)=>P.l.map(w=>({w,tag:("ABC".includes(g)?"第 "+(i+1)+" 個"+(D.slot[g][i]?"":"（已抽走）"):"抽走第 100 張的人拿到")+(P.l.length>1?P.r?"　從 "+P.l.length+" 樣隨機拿一樣":"　整組 "+P.l.length+" 樣都有":"")})));
 
+/* 可以付的三種 */
+const PAY=["coin","pearl","tok"], PN={coin:"平安幣",pearl:"月光珠子",tok:"扭蛋幣"}, purse=k=>k==="pearl"?G.pearls():k==="tok"?G.toks():G.coins();
+
 /* ================= 伺服器 ================= */
 let D=null, el=null, main=null, foot=null, ED=null, sel=[], pay="coin", busy=false, poll=0, tear=null, fonts=null;
 let PR=null; /* 獎品表很長，版本沒變伺服器就不重送 */
@@ -295,8 +298,8 @@ const rid=()=>{ const a=crypto.getRandomValues(new Uint8Array(12)); return Array
 async function settle(P){ let j; try{ j=await ask({op:"buy",s:P.s,nos:P.nos,pay:P.pay,cost:P.cost,rid:P.rid,name:G.me.name||""}); }catch(e){ return null; }
   if(!G.bag.ichiP||G.bag.ichiP.rid!==P.rid) return j; if(!j.got) if(!P.free) G.add(P.pay,P.cost); delete G.bag.ichiP; G.keep(); return j; }
 const WHY={taken:"有人先抽走了其中一張，重新選一下",max:"超過這一季每人可以抽的張數了",price:"價錢剛剛改了，請再按一次",shut:"這一季已經結束了"};
-async function buy(){ if(busy||!sel.length||!D||!D.px) return; const cost=D.px[pay]*sel.length, have=pay==="pearl"?G.pearls():G.coins();
-  if(!G.me.sp&&have<cost){ G.toast(pay==="pearl"?"月光珠子不夠":"平安幣不夠",2200); return; }
+async function buy(){ if(busy||!sel.length||!D||!D.px) return; const cost=D.px[pay]*sel.length, have=purse(pay);
+  if(!G.me.sp&&have<cost){ G.toast(PN[pay]+"不夠",2200); return; }
   busy=true; paint(); const P=G.bag.ichiP={rid:rid(),s:D.s,nos:sel.slice(),pay,cost,free:G.me.sp?1:0}; G.add(pay,-cost); G.keep();
   const j=await settle(P); busy=false; if(!j){ if(el){ G.toast("連線不穩，這筆先保留，重新打開一番賞會接著處理",3600); paint(); } return; }
   if(j.s) D=j; sel=[]; if(!el) return; if(!j.got){ G.toast(WHY[j.why]||"沒有買到，已經退還",3000); paint(); return; } play(j.got); }
@@ -310,7 +313,7 @@ function paint(){ if(!el||tear||ED) return; const y=main.scrollTop;
   el.querySelector(".ich-top small").textContent=D&&D.s?"第 "+D.s+" 季"+(D.name?"　"+D.name:""):"";
   if(!D||D.none){ main.innerHTML='<p style="text-align:center;margin-top:30vh;font-size:17px;line-height:1.8">'+(D?"下一季的籤紙還在準備，晚點再來看看。":"正在搬籤紙…")+'</p>'; foot.hidden=true; return; }
   const free=D.t.filter(x=>!x).length, un=D.mine.filter(m=>!m.o), room=D.px.max?D.px.max-D.used:N; sel=sel.filter(n=>!D.t[n-1]);
-  if(!D.px[pay]) pay=D.px.coin?"coin":"pearl";
+  if(!D.px[pay]) pay=PAY.find(k=>D.px[k])||"coin";
   const card=g=>'<button class="ich-pz'+(D.left[g]?"":" out")+'" style="--c:'+INK[g]+'" data-g="'+g+'"><b>'+g+'<i>賞</i></b><span class="ich-look" style="margin:0;font-size:11px">預覽</span><div class="pp">'+slots(g).map((P,i)=>thumb(P,44,!D.slot[g][i])).join("")+'</div><div class="ich-pip" role="img" aria-label="剩 '+D.left[g]+' 個">'+D.slot[g].map(x=>'<i class="'+(x?"":"no")+'"></i>').join("")+'</div></button>',
     mini=g=>'<button class="ich-pz'+(D.left[g]?"":" out")+'" style="--c:'+INK[g]+'" data-g="'+g+'">'+(slots(g)[0]?'<span style="margin:0;line-height:0;position:relative">'+thumb(slots(g)[0],40).replace(/^<span class="">|<\/span>$/g,"")+'</span>':"")+'<span class="col"><b>'+g+'<i>賞</i></b><em>剩 '+D.left[g]+'</em></span><span class="ich-look" style="margin:0;font-size:11px">預覽</span></button>',
     lastP=D.last&&slots("L")[0];
@@ -320,8 +323,8 @@ function paint(){ if(!el||tear||ED) return; const y=main.scrollTop;
     +(D.win.length?'<section><div class="ich-h"><span>得獎名單</span></div><p class="ich-win">'+D.win.sort((a,b)=>a.g<b.g?-1:a.g>b.g?1:0).map(w=>'<b>'+title(w.g)+'</b>'+esc(w.n)+(w.w?'　'+esc(w.w):'')).join("<br>")+'</p></section>':"")
     +'<p class="ich-rule">全部玩家一起抽同一箱，抽完 '+N+' 張這一季就結束。'+(D.px.max?'每人這一季最多 '+D.px.max+' 張，你抽了 '+D.used+' 張。':"")+'</p></div>';
   main.scrollTop=y; foot.hidden=false; const c=sel.length, end=!free||D.off;
-  const pb=(k,t,h)=>D.px[k]?'<button data-i="pay" data-k="'+k+'" aria-pressed="'+(pay===k)+'"><strong>'+t+'</strong><small>你有 '+(G.me.sp?"無限":num(h))+'</small></button>':"";
-  foot.innerHTML='<div class="ich-pay"'+(end?" hidden style=display:none":D.px.coin&&D.px.pearl?"":' style="grid-template-columns:1fr"')+'>'+pb("coin","平安幣 "+num(D.px.coin),G.coins())+pb("pearl",'<img src="'+G.pearlPic+'" alt="">月光珠子 '+num(D.px.pearl),G.pearls())+'</div><div><button class="ich-go" data-i="buy" '+(c&&!busy&&!end?"":"disabled")+'>'+(end?(free?"這一季已經結束":"這一季全部抽完了"):busy?"正在取籤…":c?"抽 "+c+" 張　"+(pay==="pearl"?"月光珠子 ":"平安幣 ")+num(D.px[pay]*c):room>0?"先選籤紙":"這一季的張數用完了")+'</button></div>'; }
+  const on=PAY.filter(k=>D.px[k]), pb=k=>'<button data-i="pay" data-k="'+k+'" aria-pressed="'+(pay===k)+'"><span>'+(k==="pearl"?'<img src="'+G.pearlPic+'" alt="">':"")+PN[k]+'</span><strong>'+num(D.px[k])+'</strong><small>你有 '+(G.me.sp?"無限":num(purse(k)))+'</small></button>';
+  foot.innerHTML='<div class="ich-pay" style="grid-template-columns:repeat('+on.length+',1fr)'+(end?";display:none":"")+'">'+on.map(pb).join("")+'</div><div><button class="ich-go" data-i="buy" '+(c&&!busy&&!end?"":"disabled")+'>'+(end?(free?"這一季已經結束":"這一季全部抽完了"):busy?"正在取籤…":c?"抽 "+c+" 張　"+PN[pay]+" "+num(D.px[pay]*c):room>0?"先選籤紙":"這一季的張數用完了")+'</button></div>'; }
 function click(e){ const b=e.target.closest("button"); if(!b) return; const a=b.dataset.i; if(a==="x"){ if(ED&&ED.at){ ED.at=null; edPaint(1); } else close(); return; } if(tear||ED) return; if(b.dataset.g){ const g=b.dataset.g, L="ABCL".includes(g)?prizes(g):[]; return L.length?stage(g,L,0):detail(g); } /* A、B、C、最後賞看模型；D、E、F 看圖（主委 12/26 18:21） */
   if(b.dataset.n||a==="rand"){ if(busy||D.off) return; const room=D.px.max?D.px.max-D.used:N, lim=Math.min(10,room); let n=+b.dataset.n; if(!n){ const F=D.t.map((x,i)=>i+1).filter(i=>!D.t[i-1]&&!sel.includes(i)); if(!F.length) return; n=F[Math.floor(Math.random()*F.length)]; }
     if(sel.includes(n)) sel=sel.filter(q=>q!==n); else if(sel.length>=lim){ G.toast(lim<=0?"這一季的張數用完了":room<10?"這一季你還可以抽 "+room+" 張":"一次最多 10 張",2000); return; } else { sel.push(n); G.tone(720,.05,.05,"triangle"); } paint(); }
@@ -363,8 +366,8 @@ const draft=()=>{ try{ localStorage.setItem(DK,JSON.stringify({...ED,at:null,q:"
 async function chair(){ if(el) return; frame(); el.querySelector("h2").textContent="設定一番賞"; main.innerHTML='<p style="text-align:center;margin-top:30vh">讀取中…</p>'; const E0=el; let j;
   try{ j=await ask(); if(!CATL) CATL=G.catalog(); }catch(e){ console.warn("ichi",e); if(el===E0){ G.toast("連不上伺服器，請再試一次",2400); close(); } return; } if(el!==E0) return;
   D=j; let d=null; try{ d=JSON.parse(localStorage.getItem(DK)||"null"); }catch(e){}
-  const o=j.none?{name:"",px:{coin:10000,pearl:6,max:20},cnt:{D:14,E:30},last:0,pr:{}}:j, blank=g=>Array.from({length:"ABC".includes(g)?2:1},()=>({r:0,l:[]}));
-  ED=d&&d.pr?d:{name:o.name,px:{...o.px},D:o.cnt.D,E:o.cnt.E,last:o.last,pr:JSON.parse(JSON.stringify(o.pr||{}))}; for(const g of [...GR,"L"]) if(!Array.isArray(ED.pr[g])||ED.pr[g].length!==blank(g).length) ED.pr[g]=blank(g); ED.at=null; ED.cat="頭飾"; ED.q=""; ED.dirty=!!(d&&d.pr); ED.sure=0; edPaint(); }
+  const o=j.none?{name:"",px:{coin:10000,pearl:6,tok:80,max:20},cnt:{D:14,E:30},last:0,pr:{}}:j, blank=g=>Array.from({length:"ABC".includes(g)?2:1},()=>({r:0,l:[]}));
+  ED=d&&d.pr?d:{name:o.name,px:{...o.px},D:o.cnt.D,E:o.cnt.E,last:o.last,pr:JSON.parse(JSON.stringify(o.pr||{}))}; for(const g of [...GR,"L"]) if(!Array.isArray(ED.pr[g])||ED.pr[g].length!==blank(g).length) ED.pr[g]=blank(g); if(ED.px.tok==null) ED.px.tok=80; ED.at=null; ED.cat="頭飾"; ED.q=""; ED.dirty=!!(d&&d.pr); ED.sure=0; edPaint(); }
 const live=()=>D&&!D.none&&D.t.some(x=>!x);
 function edPaint(top){ if(!ED||!el) return; const y=top?0:main.scrollTop; foot.hidden=false; el.querySelector(".ich-top small").textContent=ED.at?"":D.none?"還沒上架":live()?"第 "+D.s+" 季　還剩 "+D.t.filter(x=>!x).length+" 張"+(D.off?"　暫停中":""):"第 "+D.s+" 季已經抽完"; el.querySelector("h2").textContent=ED.at?"選獎品":"設定一番賞";
   if(ED.at) edPick(); else edList(); main.scrollTop=y; }
@@ -373,7 +376,7 @@ function edList(){ const F=94-ED.D-ED.E, f=(k,t,v,n)=>'<label>'+t+'<input data-f
   main.innerHTML='<div class="ied">'+(ED.dirty?'<p class="ied-n" style="margin:0;color:#f3cf86">有還沒儲存的修改。 <button class="ied-un" data-e="undo" style="background:none;border:0;text-decoration:underline;min-height:40px">放棄修改</button></p>':"")
    +'<section><h4>獎品</h4><div class="ied-s">'+SL.filter(q=>q[0]!=="L").map(row).join("")+'</div></section>'
    +'<section><label class="ied-c"><input type="checkbox" data-e="last" '+(ED.last?"checked":"")+'>有最後賞</label><p class="ied-n" style="margin:0 0 8px">抽走第 100 張的人，除了那一張，再多拿一份最後賞。</p>'+(ED.last?'<div class="ied-s">'+row(["L",0])+'</div>':"")+'</section>'
-   +'<section><h4>價錢和規則</h4><div class="ied-f">'+f("coin","一張幾平安幣",ED.px.coin,1)+f("pearl","一張幾顆月光珠子",ED.px.pearl,1)+f("max","每人一季最多幾張",ED.px.max,1)+f("name","這一季的名字（可不填）",ED.name)+'</div><p class="ied-n">價錢填 0 就是不收那一種。每人張數填 0 就是不限。</p></section>'
+   +'<section><h4>價錢和規則</h4><div class="ied-f">'+f("coin","一張幾平安幣",ED.px.coin,1)+f("pearl","一張幾顆月光珠子",ED.px.pearl,1)+f("tok","一張幾枚扭蛋幣",ED.px.tok,1)+f("max","每人一季最多幾張",ED.px.max,1)+f("name","這一季的名字（可不填）",ED.name)+'</div><p class="ied-n">價錢填 0 就是不收那一種。每人張數填 0 就是不限。</p></section>'
    +'<section><h4>張數</h4><div class="ied-f">'+f("D","D 賞張數",ED.D,1)+f("E","E 賞張數",ED.E,1)+'</div><p class="ied-n" id="iedF">A、B、C 各 2 張，F 賞是剩下的 '+F+' 張，總共 100 張。'+(live()?"這一季已經洗好籤，改張數要換季才會用到。":"")+'</p></section>'
    +(D.none?"":'<section class="ied-m"><button data-e="log">得獎名單</button><button data-e="off">'+(D.off?"恢復販售":"暫停販售")+'</button></section>')+'</div>';
   foot.innerHTML='<div class="ied-row">'+(live()?'<button class="s" data-e="next">'+(ED.sure?"再按一次就換季":"換新的一季")+'</button>':"")+'<button class="ich-go" data-e="save">'+(busy?"儲存中…":live()?"儲存，馬上生效":"儲存並上架第 "+(D.none?1:D.s+1)+" 季")+'</button></div>'; }
@@ -394,7 +397,7 @@ async function edClick(e){ if(!ED) return; const b=e.target.closest("[data-e]");
   else if(a==="last"){ ED.last=b.checked?1:0; touch(); edPaint(); } else if(a==="undo"){ localStorage.removeItem(DK); close(); chair(); }
   else if(a==="log") edLog(); else if(a==="off"){ const j=await send({op:"off",off:D.off?0:1}); if(j){ D=j; edPaint(); } }
   else if(a==="next"){ if(!ED.sure){ ED.sure=1; edPaint(); return; } edSave(1); } else if(a==="save") edSave(0); }
-async function edSave(next){ if(94-ED.D-ED.E<1||ED.D<1||ED.E<1){ G.toast("D、E 賞的張數不對，F 賞至少要剩 1 張",2800); return; } if(!ED.px.coin&&!ED.px.pearl){ G.toast("平安幣和月光珠子至少要收一種",2600); return; }
+async function edSave(next){ if(94-ED.D-ED.E<1||ED.D<1||ED.E<1){ G.toast("D、E 賞的張數不對，F 賞至少要剩 1 張",2800); return; } if(!PAY.some(k=>ED.px[k])){ G.toast("至少要收一種錢",2600); return; }
   const miss=SL.find(([g,i])=>(g!=="L"||ED.last)&&!ED.pr[g][i].l.length); if(miss){ G.toast(sname(...miss)+"還沒選獎品",2600); return; }
   busy=true; edPaint(); const j=await send({op:"save",name:ED.name,px:ED.px,D:ED.D,E:ED.E,last:ED.last,pr:ED.pr,next}); busy=false; if(!ED) return; if(j){ localStorage.removeItem(DK); D=j; ED.dirty=0; ED.sure=0; G.toast(j.started?"第 "+j.s+" 季上架了":"已儲存，馬上生效",2400); } edPaint(!!j); }
 const send=async b=>{ try{ const j=await ask({...b,key:G.ck()}); if(!j.ok){ G.toast(j.locked?"密碼錯太多次，今天先鎖住了":j.why==="count"?"張數加起來要剛好 100 張":j.why==="empty"?sname(j.g,j.i)+"還沒選獎品":"請先在主委工具輸入密碼",2800); return null; } return j; }catch(e){ G.toast("連不上伺服器，沒有儲存",2400); return null; } };

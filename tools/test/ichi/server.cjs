@@ -17,13 +17,14 @@ async function check(){
  assert.equal((await call('a')).none,1,'主委上架前什麼都沒有');
  assert.equal((await call('a',cfg)).ok,false,'沒有密碼不能上架');assert.equal((await call('a')).none,1);
  assert.equal((await call('a',{...cfg,pr:{...PR,B:[PR.B[0]]}},K)).why,'empty');assert.equal((await call('a',{...cfg,D:60,E:40},K)).why,'count');
- let v=await call('a',cfg,K);assert.equal(v.started,1);assert.deepEqual(v.px,{coin:10000,pearl:6,max:20});assert.deepEqual(v.left,{A:2,B:2,C:2,D:14,E:30,F:50});assert(!JSON.stringify(v).includes('deck'));
+ let v=await call('a',cfg,K);assert.equal(v.started,1);assert.deepEqual(v.px,{coin:10000,pearl:6,tok:80,max:20});assert.deepEqual(v.left,{A:2,B:2,C:2,D:14,E:30,F:50});assert(!JSON.stringify(v).includes('deck'));
  const S=()=>db.get('ichi2:1'),deck=S().deck,find=g=>[...deck].flatMap((x,i)=>x===g?[i+1]:[]);for(const [g,n] of Object.entries(v.cnt))assert.equal(find(g).length,n);
  const buy=(u,nos,o={})=>call(u,{op:'buy',s:1,nos,pay:'coin',cost:10000*nos.length,rid:rid(),name:u,...o});
  const A=find('A'),r=rid(),x=await buy('a',A,{rid:r});assert.deepEqual(x.slot.A,[0,0]);const w=x.got.map(q=>q.w);assert.equal(w[0][0].k,'h_star','第一個 A 是第一格');assert(/^furn[345]$/.test(w[1][0].k)&&w[1].length===1,'隨機只給一樣');
  const again=await buy('a',A,{rid:r});assert.deepEqual(again.got.map(q=>q.w),w,'重問拿到同一樣獎品');assert.equal(again.used,2);
  assert.equal((await buy('b',[A[0]])).why,'taken');assert.equal((await buy('b',find('B'),{cost:1})).why,'price');
  const f1=find('F')[0];assert.equal((await buy('b',[f1],{pay:'pearl',cost:6})).got[0].w[0].n,100);
+ assert.equal((await buy('b',[find('F')[3]],{pay:'tok',cost:80})).got.length,1,'扭蛋幣');assert.equal((await buy('b',[find('F')[4]],{pay:'tok',cost:6})).why,'price');
  const c=find('C')[0],y=await buy('b',[c]);assert.equal(y.got[0].w[0].t,'dan');await call('b',{op:'open',s:1,nos:[c]});await call('b',{op:'open',s:1,nos:[c]});assert.equal(db.get('DN:'+id('b')).n.d1,2,'丹藥只放一次');
  const d=find('D')[0];assert.equal((await buy('b',[d])).got[0].w.length,2,'全部都給');
  const two=await Promise.all([buy('c',[find('F')[1]]),buy('d',[find('F')[1]])]);assert.equal(two.filter(q=>q.got).length,1,'同時買同一張只有一個人拿到');
