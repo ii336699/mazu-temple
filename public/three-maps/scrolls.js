@@ -11,6 +11,8 @@ let seed=7715;function r(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;
 const pick=a=>a[Math.floor(r(0,a.length))],clamp=x=>min(1,max(0,x)),sm=(a,b,x)=>{let q=clamp((x-a)/(b-a));return q*q*(3-2*q)},mix=(a,b,t)=>a+(b-a)*t;
 const color=h=>Array.isArray(h)?h:[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255],shade=(h,s)=>color(h).map(q=>q*s),tint=(h,k,t)=>color(h).map((q,i)=>mix(q,color(k)[i],clamp(t)));
 const W=blue?204.8:town?110:42,H=blue?78.4:town?41.31:39.34,S=blue?.19:town?.43:.38,C=sqrt(1-S*S),A=blue?.74:town?.355:.74;
+/* 牛、驢、豬：tools/yunhu/beasts.py 捏好的，一邊蓋城一邊下載 */
+const herd64=town?(async()=>{for(let i=0;i<2;i++)try{const r=await fetch('models/beasts.bin?v=1');if(r.ok)return await r.arrayBuffer()}catch(e){}console.warn('上河圖的牲口沒有載入');return null})():null;
 const loader=new T.TextureLoader(),art=async file=>{let t=await loader.loadAsync(file+'.jpg');t.anisotropy=4;return t};
 const painting=room?null:await art(id);
 scene.fog=null;scene.background=new T.Color(0x30271f);scene.children.forEach(o=>{if(o.isLight)o.castShadow=false});
@@ -65,7 +67,9 @@ function local(x,y,z,a,f){let old=frame;frame=[...world([x,y,z]),old[3]*cos(a)-o
 function point(p,c){pos.push(...world(p));col.push(...color(c));return pos.length/3-1}
 function stroke(points,c=0x45362a){
  let p=world(points[0]),k=color(c);for(let i=1;i<points.length;i++){let q=world(points[i]);lp.push(...p,...q);lc.push(...k,...k);p=q}}
+let coarse64=1;/* 遠的牲口背的貨：同一個畫法，點少一點 */
 function surface(n,m,f,c){
+ if(coarse64>1){n=max(3,Math.round(n/coarse64));m=m>1?max(2,Math.round(m/coarse64)):1}
  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
  const u=i/n,v=j/m,q=f(u,v),a=point(q,typeof c==='function'?c(u,v,q):c);
  if(i&&j)idx.push(a-n-2,a-1,a,a-n-2,a,a-n-1)
@@ -788,7 +792,14 @@ if(town){
  beam(cross(a,j,-.23),cross(b,j,-1.24),.177,wood);
  beam(cross(a,j,-1.24),cross(b,j,-.23),.163,warm)
  }}
- function crane58(x,y,z,a){local(x,y,z,a,()=>{for(let k of [-1,1])beam([k*.035,0,0],[k*.05,.33,0],.012,0x3a332c);ball(0,.45,0,.12,.115,.21,0xf1e8d2,10,6);beam([0,.47,-.16],[0,.42,-.36],.075,0x3c3a38,.02);beam([0,.5,.15],[0,.72,.22],.045,0xf1e8d2,.03);beam([0,.72,.22],[0,.86,.17],.03,0xf1e8d2,.028);ball(0,.89,.19,.045,.045,.055,0xf1e8d2,8,5);ball(0,.925,.185,.026,.02,.03,0xc4402b,7,4);beam([0,.885,.23],[0,.865,.40],.016,0x8a7a4a,.004)})}
+ function crane58(x,y,z,a){local(x,y,z,a,()=>{const W=0xf1e8d2,K=0x37312e,leg=0x4a4138;
+ /* 丹頂鶴：一腳站、一腳收起來，脖子彎成一個 S，尾巴垂著黑羽毛 */
+ limb([[.03,0,0,.011],[.028,.21,-.018,.011],[.032,.245,-.022,.016],[.028,.28,-.015,.011],[.026,.47,0,.018]],leg,6,2);limb([[-.03,.47,0,.017],[-.036,.33,.075,.011],[-.038,.31,.085,.015],[-.036,.345,.03,.010],[-.034,.375,-.05,.008]],leg,6,2);for(const q of [-.5,0,.5])beam([.03,.012,0],[.03+.085*sin(q),.006,.085*cos(q)],.009,leg,.005,5);beam([.03,.012,0],[.03,.006,-.04],.008,leg,.004,5);
+ limb([[0,.515,.20,.022],[0,.545,.12,.092],[0,.565,-.01,.122],[0,.555,-.14,.098],[0,.525,-.25,.050],[0,.50,-.31,.015]],(u,v)=>shade(W,.86+.14*sin(u*tau)+.05*sin(v*30)),14,3);
+ for(let i=0;i<9;i++){const q=(i-4)*.19,l=1-.10*abs(i-4)*.6;limb([[.05*sin(q*2),.575-.012*abs(i-4),-.14,.016],[.10*sin(q)*1.3,.555-.02*abs(i-4),-.25,.020],[.13*sin(q)*1.3,.47-.012*abs(i-4),-.34*l-.03,.013],[.14*sin(q)*1.3,.40,-.38*l-.02,.003]],shade(K,.92+.12*(i%2)),5,2)}
+ limb([[0,.575,.12,.062],[0,.66,.205,.046],[0,.775,.205,.034],[0,.885,.160,.029],[0,.975,.165,.028],[0,1.02,.195,.030]],(u,v)=>{const nape=cos(u*tau-PI);return v>.22&&v<.90&&nape<.55?K:W},12,4);
+ ball(0,1.032,.208,.036,.036,.052,W,10,7);ball(0,1.060,.205,.022,.013,.030,0xc4402b,8,5);for(const i of [-1,1])ball(i*.031,1.036,.228,.007,.008,.007,0x1c1410,5,3);limb([[0,1.025,.245,.018],[0,1.012,.33,.011],[0,.992,.425,.003]],0x8a7a4a,7,2);
+ for(const i of [-1,1])for(let j=0;j<4;j++)stroke([[i*.105,.60-.03*j,.06-.02*j],[i*.122,.565-.03*j,-.06-.02*j],[i*.095,.545-.028*j,-.18-.015*j]],0xb5a888)})}
  for(let i of [.027,.964])for(let s of [-1,1]){
  let [x,y,z]=path(i,s*4.62);
  beam([x,y,z],[x,y+9.2,z],.135,wood,.07,8);
@@ -828,6 +839,78 @@ if(town){
  for(let i=0;i<9;i++){const a=i*.7+.3,t=.35+.65*((i*5)%9)/9,L=h*(.20+.10*((i*3)%4)/4),q=[p[0]+L*.62*cos(a),p[1]+L*t,p[2]+L*.62*sin(a)];limb([[...p,R*.62],[p[0]+L*.27*cos(a),p[1]+L*t*.55,p[2]+L*.27*sin(a),R*.4],[...q,R*.15]],bark,7,3);for(let j=0;j<6;j++){const b=a+(j-2.5)*.33,m=[q[0]+L*.34*cos(b),q[1]+L*(.24+.1*(j%3)),q[2]+L*.34*sin(b)];beam(q,m,R*.11,bark,R*.035,4);for(let n=0;n<13;n++){const c=b+(n-6)*.17,g=L*(.55+.35*r()),u=[];for(let v=0;v<=5;v++){const w=v/5;u.push([m[0]+g*.62*w*cos(c)+.03*sin(v*3+n),m[1]+g*(.92*w-.30*w*w),m[2]+g*.62*w*sin(c)])}stroke(u,0x6e5a44)}}}stop(x,z,.8*k,.8*k)}
  willow58(37.5,28.2,8.6,-.9);willow58(52.5,27.6,7.6,.5,.85);willow58(-55,29.5,7.4,.6,.8);
  flush('兩岸 · 瓦舍茶肆與枯柳');
+ /* ===== 攤子上賣的東西（主委 12/27「精緻化一下清明上河圖裡的模組」）：碗盤、罈子、竹籃裝滿的果菜、蒸籠、茶爐、布匹…… =====
+    每一攤有兩份，走近用細的，遠遠看用省的（wares64In 每幾格換一次）。不用 r()，才不會動到後面整座城的隨機排列 */
+ function apart64(f,k=1,at=[0,0,0,1,0]){const o=[pos,col,idx,lp,lc,frame];coarse64=k;pos=[];col=[];idx=[];lp=[];lc=[];frame=at;f();const g={pos,col,idx,lp,lc};[pos,col,idx,lp,lc,frame]=o;coarse64=1;return g}
+ const knot64=(P,c,r=.011,n=10)=>limb(P.map(p=>[...p,p[3]||r]),c,5,max(2,Math.round(n/(P.length-1))));
+ /* 棚子、大傘、車子底下的陰影 */
+ const shades64=[];function shadow64(w,d,x=0,z=0){const p=world([x,0,z]);shades64.push({x:p[0],y:p[1],z:p[2],a:Math.atan2(frame[4],frame[3]),lean:0,span:[w,d]})}
+ const wares64=[];function wares(f){wares64.push({at:frame.slice(),f})}
+ const lathe=(x,y,z,P,c,n=14,k=1)=>surface(n,P.length-1,(u,v)=>{const j=Math.round(v*(P.length-1)),[r,h]=P[j];return [x+r*k*cos(u*tau),y+h*k,z+r*k*sin(u*tau)]},c);
+ const ring=(x,y,z,R,r,c,n=16)=>limb(Array.from({length:n+1},(_,j)=>[x+R*cos(j/n*tau),y,z+R*sin(j/n*tau),r]),c,5,1),hoop=(x,y,z,R,c,n=16)=>line(n,u=>[x+R*cos(u*tau),y,z+R*sin(u*tau)],c);
+ function bowls(x,y,z,R,k,c){for(let i=0;i<k;i++){const h=y+i*R*.20,e=.01*sin(i*5+x*9);lathe(x+e,h,z-e,i===k-1?[[.0,.05],[.42,.05],[.46,0],[.50,.07],[.86,.34],[1,.62],[.95,.62],[.80,.36],[.40,.15],[0,.13]]:[[.42,.05],[.46,0],[.50,.07],[.86,.34],[1,.62],[.95,.62]],(u,v)=>shade(c,.80+.22*v+.06*sin(u*tau)),16,R);hoop(x+e,h+R*.62,z-e,R,shade(c,.42))}}
+ function plates(x,y,z,R,k,c){for(let i=0;i<k;i++)lathe(x,y+i*.018,z,[[.55,0],[.60,.02],[1,.13],[.97,.15],[.55,.06],[0,.05]],(u,v)=>shade(c,.82+.2*v),18,R);hoop(x,y+(k-1)*.018+R*.14,z,R*.99,shade(c,.45))}
+ function jar(x,y,z,s,c,lid){lathe(x,y,z,[[0,0],[.27,0],[.30,.04],[.40,.28],[.43,.50],[.37,.72],[.24,.84],[.20,.90],[.235,.955],[.20,.96]],(u,v)=>shade(c,(v>.62&&v<.72?.72:.84)+.20*pow(max(0,cos(u*tau-1)),6)+.12*v),16,s);for(const h of [.62,.66])hoop(x,y+h*s,z,(h<.64?.405:.392)*s,shade(c,.45));
+ if(lid){surface(14,5,(u,v)=>{const q=u*tau,r=(v<.7?.245*v/.7:.245+.09*(v-.7)/.3*(1+.16*sin(q*7)))*s;return [x+r*cos(q),y+s*(1.02-.10*v*v-(v>.7?.12*(v-.7)/.3:0)),z+r*sin(q)]},(u,v)=>shade(lid,.92+.14*sin(u*tau*7)*v));ring(x,y+s*.93,z,.248*s,.010,0xb08d57,12)}else lathe(x,y+s*.93,z,[[.19,0],[0,.002]],0x2c1e16,12,s)}
+ /* 竹籃：編紋、籃口一圈粗邊 */
+ function basket(x,y,z,R,h,c=0xc39a5a){const f=(u,v)=>{const q=u*tau,r=R*(.72+.28*pow(v,.7))+.004*sin(q*12+(Math.floor(v*8)%2)*PI);return [x+r*cos(q),y+h*v,z+r*sin(q)]};surface(30,8,f,(u,v)=>shade(c,.72+.22*((Math.floor(u*15+.01)+Math.floor(v*8+.01))%2)+.08*v));for(let j=1;j<5;j++)line(20,u=>f(u,j/5),shade(c,.45));ring(x,y+h,z,R*1.005,.013,shade(c,1.06),18);surface(14,1,(u,v)=>[x+R*.93*v*cos(u*tau),y+h*.80,z+R*.93*v*sin(u*tau)],0x4a3420)}
+ function fruit(x,y,z,r,c,i=0,leaf=0){surface(9,6,(u,v)=>{const q=PI*v,w=1-.16*Math.exp(-pow(v/.13,2))-.10*Math.exp(-pow((1-v)/.10,2));return [x+r*sin(q)*cos(u*tau),y+r*.94*w*cos(q),z+r*sin(q)*sin(u*tau)]},(u,v)=>shade(c,.80+.26*(1-v)+.10*sin(u*tau+i)));if(coarse64<2){beam([x,y+r*.76,z],[x+r*.12*sin(i),y+r*1.22,z+r*.12*cos(i)],r*.07,0x5a4326,r*.05,4);if(leaf)surface(3,3,(u,v)=>{const a=i*2.1,l=r*1.1*v,w=(u-.5)*r*.7*sin(PI*min(1,v*.92+.08));return [x+l*cos(a)-w*sin(a),y+r*(1.02+.12*sin(v*PI)),z+l*sin(a)+w*cos(a)]},(u,v)=>shade(0x6d7a3c,.85+.25*abs(u-.5)))}}
+ /* 堆成小山 */
+ function heap(x,y,z,R,r,c,n,leaf){if(coarse64>1){n=Math.ceil(n*.6);r*=1.2}for(let i=0;i<n;i++){const d=(R-r*.6)*sqrt((i+.5)/n),a=i*2.4;fruit(x+d*cos(a),y+r*.55+(R*.62)*(1-(d/R)**2)*.62,z+d*sin(a),r*(.93+.09*sin(i*7)),shade(Array.isArray(c)?c[i%c.length]:c,.93+.09*sin(i*3)),i,leaf&&i%3===0)}}
+ function melon(x,y,z,r,a,c=0x8a9a4a){local(x,y+r*.86,z,a,()=>{surface(20,9,(u,v)=>{const q=u*tau,s=pow(sin(PI*v),.8)*(1+.045*cos(q*9)),l=-1.28*cos(PI*v);return [r*s*cos(q),r*.86*s*sin(q),r*l]},(u,v)=>shade(c,.88+.08*cos(u*tau*9)+.10*sin(u*tau)));limb([[0,0,r*1.22,.012],[.01,.02,r*1.42,.010],[.03,.035,r*1.55,.012]],0x6b5a30,5,2)})}
+ function gourd(x,y,z,s,a){local(x,y,z,a,()=>{lathe(0,0,0,[[0,0],[.20,.02],[.31,.14],[.32,.28],[.24,.42],[.145,.50],[.17,.60],[.195,.68],[.15,.79],[.06,.86],[.03,.92],[0,.93]],(u,v)=>shade(0xc7a55c,.84+.2*pow(max(0,cos(u*tau-1)),4)+.05*sin(v*9)),14,s);limb([[0,.90*s,0,.010],[.02,1.0*s,0,.008],[.06,1.05*s,.01,.006]],0x6b5a30,5,2);ring(0,.505*s,0,.150*s,.008,0xa33f2c,10)})}
+ /* 青菜：一把葉子綁起來 */
+ function greens(x,y,z,s,a,c=0x7f9450){local(x,y,z,a,()=>{for(let i=0;i<9;i++){const b=(i-4)*.26,l=.85+.15*sin(i*4),up=.10+.05*(i%3);surface(4,6,(u,v)=>{const w=(u-.5)*s*(.10+.52*pow(v,1.5))*(1-.55*pow(v,7)),d=s*l*v;return [d*sin(b)+w*cos(b),s*(up*sin(v*PI*.8)+.05*(i%2))+.022*s*sin(u*13+v*9)*v+.05*s*(1-abs(2*u-1))*v,d*cos(b)-w*sin(b)]},(u,v)=>tint(0xe8e2c0,shade(c,.86+.10*(i%3)+.16*abs(2*u-1)),sm(.10,.55,v)));if(coarse64<2)line(5,v=>[s*l*v*sin(b),s*(up*sin(v*PI*.8)+.05*(i%2)+.05*v)+.006,s*l*v*cos(b)],0xd8d3a6)}ring(0,.05*s,.10*s,.075*s,.012*s+.004,0xb08d57,8)})}
+ function radish(x,y,z,s,a){local(x,y,z,a,()=>{limb([[0,.075*s,0,.055*s],[0,.085*s,.10*s,.085*s],[0,.075*s,.32*s,.070*s],[.01,.045*s,.52*s,.035*s],[.03*s,.02*s,.70*s,.006]],(u,v)=>tint(0xb6c07a,0xf0e8d2,sm(.0,.25,v)),9,3);for(let i=0;i<5;i++){const b=(i-2)*.3;surface(2,4,(u,v)=>{const w=(u-.5)*s*.16*sin(PI*min(1,v*.85+.12)),d=-.42*s*v;return [d*sin(b)+w,s*(.09+.14*sin(v*2.2)),d*cos(b)]},(u,v)=>shade(0x74894a,.85+.2*v))}})}
+ /* 米袋打開：袋口往外捲，裡面尖尖一堆，插一支木杓 */
+ function openSack(x,z,k,i,grain){const c=[0x8f6f45,0x7d603c,0x9a7b50][i%3],f=(u,v)=>{const q=u*tau,R=[.19,.255,.27,.262,.268,.300,.292][Math.min(6,Math.round(v*6))],H=[0,.03,.15,.28,.36,.375,.315][Math.min(6,Math.round(v*6))],e=R*(1+.05*sin(q*3+i)+.03*sin(q*7+v*5))*k;return [x+e*cos(q),H*k+.012*sin(q*5+i),z+e*.92*sin(q)]};surface(18,6,f,(u,v)=>shade(c,.74+.32*v+.06*sin(u*tau*6)));for(const v of [5/6,1])line(18,u=>f(u,v),0x4a3420);surface(16,4,(u,v)=>[x+.262*k*v*cos(u*tau),.345*k+.115*k*(1-v)*(1+.3*v),z+.24*k*v*sin(u*tau)],(u,v)=>shade(grain,.86+.10*sin(u*31+v*23)+.10*(1-v)));
+ limb([[x+.03,.40*k,z,.022],[x+.12,.50*k,z+.05,.015],[x+.24,.62*k,z+.10,.013]],0x9c6b40,6,2);ball(x+.02,.41*k,z-.01,.05,.026,.045,0x8a5a36,8,5)}
+ function steamer(x,y,z,R,k,open){for(let j=0;j<k;j++){const h=y+j*.095;lathe(x,h,z,[[.94,0],[1,.0],[1,.082/R],[.93,.082/R]],(u,v)=>shade(0xc79b5a,.80+.10*sin(u*tau*14)+.12*v),22,R);for(const e of [.004,.080])hoop(x,h+e,z,R*1.005,0x6b4a2a,20);beam([x+R*.99,h+.045,z-.03],[x+R*.99,h+.045,z+.03],.012,0x8a5a36)}
+ const t=y+k*.095-.013;surface(18,1,(u,v)=>[x+R*.93*v*cos(u*tau),t-.03,z+R*.93*v*sin(u*tau)],(u,v)=>shade(0xb58a50,.7+.2*sin(u*60)));if(open)for(let i=0;i<7;i++){const d=i?R*.60:0,a=i*tau/6;bun(x+d*cos(a),t-.03,z+d*sin(a),R*.27)}else{lathe(x,t,z,[[1.02,.0],[1.02,.05],[.80,.22],[.40,.33],[.10,.36],[0,.36]],(u,v)=>shade(0xb8894c,.80+.10*sin(u*tau*16)+.12*v),20,R);ring(x,t+R*.37,z,.03,.010,0x8a5a36,8)}}
+ function bun(x,y,z,r){surface(12,6,(u,v)=>{const q=PI*.5*v,k=v<.18?1:1+.05*sin(u*tau*9)*(1-v);return [x+r*sin(q+.02)*k*cos(u*tau),y+r*.80*(cos(q))*(v<.12?.93:1),z+r*sin(q+.02)*k*sin(u*tau)]},(u,v)=>shade(0xfff6e2,.94+.14*(1-v)));if(coarse64<2)for(let i=0;i<6;i++)stroke([[x,y+r*.78,z],[x+r*.38*cos(i*tau/6+.3),y+r*.74,z+r*.38*sin(i*tau/6+.3)]],0xb9a27c)}
+ /* 茶爐：泥爐子、紅炭、銅壺 */
+ function stove(x,y,z,s){lathe(x,y,z,[[0,0],[.78,0],[.82,.05],[.70,.45],[.78,.95],[.84,1.05],[.74,1.05],[.62,.90]],(u,v)=>shade(0xa9714a,.80+.16*v+.06*sin(u*tau*3)),16,s*.24);for(const h of [.05,1.05])hoop(x,y+h*s*.24,z,s*.24*.84,0x5a3726);surface(6,4,(u,v)=>{const q=(u-.5)*.95;return [x+s*.182*sin(q),y+s*(.05+.10*v),z+s*.186*cos(q)]},0x2a1a13);for(let i=0;i<6;i++)ball(x+s*.05*(i-2.5),y+s*.068,z+s*.178,.02*s,.016*s,.018*s,i%2?0xe07a35:0xb5432a,6,4);
+ const Y=y+s*.26;lathe(x,Y,z,[[0,0],[.60,0],[.84,.20],[.88,.45],[.66,.78],[.36,.90],[.34,.96],[0,1.02]],(u,v)=>shade(0xb07a3c,.76+.34*pow(max(0,cos(u*tau-1)),5)+.10*v),18,s*.20);ball(x,Y+s*.22,z,.026*s,.024*s,.026*s,0x7a4d24,8,5);limb([[x+s*.14,Y+s*.06,z,.040*s],[x+s*.22,Y+s*.10,z,.030*s],[x+s*.27,Y+s*.19,z,.020*s],[x+s*.32,Y+s*.215,z,.017*s]],0xb07a3c,8,3);limb([[x+s*.10,Y+s*.16,z,.012*s],[x+s*.08,Y+s*.31,z,.013*s],[x-s*.03,Y+s*.36,z,.014*s],[x-s*.12,Y+s*.29,z,.013*s],[x-s*.12,Y+s*.16,z,.012*s]],0x6b4526,6,3)}
+ function cup(x,y,z,r,c,tea){bowls(x,y,z,r,1,c);if(tea)lathe(x,y+r*.44,z,[[.84,0],[0,.004]],tea,12,r)}
+ /* 摺好的布：一疊一疊，布邊看得到一層層 */
+ function folded(x,y,z,w,h,d,c,a=0){local(x,y,z,a,()=>{const f=(u,v)=>{const q=u*tau,X=Math.sign(cos(q))*pow(abs(cos(q)),.30),Y=Math.sign(sin(q))*pow(abs(sin(q)),.42);return [w/2*X*(1+.02*sin(v*9)),h/2+h/2*Y,(v-.5)*d]};surface(22,3,f,(u,v)=>shade(c,.86+.12*sin(u*tau)));for(const e of [0,1])surface(22,1,(u,v)=>{const p=f(u,e);return [p[0]*v,h/2+(p[1]-h/2)*v,p[2]]},shade(c,.80));for(let j=1;j<5;j++){const y=h*j/5;for(const e of [-1,1])stroke([[-w*.47,y,e*d*.503],[w*.47,y,e*d*.503]],shade(c,.52));stroke([[w*.503,y,-d/2],[w*.503,y,d/2]],shade(c,.52))}
+ stroke([[-w*.2,h*1.004,-d/2],[-w*.2,h*1.004,d/2]],shade(c,.6))})}
+ function bolt(x,y,z,r,l,a,c,trim=0xe1c58f){local(x,y,z,a,()=>{surface(16,1,(u,v)=>[(v-.5)*l,r+r*cos(u*tau),r*sin(u*tau)],(u,v)=>shade(c,.86+.14*cos(u*tau)));surface(4,1,(u,v)=>[(v-.5)*l,r+r*1.03*cos(-.9-u*.8),r*1.05*sin(-.9-u*.8)-.012*u],shade(c,1.08));for(const e of [-1,1]){surface(16,1,(u,v)=>[e*l*.5,r+r*v*cos(u*tau),r*v*sin(u*tau)],shade(c,.66));line(26,u=>{const q=u*tau*3,k=r*(.15+.80*u);return [e*(l*.5+.002),r+k*cos(q),k*sin(q)]},trim)}for(const q of [-.36,.36])line(14,u=>[q*l,r+r*1.012*cos(u*tau),r*1.012*sin(u*tau)],trim)})}
+ /* 團扇：竹圈、絹面、一枝花 */
+ function fan(x,y,z,s,a,c,up=1.2){local(x,y,z,a,()=>{const P=(u,v)=>{const h=s*(1.25+.62*v*cos(u));return [s*.62*v*sin(u),h*sin(up),h*cos(up)]},g=t=>[0,t*sin(up),t*cos(up)];surface(20,3,(u,v)=>P(u*tau,v),(u,v)=>shade(c,.96+.06*v));line(24,u=>P(u*tau,1),0x6b4526);line(24,u=>P(u*tau,.95),0x9c6b40);limb([[...g(.0),.010],[...g(s*.55),.011],[...g(s*.8),.008],[...g(s*1.8),.004]],0x7a4d24,6,2);const Q=(X,Y)=>{const h=s*(1.25+Y*.62);return [s*.62*X,h*sin(up)+.004*cos(up),h*cos(up)-.004*sin(up)]};stroke([Q(-.5,-.55),Q(-.15,-.1),Q(.2,.12),Q(.5,.5)],0x5a4326);stroke([Q(-.15,-.1),Q(-.25,.3)],0x5a4326);for(const [X,Y] of [[.2,.14],[.48,.48],[-.25,.32],[.02,.02]])for(let i=0;i<5;i++){const b=i*tau/5;stroke([Q(X,Y),Q(X+.10*cos(b),Y+.10*sin(b)),Q(X+.08*cos(b+.6),Y+.08*sin(b+.6)),Q(X,Y)],0xb5432a)}})}
+ function fish(x,y,z,s,a,c){local(x,y,z,a,()=>{surface(10,9,(u,v)=>{const r=s*.13*pow(sin(PI*min(1,.06+v*.90)),.75)*(1-.45*v);return [r*.55*cos(u*tau)*1.1,s*.075+r*sin(u*tau)*.62,s*(v-.5)*.92+.0]},(u,v)=>tint(c,0xe6d6b2,sm(.45,.95,.5-.5*sin(u*tau))));surface(4,3,(u,v)=>[.03*s*sin(v*2),s*.075+(u-.5)*s*.22*v,s*(.40+.17*v-.05*(1-abs(2*u-1))*v)],shade(c,.8));for(const i of [-1,1])ball(i*s*.040,s*.095,-s*.385,.010*s,.012*s,.012*s,0x1c1410,5,3)})}
+ /* 桌子：三塊板、斜腳、橫木 */
+ function table(w,d,y,c=wood){for(let i=0;i<3;i++){const z=(i-1)*d*.335;box(0,y,z,w,.055,d*.325,shade(c,[1,.93,1.05][i]));stroke([[-w/2,y+.029,z+d*.163],[w/2,y+.029,z+d*.163]],0x4a2c1e)}inkBox(0,y,0,w,.055,d,0x4a2c1e);
+ for(const i of [-1,1])for(const k of [-1,1])beam([i*w*.42,y,k*d*.36],[i*w*.455,0,k*d*.44],.036,deep,.030,6);for(const k of [-1,1])beam([-w*.435,y*.42,k*d*.395],[w*.435,y*.42,k*d*.395],.020,shade(c,.8));for(const i of [-1,1])beam([i*w*.43,y*.55,-d*.38],[i*w*.43,y*.55,d*.38],.020,shade(c,.8))}
+ function stool(x,z,a){local(x,0,z,a,()=>{box(0,.30,0,.42,.045,.22,0x8a5a36);inkBox(0,.30,0,.42,.045,.22,0x4a2c1e);for(const i of [-1,1])for(const k of [-1,1])beam([i*.15,.29,k*.07],[i*.19,0,k*.10],.018,deep)})}
+ const CEL=0x7f9c86,WHT=0xe4d9c0,TEA=0x7a4a30,BLU=0x5c7f86;
+ /* 蓆棚裡的大攤：0 陶瓷、1 果菜、2 布匹 */
+ function goodsMat(kind,w,d,q){const T=.455,W=w*.62,D=d*.36,X=t=>W*(t-.5),F=D*.22,B=-D*.22;table(W,D,.42);
+ if(kind===0){bowls(X(.09),T,F,.125,5,CEL);bowls(X(.17),T,B,.13,4,WHT);bowls(X(.245),T,F,.115,6,TEA);plates(X(.35),T,B*.8,.17,5,WHT);plates(X(.36),T,F,.14,4,CEL);jar(X(.49),T,B*.5,.42,CEL,q%2?0xb5563a:0);vase(X(.585),T,F*.7,.30,0xd2c5ab,1);vase(X(.655),T,B,.38,[0x528577,0x8a5236][q%2],2);
+ for(let i=0;i<6;i++)cup(X(.745)+(i%3)*.115,T,B*.9+Math.floor(i/3)*.13,.048,[WHT,CEL][i%2]);jar(X(.93),T,B*.4,.34,TEA,0x8c3b2c);vase(X(.80),T,F*1.2,.21,0xc0b99b,0);
+ jar(-W*.44,0,D*.86,.62,0x6b4632,0xb5563a);jar(-W*.30,0,D*.98,.50,0x8a5a3c,0);jar(W*.42,0,D*.92,.58,0x54685e,0xc9a06a);for(let i=0;i<3;i++)jar((i-1)*W*.24,0,-d*.31,.56-.06*(i%2),[0x7a4a30,0x5f7363,0x8a6244][i],i%2?0:0xa8895a)}
+ else if(kind===1){const S=[[0xe09a52,.062,17,1],[0xb23c2a,.045,26,0],[0xb9a83e,.060,17,1],[0x9c4a5a,.042,26,0],[0xd8a83a,.058,17,1]];for(let i=0;i<4;i++){const [c,r,n,l]=S[(i+q)%5],x=X(.13+.247*i);basket(x,T,B*.35,.225,.13);heap(x,T+.115,B*.35,.225,r,c,n,l)}
+ for(let i=0;i<5;i++)melon(X(.10+.20*i)+.03*sin(i*3+q),T,D*.36,.085+.008*(i%2),1.2+.9*sin(i*2+q),[0x93a052,0xb8a04a,0x7d8f56][(i+q)%3]);
+ surface(10,3,(u,v)=>[-W*.60+W*1.24*u,.012+.006*sin(u*40),D*(.66+.62*v)],(u,v)=>shade(0xb8975a,.80+.13*(Math.round(u*10)%2)+.06*(Math.round(v*3)%2)));for(const v of [0,1])line(8,u=>[-W*.60+W*1.24*u,.020,D*(.66+.62*v)],0x6b4a2a);
+ for(let i=0;i<3;i++)greens(-W*.45+i*.24,.02,D*.95+.05*(i%2),.46,.25*sin(i*3+q));for(let i=0;i<5;i++)radish(W*.16+i*.13,.02+(i>3?.09:0),D*.82,.55,.15*sin(i*5));gourd(W*.46,0,D*.85,.42,q);gourd(W*.53,0,D*.98,.36,q+1);
+ openSack(-W*.30,-d*.31,1.05,q,0xe8d9b0);openSack(0,-d*.33,1.1,q+1,0xc98f4a);openSack(W*.28,-d*.31,1.0,q+2,0x8a4a38)}
+ else{const C=[0x9c4a34,0x3f5a78,0x7f9c86,0xd2a65a,0x7a4f63,0xd8cdb0,0x54685e];for(let i=0;i<4;i++)for(let j=0;j<3-(i%2);j++)folded(X(.09+.135*i),T+j*.095,B*.4+.01*sin(j*4),.33,.092,.46,C[(i*3+j*2+q)%7],.05*sin(i*4+j*3));
+ for(let i=0;i<5;i++)bolt(X(.80),T+(i>2?.135:0),B*.8+(i%3)*.165+(i>2?.08:0),.078,.95,.02*sin(i*3),C[(i*2+q)%7]);vase(X(.605),T,F*.9,.20,0x54685e,2);for(let i=0;i<3;i++)fan(X(.605)+.03*(i-1),T+.12,F*.9,.15,.55*(i-1)+PI*(q%2),[0xe9dcbc,0xd9b58a,0xc9d0b4][i],1.28);
+ surface(20,7,(u,v)=>[X(.05+.52*u),T-.44*v+.004,D*.5+.02+.020*sin(u*26)*v],(u,v)=>shade(v>.86?0xe1c58f:C[(q+1)%7],.86+.13*sin(u*26)));
+ basket(-W*.40,0,D*.98,.24,.30);for(let i=0;i<5;i++)bolt(-W*.40+.03*(i-2),.20+.04*(i%2),D*.98+.06*(i-2),.045,.42,1.3+.25*i,C[(i+3)%7]);for(let i=0;i<3;i++)sack58((i-1)*W*.30,-d*.31,i+q);folded(W*.40,0,D*.95,.5,.24,.42,0xa58756,.1);folded(W*.40,.24,D*.95,.46,.16,.40,C[q%7],-.06)}}
+ /* 大傘下的小攤：0 茶水、1 饅頭、2 果子、3 葫蘆團扇、4 魚 */
+ function goodsUmbrella(kind,w,q){const T=.395,W=w*.8;table(W,.72,.36);
+ if(kind===0){stove(-W*.34,T,-.02,.95);for(let i=0;i<5;i++)cup(W*(-.06+.105*i),T,.20,.060,i%2?CEL:WHT,0xa8743a);bowls(W*.14,T,-.16,.085,5,CEL);jar(W*.30,T,-.14,.33,TEA,0xb5563a);jar(W*.42,T,.02,.25,0x54685e,0xc9a06a);stool(-W*.18,.72,.1);stool(W*.24,.74,-.15);jar(W*.62,0,-.18,.58,0x6b4632,0xa8895a);openSack(W*.70,.32,.8,q,0x6d6a3a)}
+ else if(kind===1){steamer(-W*.30,T,-.04,.225,3,0);steamer(W*.02+.10,T,-.03,.215,2,1);basket(W*.36,T,-.02,.19,.10);for(let i=0;i<9;i++){const d=i<6?.115:.045,a=i*tau/6+(i>5?1:0);bun(W*.36+d*cos(a)*(i<6?1:1.2),T+.085+(i>5?.055:0),-.02+d*sin(a)*(i<6?1:1.2),.058)}bowls(-W*.02,T,.24,.075,4,WHT);sack58(W*.60,-.2,q);openSack(W*.72,.22,.9,q,0xefe6cf)}
+ else if(kind===2){const S=[[0xd98a4a,.056],[0xb23c2a,.044],[0xc9b545,.055],[0x8e9a48,.052]];for(let i=0;i<3;i++){const [c,r]=S[(i+q)%4],x=W*(-.32+.32*i)+(i===1?.0:0);basket(x,T,i===1?.13:-.03,.185,.10);heap(x,T+.085,i===1?.13:-.03,.185,r,c,r<.05?26:19,1)}for(let i=0;i<3;i++)melon(W*(-.42+.14*i),0,.56+.03*(i%2),.105,1.3+.6*sin(i*4+q),i%2?0xb8a04a:0x93a052);sack58(W*.60,-.2,q);basket(W*.70,0,.22,.22,.20);heap(W*.70,.185,.22,.22,.058,0xd8a83a,20,1)}
+ else if(kind===3){for(let i=0;i<4;i++)gourd(W*(-.42+.12*i),T,-.16+.05*(i%2),.30-.03*(i%2),i);for(let i=0;i<3;i++){const x=W*(-.33+.17*i);box(x,T+.02,.13,.10,.04,.07,0x6b4526);fan(x,T+.03,.13,.15,.18*(i-1),[0xe9dcbc,0xd9b58a,0xc9d0b4][i],1.36)}for(let i=0;i<4;i++)jar(W*(.18+.09*i),T,-.17,.20,[TEA,CEL,WHT,0x54685e][i],i%2?0xb5563a:0);plates(W*.30,T,.15,.11,4,WHT);basket(W*.62,0,-.12,.22,.24);for(let i=0;i<4;i++)gourd(W*.62+.09*cos(i*1.6),.19,-.12+.09*sin(i*1.6),.26,i*2);sack58(W*.72,.30,q)}
+ else{for(const i of [-1,1]){const x=i*W*.27;lathe(x,T,0,[[0,.10],[.86,.10],[.94,.0],[1,.0],[1.04,.46],[.97,.46],[.93,.14]],(u,v)=>shade(0x9c6b40,.80+.14*sin(u*tau*11)+.08*v),22,.25);for(const h of [.10,.38])hoop(x,T+h*.25,0,.262,0x4a3420,18);surface(16,1,(u,v)=>[x+.236*v*cos(u*tau),T+.052,.236*v*sin(u*tau)],0x6f8a84);for(let j=0;j<4;j++)fish(x+.055*(j-1.5),T+.045+.012*(j%2),.02*sin(j*3),.36,.25*sin(j*4+i),[0x6d7468,0x8a7a56,0x59655e,0xa8643c][j])}
+ jar(W*.60,0,-.15,.55,0x54685e,0);basket(W*.70,0,.28,.22,.18);for(let j=0;j<4;j++)fish(W*.70+.05*(j-1.5),.17+.014*j,.28,.36,.3*sin(j*3)+.4,[0x8a7a56,0x6d7468][j%2])}}
+ function wares64In(){const g0=new T.Group();g0.name='攤子上的貨';scene.add(g0);const L=[],mk=(g)=>{const o=new T.Group(),b=(p,c)=>{const q=new T.BufferGeometry();q.setAttribute('position',new T.Float32BufferAttribute(p,3));q.setAttribute('color',new T.Float32BufferAttribute(c,3));return q};const m=b(g.pos,g.col);m.setIndex(g.idx);m.computeVertexNormals();o.add(new T.Mesh(m,paint));if(g.lp.length){const l=b(g.lp,g.lc);l.setAttribute('normal',l.attributes.color);o.add(new T.LineSegments(l,ink))}g0.add(o);return o};
+ /* 省的那份先畫好；細的等人第一次走近才畫（每次只畫一攤，不會卡），進場才不會等太久 */
+ const make=(q,k)=>{const g=apart64(q.f,k,q.lean===undefined?q.at:[0,0,0,1,0]);if(k>1)g.lp=[];const o=mk(g);if(q.lean!==undefined){o.position.set(q.at[0],q.at[1],q.at[2]);o.rotation.set(-q.lean,-q.yaw,0,'YXZ')}return o};
+ for(const q of wares64)L.push({q,x:q.at[0],y:q.at[1],z:q.at[2],n:null,f:make(q,3.1)});
+ let tick=3;const sort=(all)=>{const e=seer&&seer.position;if(!e)return;let made=0;for(const q of L){const d=hypot(q.x-e.x,q.y-e.y,q.z-e.z);let on=d<(q.n&&q.n.visible?14:12.5);if(on&&!q.n){if(made&&!all)on=false;else{q.n=make(q.q,1);made++}}if(q.n)q.n.visible=on;q.f.visible=!on}};motion.push(()=>{if(tick++%8===0)sort()});scene.userData.wares64={list:L,sort}}
  function parasol(x,y,z,w){
  beam([x,y,z],[x,y+2.8,z],.041,wood);
  let f=(u,v)=>[x+w*v*cos(tau*u),y+2.74-.48*v**1.51,z+w*v*sin(tau*u)];
@@ -900,7 +983,7 @@ if(town){
  for(let j=0;j<4;j++)line(20,u=>[x+(.287+.017*j)*cos(tau*u),.947+j*.04,(.287+j*.017)*sin(tau*u)],j===3?0xe3af6f:wood);
  for(let j=0;j<15;j++){
  let a=j*2.4,d=.248*sqrt(j/15);
- ball(x+cos(a)*d,1.091+.142*(1-d*4),sin(a)*d,.079,.07,.077,shade(c,r(.87,1.14)),7,4)
+ ball(x+cos(a)*d,1.091+.142*(1-d*4),sin(a)*d,.079,.07,.077,shade(c,r(.87,1.14)),11,7);if(coarse64<2){const X=x+cos(a)*d,Y=1.091+.142*(1-d*4),Z=sin(a)*d;beam([X,Y+.058,Z],[X+.008*sin(j),Y+.088,Z+.008*cos(j)],.006,0x5a4326,.004,4)}
  }}
  }}
  function stall(x,y,z,a,awning){
@@ -936,7 +1019,7 @@ if(town){
  }
  // Leave the middle of the counter open to show the seller's hands.
  if(y<1.4)box(0,.062,-.924,1.94,.133,.747,0x765336);
- provision(style);
+ const sd=seed;wares(()=>{const o=seed;seed=sd;provision(style);seed=o});
  if(y<1.4){
  if(serial%3!==1)vase(.71,.008,.007,.61,0x89472a,2);
  if(serial%4===1||serial%4===0){
@@ -963,37 +1046,133 @@ if(town){
   // ===== 橋南集市：照原畫補上草蓆棚、大傘、牛車、驢子、豬、轎子、藍白酒旗 =====
  const G0=1.27;
  // 草蓆棚：竹竿撐著一張斜斜的蓆子，下面是貨和矮桌
- function mat58(x,z,w,d,h,a,tilt=.5,kind=0){local(x,G0,z,a,()=>{for(let i of [-1,1])for(let k of [-1,1])beam([i*w*.44,0,k*d*.42],[i*w*.44,h+(k>0?tilt:-tilt)*.5,k*d*.42],.055,wood,.045);const f=(u,v)=>[(u-.5)*w,h+tilt*(v-.5)+.06-.10*sin(PI*u)*sin(PI*v),(v-.5)*d],c=[0xa67c4c,0x916a40,0xb48d5a][kind%3];surface(16,8,f,(u,v)=>shade(c,.84+.12*sin(u*60)+.10*sin(v*44)));for(let i=0;i<=Math.round(w/.42);i++)line(6,v=>{const p=f(i/Math.round(w/.42),v);p[1]+=.02;return p},shade(c,.52));for(let i=0;i<=Math.round(d/.42);i++)line(8,u=>{const p=f(u,i/Math.round(d/.42));p[1]+=.02;return p},shade(c,.6));for(let k of [0,1])beam(f(0,k),f(1,k),.045,warm);
-  box(0,.42,0,w*.62,.07,d*.36,wood);for(let i of [-1,1])for(let k of [-1,1])beam([i*w*.27,0,k*d*.14],[i*w*.27,.42,k*d*.14],.035,deep);
-  if(kind===0)for(let i=0;i<5;i++)vase((i-2)*w*.13,.46,.05*sin(i*3),.24+.07*(i%2),[0x528577,0x8a5236,0xcbbd9f][i%3],i%3);else if(kind===1)for(let i=0;i<7;i++)ball((i-3)*w*.09,.55,.1*cos(i*2),.13,.10,.13,[0xc77931,0xa4a443,0xb14226][i%3],8,5);else for(let i=0;i<4;i++)box((i-1.5)*w*.15,.55,0,.3,.2,.36,[0x677d6a,0xbc5639,0x526065,0xe0c48c][i]);
-  for(let i=0;i<4;i++)sack58((i-1.5)*w*.2,-d*.30-.1*(i%2),i)});stop(x,z,w*.33,d*.22,a||.001);for(const i of [-1,1])for(const k of [-1,1])stop(x+i*w*.44*cos(a)-k*d*.42*sin(a),z+i*w*.44*sin(a)+k*d*.42*cos(a),.24,.24)}
+ let n64=0;function mat58(x,z,w,d,h,a,tilt=.5,kind=0){local(x,G0,z,a,()=>{for(let i of [-1,1])for(let k of [-1,1])beam([i*w*.44,0,k*d*.42],[i*w*.44,h+(k>0?tilt:-tilt)*.5,k*d*.42],.055,wood,.045);const f=(u,v)=>[(u-.5)*w,h+tilt*(v-.5)+.06-.10*sin(PI*u)*sin(PI*v),(v-.5)*d],c=[0xa67c4c,0x916a40,0xb48d5a][kind%3];surface(16,8,f,(u,v)=>shade(c,.84+.12*sin(u*60)+.10*sin(v*44)));for(let i=0;i<=Math.round(w/.42);i++)line(6,v=>{const p=f(i/Math.round(w/.42),v);p[1]+=.02;return p},shade(c,.52));for(let i=0;i<=Math.round(d/.42);i++)line(8,u=>{const p=f(u,i/Math.round(d/.42));p[1]+=.02;return p},shade(c,.6));for(let k of [0,1])beam(f(0,k),f(1,k),.045,warm);const q=n64++;shadow64(w*1.02,d*1.05);wares(()=>goodsMat(kind,w,d,q))});stop(x,z,w*.33,d*.22,a||.001);for(const i of [-1,1])for(const k of [-1,1])stop(x+i*w*.44*cos(a)-k*d*.42*sin(a),z+i*w*.44*sin(a)+k*d*.42*cos(a),.24,.24)}
  function sack58(x,z,i=0){bag58(x,0,z,1,i)}
  // 布袋：底下寬、肩膀斜、袋口綁一圈草繩
  function bag58(x,y,z,k,i){const R=[.17,.25,.265,.245,.19,.075,.065,.115],H=[0,.03,.13,.27,.40,.47,.50,.60],c=[0x8f6f45,0x7d603c,0x9a7b50][abs(i)%3];surface(11,14,(u,v)=>{const q=v*6.999,j=Math.floor(q),f=q-j,e=(mix(R[j],R[j+1],f)*(1+.06*sin(u*tau*3+i*2)+.05*sin(v*9+i)))*k;return [x+e*cos(u*tau),y+mix(H[j],H[j+1],f)*k,z+e*.86*sin(u*tau)]},(u,v)=>shade(c,.72+.34*v+.08*sin(u*tau*5+i)));for(let q of [.475,.495])line(12,u=>[x+.078*k*cos(u*tau),y+q*k,z+.07*k*sin(u*tau)],0x3f2f1c)}
  // 大傘
- function brolly58(x,z,w){parasol(x,G0,z,w);local(x,G0,z,x,()=>{box(0,.36,0,w*.8,.07,.7,wood);for(let i=0;i<4;i++)ball((i-1.5)*w*.18,.47,.1*sin(i*4),.12,.1,.12,[0xc77931,0xa4a443,0xb14226,0xcf9f39][i],8,5);sack58(w*.55,-.2,i58++);sack58(w*.68,.15,i58++)});stop(x,z,w*.5,w*.42)}
+ function brolly58(x,z,w){parasol(x,G0,z,w);const q=i58++;local(x,G0,z,.35*sin(x*1.7),()=>{shadow64(w*1.5,w*1.35);wares(()=>goodsUmbrella(q%5,w,q))});stop(x,z,w*.5,w*.42)}
  let i58=0;
- // 四隻腳的動物，同一副骨架：牛、驢、豬
- function beast58(x,z,a,k,load=0,G0=1.27){const o={ox:[1.0,.40,.34,.62,0x6b4a33],calf:[.72,.29,.25,.5,0x8a6242],ass:[.78,.27,.25,.66,0x6f665c],pig:[.44,.2,.19,.24,0x4c433d]}[k],[L,H,W,G,c]=o;local(x,G0,z,a,()=>{ball(0,G+H*.8,0,W,H,L*.62,c,14,9);ball(0,G+H*1.02,L*.34,W*.86,H*.86,L*.30,shade(c,1.04),12,7);for(let i of [-1,1])for(let q of [-1,1]){const zz=q*L*.40;beam([i*W*.58,G+H*.55,zz],[i*W*.62,G*.54,zz+(q>0?.05:-.06)],W*.36,c,W*.17,9);ball(i*W*.62,G*.52,zz+(q>0?.05:-.06),W*.19,W*.17,W*.19,shade(c,.92),8,5);beam([i*W*.62,G*.52,zz+(q>0?.05:-.06)],[i*W*.6,.05,zz+.02*i],W*.15,shade(c,.82),W*.12,8);ball(i*W*.6,.03,zz+.07*i,W*.2,.045,W*.24,0x2c241e,7,4)}
-  const hy=k==='ox'||k==='calf'?G+H*1.15:k==='ass'?G+H*1.9:G+H*.7,hz=L*.92;beam([0,G+H*1.05,L*.45],[0,hy,hz-.08],W*.62,c,W*.42,10);ball(0,hy,hz,W*.42,W*.44,W*.56,c,10,7);ball(0,hy-W*.18,hz+W*.52,W*.30,W*.28,W*.36,shade(c,k==='pig'?1.3:.8),9,6);for(let i of [-1,1]){beam([i*W*.34,hy+W*.18,hz-W*.1],k==='ass'?[i*W*.42,hy+W*1.25,hz-W*.15]:[i*W*.92,hy+W*.18,hz-W*.2],W*.13,shade(c,.9),W*.03,6);ball(i*W*.30,hy+W*.10,hz+W*.36,W*.07,W*.08,W*.05,0x17120f,6,4);if(k==='ox'){for(let j=0;j<6;j++){const g=j=>[i*W*(.24+.62*sin(j/6*2.1)),hy+W*(.34+.92*(1-cos(j/6*1.9))*.62),hz+.09*sin(j/6*2.4)];beam(g(j),g(j+1),W*.115*(1-j/7),0x9a8562,W*.115*(1-(j+1)/7),7)}}}
-  stroke([[0,G+H*1.1,-L*.62],[.03,G+H*.7,-L*.74],[0,G*.8,-L*.76]],shade(c,.6));beam([0,G+H*1.05,-L*.60],[.02,G*.95,-L*.75],W*.07,c,W*.05,5);
-  if(load){for(let i of [-1,1]){ball(i*W*1.28,G+H*1.0,0,W*.6,H*.86,L*.34,[0xb08f5e,0x9c5b39,0x5f7363][load%3],11,7);for(let q of [-.14,.14])line(12,u=>[i*W*1.28+W*.62*cos(u*tau),G+H*1.0+H*.88*sin(u*tau),q],deep)}box(0,G+H*1.72,0,W*1.7,.06,L*.42,0x8c4a30)}});stop(x,z,k==='pig'?.3:.62,k==='pig'?.3:.62)}
- function wheel58(x,y,z,R){for(let i=0;i<22;i++){const p=q=>[x,y+R*sin(q/22*tau),z+R*cos(q/22*tau)];beam(p(i),p(i+1),.062,wood,.062,6)}for(let i=0;i<14;i++)beam([x,y,z],[x,y+R*sin(i/14*tau),z+R*cos(i/14*tau)],.028,warm,.022,5);beam([x-.12,y,z],[x+.12,y,z],.13,deep,.13,10)}
+ // 牲口：這裡只記下誰站在哪裡、頭低多少、毛色，模型等城蓋好再一起放（herd64）。k：ox 牛、calf 小牛、ass 驢、pig 豬；load：1 布包、2 炭筐、3 糧袋
+ const cattle64=[];
+ function beast58(x,z,a,k,load=0,G0=1.27,o={}){const c=cos(a),s=sin(a),h=G0===1.27?null:(d=>{const t=foot(x-s*d,z+c*d)[0];return arch(clamp(t))}),lean=h?Math.atan((h(.5)-h(-.5))):0;
+ cattle64.push({x,y:h?h(0):G0,z,a,k,load,lean,nod:o.nod||0,turn:o.turn||0,dye:o.dye||0xffffff,size:o.size||1,id:cattle64.length});
+ if(!o.yoked)stop(x,z,...{pig:[.30,.60],calf:[.32,.78],ass:[load?.60:.42,1.0],ox:[.5,1.3]}[k],a||.001)}
+ // 車輪：方方的輪圈、一根根輪輻、中間凸出來的車轂，包一圈鐵、釘一圈釘子
+ function wheel58(x,y,z,R){const at=(q,r,w)=>[x+w,y+r*sin(q),z+r*cos(q)],S=[[-.045,.055],[.045,.055],[.045,-.055],[-.045,-.055],[-.045,.055]];
+ for(let e=0;e<4;e++)surface(30,1,(u,v)=>{const p=S[e+Math.round(v)];return at(u*tau,R+p[1],p[0])},e===0?0x4a4038:(u)=>shade(wood,.92+.10*sin(u*tau*8)));
+ for(const w of [-.047,.047]){line(36,u=>at(u*tau,R+.055,w),0x3b2619);line(36,u=>at(u*tau,R-.055,w),0x4d3327);for(let i=0;i<8;i++)stroke([at(i/8*tau+.1,R-.055,w),at(i/8*tau+.1,R+.055,w)],0x4d3327)}
+ for(let i=0;i<16;i++){const q=i/16*tau;beam(at(q,.10,0),at(q,R-.05,0),.026,warm,.019,5);ball(...at(q+.2,R+.055,0),.016,.012,.016,0x2f2a26,5,3)}
+ surface(14,8,(u,v)=>{const w=(v-.5)*.36,r=.075+.045*(1-(2*v-1)**2);return at(u*tau,r,w)},(u,v)=>shade(deep,.9+.35*abs(2*v-1)));for(const w of [-.12,.12])beam([x+w-.012,y,z],[x+w+.012,y,z],.093,0x4a4038,.093,14);for(const w of [-.18,.18])ball(x+w,y,z,.02,.045,.045,0x2f2a26,8,5)}
+ /* 背上的東西畫在驢子自己的座標裡（背高 1.02、身體半寬 .21），跟著驢子一起斜、一起呼吸 */
+ function pack64(kind){
+ const cloth=[0,0x3f5a78,0x7a5136,0x8c3b2c][kind],trim=[0,0xe1c58f,0xc9a06a,0xe1c58f][kind],rope=0xb08d57;
+ // 褥子：蓋在背上，兩邊垂下來，滾一圈邊
+ const pad=(u,v)=>{const q=(u-.5)*2.7,z=-.30+.50*v,w=.226+.012*sin(v*PI);return [(w+.012*abs(sin(q))*sin(v*19+q*3))*sin(q),.785+(.232+.012*sin(v*PI))*cos(q)*(cos(q)<0?.75:1),z]};
+ surface(18,10,pad,(u,v)=>{const e=min(u,1-u,v*1.4,(1-v)*1.4);return e<.05?trim:e<.09?shade(cloth,.75):shade(cloth,.92+.10*sin(u*40)*sin(v*30))});for(const v of [0,1])line(16,u=>pad(u,v),0x3b2619);for(const u of [0,1])line(8,v=>pad(u,v),0x3b2619);
+ // 鞍架：前後兩個彎木，中間兩根橫木
+ for(const z of [-.21,.11])limb([[-.275,.80,z,.020],[-.245,.95,z,.024],[-.13,1.075,z,.027],[0,1.125,z,.029],[.13,1.075,z,.027],[.245,.95,z,.024],[.275,.80,z,.020]],0x8a5a36,7,3);
+ for(const i of [-1,1])for(const y of [.86,1.03])beam([i*(y<.9?.268:.185),y,-.27],[i*(y<.9?.268:.185),y,.17],.016,0x9c6b40,.016,6);
+ // 肚帶、胸前的攀胸、屁股後面的鞦
+ for(const z of [-.08,-.02])knot64(Array.from({length:9},(_,i)=>{const q=PI*(i/8)-PI/2;return [.232*sin(q+PI/2-PI/2)*1.0,.765-.222*cos(q),z]}),rope,.0095,16);
+ knot64([[-.25,.88,.12],[-.205,.84,.30],[-.11,.82,.475],[0,.815,.525],[.11,.82,.475],[.205,.84,.30],[.25,.88,.12]],0x6a2e22,.012,18);for(let i=-2;i<=2;i++){const x=i*.052,z=.527-.35*x*x*6;knot64([[x,.812,z+.008],[x,.775,z+.012],[x,.742,z+.008,.004]],0xb8442f,.012,6)}
+ knot64([[-.25,.90,-.22],[-.205,.88,-.38],[-.145,.845,-.545],[0,.82,-.655],[.145,.845,-.545],[.205,.88,-.38],[.25,.90,-.22]],0x6a2e22,.011,18);
+ if(kind===1)for(const i of [-1,1]){ // 布包：四個角收到上面打一個結
+ const c=i>0?0x9c4a34:0x5f7363,X=i*.375,Y=.80;const f=(u,v)=>{const a=u*tau,y=2*v-1,q=pow(abs(cos(a)),.62)*Math.sign(cos(a)),k=pow(abs(sin(a)),.62)*Math.sign(sin(a)),r=pow(max(0,1-pow(abs(y),3.2)),.42)*(1+.035*sin(a*7+y*4)*(1-abs(y)));return [X+.150*r*q*(1-.12*max(0,y)),Y+.225*y+.05*pow(max(0,y),3),-.05+.265*r*k*(1-.15*max(0,y))]};
+ surface(26,16,f,(u,v)=>shade(c,.80+.22*v+.10*sin(u*tau*7+v*8)));
+ for(const h of [.30,.68])knot64(Array.from({length:17},(_,j)=>{const p=f(j/16,h);return [X+(p[0]-X)*1.04,p[1],-.05+(p[2]+.05)*1.03]}),rope,.010,32);for(const u of [.0,.25,.5,.75])knot64(Array.from({length:8},(_,j)=>{const p=f(u+.02,.04+j/7*.92);return [X+(p[0]-X)*1.05,p[1]+.004,-.05+(p[2]+.05)*1.03]}),rope,.0095,14);
+ for(let k=0;k<4;k++){const a=k*PI/2+.6;limb([[X,Y+.255,-.05,.030],[X+.045*cos(a),Y+.315,-.05+.045*sin(a),.026],[X+.10*cos(a),Y+.30,-.05+.10*sin(a),.007]],shade(c,1.1),7,3)}ball(X,Y+.275,-.05,.045,.035,.045,shade(c,1.05),9,6);
+ knot64([[X-i*.02,Y+.18,.10],[i*.20,1.06,.11],[i*.10,1.115,.11]],rope,.010,8);knot64([[X-i*.02,Y+.18,-.20],[i*.20,1.06,-.21],[i*.10,1.115,-.21]],rope,.010,8)}
+ if(kind===2)for(const i of [-1,1]){ // 竹筐：一橫一直編起來，裝滿木炭
+ const X=i*.395,Y=.56,R=v=>.118+.055*sin(min(1,v*1.15)*PI*.55),f=(u,v)=>{const a=u*tau,w=.0055*sin(a*15+(Math.floor(v*15)%2)*PI);return [X+(R(v)+w)*cos(a),Y+.40*v,-.05+(R(v)+w)*1.32*sin(a)]};
+ surface(44,15,f,(u,v)=>shade(0xb58a50,.74+.20*((Math.floor(u*22+.01)+Math.floor(v*15))%2)+.10*v));for(let j=0;j<8;j++)line(28,u=>f(u,j/7.5),0x6b4a2a);
+ knot64(Array.from({length:17},(_,j)=>f(j/16,1)),0xc49a5c,.019,32);knot64(Array.from({length:17},(_,j)=>f(j/16,.52)),0x9c7440,.013,24);
+ surface(16,4,(u,v)=>[X+R(1)*.94*v*cos(u*tau),Y+.39+.055*(1-v*v),-.05+R(1)*1.24*v*sin(u*tau)],0x2a2522);
+ for(let j=0;j<19;j++){const a=j*2.4,d=.145*sqrt((j+.5)/19),x=X+d*cos(a),z=-.05+1.25*d*sin(a),y=Y+.425+.035*(1-d*6),b=j*1.7;beam([x-.045*cos(b),y+.012*sin(j*3),z-.055*sin(b)],[x+.045*cos(b),y+.016*sin(j*5),z+.055*sin(b)],.017+.004*(j%3),j%4?0x38312c:0x4a413a,.015+.004*(j%2),6)}
+ for(const z of [-.21,.11])knot64([[X-i*.06,Y+.38,z],[i*.29,.99,z],[i*.20,1.06,z],[i*.08,1.115,z]],rope,.011,10)}
+ if(kind===3){for(const i of [-1,1])for(let q=0;q<2;q++){ // 糧袋：長長的橫著綁，中間被繩子勒出腰
+ const X=i*(.330+.045*(1-q)),Y=.72+.205*q,c=[0xb59a6a,0xa58756,0xc0a676,0x9d8152][q+(i>0?2:0)],f=(u,v)=>{const a=u*tau,z=2*v-1,r=pow(max(0,1-pow(abs(z),4)),.5)*(1-.05*(Math.exp(-(((abs(z)-.42)/.07)**2)))+.02*sin(a*5+z*9));return [X+.105*r*cos(a),Y+.112*r*sin(a)-.012*(1-z*z),-.05+.335*z]};
+ surface(18,20,f,(u,v)=>shade(c,.80+.18*sin(u*tau)+.03*sin(v*47+u*9)));for(const v of [.29,.71])knot64(Array.from({length:13},(_,j)=>{const p=f(j/12,v);return [X+(p[0]-X)*1.05,Y+(p[1]-Y)*1.05,p[2]]}),rope,.0095,24);for(const v of [.03,.97])for(let j=0;j<5;j++){const a=j/5*tau,p=f(j/5,v);stroke([p,[X+.03*cos(a),Y+.03*sin(a),p[2]+(v>.5?.03:-.03)]],0x6b5230)}
+ }for(const z of [-.19,.09])knot64([[-.44,.80,z],[-.38,1.02,z],[-.17,1.14,z],[0,1.16,z],[.17,1.14,z],[.38,1.02,z],[.44,.80,z]],rope,.011,18);
+ limb([[-.16,1.175,-.10,.055],[0,1.195,-.08,.062],[.17,1.175,-.03,.055]],(u,v)=>shade(0xc9ad74,.8+.15*sin(v*40)),10,4)}}
+ /* 把牲口放進城裡。一種動物一份模型，站在哪裡、頭低多少寫在每一隻自己的格子裡；遠的用省面的那份。
+    活動：呼吸、頭慢慢轉、耳朵偶爾抖、尾巴甩、牛會嚼。 */
+ function herd64In(bin){if(!bin)return;
+ const n=new Uint32Array(bin,0,1)[0],J=JSON.parse(new TextDecoder().decode(new Uint8Array(bin,4,n))),O=4+n;
+ const vertex=`varying vec3 P,N,tone,Q;attribute vec3 color;attribute vec4 limbs,place,look,dye;uniform float moment;uniform vec3 neck,tailAt,earAt;
+ vec2 turn(vec2 p,float a){float s=sin(a),c=cos(a);return vec2(p.x*c-p.y*s,p.x*s+p.y*c);}
+ void main(){vec3 p=position,n=normal;Q=p;float t=moment,h=look.x*6.283,side=p.x<0.?-1.:1.;
+ float puff=smoothstep(.0,.25,.55-abs(p.z+.05));p.x*=1.+.010*sin(t*1.5+h)*puff*(1.-limbs.x)*(1.-limbs.y);
+ p.x+=limbs.w*.0065*sin(t*4.4+h)*smoothstep(-.1,.35,sin(t*.31+h*2.));
+ if(limbs.z>0.){float f=pow(max(0.,sin(t*.83+h*3.+side*1.3)),24.)*sin(t*19.)*.34+.07*sin(t*.5+h+side);vec3 e=vec3(earAt.x*side,earAt.yz);p.yz=e.yz+turn(p.yz-e.yz,f*limbs.z);p.xy=e.xy+turn(p.xy-e.xy,side*f*.4*limbs.z);}
+ if(limbs.x>0.){float a=(look.y+.045*sin(t*.62+h)+.03*sin(t*1.7+h*2.)*step(.3,look.y))*limbs.x,b=(look.z+.20*sin(t*.21+h*2.)*sin(t*.13+h))*limbs.x;p.yz=neck.yz+turn(p.yz-neck.yz,a);n.yz=turn(n.yz,a);p.xz=neck.xz+turn(p.xz-neck.xz,b);n.xz=turn(n.xz,b);}
+ if(limbs.y>0.){float w=.13*sin(t*.9+h)+.62*sin(t*4.6)*pow(max(0.,sin(t*.37+h*2.)),8.);p.xy=tailAt.xy+turn(p.xy-tailAt.xy,w*limbs.y);p.z-=abs(w)*limbs.y*.06;}
+ p*=dye.w;p.yz=turn(p.yz,-look.w);n.yz=turn(n.yz,-look.w);
+ float s=sin(place.w),c=cos(place.w);p=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);n=vec3(n.x*c-n.z*s,n.y,n.x*s+n.z*c);
+ P=p+place.xyz;N=n;tone=color*dye.rgb;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
+ const hide=`varying vec3 Q;uniform float coat;
+ void main(){vec3 n=normalize(N+vec3(.00001)),eye=normalize(cameraPosition-P);
+ float edge=abs(dot(n,eye)),light=dot(n,normalize(vec3(-.52,.81,.31))),d=length(cameraPosition-P);
+ vec2 st=vec2(Q.x*.6+.433*Q.z,Q.y+.76*Q.z)+17.;float grain=noise(st*2.3),brush=noise(st*vec2(18.,5.)+grain*1.4);
+ vec3 dyed=tone;
+ if(coat>1.5){float x=abs(Q.x);float cross=smoothstep(.034,.014,abs(Q.z-.24-.02*sin(Q.y*9.)+.006*(brush-.5)))*smoothstep(.66,.84,Q.y)*step(Q.z,.40)*step(Q.y,1.06),back=smoothstep(.024,.012,x+.006*(brush-.5))*smoothstep(.93,.96,Q.y)*step(Q.z,.42);dyed*=1.-.52*max(cross,back);}
+ vec3 c=dyed*(.905+.184*light+.074*(grain-.5)+.109*(brush-.5));
+ if(coat>.5){float s=Q.y*.92-Q.z*.38,l=Q.z*.92+Q.y*.38,fade=1.-smoothstep(4.,13.,d);float fur=noise(vec2(l*17.,s*150.+Q.x*60.))-.5;c*=1.+fade*.125*fur;}
+ c=mix(vec3(.38,.27,.17),c,smoothstep(.07,.26+.10*noise(st*6.),edge));finish(c);}`;
+ const mats=(k,coat)=>{const u={...uniform,neck:{value:V(...(k?k.neck:[0,0,0]))},tailAt:{value:V(...(k?k.tail:[0,0,0]))},earAt:{value:V(...(k?k.ear:[0,0,0]))},coat:{value:coat}};return [hide,'void main(){finish(tone);}'].map(f=>new T.ShaderMaterial({side:T.DoubleSide,uniforms:u,vertexShader:vertex,fragmentShader:common+f}))};
+ const group=new T.Group();group.name='橋南集市 · 牛、驢、豬';scene.add(group);const sets=[];
+ function add(at,name,all,geo,mat,Kind,level,shadow){const m=all.length,g=new T.InstancedBufferGeometry();for(const k in geo.a)g.setAttribute(k,geo.a[k]);if(geo.i)g.setIndex(geo.i);const A=['place','look','dye'].map(k=>{const q=new T.InstancedBufferAttribute(new Float32Array(m*4),4);g.setAttribute(k,q);return q}),o=new Kind(g,mat);o.name=name;g.boundingSphere=new T.Sphere(V(),1);g.instanceCount=0;o.visible=false;group.add(o);sets.push({o,g,A,all,level})}
+ const read=(o,nv,i,ni)=>{const P=new Float32Array(nv*3),d=new DataView(bin,O+o,nv*20);for(let k=0;k<nv;k++)for(let j=0;j<3;j++)P[k*3+j]=d.getInt16(k*20+j*2,true)*J.scale;const s=new Int8Array(bin,O+o,nv*20),N=new Int8Array(nv*4);for(let k=0;k<nv;k++)for(let j=0;j<3;j++)N[k*4+j]=s[k*20+8+j];const b=new T.InterleavedBuffer(new Uint8Array(bin,O+o,nv*20),20);return {a:{position:new T.BufferAttribute(P,3),normal:new T.BufferAttribute(N,4,true),color:new T.InterleavedBufferAttribute(b,4,12,true),limbs:new T.InterleavedBufferAttribute(b,4,16,true)},i:ni?new T.BufferAttribute(new Uint16Array(bin,O+i,ni),1):null}};
+ for(const k in J.kinds){const all=cattle64.filter(q=>q.k===k),D=J.kinds[k];if(!all.length)continue;const [fur,pen]=mats(D,k==='ass'?2:1);
+ D.lod.forEach((l,i)=>add(k,k+i,all,read(l.v,l.nv,l.i,l.ni),fur,T.Mesh,i));add(k,k+'墨線',all,read(D.line.v,D.line.nv),pen,T.LineSegments,0)}
+ for(const l of [1,2,3]){const all=cattle64.filter(q=>q.load===l);if(!all.length)continue;const [fur,pen]=mats(null,0),geo=(p,c,i)=>{const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(p,3));if(i){b.setIndex(i);b.computeVertexNormals()}const m=p.length/3;return {a:{position:b.attributes.position,normal:i?b.attributes.normal:new T.BufferAttribute(new Float32Array(m*3),3),color:new T.Float32BufferAttribute(c,3),limbs:new T.BufferAttribute(new Uint8Array(m*4),4,true)},i:i?b.index:null}};
+ [1.25,2.7].forEach((k,i)=>{const g=apart64(()=>pack64(l),k);add('ass','貨'+l+i,all,geo(g.pos,g.col,g.idx),fur,T.Mesh,i);if(!i)add('ass','貨'+l+'墨線',all,geo(g.lp,g.lc),pen,T.LineSegments,0)})}
+ // 腳下的影子
+ {const g=new T.PlaneGeometry(1,1).rotateX(-PI/2),m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:uniform,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,vertexShader:'attribute vec4 place,look,dye;varying vec2 q;void main(){q=position.xz*2.;vec3 p=vec3(position.x*dye.x,.018,position.z*dye.y);float l=-look.w;p.yz=vec2(p.y*cos(l)-p.z*sin(l),p.y*sin(l)+p.z*cos(l));float s=sin(place.w),c=cos(place.w);gl_Position=projectionMatrix*viewMatrix*vec4(vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c)+place.xyz,1.);}',fragmentShader:'varying vec2 q;uniform float match;void main(){float a=1.-smoothstep(.25,1.,length(q));gl_FragColor=vec4(.17,.105,.055,a*.40*(1.-match));}'});
+ const span={ox:[1.05,2.1],calf:[.8,1.8],ass:[.95,1.75],pig:[.62,1.25]};add('','影子',cattle64.concat(shades64),{a:{position:g.attributes.position},i:g.index},m,T.Mesh,'影');sets[sets.length-1].span=span}
+ for(const q of cattle64){q.far=null}
+ function sort64(){const e=seer&&seer.position;if(!e)return;let same=true;for(const q of cattle64){const d=hypot(q.x-e.x,q.y-e.y,q.z-e.z),f=q.far===null?d>11:q.far?d>10:d>12;if(f!==q.far){q.far=f;same=false}}if(same)return;
+ for(const s of sets){let m=0;const box=new T.Box3();for(const q of s.all){if(s.level===0&&q.far||s.level===1&&!q.far)continue;const c=color(q.dye||0);s.A[0].array.set([q.x,q.y,q.z,q.a],m*4);s.A[1].array.set([((q.id||0)*.618)%1,q.nod||0,q.turn||0,q.lean],m*4);s.A[2].array.set(s.level==='影'?(q.span?[...q.span,0,1]:[s.span[q.k][0]*q.size*(q.load?1.25:1),s.span[q.k][1]*q.size,0,1]):s.o.name[0]==='貨'?[1,1,1,q.size]:[...c,q.size],m*4);box.expandByPoint(V(q.x,q.y+.6,q.z));m++}
+ for(const a of s.A)a.needsUpdate=true;s.g.instanceCount=m;s.o.visible=m>0;if(m){box.getBoundingSphere(s.g.boundingSphere);s.g.boundingSphere.radius+=1.8}}}
+ let tick=0;motion.push(()=>{if(tick++%8===0)sort64()});scene.userData.herd64={all:cattle64,sets,sort:sort64}}
  // 牛車：兩個大輪子、拱形的蓆篷，前面一頭牛拉
- function cart58(x,z,a,kind){local(x,G0,z,a,()=>{for(let i of [-1,1])wheel58(i*.78,.74,0,.74);beam([-.86,.74,0],[.86,.74,0],.06,deep);box(0,.98,0,1.18,.12,2.05,wood);for(let i of [-1,1]){beam([i*.48,.98,.9],[i*.40,.95,2.9],.045,warm);for(let k=0;k<6;k++)beam([i*.58,1.02,-.95+k*.38],[i*.58,1.45,-.95+k*.38],.025,deep);beam([i*.58,1.45,-1.0],[i*.58,1.45,1.0],.035,wood)}beam([-.42,.98,2.86],[.42,.98,2.86],.055,deep);if(kind){const f=(u,v)=>[.62*cos(u*PI),1.4+.78*sin(u*PI),2.1*(v-.5)];surface(18,8,f,(u,v)=>shade(0xa98c5c,.85+.12*sin(v*50)));for(let i=0;i<=8;i++)line(16,u=>f(u,i/8),0x6b5230);for(let i=0;i<=9;i++)line(6,v=>f(i/9,v),0x7a5f39)}else for(let i=0;i<11;i++)sackAt(((i%3)-1)*.36,1.26+.33*Math.floor(i/6),-.7+.36*(i%5),i)});const c=cos(a),s=sin(a),wx=(u,v)=>[x+u*c-v*s,z+u*s+v*c];const[a1,b1]=wx(0,2.35);beast58(a1,b1,a,'ox');const[a2,b2]=wx(0,1.3);stop(a2,b2,1.05,2.75,a)}
+ function cart58(x,z,a,kind,o={}){local(x,G0,z,a,()=>{shadow64(1.9,2.5);for(let i of [-1,1])wheel58(i*.78,.74,0,.74);beam([-.86,.74,0],[.86,.74,0],.06,deep);box(0,.98,0,1.18,.12,2.05,wood);for(let i of [-1,1]){limb([[i*.50,.99,.5,.050],[i*.47,.965,1.2,.047],[i*.43,.94,2.1,.042],[i*.36,1.01,2.78,.036],[i*.325,1.07,3.02,.030]],warm,8,3);for(let q=0;q<4;q++)line(9,u=>[i*.345+.045*cos(u*tau),1.035+q*.012+.045*sin(u*tau),2.90+q*.018],0xb08d57);for(let k=0;k<6;k++)beam([i*.58,1.02,-.95+k*.38],[i*.58,1.45,-.95+k*.38],.025,deep);beam([i*.58,1.45,-1.0],[i*.58,1.45,1.0],.035,wood)}limb([[-.37,1.02,2.93,.030],[-.27,1.14,2.93,.036],[-.13,1.265,2.93,.042],[0,1.292,2.93,.044],[.13,1.265,2.93,.042],[.27,1.14,2.93,.036],[.37,1.02,2.93,.030]],0x7a5236,9,3);for(let i of [-1,1])for(let q=0;q<5;q++)line(9,u=>[i*(.335+q*.009)+.040*cos(u*tau),1.055+.040*sin(u*tau)-q*.012,2.93+.045*sin(u*tau+1)],0xb08d57);surface(8,4,(u,v)=>{const q=(u-.5)*1.5;return [.255*sin(q),1.035+.225*cos(q),2.86+.14*v]},(u,v)=>shade(0x7c3b2c,.85+.2*sin(v*PI)));if(kind){const f=(u,v)=>[.62*cos(u*PI),1.4+.78*sin(u*PI),2.1*(v-.5)];surface(18,8,f,(u,v)=>shade(0xa98c5c,.85+.12*sin(v*50)));for(let i=0;i<=8;i++)line(16,u=>f(u,i/8),0x6b5230);for(let i=0;i<=9;i++)line(6,v=>f(i/9,v),0x7a5f39)}else for(let i=0;i<11;i++)sackAt(((i%3)-1)*.36,1.26+.33*Math.floor(i/6),-.7+.36*(i%5),i)});const c=cos(a),s=sin(a),wx=(u,v)=>[x+u*c-v*s,z+u*s+v*c];const[a1,b1]=wx(0,2.35);beast58(a1,b1,a,'ox',0,1.27,{yoked:1,...o});const[a2,b2]=wx(0,1.3);stop(a2,b2,1.05,2.75,a)}
  function sackAt(x,y,z,i){bag58(x,y-.2,z,.78,i)}
  // 轎子：烏木小屋，兩根長槓
- function sedan58(x,y,z,a){local(x,y,z,a,()=>{for(let i of [-1,1])for(let k of [-1,1])beam([i*.42,.12,k*.44],[i*.42,1.5,k*.44],.04,deep);box(0,.18,0,.92,.09,.96,deep);for(let i of [-1,1]){box(i*.43,.62,0,.04,.82,.86,0x5a3426);for(let k=-3;k<=3;k++)box(i*.43,1.24,k*.12,.05,.34,.02,wood);beam([i*.52,.78,-1.7],[i*.52,.78,1.7],.035,wood)}box(0,.62,-.45,.84,.82,.04,0x5a3426);surface(6,4,(u,v)=>[(u-.5)*.8,.2+1.24*(1-v),.46+.03*sin(u*19)],(u,v)=>shade(0x8e3a2a,.9+.16*sin(u*38)));tileRoof(0,1.5,0,1.25,1.3,.34,0x4d4743);ball(0,1.93,0,.07,.1,.07,brass,8,5)})}
+ /* 轎子：烏漆小屋，竹簾半捲、紅布簾拉開一邊，四角翹起來的頂，兩根長槓前後綁橫木 */
+ function sedan58(x,y,z,a,lean=0){const at=[x,y,z,cos(a),sin(a)];wares64.push({at,lean,yaw:a,f:()=>{const L=0x3d2c26,P=0x6a3a2a,G=0xc9a05a;
+ for(const i of [-1,1])limb([[i*.42,.035,-.56,.022],[i*.42,.03,-.40,.030],[i*.42,.03,.40,.030],[i*.42,.035,.56,.022]],L,7,2);box(0,.12,0,.92,.08,.98,L);inkBox(0,.12,0,.92,.08,.98,0x241813);box(0,.175,0,.96,.03,1.02,P);
+ for(const i of [-1,1])for(const k of [-1,1]){beam([i*.42,.05,k*.45],[i*.42,1.50,k*.45],.034,L,.034,8);ball(i*.42,1.44,k*.45,.045,.02,.045,G,8,4)}
+ for(const y of [.72,1.46]){for(const i of [-1,1])beam([i*.42,y,-.45],[i*.42,y,.45],.026,L);beam([-.42,y,-.45],[.42,y,-.45],.026,L)}beam([-.42,1.46,.45],[.42,1.46,.45],.026,L);
+ // 下半截的板子，中間浮起一塊海棠花
+ const board=(f)=>{const Q=(u,v,o=0)=>f((u-.5)*.80,.20+.50*v,o);surface(1,1,(u,v)=>Q(u,v),P);for(const m of [.08,.14])stroke([[m,m*1.5],[1-m,m*1.5],[1-m,1-m*1.5],[m,1-m*1.5],[m,m*1.5]].map(([u,v])=>Q(u,v,.006)),m<.1?0x2b1a14:G);surface(20,2,(u,v)=>{const q=u*tau,r=.20*(1+.16*cos(4*q))*v;return Q(.5+r*cos(q)*.95,.5+r*sin(q)*1.45,.004+.014*(1-v))},(u,v)=>shade(0xa8472f,.9+.16*(1-v)));line(28,u=>{const q=u*tau,r=.20*(1+.16*cos(4*q));return Q(.5+r*cos(q)*.95,.5+r*sin(q)*1.45,.007)},G)};
+ for(const i of [-1,1])board((u,y,o)=>[i*(.425+o),y,u*1.06]);board((u,y,o)=>[u,y,-.455-o]);
+ // 窗：直格子，外面掛一張捲起一半的竹簾
+ for(const i of [-1,1]){for(let k=-4;k<=4;k++)beam([i*.42,.73,k*.092],[i*.42,1.45,k*.092],.0085,warm,.0085,4);for(const y of [.90,1.08])beam([i*.42,y,-.43],[i*.42,y,.43],.0085,warm,.0085,4);
+ surface(1,16,(u,v)=>[i*(.448+.012*v),1.45-.30*v,(u-.5)*.84],(u,v)=>shade(0xb8944f,.80+.24*(Math.round(v*16)%2)));for(const q of [-.3,.3])stroke([[i*.456,1.45,q],[i*.466,1.15,q]],0x7a2f22);limb([[i*.468,1.135,-.43,.026],[i*.468,1.13,0,.028],[i*.468,1.135,.43,.026]],(u,v)=>shade(0xa9843f,.85+.15*sin(u*tau*3)),8,2)}
+ surface(8,4,(u,v)=>[(u-.5)*.80,.74+.70*v,-.448],(u,v)=>shade(P,.86+.08*sin(u*50)));
+ // 門口的紅布簾：左邊垂著，右邊用帶子拉開；裡面看得到坐墊
+ surface(14,8,(u,v)=>[-.40+.46*u,1.44-1.22*v,.452+.020*sin(u*22)*(.4+.6*v)],(u,v)=>shade(v>.93?G:0xa23a2a,.88+.16*sin(u*22)));surface(10,8,(u,v)=>{const w=.34*(1-.66*sin(PI*min(1,v*1.05)*.92)*(v<.62?1:.72));return [.40-w*(1-u),1.44-1.22*v,.452+.024*sin(u*17+v*2)*(.5+.5*v)]},(u,v)=>shade(v>.93?G:0xa23a2a,.88+.16*sin(u*17+v*2)));knot64([[.40,.80,.46],[.31,.775,.490],[.25,.80,.47]],G,.011,8);
+ box(0,.40,-.10,.76,.10,.62,0x54685e);inkBox(0,.40,-.10,.76,.10,.62,0x2b1a14);box(0,.29,-.10,.78,.14,.64,L);
+ // 頂：四片微微凹下去的坡，角往上翹，滾一圈紅布邊
+ const roof=(k,u,v)=>{const s=pow(v,.86),h=.055+.60*s,q=(2*u-1),y=1.52+.40*pow(1-v,1.75)+.10*pow(abs(q),4)*v*v,a=[h*q,h*1.06];return [[a[0],y,a[1]],[a[1]/1.06,y,-a[0]*1.06],[-a[0],y,-a[1]],[-a[1]/1.06,y,a[0]*1.06]][k]};
+ for(let k=0;k<4;k++){surface(12,8,(u,v)=>roof(k,u,v),(u,v)=>shade(0x4d4743,.86+.22*(1-v)+.05*sin(u*46)));for(let j=1;j<6;j++)line(12,u=>roof(k,u,j/6),0x2f2a27);for(let j=1;j<9;j++)line(7,v=>roof(k,j/9,.10+.90*v),0x38322e);
+ surface(24,2,(u,v)=>{const p=roof(k,u,1);return [p[0]*(1-.012*v),p[1]-.085*v-.018*v*abs(sin(u*tau*4)),p[2]*(1-.012*v)]},(u,v)=>v>.4?G:shade(0xa23a2a,1));line(24,u=>{const p=roof(k,u,1);return [p[0]*1.004,p[1],p[2]*1.004]},G);
+ limb(Array.from({length:7},(_,j)=>{const p=roof(k,0,.04+.96*j/6);return [p[0],p[1]+.012,p[2],.021-.006*(j/6)]}),0x3b2d27,6,2);const e=roof(k,0,1);knot64([[e[0],e[1],e[2]],[e[0]*1.02,e[1]-.07,e[2]*1.02]],G,.008,4);ball(e[0]*1.02,e[1]-.085,e[2]*1.02,.017,.017,.017,G,7,4);limb([[e[0]*1.02,e[1]-.10,e[2]*1.02,.014],[e[0]*1.02,e[1]-.17,e[2]*1.02,.020],[e[0]*1.02,e[1]-.225,e[2]*1.02,.012]],0xa23a2a,7,2)}
+ lathe(0,1.905,0,[[.09,0],[.095,.03],[.05,.05],[.045,.07],[.080,.10],[.085,.13],[.055,.17],[.022,.20],[.030,.225],[.020,.25],[0,.262]],(u,v)=>shade(G,.80+.35*pow(max(0,cos(u*tau-1)),4)),14);
+ // 長槓：兩端微微翹，包銅頭；前後各綁一根橫木
+ for(const i of [-1,1]){limb([[i*.505,.86,-1.86,.026],[i*.505,.825,-1.2,.033],[i*.505,.80,0,.036],[i*.505,.825,1.2,.033],[i*.505,.86,1.86,.026]],0x8a5a36,9,4);for(const k of [-1,1]){beam([i*.505,.852,k*1.74],[i*.505,.862,k*1.89],.031,G,.031,9);for(let q=0;q<4;q++)line(9,u=>[i*.505+.044*cos(u*tau),.803+.044*sin(u*tau),k*(.40+q*.018)],0xb08d57)}}
+ for(const k of [-1,1]){limb([[-.60,.90,k*1.52,.020],[0,.935,k*1.52,.027],[.60,.90,k*1.52,.020]],0x7a4d2c,7,3);for(const i of [-1,1])for(let q=0;q<4;q++)line(9,u=>[i*(.492+q*.012),.868+.055*sin(u*tau),k*1.52+.042*cos(u*tau)],0xb08d57)}}})}
  // 藍白直條的大酒旗，掛在高竿上（原畫左邊那一面）
  function banner58(x,z,h){beam([x,G0,z],[x,G0+h,z],.10,wood,.06,8);beam([x-.15,G0+h-.3,z],[x+2.5,G0+h-.3,z],.05,deep);for(let i=0;i<5;i++){const c=i%2?0xe9dcbc:0x3f5a78;surface(3,14,(u,v)=>{const q=(i+u)/5;return [x+.12+q*2.2+.10*v*sin(v*4),G0+h-.36-v*4.3,z+.20*v*sin(q*4+v*5)]},(u,v)=>shade(c,.92+.1*sin(v*17)))}beam([x-.3,G0,z],[x+.3,G0,z],.24,0x634432,.2,8);stop(x,z,.28,.28)}
  for(let q of [[-35.4,31.6,5.6,3.4,2.75,.16,.75,0],[-43.6,30.6,6.2,3.6,2.9,-.22,-.8,1],[-51.4,32.5,5.4,3.6,2.7,.3,.7,2],[-39.2,38.6,6.4,3.8,3.0,-.12,.8,2],[-48.6,40.6,5.8,3.6,2.8,.36,-.7,0],[-32.6,41.4,4.6,3.2,2.6,.1,.6,1]])mat58(...q);
  for(let q of [[-31.2,35.6,2.1],[-46.2,35.4,2.3],[-37.4,45.2,2.4],[-55.4,37,2.2],[-43.2,48.4,2.1],[-31.6,52.6,2.4],[-38.8,55,2.3],[-8.6,30.6,2.7],[7.7,35.2,2.6],[3.6,29.6,2.2],[22.6,29.0,2.3],[33.4,30.6,2.4]])brolly58(...q);
- cart58(-34.2,48.6,1.15,1);cart58(-50.4,50.6,1.35,0);cart58(-44.6,55.4,-1.9,1);
- for(let q of [[-41.6,34.8,.8,'ass',1],[-33.6,37.9,2.2,'ass',2],[-52.8,45,-.6,'ass',3],[-38.6,50.6,.5,'calf',0]])beast58(...q);
- for(let i=0;i<6;i++)beast58(-47.4+(i%3)*.95+.3*sin(i*5),44.6+Math.floor(i/3)*1.0,1.3+.35*sin(i*3),'pig');
+ cart58(-34.2,48.6,1.15,1,{nod:.10,turn:.12});cart58(-50.4,50.6,1.35,0,{dye:0xd2b49a,nod:-.02,turn:-.15});cart58(-44.6,55.4,-1.9,1,{dye:0xf4dcae,nod:.2});
+ for(let q of [[-41.6,34.8,.8,'ass',1,1.27,{nod:.12,turn:.2}],[-33.6,37.9,2.2,'ass',2,1.27,{dye:0xc9ab90,nod:.34,turn:-.1}],[-52.8,45,-.6,'ass',3,1.27,{dye:0xe8dccb,turn:.3}],[-38.6,50.6,.5,'calf',0,1.27,{turn:-.25,size:.74}]])beast58(...q);
+ /* 一群豬：有的拱地、有的抬頭看人，大大小小擠在一起 */for(let q of [[-47.7,44.2,1.22,.42,.05,1.05],[-46.2,44.0,1.62,.02,-.2,.96],[-44.7,44.6,1.05,.36,.15,1.0],[-47.4,45.7,1.5,-.02,.25,.9],[-45.9,45.6,1.16,.46,-.1,1.08],[-44.5,46.2,2.35,.12,.1,.78]])beast58(q[0],q[1],q[2],'pig',0,1.27,{nod:q[3],turn:q[4],size:q[5],dye:q[5]<.8?0xffe2cf:q[5]>1.04?0xffffff:0xe6ddd6});
  banner58(-52.6,42.6,8.2);
  // 轎子和馱貨的驢子也在橋上，靠左邊走，中間留給人
- {const g=(t,w)=>path(t,w);let p=g(.34,-2.95);sedan58(p[0],p[1]+.02,p[2],-angle-PI/2);for(const [t,l] of [[.45,1],[.60,3]]){p=g(t,-2.8);beast58(p[0],p[2],-angle+PI/2+.12,'ass',l,p[1])}}
+ {const g=(t,w)=>path(t,w);/* 以前正負號寫反，轎子和驢子是橫在橋上的（12/27 改）：順著橋往北走，跟著橋面斜 */const N=angle-PI/2;let p=g(.34,-2.95);sedan58(p[0],p[1]+.01,p[2],N,Math.atan((arch(.35)-arch(.33))/(.02*L)));for(const [t,l] of [[.45,1],[.60,3]]){p=g(t,-2.8);beast58(p[0],p[2],N+(l===1?.05:-.06),'ass',l,p[1],l===1?{dye:0xb79c86,nod:.06}:{nod:.16,turn:-.12})}}
  // 原畫裡，兩邊橋頭也擠著棚子
  for(let q of [[-31,27.9,4.6,2.8,2.6,.06,.55,1],[-.6,34.6,6.4,4.2,3.0,.04,.5,0],[9.8,39.6,4.8,3.4,2.7,-.12,.7,2],[17.5,30.2,5.2,3.2,2.7,.10,.6,1],[27.5,31.4,4.8,3.0,2.6,-.16,.6,0]])mat58(...q);
  vessel(32,.02,18.0,16,3.3,PI/2-.05);vessel(-3.5,.02,18.6,9,2.3,PI/2+.10);
@@ -1466,7 +1645,7 @@ if(town){
  return [.128*hw*sin(a)*sin(q)*bulge,1.521+.183*ht*cos(q),.01+.15*cos(a)*sin(q)*bulge]
  }
  // The cap covers the crown. Retain the temple and nape silhouette.
- surface(caps63[j]?24:40,caps63[j]?5:8,(u,v)=>cap(tau*u,v),(u,v)=>tint(hair,dye,.103+.068*sin(94.248*u+3*v)+.14*sm(.7,1,v)));
+ surface(caps63[j]?24:40,caps63[j]?5:8,(u,v)=>cap(tau*u,v),(u,v)=>m.age?tint(hair,0xc4b196,.22+.34*max(0,sin(u*tau*8+v*2.2))+.10*sin(u*tau*3+m.id)+.10*sm(.7,1,v)):tint(hair,dye,.103+.068*sin(94.248*u+3*v)+.14*sm(.7,1,v)));/* 花白頭髮：一絡深一絡淺，從背後看才不會像一張沒有五官的灰臉 */
  for(let s of [-1,1]){
  // Thin, crescent side locks. Each ribbon turns from the temple to follow the cheek.
  for(let k=0;k<3;k++){
@@ -1634,7 +1813,7 @@ if(town){
  if(kind!=='boat')footprint(m);
  dress(m);bind(base+1);
  local(0,0,0,r(-.099,.099),()=>{
- portrait(m);millinery(m,age?0x645b54:pick([0x32241d,0x271f1e,0x242227]))
+ portrait(m);millinery(m,age?0x5e4f42:pick([0x32241d,0x271f1e,0x242227]))
  });
  bind(base+2);while(headI.length<facePos.length/3)headI.push(base+2);
  if(kind==='porter')loadYoke(m);
@@ -2258,6 +2437,7 @@ if(town){
  else parasol(x,1.27,z,1.22)
  }
  finishFaces();finishSigns();flush('汴河船隊 · 放倒桅杆');
+ herd64In(await herd64);wares64In();
  // The full deck is walkable between rails. Only the actual booths cut
  // into the left shoulder. NPC passing lanes never constrain the camera.
  for(let k=0;k<12;k++){const x=-11+4.26*k,z=26.7+.71*sin(k);k%4===0?stop(x,z,.36,.36):k%2===0?stop(x,z,1.25,.7):stop(x,z,.2,.2)}

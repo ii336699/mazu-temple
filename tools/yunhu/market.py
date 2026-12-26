@@ -2,8 +2,7 @@
 """清明上河圖的市集聲（主委 12/26 19:40：「嘲雜聲太吵，去找中國古代市集的音效」）。
 真人錄音，美國南加大電影系公開的老電影音效庫，CC0 公共領域，不用付錢、不用標示：
   mongol.flac  https://archive.org/details/Red_Library_Ambience_3         R29-36-Chinese Voices Mongol Market
-  scene.flac   https://archive.org/details/GOLD_TAPE_16_17_18_Ambience    G17-10-Chinese Street Scene
-用法：market.py <放兩個 flac 的資料夾> <輸出資料夾>
+用法：market.py <放 flac 的資料夾> <輸出資料夾>
 做的事：剪掉開頭報場記的人聲、去掉老錄音的沙沙聲、把刺耳的高音和忽然的大叫壓下來（聽起來像在遠一點的地方）、頭尾接成聽不出接縫的循環。"""
 import sys,subprocess,numpy as np
 from scipy.io import wavfile
@@ -23,5 +22,4 @@ def save(y,name,rate,L):
 def level(y,db): return y*10**(db/20)/np.sqrt((y**2).mean())
 soft='afftdn=nr=14:nf=-42:tn=1,highpass=f=130,highpass=f=130,lowpass=f=4600,equalizer=f=3000:t=q:w=1:g=-4,acompressor=threshold=-30dB:ratio=2.2:attack=12:release=220'
 save(level(even(loop(load(f'{src}/mongol.flac',5.2,48,soft),44,3)),-23),'market','72k',44)
-soft='afftdn=nr=16:nf=-42:tn=1,highpass=f=90,lowpass=f=4200,equalizer=f=2600:t=q:w=1.2:g=-3,acompressor=threshold=-30dB:ratio=2:attack=10:release=200'
-save(level(even(loop(load(f'{src}/scene.flac',14,63,soft),59,3)),-23),'stalls','64k',59)
+# 12/27 00:03 主委「用 market」：街景那條（scene.flac → stalls.mp3）不用了

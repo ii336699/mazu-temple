@@ -6,10 +6,10 @@ const SONG={cloudlake:'lake',shuge:'lake',bian:'bian'},VOL={lake:.34,bian:.40},t
 function music(){if(!ac)return;const want=on&&!document.hidden?SONG[zone]||null:null;for(const k in trk)if(k!==want){const q=trk[k];q.g.gain.setTargetAtTime(0,ac.currentTime,.55);clearTimeout(q.off);q.off=setTimeout(()=>q.a.pause(),document.hidden?0:2200)}playing=want;if(!want)return;let q=trk[want];if(!q){const a=new Audio('audio/'+want+'.mp3?v=1');a.loop=true;a.preload='auto';const g=ac.createGain();g.gain.value=0;ac.createMediaElementSource(a).connect(g).connect(ac.destination);q=trk[want]={a,g}}clearTimeout(q.off);const p=q.a.play();if(p)p.catch(()=>{});q.g.gain.setTargetAtTime(VOL[want]*dk,ac.currentTime,.9)}
 /* 音樂先讓一下（只剩腳步和風），等一下再回來 */
 let dk=1;function duck(v,s=2){dk=v;const q=playing&&trk[playing];if(q&&ac)q.g.gain.setTargetAtTime(VOL[playing]*v,ac.currentTime,s/3)}
-/* 清明上河圖的市集（主委 12/26 19:40「嘲雜聲太吵，換成中國古代市集的音效」）：真人錄音，南加大老電影音效庫（CC0）。market＝中國人在市集聊天，stalls＝中國街景的腳步、馬蹄、鳥。
+/* 清明上河圖的市集（主委 12/26 19:40「嘲雜聲太吵，換成中國古代市集的音效」）：真人錄音，南加大老電影音效庫（CC0）：中國人在市集聊天。12/27 00:03 主委「用 market」，街景腳步馬蹄那條（stalls）拿掉了。
    tools/yunhu/market.py 剪好、去雜訊。音量比音樂小 10 分貝左右，當背景；以前是合成的，跟音樂一樣大聲。
-   兩條一長一短一起循環；旁邊人越多越大聲，橋下河邊就小聲；有人在說故事的時候讓一讓。離開就把聲音資料放掉，不佔手機記憶體 */
-const FAIR={market:[44,.30],stalls:[59,.22]};let fair=null,fairT;
+   一直循環；旁邊人越多越大聲，橋下河邊就小聲；有人在說故事的時候讓一讓。離開就把聲音資料放掉，不佔手機記憶體 */
+const FAIR={market:[44,.33]};let fair=null,fairT;
 function market(){const want=ac&&on&&zone==='bian';if(!want){if(fair){const f=fair,t=ac.currentTime;fair=null;clearInterval(fairT);f.g.gain.setTargetAtTime(0,t,.4);setTimeout(()=>{f.s.forEach(s=>{try{s.stop()}catch{}});f.g.disconnect();f.s=[]},2200)}return}
  if(fair)return;const f=fair={g:ac.createGain(),s:[],v:0};f.g.gain.value=0;f.g.connect(out);
  for(const k in FAIR){const [len,vol]=FAIR[k];fetch('audio/'+k+'.mp3?v=2').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{if(fair!==f)return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;s.loop=true;s.loopStart=.2;s.loopEnd=.2+len;g.gain.value=vol;s.connect(g).connect(f.g);s.start(0,.2+Math.random()*len);f.s.push(s)}).catch(e=>console.warn('市集聲音沒有載入',e&&e.message))}
