@@ -5,8 +5,10 @@ from pg import *
 import re
 GAMES=sys.argv[1].split(',');OPT=dict(a.split('=') for a in sys.argv[2:])
 END=dict(race=330,frog=330,draw=150,quiz=280,rps=280,boat=100,tug=90,guess=160,mole=90,jiao=90,math=125,redlight=115,rope=105,dance=145,fartfly=105,poop=105,stack=75,chairs=330,fishboat=105,bump=90,ropewalk=115)
-A=Page('阿正');B=Page('快鐘',skew=100000);C=Page('掉線',skew=-45000);PS=[A,B,C]
-for x in PS: print(x.name,'載入',round(x.ready()),flush=True);x.p.evaluate(open(os.path.join(HERE,'driver.js')).read())
+PS=[]
+for nm,sk in (('阿正',0),('快鐘',100000),('掉線',-45000)):   # 一頁一頁開，三頁同時讀取記憶體會不夠
+    x=Page(nm,skew=sk);print(nm,'載入',round(x.ready()),flush=True);x.p.evaluate(open(os.path.join(HERE,'driver.js')).read());PS.append(x)
+A,B,C=PS
 o=0;L=[]
 for g in GAMES: L.append(f'{g}:{o}');o+=END[g]+30
 rc=api('/__open?wait=40&cb='+','.join(L))
