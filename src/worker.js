@@ -30,13 +30,40 @@ const GU_R = 28000, GU_A = 25000, RPS_R = 10000, RPS_P = 6000; /* (猜拳淘汰�
 /* (12/15 19:50 主委「猜拳比賽 三戰兩勝制」) each pairing is a match of up to 3 throws: 2 wins goes through; a tie scores nobody; after 3
    throws still level, the one who picked faster overall goes through. Only undecided pairs throw; alive changes when all matches of the
    round are decided. Must match rpsStep() in the page. */
-function rpsStep(M, j, pk, rnd) { if (!M.m || M.m.p.every(q => q.done)) { const a = (M.alive || []).slice().sort(), n = a.length, r = n ? (M.mi | 0) % n : 0, rot = a.slice(r).concat(a.slice(0, r)), p = []; for (let i = 0; i + 1 < n; i += 2) p.push({ a: rot[i], b: rot[i + 1], wa: 0, wb: 0, ta: 0, tb: 0, n: 0, done: null, fast: 0 }); M.mi = (M.mi | 0) + 1; M.m = { p, bye: n % 2 ? rot[n - 1] : null, nw: 1 }; } else M.m.nw = 0;
-  const out = []; for (const q of M.m.p) { if (q.done) continue; const A = pk[q.a] || { h: rnd(), at: 9e15 }, B = pk[q.b] || { h: rnd(), at: 9e15 }, tie = A.h === B.h; const w = tie ? null : ((B.h - A.h + 3) % 3 === 1 ? q.a : q.b); q.n++; q.ta += Math.min(A.at, 9e15) / 1e6; q.tb += Math.min(B.at, 9e15) / 1e6; if (w === q.a) q.wa++; else if (w === q.b) q.wb++;
+function rpsStep(M, j, pk, rnd, away) { if (!M.m || M.m.p.every(q => q.done)) { const a = (M.alive || []).slice().sort(), n = a.length, r = n ? (M.mi | 0) % n : 0, rot = a.slice(r).concat(a.slice(0, r)), p = []; for (let i = 0; i + 1 < n; i += 2) p.push({ a: rot[i], b: rot[i + 1], wa: 0, wb: 0, ta: 0, tb: 0, n: 0, done: null, fast: 0 }); M.mi = (M.mi | 0) + 1; M.m = { p, bye: n % 2 ? rot[n - 1] : null, nw: 1 }; } else M.m.nw = 0;
+  const out = []; for (const q of M.m.p) { if (q.done) continue; const xa = away && !pk[q.a] && away(q.a), xb = away && !pk[q.b] && away(q.b); if (!!xa !== !!xb) { /* (nobody there: the other one goes through) */ const w = xa ? q.b : q.a, h = pk[w] ? pk[w].h : rnd(), l = (h + 1) % 3; q.n++; if (w === q.a) q.wa = 2; else q.wb = 2; q.done = w; out.push([q.a, q.b, w === q.a ? h : l, w === q.b ? h : l, w, 0, q.wa, q.wb, q.done, 0]); continue; } const A = pk[q.a] || { h: rnd(), at: 9e15 }, B = pk[q.b] || { h: rnd(), at: 9e15 }, tie = A.h === B.h; const w = tie ? null : ((B.h - A.h + 3) % 3 === 1 ? q.a : q.b); q.n++; q.ta += Math.min(A.at, 9e15) / 1e6; q.tb += Math.min(B.at, 9e15) / 1e6; if (w === q.a) q.wa++; else if (w === q.b) q.wb++;
     if (q.wa >= 2) q.done = q.a; else if (q.wb >= 2) q.done = q.b; else if (q.n >= 3) { q.done = q.wa > q.wb ? q.a : q.wb > q.wa ? q.b : (q.ta <= q.tb ? q.a : q.b); q.fast = q.wa === q.wb ? 1 : 0; }
     out.push([q.a, q.b, A.h, B.h, w, tie ? 1 : 0, q.wa, q.wb, q.done, q.fast]); }
   const bye = M.m.nw ? M.m.bye : null; if (M.m.p.every(q => q.done)) M.alive = M.m.p.map(q => q.done).concat(M.m.bye ? [M.m.bye] : []); return { p: out, bye, nw: M.m.nw, ms: M.m.p.map(q => [q.a, q.b]) }; }
-function rpsRound(R, j) { const M = R.rm || (R.rm = { alive: R.alive, m: null, mi: 0 }); M.alive = R.alive; const r = rpsStep(M, j, (R.pk || {})[j] || {}, () => Math.floor(Math.random() * 3)); R.alive = M.alive; return r; }
-function rpsUpTo(R, k) { R.res = R.res || {}; if (!R.alive) R.alive = Object.keys(R.rs).sort(); const done = []; for (let j = 0; j < k; j++) if (!R.res[j]) { if (R.alive.length <= 1) break; R.res[j] = rpsRound(R, j); done.push(j); } return done; } /* (猜數字大亂鬥: a round every 28 s, guesses for the first 25 — must match the page) */
+function rpsRound(R, j) { const M = R.rm || (R.rm = { alive: R.alive, m: null, mi: 0 }); M.alive = R.alive; const now = Date.now(), r = rpsStep(M, j, (R.pk || {})[j] || {}, () => Math.floor(Math.random() * 3), id => rcAway(R, id, now)); R.alive = M.alive; return r; }
+function rpsUpTo(R, k) { R.res = R.res || {}; if (!R.alive) R.alive = (R.go || Object.keys(R.rs)).filter(id => R.rs[id]).sort(); const done = []; for (let j = 0; j < k; j++) if (!R.res[j]) { if (R.alive.length <= 1) break; R.res[j] = rpsRound(R, j); done.push(j); } return done; } /* (猜數字大亂鬥: a round every 28 s, guesses for the first 25 — must match the page) */
+/* 比賽小遊戲的出席 (12/26 14:19 主委「每次開始都會有好幾個在看台上無法下來參與 但顯示是參賽中 他們不用打都會到最後」): signing up is not being there. A
+   player counts from the moment their page has opened this stage ("rin"), the roster is settled just before the start (R.go), and someone whose
+   connection drops, who leaves, or whose page has said nothing for 8 s is away (r.of = when, in ms after the start) until heard from again. */
+const RC_AWAY = 8000, RC_GRACE = 5000, RC_ROSTER = 3000;
+/* the earliest a stage can be over: "done" from one page before this never moves the next stage up (the drawing contest was cut off half way) */
+const GO_MIN = { draw: (90000 + 45000), math: 120000, jiao: 60000, guess: 140000, mole: 60000, stack: 60000, fishboat: 90000, quiz: 190000 };
+const RC_OUT = { bump: r => ((r.s | 0) & 3) >= 3, poop: r => (r.s | 0) >= 3, rope: r => r.x != null && (r.x | 0) <= 0, dance: r => (r.x | 0) >= 3, redlight: r => (r.s | 0) >= 1 && (r.s | 0) <= 6, fartfly: r => (r.s | 0) === 1 };
+const rcAway = (R, id, now, grace) => { const r = R.rs[id]; return !r || !!r.lv || (r.of != null && now - R.start - r.of > (grace == null ? RC_GRACE : grace)); };
+/* 大風吹搶椅子: the same timetable as the page (chairsPlan), and who is out each round. Decided here once, from how many ms after the music stopped
+   each one tapped on their own screen, 3.4 s after the stop — so every page gets the same answer and up to 3 s of lag makes no difference. */
+const rcRng = seed => { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
+function chairsPlan(seed) { const r = rcRng(seed ^ 0xc4a1), L = []; let t = 1.5; for (let k = 0; k < 24; k++) { const m = 4.2 + r() * 5; r(); r(); L.push({ stop: t + m, res: t + m + 3.4 }); t += m + 5.2; } return L; }
+function chairsEnd(R, k, now) { const al = R.chA || (R.chA = Object.keys(R.rs).filter(id => R.rs[id].in)), tp = (R.chT || {})[k] || {}, n = al.length; if (n <= 1) return null;
+  const rnd = rcRng((R.seed ^ (k * 7919 + 13)) >>> 0), tie = {}; al.slice().sort().forEach(id => { tie[id] = rnd(); });
+  const key = id => rcAway(R, id, now) ? 2e5 : tp[id] == null ? 1e5 : tp[id], L = al.slice().sort((a, b) => key(a) - key(b) || tie[a] - tie[b]);
+  const cut = n <= 2 ? 1 : Math.max(1, Math.floor(n / 5)); let out = L.slice(n - cut); L.forEach(id => { if (key(id) === 2e5 && !out.includes(id)) out.push(id); }); if (out.length >= n) out = L.slice(1);
+  R.chA = al.filter(id => !out.includes(id)); return { o: out, a: R.chA, x: tp }; }
+/* 拔河: the same numbers as the page. Sides by the roster (first in red, second white, …); only those who are here and still pulling count */
+const TUG_R = 25000, TUG_P = 20000, TUG_N = 3, TUG_K = .055, TUG_WIN = 1.5;
+const rcSlot = (R, id) => { const i = (R.go || []).indexOf(id); return i >= 0 ? i : Math.max(0, ((R.rs[id] || {}).in | 0) - 1); };
+const rcPulls = (R, id, now, grace) => { const r = R.rs[id]; return r && r.in && !r.lv && r.of == null && (now < grace || now - (r.lt || 0) < 6000); };
+function tugPos(R, k, now) { const s = [0, 0], n = [0, 0]; for (const id of Object.keys(R.rs)) { if (!rcPulls(R, id, now, R.start + k * TUG_R + 4000)) continue; const r = R.rs[id], t = rcSlot(R, id) % 2; s[t] += (r.s | 0) === k ? (r.x | 0) : 0; n[t]++; } return Math.max(-TUG_WIN * 1.1, Math.min(TUG_WIN * 1.1, (s[1] / Math.max(1, n[1]) - s[0] / Math.max(1, n[0])) * TUG_K)); }
+/* 划龍舟: how far each boat is = the average strokes of its crew (100 = over the line) */
+const boatN = R => Math.max(2, Math.min(4, Math.ceil((R.go || []).length / 4)));
+function boatAvg(R, nB, now) { const s = Array(nB).fill(0), n = Array(nB).fill(0); for (const id of Object.keys(R.rs)) { if (!rcPulls(R, id, now, R.start + 6000)) continue; const b = rcSlot(R, id) % nB; s[b] += (R.rs[id].d || 0) / 10; n[b]++; } return s.map((v, b) => v / Math.max(1, n[b])); }
+const CB_PTS = [10, 8, 6, 5, 4, 3, 2, 1];
+const cbTotals = R => { const T = {}; for (const ci of Object.keys(R.bo || {})) { const L = (R.bo[ci].L || []).slice().sort((a, b) => b.n - a.n)[0]; if (L) L.o.forEach((id, k) => { T[id] = (T[id] | 0) + (CB_PTS[k] || 1); }); } return T; };
 const CB_NEXT = 25000, CB_PRE = 15000; /* (12/17 18:33 主委「每關結束後的間隔請優化 遊戲要等好久」: 45 s → 25 s — about 10 s of results, then the next stage opens 15 s before it starts (was 25 s); and a page that has waited 10 s on the results says so again, after which nobody who never reached the results holds everyone up) */ /* (before: 45 s.) /* 組合賽: when everyone is done, the next stage starts 45 s later (20 s to look at the results, then the usual 25 s: the hall moves on 25 s before, the page goes in 20 s before) */
 const GAMES = ["race", "frog", "draw", "math", "quiz", "jiao", "mole", "guess", "tug", "boat", "rps", "redlight", "rope", "dance", "fartfly", "poop", "stack", "chairs", "fishboat", "bump", "ropewalk"], FROG_ROWS = 25, MATH_T = 120000, DRAW_T = 90000, VOTE_T = 45000; /* (12/14 22:50 主委 the four contests — the page uses the same numbers) */
 const MEMO = new Map(), MEMO_TTL = { "/halls": 8000, "/lamps": 60000, "/wishes": 30000, "/board": 30000, "/stage": 5000, "/puppet": 5000, "/crowd": 5000, "/market": 5000, "/layout": 5000, "/mapedit": 5000 };
@@ -159,8 +186,8 @@ export class Hall extends DurableObject {
        The lobby opens a race: every hall shows the invitation (/raceb, kept for whoever arrives later). Runners connect to the hall named
        "race" (/rws). It keeps who runs, relays progress, decides who touched a flying item first and the finishing order. No timers: the
        start time decides everything. */
-    if (url.pathname === "/raceb") { let b = {}; try { b = await req.json(); } catch {} const rc = { t: "race", id: String(b.id || "").slice(0, 12), game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: b.off ? 1 : 0, np: b.np ? 1 : 0, cb: Array.isArray(b.cb) ? b.cb.slice(0, 12) : undefined, until: Number(b.until) || undefined };
-      await this.ctx.storage.put("race", rc); const out = JSON.stringify(rc); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
+    if (url.pathname === "/raceb") { let b = {}; try { b = await req.json(); } catch {} const rc = { t: "race", id: String(b.id || "").slice(0, 12), game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, cl: Array.isArray(b.cl) ? b.cl.slice(0, 20).map(v => v | 0) : [], ce: Array.isArray(b.ce) ? b.ce.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], off: b.off ? 1 : 0, np: b.np ? 1 : 0, cb: Array.isArray(b.cb) ? b.cb.slice(0, 20) : undefined /* (was 12: in a longer combo no page took the new times when a stage was moved up) */, until: Number(b.until) || undefined };
+      await this.ctx.storage.put("race", rc); const out = JSON.stringify(Object.assign({}, rc, { now: Date.now() })); for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} } return new Response("ok"); }
     if (url.pathname === "/rset") { let b = {}; try { b = await req.json(); } catch {} if (!b.off) { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); }
       this.R = { id: String(b.id || "").slice(0, 12), start: Number(b.start) || 0, seed: (b.seed | 0) >>> 0, off: b.off ? 1 : 0, game: GAMES.includes(b.game) ? b.game : "race", topic: String(b.topic || "").slice(0, 20), rs: {}, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} }; /* (sec: 猜數字 answers — never sent until a round is over) */
       if (Array.isArray(b.cb) && b.cb.length >= 2 && !b.off) { this.R.cb = b.cb.slice(0, 20).map(q => ({ g: GAMES.includes(q.g) ? q.g : "race", s: Number(q.s) || 0, seed: (q.seed | 0) >>> 0 })); this.R.cbid = this.R.id; this.R.ci = 0; this.R.id = this.R.cbid + "-0"; this.R.game = this.R.cb[0].g; this.R.start = this.R.cb[0].s; this.R.seed = this.R.cb[0].seed; }
@@ -211,7 +238,7 @@ export class Hall extends DurableObject {
     const ann = await this.ctx.storage.get("ann"); if (ann && Date.now() - ann.at < 5 * 60 * 1000) server.send(JSON.stringify(ann));
     const stage = await this.ctx.storage.get("stage"); if (stage && stage.on) server.send(JSON.stringify(stage));
     const puppet = await this.ctx.storage.get("puppet"); if (puppet && puppet.on) server.send(JSON.stringify(puppet));
-    const rc = await this.ctx.storage.get("race"); if (rc && !rc.off && Date.now() < rc.start + 320000) server.send(JSON.stringify(rc));
+    const rc = await this.ctx.storage.get("race"); if (rc && !rc.off && Date.now() < (rc.until || rc.start + 320000)) server.send(JSON.stringify(Object.assign({}, rc, { now: Date.now() }))); /* (until: a 組合賽 runs much longer than 320 s — whoever reloaded after that never heard of it again, yet stayed on the list) */
     const fw = await this.ctx.storage.get("fw"); if (fw && Date.now() - fw.at < (fw.len || 218) * 1000) server.send(JSON.stringify({ t: "fw", seed: fw.seed, el: Date.now() - fw.at, sh: fw.sh | 0, txt: fw.txt || "", cu: fw.cu || "" }));
     this.report(h);
     return new Response(null, { status: 101, webSocket: client });
@@ -219,25 +246,61 @@ export class Hall extends DurableObject {
   async rLoad() { if (!this.R) this.R = (await this.ctx.storage.get("R")) || { id: "", start: 0, rs: {}, g: {}, fin: 0 }; await this.rStage(); return this.R; }
   /* 組合賽: the hall moves on to the next stage 25 s before it starts (the page goes in 20 s before); the same players stay signed up */
   async rStage() { const R = this.R; if (!R || !Array.isArray(R.cb) || R.off) return; const now = Date.now(); let i = R.ci | 0; while (i + 1 < R.cb.length && now >= R.cb[i + 1].s - CB_PRE) i++; if (i === (R.ci | 0)) return;
-    const st = R.cb[i]; R.ci = i; R.id = R.cbid + "-" + i; R.start = st.s; R.game = st.g; R.seed = st.seed; R.topic = ""; Object.assign(R, { dn: {}, dn0: 0, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, rm: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} });
-    for (const k of Object.keys(R.rs)) { const o = R.rs[k]; R.rs[k] = { n: o.n, l: o.l, eq: o.eq, d: 0, s: 0, fin: 0, ms: 0 }; }
+    const st = R.cb[i]; R.ci = i; R.id = R.cbid + "-" + i; R.start = st.s; R.game = st.g; R.seed = st.seed; R.topic = ""; Object.assign(R, { go: null, nin: 0, ch: null, chA: null, chT: null, tg: null, bf: null, gl: null, dn: {}, dn0: 0, g: {}, fin: 0, dw: {}, vt: {}, pk: {}, res: {}, alive: null, rm: null, sec: Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * 100)), hits: {} });
+    for (const c of Object.keys(R.bo || {})) { const B = R.bo[c]; if (Number(c) < i - 1 && B.L && B.L.length > 1) { B.L = B.L.sort((x, y) => y.n - x.n).slice(0, 1); } if (Number(c) < i - 1) delete B.by; }
+    for (const k of Object.keys(R.rs)) { const o = R.rs[k]; if (o.q) { delete R.rs[k]; continue; } /* (left the whole combo) */ R.rs[k] = { n: o.n, l: o.l, eq: o.eq, v: o.v, d: 0, s: 0, fin: 0, ms: 0 }; }
     try { const old = await this.ctx.storage.list({ prefix: "DW:" }); if (old.size) await this.ctx.storage.delete([...old.keys()]); } catch {}
     await this.ctx.storage.put("R", R); this.rAll({ t: "rs", R: this.rPub() }); }
   rOn() { const on = []; for (const w of this.ctx.getWebSockets()) { const at = w.deserializeAttachment() || {}; if (at.race && !at.gone && at.id && !on.includes(at.id)) on.push(at.id); } return on; }
-  rPub() { const R = this.R || {}; return { on: this.rOn(), id: R.id, start: R.start, seed: R.seed, off: R.off, np: R.np | 0, ci: R.ci | 0, cbid: R.cbid || undefined, cbs: Array.isArray(R.cb) ? R.cb.map(q => q.s) : undefined, game: R.game || "race", topic: R.topic || "", rs: R.rs || {}, g: R.g || {}, dw: R.dw || {}, tl: this.rTally() }; }
+  rPub() { const R = this.R || {}; return { now: Date.now(), go: R.go || undefined, ch: R.ch || undefined, tg: R.tg || undefined, bf: R.bf || undefined, tp: R.tp || undefined, ts: R.tp ? Object.keys(R.bo || {}) : undefined, on: this.rOn(), id: R.id, start: R.start, seed: R.seed, off: R.off, np: R.np | 0, ci: R.ci | 0, cbid: R.cbid || undefined, cbs: Array.isArray(R.cb) ? R.cb.map(q => q.s) : undefined, game: R.game || "race", topic: R.topic || "", rs: R.rs || {}, g: R.g || {}, dw: R.dw || {}, tl: this.rTally() }; }
   rTally() { const t = {}; for (const v of Object.values((this.R || {}).vt || {})) t[v] = (t[v] | 0) + 1; return t; }
   rAll(o, but) { const out = JSON.stringify(o); for (const w of this.ctx.getWebSockets()) { if (w === but) continue; try { w.send(out); } catch {} } }
-  async raceMsg(ws, a, m) { const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], game = R.game || "race", RACE_LEN = game === "frog" ? FROG_ROWS : 180; /* (race: 180 steps; 青蛙過街: rows to the far side — both must match the page) */
+  /* someone in the room was heard from: they are here (again) */
+  rSeen(R, me, id, now) { me.la = now; if (!me.v && !me.in && R.go && now >= R.start) { me.in = R.nin = (R.nin | 0) + 1; this.rAll({ t: "rin", id, in: me.in, late: 1 }); } if (me.of != null && !me.lv) { delete me.of; this.rAll({ t: "ron", id }); } }
+  /* on every message: settle the roster just before the start; once a second, look for pages that have gone quiet, and see if the next stage can come */
+  async rTick(R, now) { if (now < R.start - RC_ROSTER) return;
+    if (!R.go) { const on = this.rOn(); for (const id of Object.keys(R.rs)) { const r = R.rs[id]; if (!r.in && !r.v && on.includes(id)) r.in = R.nin = (R.nin | 0) + 1; if (r.in && r.la == null) r.la = now; } /* (a page from before this update does not say it has come in) */
+      R.go = Object.keys(R.rs).filter(id => R.rs[id].in && !R.rs[id].lv).sort((x, y) => R.rs[x].in - R.rs[y].in); await this.ctx.storage.put("R", R); this.rAll({ t: "rgo", id: R.id, ids: R.go }); }
+    if (now < R.start) return; await this.rRef(R, now); if (now - (this.rTk || 0) < 1000) return; if (!this.rTk || now - this.rTk > 20000) for (const id of Object.keys(R.rs)) if (R.rs[id].in) R.rs[id].la = now; /* (just woken up: nobody has had a chance to speak) */ this.rTk = now;
+    for (const id of Object.keys(R.rs)) { const r = R.rs[id]; if (r.in && r.v && r.of == null && now - Math.max(r.la || 0, R.start) > RC_AWAY) { r.of = Math.max(0, (r.la || 0) - R.start); this.rAll({ t: "roff", id, of: r.of }); } }
+    await this.rNext(R, now); }
+  /* the referee: results that every page used to work out by itself from what had reached it (so two phones could disagree) are decided here, once */
+  async rRef(R, now) { const el = now - R.start; let ch = 0;
+    if (R.game === "chairs") { const PL = R.chP || (this.chP && this.chS === R.seed ? this.chP : (this.chS = R.seed, this.chP = chairsPlan(R.seed))); R.ch = R.ch || {}; for (let j = 0; j < PL.length && el / 1000 >= PL[j].res - .1; j++) if (!R.ch[j]) { const r = chairsEnd(R, j, now); if (!r) break; R.ch[j] = r; ch = 1; this.rAll({ t: "rchr", k: j, r }); } }
+    else if (R.game === "tug") { R.tg = R.tg || {}; for (let k = 0; k < TUG_N && el >= k * TUG_R; k++) if (!R.tg[k]) { const p = tugPos(R, k, now), e = el - k * TUG_R; let w = 0; if (Math.abs(p) >= TUG_WIN && k === Math.floor(el / TUG_R) && e > 600) w = p > 0 ? 2 : 1; else if (e >= TUG_P + 350) w = Math.abs(p) < .02 ? 3 : p > 0 ? 2 : 1; if (w) { R.tg[k] = w; ch = 1; this.rAll({ t: "rtg", k, w }); } } }
+    else if (R.game === "boat") { const nB = boatN(R), X = boatAvg(R, nB, now); R.bf = R.bf || []; X.map((v, b) => [v, b]).sort((a, b) => b[0] - a[0]).forEach(([v, b]) => { if (v >= 100 && !R.bf.includes(b)) { R.bf.push(b); ch = 1; } }); if (ch) this.rAll({ t: "rbf", f: R.bf }); }
+    if (ch) await this.ctx.storage.put("R", R); }
+  /* 組合賽 totals: every page sends the order it shows; the order most pages show counts, so the podium is the same for everybody (also for a page that missed a stage) */
+  async rTot(R, id, ci, o) { const L = (Array.isArray(o) ? o : []).slice(0, 100).map(x => String(x).slice(0, 16)).filter((x, i, A) => R.rs[x] && A.indexOf(x) === i); if (!L.length || !R.rs[id]) return; R.bo = R.bo || {}; const B = R.bo[ci] = R.bo[ci] || {}; if (B.by && B.by[id]) return; (B.by = B.by || {})[id] = 1;
+    B.L = B.L || []; const k = L.join(), q = B.L.find(q => q.o.join() === k); if (q) q.n++; else if (B.L.length < 8) B.L.push({ n: 1, o: L }); const was = JSON.stringify(R.tp || {}); R.tp = cbTotals(R); await this.ctx.storage.put("R", R); if (JSON.stringify(R.tp) !== was) this.rAll({ t: "rtb", cbid: R.cbid, p: R.tp, st: Object.keys(R.bo) }); }
+  /* 組合賽: may the next stage come sooner? When everyone who is here has their results, 25 s from then; when at least half have had them for 9 s, 18 s from now */
+  async rNext(R, now) { if (!Array.isArray(R.cb) || (R.ci | 0) >= R.cb.length - 1 || !R.dn0 || now - R.start < (GO_MIN[R.game] || 12000)) return;
+    const on = this.rOn(), req = Object.keys(R.rs).filter(id => { const r = R.rs[id]; return on.includes(id) && !r.lv && r.of == null && (r.in || !r.v); }), nd = req.filter(id => (R.dn || {})[id]).length; if (!nd) return;
+    const all = nd === req.length, nx = R.cb[(R.ci | 0) + 1], want = now + (all ? CB_NEXT : CB_PRE + 3000);
+    if ((all || (nd * 2 >= req.length && now - R.dn0 >= 9000)) && want < nx.s - 500) { const d = nx.s - want; for (let j = (R.ci | 0) + 1; j < R.cb.length; j++) R.cb[j].s -= d; await this.ctx.storage.put("R", R); this.rAll({ t: "rcb", cbid: R.cbid, cbs: R.cb.map(q => q.s) }); } }
+  async raceMsg(ws, a, m) { if (m.t === "rt") { /* what time is it here (the pages' own clocks can be a minute off) */ try { ws.send(JSON.stringify({ t: "rt", c: Number(m.c) || 0, s: Date.now() })); } catch {} return; }
+    const R = await this.rLoad(), now = Date.now(), me = R.rs[a.id], game = R.game || "race", RACE_LEN = game === "frog" ? FROG_ROWS : 180; /* (race: 180 steps; 青蛙過街: rows to the far side — both must match the page) */
     if (!R.id || R.off) return;
-    if (m.t === "rj") { if (R.rs[a.id]) { ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); this.rAll({ t: "ron", id: a.id }, ws); return; } /* (12/15 主委「斷線連回來也可以繼續遊戲」: someone already signed up comes back in, mid-game too) */
+    if (me && m.t !== "rout") this.rSeen(R, me, a.id, now); await this.rTick(R, now);
+    if (m.t === "rsy") { if (now - (a.sy || 0) < 400) return; a.sy = now; ws.serializeAttachment(a); ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); return; }
+    if (m.t === "rj") { if (R.rs[a.id]) { if (m.v) R.rs[a.id].v = 1; ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); this.rAll({ t: "ron", id: a.id }, ws); return; } /* (12/15 主委「斷線連回來也可以繼續遊戲」: someone already signed up comes back in, mid-game too) */
       if (now >= (Array.isArray(R.cb) ? R.cb[0].s : R.start) - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
-      const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
+      const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0, v: m.v ? 1 : 0, la: now };
       R.rs[a.id] = r; await this.ctx.storage.put("R", R); this.rAll({ t: "rj", id: a.id, r }); return; }
     /* (12/19 23:19 主委「小遊戲賽增加觀賽功能 還有觀賽畫畫為什麼看不到參賽者的圖」: someone only watching is not in R.rs, and everything below
        stopped at "if (!me) return" — so a watcher asking for the drawings (rgal) got nothing. These two answer anyone in the room.) */
     if (m.t === "rgal" && !me) { if (game !== "draw") return; for (const id of Object.keys(R.dw || {})) { const img = await this.ctx.storage.get("DW:" + id); if (img) { try { ws.send(JSON.stringify({ t: "rimg", id, n: (R.rs[id] || {}).n || "香客", img })); } catch {} } } try { ws.send(JSON.stringify({ t: "rvt", tl: this.rTally() })); } catch {} return; }
     if (m.t === "rdpq") { if (game !== "draw") return; const D = this.DP && this.DP.id === R.id ? this.DP.m : {}; for (const id of Object.keys(D)) { try { ws.send(JSON.stringify({ t: "rdpi", id, img: D[id].img })); } catch {} } return; }
     if (!me) return;
+    /* their page has this stage open: said on opening it and every few seconds while it is on the screen */
+    if (m.t === "rin" || m.t === "rhb") { if (m.id !== R.id) return; me.v = 1; if (me.lv && m.t === "rin") { delete me.lv; delete me.of; this.rAll({ t: "ron", id: a.id }); }
+      if (!me.in && !me.lv) { me.in = R.nin = (R.nin | 0) + 1; const late = R.go && now >= R.start ? 1 : 0; this.rAll({ t: "rin", id: a.id, in: me.in, late }); if (R.go && !late) { R.go.push(a.id); this.rAll({ t: "rgo", id: R.id, ids: R.go }); } if (late) me.late = 1; await this.ctx.storage.put("R", R); }
+      if (m.t === "rin" && game === "guess" && R.gl && now >= R.start) ws.send(JSON.stringify({ t: "rgl", g: R.gl, h: R.hits || {} }));
+      if (m.t === "rin" && game === "rps" && R.res) for (const k of Object.keys(R.res).map(Number).sort((x, y) => x - y)) ws.send(JSON.stringify({ t: "rres", k, r: R.res[k] })); /* (back after a reload: the rounds so far) */
+      return; }
+    if (m.t === "rout") { /* pressed 離開: not in this stage any more (q: nor in the rest of the combo) */ if (m.id && m.id !== R.id) return; me.of = Math.max(0, now - R.start); me.lv = 1; if (now < R.start) { delete me.in; if (R.go) { R.go = R.go.filter(x => x !== a.id); this.rAll({ t: "rgo", id: R.id, ids: R.go }); } } if (m.q) me.q = 1; this.rAll({ t: "roff", id: a.id, of: me.of, lv: 1 }); await this.ctx.storage.put("R", R); return; }
+    if (m.t === "rch") { /* 搶椅子: a round is over on someone's page — who is out? */ const k = m.k | 0; if (game !== "chairs" || k < 0 || k >= 24) return; R.ch = R.ch || {}; if (R.ch[k]) { ws.send(JSON.stringify({ t: "rchr", k, r: R.ch[k] })); return; }
+return; }
     /* 畫圖比賽: while drawing, each painter sends a small picture of their board every few seconds; everyone watching (and the others) see it on the easels. Kept in memory only. */
     if (m.t === "rdp") { if (game !== "draw" || now < R.start || now > R.start + DRAW_T + 2000) return; const img = String(m.img || ""); if (!/^data:image\/(webp|jpeg);base64,/.test(img) || img.length > 24000) return;
       if (!this.DP || this.DP.id !== R.id) this.DP = { id: R.id, m: {} }; const o = this.DP.m[a.id]; if (o && now - o.at < 3500) return; this.DP.m[a.id] = { at: now, img }; this.rAll({ t: "rdpi", id: a.id, img }, ws); return; }
@@ -248,15 +311,18 @@ export class Hall extends DurableObject {
     if (m.t === "rdn") { /* (12/16 21:53 主委「那個小遊戲 為什麼有時候兩局之間離超久」→「改」): 組合賽 — each stage was timed by its game's longest possible
          length, so a quick stage left everyone waiting minutes. Every page says "rdn" when it shows this stage's results; once every signed-up
          player who is still connected has, the next stage (and every one after it) moves up to start CB_NEXT from now. Never later than planned. */
-      if (!Array.isArray(R.cb) || (m.ci | 0) !== (R.ci | 0) || (R.ci | 0) >= R.cb.length - 1 || now < R.start) return;
-      R.dn = R.dn || {}; const ping = !!m.w; if (R.dn[a.id] && !ping) return; if (!R.dn[a.id]) { R.dn[a.id] = 1; if (!R.dn0) R.dn0 = now; }
-      const on = []; for (const w of this.ctx.getWebSockets()) { const at = w.deserializeAttachment() || {}; if (at.race && !at.gone && at.id && R.rs[at.id] && !on.includes(at.id)) on.push(at.id); }
-      const nx = R.cb[(R.ci | 0) + 1], want = now + (ping ? CB_PRE + 3000 : CB_NEXT);
-      if ((on.every(id => R.dn[id]) || (ping && R.dn0 && now - R.dn0 >= 9000)) && want < nx.s) { const d = nx.s - want; for (let j = (R.ci | 0) + 1; j < R.cb.length; j++) R.cb[j].s -= d; await this.ctx.storage.put("R", R); this.rAll({ t: "rcb", cbid: R.cbid, cbs: R.cb.map(q => q.s) }); return; }
+      /* (12/26 14:19 主委「畫畫遊戲畫到一半突然結束換下個遊戲」: one page was enough, 10 s later, to bring the next stage for everyone. A phone
+         that came back from another app showed the results of the game before — which by then counted for the drawing contest just begun. The page
+         no longer does that, and here: never before the game can be over, and never for less than half of those who are here: see rNext) */
+      if (!Array.isArray(R.cb) || (m.ci | 0) !== (R.ci | 0) || now < R.start) return; if (Array.isArray(m.o) && now - R.start >= (GO_MIN[game] || 12000) - 2000) await this.rTot(R, a.id, R.ci | 0, m.o);
+      if ((R.ci | 0) >= R.cb.length - 1) return;
+      R.dn = R.dn || {}; if (!R.dn[a.id] && now - R.start >= (GO_MIN[game] || 12000) - 2000) { R.dn[a.id] = 1; if (!R.dn0) R.dn0 = now; } await this.rNext(R, now);
       await this.ctx.storage.put("R", R); return; }
     if (m.t === "rq") { if (now < R.start) { delete R.rs[a.id]; await this.ctx.storage.put("R", R); this.rAll({ t: "rq", id: a.id }); } return; }
     if (now < R.start) return;
-    if (m.t === "rp") { const el = (now - R.start) / 1000; let d;
+    if (m.t === "rp") { this.rProg(ws, a, m, R, now, me, game, RACE_LEN); if (game === "tug" || game === "boat") await this.rRef(R, now); const f = RC_OUT[game]; if (f && me.oa == null && f(me)) { me.oa = now - R.start; this.rAll({ t: "roa", id: a.id, oa: me.oa }); await this.ctx.storage.put("R", R); } return; } /* (when someone went out: one time for everybody, so every page ranks them the same) */
+    return this.raceMsg2(ws, a, m, R, now, me, game, RACE_LEN); }
+  rProg(ws, a, m, R, now, me, game, RACE_LEN) { { const el = (now - R.start) / 1000; let d;
       if (game === "ropewalk") { /* 頂香爐走鋼索: d = decimetres along the rope (drops back to a checkpoint after a fall), x = lean*100+100 (finish time in tenths once across), s = 0 walking / 1 falling / 2 across (stays) */
         if ((me.s | 0) === 2) return; d = Math.max(0, Math.min(Number(m.d) || 0, el * 20 + 20, 600)); const s = Math.max(0, Math.min(2, m.s | 0)); me.x = s === 2 ? Math.max(Math.round(el * 10) - 30, Math.min(Math.round(el * 10) + 30, m.x | 0)) : Math.max(0, Math.min(200, m.x | 0)); me.d = d; me.s = s; this.rAll({ t: "rp", id: a.id, d, s, ai: 0, x: me.x }, ws); return; }
       if (game === "bump") { /* 舞台大亂鬥: d = tenths of a second, x = position ((x+12)*10)*1000 + (z+12)*10, s = falls (0-3, only more; 3 = out) + 4 charging + 8 dazed + 16 skidding + 32 falling + 64 holding a bat + 128 swinging it */
@@ -264,7 +330,7 @@ export class Hall extends DurableObject {
       if (game === "fishboat") { /* 釣魚大賽: d = points (rubbish can take some away), x = fish caught, s = 0 ready / 1 sinking / 2 reeling */
         d = Math.max(0, Math.min(Number(m.d) || 0, 30 + el * 12, 2000)); me.x = Math.max(0, Math.min(500, m.x | 0)); me.d = d; me.s = Math.max(0, Math.min(2, m.s | 0)); this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: 0, x: me.x }, ws); return; }
       if (game === "chairs") { /* 大風吹搶椅子: d = round*10000 + ms after the music stopped (on their own screen), x = round */
-        d = Math.max(0, Math.min(Number(m.d) || 0, 299999)); me.x = Math.max(0, Math.min(30, m.x | 0)); me.d = d; me.s = 0; this.rAll({ t: "rp", id: a.id, d, s: 0, ai: 0, x: me.x }, ws); return; }
+        d = Math.max(0, Math.min(Number(m.d) || 0, 299999)); me.x = Math.max(0, Math.min(30, m.x | 0)); { const k = Math.floor(d / 10000); if (k === me.x && !(R.ch && R.ch[k]) && (!R.chA || R.chA.includes(a.id))) { R.chT = R.chT || {}; const T = R.chT[k] = R.chT[k] || {}; if (T[a.id] == null) T[a.id] = Math.max(80, d % 10000); } } me.d = d; me.s = 0; this.rAll({ t: "rp", id: a.id, d, s: 0, ai: 0, x: me.x }, ws); return; }
       if (game === "stack") { /* 供品餅乾疊疊樂: d = height in cm (it can drop when a stack topples), x = boxes, s = topples */
         d = Math.max(0, Math.min(Number(m.d) || 0, 90 + el * 120, 6000)); me.x = Math.max(0, Math.min(300, m.x | 0)); me.d = d; me.s = Math.max(0, Math.min(99, m.s | 0)); this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: 0, x: me.x }, ws); return; }
       if (game === "poop") { /* 主委丟大便: d = tenths of a second + golden ones*1000, x = position ((x+12)*10)*1000 + (z+12)*10, s = hits (3 = out; only more) */
@@ -286,7 +352,8 @@ export class Hall extends DurableObject {
       else if (game === "jiao") { d = Math.max(me.d || 0, Math.min(Number(m.d) || 0, (el / 1.1 + 2) * 1001)); me.x = Math.max(0, Math.min(9999, Number(m.x) || 0)); } /* (擲筊: best run *1000 + 聖筊 count; x = current run *100 + throw count, for the others to see each throw) */
       else if (game === "quiz") { d = Math.max(0, Math.min(Number(m.d) || 0, (el / 13 + 1) * 150, 4000)); /* (12/15 主委「作答一直到時間到前都還可以換」: a changed answer can take points back) */ me.x = Math.max(0, Math.min(1000, Number(m.x) || 0)); } /* (遊戲知識王: score; x = the tie-break score) */
       else d = Math.max(me.d, Math.min(RACE_LEN, el * 9 + 8, Number(m.d) || 0));
-      me.d = d; me.s = m.s | 0; me.ai = m.ai ? 1 : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: me.ai, x: me.x || 0 }, ws); return; }
+      if (d !== me.d || (game === "tug" && (m.x | 0) !== (me.lx | 0))) { me.lt = now; me.lx = me.x | 0; } if (d > (me.d || 0)) { me.atm = now - R.start; if (game === "math" || game === "mole" || game === "jiao") try { ws.send(JSON.stringify({ t: "rpa", at: me.atm })); } catch {} } /* (level scores go by who got there first: the same time on every page, your own too) */ me.d = d; me.s = m.s | 0; me.ai = m.ai ? 1 : 0; this.rAll({ t: "rp", id: a.id, d, s: me.s, ai: me.ai, x: me.x || 0, at: me.atm }, ws); return; } }
+  async raceMsg2(ws, a, m, R, now, me, game, RACE_LEN) {
     if (m.t === "rdw") { /* 畫圖比賽: a finished drawing (kept one per key: a value may not pass 128 KB) */
       if (game !== "draw" || now > R.start + DRAW_T + 10000) return; const img = String(m.img || ""); if (!/^data:image\/(webp|jpeg|png);base64,/.test(img) || img.length > 75000) return;
       await this.ctx.storage.put("DW:" + a.id, img); R.dw[a.id] = 1; await this.ctx.storage.put("R", R); this.rAll({ t: "rdw", id: a.id }); return; }
@@ -298,7 +365,7 @@ export class Hall extends DurableObject {
       const to = String(m.to || "").slice(0, 16), T = R.rs[to]; if (!T || to === a.id || T.fin || me.fin) return; if (now - (me.pk || 0) < 29000 || Math.abs((me.d || 0) - (T.d || 0)) > 4) return;
       me.pk = now; me.d = Math.min(RACE_LEN - 1, (me.d || 0) + 2); this.rAll({ t: "rpush", id: a.id, to, n: me.n, tn: T.n }); return; }
     if (m.t === "rgs") { if (game !== "guess" || !Array.isArray(R.sec)) return; const el = now - R.start, k = Math.floor(el / GU_R); if (k < 0 || k >= 5 || el - k * GU_R > GU_A || now - (me.gt || 0) < 550) return; me.gt = now;
-      if ((me.gk | 0) & (1 << k)) return; const n = Math.max(1, Math.min(100, m.n | 0)), sec = R.sec[k], h = n === sec ? 0 : n > sec ? 1 : -1; this.rAll({ t: "rgb", id: a.id, k, n, h });
+      if ((me.gk | 0) & (1 << k)) return; const n = Math.max(1, Math.min(100, m.n | 0)), sec = R.sec[k], h = n === sec ? 0 : n > sec ? 1 : -1; this.rAll({ t: "rgb", id: a.id, k, n, h }); { const G = R.gl = R.gl || {}, g = G[k] = G[k] || [1, 100]; if (h > 0) g[1] = Math.min(g[1], n - 1); else if (h < 0) g[0] = Math.max(g[0], n + 1); }
       if (!h) { me.gk = (me.gk | 0) | (1 << k); R.hits = R.hits || {}; const hs = R.hits[k] = R.hits[k] || []; hs.push(a.id); me.d = (me.d | 0) + ([3, 2, 1][hs.length - 1] || 0); await this.ctx.storage.put("R", R); this.rAll({ t: "rhit", id: a.id, k, place: hs.length, d: me.d }); } return; }
     if (m.t === "rrv") { const k = m.k | 0; if (game !== "guess" || !Array.isArray(R.sec) || k < 0 || k >= 5 || now < R.start + k * GU_R + GU_A) return; ws.send(JSON.stringify({ t: "rrv", k, n: R.sec[k] })); return; }
     if (m.t === "rpk" || m.t === "rrs") { if (game !== "rps") return; const el = now - R.start, k = m.t === "rpk" ? Math.floor(el / RPS_R) : (m.k | 0); if (k < 0 || k > 40) return;
@@ -306,7 +373,7 @@ export class Hall extends DurableObject {
         R.pk = R.pk || {}; const pk = R.pk[k] = R.pk[k] || {}; if (!pk[a.id]) { pk[a.id] = { h: Math.max(0, Math.min(2, m.h | 0)), at: now }; this.rAll({ t: "rpkd", id: a.id, k }); }
         /* (12/15 21:45 主委「如果玩家都準備好 那就不用等讀秒 會直接揭曉」): everyone who throws this time has picked → reveal now */
         { const M = R.rm, need = []; if (!M || !M.m || M.m.p.every(q => q.done)) { const al = (R.alive || Object.keys(R.rs)).slice().sort(), n = al.length, r = n ? ((M && M.mi) | 0) % n : 0, rot = al.slice(r).concat(al.slice(0, r)); for (let i = 0; i + 1 < n; i += 2) need.push(rot[i], rot[i + 1]); } else for (const q of M.m.p) if (!q.done) need.push(q.a, q.b);
-          if (need.length && need.every(id => pk[id])) { const nw2 = rpsUpTo(R, k + 1); nw2.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } }
+          if (need.length && need.every(id => pk[id] || rcAway(R, id, now))) { const nw2 = rpsUpTo(R, k + 1); nw2.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } }
         await this.ctx.storage.put("R", R); return; }
       if (el < k * RPS_R + RPS_P) return; const nw = rpsUpTo(R, k + 1); if (nw.length) { await this.ctx.storage.put("R", R); nw.forEach(j => this.rAll({ t: "rres", k: j, r: R.res[j] })); } else if (R.res && R.res[k]) ws.send(JSON.stringify({ t: "rres", k, r: R.res[k] })); return; }
     if (m.t === "rg") { const k = m.k | 0; if (k < 0 || k > 40 || R.g[k]) return; R.g[k] = a.id; this.rAll({ t: "rg", k, id: a.id, n: me.n }); return; } }
@@ -335,7 +402,7 @@ export class Hall extends DurableObject {
   async webSocketError(ws) { this.leave(ws); }
   leave(ws) {
     const a = ws.deserializeAttachment() || {};
-    if (a.race) { try { ws.close(1000, "bye"); } catch {} if (!a.gone && a.id) this.rAll({ t: "roff", id: a.id }, ws); return; } /* (a runner's connection: nothing to tell a hall — but the other runners hear that this one dropped (12/17 18:35 主委「如果有人斷線 有沒有辦法判斷 不然有些組隊賽的很可憐」); a replaced connection is not a drop) */
+    if (a.race) { try { ws.close(1000, "bye"); } catch {} if (!a.gone && a.id) { const R = this.R, r = R && R.rs && R.rs[a.id], o = { t: "roff", id: a.id }; if (r && r.of == null) r.of = Math.max(0, Date.now() - R.start); if (r) o.of = r.of; this.rAll(o, ws); } return; } /* (a runner's connection: nothing to tell a hall — but the other runners hear that this one dropped (12/17 18:35 主委「如果有人斷線 有沒有辦法判斷 不然有些組隊賽的很可憐」); a replaced connection is not a drop) */
     if (a.gone) { try { ws.close(1000, "bye"); } catch {} this.report(a.h); return; } // replaced by a newer connection: that player is still here
     const out = JSON.stringify({ t: "leave", id: a.id });
     for (const w of this.ctx.getWebSockets()) { if (w !== ws) { try { w.send(out); } catch {} } }
