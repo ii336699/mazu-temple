@@ -36,6 +36,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
     // Zone-local clock. Keep the selected moment until cycle is explicitly chosen.
     const chosen=['day','dusk','night','auto'].indexOf(new URLSearchParams(location.search).get('time'));
     let lastTick50=-1,mode50=chosen<0?1:chosen,phase50=mode50===3?1:mode50,elapsed50=0,attached=false;
+    let picked50=chosen>=0&&chosen<3; // 沒有自己選時段，就跟著 lakewild/clock.js（跟小鎮同一個時鐘）
     const phases50=document.createElement('span');
     phases50.setAttribute('role','group');phases50.setAttribute('aria-label','雲湖時段');
     Object.assign(phases50.style,{display:'inline-flex',gap:'3px'});
@@ -46,7 +47,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
     }
     ['白天','傍晚','夜晚','自動'].forEach((title,i)=>{
       const b=document.createElement('button');b.type='button';b.textContent=title;
-      b.onclick=()=>select50(i);phases50.append(b);
+      b.onclick=()=>{picked50=i<3;select50(i)};phases50.append(b);
     });
     select50(mode50);
     const tones50=[0xffe6cd,0xffaf76,0x92bbef,0xdeefed,0xffe7d4,0x7ba1da,0x849675,0x905e53,0x3f5477].map(c=>new T.Color(c));
@@ -56,7 +57,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha'),new T.GLTFLoader().
       const step=attached&&lastTick50>=0?clamp(now-lastTick50,0,.25):0;
       lastTick50=now;elapsed50+=step;
       const u=(elapsed50%480)/480;
-      const goal=mode50===3?1+Math.sin(2*Math.PI*u):mode50;
+      const goal=!picked50&&window.LakeClock?window.LakeClock():mode50===3?1+Math.sin(2*Math.PI*u):mode50;
       phase50+=(goal-phase50)*(1-Math.exp(-2.1*Math.min(.1,dt||0)));
       let night=smooth(1,2,phase50),dusk=smooth(0,1,phase50)-night;
       hour50.value.set(dusk,night);
