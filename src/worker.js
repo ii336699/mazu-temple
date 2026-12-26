@@ -478,7 +478,7 @@ export class Lobby extends DurableObject {
     else if (b.op === "bug") e.bug = b.off ? { until: 0, ids: [] } : { until, ids: (Array.isArray(b.ids) ? b.ids : []).map(str).filter(Boolean).slice(0, 60) };
     else if (b.op === "dig") e.dig = b.off ? 0 : until;
     else if (b.op === "free") e.free = b.off ? 0 : until;
-    else if (b.op === "drop") { const x = Number(b.x), z = Number(b.z); if (!isFinite(x) || !isFinite(z)) return null; e.drops.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), k: b.k === "dig" ? "dig" : "bug", b: str(b.b), n: Math.max(1, Math.min(20, Number(b.n) || 1)), x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, until }); e.drops = e.drops.slice(-40); }
+    else if (b.op === "drop") { const x = Number(b.x), z = Number(b.z); if (!isFinite(x) || !isFinite(z)) return null; e.drops.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), k: b.k === "dig" ? "dig" : "bug", b: str(b.b), n: Math.max(1, Math.min(20, Number(b.n) || 1)), x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, until, ...(b.p ? { p: 1 } : {}) }); /* (p: one the chair put down by hand from the 圖鑑, 12/26 16:13) */ e.drops = e.drops.slice(-40); }
     else if (b.op === "clear") { e.drops = b.k ? e.drops.filter(d => d.k !== b.k) : []; }
     else if (b.op === "stop") { e.fish = 0; e.bug = { until: 0, ids: [] }; e.dig = 0; e.free = 0; e.drops = []; }
     await this.ctx.storage.put("evt", e);
