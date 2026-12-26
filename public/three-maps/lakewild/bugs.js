@@ -13,7 +13,7 @@ const shore=(x,z,r=3.6)=>{for(let d=1.2;d<=r;d+=.8)for(let a=0;a<12;a++){const u
 const onBridge=(x,z)=>x>11&&x<41&&abs(z-Y.bridgeZ(x))<3;
 const HOME={danqing:(x,z)=>isAt('塔',x,z),liuli:(x,z)=>isAt('塔',x,z),junzi:(x,z)=>reunited()&&(isAt('梅',x,z)||isAt('蘭',x,z)||isAt('竹',x,z)||isAt('菊',x,z)),hexin:(x,z)=>onBridge(x,z)&&x>14&&x<35,yanyu:(x,z)=>isAt('瀑',x,z),zhuanjing:(x,z)=>x>70.5&&x<77&&abs(z+41)<4.6&&X.zone.ground(x,z)>10.9,denghua:(x,z)=>isAt('洞',x,z)&&x>84,lanqun:(x,z)=>isAt('蘭',x,z),songzhen:(x,z)=>near(PINE,x,z,11),yuzan:(x,z)=>isAt('鐘',x,z),modian:(x,z)=>isAt('碑',x,z),yunsha:onBridge,jumian:(x,z)=>isAt('菊',x,z)};
 /* 四姊妹團圓＝大任務全部做完 */
-const reunited=()=>ST.S.main>=ST.MAIN.length||ST.S.got?.some(g=>g.name==='流雲琴案');
+const reunited=()=>ST.S.main>ST.MAIN.findIndex(m=>m.k==='last')||ST.S.got?.some(g=>g.name==='流雲琴案');
 const LAND=(x,z)=>!onBridge(x,z)&&X.zone.ground(x,z)>1.2&&x<84;
 /* 常見的：住的地方最多，路上偶爾也會遇到 */
 const COMMON={hushui:(x,z)=>shore(x,z)?3:0,meifen:(x,z)=>isAt('梅',x,z)?6:LAND(x,z)?.8:0,chahua:(x,z)=>isAt('茶',x,z)||isAt('茶2',x,z)?6:LAND(x,z)?.8:0,baici:(x,z)=>isAt('菊',x,z)||isAt('梅',x,z)||isAt('蘭',x,z)?3:LAND(x,z)?1:0,cuizhu:(x,z)=>isAt('竹',x,z)?5:0,muyu:(x,z)=>isAt('佛',x,z)?7:0,wuyu:(x,z)=>onBridge(x,z)||isAt('塔',x,z)?3:shore(x,z)?3:0};
