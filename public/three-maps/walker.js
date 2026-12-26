@@ -304,7 +304,7 @@ function animate(t){
     metrics=[];
    }
   }finally{info.autoReset=auto;}
- }else{zone.update?.(t/1000,dt,camera,renderer);renderer.render(scene,camera);}
+ }else{zone.update?.(t/1000,dt,camera,renderer);/* 雲湖片尾：同一個現場，先變成水墨再貼到長長的畫上（lakefilm.js） */if(LH?.film)LH.film(renderer,scene,camera);else renderer.render(scene,camera);}
 }
 async function enter(v,opts={}){
  if(entering)return;entering=true;const ticket=++txn;let next;

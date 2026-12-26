@@ -115,5 +115,5 @@ const mums=(seed=1)=>{if(!MG){/* 一朵菊花：三層花瓣合成一個模型 *
  const on=(i,n,k)=>{const y=mix(.10,1,Math.pow((i+.5)/n,.8)),a=i*2.39996+R()*.3,h=sqrt(max(0,1-y*y));return v.set(cos(a)*h*W[0]*k,y*W[1]*k,sin(a)*h*W[2]*k)};
  inst(MG.lf,MG.l,150,i=>{on(i,150,.90+.08*R());const a=atan2(v.z,v.x);q.setFromEuler(new T.Euler(0,-a+(R()-.5)*1.6,.25+.5*R(),'YXZ'));m.compose(v,q,new T.Vector3(1,1,1).multiplyScalar(.8+.6*R()))});
  inst(MG.g,MG.m,46,i=>{on(i,46,.98+.10*R());const n=new T.Vector3(v.x/W[0],v.y/W[1]+.35,v.z/W[2]).normalize();q.setFromUnitVectors(up,n);m.compose(v,q,new T.Vector3(1,1,1).multiplyScalar(.95+.55*R()))});
- G.name='菊花叢';return G};
+ G.name='菊花叢';G.userData.still=1;return G};
 return {tap,fan,shadow,song,SPOT,MUM,mums,bamboo,giggle}};

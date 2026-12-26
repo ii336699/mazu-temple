@@ -28,6 +28,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const sunDir=V(-.164,.339,-1).normalize();
     const previewSun=scene.getObjectByName('Preview Sun'),previewAmbient=scene.getObjectByName('Preview Ambient');
     if(previewSun){previewSun.color.set(0xffc797);previewSun.position.set(-65,48,-94);previewSun.intensity=1.14;}
+    const shade70=previewSun&&window.LakeSun?.(scene,root,previewSun); // 影子：整張地圖只有一種，清清楚楚（lakesun.js）
     if(previewAmbient){previewAmbient.color.set(0xd4e9ff);previewAmbient.groundColor.set(0x798a73);previewAmbient.intensity=.65;}
     const rim=new T.DirectionalLight(0xb5d2ee,.32);rim.position.set(36,28,50);root.add(rim);
     // The same directional sky is visible in the rendered lake reflection.
@@ -68,6 +69,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         shift(previewSun.color,0);previewSun.intensity=1.24-.15*dusk-.75*night;
         previewSun.position.copy(sunDir).multiplyScalar(124);
         previewSun.position.y=Math.max(28,previewSun.position.y);
+        shade70?.aim(previewSun.position);
       }
       if(previewAmbient){
         shift(previewAmbient.color,3);shift(previewAmbient.groundColor,6);
@@ -395,7 +397,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const earth=mat(0xffffff,{vertexColors:true,side:T.DoubleSide,map:grit54});
     earth.color.setScalar(255/230);
     const inkMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,
-      polygonOffsetFactor:-1,polygonOffsetUnits:-1,uniforms:{hour:hour50,wind57:skyTime},
+      polygonOffsetFactor:-1,polygonOffsetUnits:-1,uniforms:Object.assign({hour:hour50,wind57:skyTime},shade70?.uni),
       vertexShader:`varying vec3 cloudLand,vNormal54;varying vec2 slope53;attribute vec2 relief53;
       void main(){
         cloudLand=position;vNormal54=normal;slope53=relief53;
@@ -403,6 +405,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         gl_Position=projectionMatrix*mvPosition;
       }`,
       fragmentShader:`varying vec3 cloudLand,vNormal54;varying vec2 slope53;uniform vec2 hour;uniform float wind57;
+      ${shade70?.wash||''}
       float cloudGrit(vec3 p){vec3 q=fract(p*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} float wash49(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(cloudGrit(vec3(a,3.)),cloudGrit(vec3(a+vec2(1.,0.),3.)),f.x),mix(cloudGrit(vec3(a+vec2(0.,1.),3.)),cloudGrit(vec3(a+1.,3.)),f.x),f.y);}
       void main(){
         vec3 vViewPosition=cameraPosition-cloudLand;
@@ -481,6 +484,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
           float weight50=clamp(.84*stroke50*(.42+.58*loaded50)+.28*stain50+.34*dryBrush50+scribe53,0.,.96);
           vec3 pigment50=mix(vec3(.007,.026,.031),vec3(.133,.204,.192),smoothstep(85.,211.,length(vViewPosition)));
           gl_FragColor.rgb=mix(gl_FragColor.rgb,min(gl_FragColor.rgb,pigment50),weight50*a48*(1.-.74*gap)*(1.-.87*haze57));
+          ${shade70?'if(cloudLand.y<30.)gl_FragColor.rgb*=lkWash(cloudLand,N);':''}
         }
         #include <tonemapping_fragment>
         #include <encodings_fragment>
@@ -615,10 +619,10 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const dot=clip.dot(qClip);if(Math.abs(dot)<1e-6)return;
       clip.multiplyScalar(2/dot);e[2]=clip.x;e[6]=clip.y;e[10]=clip.z+1-.002;e[14]=clip.w;
       mirrorCamera.projectionMatrixInverse.copy(mirrorCamera.projectionMatrix).invert();
-      const saved=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate;
+      const saved=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate;if(shade70)shade70.hold=1;
       for(const o of fineLayer)o.visible=false;water.visible=false;renderer.shadowMap.needsUpdate=false;low60(true);
       try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,mirrorCamera);(pond?pondReady:waterUniforms.ready).value=1;}
-      finally{low60(false);for(const o of fineLayer)o.visible=true;water.visible=true;renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;}
+      finally{low60(false);for(const o of fineLayer)o.visible=true;water.visible=true;renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;if(shade70)shade70.hold=0;}
     }
 
     const bark=mat(0x63554b);
@@ -1576,6 +1580,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         float h64=shape64.y, r64=shape64.x/(1.-.23*h64);
         float top64=max(0.,(h64-.869)*7.634);
         if(r64*r64+top64*top64>1.)discard;`);
+      shade70?.plant(sh,'position-arc65*(1./2048.)+vec3(0.,.15,0.)');
     };
     const sprout=(x,y,z,size,kind,blossom)=>{
       const key=Math.floor(x/31)+':'+Math.floor(z/31);
@@ -2742,6 +2747,18 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         q.set.forEach((m,k)=>{m.count=n[k];if(!n[k])return;m.instanceMatrix.updateRange.count=n[k]*16;m.instanceMatrix.needsUpdate=true;if(q.col){m.instanceColor.updateRange.count=n[k]*3;m.instanceColor.needsUpdate=true}});
       }
     }
+    /* 影子清楚了，樹葉、屋簷、欄杆、燈柱也都要有影子，不然樹只剩下枝幹的影子。
+       山和地形不投影（太陽低，整座湖會被山蓋住），洞裡、經廊裡的東西照舊；一直在動的船和鳥不算；小花小草只接影子 */
+    if(shade70){
+      const leaf=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:pineAtlas,alphaTest:.37});
+      const none=/地形|山脊|山嶺|卵石|荷葉|粉蓮|聽經廊・|棲霞洞/,little=/雛菊|幽澗|岸花|苔岸|礫岩/;
+      root.traverse(o=>{
+        const m=o.material;if(!o.isMesh||!m.isMeshStandardMaterial||none.test(o.name)||/^(棲霞洞府|繫舟)$/.test(o.parent.name)||wings.includes(o.parent))return;
+        if(m===pineMat){o.castShadow=true;o.customDepthMaterial=leaf;return}
+        if(!o.receiveShadow&&o.name!=='疏影・梅'){o.receiveShadow=true;return}
+        if(!little.test(o.name))o.castShadow=true;
+      });
+    }
     /* 倒影那張圖很小，全部用最簡單的 */
     const low60=on=>{for(const q of ranged)q.g.setDrawRange(...q.g.userData.part[on?q.far.length:q.k||0])};
     {
@@ -2840,6 +2857,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       view47('daisy50','晴汀雛菊原',26.4,43.8,27,49,-.158));
     return {stand,inner:inner57,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
       update:(t,dt,camera,renderer)=>{
+        if(shade70){shade70.ground=ground;shade70.on(renderer);}
         t=Number.isFinite(t)?t:0;skyTime.value=t;rush60+=(dt||0)*(window.LakeRush||0);drift60.value=t+rush60;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);
 
         boat.position.y=.58+Math.sin(t*.78)*.061;boat.rotation.z=.034*Math.sin(t*.81);
