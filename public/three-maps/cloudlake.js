@@ -31,7 +31,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     if(previewAmbient){previewAmbient.color.set(0xd4e9ff);previewAmbient.groundColor.set(0x798a73);previewAmbient.intensity=.65;}
     const rim=new T.DirectionalLight(0xb5d2ee,.32);rim.position.set(36,28,50);root.add(rim);
     // The same directional sky is visible in the rendered lake reflection.
-    const skyTime={value:0};
+    const skyTime={value:0},drift60={value:0};let rush60=0; // 天色快轉的時候，只有天上的雲跑得快（window.LakeRush）
     const hour50={value:new T.Vector2(1,0)};
     // Zone-local clock. Keep the selected moment until cycle is explicitly chosen.
     const chosen=['day','dusk','night','auto'].indexOf(new URLSearchParams(location.search).get('time'));
@@ -80,7 +80,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       glow50.uniforms.power50.value=.64+.31*dusk+.87*night;
       floorLight.uniforms.power50.value=.63+.33*dusk+1.03*night;
     }
-    const skym=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{hour:hour50,sun:{value:sunDir},time:skyTime},
+    const skym=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{hour:hour50,sun:{value:sunDir},time:drift60},
       vertexShader:`varying vec3 dir; void main(){dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec3 dir;uniform vec2 hour;uniform vec3 sun;uniform float time;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -2820,7 +2820,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       view47('daisy50','晴汀雛菊原',26.4,43.8,27,49,-.158));
     return {stand,inner:inner57,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
       update:(t,dt,camera,renderer)=>{
-        t=Number.isFinite(t)?t:0;skyTime.value=t;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);
+        t=Number.isFinite(t)?t:0;skyTime.value=t;rush60+=(dt||0)*(window.LakeRush||0);drift60.value=t+rush60;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);
 
         boat.position.y=.58+Math.sin(t*.78)*.061;boat.rotation.z=.034*Math.sin(t*.81);
         if(camera?.position){sky.position.copy(camera.position);sky.updateMatrixWorld(true);}
