@@ -60,7 +60,34 @@ function watchBrief(P, F) {
   const b = F && F.full && F.full.bag || {}, lf = b.lf || {}, qs = lf.qs && typeof lf.qs === "object" ? lf.qs : {}, inv = b.room && b.room.inv, rm = []; if (inv && typeof inv === "object") for (const k in inv) if (Number(inv[k]) > 0) rm.push([+k, Number(inv[k])]);
   return { id: P.pid || P.id || "", n: clean(F && F.full && F.full.me && F.full.me.name, 12) || "", at: F && F.at || P.at || 0, c: Math.floor(Number(b.coins) || 0), g: Math.floor(Number(b.gacha) || 0), a: wtOwned(b), q: Object.keys(qs).filter(k => qs[k] && qs[k].done), xd: Object.keys(lf.xq && lf.xq.d || {}), xh: lf.xhat ? 1 : 0, i: wtCount(lf.gi), rm, w: P.w || null, h: (Array.isArray(P.fh) ? P.fh : []).map(h => [h.at || h.saved || 0, h.c || 0]), ga: P.ga || null };
 }
-const LOBBY_PATHS = ["/lookup/watch", "/reload", "/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
+const CHAIR_CROWN="hb_fortune";
+function clearPrivateCrown(acc){
+  if(!acc||typeof acc!=="object")return;
+  if(acc.owned&&typeof acc.owned==="object")delete acc.owned[CHAIR_CROWN];
+  for(const k of ["head","hand","mouth","pet","wrist","charm"])if(acc[k]===CHAIR_CROWN)acc[k]=0;
+}
+// A lobby permit authorizes only this accessory. No approval derives from
+// a display name, a client-side chair flag or a transferable character save.
+async function filterCrown(hall,attachment,eq,token){
+  if(!Array.isArray(eq))return;
+  for(let i=1;i<Math.min(4,eq.length);i++)if(eq[i]===CHAIR_CROWN)eq[i]=0;
+  if(eq[0]!==CHAIR_CROWN)return;
+  const now=Date.now();
+  if(typeof token==="string"&&/^[a-f0-9]{32}$/.test(token)){
+    if(attachment.fc===token&&attachment.fcUntil>now)return;
+    if(!attachment.fcAt||now-attachment.fcAt>3000){
+      attachment.fcAt=now;
+      try{
+        const lobby=hall.env.LOBBY.get(hall.env.LOBBY.idFromName("lobby"));
+        const reply=await lobby.fetch("https://lobby/fortune-check",{method:"POST",body:token});
+        const {until}=await reply.json();
+        if(until>Date.now()){attachment.fc=token;attachment.fcUntil=until;return;}
+      }catch{}
+    }
+  }
+  eq[0]=0;
+}
+const LOBBY_PATHS = ["/fortune-permit", "/lookup/watch", "/reload", "/race", "/town", "/mus", "/tdeco", "/pfw", "/housefree", "/xgift", "/xgclaim", "/ghq", "/croom", "/pull", "/wsp", "/lookup/givecat", "/lookup/pcats", "/lookup/enmax", "/lookup/sponsor", "/lookup/restore", "/lookup/codes", "/lookup/restorecode", "/lookup/wipe", "/mapedit", "/photospots", "/photospot", "/rank", "/rankclaim", "/lb", "/lamps", "/lamp", "/wishes", "/wish", "/msg", "/msgs", "/msgimg", "/devtrust", "/jail", "/gib", "/announce", "/fireworks", "/zhan", "/lanterns", "/board", "/reply", "/letters", "/stage", "/puppet", "/crowd", "/market", "/nmrec", "/hongbao", "/hbclaim", "/layout", "/schedule", "/fwc", "/weather", "/evt", "/stat", "/nev", "/paper", "/sponsor", "/hatfit", "/honor", "/lookup", "/crash", "/meteor"];
 const MEMO_OF = { "/lamp": "/lamps", "/wish": "/wishes", "/board": "/board", "/stage": "/stage", "/puppet": "/puppet", "/crowd": "/crowd", "/market": "/market", "/layout": "/layout", "/mapedit": "/mapedit" }; // a POST here makes that cached list stale
 
 export default {
@@ -230,6 +257,7 @@ export class Hall extends DurableObject {
     if (!R.id || R.off) return;
     if (m.t === "rj") { if (R.rs[a.id]) { ws.send(JSON.stringify({ t: "rs", R: this.rPub() })); this.rAll({ t: "ron", id: a.id }, ws); return; } /* (12/15 主委「斷線連回來也可以繼續遊戲」: someone already signed up comes back in, mid-game too) */
       if (now >= (Array.isArray(R.cb) ? R.cb[0].s : R.start) - 3000 || Object.keys(R.rs).length >= 40) { ws.send(JSON.stringify({ t: "rno" })); return; }
+      if(Array.isArray(m.eq)&&m.eq.includes(CHAIR_CROWN))await filterCrown(this,a,m.eq,m.fc);
       const r = { n: String(m.n || "香客").replace(/[<>]/g, "").slice(0, 10), l: Array.isArray(m.l) ? m.l.slice(0, 20).map(v => v | 0) : [], eq: Array.isArray(m.eq) ? m.eq.slice(0, 4).map(v => typeof v === "string" ? v.slice(0, 24) : 0) : [], d: 0, s: 0, fin: 0, ms: 0 };
       R.rs[a.id] = r; await this.ctx.storage.put("R", R); this.rAll({ t: "rj", id: a.id, r }); return; }
     /* (12/19 23:19 主委「小遊戲賽增加觀賽功能 還有觀賽畫畫為什麼看不到參賽者的圖」: someone only watching is not in R.rs, and everything below
@@ -317,6 +345,7 @@ export class Hall extends DurableObject {
     if (!m || m.t !== "st" || typeof m.p !== "object" || !m.p) return;
     const a = ws.deserializeAttachment() || {};
     const p = m.p; const u = p.u === 0 ? 0 : 1; const was = a.u;
+    if(Array.isArray(p.eq)&&p.eq.includes(CHAIR_CROWN))await filterCrown(this,a,p.eq,m.fc);
     const s = JSON.stringify(p);
     if (a.gone) return;
     a.p = s.length < 1900 ? p : null; a.u = u; a.at = Date.now();
@@ -530,6 +559,21 @@ export class Lobby extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url); try { await this.schedSeed(); } catch {} /* (once: the night market's default hours) */
+    if(url.pathname==="/fortune-permit"&&req.method==="POST"){
+      const auth=await this.checkKey(req);
+      if(!auth.ok)return json(auth);
+      const ttl=30*60*1000,token=crypto.randomUUID().replace(/-/g,""),now=Date.now();
+      const list=((await this.ctx.storage.get("fortunePermits"))||[]).filter(p=>p.until>now);
+      list.push({token,until:now+ttl});
+      await this.ctx.storage.put("fortunePermits",list.slice(-16));
+      return json({ok:true,token,ttl});
+    }
+    // Internal Hall -> Lobby lookup. Not routed by the public worker.
+    if(url.pathname==="/fortune-check"&&req.method==="POST"){
+      const token=await req.text();
+      const permit=((await this.ctx.storage.get("fortunePermits"))||[]).find(p=>p.token===token);
+      return json({until:permit?.until||0});
+    }
     // 每日統計: things only the server sees are counted here; the pages send their own tallies to POST /stat
     const SRV_ST = { "/wish": "wish", "/lamp": "lamp", "/msg": "msg", "/zhan": "zhan", "/lanterns": "lanterns", "/reply": "reply", "/letters": "letter", "/hongbao": "hongbao", "/hbclaim": "hbclaim", "/nmrec": "nightMarket" };
     if (req.method === "POST" && SRV_ST[url.pathname]) { try { await this.stAdd({ [SRV_ST[url.pathname]]: 1 }); } catch {} }
@@ -1151,6 +1195,7 @@ export class Lobby extends DurableObject {
       let b = {}; let raw = ""; try { raw = await req.text(); if (raw.length > 1600000) return json({ ok: false, big: true }); /* (11/24: was 120 KB — a full bag stopped saving; this store holds up to 2 MB a value) */ b = JSON.parse(raw); } catch { return json({ ok: false }); }
       if (!b.sid || b.sid !== P.sid) return json({ ok: false, other: true });
       const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });
+      clearPrivateCrown(full.bag.acc);
       const F = await this.ctx.storage.get("F:" + uid);
       try { /* (11/30 玩家「扭蛋幣早上有增加 晚上打開又回到昨天的上限」: a page still running the version from before 11/29 cuts 扭蛋幣 at 255 on every win — a save without the new version mark never lowers a count above 255 to 255 or less) */
         if (!b.v && F && F.full && F.full.bag && (F.full.bag.gacha | 0) > 255 && (full.bag.gacha | 0) <= 255) full.bag.gacha = F.full.bag.gacha; } catch {}
@@ -1192,6 +1237,7 @@ export class Lobby extends DurableObject {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
         let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), kind = b.kind === "item" ? "item" : b.kind === "acc" ? "acc" : b.kind === "gacha" ? "gacha" : b.kind === "x" ? "x" : b.kind === "pk" ? "pk" : b.kind === "cat" ? "cat" : "coins"; /* x: rods, bait, furniture, 大還丹 — "<kind><index>" */
         const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z_]/g, "").slice(0, 16) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" || kind === "cat" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
+        if(k===CHAIR_CROWN||b.k===CHAIR_CROWN)return json({ok:false,privateItem:true});
         if (!to || ((kind === "item" || kind === "acc" || kind === "x") && !k)) return json({ ok: false });
         /* (12/9 主委「為什麼我還是不能送昆蟲 魚類 跟挖掘道具??」): pk — insects, fish, things dug up, the same lines as a player's gift */
         let it = null; if (kind === "pk") { it = []; for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" ? q[0] : "", kk = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !kk) continue; if (c === "f") it.push([c, kk, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); else it.push([c, kk, Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0)))]); } if (!it.length) return json({ ok: false }); }

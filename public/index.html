@@ -661,6 +661,7 @@ body.mapedit>*:not(#c):not(#edOv):not(#edPanel):not(#edX):not(#toast):not(script
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="./twin-ravens/TwinRavens.js"></script>
+<script src="./headwear/FortuneCrown.js?v=4"></script>
 <script src="./headwear/Headwear128.js"></script><!-- (12/20 主委 暮星月環／富士櫻夢: GPT's two hats with their own glow, animation and falling stars/petals, ported to r128; loaded only when someone wears one) --><!-- (12/18 主委 黑白雙鳥王冠 TwinRavens: model + effects from its own folder, loaded only when someone wears it) -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/meshopt_decoder.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js" defer></script>
@@ -5472,7 +5473,7 @@ class Avatar{
     if(this.shoulderPet) this.shoulderPet.quaternion.copy(this.arms[1].quaternion).invert();
     if(this.sparkler||this.sparkStick?.visible) sparkTick(this,dt); try{ showTick(this,dt); }catch(e){} emoTick(this,dt);
     return walking; }
-  dispose(){ try{ if(this.accHead&&window.TwinRavens) window.TwinRavens.dispose(this.accHead); }catch(e){} try{ if(this.accHead&&window.MZHeadwear) MZHeadwear.dispose(this.accHead); }catch(e){} scene.remove(this.root); if(this.bubble&&this.bubble.parent===scene) scene.remove(this.bubble); if(this.npcId) npcRelease(this.npcId); if(this.flies) stinkFlies(this,false);
+  dispose(){ try{ if(this.accHead&&window.TwinRavens) window.TwinRavens.dispose(this.accHead); }catch(e){} try{ if(this.accHead&&window.MZHeadwear) MZHeadwear.dispose(this.accHead); }catch(e){} if(this.accHead&&window.MZFortune)MZFortune.dispose(this.accHead); scene.remove(this.root); if(this.bubble&&this.bubble.parent===scene) scene.remove(this.bubble); if(this.npcId) npcRelease(this.npcId); if(this.flies) stinkFlies(this,false);
     /* give back what only this person used: the baked body, the name tag, the chat bubble, the effect pictures on the hat */
     try{ if(this.bubble){ relSprite(this.bubble); this.bubble=null; } if(this.label){ relSprite(this.label); }
       this.root.traverse(o=>{ if(o.userData&&o.userData.skinBake&&o.geometry) o.geometry.dispose(); if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture){ o.skeleton.boneTexture.dispose(); o.skeleton.boneTexture=null; } }); /* (12/12: each person's bones sat in a small picture on the graphics chip that was never given back — one more for everyone who walked past) */
@@ -6487,7 +6488,7 @@ function initCF(first){
     ws.onclose=ev=>{ roomConnected=false; updateCount(); if(ev&&ev.code===4001){ closedByUs=true; toast("你在另一個視窗打開了遊戲，這個視窗先暫停",4000); return; } if(closedByUs) return; retry++; setTimeout(()=>{ if(!closedByUs&&(!ws||ws.readyState>1)) connect(hall); },Math.min(15000,1000*retry*retry)); }; }
   // anyone not heard from in 3 minutes (everyone sends a heartbeat at least once a minute) left without saying goodbye
   setInterval(()=>{ const now=Date.now(); let gone=false; peerState.forEach((v,id)=>{ if(now-v.t>180000){ peerState.delete(id); gone=true; } }); if(gone) rebuild(); },30000);
-  room={ presence(p){ if(ws&&ws.readyState===1){ try{ ws.send(JSON.stringify({t:"st",p})); }catch(e){} } return Promise.resolve(); } };
+  room={ presence(p){ if(ws&&ws.readyState===1){ try{ ws.send(JSON.stringify({t:"st",p,fc:fortuneProof(p.eq)})); }catch(e){} } return Promise.resolve(); } };
   HALLS.current=()=>hall;
   // Any touch reconnects if the connection was lost.
   let parked=false, lastInput=Date.now(), hiddenAt=document.hidden?Date.now():0;
@@ -7188,7 +7189,7 @@ function giftNext(){ const g=GIFTQ.shift(); if(!g){ giftShowing=false; return; }
   const what=g.kind==="cat"?(g.full?`你已經養滿 ${CAT_MAX} 隻貓，「${esc((g.cat&&g.cat.nm)||"貓咪")}」沒辦法帶回家，請跟主委說一聲`:`🐈 貓咪「<b>${esc((g.cat&&g.cat.nm)||"")}</b>」（${esc((CAT_COATS[(g.cat&&g.cat.t)|0]||["貓"])[0])}）<br>牠已經在你身邊了`):g.kind==="x"?`${esc(giftXName(g.k))}${/^(rod|clo|sact|mt|rcp)/.test(g.k)?"":` × <b>${g.n}</b>`}`:g.kind==="gacha"?`扭蛋幣 <b>${g.n}</b> 枚`:g.kind==="acc"?`${esc((ACC[g.k]||{}).name||g.k)}`:g.kind==="coins"?`平安幣 <b>${g.n}</b>`:`${esc((GOOD_BY[g.k]||{}).name||g.k)} × <b>${g.n}</b>`;
   const d=document.createElement("div"); d.className="gift-card"; d.innerHTML=`<div class="gc-in gc-pop"><div class="gc-icon">🎁</div><b>收到來自「${esc(g.from||"主委")}」的禮物！</b><div class="gc-big">${what}</div><button class="primary" data-x="ok">收下</button></div>`;
   document.body.appendChild(d); const done=()=>{ d.remove(); setTimeout(giftNext,250); }; d.querySelector('[data-x="ok"]').onclick=done; setTimeout(()=>{ if(d.parentNode) done(); },9000); }
-function giftApply(g){ if(g.kind==="cat"){ /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」) a cat from the chair: one from his earlier saves (same sd — replaces the one he has, e.g. run off to 愛心媽媽) or a new one (nw) */
+function giftApply(g){ if(g.k==="hb_fortune")return; if(g.kind==="cat"){ /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」) a cat from the chair: one from his earlier saves (same sd — replaces the one he has, e.g. run off to 愛心媽媽) or a new one (nw) */
     try{ const c=g.cat; if(!c||!CAT_COATS[c.t|0]) return; const C=catData(), d=catDay(); if(!Array.isArray(C.s)) C.s=[]; let sd=(c.sd|0)&65535;
       if(c.nw){ while(C.pets.some(x=>x.sd===sd)||C.s.some(x=>x.sd===sd)) sd=(sd+1)&65535; }
       const i=c.nw?-1:C.pets.findIndex(x=>x.sd===sd); if(i<0&&C.pets.length>=CAT_MAX){ giftCard({...g,full:1}); return; }
@@ -7250,6 +7251,7 @@ HANDLERS.giftSend=async v=>{ if(!me.sp||!GIFT_TO) return;
   if(kind==="coins"&&n>100000){ toast("一次最多 100000"); return; } if(kind==="item"&&n>99){ toast("一次最多 99 個"); return; }
   return giftGo({kind,k:kind==="item"?GIFT_K:"",n,from:SP_NAME}); };
 async function giftGo(g){
+  if(g.k==="hb_fortune")return;
   if(!NET_ME()||(GIFT_TO[0]==="me"&&!window.MZ_SIM)){ giftApply(g); try{ profSave(true); }catch(e){} toast(GIFT_TO[0]==="me"?"🎁 已放進你的背包":"單機測試：送給自己預覽",2600); return; }
   const key=ck(); if(!key){ toast("請先在主委工具輸入密碼"); return; }
   try{ const r=await fetch("/gift",{method:"POST",headers:{"content-type":"application/json","x-key":key},body:JSON.stringify({to:GIFT_TO[0],...g,online:GIFT_TO[0]==="all"&&GIFT_ONLINE})}); const j=await r.json().catch(()=>({})); forgetKey(r,j);
@@ -7676,6 +7678,7 @@ HANDLERS.look=v=>{ const [i,n]=v.split(":").map(Number); if(i===3&&n===16&&!me.s
 HANDLERS.randomLook=()=>{ draftLook=randomLook(!!me.sp); draftLook[6]=0; if(!premOwned(1,draftLook[1])) draftLook[1]=1+Math.floor(Math.random()*24); if(!premOwned(7,draftLook[7])) draftLook[7]=Math.floor(Math.random()*15); if(!premOwned(9,draftLook[9])) draftLook[9]=Math.floor(Math.random()*4); if(!premOwned(13,draftLook[13])) draftLook[13]=0; if(!styleOwned(draftLook[3])) draftLook[3]=Math.floor(Math.random()*16); meAv.setLook(draftLook); renderLook(firstVisitPending); };
 HANDLERS.saveLook=async()=>{ setTimeout(()=>{ if(NET_ME()) profSave(false); },2500); const raw=$("#nameInput").value.trim(); if(hasAddLine(raw)){ toast("名字不能寫加賴",2800); return; } const ok=await _chk(raw);
   if(ok){ me.sp=1; me.name=SP_NAME; } else if(raw===SP_NAME&&me.sp){ me.name=SP_NAME; } else { me.sp=0; me.name=[SP_NAME,SP_OLD].includes(cleanName(raw))?"":cleanName(raw); }
+  if(!me.sp){fortunePass.token="";fortunePass.expires=0;const had=bag.acc?.head===FORTUNE_ID;accState();if(had){saveBag();meAv.setAcc(myEq());}}
   meAv.setSp(!!me.sp); renderChairBtn(); if(ok) toast("✨ 主委駕到 ✨",3200); me.look=sanitizeLook(draftLook,!!me.sp); meAv.setLook(me.look); save("mz.me",me); meAv.setName(myLabel()); markDirty(); const first=firstVisitPending; firstVisitPending=false; closeSheet(); if(!ok) toast("歡迎來拜拜！先到大殿入口右手邊的服務處，請清香、金紙和供品",4800); };
 function endCustomize(){ customizing=false; { const c=document.getElementById("lookCtl"); if(c) c.remove(); } markDirty(); if(window.__retrack) window.__retrack(); if(meAv.label) meAv.label.visible=true; document.body.classList.remove("customizing"); setOthersVisible(true); meAv.setLook(me.look); updateStandBtn(); }
 let firstVisitPending=firstVisit;
@@ -7687,7 +7690,7 @@ const BAG_IC={xiang:0,hua:1,guo:2,bing:3,jin:4,fu:5,hongbao:6,afro:7,sausage:8,s
 const ACC_IC2=["starwand","ghost","wenbi","peachsword","bamboo","pacifier","redthread"]; /* drawn icons for the gods' gifts (acc-icons.webp, one row) */
 const JXCAP_IC=(()=>{ let u=null; return ()=>u||(u=(()=>{ const c=document.createElement("canvas"); c.width=c.height=128; const x=c.getContext("2d"); x.fillStyle="#f0b800"; x.beginPath(); x.ellipse(70,92,46,12,0,0,7); x.fill(); const g=x.createLinearGradient(0,20,0,95); g.addColorStop(0,"#ffe45a"); g.addColorStop(1,"#ffc800"); x.fillStyle=g; x.beginPath(); x.moveTo(18,92); x.bezierCurveTo(16,30,108,22,110,88); x.closePath(); x.fill(); x.strokeStyle="#e0a800"; x.lineWidth=3; x.beginPath(); x.moveTo(64,26); x.quadraticCurveTo(66,60,64,90); x.stroke(); x.fillStyle="#e0a800"; x.beginPath(); x.arc(64,25,6,0,7); x.fill(); x.strokeStyle="#1d1a14"; x.lineWidth=3; x.beginPath(); x.arc(64,62,15,0,7); x.stroke(); x.fillStyle="#1d1a14"; x.font="900 20px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("勇",64,63); return c.toDataURL(); })()); })(); /* (進香帽's own little picture, drawn here) */
 const HAT_IC=["hat_crown","hat_guanmao","hat_douli","hat_peach","hat_catbell","hat_tiger","hat_witch","hat_jasmine","hat_fu","hat_fox"]; /* hat-icons.webp: one row, same order */
-const bic=(k,cls="")=>{ if(SHOPX&&String(k).startsWith("sn_")) return SHOPX.bic(k,cls); if(LIFE&&String(k).startsWith("lf_")) return LIFE.bic(k,cls); if(k==="treat"||k==="can") return `<span class="bic ${cls}" style="background:url(catitem-${k}.webp) center/contain no-repeat"></span>`; { let h3=-1; try{ h3=HAT3.findIndex(h=>h[0]===k); }catch(e){} { let h7=-1; try{ h7=HAT7.findIndex(h=>h[0]===k); }catch(e){} if(h7>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat7-icons.webp"])||(IN_ARTIFACT?"hat7-icons.webp?v=8":"hat7-icons3.webp")});background-size:${HAT7.length*100}% 100%;background-position:${h7/(HAT7.length-1)*100}% 0"></span>`; } { let h6=-1; try{ h6=HAT6.findIndex(h=>h[0]===k); }catch(e){} if(h6>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat6-icons.webp"])||"hat6-icons.webp"});background-size:${HAT6.length*100}% 100%;background-position:${h6/(HAT6.length-1)*100}% 0"></span>`; } { let h5=-1; try{ h5=HAT5.findIndex(h=>h[0]===k); }catch(e){} if(h5>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat5-icons.webp"])||"hat5-icons.webp"});background-size:${HAT5.length*100}% 100%;background-position:${h5/(HAT5.length-1)*100}% 0"></span>`; } { let h4=-1; try{ h4=HAT4.findIndex(h=>h[0]===k); }catch(e){} if(h4>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat4-icons.webp"])||"hat4-icons.webp"});background-size:${HAT4.length*100}% 100%;background-position:${h4/(HAT4.length-1)*100}% 0"></span>`; } if(h3>=0) return `<span class="bic ${cls}" style="background-image:url(hat3-icons.webp);background-size:${HAT3.length*100}% 100%;background-position:${h3/(HAT3.length-1)*100}% 0"></span>`; } { let h2=-1; try{ h2=HAT2.findIndex(h=>h[0]===k); }catch(e){} if(h2>=0) return `<span class="bic ${cls}" style="background-image:url(hat2-icons.webp);background-size:${HAT2.length*100}% 100%;background-position:${h2/(HAT2.length-1)*100}% 0"></span>`; } const hj=HAT_IC.indexOf(k); if(hj>=0) return `<span class="bic ${cls}" style="background-image:url(hat-icons.webp);background-size:${HAT_IC.length*100}% 100%;background-position:${hj/(HAT_IC.length-1)*100}% 0"></span>`; if(k==="jxcap") return `<span class="bic ${cls}" style="background:url(${JXCAP_IC()}) center/contain no-repeat"></span>`; if(k==="hb_twinravens") return `<span class="bic ${cls}" style="background:url(twin-ravens/TwinRavens_Icon.png) center/contain no-repeat"></span>`; if(k==="hb_lunaria"||k==="hb_hanami") return `<span class="bic ${cls}" style="background:url(headwear/${k.slice(3)}-icon.webp) center/contain no-repeat"></span>`; if(k==="jtgfu") return `<span class="bic ${cls}" style="background:url(${(window.IMG_PACK&&IMG_PACK["acc/jtgfu.webp"])||"acc/jtgfu.webp"}) center/contain no-repeat"></span>`; /* (12/7 23:11 主委的圖：紅色鯉魚護符) */ const j=ACC_IC2.indexOf(k); if(j>=0) return `<span class="bic ${cls}" style="background-image:url(acc-icons.webp);background-size:${ACC_IC2.length*100}% 100%;background-position:${j/(ACC_IC2.length-1)*100}% 0"></span>`; const i=BAG_IC[k]??12; return `<span class="bic ${cls}" style="background-position:${(i%7)/6*100}% ${Math.floor(i/7)*100}%"></span>`; };
+const bic=(k,cls="")=>{ if(k==="hb_fortune")return `<span class="bic ${cls}" style="background:url(./headwear/fortune-icon.webp) center/contain no-repeat"></span>`; if(SHOPX&&String(k).startsWith("sn_")) return SHOPX.bic(k,cls); if(LIFE&&String(k).startsWith("lf_")) return LIFE.bic(k,cls); if(k==="treat"||k==="can") return `<span class="bic ${cls}" style="background:url(catitem-${k}.webp) center/contain no-repeat"></span>`; { let h3=-1; try{ h3=HAT3.findIndex(h=>h[0]===k); }catch(e){} { let h7=-1; try{ h7=HAT7.findIndex(h=>h[0]===k); }catch(e){} if(h7>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat7-icons.webp"])||(IN_ARTIFACT?"hat7-icons.webp?v=8":"hat7-icons3.webp")});background-size:${HAT7.length*100}% 100%;background-position:${h7/(HAT7.length-1)*100}% 0"></span>`; } { let h6=-1; try{ h6=HAT6.findIndex(h=>h[0]===k); }catch(e){} if(h6>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat6-icons.webp"])||"hat6-icons.webp"});background-size:${HAT6.length*100}% 100%;background-position:${h6/(HAT6.length-1)*100}% 0"></span>`; } { let h5=-1; try{ h5=HAT5.findIndex(h=>h[0]===k); }catch(e){} if(h5>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat5-icons.webp"])||"hat5-icons.webp"});background-size:${HAT5.length*100}% 100%;background-position:${h5/(HAT5.length-1)*100}% 0"></span>`; } { let h4=-1; try{ h4=HAT4.findIndex(h=>h[0]===k); }catch(e){} if(h4>=0) return `<span class="bic ${cls}" style="background-image:url(${(window.IMG_PACK&&IMG_PACK["hat4-icons.webp"])||"hat4-icons.webp"});background-size:${HAT4.length*100}% 100%;background-position:${h4/(HAT4.length-1)*100}% 0"></span>`; } if(h3>=0) return `<span class="bic ${cls}" style="background-image:url(hat3-icons.webp);background-size:${HAT3.length*100}% 100%;background-position:${h3/(HAT3.length-1)*100}% 0"></span>`; } { let h2=-1; try{ h2=HAT2.findIndex(h=>h[0]===k); }catch(e){} if(h2>=0) return `<span class="bic ${cls}" style="background-image:url(hat2-icons.webp);background-size:${HAT2.length*100}% 100%;background-position:${h2/(HAT2.length-1)*100}% 0"></span>`; } const hj=HAT_IC.indexOf(k); if(hj>=0) return `<span class="bic ${cls}" style="background-image:url(hat-icons.webp);background-size:${HAT_IC.length*100}% 100%;background-position:${hj/(HAT_IC.length-1)*100}% 0"></span>`; if(k==="jxcap") return `<span class="bic ${cls}" style="background:url(${JXCAP_IC()}) center/contain no-repeat"></span>`; if(k==="hb_twinravens") return `<span class="bic ${cls}" style="background:url(twin-ravens/TwinRavens_Icon.png) center/contain no-repeat"></span>`; if(k==="hb_lunaria"||k==="hb_hanami") return `<span class="bic ${cls}" style="background:url(headwear/${k.slice(3)}-icon.webp) center/contain no-repeat"></span>`; if(k==="jtgfu") return `<span class="bic ${cls}" style="background:url(${(window.IMG_PACK&&IMG_PACK["acc/jtgfu.webp"])||"acc/jtgfu.webp"}) center/contain no-repeat"></span>`; /* (12/7 23:11 主委的圖：紅色鯉魚護符) */ const j=ACC_IC2.indexOf(k); if(j>=0) return `<span class="bic ${cls}" style="background-image:url(acc-icons.webp);background-size:${ACC_IC2.length*100}% 100%;background-position:${j/(ACC_IC2.length-1)*100}% 0"></span>`; const i=BAG_IC[k]??12; return `<span class="bic ${cls}" style="background-position:${(i%7)/6*100}% ${Math.floor(i/7)*100}%"></span>`; };
 let bagTab="all", bagSel=null;
 /* 背包分類 (11/16 主委): 綜合 (everything) / 道具 / 頭飾 / 飾品 / 任務物品 — every entry is sorted by what it is */
 const BAG_CAT=e=>{ const [t,k]=e.id.split(":"); if(t==="lf"&&/^mt_/.test(k)) return "mount"; if(t==="a") return ACC[k]&&ACC[k].cat==="頭飾"?"hat":"acc"; if(t==="p") return "quest"; if(k==="hongbao") return "quest"; if(t==="lf"&&/^(dex|g_rcp|g_spd|q_|gi_dig~(hook|jfish|lure|jring|fstamp|fscroll|secret)$)/.test(k)) return "quest"; return "tool"; };
@@ -7711,7 +7714,7 @@ function bagEntries0(zeroGoods){ const a=accState(), out=[];
   if(bagTab==="all"||bagTab==="goods") GOODS.forEach(g=>{ const n=bag.items[g.k]||0; if(n||zeroGoods) out.push({id:"g:"+g.k,ic:g.k,n,name:g.name,desc:g.meta}); });
   if(bagTab==="all"||bagTab==="goods"){ const cn=bag.items.can||0; const tr=bag.items.treat||0; if(tr) out.push({id:"g:treat",ic:"treat",n:tr,name:"肉泥",desc:"貓咪最愛的零食。訓練貓咪一次要給一條，愛心媽媽一條賣 5 平安幣。"}); if(cn) out.push({id:"g:can",ic:"can",n:cn,name:"貓罐頭",desc:"廟裡的貓最愛吃。流浪貓餵一罐好感 +20，自己養的貓一天要吃一罐。愛心媽媽一罐賣 10 平安幣，土地公尋寶也挖得到。"}); }
   if(bagTab==="all"||bagTab==="goods"){ const hb=bag.hongbao||0; if(hb) out.push({id:"g:hongbao",ic:"hongbao",n:hb,name:"紅包",desc:"財神爺撒下來的紅包，裡面的平安幣或扭蛋幣已經收進背包。留著當紀念。"}); }
-  if(bagTab==="all"||bagTab==="acc") ACC_IDS.filter(id=>a.owned[id]&&!ACC[id].gone).forEach(id=>out.push({id:"a:"+id,ic:id,name:ACC[id].name,on:a[ACC[id].slot]===id,desc:(ACC[id].note?ACC[id].note+"。":"")+(ACC[id].cat==="頭飾"?"戴在頭上的頭飾。":ACC[id].slot==="mouth"?"咬在嘴邊的小東西。":ACC[id].slot==="pet"?"跟在身邊的好夥伴。":ACC[id].slot==="wrist"?"繫在手腕上，可以和手上拿的東西一起戴。":"拿在手上的小東西。")}));
+  if(bagTab==="all"||bagTab==="acc") wearableIds().filter(id=>a.owned[id]&&!ACC[id].gone).forEach(id=>out.push({id:"a:"+id,ic:id,name:ACC[id].name,on:a[ACC[id].slot]===id,desc:(ACC[id].note?ACC[id].note+"。":"")+(ACC[id].cat==="頭飾"?"戴在頭上的頭飾。":ACC[id].slot==="mouth"?"咬在嘴邊的小東西。":ACC[id].slot==="pet"?"跟在身邊的好夥伴。":ACC[id].slot==="wrist"?"繫在手腕上，可以和手上拿的東西一起戴。":"拿在手上的小東西。")}));
   if(bagTab==="all"||bagTab==="poem"){ const L=(bag.poems||[]).length; (bag.poems||[]).slice().reverse().forEach((n,i)=>{ if(bagTab==="all"&&i>=8) return; const t=(bag.poemT||[])[L-1-i]||0, done=!!(bag.jqDone&&bag.jqDone[n+"@"+t]);
     out.push({id:"p:"+n+":"+i,poem:n,done,name:`第${CN_NUM(n)}籤`,desc:`${POEMS[n-1]?POEMS[n-1].gz+"・":""}${t?`${fmtDraw(t)} 抽到。`:"在籤詩櫃求到的籤詩。"}${done?"已經解過籤。":"想知道意思，可以到解籤處問。"}`}); }); }
   try{ SHOPX&&SHOPX.bagEntries(out,bagTab); }catch(e){} try{ LIFE&&LIFE.bagEntries(out,bagTab); }catch(e){} return out; }
@@ -11063,7 +11066,42 @@ const HW_ID={hb_lunaria:"lunaria",hb_hanami:"hanami"}; if(window.MZHeadwear) for
 const CHAIR_FIT_1220={"hb_lunaria":{"ry":-2.86},"hb_hanami":{"w":0.95,"y":0.155,"z":-0.02},"f_nose":{"y":0.024,"z":-0.017},"hr25":{"ex":0.865,"ey":0.865,"ez":0.85},"hr26":{"ex":0.865,"ey":0.975,"ez":0.9,"y":-0.034,"z":0.036},"hr27":{"w":0.84,"y":-0.05},"hr28":{"w":0.81,"ex":1.06,"ey":0.935,"y":-0.016},"hr29":{"w":0.925,"ey":0.865,"ez":0.855,"y":-0.034,"z":0.042},"hr30":{"w":0.925,"z":0.032},"hr31":{"w":0.835,"ex":0.995,"ey":0.88,"y":-0.018},"hr32":{"w":0.845,"y":-0.018},"hr33":{"w":0.96,"ex":1.015,"ez":0.945,"y":-0.034,"z":0.032},"hr34":{"w":0.86,"ey":0.945,"ez":0.88,"y":-0.018,"z":0.024},"hr35":{"ex":0.85,"ey":0.96,"ez":0.945,"y":-0.03},"hr36":{"w":0.965,"ex":0.965,"ez":0.955,"y":-0.04},"hr37":{"w":1.015,"y":-0.056,"z":0.03},"hr38":{"ex":1.005,"ez":0.925,"y":-0.052,"z":0.008},"hr39":{"w":0.955,"ex":0.925,"ey":0.885,"y":-0.034},"hr40":{"ey":0.945,"ez":0.985,"y":-0.042,"z":-0.022},"hr41":{"ex":0.88,"ey":0.775,"ez":0.84,"z":0.026},"hr42":{"ex":1.065,"ey":0.935,"y":-0.048},"hr43":{"w":1.085,"ex":1.04,"x":0.092},"hr44":{"ez":0.955,"y":-0.018},"hr45":{"ex":1.1,"ey":1.01,"y":-0.062,"z":0.022,"rx":0.12},"hr46":{"ex":1.23,"y":0.028,"z":-0.058},"hr47":{"w":1.075,"ex":1.35,"ez":1.17,"z":-0.052,"x":0.036},"hr48":{"w":0.93,"ex":1.1,"ez":0.92,"y":0.038,"z":0.044},"hr49":{"w":1.05,"ex":1.02,"ez":0.96,"z":-0.03},"hr50":{"w":1.045,"ex":1.115,"y":0.024},"hr51":{"w":1.295,"ex":1.075,"y":0.028,"z":-0.054},"hr52":{"w":1.04,"z":-0.048},"hr53":{"w":1.315,"ex":1.09,"y":-0.04,"z":-0.088},"hr54":{"w":1.03,"ex":1.085,"ez":1.07,"z":-0.028},"hr55":{"w":1.205,"ex":1.23,"ey":1.12,"y":0.002,"z":-0.072},"hr56":{"w":1.16,"ez":1.035,"z":-0.06,"rx":-0.125},"hr57":{"w":1.08,"ey":1.22,"ez":1.045,"z":-0.036},"e25":{"w":0.86,"xs":1.51,"y":0.025},"e26":{"w":0.8,"xs":1.37},"e27":{"w":0.92,"xs":1.46,"rz":-0.04},"e28":{"w":0.74,"xs":1.68},"e29":{"w":1.29,"xs":1.21},"e30":{"w":0.92,"xs":1.39},"e31":{"w":0.83,"xs":1.47},"e32":{"xs":1.35},"e33":{"w":0.93,"xs":1.53},"e34":{"w":0.79,"xs":1.53},"e35":{"w":1.09,"xs":1.22},"e36":{"w":1.01,"xs":1.29},"e37":{"xs":1.31},"e38":{"xs":1.29},"e39":{"xs":1.26},"e40":{"w":0.9,"xs":1.51,"rz":-0.25},"e41":{"w":0.9,"xs":1.45},"e42":{"w":0.85,"xs":1.43},"e43":{"w":0.9,"xs":1.43},"e44":{"w":0.95,"xs":1.42},"e45":{"w":0.9,"xs":1.42},"e46":{"w":0.88,"xs":1.36},"e47":{"xs":1.27},"e48":{"xs":1.32,"y":0.055},"e49":{"w":0.91,"xs":1.23},"e50":{"w":1.09,"xs":1.15,"y":0.025},"e51":{"w":0.9,"xs":1.37},"e52":{"xs":1.3},"e53":{"xs":1.35},"e54":{"xs":1.23},"e55":{"xs":1.36,"y":0.05},"e56":{"w":0.93,"xs":1.35},"e57":{"xs":1.39},"e58":{"xs":1.41,"y":-0.065},"e59":{"xs":1.35},"e60":{"xs":1.19},"e61":{"xs":1.33},"e62":{"xs":1.28},"e63":{"w":0.85,"xs":1.44},"e64":{"xs":1.3},"e65":{"xs":1.33},"e66":{"w":0.88,"xs":1.44},"e67":{"xs":1.24,"y":-0.065},"e68":{"xs":1.4},"e69":{"w":0.9,"xs":1.41},"e70":{"w":0.84,"xs":1.35},"e71":{"xs":1.3},"e72":{"xs":1.46,"y":-0.1},"m15":{"y":-0.02},"m18":{"y":-0.09}};
 for(const [id,v] of Object.entries(CHAIR_FIT_1220)){ if(HAT_FIT[id]){ Object.assign(HAT_FIT[id],v); HAT_FIT0[id]=JSON.parse(JSON.stringify(HAT_FIT[id])); } else if(FIT2[id]) Object.assign(FIT2[id],v); }
 const ACC_IDS=Object.keys(ACC);
-function accState(){ if(!bag.acc||typeof bag.acc!=="object") bag.acc={owned:{},head:0,hand:0,mouth:0,pet:0}; bag.acc.owned=bag.acc.owned||{}; if(bag.acc.mouth===undefined) bag.acc.mouth=0; if(bag.acc.pet===undefined) bag.acc.pet=0; if(bag.redThread&&!bag.acc.owned.redthread){ bag.acc.owned.redthread=1; if(!bag.acc.wrist) bag.acc.wrist="redthread"; } if(bag.acc.wrist===undefined) bag.acc.wrist=0; if(bag.acc.charm===undefined) bag.acc.charm=0; try{ if(me&&me.sp) Object.keys(ACC).forEach(id=>{ if(!bag.acc.owned[id]) bag.acc.owned[id]=1; }); }catch(e){} /* the chair always has one of every accessory, new ones included */ return bag.acc; }
+// Keep the private crown outside transferable items, prizes and positional outfit codes.
+const FORTUNE_ID="hb_fortune";
+ACC[FORTUNE_ID]={name:"財源廣進・聚寶盆金冠",cat:"頭飾",slot:"head",note:"主委專屬，無法贈送"};
+HAT_FIT[FORTUNE_ID]={w:.74,y:0,z:0,hc:.6};
+HAT_FIT0[FORTUNE_ID]={...HAT_FIT[FORTUNE_ID]};
+const wearableIds=()=>me.sp?[FORTUNE_ID,...ACC_IDS]:ACC_IDS;
+function fortuneRole(a){
+  if(me.sp)return;
+  delete a.owned[FORTUNE_ID];
+  for(const slot of ["head","hand","mouth","pet","wrist","charm"])if(a[slot]===FORTUNE_ID)a[slot]=0;
+}
+// Use the game's existing trusted-device / chair verification. The key stays out
+// of WebSocket messages, saved equipment, outfit codes and public player data.
+const fortunePass={token:"",expires:0,next:0,busy:false,notified:false};
+function fortuneProof(eq){
+  if(!me.sp||!eq||eq[0]!==FORTUNE_ID)return;
+  const f=fortunePass, now=Date.now();
+  if(now>f.next&&!f.busy&&now+120000>f.expires){
+    f.next=now+15000;
+    const key=ck();
+    const notice=()=>{if(!f.notified&&me.sp&&bag.acc?.head===FORTUNE_ID){f.notified=true;toast("在主委工具完成驗證，其他玩家就能看見金冠",4600);}};
+    if(key){
+      f.busy=true;
+      fetch("/fortune-permit",{method:"POST",headers:{"x-key":key},cache:"no-store"})
+        .then(r=>r.json()).then(j=>{
+          if(!me.sp)return;
+          if(!j.ok||!j.token){notice();return;}
+          f.token=j.token;f.expires=Date.now()+j.ttl-10000;f.notified=false;
+          if(bag.acc?.head===FORTUNE_ID)sendPresence(true);
+        }).catch(()=>{}).finally(()=>{f.busy=false});
+    }else notice();
+  }
+  return f.expires>now?f.token:undefined;
+}
+
+function accState(){ if(!bag.acc||typeof bag.acc!=="object") bag.acc={owned:{},head:0,hand:0,mouth:0,pet:0}; bag.acc.owned=bag.acc.owned||{}; if(bag.acc.mouth===undefined) bag.acc.mouth=0; if(bag.acc.pet===undefined) bag.acc.pet=0; if(bag.redThread&&!bag.acc.owned.redthread){ bag.acc.owned.redthread=1; if(!bag.acc.wrist) bag.acc.wrist="redthread"; } if(bag.acc.wrist===undefined) bag.acc.wrist=0; if(bag.acc.charm===undefined) bag.acc.charm=0; try{ if(me&&me.sp) Object.keys(ACC).forEach(id=>{ if(!bag.acc.owned[id]) bag.acc.owned[id]=1; }); }catch(e){} fortuneRole(bag.acc); /* the chair always has one of every accessory, new ones included */ return bag.acc; }
 function threadOn(){ return accState().wrist==="redthread"; }
 function jtgOn(){ try{ return accState().charm==="jtgfu"; }catch(e){ return false; } }
 function nmDay(){ const d=new Date(Date.now()+8*3600e3).toISOString().slice(0,10); if(!bag.nm||bag.nm.day!==d) bag.nm={day:d,fish:0,pWin:0,pCash:0}; return bag.nm; }
@@ -11086,7 +11124,7 @@ HANDLERS.pfDone=()=>{ saveBag(); markDirty(); closeSheet(); };
 HANDLERS.bagBack=()=>{ saveBag(); openBag(); };
 function pfSet(av,raw){ const n=pfClean(raw,true), o=av.pf||null; if(String(n||"")===String(o||"")) return; const faceCh=String(n?n.slice(4):"")!==String(o?o.slice(4):""); av.pf=n; if(faceCh&&av.look){ try{ av.setLook(av.look); }catch(e){} } else pfHat(av); }
 function nmToken(st){ bag.gd=bag.gd||{}; if(bag.gd["nm_"+st]===twDay()){ toast("這一攤今天的扭蛋幣已經領過了，明天再來",2600); return; } bag.gd["nm_"+st]=twDay(); bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); saveBag(); markDirty(); toast("🎟️ 獲得扭蛋幣 1 枚！（每攤每天一枚）",3000); }
-function giveAcc(id){ const a=accState(); const had=!!a.owned[id]; a.owned[id]=1; if(!had){ a[ACC[id].slot]=id; } saveBag(); meAv.setAcc(myEq()); markDirty(); return had; }
+function giveAcc(id){ if(id===FORTUNE_ID)return !!me.sp; const a=accState(); const had=!!a.owned[id]; a.owned[id]=1; if(!had){ a[ACC[id].slot]=id; } saveBag(); meAv.setAcc(myEq()); markDirty(); return had; }
 function payStall(price){ if(!price) return true; if((bag.coins||0)<price){ toast(`平安幣不夠，這攤要 ${price} 幣`); return false; } bag.coins-=price; saveBag(); sfx.coin&&sfx.coin(); return true; }
 
 /* ---- wearing them ---- */
@@ -11105,7 +11143,8 @@ function trGlow(root){ root.traverse(o=>{ if(!o.isMesh) return; for(const m of A
 function trTick(av,dt){ const fx=window.TwinRavens.get(av.accHead); if(fx){ if(av._trFx!==fx){ av._trFx=fx; av._trN=av._trH=undefined; av._trX=null; } const p=av.pos; if(av._trX!=null&&Math.hypot(p.x-av._trX,p.y-av._trZ)>3) fx.resetTrail(); av._trX=p.x; av._trZ=p.y; /* (a teleport: the feathers left at the old spot go) */
     if(av!==meAv){ const d=Math.hypot(p.x-meAv.pos.x,p.y-meAv.pos.y), n=d<25, h=d<45; if(av._trN!==n){ av._trN=n; fx.setTrail(n); } if(av._trH!==h){ av._trH=h; fx.setHalo(h); } } } /* (someone far away: no falling feathers past 25 m, no feather ring past 45 m) */
   window.TwinRavens.update(av,dt); }
-function buildAccHead(id){ const g=new T.Group();
+function buildAccHead(id,wearer){ const g=new T.Group();
+  if(id===FORTUNE_ID)return window.MZFortune?MZFortune.create(T,renderer,HAT_FIT[id],Q.phone||wearer!==meAv):g;
   if(HW_ID[id]){ if(!window.MZHeadwear||!HAT_FIT[id]) return g; return MZHeadwear.create(T,HW_ID[id],trWorld(),scene,HAT_FIT[id]); } /* (its own loader and materials, like the crown below) */
   if(id==="hb_twinravens"){ if(!window.TwinRavens||!HAT_FIT[id]) return g; const h=window.TwinRavens.create(T,trWorld(),HAT_FIT[id]); window.TwinRavens.ready(h).then(fx=>{ if(fx) try{ trGlow(fx.root); }catch(e){} }); return h; } /* (its own loader: no Box3 grounding, no material changes, no HFX) */
   if(HAT_FIT[id]){ const F=HAT_FIT[id]; if(HFX[id]) g.userData.hfx=id; if(F.full){ g.userData.bald=1; g.userData.full=1; } loadShared(F.m||"hats",m=>{ let src=null; m.traverse(q=>{ if(q.name===id&&!src) src=q; }); if(!src) return; const o=src.clone(); o.position.set(0,0,0); o.rotation.set(0,0,0);
@@ -11299,12 +11338,12 @@ function hairCutApply(av){ if(av.hairCut){ av.hairCut.forEach(q=>{ if(q.userData
   const qs=[]; av.head.children.forEach(o=>{ if((o.name||"").startsWith("hair-")&&o.visible) o.traverse(q=>{ if(q.isMesh&&q.userData.h2) qs.push(q); }); }); if(!qs.length) return;
   av.head.updateMatrixWorld(true); const tex=hatDirMap(av.accHead,av.head); if(!tex) return; av.hcTex=tex; const hInv=new T.Matrix4().copy(av.head.matrixWorld).invert();
   av.hairCut=qs.map(q=>{ hairCutOn(q,tex,new T.Matrix4().multiplyMatrices(hInv,q.matrixWorld),hc); return q; }); }
-Avatar.prototype.setAcc=function(eq){ this._gT=0; eq=[...(eq||[]),0,0,0,0].slice(0,4).map(v=>ACC[v]&&!ACC[v].gone?v:0); try{ if(this===meAv) this.pf=myPf(eq[0]); }catch(e){} try{ foxTail(this,false); }catch(e){} this.eq=eq; if(this.ribbon){ this.root.remove(this.ribbon); this.ribbon=null; } if(this.pet){ this.root.remove(this.pet); this.pet=null; } if(eq[3]&&eq[3]==='ghost') this.pet=buildGhostPet(this);
+Avatar.prototype.setAcc=function(eq){ this._gT=0; eq=[...(eq||[]),0,0,0,0].slice(0,4).map(v=>ACC[v]&&!ACC[v].gone?v:0); try{ if(this===meAv){if(!me.sp&&eq[0]===FORTUNE_ID)eq[0]=0; this.pf=myPf(eq[0]);} }catch(e){} try{ foxTail(this,false); }catch(e){} this.eq=eq; if(this.ribbon){ this.root.remove(this.ribbon); this.ribbon=null; } if(this.pet){ this.root.remove(this.pet); this.pet=null; } if(eq[3]&&eq[3]==='ghost') this.pet=buildGhostPet(this);
   if(this.accMouth){ this.accMouth.parent&&this.accMouth.parent.remove(this.accMouth); this.accMouth=null; }
-  if(this.accHead){ try{ window.TwinRavens&&window.TwinRavens.dispose(this.accHead); }catch(e){} try{ window.MZHeadwear&&MZHeadwear.dispose(this.accHead); }catch(e){} this.accHead.parent&&this.accHead.parent.remove(this.accHead); this.accHead=null; }
+  if(this.accHead){ try{ window.TwinRavens&&window.TwinRavens.dispose(this.accHead); }catch(e){} try{ window.MZHeadwear&&MZHeadwear.dispose(this.accHead); }catch(e){} if(window.MZFortune)MZFortune.dispose(this.accHead); this.accHead.parent&&this.accHead.parent.remove(this.accHead); this.accHead=null; }
   if(this.accHand){ this.accHand.parent&&this.accHand.parent.remove(this.accHand); this.accHand=null; }
   if(this.baldHid){ this.baldHid.forEach(o=>o.visible=true); this.baldHid=null; }
-  if(eq[0]&&this.head){ this.accHead=buildAccHead(eq[0]); this.head.add(this.accHead); pfHat(this);
+  if(eq[0]&&this.head){ this.accHead=buildAccHead(eq[0],this); this.head.add(this.accHead); pfHat(this);
     if(this.accHead.userData.bald){ const all=!!this.accHead.userData.full; this.baldHid=[]; this.head.children.forEach(o=>{ if(o===this.accHead||!o.visible) return; if(!all&&o.isMesh&&o.material&&o.material.map) return; o.visible=false; this.baldHid.push(o); }); }
     else if(HAT_FIT[eq[0]]){ /* a modelled hat goes over the head: the outfit's own hat and any hair sticking up on top (buns, tufts) would poke through it, so hide those */
       this.baldHid=[]; this.head.updateMatrixWorld(true); const hInv=new T.Matrix4().copy(this.head.matrixWorld).invert(), bb=new T.Box3(), mm=new T.Matrix4();
@@ -11469,7 +11508,11 @@ function avGlow(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.sha
 function hwTick(av,dt){ const p=av.pos; if(av._hwX!=null&&Math.hypot(p.x-av._hwX,p.y-av._hwZ)>3){ const it=MZHeadwear.get(av.accHead); if(it) it.resetTrail(); } av._hwX=p.x; av._hwZ=p.y; /* (a teleport: what fell at the old spot goes) */
   const it=MZHeadwear.update(av,dt,camera,{moving:!!(av.walking&&(av.seat??-1)<0),grounded:!((av.flyCur||0)>.3),groundY:av.root.position.y}); if(!it) return; if(av._hwL!==it){ av._hwL=it; av.accLift=0; try{ accLiftFit(av); }catch(e){} } /* (03:48 主委「姓名不要擋住頭飾 頭飾比較高 姓名就往上」: once the hat is on, the name goes above its real top — the moon ring, the glass globe) */
   if(av!==meAv){ const n=Math.hypot(p.x-meAv.pos.x,p.y-meAv.pos.y)<25; if(av._hwN!==n||av._hwI!==it){ av._hwN=n; av._hwI=it; it.setTrail(n); } } } /* (someone far away: no falling stars/petals past 25 m) */
-function accTick(av,dt){ if(av.accHead&&av.eq&&HW_ID[av.eq[0]]&&window.MZHeadwear) try{ hwTick(av,dt); }catch(e){ if(!accTick.hwE){ accTick.hwE=1; console.warn("頭飾",e); } } if(av.accHead&&av.eq&&av.eq[0]==="hb_twinravens"&&window.TwinRavens) try{ trTick(av,dt); }catch(e){} av._gT=(av._gT??0)-dt; if(av._gT<=0){ av._gT=1.5; try{ avGlow(av); }catch(e){} } /* (new pieces — a hat that just arrived — get it within a moment) */ stinkFlies(av,!!(av.accHand&&av.accHand.userData.stink&&av.root.visible)); if(!av.root.visible) return;
+function accTick(av,dt){ if(av.accHead&&av.eq&&av.eq[0]===FORTUNE_ID&&window.MZFortune){
+    const near=av===meAv||!av.pos||Math.hypot(av.pos.x-meAv.pos.x,av.pos.y-meAv.pos.y)<24;
+    MZFortune.tick(av,dt,camera,near);
+  }
+  if(av.accHead&&av.eq&&HW_ID[av.eq[0]]&&window.MZHeadwear) try{ hwTick(av,dt); }catch(e){ if(!accTick.hwE){ accTick.hwE=1; console.warn("頭飾",e); } } if(av.accHead&&av.eq&&av.eq[0]==="hb_twinravens"&&window.TwinRavens) try{ trTick(av,dt); }catch(e){} av._gT=(av._gT??0)-dt; if(av._gT<=0){ av._gT=1.5; try{ avGlow(av); }catch(e){} } /* (new pieces — a hat that just arrived — get it within a moment) */ stinkFlies(av,!!(av.accHand&&av.accHand.userData.stink&&av.root.visible)); if(!av.root.visible) return;
   const near=Math.hypot(av.pos.x-meAv.pos.x,av.pos.y-meAv.pos.y)<25;
   try{ morphTick(av,dt,near); }catch(e){}
   try{ hfxTick(av,dt,near); }catch(e){}
@@ -12124,12 +12167,12 @@ HANDLERS.godBoard=async g=>{ openSheet("godGame",(GOD_GAMES[g]||"小遊戲")+" �
 /* ---- bag: 飾品 tab ---- */
 let accTab="頭飾";
 function accHTML(){ const a=accState(); const tabs=["服裝","頭飾","裝飾品","嘴邊","夥伴"];
-  const list=ACC_IDS.filter(id=>ACC[id].cat===accTab&&a.owned[id]&&!ACC[id].gone);
+  const list=wearableIds().filter(id=>ACC[id].cat===accTab&&a.owned[id]&&!ACC[id].gone);
   return `<div class="group"><span class="group-label">飾品</span><div class="chips">${tabs.map(t=>`<button class="chip" data-act="accTab" data-v="${t}" aria-pressed="${t===accTab}">${t}</button>`).join("")}</div>
     ${list.length?`<div class="goods">${list.map(id=>{ const on=a[ACC[id].slot]===id; return `<button class="good" data-act="accWear" data-v="${id}" style="${on?"border-color:var(--gold);background:rgba(142,28,20,.35)":""}"><span class="name">${ACC[id].name}${on?"　✓ 穿戴中":""}</span><span class="meta">${ACC[id].note?ACC[id].note+"・":""}${on?"點一下脫下":"點一下穿上"}</span></button>`; }).join("")}</div>`
       :`<p class="note">${accTab==="夥伴"?"還沒有夥伴。幫地藏王拼回 10 張不同的記憶，就會有小幽靈跟著你。":accTab==="嘴邊"?"還沒有嘴邊的飾品。到觀音菩薩、註生娘娘玩小遊戲可以得到。":accTab==="服裝"?"還沒有服裝。":accTab==="頭飾"?"還沒有頭飾。到夜市玩地瓜球、珍珠奶茶、射氣球可以得到。":"還沒有裝飾品。到夜市香腸攤擲骰子可以得到。"}</p>`}</div>`; }
 HANDLERS.accTab=v=>{ accTab=v; openBag(); };
-HANDLERS.accWear=id=>{ const a=accState(); if(!a.owned[id]) return; const sl=ACC[id].slot; a[sl]=a[sl]===id?0:id; saveBag(); meAv.setAcc(myEq()); meAv.setThread(threadOn()); markDirty(); toast(a[sl]?`穿上${ACC[id].name}`:`脫下${ACC[id].name}`); openBag(); };
+HANDLERS.accWear=id=>{ if(id===FORTUNE_ID&&!me.sp)return; const a=accState(); if(!a.owned[id]) return; const sl=ACC[id].slot; a[sl]=a[sl]===id?0:id; saveBag(); meAv.setAcc(myEq()); meAv.setThread(threadOn()); markDirty(); toast(a[sl]?`穿上${ACC[id].name}`:`脫下${ACC[id].name}`); openBag(); };
 function nightMarketHTML(){ const d=nmDay(); return `<div class="group"><span class="group-label">夜市（攤位還在搭，先從這裡玩）</span><div class="goods">${NM_STALLS.map(s=>`<button class="good" data-act="nmPlay" data-v="${s.k}"><span class="name">${s.icon} ${s.name}</span><span class="meta">${s.note}</span><span class="own">${s.price?`${s.price} 幣`:"免費入場"}${s.k==="fish"&&d.fish?"・今天玩過了":""}</span></button>`).join("")}</div></div>`; }
 HANDLERS.nmPlay=k=>{ const s=NM_STALLS.find(x=>x.k===k); if(!s) return; if(k==="fish"&&nmDay().fish){ toast("撈金魚每天只能玩一次，明天再來"); return; }
   if(k==="pachinko"){ nmStart(k); return; } if(!payStall(s.price)) return; if(k==="fish"){ nmDay().fish=1; saveBag(); }
@@ -14592,8 +14635,8 @@ function catMomOpen(){ const C=catData(), aw=C.pets.filter(q=>q.away), vt=C.pets
 
 catLoad();
 /* 主委工具 → 頭飾定位 */
-function hfIds(){ return ACC_IDS.filter(k=>HAT_FIT[k]&&!ACC[k].gone); }
-HANDLERS.hatFitOpen=v=>{ const ids=hfIds(); const id=v&&HAT_FIT[v]?v:(HFIT.id&&HAT_FIT[HFIT.id]?HFIT.id:(accState().head&&HAT_FIT[accState().head]?accState().head:ids[0])); HFIT.id=id;
+function hfIds(){ return wearableIds().filter(k=>HAT_FIT[k]&&!ACC[k].gone); }
+HANDLERS.hatFitOpen=v=>{ const ids=hfIds(); const id=v&&HAT_FIT[v]?v:(HFIT.id&&HAT_FIT[HFIT.id]?HFIT.id:(accState().head&&HAT_FIT[accState().head]?accState().head:ids[0])); if(id===FORTUNE_ID&&!me.sp)return; HFIT.id=id;
   if(!customizing){ customizing=true; pvMode="face"; pvYaw=0; meAv.target.copy(meAv.pos); if(meAv.seat>=0) meAv.seat=-1; setOthersVisible(false); document.body.classList.add("customizing"); }
   const a=accState(); a.owned[id]=1; a.head=id; meAv.setAcc(myEq()); const F=HAT_FIT[id];
   openSheet("hatfit","頭飾定位",`${backBtn}<p class="lead">選一頂帽子，拉下面的拉桿調到剛好戴在頭上。調好按「儲存給大家」，所有人看到的都會一樣。</p>
@@ -15615,7 +15658,7 @@ const RACE=(()=>{
       ws.onopen=()=>{ if(S.joined) send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); };
       ws.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } onMsg(m); };
       ws.onclose=()=>{ S.ws=null; if((S.joined||S.o)&&S.inv&&Date.now()<S.inv.start+endOf(S.inv)) setTimeout(connect,1500); }; }catch(e){} }
-  const send=o=>{ if(S.local) return; try{ if(S.ws&&S.ws.readyState===1) S.ws.send(JSON.stringify(o)); }catch(e){} };
+  const send=o=>{ if(S.local) return; try{ if(S.ws&&S.ws.readyState===1) S.ws.send(JSON.stringify(o.t==="rj"?{...o,fc:fortuneProof(o.eq)}:o)); }catch(e){} };
   function onMsg(m){ const O=S.o;
     if(m.t==="rcb"){ cbTimes(m.cbid,m.cbs,true); return; }
     if(m.t==="rs"){ const R=m.R||{}; if(R.cbid) cbTimes(R.cbid,R.cbs,false); if(S.inv&&R.id&&R.id!==S.inv.id) return; S.rs=R.rs||{}; if(Array.isArray(R.on)){ S.off={}; Object.keys(S.rs).forEach(id=>{ if(!R.on.includes(id)) S.off[id]=Date.now(); }); } S.g=R.g||{}; S.tl=R.tl||{}; Object.keys(R.dw||{}).forEach(k=>{ if(S.rs[k]) S.rs[k].dw=1; }); if(S.joined&&!S.rs[myId()]&&Date.now()<(S.inv?S.inv.start:0)-3000) send({t:"rj",n:(me.name||"香客").slice(0,10),l:me.look,eq:myEq()}); if(O) O.sync(); return; }
