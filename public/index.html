@@ -230,6 +230,8 @@ body.auto-on .auto-btn{border-color:var(--gold);background:rgba(142,28,20,.55)}
 .chip[aria-pressed="true"]{background:var(--lacquer);border-color:var(--gold);color:#fff3da}
 .chip.fpic{padding:0;border-radius:12px;position:relative;border-width:2px;flex:none}.chip.fpic[aria-pressed="true"]{border-color:#ffd24a;box-shadow:0 0 0 2px #ffd24a}.chip.fpic i{position:absolute;right:1px;bottom:0;font-style:normal;font-size:12px}
 .sw{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.18);padding:0}
+.dye label{display:grid;grid-template-columns:2.6em 1fr;align-items:center;gap:12px;min-height:44px;font-size:15px}.dye input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:16px;margin:0;border-radius:9px;border:1px solid rgba(255,235,200,.35);background:#5a3a30;touch-action:pan-y}
+.dye input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:30px;height:30px;border-radius:50%;background:#fff6e4;border:3px solid #c98f3c;box-shadow:0 2px 6px rgba(0,0,0,.45)}.dye input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff6e4;border:3px solid #c98f3c}.dye .chip{margin-top:6px}.dye .chip:disabled{opacity:.45}
 .sw[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 2px var(--lacquer)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--gold-soft)}
 .tab{background:none;border:0;padding:8px 12px;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -932,7 +934,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="forest"?"35.9.71-s4":file==="town/join"||file==="walker"?"35.9.78-i1":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.71-s4":file==="town/join"||file==="walker"?"35.9.78-i1":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -946,7 +948,27 @@ const T = window.THREE;
    Switch: localStorage mz.winter "1"/"0"; otherwise on from 12/1 to the end of February. */
 const WINTER=(()=>{ let v=null; try{ v=localStorage.getItem("mz.winter"); }catch(e){} const m=new Date().getMonth(); const on=v==="1"?true:v==="0"?false:(m===11||m===0||m===1);
   return {on,coat:on||!MAPON,forced:v==="1",uSnow:{value:on?1:0},uCov:{value:null},uIn:{value:null},uBox:{value:new T.Vector4(0,0,96,200)},uNF:{value:new T.Vector2(0,240)},uHave:{value:0},uNt:{value:0}}; })();
-if(WINTER.coat){
+/* 新地圖的黑色 (12/26 22:26 主委「之前換新地圖後 頭髮都變白了 黑色也不夠黑 還有香爐也變淺色」): every colour of the people and the bronze was picked under
+   the old map's film curve. The new map draws without that curve, so black came out grey and brown came out tan. Here the same curve goes on
+   the paint itself, before any light falls on it — so it is as dark as it was picked by day and by night, and nothing else on the map changes.
+   material.userData.look (set before its first drawing): 1 = people, bright colours stay as bright as they are now; 2 = the big burners, the whole
+   curve; 3 = polished bronze, the whole curve on the finished colour, reflections included.
+   Rooms, shops and games already have the curve (TONE_MAPPING), so there it does nothing. */
+const LOOK35=`uniform float uLook;
+vec3 mzLook(vec3 c){
+  vec3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*(c*1.0687);
+  a=(a*(a+.0245786)-.000090537)/(a*(.983729*a+.432951)+.238081);
+  a=clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*a,0.,1.);
+  a=mix(a,a*a*(3.-2.*a),.32); a=max(vec3(0.),mix(vec3(dot(a,vec3(.2126,.7152,.0722))),a,1.1));
+  return mix(a,c,(2.-uLook)*smoothstep(.40,.95,dot(c,vec3(.2126,.7152,.0722))));
+}
+`;
+const injLook=(m,sh)=>{ if(!MAPON||!m.userData.look||/uLook/.test(sh.fragmentShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
+  sh.uniforms.uLook=m._lkU||(m._lkU={get value(){ return Math.min(2,m.userData.look||0); }});
+  const put=(at,v)=>{ sh.fragmentShader=sh.fragmentShader.replace(at,"#ifndef TONE_MAPPING\n  if(uLook>0.) "+v+"=mzLook("+v+");\n#endif\n"+at); };
+  if(m.userData.look===3) put("#include <tonemapping_fragment>","gl_FragColor.rgb"); else put("#include <emissivemap_fragment>","diffuseColor.rgb");
+  sh.fragmentShader=LOOK35+sh.fragmentShader; };
+if(WINTER.coat||MAPON){
   const VS=`varying vec3 vSnowW;\n`, FS=`uniform sampler2D uSnowIn; uniform float uSnow; uniform sampler2D uSnowCov; uniform vec4 uSnowBox; uniform vec2 uSnowNF; uniform float uSnowHave; uniform float uSnowK; uniform float uSnowNt; varying vec3 vSnowW;\n`;
   const VB=`#include <project_vertex>
   { vec4 snW=vec4(transformed,1.0);
@@ -986,14 +1008,14 @@ if(WINTER.coat){
   totalEmissiveRadiance+=vec3(.22,.13,.04)*uSnowNt*snAmt*step(2.5,uSnowK)*(.65+.35*sin(vSnowW.x*1.7+vSnowW.z*1.3+vSnowW.y*2.1)); /* (12/1 主委「晚上樹跟雪融在一起 完全看不到樹 不是讓樹因為燈串微微發黃光」: at night the snowy crowns glow a soft warm yellow from their lights) */`;
   /* two steps: the world position goes in BEFORE the material's own patch (the leaf sway replaces #include <project_vertex>), the snow colour
      AFTER it (the wet-floor sheen and others paint the floor at the same place, and the snow must come last) */
-  const injV=(m,sh)=>{ if((MAPON&&m.userData.noSnow)||(m.transparent&&m.opacity<.95)) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
+  const injV=(m,sh)=>{ if(!WINTER.coat||(MAPON&&m.userData.noSnow)||(m.transparent&&m.opacity<.95)) return; if(/vSnowW/.test(sh.vertexShader)||!/#include <project_vertex>/.test(sh.vertexShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return; sh.vertexShader=VS+sh.vertexShader.replace("#include <project_vertex>",VB); sh._snV=1; };
   const injF=(m,sh)=>{ if(!sh._snV||/uSnowCov/.test(sh.fragmentShader)||!/#include <emissivemap_fragment>/.test(sh.fragmentShader)) return;
     sh.uniforms.uSnow=WINTER.uSnow; sh.uniforms.uSnowCov=WINTER.uCov; sh.uniforms.uSnowIn=WINTER.uIn; sh.uniforms.uSnowBox=WINTER.uBox; sh.uniforms.uSnowNF=WINTER.uNF; sh.uniforms.uSnowHave=WINTER.uHave; sh.uniforms.uSnowNt=WINTER.uNt; sh.uniforms.uSnowK=m._snK||(m._snK={get value(){ return (m.userData.noSnow||(()=>{ try{ return miniOpen; }catch(e){ return false; } })())?0:m.userData.snowTop?2:m.userData.snowAll?3:1; }});
     sh.fragmentShader=FS+sh.fragmentShader.replace("#include <emissivemap_fragment>",FB); };
   const snowy=Base=>class extends Base{ constructor(p){ super(p); const me=this; let uo=null, uk=null; this.extensions=Object.assign({},this.extensions||{},{derivatives:true});
-      Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ injV(me,sh); if(u) u.call(me,sh,r); injF(me,sh); }; } /* (snow first: patches like the leaf sway replace #include <project_vertex>, which the snow looks for) */,set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
+      Object.defineProperty(this,"onBeforeCompile",{configurable:true,get(){ const u=uo; return (sh,r)=>{ injV(me,sh); if(u) u.call(me,sh,r); injF(me,sh); injLook(me,sh); }; } /* (snow first: patches like the leaf sway replace #include <project_vertex>, which the snow looks for) */,set(f){ uo=f; }}); /* (a snapshot: code that wraps the old hook calls it from inside the new one) */
       Object.defineProperty(this,"_obcRaw",{configurable:true,get(){ return uo; }}); /* (12/13 22:54 主委「請讓頭飾跟玩家身上的東西不會積雪」: the material's own hook without the snow — a CLONE that chains the original's hook must use this, or the snow inside it reads the ORIGINAL's noSnow and the clone gets snow) */
-      Object.defineProperty(this,"customProgramCacheKey",{configurable:true,get(){ const k=uk, u=uo; return ()=>(k?k.call(me):u?u.toString():"")+"|snow"+((MAPON&&me.userData.noSnow)||(me.transparent&&me.opacity<.95)?0:1); },set(f){ uk=f; }}); } };
+      Object.defineProperty(this,"customProgramCacheKey",{configurable:true,get(){ const k=uk, u=uo; return ()=>(k?k.call(me):u?u.toString():"")+"|snow"+(!WINTER.coat||(MAPON&&me.userData.noSnow)||(me.transparent&&me.opacity<.95)?0:1)+(MAPON&&me.userData.look?me.userData.look===3?"M":"L":""); },set(f){ uk=f; }}); } };
   for(const k of ["MeshStandardMaterial","MeshPhysicalMaterial","MeshLambertMaterial","MeshPhongMaterial"]){ try{ T[k]=snowy(T[k]); }catch(e){} }
 }
 /* low-poly switch: while LOWPOLY is on (building other players and the demo crowd), round shapes are made with about half the segments
@@ -1218,6 +1240,16 @@ const CN_NUM = n => { const d="〇一二三四五六七八九"; if(n<=10) return
 const SKIN=["#f4d4b6","#e3b18c","#c68c63","#8e5b3c"];
 const HAIRS=["光頭", "01 粉色捲雙馬尾", "02 金色編髮丸子", "03 藍色雙丸子", "04 紫色花飾高髻", "05 橘色貓耳短鮑伯", "06 綠色精靈短髮", "07 紅色長波浪", "08 彩虹漸層高馬尾", "09 棕色雙麻花辮", "10 灰金半束編髮", "11 黑色長馬尾", "12 薄荷綠半束丸子", "13 灰金層次刺髮", "14 栗棕波浪鮑伯", "15 深藍凌亂馬尾", "16 薰衣草側削髮", "17 橘色凌亂高髻", "18 銀色中分瀏海", "19 紅色螺旋捲", "20 綠色飛鷹頭", "21 金色編辮莫霍克", "22 棕色後梳丸子", "23 黑色層次長髮", "24 薄荷綠短飛機頭","✂️ 凌亂刺蝟頭","✂️ 中分捲翹","✂️ 狂野碎髮","✂️ 層次亂翹","✂️ 斜瀏海刺髮","✂️ 鍋蓋頭","✂️ 旁分油頭","✂️ 清爽短刺","✂️ 中分小馬尾","✂️ 飛揚刺髮","✂️ 齊瀏海鮑伯","✂️ 外翹短髮","✂️ 中分內彎","✂️ 雙丸子捲","✂️ 旁分鮑伯","✂️ 空氣瀏海短髮","✂️ 齊肩直髮","✂️ 俏麗短髮","✂️ 側馬尾","✂️ 雙麻花辮","✂️ 中分波浪","✂️ A1","✂️ A2","✂️ A3","✂️ A4","✂️ A5","✂️ A6","✂️ B1","✂️ B2","✂️ B3","✂️ B4","✂️ B5","✂️ B6"]; /* (12/20 主委: 46–57 = A1–B6, two Tripo sheets of six textured hairs, public/hair3-0…1.glb — they keep their own colours. 03:46 「c1-c6不上架」, 03:47「a b兩系列不在美容院開放」: not sold at the 美容院; the chair gives them (送禮 💇 髮型)) */ /* (11/15: 25–45 are the chair's hair models — public/hair2.glb, 男 25–34, 女 35–45; any hair colour) */ const HAIR2_AT=25, HAIR2_M=10, HAIR2_N=21, HAIR3_AT=46, HAIR3_N=12;
 const HAIRC=["#1c1512", "#4b2d1d", "#8d8882", "#6e2b2b", "#d9b45a", "#e8e4dc", "#e89ab4", "#3f6fb5", "#4c9a6a", "#7b56b3", "#e8c68d", "#ef9a54", "#bd4f49", "#8bd0bb", "#aaa297", "#465779", "#bca9ce", "#dad9e3", "#78503e", "#916b53"];
+/* 自己調髮色 (12/26 22:26 主委「還有把所有頭髮都增加調色調明暗的功能」): three more numbers in the look — [15] 顏色 (0 = the hair's own colour, 1–72 = 5° steps
+   round the colour wheel), [16] 濃淡 (0–20), [17] 明暗 (0–40). Plain hair is painted with the colour. Hair with a picture of its own (彩虹, A1–B6) is moved
+   so that its average becomes that colour, and its light and dark strands stay. */
+const DYE_N=[73,21,41], DYE_G=1.6; /* (1.6: from the colour on the slider to the paint, so both look the same on screen) */
+const HAIR3_AVG=["#1d0e0c","#2e321f","#2e101d","#773a1d","#27110e","#242a48","#2b0f0c","#621a1a","#7d2e13","#5c2e39","#360f0a","#a2532e"], HAIR8_AVG="#bdb1c0";
+const hairOwn=l=>l[1]>=46?HAIR3_AVG[l[1]-46]||HAIRC[l[2]]:l[1]===8?HAIR8_AVG:HAIRC[l[2]]; /* (a hairdo's own colour) */
+const dyePaint=(h,s,v)=>{ const c=new T.Color().setHSL(h/72,s/20,v/40); for(const k of ["r","g","b"]) c[k]=Math.pow(c[k],DYE_G); return c; };
+function dyeSteps(l){ if(l[15]>0) return [l[15]-1,l[16],l[17]]; const c=new T.Color(hairOwn(l)); for(const k of ["r","g","b"]) c[k]=Math.pow(c[k],1/DYE_G); const o=c.getHSL({}); return [Math.round(o.h*72)%72,Math.round(o.s*20),Math.round(o.l*40)]; }
+const hairCol=l=>l[15]>0?dyePaint(l[15]-1,l[16],l[17]).getStyle():HAIRC[l[2]];
+function dyeGain(l){ if(!(l[15]>0)||(l[1]!==8&&l[1]<46)) return null; const c=dyePaint(l[15]-1,l[16],l[17]), a=new T.Color(hairOwn(l)); for(const k of ["r","g","b"]) c[k]=Math.min(12,c[k]/Math.max(.02,a[k])); return c; }
 const HAIR_PRESET_COLOR=[0,6,10,7,9,11,8,12,13,1,14,0,13,10,18,15,16,11,17,12,8,10,19,0,13,1,0,19,18,0,4,10,6,11,16,1,0,18,0,19,0,1,18,0,4, 0,1,18,6,1,19,0,18,11,1,10];
 const STYLES=["唐衫","潮流帽T寬褲","陣頭背心","T恤","西裝","運動外套","道袍","旗袍","吊帶褲","夏日短褲T恤","披風","圍裙","盔甲","學院開襟衫","花瓣洋裝","軟萌連帽衫","主委背心","公主蓬裙","宮廷漢服","夏日浴衣","海軍水手服","星空魔法袍","醒獅舞衣","西部牛仔","太空人裝","紳士燕尾服","偶像打歌服","小鎮旅人裝","聖誕老公公裝","鳳冠霞帔紅嫁衣","武俠劍客裝","紅白巫女服","蘇格蘭格紋裙","海盜船長裝","白馬王子禮服","星星睡衣","法式廚師服","消防英雄裝","醫師白袍","籃球球衣","芭蕾舞衣","搖滾皮衣","法老王裝","夏威夷度假裝","雪花毛衣","女王加冕袍","賽博霓虹裝","客家藍衫","偵探風衣","蒼翼機甲戰鎧","天上聖母進香服"]; /* (27 小鎮旅人裝: the 集章冊 reward, 11/24 — not sold; 28 聖誕老公公裝: the 小精靈叮噹 quest reward, 12/1 — not sold) */
 const ROBE_STYLES=new Set([6,7,14]);
@@ -1231,7 +1263,7 @@ const MOUTHS=["微笑","小口","大笑","貓嘴","💄 小虎牙","💄 吐舌�
 const BLUSH=["無","腮紅"];
 const EXTRA=["無","眼鏡","鬍子","美人痣","墨鏡","口罩","雀斑","OK繃","單片眼鏡","山羊鬍","眉心紅點","愛心貼紙","貓鬍鬚","星星彩繪"];
 const GEAR=["無","圍巾","領結","金項鍊","佛珠","背包","天使翅膀","進香旗","小氣球","肩上小鳥"];
-const LOOK_RANGE=[SKIN.length,HAIRS.length,HAIRC.length,STYLES.length,OUTFIT.length,6,HATS.length,EYES.length,4,MOUTHS.length,2,EXTRA.length,GEAR.length,NOSES.length,12]; /* (13: nose, 11/13; 14: the colour a 服飾店 outfit is worn in, 12/13 — STYX_TINTS) */
+const LOOK_RANGE=[SKIN.length,HAIRS.length,HAIRC.length,STYLES.length,OUTFIT.length,6,HATS.length,EYES.length,4,MOUTHS.length,2,EXTRA.length,GEAR.length,NOSES.length,12,...DYE_N]; /* (13: nose, 11/13; 14: the colour a 服飾店 outfit is worn in, 12/13 — STYX_TINTS) */
 const GOODS=[
   {k:"xiang",name:"清香",price:10,meta:"一份 14 支，十四個香爐各插一支"},
   {k:"hua",name:"鮮花",price:30,meta:"擺上供桌"},
@@ -1672,8 +1704,9 @@ const camera=new T.PerspectiveCamera(55,1,0.15,200);
 
 /* ---------- helpers ---------- */
 const matCache=new Map();
-function mat(color,o={}){ const key=color+JSON.stringify(o); if(matCache.has(key)) return matCache.get(key);
-  const m=new T.MeshStandardMaterial(Object.assign({color:new T.Color(color),roughness:.7,metalness:0},o)); matCache.set(key,m); return m; }
+const matMixed=new Map(); /* (colours worked out on the way — "rgb(…)", a hair colour being chosen — are kept apart, the oldest let go) */
+function mat(color,o={}){ const key=color+JSON.stringify(o), mixed=typeof color==="string"&&color.startsWith("rgb("), C=mixed?matMixed:matCache; if(C.has(key)) return C.get(key);
+  const m=new T.MeshStandardMaterial(Object.assign({color:new T.Color(color),roughness:.7,metalness:0},o)); C.set(key,m); if(mixed&&C.size>500) C.delete(C.keys().next().value); return m; }
 const GOLD=()=>mat("#d4a04a",{metalness:.85,roughness:.32});
 function cvs(w,h,draw){ const c=document.createElement("canvas"); c.width=w;c.height=h; const x=c.getContext("2d"); draw(x,w,h); const t=new T.CanvasTexture(c); t.encoding=T.sRGBEncoding; t.anisotropy=4; t._draw=draw; t._ctx=x; return t; }
 /* 手機記憶體: per-person pictures (faces, hair) are drawn at full size and kept at half size on phones — a quarter of the memory each, and
@@ -2528,6 +2561,21 @@ if(MAPON)window.__mzBindCensers35=(anchors,temple)=>{
   for(const g of [stem,tip])g.boundingSphere=new T.Sphere(new T.Vector3(0,.9,0),1.45);
   const red=stickMat.clone(),ember=tipMat.clone();red.userData.noSnow=ember.userData.noSnow=1;
   const shell=new T.CylinderGeometry(.46,.46,.83,14).translate(0,.415,0);
+  /* 香爐 (12/26 22:26 主委「香爐也變淺色 修復一下」): the old map's bronze bowl — same shape, same metal, with something to reflect (the new map
+     itself has no reflections) — in place of the flat brown one the new map drew. One geometry and two paints for all thirteen. */
+  const bronze=new T.MeshStandardMaterial({color:new T.Color("#69432a"),metalness:.8,roughness:.4,envMap:scene.environment,envMapIntensity:1}), /* (#6b5134 under the old hall's warm lamps) */
+    ash=new T.MeshStandardMaterial({color:new T.Color("#6e645d"),roughness:1});
+  bronze.userData.look=3;bronze.userData.noSnow=ash.userData.noSnow=1;
+  const bowl=(()=>{
+    const parts=[new T.LatheGeometry([[0,.06],[.3,.06],[.36,.14],[.36,.3],[.33,.345],[.3,.34],[.29,.26],[0,.26]].map(p=>new T.Vector2(...p)),PHV?20:32)];
+    for(let i=0;i<3;i++){const a=i*Math.PI*2/3;parts.push(new T.CylinderGeometry(.03,.04,.1,8).translate(Math.cos(a)*.22,.04,Math.sin(a)*.22));}
+    for(const s of [-1,1])parts.push(new T.TorusGeometry(.07,.02,6,12).rotateY(Math.PI/2).translate(s*.38,.3,0));
+    parts.push(new T.CircleGeometry(.292,PHV?16:24).rotateX(-Math.PI/2).translate(0,.3,0));
+    const pos=[],nor=[],idx=[];let metal=0;
+    parts.forEach((g,n)=>{const base=pos.length/3;pos.push(...g.attributes.position.array);nor.push(...g.attributes.normal.array);
+      for(const i of g.index.array)idx.push(i+base);if(n===parts.length-2)metal=idx.length;g.dispose();});
+    const g=new T.BufferGeometry();g.setIndex(idx);g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(nor,3));
+    g.addGroup(0,metal,0);g.addGroup(metal,idx.length-metal,1);g.computeBoundingSphere();return g;})();
   const none=new T.MeshBasicMaterial();none.visible=false;
   for(const [key,anchor] of [...anchors,["tiangong",skyBowl]]){
     const C=CENSERS[key];if(!C)continue;
@@ -2540,6 +2588,7 @@ if(MAPON)window.__mzBindCensers35=(anchors,temple)=>{
       m.userData.noMerge=1;m.instanceMatrix.setUsage(T.DynamicDrawUsage);anchor.add(m);
     }
     if(key!=="tiangong"){
+      const b=new T.Mesh(bowl,[bronze,ash]);b.name="銅香爐";b.userData.noMerge=1;anchor.add(b);
       C.y=.321;
       for(const s of C.inc.children){s.position.y=C.y;s.updateMatrix();}
       // The side tables already have full-height hit volumes. The original
@@ -2669,7 +2718,7 @@ const FX=-10.5, FZ=27;
 const FURN_H=4.7, FURN_TOP=FURN_H, FURN_FRONT=1.62; // 30% bigger than first placed
 if(!MAPON){
  const furnace=new T.Group(); furnace.position.set(FX,0,FZ); scene.add(furnace); furnace.userData.noMerge=1;
- loadModel("jinlu",m=>{ const w=fitModel(m,FURN_H); w.rotation.y=Math.PI/2; furnace.add(w); setAct(w,"burn"); });
+ loadModel("jinlu",m=>{ const w=fitModel(m,FURN_H); w.rotation.y=Math.PI/2; if(MAPON) w.traverse(o=>{ if(o.isMesh&&o.material&&!Array.isArray(o.material)){ o.material.userData.look=2; o.material.needsUpdate=true; } }); furnace.add(w); setAct(w,"burn"); });
 }
 setTimeout(()=>addHit("burn",FX,0,FZ,1.75,FURN_H),0);
 station("burn",[FX+FURN_FRONT+.85,FZ],-Math.PI/2);
@@ -3575,7 +3624,7 @@ function buildCat(fur,belly,stripe,patch){ const g=new T.Group(); g.userData.noM
   for(const s of [-1,1]){ const e=new T.Mesh(new T.ConeGeometry(.07,.12,4),F); e.position.set(s*.15,.19,0); e.rotation.z=-s*.35; head.add(e); const ei=new T.Mesh(new T.ConeGeometry(.045,.1,4),mat("#f2a6b4")); ei.position.set(s*.14,.19,.025); ei.rotation.z=-s*.35; head.add(ei); }
   const pts=[]; for(let i=0;i<=10;i++){ const t=i/10; pts.push(new T.Vector3(Math.sin(t*2.2)*.12,.05+t*.42,-.17-t*.12)); } const tail=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),14,.035,8,false),S); body.add(tail);
   const sh=new T.Mesh(new T.PlaneGeometry(.8,.8),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.position.y=.012; g.add(sh);
-  g.userData.rig={hips,body,arms,legs,head,tail}; if(WINTER.coat){ const cm=new Map(); g.traverse(o=>{ if(o.material&&!Array.isArray(o.material)){ if(!cm.has(o.material)){ const q=o.material.clone(); q.userData.noSnow=1; cm.set(o.material,q); } o.material=cm.get(o.material); } }); } /* (12/1 主委「貓咪等活物不要積雪」: a cat's own copies of its colours, without snow) */ return g; }
+  g.userData.rig={hips,body,arms,legs,head,tail}; if(WINTER.coat){ const cm=new Map(); g.traverse(o=>{ if(o.material&&!Array.isArray(o.material)){ if(!cm.has(o.material)){ const q=o.material.clone(); q.userData.noSnow=1; if(MAPON) q.userData.look=1; cm.set(o.material,q); } o.material=cm.get(o.material); } }); } /* (12/1 主委「貓咪等活物不要積雪」: a cat's own copies of its colours, without snow) */ return g; }
 [["#f6f3ee","#ffffff",null,"#55504c"],["#efd2a8","#fbecd6",null,null],["#cfcdc8","#f1efea","#a9a6a0",null]].forEach((c,i)=>{ const cat=buildCat(...c); cat.userData.mapKeep=1; scene.add(cat); CATS.list.push({g:cat,i}); });
 station("cats",[CATS.c.x-2.4,CATS.c.z],Math.PI/2);
 setTimeout(()=>addHit("cats",CATS.c.x,0,CATS.c.z,1.5,1.3),0);
@@ -4638,7 +4687,8 @@ function hairLock(parent,color,pts,width=.045,depth=.026){const key='lock:'+JSON
 // Reference collection: IDs 1..24 follow the supplied two character sheets.
 const hairMaps=new Map(),hairMaterialCache=new Map();
 function hairMap(v){v=1; /* (12/12 整頓手機記憶體: v never changed the drawing, yet every value made its own 512×512 copy — 14 identical ones in town) */ if(hairMaps.has(v))return hairMaps.get(v);const tex=cvsLo(512,512,(x,w,h)=>{x.fillStyle='#f0eeea';x.fillRect(0,0,w,h);const grad=x.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(255,255,255,.06)');grad.addColorStop(.30,'rgba(255,255,255,.30)');grad.addColorStop(1,'rgba(70,53,43,.20)');x.fillStyle=grad;x.fillRect(0,0,w,h);x.lineWidth=1.2;for(let i=0;i<36;i++){const u=i/36*w;x.strokeStyle=i%3?'rgba(70,52,39,.11)':'rgba(255,255,255,.24)';x.beginPath();x.moveTo(u,0);x.bezierCurveTo(u+23,h*.28,u-17,h*.69,u,h);x.stroke();}});hairMaps.set(v,tex);return tex;}
-function hairMaterial(col,v=1){const key=col+':'+v;if(!hairMaterialCache.has(key))hairMaterialCache.set(key,new T.MeshStandardMaterial({color:col,map:hairMap(v),roughness:.62,side:T.DoubleSide}));return hairMaterialCache.get(key);}
+function hairMaterial(col,v=1){const key=col+':'+v;if(!hairMaterialCache.has(key))hairMaterialCache.set(key,new T.MeshStandardMaterial({color:col,map:hairMap(v),roughness:.62,side:T.DoubleSide}));const m=hairMaterialCache.get(key);if(hairMaterialCache.size>160)hairMaterialCache.delete(hairMaterialCache.keys().next().value);return m;}
+const hairDyed=new Map();function dyedMat(m,gain){if(!gain)return m;const key=m.uuid+[gain.r,gain.g,gain.b].map(v=>v.toFixed(3));let c=hairDyed.get(key);if(!c){c=m.clone();c.color.copy(gain);hairDyed.set(key,c);if(hairDyed.size>120)hairDyed.delete(hairDyed.keys().next().value);}return c;}
 // A single connected hair volume from crown to hem, not a cap with side attachments.
 function flowingHairShell(parent,col,v,covered){const geo=gx('flowing-mane-v6:'+v,()=>{
  const N=LOWPOLY?44:PHV?72:128,M=LOWPOLY?20:PHV?30:56 /* (12/24 phones: 14,592 faces for one head of hair → 4,464, the ridges keep six points each) */,pos=[],uv=[],idx=[],R=.293,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
@@ -4679,7 +4729,7 @@ function tailVolume(parent,col,pts,width,depth){const geo=gx('reference-tail-v5:
 // Low, wide relief locks sit on the scalp, with roots and edges embedded into it.
 function scalpLock(parent,col,pts,width=.05,lift=.021){const key='sculpted-lock-v5:'+JSON.stringify([pts,width,lift]);const geo=gx(key,()=>{const c=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p))),N=LOWPOLY?12:26,R=LOWPOLY?6:10,pos=[],uv=[],idx=[];for(let i=0;i<=N;i++){const u=i/N,center=c.getPointAt(u),normal=center.clone().normalize(),tangent=c.getTangentAt(u),lateral=new T.Vector3().crossVectors(normal,tangent).normalize();const taper=Math.pow(Math.sin(Math.PI*u),.45);for(let j=0;j<=R;j++){const side=j/R*2-1,p=center.clone().addScaledVector(lateral,side*width*taper).normalize();const radius=.286+(lift+Math.max(0,center.length()-.29))*Math.sin(Math.PI*u)*Math.pow(Math.max(0,1-side*side),.65);p.multiplyScalar(radius);pos.push(p.x,p.y,p.z);uv.push(j/R,1-u);if(i<N&&j<R){const q=i*(R+1)+j;idx.push(q,q+R+1,q+1,q+1,q+R+1,q+R+2);}}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;});return mk(parent,geo,hairMaterial(col,1));}
 function braidVolume(g,col,pts,r=.034){const core=tailVolume(g,col,pts,r*.82,r*.75),curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p))),frames=curve.computeFrenetFrames(28,false);for(let side=0;side<2;side++){const p=[];for(let i=0;i<=28;i++){const u=i/28,a=u*Math.PI*8+side*Math.PI,c=curve.getPointAt(u),taper=1-u*.35;c.addScaledVector(frames.normals[i],Math.cos(a)*r*.52*taper).addScaledVector(frames.binormals[i],Math.sin(a)*r*.52*taper);p.push(c.toArray());}tailVolume(g,col,p,r*.49,r*.42);}return core;}
-function rainbowHair(mesh){const geo=gx('rainbow-v5:'+mesh.geometry.uuid,()=>{const g=mesh.geometry.clone(),p=g.attributes.position,c=[],bounds=new T.Box3().setFromBufferAttribute(p),stops=['#a686d5','#79d2da','#e8a6c6','#efc68b'].map(x=>new T.Color(x));for(let i=0;i<p.count;i++){const u=T.MathUtils.clamp((bounds.max.y-p.getY(i))/Math.max(.001,bounds.max.y-bounds.min.y),0,.999)*3,k=Math.floor(u),color=stops[k].clone().lerp(stops[Math.min(3,k+1)],u-k);c.push(color.r,color.g,color.b);}g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g;});mesh.geometry=geo;mesh.material=mat('#ffffff',{vertexColors:true,roughness:.62,side:T.DoubleSide});return mesh;}
+function rainbowHair(mesh,gain){const geo=gx('rainbow-v5:'+mesh.geometry.uuid,()=>{const g=mesh.geometry.clone(),p=g.attributes.position,c=[],bounds=new T.Box3().setFromBufferAttribute(p),stops=['#a686d5','#79d2da','#e8a6c6','#efc68b'].map(x=>new T.Color(x));for(let i=0;i<p.count;i++){const u=T.MathUtils.clamp((bounds.max.y-p.getY(i))/Math.max(.001,bounds.max.y-bounds.min.y),0,.999)*3,k=Math.floor(u),color=stops[k].clone().lerp(stops[Math.min(3,k+1)],u-k);c.push(color.r,color.g,color.b);}g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g;});mesh.geometry=geo;mesh.material=dyedMat(mat('#ffffff',{vertexColors:true,roughness:.62,side:T.DoubleSide}),gain);return mesh;}
 /* 11/15: the chair's hair models (public/hair2.glb: h00…h20, fitted to the head, grey → any hair colour). They load once, the first
    time someone wears one; whoever was waiting is dressed again when they arrive. */
 /* 造型定位 (11/15, the chair): like 頭飾定位 — where each new hair sits (size, up/down, front/back, left/right, tilt) and how the eyes,
@@ -4727,8 +4777,8 @@ function hair2Load(n){ if(HAIR2_ST[n]) return; HAIR2_ST[n]=1; try{ loadRaw0("hai
 const HAIR3={}, HAIR3_ST={};
 function hair3Load(k){ if(HAIR3_ST[k]) return; HAIR3_ST[k]=1; try{ loadRaw0("hair3-"+k,false,m=>{ const G=[]; m.traverse(o=>{ if(o.isMesh&&/^h\d$/.test(o.name)){ const mt=o.material; if(mt){ mt.side=T.DoubleSide; mt.roughness=.8; mt.metalness=0; if(mt.map) mt.map.encoding=T.sRGBEncoding; mt.userData.noSnow=1; mt.needsUpdate=true; } G[+o.name[1]]={geo:o.geometry,mat:mt}; } }); HAIR3[k]=G; HAIR3_ST[k]=2;
     const w=[...HAIR2_WAIT]; w.forEach(av=>{ try{ const v=av&&av.look&&av.look[1]; if(v>=HAIR3_AT&&Math.floor((v-HAIR3_AT)/6)===k){ HAIR2_WAIT.delete(av); if(av.root&&av.root.parent) av.setLook(av.look); } }catch(e){} }); },()=>{ HAIR3_ST[k]=0; }); }catch(e){ HAIR3_ST[k]=0; } }
-function buildHair3(g,v){ const k=Math.floor((v-HAIR3_AT)/6), h=(v-HAIR3_AT)%6, S=HAIR3[k], P=S&&S[h]; if(!P){ if(CUR_AV) HAIR2_WAIT.add(CUR_AV); hair3Load(k); return; }
-  const m=new T.Mesh(P.geo,P.mat); const id="hr"+v; const w=fit2V(id,"w"); m.scale.set(w*fit2V(id,"ex"),w*fit2V(id,"ey"),w*fit2V(id,"ez")); m.position.set(fit2V(id,"x"),fit2V(id,"y"),fit2V(id,"z")); m.rotation.x=fit2V(id,"rx"); m.userData.hatHide=0; m.userData.h2=1; g.add(m); }
+function buildHair3(g,v,gain){ const k=Math.floor((v-HAIR3_AT)/6), h=(v-HAIR3_AT)%6, S=HAIR3[k], P=S&&S[h]; if(!P){ if(CUR_AV) HAIR2_WAIT.add(CUR_AV); hair3Load(k); return; }
+  const m=new T.Mesh(P.geo,dyedMat(P.mat,gain)); const id="hr"+v; const w=fit2V(id,"w"); m.scale.set(w*fit2V(id,"ex"),w*fit2V(id,"ey"),w*fit2V(id,"ez")); m.position.set(fit2V(id,"x"),fit2V(id,"y"),fit2V(id,"z")); m.rotation.x=fit2V(id,"rx"); m.userData.hatHide=0; m.userData.h2=1; g.add(m); }
 function buildHair2(g,v,col){ const ge=HAIR2[v-HAIR2_AT]; if(!ge){ if(CUR_AV) HAIR2_WAIT.add(CUR_AV); hair2Load(v-HAIR2_AT); return; } const m=new T.Mesh(ge,mat(col,{roughness:.78,side:T.DoubleSide})); const id="hr"+v; const w=fit2V(id,"w"); m.scale.set(w*fit2V(id,"ex"),w*fit2V(id,"ey"),w*fit2V(id,"ez")); m.position.set(fit2V(id,"x"),fit2V(id,"y"),fit2V(id,"z")); m.rotation.x=fit2V(id,"rx"); m.userData.hatHide=0; m.userData.h2=1; /* (a whole-head hairdo: a hat goes over it, it must not vanish — players with the fox mask were bald, 11/15) */ g.add(m); }
 /* 3D noses (the chair, 11/15: a drawn nose looked like a second nose): small shapes on the front of the head, between the eyes and the mouth */
 function buildNose(h,v,skin){ const g=new T.Group(); g.name="nose-"+v; const nid="n"+v; g.position.set(0,-.085+fit2C("f_nose",nid,"y"),.252+fit2C("f_nose",nid,"z")); g.scale.setScalar(fit2C("f_nose",nid,"w")); h.add(g); const dk=new T.Color(skin).multiplyScalar(.86).getStyle(), ink="#3a2418", S=gx("soft-unit",()=>new T.SphereGeometry(1,18,12));
@@ -4744,7 +4794,7 @@ function buildNose(h,v,skin){ const g=new T.Group(); g.name="nose-"+v; const nid
   if(v===9){ b(dk,0,.014,.004,.012,.036,.02); b(dk,0,-.014,.01,.018,.014,.018); }
   if(v===10) b("#1a1412",0,0,.008,.03,.021,.022,{roughness:.25});
   return g; }
-function buildHair(h,v,col,acc='#d9aa3d',hat=0){const g=new T.Group();g.name='hair-'+v;h.add(g);if(v===0)return;if(v>=HAIR3_AT){buildHair3(g,v);return;}if(v>=HAIR2_AT){buildHair2(g,v,col);return;}const cover=[1,3,4,5,11,12,14].includes(hat),shell=v===21?null:hairShell(g,v===16?new T.Color(col).multiplyScalar(.75).getStyle():col,v>=25?[24,22,13,13,16,7,14,23,11,10][v-25]:v,cover);
+function buildHair(h,v,col,acc='#d9aa3d',hat=0,gain=null){const g=new T.Group();g.name='hair-'+v;h.add(g);if(v===0)return;if(v>=HAIR3_AT){buildHair3(g,v,gain);return;}if(v>=HAIR2_AT){buildHair2(g,v,col);return;}const cover=[1,3,4,5,11,12,14].includes(hat),shell=v===21?null:hairShell(g,v===16?new T.Color(col).multiplyScalar(.75).getStyle():col,v>=25?[24,22,13,13,16,7,14,23,11,10][v-25]:v,cover);
  const lock=(p,w=.053,l=.025,c=col)=>scalpLock(g,c,p,w,l),tail=(p,w=.055,d=.030,c=col)=>tailVolume(g,c,p,w,d);
  const fringe=()=>{for(let i=0;i<7;i++){const x=(i-3)*.047;lock([[x*.62,.25,.12],[x,.175,.205],[x,.055+(i%2)*.018,.28]],.035+(i%2)*.006,.024);}};
  const part=(bias=0)=>{for(const side of [-1,1]){lock([[bias,.277,.065],[side*.095+bias*.5,.23,.16],[side*.205,.09,.185],[side*.235,-.035,.125]],.069,.034);lock([[side*.06,.256,.13],[side*.155,.175,.215],[side*.24,.015,.11]],.042,.018);}};
@@ -4762,7 +4812,7 @@ function buildHair(h,v,col,acc='#d9aa3d',hat=0){const g=new T.Group();g.name='ha
  case 5:if(!cover){fringe();buildHat(g,9,col,col);}wavedSides(.205,1);break;
  case 6:if(!cover){part(-.025);for(const side of [-1,1]){tail([[side*.22,.13,.02],[side*.28,.10,.03],[side*.32,.14,.025]],.047,.017);tail([[side*.23,-.02,-.04],[side*.285,-.04,-.01],[side*.30,-.01,.02]],.034,.014);}butterfly(.205,.16,.14);}break;
  case 7:if(!cover){part(-.02);const b=ribbon(g,'#e8b0c0',.165,.232,.10,.9);b.rotation.z=-.2;}break;
- case 8:if(shell)rainbowHair(shell);if(!cover){part();const top=tail([[0,.23,-.13],[0,.395,-.20],[.02,.35,-.27],[.025,.13,-.32],[.015,-.28,-.29]],.105,.07);rainbowHair(top);ribbon(g,'#ad9ac8',0,.238,-.214,.8);}for(const side of [-1,1])rainbowHair(tail([[side*.21,.065,.10],[side*.235,-.08,.115],[side*.22,-.21,.14]],.026,.018));break;
+ case 8:if(shell)rainbowHair(shell,gain);if(!cover){part();const top=tail([[0,.23,-.13],[0,.395,-.20],[.02,.35,-.27],[.025,.13,-.32],[.015,-.28,-.29]],.105,.07);rainbowHair(top,gain);ribbon(g,'#ad9ac8',0,.238,-.214,.8);}for(const side of [-1,1])rainbowHair(tail([[side*.21,.065,.10],[side*.235,-.08,.115],[side*.22,-.21,.14]],.026,.018),gain);break;
  case 9:if(!cover){fringe();for(const side of [-1,1])star(side*.226,.105,.16,.52);}for(const side of [-1,1]){braidVolume(g,col,[[side*.235,-.04,.015],[side*.255,-.20,.055],[side*.24,-.385,.09]],.039);ribbon(g,'#c6a1c6',side*.24,-.34,.12,.38);star(side*.24,-.39,.12,.45);}break;
  case 10:if(!cover){part();const points=[];for(let i=0;i<=20;i++){const a=-1.14+i/20*2.28;points.push([Math.sin(a)*.274,Math.cos(a)*.205+.05,.13]);}braidVolume(g,col,points,.018);for(let i=0;i<9;i++){const a=-1.1+i/8*2.2;plush(g,'#f5eedb',Math.sin(a)*.255,.095+Math.cos(a)*.215,.09,.010,.011,.010);}}break;
  case 11:if(!cover){part(.015);bun(0,.245,-.145,.065);ribbon(g,'#ddd1df',0,.255,-.19,.85);}tail([[0,.20,-.19],[0,.09,-.32],[.09,-.16,-.35],[.03,-.39,-.25]],.09,.06);break;
@@ -5615,6 +5665,8 @@ function avsOut(S){ try{ for(const av of [...AV_ALL]){ if(av===meAv||!av.root) c
 /* (12/1 winter: people do not wear a snow cap — their hair and clothes keep their colours; also anything put on them later) */
 function avNoSnow(av){ av.root.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); }
 if(WINTER.coat) setInterval(()=>{ try{ AV_ALL.forEach(av=>{ if(av.root.parent) avNoSnow(av); }); }catch(e){} },4000);
+/* (the new map: everybody's paint gets the depth it was picked with — LOOK35 — before it is first drawn: other players and the pilgrims too) */
+function avLook(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.shadow) return; for(const m of [].concat(o.material)) if(m&&m.userData&&!m.userData.look&&(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)){ m.userData.look=1; m.needsUpdate=true; } }); }
 class Avatar{
   constructor(look,o={}){ this.root=new T.Group(); this.root.userData.noMerge=1; this.root.userData.isAvatar=1; scene.add(this.root); AV_ALL.add(this); /* (every avatar, so the rain finds the town's people too) */ this.isMe=!!o.isMe; this.npc=!!o.npc; this.sp=!!o.sp; if((Q.smooth||PHV)&&this.npc&&!this.isMe) this.autoBake=true; /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」: on every phone — the same way other players have always been drawn: 30 draws a person → 3) */ /* (手機順暢: a nameless or demo person is drawn as one piece, like other players already are) */
     this.pos=new T.Vector2(o.x||0,o.z||0); this.target=this.pos.clone(); this.root.position.set(this.pos.x,0,this.pos.y); this.rotY=o.r||Math.PI; this.root.rotation.y=this.rotY;
@@ -5627,7 +5679,7 @@ class Avatar{
        arrived, but the old baked body stayed, tied to the bones just thrown away. Take the old baked pieces off here, and bake again after.) */
     { const dead=[]; this.root.traverse(o=>{ if(o.userData&&o.userData.skinBake) dead.push(o); }); dead.forEach(o=>{ o.parent&&o.parent.remove(o); try{ o.geometry.dispose(); }catch(e){} }); }
     try{ if(this===meAv) this.pf=myPf(); }catch(e){} const P0=FPF; FPF=this.pf||null;
-    try{ return this._setLook0(l); } finally{ FPF=P0; try{ avMerge(this); }catch(e){ console.warn("avMerge",e); } if(WINTER.coat) try{ avNoSnow(this); }catch(e){} if(this._baked&&!this.autoBake) try{ bakeAvatar(this); }catch(e){} } }
+    try{ return this._setLook0(l); } finally{ FPF=P0; try{ avMerge(this); }catch(e){ console.warn("avMerge",e); } if(WINTER.coat) try{ avNoSnow(this); }catch(e){} if(MAPON) try{ avLook(this); }catch(e){} if(this._baked&&!this.autoBake) try{ bakeAvatar(this); }catch(e){} } }
   _setLook0(l){ const p=this.parts; STYX_T=isStyleX(l[3])&&l[14]?{k:l[3]-STYLEX0,t:l[14]}:null;
     const sp=!!this.sp; // Role controls the name badge and privileges, never wardrobe.
     const out=OUTFIT[l[4]], acc=ACCENT[l[5]], skinM=mat(SKIN[l[0]],{roughness:.6}), outM=mat(out,{roughness:.75});
@@ -5650,7 +5702,7 @@ class Avatar{
       hm.material.emissive.setHex(0xffbc81);hm.material.emissiveIntensity=.49;
     }
     this.head.add(hm);
-    CUR_AV=this; buildHair(this.head,l[1],HAIRC[l[2]],acc,l[6]); CUR_AV=null; /* (11/15 13:16 the chair: no nose styles at all — look[13] is kept in the save code but nothing is built) */
+    CUR_AV=this; buildHair(this.head,l[1],hairCol(l),acc,l[6],dyeGain(l)); CUR_AV=null; /* (11/15 13:16 the chair: no nose styles at all — look[13] is kept in the save code but nothing is built) */
     buildHat(this.head,l[6],out,acc);
     if(l[12]) buildGear(this.torso,l[12],out,acc,this);
     this.amulet=new T.Group(); this.amulet.position.set(0,.27,.2); this.amulet.rotation.x=-.2; this.torso.add(this.amulet);
@@ -6252,7 +6304,7 @@ function updateStandBtn(){ $("#standBtn").hidden=meAv.seat<0||customizing; }
 
 /* ================= NPC demo worshippers ================= */
 let showNpc=true; /* the kneeling demo worshippers are always there now (the old switch is gone) */ const npcs=[];
-function randomLook(allowChair=false){ const l=sanitizeLook(LOOK_RANGE.map((n,i)=>(i===11||i===12)?(Math.random()<.6?0:Math.floor(Math.random()*n)):Math.floor(Math.random()*n)),allowChair); if(l[1]>=HAIR3_AT) l[1]=1+Math.floor(Math.random()*24); /* (the trial hairs: nobody gets one by chance) */ if(l[3]>=18&&Math.random()<.65) l[3]=Math.floor(Math.random()*16); if(isStyleX(l[3])&&STYLEX[l[3]-STYLEX0].reward) l[3]=STYLEX0+Math.floor(Math.random()*STYLEX_SHOP); /* (12/9 00:31 主委「假人為什麼已經穿聖誕服了 那任務還沒開放到可以解完耶」: 聖誕老公公裝 and 小鎮旅人裝 are rewards — the make-believe people only wear what the 服飾店 sells) */
+function randomLook(allowChair=false){ const l=sanitizeLook(LOOK_RANGE.map((n,i)=>i>14?0:(i===11||i===12)?(Math.random()<.6?0:Math.floor(Math.random()*n)):Math.floor(Math.random()*n)),allowChair); if(l[1]>=HAIR3_AT) l[1]=1+Math.floor(Math.random()*24); /* (the trial hairs: nobody gets one by chance) */ if(l[3]>=18&&Math.random()<.65) l[3]=Math.floor(Math.random()*16); if(isStyleX(l[3])&&STYLEX[l[3]-STYLEX0].reward) l[3]=STYLEX0+Math.floor(Math.random()*STYLEX_SHOP); /* (12/9 00:31 主委「假人為什麼已經穿聖誕服了 那任務還沒開放到可以解完耶」: 聖誕老公公裝 and 小鎮旅人裝 are rewards — the make-believe people only wear what the 服飾店 sells) */
   /* (11/17 主委「舊版的臉跟頭飾 不要跟新版的頭髮混在一起 之後的假人都不會有舊版的預設頭飾了」): no worshipper gets one of the old hats; one with a new
      hairdo gets the new picture eyes and mouth, one with an old hairdo the old drawn face */
   l[6]=0; if(l[1]>=HAIR2_AT){ l[7]=EYE_PIC+Math.floor(Math.random()*(EYES.length-EYE_PIC)); l[9]=MOUTH_PIC+Math.floor(Math.random()*(MOUTHS.length-MOUTH_PIC)); } else { if(l[7]>=15) l[7]=Math.floor(Math.random()*15); if(l[9]>=MOUTH_PIC) l[9]=Math.floor(Math.random()*4); }
@@ -6411,8 +6463,8 @@ function botPose(n){ if(n.anim==="shake"){ const k=Math.sin(n.st*13)*.16, rest=(
    their own (incense, amulet, red thread, pets, accessories), see-through parts and the name label stay separate. The 主委 is
    left unmerged, because the 財神 costume hides the hair piece by piece. */
 const BOT_VC=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.05}), BOT_VC2=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.05,side:T.DoubleSide});
-const SK_VC=BOT_VC.clone(), SK_VC2=BOT_VC2.clone(); SK_VC.skinning=true; SK_VC2.skinning=true; const SK_MAT=new Map();
-function skinMat(m){ let k=SK_MAT.get(m); if(!k){ k=m.clone(); k.skinning=true; SK_MAT.set(m,k); } return k; }
+const SK_VC=BOT_VC.clone(), SK_VC2=BOT_VC2.clone(); SK_VC.skinning=true; SK_VC2.skinning=true; if(MAPON) SK_VC.userData.look=SK_VC2.userData.look=1; const SK_MAT=new Map();
+function skinMat(m){ let k=SK_MAT.get(m); if(!k){ k=m.clone(); k.skinning=true; if(MAPON) k.userData.look=1; SK_MAT.set(m,k); } return k; }
 function bakeAvatar(av){ if(av.sp||av.isMe) return; av._baked=1; const boneList=[av.root,av.parts,av.hips,av.torso,av.head,...av.legs,...av.arms].filter(Boolean), bones=new Set(boneList), keep=new Set([av.incense,av.amulet,av.thread,av.shoulderPet,av.accHead,av.accHand].filter(Boolean));
   // a person baked before (look changed): take the old merged pieces off first
   av.root.traverse(o=>{ if(o.userData.skinBake) o.userData.dead=1; }); const dead=[]; av.root.traverse(o=>{ if(o.userData.dead) dead.push(o); }); dead.forEach(o=>{ o.parent&&o.parent.remove(o); o.geometry.dispose(); });
@@ -7463,6 +7515,7 @@ function lookCode(){ const bits=[]; const put=(v,n)=>{ v=Math.max(0,Math.min((2*
   put(1,4); for(let i=0;i<13;i++) put((me.look[i]||0)&31,5); /* (the low 5 bits; hair, eyes and mouth have a 6th bit further on) */ put(bag.coins,16); CODE_ITEMS.forEach(k=>put(bag.items[k]||0,5)); put(bag.redThread?1:0,1);
   const ps=(bag.poems||[]).slice(-5); put(ps.length,3); ps.forEach(n=>put(n,6)); put(me.no||0,24);
   const nm=[...String(me.sp?"":(me.name||""))].slice(0,10).join(""); const cu=[]; for(let i=0;i<nm.length;i++) cu.push(nm.charCodeAt(i)); put(Math.min(15,cu.length),4); cu.slice(0,15).forEach(c=>put(c,16)); { const a=accState(); put(Math.min(15,ACC_IDS.length),4); ACC_IDS.slice(0,15).forEach(id=>put(a.owned[id]?1:0,1)); } put(Math.min(255,bag.gacha||0),8); { const a=accState(), more=ACC_IDS.slice(15,78); put(more.length,6); more.forEach(id=>put(a.owned[id]?1:0,1)); } /* (6 bits: 63 at most here; 12/8 the 79th on go last) */ { const c=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets[0]:bag.cat.pet); put(1,1); put(Math.min(255,bag.items.can||0),8); put(Math.min(255,bag.items.treat||0),8); put(c?1:0,1); if(c){ put(c.t,4); put(c.sd,16); const cn=[...String(c.nm||"")].slice(0,6); put(cn.length,3); cn.forEach(ch=>put(ch.charCodeAt(0),16)); TRICKS.forEach(([k])=>put(Math.min(7,c.tr&&c.tr[k]||0),3)); } } /* 貓: cans and your cat (older codes read as none) */ put(1,1); put((bag.clo||0)&65535,16); put(Math.max(0,Math.min(100,Math.round(bag.en??100))),7); SNACK_KEYS.forEach(k=>put(Math.min(63,(bag.snk||{})[k]||0),6)); put(Math.max(0,(bag.coins|0)-65535),24); { const z=DQ?DQ.pack():null; put(z?1:0,1); if(z) z.forEach(v=>put(v[0],v[1])); } /* 今日功課: sign-in, claims, 功德簿 */ { const z=ROOMX?ROOMX.pack():null; put(z?1:0,1); if(z) z.forEach(v=>put(v[0],v[1])); } /* 我的房間 */ put(1,1); put(((me.look[1]|0)>>5)&1,1); put(me.look[13]|0,4); /* 理髮廳・美容院: the hair's 6th bit and the nose */ if(LIFE&&LIFE.pack){ put(1,1); LIFE.pack(put); } else put(0,1); put(((me.look[7]|0)>>5)&3,2); put(((me.look[9]|0)>>5)&3,2); { const ps=bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets.slice(1,3):[]; put(ps.length?1:0,1); if(ps.length){ put(ps.length,2); ps.forEach(c=>{ put(c.t,4); put(c.sd,16); const cn=[...String(c.nm||"")].slice(0,6); put(cn.length,3); cn.forEach(ch=>put(ch.charCodeAt(0),16)); TRICKS.forEach(([k])=>put(Math.min(7,c.tr&&c.tr[k]||0),3)); }); } } /* (11/24: the 2nd and 3rd cat) */ { const hi=ROOMX&&ROOMX.packHi?ROOMX.packHi():[]; const any=hi.some(v=>v>0); put(any?1:0,1); if(any){ put(hi.length,6); hi.forEach(v=>put(v,2)); } } { const xf=ROOMX&&ROOMX.packX?ROOMX.packX():[]; const any=xf.some(v=>v>0); put(any?1:0,1); if(any){ put(xf.length,5); xf.forEach(v=>put(v,2)); } } { const a=accState(), m2=ACC_IDS.slice(78), any=m2.some(id=>a.owned[id]); put(any?1:0,1); if(any){ put(m2.length,7); m2.forEach(id=>put(a.owned[id]?1:0,1)); } } /* (12/8: the 79th accessory on — 頭飾 from hats5 — last of all) */ { let Z=null; try{ Z=LIFE&&LIFE.frzPack?LIFE.frzPack():null; }catch(e){} put(Z?1:0,1); if(Z){ put(Z.lv,3); put(Z.it.length,8); Z.it.forEach(q=>{ put(q[0],7); put(q[1],12); put(q[2],4); put(q[3],8); put(q[4],1); }); } } /* (12/9 主委「冰箱擴大是不是不能擴大」: the fridge — how far it was made bigger and every fish in it — now goes in the code too, last) */ put(1,1); put(((me.look[3]|0)>>5)&3,2); put(((bag.clo||0)>>>16)&65535,16); put(me.look[14]|0,4); put((bag.clo2||0)&65535,16); /* (12/13: 服飾店 outfits past the 32nd style and past the 16th bought, and the colour one is worn in) */ /* (12/8: furniture after the first 274 — 夢見島's — how many of each, last) */ /* (12/7: 房間家具編號的高位，放最後) */ /* (11/15: 73 eyes, 78 mouths) */ /* 小鎮生活: fish, garden, townsfolk */ /* (coins above the old 16-bit field) */ /* 商店街: outfits bought, 體力, snacks (older codes read as none) */ /* 扭蛋幣 (codes made before it was added simply read as 0) */
+  if(me.look[15]>0){ put(1,1); put(me.look[15],7); put(me.look[16],5); put(me.look[17],6); } /* (12/26: the player's own hair colour, last) */
   while(bits.length%8) bits.push(0); const bytes=[]; for(let i=0;i<bits.length;i+=8){ let b=0; for(let j=0;j<8;j++) b=b*2+bits[i+j]; bytes.push(b); } bytes.push(bytes.reduce((a,b)=>(a+b)&255,0x5a));
   return "MZ-"+btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 function readCode(str){ try{ str=String(str||"").trim().replace(/\s+/g,""); if(!/^MZ-[A-Za-z0-9_-]{10,}$/.test(str)) return null; const raw=atob(str.slice(3).replace(/-/g,"+").replace(/_/g,"/")); const bytes=[...raw].map(c=>c.charCodeAt(0));
@@ -7476,6 +7529,7 @@ function readCode(str){ try{ str=String(str||"").trim().replace(/\s+/g,""); if(!
   if(p<bits.length&&get(1)){ const n=get(7); for(let i=0;i<n;i++) if(get(1)&&ACC_IDS[78+i]) acc.push(ACC_IDS[78+i]); } /* (12/8: the 79th accessory on) */
   let frz=null; if(p<bits.length&&get(1)){ const lv=get(3), n=get(8), it=[]; for(let i=0;i<n;i++) it.push([get(7),get(12),get(4),get(8),get(1)]); frz={lv,it}; } /* (12/9: the fridge) */
   if(p<bits.length-6&&get(1)){ look[3]|=get(2)<<5; const ch=get(16); if(shop) shop.clo=((shop.clo|0)|(ch<<16))>>>0; look[14]=get(4); const c2=get(16); if(shop&&c2) shop.clo2=c2; } /* (12/13) */
+  if(p<bits.length&&get(1)){ look[15]=get(7); look[16]=get(5); look[17]=get(6); } /* (12/26: hair colour) */
   return {look,coins:coins+(shop&&shop.xc||0),items,red,poems,no,name,acc,gacha,cans,treat,cat,cats2,shop,daily,room,life,frz}; }catch(e){ return null; } }
 /* 除霧 (chair only, this screen only): the haze is lifted so the far scenery and the whole sky show reads clearly; press again to bring it back */
 const NOFOG={on:false,near:0,far:0};
@@ -8104,17 +8158,39 @@ function renderLook(first){ if(lookTab==="hat") lookTab="face"; if(draftLook&&dr
   else body+=`<input type="hidden" id="nameInput" value="${esc(me.name)}">`;
   if(lookTab==="face") body+=swRow("膚色",0,SKIN)+chipRow("眉毛",8,BROWS)+chipRow("腮紅",10,BLUSH)+chipRow("臉部配件",11,EXTRA);
   if(lookTab==="eyes") body+=picRow("眼睛",7,EYES)+pfRows("微調眼睛",[[4,"大小"],[5,"間距"],[6,"上下"]],"face"); if(lookTab==="mouth") body+=picRow("嘴巴",9,MOUTHS)+pfRows("微調嘴巴和鼻子",[[7,"嘴巴大小"],[8,"嘴巴上下"],[9,"鼻子上下"]],"face");
-  if(lookTab==="hair") body+=chipRow("髮型",1,HAIRS)+swRow("髮色",2,HAIRC)+`<p class="note">✂️ 的款式到美容院剪（A、B 系列是主委送的）。</p>`;
+  if(lookTab==="hair") body+=chipRow("髮型",1,HAIRS)+swRow("髮色",2,HAIRC)+`<div id="dyeWrap">${dyeRow(draftLook)}</div><p class="note">✂️ 的款式到美容院剪（A、B 系列是主委送的）。</p>`;
   if(lookTab==="wear") body+=(isStyleX(draftLook[3]|0)?styxTintRow():swRow("🎨 衣服顏色",4,OUTFIT)+swRow("🎨 配色",5,ACCENT))+chipRow("款式",3,STYLES) /* (12/19 21:21 主委「調整衣服顏色 改成自己的變裝系統也可以 不用跑到商店才可以」: the colour rows sit on top now, and change with the outfit you pick — before, picking a 服飾店 outfit left the plain-outfit swatches showing, which do nothing on it, so players thought colours were only in the shop) */ /* (12/18 21:58 主委「他這件風衣 他說他設定黑色 但出來便卡其色」: with a 服飾店 outfit on, the 「衣服顏色」 and 「配色」 rows did nothing — a player picked black there and the coat stayed khaki. Now only the row that works is shown: 服飾店衣服的顏色 for a 服飾店 outfit, 衣服顏色 and 配色 for the others) */+chipRow("身上配件",12,GEAR);
   body+=`<div class="row"><button class="secondary" data-act="randomLook">隨機一套</button><button class="primary" data-act="saveLook">${first?"進入大殿":"完成"}</button></div>`;
-  openSheet("look",first?"打扮一下再進殿":"換造型",body); pfWire(); }
+  openSheet("look",first?"打扮一下再進殿":"換造型",body); pfWire(); if(lookTab==="hair") dyeSync(); }
 /* (造型代碼 removed 11/22 主委「刪除造型代碼」— the 取回碼 does the same job through the server) */
 HANDLERS.spin=v=>{ pvSpin=0; pvYaw+= (+v)*Math.PI/4; };
 HANDLERS.pv=v=>{ if(v==="turn"){ pvSpin=Math.PI*2; return; } pvMode=v; syncPvSeg(); };
 HANDLERS.spHide=v=>{ if(!me.sp) return; if(v==="off"){ save("mz.sphide",""); toast("已經恢復主委名字",2000); } else if(v==="name"){ let n=cleanName(((document.getElementById("sphName")||{}).value||"").trim()); if(!n||[SP_NAME,SP_OLD].includes(n)||/主委/.test(n)) n=randomName(); save("mz.sphide",n); toast(`🙈 別人現在看到你是「${n}」`,2600); } else { save("mz.sphide",1); toast("🙈 名字隱藏了，別人看不到你的名字",2400); } try{ meAv.setName(myLabel()); markDirty(); }catch(e){} try{ openChair(); }catch(e){} };
 HANDLERS.rollName=()=>{ const el=$("#nameInput"); if(el){ el.value=randomName(); el.focus(); } };
 HANDLERS.tab=v=>{ { const n=$("#nameInput"); if(n) me.name=n.value; } lookTab=v; renderLook(firstVisitPending); sheetBody.scrollTop=0; };
-HANDLERS.look=v=>{ const [i,n]=v.split(":").map(Number); if(i===3&&n===16&&!me.sp){ toast("這是主委專屬背心"); return; } if(!premOwned(i,n)){ toast(i===1?"這款髮型要到小鎮西側巷弄的理髮廳購買":"這款要到小鎮西側巷弄的美容院購買",3000); return; } if(i===3&&!styleOwned(n)){ toast(`「${STYLES[n]}」要到禪房旁的服飾店購買`,2800); return; } if(!Number.isInteger(i)||i<0||i>=LOOK_RANGE.length||!Number.isInteger(n)||n<0||n>=LOOK_RANGE[i]) return; const wasX=i===3&&isStyleX(draftLook[3]|0); draftLook[i]=n; if(i===1&&n>0){ draftLook[2]=HAIR_PRESET_COLOR[n]; } if(i===3&&wasX!==isStyleX(n)){ draftLook=sanitizeLook(draftLook,!!me.sp); meAv.setLook(draftLook); const st=sheetBody.scrollTop; renderLook(firstVisitPending); sheetBody.scrollTop=st; return; } draftLook=sanitizeLook(draftLook,!!me.sp); meAv.setLook(draftLook); if(i===1) sheetBody.querySelectorAll(`[data-v^="2:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===`2:${draftLook[2]}`))); sheetBody.querySelectorAll(`[data-v^="${i}:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v))); };
+HANDLERS.look=v=>{ const [i,n]=v.split(":").map(Number); if(i===3&&n===16&&!me.sp){ toast("這是主委專屬背心"); return; } if(!premOwned(i,n)){ toast(i===1?"這款髮型要到小鎮西側巷弄的理髮廳購買":"這款要到小鎮西側巷弄的美容院購買",3000); return; } if(i===3&&!styleOwned(n)){ toast(`「${STYLES[n]}」要到禪房旁的服飾店購買`,2800); return; } if(!Number.isInteger(i)||i<0||i>=LOOK_RANGE.length||!Number.isInteger(n)||n<0||n>=LOOK_RANGE[i]) return; const wasX=i===3&&isStyleX(draftLook[3]|0); draftLook[i]=n; if(i===1&&n>0){ draftLook[2]=HAIR_PRESET_COLOR[n]; } if(i===2) draftLook[15]=draftLook[16]=draftLook[17]=0; if(i===3&&wasX!==isStyleX(n)){ draftLook=sanitizeLook(draftLook,!!me.sp); meAv.setLook(draftLook); const st=sheetBody.scrollTop; renderLook(firstVisitPending); sheetBody.scrollTop=st; return; } draftLook=sanitizeLook(draftLook,!!me.sp); meAv.setLook(draftLook); if(i===1) sheetBody.querySelectorAll(`[data-v^="2:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===`2:${draftLook[2]}`))); sheetBody.querySelectorAll(`[data-v^="${i}:"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v))); if(i===1||i===2) dyeSync(); };
+/* 自己調髮色: the same three sliders in 換造型 and at the 美容院 */
+function dyeRow(l){ if(!l[1]) return ""; const v=dyeSteps(l), row=(t,i,mx)=>`<label><span>${t}</span><input type="range" min="0" max="${mx}" step="1" value="${v[i]}" data-dye="${i}" aria-label="髮色的${t}"></label>`;
+  return `<div class="group dye" id="dyeBox"><span class="group-label">🎨 自己調髮色</span>${row("顏色",0,71)}${row("濃淡",1,20)}${row("明暗",2,40)}<button class="chip" data-act="dyeOff"${l[15]>0?"":" disabled"}>恢復原本的顏色</button></div>`; }
+function dyeTracks(v){ const B=document.getElementById("dyeBox"); if(!B) return; const h=v[0]*5, s=v[1]*5, l=v[2]*2.5, I=B.querySelectorAll("input"), g=(...c)=>`linear-gradient(90deg,${c.join(",")})`;
+  I[0].style.background=g(...[0,60,120,180,240,300,360].map(a=>`hsl(${a},85%,58%)`)); const m=Math.max(22,Math.min(80,l)); I[1].style.background=g(`hsl(${h},0%,${m}%)`,`hsl(${h},100%,${m}%)`); I[2].style.background=g("#000",`hsl(${h},${s}%,50%)`,"#fff"); }
+const dyeLook=()=>sheetKind==="look"?draftLook:me.look;
+function dyeSync(){ const W=document.getElementById("dyeWrap"); if(!W) return; const l=dyeLook(); W.innerHTML=dyeRow(l); if(l[1]) dyeTracks(dyeSteps(l)); if(l[15]>0) sheetBody.querySelectorAll('[data-act=look][data-v^="2:"]').forEach(b=>b.setAttribute("aria-pressed","false")); }
+/* While a slider moves only the paint on the hair changes; the figure is dressed again once, when the finger lifts (a big headpiece would blink otherwise).
+   The paint may be shared with somebody of the same hair colour, so it is put back first. */
+const DYE={M:null,kind:"",t:0};
+function dyeStart(){ DYE.M=[]; DYE.kind=sheetKind; const g=meAv.head&&meAv.head.children.find(o=>/^hair-/.test(o.name)); if(!g) return; const l=meAv.look, base=new T.Color(hairCol(l)), own=l[1]===8||l[1]>=46, gain=own?dyeGain(l)||new T.Color(1,1,1):null, seen=new Set();
+  const same=(c,b,k)=>Math.max(Math.abs(c.r-b.r*k),Math.abs(c.g-b.g*k),Math.abs(c.b-b.b*k))<.007;
+  g.traverse(o=>{ for(const m of [].concat(o.material||[])){ if(!m.color||seen.has(m)) continue; seen.add(m); const f=own?((m.map||m.vertexColors)&&same(m.color,gain,1)?-1:0):[1,.84,.75].find(k=>same(m.color,base,k))||0; if(f) DYE.M.push([m,f,m.color.clone()]); } }); }
+function dyeEnd(){ clearTimeout(DYE.t); if(!DYE.M) return; for(const [m,,c] of DYE.M) m.color.copy(c); DYE.M=null; }
+function dyeLive(v){ if(!DYE.M) dyeStart(); const l=meAv.look.slice(); l[15]=v[0]+1; l[16]=v[1]; l[17]=v[2]; const c=new T.Color(hairCol(l)), g=dyeGain(l); for(const [m,f] of DYE.M){ if(f>0) m.color.copy(c).multiplyScalar(f); else if(g) m.color.copy(g); }
+  clearTimeout(DYE.t); DYE.t=setTimeout(()=>{ if(!DYE.M) return; if(sheetKind===DYE.kind) dyeKeep(v); else { dyeEnd(); try{ meAv.setLook(me.look); }catch(e){} } },1200); }
+function dyeKeep(v){ dyeEnd(); let l=dyeLook().slice(); l[15]=v?v[0]+1:0; l[16]=v?v[1]:0; l[17]=v?v[2]:0; l=sanitizeLook(l,!!me.sp); draftLook=l.slice(); meAv.setLook(l); if(sheetKind==="look") return;
+  me.look=l; save("mz.me",me); markDirty(); try{ profSave(true); }catch(e){} }
+const dyeVals=()=>[...document.querySelectorAll("#dyeBox input")].map(i=>+i.value);
+sheetBody.addEventListener("input",e=>{ if(!(e.target.dataset&&e.target.dataset.dye)) return; const v=dyeVals(), b=document.querySelector("#dyeBox [data-act=dyeOff]"); dyeTracks(v); if(b) b.disabled=false; sheetBody.querySelectorAll('[data-act=look][data-v^="2:"]').forEach(x=>x.setAttribute("aria-pressed","false")); dyeLive(v); });
+sheetBody.addEventListener("change",e=>{ if(e.target.dataset&&e.target.dataset.dye) dyeKeep(dyeVals()); });
+HANDLERS.dyeOff=()=>{ dyeKeep(null); if(sheetKind==="look") sheetBody.querySelectorAll('[data-act=look][data-v^="2:"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===`2:${draftLook[2]}`))); dyeSync(); };
 HANDLERS.randomLook=()=>{ draftLook=randomLook(!!me.sp); draftLook[6]=0; if(!premOwned(1,draftLook[1])) draftLook[1]=1+Math.floor(Math.random()*24); if(!premOwned(7,draftLook[7])) draftLook[7]=Math.floor(Math.random()*15); if(!premOwned(9,draftLook[9])) draftLook[9]=Math.floor(Math.random()*4); if(!premOwned(13,draftLook[13])) draftLook[13]=0; if(!styleOwned(draftLook[3])) draftLook[3]=Math.floor(Math.random()*16); meAv.setLook(draftLook); renderLook(firstVisitPending); };
 HANDLERS.saveLook=async()=>{ setTimeout(()=>{ if(NET_ME()) profSave(false); },2500); const raw=$("#nameInput").value.trim(); if(hasAddLine(raw)){ toast("名字不能寫加賴",2800); return; } const ok=await _chk(raw); if(ok&&!await verifyChair())return;
 
@@ -12050,7 +12126,7 @@ HANDLERS.pMoGo=async(v,b)=>{ if(!me.sp) return; const [id,ks]=String(v).split("|
 const AVG_K=.26, AVG=new WeakMap();
 function avGlowMat(m){ if(!m||!m.isMaterial||m.userData.avG||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshToonMaterial)) return m; if(m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.02&&m.emissiveIntensity>0) return m;
   let c=AVG.get(m); if(c) return c; const prev=obcOf(m), pk=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey?m.customProgramCacheKey:null;
-  c=m.clone(); c.userData.avG=1; c.userData.noSnow=1; c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*"+AVG_K.toFixed(2)+"+vec3(.022)*diffuseColor.a;" /* (+ a faint grey floor: black clothes become very dark grey, not a hole) */); }; c.customProgramCacheKey=()=>(pk?pk.call(c):"")+"avG"; AVG.set(m,c); return c; }
+  c=m.clone(); c.userData.avG=1; c.userData.noSnow=1; if(MAPON) c.userData.look=1; c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*"+AVG_K.toFixed(2)+"+vec3("+(MAPON?"\n#ifdef TONE_MAPPING\n.022\n#else\n.006\n#endif\n":".022")+")*diffuseColor.a;" /* (+ a faint grey floor: black clothes become very dark grey, not a hole) */); }; c.customProgramCacheKey=()=>(pk?pk.call(c):"")+"avG"; AVG.set(m,c); return c; }
 function avGlow(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.shadow) return; if(Array.isArray(o.material)) o.material=o.material.map(avGlowMat); else o.material=avGlowMat(o.material); if(WINTER.coat) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); } /* (12/13 22:54 主委「請讓頭飾跟玩家身上的東西不會積雪」: also no snow on anything the player wears, as soon as it appears — not only at the 4-second sweep) */
 function hwTick(av,dt){ const p=av.pos; if(av._hwX!=null&&Math.hypot(p.x-av._hwX,p.y-av._hwZ)>3){ const it=MZHeadwear.get(av.accHead); if(it) it.resetTrail(); } av._hwX=p.x; av._hwZ=p.y; /* (a teleport: what fell at the old spot goes) */
   const it=MZHeadwear.update(av,dt,camera,{moving:!!(av.walking&&(av.seat??-1)<0),grounded:!((av.flyCur||0)>.3),groundY:av.root.position.y}); if(!it) return; if(av._hwL!==it){ av._hwL=it; av.accLift=0; try{ accLiftFit(av); }catch(e){} } /* (03:48 主委「姓名不要擋住頭飾 頭飾比較高 姓名就往上」: once the hat is on, the name goes above its real top — the moon ring, the glass globe) */
@@ -14791,7 +14867,7 @@ function catRigMake(src,tex,face){
   const root=new T.Group(), body=new T.Group(), yaw=new T.Group(); root.add(body); body.add(yaw); body.position.y=.3; yaw.position.y=-.3; yaw.rotation.y=-CAT_FWD;
   const m=src.clone(true); yaw.add(m); let sm=null, srcSm=null; m.traverse(o=>{ if(o.isSkinnedMesh) sm=o; }); src.traverse(o=>{ if(o.isSkinnedMesh) srcSm=o; });
   const bones=srcSm.skeleton.bones.map(b=>m.getObjectByName(b.name)); sm.bind(new T.Skeleton(bones,srcSm.skeleton.boneInverses),srcSm.bindMatrix);
-  if(tex){ tex.flipY=false; tex.encoding=T.sRGBEncoding; } sm.material=new T.MeshStandardMaterial({map:tex||null,color:tex?0xffffff:0xd9d2c8,roughness:.9,skinning:true}); sm.material.userData.noSnow=1; /* (12/2 主委「貓咪也不要積雪」) */ if(face) catFaceMat(sm.material,face); sm.frustumCulled=false; sm.castShadow=true;
+  if(tex){ tex.flipY=false; tex.encoding=T.sRGBEncoding; } sm.material=new T.MeshStandardMaterial({map:tex||null,color:tex?0xffffff:0xd9d2c8,roughness:.9,skinning:true}); sm.material.userData.noSnow=1; if(MAPON) sm.material.userData.look=1; /* (12/2 主委「貓咪也不要積雪」) */ if(face) catFaceMat(sm.material,face); sm.frustumCulled=false; sm.castShadow=true;
   m.updateMatrixWorld(true); const B={}, rest={};
   bones.forEach(b=>{ const k=b.name.replace(/^tripo/,""); B[k]=b; const pw=new T.Quaternion(); b.parent.getWorldQuaternion(pw); rest[k]={q:b.quaternion.clone(),pw,pwi:pw.clone().invert()}; });
   return {root,body,yaw,mesh:sm,B,rest,P:catRigZero(),tmp:new T.Quaternion(),tq:new T.Quaternion()}; }
@@ -24607,7 +24683,7 @@ const OWN=()=>{ const d=LF(); d.own=d.own||{h:0,e:0,m:0,n:0}; return d.own; };
 let PV=null; /* a style being tried on: [look before] */
 function tryOn(i,n){ if(!PV) PV=me.look.slice(); const l=PV.slice(); l[i]=n; try{ meAv.setLook(sanitizeLook(l,!!me.sp)); }catch(e){} }
 function endTry(){ if(!PV) return; try{ meAv.setLook(me.look); }catch(e){} PV=null; }
-function wearNow(i,n){ const l=me.look.slice(); l[i]=n; me.look=sanitizeLook(l,!!me.sp); PV=null; try{ localStorage.setItem("mz.me",JSON.stringify(me)); }catch(e){} try{ draftLook=me.look.slice(); }catch(e){} meAv.setLook(me.look); markDirty(); try{ profSave(true); }catch(e){} try{ [659,880,1175].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){} }
+function wearNow(i,n){ const l=me.look.slice(); l[i]=n; if(i===2) l[15]=l[16]=l[17]=0; me.look=sanitizeLook(l,!!me.sp); PV=null; try{ localStorage.setItem("mz.me",JSON.stringify(me)); }catch(e){} try{ draftLook=me.look.slice(); }catch(e){} meAv.setLook(me.look); markDirty(); try{ profSave(true); }catch(e){} try{ [659,880,1175].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){} }
 const ownKey=(k,n)=>k+(Math.floor(n/30)||""), hasBit=(v,n)=>Math.floor((+v||0)/2**n)%2===1; /* (30 to a number: h, h1, e, e1, e2 …) */
 const ownHas=(k,n)=>hasBit(OWN()[ownKey(k,n)],n%30), owned2=(k,n)=>me.sp||ownHas(k,n);
 const OWN_N=[["h",33],["e",58],["m",74],["n",10]], OWN_N8=[["h",21],["e",58],["m",74],["n",10]]; /* (12/20: 33 hairs = + A1–B6, save code version 9; codes up to version 8 keep 21) */ /* how many of each are for sale (the save code keeps one bit each, in this order) */
@@ -24617,15 +24693,15 @@ function salonPic(k,n){ const sk=SKIN[me.look[0]]||SKIN[0]; if((k==="e"&&n>=EYE_
 function salonRows(k,lo,hi){ const [i]=SLOT[k], names=k==="h"?HAIRS:k==="e"?EYES:k==="n"?NOSES:MOUTHS; let h=""; for(let n=lo;n<hi;n++){ const j=n-SLOT[k][1], own=owned2(k,j), on=me.look[i]===n;
     h+=`<div class="lf-row">${salonPic(k,n)}<div class="t"><b>${names[n].replace(/^(✂️|💄) /,"")}</b><br>${own?"<small>已擁有</small>":priceOf(k,j)+" 幣"}</div><button class="secondary" data-act="lfTry" data-v="${i}:${n}">試試看</button>${own?`<button class="primary" data-act="lfWear" data-v="${i}:${n}" ${on?"disabled":""}>${on?"現在的":"換上"}</button>`:`<button class="primary" data-act="lfBuy" data-v="${i}:${n}">${k==="h"?"剪這個":"買"}</button>`}</div>`; } return h; }
 function salon(k){ k=SLOT[k]&&k!=="n"?k:"h"; let body="";
-  if(k==="h") body=`<h4 style="margin:10px 0 4px">髮色（免費，隨時可以換）</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${HAIRC.map((c,n)=>`<button data-act="lfHairC" data-v="${n}" aria-label="髮色 ${n+1}" style="width:30px;height:30px;border-radius:50%;border:${me.look[2]===n?"3px solid #ffd24a":"2px solid rgba(255,255,255,.35)"};background:${c};padding:0;flex:none"></button>`).join("")}</div><h4 style="margin:12px 0 4px">男生款</h4>${salonRows("h",25,35)}<h4 style="margin:12px 0 4px">女生款</h4>${salonRows("h",35,46)}`;
+  if(k==="h") body=`<h4 style="margin:10px 0 4px">髮色（免費，隨時可以換）</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${HAIRC.map((c,n)=>`<button data-act="lfHairC" data-v="${n}" aria-label="髮色 ${n+1}" style="width:30px;height:30px;border-radius:50%;border:${me.look[2]===n&&!me.look[15]?"3px solid #ffd24a":"2px solid rgba(255,255,255,.35)"};background:${c};padding:0;flex:none"></button>`).join("")}</div><div id="dyeWrap">${dyeRow(me.look)}</div><h4 style="margin:12px 0 4px">男生款</h4>${salonRows("h",25,35)}<h4 style="margin:12px 0 4px">女生款</h4>${salonRows("h",35,46)}`;
   else if(k==="e") body=salonRows("e",EYE_PIC,EYES.length); else if(k==="n") body=salonRows("n",1,NOSES.length)+`<p class="note">想拿掉鼻子：換裝的「鼻子」裡選「無」。</p>`; else body=salonRows("m",4,MOUTHS.length);
   salonOpen(k,body+`<p class="note">買過的在「換裝」裡也能換。</p>`); }
 function barber(){ salon("h"); } function beauty(){ salon("e"); }
 /* 美容院: one shop — 髮型 / 眼睛 / 鼻子 / 嘴巴 on four tabs */
-function salonOpen(tab,body){ salonView(); SALON_TAB=tab; openSheet("lfSalon","💇 美容院",`<p class="lead">設計師：「您好，請問有預約、有指定設計師嗎？」</p><div class="row" style="margin-bottom:6px;gap:6px">${SALON.map(([k,t])=>`<button class="${tab===k?"primary":"secondary"}" data-act="lfSalon" data-v="${k}" style="padding:8px 4px;font-size:13.5px">${t}</button>`).join("")}</div>${body}`); }
+function salonOpen(tab,body){ salonView(); SALON_TAB=tab; openSheet("lfSalon","💇 美容院",`<p class="lead">設計師：「您好，請問有預約、有指定設計師嗎？」</p><div class="row" style="margin-bottom:6px;gap:6px">${SALON.map(([k,t])=>`<button class="${tab===k?"primary":"secondary"}" data-act="lfSalon" data-v="${k}" style="padding:8px 4px;font-size:13.5px">${t}</button>`).join("")}</div>${body}`); dyeSync(); }
 let SALON_TAB="h";
 HANDLERS.lfSalon=v=>salon(v);
-HANDLERS.lfHairC=v=>{ wearNow(2,+v); salon("h"); };
+HANDLERS.lfHairC=v=>{ wearNow(2,+v); const y=sheetBody.scrollTop; salon("h"); sheetBody.scrollTop=y; };
 HANDLERS.lfTry=v=>{ const [i,n]=v.split(":").map(Number); tryOn(i,n); toast("試試看：關掉面板就會換回原本的樣子",2000); };
 HANDLERS.lfWear=v=>{ const [i,n]=v.split(":").map(Number); wearNow(i,n); salon(kindOf(i)); };
 HANDLERS.lfBuy=v=>{ const [i,n]=v.split(":").map(Number), k=kindOf(i), j=n-SLOT[k][1], P=priceOf(k,j), o=OWN(); if(j<0||owned2(k,j)) return; if(bag.coins<P&&!me.sp){ try{ buzz(); }catch(e){} toast(`平安幣不夠（還差 ${P-bag.coins}）`,2400); return; } if(!me.sp) bag.coins-=P; if(!ownHas(k,j)){ const kk=ownKey(k,j); o[kk]=(+o[kk]||0)+2**(j%30); } save(); try{ chaChing(); statInc("lfBuy"+k); }catch(e){} wearNow(i,n); toast("換好了！好看喔",2200); salon(k); };
@@ -24910,7 +24986,7 @@ const KS={}; /* the keepers standing at their shops: key → {avs, spot, t, mode
 function keepSpot(k){ const K=KEEP[k]; if(K.spot) return K.spot; const b=TOWNX&&TOWNX.bOf?TOWNX.bOf(k):null; if(!b) return null; const fx=Math.sin(b.ry), fz=Math.cos(b.ry); return {x:b.x+fx*.35,z:b.z+fz*.35,ry:b.ry,fx,fz,shop:1}; }
 function keepMake(k){ const K=KEEP[k]; if(K.soon) return null; const sp=keepSpot(k); if(!sp) return null; const n=K.ppl.length, px=Math.cos(sp.ry), pz=-Math.sin(sp.ry), avs=[];
   K.ppl.forEach((P,i)=>{ const off=n>1?(i-(n-1)/2)*1.1:0, x=sp.x+px*off, z=sp.z+pz*off; const look=npcLook(P.look); const av=new Avatar(look,{npc:true,x,z,r:sp.ry}); av.isMe=true; try{ av.setLook(look); }finally{ av.isMe=false; } av.setName(P.n); av.moveSpeed=0; av.rotY=sp.ry; av.faceGoal=sp.ry; bodyShape(av,P.sh);
-    if(P.bun){ try{ plush(av.head,HAIRC[look[2]],0,.05,-.265,.092,.086,.086); plush(av.head,"#c0392b",0,.045,-.225,.07,.07,.025); }catch(e){} } /* (a bun at the back, under the cap — a cap hides the hairdo's own bun; with a red band, 11/15) */
+    if(P.bun){ try{ plush(av.head,hairCol(look),0,.05,-.265,.092,.086,.086); plush(av.head,"#c0392b",0,.045,-.225,.07,.07,.025); }catch(e){} } /* (a bun at the back, under the cap — a cap hides the hairdo's own bun; with a red band, 11/15) */
     if(P.rod){ const r=new T.Mesh(new T.CylinderGeometry(.012,.02,1.3,6),new T.MeshStandardMaterial({color:"#6b4a2e",roughness:.6})); r.position.set(0,-.3,.35); r.rotation.x=1.1; av.arms[1].add(r); }
     av._P=P; avs.push(av); });
   /* the counter in front of them (shops only) */ let ctr=null; if(sp.shop){ ctr=new T.Mesh(new T.BoxGeometry(Math.max(1.3,n*1.2),.92,.42),new T.MeshStandardMaterial({color:"#8a5a3a",roughness:.7})); ctr.position.set(sp.x+sp.fx*.62,.46,sp.z+sp.fz*.62); ctr.rotation.y=sp.ry; scene.add(ctr); }
@@ -24985,7 +25061,7 @@ function ivBuild(k){ const C=ROOMC[k]||["#8a6a4a","#efe4d0",["#ccc"]], s=new T.S
 function ivOpen(k,open){ ivClose(true); const K=KEEP[k]; const R=ivBuild(k); IV.scene=R.s; IV.cam=R.cam; IV.k=k; IV.t=0; IV.avs=[]; const n=K.ppl.length; if(n>1){ IV.cam.position.z+=.55; IV.cam.position.y+=.06; IV.cam.lookAt(0,.62,-1.2); } /* (two people: step back so both fit on a phone) */
   K.ppl.forEach((P,i)=>{ const x=n>1?(i-(n-1)/2)*.62:0, z=-1.05; const look=npcLook(P.look); const av=new Avatar(look,{npc:true,x,z,r:0}); av.isMe=true; try{ av.setLook(look); }finally{ av.isMe=false; } av.moveSpeed=0; av.rotY=0; av.faceGoal=0; bodyShape(av,P.sh); agedFace(av,look,P); try{ if(av.label) av.label.visible=false; if(av.nameTag) av.nameTag.visible=false; }catch(e){}
     scene.remove(av.root); IV.scene.add(av.root); av.root.position.set(x,0,z); av._P=P;
-    if(P.bun){ try{ plush(av.head,HAIRC[look[2]],0,.05,-.265,.092,.086,.086); plush(av.head,"#c0392b",0,.045,-.225,.07,.07,.025); }catch(e){} } /* (a bun at the back, under the cap — a cap hides the hairdo's own bun; with a red band, 11/15) */
+    if(P.bun){ try{ plush(av.head,hairCol(look),0,.05,-.265,.092,.086,.086); plush(av.head,"#c0392b",0,.045,-.225,.07,.07,.025); }catch(e){} } /* (a bun at the back, under the cap — a cap hides the hairdo's own bun; with a red band, 11/15) */
     if(P.rod){ const r=new T.Mesh(new T.CylinderGeometry(.012,.02,1.3,6),new T.MeshStandardMaterial({color:"#6b4a2e",roughness:.6})); r.position.set(0,-.3,.35); r.rotation.x=1.1; av.arms[1].add(r); } IV.avs.push(av); });
   KS[k]={avs:IV.avs,sp:{x:meAv.pos.x,z:meAv.pos.y,ry:0},t:0,mode:K.mode,last:0,busy:true,inside:1};
   window.MZ_VIEW={scene:IV.scene,cam:IV.cam}; document.body.classList.add("inshop"); try{ pointers.clear(); dragStart=null; }catch(e){}
@@ -30346,6 +30422,10 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     if(M.zone&&M.hid.size&&(fr%3)===0){ const now=performance.now(); let n=0; for(const c of M.hid){ if(!c.userData.mapFreed&&now-(c.userData.mapHidT||0)>6e3&&!keep(c)){ /* (18:31 主委「完全不建」: thrown away 6 s after it appears, not 20) */ c.userData.mapFreed=1; try{ strip(c); }catch(e){ console.warn("舊場景釋放",e); } scene.remove(c); M.hid.delete(c); M.hidA=null; M.gone=(M.gone|0)+1; /* (18:20 主委「新的就是要換掉舊的 你一直抓著不放到底是？」「只留那些互動 玩家那些」: the old map's art is taken out of the scene altogether, not kept hidden — the game no longer walks through its thousands of pieces every frame. What can be tapped keeps working: the tap test looks at the tappable pieces themselves, wherever they are) */ if(++n>=4||performance.now()-now>.6) break; } } }
     if(M.hid.size){ /* (one hidden piece a frame gets its place worked out again, so a tap still finds things that were moved after they were hidden) */ const A=M.hidA&&M.hidA.length===M.hid.size?M.hidA:(M.hidA=[...M.hid]); const c=A[(M.hidI=(M.hidI|0)+1)%A.length]; if(c&&c.parent===scene) try{ UMW.call(c,true); }catch(e){} } };
   const phaseNow=Z=>Z.skyDome.gamePhase35(TOD_LEN,FW,LAKE,ISL);
+  /* (12/26 22:26 主委「香爐也變淺色」): the big 天公爐 in the courtyard — the textured piece standing on its spot — gets the bronze's own depth back (see LOOK35) */
+  const skyBurner35=gw=>{ gw.updateMatrixWorld(true); const b=new T.Box3(), v=new T.Vector3(), z=new T.Vector3();
+    gw.traverse(o=>{ const m=o.material; if(!o.isMesh||o.isInstancedMesh||!m||Array.isArray(m)||!m.map||!m.isMeshStandardMaterial) return; const g=o.geometry; if(!g.boundingBox) g.computeBoundingBox();
+      b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); b.getCenter(v); b.getSize(z); if(Math.hypot(v.x-TG.x,v.z-TG.z)<.6&&z.y>2.5&&z.y<4.5&&z.x<4){ m.userData.look=2; m.needsUpdate=true; } }); };
   const sync=()=>{ const Z=M.zone,p=phaseNow(Z);
     if(p!==M.phase&&Z.setPhase){
       Z.setPhase(p,Z.skyDome.clock35); M.phase=p;
@@ -30659,7 +30739,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="town/join.js"||f==="walker.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.71-s5":f==="town/hall.js"?"?v=35.9.71-h1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"||f==="walker.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.71-s5":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
@@ -30715,7 +30795,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       gw.traverseVisible=function(cb){ if(skip){ if(this.visible) cb(this); return; } return TV.call(this,cb); }; }
     try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>Array.from(new Set(L0().map(v=>Math.min(v,1.22)))); applyDPR(); }catch(e){}
     // Match the current clock and season before the first visible draw.
-    try{ const p=phaseNow(zone); if(zone.setPhase) zone.setPhase(p,zone.skyDome.clock35); if(zone.winterLight) zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1); NIGHT8.value=(.5*p); M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } nightSet(p); M.phase=p;
+    try{ const p=phaseNow(zone); if(zone.setPhase) zone.setPhase(p,zone.skyDome.clock35); if(zone.winterLight) zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1); NIGHT8.value=(.5*p); M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } try{ skyBurner35(gw); }catch(e){ console.warn("天公爐",e); } nightSet(p); M.phase=p;
       if(zone.setWinter){ zone.setWinter(WINTER.on,true); M.win=WINTER.on; zone.snowWeather35?.(WX.cover,WX.snow,WX.gust); } }catch(e){ console.warn("新地圖日夜",e); }
     await yieldF();
     if(sky35&&!(typeof ISL!=="undefined"&&ISL.on))gw.add(sky35);

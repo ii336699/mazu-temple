@@ -453,6 +453,10 @@ function censer(x,y,z,k,key){
  if(window.__mzBindCensers35){
   const a=new T.Group();a.name='香爐・'+key;a.position.set(x,y,z);a.scale.setScalar(k);
   scene.add(a);altarAnchors35.push([key,a]);
+  // The game hangs its own bronze bowl on this anchor (__mzBindCensers35), the one the old map has
+  // (12/26 主委「香爐也變淺色 修復一下」). Only the three standing sticks are drawn here.
+  for(let j=-1;j<=1;j++)D(cinn,x+j*.047*k,y+.514*k,z,.01*k,.011*k,.392*k,0,-j*.12)
+  return;
  }
  for(let a of [0,2.1,4.2])D(och,x+Math.cos(a)*.22*k,y+.064*k,z+Math.sin(a)*.22*k,.037*k,.052*k,.126*k)
  if(key==='mazu'||key==='huye'){
