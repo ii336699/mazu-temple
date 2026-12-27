@@ -5733,7 +5733,7 @@ class Avatar{
     const pouch=new T.Mesh(new T.BoxGeometry(.09,.12,.02),mat("#c0261a",{roughness:.5})); this.amulet.add(pouch); const tag=new T.Mesh(new T.BoxGeometry(.05,.05,.022),GOLD()); tag.position.y=.015; this.amulet.add(tag);
     this.amulet.visible=!!this.hasAmulet;
     this.thread=makeRedThread(); this.thread.position.y=-.23; this.arms[0].add(this.thread); this.thread.visible=!!this.hasThread;
-    refineAvatar(this,l,out,acc);
+    const hl0=this.head.children.length; refineAvatar(this,l,out,acc); if(this.isMe&&window.HEADLAB) try{ window.HEADLAB.dress(this,hl0); }catch(e){ console.warn("headlab",e); }
     window.TempleQuest?.decorateAvatar(this);
     this.applyPose(); if(this.eq&&this.setAcc) this.setAcc(this.eq); if(this.autoBake) try{ bakeAvatar(this); }catch(e){} }
   setThread(v){ this.hasThread=!!v; if(this.thread) this.thread.visible=this.hasThread; }
@@ -7494,7 +7494,7 @@ renderChairBtn(); setTimeout(()=>{ fetchBoard(); checkLetters(); opFetch(); ptFe
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---- look / customization ---- */
-let lookTab="me", draftLook=null;
+let lookTab="me", draftLook=null; const HEADLAB_ON=/^(head-test-|localhost$|127\.)/.test(location.hostname);
 function openLook(first){ customizing=true; if(room) setTimeout(sendPresence,0); if(window.__retrack) setTimeout(window.__retrack,0); if(meAv.seat>=0){ meAv.seat=-1; } meAv.target.copy(meAv.pos); pendingStation=null; { const z=meAv.pos.y; meAv.rotY=z>HZ?0:((14.4-z)>(z+9)?0:Math.PI); meAv.faceGoal=meAv.rotY; } markDirty(); pvYaw=0; pvSpin=0; document.body.classList.add("customizing"); draftLook=me.look.slice(); setOthersVisible(false); updateStandBtn(); renderLook(first); }
 let othersShown=load("mz.others",true);
 function setOthersVisible(v){ npcs.forEach(n=>{ n.root.visible=v&&othersShown; n._ohid=v&&!othersShown; }); remotes.forEach(r=>{ r.root.visible=v&&othersShown; r._ohid=v&&!othersShown; }); }
@@ -7528,7 +7528,7 @@ function syncPvSeg(){ sheetBody.querySelectorAll("[data-act=pv]").forEach(b=>b.s
 function picRow(label,idx,names){ const E=idx===7, im=FACE_AT[E?"eyes":"mouths"], base=E?EYE_PIC:MOUTH_PIC; if(!im) return chipRow(label,idx,names.map(n=>n.replace("💄 ",""))); const tw=E?88:66, th=44, src=im.src, rows=E?6:8, skin=SKIN[draftLook[0]]||SKIN[0];
   return `<div class="group"><span class="group-label">${label}</span><div class="chips">${names.map((n,i)=>{ const lock=!premOwned(idx,i), nm=esc(n.replace("💄 ","")); if(E&&EYE_DROP(i)) return ""; const is2=FV2[(E?"e":"m")+i]; if(i<base&&!is2) return `<button class="chip" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}" style="${lock?"opacity:.55;":""}">${lock?"🔒 ":""}${nm}</button>`; const t=i-base; return `<button class="chip fpic" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}" aria-label="${nm}" title="${nm}" style="width:${tw+6}px;height:${th+6}px;background:${skin} ${is2?fv2BG(E,i,tw,th,3):`url(${src}) ${3-(t%8)*tw}px ${3-Math.floor(t/8)*th}px / ${tw*8}px ${th*rows}px no-repeat`};${lock?"opacity:.5;":""}">${lock?"<i>🔒</i>":""}</button>`; }).join("")}</div><p class="note">🔒 的款式到小鎮西側巷弄的美容院購買。</p></div>`; }
 function chipRow(label,idx,names){ return `<div class="group"><span class="group-label">${label}</span><div class="chips">${names.map((n,i)=>(idx===7&&EYE_DROP(i))||(idx===3&&i===16&&!me.sp)?"":`<button class="chip" data-act="look" data-v="${idx}:${i}" aria-pressed="${draftLook[idx]===i}">${(idx===3&&isStyleX(i)&&!styleOwned(i))||!premOwned(idx,i)?"🔒 ":""}${n}</button>`).join("")}</div>${idx===3?`<p class="note">🔒 的款式到禪房旁的服飾店購買。買了以後顏色在上面的「🎨 衣服顏色」隨時換。</p>`:""}</div>`; }
-const ownHas=(b,k,j)=>{ const c=Math.floor(j/30), v=+(b[k+(c||"")])||0; return Math.floor(v/2**(j%30))%2===1; }; /* (30 to a number: h, h1, e, e1, e2 …) */ function premOwned(i,n){ if(me.sp) return true; const b=(bag.lf&&bag.lf.own)||{}; if(i===1) return n<25||ownHas(b,"h",n-25); if(i===7) return n<15||ownHas(b,"e",n-15); if(i===9) return n<4||ownHas(b,"m",n-4); if(i===13) return n<1||ownHas(b,"n",n-1); return true; }
+const ownHas=(b,k,j)=>{ const c=Math.floor(j/30), v=+(b[k+(c||"")])||0; return Math.floor(v/2**(j%30))%2===1; }; /* (30 to a number: h, h1, e, e1, e2 …) */ function premOwned(i,n){ if(me.sp||HEADLAB_ON) return true; const b=(bag.lf&&bag.lf.own)||{}; if(i===1) return n<25||ownHas(b,"h",n-25); if(i===7) return n<15||ownHas(b,"e",n-15); if(i===9) return n<4||ownHas(b,"m",n-4); if(i===13) return n<1||ownHas(b,"n",n-1); return true; }
 function cloHas(k){ return k<32?!!((bag.clo||0)&(1<<k)):!!((bag.clo2||0)&(1<<(k-32))); } function cloSet(k){ if(k<32) bag.clo=(bag.clo||0)|(1<<k); else bag.clo2=(bag.clo2||0)|(1<<(k-32)); } /* (12/13: past the 32nd outfit the bits go on in bag.clo2) */
 function styleOwned(v){ return !isStyleX(v)||!!me.sp||cloHas(v-STYLEX0); }
 function styxTintRow(){ return `<div class="group"><span class="group-label">🎨 衣服顏色</span><div class="chips">${STYX_TINTS.map(([n,c],i)=>i?`<button class="sw" style="background:${c}" data-act="look" data-v="14:${i}" aria-pressed="${(draftLook[14]|0)===i}" aria-label="${n}"></button>`:`<button class="chip" data-act="look" data-v="14:0" aria-pressed="${!(draftLook[14]|0)}">原色</button>`).join("")}</div><p class="note">隨時都可以在這裡換，不用去服飾店。整套換成這個顏色，金色的地方維持金色。</p></div>`; } /* (12/13 主委「之前商店賣的衣服 請增加玩家自己改顏色的功能」) */
@@ -8170,8 +8170,8 @@ HANDLERS.pGib=async(v,b)=>{ if(!me.sp) return; const id=String(v||""), on=!gibOn
 
 
 
-function renderLook(first){ if(lookTab==="hat") lookTab="face"; if(draftLook&&draftLook[6]){ draftLook[6]=0; try{ meAv.setLook(draftLook); }catch(e){} } if(lookTab==="nose") lookTab="eyes"; if(!["me","face","eyes","mouth","hair","wear"].includes(lookTab)) lookTab="me";
-  const tabs=[["me","名字"],["face","臉"],["eyes","眼睛"],["mouth","嘴巴"],["hair","髮型"],["wear","服裝"]];
+function renderLook(first){ if(lookTab==="hat") lookTab="face"; if(draftLook&&draftLook[6]){ draftLook[6]=0; try{ meAv.setLook(draftLook); }catch(e){} } if(lookTab==="nose") lookTab="eyes"; if(!["me","face","eyes","mouth","hair","wear"].includes(lookTab)&&!(lookTab==="head"&&window.HEADLAB)) lookTab="me";
+  const tabs=[...(window.HEADLAB?[["head","新頭型"]]:[]),["me","名字"],["face","臉"],["eyes","眼睛"],["mouth","嘴巴"],["hair","髮型"],["wear","服裝"]];
   let c=document.getElementById("lookCtl"); if(!c){ c=document.createElement("div"); c.id="lookCtl"; document.body.appendChild(c); }
   c.innerHTML=`<button data-act="spin" data-v="-1" aria-label="向左轉">⟲</button><button data-act="pv" data-v="full" aria-pressed="${pvMode==="full"}">全身</button><button data-act="pv" data-v="face" aria-pressed="${pvMode==="face"}">臉</button><button data-act="spin" data-v="1" aria-label="向右轉">⟳</button>`;
   c.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); HANDLERS[b.dataset.act](b.dataset.v,b); c.querySelectorAll("[data-act=pv]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.v===pvMode))); });
@@ -8183,12 +8183,15 @@ function renderLook(first){ if(lookTab==="hat") lookTab="face"; if(draftLook&&dr
     <p class="note">換手機或換 App 時，輸入取回碼就能找回角色。</p></div>
     <div class="group"><span class="group-label">玩家 ID</span><div class="mail-row"><input class="mail-box code-in" readonly value="${esc(load("mz.id","")||"（連上線後才會有）")}" aria-label="我的玩家 ID"><button class="good mail-copy" data-act="copyPid"><span class="name">複製</span></button></div><p class="note">找主委幫忙（補平安幣、查問題）時，把這串傳給主委。</p></div>`; }
   else body+=`<input type="hidden" id="nameInput" value="${esc(me.name)}">`;
+  if(lookTab==="head") body+=window.HEADLAB.html();
   if(lookTab==="face") body+=swRow("膚色",0,SKIN)+chipRow("眉毛",8,BROWS)+chipRow("腮紅",10,BLUSH)+chipRow("臉部配件",11,EXTRA);
   if(lookTab==="eyes") body+=picRow("眼睛",7,EYES)+pfRows("微調眼睛",[[4,"大小"],[5,"間距"],[6,"上下"]],"face"); if(lookTab==="mouth") body+=picRow("嘴巴",9,MOUTHS)+pfRows("微調嘴巴和鼻子",[[7,"嘴巴大小"],[8,"嘴巴上下"],[9,"鼻子上下"]],"face");
   if(lookTab==="hair") body+=chipRow("髮型",1,HAIRS)+swRow("髮色",2,HAIRC)+`<div id="dyeWrap">${dyeRow(draftLook)}</div><p class="note">✂️ 的款式到美容院剪（A、B 系列是主委送的）。</p>`;
   if(lookTab==="wear") body+=(isStyleX(draftLook[3]|0)?styxTintRow():swRow("🎨 衣服顏色",4,OUTFIT)+swRow("🎨 配色",5,ACCENT))+chipRow("款式",3,STYLES) /* (12/19 21:21 主委「調整衣服顏色 改成自己的變裝系統也可以 不用跑到商店才可以」: the colour rows sit on top now, and change with the outfit you pick — before, picking a 服飾店 outfit left the plain-outfit swatches showing, which do nothing on it, so players thought colours were only in the shop) */ /* (12/18 21:58 主委「他這件風衣 他說他設定黑色 但出來便卡其色」: with a 服飾店 outfit on, the 「衣服顏色」 and 「配色」 rows did nothing — a player picked black there and the coat stayed khaki. Now only the row that works is shown: 服飾店衣服的顏色 for a 服飾店 outfit, 衣服顏色 and 配色 for the others) */+chipRow("身上配件",12,GEAR);
   body+=`<div class="row"><button class="secondary" data-act="randomLook">隨機一套</button><button class="primary" data-act="saveLook">${first?"進入大殿":"完成"}</button></div>`;
-  openSheet("look",first?"打扮一下再進殿":"換造型",body); pfWire(); if(lookTab==="hair") dyeSync(); }
+  openSheet("look",first?"打扮一下再進殿":"換造型",body); pfWire(); if(lookTab==="head") window.HEADLAB.wire(sheetBody); if(lookTab==="hair") dyeSync(); }
+/* 新頭型試裝 (12/27 主委「用那個模型取代現在的頭 然後我要放上五官根頭髮試試看能不能用」): only on the head-test site; every hairdo, eye and mouth is open there */
+if(HEADLAB_ON){ lookTab="head"; const s=document.createElement("script"); s.src="headlab.js?v=1"; s.onload=()=>{ try{ window.HEADLAB_INIT({T,HANDLERS,PF_R,toast,relook:()=>{ try{ meAv.setLook(customizing&&draftLook?draftLook:me.look); }catch(e){} },rerender:()=>{ if(sheetKind==="look"&&lookTab==="head"){ const y=sheetBody.scrollTop; renderLook(firstVisitPending); sheetBody.scrollTop=y; } }}); }catch(e){ console.warn("headlab",e); } }; document.head.appendChild(s); }
 /* (造型代碼 removed 11/22 主委「刪除造型代碼」— the 取回碼 does the same job through the server) */
 HANDLERS.spin=v=>{ pvSpin=0; pvYaw+= (+v)*Math.PI/4; };
 HANDLERS.pv=v=>{ if(v==="turn"){ pvSpin=Math.PI*2; return; } pvMode=v; syncPvSeg(); };
