@@ -1,7 +1,7 @@
 /* ===== 建模工具：直接把形狀寫進一塊大陣列，一戶合成一個模型 ===== */
 const PI=Math.PI, A='A', Bc='B', C='C', Dc='D';
 const cream=0xffebbf, milk=0xfff5db, wood=0x904729, dark=0x4a2f2c, iron=0x3b4045, silver=0xc3ccd0, gold=0xf3ad3c, red=0xc8372b, gl=0x7fb0bd, stoneC=0xb8ad9b, brickC=0xb5533a, jade=0x3f8f78, leafG=0x559741, bamboo=0xc9ae62;
-const FH=2.7, GH=2.85, SIZES=[[4.2,4.0],[4.8,4.4],[5.3,4.8]];
+const FH=2.7, GH=2.85, SIZES=[[4,4],[4,4],[4,4]]; /* 小、中、大外面占地一樣（12/28 主委「改成一樣大」）：每一戶的院子才會一樣，差別在屋裡和樓層 */
 const lin=(()=>{const m=new Map();return h=>{let c=m.get(h);if(!c){c=new T.Color(h).convertSRGBToLinear();m.set(h,c);}return c;};})();
 let W=0,Q=0,I=0,P=new Float32Array(3e5),N=new Float32Array(3e5),K=new Float32Array(3e5),U=new Float32Array(3e5),X=new Uint32Array(3e5);
 let ctx={A:0xffffff,B:0xffffff,C:0xffffff,D:wood,wl:0}, cur=new T.Matrix4(), swap=false;

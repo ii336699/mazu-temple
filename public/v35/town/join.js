@@ -354,6 +354,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
   }
   // 天后東村北邊的步道：步行圖上有一條看不見的線，東西都沒有卻走不過去（12/27 主委）
   if(x>85&&x<134.8&&z>-120&&z<-118)return true;
+  // 市集攤位往廣場移了一公尺，讓後面四戶的院子跟大家一樣大（12/28 主委「改成一樣大」）
+  if(x>35.8&&x<58.2&&z>-99.9&&z<-95.9)return z<-98.9||Math.abs(((x-35)%6)-3)>1.75;
   const i=Math.round((z+305)*4)*1181+Math.round((x+110)*4);
   return !!(bits[i>>3]&(1<<(i&7)));
  }

@@ -1,5 +1,5 @@
 /* ===== 地塊 ===== */
-const PLOTS=/*PLOTS*/.map(p=>({lot:p[0],x:p[1],z:p[2],back:p[3],w:p[4],d:p[5],ow:p[6],od:p[7],fl:p[8]}));
+const PLOTS=/*PLOTS*/.map(p=>({lot:p[0],x:p[1],z:p[2],back:p[3],w:p[4],d:p[5],ow:p[6],od:p[7],fl:p[8],o:[p[9],p[10],p[11]]})); /* 每塊地都是 7.2×6；o＝改之前的位置和大小，原本那棟房子已經不在了，走路要放行 */
 const AT=new Map(PLOTS.map((p,i)=>[p.lot,i]));
 const WALLC=[0xffe3b2,0xaccfcc,0xffc499,0xf1ece0,0xffdd93,0xb8d1ac,0xfab19e,0xd5e1df,0xc98f5a,0x8a5a3a,0xb5533a,0xc9c0b0,0x8fb3a8,0x5f6468];
 const TRIMC=[0xbf4831,0x426474,0x874136,0x477576,0x643b32,0x565674,0x395545,0x904729,0xfff5db,0x3b3f46,0x306257,0xc8372b];
@@ -14,11 +14,11 @@ const res=(o,i,c)=>{let j=i;for(let n=0;n<3;n++){const t=o.fl[j].sm[c];if(t<0||t
 const FIELD=[['m','ca'],['w','ws','wk'],['b'],['a'],['d']];
 const own=(o,i,c)=>{const r=res(o,i,c);for(const k of FIELD[c])o.fl[i][k]=r[k];o.fl[i].sm[c]=-1;return o.fl[i];};
 function link(o,i,c,t){ let j=t;for(let n=0;n<3;n++){if(j===i){own(o,t,c);break;}const q=o.fl[j].sm[c];if(q<0||q>=o.f)break;j=q;}o.fl[i].sm[c]=t; }
-const grid=p=>({nx:Math.floor(p.w-.2),nz:Math.floor(p.d-.2)});
+const grid=p=>({nx:Math.floor(p.w-.2),nz:Math.floor(p.d+.01)});
 const cellPos=(p,i,j)=>{const g=grid(p);return[i-g.nx/2+.5,-(p.d-g.nz)/2-.5-j];};
 function clampH(p,o){ const [W1,D1]=SIZES[o.s],mx=Math.max(0,p.w/2-W1/2-.2),z0=-(p.d-D1-.35);o.hx=Math.max(-mx,Math.min(mx,o.hx));o.hz=Math.max(z0,Math.min(-.75,o.hz));return o; }
 const STEP=TREE.length+3;
-function hitsHouse(p,o,i,j){ if(o.gone)return false;const [W1,D1]=SIZES[o.s],[x,z]=cellPos(p,i,j);return x>o.hx-W1/2-.42&&x<o.hx+W1/2+.42&&z<o.hz+.35&&z>o.hz-D1-.4; }
+function hitsHouse(p,o,i,j){ if(o.gone)return false;const [W1,D1]=SIZES[o.s],[x,z]=cellPos(p,i,j);return x>o.hx-W1/2-.38&&x<o.hx+W1/2+.38&&z<o.hz+.35&&z>o.hz-D1-.4; }
 const doorX=o=>(o.mir?-1:1)*SIZES[o.s][0]*.25;
 function freeCell(p,o,i,j,t){ if(hitsHouse(p,o,i,j))return'房子占著這一格';const [x,z]=cellPos(p,i,j);if(t!==STEP&&Math.abs(x-o.hx-doorX(o))<.75&&z>o.hz)return'這裡是門口的走道';return''; }
 const isTree=t=>t<NT, big=t=>isTree(t)&&!TREE[t].pl, treesOf=o=>o.it.filter(t=>big(t[0])).length, spec=t=>isTree(t)?TREE[t]:ITEM[t-NT];

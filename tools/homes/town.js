@@ -10,9 +10,9 @@ function starter(i,tier){ const p=PLOTS[i],r=rng(p.lot+3),o=base0(),J=n=>r()*n|0
   put(pick(GIFT),1);put(23,J(3));if(FREE.item.length&&J(2))put(NT+pick(FREE.item),1);return o; }
 
 /* 基礎外觀（12/28 主委「玩家買房子後 要有一套基礎外觀」）：每個人買到的都是同一套，只有牆、屋頂、門的顏色照地塊輪流，整條街才不會一個顏色。
-   粉牆、格子窗、木門、瓦頂、白木籬、門口信箱，院子一棵樹一叢灌木。小房子一層，中、大兩層，大的多一個木陽台 */
+   粉牆、格子窗、木門、瓦頂、白木籬、門口信箱，院子一棵樹一叢灌木。小房子一層、中房子兩層、大房子三層，大的多一個木陽台 */
 const BASEC=[[0xffe3b2,0x306257,0x904729],[0xf1ece0,0xb5442e,0x3f7d63],[0xaccfcc,0x7b3d31,0x643b32],[0xffc499,0x474f64,0x904729],[0xb8d1ac,0x944229,0xb07a48],[0xffdd93,0x3c6971,0x643b32]];
-function basic(i,tier){ const p=PLOTS[i],o=base0(),t=tier||0,[a,b,c]=BASEC[i%BASEC.length];o.s=t;o.f=t?2:1;o.mir=i&1;o.fl=[flr(0,a,0,0,0,1<<4),flr(0,a,0,t>1?1:0,0,0),flr(0,a,0,0,0,0)];
+function basic(i,tier){ const p=PLOTS[i],o=base0(),t=tier||0,[a,b,c]=BASEC[i%BASEC.length];o.s=t;o.f=t+1;o.mir=i&1;o.fl=[flr(0,a,0,0,0,1<<4),flr(0,a,0,t>1?1:0,0,0),flr(0,a,0,0,0,0)];
   o.roof=0;o.cc=b;o.door=1;o.cd=c;o.cb=0x643b32;o.top=0;o.fence=1;o.gnd=0;o.hx=i&1?-9:9;o.hz=-2.1;clampH(p,o);
   const g=grid(p),put=(k,ok)=>{let best=null,bd=-1;for(let x=0;x<g.nx;x++)for(let z=0;z<g.nz;z++){if(freeCell(p,o,x,z,k)||o.it.some(q=>Math.abs(q[1]-x)+Math.abs(q[2]-z)<2))continue;const [u,v]=cellPos(p,x,z),far=Math.min(Math.abs(u-o.hx),3.6)-(ok?0:Math.abs(v+1))*.3-Math.abs(v+p.d*.35)*(ok?.2:0);if(far>bd){bd=far;best=[x,z];}}if(best)o.it.push([k,best[0],best[1],0,1,0]);};put(0,1);put(23,0);return o; }
 
@@ -21,7 +21,7 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
   /* 每種材質先掛一個空的東西：新地圖載入時會替場景裡的材質加上調色和積雪，這樣後來才蓋的房子也有 */
   for(const m1 of [MN,MNF,MF,...Object.values(TS.mats)]){const e=new T.BufferGeometry();e.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));const q=tagM(new T.Mesh(e,m1));q.visible=false;q.name='住宅・材質';G.add(q);}G.updateMatrixWorld(true);
   const homes=[],codes=[],far=[],trs=[],near=new Map(),C=PLOTS.map(p=>{const [x,z]=worldOf(p,0,-p.d/2);return[x,z];}),GR=new Map();
-  PLOTS.forEach((p,i)=>{const [cx,cz]=C[i],a=p.w/2+1,b=p.d/2+1;for(let x=Math.floor((cx-a)/8);x<=Math.floor((cx+a)/8);x++)for(let z=Math.floor((cz-b)/8);z<=Math.floor((cz+b)/8);z++){const k=x*1000+z;(GR.get(k)||GR.set(k,[]).get(k)).push(i);}});
+  PLOTS.forEach((p,i)=>{const [cx,cz]=C[i],a=Math.max(p.w/2,p.o[1]/2+Math.abs(p.o[0]-p.x))+1,b=Math.max(p.d/2,p.o[2]-p.d/2)+1;for(let x=Math.floor((cx-a)/8);x<=Math.floor((cx+a)/8);x++)for(let z=Math.floor((cz-b)/8);z<=Math.floor((cz+b)/8);z++){const k=x*1000+z;(GR.get(k)||GR.set(k,[]).get(k)).push(i);}});
   /* 門燈照在地上的光圈和燈旁邊的光暈：全鎮各一次畫完 */
   const LT=(()=>{const n=PLOTS.length,cv=document.createElement('canvas');cv.width=cv.height=96;const x=cv.getContext('2d'),g=x.createRadialGradient(48,48,0,48,48,48);for(const [r,a] of [[0,.95],[.3,.5],[.65,.14],[1,0]])g.addColorStop(r,`rgba(255,184,92,${a})`);x.fillStyle=g;x.fillRect(0,0,96,96);const tx=new T.CanvasTexture(cv);
     const mt=o=>{o.userData.noSnow=1;return o;},pm=mt(new T.MeshBasicMaterial({map:tx,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false})),hm=mt(new T.PointsMaterial({map:tx,size:1.7,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false}));
@@ -34,7 +34,8 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
     if(!o.gone)for(const t of o.it){if(t[0]===STEP)continue;const [x,z]=cellPos(p,t[1],t[2]),K0=spec(t[0]);if(isTree(t[0])){if(!K0.pl)c.push([x,z,.36]);continue;}if(K0.far[2]>.25)c.push([x,z,.42*[.78,1,1.25][t[4]]]);}
     SOL[i]=[b,c]; }
   /* 自己的房子不會走進去，院子可以逛；回 undefined＝不是我管的地方 */
-  function walk(x,z){ const L=GR.get(Math.floor(x/8)*1000+Math.floor(z/8));if(!L)return;for(const i of L){const p=PLOTS[i],u=p.back?p.x-x:x-p.x,v=p.back?p.z-z:z-p.z;if(Math.abs(u)>p.w/2||v>.62||v< -p.d)continue;const s=SOL[i];if(!s)return;for(const q of s[0])if(u>q[0]&&u<q[1]&&v>q[2]&&v<q[3])return false;for(const q of s[1])if((u-q[0])**2+(v-q[1])**2<q[2]*q[2])return false;return true;} }
+  function walk(x,z){ const L=GR.get(Math.floor(x/8)*1000+Math.floor(z/8));if(!L)return;for(const i of L){const p=PLOTS[i],u=p.back?p.x-x:x-p.x,v=p.back?p.z-z:z-p.z;if(Math.abs(u)>p.w/2||v>.62||v< -p.d)continue;const s=SOL[i];if(!s)return;for(const q of s[0])if(u>q[0]&&u<q[1]&&v>q[2]&&v<q[3])return false;for(const q of s[1])if((u-q[0])**2+(v-q[1])**2<q[2]*q[2])return false;return true;}
+    for(const i of L){const p=PLOTS[i],v=p.back?p.z-z:z-p.z;if(Math.abs(x-p.o[0])<p.o[1]/2+.3&&v<.62&&v>-p.o[2])return true;} }
   function set(lot,code,tier,gone){ const i=AT.get(lot);if(i===undefined)return;const key=(code||'')+'|'+tier+'|'+(gone?1:0);if(codes[i]===key)return;codes[i]=key;let o=null;try{o=code?decode(code,PLOTS[i]):null;}catch(e){}if(!o)o=starter(i,tier);if(o.s!==tier){o.s=tier;o=fit(o,PLOTS[i]);}homes[i]=o;far[i]=farParts(PLOTS[i],o);trs[i]=treeParts(PLOTS[i],o,i);const n=near.get(i);if(n)n.old=true;if(!queue.includes(i))queue.push(i);solids(i);LT.old=true;dirty=true; }
   /* 每一戶的細緻模型載入時就全部蓋好，走路時不用再蓋（以前走近才蓋，所以會卡一下、跳出東西）。之後只有主人改了外觀才重蓋那一戶 */
   function bakeNear(i){ const t0=performance.now();let n=near.get(i);if(!n){const p=PLOTS[i];n={mesh:tagM(new T.Mesh(new T.BufferGeometry(),MN))};n.mesh.castShadow=n.mesh.receiveShadow=true;n.mesh.name='住宅・'+p.lot;n.mesh.position.set(p.x,0,p.z);n.mesh.rotation.y=p.back?PI:0;n.mesh.matrixAutoUpdate=false;n.mesh.updateMatrix();G.add(n.mesh);n.mesh.updateMatrixWorld(true);near.set(i,n);}
