@@ -18,11 +18,11 @@ w=require('./worker.cjs')(w)
 if(!h.includes('/* couture:gift-client-v1 */')||!h.includes('CoutureVisual.tick(this,')||
    !w.includes('/* couture:chair-only-v1 */')||!w.includes('return coutureGive('))
  throw Error('Couture renderer or grant guard is missing')
-const models=['loom',...items.map((_,i)=>'look'+i),...items.map((_,i)=>'extra'+i),'effects']
+const models=['loom',...items.map((_,i)=>'look'+i),...items.map((_,i)=>'extra'+i),'effects','storm']
 const js='(function(){\n'+models.map(name=>read(path.join(__dirname,name+'.js'))).join('\n;\n')+'\n})();\n'
 new Function(js)
 for(const s of h.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(s[1])
-const files=[...ids.map(id=>'icons/'+id+'.webp'),...items.map((_,i)=>i===11?'cloth/11-feather.webp':'cloth/'+i+'.webp'),'glyphs.webp','regalia.webp','embers.webp']
+const files=[...ids.map(id=>'icons/'+id+'.webp'),...items.map((_,i)=>i===11?'cloth/11-feather.webp':'cloth/'+i+'.webp'),'glyphs.webp','regalia.webp','embers.webp','mist.webp']
 for(const name of files){
  const f=path.join(__dirname,'assets',name),buf=fs.readFileSync(f)
  if(buf.toString('ascii',0,4)!=='RIFF'||buf.toString('ascii',8,12)!=='WEBP')throw Error('Missing WebP '+name)
