@@ -352,6 +352,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
   if(z< -89&&z> -98&&x>33&&x<61){
    if([[36.6,-92.6],[40.6,-94.6],[53.6,-94.6],[57.8,-92.6],[44.1,-92.4],[43.2,-96.6],[59,-96.6]].some(([a,b])=>Math.hypot(x-a,z-b)<.58))return false;
   }
+  // 天后東村北邊的步道：步行圖上有一條看不見的線，東西都沒有卻走不過去（12/27 主委）
+  if(x>85&&x<134.8&&z>-120&&z<-118)return true;
   const i=Math.round((z+305)*4)*1181+Math.round((x+110)*4);
   return !!(bits[i>>3]&(1<<(i&7)));
  }

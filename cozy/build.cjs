@@ -52,7 +52,7 @@ W('const full = b.full; if (!full || typeof full !== "object" || !full.bag || !f
 H('if(!f.hide&&(s.inv[i]|0)>0)', 'if(!f.hide&&(!f.gift||invN(i)>0)&&(s.inv[i]|0)>0)');
 H('if(F.id==="cozyh04"', 'if(F.theme===1)pearlGlass(o,T);if(F.id==="cozyh04"');
 H('function rugApply(){ const D=R;', 'function rugApply(){ const D=R;if(FLOORS[V.f]?.j===4){D.rug.visible=false;(D.rugX||[]).forEach(m=>m.visible=false);return}');
-H('cozyUV(D,FLOORS[V.f],WALLS[V.w]);','cozyUV(D,FLOORS[V.f],WALLS[V.w]);if(FLOORS[V.f]?.j===4&&!D.turf)meadow(T,D);if(D.turf){D.turf.visible=FLOORS[V.f]?.j===4;D.turf.scale.set(RW/6,1,RD/5)}');
+H('cozyUV(D,FLOORS[V.f],WALLS[V.w]);','cozyUV(D,FLOORS[V.f],WALLS[V.w]);if(FLOORS[V.f]?.j===4&&!D.turf)meadow(T,D);if(D.turf){D.turf.visible=FLOORS[V.f]?.j===4;D.turf.scale.set(RW/6,1,RD/5);turfCut(D)}');
 H('const k=tab, i=cur(); let items="", extra="";','const k=tab, i=cur(); if(k==="r"&&FLOORS[V.f]?.j===4){$r("#rP").innerHTML=tabsH("r")+"<p class=rm-tip>草地上暫不鋪地毯，換成其他地板即可顯示。</p>";$r("#rP").querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;if(tab==="u")endAct();draw()});return}let items="", extra="";');
 H('const cozyStart=FURN.length',read('cozy/effects.js')+'\nconst cozyStart=FURN.length');
 H('f.theme=j;', 'f.theme=j;if(f.id==="cozyf03")f.top=.575;');
@@ -64,4 +64,5 @@ H('if(F&&LAMPS[F.id]&&t[6]) on.push(n);','if(F?.gift&&F.k===1)cozyPower(D.fg.chi
 H('LAMPS[f.id]=[.78,f.theme===7?"#b6f1ff":"#ffda98"]','LAMPS[f.id]=[[.931,.446,.41,.409,.662,.94,.428,.51,.519,.457][f.theme],["#ffc057","#ffcf87","#ffe69b","#ffcf87","#fff1d5","#76ebff","#ffcf87","#adf3ff","#ffcf87","#ffcf87"][f.theme]]');
 H('try{ renderer.render(D.S,c); }','try{ cozyFrame(D,performance.now()*.001);renderer.render(D.S,c); }');
 H('if(F.id==="appl12"&&window.MZ_FRIDGE','if(F.gift&&F.k===9){cozyScreen(g,F);return}if(F.id==="appl12"&&window.MZ_FRIDGE');
+H('if(R) inWalls(R); }','if(R){ inWalls(R);turfCut(R); } }');
 fs.writeFileSync('public/index.html',h);fs.writeFileSync('src/worker.js',w);

@@ -131,7 +131,7 @@ function cozyScreen(g,F){
  const m=fx.screen;
  if(!fx.channel){
   const index=[4,1,5,4,4,5,1,1,5,5][F.theme];
-  fx.channel=new T.TextureLoader().load("room/f/cozy"+"abcdefghij"[index]+"wall.jpg");
+  fx.channel=new T.TextureLoader().load("room/f/cozy"+"abcdefghij"[index]+"wall.webp");
   fx.channel.encoding=T.sRGBEncoding;fx.channel.repeat.x=8/9;fx.channel.offset.x=1/18;
  }
  m.emissiveMap=m.emissiveMap?null:fx.channel;

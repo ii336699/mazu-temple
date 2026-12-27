@@ -9,12 +9,14 @@ const need=(v,i)=>{const g=(a,n)=>{if(n<=a.length)return a;const b=new a.constru
 const prim=new Map(),pr=(k,f)=>{let g=prim.get(k);if(!g){const o=f();g={p:o.attributes.position.array,n:o.attributes.normal.array,i:o.index.array};prim.set(k,g);}return g;};
 const eu=new T.Euler(0,0,0,'ZYX'),mt4=new T.Matrix4(),mv=new T.Matrix4();
 /* 玻璃：40＝窗玻璃（看得到一點屋內），41＝其他玻璃（只反光） */
-const GLASS=new Map([[0x7fb0bd,40],[0x8fc4d1,40],[0xaed6de,41],[0xa8d6de,41],[0x9fcdd6,41],[0x9fd3dc,41],[0xdbe9ec,41]]);
+/* 43＝燈：晚上自己發亮。燈罩的顏色直接認得；其他顏色的燈用 glow() 包起來 */
+let GLOW=0;const glow=f=>{GLOW=43;f();GLOW=0;};
+const GLASS=new Map([[0xffe9a0,43],[0xffe27a,43],[0x7fb0bd,40],[0x8fc4d1,40],[0xaed6de,41],[0xa8d6de,41],[0x9fcdd6,41],[0x9fd3dc,41],[0xdbe9ec,41]]);
 /* pat：0 素面；其他＝圖樣編號；-1＝跟著這層樓的牆面走 */
 function emit(g,sx,sy,sz,x,y,z,a,b,d,c,pat,shade){
   const nv=g.p.length/3;need(nv,g.i.length);
   eu.set(a,b,d,'ZYX');mt4.makeRotationFromEuler(eu);mt4.setPosition(x,y,z);mv.multiplyMatrices(cur,mt4);const e=mv.elements,l=Math.hypot(e[0],e[1],e[2])||1;
-  const k=lin(typeof c==='string'?ctx[c]:c),pt=pat<0?ctx.wl:pat||GLASS.get(c)||0;
+  const k=lin(typeof c==='string'?ctx[c]:c),pt=pat<0?ctx.wl:pat||GLOW||GLASS.get(c)||0;
   for(let i=0;i<nv;i++){const j=i*3,o=(W+i)*3,px=g.p[j]*sx,py=g.p[j+1]*sy,pz=g.p[j+2]*sz;let nx=g.n[j]/sx,ny=g.n[j+1]/sy,nz=g.n[j+2]/sz;const q=Math.hypot(nx,ny,nz)*l||1;nx/=q;ny/=q;nz/=q;
     const wx=P[o]=e[0]*px+e[4]*py+e[8]*pz+e[12],wy=P[o+1]=e[1]*px+e[5]*py+e[9]*pz+e[13],wz=P[o+2]=e[2]*px+e[6]*py+e[10]*pz+e[14];
     const mx=N[o]=e[0]*nx+e[4]*ny+e[8]*nz,my_=N[o+1]=e[1]*nx+e[5]*ny+e[9]*nz,mz=N[o+2]=e[2]*nx+e[6]*ny+e[10]*nz;

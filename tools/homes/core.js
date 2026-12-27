@@ -46,7 +46,9 @@ function drawHouse(o){ setSize(o.s);const k=o.mir?-1:1,dx=k*w*.25,wx=-k*w*.232,t
       const wn=WIN[res(o,i,1).w];for(const x of q.win)at(x,wy,0,0,wn.f);if(!i)at(dx,0,0,0,DOOR[o.door].f);
       const bl=i?res(o,i,2).b:0;if(bl){const b0=BAL[bl-1];b0.f();if(b0.post){const lo=i>1&&BAL[res(o,i-1,2).b-1]?.post?-FH+2.2:-y;for(const s of[-1,1]){B(Bc,s*(m-.1),lo/2,b0.post,.16,-lo,.16);if(lo===-y)B(stoneC,s*(m-.1),-y+.2,b0.post,.34,.4,.34,0,0,0,0,2);}}}
       const aw=res(o,i,3).a;if(aw)at(0,i?-.12:0,0,0,AWN[aw-1].f);
-      const dm=res(o,i,4).d;DEC.forEach((e,n)=>{if(dm>>n&1)at(0,i?-.03:0,0,0,()=>e.f(q));}); }); }
+      const dm=res(o,i,4).d;DEC.forEach((e,n)=>{if(dm>>n&1)at(0,i?-.03:0,0,0,()=>e.f(q));});
+      /* 每一戶門邊都有一盞門燈（掛了壁燈或紅燈籠就用那個） */
+      if(!i&&!(dm&5))at(dx-k*.98,2.02,0,0,()=>{B(iron,0,.16,.1,.05,.2,.2);B(iron,0,.12,.17,.24,.05,.24);B(0xffe9a0,0,-.02,.17,.16,.24,.16);B(iron,0,-.16,.17,.2,.04,.2);}); }); }
   at(0,top,0,0,()=>{ROOF[o.roof].f();const fl0=FLAT(o.roof),far=ROOF[o.roof].far;TOPDEC.forEach((e,n)=>{if(!(o.top>>n&1)||e.flat&&!fl0)return;const [u,v]=TSLOT[n];if(fl0)at(k*u*w,.2,-v*d,0,e.f);else if(n===0)at(-k*w*.29,RTOP[o.roof]*.42,-d*.74,0,e.f);else at(k*u*w*(far==='h'?.35:far==='f'?0:.9)+(far==='f'?0:0),RTOP[o.roof]-.05,far==='f'?-d*(.5+u):-d/2,0,e.f);});}); }
 function fenceRuns(p,o){ const x=p.w/2-.16,zb=-p.d+.16,g=o.hx+doorX(o);return[[-x,zb,x,zb,PI],[-x,-.16,-x,zb,-PI/2],[x,-.16,x,zb,PI/2],[-x,-.16,g-.75,-.16,0],[g+.75,-.16,x,-.16,0]].map(r=>[...r,Math.hypot(r[2]-r[0],r[3]-r[1])]).filter(r=>r[5]>.35&&(r[4]!==0||r[2]>r[0])); }
 const itemCol=t=>t[5]||spec(t[0]).col||0xffffff;
