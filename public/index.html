@@ -7707,7 +7707,7 @@ function giftApply(g){ if(g.kind==="cat"){ /* (12/12 15:06 主委「可以直接
   if(g.kind==="pk"){ if(!Array.isArray(g.it)) return; try{ LIFE.pgGot([{g:"c"+Date.now(),kind:"pk",it:g.it,from:g.from||"主委"}]); profSave(true); }catch(e){} return; } if(g.kind==="x"){ try{ if(giftXApply(g.k,g.n)){ saveBag(); markDirty(); giftCard(g); } }catch(e){} return; } if(g.kind==="gacha"){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+Math.max(1,g.n|0)); saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="acc"){ if(!ACC[g.k]) return; accState().owned[g.k]=1; saveBag(); markDirty(); giftCard(g); return; } if(g.kind==="coins") bag.coins+=g.n; else if(GOOD_BY[g.k]){ bag.items[g.k]=(bag.items[g.k]||0)+g.n; if(g.k==="fu") meAv.setAmulet(true); } else return; saveBag(); markDirty(); giftCard(g); }
 const mzHead=()=>{ const h={"content-type":"application/json"}; try{ const u=localStorage.getItem("mz.u"); if(u) h["x-mzu"]=u; }catch(e){} return h; }; /* (says which character it is, for browsers that drop the cookie) */
 const GIFT_SEEN=new Set(load("mz.giftSeen",[]));
-async function giftFetch(){ if(!NET_ME()) return; try{ const key=me.sp&&myPid()?ck():""; const r=await fetch("/gifts?my=1"+(key?"&pid="+encodeURIComponent(myPid()):""),{cache:"no-store",headers:key?{...mzHead(),"x-key":key}:mzHead()}); /* (the chair: also the gifts sent to its player ID, 12/9) */ const j=await r.json(); let any=false; try{ if(j.dan&&window.MZ_DAN) MZ_DAN.set(j.dan); }catch(e){}
+async function giftFetch(){ if(!NET_ME()) return; try{ const key=me.sp&&myPid()?ck():""; const r=await fetch("/gifts"+(key?"?pid="+encodeURIComponent(myPid()):""),{cache:"no-store",headers:key?{...mzHead(),"x-key":key}:mzHead()}); /* (the chair: also the gifts sent to its player ID, 12/9) */ const j=await r.json(); let any=false; try{ if(j.dan&&window.MZ_DAN) MZ_DAN.set(j.dan); }catch(e){}
     const PK=[]; /* (12/7: gifts from other players — all of them in one card) */ const GAS=new Set(bag.gaSeen||[]); /* server-wide gifts: remembered in the bag (and the save code's profile) so each is taken once */
     (j.gifts||[]).forEach(g=>{ if(!g) return; if(g.all){ if(GAS.has(g.g)) return; GAS.add(g.g); bag.gaSeen=[...GAS].slice(-40); } else { if(GIFT_SEEN.has(g.g)) return; GIFT_SEEN.add(g.g); } any=true; if(g.kind==="pk"){ PK.push(g); return; } giftApply({kind:g.kind,k:g.k,n:Math.max(1,g.n|0),from:g.from}); }); if(PK.length) try{ LIFE.pgGot(PK); }catch(e){ console.warn("pgGot",e); }
     if(any){ save("mz.giftSeen",[...GIFT_SEEN].slice(-60)); saveBag(); profSave(true); } }catch(e){} }
@@ -27680,13 +27680,12 @@ const pgIc=(c,k,w)=>c==="m"?`<img src="${myPic(+k)}" alt="" style="width:${w}px;
 function pgHave(){ const g=GI(), d=LF();
   return { b:Object.keys(g).filter(k=>k.startsWith("bug:")&&g[k]>0&&BUG_BY[k.slice(4)]&&!pgBound69(k.slice(4))).map(k=>({c:"b",k:k.slice(4),n:g[k]})),
     d:Object.keys(g).filter(k=>k.startsWith("dig:")&&g[k]>0&&pgDigOk(k.slice(4))).map(k=>({c:"d",k:k.slice(4),n:g[k]})),
-    f:d.inv.map(([id,sz],i)=>FBY[id]&&!pgBound69(id)?{c:"f",k:id,i,s:sz}:null).filter(Boolean),
-    m:myHave().map(i=>({c:"m",k:String(i),n:MQ().b[i]})) }; } /* (12/27 20:31 主委「神秘昆蟲…也不能送禮」) */
+    f:d.inv.map(([id,sz],i)=>FBY[id]&&!pgBound69(id)?{c:"f",k:id,i,s:sz}:null).filter(Boolean) }; } /* (12/27 21:00 主委「神秘昆蟲不能互送 只有我能送」: not here, nor in the worker's /pgift) */
 function pgFix(H){ PG.sel=PG.sel.filter(s=>{ if(s.c==="f") return H.f.some(q=>q.i===s.i&&q.k===s.k&&q.s===s.s); const q=H[s.c].find(z=>z.k===s.k); if(!q) return false; s.n=Math.min(s.n,q.n,20); return s.n>0; }); }
 function pgWho(){ PG.to=null; const mine=myPid(); const here=[...remotes.entries()].filter(([id])=>PG_OK(id)&&id!==mine).map(([id,av])=>[id,av.name||"香客"]); try{ const F=window.MZ_FAKE; if(F) F.list().forEach(av=>here.push([F.id(av),F.name(av)])); }catch(e){} here.sort((a,b)=>String(a[1]).localeCompare(String(b[1]),"zh-Hant")); /* (12/8: the make-believe players are listed with the real ones) */
   const met=pgMet().filter(q=>q[0]!==mine&&!here.some(h=>h[0]===q[0])).slice(0,12);
   const row=(id,nm,sub)=>`<button class="good" data-act="pgTo" data-v="${esc(id)}"><span class="name">${esc(nm)}</span><span class="meta">${sub}</span></button>`;
-  openSheet("pgift","🎁 送禮給玩家",`<p class="lead">把昆蟲、神秘昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。</p>
+  openSheet("pgift","🎁 送禮給玩家",`<p class="lead">把昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。</p>
     <div class="group"><span class="group-label">這一殿的玩家</span>${here.length?`<div class="goods">${here.map(q=>row(q[0],q[1],"在線上")).join("")}</div>`:`<p class="note">這一殿現在沒有其他玩家。</p>`}</div>
     ${met.length?`<div class="group"><span class="group-label">最近遇到的玩家</span><div class="goods">${met.map(q=>row(q[0],q[1],pgAgo(q[2]))).join("")}</div></div>`:""}
     <div class="group"><span class="group-label">輸入玩家 ID</span><div class="mail-row"><input class="mail-box" id="pgId" type="text" maxlength="16" placeholder="對方的玩家 ID" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary" data-act="pgIdGo">下一步</button></div><p class="note">玩家 ID 在「造型」的「名字」裡面，對方按「複製」就能傳給你。</p></div>`); }
@@ -27694,13 +27693,13 @@ function pgSetTo(id,nm){ if(id===myPid()){ toast("不能送給自己喔",2000); 
 L.pgOpen=(id,nm,pre)=>{ PG.pre=pre||null; PG.busy=false; if(id) pgSetTo(id,nm); else pgWho(); };
 function pgItems(){ if(!PG.to){ pgWho(); return; } const H=pgHave();
   if(PG.pre){ const [c,k]=PG.pre; PG.pre=null; if(H[c]){ PG.tab=c; if(c==="f"){ const f=H.f.filter(q=>q.k===k).sort((a,b)=>b.s-a.s)[0]; if(f) PG.sel.push(f); } else if(H[c].some(z=>z.k===k)) PG.sel.push({c,k,n:1}); } }
-  else if(!H[PG.tab].length) PG.tab=["b","m","f","d"].find(c=>H[c].length)||PG.tab;
+  else if(!H[PG.tab].length) PG.tab=["b","f","d"].find(c=>H[c].length)||PG.tab;
   openSheet("pgift","🎁 送給「"+PG.to[1]+"」",`<div id="pgB"></div>`); pgDraw(); }
 function pgDraw(){ const el=document.getElementById("pgB"); if(!el||!PG.to) return; const H=pgHave(); pgFix(H);
-  const tabs=[["b","🦋 昆蟲",H.b.reduce((a,q)=>a+q.n,0)],["m","✨ 神秘昆蟲",H.m.reduce((a,q)=>a+q.n,0)],["f","🐟 魚",H.f.length],["d","⛏️ 挖到的",H.d.reduce((a,q)=>a+q.n,0)]];
+  const tabs=[["b","🦋 昆蟲",H.b.reduce((a,q)=>a+q.n,0)],["f","🐟 魚",H.f.length],["d","⛏️ 挖到的",H.d.reduce((a,q)=>a+q.n,0)]];
   const selOf=q=>PG.sel.find(z=>z.c===q.c&&(q.c==="f"?z.i===q.i:z.k===q.k)), L0=H[PG.tab]||[];
   const tiles=L0.length?`<div class="lf-dex" style="margin-top:4px">${L0.map(q=>{ const s=selOf(q); return `<button data-act="pgPick" data-v="${q.c}:${q.c==="f"?q.i:q.k}" style="${s?"outline:3px solid #e0a020;outline-offset:-3px;background:#fff3cf":""}">${pgIc(q.c,q.k,46)}<b>${esc(pgName(q.c,q.k))}</b><small>${q.c==="f"?`${q.s|0} 公分`:`有 ${q.n}`}${s?`<br><span style="color:#b5651d;font-weight:900">${q.c==="f"?"✓ 要送":"送 "+s.n}</span>`:""}</small></button>`; }).join("")}</div>`
-    :`<p class="note">${PG.tab==="b"?"背包裡沒有昆蟲。":PG.tab==="m"?"背包裡沒有神秘昆蟲。":PG.tab==="f"?"背包裡沒有魚。":"背包裡沒有挖到的東西。"}</p>`;
+    :`<p class="note">${PG.tab==="b"?"背包裡沒有昆蟲。":PG.tab==="f"?"背包裡沒有魚。":"背包裡沒有挖到的東西。"}</p>`;
   const sum=PG.sel.length?PG.sel.map((s,j)=>`<button class="chip" data-act="pgDel" data-v="${j}" style="display:inline-flex;align-items:center;gap:4px">${pgIc(s.c,s.k,22)}${esc(pgName(s.c,s.k))}${s.c==="f"?` ${s.s|0} 公分`:` ×${s.n}`} ✕</button>`).join(""):`<span class="note">還沒選。點上面的東西加進來，同一樣再點一次多送一個。</span>`;
   el.innerHTML=`<div class="chips">${tabs.map(([k,n,c])=>`<button class="chip" data-act="pgTab" data-v="${k}" aria-pressed="${PG.tab===k}">${n} ${c}</button>`).join("")}</div>${tiles}
     <div class="group" style="margin-top:10px"><span class="group-label">要送的東西（${PG.sel.length} / 10 樣）・點一下拿掉</span><div class="chips">${sum}</div></div>
@@ -27708,7 +27707,7 @@ function pgDraw(){ const el=document.getElementById("pgB"); if(!el||!PG.to) retu
     <p class="note">每天可以送 20 次，每次最多 10 樣。送出去就收不回來囉。${remotes.has(PG.to[0])||(window.MZ_FAKE&&MZ_FAKE.av(PG.to[0]))?"":"對方現在不在這一殿，他上線時就會收到通知。"}</p>`; }
 HANDLERS.pgTo=v=>{ const av=remotes.get(v)||(window.MZ_FAKE&&MZ_FAKE.av(v)), q=pgMet().find(z=>z[0]===v); pgSetTo(v,av&&av.name||(q&&q[1])||"香客"); };
 HANDLERS.pgWhoBtn=()=>pgWho();
-HANDLERS.pgTab=v=>{ if(["b","m","f","d"].includes(v)){ PG.tab=v; pgDraw(); } };
+HANDLERS.pgTab=v=>{ if(["b","f","d"].includes(v)){ PG.tab=v; pgDraw(); } };
 HANDLERS.pgDel=v=>{ PG.sel.splice(+v,1); pgDraw(); };
 HANDLERS.pgPick=v=>{ const j=v.indexOf(":"), c=v.slice(0,j), x=v.slice(j+1), H=pgHave(); pgFix(H);
   if(c==="f"){ const f=H.f.find(q=>q.i===+x); if(!f) return; const k=PG.sel.findIndex(s=>s.c==="f"&&s.i===f.i); if(k>=0) PG.sel.splice(k,1); else { if(PG.sel.length>=10){ toast("一次最多 10 樣",1800); return; } PG.sel.push(f); } }
@@ -27720,7 +27719,7 @@ HANDLERS.pgIdGo=async()=>{ const v=((document.getElementById("pgId")||{}).value|
     if(j.ok) pgSetTo(v,j.name||"玩家 "+v); else toast(j.self?"這是你自己的 ID 喔":j.slow?"慢一點，再按一次":"找不到這個玩家 ID，請確認有沒有打錯",2600); }catch(e){ toast("連不上伺服器，請稍後再試"); } };
 HANDLERS.pgSend=async()=>{ if(PG.busy||!PG.to) return; pgFix(pgHave()); if(!PG.sel.length){ pgDraw(); return; }
   const sel=PG.sel.slice(), to=PG.to.slice(), it=sel.map(s=>s.c==="f"?["f",s.k,1,s.s]:[s.c,s.k,s.n]);
-  const take=()=>{ const d=LF(); sel.filter(s=>s.c!=="f").forEach(s=>{ if(s.c==="m"){ const b=MQ().b; b[s.k]=(b[s.k]|0)-s.n; if(b[s.k]<=0) delete b[s.k]; } else giAdd((s.c==="b"?"bug:":"dig:")+s.k,-s.n); }); sel.filter(s=>s.c==="f").map(s=>s.i).sort((a,b)=>b-a).forEach(i=>d.inv.splice(i,1)); PG.sel=[]; save(); try{ profSave(true); }catch(e){} };
+  const take=()=>{ const d=LF(); sel.filter(s=>s.c!=="f").forEach(s=>giAdd((s.c==="b"?"bug:":"dig:")+s.k,-s.n)); sel.filter(s=>s.c==="f").map(s=>s.i).sort((a,b)=>b-a).forEach(i=>d.inv.splice(i,1)); PG.sel=[]; save(); try{ profSave(true); }catch(e){} };
   { const F=window.MZ_FAKE; if(F&&F.isFake(to[0])){ const d=LF(), td=today(); if(!d.pgN||d.pgN.d!==td) d.pgN={d:td,n:0}; if(d.pgN.n>=20){ toast("今天送禮的次數用完了（每天 20 次），明天再送",3000); return; }
     PG.busy=true; pgDraw(); setTimeout(()=>{ PG.busy=false; pgFix(pgHave()); take(); d.pgN.n++; save(); try{ [784,988,1319].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){} toast(`🎁 已送給 ${to[1]}`,3000); try{ const av=F.av(to[0]); if(av) F.afk(av); }catch(e){} pgDraw(); },500+Math.random()*500); return; } } /* (12/8: a make-believe player — see MZ_FAKE) */
   if(!USE_CF){ take(); toast("單機測試：送給自己預覽",2400); pgDraw(); setTimeout(()=>{ try{ L.pgGot([{g:"t"+Date.now(),kind:"pk",it,from:me.name||"你",fid:""}]); }catch(e){ console.warn(e); } },1200); return; }
@@ -27731,7 +27730,7 @@ HANDLERS.pgSend=async()=>{ if(PG.busy||!PG.to) return; pgFix(pgHave()); if(!PG.s
 /* receiving (from giftFetch): every line checked again here, then one card for all of them */
 L.pgGot=list=>{ const d=LF(), rows=[];
   (list||[]).forEach(g=>{ const got=[]; (Array.isArray(g.it)?g.it:[]).slice(0,10).forEach(q=>{ if(!Array.isArray(q)) return; const c=q[0], k=String(q[1]||""), n=Math.max(1,Math.min(20,q[2]|0));
-      if(pgBound69(k)&&"fid" in g)return; if(c==="m"&&+k>=0&&+k<MYT){ mystAdd(+k,n); got.push([c,k,n]); } else if(c==="b"&&BUG_BY[k]){ giAdd("bug:"+k,n); got.push([c,k,n]); }
+      if(pgBound69(k)&&"fid" in g)return; if(c==="m"&&!("fid" in g)&&+k>=0&&+k<MYT){ mystAdd(+k,n); got.push([c,k,n]); } else if(c==="b"&&BUG_BY[k]){ giAdd("bug:"+k,n); got.push([c,k,n]); }
       else if(c==="d"&&pgDigOk(k)){ giAdd("dig:"+k,n); got.push([c,k,n]); }
       else if(c==="f"&&FBY[k]){ const f=FBY[k], s=+q[3]>0?Math.min(9999,+q[3]):Math.round((f.sz[0]+f.sz[1])/2); d.inv.push([k,s]); got.push([c,k,1,s]); } });
     if(got.length) rows.push({from:String(g.from||"香客").slice(0,16),fid:PG_OK(g.fid)?g.fid:"",got,sp:!("fid" in g)}); /* (no player ID field at all: from the chair) */ if(PG_OK(g.fid)) pgMetAdd(g.fid,g.from); });
@@ -27742,9 +27741,9 @@ L.pgCard=rows=>{ const ids=[...new Set(rows.map(r=>r.fid).filter(Boolean))], ove
 /* the bag: a 送禮給玩家 entry, and 🎁 送給玩家 on each insect, fish and dug-up thing */
 { const E0=L.bagEntries, A0=L.bagActs, I0=L.bic;
   L.bic=(k,cls)=>String(k).slice(3)==="pg"?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">🎁</span>`:I0(k,cls);
-  L.bagEntries=(out,tab)=>{ if(tab==="all"||tab==="goods") out.push({id:"lf:pg",ic:"lf_pg",name:"送禮給玩家",desc:"把昆蟲、神秘昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。"}); E0(out,tab); };
+  L.bagEntries=(out,tab)=>{ if(tab==="all"||tab==="goods") out.push({id:"lf:pg",ic:"lf_pg",name:"送禮給玩家",desc:"把昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。"}); E0(out,tab); };
   L.bagActs=(k,e)=>{ if(k==="pg") return `<button class="chip" data-act="pgBag">選人送禮</button>`; const gift=(c,id)=>pgBound69(id)?`<small>望月丘陵限定・不可贈送</small>`:`<button class="chip" data-act="pgFrom" data-v="${c}:${id}">🎁 送給玩家</button>`;
-    if(k.startsWith("my_")) return gift("m",k.slice(3)); if(k.startsWith("gi_bug~")&&BUG_BY[k.slice(7)]) return gift("b",k.slice(7)); if(k.startsWith("gi_dig~")&&pgDigOk(k.slice(7))) return gift("d",k.slice(7)); const a=A0(k,e); return FBY[k]?a+gift("f",k):a; }; }
+    if(k.startsWith("my_")) return `<small>神秘昆蟲・不可贈送</small>`; if(k.startsWith("gi_bug~")&&BUG_BY[k.slice(7)]) return gift("b",k.slice(7)); if(k.startsWith("gi_dig~")&&pgDigOk(k.slice(7))) return gift("d",k.slice(7)); const a=A0(k,e); return FBY[k]?a+gift("f",k):a; }; }
 HANDLERS.pgBag=()=>L.pgOpen(); HANDLERS.pgFrom=v=>{ const j=v.indexOf(":"); if(pgBound69(v.slice(j+1)))return; L.pgOpen(null,null,[v.slice(0,j),v.slice(j+1)]); };
 
 /* 威利's ingredients */
