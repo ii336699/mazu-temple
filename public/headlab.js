@@ -54,6 +54,8 @@ window.HEADLAB_INIT=({T,HANDLERS,PF_R,relook,rerender,toast,skin})=>{
   function dress(av,n0){ let F=[1,1,1,0,0]; const h=av.head, hm=h.children[0], own=h.children.slice(n0,n0+5); const on=P.use!=="orig"; if(on){ const B=build(); if(B){ F=B.hair; hm.geometry=B.ge; hm.scale.set(1,1,1); hm.material.vertexColors=true; hm.material.needsUpdate=true; own.forEach((o,i)=>{ if(i!==1&&i!==3){ o.geometry=skinGeo(o.geometry); o.material=hm.material; } if(i<4){ o.visible=!!O().ears; o.position.x+=Math.sign(o.position.x)*(B.ex-.269); } else { o.visible=!!O().nose; o.position.z+=B.nz-ZF; } }); /* （耳朵、鼻子跟臉用同一種膚色） */
         if(O().back){ const m=new T.Mesh(bk(),hm.material); m.scale.set(P.s*P.w,P.s*P.h,.95*P.s); m.position.y=P.y; h.add(m); } hm.position.y=P.y; } }
     h.children.forEach(g=>{ if(!/^hair-/.test(g.name||"")) return; g.scale.set(P.hs*P.hw*F[0],P.hs*P.hh*F[1],P.hs*P.hd*F[2]); g.position.set(0,P.hy+F[3],P.hz+F[4]); }); }
+  /* 頭飾也照同樣的比例放大（不然放大的頭髮會從帽子裡冒出來）*/
+  function hat(g){ const B=P.use!=="orig"&&build(); if(!B) return; const F=B.hair; g.scale.set(g.scale.x*F[0],g.scale.y*F[1],g.scale.z*F[2]); g.position.set(g.position.x*F[0],g.position.y*F[1]+F[3],g.position.z*F[2]+F[4]); }
   /* ---- 微調的範圍放大（平常只有一點點，試新頭要大一點）---- */
   [[4,.5,1.8],[5,.5,1.7],[6,-.25,.25],[7,.5,2],[8,-.25,.25]].forEach(([i,a,b])=>{ PF_R[i][0]=a; PF_R[i][1]=b; });
   /* ---- 面板 ---- */
@@ -69,4 +71,4 @@ window.HEADLAB_INIT=({T,HANDLERS,PF_R,relook,rerender,toast,skin})=>{
   function wire(root){ const f=root.querySelector("#hlFile"); if(f) f.onchange=()=>{ if(f.files[0]) take(f.files[0]); }; root.querySelectorAll("input[data-hl]").forEach(i=>{ const k=i.dataset.hl, b=[...S.head,...S.face,...S.hair].find(q=>q[0]===k)[3]; i.oninput=()=>{ P[k]=Math.round(+i.value*1000)/1000; i.nextElementSibling.textContent=lbl(k,P[k],b); live(); }; i.onchange=keep; }); }
   const go=()=>{ keep(); relook(); rerender(); };
   HANDLERS.hlUse=v=>{ P.use=v; go(); }; HANDLERS.hlTog=v=>{ O()[v]=O()[v]?0:1; go(); }; HANDLERS.hlReset=k=>{ Object.assign(P,D[k]); go(); }; HANDLERS.hlTurn=v=>{ v==="y"?P.qy=(P.qy+1)%4:P.qx=(P.qx+1)%4; go(); };
-  window.HEADLAB={dress,html,wire,take,P}; relook(); rerender(); };
+  window.HEADLAB={dress,hat,html,wire,take,P}; relook(); rerender(); };
