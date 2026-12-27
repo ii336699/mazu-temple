@@ -19,7 +19,7 @@ const css=document.createElement("style"); css.textContent=`
 .ich-top h2{font:800 27px/1 ${MIN};margin:0;color:#f3cf86;letter-spacing:.06em}
 .ich-top small{font-size:13px;color:#d9bf98;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ich-x{width:44px;height:44px;border-radius:50%;border:1px solid rgba(243,207,134,.4);background:rgba(0,0,0,.28);font-size:18px!important;flex:none;padding:0}
-.ich-main{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px 18px}
+.ich-main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:0 14px 18px}
 .ich-in{max-width:1040px;margin:0 auto;display:grid;gap:18px}
 .ich-big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ich-pz{--c:#888;background:#fbf3e2;color:#33211a;border-radius:6px;padding:10px 8px 9px;text-align:center;position:relative;border-top:5px solid var(--c);min-width:0}
@@ -173,8 +173,13 @@ const SF=`precision highp float; varying vec2 vQ; void main(){ vec2 e=max(abs(vQ
 const PV=`attribute vec4 aQ; uniform mat4 uM,uV; uniform float uS; varying float vA; void main(){ vA=aQ.w; vec4 w=uV*uM*vec4(aQ.xyz,1.); gl_Position=w; gl_PointSize=uS*(.5+fract(aQ.w*7.3))/w.w; }`;
 const PF=`precision mediump float; varying float vA; void main(){ vec2 p=gl_PointCoord-.5; float a=smoothstep(.5,.2,length(p*vec2(1.,1.9)))*min(1.,vA*2.); gl_FragColor=vec4(vec3(.99,.97,.92)*a,a); }`;
 
-function Tear(host){ const cv=document.createElement("canvas"); host.prepend(cv);
-  const gl=cv.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:"high-performance"}); if(!gl){ cv.remove(); return null; }
+/* 整個網頁只開一個（12/27 22:05 主委「一番賞 手機的人一直閃退」）：以前每撕一次就開一個新的 WebGL 畫布再丟掉，iPhone 不會馬上還記憶體，連撕幾次就被系統關掉。
+   現在撕完只是收起來（縮成 1×1），下次接著用；手機不開多重取樣，畫布小三倍。 */
+const PHONE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent));
+let ZZ=null;
+function Tear(host){ if(ZZ&&!ZZ.bad()){ ZZ.wake(host); return ZZ; } return ZZ=newTear(host); }
+function newTear(host){ const cv=document.createElement("canvas"); host.prepend(cv);
+  const gl=cv.getContext("webgl",{alpha:true,antialias:!PHONE,premultipliedAlpha:true,powerPreference:"high-performance"}); if(!gl){ cv.remove(); return null; }
   const prog=(v,f)=>{ const p=gl.createProgram(); for(const [t,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)&&!gl.isContextLost()) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p,o); } gl.bindAttribLocation(p,0,v===PV?"aQ":"aP"); gl.linkProgram(p); const U={}; return {p,u:n=>n in U?U[n]:(U[n]=gl.getUniformLocation(p,n))}; };
   let A,S,P; try{ A=prog(VS,FS); S=prog(SV,SF); P=prog(PV,PF); }catch(e){ console.warn("ichi",e); cv.remove(); return null; }
   const NX=110, NY=22, v=[], ix=[]; for(let i=0;i<=NX;i++) for(let j=0;j<=NY;j++) v.push(i/NX,j/NY);
@@ -185,7 +190,7 @@ function Tear(host){ const cv=document.createElement("canvas"); host.prepend(cv)
   const cA=cvs(), cI=cvs(), cK=cvs(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   const up=(i,c)=>{ gl.bindTexture(gl.TEXTURE_2D,tx[i]); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,c); };
   gl.clearColor(0,0,0,0); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.enableVertexAttribArray(0);
-  const CAM=5.4; let vw=1, vh=1, half=1.2, dead=false, raf=0, last=0;
+  const CAM=5.4; let vw=1, vh=1, half=1.2, dead=false, bad=false, raf=0, last=0;
   function fit(){ const r=host.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1); vw=Math.max(1,r.width); vh=Math.max(1,r.height); cv.width=Math.round(vw*d); cv.height=Math.round(vh*d); half=Math.max(1.13,1.62*vw/vh); if(vw>vh) half=1.45*vw/vh; }
   const X={ st:"idle" };
   /* F：撕到哪裡（0～2）；want：手指拉到哪裡。紙會先繃住，拉過頭才一下子斷開一段，所以手感是一頓一頓的 */
@@ -233,10 +238,12 @@ function Tear(host){ const cv=document.createElement("canvas"); host.prepend(cv)
   const mv=e=>{ if(e.pointerId!==id||!X.hold) return; const d=wx(e)-gx; X.want=Math.max(X.F,w0+Math.max(0,d)*1.18); X.awant=clamp(Math.atan2(gy-e.clientY,Math.max(90,e.clientX-(gx-1)/half*vw/2-vw/2))*.55,-.42,.42); };
   const upf=e=>{ if(e.pointerId!==id) return; id=null; X.hold=false; if(X.st==="peel"||X.st==="wait") X.want=X.slip?X.F+.01:Math.max(.05,X.F); };
   cv.addEventListener("pointerdown",dn); cv.addEventListener("pointermove",mv); cv.addEventListener("pointerup",upf); cv.addEventListener("pointercancel",upf); addEventListener("resize",fit);
-  cv.addEventListener("webglcontextlost",e=>{ e.preventDefault(); X.lost&&X.lost(); });
+  cv.addEventListener("webglcontextlost",e=>{ e.preventDefault(); bad=true; X.lost&&X.lost(); });
   fit(); raf=requestAnimationFrame(tick);
   return { X, set, step, draw, stop(){ cancelAnimationFrame(raf); }, auto(){ X.auto=true; },
-    end(){ dead=true; cancelAnimationFrame(raf); removeEventListener("resize",fit); const e=gl.getExtension("WEBGL_lose_context"); if(e) e.loseContext(); for(const c of [cv,cA,cI,cK]) c.width=c.height=0; cv.remove(); } }; }
+    bad:()=>bad||gl.isContextLost(),
+    wake(h){ if(!dead) this.end(); host=h; dead=false; id=null; host.prepend(cv); addEventListener("resize",fit); fit(); last=0; raf=requestAnimationFrame(tick); },
+    end(){ if(dead) return; dead=true; cancelAnimationFrame(raf); removeEventListener("resize",fit); X.st="idle"; X.onDone=X.onGrab=X.lost=null; cv.remove(); cv.width=cv.height=1; } }; }
 
 /* ================= 獎品模型 =================
    借遊戲本身的 3D（renderer、人物、家具模型），跟進商店同一套，離開就還。人物身上的東西用自己的角色試穿。
@@ -278,7 +285,7 @@ function stage(g,L,i){ if(STG||!L.length) return; if(SHOPX.on) return detail(g,1
   const tl=$(".shx-touch"); tl.style.cssText="position:absolute;inset:0"; tl.addEventListener("pointerdown",e=>{ drag={x:e.clientX,r:rot}; spin=0; }); addEventListener("pointermove",o.mv=e=>{ if(drag) rot=drag.r+(e.clientX-drag.x)*.012; }); addEventListener("pointerup",o.up=()=>{ drag=null; });
   o.update=dt=>{ rot+=spin*dt; spot.rotation.y=rot; if(av&&av.root.visible){ av.root.rotation.y=rot; av.t+=dt; } };
   o.render=()=>{ const asp=innerWidth/innerHeight, vt=Math.tan(cam.fov*Math.PI/360), ph=$(".ichs-p").offsetHeight/innerHeight, top=70/innerHeight, fr=Math.max(.3,1-ph-top); const d=Math.max(focus[1]/(2*vt*fr),focus[1]*.82/(2*vt*asp)); cam.aspect=asp; const y=focus[0]-(ph-top)*d*vt; cam.position.set(0,y+.18*d*.35,d); cam.lookAt(0,y,0); cam.updateProjectionMatrix(); renderer.render(R,cam); };
-  o.dispose=()=>{ removeEventListener("pointermove",o.mv); removeEventListener("pointerup",o.up); empty(); if(av) R.remove(av.root); STG=null; if(el){ el.style.visibility=""; setTimeout(()=>{ if(el) G.busy(true); },0); } };
+  o.dispose=()=>{ for(const m of [pod,ring]){ m.geometry.dispose(); m.material.dispose(); } removeEventListener("pointermove",o.mv); removeEventListener("pointerup",o.up); empty(); if(av) R.remove(av.root); STG=null; if(el){ el.style.visibility=""; setTimeout(()=>{ if(el) G.busy(true); },0); } };
   show(); }
 const prizes=g=>slots(g).flatMap((P,i)=>P.l.map(w=>({w,tag:("ABC".includes(g)?"第 "+(i+1)+" 個"+(D.slot[g][i]?"":"（已抽走）"):"抽走第 100 張的人拿到")+(P.l.length>1?P.r?"　從 "+P.l.length+" 樣隨機拿一樣":"　整組 "+P.l.length+" 樣都有":"")})));
 
@@ -292,7 +299,9 @@ const ask=async b=>{ const v=PR?PR.rev:0, r=await fetch(b?"/ichi":"/ichi?v="+v,b
 /* 抽到的東西放進背包。bag.ichiG 記住哪幾張放過了，斷線重來也不會放第二次；放好、存好，才告訴伺服器撕開了 */
 let later=false;
 function take(t){ const id=t.s+":"+t.no, L=G.bag.ichiG=G.bag.ichiG||[]; if(L.includes(id)) return {}; const R={}; (t.w||[]).forEach((w,i)=>{ let r=0; try{ r=G.give(w); }catch(e){ console.warn("ichi",e); } R[i]=r; if(r==="srv") later=true; }); L.push(id); G.bag.ichiG=L.slice(-300); G.keep(); return R; }
-const refresh=async()=>{ if(!el||busy||tear||ED) return; try{ const j=await ask(); if(el&&!busy&&!tear&&j.ok){ D=j; paint(); } }catch(e){} };
+const refresh=async()=>{ if(!el||busy||tear||ED) return; try{ const j=await ask(); if(el&&!busy&&!tear&&j.ok){ const same=D&&JSON.stringify(D)===JSON.stringify(j); if(same) return; D=j; still(); } }catch(e){} };
+/* 正在拉畫面時不重畫，放開手停一下再換，才不會拉到一半斷掉 */
+let tcT=0, tcOn=0, tcW=0; const still=()=>{ clearTimeout(tcW); if(!el) return; if(tcOn||Date.now()-tcT<900){ tcW=setTimeout(still,400); return; } paint(); };
 const rid=()=>{ const a=crypto.getRandomValues(new Uint8Array(12)); return Array.from(a,v=>v.toString(16).padStart(2,"0")).join(""); };
 /* 先扣錢、記下這筆，再問伺服器；斷線就留著，下次打開用同一個編號再問，不會扣兩次也不會不見 */
 async function settle(P){ let j; try{ j=await ask({op:"buy",s:P.s,nos:P.nos,pay:P.pay,cost:P.cost,rid:P.rid,name:G.me.name||""}); }catch(e){ return null; }
@@ -348,7 +357,8 @@ async function play(L){ if(tear) return; const box=document.createElement("div")
   box.kill=()=>{ if(Z&&!box.classList.contains("end")) Z.end(); }; api.dbg=Z; next(); }
 
 function frame(){ G.busy(true); el=document.createElement("div"); el.className="ich"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","一番賞"); el.innerHTML='<div class="ich-top"><h2>一番賞</h2><small></small><button class="ich-x" data-i="x" aria-label="離開">✕</button></div><div class="ich-main"></div><div class="ich-foot" hidden></div>';
-  document.body.appendChild(el); main=el.querySelector(".ich-main"); foot=el.querySelector(".ich-foot"); el.addEventListener("click",click); el.addEventListener("click",edClick); el.addEventListener("input",edIn); el.addEventListener("change",edIn); for(const t of ["pointerdown","touchstart","wheel","keydown"]) el.addEventListener(t,e=>e.stopPropagation(),{passive:true}); }
+  document.body.appendChild(el); main=el.querySelector(".ich-main"); foot=el.querySelector(".ich-foot"); el.addEventListener("click",click); el.addEventListener("click",edClick); el.addEventListener("input",edIn); el.addEventListener("change",edIn); tcOn=0; main.addEventListener("touchstart",()=>{ tcOn=1; },{passive:true}); for(const t of ["touchend","touchcancel"]) main.addEventListener(t,e=>{ tcOn=e.touches.length; tcT=Date.now(); },{passive:true}); main.addEventListener("scroll",()=>{ tcT=Date.now(); },{passive:true});
+  for(const t of ["pointerdown","touchstart","wheel","keydown"]) el.addEventListener(t,e=>e.stopPropagation(),{passive:true}); }
 async function open(){ if(el) return; frame();  
   fonts=fonts||Promise.race([Promise.all([document.fonts.load('800 40px MzMincho',"一番賞A"),document.fonts.load('700 36px "LXGW WenKai TC"',"獎品")]).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
   sel=[]; D=null; paint(); const E0=el;
