@@ -655,7 +655,7 @@ function xmString(W,B,a,b,sag){ const n=Math.max(3,Math.round(Math.hypot(b[0]-a[
   for(let i=0;i<=n;i++){ const t=i/n, p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t]; if(prev) W.push(...prev,...p); prev=p; if(i>0&&i<n) B.push(p); } }
 function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
    const ends=[];
-  TOWNB.forEach(b=>{ if(b.deco||b.axis!=="x") return; if(b.row==="oS"&&b.x>34&&b.x<60) ends.push([b.x,Math.max(3.4,Math.min(b.fl||1,3)*3.05-.35),b.z-(b.d||7)+.05]); if(b.row==="hN2"&&b.x>34&&b.x<61) ends.push([b.x,Math.max(2.6,Math.min(b.fl||1,2)*3.05-.4),b.z+(b.d||5.5)-.05]); });
+  TOWNB.forEach(b=>{ if(b.deco||b.axis!=="x") return; if(b.row==="oS"&&b.x>34&&b.x<60) ends.push([b.x,Math.max(3.4,Math.min(b.fl||1,3)*3.05-.35),b.z-(b.d||7)+.05]); if(b.row==="hN2"&&!window.MZ_HM&&b.x>34&&b.x<61) ends.push([b.x,Math.max(2.6,Math.min(b.fl||1,2)*3.05-.4),b.z+(b.d||5.5)-.05]); });
   ends.push([34,3.9,-90.6],[60.2,3.9,-90.6]); ends.forEach(e=>xmString(W,B,T0,e,.9));
    const tb=[]; { const geo=m.getObjectByName("bigtree"); if(geo&&geo.isMesh){ const pa=geo.geometry.attributes.position, bb=new T.Box3().setFromBufferAttribute(pa), H0=bb.max.y-bb.min.y, k=8.6/H0, bins=new Array(24).fill(0);
       for(let i=0;i<pa.count;i++){ const y=(pa.getY(i)-bb.min.y)/H0, r=Math.hypot(pa.getX(i),pa.getZ(i)); const j=Math.min(23,Math.floor(y*24)); if(r>bins[j]) bins[j]=r; }

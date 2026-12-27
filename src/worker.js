@@ -1264,18 +1264,37 @@ export class Lobby extends DurableObject {
         const tn = Date.now(), SW = (await this.ctx.storage.get("HSW")) || 0;
         if (tn - SW > 3600e3) { await this.ctx.storage.put("HSW", tn); const log = [];
           for (const l of Object.keys(HS)) { const H = HS[l]; if (!H || !H.u) continue; const F = await this.ctx.storage.get("F:" + H.u); const last = Math.max(Number(F && (F.play || F.at)) || 0, Number(H.at) || 0);
-            if (tn - last > 7 * 864e5) { await this.ctx.storage.put("HSOLD:" + H.u, { l: +l, up: H.up ? 1 : 0, at: tn }); delete HS[l]; await this.ctx.storage.delete("HR:" + l); log.push({ l: +l, n: H.n, u: H.u, last, at: tn }); } }
+            if (tn - last > 7 * 864e5) { await this.ctx.storage.put("HSOLD:" + H.u, { l: +l, up: H.up ? 1 : 0, ln: H.ln ? H.ln.l : 0, at: tn }); delete HS[l]; await this.ctx.storage.delete("HR:" + l); log.push({ l: +l, n: H.n, u: H.u, last, at: tn }); } }
           if (log.length) { await this.ctx.storage.put("HS", HS); const L0 = (await this.ctx.storage.get("HSLOG")) || []; await this.ctx.storage.put("HSLOG", L0.concat(log).slice(-500)); } } }
-      if (url.pathname === "/houses") return json({ ok: true, sold: (await this.ctx.storage.get("HSOLD:" + uid)) || null, list: Object.keys(HS).map(l => ({ l: +l, n: HS[l].n, pub: !!HS[l].pub, up: !!HS[l].up, dd: HS[l].dd || "", mine: HS[l].u === uid })) });
+      { /* (12/27 主委「可以貸款買 但一個月內要還清 沒還清房子會被抵押」「退回原本大小」) H.t = 0 小 1 中 2 大; H.ln = {s: sum, l: left, d: due, f: the size before, -1 = the house was bought
+           with it}. Past the due time: back to the size it had, or the house goes back on sale. HSDEF / HSOLD tell the owner's page; HSNL = no new loan for 30 days. */
+        const tn = Date.now(); let ch = false;
+        for (const l of Object.keys(HS)) { const H = HS[l]; if (!H || !H.ln || tn <= H.ln.d) continue; const L0 = H.ln; ch = true; await this.ctx.storage.put("HSNL:" + H.u, tn + 30 * 864e5);
+          if (L0.f >= 0) { H.t = L0.f; H.up = L0.f > 0 ? 1 : 0; delete H.ln; await this.ctx.storage.put("HSDEF:" + H.u, { l: +l, t: L0.f, ln: L0.l, at: tn }); }
+          else { await this.ctx.storage.put("HSOLD:" + H.u, { l: +l, fc: 1, ln: L0.l, at: tn }); delete HS[l]; await this.ctx.storage.delete("HR:" + l); const G0 = (await this.ctx.storage.get("HSLOG")) || []; await this.ctx.storage.put("HSLOG", G0.concat([{ l: +l, n: H.n, u: H.u, last: tn, at: tn, fc: 1 }]).slice(-500)); } }
+        if (ch) await this.ctx.storage.put("HS", HS); }
+      if (url.pathname === "/houses") { const nl = (await this.ctx.storage.get("HSNL:" + uid)) || 0; const ck = (await this.ctx.storage.get("HSC")) || 1, same = Number(url.searchParams.get("ck")) === ck; /* (the designs are sent only when one has changed since this page last asked) */
+        return json({ ok: true, ck, same, sold: (await this.ctx.storage.get("HSOLD:" + uid)) || null, def: (await this.ctx.storage.get("HSDEF:" + uid)) || null, nl: nl > Date.now() ? nl : 0,
+        list: Object.keys(HS).map(l => { const H = HS[l], me = H.u === uid, o = { l: +l, n: H.n, pub: !!H.pub, up: !!H.up, dd: H.dd || "", mine: me }; if (H.t !== undefined) o.t = H.t; if (H.c && !same) o.c = H.c; if (me && H.ln) o.ln = H.ln; return o; }) }); }
       if (req.method === "GET") { const l = url.searchParams.get("l") | 0, H = HS[l]; if (!H) return json({ ok: false, empty: true }); if (!H.pub && H.u !== uid) return json({ ok: false, closed: true, n: H.n }); return json({ ok: true, n: H.n, pub: !!H.pub, up: !!H.up, room: (await this.ctx.storage.get("HR:" + l)) || "" }); }
       this.lastHouse = this.lastHouse || new Map(); const now = Date.now(); if (now - (this.lastHouse.get(uid) || 0) < 1500) return json({ ok: false, slow: true }); this.lastHouse.set(uid, now);
       let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), have = mine();
+      const tier = v => { v = Math.floor(Number(v)); return v >= 0 && v <= 2 ? v : 0; }, money = v => Math.max(0, Math.min(200000, Math.floor(Number(v)) || 0));
+      const loan = async (sum, from) => { const nl = (await this.ctx.storage.get("HSNL:" + uid)) || 0; return nl > now ? null : { s: sum, l: sum, d: now + 30 * 864e5, f: from }; };
       if (op === "buy") { const l = Math.floor(Number(b.l)); if (!((l >= 0 && l < 200) || (l >= 1000 && l < 1072))) return json({ ok: false }); /* (12/16 天后大廈: flats 1000–1071, 2F–10F) */ /* (11/23: 天后新村 40 + 住宅巷's houses) */ if (HS[l] && HS[l].u !== uid) return json({ ok: false, taken: true, n: HS[l].n }); if (have >= 0 && have !== l) return json({ ok: false, have });
-        HS[l] = { u: uid, n: clean(b.n, 10) || "香客", pub: !!b.pub, at: now }; await this.ctx.storage.put("HS", HS); return json({ ok: true }); }
+        const H = { u: uid, n: clean(b.n, 10) || "香客", pub: !!b.pub, at: now }; if (b.t !== undefined) { H.t = tier(b.t); if (H.t) H.up = 1; } const m = money(b.ln); if (m) { H.ln = await loan(m, -1); if (!H.ln) return json({ ok: false, noloan: true }); }
+        HS[l] = H; await this.ctx.storage.put("HS", HS); return json({ ok: true, ln: H.ln || null }); }
+      if (op === "defAck") { await this.ctx.storage.delete("HSDEF:" + uid); return json({ ok: true }); }
       if (op === "soldAck") { await this.ctx.storage.delete("HSOLD:" + uid); return json({ ok: true }); }
       if (have < 0) return json({ ok: false, none: true });
       if (op === "sell") { delete HS[have]; await this.ctx.storage.put("HS", HS); await this.ctx.storage.delete("HR:" + have); return json({ ok: true, l: have }); }
       if (op === "up") { if (have < 0) return json({ ok: false }); HS[have].up = 1; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have }); } /* (11/26 主委「買小間房子的人 可以在裡面加蓋成大間 外觀也會變成兩層樓」「付完錢馬上完成」) */
+      if (op === "tier") { const H = HS[have], t = tier(b.t), was = H.t === undefined ? (b.init ? t : H.up ? 2 : 0) : H.t; if (b.init && H.t !== undefined) return json({ ok: true, ln: H.ln || null }); const m = money(b.ln);
+        if (m) { if (H.ln) return json({ ok: false, noloan: true }); const L0 = await loan(m, was); if (!L0) return json({ ok: false, noloan: true }); H.ln = L0; }
+        H.t = t; H.up = t > 0 ? 1 : 0; if (H.ln && H.ln.f > t) H.ln.f = t; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have, ln: H.ln || null }); } /* (擴建、縮小; init: an owner from before the change) */
+      if (op === "pay") { const H = HS[have], a = money(b.a); if (!H.ln || !a) return json({ ok: false }); H.ln.l = Math.max(0, H.ln.l - a); if (!H.ln.l) delete H.ln; await this.ctx.storage.put("HS", HS); return json({ ok: true, ln: H.ln || null }); }
+      if (op === "early") { const H = HS[have], n = Math.max(1, Math.min(30, Math.floor(Number(b.n)) || 1)); if (!H.ln) return json({ ok: false }); H.ln.d -= n * 864e5; await this.ctx.storage.put("HS", HS); return json({ ok: true, ln: H.ln }); } /* (only one's own loan, only sooner: the chair's test button) */
+      if (op === "look") { const c = String(b.c || ""); if (!/^H3[0-9a-z]{81}(?:[0-9a-z]{10}){0,24}$/.test(c)) return json({ ok: false }); if (HS[have].c === c) return json({ ok: true }); HS[have].c = c; await this.ctx.storage.put("HS", HS); await this.ctx.storage.put("HSC", ((await this.ctx.storage.get("HSC")) || 1) + 1); return json({ ok: true }); } /* (the owner's design: at most 323 letters) */
       if (op === "set") { if (typeof b.pub === "boolean") HS[have].pub = b.pub; if (b.n) HS[have].n = clean(b.n, 10) || HS[have].n; await this.ctx.storage.put("HS", HS); return json({ ok: true }); }
       if (op === "door") { const OK = ["wreath", "stocking", "bell", "mistletoe", "holly", "lights", "star", "candycane", "poinsettia", "lantern", "minitree", "snowman"]; const v = String(b.dd || ""); HS[have].dd = OK.includes(v) ? v : ""; await this.ctx.storage.put("HS", HS); return json({ ok: true }); } /* (12/1 聖誕「裝飾門」: one Christmas piece hung at the owner's door, the same for everyone) */
       if (op === "room") { const r = String(b.room || ""); if (r.length > 24000) return json({ ok: false, big: true }); await this.ctx.storage.put("HR:" + have, r); return json({ ok: true }); }

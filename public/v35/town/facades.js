@@ -1008,7 +1008,11 @@ function hues19(n,t){
 }
 const colors=[[0xffe8c2,0xa84430,0x347472],[0xffd8b0,0x546277,0x96583d],[0xffecce,0x387472,0x9c4233],[0xf6c397,0xb95237,0x7e3a28],[0xf8eddb,0x625069,0x457677]]
 let buildSlice35=performance.now();
+// Plots whose house is drawn by homes.js. The recorded seeds keep every shop and park exactly as before.
+const own35=window.MZ_HM,keep35={120:1827744934};let turn35=-1,cut35=false;
 for(let l of [...lots.filter(t=>t!==south[6]),south[6]]){
+ turn35++;if(l.kind==='house'&&own35?.has(l.lot)){cut35=true;continue;}
+ if(cut35&&keep35[turn35]!==undefined)seed=keep35[turn35];
  if(performance.now()-buildSlice35>22){
   await new Promise(done=>setTimeout(done,0));
   buildSlice35=performance.now();
@@ -1222,6 +1226,7 @@ for(let l of [...lots.filter(t=>t!==south[6]),south[6]]){
  }
  pot(-k*.32,.42,.76);bush(-k*(m-.31),0,.33,.68)
 }
+if(cut35)seed=1901488183;
 rot=ox=oz=0
 
 flush()
