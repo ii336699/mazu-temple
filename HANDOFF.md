@@ -8,6 +8,10 @@
 
 
 
+
+## 12/27 主委的新頭（白模 V2）在分支 `head-test`
+- 主委 12/27 19:32 要把白模頭裝到自己的人物上、試五官和頭髮。程式、模型、做法都在 `head-test` 的 `public/headlab.js`、`public/head-v2.glb` 和那邊的 HANDOFF；從 main 開的，這裡沒有改到遊戲。測試網址 https://head-test-mazu-temple.harper88888.workers.dev/ 。主委還沒說要上。
+
 ## ★ 12/27 05:20 交接：雲湖片尾《還沒畫完的畫》做到一半，下個帳號從這裡接
 主委 04:59：「先儲存目前進度上去 交接給下個帳號」。程式全部在 `lake-next`（＝`audio-fix`，兩個分支保持一樣）。**遊戲裡還看不到片尾**，因為還沒接進任務；測試站其他東西不受影響。長什麼樣子看 `docs/shots/1227-yunhu-film.jpg`。
 
