@@ -1,6 +1,6 @@
 'use strict';
 // Extend the existing chair channel after Prism. Grants live beside the save,
-// never in it. 36 independently bound items do not fit into a JS bit mask.
+// never in it. 37 independently bound items do not fit into a JS bit mask.
 const items=require('./items.json');
 if(items.length!==12 || items.some(({style,h,c,b},i)=>{
  const n=String(i).padStart(2,'0');
@@ -11,7 +11,9 @@ const runtime=String.raw`
 const COUTURE_ROWS=${JSON.stringify(items.map(({style,h,c,b})=>[style,h,c,b]))};
 const coutureStyles=new Map(COUTURE_ROWS.map(([i,h,c])=>[i,c]));
 const coutureSlots=new Map(COUTURE_ROWS.flatMap(([,h,c,b])=>[[h,0],[c,-1],[b,4]]));
-// Keep the per-socket attachment small even for a full wardrobe. 36 flags
+// Standalone slot, after the existing 36 bits (never reindex old grants).
+coutureSlots.set('fortunecrown',0);
+// Keep the per-socket attachment small even for a full wardrobe. 37 flags
 // fit exactly in a JS Number. Never truncate them with 32-bit operators.
 const coutureBits=new Map(Array.from(coutureSlots.keys(),(id,i)=>[id,2**i]));
 const coutureKey=uid=>"couture:"+uid;
@@ -123,6 +125,8 @@ module.exports=function patch(source){
   }
   const prefix=(a,s)=>one(a,s+a),suffix=(a,s)=>one(a,a+s);
   prefix('const PRISM_GIFTS = Object.freeze(',stamp+'\n'+runtime+'\n');
+  // Block raffle prizes as well as player transfers. Chair delivery is a single /gift.
+  suffix('if (!ICHI_T.includes(t) || ', 'k==="fortunecrown" || ');
   // Leave 76, malformed style IDs and future unknown values under Prism's
   // existing filter. Only the twelve exact integers have their own gate.
   one('const prismStyle = l => Array.isArray(l) && (l[3]|0)>=76;', 'const prismStyle = l => Array.isArray(l) && (l[3]|0)>=76 && !coutureStyles.has(l[3]);');

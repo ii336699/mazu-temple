@@ -10,10 +10,14 @@ const CoutureGift=(()=>{
     keys.push(row.h,row.b)
     styles.set(row.style,row.c)
   }
+  // A standalone headpiece. Keep the 12 outfit/style indices stable.
+  const fortune='fortunecrown', fortuneName='財源廣進・聚寶盆金冠'
+  items.set(fortune,{name:fortuneName,cat:"頭飾",slot:"head",note:"主委贈禮"})
+  keys.push(fortune)
   const known=id=>items.has(id)
   const style=v=>styles.has(v)
   const fixed=v=>v===76||style(v)
-  const icon=id=>known(id)?'/couture-v1/icons/'+id+'.webp':'/prism-'+id.slice(5)+'.webp'
+  const icon=id=>id===fortune?'/fortune-v1/icon.webp':known(id)?'/couture-v1/icons/'+id+'.webp':'/prism-'+id.slice(5)+'.webp'
   const slot=id=>items.get(id)?.slot
   const name=id=>items.get(id)?.name
   let grants=new Set()
@@ -56,11 +60,11 @@ const CoutureGift=(()=>{
     if(l[3]===3&&ownsStyle(pending.style))l[3]=pending.style
   }
   const cats=[
-    ["coutureh","👑 典藏頭飾",()=>rows.map(r=>[r.h,r.name+'・'+r.head])],
+    ["coutureh","👑 典藏頭飾",()=>[[fortune,fortuneName],...rows.map(r=>[r.h,r.name+'・'+r.head])]],
     ["couturec","👘 典藏服裝",()=>rows.map(r=>[r.c,r.name])],
     ["coutureb","🎐 典藏背飾",()=>rows.map(r=>[r.b,r.name+'・'+r.back])]
   ]
   // Does this text name a collection piece? For the search of a gift to everybody, which cannot hold one.
-  const named=q=>!!q&&(q.startsWith("典藏")||rows.some(r=>(r.name+'・'+r.head+'・'+r.back).includes(q)))
+  const named=q=>!!q&&(q.startsWith("典藏")||fortuneName.includes(q)||rows.some(r=>(r.name+'・'+r.head+'・'+r.back).includes(q)))
   return {names:rows.map(r=>r.name),named,cats,keys,known,has,style,fixed,ownsStyle,slot,name,icon,receive,register,own,clear,restore}
 })()

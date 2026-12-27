@@ -7,7 +7,7 @@ const CoutureVisual=(()=>{
     ['#7edbff','#fdf7ff'],['#12edec','#ffce53']
   ]
   const style=v=>Number.isInteger(v)&&v>=77&&v<=88
-  const hatId=k=>typeof k==='string'&&/^coutureh(0[0-9]|1[01])$/.test(k)
+  const hatId=k=>k==='fortunecrown'||typeof k==='string'&&/^coutureh(0[0-9]|1[01])$/.test(k)
   const backId=k=>typeof k==='string'&&/^coutureb(0[0-9]|1[01])$/.test(k)
 
   // Load only the images used by equipped pieces. No asynchronous attachment to
@@ -72,7 +72,7 @@ const CoutureVisual=(()=>{
     drop(av,'_coutureCloth')
   }
   function sync(av,eq){
-    if(!hatId(eq[0])||av._coutureHat?.i!==Number(eq[0].slice(-2)))drop(av,'_coutureHat')
+    if(!hatId(eq[0])||av._coutureHat?.i!==(eq[0]==='fortunecrown'?eq[0]:Number(eq[0].slice(-2))))drop(av,'_coutureHat')
     const i=backId(eq[4])?Number(eq[4].slice(-2)):-1
     if(av._coutureBack?.i!==i){
       drop(av,'_coutureBack')
@@ -133,9 +133,34 @@ const CoutureVisual=(()=>{
     av._coutureHat=obj
     return mount
   }
+  // Load the crown only while worn, including in dressing rooms and portraits.
+  function fortune(av,mount){
+    protect(mount)
+    let dead=false,live=null
+    const piece={
+      update(t,step,walking){live?.update(t,!!walking)},
+      dispose(){dead=true;live?.dispose();live=null}
+    }
+    const obj=av._coutureHat={i:'fortunecrown',mount,piece}
+    const current=()=>!dead&&av._coutureHat===obj&&av.accHead===mount&&mount.parent===av.head
+    obj.ready=import('/fortune-v1/crown.mjs').then(async api=>{
+      if(!current())return
+      const result=await api.attach(T,renderer,scene,mount,current)
+      if(!result)return
+      if(!current()){result.dispose();return}
+      live=result
+      protect(mount)
+      if(typeof accLiftFit==='function')accLiftFit(av)
+      return live
+    }).catch(error=>{
+      if(current())console.warn('Fortune crown unavailable',error)
+    })
+    return mount
+  }
   function head(av,id){
     if(av._coutureHat)return av._coutureHat.mount
     const mount=new T.Group()
+    if(id==='fortunecrown')return fortune(av,mount)
     if(!window.TenLoom)return mount
     if(id==='coutureh11')return crown(av,mount)
     // Keep nested pivots (including the tilted watchmaker hat) inside the

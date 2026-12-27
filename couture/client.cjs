@@ -84,6 +84,8 @@ function giftNear(q){ const cs=[...new Set(q.replace(/\\s/g,""))], S=GIFT_IX.map
   sub('`<p class="note">找不到「${esc(q)}」。</p>`;','`<p class="note">${CoutureGift.named(q)?`「${esc(q)}」是典藏款，一次只能送一個人。請按最下面的「← 選別人」，選一位玩家或自己。`:`找不到「${esc(q)}」。`}</p>`);')
   after('if(el&&c) el.innerHTML=c[2]().map(([k,n])=>`<button class="chip" data-act="giftXItem" data-v="${k}" aria-pressed="false">${esc(n)}</button>`).join("");',
       'if(el&&c)el.style.maxHeight=/^couture/.test(c[0])?"none":"180px";')
+  // The raffle picker reuses giftXCats. This particular crown is direct-gift only.
+  before('const px=k.replace(/\\d+$/,""),F=px==="furn"&&ROOMX.FURN[+k.slice(4)]', 'if(k==="fortunecrown")return; ')
   // A refused collection gift is not a wrong password: say why, and keep the remembered key.
   after('online:GIFT_TO[0]==="all"&&GIFT_ONLINE})}); const j=await r.json().catch(()=>({}));',
       ' if(j.bound)return toast("典藏款一次只能送一件給一位玩家，沒有送出",4200);')
