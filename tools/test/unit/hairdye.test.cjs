@@ -19,7 +19,7 @@ for(let v=1;v<58;v++)for(let c=0;c<HAIRC.length;c+=3){
 // 最暗、最亮
 assert.equal(D.hairCol(look(7,0,1,20,0)),'rgb(0,0,0)');assert.equal(D.hairCol(look(7,0,1,20,40)),'rgb(255,255,255)')
 // 造型的格子和代碼
-assert.deepEqual(D.DYE_N,[73,21,41]);assert(h.includes('NOSES.length,12,...DYE_N];'))
+assert.deepEqual(D.DYE_N,[73,21,41]);assert(h.includes('NOSES.length,12,...DYE_N,HEADS.length];'))
 assert(h.includes('if(me.look[15]>0){ put(1,1); put(me.look[15],7); put(me.look[16],5); put(me.look[17],6); }'))
 assert(h.includes('if(p<bits.length&&get(1)){ look[15]=get(7); look[16]=get(5); look[17]=get(6); }'))
 assert(h.indexOf('put(me.look[15],7)')>h.lastIndexOf('put(me.look[14]'),'髮色寫在代碼最後面')

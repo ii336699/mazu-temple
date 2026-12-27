@@ -103,8 +103,12 @@ next=sub(next,'bag.coins-=S.price; cloSet(i);',`if(SilkV2.has(v)){
 bag.coins-=S.price; cloSet(i);`)
 // Leave the four preset bits intact for older clients. Only custom colours append RGB.
 H('if(!allowChair&&out[3]===16)', 'if(SilkV2.shopStyle(out[3])&&Dye55.custom(l?.[14]))out[14]=l[14];if(!allowChair&&out[3]===16)')
-H('put(me.look[14]|0,4); put((bag.clo2||0)&65535,16);','put(Dye55.custom(me.look[14])?0:me.look[14]|0,4); put((bag.clo2||0)&65535,16); if(Dye55.custom(me.look[14])){put(1,1);put(me.look[14]-16,24)}')
-H('if(shop&&c2) shop.clo2=c2;', 'if(shop&&c2) shop.clo2=c2;if(bits.length-p>=25&&get(1))look[14]=16+get(24);')
+// The reader takes 25+ remaining bits as "a custom colour may be here". Hair colour + newer eyes/mouths behind it are that long too (12/27: such a code
+// lost the hair colour and turned the outfit a random colour), so a code that long without a custom colour now says so with a 0 in its place.
+H('put(me.look[14]|0,4); put((bag.clo2||0)&65535,16);','put(Dye55.custom(me.look[14])?0:me.look[14]|0,4); put((bag.clo2||0)&65535,16); const at55=bits.length; if(Dye55.custom(me.look[14])){put(1,1);put(me.look[14]-16,24)}')
+H('while(bits.length%8) bits.push(0); const bytes=[];','if(!Dye55.custom(me.look[14])&&Math.ceil(bits.length/8)*8-at55>=25) bits.splice(at55,0,0); while(bits.length%8) bits.push(0); const bytes=[];')
+// Codes from before the fix: 37 bits (hair colour + eyes/mouths) and up to 6 of padding, no colour in front.
+H('if(shop&&c2) shop.clo2=c2;', 'if(shop&&c2) shop.clo2=c2;const n55=bits.length-p, old55=bits[p]&&(n55>37&&n55<44||n55===37&&bits.slice(-7).some(b=>b)); if(n55>=25&&!old55&&get(1))look[14]=16+get(24);')
 next=sub(next,'const look=()=>{ const l=me.look.slice();', 'let dyeTimer=0; const look=()=>{ const l=me.look.slice();')
 next=sub(next,'id="cP"','id="cP" style="max-height:48dvh;overflow:auto;overscroll-behavior:contain"')
 next=sub(next,'>全部款式</button>', '>全部款式（55）</button>')
