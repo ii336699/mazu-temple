@@ -153,5 +153,6 @@ W('const full = b.full; if (!full ||',`if(b.silkBuy!==undefined&&url.pathname===
  }))
 }
 const full = b.full; if (!full ||`)
+if(!process.env.CF_WORKERS_BRANCH || process.env.CF_WORKERS_BRANCH==='audio-fix') require('./hair-preview.cjs')(H,h)
 fs.writeFileSync(client,h)
 fs.writeFileSync(server,w)
