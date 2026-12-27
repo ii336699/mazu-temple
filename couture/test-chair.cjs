@@ -29,7 +29,8 @@ async function call(uid,path,body,auth=''){
  return res.json()
 }
 const door=(uid,auth,extra={})=>call(uid,'/gift',{to:'me',kind:'x',k:'couture',n:1,own:1,...extra},auth)
-const has=async uid=>(await call(uid,'/gifts')).couture
+const first36=l=>l.filter(k=>/^couture[bch]\d\d$/.test(k)) // pieces added later (聚寶盆金冠 …) are not counted here
+const has=async uid=>first36((await call(uid,'/gifts')).couture)
 const give=(uid,k,extra={},auth=key)=>call(uid,'/gift',{to:pid,n:1,kind:'x',k,...extra},auth)
 function wear(uid){
  let saved={silkUid:uid,prismUid:uid,id:pid,at:Date.now()}
@@ -48,7 +49,7 @@ const naked=p=>p.l[3]===3&&p.eq[0]===0&&p.eq[4]===0
  const tok=(await call(phone,'/devtrust',{name:'phone'},key)).tok;assert(tok)
  assert.equal((await door(phone,'dev:'+tok)).ok,true)
  for(const uid of [pc,phone]){
-  const box=await call(uid,'/gifts');assert.deepEqual(sorted(box.couture),sorted(ids));assert.deepEqual(box.gifts,[])
+  const box=await call(uid,'/gifts');assert.deepEqual(sorted(first36(box.couture)),sorted(ids));assert.deepEqual(box.gifts,[])
   for(const it of items){const p=await wear(uid)(it);assert.equal(p.l[3],it.style);assert.equal(p.eq[0],it.h);assert.equal(p.eq[4],it.b)}
  }
  assert.equal(writes,2);for(let i=0;i<5;i++)await door(pc,key);assert.equal(writes,2,'nothing is written again')
