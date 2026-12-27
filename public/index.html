@@ -934,7 +934,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.71-s4":file==="walker"?"35.9.81-x1":file==="town/join"?"35.9.78-i1":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g1":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.81-x2":file==="walker"?"35.9.81-x1":file==="town/join"?"35.9.81-x2":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -1585,6 +1585,9 @@ const TEXK=(()=>{ const R={on:false,n:0,ok:0,fail:0,why:""}; try{
   const apply=(t,ct)=>{ let mm=ct.mipmaps; while(mm.length>1&&(mm[0].width>CAP||mm[0].height>CAP)) mm=mm.slice(1); if(t.generateMipmaps===false&&mm.length>1) mm=[mm[0]];
     t.mipmaps=mm; const D0=SET.get(t.name)||[mm[0].width,mm[0].height]; t.image={width:D0[0],height:D0[1]}; /* (the file's real proportions: the chip copy is stretched to powers of two) */ t.format=ct.format; t.type=ct.type; t.isCompressedTexture=true; t.generateMipmaps=false; t.flipY=false; t._ktx=1;
     if(mm.length===1&&t.minFilter!==T.NearestFilter) t.minFilter=T.LinearFilter; t.needsUpdate=true; };
+  /* a copy of a chip picture must stay a chip picture (12/28 01:57 主委「修正壁畫」: three.js copies the data but not that mark, so the copy was
+     sent as an ordinary picture and refused — the side shrines' twin-dragon mural on the old map came out black) */
+  const C0=T.Texture.prototype.copy; T.Texture.prototype.copy=function(q){ C0.call(this,q); if(q&&q._ktx){ this.isCompressedTexture=true; this._ktx=1; } return this; };
   const TL=T.TextureLoader.prototype, L0=TL.load;
   TL.load=function(url,onLoad,onProgress,onError){ const n=nameOf(url); if(!n||!SET.has(n)) return L0.apply(this,arguments);
     const me=this, t=new T.Texture(); t.name=n; R.n++; let done=false;
@@ -20417,7 +20420,7 @@ const CH=[
      shrine(g,3.3,-87,Math.PI/2); vend(g,4.6,-84.6,Math.PI); tree(C,3.6,-84.2,1); tree(C,3.6,-89.8,1.05);  } }},
  {id:"plaza",c:[47,-95],r:16,build:C=>{ ground(C,"plaza",33.2,60,-100,-90,.016,true,4); 
    STALLS.forEach((x,i)=>{ /* (11/16 主委: all four stalls back, every sign 「籌備中」 until each has its game) */ const col=["#d9628a","#e2a23a","#5f9a6a","#4a8fb0"][i]; box(3,1.0,2.2,mat("#e9e3d6",{roughness:.8}),x,.5,-98.5,C.g); box(3.4,.12,2.8,mat(col,{roughness:.7}),x,2.5,-98.3,C.g); for(const [dx,dz] of [[-1.5,-1.2],[1.5,-1.2],[-1.5,1.0],[1.5,1.0]]) cyl(.04,.04,2.5,mat("#3a3a3e"),x+dx,1.25,-98.5+dz,C.g,6); sign(C,"籌備中",1.8,.5,x,2.1,-97.25,0,col,"#ffffff"); if(0){ const cn=new T.Group(); cn.position.set(x+.8,1.0,-98.2); C.g.add(cn); kp(cn,new T.ConeGeometry(.12,.32,10),km("#e2a65a"),0,.16,0,1,-1,1); for(let k=0;k<3;k++) kp(cn,ksph(),km("#fff6e8"),0,.36+k*.1,0,.13-k*.03,.07,.13-k*.03); } });
-   for(const [x,z] of XMAS_TABLES){ cyl(.5,.5,.06,mat("#f3ece0",{roughness:.6}),x,.74,z,C.g,12); cyl(.05,.05,.74,mat("#3a3a3e"),x,.37,z,C.g,6); for(const a of [.785,2.356,3.927,5.498]) /* (12/20 16:00 主委「聖誕廣場的桌子椅子改成每桌四個」) */{ cyl(.18,.18,.45,mat("#c96a3a",{roughness:.8}),x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,C.g,8); TW.seat(x+Math.cos(a)*.85,z+Math.sin(a)*.85,Math.atan2(-Math.cos(a),-Math.sin(a)),.2,0); } } /* (the food court's stools, facing their table) */ for(const x of [36,48,59]) lamp(C,x,-90.6); }},
+   for(const [x,z] of XMAS_TABLES){ cyl(.5,.5,.06,mat("#f3ece0",{roughness:.6}),x,.74,z,C.g,12); cyl(.05,.05,.74,mat("#3a3a3e"),x,.37,z,C.g,6); for(const a of [.785,2.356,3.927,5.498]) /* (12/20 16:00 主委「聖誕廣場的桌子椅子改成每桌四個」) */{ cyl(.18,.18,.45,mat("#c96a3a",{roughness:.8}),x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,C.g,8); TW.seat(x+Math.cos(a)*.85,z+Math.sin(a)*.85,Math.atan2(-Math.cos(a),-Math.sin(a)),.2,0); } } /* (the food court's stools, facing their table) */ for(const x of [36,48,59]) lamp(C,x,-90.6); if(!XMASON){ (C.lpt||(C.lpt=[])).push([SQTREE[0],0,SQTREE[1],2.3,1,.7,"leaf",560]); twTree({C,x:SQTREE[0],z:SQTREE[1],s:2.3}); } }},
  {id:"laneW",c:[8,-108],r:22,build:C=>{ street(C,-8,25,-111,-105,"x"); rowBuild(C,["hN","hS"]); for(const x of [-2,12]) lamp(C,gapNear(["hN"],x),-105.6); ground(C,"pave",-12,-8,-117,-99,.008,false,2); { const g=new T.Group(); C.g.add(g); pole(g,0,-110.6); pole(g,14,-110.6); wire(g,[.4,-110.6],[14.4,-110.6],6.8,.5); scooter(g,20.6,-105.6,0,krng(3)); } }},
  /* 天后新村: the avenue in two halves and one district per lane */
  {id:"vilA1",c:[-23,-92],r:42,build:C=>{ street(C,-26,-20,-131,-54,"z",undefined,undefined,{end1:1}); /* (11/17: from the back of the temple down to the river; the bridge carries on into 女神谷) */ street(C,-20,-8,-111,-105,"x");
@@ -21282,7 +21285,7 @@ function slopeCover(C){ const g=TW.ground, out=[]; let seed=C.g.children.length*
    instanced draw per district, no extra light, no shadow map */
 /* 碰撞 (11/18 主委「人物還是會走進建築裡，碰撞還是沒做好，樹木、石頭也都沒有做好」): every tree trunk, rock and stone lantern a
    district lays is a solid circle; TW.walk asks this first, so you, the townsfolk and the route-finder all go round them */
-const SOLS={}; let SOLG=null;
+const SOLS={}; let SOLG=null; const SQTREE=[47.2,-93.4]; if(!XMASON) SOLS.sqtree=[[SQTREE[0],SQTREE[1],1.05]]; /* (12/28 02:09 主委「聖誕樹拔掉後 那邊放一棵大樹 森林那種」: its trunk; the tree itself is in the "plaza" district here and in v35/forest.js) */
 function solGrid(){ if(SOLG) return SOLG; SOLG=new Map(); for(const id in SOLS) for(const c of SOLS[id]){ const r=c[2], i0=Math.floor((c[0]-r)/4), i1=Math.floor((c[0]+r)/4), j0=Math.floor((c[1]-r)/4), j1=Math.floor((c[1]+r)/4); for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const k=i+","+j; let a=SOLG.get(k); if(!a) SOLG.set(k,a=[]); a.push(c); } } return SOLG; }
 function solHit(x,z){ const a=solGrid().get(Math.floor(x/4)+","+Math.floor(z/4)); if(!a) return false; for(const c of a) if((x-c[0])**2+(z-c[1])**2<c[2]*c[2]) return true; return false; }
 /* ===== 聖誕小鎮 (12/1 主委「幫我布置整個城鎮 讓鎮上充滿聖誕氣息 且布置的邏輯要對」「放一個大型聖誕樹在美食廣場 大約三層樓高 旁邊要吊著聖誕燈串
@@ -24121,7 +24124,7 @@ function fishTick(dt){ { const h=!!F; if(h&&!window.MZ_HOLD){ try{ meAv.path=[];
 /* ---------- the fish book ---------- */
 let dexTab="r";
 /* 昆蟲圖鑑 (11/16 主委): the third page of the 圖鑑 — every insect, a black shadow until you catch it */
-const BUG_WHERE={moon:"望月丘陵",isle:"夢見島",pond:"西公園的冰池",plaza:XMASON?"美食廣場的大聖誕樹旁":"美食廣場",park:"河濱公園",valley:"東村小溪",forest:"森林",mount:"山上",beach:"廟前沙灘"}; /* (11/29 主委「螃蟹 寄居蟹也被反應看不到」: the old 溪谷 is 天后東村 now, and the town's 「海邊」 is the river beach east of it — players looked on the sea beach in front of the temple, where the bug walk is off) */
+const BUG_WHERE={moon:"望月丘陵",isle:"夢見島",pond:"西公園的冰池",plaza:XMASON?"美食廣場的大聖誕樹旁":"美食廣場的大樹旁",park:"河濱公園",valley:"東村小溪",forest:"森林",mount:"山上",beach:"廟前沙灘"}; /* (11/29 主委「螃蟹 寄居蟹也被反應看不到」: the old 溪谷 is 天后東村 now, and the town's 「海邊」 is the river beach east of it — players looked on the sea beach in front of the temple, where the bug walk is off) */
 const bugIc=(b,no,w)=>`<img src="${bugPic(b[0])}" alt="" style="width:${w}px;height:${w}px;object-fit:contain;${no?"filter:brightness(0) opacity(.4)":""}">`;
 function bugDex(hill=false){ const dx=BUGDEX(), bugs=hill?hillBugs50:BUGM;
   openSheet("lfDex",hill?"📖 望月丘陵":"📖 天后小鎮",`${dexHeader67(hill)}
@@ -24556,7 +24559,7 @@ const tier=a=>a>=60?3:a>=30?2:a>=10?1:0, hearts=a=>{ const h=Math.min(10,Math.fl
 L.paperRumors=k=>{ const R0=Math.random, R=paperRng("rumor"+k); Math.random=R; try{ const a=tipFor({tip:"fish"}); let b=tipFor({tip:"fish"}), n=0; while(b===a&&n++<6) b=tipFor({tip:"fish"}); return [a,b]; }catch(e){ return []; } finally{ Math.random=R0; } }; /* (the paper's 鎮民謠傳: two of the same tips the townsfolk give, picked by the date) */
 function tipFor(n){ const r=FISHM.filter(f=>f.r>=2); const f=r[(Math.random()*r.length)|0]; const when=f.t?f.t.split("").map(c=>SLOTN[+c]).join("、"):"任何時候";
   const bt=BAITS.filter(b=>b.t.includes(f.id)).map(b=>b.n), fishTip=`聽說${f.w.split("").map(c=>WN[c]).join("或")}在${when}${f.need?"、"+NEEDN[f.need]:""}，會出現${f.n}${bt.length?`，用${bt[(Math.random()*bt.length)|0]}最好釣`:""}。`; /* (12/2 主委「鎮民…在什麼時間在哪裡釣什麼餌到什麼魚」: what the fish data really says, bait included) */
-  const bb=BUGS.filter(b=>b[4]>=2&&b[10]!=="i"&&(b[10]!=="w"||WINTER.on)), b=bb[(Math.random()*bb.length)|0], bugTip=`聽說${b[0]==="xmasfly"?(XMASON?"美食廣場的大聖誕樹旁":"美食廣場"):b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("或")}${b[6]==="d"?"白天":b[6]==="n"?"晚上":""}${b[0]==="starbug"?"有流星的晚上":""}看得到${b[1]}喔。`; /* (12/2 主委「鎮民有時候會突然說什麼時間在哪裡看到什麼昆蟲」: from the bug's own data) */
+  const bb=BUGS.filter(b=>b[4]>=2&&b[10]!=="i"&&(b[10]!=="w"||WINTER.on)), b=bb[(Math.random()*bb.length)|0], bugTip=`聽說${b[0]==="xmasfly"?(XMASON?"美食廣場的大聖誕樹旁":"美食廣場的大樹旁"):b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("或")}${b[6]==="d"?"白天":b[6]==="n"?"晚上":""}${b[0]==="starbug"?"有流星的晚上":""}看得到${b[1]}喔。`; /* (12/2 主委「鎮民有時候會突然說什麼時間在哪裡看到什麼昆蟲」: from the bug's own data) */
   if(n.tip==="fish") return Math.random()<.5?fishTip:bugTip; if(n.tip==="meteor") return L.meteorHint?L.meteorHint():"晚上偶爾會有流星，第一個找到的人會有好運。";
   if(n.tip==="goddess") return "森林最裡面有一座女神泉，丟一枚平安幣下去，女神問你的時候要說實話喔。";
   if(n.tip==="garden") return "河濱公園的「我的花圃」可以種東西，種子在花店買，記得澆水才長得快。";
@@ -26377,7 +26380,7 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
  ["frostmayfly","霜翅蜉蝣","🦟",0,2,"pond","",1,600,"在冰池上方飛舞，翅膀上有雪花的紋路。","w"],
  ["snowmoth","雪花蛾","🦋",0,3,"mount","n",1,1500,"全身白絨絨的，翅膀上印著雪花，山頂的夜晚才看得到。","w"],
  ["icebeetle","冰晶金龜","🪲",0,3,"mount","d",0,2000,"背殼像冰晶一樣閃閃發亮，摸起來冰冰的。","w"],
- ["xmasfly","聖誕光螢","🪲",0,4,"plaza","n",1,4000,XMASON?"戴著紅蝴蝶結和小鈴鐺，只在聖誕樹旁邊發光。":"戴著紅蝴蝶結和小鈴鐺，冬天的晚上在美食廣場發光。","w"],
+ ["xmasfly","聖誕光螢","🪲",0,4,"plaza","n",1,4000,XMASON?"戴著紅蝴蝶結和小鈴鐺，只在聖誕樹旁邊發光。":"戴著紅蝴蝶結和小鈴鐺，冬天的晚上在美食廣場的大樹旁邊發光。","w"],
  /* 12/8: 夢見島的昆蟲 (主委「特有蟲十種」) — only on the island ("isle"; the 11th field "i"). Pictures are drawn from an emoji until the chair's art comes. Kept at the end. */
  ["isbluehermit","藍紋寄居蟹","🦀",200,1,"isle","",0,120,"背著藍色花紋的貝殼，在沉船灘走來走去。","i"],
  ["istiger","沙灘虎甲蟲","🪲",160,1,"isle","d",0,120,"在熱熱的沙上跑得飛快，綠色的背閃閃發亮。","i"],
@@ -27866,10 +27869,11 @@ HANDLERS.advDoor=v=>{ const d=+v, Q=XQ(); if(!advOn()||d!==advDay()||((Q.adv|0)&
 HANDLERS.advOpen=()=>advOpen(); L.advOpen=advOpen;
 setInterval(()=>{ try{ if(bag.en>enMax()+.01){ bag.en=enMax(); save(); try{ SHOPX.wallet(); }catch(e){} } }catch(e){} },5000); /* (when the 冰咖啡's 30 minutes are over, the extra goes) */
 setInterval(()=>{ try{ const d=document.getElementById("dayBtn"); if(!d||document.getElementById("qlBtn")) return; const b=document.createElement("button"); b.className=d.className.replace("dq-fest",""); b.id="qlBtn"; b.setAttribute("aria-label","任務清單"); b.innerHTML=`<span class="dq-ic" style="font-size:21px;line-height:1">📋</span><span class="cap">任務</span>`; b.onclick=()=>{ try{ ensureAudio(); }catch(e){} if(sheetKind==="qlist") closeSheet(); else questList(); }; d.parentNode.insertBefore(b,d.nextSibling); }catch(e){} },1500);
-{ const E0=L.bagEntries, A0=L.bagActs, I0=L.bic;
-  L.bic=(k,cls)=>String(k).slice(3)==="g_xq"?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">🎄</span>`:I0(k,cls);
-  L.bagEntries=(out,tab)=>{ if(XMW()&&(tab==="all"||tab==="goods")) out.push({id:"lf:g_xq",ic:"lf_g_xq",name:"聖誕任務",desc:`完成任務拿聖誕家具（已拿到 ${XQT.filter(t=>XQ().d[t[0]]&&!xqOff(t[0])).length} / ${XQT.filter(t=>!xqOff(t[0])).length}）。`}); E0(out,tab); };
-  L.bagActs=(k,e)=>k==="g_xq"?`<button class="chip" data-act="xqBook">打開任務冊</button>`:A0(k,e); }
+{ const E0=L.bagEntries, A0=L.bagActs, I0=L.bic, XBI={g_wd:"🪵",g_sb:"❄️"}; /* (12/28: how much wood and how many snowballs you have was only written in the Christmas book, which is put away: they are in the bag now) */
+  L.bic=(k,cls)=>String(k).slice(3)==="g_xq"||XBI[String(k).slice(3)]?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">${XBI[String(k).slice(3)]||"🎄"}</span>`:I0(k,cls);
+  L.bagEntries=(out,tab)=>{ if(XMW()&&(tab==="all"||tab==="goods")) out.push({id:"lf:g_xq",ic:"lf_g_xq",name:"聖誕任務",desc:`完成任務拿聖誕家具（已拿到 ${XQT.filter(t=>XQ().d[t[0]]&&!xqOff(t[0])).length} / ${XQT.filter(t=>!xqOff(t[0])).length}）。`}); E0(out,tab);
+    if(tab==="all"||tab==="goods"){ const Q=XQ(); if((Q.wd|0)>0) out.push({id:"lf:g_wd",ic:"lf_g_wd",n:Q.wd|0,name:"木頭",desc:"蓋房子用的材料。冬天挖鎮上的雪堆，有機會挖到。"}); if((Q.sb|0)>0) out.push({id:"lf:g_sb",ic:"lf_g_sb",n:Q.sb|0,name:"雪球",desc:"挖鎮上的雪堆得到的。冬天在外面點別的玩家，可以丟他雪球。"}); } };
+  L.bagActs=(k,e)=>k==="g_xq"?`<button class="chip" data-act="xqBook">打開任務冊</button>`:XBI[k]?"":A0(k,e); }
 /* ================= ❄️ 雪堆、雪球、小精靈的鈴鐺 (12/1): every day 10 snow heaps and 6 lost elf bells lie around the town — the same
    places for everyone that day (seeded by the date). Dig a heap for snowballs; follow the jingling to find a bell. What you took is
    kept per day (bag.lf.xq.sp / .bl). Snowballs (xq.sb) pay for the snow pieces in the quest book, or get thrown (⛄ 丟雪球). ================= */
@@ -27913,7 +27917,7 @@ function snwNear(L2,rr){ const p=meAv.pos; let b=null,bd=rr||2.2; for(const q of
 function snwAct(b0){ const Q=XQ(), b=b0||snwNear(SNW.bells,4.5), p=b?null:snwNear(SNW.piles); if(b){ scene.remove(b.g); SNW.bells=SNW.bells.filter(q=>q!==b); (Q.bl=Q.bl||[]).push(b.i); Q.bd=(Q.bd|0)+1;
     try{ jingle(.06,0,4); }catch(e){} toast(`🔔 找到小精靈的鈴鐺！（今天 ${Q.bd} / 6）`,2600); xqAdd("bell",1); xqAdd("bellday",Q.bd,true);
     if(Q.bd>=6){ const y=today()-1; Q.st=Q.bf===y?(Q.st|0)+1:1; Q.bf=today(); xqAdd("bellstreak",Q.st,true); toast(`🎉 今天的 6 個鈴鐺都找到了！（連續 ${Q.st} 天）`,3200); } save(); return; }
-  if(p){ scene.remove(p.g); SNW.piles=SNW.piles.filter(q=>q!==p); (Q.sp=Q.sp||[]).push(p.i); const n=1+((Math.random()*3)|0); Q.sb=(Q.sb|0)+n; const wd=XMASON&&Math.random()<.25; if(wd){ Q.wd=(Q.wd|0)+1; setTimeout(()=>toast(`🪵 雪堆裡還有一塊木頭（共 ${Q.wd} 塊）`,2200),1600); } try{ tone(220,.12,.05,"sine"); tone(180,.14,.04,"sine",.06); }catch(e){} xqPuff(p.x,p.y+.3,p.z,26);
+  if(p){ scene.remove(p.g); SNW.piles=SNW.piles.filter(q=>q!==p); (Q.sp=Q.sp||[]).push(p.i); const n=1+((Math.random()*3)|0); Q.sb=(Q.sb|0)+n; const wd=Math.random()<.25; if(wd){ /* (12/28 01:57 主委「木頭留著 木頭是蓋房子材料 雪球也留著」: not Christmas's — both go on with the snow) */ Q.wd=(Q.wd|0)+1; setTimeout(()=>toast(`🪵 雪堆裡還有一塊木頭（共 ${Q.wd} 塊）`,2200),1600); } try{ tone(220,.12,.05,"sine"); tone(180,.14,.04,"sine",.06); }catch(e){} xqPuff(p.x,p.y+.3,p.z,26);
     toast(`❄️ 挖到 ${n} 顆雪球（共 ${Q.sb} 顆）`,2200); xqAdd("pile",1); save(); } }
 /* 丟雪球: the ball flies in an arc to the nearest person in front of you (within 12 m), or 8 m ahead; a white puff where it lands */
 function snwThrow(at){ const Q=XQ(); if((Q.sb|0)<=0) return; Q.sb--; save(); if(at&&at.root){ meAv.rotY=meAv.faceGoal=Math.atan2(at.root.position.x-meAv.pos.x,at.root.position.z-meAv.pos.y); } const a=meAv.rotY, fx=Math.sin(a), fz=Math.cos(a); let tg=at&&at.root?at:null, best=12;
@@ -28061,7 +28065,7 @@ const LM_M=[56.4,-156.3], LM_TOWN=[46.6,-87.4], LM_SPRING=[87,-246];
    孢子罐放狐狸神殿旁、彩虹傘躺在大聖誕樹下; 01:18 苔蘚改女神泉神社的石燈籠旁、印章改正殿供桌上、要進書店跟文雄老闆買) — q[5] "shop": not on the ground, you get it
    from someone; q[6] a fixed height (the altar table's top); q[7] "in": inside the temple */
 const LM_C1=[[84.2,-251.95,"🌿","發光苔蘚","女神泉岸邊的石燈籠下面——香菇族的湯底一定要有它"],[137.3,-50.2,"🪨","圓圓的溪石","東村小溪邊、小木橋旁的草地上——放在鍋底，湯才會一直暖暖的"],[63.5,-205,"💧","山頂的晨露","天后山頂營火旁的一株小草上——是一整晚的星光凝成的"]];
-const LM_C2=[[12,-118.5,"🌰","橡實魔杖頭","西公園的大樹下——族長魔杖頂端的那顆橡實"],[1.7,-10.45,"🍄","蘑菇印章","天后宮正殿的供桌上——不知道是誰把它供在那裡的蘑菇印章",0,1.06,"in"],[0,0,"📖","菇菇歌本","小鎮的書店裡——寫滿「菇菇嘎嘎」的歌本","shop"],[-68.4,-238.2,"🫙","星星孢子罐","森林深處的狐狸神殿旁——裝著會發光的星星孢子"],[48.6,-90.4,"☂️","彩虹蘑菇傘",XMASON?"美食廣場的大聖誕樹下——一把收起來的彩虹小傘":"美食廣場中間的空地上——一把收起來的彩虹小傘"]];
+const LM_C2=[[12,-118.5,"🌰","橡實魔杖頭","西公園的大樹下——族長魔杖頂端的那顆橡實"],[1.7,-10.45,"🍄","蘑菇印章","天后宮正殿的供桌上——不知道是誰把它供在那裡的蘑菇印章",0,1.06,"in"],[0,0,"📖","菇菇歌本","小鎮的書店裡——寫滿「菇菇嘎嘎」的歌本","shop"],[-68.4,-238.2,"🫙","星星孢子罐","森林深處的狐狸神殿旁——裝著會發光的星星孢子"],[48.6,-90.4,"☂️","彩虹蘑菇傘",XMASON?"美食廣場的大聖誕樹下——一把收起來的彩虹小傘":"美食廣場的大樹下——一把收起來的彩虹小傘"]];
 const LM_RED=t=>`<b style="color:#e0282e">${t}</b>`;
 window.MZ_LM={LM,LMS,get set(){ return lmSetStage; },C1:LM_C1,C2:LM_C2,item:n=>lmItem(n)}; /* (for tests) */
 function lmSetStage(s){ const S=LMS(); S.s=s; save(); lmSync(); }
@@ -30895,7 +30899,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="walker.js"?"?v=35.9.81-x1":f==="town/join.js"?"?v=35.9.78-i1":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.71-s5":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="walker.js"?"?v=35.9.81-x1":f==="town/join.js"?"?v=35.9.81-x2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.81-x2":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
