@@ -52,10 +52,10 @@ function fenceRuns(p,o){ const x=p.w/2-.16,zb=-p.d+.16,g=o.hx+doorX(o);return[[-
 const itemCol=t=>t[5]||spec(t[0]).col||0xffffff;
 function bake(p,o){ begin();const G=GND[o.gone?0:o.gnd];B(G.def,0,-.02,-p.d/2,p.w-.06,.08,p.d-.06,0,0,0,0,G.l);const pl=-o.hz-.45;if(pl>.3&&!o.gone)B(0xcfc5b2,o.hx+doorX(o),.03,-pl/2,1.05,.06,pl,0,0,0,0,2);
   if(!o.gone)at(o.hx,0,o.hz,0,()=>drawHouse(o));else at(o.hx+doorX(o),0,-.9,0,()=>{B(wood,0,.55,0,.1,1.1,.1);B(0xb07a48,0,1.05,.04,1.3,.62,.08);B(milk,0,1.05,.09,1.12,.46,.02);B(red,0,1.05,.105,.7,.1,.01);});
-  if(o.gone)return finish();
+  if(o.gone)return finishN();
   if(o.fence)for(const [x0,z0,x1,z1,r,L] of fenceRuns(p,o)){const n=Math.max(1,Math.round(L));for(let i=0;i<n;i++){const t=(i+.5)/n;at(x0+(x1-x0)*t,0,z0+(z1-z0)*t,r,FENCE[o.fence-1].f,L/n,1,1);}}
   for(const t of o.it){if(isTree(t[0]))continue;const [x,z]=cellPos(p,t[1],t[2]);ctx.A=itemCol(t);ctx.wl=0;at(x,.02,z,t[3]*PI/4,spec(t[0]).f,[.78,1,1.25][t[4]]);}
-  return finish(); }
+  return finishN(); }
 
 /* ===== 遠看：全鎮共用的簡單零件 ===== */
 const FGEO={};{ const mk=(k,f)=>{begin();ctx.A=0xff0000;ctx.B=0x00ff00;ctx.C=0x0000ff;ctx.wl=99;f();FGEO[k]=finish();};
@@ -71,7 +71,7 @@ const _p=new T.Vector3(),_q=new T.Quaternion(),_s=new T.Vector3(),_e=new T.Euler
 const BALF=[wood,stoneC,leafG,wood,iron,0xc8693f,jade,0x8fb3a8,0x8fb3a8,0xbdb8ae,milk,0xcfc6b4,brickC,0xaed6de,milk,wood,0xb07a48,bamboo,wood,wood,iron,wood,iron,wood];
 const AWNF={5:0xa9d4d6,6:0x3f7fa8,7:0xcac4b8,8:0xb5442e,10:silver,11:0xb5442e,17:0xc9a45e,18:silver,21:0xa8d6de,22:leafG,23:0x5f6468};
 function farParts(p,o){ const out=[];setSize(o.s);const k=o.mir?-1:1,dx=k*w*.25;
-  const put=(key,x,y,z,sx,sy,sz,ca,pat=0,r=0,rx=0,cc=o.cc,cb=o.cb)=>{let X0=x,Z0=z;if(p.back){X0=-X0;Z0=-Z0;r+=PI;}_e.set(rx,r,0,'YXZ');_m.compose(_p.set(p.x+X0,y,p.z+Z0),_q.setFromEuler(_e),_s.set(sx,sy,sz));const a=lin(ca),b=lin(cb),c=lin(cc);out.push({k:key,m:Float32Array.from(_m.elements),c:Float32Array.of(a.r,a.g,a.b,pat,b.r,b.g,b.b,c.r,c.g,c.b)});};
+  const put=(key,x,y,z,sx,sy,sz,ca,pat=0,r=0,rx=0,cc=o.cc,cb=o.cb)=>{let X0=x,Z0=z;if(p.back){X0=-X0;Z0=-Z0;r+=PI;}_e.set(rx,r,0,'YXZ');_m.compose(_p.set(p.x+X0,y,p.z+Z0),_q.setFromEuler(_e),_s.set(sx,sy,sz));const a=lin(ca),b=lin(cb),c=lin(cc);out.push({k:key,m:Float32Array.from(_m.elements),c:Float32Array.of(a.r,a.g,a.b,pat,b.r,b.g,b.b,c.r,c.g,c.b,p.x,p.z)});};
   const H=(key,x,y,z,...r)=>put(key,o.hx+x,y,o.hz+z,...r);let y=0;if(o.gone){put('box',0,-.06,-p.d/2,p.w-.06,.08,p.d-.06,GND[0].def,GND[0].l);return out;}
   for(let i=0;i<o.f;i++){const h0=i?FH:GH,W0=res(o,i,0),wi=res(o,i,1).w,ft=WIN[wi].g===FT;H('box',0,y,-d/2,w,h0,d,W0.ca,WALL[W0.m].l);
     for(const x of i?[-w*.235,w*.235]:[-k*w*.232])H('win',x,y+1.5+(ft?-.28:0),0,ft?1.5:1.24,ft?2.3:1.44,1,0xffffff,0,0,0,gl);
@@ -91,10 +91,10 @@ function farParts(p,o){ const out=[];setSize(o.s);const k=o.mir?-1:1,dx=k*w*.25;
 function treeParts(p,o,i0){ const out=[];if(o.gone)return out;for(const t of o.it){if(!isTree(t[0]))continue;const [cx,cz]=cellPos(p,t[1],t[2]),[X0,Z0]=worldOf(p,cx,cz),K0=TREE[t[0]];{const K9=K0.pl?.5:K0.hero||K0.gold?1.9:1.3,sc=[.72,1,1.32][t[4]];out.push({x:X0,z:Z0,r:K9*sc,h:(K0.pl?.8:K0.hero||K0.gold?5:4)*sc,q:treeRecs(growTree(t[0],t[5]?Math.min(t[5]-1,LEAF.length-1):K0.leaf,[.72,1,1.32][t[4]],i0*31+t[1]*7+t[2]*3),X0,.02,Z0,t[3]*PI/4+(p.back?PI:0))});}}return out; }
 /*MATS*/
 function Buckets(sc,shadow,MATF){ const map=new Map();return{map,begin(){for(const b of map.values())b.n=0;},
-  add(k,r){let b=map.get(k);if(!b||b.n>=b.cap){const cap=b?b.cap*2:64,g=new T.BufferGeometry(),s=FGEO[k];for(const n in s.attributes)g.setAttribute(n,s.attributes[n]);g.setIndex(s.index);const mat=new Float32Array(cap*16),col=new Float32Array(cap*10);if(b){mat.set(b.mat);col.set(b.col);sc.remove(b.mesh);b.mesh.dispose();}
-    const ms=tagM(new T.InstancedMesh(g,MATF,cap));ms.instanceMatrix=new T.InstancedBufferAttribute(mat,16);ms.instanceMatrix.usage=T.DynamicDrawUsage;const ib=new T.InstancedInterleavedBuffer(col,10,1);ib.usage=T.DynamicDrawUsage;for(const [n,z,o] of [['iA',4,0],['iB',3,4],['iC',3,7]])g.setAttribute(n,new T.InterleavedBufferAttribute(ib,z,o));
-    ms.frustumCulled=false;ms.castShadow=ms.receiveShadow=shadow;sc.add(ms);b={n:b?b.n:0,cap,mat,col,mesh:ms,ib,tri:s.index.count/3};map.set(k,b);}b.mat.set(r.m,b.n*16);b.col.set(r.c,b.n*10);b.n++;},
-  end(){for(const b of map.values()){b.mesh.count=b.n;b.mesh.visible=b.n>0;if(b.n){b.mesh.instanceMatrix.updateRange.count=b.n*16;b.mesh.instanceMatrix.needsUpdate=true;b.ib.updateRange.count=b.n*10;b.ib.needsUpdate=true;}}}};}
+  add(k,r){let b=map.get(k);if(!b||b.n>=b.cap){const cap=b?b.cap*2:64,g=new T.BufferGeometry(),s=FGEO[k];for(const n in s.attributes)g.setAttribute(n,s.attributes[n]);g.setIndex(s.index);const mat=new Float32Array(cap*16),col=new Float32Array(cap*12);if(b){mat.set(b.mat);col.set(b.col);sc.remove(b.mesh);b.mesh.dispose();}
+    const ms=tagM(new T.InstancedMesh(g,MATF,cap));ms.instanceMatrix=new T.InstancedBufferAttribute(mat,16);ms.instanceMatrix.usage=T.DynamicDrawUsage;const ib=new T.InstancedInterleavedBuffer(col,12,1);ib.usage=T.DynamicDrawUsage;for(const [n,z,o] of [['iA',4,0],['iB',3,4],['iC',3,7],['iP',2,10]])g.setAttribute(n,new T.InterleavedBufferAttribute(ib,z,o));
+    ms.frustumCulled=false;ms.castShadow=ms.receiveShadow=shadow;sc.add(ms);b={n:b?b.n:0,cap,mat,col,mesh:ms,ib,tri:s.index.count/3};map.set(k,b);}b.mat.set(r.m,b.n*16);b.col.set(r.c,b.n*12);b.n++;},
+  end(){for(const b of map.values()){b.mesh.count=b.n;b.mesh.visible=b.n>0;if(b.n){b.mesh.instanceMatrix.updateRange.count=b.n*16;b.mesh.instanceMatrix.needsUpdate=true;b.ib.updateRange.count=b.n*12;b.ib.needsUpdate=true;}}}};}
 const n36=(v,l)=>Math.max(0,Math.round(v)).toString(36).padStart(l,'0'),lim=(v,n)=>Math.max(0,Math.min(v|0,n-1));
 function encode(o){ return'H3'+[o.s+(o.mir?3:0),o.f,o.roof,o.door,o.fence,o.gnd].map(v=>v.toString(36)).join('')+n36(o.top,3)+n36(o.cb,5)+n36(o.cc,5)+n36(o.cd,5)+n36((o.hx+10)*20,3)+n36((o.hz+10)*20,3)
   +o.fl.map(F=>n36(F.m,1)+n36(F.ca,5)+n36(F.w,1)+n36(F.b,1)+n36(F.a,1)+n36(F.d,6)+n36(F.sm.reduce((a,v)=>a*4+v+1,0),2)).join('')+o.it.map(t=>n36(t[0],2)+n36(t[1],1)+n36(t[2],1)+n36(t[3]*3+t[4],1)+n36(t[5],5)).join(''); }

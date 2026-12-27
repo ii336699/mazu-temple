@@ -246,6 +246,14 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
    const k=((767-j)*1024+i)*4;
    mask28.data[k]=255;mask28.data[k+1]=mask28.data[k+2]=mask28.data[k+3]=0;
   }
+  // Yards bring their own ground: no town grass or meadow flowers inside a plot.
+  for(const p of window.MZ_HM?.PLOTS||[]){
+   const z0=p.back?p.z:p.z-p.d,z1=z0+p.d;
+   for(let j=Math.max(0,Math.floor((z0+132)*4-.5));j<=Math.min(767,Math.ceil((z1+132)*4-.5));j++)
+    for(let i=Math.max(0,Math.floor((p.x-p.w/2+110)*4-.5));i<=Math.min(1023,Math.ceil((p.x+p.w/2+110)*4-.5));i++){
+     const k=((767-j)*1024+i)*4;mask28.data[k]=255;mask28.data[k+1]=mask28.data[k+2]=mask28.data[k+3]=0;
+    }
+  }
   field.mask.needsUpdate=true;
  }
  const lawn=forest.townLawn(group,field.mask,field.grass,view);

@@ -19,7 +19,7 @@ function emit(g,sx,sy,sz,x,y,z,a,b,d,c,pat,shade){
     const wx=P[o]=e[0]*px+e[4]*py+e[8]*pz+e[12],wy=P[o+1]=e[1]*px+e[5]*py+e[9]*pz+e[13],wz=P[o+2]=e[2]*px+e[6]*py+e[10]*pz+e[14];
     const mx=N[o]=e[0]*nx+e[4]*ny+e[8]*nz,my_=N[o+1]=e[1]*nx+e[5]*ny+e[9]*nz,mz=N[o+2]=e[2]*nx+e[6]*ny+e[10]*nz;
     const s=shade?shade(py,sy):1;K[o]=k.r*s;K[o+1]=k.g*s;K[o+2]=k.b*s;
-    const ax=Math.abs(mx),ay=Math.abs(my_),az=Math.abs(mz);let u=ax>az&&ax>ay*.9?wz:wx,v=ay*.9>ax&&ay>az?wz:wy;if(swap){if(ay>.3){const t=u;u=v;v=wx===t?t:wx;}}U[o]=u;U[o+1]=v;U[o+2]=pt;}
+    const ax=Math.abs(mx),ay=Math.abs(my_),az=Math.abs(mz);let u=ax>az&&ax>ay*.9?2:0,v=ay*.9>ax&&ay>az?2:1;if(swap&&ay>.3){u=v;v=0;}U[o]=u*3+v;U[o+2]=pt;}
   for(let i=0;i<g.i.length;i++)X[I+i]=W+g.i[i];W+=nv;I+=g.i.length;
 }
 const BOX=()=>pr('b',()=>new T.BoxGeometry(1,1,1));
@@ -84,4 +84,8 @@ const raceme=(x,y,z,L,c=0xb48ad6)=>{bar(0x6f9a4a,x,y,z,x,y-L,z,.008,.004,4);for(
 function leafy(W1,H1,T1,n,cols,s=.16){B(0x3a7441,0,H1/2-.03,0,W1,H1-.08,T1*.72);for(let i=0;i<n;i++){const u=((i*.61803)%1-.5)*W1,v=((i*.38197*1.7+.13)%1),f=i%5;if(f===4)leaf1('leaf',cols[i%cols.length],u,H1-.04,(rnd()-.5)*T1*.7,s*(.8+.4*rnd()),-PI/2+.45,rnd()*6.28,0,1.05+.15*rnd());else{const k=f<2?1:-1;at(u,.12+v*(H1-.1),k*T1*.36,k>0?0:PI,()=>leaf1('leaf',cols[i%cols.length],0,.05,0,s*(.8+.4*rnd()),-.35-.3*rnd(),(rnd()-.5)*.8,(rnd()-.5)*1.1,.74+.3*v+.12*rnd()));}}}
 function flowers(x,y,z,w,c,box=Bc){if(box!=null)B(box,x,y,z,w,.24,.38);const n=Math.round(w/.2);each(n,(i,u)=>{const X=x+u*w/n;for(let j=0;j<5;j++)leaf1('leaf',GREEN[(i+j)%5],X+(rnd()-.5)*.14,y+.2+.12*rnd(),z+(j-2)*.075,.17+.05*rnd(),-.5-.9*rnd()+(j<2?1.6:0),(rnd()-.5)*2.2,(rnd()-.5)*1.2,.82+.3*rnd());bloom5(c||[0xff9670,0xffe46f,0xff8a9a][i%3],X+(rnd()-.5)*.06,y+.31+.06*rnd(),z+.12+.05*rnd(),.095,(rnd()-.5)*.9,-.45,c===0xffe46f||(!c&&i%3===1)?0xf08a3a:0xffe46f);if(i%2)bloom5(c||[0xffe46f,0xff8a9a][i>>1&1],X,y+.36,z-.06,.085,(rnd()-.5)*2,-.9);});}
 function begin(){W=I=0;cur.identity();sd=7;swap=false;}
+/* 壓小：方向 4 位元組、顏色 4 位元組（開根號存，暗色才不會一階一階），一戶的記憶體不到原本一半 */
+function finishN(){const g=new T.BufferGeometry(),n=new Int8Array(W*4),c=new Uint8Array(W*4),q=v=>Math.max(0,Math.min(255,Math.round(Math.sqrt(Math.max(0,v))*204)));for(let i=0;i<W;i++){const a=i*3,b=i*4;n[b]=Math.round(N[a]*127);n[b+1]=Math.round(N[a+1]*127);n[b+2]=Math.round(N[a+2]*127);n[b+3]=U[a];c[b]=q(K[a]);c[b+1]=q(K[a+1]);c[b+2]=q(K[a+2]);c[b+3]=Math.max(0,U[a+2]);}
+  const ni=new T.InterleavedBuffer(n,4),ci=new T.InterleavedBuffer(c,4);g.setAttribute('position',new T.BufferAttribute(P.slice(0,W*3),3));g.setAttribute('normal',new T.InterleavedBufferAttribute(ni,3,0,true));g.setAttribute('aF',new T.InterleavedBufferAttribute(ni,1,3,true));g.setAttribute('aC',new T.InterleavedBufferAttribute(ci,3,0,true));g.setAttribute('aL',new T.InterleavedBufferAttribute(ci,1,3,true));
+  g.setIndex(new T.BufferAttribute(W<65536?Uint16Array.from(X.subarray(0,I)):X.slice(0,I),1));return g;}
 function finish(){const g=new T.BufferGeometry();for(const [k,a] of [['position',P],['normal',N],['aC',K],['aT',U]])g.setAttribute(k,new T.BufferAttribute(a.slice(0,W*3),3));g.setIndex(new T.BufferAttribute(W<65536?Uint16Array.from(X.subarray(0,I)):X.slice(0,I),1));return g;}

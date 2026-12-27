@@ -1,6 +1,6 @@
 /* ===== 撿木頭、石頭：北岸森林的路邊，每天換位置；撿滿今天的份就沒了 ===== */
 const GWOOD=12,GSTONE=12,GW1=12,GS1=10;
-function Gather(parent,h,env){ const G=new T.Group(),MN=h.mat||patMat(false,env);G.name='路邊的木頭和石頭';parent.add(G);const mk=f=>{begin();f();const g=finish();const ms=tagM(new T.InstancedMesh(g,MN,16));ms.count=0;ms.frustumCulled=false;ms.castShadow=ms.receiveShadow=true;G.add(ms);return ms;};
+function Gather(parent,h,env){ const G=new T.Group(),MN=h.mat||patMat(false,env);G.name='路邊的木頭和石頭';parent.add(G);const mk=f=>{begin();f();const g=finishN();const ms=tagM(new T.InstancedMesh(g,MN,16));ms.count=0;ms.frustumCulled=false;ms.castShadow=ms.receiveShadow=true;G.add(ms);return ms;};
   const log=(x,y,z,r,l,a)=>at(x,y,z,a,()=>{D(0x7a4b2e,0,0,0,r,r,l,0,PI/2,9);for(const s of[-1,1]){D(0xe2b67c,s*(l/2+.004),0,0,r*.86,r*.86,.012,0,PI/2,9);D(0xb98250,s*(l/2+.011),0,0,r*.4,r*.4,.012,0,PI/2,8);}});
   const M=[mk(()=>{log(0,.13,-.15,.13,.95,.06);log(.04,.13,.14,.13,.88,-.08);log(0,.35,0,.12,.8,.1);blob(0x5f9c47,.3,.42,.02,.09,.05,.08);}),mk(()=>{blob(0x9c968a,-.2,.02,.05,.26,.24,.22);blob(0x8b857a,.2,.02,-.06,.22,.19,.2);blob(0xb3ac9e,.02,.02,.22,.17,.13,.15);blob(0xa49d90,0,.2,-.02,.18,.15,.16);})];
   let list=[],day='',got=null;

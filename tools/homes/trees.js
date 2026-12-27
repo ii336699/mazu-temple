@@ -41,31 +41,36 @@ function growTree(k,leaf,scale,seed){ const K=TREE[k],out=[],TAU=FOREST.TAU,rn=F
   return out; }
 
 /* env：白天晚上的明暗、下雪；小鎮和改造畫面各有一份 */
-const CROWNMAT=(bush,env)=>{ const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});m.onBeforeCompile=h=>{h.uniforms.leafPaint={value:FOREST.print};h.uniforms.hmDay=env.day;h.uniforms.hmSnow=env.snow;
-  h.vertexShader='varying vec4 crown30;varying vec4 printPoint;varying vec3 printWeight;attribute float maple;\n'+h.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vec3 pos18=(instanceMatrix*vec4(position,1.)).xyz,n18=normalize(mat3(instanceMatrix)*normal);
+const DITHER='float hmNoise(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));}\n';
+const CUTV=`uniform vec3 hmEye;uniform vec4 hmAt;varying float hmF;
+  float hmCut(vec3 p){if(hmAt.w<.5)return 1.;vec3 b=hmAt.xyz-hmEye;float l=max(.01,length(b)),u=clamp(dot(p-hmEye,b)/(l*l),0.,max(0.,1.-.9/l));return smoothstep(.6,1.35,distance(p,hmEye+b*u));}
+`,CUTF='varying float hmF;\n'+DITHER,CUTD='if(hmF<.995&&hmF<=hmNoise())discard;\n';
+const cutMat=(o,env,k)=>{const m=new T.MeshLambertMaterial(o);m.onBeforeCompile=h=>{h.uniforms.hmEye=env.eye;h.uniforms.hmAt=env.at;h.vertexShader=CUTV+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhmF=hmCut((instanceMatrix*vec4(position,1.)).xyz);');h.fragmentShader=CUTF+h.fragmentShader.replace('#include <color_fragment>',CUTD+'#include <color_fragment>');};m.customProgramCacheKey=()=>'mzh-'+k;return m;};
+const CROWNMAT=(bush,env)=>{ const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});m.onBeforeCompile=h=>{h.uniforms.leafPaint={value:FOREST.print};h.uniforms.hmDay=env.day;h.uniforms.hmSnow=env.snow;h.uniforms.hmEye=env.eye;h.uniforms.hmAt=env.at;
+  h.vertexShader=CUTV+'varying vec4 crown30;varying vec4 printPoint;varying vec3 printWeight;attribute float maple;\n'+h.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vec3 pos18=(instanceMatrix*vec4(position,1.)).xyz,n18=normalize(mat3(instanceMatrix)*normal);hmF=hmCut(pos18);
    float floral=step(instanceColor.g*1.15,instanceColor.r)*step(instanceColor.g*.87,instanceColor.b)*step(.32*instanceColor.r,instanceColor.b);
    vec3 w18=n18*n18;w18*=w18;w18*=w18;printWeight=w18/max(.001,dot(w18,vec3(1.)));
    printPoint=vec4(pos18*${bush?'1.47':'.79'},floral);crown30=vec4(instanceColor,position.y);
    if(maple>.5){printPoint=vec4(position*.42+instanceMatrix[3].xyz*.24,2.);vec3 ax=normal*normal;ax*=ax;ax*=ax;printWeight=ax/max(.001,dot(ax,vec3(1.)));}`);
-  h.fragmentShader='varying vec4 crown30;varying vec4 printPoint;varying vec3 printWeight;uniform sampler2D leafPaint;uniform vec3 hmDay;uniform float hmSnow;\n'+FOREST.leafTone30+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  h.fragmentShader=CUTF+'varying vec4 crown30;varying vec4 printPoint;varying vec3 printWeight;uniform sampler2D leafPaint;uniform vec3 hmDay;uniform float hmSnow;\n'+FOREST.leafTone30+h.fragmentShader.replace('#include <color_fragment>',CUTD+`#include <color_fragment>
    vec3 p18=printPoint.xyz;vec4 ink=texture2D(leafPaint,p18.zy+vec2(.25,.48))*printWeight.x+texture2D(leafPaint,p18.xz+vec2(.61,.17))*printWeight.y+texture2D(leafPaint,p18.xy)*printWeight.z;
    vec2 paint=mix(vec2(ink.r,max(0.,(ink.r-.494)*1.83)),ink.ga,step(.5,printPoint.w));paint.x=smoothstep(.14,.96,paint.x);
    vec3 leafLight=mix(vec3(.112,.108,.028),vec3(.24,.118,.11),step(.5,printPoint.w));vec3 inner=diffuseColor.rgb*(.25+1.07*paint.x)+paint.y*leafLight;
    ${bush?'inner=mix(diffuseColor.rgb,inner,.46);':''}diffuseColor.rgb=inner;`).replace('#include <fog_fragment>',`if(printPoint.w>1.5){float l30=clamp(.48+.445*crown30.w+1.04*(ink.b-.51),0.,1.);gl_FragColor=linearToOutputTexel(vec4(leafTone30(crown30.rgb,l30,1.,hmSnow,crown30.w)*.94*hmDay,1.));}
    #include <fog_fragment>`);};
   m.customProgramCacheKey=()=>bush?'mzh-bush':'mzh-crown';return m; };
-const TMATS=env=>({crown:CROWNMAT(false,env),brush:CROWNMAT(true,env),wood:new T.MeshLambertMaterial({vertexColors:true}),blade:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})});
+const TMATS=env=>({crown:CROWNMAT(false,env),brush:CROWNMAT(true,env),wood:cutMat({vertexColors:true},env,'wood'),blade:cutMat({vertexColors:true,side:T.DoubleSide},env,'blade')});
 const TM=(q,k)=>k==='crown'||k==='far'?q.crown:k==='brush'?q.brush:k==='fern'||k==='reed'||k==='flower'?q.blade:q.wood;
 /* 葉片：森林的面向鏡頭小葉，一團一次畫 */
 function leafLayer(env,count,seed,inner,outer){ const rand=FOREST.seeded(seed),p=[],u=[],tint=[],ix=[];
   for(let j=0;j<count;j++){const a=j*2.399963+seed,v=(j+.5)*2/count-1,r=Math.sqrt(1-v*v),b=.974+.08*Math.sin(5*a+v*4)+.055*Math.sin(9*a-v*7)+.105*(rand()-.5),x=Math.cos(a)*r*b,y=v*b*.89,z=Math.sin(a)*r*b,sz=(.143+.166*rand())*(inner>20?1.24:.92),k=p.length/3,lum=.17*Math.sin(a*6+v*3)+.09*(j%3-1);
     for(const [du,dv] of [[-1,-1],[1,-1],[1,1],[-1,1]]){p.push(x,y,z);u.push(du*sz,dv*sz);tint.push(lum,.5+.5*Math.cos(a*9),0);}ix.push(k,k+1,k+2,k,k+2,k+3);}
   const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('petalTint',new T.Float32BufferAttribute(tint,3));g.setIndex(ix);
-  const mat=new T.ShaderMaterial({fog:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),hmDay:env.day,hmSnow:env.snow,band:{value:new T.Vector2(inner,outer)}},vertexShader:FOREST.leafTone30+`attribute float mapleKind;attribute vec4 twig;attribute vec3 spread,pigment,petalTint;uniform vec2 band;uniform vec3 hmDay;uniform float hmSnow;varying float mapleLeaf;varying vec2 leaf;varying vec3 shade;
+  const mat=new T.ShaderMaterial({fog:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),hmDay:env.day,hmSnow:env.snow,hmEye:env.eye,hmAt:env.at,band:{value:new T.Vector2(inner,outer)}},vertexShader:FOREST.leafTone30+CUTV+`attribute float mapleKind;attribute vec4 twig;attribute vec3 spread,pigment,petalTint;uniform vec2 band;uniform vec3 hmDay;uniform float hmSnow;varying float mapleLeaf;varying vec2 leaf;varying vec3 shade;
    #include <fog_pars_vertex>
    void main(){float c=cos(twig.w),s=sin(twig.w);vec3 q=position*spread;q.xz=mat2(c,-s,s,c)*q.xz;vec3 root=twig.xyz;mapleLeaf=mapleKind;vec4 p=modelViewMatrix*vec4(root+q,1.);float phi=dot(q+root,vec3(8.71,19.34,16.8));float a=sin(phi),b=cos(phi);vec2 shape=uv*vec2(1.,.78+.19*sin(phi*.63));
-   float fade=1.-smoothstep(band.x+petalTint.y*3.,band.y,length(root-cameraPosition));p.xy+=mat2(b,a,-a,b)*shape*min(spread.x,spread.z)*fade;float lum=clamp(.49+.49*position.y-.125*cos(twig.w+position.z)*position.x+petalTint.x*.61,0.,1.);shade=leafTone30(pigment,lum,mapleKind,hmSnow,position.y)*hmDay;leaf=sign(uv);gl_Position=projectionMatrix*p;vec4 mvPosition=p;
+   float fade=1.-smoothstep(band.x+petalTint.y*3.,band.y,length(root-cameraPosition))*hmCut(root+q);hmF=1.;p.xy+=mat2(b,a,-a,b)*shape*min(spread.x,spread.z)*fade;float lum=clamp(.49+.49*position.y-.125*cos(twig.w+position.z)*position.x+petalTint.x*.61,0.,1.);shade=leafTone30(pigment,lum,mapleKind,hmSnow,position.y)*hmDay;leaf=sign(uv);gl_Position=projectionMatrix*p;vec4 mvPosition=p;
    #include <fog_vertex>
    }`,
    fragmentShader:`varying float mapleLeaf;varying vec2 leaf;varying vec3 shade;
@@ -77,8 +82,9 @@ function leafLayer(env,count,seed,inner,outer){ const rand=FOREST.seeded(seed),p
    #include <fog_fragment>
    }`});
   return{g,mat,outer}; }
+const LEAVES=[[13,881,30,42],[21,117,22,32],[70,287,14,21]],TREEFAR=45; /* 葉子在 42 公尺前就慢慢縮到沒有，之後才換成遠看的樹，所以看不出來 */
 /* 樹的桶子：不管幾棵，每種零件只畫一次 */
-function TreeSet(sc,shadow,env){ const mats=TMATS(env),map=new Map(),leaves=[[13,881,30,42],[21,117,22,32],[70,287,14,21]].map(a=>{const l=leafLayer(env,...a);l.mesh=new T.Mesh(l.g,l.mat);tagM(l.mesh);l.mesh.frustumCulled=false;sc.add(l.mesh);l.cap=0;l.n=0;return l;});
+function TreeSet(sc,shadow,env){ const mats=TMATS(env),map=new Map(),leaves=LEAVES.map(a=>{const l=leafLayer(env,...a);l.mesh=new T.Mesh(l.g,l.mat);tagM(l.mesh);l.mesh.frustumCulled=false;sc.add(l.mesh);l.cap=0;l.n=0;return l;});
   const grow=(b,k)=>{const cap=b.cap?b.cap*2:64,src=FOREST.geos[k],g=new T.BufferGeometry();g.setIndex(src.index);for(const n in src.attributes)g.setAttribute(n,src.attributes[n]);const mp=new T.InstancedBufferAttribute(new Float32Array(cap),1);g.setAttribute('maple',mp);const ms=tagM(new T.InstancedMesh(g,TM(mats,k),cap));ms.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);if(b.mesh){ms.instanceMatrix.array.set(b.mesh.instanceMatrix.array);ms.instanceColor.array.set(b.mesh.instanceColor.array);mp.array.set(b.mp.array);sc.remove(b.mesh);b.mesh.dispose();}ms.instanceMatrix.usage=ms.instanceColor.usage=mp.usage=T.DynamicDrawUsage;ms.frustumCulled=false;ms.castShadow=shadow&&['trunk','crown','far','brush','farTrunk'].includes(k);ms.receiveShadow=shadow;sc.add(ms);b.mesh=ms;b.mp=mp;b.cap=cap;b.tri=src.index.count/3;};
   return{map,leaves,mats,begin(){for(const b of map.values())b.n=0;for(const l of leaves)l.n=0;},
    add(r,l,dist){ const far=l>0;for(const q of r){let k=q.k;if(far){if(k==='bough'||k==='root')continue;if(k==='crown')k='far';if(k==='trunk')k='farTrunk';}let b=map.get(k);if(!b){b={n:0,cap:0};map.set(k,b);}if(b.n>=b.cap)grow(b,k);b.mesh.instanceMatrix.array.set(q.m,b.n*16);b.mesh.instanceColor.array.set(q.c,b.n*3);b.mp.array[b.n]=q.p;b.n++;
