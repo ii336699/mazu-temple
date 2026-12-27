@@ -18,7 +18,7 @@ if(process.argv[2]==='test'){
  r=await call(U,'/house',{op:'tier',t:2,ln:40000});eq('貸款擴建',[r.ok,r.ln.l,r.ln.f],[true,40000,0]);
  r=await call(U,'/house',{op:'tier',t:2,ln:5});eq('有貸款不能再貸',r.noloan,true);
  r=await call(U,'/house',{op:'pay',a:1000});eq('還 1000',r.ln.l,39000);
- r=await call(U,'/house',{op:'look',c:'H3'+'0'.repeat(81)});eq('存外觀',r.ok,true);r=await call(U,'/house',{op:'look',c:'<script>'});eq('壞代碼不收',r.ok,false);
+ r=await call(U,'/house',{op:'look',c:'H3'+'0'.repeat(81)});eq('存外觀',r.ok,true);r=await call(U,'/house',{op:'look',c:'H4'+'0'.repeat(97)});eq('存新版外觀',r.ok,true);r=await call(U,'/house',{op:'look',c:'<script>'});eq('壞代碼不收',r.ok,false);
  r=await call(V,'/houses');eq('別人看得到大小和外觀、看不到貸款',[r.list[0].t,!!r.list[0].c,'ln' in r.list[0],r.list[0].mine],[2,true,false,false]);const ck=r.ck;r=await call(V,'/houses?ck='+ck);eq('沒變就不重送外觀',[r.same,'c' in r.list[0]],[true,false]);
  r=await call(V,'/house',{op:'buy',l:1003,n:'乙',t:1,ln:27000});eq('貸款買套房',[r.ok,r.ln.f],[true,-1]);
  day(29);r=await call(U,'/houses');eq('29 天還在',[r.list.length,r.def,r.sold],[2,null,null]);

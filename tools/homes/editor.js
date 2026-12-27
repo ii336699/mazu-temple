@@ -6,8 +6,8 @@ let EDENV=null,EDMN=null,EDMF=null;const THUMBS=new Map();
 function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],bk=h.bk,sp=!!h.sp;if(!EDENV){EDENV=ENV();EDENV.band.value.set(-2,-1);EDMN=patMat(false,EDENV);EDMF=patMat(true,EDENV);}
   if(!document.getElementById('hmCss')){const s=document.createElement('style');s.id='hmCss';s.textContent=CSS;document.head.appendChild(s);}
   root.classList.add('hme');root.insertAdjacentHTML('beforeend',HTML);const $=s=>root.querySelector(s.replace('#','#hm_'));const cv=$('#view');
-  let my=null,paid='',view='house',tab={house:'wall',yard:'tree'},cf=0,tool=-1,sel=-1,dirty=true,shadowDue=1,still=0,off=false,saveT=0;const hist=[];
-  { let o=null;try{o=h.code?decode(h.code,P0):null;}catch(e){}if(!o)o=starter(me,h.tier);o.s=h.tier;my=fit(o,P0);paid=encode(my);if(owe(my,bk)&&!h.code)grant(my,bk); }
+  let my=null,paid='',view='house',tab={house:'wall',yard:'tree'},cf=0,wside=0,tool=-1,sel=-1,dirty=true,shadowDue=1,still=0,off=false,saveT=0;const hist=[];
+  { let o=null;try{o=h.code?decode(h.code,P0):null;}catch(e){}if(!o)o=basic(me,h.tier);o.s=h.tier;my=fit(o,P0);paid=encode(my);if(owe(my,bk)&&!h.code)grant(my,bk); }
   const scene=new T.Scene();scene.background=new T.Color(0xbfe3ec).convertSRGBToLinear();scene.fog=new T.Fog(0xbfe3ec,60,150);scene.fog.color.convertSRGBToLinear();scene.add(new T.HemisphereLight(0xffffff,0xa9a27c,.78));
   const sun=new T.DirectionalLight(0xffefd2,.62);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0012;sun.shadow.normalBias=.03;Object.assign(sun.shadow.camera,{near:1,far:90});scene.add(sun,sun.target);
   const cam=new T.PerspectiveCamera(38,1,.5,260),BK=Buckets(scene,true,EDMF),TS=TreeSet(scene,true,EDENV),mesh=tagM(new T.Mesh(new T.BufferGeometry(),EDMN));mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.position.set(P0.x,0,P0.z);mesh.rotation.y=P0.back?PI:0;scene.add(mesh);
@@ -102,9 +102,9 @@ function floors(c,roof){ const lo=c===2?1:0,L=[];for(let i=lo;i<my.f;i++)L.push(
 const itemPanel=t=>{const q=spec(t[0]),tr=isTree(t[0]);return`<div class="hm-item"><h3>${q.n}</h3><div class="hm-acts"><button data-k="rot">轉方向</button><button data-k="big">大小：${['小','中','大'][t[4]]}</button><button data-k="del">收起來</button><button data-k="done">好了</button></div><p>點院子裡的空格，就會搬過去。</p>${tr?`<h3>葉子的顏色（森林裡有的）</h3><div class="hm-sw">${LEAF.map((l,i)=>`<button class="hm-leaf" data-k="ic" data-v="${i+1}" aria-pressed="${(t[5]||q.leaf+1)===i+1}" style="--a:${css(l[1][0])};--b:${css(l[1][3]||l[1][1])}">${l[0]}</button>`).join('')}</div>`:q.col?swatch('ic',ITC,itemCol(t),'顏色'):''}</div>`;};
 const plant=(k,list,pic,off)=>{const t=my.it[sel];return t?itemPanel(t):`<h3>${tool<0?'先挑一樣，再點院子的格子':`點格子放下「${spec(tool).n}」`}<em>${k==='tree'?`大樹 ${treesOf(my)} / ${MAXT}・`:''}全部 ${my.it.length} / ${MAXI}</em></h3>`+(k==='tree'?`<div class="hm-tiles">${list.map((q,i)=>`<button class="hm-tile" data-k="tool" data-v="${i}" aria-pressed="${tool===i}"><span class="hm-pic" data-pic="tree:${i}"></span><b>${q.n}</b>${price(q.c,q.key)}</button>`).join('')}</div>`:tiles('tool2',pic,list,i=>tool===i+off));};
 const body={
- size:()=>`<div class="hm-pair">${seg('f',['一層','兩層','三層'],my.f-1,'蓋幾層')}<div class="hm-seg"><h3>現在是${TIER[my.s].n}</h3><button class="hm-tobuy" data-k="sizes">換大小、看格局</button></div></div><p>每多蓋一層：木頭 ${UPW}、石頭 ${UPS}，再加上那一層的牆和窗。拆掉的材料會全部還你。</p><h3>移動房子</h3><div class="hm-move"><button data-k="mv" data-v="-1,0">往左</button><button data-k="mv" data-v="1,0">往右</button><button data-k="mv" data-v="0,1">往前</button><button data-k="mv" data-v="0,-1">往後</button></div>${swatch('cb',TRIMC,my.cb,'柱子、門框、窗框的顏色')}<h3>外觀代碼</h3><div class="hm-code"><input id="hm_codeIn" type="text" autocomplete="off" spellcheck="false" aria-label="外觀代碼" placeholder="貼上朋友的代碼"><button data-k="paste">套用</button><button data-k="copy">複製我的</button></div>`,
+ size:()=>`<div class="hm-pair">${seg('f',['一層','兩層','三層'],my.f-1,'蓋幾層')}<div class="hm-seg"><h3>現在是${TIER[my.s].n}</h3><button class="hm-tobuy" data-k="sizes">換大小、看格局</button></div></div><p>每多蓋一層：木頭 ${UPW}、石頭 ${UPS}，再加上那一層的牆和窗。拆掉的材料會全部還你。</p><h3>恢復基礎外觀</h3><div class="hm-move"><button data-k="base">換回剛買時的樣子</button></div><p>只換房子，院子的東西不動。按上一步可以改回來。</p><h3>移動房子</h3><div class="hm-move"><button data-k="mv" data-v="-1,0">往左</button><button data-k="mv" data-v="1,0">往右</button><button data-k="mv" data-v="0,1">往前</button><button data-k="mv" data-v="0,-1">往後</button></div>${swatch('cb',TRIMC,my.cb,'柱子、門框、窗框的顏色')}<h3>外觀代碼</h3><div class="hm-code"><input id="hm_codeIn" type="text" autocomplete="off" spellcheck="false" aria-label="外觀代碼" placeholder="貼上朋友的代碼"><button data-k="paste">套用</button><button data-k="copy">複製我的</button></div>`,
  wall:()=>{const f=floors(0),r=res(my,cf,0);return f+swatch('ca',WALLC,r.ca,`${FN[cf]}牆的顏色`)+tiles('m','wall',WALL,i=>r.m===i);},
- win:()=>{const f=floors(1),r=res(my,cf,1);return f+tiles('w','win',WIN,i=>r.w===i);},
+ win:()=>{const f=floors(1),r=res(my,cf,1);return f+seg('wside',['正面','兩側','後面'],wside,'換哪一面的窗戶')+(wside?tiles('w','win',WIN,i=>(wside===1?r.ws:r.wk)===i,'原本的小窗').replace(/data-pic="win:(\d+)"/g,(q,n)=>`data-pic="win:${n-1}"`):tiles('w','win',WIN,i=>r.w===i));},
  door:()=>seg('mir',['右邊','左邊'],my.mir,'門開在哪一邊')+swatch('cd',DOORC,my.cd,'門板的顏色')+tiles('door','door',DOOR,i=>my.door===i),
  bal:()=>{if(my.f<2)return'<p>蓋到兩層以上，就能裝陽台。</p><div class="hm-acts"><button data-k="f" data-v="1">加蓋二樓</button></div>';const f=floors(2),r=res(my,cf,2);return f+tiles('b','bal',BAL,i=>r.b===i,'不裝陽台');},
  awn:()=>{const f=floors(3),r=res(my,cf,3);return f+tiles('a','awn',AWN,i=>r.a===i,'不裝雨遮');},
@@ -124,9 +124,9 @@ const body={
   const bye=then=>{if(debt()){const n=debt(),can=h.coins()>=n;ask('還有試裝沒買',`<p>現在這個樣子還要 <b>${fmt(n)}</b> 平安幣。${can?'':'身上的平安幣不夠，'}不買的話，會換回原本買過的樣子。</p>`,[['再改一下','shut'],['不要了，離開','drop'],...(can?[['買下再離開','payout','hm-ok']]:[])]);bye.then=then;return;}off=true;if(saveT){clearTimeout(saveT);saveT=0;}h.save(paid,true);h.close(then);};
   function pay(){ const n=debt();if(!n)return true;if(!h.pay(n))return false;grant(my,bk);keep();return true; }
   function act(k,v,el){ const n=+v;
-    if(k==='out'){bye();return;}if(k==='sizes'){bye('sizes');return;}if(k==='shut'){shut();return;}if(k==='drop'){shut();revert();bye(bye.then);return;}if(k==='payout'){shut();if(pay())bye(bye.then);return;}if(k==='undo'){undo();return;}
+    if(k==='out'){bye();return;}if(k==='sizes'){bye('sizes');return;}if(k==='shut'){shut();return;}if(k==='drop'){shut();revert();bye(bye.then);return;}if(k==='payout'){shut();if(pay())bye(bye.then);return;}if(k==='undo'){undo();return;}if(k==='base'){if(change(o=>{const b=basic(me,o.s);for(const q of['f','fl','roof','cc','door','cd','cb','top'])o[q]=b[q];cf=0;})){sel=-1;goHome();guides();ui();toast('換回基礎外觀了');}return;}
     if(k==='pay'){if(pay()){ui();toast('買好了！以後收起來再裝都不用錢');}return;}if(k==='revert'){revert();return;}
-    if(k==='tab'){tab[view]=v;sel=tool=-1;ui();$('#tabs').querySelector('[aria-selected=true]')?.scrollIntoView({inline:'center',block:'nearest'});guides();return;}
+    if(k==='tab'){if(wside&&v!=='win'){wside=0;O.gth=(P0.back?PI:0)+.5;}tab[view]=v;sel=tool=-1;ui();$('#tabs').querySelector('[aria-selected=true]')?.scrollIntoView({inline:'center',block:'nearest'});guides();return;}
     if(k==='view'){view=v;sel=tool=-1;goHome();}
   else if(k==='cf')cf=n;
   else if(k==='same'){const c=+el.dataset.c,on=el.checked;change(o=>{on?link(o,cf,c,n):own(o,cf,c);});}
@@ -134,7 +134,8 @@ const body={
   else if(k==='f'){if(change(o=>{o.f=n+1;})){if(tab.house==='bal')cf=1;cf=Math.min(cf,n);goHome();}}
   else if(k==='m')setF(0,F=>{F.m=n;F.ca=WALL[n].def;});
   else if(k==='ca')setF(0,F=>{F.ca=n;});
-  else if(k==='w')setF(1,F=>{F.w=n;});
+  else if(k==='w')setF(1,F=>{if(wside===1)F.ws=n;else if(wside)F.wk=n;else F.w=n;});
+  else if(k==='wside'){wside=n;O.gth=(P0.back?PI:0)+[.5,1.2,PI-.5][n];}
   else if(k==='b')setF(2,F=>{F.b=n;});
   else if(k==='a')setF(3,F=>{F.a=n;});
   else if(k==='d'){if(n===4&&cf)toast('信箱只能放一樓');else setF(4,F=>{F.d^=1<<n;});}

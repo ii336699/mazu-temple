@@ -9,6 +9,13 @@ function starter(i,tier){ const p=PLOTS[i],r=rng(p.lot+3),o=base0(),J=n=>r()*n|0
   const g=grid(p),c=[],put=(t,s)=>{const k=c.findIndex(q=>!freeCell(p,o,q[0],q[1],t));if(k>=0){const q=c.splice(k,1)[0];o.it.push([t,q[0],q[1],J(8),s,0]);}};for(let a=0;a<g.nx;a++)for(let b=0;b<g.nz;b++)c.push([a,b]);for(let n=c.length-1;n>0;n--){const k=J(n+1);[c[n],c[k]]=[c[k],c[n]];}
   put(pick(GIFT),1);put(23,J(3));if(FREE.item.length&&J(2))put(NT+pick(FREE.item),1);return o; }
 
+/* 基礎外觀（12/28 主委「玩家買房子後 要有一套基礎外觀」）：每個人買到的都是同一套，只有牆、屋頂、門的顏色照地塊輪流，整條街才不會一個顏色。
+   粉牆、格子窗、木門、瓦頂、白木籬、門口信箱，院子一棵樹一叢灌木。小房子一層，中、大兩層，大的多一個木陽台 */
+const BASEC=[[0xffe3b2,0x306257,0x904729],[0xf1ece0,0xb5442e,0x3f7d63],[0xaccfcc,0x7b3d31,0x643b32],[0xffc499,0x474f64,0x904729],[0xb8d1ac,0x944229,0xb07a48],[0xffdd93,0x3c6971,0x643b32]];
+function basic(i,tier){ const p=PLOTS[i],o=base0(),t=tier||0,[a,b,c]=BASEC[i%BASEC.length];o.s=t;o.f=t?2:1;o.mir=i&1;o.fl=[flr(0,a,0,0,0,1<<4),flr(0,a,0,t>1?1:0,0,0),flr(0,a,0,0,0,0)];
+  o.roof=0;o.cc=b;o.door=1;o.cd=c;o.cb=0x643b32;o.top=0;o.fence=1;o.gnd=0;o.hx=i&1?-9:9;o.hz=-2.1;clampH(p,o);
+  const g=grid(p),put=(k,ok)=>{let best=null,bd=-1;for(let x=0;x<g.nx;x++)for(let z=0;z<g.nz;z++){if(freeCell(p,o,x,z,k)||o.it.some(q=>Math.abs(q[1]-x)+Math.abs(q[2]-z)<2))continue;const [u,v]=cellPos(p,x,z),far=Math.min(Math.abs(u-o.hx),3.6)-(ok?0:Math.abs(v+1))*.3-Math.abs(v+p.d*.35)*(ok?.2:0);if(far>bd){bd=far;best=[x,z];}}if(best)o.it.push([k,best[0],best[1],0,1,0]);};put(0,1);put(23,0);return o; }
+
 /* ===== 小鎮：近的一戶合成一個模型，遠的全鎮共用簡單零件 ===== */
 function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=patMat(false,env,true),MF=patMat(true,env),BK=Buckets(G,true,MF),TS=TreeSet(G,true,env);G.name='天后小鎮・住宅';G.position.y=.045;G.matrixAutoUpdate=false;G.updateMatrix();parent.add(G);
   /* 每種材質先掛一個空的東西：新地圖載入時會替場景裡的材質加上調色和積雪，這樣後來才蓋的房子也有 */
