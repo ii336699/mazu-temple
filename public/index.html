@@ -6913,7 +6913,7 @@ function initCF(first){
       if(m.t==="giftnow"&&m.g&&m.g.g){ const g=m.g; if(!GIFT_SEEN.has(g.g)){ GIFT_SEEN.add(g.g); save("mz.giftSeen",[...GIFT_SEEN].slice(-60)); giftApply({kind:["item","acc","x","gacha","pk"].includes(g.kind)?g.kind:"coins",k:String(g.k||""),n:Math.max(1,Math.min(100000,g.n|0)),it:Array.isArray(g.it)?g.it:null,from:String(g.from||"主委").slice(0,16),msg:String(g.msg||"").slice(0,40)}); profSave(true); } return; } /* 只有在線上的人收得到的全服禮物 (11/25: 家具・釣具・扭蛋幣 were turned into 平安幣 here) */
       if(m.t==="sl50"&&Number.isFinite(m.seed)){ massLanterns(m.seed); return; }
       if(m.t==="fw"&&Number.isFinite(m.seed)){ fwStart(m.seed,+m.el||0,+m.sh||0,m.txt,m.cu||"",m.nx); return; }
-      if(m.t==="fwsoon"&&Number.isFinite(m.at)){ nySoon(+m.sh||0,m.at); return; }
+      if(m.t==="fwsoon"&&Number.isFinite(m.at)){ nySoon(+m.sh||0,m.at,+m.now||0); return; }
       if(m.t==="st"&&okId(m.id)&&m.p&&typeof m.p==="object"){ peerState.set(m.id,{p:m.p,t:Date.now()}); rebuild(); return; }
       if(m.t==="leave"&&okId(m.id)){ if(peerState.delete(m.id)) rebuild(); } };
     ws.onclose=ev=>{ roomConnected=false; updateCount(); if(ev&&ev.code===4001){ closedByUs=true; toast("你在另一個視窗打開了遊戲，這個視窗先暫停",4000); return; } if(closedByUs) return; retry++; setTimeout(()=>{ if(!closedByUs&&(!ws||ws.readyState>1)) connect(hall); },Math.min(15000,1000*retry*retry)); }; }
@@ -9408,10 +9408,10 @@ async function nyGo(k){ if(nyGo.b) return false; if(!nyOut()){ toast("先離開�
     if(hill!==!!(X&&X.k)){ let ok=false; for(let i=0;i<10&&!ok;i++){ ok=!!(X&&X.goTo&&await X.goTo(hill?"moon":"home",hill?[x-3000,z]:[x,z])); if(!ok) await new Promise(r=>setTimeout(r,900)); } if(!ok){ toast("那裡還沒載入完，等一下再按一次",2600); return false; } await new Promise(r=>setTimeout(r,700)); }
     meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; markDirty(); return true; }finally{ nyGo.b=0; } }
 /* the small card at the top: told 10 and 2 minutes before (from the server's timetable), and again when it starts, to whoever is somewhere else */
-let nyCard=null; function nySoon(sh,at){ const S=FW_SHOWS[sh]; if(!S||!S.ny) return; nySoonOff(); const el=nyCard=document.createElement("div"); el.className="fw-count ny-soon"; el.dataset.sh=sh; const d=new Date(at), hm=`${p2(d.getHours())}:${p2(d.getMinutes())}`;
+let nyCard=null; function nySoon(sh,at,now){ const off=now?Date.now()-now:0, S=FW_SHOWS[sh]; /* (off: this phone's clock may be wrong; the server's counts) */ if(!S||!S.ny) return; nySoonOff(); const el=nyCard=document.createElement("div"); el.className="fw-count ny-soon"; el.dataset.sh=sh; const d=new Date(at), hm=`${p2(d.getHours())}:${p2(d.getMinutes())}`;
   el.innerHTML=`<div>🎆 <b>${hm}</b>　${esc(S.pl)}「${esc(S.n.replace("跨年・",""))}」</div><small></small><div class="r"><button data-x="go">帶我去看</button><button data-x="no">知道了</button></div>`; document.body.appendChild(el);
   el.onclick=async e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.x==="no"){ nySoonOff(); return; } b.disabled=true; if(await nyGo(nyStage(sh))) nySoonOff(); else b.disabled=false; };
-  const tk=()=>{ if(nyCard!==el) return; const l=Math.round((at-Date.now())/1000); if(l<-(S.len-15)||(l<0&&FW.on&&nyHere())){ nySoonOff(); return; } el.hidden=!nyOut(); el.querySelector("small").textContent=l>0?`還有 ${l>=60?Math.floor(l/60)+" 分 ":""}${l%60} 秒`:"正在放！"; setTimeout(tk,500); }; tk(); }
+  const tk=()=>{ if(nyCard!==el) return; const l=Math.round((at+off-Date.now())/1000); if(l<-(S.len-15)||(l<0&&FW.on&&nyHere())){ nySoonOff(); return; } el.hidden=!nyOut(); el.querySelector("small").textContent=l>0?`還有 ${l>=60?Math.floor(l/60)+" 分 ":""}${l%60} 秒`:"正在放！"; setTimeout(tk,500); }; tk(); }
 function nySoonOff(){ if(nyCard){ nyCard.remove(); nyCard=null; } }
 function nyLoad(){ return NYF.req||(NYF.req=new Promise((ok,no)=>{ if(window.MZ_NY2027) return ok(); const c=document.createElement("script"); c.src="/ny2027.js?v=3"; c.onload=ok; c.onerror=()=>{ NYF.req=null; c.remove(); no(Error("ny2027")); }; document.head.append(c); })); }
 function nyStart(seed,n=0){ nyLoad().then(()=>{ if(!NYF.on||FW.seed!==seed) return; nyStop(); const v=new T.Vector3(); NYF.on=true; NYF.api=MZ_NY2027({T,scene,low:Q.low,aspect:()=>window.innerWidth/Math.max(1,window.innerHeight),px:()=>2/Math.max(1,window.innerHeight),
@@ -9423,6 +9423,8 @@ function nyStop(){ if(NYF.c){ NYF.c=0; fwClean(false); } NYF.w=0; if(NYF.api) tr
 function nyTick(){ if(!NYF.api) return; const t0=FW.pendingAt||FW.t0, t=(performance.now()-t0)/1000; if((NYF.tk++&15)===0){ const k=nyStage(FW.sh); if(k!==NYF.k){ NYF.k=k; renderSparkBtn(); } } 
   /* the countdown and the last words are for looking at: the buttons step aside by themselves (the eye in the corner brings them back) and return afterwards */
   const w=NYF.k!=="T"||!nyOut()?0:t<2.5?1:t>159.5&&t<181.5?2:0; if(w!==NYF.w){ NYF.w=w; if(w&&!sheetKind&&!document.body.classList.contains("fwclean")){ fwClean(true); NYF.c=1; } else if(!w&&NYF.c){ NYF.c=0; fwClean(false); } }
+  /* the shells are cut to the song, so the sky follows the song: a phone whose music began a little late (still loading, or just arrived, or back from another app) is brought together again */
+  if(t>0&&FW.on&&curTrack==="fw"){ const a=TRK.fw, now=performance.now(), dt=Math.min(.1,(now-(NYF.pt||now))/1000); NYF.pt=now; if(a&&!a.paused&&!a.ended&&a.readyState>=3&&a.currentTime>0){ const d=a.currentTime-t; if(Math.abs(d)>1.2){ if(now-(NYF.sk||0)>4000&&a.duration>t+1){ NYF.sk=now; try{ a.currentTime=t; }catch(e){} } } else if(Math.abs(d)>.05) FW.t0-=Math.max(-.4,Math.min(.4,d))*dt*1000; } }
   if(!NYF.api.tick(t,NYF.k)){ nyStop(); NYF.on=false; const N=FW.nx, S=N&&FW_SHOWS[N.sh]; if(S&&N.at>Date.now()){ const d=new Date(N.at); toast(`🎆 下一場 ${p2(d.getHours())}:${p2(d.getMinutes())} 在${S.pl}`,6000); } } }
 /* the fixed viewpoints: during the 2027 show the first one is the whole of the area you are in */
 function fwSpots(){ if(!NYF.on||!NYF.api) return FW_SPOTS; const v=NYF.api.view(NYF.k); return NYF.k==="T"?[v,...FW_SPOTS]:[v]; }
