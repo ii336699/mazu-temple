@@ -224,7 +224,7 @@ async function play(id,o={}){if(on)return true;use++;
  let pick,answer=new Promise(r=>pick=r);let quit=0;const press=k=>{if(k==='skip'||k==='end'){on?on.over=1:quit=1;return}if(k==='again')return on&&on.tail&&(on.t=0,on.shot=-9,on.tail=0,on.hold=false,au.volume=.72,seek(0),$('.last').classList.remove('on'));if(k==='hold'){if(!on)return;on.hold=!on.hold;$('[data-f=hold]').textContent=on.hold?'繼續':'暫停';on.hold?au.pause():sing();return}if(k==='snd'){au.muted=!au.muted;label();return}pick(k)};
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.f)});
  const au=new Audio('audio/lake.mp3?v=1');au.preload='auto';au.playsInline=true;const label=()=>$('[data-f=snd]').textContent=au.muted?'開啟音樂':'靜音',sing=()=>{const p=au.play();if(p)p.catch(()=>{on&&(on.mute=1)})},seek=t=>{try{au.currentTime=t}catch{}sing()};
- H.lock=true;if(!window.LakeQuick&&o.dev==null)el.style.background='#1a120c73';const soon=prepare();let k=window.LakeQuick||o.dev!=null?'mute':await answer;
+ H.lock=true;if(!window.LakeQuick&&o.dev==null)el.style.background='#1a120c73';const soon=prepare();/* 問的時候離開（跳任務、換地圖），這個框也要收掉 */const gone=setInterval(()=>{if(id!=null&&!env.isRun(id))pick('later')},120);let k=window.LakeQuick||o.dev!=null?'mute':await answer;clearInterval(gone);
  if(k==='later'){H.lock=old.lock;el.remove();leave_();return false}
  $('.ask').remove();el.style.background='none';au.muted=k==='mute';au.volume=.72;label();if(k==='yes'){const p=au.play();if(p)p.then(()=>{if(!on||on.warm!=null){au.pause();au.currentTime=0}}).catch(()=>{})}
  $('.veil').style.cssText='opacity:1;transition:opacity .5s';$('.veil').classList.add('wait');

@@ -1,0 +1,53 @@
+/* 測試站專用：跳任務（主委 12/28 11:47「跳任務不要每次都要重新讀取…每個任務點都要可以選」）。
+   清單照 lake.js 的 MAIN 自動排；一步裡面還分好幾段的，寫在 PARTS（沒寫的就是整步一個按鈕），所以步驟改順序這裡不用改。
+   part＝這一步做到哪（存檔的 S.part），at＝站在哪裡（沒寫就站到任務點旁邊）。 */
+window.LakeJump=({hop,MAIN,SIDE,S,P,SEE,PAINT,SPOT,GATE,DOOR,EVP,today,ui})=>{
+const $=id=>document.getElementById(id),PL6='一二三四五六'.split(''),paint=n=>Object.fromEntries(PAINT.slice(0,n).map(k=>[k,1])),st='洞';
+const PARTS={
+ hello:[['遇到小盞']],
+ friends:[['認識石頭和松樹'],['木頭人　第 2 回合',{st:1}],['木頭人　第 3 回合',{st:2}],['抓小盞',{st:3,statue:1}],['捉迷藏',{st:3,statue:1,hide:0}],['問你要不要陪他玩',{st:3,statue:1,hide:3,tag:1}]],
+ find0:[['畫閣找小盞（上河圖前）']],
+ find:PL6.map((c,i)=>['找第'+c+'個人',{find:[...Array(i).keys()]}]),
+ paint0:[['畫閣找小盞（找到六個人）']],
+ paint:[['補顏色　從頭'],['補顏色　還剩三樣',{paint:paint(3)}],['補顏色　剩最後一樣',{paint:paint(5)}]],
+ duck0:[['畫閣找小盞（顏色補完）']],
+ duck:[['趕鴨子　第 1 批'],['趕鴨子　第 2 批',{duck:3}],['趕鴨子　第 3 批',{duck:6}]],
+ sad:[['畫閣找小盞（三個都玩完）']],
+ gate:[['跟小盞走去月洞門',{},[P.塔[0]-3,P.塔[1]+14]],['去茶亭找爺爺聊',{gate:1},P.茶]],
+ dawn:[['打勾勾，明天見',{},P.友],['隔天，爺爺不見了',()=>({eve:today()-1,wake:1}),P.友]],
+ cups:[['茶亭　看紙條'],['茶杯　倒到藍線',{note:1}],['茶杯　聽聲音倒水',{note:1,cup:1}],['茶杯　敲一首歌',{note:1,cup:2}]],
+ stele:[['鐘樓　跟和尚說話'],['敲鐘　小盞敲、你跑',{bell:1}],['敲鐘　換你敲',{bell:1,tab:1}],['敲鐘　最後一個字',{bell:1,tab:2}]],
+ wheels:[['轉經輪']],
+ lamp:[['照影子　第 1 個'],['照影子　第 2 個',{sh:1}],['照影子　第 3 個',{sh:2}]],
+ plates:[['洞府　三塊石板'],['去抱石頭',{plate:1},P.友],...SEE.map((v,i)=>['陪石頭看風景　'+(i+1),{plate:1,stone:'手',see:i},v.s]),['把石頭放上石板',{plate:1,stone:'手',see:SEE.length},P.洞],['一起踩石板',{plate:1,stone:st,see:SEE.length,tip:1},P.洞],['進洞府拿圖',{plate:1,stone:st,see:SEE.length,tip:1,open:1},[DOOR[0]-3,DOOR[1]]]],
+ view1:[['對風景　第 1 張圖']],view2:[['對風景　第 2 張圖']],view3:[['對風景　第 3 張圖']],
+ top:[['塔頂見爺爺']],stroke:[['畫小盞的影子']],
+ end2:[['渡口照水面、踩影子'],['小盞出門',{tag2:1},()=>GATE.kid],['小盞回來',{tag2:1,dusk:1},()=>GATE.kid]],
+ mei:[['四姊妹吵架']],lan:[['問蘭花仙']],ju:[['問菊花仙']],
+ bamboo:['敲竹子','搧風','看影子'].map((t,i)=>['找竹仙　'+t,{zh:i*3},[SPOT[i].c[0],SPOT[i].c[1]+5]]),
+ last:[['山亭和好、合唱']],film:[['茶亭看片尾']]};
+const isle=[-12.6,-19.1];isle.exact=1;
+const SP={cl_s02:[['從頭',{sit:0}],['數風鈴',{sit:1}],['跟著呼吸',{sit:2}]],cl_s03:[['從頭',{tea:0}],['倒三杯茶',{tea:.5}],['猜哪杯是小盞泡的',{tea:1}]],
+ cl_s05:[['從頭',{lan5:0}],['剩最後一次',{lan5:4}]],cl_s10:[['從頭',{dragon:0,clue:null}],['看三個痕跡',{dragon:1,clue:[]}],['搭船釣龍魚',{dragon:2,clue:null},P.灣]],
+ cl_s11:[['從頭',{fly:0,ev:null}],['渡口水上飄',{fly:1,ev:[]},P.渡],['小島找證據',{fly:2,ev:[]},isle],['當面問老漁翁',{fly:3,ev:['石頭',...Object.keys(EVP)]},P.渡]]};
+const Q=['','大任務一','大任務二','大任務三','片尾'],NAME=['','小盞的三個遊戲','爺爺去哪了','梅蘭菊無竹','還沒畫完的畫'];
+const css=document.createElement('style');css.textContent=`
+#lkHopTab{position:fixed;right:0;top:46%;z-index:60;writing-mode:vertical-rl;padding:13px 9px;border:1px solid #f1d79a;border-right:0;border-radius:12px 0 0 12px;background:#132c2ad9;color:#ffe9b0;font:600 15px/1 "Noto Serif TC",serif;letter-spacing:.14em;cursor:pointer;display:none;touch-action:manipulation}
+body.lk #lkHopTab{display:block}body.hopping #lkHopTab{display:none}
+#lkHop{position:fixed;inset:0;z-index:59;background:#efe6d0;opacity:0;pointer-events:none;transition:opacity .22s}#lkHop.on{opacity:1;pointer-events:auto}
+#lkHopList{position:fixed;inset:0;z-index:61;background:#fbf4e2;color:#33291f;font-family:"Noto Serif TC","Songti TC",serif;overflow:auto;overscroll-behavior:contain;padding:0 14px calc(30px + env(safe-area-inset-bottom))}#lkHopList[hidden]{display:none}
+#lkHopList header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#fbf4e2;padding:calc(10px + env(safe-area-inset-top)) 0 10px;margin:0;border-bottom:1px solid #d8c69a;z-index:1}#lkHopList header b{font-size:20px;color:#9a3f2e}
+#lkHopList h4{margin:20px 0 8px;font-size:17px;color:#6d5126}#lkHopList h5{margin:12px 0 6px;font-size:15px;font-weight:600;color:#5a4c3a}#lkHopList .g{display:flex;flex-wrap:wrap;gap:8px}
+#lkHopList button{font:inherit;font-size:16px;line-height:1.3;min-height:44px;padding:9px 14px;border-radius:10px;border:1px solid #c9b07a;background:#fffaf0;color:#33291f;text-align:left;cursor:pointer;touch-action:manipulation}#lkHopList button.now{background:#9a3f2e;color:#fff4dc;border-color:#9a3f2e}#lkHopList header button{text-align:center}`;document.head.append(css);
+const tab=document.createElement('button');tab.id='lkHopTab';tab.type='button';tab.textContent='跳任務';const box=document.createElement('div');box.id='lkHopList';box.hidden=true;document.body.append(tab,box);
+let todo=[];const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+/* 現在做到哪一段：這一步的每一段裡，跟存檔對得上、寫得最細的那一個 */
+const same=(a,b)=>Array.isArray(a)?Array.isArray(b)&&a.length===b.length:a&&typeof a==='object'?b&&Object.keys(a).length===Object.keys(b).length:a===b,val=p=>typeof p==='function'?p():p||{};
+const nowOf=l=>{let b=0,n=-1;l.forEach(([,p],i)=>{const o=val(p),k=Object.keys(o);if(k.every(q=>same(o[q],S.part[q]))&&k.length>n){n=k.length;b=i}});return b};
+function draw(){todo=[];let h='<header><b>跳任務</b><button type="button" data-x="1">關閉</button></header>',q=0;const btn=(t,o,on)=>{todo.push(o);return '<button type="button" data-n="'+(todo.length-1)+'"'+(on?' class="now"':'')+'>'+esc(t)+'</button>'};
+ MAIN.forEach((m,i)=>{if(m.q!==q){h+=(q?'</div>':'')+'<h4>'+Q[m.q]+'　'+NAME[m.q]+'</h4><div class="g">';q=m.q}const l=PARTS[m.k]||[[m.name]],n=S.main===i?nowOf(l):-1;l.forEach(([t,p,at],j)=>h+=btn(t,()=>({main:i,part:val(p),at:typeof at==='function'?at():at}),j===n))});
+ h+='</div><h4>小任務</h4>';for(const s of SIDE)h+='<h5>'+esc(s.name)+'（'+esc(s.who)+'）'+(S.side[s.id]?'　做過了':'')+'</h5><div class="g">'+(SP[s.id]||[['開始']]).map(([t,p,at])=>btn(t,()=>({side:s.id,part:val(p),at}))).join('')+'</div>';box.innerHTML=h}
+const open=()=>{draw();box.hidden=false;const n=box.querySelector('.now');n&&n.scrollIntoView({block:'center'})};
+tab.onclick=open;ui.addEventListener('click',e=>{if(e.target.closest('button')?.dataset.a==='hop')open()});
+box.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x){box.hidden=true;return}const o=todo[+b.dataset.n]();box.hidden=true;document.body.classList.add('hopping');try{await hop(o)}finally{document.body.classList.remove('hopping')}});
+return window.LakeJump.api={PARTS,SP,open,list:()=>{draw();return todo.map((f,i)=>({t:box.querySelector('[data-n="'+i+'"]').textContent,...f()}))}}};
