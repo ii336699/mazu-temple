@@ -184,6 +184,12 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
       return [Math.sqrt(d2),height];
     }
+    /* 月洞門外的遠路（主委 12/28 12:00「月門外要有路一路延伸出去 好像可以走去很遠的感覺」）：接在山口的步道後面，
+       順著山谷彎出去，再繞上遠山，翻過山坳就看不到了。只是風景，不改地形、不改能走的範圍 */
+    const far28=[[-17,81],[-14.8,86],[-16,91.5],[-20.5,96.5],[-23.6,102.5],[-21,109],[-16,114.5],[-14.6,120],[-18.6,125.2],[-25.4,128.6],[-29.2,133],[-26,137.2],[-19.4,140],[-16.6,144.4],[-20.6,148.6],[-25.4,152.6],[-24.6,157.4],[-18.6,161],[-13,164.6],[-9,169]];
+    const farLine28=(()=>{const L=[],n=far28.length;for(let i=0;i<n-1;i++){const a=far28[Math.max(0,i-1)],b=far28[i],c=far28[i+1],d=far28[Math.min(n-1,i+2)];for(let k=0;k<5;k++){const t=k/5,q=[0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t));L.push(q)}}L.push(far28[n-1]);return L})();
+    /* [離路中間幾公尺, 走到這條路的幾成] */
+    function farRoad28(x,z){let D=1e9,s=0;const n=farLine28.length-1;for(let i=0;i<n;i++){const a=farLine28[i],b=farLine28[i+1],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v)),d=(a[0]+t*u-x)**2+(a[1]+t*v-z)**2;if(d<D){D=d;s=(i+t)/n}}return [Math.sqrt(D),s]}
     function field(x,z,salt=71){
       const ix=Math.floor(x),iz=Math.floor(z),u=x-ix,v=z-iz,fx=u*u*(3-2*u),fz=v*v*(3-2*v);
       function n(i,j){let k=Math.imul(i+salt,374761393)^Math.imul(j-salt,668265263);k=Math.imul(k^(k>>>13),1274126177);return ((k^(k>>>16))>>>0)/4294967295;}
@@ -514,6 +520,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         float h(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);}
         void main(){float f=h(floor(w.xz*2.9+w.y*.59));float fade=smoothstep(78.,204.,d);
           gl_FragColor=vec4(mix(vec3(.04,.126,.127),vec3(.245,.331,.317),fade),(.37+.53*f)*(1.-.61*fade)*smoothstep(15.,28.,w.y));}`});
+    let back28=null;
     mesh(inkMountains54(g),brushRim).name='飛白山脊';
     { // Extend the actual edge samples, so a high camera still sees overlapping ridges below the skyline.
       const ring=[],P=[],I=[],C=[];
@@ -530,7 +537,31 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         const col=new T.Color().fromArray(c,3*k).lerp(stoneB.clone().lerp(stoneA,v*.7),smooth(0,.27,t));C.push(col.r,col.g,col.b);
         if(j){let a=i+j*n,b=(i+1)%n+j*n;I.push(a-n,b-n,a,a,b-n,b)}
       }
-      const back=new T.BufferGeometry();back.setAttribute('position',new T.Float32BufferAttribute(P,3));back.setAttribute('color',new T.Float32BufferAttribute(C,3));back.setIndex(I);back.computeVertexNormals();relief53(back,n,19,true);mesh(back,earth).name='雲外山嶺';inkMountains54(back);
+      const back=new T.BufferGeometry();back.setAttribute('position',new T.Float32BufferAttribute(P,3));back.setAttribute('color',new T.Float32BufferAttribute(C,3));back.setIndex(I);back.computeVertexNormals();relief53(back,n,19,true);mesh(back,earth).name='雲外山嶺';inkMountains54(back);back28=back;
+    }
+    { /* 遠路：拿路經過的那幾片地形再畫一層，所以一定貼著地。邊緣在貼圖裡算離路多遠，遠看也順 */
+      const x0=-50,z0=78,W=64,D=96,nx=256,nz=384,buf=new Uint8Array(nx*nz*4);
+      for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const [d,q]=farRoad28(x0+(i+.5)*W/nx,z0+(j+.5)*D/nz);buf.set([Math.min(255,d*42.5),q*255,0,255],(j*nx+i)*4)}
+      const near28=new T.DataTexture(buf,nx,nz,T.RGBAFormat);near28.magFilter=near28.minFilter=T.LinearFilter;near28.needsUpdate=true;
+      const P=[],N=[],C=[],U=[],col=new T.Color(),jade=new T.Color();
+      for(const G of [g,back28]){const p=G.attributes.position,m=G.attributes.normal,I=G.index.array;
+        for(let k=0;k<I.length;k+=3){const t=[I[k],I[k+1],I[k+2]],cx=(p.getX(t[0])+p.getX(t[1])+p.getX(t[2]))/3,cz=(p.getZ(t[0])+p.getZ(t[1])+p.getZ(t[2]))/3;if(cx<x0||cx>x0+W||cz<z0+1||cz>z0+D||farRoad28(cx,cz)[0]>5.4)continue;
+          for(const i of t){const x=p.getX(i),z=p.getZ(i),noise=.65*field(x*.12,z*.105,53)+.35*field(x*.34+z*.083,z*.29,82);P.push(x,p.getY(i),z);N.push(m.getX(i),m.getY(i),m.getZ(i));U.push((x+129.5)/259,1-(z+138)/252);
+            col.copy(grassA).lerp(grassB,clamp(noise)).lerp(trail,.8+.12*noise).convertSRGBToLinear().multiplyScalar(.71+.44*noise);const v=.28*col.r+.55*col.g+.17*col.b;col.lerp(jade.setRGB(.78*v,.955*v,.793*v),.54);C.push(col.r,col.g,col.b)}}}
+      const geo=new T.BufferGeometry();for(const [k,a,n] of [['position',P,3],['normal',N,3],['color',C,3],['uv',U,2]])geo.setAttribute(k,new T.Float32BufferAttribute(a,n));
+      const m=mat(0xffffff,{vertexColors:true,map:grit54,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});m.color.copy(earth.color);
+      const old=m.onBeforeCompile;m.onBeforeCompile=(s,R)=>{old&&old.call(m,s,R);s.uniforms.near28={value:near28};
+        s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 land28;').replace('#include <begin_vertex>','#include <begin_vertex>\nland28=position;');
+        s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+          varying vec3 land28;uniform sampler2D near28;
+          float h28(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*43758.5);}
+          float n28(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h28(a),h28(a+vec2(1.,0.)),f.x),mix(h28(a+vec2(0.,1.)),h28(a+1.),f.x),f.y);}`)
+          .replace('#include <color_fragment>',`#include <color_fragment>
+          {vec4 q=texture2D(near28,(land28.xz-vec2(${x0}.,${z0}.))/vec2(${W}.,${D}.));
+           float d=q.r*6.+.55*(n28(land28.xz*1.3)-.5)+.22*(n28(land28.xz*4.7)-.5),w=mix(1.95,1.75,q.g),far=length(cameraPosition-land28);
+           diffuseColor.rgb*=.95+.12*n28(land28.xz*.9);/* 遠的地方加一點墨邊，白山上才看得清楚 */diffuseColor.rgb*=1.-smoothstep(35.,85.,far)*(.12+.30*smoothstep(w-.95,w-.05,d));
+           diffuseColor.a*=(1.-smoothstep(w-.40,w+.55,d))*(1.-.16*smoothstep(60.,130.,far))*(1.-smoothstep(.93,1.,q.g));}`)};
+      const o=mesh(geo,m);o.name='月洞門外・遠路';o.renderOrder=1;o.castShadow=false;m.addEventListener('dispose',()=>near28.dispose());
     }
 
     // Sample the same triangles as the walker along the lake edge. Reuse
@@ -1237,7 +1268,8 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
           const cover=smooth(.67,1.03,y)*(1-smooth(3.48,7.38,edge))*margin*(1-steep);
           if(cover<.065||r>cover*2.55)continue;
           const size=(.761+.29*a+.18*b+.273*rand50())*(.44+.56*cover)*(glade?.89+.1*a:1)*(1-.25*steep);
-          foot.push(x,y,z,rand50());land.push(dx,dz,size,clamp((.13+.43*a+.27*b-.22*dz+.13*rand50())*(glade?.59:1.)));
+          const f28=rand50(),l28=rand50();/* 遠路上不長草（亂數照抽，別的地方的草才不會變） */if(z>80&&x>-32&&x<-5&&farRoad28(x,z)[0]+(b-.5)*.5<1.85)continue;
+          foot.push(x,y,z,f28);land.push(dx,dz,size,clamp((.13+.43*a+.27*b-.22*dz+.13*l28)*(glade?.59:1.)));
         }
         if(!foot.length)continue;
         const geom=new T.InstancedBufferGeometry();geom.index=quad.index;geom.setAttribute('position',quad.attributes.position);geom.setAttribute('uv',quad.attributes.uv);
