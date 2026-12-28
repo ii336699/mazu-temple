@@ -1,10 +1,13 @@
-/* 2027 跨年煙火（主委 12/25 16:02「跨年全伺服器煙火 廟裡更是全廟煙火 整座廟都放 要華麗 有安排 不是隨便亂放 … 新地圖也會有不同煙火 最後都會有2027 happy new year」）
-   Loaded only when this show is on. Every star is one row in a buffer, written once when its shell is fired; where it is, how long its tail is and what
+/* 跨年夜煙火。
+   12/25 16:02 主委「跨年全伺服器煙火 廟裡更是全廟煙火 整座廟都放 要華麗 有安排 不是隨便亂放」
+   12/28 14:08 主委「煙火每個地區煙火不一樣 你設計一下 每個都１分半 我之後給你音樂 你先拿現有的做 每個地區的時間不同 晚上21 22 23 00:00 各一場
+   最後一場在廟裡 是整間廟的煙火 也是最精彩的這個三分鐘 最後會有happy new year閃亮字樣煙火」
+   Four shows: 21:00 天后小鎮 W, 22:00 海邊 S, 23:00 森林 F（人在望月丘陵的看 M）— 90 s each; 00:00 天后宮 T — three minutes, the whole temple, 2027 / HAPPY NEW YEAR.
+   Loaded only when one of them is announced. Every star is one row in a buffer, written once when its shell is fired; where it is, how long its tail is and what
    colour it has is worked out on the graphics card from the time alone. So thousands can be up at once, tails follow the real curved path, and anyone who
-   joins half-way (or walks into another area) simply starts at the right moment.
-   Five areas, five programmes, one clock (song 眾神): 天后宮 T, 天后小鎮 W, 海邊 S, 森林 F, 望月丘陵 M. All end with 2027 / HAPPY NEW YEAR. */
+   joins half-way simply starts at the right moment. The stars stand at their real place in the world: from the next area they are seen far away over the roofs. */
 window.MZ_NY2027=function(A){
-const T=A.T, LOW=!!A.low, DEN=LOW?.55:1, LEN=184;
+const T=A.T, LOW=!!A.low, DEN=LOW?.55:1, LEN=A.len||184;
 /* ---------------- stars on the graphics card ---------------- */
 const VS=`attribute vec4 a0,a1,a2,a3,a4; uniform float uT,uAsp,uMinW,uL,uSea; uniform vec4 uW;
 varying vec3 vC; varying float vA,vU,vCap,vS,vK,vG,vM; varying vec2 vQ;
@@ -26,14 +29,14 @@ void main(){ float t=uT-a0.w, L=a1.w, kd=floor(a3.w+.5); vA=0.; vQ=vec2(0.); vM=
   float f=t/L, u=position.x, tr=a4.z, tu=max(0.,t-tr*(1.-u)); vec3 P=at(tu); vec4 h=pr(P);
   if(h.w<.3){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vec4 n=pr(at(tu+.03+tr*.06)), o=pr(at(max(0.,tu-.03-tr*.06))); vec2 d=(n.xy/max(.3,n.w)-o.xy/max(.3,o.w))*vec2(uAsp,1.); float l=length(d); vec2 dir=l>1e-6?d/l:vec2(0.,1.), nr=vec2(-dir.y,dir.x);
-  float w=a2.w*.165/pow(h.w,.75); if(kd==10.) w=a2.w/h.w; else w=clamp(w,uMinW,max(uMinW*2.4,.0085));
+  h.z=min(h.z,h.w*.9998); float w=a2.w*.165/pow(h.w,.75); if(kd==10.) w=a2.w/h.w; else w=clamp(w,uMinW,max(uMinW*2.4,.0085));
   if(tr>.0) w*=.55+.45*u;
 #ifdef MIR
   w*=kd==10.?1.:2.2;
 #endif
   vec2 p=h.xy/h.w*vec2(uAsp,1.)+dir*position.z*w+nr*position.y*w; float zz=h.z;
 #ifndef MIR
-  if(kd==4.) zz=-h.w*.98; /* the letters: never hidden behind a roof */
+  if(kd==4.||kd==11.) zz=-h.w*.98; /* the letters: never hidden behind a roof */
 #endif
   gl_Position=vec4(p/vec2(uAsp,1.)*h.w,zz,h.w);
   vec3 c=mix(a2.rgb,a3.rgb,smoothstep(.22,.6,f)); float a=f<.5?1.:pow(1.-(f-.5)*2.,1.5), sd=a4.w;
@@ -41,10 +44,11 @@ void main(){ float t=uT-a0.w, L=a1.w, kd=floor(a3.w+.5); vA=0.; vQ=vec2(0.); vM=
   else if(kd==2.) a*=.25+.95*pow(.5+.5*sin(t*(5.+sd*5.)+sd*40.),2.);
   else if(kd==3.){ float q=fract(t*.42+sd*.12); c=clamp(abs(fract(q+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.)*.85+.15; }
   else if(kd==4.) a=smoothstep(0.,.25,t)*(1.-smoothstep(.8,1.,f))*(.8+.2*sin(t*4.+sd*44.));
+  else if(kd==11.){ float q=fract(t*(.55+sd*.5)+sd*17.), k=pow(max(0.,1.-abs(q-.5)*7.),2.); c=mix(c,vec3(1.),k*.9); a=smoothstep(0.,.2,t)*(1.-smoothstep(.84,1.,f))*(.62+1.1*k); gl_Position.xy+=vec2(-position.y/uAsp,position.z)*w*.55*k*h.w; }
   else if(kd==5.){ float q=(a1.x/max(.01,length(a1.xyz)))*.5+.5, g=f*1.75-.3-q*.8; c=g>0.?a3.rgb:a2.rgb; a*=smoothstep(.0,.14,abs(g)); }
   else if(kd==7.&&f>.62){ float r=hs(floor(t*26.)+sd*91.); c=vec3(1.,.93,.72); a=r>.6?1.3:.05; a*=1.-smoothstep(.9,1.,f); }
   else if(kd==10.) a=smoothstep(0.,.07,f)*pow(1.-f,1.7);
-  if(kd!=10.) c=pow(c,vec3(kd==4.?1.25:1.75)); if(kd!=4.&&kd!=10.) a*=mix(.16,1.,smoothstep(0.,.34,t)); vC=c; vA=a; vU=tr>0.?u:1.; vCap=position.z; vS=position.y; vK=kd; vG=tu*19.+sd*50.; }`;
+  if(kd!=10.) c=pow(c,vec3(kd==4.||kd==11.?1.25:1.75)); if(kd!=4.&&kd!=10.&&kd!=11.) a*=mix(.16,1.,smoothstep(0.,.34,t)); vC=c; vA=a; vU=tr>0.?u:1.; vCap=position.z; vS=position.y; vK=kd; vG=tu*19.+sd*50.; }`;
 const FS=`uniform float uT,uGain; uniform vec4 uW; varying vec3 vC; varying float vA,vU,vCap,vS,vK,vG,vM; varying vec2 vQ;
 float hs(float n){ return fract(sin(n)*43758.5453); }
 void main(){ float d=length(vec2(vCap,vS)); if(d>1.||vA<.004) discard;
@@ -81,7 +85,7 @@ const word=(s,px=120,step=6.2)=>pic("w"+s+step,x=>{ x.font=FONT.replace("%",px);
 /* where this phone's owner is and which way the sky show lies from there: pictures turn to face them, and the letters open in front of them */
 function facing(cx,cz){ const e=A.eye(), wx=OX+cx*FL, wz=OZ+cz*FL; let dx=wx-e.x, dz=wz-e.z, l=Math.hypot(dx,dz); if(l<8){ dx=e.fx; dz=e.fz; l=Math.hypot(dx,dz)||1; } return {e,dx:dx/l,dz:dz/l}; }
 /* stars glide out from the middle and stop on the drawing (kind 4: steady, over the roofs) */
-function drawPic(t,p,cx,cy,cz,h,o={}){ const F=facing(cx,cz), sc=h/p.h, K=o.k||3.4, rx=-F.dz*FL, rz=F.dx*FL, L=o.L||3.2; const st=LOW&&!o.full?2:1; for(let i=0;i<p.length;i+=st){ const [a,b,ink]=p[i], X=a*sc, Y=b*sc; const c=typeof o.c==="function"?o.c(a/(p.w/2),b/(p.h/2),ink,i):(o.c||["#ffd98a","#ff9a2b"]); star(0,t,cx,cy,cz,X*rx*K,Y*K,X*rz*K,L*(.92+R()*.16),c[0],c[1],o.s||.95,K,o.g||0,0,o.q==null?4:o.q); } }
+function drawPic(t,p,cx,cy,cz,h,o={}){ const F=facing(cx,cz), sc=h/p.h, K=o.k||3.4, rx=-F.dz*FL, rz=F.dx*FL, L=o.L||3.2; const st=LOW&&!o.full?2:1; for(let i=0;i<p.length;i+=st){ const [a,b,ink]=p[i], X=a*sc, Y=b*sc; const c=typeof o.c==="function"?o.c(a/(p.w/2),b/(p.h/2),ink,i):(o.c||["#ffd98a","#ff9a2b"]); const dl=o.sweep?(a/p.w+.5)*o.sweep+R()*.12:0; /* (sweep: written from left to right) */ star(0,t+dl,cx,cy,cz,X*rx*K,Y*K,X*rz*K,(L-dl)*(.92+R()*.16),c[0],c[1],o.s||.95,K,o.g||0,0,o.q==null?4:o.q); } }
 /* a place in front of the viewer, for the countdown and the last words: returns local x,y,z and how wide it may be */
 function ahead(D,upLo){ const e=A.eye(), f=facing(ST.c[0],ST.c[2]); let dx=f.dx,dz=f.dz; if(dx*e.fx+dz*e.fz<.62){ dx=e.fx; dz=e.fz; } const wide=2*D*Math.tan(e.fov*Math.PI/360)*e.asp; return {x:(e.x+dx*D-OX)*FL,z:(e.z+dz*D-OZ)*FL,y:e.y+D*Math.tan(upLo*Math.PI/180),wide,tall:e.asp<1}; }
 /* ---------------- the shells ---------------- */
@@ -125,7 +129,7 @@ const snd=(t,k,x,y,z)=>at(t,late=>{ if(!late) A.sound(k,OX+x*FL,y,OZ+z*FL); });
 /* a shell that bursts exactly at t (on the beat): the climb starts earlier. from: [x,y,z] it is fired from */
 const RS=1.28;
 function shell(t,ty,x,y,z,r,c,o={}){ r*=o.rs||RS; const fl=o.fl||Math.min(2.1,.9+y/55), f=o.from||[x*.55,ST.y0,z+4]; at(t-fl-.05,()=>{ const k=1.5, e=1-Math.exp(-k*fl), v=[(x-f[0])*k/e,(y-f[1])*k/e,(z-f[2])*k/e]; const g=o.tail||["#ffe2a6","#ff8a30"]; star(1,t-fl,...f,...v,fl,g[0],g[1],o.trunk?1.5:.7,k,0,o.trunk?.9:.3,8); if(o.trunk) for(let q=0;q<6;q++) star(1,t-fl+q*.03,f[0]+(R()-.5)*.5,f[1],f[2]+(R()-.5)*.5,...v,fl,g[0],g[1],1,k,0,1,8);
-    B[ty](t,x,y,z,r,c,o); if(ty!=="leaves"&&ty!=="bees") halo(t,x,y,z,(c||GOLD)[1]||GOLD[1],r*2.1,1.7); }); if(!o.mute) snd(t,r>21?"big":r>9?"boom":"pop",x,y,z); if(ty==="crackle"||ty==="kamuro") snd(t+1.6,"crackle",x,y,z); }
+    B[ty](t,x,y,z,r,c,o); if(ty!=="leaves"&&ty!=="bees") halo(t,x,y,z,(c||GOLD)[1]||GOLD[1],r*2.1,1.7); }); if(!o.mute){ snd(t,r>21?"big":r>9?"boom":"pop",x,y,z); if(r>15) snd(t-fl,"lift",f[0],f[1],f[2]); } if(ty==="crackle"||ty==="kamuro") snd(t+1.6,"crackle",x,y,z); }
 /* the layer underneath: a steady, mirrored beat of middle-sized flowers, so the sky never empties between the big moments */
 function under(t0,t1,step,kinds,pal,o={}){ let i=0; for(let t=t0;t<t1;t+=step,i++){ if(LOW&&i%2) continue; const c=pal[(i>>1)%pal.length], x=[14,34,24,44][i%4]*(o.k||1), y=(o.y||40)+[0,12,22,6][i%4]; pair(t,kinds[i%kinds.length],x,y,(o.z??-30)-(i%3)*3,o.r||10,c); } }
 const pair=(t,ty,x,y,z,r,c,o)=>{ shell(t,ty,x,y,z,r,c,o); shell(t,ty,-x,y,z,r,c,{...o,mute:1}); };
@@ -231,110 +235,122 @@ function letters(){ /* 倒數 10–1, and 2027 / HAPPY NEW YEAR at the end — t
     const grad=[["#ff4d5e","#ffb36b"],["#ffa03c","#ffe27a"],["#ffe14a","#fff6b0"],["#6dff8a","#d8ffb0"],["#4be8ff","#c8f8ff"],["#7a9bff","#c9d4ff"],["#d07bff","#ffc0f0"]];
     for(let i=lines.length-1;i>=0;i--){ const s=word(lines[i],lines[i].length>8?60:80,3.7); let hh=Math.min(w*s.h/s.w,h2*.5); if(lines[i]==="HAPPY") hh=Math.min(hh,H.length?H[0].h:hh); H.unshift({s,h:hh,y:y+hh/2}); y+=hh*1.32; } y+=h2*.12;
     const Y=y+h2/2; for(const s of [-1,1]) halo(161.85,p.x+s*w*.2,Y,p.z,"#ffb84a",h2*1.4,7,.1);
-    drawPic(161.85,two,p.x,Y,p.z,h2,{c:(a,b)=>b>.1?["#fff2b0","#ffd24a"]:["#ffe07a","#ffac2a"],L:19.4,k:2.6,s:1.35,full:1});
-    H.forEach((l,i)=>drawPic(164.9+i*1.3,l.s,p.x,l.y,p.z,l.h,{c:a=>grad[Math.min(6,((a+1)/2*7)|0)],L:16.6-i*1.3,k:3,s:1.2,full:1})); });
-  snd(161.85,"big",0,60,0); snd(164.9,"boom",0,50,0); snd(166.2,"crackle",0,50,0); if(true) snd(171.22,"pop",0,50,0); }
-/* ---------------- 2. 海邊: everything from boats on the water, and everything twice (the sea mirrors it) ---------------- */
-function sea(){ const z=-50, sy=-1.4, boats=[-60,-45,-30,-15,0,15,30,45,60], AQ=[C.blue,C.teal,C.ice,C.pink,C.lilac];
-  /* 漁火 0–13.7: lights come on along the horizon, one boat after another, and white threads lean over them */
-  boats.forEach((x,i)=>gerb(1.2+Math.abs(i-4)*1.1,x,sy,z,12.5-Math.abs(i-4)*1.1,4+(i%2)*1.5,i%2?SILV:["#a8fff0","#2f9bff"],{n:10})); shell(0,"half",0,sy,z,30,C.ice,{fl:.4,from:[0,sy,z]}); pair(6.23,"half",34,sy,z,18,C.teal,{fl:.4,from:[34,sy,z]});
-  const row=(t,c,h=16)=>boats.forEach(x=>mine(t,x,sy,z,h,c,{mute:x,n:30}));
-  /* 海上花 13.7–32: half-flowers opening on the surface, left and right like waves */
-  row(13.7,C.ice,20); for(let i=0;i<8;i++){ const t=14.3+i*2.23, c=AQ[i%5]; for(let j=0;j<3;j++){ const x=(i%2?1:-1)*(-44+j*44); shell(t+j*.279,"half",x,sy,z,17,c,{fl:.35,from:[x,sy,z],mute:j}); } pair(t+1.115,"peony",24,38+(i%2)*10,z,15,c); }
-  under(15.4,31,1.115,["strobe","crackle"],[C.ice,C.teal],{z,y:34,k:1.2}); under(33,51,1.115,["peony","dahlia","crackle"],AQ,{z,y:32,k:1.2}); under(53.2,73,1.115,["peony","crackle","strobe"],AQ,{z,y:34,k:1.2}); under(76.5,93,2.23,["strobe","peony"],[C.ice,C.blue],{z,y:40,k:1.3}); under(97.7,111,1.115,["peony","crackle"],AQ,{z,y:34,k:1.2});
-  /* 飛魚 32–51: fish of light leap from boat to boat; jellyfish float down */
-  row(31.83,C.teal,18); for(let i=0;i<9;i++){ const t=32.41+i*2.23, s=i%2?1:-1; for(let j=0;j<5;j++){ const x=s*(-50+j*20); at(t+j*.22-.05,()=>{ star(1,t+j*.22,x,sy,z+8,s*13,17,0,1.75,W,C.teal[0],2.2,.25,20,.5,8); star(1,t+j*.22+.05,x,sy,z+8,s*13,16.4,0,1.7,C.blue[1],C.blue[0],1.7,.25,20,.7,8); }); mine(t+j*.22+1.7,x+s*18,sy,z+8,3.5,C.ice,{mute:1,n:16,sp:.7}); } if(i%2===0) shell(t+.557,"jelly",(i%4?20:-20),46,z,17,[C.lilac,C.pink,C.ice][i%3]); else pair(t+.557,"willow",32,44,z,12,SILV); }
-  /* 孔雀 52–72: enormous fans on the water */
-  for(const [t,c] of [[52.14,C.teal],[56.6,C.blue],[61.09,C.gold],[65.55,C.plum],[70,C.pink]]){ fan(t,0,sy,z,LOW?13:21,1.35,44,c,{s:1.7,arch:1,fl:1.3}); for(const x of [-40,40]) fan(t+.557,x,sy,z,9,.9,26,c,{s:1.2}); for(const x of [-60,60]) fan(t+1.115,x,sy,z,7,.7,24,C.white,{step:x<0?.07:-.07}); shell(t+2.23,"dahlia",0,58,z,22,c); pair(t+2.8,"chrys",30,46,z,15,c); }
-  /* 大銀瀑 74–93: a hundred-metre waterfall hanging over the sea */
-  row(74.06,C.white,18); fall(75.4,-54,54,24,z,LOW?12:16,25,SILV,{open:4,n:3}); for(let i=0;i<8;i++){ const t=beat(135+i*4); if(i%2) pair(t,"ghost",26,58,z-6,17,[[C.blue[0],C.teal[0]],[C.plum[0],C.blue[1]]][(i>>1)%2]); else shell(t,"ghost",0,66,z-6,21,[[C.teal[0],C.pink[0]],[C.blue[0],W]][(i>>1)%2]); }
-  /* 鯨 95–113: a whale of light circles, dives and throws its spray at the end */
-  flyer(95.86,15.6,f=>{ const a=f*Math.PI*3.2; return [Math.sin(a)*(40-f*22),12+Math.sin(f*Math.PI*5)*9+f*12,z+Math.cos(a)*14]; },[C.ice[0],C.blue[0]],{L:2.4,wing:5.5,n:80}); for(let i=0;i<7;i++) pair(97.11+i*2.23,"half",18+i*7,sy,z,11,AQ[i%5],{fl:.35,from:[18+i*7,sy,z]});
-  for(let j=0;j<3;j++) fan(111.89+j*.28,0,sy,z,11,.5,40,j%2?C.ice:C.white,{s:1.6,fl:1.3}); shell(113.4,"jelly",0,56,z,28,C.ice);
-  for(let i=0;i<9;i++){ const t=bar(51+i), c=AQ[i%5]; row(t,c,13); pair(t+.557,"half",26,sy,z,16,c,{fl:.35,from:[26,sy,z]}); pair(t+1.115,i%2?"palm":"chrys",20+(i%2)*14,44,z,15,i%2?GOLD:c,i%2?{trunk:1}:{}); shell(t+1.6725,i%2?"rainbow":"senrin",0,62,z,20,[c[0],C.white[0],C.teal[0]]); }
-  for(let i=0;i<24;i++){ const t=134.47+i*.279, x=(i%2?1:-1)*(62-(i%12)*5.2); comet(t,x,sy,z,0,22+i*1.4,i%3?C.ice:C.teal,{fl:1.1,pop:10,s:1.5}); } shell(140,"kamuro",0,64,z,22,SILV);
-  finale(t=>row(t,C.white,22),(t,c)=>row(t,c,17),(t,c)=>{ for(const x of [-44,0,44]) fan(t,x,sy,z,LOW?7:9,.95,30,c,{s:1.4,pop:8}); },z,{k:1.15,y:-12,gold:["#fff1c4","#ffb84a"],pal:[C.blue,C.teal,C.pink,C.gold,C.lilac,C.ice]});
-  boats.forEach((x,i)=>gerb(165+Math.abs(i-4)*.3,x,sy,z,12,4,i%2?GOLD:SILV,{n:9})); }
-/* ---------------- 3. 小鎮: a street party ---------------- */
-function town(){ const z=-22, y0=0, CN=[C.pink,C.lime,C.teal,C.orange,C.plum,C.blue], st=[]; for(let i=0;i<7;i++) st.push(34-i*11);
-  /* 街燈 0–13.7: candles run down both sides of the main street */
-  st.forEach((q,i)=>{ for(const s of [-1,1]) gerb(1.2+i*1.3,s*5,.3,q,13.2-i*1.3,3.4,i%2?["#ffd0e6","#ff5fa8"]:["#fff29a","#ff9a3c"],{n:9}); }); shell(0,"rainbow",0,52,z,22,C.pink); figure(6.23,smile,0,46,z,26,["#ffe14a","#ff9a2b"],{L:3.6});
-  const street=(t,c,h=9,run=0)=>st.forEach((q,i)=>{ for(const s of [-1,1]) mine(t+i*run,s*5,.3,q,h,c||CN[(i+(s>0?3:0))%6],{mute:i||s>0,n:26}); });
-  /* 糖果 13.7–32 */
-  street(13.7,null,13); for(let i=0;i<8;i++){ const t=14.3+i*2.23, c=CN[i%6]; pair(t,i%2?"peony":"cross",20+(i%3)*8,42+(i%2)*12,z,14,c); street(t+1.115,null,7,.08); if(i%2) shell(t+.557,"senrin",0,56,z,18,[CN[i%6][0],CN[(i+2)%6][0],CN[(i+4)%6][0]]); }
-  under(15.4,31,1.115,["peony","dahlia","crackle"],CN,{z,y:36}); under(33.2,51,1.115,["crackle","strobe","peony"],CN,{z,y:32,r:8,k:1.25}); under(53.2,73,1.115,["peony","crackle","dahlia"],CN,{z,y:38}); under(97.7,111,1.115,["strobe","peony"],CN,{z,y:40});
-  /* 圖案 32–51: butterfly, heart, star, smile — each with two flowers beside it */
-  street(31.83,C.pink,12); [[32.41,flutter,(x,y)=>y>0?["#ff8ac4","#ffd0e6"]:["#7ae8ff","#b14bff"],30],[36.87,heart,["#ff3d7f","#ffb0d0"],28],[41.14,star5,["#ffe14a","#ff9a2b"],28],[45.6,flutter,(x,y)=>y>0?["#ffe14a","#ff7a1c"]:["#3dff7a","#e6ff8a"],30]].forEach(([t,p,c,h],i)=>{ figure(t,p,0,52,z,h,c); pair(t+1.115,"peony",30,40,z,12,CN[i]); pair(t+2.23,"crackle",18,58,z,11,CN[(i+3)%6]); });
-  /* 旋轉木馬 52–72: wheels and spirals all down the street, multi-coloured fans */
-  for(let i=0;i<3;i++) for(const s of [-1,1]) wheel(52.14+i*.56,s*5,9,24-i*24,18,1.6,[CN[i*2][0],CN[i*2+1][0]],s*(i%2?-1:1)); for(let i=0;i<9;i++){ const t=52.69+i*2.23; for(const s of [-1,1]) twist(t,s*22,.5,z+6,1.8,28,2.6,CN[(i+(s>0?1:0))%6],s); fan(t+1.115,0,.4,10,9,.9,24,C.gold,{cs:CN,s:1.2}); shell(t+1.6725,"rainbow",(i%3-1)*16,56,z,15,CN[i%6]); }
-  /* 泡泡 74–93: soft colour-sweeping balls like soap bubbles */
-  street(74.06,C.white,12); for(let i=0;i<16;i++){ const t=beat(135+i*2), a=i*2.4; shell(t,"ghost",Math.sin(a)*30,42+((i*7)%5)*6,z+Math.cos(a)*6,9+(i%3)*4,[CN[i%6][0],CN[(i+3)%6][0]],{mute:i%2}); } for(let i=0;i<4;i++) pair(beat(139+i*8),"strobe",34,40,z,12,SILV);
-  /* 遊行 95–113: a comet train of colours runs overhead along the street, there and back */
-  flyer(95.86,16,f=>{ const q=f*4%2, d=q<1?q:2-q; return [Math.sin(f*Math.PI*8)*6,13+f*14+Math.sin(f*30)*2,38-d*76]; },["#ffe14a","#ff5fa8"],{L:2}); flyer(95.86,16,f=>{ const q=f*4%2, d=q<1?q:2-q; return [-Math.sin(f*Math.PI*8)*6,13+f*14+Math.cos(f*30)*2,-38+d*76]; },["#7ae8ff","#b14bff"],{L:2}); for(let i=0;i<7;i++){ street(97.11+i*2.23,CN[i%6],7,.06); if(i%2) pair(98.2+i*2.23,"palm",28,44,z,13,[CN[i%6][0],GOLD[1]]); }
-  figure(111.89,smile,0,56,z,34,["#ffe14a","#ff9a2b"],{L:3.4}); pair(112.73,"dahlia",30,50,z,16,C.pink);
-  for(let i=0;i<9;i++){ const t=bar(51+i), c=CN[i%6]; street(t,null,8); fan(t+.557,0,.4,10,7,.8,22,c,{cs:[c,CN[(i+2)%6]],s:1.1}); pair(t+1.115,["cross","peony","dahlia"][i%3],18+(i%2)*14,46,z,14,c); shell(t+1.6725,i%2?"senrin":"crackle",0,62,z,20,[c[0],CN[(i+1)%6][0],CN[(i+3)%6][0]]); }
-  for(let i=0;i<24;i++){ const t=134.47+i*.279; comet(t,(i%2?1:-1)*5,.3,34-(i%12)*6,0,18+i*1.4,CN[i%6],{fl:1,pop:10}); } shell(140,"rainbow",0,66,z,24,C.gold);
-  finale(t=>street(t,C.white,14),(t,c,i)=>street(t,i%8?null:c,11),(t,c)=>{ for(const x of [-18,0,18]) fan(t,x,.4,8,LOW?5:7,.8,24,c,{cs:CN,s:1.2,pop:8}); },z,{y:-6,pal:CN,last:"kamuro"});
-  st.forEach((q,i)=>{ for(const s of [-1,1]) gerb(165+i*.3,s*5,.3,q,12,3,i%2?["#ffd0e6","#ff5fa8"]:["#fff29a","#ff9a3c"],{n:7}); }); }
-/* ---------------- 4. 森林: the mountain is the stage ---------------- */
-function forest(){ const top=34.6, z=0, AU=[["#ff7a1c","#ffc23c"],["#ff3a2a","#ff9a3c"],["#ffd98a","#ff7a1c"]], LF=["#ff5a2a","#ffb03a","#ffe27a","#c8ff6a"], ring=(n,r,cb)=>{ for(let i=0;i<n;i++){ const a=i/n*6.283; cb(Math.sin(a)*r,Math.cos(a)*r,i,a); } };
-  /* 螢火上山 0–13.7: fireflies in the valley, and a line of fire climbing the winding path to the top */
-  flyer(1.2,12.3,f=>{ const a=2.6+f*Math.PI*4.4, r=f<.12?44:41-31*Math.pow((f-.12)/.88,1.35); return [Math.sin(a)*r,2.5+f*33.5,Math.cos(a)*r]; },["#ffe27a","#ff8a2b"],{L:2.6}); for(let i=0;i<6;i++) shell(1.5+i*2,"bees",(i%2?1:-1)*(26+i*3),14,26,9,["#c8ff6a","#fff29a"],{fl:.8,mute:1}); shell(0,"willow",0,top+34,z,20,GOLD);
-  /* 火山 13.7–32: the summit erupts, leaves of light drift over the woods */
-  const crown=(t,c,h=16,n=8)=>{ ring(n,7,(x,q,i,a)=>{ comet(t,x,top,q,Math.sin(a)*.55,h,c,{lz:Math.cos(a)*.42,s:1.5,pop:10}); }); mine(t,0,top,0,h,c); };
-  const foot=(t,c,h=10)=>ring(10,40,(x,q)=>mine(t,x,2,q,h*1.5,c,{mute:1,n:30}));
-  crown(13.7,C.orange,24,12); foot(13.7,C.gold,12); gerb(14,0,top,0,17.5,9,["#ffe27a","#ff4a1c"],{n:LOW?24:42,sp:2.4}); for(let i=0;i<8;i++){ const t=14.3+i*2.23; if(i%2) pair(t,"leaves",26+(i%3)*8,top+20,z,18,LF); else pair(t,"chrys",24,top+26,z,15,AU[(i>>1)%3]); crown(t+1.115,AU[i%3],13,6); }
-  under(15.4,31,1.115,["crackle","dahlia"],AU,{z,y:48}); under(53.2,73,1.115,["peony","crackle","strobe"],[C.gold,C.green,C.orange],{z,y:50}); under(97.7,111,2.23,["crackle","peony"],AU,{z,y:52});
-  /* 四季 32–51: spring pink, summer green, autumn gold, winter white */
-  [[31.83,C.pink,"peony",["#ffd0e6","#ff8ac4","#ffffff"]],[36.87,C.green,"dahlia",["#3dff7a","#c8ff6a"]],[41.14,C.orange,"chrys",LF],[45.9,C.white,"strobe",["#ffffff","#bfe8ff"]]].forEach(([t,c,ty,lf],i)=>{ foot(t,c,12); shell(t+.557,ty,0,top+38,z,24,c); pair(t+1.115,"leaves",30,top+16,z+8,18,lf); pair(t+1.67,ty,32,top+20,z,15,c); shell(t+2.8,"senrin",0,top+28,z,19,[lf[0],lf[1],c[0]]); });
-  /* 山形扇 52–72 */
-  for(const [t,c] of [[52.14,C.green],[56.6,C.gold],[61.09,C.orange],[65.55,C.teal],[70,C.plum]]){ fan(t,0,top,2,LOW?11:17,1.35,30,c,{s:1.6,arch:1}); ring(6,38,(x,q,i,a)=>comet(t+.557+i*.09,x,1,q,Math.sin(a)*.2,34,c,{s:1.3})); pair(t+1.67,"cross",24,top+28,z,15,c); shell(t+2.23,"dahlia",0,top+40,z,20,c); for(const s of [-1,1]) twist(t+2.8,s*34,2,12,1.7,30,3,c,s); }
-  /* 極光 74–93 */
-  crown(74.06,C.white,18,8); aurora(75.35,LOW?13:16,-56,56,top+10,z-22,22,["#3dff9a","#00e6c8","#3aa8ff","#9a6bff","#ff6fd0"].map(rgb).map(q=>q.map(v=>v*.62))); for(let i=0;i<6;i++) shell(beat(137+i*5),"strobe",Math.sin(i*2.2)*32,top+34,z-8,13,SILV,{mute:i%2}); for(let i=0;i<4;i++) shell(beat(141+i*7),"bees",(i%2?1:-1)*30,18,24,12,["#c8ff6a","#7affc0"],{fl:.8});
-  /* 鳳凰 95–113: circles the mountain, climbs and bursts into the crown */
-  flyer(95.86,16,f=>{ const a=.6+f*Math.PI*4.6, r=40-30*Math.pow(f,1.4); return [Math.sin(a)*r,10+f*56,Math.cos(a)*r]; },["#ffc23c","#ff3a1c"],{L:2,wing:8,n:LOW?90:110}); for(let i=0;i<7;i++){ foot(97.11+i*2.23,AU[i%3].concat("#ffd98a"),8); if(i%2) pair(98.2+i*2.23,"leaves",24,top+18,z,14,LF); }
-  shell(111.89,"kamuro",0,top+32,z,27); shell(112.16,"dahlia",0,top+32,z,20,C.red); crown(112.73,C.gold,22,12);
-  for(let i=0;i<9;i++){ const t=bar(51+i), c=[C.green,C.gold,C.orange,C.teal,C.red,C.lime,C.plum,C.gold,C.orange][i]; foot(t,c,10); crown(t+.557,c,14,6); pair(t+1.115,i%2?"willow":"chrys",28,top+24,z,14,i%2?GOLD:c); shell(t+1.6725,i%2?"senrin":"peony",0,top+40,z,20,[c[0],C.gold[0],c[1]]); }
-  for(let i=0;i<24;i++){ const t=134.47+i*.279, a=i*.9, r=38-i*1.3; comet(t,Math.sin(a)*r,1+i*1.4,Math.cos(a)*r,0,20+i*.8,i%2?C.gold:C.orange,{fl:1,pop:10}); } shell(140,"willow",0,top+42,z,22);
-  finale(t=>{ crown(t,C.white,22,10); foot(t,C.white,12); },(t,c)=>{ foot(t,c,13); crown(t,c,15,6); },(t,c)=>fan(t,0,top,2,LOW?9:13,1.2,26,c,{s:1.5,pop:8}),z,{y:22,big:"willow",last:"willow",pal:[C.orange,C.green,C.gold,C.red,C.teal,C.plum]});
-  ring(10,40,(x,q,i)=>gerb(165+i*.25,x,1,q,12,4,["#ffe27a","#ff8a2b"],{n:8})); gerb(166,0,top,0,12,6,GOLD,{n:22,sp:1.6}); }
-/* ---------------- 5. 望月丘陵: silver, blue and quiet things in the sky ---------------- */
-function moon(){ const z=-24, h0=A.ground(0,0)||6, SL=[C.ice,C.lilac,C.blue,C.white], ring=(n,r,cb)=>{ for(let i=0;i<n;i++){ const a=i/n*6.283; cb(Math.sin(a)*r,Math.cos(a)*r,i,a); } }, gy=(x,q)=>{ const g=A.ground(x,q); return Number.isFinite(g)?g:0; };
-  const lamps=(t,len,n=12)=>ring(n,30,(x,q,i)=>gerb(t+i*.55,x,gy(x,q)+.2,q,Math.max(1,len-i*.55),3.2,i%2?SILV:["#e2d4ff","#7b6bff"],{n:8}));
-  /* 月下點燈 0–13.7 */
-  lamps(1.2,12.5); shell(0,"kamuro",0,56,z,22,SILV); pair(6.23,"strobe",26,44,z,14,["#ffffff","#bfe8ff"]);
-  const round=(t,c,h=10)=>ring(10,30,(x,q)=>mine(t,x,gy(x,q),q,h,c,{mute:1,n:24}));
-  /* 流星雨 13.7–32 */
-  round(13.7,C.ice,15); for(let i=0;i<34;i++){ const t=13.9+i*.53; at(t-.05,()=>{ const x=-54+R()*80, y=62+R()*22; star(1,t,x,y,z-12+R()*20,26,-13,2,1.7,W,i%2?C.ice[1]:C.lilac[1],1.9,.15,0,.75,8); }); } for(let i=0;i<8;i++){ const t=14.3+i*2.23; if(i%2) pair(t,"peony",24,44,z,14,SL[i%4]); else shell(t,"chrys",0,56,z,18,SL[i%4]); }
-  under(16,31,2.23,["strobe","peony"],SL,{z,y:38}); under(53.2,73,1.115,["peony","strobe","crackle"],SL,{z,y:36}); under(97.7,111,1.115,["peony","strobe"],SL,{z,y:38});
-  /* 月與玉兔 32–51 */
-  round(31.83,C.white,13); figure(32.41,moonPic,0,56,z,34,(x,y)=>["#fff6cf","#ffd98a"],{L:6.5}); for(let i=0;i<5;i++) shell(33.5+i*1.115,"strobe",(i-2)*18,42+((i*3)%4)*8,z,8,["#ffffff","#bfe8ff"],{mute:i%2}); figure(41.14,rabbit,0,54,z,36,["#ffffff","#cdb4ff"],{L:5.5}); pair(42.3,"senrin",34,46,z,15,["#ffd98a","#fff2c0","#ffb84a"]); pair(46.7,"willow",26,50,z,14,SILV); shell(48.6,"senrin",0,58,z,22,["#ffd98a","#ffffff","#cdb4ff"]);
-  /* 銀扇 52–72 */
-  for(const [t,c] of [[52.14,C.ice],[56.6,C.lilac],[61.09,C.white],[65.55,C.blue],[70,C.pink]]){ fan(t,0,h0,6,LOW?11:15,1.2,30,c,{s:1.5,arch:1}); for(const s of [-1,1]) fan(t+.557,s*24,gy(s*24,10),10,7,.7,22,c,{step:s*.07}); pair(t+1.67,"dahlia",24,48,z,15,c); shell(t+2.23,"jelly",0,60,z,19,c); }
-  /* 銀河 74–93: a slow spiral of stars */
-  round(74.06,C.white,13); at(75.3,()=>{ const n=Math.round(1500*DEN); for(let i=0;i<n;i++){ const f=R(), arm=i%3, a=arm*2.094+f*5.2+(R()-.5)*.5, r=4+f*42, x=Math.cos(a)*r, q=Math.sin(a)*r; star(0,75.35+f*6,x*.2,60,z+q*.2,x*.8*.9+(-q)*.05,q*.16+(R()-.5)*2,q*.8*.7,14-f*4+R()*2,f<.25?"#fff2c8":i%3?C.ice[0]:C.lilac[0],f<.25?"#ffd98a":C.blue[0],.8+R()*.5,.9,.05,0,2); } }); snd(75.35,"boom",0,60,z); for(let i=0;i<7;i++) pair(beat(141+i*4),"ghost",30,40+(i%2)*8,z,12,[[C.ice[0],C.lilac[0]],[C.blue[0],C.pink[0]]][i%2]);
-  /* 雙月蝶 95–113: two moths of light dance round the old tree */
-  for(const s of [-1,1]) flyer(95.86,16,f=>{ const a=s*(f*Math.PI*4.4)+(s>0?0:Math.PI), r=26-17*f; return [Math.sin(a)*r,h0+8+f*36+Math.sin(f*24)*2.5,Math.cos(a)*r]; },s>0?["#e8f4ff","#5aa0ff"]:["#f0e2ff","#b14bff"],{L:2,wing:5,n:70}); for(let i=0;i<7;i++) round(97.11+i*2.23,SL[i%4],7);
-  shell(111.89,"kamuro",0,h0+46,0,25,SILV); shell(112.16,"peony",0,h0+46,0,17,C.lilac);
-  for(let i=0;i<9;i++){ const t=bar(51+i), c=[C.ice,C.lilac,C.white,C.pink,C.blue,C.gold,C.lilac,C.ice,C.gold][i]; round(t,c,9); pair(t+.557,"chrys",18+(i%2)*14,44,z,14,c); for(const s of [-1,1]) twist(t+1.115,s*26,gy(s*26,6),6,1.7,24,2.6,c,s); shell(t+1.6725,i%2?"senrin":"strobe",0,62,z,20,[c[0],W,c[1]]); }
-  for(let i=0;i<24;i++){ const t=134.47+i*.279, a=i*.9, r=30-i*.9, x=Math.sin(a)*r, q=Math.cos(a)*r; comet(t,x,gy(x,q),q,0,20+i*1.3,i%2?C.ice:C.white,{fl:1,pop:10}); } shell(140,"kamuro",0,64,z,22,SILV);
-  finale(t=>round(t,C.white,16),(t,c)=>round(t,c,13),(t,c)=>fan(t,0,h0,6,LOW?9:13,1.1,28,c,{s:1.5,pop:8}),z,{gold:["#fff6dc","#ffc86a"],pal:[C.ice,C.lilac,C.pink,C.blue,C.gold,C.white]});
-  lamps(165,12.5); }
+    drawPic(161.85,two,p.x,Y,p.z,h2,{c:(a,b)=>b>.1?["#fff2b0","#ffd24a"]:["#ffe07a","#ffac2a"],L:19.4,k:2.6,s:1.35,full:1,q:11});
+    H.forEach((l,i)=>drawPic(164.6+i*1.7,l.s,p.x,l.y,p.z,l.h,{c:a=>grad[Math.min(6,((a+1)/2*7)|0)],L:16.9-i*1.7,k:3,s:1.25,full:1,q:11,sweep:lines.length>1?1.5:2.8}));
+    /* glitter that keeps dripping from the letters, and small flashes round them */
+    const F=facing(p.x,p.z), rx=-F.dz*FL, rz=F.dx*FL, all=[{s:two,h:h2,y:Y,t:162.4,c:()=>"#ffd98a"},...H.map((l,i)=>({...l,t:165.6+i*1.7,c:a=>grad[Math.min(6,((a+1)/2*7)|0)][1]}))];
+    for(let q=0;q<(LOW?26:40);q++) at(162.4+q*.4,()=>{ all.forEach(l=>{ const t=162.4+q*.4; if(t<l.t) return; const sc=l.h/l.s.h, n=LOW?5:11; for(let i=0;i<n;i++){ const e=l.s[(R()*l.s.length)|0], X=e[0]*sc; star(0,t+R()*.4,p.x+X*rx,l.y+e[1]*sc,p.z+X*rz,(R()-.5)*1.6,-.6-R(),(R()-.5)*1.6,1.5+R()*.9,l.c(e[0]/(l.s.w/2)),W,.75,.8,2.4,0,i%2?2:7); } }); });
+    for(let i=0;i<(LOW?9:16);i++) at(167+i*.8,()=>{ const t=167+i*.8, X=(R()-.5)*w*1.25, yy=y0+(Y+h2-y0)*(R()*1.25-.1); ball(26,(a,b,d)=>star(0,t,p.x+X*rx,yy,p.z+X*rz,a*6,b*6,d*6,1+R()*.5,W,grad[i%7][0],.8,1.9,1.4,0,2)); halo(t,p.x+X*rx,yy,p.z+X*rz,grad[i%7][0],9,1,.12); }); });
+  for(let i=0;i<8;i++) snd(164.6+i*.42,i%2?"pop":"crackle",0,50,0); for(let i=0;i<6;i++) snd(169+i*1.7,"pop",0,52,0);
+  snd(161.85,"big",0,60,0); snd(164.6,"boom",0,50,0); }
+/* ================= 跨年夜三個地區的場次（主委 12/28 14:08「煙火每個地區煙火不一樣 你設計一下 每個都１分半 … 每個地區的時間不同 晚上21 22 23 00:00 各一場 最後一場在廟裡」）
+   Each area: its own idea, its own launching places, its own way of ending; 90 seconds, cut to a song. Times are the song's own (b: one beat, B(n): beat n from the drop).
+   新歌來了：量出拍子和段落，改每一套開頭那一行 b、B 和各幕的秒數就好。 ================= */
+/* the last act of a ninety-second show: n beats, every layer at once, then the wide closing curtain at t1 */
+function climax(t0,n,b,t1,ground,mid,z,o){ const K=o.k||1, Y=o.y||0, P=o.pal, t2=o.kinds||["peony","chrys","dahlia","cross","crackle","rainbow"], big=o.big||"kamuro", gc=o.gold||GOLD;
+  for(const x of [-30,0,30]) shell(t0,big,x*K,x?54+Y:70+Y,z,x?18:24,gc,{mute:x});
+  for(let i=1;i<n;i++){ const t=t0+i*b, c=P[(i>>1)%P.length], q=i%4; if(q===0) ground(t,c,i); if(q===2) mid(t,c,i); const x=[12,30,20,40][q]*K, y=[62,48,74,56][q]+Y; if(!(LOW&&i%2)) pair(t,t2[(i>>1)%t2.length],x,y,z-(q%2)*6,12+(q===2?4:0),c); if(q===1) shell(t,t2[(i+3)%t2.length],0,58+Y+(i%3)*8,z,17,P[(i+2)%P.length]); }
+  shell(t1-b*4,"senrin",0,66+Y,z,24,[P[0][0],P[1][0],P[2][0],P[3][0]]); pair(t1-b*3,"senrin",32*K,54+Y,z,17,[P[0][0],P[2][0],P[4%P.length][0]]);
+  for(const x of [-44,-22,0,22,44]) shell(t1,o.last||"kamuro",x*K,x?60+Y-Math.abs(x)*.25:74+Y,z,o.lr||22,o.lc||gc,{mute:x,fl:1.8}); snd(t1+.2,"big",0,60,z); snd(t1+1.7,"crackle",0,55,z); }
+/* ---------------- 21:00 天后小鎮「糖果大街」: a street party — everything is thrown from the two rows of candles along the main street ---------------- */
+const catPic=()=>pic("cat",x=>{ x.lineWidth=11; x.beginPath(); x.moveTo(-88,-18); x.lineTo(-78,-104); x.lineTo(-30,-70); x.quadraticCurveTo(0,-78,30,-70); x.lineTo(78,-104); x.lineTo(88,-18); x.quadraticCurveTo(96,74,0,80); x.quadraticCurveTo(-96,74,-88,-18); x.stroke(); for(const s of [-1,1]){ x.beginPath(); x.ellipse(s*36,-6,9,15,0,0,7); x.fill(); x.lineWidth=5; for(const k of [0,1]){ x.beginPath(); x.moveTo(s*62,26+k*14); x.lineTo(s*122,16+k*30); x.stroke(); } x.lineWidth=11; } x.beginPath(); x.ellipse(0,24,8,6,0,0,7); x.fill(); x.lineWidth=7; x.beginPath(); x.arc(-12,32,12,0,2.7); x.stroke(); x.beginPath(); x.arc(12,32,12,.45,3.14); x.stroke(); },6.2);
+function town(){ const z=-22, b=.4567, B=n=>71.6+b*n, CN=[C.pink,C.lime,C.teal,C.orange,C.plum,C.blue], st=[]; for(let i=0;i<7;i++) st.push(34-i*11);
+  const SW=i=>i%2?["#ffd0e6","#ff5fa8"]:["#fff29a","#ff9a3c"];
+  const street=(t,c,h=9,run=0,n=26)=>st.forEach((q,i)=>{ for(const s of [-1,1]) mine(t+i*run,s*5,.3,q,h,c||CN[(i+(s>0?3:0))%6],{mute:i||s>0,n}); });
+  /* 點街燈 0–18.7: the candles come on two by two down the street; a smile over the roofs */
+  st.forEach((q,i)=>{ for(const s of [-1,1]) gerb(.8+i*1.05,s*5,.3,q,18.4-i*1.05,3.2,SW(i),{n:9}); }); shell(3,"rainbow",0,50,z,20,C.pink,{trunk:1}); for(let i=0;i<4;i++) pair(6.7+i*b*4,i%2?"strobe":"peony",16+i*6,36+i*4,z,8+i,CN[i]);
+  figure(14.0,smile,0,48,z,27,["#ffe14a","#ff9a2b"],{L:3.8}); street(16.9,null,6,.12,18);
+  /* 圖案 19.6–38.6: 蝴蝶、愛心、貓咪、星星 — each opens on the bar, two flowers answer it, the street throws the colour up */
+  [[B(-114),flutter,(x,y)=>y>0?["#ff8ac4","#ffd0e6"]:["#7ae8ff","#b14bff"],30],[B(-103),heart,["#ff3d7f","#ffb0d0"],28],[B(-93),catPic,(x,y)=>y>.35?["#ffb03a","#ff7a1c"]:["#fff0c8","#ffb03a"],30],[B(-83),star5,["#ffe14a","#ff9a2b"],28]].forEach(([t,p,c,h],i)=>{ street(t,CN[i],11); figure(t+b,p,0,52,z,h,c,{L:3.7}); pair(t+b*4,"peony",30,40,z,12,CN[i]); pair(t+b*6,"crackle",20,60,z,11,CN[(i+3)%6]); shell(t+b*8,"senrin",(i%2?-1:1)*14,58,z,15,[CN[i][0],CN[i+1][0],CN[(i+3)%6][0]]); });
+  under(B(-112),B(-74),b*2,["peony","dahlia","strobe"],CN,{z,y:32,r:8,k:1.25});
+  /* 旋轉木馬 39.1–50.8: wheels on both sides, rainbow fans from the middle of the road, twisters behind the roofs */
+  street(B(-71),null,15); for(let i=0;i<3;i++) for(const s of [-1,1]) wheel(B(-71)+i*b,s*5,9,24-i*24,11.4-i*b,1.6,[CN[i*2][0],CN[i*2+1][0]],s*(i%2?-1:1));
+  for(let i=0;i<6;i++){ const t=B(-70+i*4); fan(t,0,.4,10,LOW?7:9,.95,24,C.gold,{cs:CN,s:1.25}); pair(t+b,["cross","dahlia","peony"][i%3],20+(i%3)*8,44+(i%2)*12,z,14,CN[i]); shell(t+b*2,"rainbow",(i%3-1)*16,58,z,16,CN[i]); if(i%2) for(const s of [-1,1]) twist(t+b*2,s*22,.5,z+6,1.6,28,2.6,CN[(i+(s>0?1:0))%6],s); street(t+b*3,null,6,.05,16); }
+  /* 泡泡 50.8–52.9 */
+  for(let i=0;i<5;i++) shell(B(-45)+i*b,"ghost",(i-2)*15,44+(i%2)*9,z,9,[CN[i][0],CN[(i+3)%6][0]],{mute:i%2});
+  /* 糖果雨 52.9–64.8: a train of comets runs overhead while sweets of every colour break open on each beat */
+  street(B(-41),null,14); const rail=(o,p)=>f=>{ const q=f*3%2, d=q<1?q:2-q; return [Math.sin(f*Math.PI*6+o)*6,13+f*14+Math.sin(f*26+o)*2,p*(38-d*76)]; };
+  flyer(B(-40),11,rail(0,1),["#ffe14a","#ff5fa8"],{L:2}); flyer(B(-40),11,rail(3.14,-1),["#7ae8ff","#b14bff"],{L:2});
+  for(let i=0;i<13;i++){ const t=B(-41+i*2), c=CN[i%6]; if(i%2) pair(t,["peony","cross","crackle"][i%3],18+(i%3)*10,44+(i%4)*6,z,13,c); else shell(t,"senrin",[0,-18,18][(i>>1)%3],58,z,19,[c[0],CN[(i+2)%6][0],CN[(i+4)%6][0]]); if(i%3===0) street(t+b,null,7,.04,16); }
+  under(B(-40),B(-16),b*2,["peony","dahlia"],CN,{z,y:34,r:9});
+  /* 大氣泡 65–71: soap bubbles that change colour from one side to the other, floating up slowly; the candles burn low */
+  st.forEach((q,i)=>{ for(const s of [-1,1]) gerb(B(-14)+i*.1,s*5,.3,q,6.4,2.4,SW(i),{n:6}); }); for(let i=0;i<10;i++) shell(B(-14)+i*b*1.35,"ghost",Math.sin(i*2.4)*32,38+((i*7)%5)*7,z+Math.cos(i*2.4)*6,8+(i%3)*4,[CN[i%6][0],CN[(i+3)%6][0]],{mute:i%2});
+  /* 71.6: the whole street */
+  street(B(0),C.white,16); climax(B(0),23,b,B(24),(t,c,i)=>street(t,i%8?null:c,12),(t,c)=>{ for(const x of [-18,0,18]) fan(t,x,.4,8,LOW?5:7,.8,24,c,{cs:CN,s:1.2,pop:8}); },z,{y:-6,pal:CN,big:"rainbow",last:"kamuro",lc:["#ffd98a","#ff6fb0"]});
+  /* … and sugar keeps falling */
+  for(let i=0;i<6;i++) shell(B(26)+i*.42,"strobe",(i-2.5)*15,46+(i%2)*10,z,10,[CN[i][0],CN[i][1]],{mute:i%2}); st.forEach((q,i)=>{ for(const s of [-1,1]) gerb(B(24)+i*.12,s*5,.3,q,6.2,3,SW(i),{n:7}); }); }
+/* ---------------- 22:00 海邊「海上花」: everything from nine boats on the water, and everything twice (the sea mirrors it) ---------------- */
+function sea(){ const z=-50, sy=-1.4, b=.4, B=n=>16+b*n, boats=[-60,-45,-30,-15,0,15,30,45,60], AQ=[C.blue,C.teal,C.ice,C.pink,C.lilac];
+  const row=(t,c,h=16,n=30)=>boats.forEach(x=>mine(t,x,sy,z,h,c,{mute:x,n})), wave=(t,c,s,r=16)=>{ for(let j=0;j<3;j++){ const x=s*(-44+j*44); shell(t+j*b*.5,"half",x,sy,z,r,c,{fl:.35,from:[x,sy,z],mute:j}); } };
+  /* 漁火 0–16: lights come on along the horizon, one boat after another */
+  boats.forEach((x,i)=>gerb(.8+Math.abs(i-4)*1.5,x,sy,z,15-Math.abs(i-4)*1.5,4+(i%2)*1.5,i%2?SILV:["#a8fff0","#2f9bff"],{n:10}));
+  shell(3.95,"half",0,sy,z,26,C.ice,{fl:.4,from:[0,sy,z]}); pair(7.2,"willow",30,40,z,11,SILV); pair(10,"half",34,sy,z,18,C.teal,{fl:.4,from:[34,sy,z]}); shell(11.8,"jelly",0,46,z,17,C.lilac); for(let i=0;i<6;i++) mine(13.4+i*b,(i%2?1:-1)*(12+i*8),sy,z,8+i*1.4,C.ice,{mute:i%2,n:20});
+  /* 海上花 16–28.8: flowers that open on the surface, rolling in like waves from the left, from the right */
+  row(B(0),C.ice,20); for(let i=0;i<8;i++){ const t=B(1+i*4), c=AQ[i%5]; wave(t,c,i%2?1:-1); pair(t+b*2,"peony",24,38+(i%2)*10,z,14,c); if(i%2) shell(t+b*3,"chrys",0,56,z,17,c); }
+  under(B(4),B(64),b*2,["strobe","peony","crackle"],AQ,{z,y:33,k:1.2,r:9});
+  /* 飛魚 28.8–41.6: fish of light leap from boat to boat, jellyfish sink through the smoke */
+  for(let i=0;i<7;i++){ const t=B(32+i*4+(i>5?2:0)), s=i%2?1:-1; for(let j=0;j<5;j++){ const x=s*(-50+j*20), q=t+j*.2; at(q-.05,()=>{ star(1,q,x,sy,z+8,s*13,17,0,1.75,W,C.teal[0],2.2,.25,20,.5,8); star(1,q+.05,x,sy,z+8,s*13,16.4,0,1.7,C.blue[1],C.blue[0],1.7,.25,20,.7,8); }); mine(q+1.7,x+s*18,sy,z+8,3.5,C.ice,{mute:1,n:16,sp:.7}); } snd(t,"lift",0,2,z); if(i%2===0) shell(t+b,"jelly",(i%4?20:-20),46,z,17,[C.lilac,C.pink,C.ice][i%3]); else pair(t+b,"willow",32,46,z,12,SILV); if(i%3===2) row(t+b*2,C.teal,12,20); }
+  /* 孔雀與鯨 41.6–64: enormous fans standing on the water; a whale of light swims behind them */
+  for(const [n,c] of [[64,C.teal],[80,C.gold],[96,C.plum],[108,C.blue]]){ const t=B(n); fan(t,0,sy,z,LOW?13:21,1.35,44,c,{s:1.7,arch:1,fl:1.3}); for(const x of [-40,40]) fan(t+b*2,x,sy,z,LOW?7:9,.9,26,c,{s:1.2}); for(const x of [-60,60]) fan(t+b*4,x,sy,z,7,.7,24,C.white,{step:x<0?.07:-.07}); shell(t+b*6,"dahlia",0,58,z,21,c); pair(t+b*8,"chrys",30,46,z,14,c); shell(t+b*10,"senrin",0,60,z,18,[c[0],C.ice[0],C.gold[0]]); }
+  flyer(B(69),16.5,f=>{ const a=f*Math.PI*3; return [Math.sin(a)*(42-f*20),10+Math.sin(f*Math.PI*5)*8+f*10,z-10+Math.cos(a)*12]; },[C.ice[0],C.blue[0]],{L:2.4,wing:5.5,n:80}); under(B(66),B(118),b*3,["peony","strobe"],AQ,{z,y:40,k:1.25});
+  /* 大銀瀑 63.4–72: the sky goes dark; only a hundred metres of silver rain pours into the sea */
+  fall(63.4,-56,56,23,z,LOW?8:9.4,25,SILV,{open:3.2,n:3}); snd(63.8,"crackle",0,20,z); snd(65.4,"crackle",0,20,z);
+  /* 67.6: every boat; 74.0: once more, bigger */
+  row(B(129),C.white,23); climax(B(129),38,b,B(168),(t,c,i)=>{ row(t,c,16,24); if(i%8===0) wave(t,c,i%16?1:-1,14); },(t,c)=>{ for(const x of [-44,0,44]) fan(t,x,sy,z,LOW?7:9,.95,30,c,{s:1.4,pop:8}); },z,{k:1.15,y:-10,gold:["#fff1c4","#ffb84a"],pal:[C.blue,C.teal,C.pink,C.gold,C.lilac,C.ice],lc:SILV,last:"kamuro",lr:24});
+  row(B(145),C.gold,24); fan(B(145),0,sy,z,LOW?13:21,1.4,46,C.gold,{s:1.8,arch:1,fl:1.3}); shell(B(145)+b,"kamuro",0,64,z,26,GOLD); boats.forEach((x,i)=>gerb(B(168)+Math.abs(i-4)*.15,x,sy,z,6.5,4,i%2?GOLD:SILV,{n:9})); }
+/* ---------------- 23:00 森林「火山與四季」: the mountain is the stage — the path, the foot, the top ---------------- */
+function forest(){ const top=34.6, z=0, b=.4393, B=n=>20.43+b*n, D=74.93, AU=[["#ff7a1c","#ffc23c"],["#ff3a2a","#ff9a3c"],["#ffd98a","#ff7a1c"]], LF=["#ff5a2a","#ffb03a","#ffe27a","#c8ff6a"], ring=(n,r,cb)=>{ for(let i=0;i<n;i++){ const a=i/n*6.283; cb(Math.sin(a)*r,Math.cos(a)*r,i,a); } };
+  const crown=(t,c,h=16,n=8)=>{ ring(n,7,(x,q,i,a)=>{ comet(t,x,top,q,Math.sin(a)*.55,h,c,{lz:Math.cos(a)*.42,s:1.5,pop:10}); }); mine(t,0,top,0,h,c); }, foot=(t,c,h=10,n=30)=>ring(10,40,(x,q)=>mine(t,x,2,q,h*1.5,c,{mute:1,n}));
+  /* 螢火上山 0–20.4: fireflies in the valley; a line of fire winds up the path and reaches the top exactly on the drop */
+  flyer(4.4,16,f=>{ const a=2.6+f*Math.PI*4.4, r=f<.12?44:41-31*Math.pow((f-.12)/.88,1.35); return [Math.sin(a)*r,2.5+f*33.5,Math.cos(a)*r]; },["#ffe27a","#ff8a2b"],{L:2.6}); for(let i=0;i<8;i++) shell(1+i*2.1,"bees",(i%2?1:-1)*(22+(i%4)*5),13+(i%3)*3,26,9,["#c8ff6a","#fff29a"],{fl:.8,mute:1});
+  shell(8,"willow",0,top+32,z,18,GOLD); pair(12.4,"leaves",28,top+14,z+8,15,LF); pair(16.8,"willow",30,top+20,z,12,GOLD);
+  /* 火山 20.4–32: the summit erupts */
+  crown(B(0),C.orange,26,12); foot(B(0),C.gold,13); shell(B(1),"kamuro",0,top+36,z,22,GOLD); gerb(B(0),0,top,0,11.4,10,["#ffe27a","#ff4a1c"],{n:LOW?24:42,sp:2.4});
+  for(let i=0;i<6;i++){ const t=B(4+i*4); if(i%2) pair(t,"leaves",26+(i%3)*8,top+20,z,18,LF); else pair(t,"chrys",24,top+26,z,15,AU[(i>>1)%3]); crown(t+b*2,AU[i%3],14,6); if(i%2) shell(t+b*3,"crackle",0,top+38,z,16,AU[i%3]); } under(B(4),B(26),b*3,["crackle","dahlia"],AU,{z,y:48});
+  /* 四季 32.1–48: 春 櫻、夏 綠、秋 葉、冬 雪 — the whole wood changes colour every four seconds */
+  [[32.1,C.pink,"peony",["#ffd0e6","#ff8ac4","#ffffff"]],[36.1,C.green,"dahlia",["#3dff7a","#c8ff6a"]],[40.1,C.orange,"chrys",LF],[44.1,C.white,"strobe",["#ffffff","#bfe8ff"]]].forEach(([t,c,ty,lf])=>{ foot(t,c,12); ring(6,38,(x,q,i,a)=>comet(t+.2+i*.05,x,1,q,Math.sin(a)*.2,30,c,{s:1.2,pop:8})); shell(t+b,ty,0,top+38,z,23,c); pair(t+b*3,"leaves",30,top+16,z+8,18,lf); pair(t+b*4,ty,32,top+20,z,14,c); shell(t+b*6,"senrin",0,top+28,z,18,[lf[0],lf[1],c[0]]); });
+  /* 鳳凰 48–64.3: a phoenix circles the mountain and climbs; fans open under it; at 60.9 it bursts */
+  flyer(48,13,f=>{ const a=.6+f*Math.PI*4.2, r=40-30*Math.pow(f,1.4); return [Math.sin(a)*r,10+f*56,Math.cos(a)*r]; },["#ffc23c","#ff3a1c"],{L:2,wing:8,n:LOW?90:110});
+  [C.gold,C.orange,C.teal].forEach((c,i)=>{ const t=48+i*b*9; fan(t,0,top,2,LOW?11:17,1.35,30,c,{s:1.6,arch:1}); foot(t+b*2,c,9); pair(t+b*4,"cross",24,top+28,z,14,c); for(const s of [-1,1]) twist(t+b*5,s*34,2,12,1.7,30,3,c,s); pair(t+b*7,"palm",30,top+22,z,13,GOLD); });
+  shell(60.88,"kamuro",0,top+32,z,27); shell(61.1,"dahlia",0,top+32,z,20,C.red); crown(61.76,C.gold,22,12); foot(62.6,C.gold,12);
+  /* 極光 64.3–74.6: quiet — green light walks across the sky, fireflies again */
+  aurora(64.4,LOW?8:9.6,-56,56,top+10,z-22,22,["#3dff9a","#00e6c8","#3aa8ff","#9a6bff","#ff6fd0"].map(rgb).map(q=>q.map(v=>v*.62))); for(let i=0;i<4;i++) shell(65.5+i*2,"bees",(i%2?1:-1)*(24+i*3),16,24,11,["#c8ff6a","#7affc0"],{fl:.8,mute:1}); for(let i=0;i<4;i++) shell(66.5+i*1.9,"strobe",Math.sin(i*2.2)*30,top+34,z-8,11,SILV,{mute:i%2});
+  for(let i=0;i<12;i++){ const a=i*.9, r=38-i*2.6; comet(72.6+i*.17,Math.sin(a)*r,1+i*2.6,Math.cos(a)*r,0,16+i,C.gold,{fl:.9,pop:8}); }
+  /* 74.9: the mountain opens; then golden willows cover all of it and hang */
+  crown(D,C.white,26,12); foot(D,C.white,15); climax(D,16,b,D+b*17,(t,c)=>{ foot(t,c,13,24); crown(t,c,15,6); },(t,c)=>fan(t,0,top,2,LOW?9:13,1.2,26,c,{s:1.5,pop:8}),z,{y:22,big:"kamuro",last:"willow",lr:23,pal:[C.orange,C.green,C.gold,C.red,C.teal,C.plum]});
+  ring(10,40,(x,q,i)=>gerb(D+b*17+i*.1,x,1,q,6.4,4,["#ffe27a","#ff8a2b"],{n:8})); gerb(D+b*17,0,top,0,6.4,6,GOLD,{n:22,sp:1.6}); }
+/* ---------------- 23:00 望月丘陵「月下」: the same hour and the same song as the forest, but silver, blue and quiet things in the sky ---------------- */
+function moon(){ const z=-24, b=.4393, B=n=>20.43+b*n, D=74.93, h0=A.ground(0,0)||6, SL=[C.ice,C.lilac,C.blue,C.white], ring=(n,r,cb)=>{ for(let i=0;i<n;i++){ const a=i/n*6.283; cb(Math.sin(a)*r,Math.cos(a)*r,i,a); } }, gy=(x,q)=>{ const g=A.ground(x,q); return Number.isFinite(g)?g:0; };
+  const lamps=(t,len,n=12,st=.55)=>ring(n,30,(x,q,i)=>gerb(t+i*st,x,gy(x,q)+.2,q,Math.max(1,len-i*st),3.2,i%2?SILV:["#e2d4ff","#7b6bff"],{n:8})), round=(t,c,h=10)=>ring(10,30,(x,q)=>mine(t,x,gy(x,q),q,h,c,{mute:1,n:24}));
+  /* 月下點燈 0–20.4 */
+  lamps(1,19,12,1.1); shell(8,"kamuro",0,54,z,20,SILV); pair(12.4,"strobe",26,44,z,13,["#ffffff","#bfe8ff"]); pair(16.8,"jelly",24,46,z,13,C.lilac);
+  /* 流星雨 20.4–32 */
+  round(B(0),C.ice,16); shell(B(0),"kamuro",0,60,z,23,SILV); for(let i=0;i<26;i++){ const t=B(0)+.3+i*.43; at(t-.05,()=>{ const x=-54+R()*80, y=62+R()*22; star(1,t,x,y,z-12+R()*20,26,-13,2,1.7,W,i%2?C.ice[1]:C.lilac[1],1.9,.15,0,.75,8); }); } for(let i=0;i<6;i++){ const t=B(4+i*4); if(i%2) pair(t,"peony",24,44,z,14,SL[i%4]); else shell(t,"chrys",0,56,z,18,SL[i%4]); round(t+b*2,SL[i%4],8); } under(B(4),B(26),b*3,["strobe","peony"],SL,{z,y:38});
+  /* 月與玉兔 32.1–48 */
+  round(32.1,C.white,14); figure(32.5,moonPic,0,56,z,34,(x,y)=>["#fff6cf","#ffd98a"],{L:6.5}); for(let i=0;i<5;i++) shell(33.8+i*b*2,"strobe",(i-2)*18,42+((i*3)%4)*8,z,8,["#ffffff","#bfe8ff"],{mute:i%2}); figure(40.1,rabbit,0,54,z,36,["#ffffff","#cdb4ff"],{L:5}); pair(41.4,"senrin",34,46,z,14,["#ffd98a","#fff2c0","#ffb84a"]); shell(45.4,"senrin",0,58,z,21,["#ffd98a","#ffffff","#cdb4ff"]); pair(46.6,"willow",26,50,z,13,SILV);
+  /* 雙月蝶 48–64.3: two moths of light dance round the old tree, silver fans open and close */
+  for(const s of [-1,1]) flyer(48,13,f=>{ const a=s*(f*Math.PI*4)+(s>0?0:Math.PI), r=26-17*f; return [Math.sin(a)*r,h0+8+f*36+Math.sin(f*24)*2.5,Math.cos(a)*r]; },s>0?["#e8f4ff","#5aa0ff"]:["#f0e2ff","#b14bff"],{L:2,wing:5,n:70});
+  [C.ice,C.lilac,C.pink].forEach((c,i)=>{ const t=48+i*b*9; fan(t,0,h0,6,LOW?11:15,1.2,30,c,{s:1.5,arch:1}); for(const s of [-1,1]) fan(t+b,s*24,gy(s*24,10),10,7,.7,22,c,{step:s*.07}); pair(t+b*4,"dahlia",24,48,z,14,c); shell(t+b*6,"jelly",0,60,z,18,c); round(t+b*7,c,8); }); shell(60.88,"kamuro",0,h0+46,0,24,SILV); shell(61.1,"peony",0,h0+46,0,17,C.lilac); round(61.76,C.white,13);
+  /* 銀河 64.3–74.6: a slow spiral of stars */
+  at(64.3,()=>{ const n=Math.round(1500*DEN); for(let i=0;i<n;i++){ const f=R(), arm=i%3, a=arm*2.094+f*5.2+(R()-.5)*.5, r=4+f*42, x=Math.cos(a)*r, q=Math.sin(a)*r; star(0,64.35+f*4,x*.2,60,z+q*.2,x*.8*.9+(-q)*.05,q*.16+(R()-.5)*2,q*.8*.7,10-f*3+R()*1.5,f<.25?"#fff2c8":i%3?C.ice[0]:C.lilac[0],f<.25?"#ffd98a":C.blue[0],.8+R()*.5,.9,.05,0,2); } }); snd(64.35,"boom",0,60,z);
+  for(let i=0;i<12;i++){ const a=i*.9, r=30-i*1.8, x=Math.sin(a)*r, q=Math.cos(a)*r; comet(72.6+i*.17,x,gy(x,q),q,0,18+i*1.4,C.ice,{fl:.9,pop:8}); }
+  /* 74.9 */
+  round(D,C.white,17); climax(D,16,b,D+b*17,(t,c)=>round(t,c,13),(t,c)=>fan(t,0,h0,6,LOW?9:13,1.1,28,c,{s:1.5,pop:8}),z,{gold:["#fff6dc","#ffc86a"],pal:[C.ice,C.lilac,C.pink,C.blue,C.gold,C.white],lc:SILV,last:"willow",lr:21}); lamps(D+b*17,6.5,12,.1); }
 /* c: the middle of the area's sky, for turning towards; o: origin in the world; f: audience side; view: the 看煙火視角 camera; water: [level, x0,x1,z0,z1] the reflections show on */
-const STG={T:{n:"天后宮",o:[0,0],f:1,c:[0,40,-14],y0:3,run:temple,view:{cam:[0,5.5,44],tgt:[0,38,-14]}},
-  S:{n:"海邊",o:[0,86],f:-1,c:[0,30,-50],y0:-1.4,run:sea,view:{cam:[0,3.2,76],tgt:[0,46,136]},water:[-1.35,-190,190,107,420]},
-  W:{n:"天后小鎮",o:[29,-96],f:1,c:[0,40,-20],y0:.3,run:town,view:{cam:[29,8,-50],tgt:[29,42,-112]}},
-  F:{n:"森林",o:[66,-212],f:1,c:[0,60,0],y0:1,run:forest,view:{cam:[58,17,-140],tgt:[66,66,-212]}},
-  M:{n:"望月丘陵",o:[3000,0],f:1,c:[0,44,-20],y0:6,run:moon,view:{cam:[3000,9.5,62],tgt:[3000,40,-20]}}};
+const STG={T:{n:"天后宮",o:[0,0],f:1,c:[0,40,-14],y0:3,run:temple,see:[0,38],view:{cam:[0,5.5,44],tgt:[0,38,-14]}},
+  S:{n:"海邊",o:[0,86],f:-1,c:[0,30,-50],y0:-1.4,run:sea,see:[0,80],view:{cam:[0,3.2,76],tgt:[0,46,136]},water:[-1.35,-190,190,107,420]},
+  W:{n:"天后小鎮",o:[29,-96],f:1,c:[0,40,-20],y0:.3,run:town,see:[29,-62],view:{cam:[29,8,-50],tgt:[29,42,-112]}},
+  F:{n:"森林",o:[66,-212],f:1,c:[0,60,0],y0:1,run:forest,see:[58,-150],view:{cam:[58,17,-140],tgt:[66,66,-212]}},
+  M:{n:"望月丘陵",o:[3000,0],f:1,c:[0,44,-20],y0:6,run:moon,see:[3000,60],view:{cam:[3000,9.5,62],tgt:[3000,40,-20]}}};
 let ST=STG.T, key="", ci=0, lastT=-1e9, seed=1, dead=false;
-function build(k){ key=k; ST=STG[k]; OX=ST.o[0]; OZ=ST.o[1]; FL=ST.f; R=rng(seed^k.charCodeAt(0)*7919); CUE=[]; ST.run(); letters(); CUE.sort((a,b)=>a.t-b.t); ci=0; for(const P of [PS,PL]){ P.D.fill(0); for(let i=0;i<P.used;i++) P.D[i*20+3]=1e6; P.lo=0; P.hi=Math.max(0,P.used-1); P.head=0; P.used=0; P.end=-1e9; }
+function build(k){ key=k; ST=STG[k]||STG.T; OX=ST.o[0]; OZ=ST.o[1]; FL=ST.f; R=rng(seed^k.charCodeAt(0)*7919); CUE=[]; ST.run(); if(k==="T") letters(); CUE.sort((a,b)=>a.t-b.t); ci=0; for(const P of [PS,PL]){ P.D.fill(0); for(let i=0;i<P.used;i++) P.D[i*20+3]=1e6; P.lo=0; P.hi=Math.max(0,P.used-1); P.head=0; P.used=0; P.end=-1e9; }
   const w=ST.water; roots.forEach(o=>{ o.visible=!!w; }); if(w){ uni.uL.value=w[0]; uni.uW.value.set(w[1],w[2],w[3],w[4]); } }
 /* (three sets the range's count back to −1 once it has really sent it; until then — frames nobody drew — the new range is joined to the waiting one, so no star is lost) */
 function flush(P){ if(P.hi>=0){ const q=P.b.updateRange; let lo=P.lo*20, hi=(P.hi+1)*20; if(q.count>0){ lo=Math.min(lo,q.offset); hi=Math.max(hi,q.offset+q.count); } q.offset=lo; q.count=hi-lo; P.b.needsUpdate=true; P.lo=1e9; P.hi=-1; } P.g.instanceCount=P.used; P.peak=Math.max(P.peak,P.used); }
 /* t: seconds since midnight (negative: the countdown); k: which area this player is in */
-function tick(t,k){ if(dead) return false; if(k!==key||t<lastT-1){ build(k); } lastT=NOW=t; while(ci<CUE.length&&CUE[ci].t<=t+.02){ const q=CUE[ci++], late=t-q.t; if(late>21||(late>8&&q.t<155)) continue; q.f(late>.6); }
+function tick(t,k){ if(dead) return false; if(k!==key||t<lastT-1){ build(k); } lastT=NOW=t; while(ci<CUE.length&&CUE[ci].t<=t+.02){ const q=CUE[ci++], late=t-q.t; if(late>21||(late>8&&q.t<LEN-29)) continue; q.f(late>.6); }
   if(PS.end<t&&PS.head){ PS.head=PS.used=0; } if(PL.end<t&&PL.head){ PL.head=PL.used=0; } flush(PS); flush(PL);
   const asp=A.aspect(); uni.uT.value=t; uni.uAsp.value=asp; uni.uMinW.value=Math.max(.0013,A.px()*(LOW?1.25:1.1)); if(!root.parent) A.scene.add(root); root.visible=PS.used+PL.used>0; return t<LEN+3; }
 function end(){ dead=true; if(root.parent) root.parent.remove(root); for(const P of [PS,PL]) P.g.dispose(); mat.dispose(); mir.dispose(); }
-return {tick,end,root,LEN,STG,view:k=>({n:"看"+STG[k].n+"全景",cam:STG[k].view.cam,tgt:STG[k].view.tgt}),seed:s=>{ seed=s|0; },stat:()=>({key,ci,n:CUE.length,s:PS.used,l:PL.used,sp:PS.peak,lp:PL.peak,lost}),reset:()=>{ lastT=1e9; }};
+return {tick,end,root,LEN,STG,at:k=>STG[k].see,view:k=>({n:"看"+STG[k].n+"全景",cam:STG[k].view.cam,tgt:STG[k].view.tgt}),seed:s=>{ seed=s|0; },stat:()=>({key,ci,n:CUE.length,s:PS.used,l:PL.used,sp:PS.peak,lp:PL.peak,lost}),reset:()=>{ lastT=1e9; }};
 };
