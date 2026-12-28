@@ -43,6 +43,24 @@ nav button{min-width:0;flex:1;padding:0;font-size:13px;letter-spacing:0}
 @media(max-width:480px){.row button{padding:0 10px;font-size:13px}nav button{font-size:12px}}
 @media(max-width:350px){.row svg{display:none}}
 @media(max-height:470px){header{top:8px}nav{bottom:max(7px,env(safe-area-inset-bottom))}button{min-height:31px}#hint{display:none}}
+
+#swap{display:flex;align-items:center;gap:6px;min-height:39px;padding:0 15px 0 12px;position:relative;border-radius:20px;color:var(--gold);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
+#swap:after{content:"";position:absolute;right:0;height:15px;border-right:var(--edge)}
+#swap:hover{background:#fbe9bf21}
+#walkTools{pointer-events:auto;display:flex;gap:12px;align-items:center;position:absolute;left:50%;bottom:calc(62px + max(20px,env(safe-area-inset-bottom)));transform:translateX(-50%);width:min(336px,88vw);border:var(--edge);border-radius:26px;padding:3px 17px 3px 3px;background:var(--glass)}
+#walkPlay{color:var(--gold);min-height:36px;padding:0 12px;min-width:79px;font-size:13px}
+#walkPlay:before{content:"";border-left:8px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent}
+#walkPlay[aria-pressed=true]{color:#231a1e}
+#walkPlay[aria-pressed=true]:before{height:10px;width:3px;border:0;border-left:3px solid currentColor;border-right:3px solid currentColor}
+#path{margin:0;min-width:0;flex:1;height:32px;cursor:pointer;touch-action:none;accent-color:#ffda92}
+.walking #hint{bottom:calc(116px + max(20px,env(safe-area-inset-bottom)))}
+@media(max-width:730px){
+#swap{min-height:37px;font-size:13px;padding:0 10px}
+#walkTools{bottom:calc(57px + max(10px,env(safe-area-inset-bottom)));width:min(312px,82vw);gap:4px}
+.walking #hint{bottom:calc(112px + max(10px,env(safe-area-inset-bottom)))}
+}
+@media(max-width:460px){.row svg{display:none}.row button,#swap{padding:0 8px;font-size:12px}}
+@media(max-height:470px){#walkTools{bottom:calc(49px + max(7px,env(safe-area-inset-bottom)));padding-block:1px}#walkPlay,#swap,.row button{min-height:32px}nav{padding-block:4px}}
 </style>
 <script defer src="three.min.js"></script>
 <script defer src="load.js"></script>
@@ -58,18 +76,19 @@ nav button{min-width:0;flex:1;padding:0;font-size:13px;letter-spacing:0}
 <script defer src="town/ocean.js?v=35.9.23"></script>
 <script defer src="town/garden.js?v=35.9.23"></script>
 <script defer src="town/join.js?v=35.9.23"></script>
-<script defer src="/ny27.js?v=27c"></script>
+<script defer src="/ny27.js?v=27d"></script>
 </head>
 <body>
 <canvas id="view" aria-label="天后小鎮實景，拖曳轉向，滾輪或雙指縮放" tabindex="0"></canvas>
 <main id="hud" hidden>
 <header>
 <div id="brand"><b>星河迎新</b><small>天后小鎮 · 2027</small></div>
-<div class="row">
+<div class="row"><a id="swap" href="?spot=0">六景</a>
 <button id="compare"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 2v20M6 14l2-2 4 4"/></svg><span>佈置前</span></button>
 <button id="light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span>白天</span></button>
 </div>
 </header>
+<div id="walkTools" hidden><button id="walkPlay" aria-pressed="false" type="button">漫步</button><input id="path" type="range" aria-label="漫步進度" min="0" max="1000" step="1" value="0"></div>
 <nav aria-label="景點巡遊"></nav>
 <div id="hint" role="status">拖曳轉向　滾輪或雙指縮放　點景點回正</div>
 </main>
@@ -233,12 +252,237 @@ function gateGallery(T,canvas){
  setTimeout(()=>$ny('#hint').style.opacity='0',5400);
 }
 
+const NYWALK=[
+ {name:'櫻花巷',style:'sakura',x:-23,z:-62.3,dx:0,dz:-1,len:43.7,y:1.74,pitch:.15,fov:63,w:2.27},
+ {name:'金綺老街',style:'silk',x:39.8,z:-77,dx:1,dz:0,len:36,y:1.87,pitch:.354,fov:65,w:2.04},
+ {name:'星月橋',style:'moon',x:29.12,z:-123.95,dx:0,dz:-1,len:13.85,y:1.59,pitch:.148,fov:64,w:3.877},
+ {name:'紫藤巷',style:'iris',x:91.35,z:-77,dx:1,dz:0,len:22,y:1.82,pitch:.32,fov:65,w:2.04},
+ {name:'貝浪海岸',style:'tide',x:-37.4,z:60.6,dx:1,dz:0,len:24,y:1.68,pitch:.146,fov:61,w:2.15}
+];
+const urlArgs=new URLSearchParams(location.search);
+function switchMode(walk,lite){
+ const link=$ny('#swap');
+ link.textContent=walk?(lite?'賞門':'六景'):'燈廊';
+ link.href=walk?(lite?'?gates=1':'?spot=0'):(lite?'?lite=1&walk=0':'?walk=0');
+ document.body.classList.toggle('walking',walk);
+ if(walk)$ny('#hint').textContent='拖曳轉向　拉動滑桿前進　點景點回正';
+}
+switchMode(!urlArgs.has('gates')&&(urlArgs.has('walk')||!urlArgs.has('spot')),false);
+function dispatchLite(T,c){
+ const walk=!urlArgs.has('gates')&&(urlArgs.has('walk')||!urlArgs.has('spot'));
+ switchMode(walk,true);
+ if(!walk)return gateGallery(T,c);
+ return showLightWalk(T,c);
+}
+// Inspect the same indexed mesh and lamp buffers when WebGL is unavailable.
+function showLightWalk(T,canvas){
+ const ctx=canvas.getContext('2d',{alpha:false}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.09,180);
+ const skin=TianhouNY27(T,scene,{low:true,modern:true,ground:()=>0,houses:[]});
+ const root=scene.children[0],tmp=new T.Vector3(),vp=new T.Matrix4(),cm=new T.Matrix4();
+ const hud=$ny('#hud'),nav=$ny('nav'),path=$ny('#path'),play=$ny('#walkPlay');
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),gamma=x=>255*Math.pow(clamp(x,0,1),1/2.2);
+ const temp=document.createElement('canvas'),fb=temp.getContext('2d'),cache=new WeakMap(),sprites=new Map();
+ const palette=[
+   ['#140f2c','#583660','#ec9393','#ffbecc'],['#161128','#662338','#ffa54b','#ffd784'],
+   ['#090f2b','#172f5e','#6a9dc1','#a8f4ff'],['#120e30','#392f71','#ad8fd0','#d6bcff'],['#061534','#124760','#44b1bd','#abfaf6']];
+ let slot=0,distance=0,zoom=1,night=true,turn=0,tilt=0,playing=false,queued=false,last=0;
+ let w,h,im,zbuf,unit,pic;
+ const cv=(x,y,z)=>{tmp.set(x,y,z).applyMatrix4(vp);return [(tmp.x+1)*w/2,(1-tmp.y)*h/2];};
+ function bg(r){
+   const [top,middle,sky,lit]=night?palette[slot]:['#5989b3','#a9cbee','#ffedcc','#ffda9d'];
+   const horizon=clamp(h*.5+unit*Math.tan(r.pitch+tilt),.23*h,h*1.4);
+   let gr=ctx.createLinearGradient(0,0,0,horizon);
+   gr.addColorStop(0,top);gr.addColorStop(.66,middle);gr.addColorStop(1,sky);
+   ctx.fillStyle=gr;ctx.fillRect(0,0,w,h);
+   const seed=i=>(Math.sin(i*125.4+21)*5417.1%1+1)%1;
+   if(night)for(let i=0;i<275;i++){
+     ctx.fillStyle=i%3?'#f7ebff86':'#fff6caad';
+     const a=(seed(i)+turn*.37+1)%1,b=seed(i*2+31);
+     ctx.fillRect(a*w,b*horizon,i%7?.86:1.69,i%7?.86:1.69);
+   }
+   for(let k=0;k<3;k++){
+     ctx.fillStyle=night?['#211f4460','#141e36aa','#0a182cde'][k]:['#7691ba56','#7999b599','#5b8097cb'][k];
+     ctx.beginPath();ctx.moveTo(0,horizon+1);
+     for(let i=0;i<=110;i++){
+       const u=i/110+turn*.37;
+       ctx.lineTo(i*w/110,horizon-h*(.017+(.086-k*.021)*(.82+.43*Math.sin(u*15+k*2)+.21*Math.sin(51*u+k)+.07*seed(i+k))));
+     }
+     ctx.lineTo(w,horizon+1);ctx.fill();
+   }
+   // Pavilion silhouettes frame the two suspended galleries. These stop at the eaves.
+   if(r.style==='silk'||r.style==='iris'){
+     for(let s of [-1,1]){
+       const project=(l,y)=>cv(r.x+l*r.dx-s*4.05*r.dz,y,r.z+l*r.dz+s*4.05*r.dx);
+       const patch=(a,b,y,Y,color)=>{
+         const pts=[project(a,y),project(b,y),project(b,Y),project(a,Y)];
+         ctx.beginPath();for(const p of pts)ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=color;ctx.fill();
+       };
+       for(let j=10;j>=0;j--){
+         const a=Math.max(5+j*5.2,distance+2.75),b=10.18+j*5.2;
+         if(b<=a)continue;
+         patch(a,b,-.25,5.96,night?'#14152a':'#8a7779');
+         patch(a,b,4.71,4.77,night?'#dbac70':'#b75436');
+         patch(a,b,5.65,5.77,night?'#6b4860':'#386379');
+         patch(a,b,2.67,2.9,night?'#402737':'#a26248');
+         for(let k=0;k<5;k++){
+           const st=5.4+j*5.2+k*.9;
+           if(st>a)patch(st,st+.68,.61,2.36,night?(k%2?'#895251':'#70454d'):'#cee0df');
+         }
+       }
+     }
+   }
+   if(horizon>=h)return;
+   gr=ctx.createLinearGradient(0,horizon,0,h);
+   gr.addColorStop(0,night?'#27314d':'#bba894');gr.addColorStop(1,night?'#060e20':'#776d68');
+   ctx.fillStyle=gr;ctx.fillRect(0,horizon-1,w,h-horizon+1);
+   ctx.save();ctx.beginPath();ctx.rect(0,horizon,w,h-horizon);ctx.clip();
+   for(let j=0;j<62;j++){
+     const x=r.x+r.dx*j,z=r.z+r.dz*j;
+     for(const s of [-1,1]){
+       const dx=-r.dz*r.w*s,dz=r.dx*r.w*s;
+       const [a,b]=cv(x+dx,0,z+dz);
+       if(j<distance+2.1||a<-.3*w||a>w*1.3||b>h*1.23)continue;
+       const size=unit/Math.max(2,j-distance);
+       ctx.fillStyle=lit+'63';ctx.fillRect(a-size*.055,b,size*.11,Math.max(.7,size*.024));
+       if(j%2===0){
+         ctx.save();ctx.translate(a,b);ctx.scale(1,.37);const g=ctx.createRadialGradient(0,0,0,0,0,size*1.19);
+         g.addColorStop(0,lit+'5e');g.addColorStop(1,lit+'00');ctx.fillStyle=g;
+         ctx.fillRect(-size*1.2,-size*1.2,size*2.4,size*2.4);ctx.restore();
+       }
+     }
+   }
+   ctx.restore();
+ }
+ function raster(mesh){
+   const g=mesh.geometry,attr=g.attributes,n=attr.position.count,ix=g.index.array;
+   let rec=cache.get(g);
+   if(!rec){
+     rec={rgb:Uint8Array.from(attr.color.array,gamma),coords:new Float32Array(n*3)};cache.set(g,rec);
+   }
+   const {rgb,coords:p}=rec;
+   cm.multiplyMatrices(vp,mesh.matrixWorld);
+   for(let i=0;i<n;i++){
+     tmp.fromBufferAttribute(attr.position,i).applyMatrix4(cm);
+     p[3*i]=(tmp.x+1)*w*.5;p[3*i+1]=(1-tmp.y)*h*.5;p[3*i+2]=tmp.z;
+   }
+   for(let k=0;k<ix.length;k+=3){
+     const a=3*ix[k],b=3*ix[k+1],c=3*ix[k+2];
+     if(p[a+2]>1||p[b+2]>1||p[c+2]>1)continue;
+     const x=p[a],y=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1];
+     const den=(bx-x)*(cy-y)-(by-y)*(cx-x);
+     if(Math.abs(den)<.002)continue;
+     const x0=Math.max(0,Math.ceil(Math.min(x,bx,cx))),x1=Math.min(w-1,Math.floor(Math.max(x,bx,cx)));
+     const y0=Math.max(0,Math.ceil(Math.min(y,by,cy))),y1=Math.min(h-1,Math.floor(Math.max(y,by,cy)));
+     if(x0>x1||y0>y1)continue;
+     const ub=(cy-y)/den,vb=(x-cx)/den,uc=(y-by)/den,vc=(bx-x)/den;
+     for(let j=y0;j<=y1;j++){
+       let B=(x0-x)*ub+(j-y)*vb,C=(x0-x)*uc+(j-y)*vc;
+       for(let i=x0;i<=x1;i++,B+=ub,C+=uc){
+         const A=1-B-C;
+         if(A<-.00001||B<-.00001||C<-.00001)continue;
+         const d=A*p[a+2]+B*p[b+2]+C*p[c+2],l=j*w+i,u=l*4;
+         if(d>=zbuf[l])continue;
+         pic[u]=A*rgb[a]+B*rgb[b]+C*rgb[c];pic[u+1]=A*rgb[a+1]+B*rgb[b+1]+C*rgb[c+1];
+         pic[u+2]=A*rgb[a+2]+B*rgb[b+2]+C*rgb[c+2];pic[u+3]=255;zbuf[l]=d;
+       }
+     }
+   }
+ }
+ function lamps(obj){
+   const {position,tint,reach}=obj.geometry.attributes;
+   const m=cm.multiplyMatrices(cam.matrixWorldInverse,obj.matrixWorld);
+   ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=night?1:.63;
+   for(let i=0;i<position.count;i++){
+     tmp.fromBufferAttribute(position,i).applyMatrix4(m);
+     const z=-tmp.z;if(z<.1)continue;
+     const px=w/2+unit*tmp.x/z,py=h/2-unit*tmp.y/z;
+     const r=reach.getX(i),led=r<0,d=clamp(Math.abs(r)*unit/z,led?2.35:1,led?34:78);
+     if(px<-d||px>w+d||py<-d||py>h+d)continue;
+     const key=[tint.getX(i),tint.getY(i),tint.getZ(i)].map(a=>Math.round(gamma(a))).join(','),id=key+led;
+     let sprite=sprites.get(id);
+     if(!sprite){
+       sprite=document.createElement('canvas');sprite.width=sprite.height=64;
+       const s=sprite.getContext('2d'),a=s.createRadialGradient(32,32,0,32,32,32);
+       for(const [p,f] of [[0,1],[.15,led?.96:.51],[.26,led?.47:.29],[.51,.105],[1,0]])a.addColorStop(p,'rgba('+key+','+f+')');
+       s.fillStyle=a;s.fillRect(0,0,64,64);sprites.set(id,sprite);
+     }
+     ctx.drawImage(sprite,px-d/2,py-d/2,d,d);
+   }
+   ctx.restore();
+ }
+ function tick(t){
+   queued=false;if(document.hidden){last=0;return;}
+   const r=NYWALK[slot];
+   if(playing){
+     if(last)distance=Math.min(r.len,distance+Math.min(.21,(t-last)/1000)*1.58);
+     last=t;path.value=Math.round(distance/r.len*1000);
+     if(distance>=r.len)run(false);
+   }
+   const x=r.x+r.dx*distance,z=r.z+r.dz*distance;
+   cam.aspect=w/h;
+   cam.fov=clamp(Math.max(r.fov,2*Math.atan((r.w+.36)/(5.6*cam.aspect))*180/Math.PI)/zoom,34,105);
+   cam.position.set(x,r.y,z);cam.rotation.set(r.pitch+tilt,Math.atan2(-r.dx,-r.dz)+turn,0,'YXZ');
+   cam.updateProjectionMatrix();cam.updateMatrixWorld(true);unit=cam.projectionMatrix.elements[5]*h/2;
+   vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+   let target;
+   for(let i=0;!target&&i<35;i++){
+     skin.step(.035,cam,x,z,night?1:0,{active:true,height:h});
+     target=root.children.find(o=>o.visible&&o.userData.arcade===r.style&&
+       (r.style!=='moon'||o.position.x>25&&o.position.x<34)&&(r.style!=='tide'||o.position.x<0));
+   }
+   if(!target)throw Error('No light gallery at this position');
+   bg(r);target.updateMatrixWorld(true);pic.fill(0);zbuf.fill(2);
+   for(const o of target.children)if(o.isMesh)raster(o);
+   fb.putImageData(im,0,0);ctx.drawImage(temp,0,0);
+   for(const o of target.children)if(o.isPoints)lamps(o);
+   hud.hidden=false;$ny('#veil').classList.add('out');
+   if(playing)schedule();
+ }
+ function schedule(){if(!queued){queued=true;requestAnimationFrame(t=>{try{tick(t);}catch(e){playing=false;failure(e);}});}}
+ function fit(){
+   const ratio=Math.min(1.65,Math.max(1.16,devicePixelRatio||1),Math.sqrt(1280000/(innerWidth*innerHeight)));
+   w=canvas.width=temp.width=Math.round(innerWidth*ratio);h=canvas.height=temp.height=Math.round(innerHeight*ratio);
+   canvas.style.width='100vw';canvas.style.height='100vh';
+   zbuf=new Float32Array(w*h);im=fb.createImageData(w,h);pic=im.data;schedule();
+ }
+ function run(on){playing=on;last=0;play.textContent=on?'暫停':'漫步';play.setAttribute('aria-pressed',String(on));schedule();}
+ function select(i){
+   slot=(i+NYWALK.length)%NYWALK.length;distance=0;zoom=1;tilt=turn=0;path.value=0;run(false);
+   path.setAttribute('aria-label',NYWALK[slot].name+'漫步進度');
+   [...nav.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===slot)));schedule();
+ }
+ $ny('#walkTools').hidden=false;$ny('#compare').hidden=true;
+ canvas.setAttribute('aria-label','立體燈廊，拖曳轉向，滑桿前進或後退');
+ $ny('#brand small').textContent='天后小鎮 · 燈廊模型';
+ path.oninput=()=>{run(false);distance=NYWALK[slot].len*Number(path.value)/1000;};
+ play.onclick=()=>{if(distance>=NYWALK[slot].len)distance=0;run(!playing);};
+ $ny('#light').onclick=()=>{night=!night;$ny('#light span').textContent=night?'白天':'夜晚';schedule();};
+ NYWALK.forEach((r,i)=>{const b=document.createElement('button');b.textContent=r.name;b.onclick=()=>select(i);nav.append(b);});
+ const fingers=new Map(),gap=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+ canvas.onpointerdown=e=>{fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);};
+ canvas.onpointermove=e=>{
+   const p=fingers.get(e.pointerId);if(!p)return;
+   const base=fingers.size===2?gap():0,dx=e.clientX-p.x,dy=e.clientY-p.y;
+   p.x=e.clientX;p.y=e.clientY;
+   if(base>7)zoom=clamp(zoom*gap()/base,.77,1.78);
+   else {turn=clamp(turn-dx*.004,-.79,.79);tilt=clamp(tilt+dy*.004,-.35,.63);}
+   schedule();
+ };
+ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>fingers.delete(e.pointerId);
+ canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.77,1.78);schedule();};
+ addEventListener('resize',fit);addEventListener('visibilitychange',schedule);
+ addEventListener('keydown',e=>{if(e.target===path)return;if(e.key==='ArrowRight')select(slot+1);if(e.key==='ArrowLeft')select(slot-1);});
+ fit();select(clamp(parseInt(urlArgs.get('walk'),10)||0,0,NYWALK.length-1));
+ setTimeout(()=>$ny('#hint').style.opacity='0',5200);
+}
+
 async function startNY(){
  const T=window.THREE,phone=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<600;
  if(!T||!window.TianhouNY27)throw Error('Missing town resources');
  const canvas=$ny('#view'),nav=$ny('nav'),hud=$ny('#hud'),veil=$ny('#veil');
- const lite=()=>{const copy=canvas.cloneNode(false);canvas.replaceWith(copy);gateGallery(T,copy);};
- if(new URLSearchParams(location.search).has('gates')||!window.TianhouZones?.joinTown)return lite();
+ const query=new URLSearchParams(location.search);
+ const lite=()=>{const copy=canvas.cloneNode(false);canvas.replaceWith(copy);return dispatchLite(T,copy);};
+ if(query.has('gates')||query.get('lite')==='1'||!window.TianhouZones?.joinTown)return lite();
  let renderer;
  try{renderer=new T.WebGLRenderer({canvas,antialias:!phone,powerPreference:'high-performance'});}
  catch(e){return lite();}
@@ -256,10 +500,25 @@ async function startNY(){
   ['住宅巷',-23.3,1.87,-73,-23,3.05,-86,6.9],
   ['珍珠灣',.75,2.18,67.05,0,3.92,79,13.2]
  ];
- const query=new URLSearchParams(location.search);
+ const walking=query.has('walk')||!query.has('spot'),list=walking?NYWALK:spots;
+ const initial=clamp(Number.parseInt(query.get(walking?'walk':'spot'),10)||0,0,list.length-1);
+ const path=$ny('#path'),play=$ny('#walkPlay');
+ let distance=0,moving=false;
+ function setMoving(on){
+  moving=on;
+  play.textContent=on?'暫停':'漫步';
+  play.setAttribute('aria-pressed',String(on));
+ }
  function lens(){
-  const [,x,y,z,a,b,c,width]=spots[spot];
-  const vertical=Math.max(55,2*Math.atan(width/(2*camera.aspect*Math.hypot(a-x,c-z)))*180/Math.PI);
+  let vertical;
+  if(walking){
+   const route=list[spot];
+   // Frame both sides at about one bay ahead, even with a portrait lens.
+   vertical=Math.max(route.fov,2*Math.atan((route.w+.4)/(5.1*camera.aspect))*180/Math.PI);
+  }else{
+   const [,x,,z,a,,c,width]=list[spot];
+   vertical=Math.max(55,2*Math.atan(width/(2*camera.aspect*Math.hypot(a-x,c-z)))*180/Math.PI);
+  }
   camera.fov=clamp(vertical/zoom,29,103);camera.updateProjectionMatrix();
  }
  function fit(){
@@ -268,20 +527,44 @@ async function startNY(){
   renderer.setSize(w,h);renderer.shadowMap.needsUpdate=true;
  }
  function aim(){camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld(true);}
- function visit(index){
-  spot=(index+spots.length)%spots.length;
-  const [,x,y,z,a,b,c]=spots[spot];
+ function place(x,y,z){
   const g=zone?.ground(x,z);
   camera.position.set(x,y+(Number.isFinite(g)?g:0),z);
-  yaw=Math.atan2(x-a,z-c);pitch=Math.atan2(b-camera.position.y,Math.hypot(a-x,c-z));zoom=1;
-  lens();aim();renderer.shadowMap.needsUpdate=true;zone?.skyDome?.resetMotion35?.();
+ }
+ function moveTo(d){
+  const r=list[spot];
+  distance=clamp(d,0,r.len);
+  place(r.x+distance*r.dx,r.y,r.z+distance*r.dz);
+  camera.updateMatrixWorld(true);
+  path.value=String(Math.round(distance/r.len*1000));
+ }
+ function visit(index){
+  spot=(index+list.length)%list.length;
+  if(walking){
+   const r=list[spot];
+   setMoving(false);moveTo(0);
+   yaw=Math.atan2(-r.dx,-r.dz);pitch=r.pitch;
+   path.setAttribute('aria-label',r.name+'漫步進度');
+  }else{
+   const [,x,y,z,a,b,c]=list[spot];
+   place(x,y,z);yaw=Math.atan2(x-a,z-c);pitch=Math.atan2(b-camera.position.y,Math.hypot(a-x,c-z));
+  }
+  zoom=1;lens();aim();renderer.shadowMap.needsUpdate=true;zone?.skyDome?.resetMotion35?.();
   Array.from(nav.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(spot===i)));
  }
- spots.forEach(([label],i)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>visit(i);nav.append(btn);});
+ $ny('#walkTools').hidden=!walking;
+ if(walking){
+  path.oninput=()=>{setMoving(false);moveTo(Number(path.value)*list[spot].len/1000);};
+  play.onclick=()=>{
+   if(distance>=list[spot].len)moveTo(0);
+   setMoving(!moving);
+  };
+ }
+ list.forEach((item,i)=>{const btn=document.createElement('button');btn.textContent=walking?item.name:item[0];btn.onclick=()=>visit(i);nav.append(btn);});
  addEventListener('resize',fit);
  canvas.onwebglcontextlost=e=>{e.preventDefault();paused=true;failure(Error('Lost WebGL context'));};
  canvas.onwebglcontextrestored=()=>{if(!zone||!fest||stopped)return;paused=false;previous=0;zone.onContextRestored?.();renderer.shadowMap.needsUpdate=true;veil.classList.add('out');};
- fit();visit(0);
+ fit();visit(initial);
  scene.background=new T.Color(0xabc9ca);scene.fog=new T.FogExp2(0xabc9ca,.0065);
  const ambient=new T.HemisphereLight(0xf2f5ef,0x8b6553,.85),sun=new T.DirectionalLight(0xffe2ba,1.18);
  ambient.name='Preview Ambient';sun.name='Preview Sun';sun.position.set(-45,75,35);sun.castShadow=true;
@@ -299,7 +582,7 @@ async function startNY(){
  // joinTown exposes the exact town/scene.json layout via townLots.
  fest=window.TianhouNY27(T,scene,{low:phone,modern:true,ground:(x,z)=>zone.ground(x,z),houses:zone.townLots});
  const sky=zone.skyDome;
- visit(clamp(Number.parseInt(query.get('spot'),10)||0,0,spots.length-1));
+ visit(initial);
  function adorn(on){
   active=on;$ny('#compare span').textContent=active?'佈置前':'佈置後';
  }
@@ -319,7 +602,12 @@ async function startNY(){
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.5);lens();},{passive:false});
  canvas.ondblclick=()=>visit(spot);
- addEventListener('keydown',e=>{if(e.key==='ArrowRight')visit(spot+1);if(e.key==='ArrowLeft')visit(spot-1);if(e.key==='Home')visit(0)});
+ addEventListener('keydown',e=>{
+  if(e.target===path||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowRight')visit(spot+1);
+  if(e.key==='ArrowLeft')visit(spot-1);
+  if(e.key==='Home')visit(0);
+ });
  let shown=false;
  function draw(t){
   if(stopped)return;
@@ -330,9 +618,12 @@ async function startNY(){
     if(phase!==p){zone.setPhase(p,sky.clock35);phase=p;}
     else if(sky.orbit35!==sky.clock35)zone.updateOrbit35(sky.clock35);
     if(sky.shadowDue35(t))renderer.shadowMap.needsUpdate=true;
+    if(walking&&moving){
+     moveTo(distance+dt*1.75);
+     if(distance>=list[spot].len)setMoving(false);
+    }
     zone.update(t*.001,dt,camera,renderer);
-    const [,x,,z]=spots[spot];
-    fest.step(dt,camera,x,z,clamp(p-1,0,1),{active,now:Date.now()});
+    fest.step(dt,camera,camera.position.x,camera.position.z,clamp(p-1,0,1),{active,now:Date.now(),height:canvas.height});
     if(zone.staticView35)zone.staticView35.draw(camera,renderer.shadowMap,()=>renderer.render(scene,camera));
     else renderer.render(scene,camera);
     if(!shown){
@@ -346,6 +637,7 @@ async function startNY(){
  }
  requestAnimationFrame(draw);
 }
+
 </script>
 </body>
 </html>
