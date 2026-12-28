@@ -1,4 +1,5 @@
-/* 雲湖收藏 07–09。只在雲湖組裝造型，不改小鎮的裝備、持有清單或頭部骨架。 */
+/* 雲湖收藏 07–09。12/28 22:57 主委「是正常頭飾 哪裡都可以戴」：小鎮那邊由 wild/lakegear.js 接，兩邊戴的是同一頂。
+   在這裡戴上、拿下會記時間（lakeCrownAt），回小鎮照著換；小鎮後來換過的話，以小鎮帶過來的身體為準（LakeMe.head、LakeMe.at）。 */
 window.LakeCrowns = (() => {
   'use strict';
   const T = THREE, base = 'models/crowns/';
@@ -7,19 +8,29 @@ window.LakeCrowns = (() => {
     {id:'Plum', name:'梅花髮飾', scale:[.337,.260,.320], y:.180, z:-.006},
     {id:'Daisy', name:'雛菊花環', scale:[.324,.258,.314], y:.178, z:0}
   ];
+  const TOWN = {Jade:'hl_jade', Plum:'hl_plum', Daisy:'hl_daisy'};
+  const inTown = () => catalog.find(c=>TOWN[c.id]===window.LakeMe?.head);   // 小鎮帶過來的身體已經戴著的那頂
+  const mine = () => (story?.lakeCrownAt||0) >= (window.LakeMe?.at||0);       // 最後一次是在這裡換的
   const state = new WeakMap(), cache = new Map();
-  let story, save, notify, active, lastWarning = -Infinity;
+  let story, save, notify, current, lastWarning = -Infinity;
   const owned = c => !!c && !!story?.got?.some(g=>g.name===c.name);
-  const selected = () => catalog.find(c=>c.id===story?.lakeCrown && owned(c));
+  const selected = () => mine() ? catalog.find(c=>c.id===story?.lakeCrown && owned(c)) : inTown();
+  // 要另外畫上去的：身體上已經有的就不用再畫一次。bare＝在這裡把小鎮戴來的那頂拿下來
+  const drawn = () => current && current!==inTown() ? current : undefined;
+  const bare = () => !current && !!inTown();
   function connect(s, persist, say) {
-    story=s; save=persist; notify=say; active=selected();
+    story=s; save=persist; notify=say;
+    if (s?.lakeCrown && !s.lakeCrownAt && catalog.some(c=>c.id===s.lakeCrown && owned(c))) s.lakeCrownAt=Date.now(); // 以前戴的
+    current=selected();
   }
   function toggle(id) {
     const item=catalog.find(c=>c.id===id);
     if (!owned(item)) return false;
-    active=item===active ? undefined : item;
-    if (active) story.lakeCrown=active.id;
+    current=selected();
+    current=item===current ? undefined : item;
+    if (current) story.lakeCrown=current.id;
     else delete story.lakeCrown;
+    story.lakeCrownAt=Math.max(Date.now(),(window.LakeMe?.at||0)+1);
     save();
     return true;
   }
@@ -28,14 +39,14 @@ window.LakeCrowns = (() => {
     return item ? '<img alt="" src="'+base+item.id+'.webp" style="'+style+'">' : '';
   }
   function book() {
-    active=selected();
+    current=selected();
     const earned=catalog.filter(owned);
     if (!earned.length) return '';
     return '<h4>雲湖頭飾</h4>'+earned.map(c=>
       '<div class="q">'+icon(c.name,'width:68px;height:68px;object-fit:contain')+
-      '<span>'+c.name+(c===active?'<small>佩戴中</small>':'')+'</span>'+
-      '<button type="button" data-crown="'+c.id+'">'+(c===active?'卸下':'戴上')+'</button></div>'
-    ).join('')+'<p class="n">只在雲湖佩戴。卸下後會恢復小鎮造型。</p>';
+      '<span>'+c.name+(c===current?'<small>佩戴中</small>':'')+'</span>'+
+      '<button type="button" data-crown="'+c.id+'">'+(c===current?'卸下':'戴上')+'</button></div>'
+    ).join('')+'<p class="n">雲湖、小鎮都可以戴。在小鎮的話，到背包的「頭飾」換。</p>';
   }
   function asset(item,far) {
     const file=item.id+(far?'-LOD':'')+'.glb';
@@ -73,6 +84,9 @@ window.LakeCrowns = (() => {
   function update(G,u,dt) {
     const cover=!!u.skin.head.children.length;
     let r=state.get(u);
+    current=selected(); // 身體的資料比較晚才讀到，每次都重看
+    const active=drawn();
+    if (bare()!==!!u.lakeBare) { u.lakeBare=bare(); if (!r?.original) u.hat.forEach(m=>{m.visible=!u.lakeBare}); }
     if (!active || cover) {
       if (r && (r.key||r.pending||(!cover&&r.original))) remove(u,r,cover);
       return;
@@ -96,7 +110,7 @@ window.LakeCrowns = (() => {
     asset(item,r.far).then(src=>{
       if (ticket!==r.token) return;
       r.pending='';
-      if (active!==item || u.skin.head.children.length || !G.parent) return;
+      if (drawn()!==item || u.skin.head.children.length || !G.parent) return;
       const mesh=new T.Mesh(src.geometry,src.material);
       const skull=window.LakeMe?.data?.skull || [-.26,.26,.26];
       const k=Math.max(.76,Math.min(1.4,(skull[1]-skull[0])/.52));

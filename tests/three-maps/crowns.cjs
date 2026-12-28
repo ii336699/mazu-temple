@@ -80,10 +80,21 @@ async function character(layer=0){
   cap.remove(antler);await frame(hero);assert(crown(hero));
   C.connect(s,save);assert(C.toggle(id));await frame(hero);
   assert(!crown(hero));assert.deepEqual(user(hero).hat.map(o=>o.visible),[true,false]);
-  assert.equal(JSON.stringify(s),before);
+  assert(s.lakeCrownAt>0);assert.equal(JSON.stringify({...s,lakeCrownAt:undefined}),before);
  }
  assert.equal(new Set(calls).size,6);assert.equal(calls.length,6);
  // 換上另一款後，上一個已開始的載入不可蓋回去。
+ delete require.cache[require.resolve(path.join(dir,'lakecrowns.js'))];
+ require(path.join(dir,'lakecrowns.js'));
+ // 小鎮已經戴著梅花髮飾：雲湖不再畫一次；拿下來就藏起來；換另一頂就換過去
+ {const me=Object.getOwnPropertyDescriptors(LakeMe),fake=(h,at)=>Object.defineProperties(LakeMe,{head:{configurable:true,get:()=>h},at:{configurable:true,get:()=>at}});
+  const q={got:all.map(name=>({name})),side:{}},T0=Date.now()+5e6;block=false;fake('hl_plum',T0);
+  const K=LakeCrowns;K.connect(q,save);assert(/梅花髮飾<small>佩戴中/.test(K.book()));await frame(hero);assert(!crown(hero));assert(user(hero).hat[0].visible);
+  K.toggle('Plum');assert(q.lakeCrownAt>T0&&!q.lakeCrown);await frame(hero);assert(!crown(hero)&&!user(hero).hat[0].visible);
+  K.toggle('Jade');await frame(hero);assert.equal(crown(hero).name,'雲湖 · 青山玉簪');assert(!user(hero).hat[0].visible);
+  K.toggle('Plum');await frame(hero);assert(!crown(hero));assert(user(hero).hat[0].visible);
+  fake('h_xsanta',q.lakeCrownAt+9);K.connect(q,save);assert(!K.book().includes('佩戴中'));await frame(hero);assert(!crown(hero)&&user(hero).hat[0].visible);
+  Object.defineProperties(LakeMe,{head:me.head,at:me.at});user(hero).hat[0].visible=true;user(hero).hat[1].visible=false;user(hero).lakeBare=false}
  delete require.cache[require.resolve(path.join(dir,'lakecrowns.js'))];
  require(path.join(dir,'lakecrowns.js'));
  const c=LakeCrowns;c.connect(s,save);block=true;

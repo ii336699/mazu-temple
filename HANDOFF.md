@@ -9,6 +9,14 @@
 
 
 
+## v122（12/28 23:20）雲湖獎勵接到小鎮：石佛平安符、三頂頭飾、兩個稱號
+- 主委 22:57：「石佛平安符…增加五次挖掘 放在身上不戴也有功能」「青山梅花雛菊 是正常頭飾 哪裡都可以戴」「水上漂稱號移動速度+5%」。
+- 小鎮這邊全部在 `wild/lakegear.js`（只有測試站載入），index.html 只留接點 `window.MZ_GEAR`：`ids`（可穿戴清單）、`icon`、`head[id]`（頭飾模型）、`dig()`、`worn()/show()`（胸前平安符，連線欄位 `a:2`）。跟青竹笛一樣不在 `ACC_IDS`，取回碼順序不動。
+- 石佛平安符＝`fofu`（飾品 charm 格，跟姜太公護符同一格，但不戴也多挖 5 次）。小鎮 `digMax()`、雲湖 `Y.digMax()` 都算。模型 `tools/yunhu/fofu_art.py`（布面）→ `tools/blender/fofu.py`。
+- 頭飾＝`hl_jade/hl_plum/hl_daisy`，用雲湖同一份模型。雲湖換了頭飾會記 `lakeCrownAt`，回小鎮照著換；小鎮後來換過就以小鎮為準（`LakeMe.head/at` 從造型檔的 sig 讀）。
+- 稱號 58 心靜、59 水上飄，記在 `bag.lf.yht`。水上飄：有這個稱號就走路快 5%（不用掛在名字前面），小鎮 `lfSpeed`、雲湖 `LakeHook.fast`。
+- 測試：`node tests/three-maps/crowns.cjs`、`treasures.cjs`。
+
 ## v121（12/28 23:00）雲霧茶譜做成掛畫
 - 主委 22:33「茶譜先做成家具好了」「做成掛畫」「裡面是毛筆字那種」。家具編號 344（`laketreasures.js` 第 7 件，只能往後加）。做完「一壺三味」就有，以前做完的人回小鎮也會自己收到。
 - 畫心：`tools/yunhu/teascroll_art.py <毛筆字型.ttf> <輸出.jpg>`；外框：`tools/yunhu/teascroll.py <畫心.jpg> <treasures 資料夾>`，拿「三寶魚拓」的模型改直式。縮圖 `room/f/thumb-yunhu2.webp`（144 一格，第 8 格還空著）。

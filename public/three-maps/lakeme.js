@@ -4,7 +4,7 @@
    這台裝置還沒開過小鎮的話，先用小鎮的基本造型（models/me0.bin），不會借 NPC 的身體。
    folk.js 的 make('xia') 會叫這裡；兩邊的格式要跟 wild/body.js 一起改 */
 window.LakeMe=(()=>{'use strict';
-const T=THREE,{sin,cos,PI,abs,min,max,hypot}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);let D=null,own=false;
+const T=THREE,{sin,cos,PI,abs,min,max,hypot}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);let D=null,own=false;/* 小鎮那邊頭上戴什麼、什麼時候存的（lakecrowns.js 要用） */let HD=0,AT=0;
 /* 小鎮的顏色已經換成「看起來的樣子」存好了，這裡再換回算光用的數字 */
 const lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
 const idb=()=>new Promise(ok=>{try{const r=indexedDB.open('mz.body',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onerror=()=>ok(null);r.onsuccess=()=>{const d=r.result;try{const q=d.transaction('b').objectStore('b').get('me');q.onsuccess=()=>{ok(q.result||null);d.close()};q.onerror=()=>{ok(null);d.close()}}catch(e){ok(null);d.close()}}}catch(e){ok(null)}});
@@ -23,7 +23,7 @@ async function open(buf){const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x
   const m=L.m,mt=new (m.u?T.MeshBasicMaterial:T.MeshStandardMaterial)({vertexColors:true,skinning:true,map:m.t>=0?tex[m.t]:null,side:L.solid?(m.s?T.DoubleSide:T.FrontSide):m.s});if(!m.u){mt.roughness=L.solid?.78:max(.45,m.r);mt.metalness=0;if(!L.solid&&m.e.some(v=>v>.02)){mt.emissive.setRGB(...m.e.map(v=>lin(min(1,v))))}}
   if(L.clear||m.tr){mt.transparent=true;mt.opacity=m.o;mt.depthWrite=!!m.d;mt.blending=m.b||1}if(m.a)mt.alphaTest=m.a;parts.push({g,mt,hand:L.hand||0,shade:!L.clear})}
  return {parts,at:H.at,skull:H.skull||[-.26,.26,.26],W,h:max(.9,min(2.4,box.max.y)),tris:parts.reduce((a,p)=>a+p.g.index.count/3,0)}}
-const ready=(async()=>{const r=await idb();if(r&&r.b)try{D=await open(r.b);own=true;return D}catch(e){console.warn('自己的造型讀不到',e)}try{const f=await fetch('models/me0.bin?v=1');if(!f.ok)throw Error(f.status);D=await open(await f.arrayBuffer())}catch(e){console.warn('基本造型讀不到',e);D=null}return D})();
+const ready=(async()=>{const r=await idb();if(r&&r.b)try{D=await open(r.b);own=true;AT=+r.at||0;try{HD=JSON.parse(String(r.sig).split('|')[2])[0]||0}catch(e){}return D}catch(e){console.warn('自己的造型讀不到',e)}try{const f=await fetch('models/me0.bin?v=1');if(!f.ok)throw Error(f.status);D=await open(await f.arrayBuffer())}catch(e){console.warn('基本造型讀不到',e);D=null}return D})();
 /* ---------- 組一個身體 ---------- */
 function build(d){const S=new T.Group(),B=['parts','hips','torso','head','legL','legR','armL','armR'].map((n,i)=>{const b=new T.Bone();b.name='我・'+n;b.position.set(...d.at[i]);return b}),[parts,hips,torso,head,legL,legR,armL,armR]=B;parts.add(hips);hips.add(torso,legL,legR);torso.add(head,armL,armR);S.add(parts);
  const inv=d.W.map(w=>new T.Matrix4().makeTranslation(-w[0],-w[1],-w[2])),sk=new T.Skeleton(B,inv),hold=[],hat=[];for(const p of d.parts){const m=new T.SkinnedMesh(p.g,p.mt);m.castShadow=p.shade;m.receiveShadow=true;m.userData.shade=p.shade;m.bind(sk,new T.Matrix4());S.add(m);if(p.hand===1)hold.push(m);if(p.hand===2)hat.push(m)}
@@ -52,4 +52,4 @@ function animate(G,u,t,dt){window.LakeCrowns?.update(G,u,dt);const d=G.userData,
  if(d.sit){l1=l2=-1.5;up-=.02}
  const A=[...L,...R,lean,up];for(let i=0;i<6;i++)u.a[i]+=(A[i]-u.a[i])*C(1,dt*(i<4?fast:14));const a=u.a;J.armL.rotation.set(a[0],0,a[1]);J.armR.rotation.set(a[2],0,a[3]);J.torso.rotation.set(a[4],by,bz);J.torso.scale.set(1+.004*br,1+.008*br,1+.006*br);J.head.rotation.set(hx-a[4]*.6,hy-by*.6,hz);J.legL.rotation.x+=(l1-J.legL.rotation.x)*(d.fly||d.push>0||d.sit?C(1,dt*8):1);J.legR.rotation.x+=(l2-J.legR.rotation.x)*(d.fly||d.push>0||d.sit?C(1,dt*8):1);J.hips.position.y=u.y0+a[5];
  /* 手上拿的東西：要用手的時候先收起來 */const busy=!!(d.fly||d.fish>0||d.push>0||d.lift>0||d.cover>0);if(u.hid!==busy){u.hid=busy;for(const m of u.hold)m.visible=!busy}window.LakeDizi?.update(G,u,dt)}
-return {ready,put,animate,get own(){return own},get data(){return D}}})();
+return {get head(){return HD},get at(){return AT},ready,put,animate,get own(){return own},get data(){return D}}})();

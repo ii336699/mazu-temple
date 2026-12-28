@@ -33,7 +33,7 @@ let bits=[];const clod=new T.DodecahedronGeometry(1,0);function soil(x,y,z,n=20)
 const bitStep=dt=>{for(let i=bits.length-1;i>=0;i--){const m=bits[i],u=m.userData;u.t+=dt;u.v[1]-=9*dt;m.position.x+=u.v[0]*dt;m.position.z+=u.v[2]*dt;m.position.y=max(u.y,m.position.y+u.v[1]*dt);if(m.position.y<=u.y){u.v[0]*=.8;u.v[2]*=.8}m.rotation.x+=dt*6;if(u.t>.9)m.scale.multiplyScalar(max(0,1-dt*6));if(u.t>1.5){m.parent?.remove(m);bits.splice(i,1)}}};
 /* ---------- 挖 ---------- */
 let D=null,near_=null,back=null,pops=[],btn;const STROKE=.55;/* 一鏟幾秒，三鏟，跟小鎮的 digStart 一樣 */
-function ready(){if(D||!near_)return false;if(Y.energy()<3&&!Y.TEST){Y.toast('體力不夠了，回小鎮休息一下再來');return false}if(Y.digLeft()<=0){Y.toast('今天挖了 15 次，手好痠……明天再挖吧',2600);return false}if(Y.shovel()<=0&&!Y.boss()){if(!Y.TEST){Y.toast('要先有鏟子：小鎮主街的雜貨店（威利）有賣',2800);return false}if(!ready.said){ready.said=1;Y.toast('你身上沒有鏟子，測試版先借你一把',2600)}}return true}
+function ready(){if(D||!near_)return false;if(Y.energy()<3&&!Y.TEST){Y.toast('體力不夠了，回小鎮休息一下再來');return false}if(Y.digLeft()<=0){Y.toast('今天挖了 '+Y.digMax()+' 次，手好痠……明天再挖吧',2600);return false}if(Y.shovel()<=0&&!Y.boss()){if(!Y.TEST){Y.toast('要先有鏟子：小鎮主街的雜貨店（威利）有賣',2800);return false}if(!ready.said){ready.said=1;Y.toast('你身上沒有鏟子，測試版先借你一把',2600)}}return true}
 function start(){if(!ready())return;const h=near_;
  texOf(h.q);const sp=spade();X.scene.add(sp);D={h,sp,n:0,t:0,lent:Y.shovel()<=0,p0:X.pitch,pit:-atan2(1.35,max(.8,hypot(h.x-X.x,h.z-X.z)))};H.lock=true;H.cam={fix:1,apply(){}};btn.hidden=true}
 const _v=V();

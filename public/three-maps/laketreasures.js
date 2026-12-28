@@ -16,7 +16,9 @@
     p:0,src:'y',wall:kind==='wall',small:kind==='small',hide:false,top:0
   }));
   const flute={file:'10_BambooDizi',n:'青竹笛',quest:'會笑的竹子'};
-  const catalog=[flute,...furniture], base='models/treasures/';
+  /* 紅錦小香火袋，tools/blender/fofu.py 做的。放在身上就有用，戴不戴都可以 */
+  const charm={file:'08_BuddhaCharm',n:'石佛平安符',quest:'石佛前獻花'};
+  const catalog=[flute,charm,...furniture], base='models/treasures/';
   const has=(s,c)=>!!c && Array.isArray(s?.got) && s.got.some(g=>g?.name===c.n);
   const pic=(c,style)=>'<img alt="" decoding="async" src="'+base+c.file+'.webp" style="object-fit:contain;'+style+'">';
   const equipped=s=>has(s,flute)&&s.holdDizi===1;
@@ -28,6 +30,8 @@
     return '<h4>雲湖手持物</h4><div class="q">'+pic(flute,'width:68px;height:68px')+
       '<span>青竹笛<small>吹笛人・會笑的竹子</small></span>'+hand+'</div>'+
       (has(s,flute)?'<p class="n">在雲湖停下腳步，點「吹青竹笛」就能吹奏。</p>':'')+
+      '<h4>護身符</h4><div class="q">'+pic(charm,'width:68px;height:68px;'+(has(s,charm)?'':'filter:grayscale(1);opacity:.45'))+
+      '<span>石佛平安符<small>香客・石佛前獻花</small></span><small>'+(has(s,charm)?'每天多挖 5 次':'未取得')+'</small></div>'+
       '<h4>雲湖家具　'+count+' / '+furniture.length+'</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr));gap:8px">'+
       furniture.map(c=>{
         const got=has(s,c);
@@ -78,6 +82,6 @@
       if(item && has(s,item))message.insertAdjacentHTML('afterbegin',pic(item,'display:block;margin:0 auto 4px;width:76px;height:min(76px,16vh)'));
     }).observe(message,{childList:true});
   }
-  if(typeof module!=='undefined' && module.exports)module.exports={furniture,has,flute,book,bind};
+  if(typeof module!=='undefined' && module.exports)module.exports={furniture,has,flute,charm,book,bind};
   else if(window.LakeStory)bind(window.LakeStory,...['lk','lkBook','lkMsg'].map(id=>document.getElementById(id)));
 })();
