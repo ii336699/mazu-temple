@@ -145,6 +145,23 @@ async function api(req, env, url) {
     return env.ASSETS.fetch(req);
 }
 
+/* what the chair sends as a gift — now (POST /gift) or at a set time (the timetable, k "gift"). x: rods, bait, furniture, 大還丹 — "<kind><index>".
+   (12/9 主委「為什麼我還是不能送昆蟲 魚類 跟挖掘道具??」): pk — insects, fish, things dug up, the same lines as a player's gift; (12/26 14:28) from the
+   chair 望月丘陵 ones and 神秘昆蟲 (m) too; between players still not */
+const giftClean = b => { b = b || {}; const kind = ["item", "acc", "gacha", "x", "pk", "cat"].includes(b.kind) ? b.kind : "coins";
+  const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z_]/g, "").slice(0, 16) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" || kind === "cat" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
+  if ((kind === "item" || kind === "acc" || kind === "x") && !k) return null; if (kind !== "pk") return { kind, k, n, it: null };
+  const it = []; for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" || q[0] === "m" ? q[0] : "", kk = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !kk) continue; if (c === "f") it.push([c, kk, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); else it.push([c, kk, Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0)))]); }
+  return it.length ? { kind, k, n, it } : null; };
+/* things given to one named player only (the build adds some of these lists): they cannot go on the timetable, which gives to everyone */
+const giftSolo = k => /^(?:silk|cozy|prism)/.test(k) || (typeof prismId === "function" && prismId(k)) || (typeof coutureSlots !== "undefined" && coutureSlots.has(k));
+/* one line of the chair's timetable, tidied. A gift line keeps what to give (g), to whom (on: 1 = only whoever is connected then), its name for the list and the chair's words */
+const SCHED_MAX = 120;
+const schedClean = e => { e = e || {}; const o = { id: clean(e.id, 12) || Math.random().toString(36).slice(2, 10), at: Number(e.at) || 0, k: ["fw", "mkOpen", "mkClose", "ev", "sl", "gift"].includes(e.k) ? e.k : "fw", op: ["fish", "bug", "dig", "free"].includes(e.op) ? e.op : "", min: Math.max(1, Math.min(240, Number(e.min) || 30)), ids: (Array.isArray(e.ids) ? e.ids : []).map(v => String(v || "").replace(/[^a-z0-9_]/gi, "").slice(0, 24)).filter(Boolean).slice(0, 60), nm: plain(e.nm, 24), sh: Math.max(0, Math.min(3, e.sh | 0)), txt: plain(e.txt, 24), daily: !!e.daily, cu: String(e.cu || "").replace(/[^a-z0-9]/g, "").slice(0, 12) };
+  if (o.k !== "gift") return o; const g = e.g || {}, dan = g.kind === "dan"; if (g.kind === "cat") return null;
+  if (dan) { const n = Math.floor(Number(g.n) || 0); if (!Object.hasOwn(DAN_MIN, String(g.k)) || n < 1 || n > 20) return null; o.g = { kind: "dan", k: String(g.k), n }; }
+  else { const c = giftClean(g); if (!c || (c.kind === "x" && giftSolo(c.k))) return null; o.g = { kind: c.kind, k: c.k, n: c.n, ...(c.it ? { it: c.it } : {}) }; }
+  o.g.from = clean(g.from, 16) || "主委"; o.on = e.on ? 1 : 0; o.txt = plain(e.txt, 40); return o; };
 const evtClean = e => { const now = Date.now(); e = e || {}; return { now, fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; };
 export class Hall extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
@@ -617,13 +634,31 @@ export class Lobby extends DurableObject {
   async runLanterns() { const seed = (Math.random() * 4294967295) >>> 0; await this.ctx.storage.put("slAt", Date.now());
     await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/lanterns", { method: "POST", body: JSON.stringify({ seed }) }).catch(() => {}))); }
 
+  /* 送給所有人: kept 14 days, each player picks it up once (online: straight down every open connection, not kept). id: the same gift run twice still arrives once */
+  async giftAll(g, online, id) {
+    if (online) { await this.hallsAll("/giftping", { all: 1, gift: { g: id || "n" + Math.random().toString(36).slice(2, 10), ...g, at: Date.now() } }); return; }
+    const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(q => now - q.at < 14 * 86400000), gid = id || "a" + Math.random().toString(36).slice(2, 10);
+    if (!GA.some(q => q.g === gid)) { GA.push({ g: gid, ...g, at: now, all: 1 }); await this.ctx.storage.put("GA", GA.slice(-30)); }
+    await this.hallsAll("/giftping", { all: 1 });
+  }
+  async danAll(k, n, rid, me) { const now = Date.now(), L = ((await this.ctx.storage.get("DGA")) || []).filter(g => now - g.at < 14 * 864e5), g = L.find(q => q.g === rid) || { g: rid, k, n, at: now }; if (!L.includes(g)) { L.push(g); await this.ctx.storage.put("DGA", L.slice(-20)); }
+    for (const o of new Set([...(me ? [me] : []), ...await this.danOnline()])) { const D = danOf(await this.ctx.storage.get("DN:" + o)); if (D.ga.includes(rid)) continue; this.danPut(D, g, now); await this.ctx.storage.put("DN:" + o, D); } /* (the sender and everyone connected at this moment, also those too new to have a saved character) */
+    await this.hallsAll("/giftping", { all: 1 }); }
+  async danTo(who, k, n, rid) { let sent = 0; for (const o of who) { const D = danOf(await this.ctx.storage.get("DN:" + o)); if (D.gr.includes(rid)) { sent++; continue; } const m = Math.min(n, DAN_CAP - (D.n[k] | 0)); if (m <= 0) continue; D.n[k] = (D.n[k] | 0) + m; D.gr = D.gr.concat(rid).slice(-60); D.log = D.log.concat([[Date.now(), "+", k, m]]).slice(-60); await this.ctx.storage.put("DN:" + o, D); sent++; } return sent; }
+  /* ⏰ 定時贈送 (12/28 14:16 主委「幫我設定一個定時贈送的功能 跨年那天我要排時間贈送物品」): runs with nobody online too */
+  async giftRun(e) { const g = e.g; if (!g) return; const id = "t" + String(e.id).replace(/[^a-z0-9]/gi, "").toLowerCase() + Math.floor(e.at / 60000).toString(36);
+    if (g.kind === "dan") { const rid = (id + "000000000000").slice(0, Math.max(12, Math.min(40, id.length))); if (e.on) { if (await this.danTo(await this.danOnline(), g.k, g.n, rid)) await this.hallsAll("/giftping", { all: 1 }); } else await this.danAll(g.k, g.n, rid); return; }
+    await this.giftAll({ kind: g.kind, k: g.k, n: g.n, ...(g.it ? { it: g.it } : {}), from: g.from || "主委", ...(e.txt ? { msg: e.txt } : {}) }, !!e.on, id); }
+
   async alarm() {
-    const list = (await this.ctx.storage.get("sched")) || [], now = Date.now(), keep = [];
+    const list = (await this.ctx.storage.get("sched")) || [], now = Date.now(), done = new Set(), again = []; const key = e => e.id + "@" + e.at;
     for (const e of list) {
-      if (e.at > now + 1500) { keep.push(e); continue; }
-      try { if (e.k === "fw") await this.runFw(e.sh, e.txt, e.cu); else if (e.k === "mkOpen") await this.runMarket({ all: true }); else if (e.k === "mkClose") await this.runMarket({ all: false }); else if (e.k === "ev") await this.evtDo({ op: e.op, min: e.min, ids: e.ids }); else if (e.k === "sl") await this.runLanterns(); } catch {}
-      if (e.daily) { let a = e.at; while (a <= now) a += 86400000; keep.push({ ...e, at: a }); }
+      if (e.at > now + 1500) continue; done.add(key(e));
+      try { if (e.k === "fw") await this.runFw(e.sh, e.txt, e.cu); else if (e.k === "mkOpen") await this.runMarket({ all: true }); else if (e.k === "mkClose") await this.runMarket({ all: false }); else if (e.k === "ev") await this.evtDo({ op: e.op, min: e.min, ids: e.ids }); else if (e.k === "sl") await this.runLanterns(); else if (e.k === "gift") await this.giftRun(e); } catch {}
+      if (e.daily) { let a = e.at; while (a <= now) a += 86400000; again.push({ ...e, at: a }); }
     }
+    /* (read again: the chair may have added or deleted a line while these ran) */
+    const cur = (await this.ctx.storage.get("sched")) || [], keep = cur.filter(e => !done.has(key(e))).concat(again.filter(a => cur.some(e => e.id === a.id && done.has(key(e))))).sort((a, b) => a.at - b.at);
     await this.ctx.storage.put("sched", keep); await this.schedArm(keep);
   }
 
@@ -990,8 +1025,11 @@ export class Lobby extends DurableObject {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
       if (req.method === "POST") {
         let b = {}; try { b = await req.json(); } catch {} const now = Date.now();
-        const list = (Array.isArray(b.items) ? b.items : []).slice(0, 60).map(e => ({ id: clean(e.id, 12) || Math.random().toString(36).slice(2, 10), at: Number(e.at) || 0, k: ["fw", "mkOpen", "mkClose", "ev", "sl"].includes(e.k) ? e.k : "fw", op: ["fish", "bug", "dig", "free"].includes(e.op) ? e.op : "", min: Math.max(1, Math.min(240, Number(e.min) || 30)), ids: (Array.isArray(e.ids) ? e.ids : []).map(v => String(v || "").replace(/[^a-z0-9_]/gi, "").slice(0, 24)).filter(Boolean).slice(0, 60), nm: plain(e.nm, 24), sh: (e.sh | 0) & 3, txt: plain(e.txt, 24), daily: !!e.daily, cu: String(e.cu || "").replace(/[^a-z0-9]/g, "").slice(0, 12) }))
-          .filter(e => e.at > now - 60000 && e.at < now + 31 * 86400000);
+        const ok = e => e && e.at > now - 60000 && e.at < now + 31 * 86400000; let list;
+        /* (12/28 14:16 主委「定時贈送」): the page says only which lines it added and which it deleted, so a second device (or the festival fireworks, which add their own lines) with an older copy of the list cannot wipe out what the chair set on the first */
+        if (Array.isArray(b.add) || Array.isArray(b.del)) { const del = new Set((Array.isArray(b.del) ? b.del : []).map(String)), cur = ((await this.ctx.storage.get("sched")) || []).filter(e => !del.has(e.id)), add = (Array.isArray(b.add) ? b.add : []).slice(0, SCHED_MAX).map(schedClean).filter(ok).filter(e => !cur.some(q => q.id === e.id));
+          if (cur.length + add.length > SCHED_MAX) return json({ ok: false, full: true }); if ((Array.isArray(b.add) ? b.add : []).length && !add.length) return json({ ok: false, bad: true }); list = cur.concat(add).sort((a, b) => a.at - b.at); }
+        else list = (Array.isArray(b.items) ? b.items : []).slice(0, SCHED_MAX).map(schedClean).filter(ok);
         await this.ctx.storage.put("sched", list); await this.schedArm(list); return json({ ok: true, items: list });
       }
       return json({ ok: true, items: (await this.ctx.storage.get("sched")) || [] });
@@ -1319,13 +1357,11 @@ export class Lobby extends DurableObject {
       if (b.op === "give") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth); const n = b.n; if (!Number.isInteger(n) || n < 1 || n > 20) return json({ ok: false });
         let who = []; const to = String(b.to || ""); if (to === "me") who = [uid];
-        else if (to === "all") { const now = Date.now(), L = ((await this.ctx.storage.get("DGA")) || []).filter(g => now - g.at < 14 * 864e5), g = L.find(q => q.g === rid) || { g: rid, k, n, at: now }; if (!L.includes(g)) { L.push(g); await this.ctx.storage.put("DGA", L.slice(-20)); }
-          for (const o of new Set([uid, ...await this.danOnline()])) { const D = danOf(await this.ctx.storage.get("DN:" + o)); if (D.ga.includes(rid)) continue; this.danPut(D, g, now); await this.ctx.storage.put("DN:" + o, D); } /* (the sender and everyone connected at this moment, also those too new to have a saved character) */
-          await this.hallsAll("/giftping", { all: 1 }); return json({ ok: true, all: 1, dan: danView(await this.danMine(uid)) }); }
+        else if (to === "all") { await this.danAll(k, n, rid, uid); return json({ ok: true, all: 1, dan: danView(await this.danMine(uid)) }); }
         else if (to === "online") who = await this.danOnline();
         else if (/^[a-z0-9]{6,16}$/.test(to)) { const o = await this.ownerOfPid(to); if (!o) return json({ ok: false, nouser: true }); who = [o]; }
         if (!who.length) return json({ ok: false, nouser: true });
-        let sent = 0; for (const o of who) { const D = danOf(await this.ctx.storage.get("DN:" + o)); if (D.gr.includes(rid)) { sent++; continue; } const m = Math.min(n, DAN_CAP - (D.n[k] | 0)); if (m <= 0) continue; D.n[k] = (D.n[k] | 0) + m; D.gr = D.gr.concat(rid).slice(-60); D.log = D.log.concat([[Date.now(), "+", k, m]]).slice(-60); await this.ctx.storage.put("DN:" + o, D); sent++; }
+        const sent = await this.danTo(who, k, n, rid);
         if (!sent) return json({ ok: false, full: true });
         if (to !== "me") await this.hallsAll("/giftping", to === "online" ? { all: 1 } : { to }); return json({ ok: true, sent, ...(to === "me" ? { dan: danView(await this.ctx.storage.get("DN:" + uid)) } : {}) }); }
       if (b.op === "use") { const D = danOf(await this.danMine(uid)), now = Date.now(); /* (nothing but storage is waited for between this read and the write below, so two requests can never both see the same pill) */
@@ -1361,27 +1397,14 @@ export class Lobby extends DurableObject {
       }
       if (url.pathname === "/gift" && req.method === "POST") {
         const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
-        let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), kind = b.kind === "item" ? "item" : b.kind === "acc" ? "acc" : b.kind === "gacha" ? "gacha" : b.kind === "x" ? "x" : b.kind === "pk" ? "pk" : b.kind === "cat" ? "cat" : "coins"; /* x: rods, bait, furniture, 大還丹 — "<kind><index>" */
-        const k = kind === "item" || kind === "acc" ? String(b.k || "").replace(/[^a-z_]/g, "").slice(0, 16) : kind === "x" ? String(b.k || "").replace(/[^a-z0-9]/g, "").slice(0, 12) : "", n = kind === "acc" || kind === "cat" ? 1 : Math.max(1, Math.min(kind === "item" || kind === "x" ? 99 : kind === "gacha" ? 999 : 100000, Math.floor(Number(b.n) || 0)));
+        let b = {}; try { b = await req.json(); } catch {} const to = clean(b.to, 16).replace(/[^a-z0-9]/g, ""), gc = giftClean(b); if (!gc) return json({ ok: false }); const { kind, k, n, it } = gc;
         if (!to || ((kind === "item" || kind === "acc" || kind === "x") && !k)) return json({ ok: false });
-        /* (12/9 主委「為什麼我還是不能送昆蟲 魚類 跟挖掘道具??」): pk — insects, fish, things dug up, the same lines as a player's gift */
-        let it = null; if (kind === "pk") { it = []; for (const q of Array.isArray(b.it) ? b.it.slice(0, 10) : []) { if (!Array.isArray(q)) continue; const c = q[0] === "b" || q[0] === "d" || q[0] === "f" || q[0] === "m" ? q[0] : "", kk = String(q[1] || "").replace(/[^a-z0-9_]/g, "").slice(0, 24); if (!c || !kk) continue; /* (12/26 14:28: from the chair, 望月丘陵 ones and 神秘昆蟲 (m) too; between players still not) */ if (c === "f") it.push([c, kk, 1, Math.max(1, Math.min(9999, Math.round((Number(q[3]) || 0) * 10) / 10))]); else it.push([c, kk, Math.max(1, Math.min(20, Math.floor(Number(q[2]) || 0)))]); } if (!it.length) return json({ ok: false }); }
         let ct = null; if (kind === "cat") { /* (12/12 15:06 主委「可以直接點玩家 幫他加貓嗎」): sd = a cat from his save now or an earlier one, copied from the server's own save; otherwise a new cat of coat t */
           if (to === "all") return json({ ok: false }); const ow = await this.ctx.storage.get("I:" + to); if (!ow) return json({ ok: false, nouser: true });
           if (b.sd !== undefined && b.sd !== null && b.sd !== "") { const S = await catSavesOf(this.ctx.storage, ow); let p = null; for (const f of [S.cur && S.cur.full, ...S.hist.map(h => h.full)]) { p = catOfSave(f && f.bag, b.sd); if (p) break; } if (!p) return json({ ok: false, why: "no cat" }); ct = JSON.parse(JSON.stringify(p)); delete ct.nw; }
           else { const t = Math.floor(Number(b.t)); if (!(t >= 0 && t < 40)) return json({ ok: false }); ct = { t, nm: clean(b.nm, 8), sd: (Math.random() * 65535) | 0, nw: 1 }; } }
         const xt = it ? { it } : ct ? { cat: ct } : {};
-        if (to === "all" && b.online) { /* 只有現在在線上的人: sent straight down every open connection, not stored */
-          const gift = { g: "n" + Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: Date.now() };
-          await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ all: 1, gift }) }).catch(() => {})));
-          return json({ ok: true });
-        }
-        if (to === "all") { /* 全伺服器: every player picks it up once (anyone who comes in within 14 days too) */
-          const now = Date.now(), GA = ((await this.ctx.storage.get("GA")) || []).filter(g => now - g.at < 14 * 86400000);
-          GA.push({ g: "a" + Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: now, all: 1 }); await this.ctx.storage.put("GA", GA.slice(-20));
-          await Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/giftping", { method: "POST", body: JSON.stringify({ all: 1 }) }).catch(() => {})));
-          return json({ ok: true });
-        }
+        if (to === "all") { await this.giftAll({ kind, k, n, ...xt, from: clean(b.from, 16) || "主委" }, !!b.online); return json({ ok: true }); }
         const owner = await this.ctx.storage.get("I:" + to); if (!owner) return json({ ok: false, nouser: true });
         if (kind === "acc" || kind === "coins") try { const GP = await this.ctx.storage.get("P:" + owner); if (GP) { GP.ga = GP.ga && typeof GP.ga === "object" ? GP.ga : { a: {}, c: [] }; if (kind === "acc") GP.ga.a[k] = Date.now(); else GP.ga.c = GP.ga.c.concat([[Date.now(), n]]).slice(-10); await this.ctx.storage.put("P:" + owner, GP); } } catch {} /* (異常偵測: what the chair gave is not suspicious) */
         const G = (await this.ctx.storage.get("G:" + owner)) || []; G.push({ g: Math.random().toString(36).slice(2, 10), kind, k, n, ...xt, from: clean(b.from, 16) || "主委", at: Date.now() }); await this.ctx.storage.put("G:" + owner, G.slice(-80));
