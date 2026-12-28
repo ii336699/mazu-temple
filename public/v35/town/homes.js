@@ -1182,7 +1182,7 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
     BK.end();TS.end();dirty=false; }
   function frame(cam,phase,snow,full,at){ const e=cam.matrixWorld.elements,yaw=Math.atan2(-e[8],-e[10]),dy=Math.abs(Math.atan2(Math.sin(yaw-lyaw),Math.cos(yaw-lyaw)));env.eye.value.copy(cam.position);if(at)env.at.value.set(at.x,at.h,at.z,1);else env.at.value.w=0;const dk=Math.min(1,phase),nt=Math.max(0,phase-1);env.night.value=nt;{const q=Math.max(0,Math.min(1,(phase-.55)/.6));env.lamp.value=q*q*(3-2*q);LT.show(env.lamp.value);}env.day.value.setRGB((1-.06*dk)*(1-.74*nt),(1-.26*dk)*(1-.68*nt),(1-.34*dk)*(1-.40*nt));env.snow.value=snow||0;
     /* 有人改了外觀：一次重蓋一戶，隔一下再蓋下一戶 */
-    if(queue.length&&performance.now()-lastJob>160){const i=queue.shift(),n=near.get(i);if(!n||n.old)bakeNear(i);lastJob=performance.now();dirty=true;}
+    if(queue.length&&performance.now()-lastJob>160){let i=-1;while(queue.length){const q=queue.shift(),n=near.get(q);if(!n||n.old){i=q;break;}} /* 載入時已經做好的不用再排隊 */if(i>=0){bakeNear(i);lastJob=performance.now();dirty=true;}}
     if(!dirty&&(cam.position.x-lx)**2+(cam.position.z-lz)**2+(cam.position.y-ly)**2<1&&dy<.17)return false;lx=cam.position.x;lz=cam.position.z;ly=cam.position.y;lyaw=yaw;fill(cam,full);return true; }
   /* 門口在哪裡：掛聖誕裝飾、我的家的光束要用 */
   function door(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],[x,z]=worldOf(p,o.hx+doorX(o),o.hz+.06),s=p.back?-1:1;return{x,z,nx:0,nz:s,ry:p.back?PI:0}; }
