@@ -7,7 +7,7 @@
    colour it has is worked out on the graphics card from the time alone. So thousands can be up at once, tails follow the real curved path, and anyone who
    joins half-way simply starts at the right moment. The stars stand at their real place in the world: from the next area they are seen far away over the roofs. */
 window.MZ_NY2027=function(A){
-const T=A.T, LOW=!!A.low, DEN=LOW?.55:1, LEN=A.len||184;
+const T=A.T, LOW=!!A.low, DEN=A.mini?(LOW?.24:.3):LOW?.55:1, LEN=A.len||184;
 /* ---------------- stars on the graphics card ---------------- */
 const VS=`attribute vec4 a0,a1,a2,a3,a4; uniform float uT,uAsp,uMinW,uL,uSea; uniform vec4 uW;
 varying vec3 vC; varying float vA,vU,vCap,vS,vK,vG,vM; varying vec2 vQ;
@@ -65,7 +65,7 @@ const root=new T.Group(), roots=[]; root.name="2027 跨年煙火"; Object.assign
 function pool(N,S){ const rows=[[1,1]]; for(let i=0;i<=S;i++) rows.push([1-i/S,0]); rows.push([0,-1]); const p=[], ix=[]; rows.forEach(([u,c],i)=>{ p.push(u,-1,c,u,1,c); if(i) ix.push(i*2-2,i*2-1,i*2,i*2-1,i*2+1,i*2); });
   const g=new T.InstancedBufferGeometry(); g.setAttribute("position",new T.Float32BufferAttribute(p,3)); g.setIndex(ix); const D=new Float32Array(N*20).fill(0), b=new T.InstancedInterleavedBuffer(D,20,1); b.setUsage(T.DynamicDrawUsage); for(let k=0;k<5;k++) g.setAttribute("a"+k,new T.InterleavedBufferAttribute(b,4,k*4)); g.instanceCount=0;
   const P={N,D,b,g,head:0,used:0,lo:1e9,hi:-1,end:-1e9,peak:0}; for(const m of [mat,mir]){ const o=new T.Mesh(g,m); o.frustumCulled=false; o.renderOrder=m===mir?6:5; Object.assign(o.userData,root.userData); o.visible=m!==mir; root.add(o); if(m===mir) roots.push(o); } return P; }
-const PS=pool(LOW?18000:46000,1), PL=pool(LOW?3400:9500,LOW?7:10);
+const PS=A.mini?pool(2600,1):pool(LOW?18000:46000,1), PL=A.mini?pool(900,7):pool(LOW?3400:9500,LOW?7:10);
 const HEX=new Map(), rgb=h=>{ if(typeof h!=="string") return h; let c=HEX.get(h); if(!c){ const n=parseInt(h.slice(1),16); c=[(n>>16)/255,((n>>8)&255)/255,(n&255)/255]; HEX.set(h,c); } return c; };
 let R=Math.random; const rng=s=>()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 let FL=1; /* the audience side: 1 looks north (−z), −1 looks out to sea (+z) */ let OX=0,OZ=0;
@@ -131,7 +131,7 @@ const snd=(t,k,x,y,z)=>at(t,late=>{ if(!late) A.sound(k,OX+x*FL,y,OZ+z*FL); });
 /* a shell that bursts exactly at t (on the beat): the climb starts earlier. from: [x,y,z] it is fired from */
 let RS=1.28; /* how big a flower opens; each place has its own (below), for how far away the crowd stands */
 function shell(t,ty,x,y,z,r,c,o={}){ r*=o.rs||RS; const fl=o.fl||Math.min(2.1,.9+y/55), f=o.from||[x*.55,ST.y0,z+4]; at(t-fl-.05,()=>{ const k=1.5, e=1-Math.exp(-k*fl), v=[(x-f[0])*k/e,(y-f[1])*k/e,(z-f[2])*k/e]; const g=o.tail||["#ffe2a6","#ff8a30"]; star(1,t-fl,...f,...v,fl,g[0],g[1],o.trunk?1.5:.7,k,0,o.trunk?.9:.3,8); if(o.trunk) for(let q=0;q<6;q++) star(1,t-fl+q*.03,f[0]+(R()-.5)*.5,f[1],f[2]+(R()-.5)*.5,...v,fl,g[0],g[1],1,k,0,1,8);
-    B[ty](t,x,y,z,r,c,o); if(ty!=="leaves"&&ty!=="bees") { halo(t,x,y,z,(c||GOLD)[1]||GOLD[1],r*2.3,1.7,.17); { const q=rgb((c||GOLD)[0]); halo(t,x,y,z,[.45+q[0]*.55,.42+q[1]*.55,.38+q[2]*.55],r*.55,.3,.8); } } }); /* (the flash at the heart, then the glow in the smoke) */ if(!o.mute){ snd(t,r>21?"big":r>9?"boom":"pop",x,y,z); if(r>15) snd(t-fl,"lift",f[0],f[1],f[2]); } if(ty==="crackle"||ty==="kamuro") snd(t+1.6,"crackle",x,y,z); }
+    B[ty](t,x,y,z,r,c,o); if(ty!=="leaves"&&ty!=="bees") { halo(t,x,y,z,(c||GOLD)[1]||GOLD[1],r*2.3,1.7,.17); { const q=rgb((c||GOLD)[0]); halo(t,x,y,z,[.45+q[0]*.55,.42+q[1]*.55,.38+q[2]*.55],r*.55,.3,.8); } } }); /* (the flash at the heart, then the glow in the smoke) */ if(!o.mute){ snd(t,r>21?"big":r>9?"boom":"pop",x,y,z); if(r>15||A.mini) snd(t-fl,"lift",f[0],f[1],f[2]); } if(ty==="crackle"||ty==="kamuro") snd(t+1.6,"crackle",x,y,z); }
 /* the layer underneath: a steady, mirrored beat of middle-sized flowers, so the sky never empties between the big moments */
 function under(t0,t1,step,kinds,pal,o={}){ let i=0; for(let t=t0;t<t1;t+=step,i++){ if(LOW&&i%2) continue; const c=pal[(i>>1)%pal.length], x=[14,34,24,44][i%4]*(o.k||1), y=(o.y||40)+[0,12,22,6][i%4]; pair(t,kinds[i%kinds.length],x,y,(o.z??-30)-(i%3)*3,o.r||10,c); } }
 /* the outer sky, left and right: so the picture is as wide as the screen */
@@ -368,5 +368,10 @@ function tick(t,k){ if(dead) return false; if(k!==key||t<lastT-1){ build(k); } l
   if(PS.end<t&&PS.head){ PS.head=PS.used=0; } if(PL.end<t&&PL.head){ PL.head=PL.used=0; } flush(PS); flush(PL);
   const asp=A.aspect(); uni.uT.value=t; uni.uAsp.value=asp; uni.uMinW.value=Math.max(.0013,A.px()*(LOW?1.25:1.1)); if(!root.parent) A.scene.add(root); root.visible=PS.used+PL.used>0; return t<LEN+3; }
 function end(){ dead=true; if(root.parent) root.parent.remove(root); for(const P of [PS,PL]) P.g.dispose(); mat.dispose(); mir.dispose(); }
-return {tick,end,root,LEN,STG,at:k=>STG[k].see,view:k=>({n:"看"+STG[k].n+"全景",cam:STG[k].view.cam,tgt:STG[k].view.tgt}),seed:s=>{ seed=s|0; },stat:()=>({key,ci,n:CUE.length,s:PS.used,l:PL.used,sp:PS.peak,lp:PL.peak,lost}),reset:()=>{ lastT=1e9; }};
+/* the evening's small ones (主委 12/28 15:40「放個兩三發那種 小型煙火 便宜煙火」): the same stars and shells, a tenth of the size, set off wherever the game says. at(now) → adds one; run(now) → draws, false when all is dark again */
+function small(t,k,x,y,z,h,r,c,dur){ ST={y0:y,c:[x,y,z]}; OX=OZ=0; FL=1; RS=1; const o={from:[x,y+.2,z],fl:.5+h*.045}, X=x+(R()-.5)*2, Z=z+(R()-.5)*2;
+  if(k==="gerb") gerb(t,x,y+.1,z,dur||3,2.6,c,{n:9,sp:.5}); else if(k==="ball"){ comet(t,x,y+.3,z,(R()-.5)*.35,h,c,{fl:.75,s:1.1,pop:14,lz:(R()-.5)*.3}); snd(t,"lift",x,y,z); snd(t+.75,"pop",x,y+h,z); }
+  else { shell(t+o.fl,k,X,y+h,Z,r,c,o); } CUE.sort((a,b)=>a.t-b.t); }
+function run(t){ if(dead) return false; NOW=t; while(CUE.length&&CUE[0].t<=t+.02){ const q=CUE.shift(); q.f(t-q.t>.6); } flush(PS); flush(PL); uni.uT.value=t; uni.uAsp.value=A.aspect(); uni.uMinW.value=Math.max(.0016,A.px()*1.3); const on=CUE.length>0||PS.end>t||PL.end>t; if(on&&!root.parent) A.scene.add(root); root.visible=PS.used+PL.used>0; if(!on){ if(root.parent) root.parent.remove(root); for(const P of [PS,PL]) P.head=P.used=0; } return on; }
+return {tick,end,root,LEN,STG,small,run,rnd:s=>{ R=rng(s|0); },at:k=>STG[k].see,view:k=>({n:"看"+STG[k].n+"全景",cam:STG[k].view.cam,tgt:STG[k].view.tgt}),seed:s=>{ seed=s|0; },stat:()=>({key,ci,n:CUE.length,s:PS.used,l:PL.used,sp:PS.peak,lp:PL.peak,lost}),reset:()=>{ lastT=1e9; }};
 };
