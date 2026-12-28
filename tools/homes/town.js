@@ -61,9 +61,11 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
     if(queue.length&&performance.now()-lastJob>160){let i=-1;while(queue.length){const q=queue.shift(),n=near.get(q);if(!n||n.old){i=q;break;}} /* 載入時已經做好的不用再排隊 */if(i>=0){bakeNear(i);lastJob=performance.now();dirty=true;}}
     if(!dirty&&(cam.position.x-lx)**2+(cam.position.z-lz)**2+(cam.position.y-ly)**2<1&&dy<.17)return false;lx=cam.position.x;lz=cam.position.z;ly=cam.position.y;lyaw=yaw;fill(cam,full);return true; }
   /* 門口在哪裡：掛聖誕裝飾、我的家的光束要用 */
+  /* 門口「某某的家」牌子的位置：自己的門旁邊、靠自己院子的那一側，在圍籬外面（12/28 22:35 主委「門牌歪掉了」：以前照舊房子的寬度算，插到隔壁門口去了） */
+  function sign(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],d=o.hx+doorX(o),m=p.w/2-.8,X=Math.max(-m,Math.min(m,d+(d>0?-1:1)*1.5)),[x,z]=worldOf(p,X,.45);return{x,z,ry:p.back?PI:0}; }
   function door(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],[x,z]=worldOf(p,o.hx+doorX(o),o.hz+.06),s=p.back?-1:1;return{x,z,nx:0,nz:s,ry:p.back?PI:0}; }
   function roof(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],[W1,D1]=SIZES[o.s],[x,z]=worldOf(p,o.hx,o.hz-D1/2);return{x,z,y:o.gone?1.2:GH+FH*(o.f-1)+RTOP[o.roof]+.4}; }
-  return{group:G,mat:MN,prep,set,walk,camOK,frame,door,roof,env,st,homes,near,codes,get dirty(){return dirty;},setLite(v){lite=!!v;dirty=true;},poke(){dirty=true;},state:lot=>homes[AT.get(lot)],lots:()=>PLOTS.map(p=>p.lot),doors:()=>PLOTS.map(p=>door(p.lot)).filter(Boolean),free(){for(const [i,n] of near)drop(i,n);dirty=true;}}; }
+  return{group:G,mat:MN,prep,set,walk,camOK,frame,door,sign,roof,env,st,homes,near,codes,get dirty(){return dirty;},setLite(v){lite=!!v;dirty=true;},poke(){dirty=true;},state:lot=>homes[AT.get(lot)],lots:()=>PLOTS.map(p=>p.lot),doors:()=>PLOTS.map(p=>door(p.lot)).filter(Boolean),free(){for(const [i,n] of near)drop(i,n);dirty=true;}}; }
 
 /* ===== 屋內格局 ===== 一格一公尺。x 往右、z 往前（鏡頭那邊），原點在屋子中間；大門在最裡面那道牆 */
 const TIER=[

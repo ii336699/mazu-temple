@@ -19,6 +19,8 @@ const cellPos=(p,i,j)=>{const g=grid(p);return[i-g.nx/2+.5,-(p.d-g.nz)/2-.5-j];}
 function clampH(p,o){ const [W1,D1]=SIZES[o.s],mx=Math.max(0,p.w/2-W1/2-.2),z0=-(p.d-D1-.35);o.hx=Math.max(-mx,Math.min(mx,o.hx));o.hz=Math.max(z0,Math.min(-.75,o.hz));return o; }
 const STEP=TREE.length+3;
 function hitsHouse(p,o,i,j){ if(o.gone)return false;const [W1,D1]=SIZES[o.s],[x,z]=cellPos(p,i,j);return x>o.hx-W1/2-.38&&x<o.hx+W1/2+.38&&z<o.hz+.35&&z>o.hz-D1-.4; }
+/* 加蓋：新的樓層跟下面那一層一樣（12/28 22:35 主委「大房子了外觀卻沒變三樓」） */
+function raise(o,n){ for(;o.f<n;o.f++)Object.assign(o.fl[o.f],JSON.parse(JSON.stringify(o.fl[o.f-1])),{sm:[0,1,2,3,4].map(()=>o.f-1)});return o; }
 const doorX=o=>(o.mir?-1:1)*SIZES[o.s][0]*.25;
 function freeCell(p,o,i,j,t){ if(hitsHouse(p,o,i,j))return'房子占著這一格';const [x,z]=cellPos(p,i,j);if(t!==STEP&&Math.abs(x-o.hx-doorX(o))<.75&&z>o.hz)return'這裡是門口的走道';return''; }
 const isTree=t=>t<NT, big=t=>isTree(t)&&!TREE[t].pl, treesOf=o=>o.it.filter(t=>big(t[0])).length, spec=t=>isTree(t)?TREE[t]:ITEM[t-NT];

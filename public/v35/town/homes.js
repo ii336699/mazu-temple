@@ -1042,6 +1042,8 @@ const cellPos=(p,i,j)=>{const g=grid(p);return[i-g.nx/2+.5,-(p.d-g.nz)/2-.5-j];}
 function clampH(p,o){ const [W1,D1]=SIZES[o.s],mx=Math.max(0,p.w/2-W1/2-.2),z0=-(p.d-D1-.35);o.hx=Math.max(-mx,Math.min(mx,o.hx));o.hz=Math.max(z0,Math.min(-.75,o.hz));return o; }
 const STEP=TREE.length+3;
 function hitsHouse(p,o,i,j){ if(o.gone)return false;const [W1,D1]=SIZES[o.s],[x,z]=cellPos(p,i,j);return x>o.hx-W1/2-.38&&x<o.hx+W1/2+.38&&z<o.hz+.35&&z>o.hz-D1-.4; }
+/* 加蓋：新的樓層跟下面那一層一樣（12/28 22:35 主委「大房子了外觀卻沒變三樓」） */
+function raise(o,n){ for(;o.f<n;o.f++)Object.assign(o.fl[o.f],JSON.parse(JSON.stringify(o.fl[o.f-1])),{sm:[0,1,2,3,4].map(()=>o.f-1)});return o; }
 const doorX=o=>(o.mir?-1:1)*SIZES[o.s][0]*.25;
 function freeCell(p,o,i,j,t){ if(hitsHouse(p,o,i,j))return'房子占著這一格';const [x,z]=cellPos(p,i,j);if(t!==STEP&&Math.abs(x-o.hx-doorX(o))<.75&&z>o.hz)return'這裡是門口的走道';return''; }
 const isTree=t=>t<NT, big=t=>isTree(t)&&!TREE[t].pl, treesOf=o=>o.it.filter(t=>big(t[0])).length, spec=t=>isTree(t)?TREE[t]:ITEM[t-NT];
@@ -1246,9 +1248,11 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
     if(queue.length&&performance.now()-lastJob>160){let i=-1;while(queue.length){const q=queue.shift(),n=near.get(q);if(!n||n.old){i=q;break;}} /* 載入時已經做好的不用再排隊 */if(i>=0){bakeNear(i);lastJob=performance.now();dirty=true;}}
     if(!dirty&&(cam.position.x-lx)**2+(cam.position.z-lz)**2+(cam.position.y-ly)**2<1&&dy<.17)return false;lx=cam.position.x;lz=cam.position.z;ly=cam.position.y;lyaw=yaw;fill(cam,full);return true; }
   /* 門口在哪裡：掛聖誕裝飾、我的家的光束要用 */
+  /* 門口「某某的家」牌子的位置：自己的門旁邊、靠自己院子的那一側，在圍籬外面（12/28 22:35 主委「門牌歪掉了」：以前照舊房子的寬度算，插到隔壁門口去了） */
+  function sign(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],d=o.hx+doorX(o),m=p.w/2-.8,X=Math.max(-m,Math.min(m,d+(d>0?-1:1)*1.5)),[x,z]=worldOf(p,X,.45);return{x,z,ry:p.back?PI:0}; }
   function door(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],[x,z]=worldOf(p,o.hx+doorX(o),o.hz+.06),s=p.back?-1:1;return{x,z,nx:0,nz:s,ry:p.back?PI:0}; }
   function roof(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],[W1,D1]=SIZES[o.s],[x,z]=worldOf(p,o.hx,o.hz-D1/2);return{x,z,y:o.gone?1.2:GH+FH*(o.f-1)+RTOP[o.roof]+.4}; }
-  return{group:G,mat:MN,prep,set,walk,camOK,frame,door,roof,env,st,homes,near,codes,get dirty(){return dirty;},setLite(v){lite=!!v;dirty=true;},poke(){dirty=true;},state:lot=>homes[AT.get(lot)],lots:()=>PLOTS.map(p=>p.lot),doors:()=>PLOTS.map(p=>door(p.lot)).filter(Boolean),free(){for(const [i,n] of near)drop(i,n);dirty=true;}}; }
+  return{group:G,mat:MN,prep,set,walk,camOK,frame,door,sign,roof,env,st,homes,near,codes,get dirty(){return dirty;},setLite(v){lite=!!v;dirty=true;},poke(){dirty=true;},state:lot=>homes[AT.get(lot)],lots:()=>PLOTS.map(p=>p.lot),doors:()=>PLOTS.map(p=>door(p.lot)).filter(Boolean),free(){for(const [i,n] of near)drop(i,n);dirty=true;}}; }
 
 /* ===== 屋內格局 ===== 一格一公尺。x 往右、z 往前（鏡頭那邊），原點在屋子中間；大門在最裡面那道牆 */
 const TIER=[
@@ -1492,5 +1496,5 @@ const body={
   function dispose(){ off=true;GLYPH.on=()=>{};setText(mesh,null);setText(tmesh,null);removeEventListener('resize',size);if(saveT){clearTimeout(saveT);h.save(paid,true);}root.classList.remove('hme');mesh.geometry.dispose();tmesh.geometry.dispose();rt.dispose();sun.shadow.map&&sun.shadow.map.dispose();for(const b of BK.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const S0 of [TS,TT]){for(const b of S0.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const l of S0.leaves){l.g.dispose();l.mat.dispose();}}cellM.geometry.dispose();cellM.dispose();selM.geometry.dispose(); }
   return{render,dispose,out:()=>bye(),act,scenes:[scene,ts],get my(){return my;},get queue(){return queue.length;},O,snap,code:()=>encode(my),debt}; }
 
-return{cleanT,badT,Town,Gather,Editor,ENV,PLOTS,TIER,SIZES,plan,roomParts,roomBlocks,roomRects,LAYR,layOf,roomArea,priceOf,LOAN_DAYS,WARN,GWOOD,GSTONE,rewards:()=>[WALL,WIN,DOOR,BAL,AWN,ROOF,TOPDEC,DEC,FENCE,GND,ITEM].flatMap(L=>L.filter(q=>q.rw).map(q=>[q.key,q.n])),has:l=>AT.has(l),starter:(l,t)=>encode(starter(AT.get(l),t)),basic:(l,t)=>encode(basic(AT.get(l),t)),norm:(c,l)=>{const o=decode(c,PLOTS[AT.get(l)]);return o?encode(o):'';},valid:(c,l)=>{try{return!!decode(c,PLOTS[AT.get(l)]);}catch(e){return false;}},cost:(c,l)=>cost(decode(c,PLOTS[AT.get(l)])),owe:(c,l,bk)=>owe(decode(c,PLOTS[AT.get(l)]),bk),grant:(c,l,bk)=>grant(decode(c,PLOTS[AT.get(l)]),bk),refit:(c,l,t)=>{const p=PLOTS[AT.get(l)],o=decode(c,p);if(!o)return null;const n=o.it.length;o.s=t;fit(o,p);return{code:encode(o),lost:n-o.it.length};}};
+return{cleanT,badT,Town,Gather,Editor,ENV,PLOTS,TIER,SIZES,plan,roomParts,roomBlocks,roomRects,LAYR,layOf,roomArea,priceOf,LOAN_DAYS,WARN,GWOOD,GSTONE,rewards:()=>[WALL,WIN,DOOR,BAL,AWN,ROOF,TOPDEC,DEC,FENCE,GND,ITEM].flatMap(L=>L.filter(q=>q.rw).map(q=>[q.key,q.n])),has:l=>AT.has(l),starter:(l,t)=>encode(starter(AT.get(l),t)),basic:(l,t)=>encode(basic(AT.get(l),t)),norm:(c,l)=>{const o=decode(c,PLOTS[AT.get(l)]);return o?encode(o):'';},valid:(c,l)=>{try{return!!decode(c,PLOTS[AT.get(l)]);}catch(e){return false;}},cost:(c,l)=>cost(decode(c,PLOTS[AT.get(l)])),owe:(c,l,bk)=>owe(decode(c,PLOTS[AT.get(l)]),bk),grant:(c,l,bk)=>grant(decode(c,PLOTS[AT.get(l)]),bk),raised:(c,l,t)=>{const p=PLOTS[AT.get(l)],o=decode(c,p);return o&&t>0&&o.f===t?encode(raise(o,t+1)):null;},refit:(c,l,t)=>{const p=PLOTS[AT.get(l)],o=decode(c,p);if(!o)return null;const n=o.it.length,up=t>o.s&&o.f===o.s+1;if(up)raise(o,t+1);o.s=t;fit(o,p);return{code:encode(o),lost:n-o.it.length,up};}};
 };
