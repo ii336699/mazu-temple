@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id),PL6='一二三四五六'.split(''),paint
 const HELP=SIDE.map(q=>q.id).filter(k=>k!=='cl_s12');
 const PARTS={
  hello:[['遇到小盞']],
- friends:[['認識石頭和松樹'],['木頭人　第 2 回合',{st:1}],['木頭人　第 3 回合',{st:2}],['抓小盞',{st:3,statue:1}],['躲貓貓',{st:3,statue:1,hide:0}],['問你要不要陪他玩',{st:3,statue:1,hide:3,tag:1}]],
+ friends:[['認識石頭和松樹'],['木頭人　第 2 回合',{st:1}],['木頭人　第 3 回合',{st:2}],['抓小盞',{st:3,statue:1}],...PL6.map((c,i)=>['躲貓貓　第 '+(i+1)+' 次',{st:3,statue:1,hide:i}]),['問你要不要陪他玩',{st:3,statue:1,hide:3,tag:1}]],
  find0:[['畫閣找小盞（上河圖前）']],
  find:PL6.map((c,i)=>['找第'+c+'個人',{find:[...Array(i).keys()]}]),
  paint0:[['畫閣找小盞（找到六個人）']],
