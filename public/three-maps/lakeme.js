@@ -30,9 +30,9 @@ function build(d){const S=new T.Group(),B=['parts','hips','torso','head','legL',
  /* 戴鹿角的位置：lakefly.js 的 wear 是照另一個頭量的，這裡移到自己的頭頂 */const cap=new T.Group();cap.position.set(0,d.skull[1]-.31,-.07);head.add(cap);
  S.userData={me:1,h:d.h,skin:{head:cap},J:{parts,hips,torso,head,legL,legR,armL,armR},hold,hat,ph:Math.random()*9,a:[0,-.12,0,.12,0,0],vel:0,step:0,lx:null,mv:0,sd:0,y0:d.at[1][1]};return S}
 /* folk.js 叫的：把空位換成自己的身體 */
-async function put(G,sub){const d=await ready;if(!d)return false;const S=build(d),on=sub.children[0]?.castShadow!==false,mask=sub.layers.mask;S.traverse(o=>{if(o.isMesh)o.castShadow=on&&o.userData.shade;o.layers.mask=mask});G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(S);G.userData.body=S;G.userData.real=1;G.userData.h=d.h;return true}
+async function put(G,sub){const d=await ready;if(!d)return false;const S=build(d),on=sub.children[0]?.castShadow!==false,mask=sub.layers.mask;S.traverse(o=>{if(o.isMesh)o.castShadow=on&&o.userData.shade;o.layers.mask=mask});G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(S);G.userData.body=S;G.userData.real=1;G.userData.h=d.h;if(G.parent)window.LakeCrowns?.update(G,S.userData,0);return true}
 /* ---------- 動作：跟小鎮的角色一樣，手腳是整支擺動。a＝[左手前後, 左手開合, 右手前後, 右手開合, 身體前傾, 往上] ---------- */
-function animate(G,u,t,dt){const d=G.userData,J=u.J,p=u.ph,S=sin,C=min;dt=C(dt,.1);
+function animate(G,u,t,dt){window.LakeCrowns?.update(G,u,dt);const d=G.userData,J=u.J,p=u.ph,S=sin,C=min;dt=C(dt,.1);
  const x=G.position.x,z=G.position.z;if(u.lx!==null&&dt>0){const v=hypot(x-u.lx,z-u.lz)/dt;u.vel+=((v>14?0:v)-u.vel)*C(1,dt*8)}u.lx=x;u.lz=z;const go=(d.moving||u.vel>.35)&&!d.fly?1:0;u.mv+=(go-u.mv)*C(1,dt*9);u.sd+=((d.sad||d.sleep?1:0)-u.sd)*C(1,dt*3);const w=u.mv;u.step+=dt*C(15,max(6.2,u.vel*3.1));const st=S(u.step),amp=C(.75,.42+u.vel*.06)*w,br=S(t*1.9+p);
  let L=[st*amp*.9,-.12-.02*br],R=[-st*amp*.9,.12+.02*br],lean=.05*w+C(.10,u.vel*.012)*w,up=abs(cos(u.step))*.03*w,hx=.03*S(t*.9+p)*(1-w)+.28*u.sd,hy=.10*S(t*.53+p*2)*(1-u.sd)*(1-w*.6),hz=.03*S(t*1.1+p),by=.06*st*w,bz=0,fast=11,l1=-st*amp,l2=st*amp;
  if(d.speak>0){d.speak-=dt;hx+=.05*S(t*7.3)-.02;hz+=.03*S(t*4.1);if(w<.1){R=[-.62-.24*S(t*3.7),.30+.12*S(t*5.1)];L=[-.20-.10*S(t*4.3+1),-.16]}}

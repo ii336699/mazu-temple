@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>雲湖試戴室｜雲端天后宮</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 44%,#fffef5,#e4eee6 65%,#d9e6de);color:#173e3c;display:flex;flex-direction:column;height:100vh;height:100dvh;font:15px system-ui,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+header,footer{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;width:min(100%,700px);margin:auto;gap:8px}
+b{font:700 23px "Noto Serif TC",serif;letter-spacing:.14em}a{color:#235f59;padding:10px}main{flex:1;min-height:0;position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+button{font:inherit;min-height:44px;color:inherit;border:1px solid #264d4633;background:#ffffff77;border-radius:13px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:#245f55;color:#fff;border-color:#245f55}
+nav{display:flex;gap:8px;justify-content:center}nav button{padding:6px 5px 9px;width:min(28vw,126px);font-weight:600}img{width:100%;height:clamp(36px,8vh,82px);object-fit:contain;display:block}
+p{margin:0 auto 12px;text-align:center;color:#466860;font-size:13px}
+small{font-size:13px}footer{justify-content:center;gap:12px}footer button{font-size:14px}
+@media(max-height:510px){body{display:grid;grid-template-columns:1fr 175px;grid-template-rows:auto 1fr auto auto}main{grid-row:1/5;grid-column:1}header{flex-direction:column;gap:0;padding:0}nav{flex-direction:column;gap:4px}nav button{width:100%;padding:3px;min-height:36px}nav img{width:36px;display:inline-block;vertical-align:middle;margin-right:12px}footer{padding:6px;gap:4px}footer button{padding:4px 7px}p{margin:4px}}
+</style>
+<header><b>雲湖試戴室</b><a href="./?zone=cloudlake">進入雲湖 ↗</a></header>
+<main><canvas aria-label="拖曳轉動角色"></canvas></main>
+<p id="hint" role="status">正在準備角色…</p>
+<nav aria-label="選擇頭飾">
+<button data-id="Jade" aria-pressed="true"><img src="models/crowns/Jade.webp" alt="">青山玉簪</button>
+<button data-id="Plum" aria-pressed="false"><img src="models/crowns/Plum.webp" alt="">梅花髮飾</button>
+<button data-id="Daisy" aria-pressed="false"><img src="models/crowns/Daisy.webp" alt="">雛菊花環</button>
+</nav>
+<footer><button id="back">看背面</button><button id="all">看全身</button><button id="detail">看遠景</button></footer>
+<script src="three.min.js"></script><script src="load.js"></script>
+<script src="lakecrowns.js?v=1"></script><script src="lakeme.js?v=2"></script>
+<script>
+(async()=>{
+ 'use strict';
+ const T=THREE,canvas=document.querySelector('canvas'),hint=document.getElementById('hint');
+ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
+ renderer.outputEncoding=T.sRGBEncoding;
+ const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.05,30),hero=new T.Group(),sub=new T.Group();
+ scene.add(hero);hero.add(sub);window.Lake={ctx:{camera:cam}};
+ scene.add(new T.HemisphereLight(0xfff6e8,0xa3c1d8,1.18));
+ for(const [x,y,z,e] of [[-3,4,4,1.5],[3,1,2,.64],[1,4,-2,1.15]]){
+   const light=new T.DirectionalLight(0xffffff,e);light.position.set(x,y,z);scene.add(light)
+ }
+ const tabs=[...document.querySelectorAll('[data-id]')];
+ // 試戴清單只存在這一頁的記憶體，不讀寫任務與背包。
+ const sample={got:tabs.map(b=>({name:b.textContent.trim()})),lakeCrown:'Jade'};
+ let ready=false,full=false,far=false,yaw=0,pitch=.086,drag,raf=0,deadline=0,prev=0;
+ LakeCrowns.connect(sample,()=>{},msg=>{hint.textContent=msg});
+ function frame(){
+   raf=0;if(!ready)return;
+   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+   const d=Math.min(devicePixelRatio||1,2,Math.sqrt(1600000/(w*h)));
+   if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){renderer.setPixelRatio(d);renderer.setSize(w,h,false)}
+   const half=Math.max(full?.93:.61,.64*h/w);
+   cam.left=-half*w/h;cam.right=-cam.left;cam.top=half;cam.bottom=-half;cam.updateProjectionMatrix();
+   const Y=full?.72:1.022,dist=far?10:3.2;
+   cam.position.set(dist*Math.sin(yaw)*Math.cos(pitch),Y+dist*Math.sin(pitch),dist*Math.cos(yaw)*Math.cos(pitch));
+   cam.lookAt(0,Y,0);
+   const body=hero.userData.body.userData;
+   const now=performance.now(); LakeCrowns.update(hero,body,(now-prev)/1000); prev=now;
+   renderer.render(scene,cam);
+   const on=body.J.head.children.find(o=>o.name.startsWith('雲湖 · '));
+   if(on?.name!=='雲湖 · '+sample.got[tabs.findIndex(b=>b.dataset.id===sample.lakeCrown)].name ||
+      (!!on && (on.geometry.index.count/3<5000)!==far)){
+     if(performance.now()<deadline)raf=requestAnimationFrame(frame);
+   } else hint.textContent=(LakeMe.own?'小鎮造型':'預設造型')+'　·　拖曳旋轉　·　試戴不會存檔';
+ }
+ function wake(){prev=-500;deadline=performance.now()+10000;if(!raf)raf=requestAnimationFrame(frame)}
+ tabs.forEach(b=>b.onclick=()=>{
+    if(!ready||sample.lakeCrown===b.dataset.id)return;
+    LakeCrowns.toggle(b.dataset.id);tabs.forEach(a=>a.setAttribute('aria-pressed',String(a===b)));wake()
+ });
+ document.getElementById('back').onclick=function(){yaw=Math.cos(yaw)>0?Math.PI:0;pitch=.085;this.textContent=yaw?'看正面':'看背面';wake()};
+ document.getElementById('all').onclick=function(){full=!full;this.textContent=full?'看近照':'看全身';wake()};
+ document.getElementById('detail').onclick=function(){far=!far;this.textContent=far?'看近景':'看遠景';wake()};
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e};
+ canvas.onpointermove=e=>{if(drag?.pointerId!==e.pointerId)return;yaw-=(e.clientX-drag.clientX)*.013;pitch=Math.max(-.36,Math.min(1.18,pitch+(e.clientY-drag.clientY)*.009));drag=e;document.getElementById('back').textContent=Math.cos(yaw)>0?'看背面':'看正面';wake()};
+ canvas.onlostpointercapture=canvas.onpointercancel=()=>drag=null;
+ window.addEventListener('resize',wake);canvas.addEventListener('webglcontextrestored',wake);
+ if(!await LakeMe.put(hero,sub))throw Error('body');
+ ready=true;wake();
+})().catch(e=>{console.error(e);document.getElementById('hint').textContent='角色沒有載入，請重新整理或換用支援 WebGL 的瀏覽器。'})
+</script></html>
