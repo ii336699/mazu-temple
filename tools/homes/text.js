@@ -3,7 +3,8 @@
 const TXTN=[3,4]; /* 匾額三個字、招牌四個字 */
 const TXT0=['平安居','歡迎光臨']; /* 還沒打字的時候 */
 const TXTC=[0xfff5db,0xffd45a,0xffffff,0x2b2422,0xc8372b,0x306257,0x2f5f8f,0xff9db0]; /* 字的顏色 */
-const SIGNC=[0xb12a22,0x306257,0x2f5f8f,0x5a2a1c,0x3b3f46,0xe0862e,0xf2c65e,0xfff5db,0xe58aa0,0x7a5a9a]; /* 板子的顏色 */
+const SIGNC=[0xb12a22,0x306257,0x2f5f8f,0x5a2a1c,0x3b3f46,0xe0862e,0xf2c65e,0xfff5db,0xe58aa0,0x7a5a9a]; /* 招牌中間的顏色 */
+const FRAMEC=[0xf3ad3c,0xfff5db,0x5a2a1c,0xc8372b,0x306257,0x2f5f8f,0x3b3f46,0xc3ccd0,0xe58aa0]; /* 招牌邊框的顏色 */
 /* 可以用的字：中文、注音、日文、英文、數字、幾個記號。編碼用四位，罕見字也可以 */
 const TXTOK=/[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}\u3100-\u312f\u3041-\u30ffA-Za-z0-9々・&!?！？♥♡★☆♪]/u;
 const cleanT=(s,n)=>[...String(s||'').normalize('NFC')].filter(c=>TXTOK.test(c)).slice(0,n).join('');

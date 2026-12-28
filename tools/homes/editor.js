@@ -104,7 +104,7 @@ function floors(c,roof){ const lo=c===2?1:0,L=[];for(let i=lo;i<my.f;i++)L.push(
   return`<div class="hm-floor"><div class="hm-seg"><div>${btn}</div></div>${cf<3?L.filter(i=>i!==cf).map(i=>`<label class="hm-chk"><input type="checkbox" id="hm_same-${c}-${cf}-${i}" data-k="same" data-c="${c}" data-v="${i}" ${my.fl[cf].sm[c]===i?'checked':''}><span>跟${FN[i]}一樣</span></label>`).join(''):''}</div>`; }
 /* 匾額、招牌：掛上去以後，最上面就有打字的地方 */
 const wordIn=(k,v,name)=>`<h3>${name}<em>最多 ${TXTN[k]} 個字</em></h3><div class="hm-code"><input class="hm-word" type="text" data-w="${k}" value="${v.replace(/&/g,'&amp;')}" placeholder="${TXT0[k]}" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${name}"></div>`;
-const words=r=>(r.d>>8&1?`<div class="hm-words">${wordIn(0,r.q,FN[cf]+'匾額的字')}</div>`:'')+(r.d>>9&1?`<div class="hm-words">${wordIn(1,r.s,FN[cf]+'招牌的字')}${swatch('sc',SIGNC,r.sc>=0?r.sc:my.cc,'板子的顏色')}${swatch('st',TXTC,r.st>=0?r.st:milk,'字的顏色')}</div>`:'');
+const words=r=>(r.d>>8&1?`<div class="hm-words">${wordIn(0,r.q,FN[cf]+'匾額的字')}</div>`:'')+(r.d>>9&1?`<div class="hm-words">${wordIn(1,r.s,FN[cf]+'招牌的字')}${swatch('sf',FRAMEC,r.sf>=0?r.sf:gold,'邊框的顏色')}${swatch('sc',SIGNC,r.sc>=0?r.sc:my.cc,'中間的顏色')}${swatch('st',TXTC,r.st>=0?r.st:milk,'字的顏色')}</div>`:'');
 const itemPanel=t=>{const q=spec(t[0]),tr=isTree(t[0]);return`<div class="hm-item"><h3>${q.n}</h3><div class="hm-acts"><button data-k="rot">轉方向</button><button data-k="big">大小：${['小','中','大'][t[4]]}</button><button data-k="del">收起來</button><button data-k="done">好了</button></div><p>點院子裡的空格，就會搬過去。</p>${tr?`<h3>葉子的顏色（森林裡有的）</h3><div class="hm-sw">${LEAF.map((l,i)=>`<button class="hm-leaf" data-k="ic" data-v="${i+1}" aria-pressed="${(t[5]||q.leaf+1)===i+1}" style="--a:${css(l[1][0])};--b:${css(l[1][3]||l[1][1])}">${l[0]}</button>`).join('')}</div>`:q.col?swatch('ic',ITC,itemCol(t),'顏色'):''}</div>`;};
 const plant=(k,list,pic,off)=>{const t=my.it[sel];return t?itemPanel(t):`<h3>${tool<0?'先挑一樣，再點院子的格子':`點格子放下「${spec(tool).n}」`}<em>${k==='tree'?`大樹 ${treesOf(my)} / ${MAXT}・`:''}全部 ${my.it.length} / ${MAXI}</em></h3>`+(k==='tree'?`<div class="hm-tiles">${list.map((q,i)=>`<button class="hm-tile" data-k="tool" data-v="${i}" aria-pressed="${tool===i}"><span class="hm-pic" data-pic="tree:${i}"></span><b>${q.n}</b>${price(q.c,q.key)}</button>`).join('')}</div>`:tiles('tool2',pic,list,i=>tool===i+off));};
 const body={
@@ -153,7 +153,7 @@ const body={
   else if(k==='b')setF(2,F=>{F.b=n;});
   else if(k==='a')setF(3,F=>{F.a=n;});
   else if(k==='d'){if(n===4&&cf)toast('信箱只能放一樓');else if(setF(4,F=>{F.d^=1<<n;})&&(n===8||n===9)&&res(my,cf,4).d>>n&1){lookAt9(n);ui();$('#body').scrollTop=0;guides();return;}}
-  else if(k==='sc'||k==='st')setF(4,F=>{F[k]=n;});
+  else if(k==='sc'||k==='st'||k==='sf')setF(4,F=>{F[k]=n;});
   else if(k==='top')TOPDEC[n].flat&&!FLAT(my.roof)&&!(my.top>>n&1)?toast('這個要放在平屋頂上'):change(o=>{o.top^=1<<n;});
   else if(k==='roof')change(o=>{o.roof=n;o.cc=ROOF[n].def;if(!FLAT(n))TOPDEC.forEach((q,i)=>{if(q.flat)o.top&=~(1<<i);});});
   else if(k==='tool')tool=tool===n?-1:n;
