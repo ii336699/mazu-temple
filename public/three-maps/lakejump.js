@@ -1,24 +1,27 @@
 /* 測試站專用：跳任務（主委 12/28 11:47「跳任務不要每次都要重新讀取…每個任務點都要可以選」）。
    清單照 lake.js 的 MAIN 自動排；一步裡面還分好幾段的，寫在 PARTS（沒寫的就是整步一個按鈕），所以步驟改順序這裡不用改。
-   part＝這一步做到哪（存檔的 S.part），at＝站在哪裡（沒寫就站到任務點旁邊）。 */
+   part＝這一步做到哪（存檔的 S.part），at＝站在哪裡（沒寫就站到任務點旁邊），第四個＝哪些小任務算做過了。 */
 window.LakeJump=({hop,MAIN,SIDE,S,P,SEE,PAINT,SPOT,GATE,DOOR,EVP,today,ui})=>{
 const $=id=>document.getElementById(id),PL6='一二三四五六'.split(''),paint=n=>Object.fromEntries(PAINT.slice(0,n).map(k=>[k,1])),st='洞';
+const HELP=SIDE.map(q=>q.id).filter(k=>k!=='cl_s12');
 const PARTS={
  hello:[['遇到小盞']],
- friends:[['認識石頭和松樹'],['木頭人　第 2 回合',{st:1}],['木頭人　第 3 回合',{st:2}],['抓小盞',{st:3,statue:1}],['捉迷藏',{st:3,statue:1,hide:0}],['問你要不要陪他玩',{st:3,statue:1,hide:3,tag:1}]],
+ friends:[['認識石頭和松樹'],['木頭人　第 2 回合',{st:1}],['木頭人　第 3 回合',{st:2}],['抓小盞',{st:3,statue:1}],['躲貓貓',{st:3,statue:1,hide:0}],['問你要不要陪他玩',{st:3,statue:1,hide:3,tag:1}]],
  find0:[['畫閣找小盞（上河圖前）']],
  find:PL6.map((c,i)=>['找第'+c+'個人',{find:[...Array(i).keys()]}]),
  paint0:[['畫閣找小盞（找到六個人）']],
  paint:[['補顏色　從頭'],['補顏色　還剩三樣',{paint:paint(3)}],['補顏色　剩最後一樣',{paint:paint(5)}]],
  duck0:[['畫閣找小盞（顏色補完）']],
  duck:[['趕鴨子　第 1 批'],['趕鴨子　第 2 批',{duck:3}],['趕鴨子　第 3 批',{duck:6}]],
- sad:[['畫閣找小盞（三個都玩完）']],
- gate:[['跟小盞走去月洞門',{},[P.塔[0]-3,P.塔[1]+14]],['去茶亭找爺爺聊',{gate:1},P.茶]],
- dawn:[['打勾勾，明天見',{},P.友],['隔天，爺爺不見了',()=>({eve:today()-1,wake:1}),P.友]],
+ sad:[['三個遊戲玩完，領屏風']],ask:[['塔前，梅花仙來求救']],four:[['夕陽，四個影子']],
+ gate:[['跟小盞走，經過石頭和松樹',{},[-4,46.8]],['走到月洞門',{bye:1},P.友],['去茶亭找爺爺聊',{bye:1,gate:1},P.茶]],
+ dawn:[['打勾勾，明天見',{},P.友],['隔天早上',()=>({eve:today()-1,wake:1}),P.友]],
+ help:[['幫大家的忙　從頭',{},P.友,()=>[]],['幫大家的忙　剩兩件',{},P.鐘,()=>HELP.slice(2)],['剩水上飄',{},P.灣,()=>HELP.filter(k=>k!=='cl_s11')],['全部幫完',{},P.友,()=>HELP]],
+ miss:[['回茶亭，爺爺不見了',{},[P.茶[0]-9,P.茶[1]+9]]],
  cups:[['茶亭　看紙條'],['茶杯　倒到藍線',{note:1}],['茶杯　聽聲音倒水',{note:1,cup:1}],['茶杯　敲一首歌',{note:1,cup:2}]],
  stele:[['鐘樓　跟和尚說話'],['敲鐘　小盞敲、你跑',{bell:1}],['敲鐘　換你敲',{bell:1,tab:1}],['敲鐘　最後一個字',{bell:1,tab:2}]],
  wheels:[['轉經輪']],
- lamp:[['照影子　第 1 個'],['照影子　第 2 個',{sh:1}],['照影子　第 3 個',{sh:2}]],
+ lamp:['茶壺','兔子','魚','鴨子','爺爺和小盞'].map((t,i)=>['照影子　'+(i+1)+' '+t,i?{sh:i}:{}]),
  plates:[['洞府　三塊石板'],['去抱石頭',{plate:1},P.友],...SEE.map((v,i)=>['陪石頭看風景　'+(i+1),{plate:1,stone:'手',see:i},v.s]),['把石頭放上石板',{plate:1,stone:'手',see:SEE.length},P.洞],['一起踩石板',{plate:1,stone:st,see:SEE.length,tip:1},P.洞],['進洞府拿圖',{plate:1,stone:st,see:SEE.length,tip:1,open:1},[DOOR[0]-3,DOOR[1]]]],
  view1:[['對風景　第 1 張圖']],view2:[['對風景　第 2 張圖']],view3:[['對風景　第 3 張圖']],
  top:[['塔頂見爺爺']],stroke:[['畫小盞的影子']],
@@ -30,7 +33,7 @@ const isle=[-12.6,-19.1];isle.exact=1;
 const SP={cl_s02:[['從頭',{sit:0}],['數風鈴',{sit:1}],['跟著呼吸',{sit:2}]],cl_s03:[['從頭',{tea:0}],['倒三杯茶',{tea:.5}],['猜哪杯是小盞泡的',{tea:1}]],
  cl_s05:[['從頭',{lan5:0}],['剩最後一次',{lan5:4}]],cl_s10:[['從頭',{dragon:0,clue:null}],['看三個痕跡',{dragon:1,clue:[]}],['搭船釣龍魚',{dragon:2,clue:null},P.灣]],
  cl_s11:[['從頭',{fly:0,ev:null}],['渡口水上飄',{fly:1,ev:[]},P.渡],['小島找證據',{fly:2,ev:[]},isle],['當面問老漁翁',{fly:3,ev:['石頭',...Object.keys(EVP)]},P.渡]]};
-const Q=['','大任務一','大任務二','大任務三','片尾'],NAME=['','小盞的三個遊戲','爺爺去哪了','梅蘭菊無竹','還沒畫完的畫'];
+const Q=['','大任務一','大任務二','大任務三','片尾'],NAME=['','小盞的三個遊戲','梅蘭菊無竹','爺爺去哪了','還沒畫完的畫'];
 const css=document.createElement('style');css.textContent=`
 #lkHopTab{position:fixed;right:0;top:46%;z-index:60;writing-mode:vertical-rl;padding:13px 9px;border:1px solid #f1d79a;border-right:0;border-radius:12px 0 0 12px;background:#132c2ad9;color:#ffe9b0;font:600 15px/1 "Noto Serif TC",serif;letter-spacing:.14em;cursor:pointer;display:none;touch-action:manipulation}
 body.lk #lkHopTab{display:block}body.hopping #lkHopTab{display:none}
@@ -45,7 +48,7 @@ let todo=[];const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const same=(a,b)=>Array.isArray(a)?Array.isArray(b)&&a.length===b.length:a&&typeof a==='object'?b&&Object.keys(a).length===Object.keys(b).length:a===b,val=p=>typeof p==='function'?p():p||{};
 const nowOf=l=>{let b=0,n=-1;l.forEach(([,p],i)=>{const o=val(p),k=Object.keys(o);if(k.every(q=>same(o[q],S.part[q]))&&k.length>n){n=k.length;b=i}});return b};
 function draw(){todo=[];let h='<header><b>跳任務</b><button type="button" data-x="1">關閉</button></header>',q=0;const btn=(t,o,on)=>{todo.push(o);return '<button type="button" data-n="'+(todo.length-1)+'"'+(on?' class="now"':'')+'>'+esc(t)+'</button>'};
- MAIN.forEach((m,i)=>{if(m.q!==q){h+=(q?'</div>':'')+'<h4>'+Q[m.q]+'　'+NAME[m.q]+'</h4><div class="g">';q=m.q}const l=PARTS[m.k]||[[m.name]],n=S.main===i?nowOf(l):-1;l.forEach(([t,p,at],j)=>h+=btn(t,()=>({main:i,part:val(p),at:typeof at==='function'?at():at}),j===n))});
+ MAIN.forEach((m,i)=>{if(m.q!==q){h+=(q?'</div>':'')+'<h4>'+Q[m.q]+'　'+NAME[m.q]+'</h4><div class="g">';q=m.q}const l=PARTS[m.k]||[[m.name]],n=S.main===i?nowOf(l):-1;l.forEach(([t,p,at,dn],j)=>h+=btn(t,()=>({main:i,part:val(p),at:typeof at==='function'?at():at,done:dn?dn():null}),j===n))});
  h+='</div><h4>小任務</h4>';for(const s of SIDE)h+='<h5>'+esc(s.name)+'（'+esc(s.who)+'）'+(S.side[s.id]?'　做過了':'')+'</h5><div class="g">'+(SP[s.id]||[['開始']]).map(([t,p,at])=>btn(t,()=>({side:s.id,part:val(p),at}))).join('')+'</div>';box.innerHTML=h}
 const open=()=>{draw();box.hidden=false;const n=box.querySelector('.now');n&&n.scrollIntoView({block:'center'})};
 tab.onclick=open;ui.addEventListener('click',e=>{if(e.target.closest('button')?.dataset.a==='hop')open()});

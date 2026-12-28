@@ -20,7 +20,7 @@ def shot(n): c({'shot':'/tmp/cave/s/%s.jpg'%n,'ck':1})
 def tap(x,y): c({'tap':[x,y]}); 
 def st(): return js('HU.st()')
 def load(url='/three-maps/?zone=cloudlake',S=None,how=False,extra=None):
-    store={'yunhu.story.v2':dict({'main':0,'part':{},'side':{},'got':[],'seed':12345,'track':'main','v':4},**(S or {}))}
+    store={'yunhu.story.v2':dict({'main':0,'part':{},'side':{},'got':[],'seed':12345,'track':'main','v':5},**(S or {}))}
     if not how: store['yunhu.how']={k:1 for k in ('敲竹子','蘭花仙的扇子','看影子','四個人一首歌','五個茶杯','轉經輪','照影子','畫影子','補敲晨鐘','坐好','泡茶','聞聞看','接花瓣','編花環','聽竹子','送山羊過湖','釣龍魚')}
     else: store['yunhu.how']=None
     if extra: store.update(extra)
@@ -56,7 +56,7 @@ def talkall(gap=2600):
         if talking(gap) is None: break
         out+=talk()
     return out
-AFTER={'main':27,'shadow':1,'part':{'note':1}}
+AFTER={'main':31,'shadow':1,'part':{'note':1}}
 def bookbtn(sel): js("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='任務簿');b.click()})()"); run(400); js("document.querySelector('%s').click()"%sel)
 def side(id,S=None):
     load('/three-maps/?zone=cloudlake',S or AFTER); bookbtn('[data-side=%s]'%id); run(2600); r=act('說話'); t=talking(9000); return r,t
