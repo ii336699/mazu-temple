@@ -25,15 +25,15 @@ const PARTS={
  plates:[['洞府　三塊石板'],['去抱石頭',{plate:1},P.友],...SEE.map((v,i)=>['陪石頭看風景　'+(i+1),{plate:1,stone:'手',see:i},v.s]),['把石頭放上石板',{plate:1,stone:'手',see:SEE.length},P.洞],['一起踩石板',{plate:1,stone:st,see:SEE.length,tip:1},P.洞],['進洞府拿圖',{plate:1,stone:st,see:SEE.length,tip:1,open:1},[DOOR[0]-3,DOOR[1]]]],
  view1:[['對風景　第 1 張圖']],view2:[['對風景　第 2 張圖']],view3:[['對風景　第 3 張圖']],
  top:[['塔頂見爺爺']],stroke:[['畫小盞的影子']],
- end2:[['渡口照水面、踩影子'],['小盞出門',{tag2:1},()=>GATE.kid],['小盞回來',{tag2:1,dusk:1},()=>GATE.kid]],
+ end2:[['渡口照水面、踩影子'],['小盞出門',{tag2:1},()=>GATE.kid]],
  mei:[['四姊妹吵架']],lan:[['問蘭花仙']],ju:[['問菊花仙']],
  bamboo:['敲竹子','搧風','看影子'].map((t,i)=>['找竹仙　'+t,{zh:i*3},[SPOT[i].c[0],SPOT[i].c[1]+5]]),
- last:[['山亭和好、合唱']],film:[['茶亭看片尾']]};
+ last:[['山亭和好、合唱']],film:[['小盞晚上回來，接片尾《相伴》',{},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]],['片尾《相伴》還沒看完',{home:1},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]]]};
 const isle=[-12.6,-19.1];isle.exact=1;
 const SP={cl_s02:[['從頭',{sit:0}],['數風鈴',{sit:1}],['跟著呼吸',{sit:2}]],cl_s03:[['從頭',{tea:0}],['倒三杯茶',{tea:.5}],['猜哪杯是小盞泡的',{tea:1}]],
  cl_s05:[['從頭',{lan5:0}],['剩最後一次',{lan5:4}]],cl_s10:[['從頭',{dragon:0,clue:null}],['看三個痕跡',{dragon:1,clue:[]}],['搭船釣龍魚',{dragon:2,clue:null},P.灣]],
  cl_s11:[['從頭',{fly:0,ev:null}],['渡口水上飄',{fly:1,ev:[]},P.渡],['小島找證據',{fly:2,ev:[]},isle],['當面問老漁翁',{fly:3,ev:['石頭',...Object.keys(EVP)]},P.渡]]};
-const Q=['','大任務一','大任務二','大任務三','片尾'],NAME=['','小盞的三個遊戲','梅蘭菊無竹','爺爺去哪了','還沒畫完的畫'];
+const Q=['','大任務一','大任務二','大任務三','片尾'],NAME=['','小盞的三個遊戲','梅蘭菊無竹','爺爺去哪了','相伴'];
 const css=document.createElement('style');css.textContent=`
 #lkHopTab{position:fixed;right:0;top:46%;z-index:60;writing-mode:vertical-rl;padding:13px 9px;border:1px solid #f1d79a;border-right:0;border-radius:12px 0 0 12px;background:#132c2ad9;color:#ffe9b0;font:600 15px/1 "Noto Serif TC",serif;letter-spacing:.14em;cursor:pointer;display:none;touch-action:manipulation}
 body.lk #lkHopTab{display:block}body.hopping #lkHopTab{display:none}
