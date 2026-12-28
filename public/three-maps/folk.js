@@ -905,7 +905,7 @@ function liveSkin(G,u,t,dt){const d=G.userData,b=u.skin,p=u.ph,S=Math.sin,C=Math
  if(d.fly){A=POSE.fly.slice();A[1]+=d.fly.vy*.035;A[5]+=d.fly.vy*.035;A[0]+=.05*S(t*5);A[4]-=.05*S(t*5);hx-=d.fly.pit*.55;lean=0;up=0;fast=8}
  for(let i=0;i<8;i++)u.a[i]+=(A[i]-u.a[i])*C(1,dt*fast);pose(u);
  const l=d.fly?0:st*amp;b.legL.rotation.x=d.sit?-1.42:d.fly?.55+.06*S(t*4):l;b.legR.rotation.x=d.sit?-1.42:d.fly?.30-.06*S(t*4):-l;/* sit：坐在雪橇上，腳往前伸 */
- b.hips.rotation.set(0,-twist*.7,roll);b.chest.rotation.set(lean,twist*1.5,-roll*1.4+sh);b.chest.scale.set(1+.004*br,1+.010*br,1+.006*br);b.head.rotation.set(hx-lean*.7,hy-twist*.7,hz);u.up=up;d.body.position.y=up;d.body.position.x=sh;
+ b.hips.rotation.set(0,-twist*.7,roll);/* look＝頭要看哪個方向（世界的角度）：頭慢慢轉過去，胸口跟一點點 */{const L=d.look==null?0:Math.max(-1.1,Math.min(1.1,Math.atan2(Math.sin(d.look-G.rotation.y),Math.cos(d.look-G.rotation.y))));u.lk=(u.lk||0)+(L-(u.lk||0))*C(1,dt*2.8);if(d.look!=null)hy*=.3;hy+=u.lk*.82}b.chest.rotation.set(lean,twist*1.5+(u.lk||0)*.18,-roll*1.4+sh);b.chest.scale.set(1+.004*br,1+.010*br,1+.006*br);b.head.rotation.set(hx-lean*.7,hy-twist*.7,hz);u.up=up;d.body.position.y=up;d.body.position.x=sh;
  u.costume.solve(u,d,t,dt)}
 /* 模型還沒到之前的空位：什麼都看不到，只記住圖層和要不要影子 */
 function blank(h){const G=new T.Group(),o=new T.Mesh(new T.BufferGeometry(),M('#888888'));o.visible=false;o.castShadow=true;G.add(o);G.userData={h};return G}
