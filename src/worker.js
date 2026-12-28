@@ -1292,7 +1292,7 @@ export class Lobby extends DurableObject {
       if (have < 0) return json({ ok: false, none: true });
       if (op === "sell") { delete HS[have]; await this.ctx.storage.put("HS", HS); await this.ctx.storage.delete("HR:" + have); return json({ ok: true, l: have }); }
       if (op === "up") { if (have < 0) return json({ ok: false }); HS[have].up = 1; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have }); } /* (11/26 主委「買小間房子的人 可以在裡面加蓋成大間 外觀也會變成兩層樓」「付完錢馬上完成」) */
-      if (op === "tier") { const H = HS[have], t = tier(b.t), was = H.t === undefined ? (b.init ? t : H.up ? 2 : 0) : H.t; if (b.init && H.t !== undefined) return json({ ok: true, ln: H.ln || null }); const m = money(b.ln);
+      if (op === "tier") { const H = HS[have], t = tier(b.t), was = H.t === undefined ? (b.init ? t : H.up ? 1 : 0) : H.t; if (b.init && H.t !== undefined) return json({ ok: true, ln: H.ln || null }); const m = money(b.ln);
         if (m) { if (H.ln) return json({ ok: false, noloan: true }); const L0 = await loan(m, was); if (!L0) return json({ ok: false, noloan: true }); H.ln = L0; }
         H.t = t; H.up = t > 0 ? 1 : 0; if (H.ln && H.ln.f > t) H.ln.f = t; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have, ln: H.ln || null }); } /* (擴建、縮小; init: an owner from before the change) */
       if (op === "pay") { const H = HS[have], a = money(b.a); if (!H.ln || !a) return json({ ok: false }); H.ln.l = Math.max(0, H.ln.l - a); if (!H.ln.l) delete H.ln; await this.ctx.storage.put("HS", HS); return json({ ok: true, ln: H.ln || null }); }
