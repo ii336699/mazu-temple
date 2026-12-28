@@ -740,6 +740,7 @@ function fitCostume(id,kind,b,e){
     case 'bouquet':pose(0,0,0,.166,.386,.095);grip(.035*s,.004*s,.005);break;
     case 'flute':pose(0,0,0,s<0?.217:.174,.47-lower*.058,.12);grip(s<0?-.174:.079,-.008,.003);break;
     case 'rest':
+     if(d.sit){pose(.075,.405+lift,.250,.190,.372,.120);break}/* 坐雪橇，兩手抓韁繩 */
      if(id==='heshang'){
        // 手掌放鬆，沿袈裟兩側擺動。
        const sway=s*st;
@@ -886,7 +887,7 @@ function loadSkin(id,G,sub){const f=FILE[id]||id;return model('models/'+f+'.glb?
 const setArm=(b,f,s,d,w,i,k)=>{b.rotation.set(-w,0,-s*d);f.rotation.set(0,-s*k,-s*i)};
 function pose(u,tw){const a=u.a,b=u.skin;setArm(b.armL,b.foreL,1,a[0],a[1],a[2],a[3]);setArm(b.armR,b.foreR,-1,a[4],a[5],a[6],a[7])}
 function liveSkin(G,u,t,dt){const d=G.userData,b=u.skin,p=u.ph,S=Math.sin,C=Math.min;dt=C(dt,.1);updateFace(u.face,d,dt);
- /* 走多快腳就動多快 */const x=G.position.x,z=G.position.z;if(u.lx!==null&&dt>0){const v=Math.hypot(x-u.lx,z-u.lz)/dt;u.vel+=((v>14?0:v)-u.vel)*C(1,dt*8)}u.lx=x;u.lz=z;const go=d.moving||u.vel>.35?1:0;u.mv+=(go-u.mv)*C(1,dt*9);u.sd+=((d.sad||d.sleep?1:0)-u.sd)*C(1,dt*3);const w=u.mv;u.step+=dt*C(15,Math.max(6.2,u.vel*3.1));const st=S(u.step),amp=C(.86,.42+u.vel*.085)*w;
+ /* 走多快腳就動多快 */const x=G.position.x,z=G.position.z;if(u.lx!==null&&dt>0){const v=Math.hypot(x-u.lx,z-u.lz)/dt;u.vel+=((v>14?0:v)-u.vel)*C(1,dt*8)}u.lx=x;u.lz=z;const go=!d.sit&&(d.moving||u.vel>.35)?1:0;u.mv+=(go-u.mv)*C(1,dt*9);u.sd+=((d.sad||d.sleep?1:0)-u.sd)*C(1,dt*3);const w=u.mv;u.step+=dt*C(15,Math.max(6.2,u.vel*3.1));const st=S(u.step),amp=C(.86,.42+u.vel*.085)*w;
  const br=S(t*1.9+p);let hx=.04*S(t*.9+p)*(1-w)+.32*u.sd+.03*w,hy=.11*S(t*.53+p*2)*(1-u.sd)*(1-w*.6),hz=.04*S(t*1.1+p),up=Math.abs(st)*.040*w,lean=.07*w+C(.10,u.vel*.012)*w,twist=.10*st*w,roll=.022*S(u.step)*w,q=u.kind,sh=0,shz=0,fast=10,tail=0;
  let A=POSE[q];const twoHands=['bamboo','plum','teapot','cup','clasp','bouquet','incense','pray','flute'].includes(q);
  if(w>.05){const s=st*(twoHands?.10:.52)*w,r=POSE[twoHands?q:q==='rest'||q==='back'?'rest':q];A=r.slice();A[1]+=-s;A[5]+=(['oar','staff','fan','rod','brush'].includes(q)?.2:1)*s;A[3]+=.12*w;A[7]+=.12*w}
@@ -903,7 +904,7 @@ function liveSkin(G,u,t,dt){const d=G.userData,b=u.skin,p=u.ph,S=Math.sin,C=Math
  if(d.paint){const P=d.paint;lean+=.13;hx=P.look?.16+.05*S(t*2.1):.34+.03*S(t*1.1);hy=P.look?.22*S(t*.8):-P.x*.55;hz=P.look?.10*S(t*.6):.03}
  if(d.fly){A=POSE.fly.slice();A[1]+=d.fly.vy*.035;A[5]+=d.fly.vy*.035;A[0]+=.05*S(t*5);A[4]-=.05*S(t*5);hx-=d.fly.pit*.55;lean=0;up=0;fast=8}
  for(let i=0;i<8;i++)u.a[i]+=(A[i]-u.a[i])*C(1,dt*fast);pose(u);
- const l=d.fly?0:st*amp;b.legL.rotation.x=d.fly?.55+.06*S(t*4):l;b.legR.rotation.x=d.fly?.30-.06*S(t*4):-l;
+ const l=d.fly?0:st*amp;b.legL.rotation.x=d.sit?-1.42:d.fly?.55+.06*S(t*4):l;b.legR.rotation.x=d.sit?-1.42:d.fly?.30-.06*S(t*4):-l;/* sit：坐在雪橇上，腳往前伸 */
  b.hips.rotation.set(0,-twist*.7,roll);b.chest.rotation.set(lean,twist*1.5,-roll*1.4+sh);b.chest.scale.set(1+.004*br,1+.010*br,1+.006*br);b.head.rotation.set(hx-lean*.7,hy-twist*.7,hz);u.up=up;d.body.position.y=up;d.body.position.x=sh;
  u.costume.solve(u,d,t,dt)}
 /* 模型還沒到之前的空位：什麼都看不到，只記住圖層和要不要影子 */

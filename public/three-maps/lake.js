@@ -99,7 +99,7 @@ const give=(name,from,mute)=>{if(!S.got.some(g=>g.name===name))S.got.push({name,
 const game=async(id,p)=>{H.lock=true;const v=await p;if(id===run)H.lock=false;alive(id);if(v===false)throw ABORT;return v};
 const go=async(id,zone)=>{alive(id);if(L.state().zoneId!==zone){await X.enter(zone)}};
 const K='小盞｜',LP=window.LakePaint;
-let PL,SG,FLY,BB,MIX,TWO,CLUE,TREAD,FILM,TRAIL=null,isle=null;const act=(n,k,t)=>()=>{const q=cast.byName(n);if(q)q.G.userData[k]=t},must=v=>{if(v===false||v==null)throw ABORT;if(kid&&!kid.gone){kid.follow=true;kid.y=undefined}return v};const EV={},EVP={手印:[-10.72,-18.78],葫蘆:[-13.3,-19.3],花褲子:[-14.7,-20.0]},evShow=()=>{const d=S.side.cl_s11,h=S.part.ev||[];if(EV.pants){EV.pants.visible=!d&&!h.includes('花褲子');EV.gourds.visible=!d&&!h.includes('葫蘆')}};const ISLE=[-8.85,-20.05,-.62],DOCK=[-1.8,30.8];
+let SLED,PL,SG,FLY,BB,MIX,TWO,CLUE,TREAD,FILM,TRAIL=null,isle=null;const act=(n,k,t)=>()=>{const q=cast.byName(n);if(q)q.G.userData[k]=t},must=v=>{if(v===false||v==null)throw ABORT;if(kid&&!kid.gone){kid.follow=true;kid.y=undefined}return v};const EV={},EVP={手印:[-10.72,-18.78],葫蘆:[-13.3,-19.3],花褲子:[-14.7,-20.0]},evShow=()=>{const d=S.side.cl_s11,h=S.part.ev||[];if(EV.pants){EV.pants.visible=!d&&!h.includes('花褲子');EV.gourds.visible=!d&&!h.includes('葫蘆')}};const ISLE=[-8.85,-20.05,-.62],DOCK=[-1.8,30.8];
 /* ================= 大任務 ================= */
 /* 大任務二：蘭花仙話多，留在梅樹旁邊等你問；問完才回蘭花谷 */
 const lanBy=()=>{const n=cast.byName('蘭花仙');if(!n)return;const p=spot(-16.3,51.1);[n.x,n.z]=p;n.y=undefined;n.out=1;n.face=atan2(-19.1-p[0],55.3-p[1])},lanHome=()=>{const n=cast.byName('蘭花仙');if(!n)return;[n.x,n.z]=n.home;n.out=0};
@@ -129,12 +129,20 @@ async function teaTalk(id){let hero=null;kid.follow=false;kid.gone=true;try{cons
  }finally{hero&&hero.parent?.remove(hero);kid.gone=false;kid.y=undefined;H.sky=null;window.LakeRush=0}}
 /* 天色快轉：九秒從白天、黃昏走到滿天星星，雲也跟著跑（主委 12/28 03:12「那時候天空要是晚上」） */
 async function duskFall(id,lines){const T1=quick?250:9000,t0=performance.now();let on=true;G.tone(392,1.6,'sine',.05);G.tone(330,2.2,'sine',.04,.5);const run_=(async()=>{while(on&&id===run){const q=min(1,(performance.now()-t0)/T1),e=q*q*(3-2*q);H.sky=2*e;window.LakeRush=q<1?260*sin(q*PI):0;if(q>=1)break;await wait(30)}window.LakeRush=0})();try{await talk(id,lines);H.lock=true;await run_;alive(id);S.part.dusk=1;save();await wait(quick?10:1100);alive(id)}finally{on=false;window.LakeRush=0}}
-/* 晚上，他自己從門外跑回來 */
-async function comeHome(id){const y=yeyeGate(),s=GATE.kid,cy=X.zone.ground(...s),cam=new T.Vector3(s[0]+.7,cy+1.75,s[1]-5.6),look=new T.Vector3(s[0]-.3,cy+1.0,s[1]+4);try{
+/* 晚上，他自己從門外回來 */
+async function comeHome(id){const y=yeyeGate(),s=GATE.kid,cy=X.zone.ground(...s),po=X.camera.aspect<1,cam=new T.Vector3(s[0]+.7,cy+1.75,s[1]-5.6),look=new T.Vector3(s[0]-.3,cy+1.0,s[1]+4);
+ /* 騎哈士奇雪橇從山後面的路回來（主委 12/28 17:17）。停在門裡，坐在雪橇上喊。回傳的 off() 把雪橇收掉、小盞站回地上 */
+ const M=await Promise.race([SLED.load(),wait(quick?20000:9000).then(()=>null)]);alive(id);if(!M)return runHome(id,y,s,cam,look);
+ let R=null,near=0;const c2=new T.Vector3(),l2=new T.Vector3(),c3=new T.Vector3(),l3=new T.Vector3(),off=()=>{if(!R)return;R.off();R=null;H.cam=null;if(kid){[kid.x,kid.z]=GATE.kid;kid.G.position.set(kid.x,X.zone.ground(kid.x,kid.z),kid.z);kid.follow=true;faceMe(kid)}};
+ try{await fade(()=>{kid.gone=false;kid.follow=false;kid.G.visible=true;R=SLED.ride(M,kid,[s[0]+.1,s[1]+1.3],quick);const m=spot(s[0]+.7,s[1]-4.4);X.put(m[0],m[1],s[0],s[1]);y.face=atan2(s[0]-y.x,s[1]+3-y.z);H.lock=true;
+   H.cam={fix:1,apply(dt){if(!R)return;R.step(min(.06,dt));if(R.left<34&&R.left>13.5){/* 中間換到路上：鏡頭在他前面倒退著拍 */R.ahead(po?6.6:5.6,c3);const a=R.yaw,k=R.p;X.camera.position.set(c3.x+cos(a)*1.15,c3.y+1.5,c3.z-sin(a)*1.15);X.camera.lookAt(l3.set(k.x,k.y+.72,k.z));return}near+=((R.left<8.5?1:0)-near)*min(1,dt*1.7);const e=near*near*(3-2*near);c2.set(s[0]+(po?.75:1.5),cy+(po?1.8:1.6),s[1]-(po?4.3:2.9));l2.set(s[0]+(po?.02:.1),cy+(po?.66:.78),s[1]+.9);X.camera.position.copy(c3.lerpVectors(cam,c2,e));X.camera.lookAt(l3.lerpVectors(look,l2,e))}}},500);alive(id);
+  say('（門外有鈴鐺聲，越來越近。）',2800);while(!R.done){await wait(30);alive(id)}await wait(quick?20:900);alive(id);return off}catch(e){off();throw e}}
+/* 雪橇沒下載到的時候：用跑的 */
+async function runHome(id,y,s,cam,look){try{
   await fade(()=>{kid.gone=false;kid.follow=false;kid.y=undefined;[kid.x,kid.z]=[s[0]-.1,s[1]+15];kid.face=PI;kid.G.visible=true;kid.G.position.set(kid.x,X.zone.ground(kid.x,kid.z),kid.z);kid.G.rotation.y=PI;const m=spot(s[0]+.7,s[1]-4.4);X.put(m[0],m[1],s[0],s[1]);y.face=atan2(s[0]-y.x,s[1]+3-y.z);H.lock=true;H.cam={fix:1,apply(){X.camera.position.copy(cam);X.camera.lookAt(look)}}},500);alive(id);
   say('（門外有腳步聲，跑得好急。）',2600);await wait(quick?20:900);let l=performance.now();while(kid.z>s[1]+.05){await wait(16);alive(id);const n=performance.now(),v=min(.06,(n-l)/1000)*4.7*(quick?6:1);l=n;const d=kid.z-s[1];kid.z-=min(d,v);kid.x+=(s[0]-kid.x)*min(1,v/max(d,.4));kid.face=PI;kid.G.userData.moving=true}
   kid.G.userData.moving=false;[kid.x,kid.z]=s;kid.G.userData.hop=3;await wait(quick?20:800);alive(id)}finally{H.cam=null;kid.G.userData.moving=false}
- faceMe(kid);kid.follow=true;y.face=atan2(kid.x-y.x,kid.z-y.z)}
+ faceMe(kid);kid.follow=true;y.face=atan2(kid.x-y.x,kid.z-y.z);return ()=>{}}
 /* 大任務的獎勵：毛筆寫的一張卡，看完自己收起來 */
 const prize=(id,name,kind,from)=>new Promise((res,rej)=>{give(name,from,1);H.lock=true;$('lkPic')?.remove();const d=document.createElement('div');d.id='lkPic';d.className='prize';d.innerHTML='<figure><small>'+from+'　完成</small><b></b><span>'+kind+'　・　收在任務簿的「收藏」裡</span></figure><button>收下</button>';d.querySelector('b').textContent=name;ui.append(d);const kill={run:id,at:[0,0],r:0,auto:1,kill:()=>{drop(kill);d.remove();rej(ABORT)}};points.push(kill);d.querySelector('button').onclick=()=>{drop(kill);d.remove();if(id===run)H.lock=false;res()};if(quick)setTimeout(()=>d.querySelector('button')?.onclick(),120)});
 const MAIN=[
@@ -189,13 +197,13 @@ const MAIN=[
 {q:3,k:'stroke',sky:0,zone:'cloudlake',at:()=>TER(5.25,67.5),name:'小盞的影子',do:'跟爺爺一起握筆，替小盞畫上影子',async run(id){const q=TER(5.25,67.5);if(!cast.list.some(c=>c.id==='yeye')||hypot(kid.x-q[0],kid.z-q[1])>1.2){if(hypot(X.x-kid.x,X.z-kid.z)<26)await fade(()=>terrace(false),250);else terrace(false);alive(id)}await reach(id,q,6.5);if(!S.shadow){await talk(id,['爺爺｜來，小盞站好，不要動。','爺爺｜從腳開始，沿著虛線畫一圈，畫到另一隻腳。']);if(!await PL.shade(id,kid,q))throw ABORT;S.shadow=1;save();ghost(kid.G,false)}{/* 說「它會一直陪著你」的時候，鏡頭要看得到地上的影子 */const [ux,uz]=(q=>q.map(v=>v/hypot(...q)))(SH()),y=X.zone.ground(kid.x,kid.z),w=X.camera.aspect<1?1.28:1,cp=new T.Vector3(kid.x+ux*1.9*w+uz*2.0*w,y+1.95*w,kid.z+uz*1.9*w-ux*2.0*w),cn=X.camera.aspect<1?.42:.95,cl=new T.Vector3(kid.x+ux*cn,y+(X.camera.aspect<1?.28:.10),kid.z+uz*cn);let k=0;const p0=X.camera.position.clone(),q0=X.camera.quaternion.clone(),q1=new T.Quaternion(),M4=new T.Matrix4().lookAt(cp,cl,new T.Vector3(0,1,0));q1.setFromRotationMatrix(M4);H.cam={fix:1,apply(dt){k=min(1,k+dt/1.1);const e=k*k*(3-2*k);X.camera.position.lerpVectors(p0,cp,e);X.camera.quaternion.copy(q0).slerp(q1,e)}};try{await talk(id,['爺爺｜它會一直陪著你，走到哪裡都是。','爺爺｜去吧，先帶它去渡口照照水。玩夠了，到月洞門找我。'])}finally{H.cam=null}}await fade(()=>{remove(cast.list.find(c=>c.id==='yeye'));yeyeGate();kid.follow=true},400)}},
 {q:3,k:'end2',sky:()=>S.part.dusk?2:0,zone:'cloudlake',at:P.渡,name:'最後一個遊戲',do:'帶小盞去渡口，照照水面',async run(id){if(!S.part.tag2){await reach(id,P.渡,6);await talk(id,['（小盞趴在渡口邊往下看。湖裡有一個人，也趴著看他。）',K+'哇！','（他伸手去摸，水面的人也伸出手。）',K+'我知道有一個遊戲叫踩影子！',K+'以前我沒有影子，都不能玩。現在可以了！',K+'這裡會掉進水裡。我們去岸上玩！']);await lead(id,snap(-2.2,44.6),{lines:['小盞：「來這邊！這邊比較大！」']});kid.follow=true;await tagGame(id);S.part.tag2=1;save();await talk(id,[K+'有影子真好！！','（這一次，他是笑著喊的。）',K+'對了！爺爺在月洞門等我們！',K+'走，我帶你過去！'])}
   if(!S.part.dusk){yeyeGate();await lead(id,GATE.kid,{near:4.4,lines:['小盞：「快點快點！」','小盞：「影子也跟上了！」'],late:'小盞：「在這邊！」'});await talk(id,['（小盞站在月洞門前面，抱著那張地圖。）','爺爺｜茶壺帶了嗎？',K+'帶了！這次不會灑出來。',K+'爺爺，我會回來跟你說外面長怎樣！','爺爺｜那我先把茶煮好。']);
-  await walkOut(id);await teaTalk(id)}}},
+  SLED.load();await walkOut(id);await teaTalk(id)}}},
 /* 片尾《相伴》（主委 12/28 17:11）：晚上小盞從月洞門跑回來，喊「爺爺！我回來了！！」就接動畫，動畫的第一句也是這一句。
    動畫在 film/xiangban/（另一個帳號做的，說明在它的 README.md）。沒看完就離開，走回月洞門再按一次。以前的片尾《還沒畫完的畫》（lakefilm.js）留著，沒有接進任務 */
-{q:4,k:'film',sky:2,zone:'cloudlake',at:()=>GATE.kid,name:'相伴',do:'去月洞門，等小盞回來',async run(id){yeyeGate();
-  if(!S.part.home){await reach(id,GATE.kid,10);await comeHome(id);await talk(id,[K+'爺爺！我回來了！！']);S.part.home=1;give('青山玉簪','大任務三',1)}
+{q:4,k:'film',sky:2,zone:'cloudlake',at:()=>GATE.kid,name:'相伴',do:'去月洞門，等小盞回來',async run(id){yeyeGate();SLED.load();let off=()=>{};try{
+  if(!S.part.home){await reach(id,GATE.kid,10);off=await comeHome(id);await talk(id,[K+'爺爺！我回來了！！']);S.part.home=1;give('青山玉簪','大任務三',1)}
   else{H.goal=GATE.kid;H.goalText='去月洞門，聽小盞說外面的事';await press(id,'聽小盞說外面的事',GATE.kid,5.5)}
-  if(!await showFilm(id))throw ABORT;await fade(()=>{remove(cast.list.find(c=>c.id==='yeye'));putYeye()},400);await prize(id,'青山玉簪','頭飾','大任務三')}}];
+  if(!await showFilm(id))throw ABORT;await fade(()=>{off();remove(cast.list.find(c=>c.id==='yeye'));putYeye()},400);await prize(id,'青山玉簪','頭飾','大任務三')}finally{off()}}}];
 /* 播放《相伴》：看完或按「跳過」才算數。播的時候雲湖的畫面先停著不畫，手機才不會兩邊一起跑 */
 async function showFilm(id){if(quick||window.LakeQuick)return true;const still=()=>{};H.lock=true;try{const {play}=await import('./film/xiangban/player.js?v=1');alive(id);H.film=still;const r=await play({H,isCurrent:()=>id===run});if(H.film===still)H.film=null;alive(id);if(r==='error')say('畫卷暫時打不開，等一下再試一次',4200);return r==='ended'||r==='skipped'}catch(e){if(e===ABORT)throw e;alive(id);console.warn('相伴載入失敗',e);say('畫卷暫時打不開，等一下再試一次',4200);return false}finally{if(H.film===still)H.film=null}}
 /* 一群人排成一排（微微的弧形），面向玩家，誰都不會擋到誰 */
@@ -474,7 +482,7 @@ const wearAntler=()=>{try{return ['cap61_antler','shiming71'].includes(JSON.pars
 const H=window.LakeHook={get paused(){return !$('lkGame').hidden},lock:false,owns:z=>ZONES.includes(z),frame,view:null};
 /* 測試版直接當作戴著，不然測不了水上飄；正式版只看玩家頭上有沒有戴 */
 /* 測試站＝前面有別的字的網址（audio-fix-、lake-next-…）；正式站是 mazu-temple. 開頭 */const TESTING=/[a-z0-9]-mazu-temple\.|127\.0\.0\.1|localhost/.test(location.hostname),antlerOn=()=>wearAntler()||TESTING&&S.antler!==0;
-const ENV={antler:antlerOn,X,T,H,G,F,say,wait,alive,snap,extra,cast,addPoint,drop,ghost,isRun:i=>i===run,P,TOPY:17.2,fade,ABORT,talk,rng,S,save,faceMe,put,remove};PL=window.LakePlay(ENV);FLY=window.LakeFly(ENV,PL);SG=window.LakeSide(ENV,PL);BB=window.LakeBamboo(ENV,PL);MIX=window.LakeMix(ENV,PL);CLUE=window.LakeClue(ENV);TREAD=window.LakeTread(ENV);TWO=window.LakeTwo({...ENV,crown:g=>S.side.cl_s06&&stoneCrown({G:g})},PL);/* 片尾動畫 */FILM=window.LakeFilm({...ENV,PL,TREAD,onRoof,mapBoard,/* 片尾自己的一扇石門，不動到遊戲裡那一扇 */stoneDoor(){const old=door;stoneDoor();const d=door;door=old;return d},DOOR,WIDE});const LIFE=window.LakeLife({...ENV,kid:()=>kid,PL:()=>PL,ix:k=>MAIN.findIndex(m=>m.k===k),side:()=>sideOn});
+const ENV={antler:antlerOn,X,T,H,G,F,say,wait,alive,snap,extra,cast,addPoint,drop,ghost,isRun:i=>i===run,P,TOPY:17.2,fade,ABORT,talk,rng,S,save,faceMe,put,remove};SLED=window.LakeSled({X,T,G});PL=window.LakePlay(ENV);FLY=window.LakeFly(ENV,PL);SG=window.LakeSide(ENV,PL);BB=window.LakeBamboo(ENV,PL);MIX=window.LakeMix(ENV,PL);CLUE=window.LakeClue(ENV);TREAD=window.LakeTread(ENV);TWO=window.LakeTwo({...ENV,crown:g=>S.side.cl_s06&&stoneCrown({G:g})},PL);/* 片尾動畫 */FILM=window.LakeFilm({...ENV,PL,TREAD,onRoof,mapBoard,/* 片尾自己的一扇石門，不動到遊戲裡那一扇 */stoneDoor(){const old=door;stoneDoor();const d=door;door=old;return d},DOOR,WIDE});const LIFE=window.LakeLife({...ENV,kid:()=>kid,PL:()=>PL,ix:k=>MAIN.findIndex(m=>m.k===k),side:()=>sideOn});
 /* 釣魚、抓蟲、挖東西在 lakewild/（自己掛在 LakeHook 上），這裡只問它蒐集到哪、村民知道什麼 */const WILD=()=>window.YunhuWild;
 const mainAt=()=>{if(H.hunt&&!H.goal)return null;const m=MAIN[S.main];return m&&m.zone===zoneId?pos(H.goal||m.at):null};
 /* 玩到一半離開：小盞的狀態全部還原。畫影子那一步他要留在塔下，不動 */
