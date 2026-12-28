@@ -1,199 +1,4 @@
 (()=>{"use strict";
-// 短煙火。每發確定位置後都留在原地。尾跡、光芯與星粉共用一份緩衝及一次繪製。
-function createRevelryFX(T,root,low){
-  const cap=low?3:5, sparks=low?66:110, cuts=low?5:8;
-  const verts=(cuts+1)*2+4, count=cap*sparks*verts, stride=14;
-  const data=new T.InterleavedBuffer(new Float32Array(count*stride),stride);
-  data.setUsage(T.DynamicDrawUsage);
-  const geom=new T.BufferGeometry(),uv=new Float32Array(2*count),idx=[];
-  for(let i=0;i<count;i+=verts){
-    for(let j=0;j<verts;j++){
-      uv[(i+j)*2]=(j&1)?1:-1;
-      uv[(i+j)*2+1]=j<verts-4?(j>>1)/cuts:j<verts-2?2:4;
-    }
-    for(let j=0;j<=verts-4;j+=2){
-      if(j===verts-6)continue;
-      const a=i+j; idx.push(a,a+1,a+2,a+1,a+3,a+2);
-    }
-  }
-  geom.setAttribute('uv',new T.BufferAttribute(uv,2)); geom.setIndex(idx);
-  const attr=(k,n,o)=>geom.setAttribute(k,new T.InterleavedBufferAttribute(data,n,o));
-  attr('position',3,0);attr('nyDir',4,3);attr('nyLife',4,7);attr('nyColor',3,11);
-  const size=new T.Vector2(1280,720);
-  const uniforms={nyTime:{value:0},nyNight:{value:0},nyScreen:{value:size}};
-  const mat=new T.ShaderMaterial({
-    uniforms,transparent:true,depthTest:true,depthWrite:false,side:T.DoubleSide,
-    blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,
-    blendDst:T.OneMinusSrcAlphaFactor,toneMapped:false,
-    vertexShader:`
-    uniform float nyTime;
-    uniform vec2 nyScreen;
-    attribute vec4 nyDir,nyLife;
-    attribute vec3 nyColor;
-    varying vec3 vTint;
-    varying vec2 vXY;
-    varying float vFade;
-    varying float vHead;
-    void main(){
-      float age=nyTime-nyLife.x;
-      float duration=nyLife.y;
-      if(age<0.0||age>=duration){gl_Position=vec4(2.,2.,0.,1.);return;}
-      float r=age/duration;
-      bool rise=nyLife.z<0.;
-      bool head=uv.y>1.;
-      float u=head?0.:uv.y;
-      float t=clamp(r-u*abs(nyLife.z),0.,1.);
-      float p=rise ? t*(1.47-.47*t) : 1.14*(1.-exp(-2.12*t));
-      float f=rise ? 1.47-.94*t : 2.4168*exp(-2.12*t);
-      vec3 pos=position+nyDir.xyz*p;
-      vec3 tangent=nyDir.xyz*f;
-      pos.y-=nyDir.w*t*t;
-      tangent.y-=nyDir.w*t*2.;
-      vec4 view=modelViewMatrix*vec4(pos,1.);
-      float fade=1.-smoothstep(rise?.90:.42,1.,r);
-      float nearK=smoothstep(.4,2.8,-view.z);
-      float px=nyLife.w*clamp(nyScreen.y/740.,.79,1.9);
-      vec4 clip=projectionMatrix*view;
-      vec2 ofs;
-      if(head){
-        vec2 q=vec2(uv.x,uv.y-3.);
-        ofs=q*px*(3.05+1.55*fade);
-        vXY=q;
-      }else{
-        vec3 a=mat3(modelViewMatrix)*tangent;
-        vec2 n=vec2(-a.y,a.x)+vec2(-view.y,view.x)*a.z/max(.1,-view.z);
-        ofs=n*inversesqrt(max(.0001,dot(n,n)))*uv.x*px*(1.25-u*.82);
-        vXY=uv;
-      }
-      clip.xy+=2.*ofs*clip.w/nyScreen;
-      gl_Position=clip;
-      vHead=head?1.:0.;
-      vTint=nyColor;
-      vFade=nearK*fade*(rise?1.:smoothstep(.0,.035,r));
-    }`,
-    fragmentShader:`
-    uniform float nyNight;
-    varying vec3 vTint;
-    varying vec2 vXY;
-    varying float vFade;
-    varying float vHead;
-    void main(){
-      vec2 q=abs(vXY);
-      float e,core;
-      if(vHead>.5){
-        float d=dot(q,q);
-        core=exp(-d*120.);
-        float glint=exp(-min(q.x,q.y)*28.-d*4.);
-        e=(.35*exp(-d*3.8)+.72*exp(-d*23.)+.30*glint)*(1.-smoothstep(.56,1.,d));
-      }else{
-        core=.42*exp(-15.*q.x*q.x);
-        e=(.87*exp(-q.x*q.x*3.4))*(1.-q.y)*(1.-q.y*.42);
-      }
-      float gain=vFade*e;
-      vec3 c=mix(vTint,vec3(1.,.965,.80),core*.92);
-      gl_FragColor=vec4(c*gain*mix(.96,1.23,nyNight),min(1.,gain)*mix(.98,.36,nyNight));
-    }`
-  });
-  mat.userData.noSnow=1;const mesh=new T.Mesh(geom,mat);mesh.raycast=()=>{};
-  mesh.name='星河迎新・短煙火'; mesh.frustumCulled=false;mesh.renderOrder=11;
-  Object.assign(mesh.userData,{mapKeep:1,noMerge:1,noBuild:1,noPick:1});
-  mesh.onBeforeRender=r=>r.getDrawingBufferSize(size);
-  root.add(mesh);
-  const C=new T.Vector3(),U=new T.Vector3(),R=new T.Vector3(),V=new T.Vector3();
-  const palettes=[
-    [0xff5483,0xffcd54,0xffefae],[0x31dbff,0xffc852,0x9d83ff],
-    [0xffb340,0xffed97,0xff7746],[0xbd85ff,0xff86cf,0xffdc7c],
-    [0x44eedc,0x67b4ff,0xffd875],[0xff5268,0xfba450,0xfff8c3]
-  ];
-  const tau=Math.PI*2,random=Math.random;
-  let clock=0,next=0,until=0,slot=0,serial=0,show=false,side=1,originX,originZ;
-  function reset(){
-    clock=0; next=.12;until=0;slot=0;show=false;originX=originZ=undefined;
-    mesh.visible=false;data.array.fill(0); data.needsUpdate=true;
-  }
-  function volley(cam,x,y,z,finale){
-    // 在鏡頭左右取一個世界座標，窄螢幕縮小花球，俯角越大發射位置越近。
-    const pe=cam.projectionMatrix.elements, q=cam.quaternion, cp=cam.position;
-    const invX=1/Math.abs(pe[0]),invY=1/Math.abs(pe[5]);
-    side*=-1;
-    const sx=side*(.39+.24*random()),sy=.38+.22*random();
-    C.set((sx+pe[8])*invX,(sy+pe[9])*invY,-1).applyQuaternion(q);
-    const h=cp.y-y;
-    const dist=Math.min(30,Math.hypot(cp.x-x,cp.z-z)+10+random()*8);
-    let dep=dist;
-    if(C.y<-.01)dep=Math.min(dep,Math.max(2.1,Math.min(Math.max(4.8,(h-3.4)/-C.y),(h-1.7)/-C.y)));
-    if(C.y>.08)dep=Math.min(dep,Math.max(7,(15-h)/C.y));
-    C.multiplyScalar(dep).add(cp);
-    const scale=Math.min(4.1,Math.min(invX,invY)*dep*(.24+.061*random()));
-    // 升空的引線與兩側火星
-    const launch=finale?.43:.51+random()*.18;
-    const birth=clock+launch, up=Math.min(7,Math.max(.7,C.y-y-.7),scale*3.1);
-    const hue=palettes[(serial*5+(random()*3|0))%palettes.length],shape=[0,1,0,2,3,1,0,3][serial%8];
-    serial++;
-    let p=slot*sparks*verts*stride;
-    slot=(slot+1)%cap;
-    const add=(x0,y0,z0,dx,dy,dz,g,t0,life,trail,w,c)=>{
-      const b=data.array,red=(c>>16)/255,green=((c>>8)&255)/255,blue=(c&255)/255;
-      for(let i=0;i<verts;i++){
-        b[p++]=x0;b[p++]=y0;b[p++]=z0;b[p++]=dx;b[p++]=dy;b[p++]=dz;b[p++]=g;
-        b[p++]=t0;b[p++]=life;b[p++]=trail;b[p++]=w;b[p++]=red;b[p++]=green;b[p++]=blue;
-      }
-    };
-    const drift=scale*(random()-.5)*.65;
-    for(let i=0;i<6;i++){
-      const a=tau*i/5, e=i?scale*(.025+.08*random()):0;
-      add(C.x-drift+e*Math.cos(a),C.y-up,C.z+e*Math.sin(a),drift,up,0,0,clock,launch*(1-i*.024),i?-.20:-.45,i?.79:2.52,i?0xff9f44:0xffdc75);
-    }
-    R.set(1,0,0).applyQuaternion(q); U.set(0,1,0).applyQuaternion(q);
-    const n=low?42:72,spin=random()*tau;
-    for(let i=0;i<sparks-6;i++){
-      const dust=i>=n, a=tau*i/n, rad=scale*(.88+.13*random());
-      let col=hue[i%5===0?2:0],life=1.1+random()*.38,fall=.49,tail=.31,w=1.58+random()*.45;
-      if(dust||shape===0){
-        // 金芯菊，內圈金色星粉比外圈晚熄滅
-        const f=dust?random()*2-1:(i+.5)*2/n-1;
-        const k=Math.sqrt(1-f*f),b=i*2.399963+spin;
-        V.set(k*Math.cos(b),f,k*Math.sin(b)).multiplyScalar(rad*(dust?.23+.54*random():1));
-        if(dust){col=hue[1];life=1.48+random()*.35;fall=.68;tail=.12;w=.86+random()*.48;}
-        else if(i%3===2)col=hue[1];
-      }else if(shape===1){
-        // 雙層光輪
-        const k=i%3===0?.51:1;
-        V.copy(R).multiplyScalar(Math.cos(a+spin)).addScaledVector(U,Math.sin(a+spin)).multiplyScalar(scale*k);
-        col=k<1?hue[1]:(i%2?hue[2]:hue[0]);fall=.34;life=1.42;tail=.20;
-      }else if(shape===2){
-        // 五芒星
-        const f=i*10/n,j=Math.floor(f),m=f-j,h0=Math.PI*.5+j*Math.PI*.2,h1=h0+Math.PI*.2;
-        const r0=(1-m)*(j%2?.46:1),r1=m*(j%2?1:.46);
-        V.copy(R).multiplyScalar(Math.cos(h0)*r0+Math.cos(h1)*r1)
-          .addScaledVector(U,Math.sin(h0)*r0+Math.sin(h1)*r1).multiplyScalar(scale);
-        col=i%2?0xffdf65:hue[1];life=1.35;fall=.26;tail=.19;
-      }else{
-        // 金柳，彎曲的長尾
-        const b=spin+tau*(i%12)/12+(random()-.5)*.075;
-        V.set(Math.cos(b),.51+(i%4)*.18+random()*.12,Math.sin(b)).multiplyScalar(rad*.83);
-        col=i%4===0?hue[0]:0xffc661;tail=.49;life=1.87;fall=1.38;w=1.14+random()*.58;
-      }
-      add(C.x,C.y,C.z,V.x,V.y,V.z,fall*scale,birth+(dust?.04+random()*.21:0),life,tail,w,col);
-    }
-    data.needsUpdate=true;until=birth+2.1;
-  }
-  function tick(dt,time,camera,x,y,z,night,finale){
-    if(originX!=null&&Math.abs(x-originX)+Math.abs(z-originZ)>63)reset();
-    originX=x;originZ=z;
-    clock+=Math.min(.11,Math.max(0,dt));
-    if(finale&&!show)next=clock;
-    show=!!finale;
-    if(clock>=next){
-      volley(camera,x,y,z,show);
-      next=clock+(show?(low?.88:.51)+random()*.17:(serial%5===2?1.06:2.85+random()*1.92));
-    }
-    uniforms.nyTime.value=clock; uniforms.nyNight.value=night;
-    mesh.visible=clock<until;
-  }
-  function dispose(){root.remove(mesh);geom.dispose();mat.dispose();}
-  reset();return {tick,dispose,reset};
-}
 // 星河迎新 2027 · All anchors are in town coordinates. No collision or save data.
 window.TianhouNY27=function(T,scene,opts){
   const PI=Math.PI,TAU=PI*2,{sin,cos}=Math,low=!!opts.low,modern=!!opts.modern;
@@ -215,8 +20,8 @@ window.TianhouNY27=function(T,scene,opts){
   });
   glow.userData.noSnow=1;
   const clockAt=Date.UTC(2026,11,31,16);
-  const chunks=[],fx=createRevelryFX(T,root,low);
-  let shapes=null,dial=null,ribbon=null,tm=0,scan=-1,wasOn=false,wasFx=false;
+  const chunks=[],inlays=[];
+  let shapes=null,dial=null,ribbon=null,tm=0,scan=-1,wasOn=false;
   const guard=o=>{o.raycast=noHit;Object.assign(o.userData,keep);return o;};
   function noHit(){}
   function batch(group){
@@ -326,7 +131,7 @@ window.TianhouNY27=function(T,scene,opts){
     }
     return {at,v,I,P,halo,lathe,rod,gem,star,band,hoop,lantern,pole,wire,finish};
   }
-  // The gold numbers are bevelled solids. Clock and time board share textures at all gates.
+  // The clock gate uses bevelled numerals. Only the time ribbon is shared across the town.
   function numerals(){
     if(shapes)return shapes;
     shapes=[];
@@ -357,11 +162,13 @@ window.TianhouNY27=function(T,scene,opts){
     return {mat,ctx,tex,key:null};
   }
   function writeClock(ms){
-    if(!dial)return;
+    if(!ribbon)return;
     const v=Math.ceil((clockAt-ms)/1000);
-    if(v===ribbon.key)return;
+    if(v===ribbon.key&&(!dial||dial.key===v))return;
     ribbon.key=v;
     const d=new Date(ms+28800000),m=d.getUTCMinutes(),s=d.getUTCSeconds(),h=d.getUTCHours()%12;
+    if(dial&&dial.key!==v){
+    dial.key=v;
     const ctx=dial.ctx;
     ctx.setTransform(1,0,0,1,256,256);ctx.clearRect(-256,-256,512,512);
     const circle=(r,c,u)=>{ctx.beginPath();ctx.arc(0,0,r,0,TAU);if(u){ctx.strokeStyle=c;ctx.lineWidth=u;ctx.stroke();}else{ctx.fillStyle=c;ctx.fill();}};
@@ -376,6 +183,7 @@ window.TianhouNY27=function(T,scene,opts){
       ctx.save();ctx.rotate(f*TAU);ctx.beginPath();ctx.moveTo(0,29);ctx.lineTo(w,-l*.69);ctx.lineTo(0,-l);ctx.lineTo(-w,-l*.69);ctx.fillStyle=c;ctx.fill();ctx.restore();
     }
     circle(13,'#ffc55a');circle(6,'#fff8cd');dial.tex.needsUpdate=true;
+    }
     const t=ribbon.ctx,pad=n=>String(n).padStart(2,'0');
     t.fillStyle='#0a2037';t.fillRect(0,0,768,108);t.textAlign='center';t.textBaseline='middle';
     t.strokeStyle='#f5b34b';t.lineWidth=3;t.strokeRect(5,5,758,98);
@@ -385,7 +193,7 @@ window.TianhouNY27=function(T,scene,opts){
     t.fillText(label,384,55,701);ribbon.tex.needsUpdate=true;
   }
   function gate(q,g){
-    if(!dial){dial=plaque(512,512);ribbon=plaque(768,108);}
+    if(!dial)dial=plaque(512,512);
     const {pole,wire,star,band,gem,rod,hoop,lantern,halo}=q;
     // Both directions have their own front-facing numbers and time, never mirrored.
     for(const side of [-1,1]){
@@ -434,6 +242,230 @@ window.TianhouNY27=function(T,scene,opts){
       }
     }
   }
+  // Materials for fixed inscriptions are drawn once. The reverse faces are upright too.
+  function faces(g,p,w,h,y,z){
+    for(const s of [1,-1]){
+      const face=guard(new T.Mesh(new T.PlaneGeometry(w,h),p.mat));
+      face.position.set(0,y,z*s);face.rotation.y=s===1?0:PI;g.add(face);
+    }
+  }
+  function carved(g,txt,w,h,y,z,round){
+    const p=plaque(round?384:960,round?384:240),ctx=p.ctx;
+    const W=round?384:960,H=round?384:240;
+    inlays.push(p);ctx.translate(W/2,H/2);
+    const paint=ctx.createLinearGradient(0,-H/2,0,H/2);
+    paint.addColorStop(0,'#fff8be');paint.addColorStop(.45,'#ffda75');paint.addColorStop(.71,'#ffa739');paint.addColorStop(1,'#fff4a9');
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='bold '+(round?259:178)+'px "DFKai-SB","BiauKai","STKaiti","Kaiti TC","Noto Serif TC",serif';
+    ctx.fillStyle=paint;ctx.shadowColor='#51101b';ctx.shadowOffsetY=6;ctx.shadowBlur=3;
+    [...txt].forEach((ch,i)=>ctx.fillText(ch,(i-(txt.length-1)*.5)*206,round?10:8));
+    p.tex.needsUpdate=true;faces(g,p,w,h,y,z);
+  }
+  // A shaded curved strip swept along a 3D profile. Keep the beams, fins and tile rows batched.
+  function strip(q,n,pts){
+    let prev=null;
+    for(let j=0;j<=n;j++){
+      const row=pts(j/n).map(p=>q.v(...p));
+      if(prev)for(let k=1;k<row.length;k++)
+        q.I.push(prev[k-1],prev[k],row[k],prev[k-1],row[k],row[k-1]);
+      prev=row;
+    }
+  }
+  function thread(q,n,point,r,c,rEnd=r,edges=4){
+    let a=point(0);
+    for(let j=1;j<=n;j++){
+      const b=point(j/n);
+      q.rod(...a,...b,r+(rEnd-r)*(j-1)/n,c,edges,r+(rEnd-r)*j/n);
+      a=b;
+    }
+  }
+  function streetGate(q,g){
+    const {lathe,rod,gem,band,lantern,halo,hoop}=q;
+    const enamel=0x11716d,tile=0x124454,scarlet=0xb6211b,wood=0x641c22;
+    // Swallowtail ridge and a double row of upturned glazed tiles.
+    for(const side of [1,-1]){
+      const tilePt=(t,d)=>{
+        const x=2*t-1,u=Math.abs(x);
+        return [x*(3.73+d*1.12),6.65-.98*d+.25*d*d+.21*u*u+(.86-.18*d)*u**8,side*(.036+1.23*d)];
+      };
+      strip(q,32,t=>[0,.26,.5,.76,1].map((d,i)=>[...tilePt(t,d),[tile,enamel,tile,enamel,tile][i],.93]));
+      for(let j=0;j<=34;j++){
+        const t=j/34,[x,y,z]=tilePt(t,1);
+        thread(q,3,d=>tilePt(t,d),.043,j%17===0?gold:0x29807c,.057,5);
+        rod(x,y,z,x,y,z+.092*side,.064,gold,7);
+      }
+      for(const [delta,r,col] of [[0,.073,light],[-.116,.087,scarlet],[-.222,.054,gold]]){
+        thread(q,32,t=>{const [x,y,z]=tilePt(t,1);return [x,y+delta,z];},r,col,r,5);
+      }
+      strip(q,32,t=>[1,.36,0].map(d=>{const [x,y,z]=tilePt(t,1);return [x,y-.205,z*d,wood,.86+.14*d];}));
+      // Each ridge terminates in a pair of raised gold tails.
+      thread(q,18,t=>[side*t*3.81,6.69+.21*t*t+1.07*t**8,0],.129,scarlet,.044,7);
+      thread(q,18,t=>[side*t*3.81,6.795+.21*t*t+1.07*t**8,0],.046,gold,.021,6);
+      thread(q,9,t=>[side*(2.76+1.05*t),6.85+.24*t+.68*t**3,0],.129,wood,.025,6);
+      thread(q,9,t=>[side*(2.89+1.11*t),6.82+.15*t+.44*t*t,0],.097,amber,.024,5);
+      const x=side*3.62;
+      lathe(x,0,0,[[0,.39,ink],[.11,.39,tile],[.16,.32,gold],[.56,.295,jade],[.64,.365,amber],[.7,.32,gold],[.82,.22,wood],[.89,.231,light],[.99,.208,scarlet],[4.84,.208,red],[4.94,.26,gold],[5.06,.315,wood],[5.21,.342,red],[5.32,.364,gold],[5.66,.32,wood]],14);
+      for(const y of [1.06,1.15,3.51,3.57,4.66,4.77])lathe(x,0,0,[[y,.215,amber],[y+.033,.221,light]],12);
+      for(let k=0;k<3;k++){
+        const l=.39+k*.21,h=5.11+.22*k;
+        band(x,h,0,l,.105,.45+.145*k,k%2?enamel:scarlet,.066);
+        band(x,h+.102,0,l+.03,.022,.47+.145*k,gold,.016);
+      }
+      for(const f of [-1,1]){
+        const z=f*.69;
+        rod(side*4.084,5.68,z,side*4.084,5.02,z,.03,amber);
+        lantern(side*4.084,4.54,z,.472,red,true);
+        rod(side*2.92,5.1,z,side*2.92,4.74,z,.025,gold);
+        lantern(side*2.92,4.41,z,.321,red,true);
+        for(let i=0;i<4;i++){
+          const t=(i+.5)/4,a=side*(2.63+.212*i),b=3.84+.6*t;
+          rod(a,b,f*.06,a,4.68,f*.06,.041,gold);
+        }
+        thread(q,10,t=>[side*(2.22+1.39*t),3.87+.96*t-.03*sin(t*PI),f*.15],.083,wood,.125);
+        thread(q,10,t=>[side*(2.22+1.39*t),3.89+.96*t-.03*sin(t*PI),f*.21],.029,light);
+        for(const dx of [.87,1.31,1.75,2.19,2.63]){
+          const y=5.299,a=side*dx;
+          for(const d of [1,-1]){
+            rod(a,y+.179,f*.41,a+.191*d,y,f*.41,.022,gold);
+            rod(a,y-.179,f*.41,a+.191*d,y,f*.41,.022,gold);
+          }
+          gem(a,y,f*.41,.053,.078,light);
+        }
+      }
+    }
+    band(0,5.22,0,3.97,.38,.38,wood);
+    band(0,5.532,0,4.19,.071,.429,amber);
+    band(0,5.022,0,4.16,.096,.48,scarlet);
+    band(0,4.918,0,4.16,.03,.5,gold);
+    // Front and rear roundel with raised brass rim and a scallop of jade beads.
+    rod(0,6.23,-1.329,0,6.23,1.329,.78,wood,44);
+    for(const f of [-1,1]){
+      const z=f*1.36;
+      rod(0,6.23,z,0,6.23,z+.01*f,.715,scarlet,40,.001);
+      hoop(0,6.23,z,.81,.099,gold,44);hoop(0,6.23,z,.666,.019,light,44);
+      for(let i=0;i<20;i++)gem(.882*cos(TAU*i/20),6.23+.882*sin(TAU*i/20),z,.051,.065,enamel);
+      halo(0,7.038,z,light,1.1);
+    }
+    carved(g,'春',1.32,1.32,6.23,1.408,true);
+    band(0,4.815,0,2.286,.584,.59,gold,.21);
+    band(0,4.815,0,2.227,.526,.61,wood,.177);
+    band(0,4.815,0,2.137,.456,.632,red,.139);
+    band(0,4.815,0,2.107,.431,.655,0x8b141e,.113);
+    carved(g,'天后大街',3.905,.978,4.815,.671,false);
+    band(0,3.869,0,2.249,.361,.202,gold,.063);
+    faces(g,ribbon,4.38,.616,3.869,.212);
+  }
+  // Layered opalescent pearl with a turquoise bounce light and offset specular glint.
+  function pearlBall(q,x,y,z,r,n=12){
+    q.lathe(x,y,z,[[-r,0,0x568cae],[-.83*r,.565*r,0x75d5e4],[-.51*r,.864*r,0xaa9ce1],[-.17*r,r,0xffdcf5],[.24*r,.971*r,0xfffaee],[.59*r,.814*r,0xfff7c9],[.89*r,.456*r,0xf0fffd],[r,0,0xf8ffff]],n);
+    for(const s of [1,-1]){
+      q.gem(x-.31*r*s,y+.4*r,z+s*r*.879,.172*r,.142*r,0xffffff,1.3);
+      q.halo(x-.31*r*s,y+.4*r,z+s*r*.923,0xfffff1,r*2.6);
+    }
+  }
+  // Fluted scallop, with pale pink ridges, an azure throat and gold lip on both sides.
+  function shell(q,x,y,z,r,big){
+    const lobes=big?9:7,steps=lobes*(big?6:3);
+    function pt(t,h,s){
+      const a=(t-.5)*2.53,flute=.5-.5*cos(t*TAU*lobes);
+      const length=1.43+.254*cos(2*a)+.124*flute;
+      const l=(.065+.935*h)*r*length;
+      return [x+l*sin(a)*1.059,y+l*cos(a),z+s*r*(.047+h*(.112-.058*flute)+.231*sin(PI*h))];
+    }
+    for(const s of [-1,1]){
+      strip(q,steps,t=>{
+        const lightness=.89+.23*sin(lobes*PI*t)**2;
+        return [0,.24,.54,.79,.957,1].map((u,i)=>[...pt(t,u,s),[0x228cad,0x46cfe0,0xd5ffff,0xfdbbd2,0xfff8df,0xffd488][i],lightness]);
+      });
+      if(big){
+        for(let i=0;i<=lobes;i++)thread(q,6,h=>pt(i/lobes,h,s),.011*r,gold,.023*r);
+        thread(q,steps,t=>pt(t,1,s),.028*r,light);
+      }
+      const pz=z+s*r*.483;
+      pearlBall(q,x,y+r*.566,pz,r*.453,big?22:9);
+      if(big){
+        q.star(x-s*.246*r,y+.812*r,pz+s*r*.368,.164*r,ivory,-.13,4);
+        q.halo(x-s*.246*r,y+.812*r,pz+s*r*.383,ivory,r*1.74);
+        for(const d of [-1,1]){
+          thread(q,10,t=>[x+d*r*(.064+.987*t),y+r*(.204+.27*t*t),z+s*r*(.81-.38*t*t)],.111*r,0x55c5df,.032*r,6);
+          for(let i=1;i<=5;i++){
+            const a=i/5;
+            pearlBall(q,x+d*r*(.075+.87*a),y+r*(.296+.25*a*a),z+s*r*(.818-.38*a*a),r*(.081-.036*a),7);
+          }
+        }
+      }
+    }
+    strip(q,steps,t=>[[...pt(t,1,1),light],[...pt(t,1,-1),gold]]);
+    q.halo(x,y+r,z,pearl,r*3.2);
+  }
+  function pearlGate(q,g){
+    const {lathe,gem,halo,star,band,rod}=q;
+    const deep=0x0f5489,lagoon=0x068eab,foam=0xa8fbf7,shellGold=0xf9c06a;
+    // A deep, continuous arched band. Fin-like shoulders grow into the sea foam.
+    const pos=(t,o,z)=>[cos(PI*t)*(4.39+o),.71+(5.56+o)*sin(PI*t),z];
+    strip(q,48,t=>[
+      [...pos(t,-.34,-.19),deep],[...pos(t,-.34,.19),deep],
+      [...pos(t,-.24,.278),lagoon],[...pos(t,.06,.285),0x43c7cf],
+      [...pos(t,.34,.189),deep],[...pos(t,.34,-.189),deep],
+      [...pos(t,.06,-.285),0x43c7cf],[...pos(t,-.24,-.278),lagoon],[...pos(t,-.34,-.19),deep]]);
+    for(const s of [1,-1]){
+      for(const [o,z,r,c] of [[-.34,.204,.056,shellGold],[.342,.204,.05,light],[.202,.26,.022,pearl]]){
+        thread(q,40,t=>pos(t,o,z*s),r,c,r,5);
+      }
+      for(let i=1;i<32;i++){
+        const [px,py,pz]=pos(i/32,-.045,.312*s);
+        if(i%4===0){star(px,py,pz,.161,light,0,4);halo(px,py,pz,light,1.16);}
+        else gem(px,py,pz,.049,.072,ivory);
+      }
+      const x=4.39*s;
+      lathe(x,0,0,[[0,.645,deep],[.129,.69,lagoon],[.176,.692,light],[.23,.584,foam],[.41,.479,lagoon],[.82,.43,deep],[.91,.471,shellGold],[.989,.395,light]],16);
+      // Inward spiral, with a second smaller curl on the outer edge of the foot.
+      for(const d of [1,-1]){
+        const cx=(d>0?4.796:3.864)*s,cy=d>0?2.513:1.53;
+        const radius=d>0?.938:.706;
+        function curl(t,dz=0){
+          const a=t*PI*2.155-.86*PI, b=radius*(1-.923*t);
+          return [cx+s*d*b*cos(a),cy+b*sin(a),dz];
+        }
+        thread(q,27,t=>curl(t),.361,lagoon,.051,8);
+        for(const f of [-1,1]){
+          thread(q,27,t=>curl(t,(.314-.268*t)*f),.111,foam,.043,6);
+          thread(q,27,t=>{let p=curl(t,(.326-.271*t)*f);p[1]+=.089*(1-t);return p;},.024,shellGold,.012);
+        }
+        pearlBall(q,cx,cy,0,.146,9);
+      }
+      // No vertical supports in the centre of the walkway.
+      for(let j=0;j<3;j++){
+        const t=.197+j*.042,[ax,ay]=pos(t,-.3,0),length=[.962,.687,.468][j],px=ax*s;
+        rod(px,ay,0,px,ay-length,0,.017,shellGold);
+        pearlBall(q,px,ay-.214,0,.079,8);
+        gem(px,ay-length+.072,0,.13,.249,j===1?light:cyan);
+        halo(px,ay-length+.072,0,cyan,.963);
+      }
+      for(let i=0;i<3;i++){
+        const [px,py]=[[5.16,3.55],[4.76,3.824],[5.07,4.13]][i];
+        pearlBall(q,s*px,py,0,.119-i*.02,9);
+      }
+      star(s*4.49,4.44,0,.274,light,s*.16,4);halo(s*4.49,4.44,0,light,1.73);
+      // Two pearl swags, suspended from the crest.
+      const strand=t=>[s*(.477+t*3.96),6.357-1.914*t-.666*sin(PI*t),0];
+      thread(q,16,strand,.018,shellGold);
+      for(let i=1;i<=12;i++){
+        const [px,py]=strand(i/12);
+        if(i%4===0)pearlBall(q,px,py,0,.111,9);
+        else gem(px,py,0,.061,.067,pearl);
+      }
+    }
+    shell(q,0,5.97,0,1.339,true);
+    for(const s of [1,-1]){
+      rod(s*1.842,5.737,0,s*1.842,4.669,0,.035,shellGold);
+      pearlBall(q,s*1.842,5.226,0,.123,10);
+      star(2.45*s,4.756,0,.239,ivory,.08*s,4);halo(2.45*s,4.756,0,pearl,1.37);
+    }
+    band(0,4.763,0,2.216,.413,.157,lagoon,.18);
+    band(0,4.763,0,2.109,.349,.189,light,.084);
+    faces(g,ribbon,4.112,.579,4.763,.2);
+  }
   const warm=[ivory,amber,gold,light], sea=[pearl,cyan,gold,light], rose=[pink,ivory,amber,berry];
   function add(name,x,z,size,build,kind='',yaw=0,scale=1){
     chunks.push({name,x,z,size,build,kind,yaw,scale,g:null,last:0});
@@ -475,8 +507,8 @@ window.TianhouNY27=function(T,scene,opts){
     }
   }
   add('廟埕・迎新鐘樓',0,30.6,10,gate,'mainGate');
-  add('天后大街・金色拱門',29.1,-64,8,gate,'gate',0,.777);
-  add('南岸・星海之門',0,79,9,gate,'gate',PI,.846);
+  add('天后大街・燕尾迎春門',29.1,-64,8,streetGate,'gate');
+  add('南岸・珠光貝殼門',0,79,9,pearlGate,'gate',PI);
   // The temple square and the market. No columns on the main incense route.
   spans('天后宮・迎賓燈',0,0,[18.8,40.3],5.74,5.53,warm,1);
   // The ice shop's scalloped awning extends 1.35 m from the facade, leaving 2.65 m to the centreline.
@@ -486,26 +518,21 @@ window.TianhouNY27=function(T,scene,opts){
   spans('美容院前・星雨',0,-87,[-15,1.2,18.3],2.58,4.35,rose,1,PI/2);
   spans('東村・曙光',0,-77,[97,115,130],2.53,4.55,warm,1,PI/2);
   spans('南岸・流星',0,60.6,[-33,-16,0,16,34],2.48,4.45,sea,1,PI/2);
-  // A glowing fan motif on either side of the small clock square and along the coast.
-  function spray(q,r,c){
-    const {gem,rod,halo,star}=q;
-    for(let i=-5;i<=5;i++){
-      const a=i*.244,l=r*(i%2?.79:1);
-      const x=l*sin(a),y=l*cos(a);
-      rod(0,0,0,x,y,0,.028,gold,4,.012);gem(x*.77,y*.77,0,.045,.06,ivory);
-      if(i%2)gem(x,y,0,.073,.111,c);else star(x,y,0,.149,light,a,4);
-      halo(x,y,0,i%2?c:light,.66);
-    }
-    star(0,0,.036,.267,gold);halo(0,0,0,ivory,1.41);
+  // Small festival lamps and luminous shells mark the paths without aerial effects.
+  function knotLamp(q,r,c){
+    q.lantern(0,r*.19,0,r*.245,c,true);
+    q.hoop(0,r*.21,0,r*.377,.035,gold,24);
+    q.star(0,r*.63,0,r*.119,light,0,4);
+    q.halo(0,r*.63,0,light,.74);
   }
   add('夜市・鎏金燈籠',14,33.9,11,q=>{
     q.at(0,0,0,PI/2);
     for(const x of [-10.5,0,10.5])q.pole(x,0,0,4.19,.073,red);
     for(const x of [-10.5,0])q.wire(x,4.1,0,x+10.5,4.1,0,.37,20,warm,2);
   });
-  add('美食廣場・扇形花火',46.9,-91,15,q=>{
+  add('美食廣場・團圓燈',46.9,-91,15,q=>{
     for(const s of [-1,1]){
-      q.at(s*11,0,0);q.pole(0,0,0,2.3,.089,red);q.at(s*11,2.3,0);spray(q,1.62,pink);
+      q.at(s*11,0,0);q.pole(0,0,0,2.3,.089,red);q.at(s*11,2.3,0);knotLamp(q,1.62,red);
       q.at(0,0,0);
       q.wire(s*11,3.55,0,s*2.82,4.15,-8.38,.5,17,rose,1);
       q.pole(s*2.82,0,-8.38,4.15,.079);
@@ -579,10 +606,10 @@ window.TianhouNY27=function(T,scene,opts){
     boardwalk('海濱・星光岸',s*22,71.2,0,5,6.24,3.15,sea,jade);
     boardwalk('海岸・燈塔步道',s*49,87,0,4,6.2,2.74,warm,jade);
     boardwalk('廟埕・星垂',s*6.56,31,PI/2,4,6.18,4.95,warm,red);
-    add('海岸・星焰',s*9,86,5,q=>{
+    add('海岸・夜明珠',s*9,86,5,q=>{
       for(let i=0;i<3;i++){
         const x=(i-1)*2.26,h=i===1?2.49:1.52;
-        q.at(x,0,0);q.pole(0,0,0,h,.08,jade);q.at(x,h,0);spray(q,i===1?1.98:1.17,cyan);
+        q.at(x,0,0);q.pole(0,0,0,h,.08,jade);q.at(x,h,0);shell(q,0,0,0,i===1?.62:.43,false);
       }
     });
   }
@@ -592,20 +619,15 @@ window.TianhouNY27=function(T,scene,opts){
   for(const s of [-1,1]){
     boardwalk('西村・巷燈',-59,-84+s*18,0,4,7,2.93,rose,red);
     add('天后山・星願',66+s*4.7,-211,4,q=>{
-      q.pole(0,0,0,2.16,.085,red);q.at(0,2.18,0);spray(q,1.32,gold);
+      q.pole(0,0,0,2.16,.085,red);q.at(0,2.18,0);knotLamp(q,1.32,jade);
     });
   }
   boardwalk('北岸・東池',98,-159,0,3,4.5,2.96,warm,jade);
   boardwalk('北岸・西池',29,-162,0,3,4.5,2.96,warm,jade);
-  let gateMaster=null;
   function make(e){
-    let g;
-    if(e.build===gate&&gateMaster){
-      g=gateMaster.clone();g.traverse(guard);
-    }else{
-      g=guard(new T.Group());const q=batch(g);e.build(q,g);q.finish();
-      if(e.build===gate)gateMaster=g;
-    }
+    if(e.kind&&!ribbon)ribbon=plaque(768,108);
+    const g=guard(new T.Group()),q=batch(g);
+    e.build(q,g);q.finish();
     g.name=e.name;g.position.set(e.x,ground(e.x,e.z),e.z);g.rotation.y=e.yaw;
     g.scale.setScalar(e.scale);g.updateMatrixWorld(true);
     e.g=g;root.add(g);
@@ -613,7 +635,7 @@ window.TianhouNY27=function(T,scene,opts){
   function release(e){
     if(!e.g)return;
     root.remove(e.g);
-    if(e.build!==gate)for(const c of e.g.children)c.geometry?.dispose();
+    for(const c of e.g.children)c.geometry?.dispose();
     e.g=null;
   }
   const queue=[];
@@ -623,14 +645,14 @@ window.TianhouNY27=function(T,scene,opts){
       const d=Math.hypot(e.x-x,e.z-z)-e.size,ok=d<(e.kind?low?38:59:low?24:36)&&!(hide&&e.kind==='mainGate');
       if(e.g)e.g.visible=ok;
       if(ok){e.last=tm;if(!e.g){e.cost=d-(e.kind?7:0);queue.push(e);}}
-      else if(e.g&&e.build!==gate&&(d>(low?54:81)||tm-e.last>12))release(e);
+      else if(e.g&&!e.kind&&(d>(low?54:81)||tm-e.last>12))release(e);
     }
     queue.sort((a,b)=>b.cost-a.cost);
   }
   let lastX=1e4,lastZ=1e4,hiddenStage=false;
   function step(dt,camera,x,z,night,frame){
     if(!frame.active){
-      if(wasOn){root.visible=false;wasOn=false;wasFx=false;fx.reset();queue.length=0;}
+      if(wasOn){root.visible=false;wasOn=false;queue.length=0;}
       if(root.visible)root.visible=false;
       return;
     }
@@ -645,18 +667,12 @@ window.TianhouNY27=function(T,scene,opts){
     solid.color.setRGB(1,.94+.04*night,.92+.05*night);
     glow.uniforms.px.value=(frame.height||Math.min(1440,innerHeight*(window.devicePixelRatio||1)))*.5*camera.projectionMatrix.elements[5];
     glow.uniforms.night.value=night;
-    if(frame.quiet){
-      if(wasFx){fx.reset();wasFx=false;}
-    }else{
-      wasFx=true;fx.tick(dt,tm,camera,x,ground(x,z),z,night,!!frame.finale||(now>=clockAt&&now<clockAt+20000));
-    }
   }
   function dispose(){
     for(const e of chunks)release(e);
-    if(gateMaster)for(const c of gateMaster.children)c.geometry?.dispose();
     if(shapes)for(const s of shapes)s.dispose();
-    for(const c of [dial,ribbon])if(c){c.tex.dispose();c.mat.dispose();}
-    glow.dispose();solid.dispose();fx.dispose();scene.remove(root);
+    for(const c of [dial,ribbon,...inlays])if(c){c.tex.dispose();c.mat.dispose();}
+    glow.dispose();solid.dispose();scene.remove(root);
   }
   return {step,dispose};
 };
