@@ -24,6 +24,7 @@ export const evStall = d => { const w = Math.floor((d + 4) / 7); return d === w 
 export const buskStayG = g => (wxG(g) === "rain" || wxG(g) === "storm") && wxHash(g * 41 + 7) < .28;
 export const evBuskRain = d => { if (wxHash(d * 43 + 1) >= .15) return false; /* (a headline about once a week) */ const [a, b] = gRange(d); for (let g = a; g <= b; g++) if (buskStayG(g)) return true; return false; };
 export const dayNum = dateStr => Math.floor(Date.parse(dateStr + "T00:00:00Z") / 864e5);
+const MZ_XMASOFF = true; /* (12/27: the big tree and the lights are put away — no news about them; same switch as XMASON in index.html) */
 const WXN = { clear: "晴", cloudy: "陰", windy: "風大", rain: "雨", storm: "雷雨" }, WXI = { clear: "☀️", cloudy: "☁️", windy: "🍃", rain: "🌧️", storm: "⛈️" }; const WXNW = { clear: "小雪", cloudy: "陰有雪", windy: "風雪", rain: "大雪", storm: "暴風雪" }, WXIW = { clear: "🌨️", cloudy: "☁️", windy: "🌬️", rain: "❄️", storm: "🌨️" }; /* (winter: it always snows a little) */
 const LB_NAME = { wenchang: "文昌帝君挑戰", tudi: "土地公挑戰", guanyin: "觀音菩薩挑戰", zhusheng: "註生娘娘挑戰", doumu: "斗姥元君挑戰", jiutian: "九天玄女挑戰", dizang: "地藏王挑戰" };
 const NM_NAME = { qq: ["地瓜球攤", "最多讚", "下"], bbq: ["烤肉攤", "最快烤完", "秒"], fish: ["撈金魚攤", "撈金魚最高分", "幣"], pachinko: ["彈珠台", "最多彈珠", "顆"], boba: ["珍奶攤", "最快做完三杯", "秒"], balloon: ["射氣球攤", "最快全破", "秒"] };
@@ -429,7 +430,7 @@ export function buildPaper(data) {
   if (stall) { const sg = stallG(dn); add("stall", 96, { x: sg != null ? Math.floor(((gStart(sg) + 8 * 3600e3) % 864e5) / 36e5) : Math.floor(stallHour(dn)) }, "社會", "🌪️"); }
   const wint = [12, 1, 2].includes(+String(d).slice(5, 7));
   if (wint) { if (wxF === "storm") add("snowstorm", 62, { v: visitors }, "天氣", "🌨️"); else if (wxF === "rain") add("snowday", 50, { v: visitors }, "天氣", "❄️"); else if (wxF === "windy" && !stall) add("snowwind", 40, {}, "天氣", "🌬️"); else add("snowcalm", 34, {}, "天氣", "⛄");
-    if (String(d).slice(5, 7) === "12") add("xmas", 46, {}, "節慶", "🎄"); }
+    if (!MZ_XMASOFF && String(d).slice(5, 7) === "12") add("xmas", 46, {}, "節慶", "🎄"); }
   else if (wxF === "storm") add("storm", 60, { v: visitors }, "天氣", "⛈️"); else if (wxF === "rain") add("rain", 45, { v: visitors }, "天氣", "🌧️"); else if (wxF === "windy" && !stall) add("windy", 35, {}, "天氣", "🍃");
   /* records */
   const recs = ev.filter(e => (e.k === "lb" || e.k === "nm") && !["天后宮主委", "主委99"].includes(e.n)); const seenRec = new Set();
