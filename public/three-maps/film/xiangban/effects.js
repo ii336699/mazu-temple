@@ -262,7 +262,8 @@
       if(!ctx){
         const AC=window.AudioContext||window.webkitAudioContext;
         if(!AC)return;
-        ctx=new AC();
+        try{ctx=parent!==window&&parent.YunhuFilm?.ctx}catch{} // 遊戲的聲音已經開了，直接共用
+        ctx=ctx||new AC();
       }
       if(ctx.state!=='running') ctx.resume()?.catch(()=>{});
       const s=ctx.createBufferSource();

@@ -1,12 +1,16 @@
 /* 雲湖 · 相伴  /  片尾控制及對白 */
 (() => {
 'use strict'
-const $=id=>document.getElementById(id),root=$('theatre'),screen=$('film'),A=$('song'),M=$('menu'),E=window.ending
+const $=id=>document.getElementById(id),root=$('theatre'),screen=$('film'),M=$('menu'),E=window.ending
+/* 在雲湖裡面播：用遊戲已經開好聲音的播放器（lakesound.js 的 film），自己這個就不用了 */
+let G=null;try{G=parent!==window&&parent.YunhuFilm||null}catch{}
+let A=G?.song||$('song'),blocked=false
+if(G?.song){$('song').removeAttribute('src');$('song').load()}
 const END=147
 const parts=[
  [0,'壹','爺爺，我回來了！'],[16,'貳','小盞大俠打擂臺'],[37.35,'參','牽手逛老街'],
  [47.17,'肆','大俠開飯啦！'],[58.7,'伍','比屋頂還高'],[71,'陸','望月丘陵'],
- [82.53,'柒','換我當你的影子'],[99,'捌','雪橇快跑'],[109,'玖','爺爺？'],[123.15,'拾','相伴']
+ [82.53,'柒','換我當你的影子'],[99,'捌','雪橇快跑'],[109,'玖','爺爺？'],[124.05,'拾','相伴']
 ]
 const chapter=parts[Number(new URLSearchParams(location.search).get('chapter'))-1]
 const entry=chapter?.[0]||0
@@ -60,8 +64,8 @@ const script=[
  [112.39,113.9,'小盞','……爺爺？'],
  [115.92,118.54,'小盞','真拿爺爺沒辦法……'],
  [119.18,122.06,'小盞','明天我再表演一次給你看喔。'],
- [123.58,126.78,'小盞','爺爺，我看他們都在一起拍照……'],
- [126.98,129.63,'小盞','我們可不可以也拍一張？']
+ [124.55,127.24,'小盞','爺爺，我看他們都在一起拍照……'],
+ [127.36,129.72,'小盞','我們可不可以也拍一張？']
 ]
 
 
@@ -93,8 +97,23 @@ function stop(){
 function playAudio(){
  if(!silent)window.foley?.wake()
  if(A.readyState>0)try{A.currentTime=t}catch(_){}
- const p=A.play();if(p)p.catch(e=>{if(e.name==='NotAllowedError'&&!silent&&!paused){silent=true;root.classList.add('muted');label($('volume'),'開啟聲音');top()}})
+ A.muted=silent
+ const p=A.play();if(p)p.catch(async e=>{
+  if(e.name==='AbortError'||silent||paused)return
+  if(await swap())return
+  if(!paused){blocked=true;silent=true;root.classList.add('muted');label($('volume'),'開啟聲音');top()}
+ })
 }
+/* 播放器出不了聲，換成遊戲的那套聲音放同一首歌 */
+async function swap(){
+ if(!G?.backup||G.used)return false
+ G.used=true
+ try{const b=await G.backup();try{A.pause()}catch{}A=G.song=b;if(!paused&&!silent)playAudio();return true}catch{return false}
+}
+/* 真的被手機擋住：碰一下畫面任何地方就有聲音 */
+root.addEventListener('pointerup',()=>{if(!blocked)return;blocked=false;silent=false;root.classList.remove('muted');label($('volume'),'靜音');window.foley?.wake();if(!paused)playAudio()},true)
+/* 開始一秒半，歌還沒在走，就再試一次、再不行就換 */
+setInterval(()=>{if(state!==1||paused||silent||dragging||t-start<1.5||document.hidden)return;if(A.paused&&t<END-4)playAudio();else if(A.readyState<2&&t-start>4)swap()},1500)
 function run(from=t){
  t=Math.max(0,Math.min(END,from));requested=t
  if(!ready){A.muted=silent;A.play().then(()=>{if(!ready){A.pause();A.currentTime=0}}).catch(()=>{});waiting=true;autostart=true;issue('正在鋪紙研墨…');window.foley?.wake();return}
@@ -131,7 +150,7 @@ function tick(stamp){
  }
 }
 function volume(){
- silent=!silent;A.muted=silent;root.classList.toggle('muted',silent)
+ blocked=false;silent=!silent;A.muted=silent;root.classList.toggle('muted',silent)
  label($('volume'),silent?'開啟聲音':'靜音')
  if(!silent){window.foley?.wake();if(!paused&&A.paused)playAudio()}sound();top()
 }
@@ -206,7 +225,8 @@ document.addEventListener('keydown',e=>{
  }
  e.preventDefault()
 })
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)stop()})
+/* 切出去再回來，自己接著播 */let away=false
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!paused&&state===1){away=true;stop()}}else if(away){away=false;if(state===1&&paused)run()}})
 window.addEventListener('pagehide',()=>{if(!paused)stop()})
 E.title()
 let orientation=innerWidth>innerHeight
