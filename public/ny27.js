@@ -509,167 +509,109 @@ window.TianhouNY27=function(T,scene,opts){
   function add(name,x,z,size,build,kind='',yaw=0,scale=1){
     chunks.push({name,x,z,size,build,kind,yaw,scale,g:null,last:0});
   }
-  // The street ribs are carried by two high eave cables. Only the river and beach
-  // paths and the residential lane have feet. No base is placed on a shop approach.
-  function gallery(label,style,axis,across,from,to,count,w,spring,lift,hung,bridge=false){
-    const theme={
-      silk:[0xffab36,0xffe57b,0xffefbb,0xff6438,0xc73a21],
-      moon:[0x76ecfa,0xbdfaff,0xffe797,0x9194ff,0x3875ac],
-      sakura:[0xff77ac,0xffd4e8,0xffeea1,0xff94cf,0xd25188],
-      tide:[0x28cfce,0xc3fffa,0xffefb7,0x60bbff,0x146987],
-      iris:[0xba91ff,0xe2d8ff,0xffeead,0xff9ad3,0x8067c1]
+  // Double swags and star drops, strung along two eave cables. Ground supports
+  // stay on residential verges, the edge of the promenade and the bridge rails.
+  function gallery(label,style,axis,across,from,to,count,w,height,hung,bridge=false){
+    const [rim,ice,honey,accent,edge,lamp]={
+      silk:[0xffae38,0xfff4c7,0xffce57,0xff732e,0xa0431c,red],
+      moon:[0x76ecfa,0xc6fbff,0xffde85,0x9397ff,0x3875ac,jade],
+      sakura:[0xff77ac,0xffd4e8,0xffe492,0xff94cf,0xb64b78,wine],
+      tide:[0x28cfce,0xc3fffa,0xffe89c,0x60bbff,0x146987,jade],
+      iris:[0xba91ff,0xe2d8ff,0xffdf99,0xff9ad3,0x8067c1,wine]
     }[style];
-    const [rim,ice,honey,accent,edge]=theme, step=(to-from)/count;
-    // Let longitudinal rails bridge gaps between buildings. Do not end brackets in mid-air.
+    const step=(to-from)/count,mid=(from+to)*.5,x=axis?mid:across,z=axis?across:mid;
     const facades=hung?(opts.houses||[]).filter(b=>!b.deco&&(b.kind==='shop'||b.kind==='house')&&b.w>=3):[];
-    const canAnchor=(x,z)=>facades.some(b=>Math.abs(b.z-z)<.13&&Math.abs(x-b.x)<b.w*.5-.03);
-    const mid=(from+to)*.5,x=axis?mid:across,z=axis?across:mid;
+    const support=(x,z)=>facades.find(b=>Math.abs(b.z-z)<.13&&Math.abs(x-b.x)<b.w*.5-.03);
     add(label,x,z,Math.hypot((to-from)/2,w)+2,(q,g)=>{
       g.userData.arcade=style;
-      const {v,I,star,gem,halo,rod}=q;
+      const {v,I,star,gem,halo,rod,lantern}=q;
       q.at(0,0,0,axis?PI/2:0);
-      function led(x,y,z,col,d){halo(x,y,z,col,-d);}
       const offset=t=>ground(axis?mid+t:across,axis?across:mid+t)-ground(x,z);
-      // Uniform stationing around the curve gives the crest enough light at long range.
-      function curve(t){
-        const a=PI*(t-.5),u=Math.abs(2*t-1),f=cos(a);
-        let dx=w*sin(a),dy=lift*f;
-        if(style==='silk')dy+=.36*(1-u)**6;
-        if(style==='sakura')dy+=.31*sin(2*PI*u)*f-.32*(1-u)**9;
-        if(style==='iris')dy=lift*(.79*f+.21*(1-u))+.32*(1-u)**3;
-        if(style==='tide')dy+=.21*cos(3*u*PI)*f;
-        return [dx,spring+dy];
-      }
-      // A triangular section has real depth. The seam on both faces is metallic.
-      function rib(d,H,strong){
-        const n=low?(style==='sakura'||style==='tide'?22:16):28;
-        const thick=strong?.051:.027;
+      const tiny=w<1.9,S=tiny?.71:1;
+      // Thin, double-sided cords. Beads use the same point batch as the lamp glow.
+      function strand(ax,ay,az,bx,by,bz,sag,n,size,main=false){
+        // Each segment shares its neighbour's two vertices. Cant the narrow
+        // ribbon across the camera axis so it is visible from the street.
+        const t0=main?.012:.008,dx=ax===bx?t0:.22*t0,dz=t0*(axis?-1:1)*(bz===az?1:.34);
         let prev=-1;
         for(let i=0;i<=n;i++){
-          const t=i/n,[px,y]=curve(t),py=y+H;
-          const [u0,v0]=curve(Math.max(0,t-.01)),[u1,v1]=curve(Math.min(1,t+.01));
-          const scale=thick/Math.hypot(u1-u0,v1-v0),dx=(v0-v1)*scale,dy=(u1-u0)*scale;
-          const a=v(px+dx,py+dy,d,strong?edge:rim);
-          v(px-dx,py-dy,d-thick,ice,1.25);v(px-dx,py-dy,d+thick,ice,1.25);
-          if(i)I.push(prev,a,a+1,prev,a+1,prev+1,prev+1,a+1,a+2,prev+1,a+2,prev+2,prev+2,a+2,a,prev+2,a,prev);
-          prev=a;
-          if(i===n)continue;
-          const [tx,ty]=curve((i+.5)/n);
-          led(tx,ty+H-.048,d,i%3?ice:honey,strong?.305:.218);
-        }
-      }
-      // Faceted pendants use the same opaque batch as the ribs, with no extra materials.
-      function charm(x,y,d,r){
-        const face=(a,b,c)=>I.push(a,b,c);
-        function jewel(u,l,h,b,c){
-          const m=v(x+u,y+l,d+r*.12,ivory,1.21);
-          for(let i=0;i<4;i++){
-            const a=i*PI/2;v(x+u+b*sin(a),y+l+h*cos(a),d,c,i===1?.82:1.13);
-            face(m,m+1+i,m+1+(i+1)%4);
-          }
-        }
-        if(style==='silk'){
-          // Gold lattice medallion and silk tassel.
-          for(let s of [-1,1])for(let j of [-1,1]){
-            rod(x,y+r*s,d,x+r*j,y,d,.023,honey,3);
-            jewel(r*.52*s,r*.46*j,r*.41,r*.24,accent);
-          }
-          star(x,y,d,r*.526,light,.04,4);
-          jewel(0,-1.37*r,r*.53,.18*r,accent);
-        }else if(style==='moon'){
-          let last=-1;
-          for(let j=0;j<=14;j++){
-            const a=(j/14-.5)*1.32*PI-.32,k=sin(PI*j/14),dx=-cos(a),dy=sin(a);
-            const p=v(x+dx*r,y+dy*r,d,honey);
-            v(x+dx*r*(1-.53*k),y+dy*r*(1-.53*k),d+.036,ivory,1.22);
-            if(j)I.push(last,p,p+1,last,p+1,last+1);last=p;
-          }
-          star(x+.432*r,y+.04*r,d,r*.545,ice,.14);
-        }else if(style==='sakura'){
-          for(let j=0;j<5;j++){
-            const theta=2*PI*j/5+.23;
-            const m=v(x,y,d+.06,honey);
-            for(const [a,l,c] of [[-.58,.62,rim],[-.29,1,ice],[0,.83,accent],[.29,1,ice],[.58,.62,rim]])
-              v(x+r*l*sin(theta+a),y+r*l*cos(theta+a),d,c);
-            for(let i=1;i<5;i++)face(m,m+i,m+i+1);
-          }
-          gem(x,y,d+.064,.057,.056,light);
-        }else if(style==='tide'){
-          for(let i=-3;i<=3;i++){
-            const a=i*.316,l=r*(1.53-.034*i*i),m=v(x,y-r*.59,d+.06,rim);
-            for(const j of [-1,0,1]){
-              const f=a+j*.155,k=l*(j?.908:1);
-              v(x+k*sin(f),y-r*.59+k*cos(f),d,j?ice:honey);
-            }
-            I.push(m,m+1,m+2,m,m+2,m+3);
-          }
-          gem(x,y-r*.945,d,.078,.128,pearl);
-        }else{
-          for(let i=-2;i<=2;i++){
-            const t=y-r*(.57-.312*Math.abs(i)),u=x+i*.39*r;
-            jewel(u-x,t-y+.41*r,r*.55,r*.196,i%2?accent:ice);
-            jewel(u-x,t-y-.331*r,r*.46,r*.147,rim);
-          }
-        }
-        halo(x,y,d,ice,1.19);led(x,y,d,honey,.35);
-      }
-      const cables=low?[-.78,-.44,0,.44,.78]:[-.88,-.68,-.44,-.215,0,.215,.44,.68,.88];
-      const nLight=low?6:8;
-      for(let j=0;j<=count;j++){
-        const d=(j-count*.5)*step,H=offset(d),heavy=j%2===0||j===count;
-        rib(d,H,heavy);
-        for(const s of [-1,1]){
-          const p=w*s,c=H+spring;
-          if(!hung){
-            if(heavy){
-              q.lathe(p,H,d,[[0,.128,edge],[.114,.13,honey],[.23,.057,edge],[spring-.26,.046,rim],[spring-.169,.09,honey],[spring,.074,edge]],5);
-            }else rod(p,H,d,p,c,d,.034,rim,4);
-            for(let i=1;i<=9;i++)led(p-s*.053,H+spring*i/10,d,i%3?ice:honey,.205);
-          }else if(heavy&&canAnchor(mid+d,across-s*4)){
-            // Attach above the store signs. The pavement is free across the full facade.
-            rod(p,c,d,s*4.06,c+.15,d,.022,copper,3);
-            rod(p,c,d,s*4.06,c+.52,d,.013,gold,3);
-          }
-          gem(p,c,d,.09,.156,honey);halo(p,c,d,ice,.55);
-          // Side drops and draped pearls, kept high over existing street lanterns.
-          const [xx,yy]=curve(s<0?.195:.805);
-          const len=heavy?.63:.381;
-          rod(xx,H+yy,d,xx,H+yy-len,d,.011,gold,3);
-          led(xx,H+yy-.196,d,ice,.28);
-          if(heavy)star(xx,H+yy-len,d,.159,honey,.07*s,4);
-          else gem(xx,H+yy-len,d,.057,.114,honey);
-          halo(xx,H+yy-len,d,rim,.67);
-        }
-        if(heavy){
-          const r=w<1.6?.19:.32,top=curve(.5)[1]+H;
-          rod(0,top,d,0,top-.294,d,.015,gold,3);
-          led(0,top-.13,d,ice,.236);
-          charm(0,top-.28-r,d,r);
-        }
-        if(!j)continue;
-        const l=d-step,L=offset(l);
-        for(const k of cables){
-          const [xx,yy]=curve((1+k)*.5),height=yy-.035;
-          // The bead spacing follows the longitudinal curve, independent of the camera.
-          const sag=.11+Math.abs(k)*.254;
-          for(let i=1;i<nLight;i++){
-            const t=i/nLight,py=height+L+(H-L)*t-4*sag*t*(1-t);
-            led(xx,py,l+step*t,(i===nLight/2)?accent:i%2?ice:honey,(i===nLight/2)?.242:.162);
-          }
-          for(let i=0;i<3;i++){
-            const t=i/3,t2=(i+1)/3,base=height+L;
-            const y=base+(H-L)*t-4*sag*t*(1-t),y2=base+(H-L)*t2-4*sag*t2*(1-t2);
-            // Narrow two-sided cord, tilted for a visible edge from below.
-            const a=v(xx-.008,y-.006,l+t*step,edge);
-            v(xx+.008,y+.006,l+t*step,rim);v(xx-.008,y2-.006,l+t2*step,edge);v(xx+.008,y2+.006,l+t2*step,rim);
+          const t=i/n,X=ax+(bx-ax)*t,Y=ay+(by-ay)*t-4*t*(1-t)*sag,Z=az+(bz-az)*t;
+          const cur=v(X-dx,Y-t0,Z-dz,edge);
+          v(X+dx,Y+t0,Z+dz,rim);
+          if(i)I.push(prev,prev+1,cur,cur,prev+1,cur+1);
+          prev=cur;
+          if(!i||i===n)continue;
+          const c=i%4===0?accent:i%2?ice:honey;
+          halo(X,Y,Z,c,-size*(i%2?1:1.19));
+          if(main&&i%2===1){
+            const length=i%4===3?.207:.117;
+            const a=v(X-.008,Y,Z,rim);
+            v(X+.008,Y,Z,ice);v(X-.008,Y-length,Z,rim);v(X+.008,Y-length,Z,ice);
             I.push(a,a+1,a+2,a+2,a+1,a+3);
+            if(!low)gem(X,Y-length,Z,.038,.06,c,1.27);
+            halo(X,Y-length,Z,i%4===3?honey:rim,-.265);
           }
         }
+      }
+      function tassel(X,Y,Z){
+        if(!low)return lantern(X,Y,Z,.17,lamp);
+        const hot=lamp===red?apricot:lamp===wine?pink:cyan;
+        q.lathe(X,Y,Z,[[-.183,.061,gold],[-.143,.093,lamp],[-.088,.15,lamp,1.25],[0,.17,hot],[.109,.133,lamp,1.33],[.154,.071,gold],[.174,.058,light]],6);
+        rod(X,Y-.17,Z,X,Y-.302,Z,.013,amber,3,.029);
+        halo(X,Y,Z,hot,.937);
+      }
+      const n=w>3?24:tiny?12:16;
+      const span=w*(bridge?.19:.232),upper=w*.075;
+      for(let j=0;j<=count;j++){
+        const d=(j-count*.5)*step,H=offset(d),key=j%2===0,y=height+H;
+        // Regular jewel drops alternate with the five-pointed star and four sparks.
+        const sag=span*(key?1:hung?1.29:1.7);
+        strand(-w,y,d,w,y,d,sag,n,key?.258:.217,key);
+        if(key)strand(-w,y+.019,d+.035,w,y+.019,d+.035,upper,n-3,.183);
+        const num=tiny?1:2;
+        for(let i=-num;i<=num;i++){
+          if(!key&&Math.abs(i)!==num)continue;
+          const u=i/(num+2),X=w*u,top=y-sag*(1-u*u);
+          const R=(i?.145:.305)*S,drop=(key?(hung?.799:.685)-.142*Math.abs(i):.365)*S;
+          const Y=top-drop;
+          rod(X,top,d,X,Y+R*.43,d,.011,gold,3);
+          halo(X,top-drop*.32,d,ice,-.19);
+          star(X,Y,d,R,i?ice:honey,.132*i,i?4:5);
+          halo(X,Y,d,i?rim:honey,R*3.83);
+        }
         for(const s of [-1,1]){
-          if(hung||bridge){
-            const px=s*w,py=hung?spring:1.11;
-            rod(px,L+py,l,px,H+py,d,.023,hung?gold:edge,3);
-            for(let i=1;i<8;i++)led(px,L+py+(H-L)*i/8,l+step*i/8,i%2?honey:rim,.209);
+          const p=w*s,wall=hung&&(key||count===2)&&support(mid+d,across-s*4);
+          if(!hung&&key){
+            q.lathe(p,H,d,[[0,.128,edge],[.114,.13,honey],[.23,.057,edge],[height-.26,.046,edge],[height-.13,.087,honey],[height,.062,edge]],5);
+            for(let i=1;i<12;i++)halo(p-s*.052,H+height*i/12,d,i%3?ice:honey,-.223);
+            star(p,y+.219,d,.184,honey,s*.17);halo(p,y+.219,d,rim,.76);
+          }else if(wall){
+            // Suspended above the shop signs, with no posts along the storefront.
+            if(wall.fl===1){
+              rod(s*4.06,H+3.04,d,s*4.06,y+.4,d,.032,edge,4);
+              gem(s*4.06,y+.438,d,.071,.137,honey);
+            }
+            rod(p,y,d,s*4.06,y+.08,d,.021,copper,3);
+            rod(p,y,d,s*4.06,y+.376,d,.012,gold,3);
+          }
+          if(key){gem(p,y,d,.069,.109,honey);halo(p,y,d,ice,.471);}
+          if(key&&!tiny){
+            const X=p*.801,top=y-sag*(1-.801*.801);
+            rod(X,top,d,X,top-.4,d,.012,gold,3);
+            tassel(X,top-.551,d);
+          }
+          if(!j)continue;
+          const a=d-step,L=offset(a),oldY=height+L;
+          // Longitudinal pearl swags carry the eye down the lane.
+          rod(p,oldY,a,p,y,d,.018,edge,3);
+          strand(p,oldY,a,p,y,d,.49,low?8:12,.216);
+          if(bridge&&key){
+            const start=d-2*step;
+            strand(p,1.15+offset(start),start,p,1.15+H,d,.15,18,.192);
+          }
+          if(!tiny&&key){
+            const u=.614,X=p*u,h=upper*(1-u*u)-.019,start=d-2*step;
+            strand(X,height+offset(start)-h,start+.035,X,y-h,d+.035,.28,low?16:24,.183);
           }
         }
       }
@@ -719,16 +661,16 @@ window.TianhouNY27=function(T,scene,opts){
   // Keep the gaps in the original red-lantern rows clear on BOTH maps.
   // Shop streets are suspended above all fasciae and have no posts, even at ends.
   if(modern){
-    gallery('老街・金綺結','silk',true,-77,46,85,16,2.04,5.13,1.43,true);
+    gallery('老街・萬家燈火','silk',true,-77,46.49,85,12,2.42,5.94,true);
   }else{
-    gallery('老街・金綺結','silk',true,-77,46,62,8,2.04,5.13,1.43,true);
-    gallery('老街・金綺結','silk',true,-77,69,77,4,2.04,5.13,1.43,true);
+    gallery('老街・萬家燈火','silk',true,-77,46.49,62.6,6,2.42,5.94,true);
+    gallery('老街・萬家燈火','silk',true,-77,69,77,2,2.42,5.94,true);
   }
-  gallery('東村・紫藤垂穗','iris',true,-77,97.6,121,10,2.04,5.13,1.48,true);
-  gallery('西村・櫻花迴廊','sakura',false,-23,-115.5,-67.5,18,2.27,2.88,2.06,false);
+  gallery('東村・紫藤星雨','iris',true,-77,97.6,121,8,2.42,5.94,true);
+  gallery('西村・櫻花迴廊','sakura',false,-23,-115.5,-67.5,14,2.27,4.49,false);
   // Southern promenade left and right. Leave the centre open for the main avenue.
-  gallery('南岸・貝浪之徑','tide',true,60.6,-32,-5,12,2.15,2.7,2.04,false);
-  gallery('南岸・貝浪之徑','tide',true,60.6,5,24,8,2.15,2.7,2.04,false);
+  gallery('南岸・貝浪之徑','tide',true,60.6,-32,-5,8,2.15,4.5,false);
+  gallery('南岸・貝浪之徑','tide',true,60.6,5,24,6,2.15,4.5,false);
   // Do not cross the pre-existing gateway (-50.75), main shops, or their doorways.
   spans('天后大街・星瀑',29.1,0,[48.7,30,12,-20,-37,-110,-122],2.58,4.92,sea,1);
   // Small festival lamps and luminous shells mark the paths without aerial effects.
@@ -775,7 +717,7 @@ window.TianhouNY27=function(T,scene,opts){
   // Match the deck and rail dimensions of both versions of the three bridges.
   for(const [cx,W,L] of (modern?[[-23,6.35,12],[29.12,8,13],[61.5,2.91,12.7]]:[[-23,6.4,12.8],[28,3.5,14],[61.5,3.2,12.8]])){
     const half=L*.5-.27;
-    gallery('河橋・月光星河','moon',false,cx,-137.5-half,-137.5+half,6,W*.5-.123,2.65,Math.min(2.65,W*.26+.85),false,true);
+    gallery('河橋・星河長廊','moon',false,cx,-137.5-half,-137.5+half,4,W*.5-.123,4.75,false,true);
   }
   // Lantern reflections are suggested with beads running along the park paths.
   function boardwalk(label,x,z,yaw,count,d,h,pal,accent){
