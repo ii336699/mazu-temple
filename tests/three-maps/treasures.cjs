@@ -44,7 +44,7 @@ function roomFrom(src){
   return run(bag,me,T);
 }
 const r=roomFrom(html),orig=roomFrom(raw);
-assert.equal(r.FURN.length,344);
+assert.equal(r.FURN.length,345);
 assert.deepEqual(r.FURN.slice(0,338),orig.FURN.slice(0,338));
 assert.deepEqual(r.FURN.slice(338),furniture);
 assert(r.FCAT.some(([c])=>c==='yunhu'));
@@ -75,8 +75,8 @@ receive();assert.equal(saves,1);assert.equal(r.ST().inv[338],1);assert(!r.ST().i
 story.got=items.map(c=>({name:c.n}));story.got.push(story.got[1]);
 set('yunhu.story.v2',story);
 events.storage({key:'yunhu.story.v2'});timer();receive();assert.equal(saves,2);assert.equal(notices,2);
-assert.equal(r.bag.yunhuFurniture,63);
-for(let i=338;i<=343;i++)assert.equal(r.ST().inv[i],1);
+assert.equal(r.bag.yunhuFurniture,127);
+for(let i=338;i<=344;i++)assert.equal(r.ST().inv[i],1);
 [global.setTimeout,global.clearTimeout]=timers;
 const opened=new Map();
 global.MutationObserver=class{constructor(fn){this.fn=fn}observe(node){opened.set(node,this.fn)}};
@@ -88,7 +88,7 @@ const current={got:[],holdDizi:1},click=()=>panel.click({target:{closest:()=>tru
 bind({S:current,save(){}},ui,panel,msg);click();assert(!held);
 current.got=story.got;opened.get(panel)();assert(held);
 click();assert(!held);click();assert(held);
-assert.match(page.section.innerHTML,/6 \/ 6/);assert.match(book({}),/0 \/ 6/);
+assert.match(page.section.innerHTML,/7 \/ 7/);assert.match(book({}),/0 \/ 7/);
 for(const c of items){
   assert(page.section.innerHTML.includes(c.n));
   msg.textContent='小任務完成　1 / 12　・　'+c.n;opened.get(msg)();
@@ -107,7 +107,10 @@ function checkCode(code,expected) {
 }
 checkCode(r.lookCode(),r);checkCode(orig.lookCode(),orig);
 orig.ST().inv[337]=2;checkCode(orig.lookCode(),orig);
+// 沒有茶譜的碼（YHF1）和有茶譜的碼（YHF2）都要讀得回來
 for(let i=274;i<344;i++)r.ST().inv[i]=i%3+1;
+delete r.ST().inv[344];checkCode(r.lookCode(),r);
+r.ST().inv[344]=1;
 r.ST().it=[];
 for(const c of furniture){
   const t=[338+c.k,0,c.wall?1.45:0,0];assert(r.freeSpot(t));r.ST().it.push(t);
@@ -134,6 +137,6 @@ if(html.includes('const previewHair=')||html.includes('previewHair=n=>')){
       r.place(wrapper,[338+f.k,0,0,0]);assert.equal(wrapper.position.y,r.FURN[top].top);
     }
   }
-  assert.equal(downloads,6);
-  console.log('PASS 雲湖 · 7 rewards, icons, ownership, old saves, code round-trip, furniture models, anchors, placement & cache');
+  assert.equal(downloads,7);
+  console.log('PASS 雲湖 · 8 rewards, icons, ownership, old saves, code round-trip, furniture models, anchors, placement & cache');
 })().catch(e=>{console.error(e);process.exitCode=1});

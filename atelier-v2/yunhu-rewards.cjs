@@ -51,11 +51,13 @@ function apply(html) {
     html=html.slice(0,p)+value+html.slice(p+key.length);
   }
   const base=['FD','T2FD'].reduce((n,s)=>n+html.match(new RegExp('const '+s+'="([^"]+)"'))[1].split(';').length,0);
-  if(base!==338)throw Error('請先核對雲湖家具編號 338–343');
+  if(base!==338)throw Error('請先核對雲湖家具編號 338–344');
   sub('const FCAT=[["isl"',stamp+'\nFURN.push(...'+JSON.stringify(furniture)+');\nconst FCAT=[["yunhu","雲湖"],["isl"');
   sub('const SRCN={v:', 'const SRCN={y:"雲湖的任務",v:');
   sub('SRCS={c:"夾娃娃"','SRCS={y:"雲湖任務",c:"夾娃娃"');
   sub('const SCL=c=>c==="deco"', 'const SCL=c=>c==="yunhu"||c==="deco"');
+  // 縮圖換了檔名，手機才不會拿到沒有茶譜的舊圖。
+  sub(':f.c==="isl"?islThumb():',':f.c==="yunhu"?"room/f/thumb-yunhu2.webp":f.c==="isl"?islThumb():');
   const model='if(window.MZ_T2F&&MZ_T2F.has(F.c)){';
   sub(model,'if(F.c==="yunhu"){ gl.load("three-maps/models/treasures/"+F.file+".glb",done,undefined,fail);return; }\n '+model);
   const kit='"wild/flutekit.js","wild/flute.js"';
@@ -66,24 +68,28 @@ function apply(html) {
 
   // 274 以後舊欄位只有 5 bits 可寫件數。原本即有 64 種，put 會把 64 截到 31，
   // 但仍寫出 64 筆，後面的飾品與角色資料因而錯位。新碼保留前 30 筆，
-  // 後 40 筆按每件 2 bits 附在對齊後的尾端。尾端不佔用頭型、髮色或服裝的欄位。
+  // 後 40 筆（304–343）按每件 2 bits 附在對齊後的尾端，結尾記號 YHF1。
+  // 第 71 件起（344 雲霧茶譜）有拿到才改用多一個 byte 的 YHF2，可以記到 347；舊的取回碼照樣讀得到。
+  //尾端不佔用頭型、髮色或服裝的欄位。
   sub('{ const xf=ROOMX&&ROOMX.packX?ROOMX.packX():[];',
       'const yhInventory=ROOMX&&ROOMX.packX?ROOMX.packX():[]; { const xf=yhInventory.slice(0,30);');
   const pad='while(bits.length%8) bits.push(0); const bytes=[];';
   sub(pad,`while(bits.length%8) bits.push(0);
   if(yhInventory.slice(30).some(Boolean)){
-    put(0,8); for(let i=30;i<70;i++)put(yhInventory[i]||0,2);
-    put(0x5948,16);put(0x4631,16);
+    const yhN=yhInventory.slice(70).some(Boolean)?74:70;
+    put(0,8); for(let i=30;i<yhN;i++)put(yhInventory[i]||0,2);
+    put(0x5948,16);put(yhN===74?0x4632:0x4631,16);
   }
   const bytes=[];`);
   const unpack='const bits=[]; bytes.forEach(b=>{ for(let i=7;i>=0;i--) bits.push((b>>i)&1); });';
-  sub(unpack,`const yhTail=bytes.length>=15 && bytes[bytes.length-15]===0 && bytes.slice(-4).join()==="89,72,70,49" ? bytes.splice(-15).slice(1,11):null;
+  sub(unpack,`const yhEnd=bytes.slice(-4).join(), yhLen=yhEnd==="89,72,70,49"?15:yhEnd==="89,72,70,50"?16:0;
+  const yhTail=yhLen && bytes.length>=yhLen && bytes[bytes.length-yhLen]===0 ? bytes.splice(-yhLen).slice(1,yhLen-4):null;
   `+unpack);
   // Older 338-piece preview clients clamped the 64-entry count to 31.
   sub('const n=get(5), xs=[]; for(let i=0;i<n;i++) xs.push(get(2));',
     'const n0=get(5), n=n0===31 && bits.length-p>=169 ? 64:n0, xs=[]; for(let i=0;i<n;i++) xs.push(get(2));');
   const ret='return {look,coins:coins+(shop&&shop.xc||0),items,red,poems,no,name,acc,gacha,cans,treat,cat,cats2,shop,daily,room,life,frz};';
-  sub(ret,`if(yhTail&&room){for(let i=0;i<40;i++){const v=(yhTail[i>>2]>>(6-(i%4)*2))&3;if(v)room.inv[304+i]=v;}}
+  sub(ret,`if(yhTail&&room){for(let i=0;i<yhTail.length*4;i++){const v=(yhTail[i>>2]>>(6-(i%4)*2))&3;if(v)room.inv[304+i]=v;}}
   `+ret);
   return html;
 }
