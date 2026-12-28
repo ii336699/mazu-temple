@@ -362,7 +362,7 @@ float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
  };
  skyDome.samplePhase35=(t,now)=>skyDome.sampleCycle35(preset(clampPhase(t)),now);
  skyDome.gamePhase35=(daySeconds,fw,lake,island,now=performance.now())=>{
-  u.fwDim35.value+=((fw?.dim35||0)-u.fwDim35.value)*.025;if(u.fwDim35.value<.004)u.fwDim35.value=0;
+  u.fwDim35.value+=((fw?.dim35||0)-u.fwDim35.value)*(1-Math.exp(-Math.min(500,Math.max(0,now-(skyDome.dimAt35||now)))/900));skyDome.dimAt35=now;if(u.fwDim35.value<.004)u.fwDim35.value=0;
   const p=Number.isFinite(window.MZ_TOD)?window.MZ_TOD:(Date.now()/1000%daySeconds)/daySeconds;
   const show=!!(lake?.on||(!island?.on&&(fw?.on||(fw?.pendingAt>0&&fw.pendingAt-now<=4500))));
   // If the sky is already dark, never fast-forward through a sunrise.
