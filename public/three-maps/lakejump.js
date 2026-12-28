@@ -30,8 +30,8 @@ const PARTS={
  bamboo:['敲竹子','搧風','看影子'].flatMap((t,i)=>[0,3,4,5].map(r=>['找竹仙　'+t+(r?'　第 '+(r+1)+' 回合':''),{zh:i*6+r,z6:1},[SPOT[i].c[0],SPOT[i].c[1]+5]])),
  last:[['山亭和好、合唱']],film:[['小盞晚上回來，接片尾《相伴》',{},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]],['片尾《相伴》還沒看完',{home:1},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]]]};
 const isle=[-12.6,-19.1];isle.exact=1;
-const SP={cl_s02:[['從頭',{sit:0}],['數風鈴',{sit:1}],['跟著呼吸',{sit:2}]],cl_s03:[['從頭',{tea:0}],['倒三杯茶',{tea:.5}],['猜哪杯是小盞泡的',{tea:1}]],
- cl_s05:[['從頭',{lan5:0}],['剩最後一次',{lan5:4}]],cl_s10:[['從頭',{dragon:0,clue:null}],['看三個痕跡',{dragon:1,clue:[]}],['搭船釣龍魚',{dragon:2,clue:null},P.灣]],
+const SP={cl_s02:[['從頭',{sit:0}],['數風鈴',{sit:1}],['跟著呼吸',{sit:2}]],cl_s03:[['從頭',{tea:0}],['倒三杯茶',{tea:.5},[59,-62.6]],['猜哪杯是小盞泡的',{tea:1},[59,-62.6]]],
+ cl_s05:[['從頭',{lan5:0}],['剩最後一次',{lan5:4}]],cl_s10:[['從頭',{dragon:0,clue:null}],['看三個痕跡',{dragon:1,clue:[]}],['老漁翁拿出宣紙',{dragon:2,clue:null}],['搭船釣龍魚',{dragon:3,clue:null},P.灣]],
  cl_s11:[['從頭',{fly:0,ev:null}],['渡口水上飄',{fly:1,ev:[]},P.渡],['小島找證據',{fly:2,ev:[]},isle],['當面問老漁翁',{fly:3,ev:['石頭',...Object.keys(EVP)]},P.渡]]};
 const Q=['','大任務一','大任務二','大任務三','片尾'],NAME=['','小盞的三個遊戲','梅蘭菊無竹','爺爺去哪了','相伴'];
 const css=document.createElement('style');css.textContent=`
