@@ -5,13 +5,13 @@ const W=1600,H=900,TAU=Math.PI*2,{sin,cos,max,min,pow,abs,exp,floor,sqrt,hypot}=
 const pin=t=>min(1,max(t,0)),smooth=t=>pin(t)**2*(3-2*pin(t)),mix=(a,b,t)=>a+(b-a)*t,rand=i=>{const x=sin(i*143.127+87.1)*13892.76;return x-floor(x)}
 const surface=(w,h)=>{const v=document.createElement('canvas');v.width=w;v.height=h;return v}
 const canvas=document.getElementById('film'), target=canvas.getContext('2d'), paint=surface(W,H),pc=paint.getContext('2d'),mask=surface(400,225),mc=mask.getContext('2d')
-const art={},keys='vvhero door heroes moves rivals friends punch ride world moon god lightbox arena summit bed dream wave waveb inkwave bough5 pair lane5 girls5 foods5 sisters5 hand5 freeze5 shadow5'.split(' ')
+const art={},keys='vvhero door heroes moves rivals friends punch ride world moon god lightbox arena summit bed dream townphoto wave waveb inkwave bough5 pair lane5 girls5 foods5 sisters5 hand5 freeze5 shadow5'.split(' ')
 let c=target
 function load(name){
  let img=art[name]=new Image()
  if(name==='vvhero')img=art[name]=document.getElementById('poster')
  return new Promise((ok,fail)=>{const done=()=>{if(img.naturalWidth)ok();else fail(name)}
- img.onload=done;img.onerror=()=>fail(name);if(name!=='vvhero')img.src='art/'+name+'.webp?v=6'
+ img.onload=done;img.onerror=()=>fail(name);if(name!=='vvhero')img.src='art/'+name+'.webp?v='+(name==='friends'||name==='bough5'?7:6)
  if(img.complete&&img.naturalWidth)ok()})
 }
 const loaded=Promise.all(keys.map(load));loaded.catch(()=>{})
@@ -42,7 +42,7 @@ const frames=[
  [64.93,'world',2,1,1.14,.16,.38,.57],
  [68.24,'summit',-1,1,1.22,.68,.36,.32],
  [71,'moon',0,1.34,1,.79,.2,.76],
- [74.53,'bough5',-1,1,1.14,.5,.29,.45],
+ [74.53,'bough5',-1,1,1.09,.52,.35,.45],
  [77.73,'moon',0,1,1.12,.65,.68,.33],
  [79.95,'moon',1,1,1.13,.58,.5,.42],
  [82.53,'moon',1,1.16,1.05,.61,.48,.22],
@@ -56,10 +56,11 @@ const frames=[
  [109,'bed',0,1,1.18,.64,.41,.54],
  [111.57,'bed',1,1.24,1,.45,.41,.58],
  [115.1,'bed',2,1.09,1,.52,.61,.84],
- [119.49,'bed',3,1,1.12,.69,.51,.82],
- [123.73,'dream',-1,1.26,1,.61,.52,1.13],
- [128,'wave',-1,1.7,1,.418,.676,1.23],
- [134,'inkwave',-1,1,1,.5,.5,3.45]
+ [118.68,'bed',3,1,1.10,.69,.51,.73],
+ [122.12,'dream',-1,1.17,1,.61,.52,.82],
+ [124.05,'townphoto',-1,1.09,1,.54,.66,.91],
+ [129.75,'wave',-1,1.36,1,.418,.60,.87],
+ [135.08,'inkwave',-1,1,1,.5,.5,2.27]
 ]
 
 
@@ -156,7 +157,7 @@ const cast={
  jackal:['rivals',121,0,635,469,438,431,12],
  raven:['rivals',960,0,577,469,1209,424,6],
  duck:['rivals',150,469,545,472,449,905,469],
- deer:['friends',986,0,534,500,1230,444,15],
+ deer:['friends',986,0,534,500,1230,425,23],
  fox:['friends',220,525,618,416,482,891,519],
  mochi:['friends',944,502,528,439,1201,883,503],
  gong:['punch',162,0,550,425,437,421,1],
@@ -366,12 +367,15 @@ function hillside(start,k,t){
  }
  case 74.53:drifting(t,26,'plum',1.42);break
  case 71:case 77.73:{
-   const j=t-71,v=q(j,.12,2.96),call=q(j,2.87,3.41),wave=sin(j*5)*.033*call
-   F('deer',479,323+wave*65,214,wave+.011,true)
+   const j=t-71,v=q(j,.12,2.77),call=q(j,2.67,3.21)
+   // The fawn stands on the bank, clear of the low chime. The fox enters
+   // from the opposite side after the cut to the fawn's call.
+   const lift=arc(j,2.6,3.28),nod=arc(j,6.84,7.7)
+   F('deer',426+11*call,741-12*lift,212,.067+.008*sin(j*4)-.054*lift+.048*nod)
    if(start===71){
-    F(j<2.85?'run':'open',-70+1034*v,716-41*hop(j)*(1-call)-61*arc(j,2.78,3.49),271,r-.144*call,j>2.85)
+    F(j<2.69?'run':'open',1701-871*v,775-41*hop(j)*(1-call)-49*arc(j,2.64,3.33),271,r+.116*call,true)
    }else{
-    F(k<.92?'open':'run',741+504*q(k,.96,2.41),718-32*hop(k),279,r,k<.36)
+    F(k<.92?'open':'run',830+504*q(k,.96,2.41),775-32*hop(k),271,r,k<.36)
     F('fox',1147+429*(1-q(k,.07,.91))+496*q(k,1.24,2.64),724-48*hop(k)-61*arc(k,.71,1.1),218,.072*sin(k*9),k>1.12)
    }
    drifting(t,34,'plum',1.33)
@@ -444,7 +448,7 @@ function play(start,k,t){
  c.restore()
 }
 function still(name,cell,k,t){
- if(name==='inkwave')return
+ if(name==='inkwave'||name==='townphoto')return
  if(name==='wave'){
    drifting(t,17,'snow',.61);light(t,938,775,242);steam(723,819,t,.54);steam(836,820,t,.48);return
  }
@@ -466,13 +470,15 @@ function shot(index,t){
  const k=min(max(0,t-start),(frames[index+1]?.[0]??147)-start),a=smooth(k/((frames[index+1]?.[0]||147)-start))
  let img=art[name],zoom=mix(from,to,a)
  if(name==='wave'){
-   zoom=mix(from,1,q(k,.54,4.97))
-   if(k>1.21&&k<5.38&&floor((k-1.21)/.42)%2===1)img=art.waveb
+   zoom=mix(from,1,q(k,.28,2.22))
+   if(k>.73&&k<4.99&&floor((k-.73)/.38)%2===1)img=art.waveb
+   // Freeze the exact open-palm pose that matches the ink portrait.
+   t=min(t,135)
  }
  if(start===32.34)zoom+=.043*arc(k,.90,1.19)
  if(start===30.99)zoom+=.035*arc(k,.75,1.04)
  if(start===56.57)zoom+=.034*arc(k,.19,.46)+.02*arc(k,.51,.78)
- if(start===111.57||start===123.73)zoom+=.003*(1-cos(3.15*k))
+ if(start===111.57||name==='dream')zoom+=.003*(1-cos(3.15*k))
  let u=0,v=0,w=img.naturalWidth,h=img.naturalHeight
  if(cell>=0){w=floor(w*.5);h=floor(h*.5);u=cell%2*w+6;v=floor(cell/2)*h+6;w-=12;h-=12}
  c.save();c.translate((1-zoom)*W*x,(1-zoom)*H*y);c.scale(zoom,zoom)
@@ -495,8 +501,8 @@ function lastPage(ctx){
  ctx.drawImage(art.inkwave,0,0,W,H)
  inscribe(ctx,1218,175,350,486,1)
 }
-const rolled=frames.map((r,i)=>[0,16,37.35,128].includes(r[0])?i:-1)
-const high=n=>false
+const rolled=frames.map((r,i)=>[0,16,37.35].includes(r[0])||r[1]==='wave'?i:-1)
+const high=n=>frames[n][1]==='townphoto'
 function cylinder(x,side,f){
  const d=target
  d.save();d.translate(x,0);d.scale(side,1)
@@ -545,6 +551,39 @@ function scrollIn(n,u){
  d.restore()
  cylinder(W/2+off,1,f);cylinder(W/2-off,-1,f)
 }
+// The untouched right-hand paper margin becomes the shutter timer, then
+// the inscription. Time is absolute so a seek always reproduces the frame.
+const lowMotion=matchMedia('(prefers-reduced-motion: reduce)')
+function photograph(t){
+ if(t<132||t>=135.9)return
+ const snap=t>=135, beat=floor(t-132),u=t-132-beat
+ if(snap&&!lowMotion.matches&&u<.34){
+   c.save()
+   c.fillStyle='#fff8e7';c.globalAlpha=.51*(1-q(u,.01,.34))
+   c.fillRect(0,0,W,H);c.restore()
+ }
+ const size=snap?100:206
+ c.save()
+ c.globalAlpha=q(u,0,.085)*(1-q(u,snap?.62:.76,snap?.89:.98))
+ c.translate(1373,snap?409:422)
+ const scale=lowMotion.matches?1:1+.15*(1-q(u,0,.27))
+ c.scale(scale,scale)
+ if(snap)c.rotate(-.11)
+ c.font='700 '+size+'px Yun,"Songti TC",serif'
+ c.textAlign='center';c.textBaseline='middle'
+ const wash=c.createLinearGradient(-35,-107,21,92)
+ wash.addColorStop(0,'#533024');wash.addColorStop(.48,'#251d1a');wash.addColorStop(1,'#625048')
+ c.fillStyle=wash
+ c.fillText(snap?'咔嚓！':String(3-beat),snap?15:0,0,312)
+ if(!snap){
+   for(let j=0;j<3;j++){
+     const left=j<3-beat
+     c.fillStyle=left?'#ba3923':'#8e654f45'
+     c.beginPath();c.arc((j-1)*37,121,left?6.4:4.3,0,TAU);c.fill()
+   }
+ }
+ c.restore()
+}
 function render(t){
  const n=stepAt(t),d=frames[n][7],u=pin((t-frames[n][0])/d)
  c=target
@@ -556,6 +595,7 @@ function render(t){
   if(rolled.includes(n))scrollIn(n,u)
   else{develop(n,u);c.drawImage(paint,0,0)}
  }else{shot(n,t)}
+ photograph(t)
  if(t>137.5)inscribe(c,1218,175,350,486,pin((t-137.5)/7.4))
 }
 

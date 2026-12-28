@@ -6,8 +6,14 @@ const END=147
 const parts=[
  [0,'壹','爺爺，我回來了！'],[16,'貳','小盞大俠打擂臺'],[37.35,'參','牽手逛老街'],
  [47.17,'肆','大俠開飯啦！'],[58.7,'伍','比屋頂還高'],[71,'陸','望月丘陵'],
- [82.53,'柒','換我當你的影子'],[99,'捌','雪橇快跑'],[109,'玖','爺爺？'],[128,'拾','相伴']
+ [82.53,'柒','換我當你的影子'],[99,'捌','雪橇快跑'],[109,'玖','爺爺？'],[123.15,'拾','相伴']
 ]
+const chapter=parts[Number(new URLSearchParams(location.search).get('chapter'))-1]
+const entry=chapter?.[0]||0
+if(entry){
+ document.querySelector('.opening small').textContent=chapter[1]+'　'+chapter[2]
+ document.querySelector('#play span').textContent='播放選段'
+}
 const script=[
  [1.32,3.88,'小盞','爺爺！爺爺！我回來了！'],
  [4.15,6.04,'爺爺','哎唷，先喘口氣。'],
@@ -22,7 +28,7 @@ const script=[
  [29.02,30.94,'小盞','烏鴉人飛過我頭頂！'],
  [31.04,32.27,'呱呱人','呱——！'],
  [32.39,33.49,'小盞','呱呱人一撞……'],
- [33.56,35.59,'小盞','我用屁股敲贏了耶！'],
+ [33.56,35.59,'小盞','我屁股先敲到鑼！我贏啦！'],
  [35.69,37.29,'三個人','鐵屁股大俠！'],
  [37.53,39.94,'小盞','蝴蝶姊姊帶我逛老街。'],
  [40,42.61,'小盞','還有一個看起來很有錢的姐姐。'],
@@ -37,9 +43,9 @@ const script=[
  [65.25,68.14,'小盞','我爬上天后山，回頭一看……'],
  [68.35,70.72,'小盞','還看得到祂的帽子！'],
  [71.24,73.42,'小盞','翻過山，就是望月丘陵。'],
- [73.52,76.23,'小盞','我看到一個長著鹿角的男孩。'],
- [76.31,78.49,'小盞','他看起來有點虛弱。'],
- [78.56,82.36,'小盞','他叫了一隻白色的狐狸，帶我去玩！'],
+ [73.52,76.23,'小盞','月亮底下，有一頭小白鹿耶！'],
+ [76.31,78.29,'小盞','牠輕輕叫了一聲……'],
+ [78.35,82.36,'小盞','一隻白狐狸就跑來，帶我去玩啦！'],
  [82.82,85.05,'小盞','小影！原來你在這裡！'],
  [85.12,87.53,'小影','哇！你的影子畫回來啦！'],
  [87.61,90.21,'小盞','對呀！今天換我當你的影子！'],
@@ -52,8 +58,10 @@ const script=[
  [104.62,108.45,'小盞','跑快點！我要趕在爺爺睡前講給他聽！'],
  [109.36,111.39,'小盞','演完了！厲不厲害？'],
  [112.39,113.9,'小盞','……爺爺？'],
- [116.28,119.08,'小盞','好啦。明天再演一次。'],
- [120.47,123.61,'小盞','明天，我要用手敲贏。']
+ [115.92,118.54,'小盞','真拿爺爺沒辦法……'],
+ [119.18,122.06,'小盞','明天我再表演一次給你看喔。'],
+ [123.58,126.78,'小盞','爺爺，我看他們都在一起拍照……'],
+ [126.98,129.63,'小盞','我們可不可以也拍一張？']
 ]
 
 
@@ -99,7 +107,7 @@ function finish(){
  t=END;state=2;root.classList.add('done');stop();draw();top()
  root.dispatchEvent(new CustomEvent('yunhu:complete',{bubbles:true}))
 }
-function toggle(){if(M.open||dragging)return;if(state!==1)run(0);else if(paused)run();else stop()}
+function toggle(){if(M.open||dragging)return;if(state!==1)run(state===0?entry:0);else if(paused)run();else stop()}
 function set(t0){
  t=Math.max(0,Math.min(END,t0));clock=performance.now();start=t
  if(state===2){state=1;root.classList.remove('done')}
@@ -143,8 +151,8 @@ parts.forEach(([s,n,v])=>{
 $('chap').onclick=chapters;$('exit').onclick=()=>M.close()
 M.addEventListener('click',e=>{if(e.target===M)M.close()})
 M.addEventListener('close',()=>{$('chap').setAttribute('aria-expanded','false');if(menuResume)run();menuResume=false})
-$('play').onclick=()=>run(0);$('toggle').onclick=toggle;$('volume').onclick=volume
-$('back').onclick=()=>seekTo(t-5);$('again').onclick=()=>run(0);$('skip').onclick=()=>run(128)
+$('play').onclick=()=>run(entry);$('toggle').onclick=toggle;$('volume').onclick=volume
+$('back').onclick=()=>seekTo(t-5);$('again').onclick=()=>run(0);$('skip').onclick=()=>run(parts[parts.length-1][0])
 $('subs').onclick=()=>{show=!show;$('subs').setAttribute('aria-pressed',show);draw();top()}
 $('seek').onpointerdown=e=>{dragging=true;resumeAfter=!paused;stop();$('seek').setPointerCapture(e.pointerId)}
 $('seek').oninput=e=>{set(+e.target.value);top()}
