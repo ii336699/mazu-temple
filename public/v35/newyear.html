@@ -87,11 +87,161 @@ function failure(error){
  loadState(/WebGL|context/i.test(error?.message)?'無法開啟立體場景，請使用支援 WebGL 的瀏覽器。':'小鎮暫時無法開啟，請再試一次。',0);
 }
 addEventListener('DOMContentLoaded',()=>startNY().catch(failure),{once:true});
+/* Browser without WebGL: draw the very same indexed geometry and canvas textures.
+   The inspection camera is orthographic, so depth, color and UV are affine. */
+function gateGallery(T,canvas){
+ const nav=$ny('nav'),hud=$ny('#hud'),ctx=canvas.getContext('2d',{alpha:false});
+ const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,100);
+ const skin=TianhouNY27(T,scene,{modern:true,low:true,ground:()=>0,houses:[]});
+ const stops=[
+   ['廟埕鐘樓',0,30.6,9.33,14,5.25],
+   ['燕尾迎春門',29.1,-64,8.08,11.9,3.62],
+   ['珠光貝殼門',0,79,8.42,12.95,4.39]
+ ];
+ const query=new URLSearchParams(location.search);
+ let slot=({1:1,5:2})[query.get('spot')]||0,ang=0,pitch=0,zoom=1,night=true,flip=false,queued=false;
+ let w=0,h=0,zbuf,pixels,rgba,target,px;
+ const cv=document.createElement('canvas'),ink=cv.getContext('2d'),maps=new WeakMap(),geos=new WeakMap();
+ const view=new T.Matrix4(),mat=new T.Matrix4(),pt=new T.Vector3(),eye=new T.Vector3(),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const gamma=v=>Math.round(255*clamp(v<.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055,0,1));
+ function drawObj(o){
+   const g=o.geometry,attr=g.attributes,pos=attr.position,n=pos.count,ix=g.index.array;
+   let rec=geos.get(g);
+   if(!rec){
+     const rgb=attr.color?Uint8Array.from(attr.color.array,gamma):null;
+     rec={rgb,coords:new Float32Array(n*3)};geos.set(g,rec);
+   }
+   const {rgb,coords:p}=rec;
+   let tex=null,tw=0,th=0,uv=null;
+   if(!rgb){
+     const m=o.material.map;
+     if(!m)return;
+     // Text only faces the reader on the outside.
+     if(pt.set(0,0,1).transformDirection(o.matrixWorld).dot(eye)<.002)return;
+     const c=m.image;tw=c.width;th=c.height;
+     let info=maps.get(m);
+     if(!info||info.v!==m.version){
+       info={v:m.version,bytes:c.getContext('2d').getImageData(0,0,tw,th).data};maps.set(m,info);
+     }
+     tex=info.bytes;uv=attr.uv.array;
+   }
+   mat.multiplyMatrices(view,o.matrixWorld);
+   for(let i=0;i<n;i++){
+     pt.fromBufferAttribute(pos,i).applyMatrix4(mat);
+     p[3*i]=(pt.x+1)*w*.5;p[3*i+1]=(1-pt.y)*h*.5;p[3*i+2]=pt.z;
+   }
+   for(let k=0;k<ix.length;k+=3){
+     const a=3*ix[k],b=3*ix[k+1],c=3*ix[k+2];
+     const x=p[a],y=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1];
+     const den=(bx-x)*(cy-y)-(by-y)*(cx-x);
+     if(Math.abs(den)<.008)continue;
+     const minX=Math.max(0,Math.ceil(Math.min(x,bx,cx))),maxX=Math.min(w-1,Math.floor(Math.max(x,bx,cx)));
+     const minY=Math.max(0,Math.ceil(Math.min(y,by,cy))),maxY=Math.min(h-1,Math.floor(Math.max(y,by,cy)));
+     const ub=(cy-y)/den,vb=(x-cx)/den,uc=(y-by)/den,vc=(bx-x)/den;
+     for(let row=minY;row<=maxY;row++){
+       let B=(minX-x)*ub+(row-y)*vb,C=(minX-x)*uc+(row-y)*vc;
+       for(let col=minX;col<=maxX;col++,B+=ub,C+=uc){
+         const A=1-B-C;
+         if(A<-.00001||B<-.00001||C<-.00001)continue;
+         const d=A*p[a+2]+B*p[b+2]+C*p[c+2],j=row*w+col,u=j*4;
+         if(d>=zbuf[j])continue;
+         if(tex){
+           const ia=a/3*2,ib=b/3*2,ic=c/3*2;
+           const tx=clamp(Math.round((A*uv[ia]+B*uv[ib]+C*uv[ic])*(tw-1)),0,tw-1);
+           const ty=clamp(Math.round((1-A*uv[ia+1]-B*uv[ib+1]-C*uv[ic+1])*(th-1)),0,th-1);
+           const l=4*(ty*tw+tx);
+           if(tex[l+3]<96)continue;
+           rgba[u]=tex[l];rgba[u+1]=tex[l+1];rgba[u+2]=tex[l+2];
+         }else{
+           rgba[u]=A*rgb[a]+B*rgb[b]+C*rgb[c];
+           rgba[u+1]=A*rgb[a+1]+B*rgb[b+1]+C*rgb[c+1];
+           rgba[u+2]=A*rgb[a+2]+B*rgb[b+2]+C*rgb[c+2];
+         }
+         rgba[u+3]=255;zbuf[j]=d;
+       }
+     }
+   }
+ }
+ function paint(){
+   queued=false;if(document.hidden)return;
+   const [,x,z,H,W,foot]=stops[slot],yaw=ang+(slot===2?Math.PI:0)+(flip?Math.PI:0);
+   px=Math.min(w/W,h/(H+3.58))*zoom;
+   const dx=w*.5/px,dy=h*.5/px;
+   Object.assign(cam,{left:-dx,right:dx,top:dy,bottom:-dy});
+   eye.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+   const mid=H*.48;
+   cam.position.set(x,mid,z).addScaledVector(eye,24);cam.lookAt(x,mid,z);
+   cam.updateProjectionMatrix();cam.updateMatrixWorld(true);view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+   skin.step(.05,cam,x,z,night?1:0,{active:true,now:Date.now(),height:h});
+   if(!target)target=scene.children[0].children.find(o=>o.position.x===x&&o.position.z===z);
+   if(!target){schedule();return;}
+   target.updateMatrixWorld(true);
+   rgba.fill(0);zbuf.fill(2);
+   target.children.forEach(o=>{if(o.isMesh)drawObj(o);});
+   ink.putImageData(pixels,0,0);
+   const horizon=h*.5+mid*px*Math.cos(pitch);
+   const bg=ctx.createLinearGradient(0,0,0,h);
+   const colors=night?[['#0a1430','#224461','#0a1830'],['#160f26','#682d39','#190f20'],['#081631','#125671','#081d36']][slot]:['#81bfdc','#fff1d5','#97c6d1'];
+   bg.addColorStop(0,colors[0]);bg.addColorStop(.69,colors[1]);bg.addColorStop(1,colors[2]);ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+   if(night)for(let i=1;i<130;i++){
+     const a=(i*.618034)%1,b=(Math.sin(i*4.7)+1)*15%1;
+     ctx.fillStyle=i%4?'#ffedc550':'#ffedc595';
+     ctx.beginPath();ctx.arc(a*w,b*h*.82,(i%6===0?.023:.011)*px,0,Math.PI*2);ctx.fill();
+   }
+   ctx.save();ctx.translate(0,2*horizon);ctx.scale(1,-1);ctx.globalAlpha=.105;ctx.drawImage(cv,0,0);ctx.restore();
+   for(const m of [-1,1]){
+     pt.set(foot*m,0,0).applyMatrix4(target.matrixWorld).applyMatrix4(view);
+     ctx.fillStyle=night?'#06091a70':'#33556836';ctx.beginPath();ctx.ellipse((1+pt.x)*w/2,(1-pt.y)*h/2,px*.93,px*.136,0,0,2*Math.PI);ctx.fill();
+   }
+   ctx.drawImage(cv,0,0);
+   hud.hidden=false;$ny('#veil').classList.add('out');
+ }
+ function schedule(){if(!queued){queued=true;requestAnimationFrame(paint);}}
+ function fit(){
+   const r=Math.min(2.2,Math.max(1.4,devicePixelRatio||1),Math.sqrt(1680000/(innerWidth*innerHeight)));
+   w=canvas.width=cv.width=Math.round(innerWidth*r);h=canvas.height=cv.height=Math.round(innerHeight*r);
+   canvas.style.width='100vw';canvas.style.height='100vh';
+   zbuf=new Float32Array(w*h);pixels=ink.createImageData(w,h);rgba=pixels.data;schedule();
+ }
+ function select(i){
+   slot=(i+3)%3;flip=false;ang=-.095;pitch=.051;zoom=1;target=null;
+   $ny('#compare span').textContent='背面';
+   [...nav.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===slot)));schedule();
+ }
+ canvas.setAttribute('aria-label','迎新門模型，拖曳旋轉，滾輪或雙指縮放');
+ $ny('#brand small').textContent='天后小鎮 · 輕量賞門';
+ $ny('#hint').textContent='拖曳旋轉　滾輪或雙指縮放　點門名回正';
+ nav.style.width='min(432px, calc(100% - 16px))';
+ stops.forEach(([label],i)=>{const b=document.createElement('button');b.style.flex='1';b.textContent=label;b.onclick=()=>select(i);nav.append(b);});
+ $ny('#compare').onclick=()=>{flip=!flip;ang=0;$ny('#compare span').textContent=flip?'正面':'背面';schedule();};
+ $ny('#light').onclick=()=>{night=!night;$ny('#light span').textContent=night?'白天':'夜晚';schedule();};
+ const fingers=new Map(),gap=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+ canvas.onpointerdown=e=>{fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId)};
+ canvas.onpointermove=e=>{
+   const p=fingers.get(e.pointerId);if(!p)return;
+   const span=fingers.size===2?gap():0,dx=e.clientX-p.x,dy=e.clientY-p.y;
+   p.x=e.clientX;p.y=e.clientY;
+   if(span>8)zoom=clamp(zoom*gap()/span,.66,2.6);
+   else {ang-=dx*.008;pitch=clamp(pitch+dy*.006,-.48,.82);}
+   schedule();
+ };
+ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>fingers.delete(e.pointerId);
+ canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.66,2.6);schedule();};
+ addEventListener('resize',fit);addEventListener('keydown',e=>{if(e.key==='ArrowRight')select(slot+1);if(e.key==='ArrowLeft')select(slot-1)});
+ addEventListener('visibilitychange',schedule);fit();select(slot);
+ setInterval(()=>{if(!document.hidden)schedule()},1000);
+ setTimeout(()=>$ny('#hint').style.opacity='0',5400);
+}
+
 async function startNY(){
  const T=window.THREE,phone=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<600;
- if(!T||!window.TianhouZones?.joinTown||!window.TianhouNY27)throw Error('Missing town resources');
+ if(!T||!window.TianhouNY27)throw Error('Missing town resources');
  const canvas=$ny('#view'),nav=$ny('nav'),hud=$ny('#hud'),veil=$ny('#veil');
- const renderer=new T.WebGLRenderer({canvas,antialias:!phone,powerPreference:'high-performance'});
+ const lite=()=>{const copy=canvas.cloneNode(false);canvas.replaceWith(copy);gateGallery(T,copy);};
+ if(new URLSearchParams(location.search).has('gates')||!window.TianhouZones?.joinTown)return lite();
+ let renderer;
+ try{renderer=new T.WebGLRenderer({canvas,antialias:!phone,powerPreference:'high-performance'});}
+ catch(e){return lite();}
  const camera=new T.PerspectiveCamera(56,1,.15,420),scene=new T.Scene();
  renderer.outputEncoding=T.sRGBEncoding;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
