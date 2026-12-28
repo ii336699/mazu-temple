@@ -234,7 +234,7 @@ a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&x.isMesh
 a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||[1,4,6,7,9,14,16,17,19,21,23,24].includes(i))hide(x)}))
 let prev=a.legs.map(x=>x.children[0].material)
 a.legs.forEach((x,j)=>x.children[0].material=a.hands[j].material)
-let tex=new T.CanvasTexture(canvas);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
+let tex=ClothPic.take(T,canvas)
 let mat=new T.MeshStandardMaterial({map:tex,roughness:.85,side:T.DoubleSide})
 let capeStart=-1,capeEnd=-1;let p=[],u=[],f=[],count=0
 function commit(parent,name){
@@ -519,7 +519,7 @@ attr.setXYZ(k,x,.37+dy*cos(theta)-z*sin(theta),z*cos(theta)+dy*sin(theta)+dy*ang
 attr.needsUpdate=true;geo.computeVertexNormals()
 }}
 const restoreHands=wardrobeHands(T,a,parts)
-return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
+return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});ClothPic.drop(mat.map);mat.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
 const names=['翠羽流風','星月巡禮','櫻花茶會','琥珀旅人','緋夜蝶影',...catalog.map(x=>x[0])]
@@ -538,26 +538,19 @@ function base(v){
  if(!has(v))return Classic30.base(Classic30.index(v))
  return v<56?['#1e575a', '#233050', '#dd5a68', '#c27323', '#312538'][v-51]:catalog[v-56][1]
 }
-function texture(v,t){
- const key=v+":"+t
- let canvas=cache.get(key)
- if(!canvas){
-  const h=Dye55.custom(t)?{value:t}:Dye55.hues[t]
-  canvas=has(v)?artwork(v-51,h):Classic30.artwork(Classic30.index(v),h)
-  cache.set(key,canvas)
-  if(cache.size>4)cache.delete(cache.keys().next().value)
- }
- return canvas
+function texture(v,t,av){
+ const h=Dye55.custom(t)?{value:t}:Dye55.hues[t]
+ return ClothPic.canvas(cache,4,v+":"+t,()=>has(v)?artwork(v-51,h):Classic30.artwork(Classic30.index(v),h),av)
 }
 function fit(av,v,t){
- const canvas=texture(v,t)
+ const canvas=texture(v,t,av)
  av._silk=has(v)?dress(T,av,v-51,canvas):Classic30.dress(T,av,Classic30.index(v),canvas)
  av._silk.pose()
 }
 function recolor(av,v,t){
- const map=av._silk?.parts[0]?.material?.map
- if(!map||av.look[3]!==v)return false
- map.image=texture(v,t);map.needsUpdate=true;av.look[14]=t
+ const mat=av._silk?.parts[0]?.material,old=mat?.map
+ if(!old||av.look[3]!==v)return false
+ mat.map=ClothPic.take(T,texture(v,t,av));ClothPic.drop(old);av.look[14]=t
  return true
 }
 function clear(av){if(av.bend61)Caps61.unbend(av); /* (櫻枝鹿角: put the straight legs back before the clothes are taken off) */if(av._silk){av._silk.dispose();av._silk=null}}

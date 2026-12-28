@@ -136,7 +136,7 @@ a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&x.isMesh
 a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||(pants&&i!==9))hide(x)}))
 let prev=a.legs.map(x=>x.children[0].material)
 a.legs.forEach((x,j)=>x.children[0].material=a.hands[j].material)
-let tex=new T.CanvasTexture(canvas);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
+let tex=ClothPic.take(T,canvas)
 let mat=new T.MeshStandardMaterial({map:tex,roughness:.85,side:T.DoubleSide})
 let p=[],u=[],f=[],count=0
 function commit(parent,name){
@@ -300,7 +300,7 @@ if(pants)for(let j=0;j<2;j++){
 }
 }
 const restoreHands=wardrobeHands(T,a,parts)
-return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});vest?.dispose();mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
+return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});vest?.dispose();ClothPic.drop(mat.map);mat.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
 
@@ -309,8 +309,7 @@ function fit(a,v,main,accent,t){
  const i=ids.indexOf(v)
  if(i<0)return
  const key=[i,main,accent,t].join('/')
- let cv=cache.get(key)
- if(!cv){cv=basicArt(i,main,accent,t>=16?{value:t}:Dye55.hues[t]);cache.set(key,cv);if(cache.size>12)cache.delete(cache.keys().next().value)}
+ const cv=ClothPic.canvas(cache,12,key,()=>basicArt(i,main,accent,t>=16?{value:t}:Dye55.hues[t]),a)
  a._silk=dress(T,a,i,cv);a._silk.pose()
 }
 return {fit,ids,names,base:i=>pal(i)[0]}
