@@ -479,7 +479,8 @@ window.TianhouNY27=function(T,scene,opts){
   add('南岸・星海之門',0,79,9,gate,'gate',PI,.846);
   // The temple square and the market. No columns on the main incense route.
   spans('天后宮・迎賓燈',0,0,[18.8,40.3],5.74,5.53,warm,1);
-  spans('老街・萬家燈火',0,-77,[36,45.4,54.7,64.4,74.9,85.4],3.09,4.64,warm,2,PI/2);
+  // The ice shop's scalloped awning extends 1.35 m from the facade, leaving 2.65 m to the centreline.
+  spans('老街・萬家燈火',0,-77,[36,45.4,54.7,64.4,74.9,85.4],2.42,4.64,warm,2,PI/2);
   spans('天后大街・星瀑',29.1,0,[48.7,30,12,-4.9,-20,-37,-51,-77,-95,-110,-122],2.75,4.92,sea,1);
   spans('住宅區・花燈',-23,0,[-58,-73,-94,-115,-126],2.62,4.58,rose,2);
   spans('美容院前・星雨',0,-87,[-15,1.2,18.3],2.58,4.35,rose,1,PI/2);
@@ -520,12 +521,12 @@ window.TianhouNY27=function(T,scene,opts){
   }
   for(const {x,z,list} of homes.values())add('街坊・簷下燈彩',x,z,17,q=>{
     for(const b of list){
-      const shop=b.kind==='shop',w=Math.min(b.w*.413,3.77),u=Math.sin(b.ry),v=Math.cos(b.ry);
-      const bx=b.x+u*.49,bz=b.z+v*.49,h=shop?3.65:3.01;
+      const shop=b.kind==='shop',w=Math.min(b.w*(shop?.447:.413),3.77),u=Math.sin(b.ry),v=Math.cos(b.ry);
+      const reach=shop?.90:.49,bx=b.x+u*reach,bz=b.z+v*reach,h=shop?4.92:3.01;
       q.at(bx-x,ground(bx,bz)-ground(x,z),bz-z,b.ry);
       q.wire(-w,h,0,w,h,0,.29,shop?14:9,shop?warm:rose,0,.054);
       for(const s of [-1,1]){
-        q.rod(w*s,h,-.52,w*s,h,.072,.027,gold);
+        q.rod(w*s,h,-reach-.03,w*s,h,.072,.027,gold);
         if(shop||s===1){q.rod(w*s,h,0,w*s,h-.23,0,.015,copper);q.lantern(w*s,h-.4,0,shop?.227:.172,shop?red:(b.x<0?wine:jade));}
         else q.star(-w,h-.13,0,.197,gold);
       }
