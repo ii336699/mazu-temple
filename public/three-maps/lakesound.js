@@ -1,8 +1,8 @@
-/* 雲湖的聲音：風和水當場合成；主委給的音樂放在 audio/（雲湖、畫閣 lake.mp3，清明上河圖 bian.mp3）。還沒有音樂的畫，先用零星幾聲琴。 */
+/* 雲湖的聲音：風和水當場合成；主委給的音樂放在 audio/（雲湖、畫閣 lake.mp3，四幅畫各一首：bian、taiye、qianli、zhulin）。 */
 window.LakeSound=(()=>{
 let noise=null,ac,out,wind,windF,water,on=true,zone='',timer;const Z={cloudlake:[.5,.35,[293.7,329.6,370,440,493.9,587.3],5200],shuge:[.12,0,[220,261.6,293.7,329.6,392],7200],taiye:[.25,.7,[329.6,370,440,493.9,554.4],4800],qianli:[.6,.25,[261.6,293.7,349.2,392,440],6000],bian:[.3,.2,[392,440,523.3,587.3,659.3],3600],zhulin:[.85,.15,[246.9,293.7,329.6,370,440],6400]};
 /* 主委的音樂：走到有歌的地方才下載，換地方時慢慢淡出淡入；同一首歌不會重頭放 */
-const SONG={cloudlake:'lake',shuge:'lake',bian:'bian'},VOL={lake:.34,bian:.40},trk={};let playing=null;
+/* 太液荷風＝主委的〈蓮池畔〉；千里江山圖＝綿長開闊的 suno_d_2_2；竹林雅聚＝輕、留白多的 suno_d_3_1（主委 12/29 01:34「你判斷哪首適合哪裡就放進去」） */const SONG={cloudlake:'lake',shuge:'lake',bian:'bian',taiye:'taiye',qianli:'qianli',zhulin:'zhulin'},VOL={lake:.34,bian:.40,taiye:.36,qianli:.36,zhulin:.34},trk={};let playing=null;
 function music(){if(!ac)return;const want=on&&!document.hidden?SONG[zone]||null:null;for(const k in trk)if(k!==want){const q=trk[k];q.g.gain.setTargetAtTime(0,ac.currentTime,.55);clearTimeout(q.off);q.off=setTimeout(()=>q.a.pause(),document.hidden?0:2200)}playing=want;if(!want)return;let q=trk[want];if(!q){const a=new Audio('audio/'+want+'.mp3?v=1');a.loop=true;a.preload='auto';const g=ac.createGain();g.gain.value=0;ac.createMediaElementSource(a).connect(g).connect(ac.destination);q=trk[want]={a,g}}clearTimeout(q.off);const p=q.a.play();if(p)p.catch(()=>{});q.g.gain.setTargetAtTime(VOL[want]*dk,ac.currentTime,.9)}
 /* 音樂先讓一下（只剩腳步和風），等一下再回來 */
 let dk=1;function duck(v,s=2){dk=v;const q=playing&&trk[playing];if(q&&ac)q.g.gain.setTargetAtTime(VOL[playing]*v,ac.currentTime,s/3)}

@@ -127,8 +127,8 @@ const LAMPS=[
  {L:[.28,.95],ok:['兔'],ask:'換一個了！這是什麼？',tip:'牠耳朵長長的，會跳！',yes:['耳朵好長！牠聽得到我們說話嗎？']},
  {L:[-1.12,.34],ok:['魚鱼'],ask:'這個呢？',tip:'牠住在水裡，有尾巴！',yes:['你看！牠在牆壁上游泳！']},
  {L:[.02,.80],ok:['鴨鸭'],ask:'這個是誰？',tip:'牠會呱呱叫！',yes:['這個我知道！在畫裡面有！']},
- {L:[-1.08,.52],ok:['爺爷','盞盏'],ask:'最後一個！這是誰？',tip:'一個高高的，一個小小的，手牽手！',yes:null}];
-const lampAns=(i,s)=>{const n=LAMPS[i].ok.filter(g=>[...g].some(ch=>s.includes(ch))).length;return n===LAMPS[i].ok.length?2:n?1:0};
+ {L:[-1.08,.52],ok:['爺爷公','盞盏孩孫孙'],more:['真的是我嗎？旁邊那個高高的是誰？','那是爺爺！旁邊那個小小的是誰？'],ask:'最後一個！這是誰？',tip:'一個高高的，一個小小的，手牽手！',yes:null}];
+/* 這次打的字裡，答到哪幾個（第五關有兩個人，分兩次打也算） */const lampAns=(i,s)=>LAMPS[i].ok.map((g,k)=>[...g].some(ch=>s.includes(ch))?k:-1).filter(k=>k>=0);
 /* 石門的正面。u 往右、h 往上、d 離門多遠；三堆石頭在 D 那三個距離 */
 const LD=[1.5,2.1,2.7];
 function lampKit(){const o=[96.80,17],nx=-1,nz=0,rx=0,rz=1,y0=X.zone.ground(94.6,17);const at=(u,h,d)=>new T.Vector3(o[0]+rx*u+nx*d,y0+h,o[1]+rz*u+nz*d);const heaps=[[-.72,LD[0]],[-.42,LD[1]],[-1.02,LD[2]]].map(([u,d])=>{const p=at(u,0,d);return [p.x,p.z]});return {o,y0,nx,nz,rx,rz,at,heaps}}
@@ -155,8 +155,12 @@ async function lamp(id,k){const K=lampKit(),{o,y0,nx,nz,rx,rz,at}=K,S=env.S,N=LA
    /* 找很久了，小盞才會開口：先說左右，再說高低 */tip+=dt;if(tip>28){tip=14;const a=G0[0]-L[0],b=G0[1]-L[1];if(off_()<NEAR){if(!seen){seen=1;sp('我好像看到什麼了……你看像什麼？',2200)}}else sp(abs(a)>.12&&(abs(a)>=abs(b)||abs(b)<.10)?(a>0?'燈再往右邊一點看看！':'燈再往左邊一點看看！'):(b>0?'燈再高一點看看！':'燈再低一點看看！'),2000)}};
   const NEAR=.12,Q=ms=>wait(window.LakeQuick?20:ms),live=()=>!!ol.parent,sp=(s,ms=2300)=>{if(k)k.G.userData.speak=1.6;c.mid('小盞：「'+s+'」',ms)};
   const next=()=>{ph++;mx=0;G0=LAMPS[ph].L;gust=1.1;seen=0;hiss(.9,600,.06);tip=0;busy=false;d0=null;tell();quiz()};
-  /* 輸入框一直在上面，燈照樣可以動。猜對了，影子也要真的像才算；猜錯三次小盞會說一點 */const quiz=async()=>{let bad=0;const q=LAMPS[ph];let ask='小盞：「'+q.ask+'」';
-   while(true){const s=await c.type(ask);if(!live())return;const r=lampAns(ph,s);if(r===2&&off_()<NEAR)break;G.bad();if(r===2){ask='小盞：「有嗎？我還看不出來耶，燈再移一移！」';tip=max(tip,20);continue}bad++;ask=r===1?'小盞：「還有一個是誰？」':bad>=3?'小盞：「'+q.tip+'」':'小盞：「不像耶，再看一次！」'}
+  /* 輸入框一直在上面，燈照樣可以動。猜對了，影子也要真的像才算；猜錯三次小盞會說一點 */const quiz=async()=>{let bad=0;const q=LAMPS[ph],hit=new Set(),all=()=>hit.size===q.ok.length;let ask='小盞：「'+q.ask+'」';
+   while(true){/* 名字已經都答對、只差角度的時候，燈移到像了就過，不用再打一次 */let iv=0,near=0;const form=c.type(ask),lit_=new Promise(ok=>{if(all())iv=setInterval(()=>{if(!live()){clearInterval(iv);ok(null)}else{near=off_()<NEAR?near+1:0;if(near>4)ok('')}},100)});const s=await Promise.race([form,lit_]);clearInterval(iv);if(!live())return;c.el.querySelector('form.ask')?.remove();
+    const got=lampAns(ph,s||''),fresh=got.some(k=>!hit.has(k));got.forEach(k=>hit.add(k));if(all()&&off_()<NEAR)break;
+    if(all()){G.bad();ask='小盞：「有嗎？我還看不出來耶，燈再移一移！」';tip=max(tip,20);continue}
+    if(hit.size){fresh?G.tok(520):G.bad();ask='小盞：「'+q.more[hit.has(0)?1:0]+'」';continue}
+    G.bad();bad++;ask=bad>=3?'小盞：「'+q.tip+'」':'小盞：「不像耶，再看一次！」'}
    busy=true;S.part.sh=ph+1;env.save();G.good();c.thump(1);
    if(q.yes){if(k)k.G.userData.hop=1.8;c.hint('答對了！');for(const s of q.yes){sp(s,2400);await Q(2500);if(!live())return}next();return}
    won=true;c.hint('是爺爺，還有小盞');sp('這個高高的是爺爺！',2000);if(k)k.G.userData.hop=1.6;await Q(2100);if(!live())return;sp('旁邊這個小小的……',2000);await Q(2200);if(!live())return;c.mid('（他舉起手。石門上的影子沒有動。）',2600);await Q(2800);if(!live())return;sp('……是我。',2200);await Q(2400);if(!live())return;sp('爺爺有幫我做影子。',2600);await Q(2800);if(!live())return;c.hint('石門上，爺爺的手指著旁邊的石板');await Q(1900);if(!live())return;if(k)k.G.userData.hop=2.2;sp('走！我們去找他！',1700);await Q(1800);c.finish(true)};

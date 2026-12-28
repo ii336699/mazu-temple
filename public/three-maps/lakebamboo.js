@@ -52,7 +52,7 @@ async function arena(id,k,o,body){const Z=X.zone,U=Z.uniforms,C=SPOT[k].c,y=Z.gr
 /* 畫面左邊或右邊冒出一句笑聲 */
 const aside=(c,d,s)=>{const e=document.createElement('span');e.className='zside '+(d<0?'l':d>0?'r':'m');e.textContent=s;c.el.append(e);setTimeout(()=>e.remove(),1500)};
 /* ================= 一、敲一敲：她忍不住，會慢半拍才笑 ================= */
-async function tap(id){return arena(id,0,{n:5,hint:'點竹子，敲敲看哪一根會笑',how:['敲竹子','竹仙變成了其中一根。','點一下就會敲。敲到她，她會慢半拍才笑！']},async A=>{const {c,L}=A;let rd=S.part.zh||0,me=null,left=0,use=0,busy=true;
+async function tap(id){return arena(id,0,{n:5,hint:'點竹子，敲敲看哪一根會笑',how:['敲竹子','竹仙變成了其中一根。','點一下就會敲。敲到她，她會慢半拍才笑！']},async A=>{const {c,L}=A;/* 這一關要聽笑聲從哪邊來，音樂先小聲 */window.LakeSound?.duck?.(.28,1);c.over.then(()=>window.LakeSound?.duck?.(1,2.4));let rd=S.part.zh||0,me=null,left=0,use=0,busy=true;
  const N=[5,7,7,8,8,8],K=[99,4,6,6,4,6];const dots=()=>K[rd]>9?'':'　還能敲 '+'●'.repeat(max(0,left))+'○'.repeat(max(0,K[rd]-left));
  const goal=()=>c.hint(['第 1 / 6 回合　點竹子，敲敲看哪一根會笑','第 2 / 6 回合　敲錯了，她會在旁邊偷笑。聽聲音找她！','第 3 / 6 回合　她會跟旁邊的竹子換位置！','第 4 / 6 回合　她會一次換兩個位置！','第 5 / 6 回合　她摀住嘴巴了。看誰抖最久！','第 6 / 6 回合　有回音！先笑的是假的，慢半拍的才是她'][rd]+dots());
  const start=async()=>{busy=true;me=null;use=0;A.plant(N[rd]);left=K[rd];goal();await wait(quick()?30:900);busy=false};
