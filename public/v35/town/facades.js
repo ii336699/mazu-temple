@@ -157,6 +157,20 @@ redPaper22.onBeforeCompile=h=>{
  h.fragmentShader='varying float paper22;uniform float paperLight22;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>',
   '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.75,.20,.036)*paper22*smoothstep(.435,.94,paperLight22);')
 }
+// 天后大廈的窗戶和門廳：白天原本的顏色，天黑慢慢亮起來；每一戶亮度不一樣，少數幾戶沒開燈
+const lit38=[],lit38M=base.clone();let matNow=null
+lit38M.onBeforeCompile=h=>{
+ h.uniforms.lit38=emit7
+ h.vertexShader='varying vec3 at38;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n at38=position;')
+ h.fragmentShader='varying vec3 at38;uniform float lit38;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ float f38=floor((at38.y-5.)/3.2),y38=fract((at38.y-5.)/3.2);vec2 c38=floor((at38.xz-vec2(62.,-58.8))/vec2(2.46,2.85)+.5);
+ float r38=fract(sin(dot(vec3(c38,f38),vec3(12.99,78.23,37.72)))*4375.85);
+ float on38=at38.y<5.||at38.y>33.8?1.:step(.16,r38)*(.72+.28*fract(r38*7.3));
+ vec3 g38=mix(vec3(1.,.60,.26),vec3(1.,.83,.50),smoothstep(.15,.85,y38));
+ float q38=smoothstep(.36,.9,lit38);diffuseColor.rgb*=1.-.55*q38*on38;totalEmissiveRadiance+=g38*g38*q38*on38*.95;`)
+}
+lit38M.customProgramCacheKey=()=>'tower-windows-38'
+const litAt38=(f,...a)=>{const keep=group.splice(0);f(...a);lit38.push(...group.splice(0));group.push(...keep)}
 const panes=[];function piece(g,c,x,y,z,a=0,b=0,d=0){
  if(c===0x1100002)hasRed22=true
  g.rotateX(a);g.rotateY(b);g.rotateZ(d);g.translate(x,y,z);if(rot)g.rotateY(rot);g.translate(ox,0,oz)
@@ -169,7 +183,7 @@ function flush(){
  for(let k of ['position','normal','color']){
  let ar=new Float32Array(N*3),n=0;for(let g of group){ar.set(g.attributes[k].array,n);n+=g.attributes[k].array.length}geo.setAttribute(k,new T.BufferAttribute(ar,3))}
  let n=0,i=0;for(let g of group){for(let j=0;j<(g.index?g.index.count:g.attributes.position.count);j++)idx[i++]=n+(g.index?g.index.array[j]:j);n+=g.attributes.position.count;g.dispose()}
- geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,hasRed22?redPaper22:base);hasRed22=false;scene.add(m);m.castShadow=m.receiveShadow=true;group.length=0
+ geo.setIndex(new T.BufferAttribute(idx,1));let m=new T.Mesh(geo,matNow||(hasRed22?redPaper22:base));hasRed22=false;scene.add(m);m.castShadow=m.receiveShadow=true;group.length=0
 }
 const B=(c,x,y,z,w,h,l,f=0,...ang)=>piece(f?new T.RoundedBoxGeometry(w,h,l,1,f,true):new T.BoxGeometry(w,h,l),c,x,y,z,...ang),
  S=(c,x,y,z,w,h,l,a=0,q=9)=>piece(new T.SphereGeometry(1,q,q<8?4:6).scale(w,h,l),c,x,y,z,0,0,a),
@@ -1008,7 +1022,11 @@ function hues19(n,t){
 }
 const colors=[[0xffe8c2,0xa84430,0x347472],[0xffd8b0,0x546277,0x96583d],[0xffecce,0x387472,0x9c4233],[0xf6c397,0xb95237,0x7e3a28],[0xf8eddb,0x625069,0x457677]]
 let buildSlice35=performance.now();
+// Plots whose house is drawn by homes.js. The recorded seeds keep every shop and park exactly as before.
+const own35=window.MZ_HM,keep35={120:1827744934};let turn35=-1,cut35=false;
 for(let l of [...lots.filter(t=>t!==south[6]),south[6]]){
+ turn35++;if(l.kind==='house'&&own35?.has(l.lot)){cut35=true;continue;}
+ if(cut35&&keep35[turn35]!==undefined)seed=keep35[turn35];
  if(performance.now()-buildSlice35>22){
   await new Promise(done=>setTimeout(done,0));
   buildSlice35=performance.now();
@@ -1222,6 +1240,7 @@ for(let l of [...lots.filter(t=>t!==south[6]),south[6]]){
  }
  pot(-k*.32,.42,.76);bush(-k*(m-.31),0,.33,.68)
 }
+if(cut35)seed=1901488183;
 rot=ox=oz=0
 
 flush()
@@ -1254,8 +1273,8 @@ ox=62;oz=-58.8;rot=pi
     B(ivory,x,y+1.58,u+.08,1.7,2.26,.14,.064)
     B(teal,x,y+1.58,u+.16,1.539,2.13,.108,.05)
     for(let s of [-1,1]){
-     B(0x568697,x+s*.361,y+1.37,u+.22,.636,1.47,.035)
-     B(0x8ebbc2,x+s*.361,y+2.37,u+.22,.636,.342,.036)
+     litAt38(B,0x568697,x+s*.361,y+1.37,u+.22,.636,1.47,.035)
+     litAt38(B,0x8ebbc2,x+s*.361,y+2.37,u+.22,.636,.342,.036)
     }
     B(stone,x,y+.485,u+.217,1.84,.135,.301,.029)
     if(bal){
@@ -1280,8 +1299,8 @@ ox=62;oz=-58.8;rot=pi
   for(let j=-(n-1);j<n;j+=2){
    if(side===0&&Math.abs(j)<3)continue
    B(0x315863,.925*j,2.45,z-.59,1.73,4.1,.086)
-   B(0xf4c587,.925*j,3.6,z-.54,1.67,1.35,.04)
-   B(0xf9d7a7,.925*j,2.42,z-.54,1.67,.86,.04)
+   litAt38(B,0xf4c587,.925*j,3.6,z-.54,1.67,1.35,.04)
+   litAt38(B,0xf9d7a7,.925*j,2.42,z-.54,1.67,.86,.04)
    B(bronze,.925*j,2.42,z-.49,.066,4.21,.068)
   }
   for(let k of [-1,1]){
@@ -1290,7 +1309,7 @@ ox=62;oz=-58.8;rot=pi
   }
  }
  rot=pi
- strip(teal,33.84,14.58,10.57,.55,.16);strip(honey,34.105,14.35,10.35,.095,.04)
+ strip(teal,33.84,14.58,10.57,.55,.16);litAt38(strip,honey,34.105,14.35,10.35,.095,.04)
  strip(ivory,34.31,14.08,10.08,.38,.12)
  strip(0xe69763,35.46,10,7,2.45,.32)
  strip(teal,36.73,10.44,7.46,.39,.15);strip(stone,37.01,10.1,7.14,.17,.06)
@@ -1307,14 +1326,14 @@ ox=62;oz=-58.8;rot=pi
  // Lobby entrance at z=-63.04, centered on x=62
  B(ink,0,1.97,4.19,4.42,3.94,.16)
  for(let k of [-1,1]){
-  B(0x698f94,k*1.04,1.74,4.29,2.02,3.35,.084)
-  B(0x90cbd0,k*1.04,2.96,4.345,1.95,.73,.04)
+  litAt38(B,0x698f94,k*1.04,1.74,4.29,2.02,3.35,.084)
+  litAt38(B,0x90cbd0,k*1.04,2.96,4.345,1.95,.73,.04)
   for(let i of [0,2.05])B(honey,k*i,1.78,4.36,.09,3.56,.12)
   B(0xffd589,k*.213,1.49,4.46,.065,1.13,.14,.025)
   B(teal,k*2.49,2.06,4.48,.63,4.12,.72,.092)
   for(let i=-1;i<=1;i++)B(bronze,k*2.49+i*.136,2,4.854,.055,3.88,.065)
   B(ink,k*2.49,2.51,4.99,.33,1.15,.33,.04)
-  B(0xffdf93,k*2.49,2.51,5.07,.235,.89,.24,.04)
+  litAt38(B,0xffdf93,k*2.49,2.51,5.07,.235,.89,.24,.04)
   B(ink,k*4.54,.43,4.56,3.14,.86,1.09,.133)
   for(let q=-4;q<=4;q++)S(q%2?0x53935c:0x79aa5a,k*4.54+q*.31,.94,4.66,.37,.38+.12*Math.cos(q),.39)
  }
@@ -1325,11 +1344,11 @@ ox=62;oz=-58.8;rot=pi
  B(bronze,0,4.12,6.2,6.52,.21,3.28,.072)
  B(teal,0,4.34,6.2,6.61,.31,3.32,.105)
  for(let i=-6;i<=6;i++)B(wood,i*.46,4,6.2,.36,.06,3.01)
- for(let k of [-2,-1,0,1,2])D(0xffe6ac,k*1.12,3.95,7.06,.126,.126,.058)
+ for(let k of [-2,-1,0,1,2])litAt38(D,0xffe6ac,k*1.12,3.95,7.06,.126,.126,.058)
  B(honey,0,5.02,7.71,4.95,1.18,.28,.125)
  B(ink,0,5.02,7.84,4.82,1.06,.14,.062)
  mark('天后大廈','#ffde8e',0,5.03,7.927,4.47,.895)
- flush()
+ flush();group.push(...lit38.splice(0));matNow=lit38M;flush();matNow=null
  rot=ox=oz=0
  // V24 x1, plaza stalls, lanterns and seating. Use the joined ground surface.
 function light10(x,y,z,s){
@@ -1343,7 +1362,7 @@ for(let [x,z] of [[36.6,-92.6],[40.6,-94.6],[53.6,-94.6],[57.8,-92.6]]){
  for(let a of [.785,2.356,3.927,5.498]){D(wood,x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,.18,.155,.45)}
 }
 for(let i=0;i<4;i++){
- ox=38+6*i;oz=-98.5;let c=[0xd95068,0xe19b2d,0x489678,0x487da0][i]
+ ox=38+6*i;oz=-97.45;let c=[0xd95068,0xe19b2d,0x489678,0x487da0][i]
  B(wood,0,.5,0,3,1,2.2,.045)
  for(let j=-6;j<=6;j++)B(j%2?0xb97148:0xc78050,j*.22,.531,1.12,.209,.83,.061,.015)
  for(let x of [-1.5,1.5])for(let z of [-1.2,1])D(dark,x,1.25,z,.051,.071,2.5)

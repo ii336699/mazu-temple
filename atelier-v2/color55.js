@@ -1,3 +1,26 @@
+/* 衣服的圖（12/28 21:43 主委「又一堆閃退了」）：以前每個人身上都是自己的一張，原稿也一直留在手機記憶體裡，現場二十幾個人就要 60～200 MB。
+   現在同款同色的人共用一張；手機上送進顯示晶片後就把原稿放掉（MZREL.redo，臉和木門牌早就這樣），要用時再畫一次；別人的衣服手機上最多 512。 */
+const ClothPic=(()=>{
+ const live=new Map(),shrink=(c,s)=>{const o=document.createElement('canvas');o.width=o.height=s;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,s,s);c.width=c.height=0;return o}
+ function canvas(cache,max,key,paint,av){
+  const cap=Q.phone&&!av.isMe?512:0;if(cap)key+='~'+cap
+  let cv=cache.get(key)
+  if(!cv){for(const e of live.values())if(e.cv._ck===key){cv=e.cv;break}}
+  if(!cv){const make=()=>{const c=paint();return cap&&c.width>cap?shrink(c,cap):c};cv=make();cv._ck=key;cv._make=make}
+  cache.delete(key);cache.set(key,cv);if(cache.size>max)cache.delete(cache.keys().next().value)
+  return cv
+ }
+ function take(T,cv){
+  let e=live.get(cv)
+  if(!e){
+   const tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;e={cv,tex,n:0};live.set(cv,e)
+   if(cv._make&&MZREL.redo&&!cv.__rel){const lo=MZREL.small(cv);MZREL.redo(tex,x=>{const c=cv._make();x.drawImage(c,0,0);c.width=c.height=0});if(cv.__rel)cv.__rel.lo=lo}
+  }
+  e.n++;return e.tex
+ }
+ function drop(tex){for(const [cv,e] of live)if(e.tex===tex){if(--e.n<=0){live.delete(cv);if(cv.__rel)cv.__rel.texs.delete(tex);tex.dispose()}return}tex&&tex.dispose()}
+ return {canvas,take,drop,live}
+})();
 // 0..11 are the existing presets. Starting at 16, store the selected sRGB swatch losslessly.
 const Dye55=(()=>{
 const custom=n=>Number.isInteger(n)&&n>=16&&n<=16777231

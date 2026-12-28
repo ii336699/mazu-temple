@@ -4,7 +4,7 @@ let cozyReceipts=null;
 const cozyLocked=(k,i)=>!!cozyKeys[k][i]&&!cozyReceipts?.[cozyKeys[k][i]];
 const cozyClip=[[35,19,236,230],[51,40,233,220],[2,56,380,278],[2,62,380,247],null,[111,76,230,218],[2,38,380,315],null,[65,20,276,249],[2,48,380,311]];
 function cozySurface(code,j,type,n){
- const url='room/f/'+code+type+'.jpg',clip=type==='wall'||(j===5&&type==='floor')?null:cozyClip[j];
+ const url='room/f/'+code+type+'.webp',clip=type==='wall'||(j===5&&type==='floor')?null:cozyClip[j];
  let img;
  return {n,p:0,url,j,type,vr:1,d(x){
  if(!img){img=new Image();img.onload=()=>{if(R&&V&&(FLOORS[V.f]===this||WALLS[V.w]===this))apply()};img.onerror=()=>{img=null};img.src=url}
@@ -58,6 +58,13 @@ function cozyUV(D,P,W){
  const a=m.geometry.attributes.uv,wide=[1,4,5,7].includes(W.j),flip=wide&&m.rotation.y<0;
  for(let i=0;i<4;i++)a.setXY(i,((i%2)^Number(flip))*(wide?1:2),i<2?1:0);a.needsUpdate=true;
  }
+}
+// No grass on the bathroom tiles or through the inside walls, the counter and the fridge.
+function turfCut(D){
+ const a=D.turf?.geometry.attributes.tuftRoot;if(!a)return;
+ const kx=RW/6,kz=RD/5,bath=RK>=0?window.MZ_HM.roomRects(RK,RPL).filter(r=>r[4]==='廁所').concat(RBLK):[];
+ for(let i=0;i<a.count;i++){const x=a.getX(i)*kx,z=a.getZ(i)*kz,w=Math.abs(a.getW(i))||.001;a.setW(i,bath.some(r=>x>r[0]-.06&&x<r[1]+.06&&z>r[2]-.06&&z<r[3]+.06)?-w:w)}
+ a.needsUpdate=true;
 }
 function meadow(T,D){
  const tips=new T.InstancedBufferGeometry(),root=[],slope=[];let seed=141;
