@@ -17,7 +17,7 @@ export function play(options = {}) {
   if (current) return current.promise;
   const story = window.LakeStory;
   const {H = story?.H, sound = window.LakeSound, muted = sound?.on === false,
-    signal, isCurrent = () => true, autoStart = false} = options;
+    signal, isCurrent = () => true, autoStart = false, /* 小鎮的電視也播這一部，離開的字不一樣 */ back = '返回雲湖'} = options;
   // 遊戲已經開好聲音的播放器；沒有的話，用片子自己的
   const music = sound?.film; music?.prep();
   const share = window.YunhuFilm = music?.el ? {song:music.el, ctx:sound.ctx, backup:music.backup} : null;
@@ -35,7 +35,7 @@ export function play(options = {}) {
   status.textContent = '正在鋪紙研墨…';
   status.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;color:#fff3d5;background:#171613;font:18px serif;letter-spacing:.18em';
   cancel.type = 'button';
-  cancel.textContent = '返回雲湖';
+  cancel.textContent = back;
   cancel.style.cssText = 'position:absolute;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));border-radius:30px;border:1px solid #e0bc7d88;padding:9px 16px;background:#1e2627;color:#ffeac1;cursor:pointer;font:16px serif';
   frame.title = '相伴・小盞大俠回來了！';
   frame.allow = 'autoplay';
@@ -81,7 +81,7 @@ export function play(options = {}) {
       const root = child.getElementById('theatre');
       if (!film?.loaded || !root || !child.getElementById('play')?.onclick) return fail();
       const quit = child.createElement('button');
-      quit.type = 'button'; quit.textContent = '返回雲湖';
+      quit.type = 'button'; quit.textContent = back;
       quit.style.cssText = 'width:auto;white-space:nowrap;font-size:14px;letter-spacing:.03em;padding:0 12px';
       quit.onclick = leave;
       child.getElementById('full').style.display='none';

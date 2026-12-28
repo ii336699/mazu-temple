@@ -9,6 +9,13 @@
 
 
 
+## v126（12/29 凌晨）所有的電視都能看動畫（解完任務才能看）
+- 程式 `public/wild/movies.js`（只有測試站載入）。房間的 `appl09`、`appl10`、`old02`（index.html `interact`）和溫泉旅館的 `innTv:` 都開 `MZ_MOVIES.open()`。要加片子：在 `FILMS` 加一筆。
+- 解鎖：照相館 `PH().end`；櫻花樹下的約定 `MZ_QUEST.st('moon_main').done`；相伴 `yunhu.story.v2` 的 main >= 32（看過一次就記在 `bag.lf.flm.xb`）。
+- 櫻花樹下的約定＝正式版望月丘陵的片尾。`public/film/moon/`：moon.js 原封不動；ending.js 只改「歌整首先抓」和一句字；stage.js 只放蒔明和便當盒。播的時候用小鎮的 renderer 另搭場景，播完整個收掉。**之後正式版的新丘陵併進測試服，這個資料夾可以改成指到 v35/moon67，不用留兩份。**
+- 播片時小鎮不畫（movies.js `still`）、小鎮的歌關掉（`window.MZ_FILMQ`）。丘陵的材質要設 `noSnow`，不然會積雪。
+- `xiangban/player.js` 多了 `back`（離開鈕的字）。
+
 ## v125（12/29 凌晨）青竹笛：流蘇垂直、排歌、別人聽得到
 - 流蘇永遠向下：`wild/flutekit.js` 的 `hang()`；`three-maps/lakedizi.js` 讀模型時用 `cut()` 把流蘇從竹管剪開，畫之前才算方向（最多斜 20 度）。影子、倒影那兩份由 `LakeDizi.update` 一起算。
 - 小鎮手上拿著青竹笛，到雲湖也會拿著（`LakeMe.hand`；`S.holdDizi===0` 才是自己收起來）。`lakeme.js` 不再畫存下來的那支死的笛子。
