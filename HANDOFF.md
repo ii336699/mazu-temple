@@ -9,6 +9,12 @@
 
 
 
+## v127（12/29 01:0x）雲湖過場改成慢慢化開、鴨寮重做
+- 過場：`lake.js` 的 `MELT`（全域 `LakeMelt.on()/off(ms)`）。先把現在的畫面拍到 `#lkMelt`，後面換好再化開，不再蓋米白色的紙。`fade(fn)` 和 `walker.js enter()` 都用它。測試工具平常略過繪圖，要看過場先設 `__draw=1`。
+- 躲貓貓倒數改成閉上眼睛的深色；跳任務的底色改深綠；進畫的薄霧變淡；蓋滿畫面的紙（`#lkBrush` 等）慢慢出現。
+- 鴨寮：`tools/blender/duckhouse.py` → `three-maps/models/duckhouse.glb`。`duckGame`：游到平台旁邊就算到家（`home`），會自己走斜板上去（`climb`）；船和鴨子不會穿過平台（`zone.duckHouse`）。`scrolls.js` 有一片荷葉往後移，本來長在鴨寮裡。
+- 雲湖每天能挖幾次，補上鎮上科技「挖寶」加的次數，跟小鎮同一個算法。
+
 ## v126（12/29 凌晨）所有的電視都能看動畫（解完任務才能看）
 - 程式 `public/wild/movies.js`（只有測試站載入）。房間的 `appl09`、`appl10`、`old02`（index.html `interact`）和溫泉旅館的 `innTv:` 都開 `MZ_MOVIES.open()`。要加片子：在 `FILMS` 加一筆。
 - 解鎖：照相館 `PH().end`；櫻花樹下的約定 `MZ_QUEST.st('moon_main').done`；相伴 `yunhu.story.v2` 的 main >= 32（看過一次就記在 `bag.lf.flm.xb`）。

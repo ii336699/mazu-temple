@@ -40,7 +40,7 @@ const fishToday=()=>{if(W.fd.d!==today())W.fd={d:today(),n:0};return W.fd};
 const fishLeft=()=>{if(boss()||TEST)return 99;const d=lf().fd,m=d&&d.d===today()?d:{n:0};return 30+(m.jb||hasAcc('jtgfu')?20:0)+(have('f','lake_jiangshan')?5:0)-(m.n|0)-W.q.f.filter(q=>floor((q[2]+288e5)/864e5)===today()).length};
 /* 鏟子、今天挖了幾次：跟小鎮一起算（一天 15 次） */
 const shovel=()=>max(0,(lf().sh?.u|0)-(W.q.sh|0));
-/* 石佛平安符：帶在身上就每天多挖五次，不用戴，跟小鎮算同一份（主委 12/28 22:57、23:42） */const digMax=()=>15+(ST.S.got.some(g=>g.name==='石佛平安符')||hasAcc('fofu')?5:0);
+/* 石佛平安符：帶在身上就每天多挖五次，不用戴，跟小鎮算同一份（主委 12/28 22:57、23:42） *//* 鎮上科技「挖寶」每一級多 3 次，跟小鎮同一個算法（主委 12/29 00:58「裂縫次數跟整個地圖是共用的」） */const digMax=()=>15+3*(lf().t2?.rs?.dig|0)+(ST.S.got.some(g=>g.name==='石佛平安符')||hasAcc('fofu')?5:0);
 const digLeft=()=>{if(boss()||TEST)return 99;const d=lf(),t=today();return digMax()-(d.dgD===t?d.dgN|0:0)-W.q.d.filter(q=>floor((q[1]+288e5)/864e5)===t).length};
 const bagFull=()=>!TEST&&(lf().inv?.length||0)+W.q.f.filter(q=>!q[3]).length>=40;
 /* 身上帶著的雲湖傳說魚（老漁翁想要）：剛釣到還沒回小鎮的，加上小鎮背包裡的。送給他以後，圖鑑還是算釣到過 */

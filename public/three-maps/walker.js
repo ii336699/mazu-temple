@@ -107,7 +107,7 @@ function flyFrame58(dt,t){
  camera.quaternion.copy(q0).slerp(q1,smooth58(.22,1,f.t));camera.position.copy(C0).lerp(Q,e).addScaledVector(dir(camera.quaternion),-d);
  camera.fov=Math.atan(vh/2/d)*360/Math.PI;camera.near=Math.max(.15,d-240,d*.62*(1-smooth58(.52,.74,f.t)));camera.far=d+900;camera.updateProjectionMatrix();
  /* 牆上看到的亮度跟這裡差一點，接起來才不會閃一下 */{const k=GLOW58[zoneId]||1,b=k+(1-k)*smooth58(.05,.55,f.t);renderer.domElement.style.filter=Math.abs(b-1)<.004?'':'brightness('+b.toFixed(3)+')'}
- /* 牆上那幅畫的顏色慢慢退掉，換成畫裡真的山和房子；換過去的那一下有一陣薄霧 */const s=1-smooth58(.34,.80,f.t);camera.userData.scroll58=f.t<.84?{strength:Math.max(.0011,s)}:null;mist58.style.opacity=(.62*smooth58(.60,.82,f.t)*(1-smooth58(.86,1,f.t))).toFixed(3);
+ /* 牆上那幅畫的顏色慢慢退掉，換成畫裡真的山和房子；換過去的那一下有一陣薄霧 */const s=1-smooth58(.34,.80,f.t);camera.userData.scroll58=f.t<.84?{strength:Math.max(.0011,s)}:null;mist58.style.opacity=(.26*smooth58(.60,.82,f.t)*(1-smooth58(.86,1,f.t))).toFixed(3);
  zone.update(t/1000,dt,camera,renderer);renderer.render(scene,camera);return true
 }
 function enterPainting58(){if(viewing58){if(fly58){fly58=null;renderer.domElement.style.filter='';document.body.classList.remove('push58');mist58.style.opacity=0;camera.near=.15;camera.far=Math.max(420,window.innerWidth*.39);view58(false);resize();setCamera()}else view58(false);if(zoneId==='taiye'&&z>22)boat58=2.55;focusGame()}}
@@ -327,6 +327,7 @@ async function enter(v,opts={}){
   if(result&&!result.walkable&&result.canWalk)result.walkable=result.canWalk;if(result?.sky!=null)next.background=new T.Color(result.sky);if(result?.fog?.length===3)next.fog=new T.Fog(...result.fog);if(ticket!==txn){release(next);return;}
   if(!result||!Array.isArray(result.spawn)||!Array.isArray(result.bounds)||typeof result.ground!=='function'||!result.spawn.every(Number.isFinite)||!Number.isFinite(result.ground(...result.spawn)))throw Error('地形或出生點尚未完成');
   /* 這張地圖的人都到齊了才開場 */await window.LakeFolk?.prepare?.(v.id);if(ticket!==txn){release(next);return}
+  /* 換地圖也是慢慢化過去（lake.js MELT） */const melt=scene&&window.LakeMelt?.on();if(melt)setTimeout(()=>LakeMelt.off(1000),260);
   release(scene);scene=next;zone=result;zoneId=v.id;entry=v;resize();frameMean=16.7;qualityCount=0;qualityAt=0;if(zoneId!=='forest'&&renderDpr!==maxDpr()){renderDpr=maxDpr();renderer.setPixelRatio(renderDpr);resize();}describe(result.combined?{title:'小鎮・天后宮・北岸森林'}:v);setSpawn();resetInput();
   forestNight=false;
   $('#phases').hidden=$('#winter').hidden=zoneId!=='forest';

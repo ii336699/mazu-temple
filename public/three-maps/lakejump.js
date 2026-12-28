@@ -37,7 +37,7 @@ const Q=['','大任務一','大任務二','大任務三','片尾'],NAME=['','小
 const css=document.createElement('style');css.textContent=`
 #lkHopTab{position:fixed;right:0;top:46%;z-index:60;writing-mode:vertical-rl;padding:13px 9px;border:1px solid #f1d79a;border-right:0;border-radius:12px 0 0 12px;background:#132c2ad9;color:#ffe9b0;font:600 15px/1 "Noto Serif TC",serif;letter-spacing:.14em;cursor:pointer;display:none;touch-action:manipulation}
 body.lk #lkHopTab{display:block}body.hopping #lkHopTab{display:none}
-#lkHop{position:fixed;inset:0;z-index:59;background:#efe6d0;opacity:0;pointer-events:none;transition:opacity .22s}#lkHop.on{opacity:1;pointer-events:auto}
+#lkHop{position:fixed;inset:0;z-index:59;background:#1d2a27;opacity:0;pointer-events:none;transition:opacity .45s ease-in-out}#lkHop.on{opacity:1;pointer-events:auto}
 #lkHopList{position:fixed;inset:0;z-index:61;background:#fbf4e2;color:#33291f;font-family:"Noto Serif TC","Songti TC",serif;overflow:auto;overscroll-behavior:contain;padding:0 14px calc(30px + env(safe-area-inset-bottom))}#lkHopList[hidden]{display:none}
 #lkHopList header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#fbf4e2;padding:calc(10px + env(safe-area-inset-top)) 0 10px;margin:0;border-bottom:1px solid #d8c69a;z-index:1}#lkHopList header b{font-size:20px;color:#9a3f2e}
 #lkHopList h4{margin:20px 0 8px;font-size:17px;color:#6d5126}#lkHopList h5{margin:12px 0 6px;font-size:15px;font-weight:600;color:#5a4c3a}#lkHopList .g{display:flex;flex-wrap:wrap;gap:8px}
