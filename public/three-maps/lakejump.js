@@ -48,7 +48,7 @@ let todo=[];const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const same=(a,b)=>Array.isArray(a)?Array.isArray(b)&&a.length===b.length:a&&typeof a==='object'?b&&Object.keys(a).length===Object.keys(b).length:a===b,val=p=>typeof p==='function'?p():p||{};
 const nowOf=l=>{let b=0,n=-1;l.forEach(([,p],i)=>{const o=val(p),k=Object.keys(o);if(k.every(q=>same(o[q],S.part[q]))&&k.length>n){n=k.length;b=i}});return b};
 function draw(){todo=[];let h='<header><b>跳任務</b><button type="button" data-x="1">關閉</button></header>',q=0;const btn=(t,o,on)=>{todo.push(o);return '<button type="button" data-n="'+(todo.length-1)+'"'+(on?' class="now"':'')+'>'+esc(t)+'</button>'};
- MAIN.forEach((m,i)=>{if(m.q!==q){h+=(q?'</div>':'')+'<h4>'+Q[m.q]+'　'+NAME[m.q]+'</h4><div class="g">';q=m.q}const l=PARTS[m.k]||[[m.name]],n=S.main===i?nowOf(l):-1;l.forEach(([t,p,at,dn],j)=>h+=btn(t,()=>({main:i,part:val(p),at:typeof at==='function'?at():at,done:dn?dn():null}),j===n))});
+ MAIN.forEach((m,i)=>{if(m.q!==q){h+=(q?'</div>':'')+'<h4>'+Q[m.q]+'　'+NAME[m.q]+'</h4><div class="g">';q=m.q}const l=PARTS[m.k]||[[m.name]],n=S.main===i?nowOf(l):-1;l.forEach(([t,p,at,dn],j)=>h+=btn(t,()=>({main:i,part:val(p),at/* 函式的留到進了雲湖才算：人在畫裡的時候問不到那裡的地面 */,done:dn?dn():null}),j===n))});
  h+='</div><h4>小任務</h4>';for(const s of SIDE)h+='<h5>'+esc(s.name)+'（'+esc(s.who)+'）'+(S.side[s.id]?'　做過了':'')+'</h5><div class="g">'+(SP[s.id]||[['開始']]).map(([t,p,at])=>btn(t,()=>({side:s.id,part:val(p),at}))).join('')+'</div>';box.innerHTML=h}
 const open=()=>{draw();box.hidden=false;const n=box.querySelector('.now');n&&n.scrollIntoView({block:'center'})};
 tab.onclick=open;ui.addEventListener('click',e=>{if(e.target.closest('button')?.dataset.a==='hop')open()});
