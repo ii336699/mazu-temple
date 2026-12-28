@@ -121,7 +121,10 @@ const SIL=(()=>{const cr=(c,p)=>{const n=p.length;c.beginPath();c.moveTo(p[0][0]
  ]})();
 /* 主委 12/28 21:09「影子遊戲要打散一點 現在這樣還沒組合我就知道是什麼了」、21:19「碎個4-7塊 然後形狀不要脖子從脖子 嘴巴從嘴巴 而是隨機」：
    整個剪影撕成 4～7 塊。TEAR＝每一關三、四條撕開的線（兩個點連成一條，邊是歪歪的），故意斜斜穿過耳朵、嘴巴、尾巴、壺嘴，不照身體的部位切。
-   燈離答案越遠，每一塊飛得越開、轉得越歪；燈對了，全部拼回來。眼睛那些小洞，拼好了才看得到。
+   眼睛那些小洞，對好了才看得到。
+   主委 12/29 01:08：「不是最後變拼圖拼起來 要像一開始那種 左右移動 移到一個角度時 影子會剛好成形 不是移到一個角度時影子會自己合體」：
+   所以碎片不會飛、不會轉、不會吸過去，全部照真的投影算。每一塊是立在石門前的一片斜斜的石片：離門越遠，燈一動影子跑得越快（m0）；
+   斜著放，影子就會跟著燈變寬變窄（a）、歪向一邊（b）。燈只有左右，走到對的角度，每一塊才剛好對齊。
    畫布比剪影大一圈（CX、CY＝左上角，單位跟剪影一樣，一千＝3.1 公尺），碎片飛出去也看得到 */
 const CX=-300,CY=-230,CW=1600,CH=900,CK=.5,MU=.0031;
 const TEAR=[[[130,395,640,235],[830,300,330,560],[455,150,560,620]],[[500,110,760,190],[606,40,655,420],[250,600,770,300]],[[130,280,400,560],[400,110,730,590],[870,260,520,470]],[[880,190,540,300],[640,120,730,560],[230,330,520,640],[560,330,330,640]],[[180,480,440,300],[300,250,345,690],[470,170,930,560],[640,90,520,700]]];
@@ -132,18 +135,19 @@ const shards=i=>{const W=500,Hh=360,n=W*Hh,A=new Uint8Array(n),B=new Uint8Array(
  /* 太多塊、太小的，併到黏得最多的那一塊 */while(true){const live=size.map((c,k)=>[c,k]).filter(v=>v[0]>0).sort((a,b)=>a[0]-b[0]),tot=live.reduce((a,v)=>a+v[0],0);if(live.length<=7&&live[0][0]>tot*.022||live.length<=4)break;const id=live[0][1],nb={};for(let k=W;k<n-W;k++)if(C[k]===id)for(const m of [k-1,k+1,k-W,k+W])if(C[m]>=0&&C[m]!==id)nb[C[m]]=(nb[C[m]]||0)+1;const to=+(Object.keys(nb).sort((a,b)=>nb[b]-nb[a])[0]??live[1][1]);for(let k=0;k<n;k++)if(C[k]===id)C[k]=to;size[to]+=size[id];size[id]=0}
  let sd=97+i*131;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647,ids=size.map((c,k)=>c?k:-1).filter(k=>k>=0);
  const L=ids.map((id,k)=>{let x0=W,x1=0,y0=Hh,y1=0;for(let p=0;p<n;p++)if(C[p]===id){const x=p%W,y=floor(p/W);x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)}x0=max(0,x0-2);y0=max(0,y0-2);const w=min(W-x0,x1-x0+3),h=min(Hh-y0,y1-y0+3),cx=w/2,cy=h/2,e=pic(w,h,(u,v)=>{const p=(v+y0)*W+u+x0;if(C[p]===id)return A[p];for(const m of [p-1,p+1,p-W,p+W])if(C[m]===id)return A[p];return 0});
-  /* o＝對好的時候的中心；d＝離石門多遠；go＝飛散時的落點；r＝轉多少（轉很多，上下左右都認不出來） */return {e,o:[(x0+cx)*2,(y0+cy)*2],c:[cx,cy],d:[1.15,1.5,1.85][k%3]+.12*rnd(),r:(rnd()<.5?-1:1)*(1.5+1.3*rnd()),k}});
- /* 落點：隨機試很多次，挑「誰都不疊到誰、每一塊都離自己原來的地方很遠」的一次 */const rr=L.map(q=>hypot(q.c[0],q.c[1])*1.55);let best=null,bs=-1e9;for(let t=0;t<2600;t++){const c=L.map(()=>[10+rnd()*1010,30+rnd()*540]);let v=0;for(let a=0;a<L.length;a++){v+=min(0,hypot(c[a][0]-L[a].o[0],c[a][1]-L[a].o[1])-230)*1.2;for(let b=0;b<a;b++)v+=min(0,hypot(c[a][0]-c[b][0],c[a][1]-c[b][1])-rr[a]-rr[b]-20)}if(v>bs){bs=v;best=c}}L.forEach((q,k)=>q.go=best[k]);return {L,cv}};
-/* 把第 i 關的碎片畫到畫布上。L＝燈，G＝答案，far 0～1＝另外再吹散多少（換關的時候用） */
-const drawShards=(x,S_,L,G,far,al)=>{const er=hypot(L[0]-G[0],(L[1]-G[1])*.8),s=max(far,1-Math.exp(-Math.pow(er*3.1,1.25)));x.globalAlpha=al;if(er<.004&&far<.004){x.setTransform(CK,0,0,CK,-CX*CK,-CY*CK);x.drawImage(S_.cv,0,0,1000,720);x.globalAlpha=1;return}
- for(const q of S_.L){const g=[(.5+G[0]/3.1)*1000,620-(LH-.16)/MU],l=[(.5+L[0]/3.1)*1000,g[1]],a=(1-q.d/L[1])/(1-q.d/G[1]),w=[0,1].map(m=>(g[m]+(q.o[m]-g[m])*(1-q.d/G[1])-l[m]*q.d/L[1])/(1-q.d/L[1])),px=[0,1].map(m=>w[m]*(1-s)+(q.go[m]+(w[m]-q.o[m])*.45)*s),t=q.r*s,z=2*CK*(1+(1/a-1)*.6);x.setTransform(cos(t)*z,sin(t)*z,-sin(t)*z,cos(t)*z,(max(-190,min(1190,px[0]))-CX)*CK,(max(-120,min(590,px[1]))-CY)*CK);x.drawImage(q.e,-q.c[0],-q.c[1])}x.globalAlpha=1};
+  /* o＝對好的時候的中心 */return {e,o:[(x0+cx)*2,(y0+cy)*2],c:[cx,cy],k}});
+ /* 遠近排成一階一階再打亂：挑「黏在一起的兩塊，速度差最多」的那一次，燈一偏，相鄰的馬上分開 */const M=L.length,step=L.map((_,k)=>.32+1.13*k/(M-1));let best=null,bs=-1;for(let t=0;t<400;t++){const p=[...step];for(let k=M-1;k>0;k--){const j=floor(rnd()*(k+1));[p[k],p[j]]=[p[j],p[k]]}let v=0;for(let a=0;a<M;a++)for(let b=0;b<a;b++)v+=min(.5,abs(p[a]-p[b]))/(120+hypot(L[a].o[0]-L[b].o[0],L[a].o[1]-L[b].o[1]));if(v>bs){bs=v;best=p}}
+ L.forEach((q,k)=>{q.m0=best[k];q.a=(rnd()<.5?-1:1)*(.0014+.0011*rnd());q.b=(rnd()<.5?-1:1)*(.0018+.0016*rnd())});return {L,cv}};
+/* 把第 i 關的碎片畫到畫布上。L＝燈，G＝答案。燈往右 t，影子就往左 t×m；m＝m0＋a·(橫的位置)＋b·(直的位置)，所以每一塊只會滑、變寬變窄、歪一邊 */
+const drawShards=(x,S_,L,G,al)=>{const t=(L[0]-G[0])/MU;x.globalAlpha=al;if(abs(t)<.6){x.setTransform(CK,0,0,CK,-CX*CK,-CY*CK);x.drawImage(S_.cv,0,0,1000,720);x.globalAlpha=1;return}
+ for(const q of S_.L){/* 斜到變成一條線的時候，石片還有厚度 */let w=1-t*q.a;if(abs(w)<.10)w=w<0?-.10:.10;const z=2*CK;x.setTransform(z*w,0,-t*q.b*z,z,(q.o[0]-t*q.m0-CX)*CK,(q.o[1]-CY)*CK);x.drawImage(q.e,-q.c[0],-q.c[1])}x.globalAlpha=1};
 /* 五關。L＝燈放哪裡才會合起來；ok＝打的字裡要有哪些（每一組都要中一個）；yes＝答對小盞說的 */
 const LAMPS=[
- {L:[-.62,3.55],ok:['壺壶'],ask:'這是什麼？',tip:'裡面會有熱熱的茶！',yes:['是我的茶壺！']},
- {L:[-1.15,3.85],ok:['兔'],ask:'換一個了！這是什麼？',tip:'牠耳朵長長的，會跳！',yes:['耳朵好長！牠聽得到我們說話嗎？']},
- {L:[-.30,3.40],ok:['魚鱼'],ask:'這個呢？',tip:'牠住在水裡，有尾巴！',yes:['你看！牠在牆壁上游泳！']},
- {L:[-1.22,3.30],ok:['鴨鸭'],ask:'這個是誰？',tip:'牠會呱呱叫！',yes:['這個我知道！在畫裡面有！']},
- {L:[-.35,4.05],ok:['爺爷','盞盏'],ask:'最後一個！這是誰？',tip:'一個高高的，一個小小的，手牽手！',yes:null}];
+ {L:[-.70,3.55],ok:['壺壶'],ask:'這是什麼？',tip:'裡面會有熱熱的茶！',yes:['是我的茶壺！']},
+ {L:[.34,3.55],ok:['兔'],ask:'換一個了！這是什麼？',tip:'牠耳朵長長的，會跳！',yes:['耳朵好長！牠聽得到我們說話嗎？']},
+ {L:[-1.12,3.55],ok:['魚鱼'],ask:'這個呢？',tip:'牠住在水裡，有尾巴！',yes:['你看！牠在牆壁上游泳！']},
+ {L:[.10,3.55],ok:['鴨鸭'],ask:'這個是誰？',tip:'牠會呱呱叫！',yes:['這個我知道！在畫裡面有！']},
+ {L:[-1.24,3.55],ok:['爺爷','盞盏'],ask:'最後一個！這是誰？',tip:'一個高高的，一個小小的，手牽手！',yes:null}];
 const lampAns=(i,s)=>{const n=LAMPS[i].ok.filter(g=>[...g].some(ch=>s.includes(ch))).length;return n===LAMPS[i].ok.length?2:n?1:0};
 /* 石門的正面。u 往右、h 往上、d 離門多遠；三堆石頭在 D 那三個距離 */
 const LD=[1.5,2.1,2.7],LH=.32;
@@ -156,19 +160,20 @@ float sh(){float s=0.;for(int i=0;i<6;i++){float a=float(i)*2.4+tm;vec2 w=q+vec2
 void main(){float s=sh();vec3 r=vec3(q-L.xy*vec2(.55,1.),L.z);float f=1./(1.+.045*dot(r,r)*.9);f*=1.+.04*sin(tm*9.)+.025*sin(tm*23.);
  float e=smoothstep(3.5,2.2,abs(q.x))*smoothstep(4.4,3.0,q.y);vec3 c=mix(vec3(.17,.20,.25),vec3(.17,.20,.25)+vec3(1.12,.80,.46)*f*(1.-.93*s),e);gl_FragColor=vec4(mix(vec3(.5),clamp(c,0.,1.),on),1.);}`}));
 async function lamp(id,k){const K=lampKit(),{o,y0,nx,nz,rx,rz,at}=K,S=env.S,N=LAMPS.length;let ph=min(N-1,S.part.sh||0);const set_=[],SS=i=>set_[i]=set_[i]||shards(i);const me0=[X.x,X.z];
- return play(id,{c:at(-.05,tall()?1.35:.82,1.0).toArray(),R:tall()?2.7:2.75,w:2.32,dir:[nx,tall()?.24:.30,nz+.02],cut:4.6,hint:'',how:['照影子','拖動地上的油燈，影子會跟著跑。','影子碎成好幾塊。燈放對了，就會自己拼起來！看出來了，打字告訴小盞！']},async c=>{c.el.classList.add('dusk');const cv=document.createElement('canvas');cv.width=CW*CK;cv.height=CH*CK;const cx=cv.getContext('2d'),tx=new T.CanvasTexture(cv);tx.flipY=false;tx.generateMipmaps=false;tx.minFilter=T.LinearFilter;const U={L:{value:new T.Vector3()},ma:{value:tx},on:{value:0},tm:{value:0}};/* mx 0→1：上一關的碎片吹散，換成這一關的 */let mx=1,key='';const paint=()=>{const k=[ph,mx.toFixed(3),L[0].toFixed(4),L[1].toFixed(4)].join();if(k===key)return;key=k;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);const G=LAMPS[ph].L;if(mx<.5&&ph>0)drawShards(cx,SS(ph-1),L,LAMPS[ph-1].L,min(1,mx*2.2),1-mx*1.6);if(mx>.3||!ph)drawShards(cx,SS(ph),L,G,max(0,1-(mx-.3)/.7),ph?min(1,(mx-.3)/.4):1);tx.needsUpdate=true};c.over.then(()=>tx.dispose());
-  const tell=()=>c.hint('拖動油燈，把碎掉的影子拼起來　'+(ph+1)+' / '+N);tell();
+ return play(id,{c:at(-.05,tall()?1.35:.82,1.0).toArray(),R:tall()?2.7:2.75,w:2.32,dir:[nx,tall()?.24:.30,nz+.02],cut:4.6,hint:'',how:['照影子','左右移動地上的油燈，影子會跟著滑動、變形。','移到某一個角度，影子會剛好變成一個東西。看出來了，打字告訴小盞！']},async c=>{c.el.classList.add('dusk');const cv=document.createElement('canvas');cv.width=CW*CK;cv.height=CH*CK;const cx=cv.getContext('2d'),tx=new T.CanvasTexture(cv);tx.flipY=false;tx.generateMipmaps=false;tx.minFilter=T.LinearFilter;const U={L:{value:new T.Vector3()},ma:{value:tx},on:{value:0},tm:{value:0}};/* mx 0→1：火光晃一下，上一關的淡掉，換成這一關 */let mx=1,key='';const paint=()=>{const k=[ph,mx.toFixed(3),L[0].toFixed(4)].join();if(k===key)return;key=k;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(mx<.5&&ph>0)drawShards(cx,SS(ph-1),L,LAMPS[ph-1].L,1-mx*2);if(mx>.5||!ph)drawShards(cx,SS(ph),L,LAMPS[ph].L,ph?min(1,(mx-.5)*2):1);tx.needsUpdate=true};c.over.then(()=>tx.dispose());
+  const tell=()=>c.hint('左右移動油燈，找出影子成形的角度　'+(ph+1)+' / '+N);tell();
   const lit=lampLight(U);lit.rotation.y=-PI/2;lit.renderOrder=6;const lp=at(0,2.15,0);c.add(lit,lp.x,lp.y,lp.z);
   const ol=oilLamp();ol.scale.setScalar(1.9);ol.traverse(m=>{m.castShadow=false});c.add(ol,0,0,0);const pl=new T.PointLight('#ffb45a',.6,5,1.8);c.add(pl,0,0,0);if(k){k.follow=false;const q=at(1.62,0,1.7);k.x=q.x;k.z=q.z;k.y=undefined;k.face=atan2(o[0]-k.x,o[1]-.6-k.z)}{const q=at(-2.0,0,4.6);X.put(q.x,q.z,o[0],o[1])}
-  /* 第一關從旁邊一點點開始，後面從上一關的位置開始，越來越遠 */const L=ph===0?[.20,3.7]:[...LAMPS[ph-1].L];let G0=LAMPS[ph].L,hold=0,won=false,busy=false,d0=null,tip=0,gust=0,mark=-1,held=false,bp=0,bad=0;
+  /* 從上一關的位置開始，每一關都要走一大段 */const L=ph===0?[.45,3.55]:[...LAMPS[ph-1].L];let G0=LAMPS[ph].L,hold=0,won=false,busy=false,d0=null,tip=0,gust=0,mark=-1,held=false,bp=0,bad=0;
   const place=()=>{const p=at(L[0],0,L[1]);p.y=X.zone.ground(p.x,p.z);ol.position.copy(p);pl.position.set(p.x,p.y+.5,p.z);U.L.value.set(L[0],LH,L[1])};place();
-  const floor_=e=>c.plane(e,[0,1,0],y0+.02),off_=()=>hypot(L[0]-G0[0],(L[1]-G0[1])*.8);
+  const floor_=e=>c.plane(e,[0,1,0],y0+.02),off_=()=>abs(L[0]-G0[0]);
   c.down=e=>{const p=floor_(e);held=true;d0=p?[p.x-o[0],p.z-o[1]]:null};c.up=()=>held=false;
-  /* 手指走多少燈就走多少；越接近答案走得越慢，才停得準。前後方向在畫面上很扁，再慢一點 */c.move=e=>{const p=floor_(e);if(!p||!d0||won||busy)return;const a=[p.x-o[0],p.z-o[1]],dx=a[0]-d0[0],dz=a[1]-d0[1],g=.42+.58*clamp((off_()-.15)/.55);d0=a;L[0]=clamp(L[0]+(dx*rx+dz*rz)*g,-1.5,.6);L[1]=clamp(L[1]+(dx*nx+dz*nz)*g*.45,3.05,4.5);place()};
-  c.tick=(dt,t)=>{U.on.value=min(1,U.on.value+dt*1.6);gust=max(0,gust-dt);U.tm.value=t+(gust?sin(t*31)*.5:0);mx=min(1,mx+dt*.9);paint();ol.userData.f.scale.y=2+.3*sin(t*17)+(gust?.9*sin(t*41):0);pl.intensity=(.6+.05*sin(t*13))*(gust?.6+.4*abs(sin(t*23)):1);if(won||busy)return;const e=off_();/* 很接近就輕輕吸過去；聲音越密越高＝越接近 */if(e<.24){const q=min(1,dt*(held?1.2:5));L[0]+=(G0[0]-L[0])*q;L[1]+=(G0[1]-L[1])*q;place()}bp-=dt;if(held&&e<.95&&bp<0){bp=.10+.5*e;G.tone(330+(.95-e)*440,.12,'sine',.045)}if(e<.10){hold+=dt;if(hold>.3){L[0]=G0[0];L[1]=G0[1];place();c.thump(1);got()}}else hold=0;tip+=dt;if(tip>12){tip=4;const ex=G0[0]-L[0],ez=G0[1]-L[1];c.mid(abs(ex)>.10&&abs(ex)>abs(ez)*.6?(ex>0?'小盞：「再往右邊一點！」':'小盞：「再往左邊一點！」'):ez>0?'小盞：「離石門遠一點！」':'小盞：「靠近石門一點！」',1700)}if(e<.22&&mark!==ph){mark=ph;G.buzz(14);c.mid('好像有點像了……',1400)}};
+  /* 燈只有左右。手指走多少燈就走多少；越接近答案走得越慢，才停得準。不會自己吸過去 */c.move=e=>{const p=floor_(e);if(!p||!d0||won||busy)return;const a=[p.x-o[0],p.z-o[1]],dx=a[0]-d0[0],dz=a[1]-d0[1],g=.40+.60*clamp((off_()-.12)/.45);d0=a;L[0]=clamp(L[0]+(dx*rx+dz*rz)*g,-1.6,.6);place()};
+  c.tick=(dt,t)=>{U.on.value=min(1,U.on.value+dt*1.6);gust=max(0,gust-dt);U.tm.value=t+(gust?sin(t*31)*.5:0);mx=min(1,mx+dt*.9);paint();ol.userData.f.scale.y=2+.3*sin(t*17)+(gust?.9*sin(t*41):0);pl.intensity=(.6+.05*sin(t*13))*(gust?.6+.4*abs(sin(t*23)):1);if(won||busy)return;const e=off_();/* 聲音越密越高＝越接近 */bp-=dt;if(held&&e<.75&&bp<0){bp=.10+.6*e;G.tone(330+(.75-e)*520,.12,'sine',.045)}/* 停在那個角度一下下才算；最後差的那一點點（不到三公分）慢慢補齊 */if(e<.028){hold+=dt;if(hold>.4)settle_()}else hold=0;tip+=dt;if(tip>12){tip=4;c.mid(G0[0]>L[0]?'小盞：「再往右邊一點！」':'小盞：「再往左邊一點！」',1700)}if(e<.16&&mark!==ph){mark=ph;G.buzz(14);c.mid('好像有點像了……',1400)}};
   const Q=ms=>wait(window.LakeQuick?20:ms),live=()=>!!ol.parent,sp=(s,ms=2300)=>{if(k)k.G.userData.speak=1.6;c.mid('小盞：「'+s+'」',ms)};
+  const settle_=()=>{busy=true;held=false;const a=L[0],t0=performance.now(),iv=setInterval(()=>{const q=min(1,(performance.now()-t0)/420);L[0]=a+(G0[0]-a)*q*q*(3-2*q);place();if(q>=1||!live()){clearInterval(iv);if(live()){c.thump(1);got()}}},30)};
   const next=()=>{ph++;mx=0;G0=LAMPS[ph].L;gust=1.1;hiss(.9,600,.06);tip=0;hold=0;busy=false;d0=null;tell()};
-  /* 打字回答：打錯不用重新對影子，錯三次小盞會提示 */const got=async()=>{busy=true;held=false;bad=0;G.good();const q=LAMPS[ph];c.hint('影子合起來了！');await Q(700);if(!live())return;let ask='小盞：「'+q.ask+'」';
+  /* 打字回答：打錯不用重新對影子，錯三次小盞會提示 */const got=async()=>{busy=true;held=false;bad=0;G.good();const q=LAMPS[ph];c.hint('就是這個角度！');await Q(700);if(!live())return;let ask='小盞：「'+q.ask+'」';
    while(true){const s=await c.type(ask);if(!live())return;const r=lampAns(ph,s);if(r===2)break;G.bad();bad++;ask=r===1?'小盞：「還有一個是誰？」':bad>=3?'小盞：「'+q.tip+'」':'小盞：「不像耶，再看一次！」'}
    S.part.sh=ph+1;env.save();G.good();c.thump(.6);
    if(q.yes){if(k)k.G.userData.hop=1.8;c.hint('答對了！');for(const s of q.yes){sp(s,2400);await Q(2500);if(!live())return}next();return}
