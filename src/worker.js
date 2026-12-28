@@ -1260,8 +1260,8 @@ export class Lobby extends DurableObject {
       return json({ ok: true, taken: Object.keys(HS).map(Number), free: L0.filter(e => tn - e.at < 3 * 864e5).map(e => ({ l: e.l, at: e.at })) }); }
     if (url.pathname === "/houses" || url.pathname === "/house") { // 天后新村 (11/16): 40 houses, one owner each, one house per player; the owner decides whether others may come in
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
-      if (!(await this.ctx.storage.get("HSDEMO1"))) { /* 只有測試站：三位假住戶，給主委試退租用。不要合併到 main */
-        await this.ctx.storage.put("HSDEMO1", 1); const H0 = (await this.ctx.storage.get("HS")) || {}, tn = Date.now(); for (const [l, n, d, t] of [[104, "測試小明", 9.3, 1], [44, "測試小美", 23.5, 0], [112, "測試阿嬤", 12.2, 2]]) if (!H0[l]) H0[l] = { u: "de0" + l, n, pub: true, at: tn - d * 864e5, t, up: t ? 1 : 0 }; await this.ctx.storage.put("HS", H0); }
+      if (!(await this.ctx.storage.get("HSDEMO2"))) { /* 只有測試站：四位假住戶，給主委試退租用。不要合併到 main */
+        await this.ctx.storage.put("HSDEMO2", 1); const H0 = (await this.ctx.storage.get("HS")) || {}, tn = Date.now(); for (const [l, n, d, t] of [[104, "測試小明", 9.3, 1], [44, "測試小美", 23.5, 0], [112, "測試阿嬤", 12.2, 2], [1007, "測試阿伯", 15, 1]]) if (!H0[l]) H0[l] = { u: "de0" + l, n, pub: true, at: tn - d * 864e5, t, up: t ? 1 : 0 }; await this.ctx.storage.put("HS", H0); }
       const HS = (await this.ctx.storage.get("HS")) || {}; const mine = () => { for (const l in HS) if (HS[l].u === uid) return +l; return -1; };
       /* (12/9 主委「超過七天沒上的人 房子會出售」: a house used to go back on sale by itself after 7 days. 12/29 00:10 主委「如果七天沒上的玩家 請幫我在告示牌顯示一下
          只有主委看的到 … 點告示牌可以退租該玩家 他一樣會收到錢 家具也還在 只是房子退掉了」: nothing happens by itself any more — the chair's page sees how many
