@@ -1238,6 +1238,10 @@ const JQ_CATS=["功名","婚姻","求財","疾病","出外","家運","失物","�
 const CN_NUM = n => { const d="〇一二三四五六七八九"; if(n<=10) return n===10?"十":d[n]; if(n<20) return "十"+d[n-10]; const t=Math.floor(n/10),u=n%10; return d[t]+"十"+(u?d[u]:""); };
 
 const SKIN=["#f4d4b6","#e3b18c","#c68c63","#8e5b3c"];
+/* (12/28 11:50 主委「玩家改膚色 會有頭跟身體不一樣顏色的問題」) the face is a PICTURE painted in the skin colour, and pictures are turned from screen colour into light
+   before they are lit; a plain colour is not (three r128) — so the same code came out much paler on the hands, legs and ears, and the darker the skin the
+   bigger the gap. SKINL is the same skin turned into light the same way: every 3D piece of skin uses SKINL, everything drawn on a canvas or a page uses SKIN. */
+const SKINL=SKIN.map(c=>"#"+new T.Color(c).convertSRGBToLinear().getHexString());
 const HAIRS=["光頭", "01 粉色捲雙馬尾", "02 金色編髮丸子", "03 藍色雙丸子", "04 紫色花飾高髻", "05 橘色貓耳短鮑伯", "06 綠色精靈短髮", "07 紅色長波浪", "08 彩虹漸層高馬尾", "09 棕色雙麻花辮", "10 灰金半束編髮", "11 黑色長馬尾", "12 薄荷綠半束丸子", "13 灰金層次刺髮", "14 栗棕波浪鮑伯", "15 深藍凌亂馬尾", "16 薰衣草側削髮", "17 橘色凌亂高髻", "18 銀色中分瀏海", "19 紅色螺旋捲", "20 綠色飛鷹頭", "21 金色編辮莫霍克", "22 棕色後梳丸子", "23 黑色層次長髮", "24 薄荷綠短飛機頭","✂️ 凌亂刺蝟頭","✂️ 中分捲翹","✂️ 狂野碎髮","✂️ 層次亂翹","✂️ 斜瀏海刺髮","✂️ 鍋蓋頭","✂️ 旁分油頭","✂️ 清爽短刺","✂️ 中分小馬尾","✂️ 飛揚刺髮","✂️ 齊瀏海鮑伯","✂️ 外翹短髮","✂️ 中分內彎","✂️ 雙丸子捲","✂️ 旁分鮑伯","✂️ 空氣瀏海短髮","✂️ 齊肩直髮","✂️ 俏麗短髮","✂️ 側馬尾","✂️ 雙麻花辮","✂️ 中分波浪","✂️ A1","✂️ A2","✂️ A3","✂️ A4","✂️ A5","✂️ A6","✂️ B1","✂️ B2","✂️ B3","✂️ B4","✂️ B5","✂️ B6"]; /* (12/20 主委: 46–57 = A1–B6, two Tripo sheets of six textured hairs, public/hair3-0…1.glb — they keep their own colours. 03:46 「c1-c6不上架」, 03:47「a b兩系列不在美容院開放」: not sold at the 美容院; the chair gives them (送禮 💇 髮型)) */ /* (11/15: 25–45 are the chair's hair models — public/hair2.glb, 男 25–34, 女 35–45; any hair colour) */ const HAIR2_AT=25, HAIR2_M=10, HAIR2_N=21, HAIR3_AT=46, HAIR3_N=12;
 const HAIRC=["#1c1512", "#4b2d1d", "#8d8882", "#6e2b2b", "#d9b45a", "#e8e4dc", "#e89ab4", "#3f6fb5", "#4c9a6a", "#7b56b3", "#e8c68d", "#ef9a54", "#bd4f49", "#8bd0bb", "#aaa297", "#465779", "#bca9ce", "#dad9e3", "#78503e", "#916b53"];
 /* 自己調髮色 (12/26 22:26 主委「還有把所有頭髮都增加調色調明暗的功能」): three more numbers in the look — [15] 顏色 (0 = the hair's own colour, 1–72 = 5° steps
@@ -1721,7 +1725,7 @@ if(VIEW.k) try{ const VF=[0,46,30][VIEW.k], R0=renderer.render.bind(renderer); r
 const camera=new T.PerspectiveCamera(55,1,0.15,200);
 
 /* ---------- helpers ---------- */
-const matCache=new Map();
+const matCache=new Map(); const CROWDED=new WeakSet(); /* (paints that carry the far-crowd tint: see crowdMat) */
 const matMixed=new Map(); /* (colours worked out on the way — "rgb(…)", a hair colour being chosen — are kept apart, the oldest let go) */
 function mat(color,o={}){ const key=color+JSON.stringify(o), mixed=typeof color==="string"&&color.startsWith("rgb("), C=mixed?matMixed:matCache; if(C.has(key)) return C.get(key);
   const m=new T.MeshStandardMaterial(Object.assign({color:new T.Color(color),roughness:.7,metalness:0},o)); C.set(key,m); if(mixed&&C.size>500) C.delete(C.keys().next().value); return m; }
@@ -5015,7 +5019,7 @@ vec3 mzR2(vec3 c){ vec3 p=abs(fract(c.xxx+vec3(1.,2./3.,1./3.))*6.-3.); return c
     else if(mzFlags35.z>0.5&&h.z<.55){ h.x=mzTint35.y; h.y=.6; h.z=min(1.,h.z*1.5+.06); }
     else if(mzFlags35.y>0.5&&h.z>.7){ h.x=mzTint35.y; h.y=.32; } }
   diffuseColor.rgb=pow(mzR2(h),vec3(2.2)); }`); };
-  m2.customProgramCacheKey=()=>(pk?pk.call(m2):"")+ "styxTint35"; if(!probe)matCache.set(key,m2); return m2; }
+  m2.customProgramCacheKey=()=>(pk?pk.call(m2):"")+ "styxTint35"; if(!probe)matCache.set(key,m2); if(CROWDED.has(m)) CROWDED.add(m2); return m2; }
 function styxTint(o,from=0){ if(!STYX_T) return; const kids=o.children.slice(from); for(const c of kids) c.traverse(q=>{ if(q.isMesh&&q.material&&!q.userData.neon) q.material=styxTintMat(q.material); }); if(!from&&o.isMesh) o.material=styxTintMat(o.material); }
 /* pleated skirt: an open cone whose radius ripples (pleats), from the waist (y0) down to y1 */
 function pleatGeo(r0,r1,y0,y1,n){ return gx('pleat:'+[r0,r1,y0,y1,n].join(),()=>{ const S=LOWPOLY?48:96, pos=[], ix=[]; for(let j=0;j<=1;j++){ const y=j?y1:y0, r=j?r1:r0; for(let i=0;i<=S;i++){ const a=i/S*Math.PI*2, k=j?Math.abs(Math.cos(a*n/2)):.2*Math.abs(Math.cos(a*n/2)); const rr=r+.014*k; pos.push(Math.sin(a)*rr,y,Math.cos(a)*rr); } } for(let i=0;i<S;i++){ ix.push(i,i+S+1,i+1,i+1,i+S+1,i+S+2); } const q=new T.BufferGeometry(); q.setAttribute('position',new T.Float32BufferAttribute(pos,3)); q.setIndex(ix); q.computeVertexNormals(); return q; }); }
@@ -5316,7 +5320,7 @@ function buildGear(t,v,out,acc,avatar=null){const g=new T.Group();g.name='gear-'
  if(v===9){const bird=new T.Group();bird.name='shoulder-bird';if(avatar){bird.position.set(.027,.003,.010);bird.scale.setScalar(.85);avatar.arms[1].add(bird);avatar.shoulderPet=bird;}else{bird.position.set(.207,.373,.010);bird.scale.setScalar(.85);g.add(bird);}const blue='#82b3c7';for(const side of [-1,1])seam(bird,'#bb8650',[[side*.018,0,.012],[side*.018,.022,0],[side*.025,0,-.009]],.003);plush(bird,blue,0,.051,0,.052,.037,.059);plush(bird,blue,0,.099,.03,.037,.036,.037);plush(bird,'#b6d5dc',.037,.053,-.007,.014,.023,.037,-.3);for(const side of [-1,1])plush(bird,'#282d35',side*.026,.105,.054,.005,.006,.004);mk(bird,gx('bird-beak',()=>new T.ConeGeometry(.011,.028,10)),mat('#e2ad63'),0,.095,.074,Math.PI/2);plush(bird,blue,0,.055,-.061,.02,.012,.039);}
  return g;
 }
-function refineAvatar(av,l,out,acc){const h=av.head;h.children[0].scale.set(1.035,1.025,.96);for(const side of [-1,1]){plush(h,SKIN[l[0]],side*.256,-.025,0,.039,.052,.032);plush(h,'#d99c87',side*.278,-.026,.015,.011,.023,.007);const leg=av.legs[side===-1?0:1];plush(leg,'#f6eadb',0,-.315,.033,.071,.011,.094);plush(leg,acc,0,-.281,.087,.029,.008,.010);}plush(h,SKIN[l[0]],0,-.05,.25,.015,.018,.014);}
+function refineAvatar(av,l,out,acc){const h=av.head;h.children[0].scale.set(1.035,1.025,.96);for(const side of [-1,1]){plush(h,SKINL[l[0]],side*.256,-.025,0,.039,.052,.032);plush(h,'#d99c87',side*.278,-.026,.015,.011,.023,.007);const leg=av.legs[side===-1?0:1];plush(leg,'#f6eadb',0,-.315,.033,.071,.011,.094);plush(leg,acc,0,-.281,.087,.029,.008,.010);}plush(h,SKINL[l[0]],0,-.05,.25,.015,.018,.014);}
 function buildSleeve(arm,v,out,acc){if(isStyleX(v)){buildSleeveX(arm,v);return;}if(v===17){mk(arm,gx('puff-sleeve',()=>new T.SphereGeometry(.085,18,12)),mat(out,{roughness:.7}),0,-.035,0,0,0,0,1,.78,1);mk(arm,gx('puff-cuff',()=>new T.TorusGeometry(.06,.008,6,22)),mat(acc),0,-.09,0,Math.PI/2);return;}const short=[2,3,8,9,11].includes(v),len=short?.13:.225,r=(ROBE_STYLES.has(v)||v===1)? .078:.066;// profile runs bottom to top so the lathe faces point outward (top to bottom turns the sleeve inside out and it disappears)
 const geo=gx('sleeve2:'+v,()=>new T.LatheGeometry([new T.Vector2(0,-len),new T.Vector2(r*.93,-len),new T.Vector2(r,-len*.15),new T.Vector2(r*.8,0),new T.Vector2(0,0)],22));mk(arm,geo,mat(out,{roughness:.85}));if(v===12){plush(arm,'#aebbc6',0,-.025,0,.077,.05,.075);return;}mk(arm,gx('sleeve-cuff:'+v,()=>new T.TorusGeometry(r*.95,.006,6,22)),mat([0,5,6,7,9,13].includes(v)?acc:out),0,-len+.009,0,Math.PI/2);}
 
@@ -5724,7 +5728,7 @@ class Avatar{
     try{ return this._setLook0(l); } finally{ FPF=P0; try{ avMerge(this); }catch(e){ console.warn("avMerge",e); } if(WINTER.coat) try{ avNoSnow(this); }catch(e){} if(MAPON) try{ avLook(this); }catch(e){} if(this._baked&&!this.autoBake) try{ bakeAvatar(this); }catch(e){} } }
   _setLook0(l){ const p=this.parts; STYX_T=isStyleX(l[3])&&l[14]?{k:l[3]-STYLEX0,t:l[14]}:null;
     const sp=!!this.sp; // Role controls the name badge and privileges, never wardrobe.
-    const out=OUTFIT[l[4]], acc=ACCENT[l[5]], skinM=mat(SKIN[l[0]],{roughness:.6}), outM=mat(out,{roughness:.75});
+    const out=OUTFIT[l[4]], acc=ACCENT[l[5]], skinM=mat(SKINL[l[0]],{roughness:.6}), outM=mat(out,{roughness:.75});
     const pants=mat(l[3]===8?out:new T.Color(out).multiplyScalar(.6).getStyle(),{roughness:.82});
     this.hips=new T.Group(); this.hips.position.y=.3; p.add(this.hips);
     this.legs=[]; for(const s of [-1,1]){ const lg=new T.Group(); lg.position.x=s*.09; this.hips.add(lg); const LX=isStyleX(l[3])?legX(lg,l[3],skinM):null; const m=new T.Mesh(G.leg,LX?LX.m:l[3]===9?skinM:pants); lg.add(m); if(LX&&LX.wide) m.scale.set(LX.wide,1,LX.wide); if(l[3]===9){ mk(lg,gx('shorts-leg',()=>{ const q=new T.CylinderGeometry(.084,.09,.13,16); q.translate(0,-.06,0); return q; }),pants); } if(l[3]===1){ m.scale.set(1.45,1,1.45); mk(lg,gx('wide-cuff',()=>new T.TorusGeometry(.088,.008,6,20)),mat(new T.Color(out).multiplyScalar(.45).getStyle()),0,-.27,0,Math.PI/2); } const f=new T.Mesh(G.foot,mat("#1a1210")); f.position.set(0,-.29,.03); f.scale.set(1,.6,1.3); lg.add(f); const sole=new T.Mesh(gx('shoe-sole',()=>new T.CylinderGeometry(.071,.071,.016,18)),mat("#050505",{roughness:.9})); sole.position.set(0,-.324,.03); sole.scale.set(1,1,1.32); lg.add(sole); this.legs.push(lg); m.visible=LX?!LX.hide:(!ROBE_STYLES.has(l[3])||l[3]===14)&&l[3]!==17; }
@@ -6606,15 +6610,23 @@ function lodUpdate(n,dt){ const p=n.root.position; LOD.s.center.set(p.x,.85,p.z)
   n.lodAcc=(n.lodAcc||0)+dt; if(n.lodAcc>=every){ n.update(Math.min(.4,n.lodAcc)); n.lodAcc=0; } }
 /* far crowd: other people fade toward a deep plum crowd colour the further they are from you (full colour within ~8 m, crowd colour
    by ~24 m), keeping their light and shade so the shapes still read. Done inside their existing shaders: nothing extra is drawn. */
-const FARCROWD={eye:{value:new T.Vector2()},near:{value:8},far:{value:24},amt:{value:.82},col:{value:new T.Color("#3a2c48")}}; window.MZ_FARCROWD=FARCROWD; let crowdT=0;
+const FARCROWD={eye:{value:new T.Vector2()},near:{value:8},far:{value:24},amt:{value:0},max:.82,col:{value:new T.Color("#3a2c48")}}; window.MZ_FARCROWD=FARCROWD; let crowdT=0;
 /* (12/3 閃退紀錄: on phones and tablets, every new person in view made each of their clothes and hats be prepared a second time for this
    far-away tint — 20–40 paints at once, 5–11 s frozen when walking into a busy part of the town. Phones and tablets now skip the tint) */
-function crowdMat(m){ if(typeof Q!=="undefined"&&(Q.phone||Q.lite)) return; if(!m||m.userData.crowd||m.isSpriteMaterial||m.isPointsMaterial||m.isLineBasicMaterial) return; m.userData.crowd=1; const prev=m.onBeforeCompile, prevKey=m.customProgramCacheKey;
-  m.onBeforeCompile=(sh,r)=>{ if(prev&&prev!==T.Material.prototype.onBeforeCompile) prev.call(m,sh,r); Object.assign(sh.uniforms,{uCrEye:FARCROWD.eye,uCrNear:FARCROWD.near,uCrFar:FARCROWD.far,uCrAmt:FARCROWD.amt,uCrCol:FARCROWD.col});
+/* (12/28 11:50 主委「很多時候手會變深藍色 或是衣服頭飾變深藍色」「小遊戲就很常出現 之前在自己的家裡面也會出現」) the root: people share their paints — your hands,
+   clothes and hats use the very same material as a passer-by's — so the tint made for passers-by is in yours too, and it measures from where you stand OUTSIDE.
+   In a mini-game, a room or a preview the figures stand near 0,0, "far away" from there, and turned plum; the face has a picture of its own and stayed.
+   (The tent and the home were each mended by hand on 11/22; every other scene still had it.) Now the tint is off, and is switched on only while the town
+   itself is being drawn, measured from where your body really is — no other scene can get it, and none needs to know about it.
+   CROWDED, not userData: clone() copies userData but not the shader, so a hat's copy counted as done and stayed bright on a far person. */
+const _crE=new T.Vector3();
+{ const R0=renderer.render; renderer.render=function(s,c){ const a0=FARCROWD.amt.value; if(s===scene) try{ const o=meAv.root; if(o.parent){ o.getWorldPosition(_crE); FARCROWD.eye.value.set(_crE.x,_crE.z); } }catch(e){} FARCROWD.amt.value=s===scene?FARCROWD.max:0; try{ return R0.call(renderer,s,c); } finally{ FARCROWD.amt.value=a0; } }; } /* (put back, not zeroed: a mirror is drawn in the middle of the town) */
+function crowdMat(m){ if(typeof Q!=="undefined"&&(Q.phone||Q.lite)) return; if(!m||CROWDED.has(m)||m.isSpriteMaterial||m.isPointsMaterial||m.isLineBasicMaterial) return; CROWDED.add(m); const prev=m.onBeforeCompile, prevKey=m.customProgramCacheKey;
+  m.onBeforeCompile=(sh,r)=>{ if(prev&&prev!==T.Material.prototype.onBeforeCompile) prev.call(m,sh,r); if(/vCrW/.test(sh.fragmentShader)) return; /* (a copy that chains the tinted original's shader has it already) */ Object.assign(sh.uniforms,{uCrEye:FARCROWD.eye,uCrNear:FARCROWD.near,uCrFar:FARCROWD.far,uCrAmt:FARCROWD.amt,uCrCol:FARCROWD.col});
     sh.vertexShader="varying vec3 vCrW;\n"+sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n vCrW=(modelMatrix*vec4(transformed,1.0)).xyz;");
     sh.fragmentShader="varying vec3 vCrW; uniform vec2 uCrEye; uniform float uCrNear, uCrFar, uCrAmt; uniform vec3 uCrCol;\n"+sh.fragmentShader.replace("#include <dithering_fragment>","#include <dithering_fragment>\n { float ck=smoothstep(uCrNear,uCrFar,distance(vCrW.xz,uCrEye))*uCrAmt; float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11)); gl_FragColor.rgb=mix(gl_FragColor.rgb,uCrCol*(.55+.9*lum),ck); }"); };
   m.customProgramCacheKey=()=>(prevKey&&prevKey!==T.Material.prototype.customProgramCacheKey?prevKey.call(m):"")+"crowd"; m.needsUpdate=true; }
-function crowdTick(dt){ FARCROWD.eye.value.set(meAv.pos.x,meAv.pos.y); crowdT-=dt; if(crowdT>0) return; crowdT=2; /* new or re-dressed people get the shader a moment later */
+function crowdTick(dt){ crowdT-=dt; if(crowdT>0) return; crowdT=2; /* new or re-dressed people get the shader a moment later */
   const each=r=>r&&r.root&&r!==meAv&&r.root.traverse(o=>{ if(!o.material) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(crowdMat); });
   try{ npcs.forEach(each); }catch(e){} remotes.forEach(each); }
 function botNear(n,r){ return Math.hypot(n.pos.x-meAv.pos.x,n.pos.y-meAv.pos.y)<r; }
@@ -12209,7 +12221,7 @@ HANDLERS.pMoGo=async(v,b)=>{ if(!me.sp) return; const [id,ks]=String(v).split("|
 const AVG_K=.26, AVG=new WeakMap();
 function avGlowMat(m){ if(!m||!m.isMaterial||m.userData.avG||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshToonMaterial)) return m; if(m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.02&&m.emissiveIntensity>0) return m;
   let c=AVG.get(m); if(c) return c; const prev=obcOf(m), pk=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey?m.customProgramCacheKey:null;
-  c=m.clone(); c.userData.avG=1; c.userData.noSnow=1; if(MAPON) c.userData.look=1; c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*"+AVG_K.toFixed(2)+"+vec3("+(MAPON?"\n#ifdef TONE_MAPPING\n.022\n#else\n.006\n#endif\n":".022")+")*diffuseColor.a;" /* (+ a faint grey floor: black clothes become very dark grey, not a hole) */); }; c.customProgramCacheKey=()=>(pk?pk.call(c):"")+"avG"; AVG.set(m,c); return c; }
+  c=m.clone(); c.userData.avG=1; c.userData.noSnow=1; if(MAPON) c.userData.look=1; c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*"+AVG_K.toFixed(2)+"+vec3("+(MAPON?"\n#ifdef TONE_MAPPING\n.022\n#else\n.006\n#endif\n":".022")+")*diffuseColor.a;" /* (+ a faint grey floor: black clothes become very dark grey, not a hole) */); }; c.customProgramCacheKey=()=>(pk?pk.call(c):"")+"avG"; AVG.set(m,c); if(CROWDED.has(m)) CROWDED.add(c); return c; }
 function avGlow(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.shadow) return; if(Array.isArray(o.material)) o.material=o.material.map(avGlowMat); else o.material=avGlowMat(o.material); if(WINTER.coat) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); } /* (12/13 22:54 主委「請讓頭飾跟玩家身上的東西不會積雪」: also no snow on anything the player wears, as soon as it appears — not only at the 4-second sweep) */
 function hwTick(av,dt){ const p=av.pos; if(av._hwX!=null&&Math.hypot(p.x-av._hwX,p.y-av._hwZ)>3){ const it=MZHeadwear.get(av.accHead); if(it) it.resetTrail(); } av._hwX=p.x; av._hwZ=p.y; /* (a teleport: what fell at the old spot goes) */
   const it=MZHeadwear.update(av,dt,camera,{moving:!!(av.walking&&(av.seat??-1)<0),grounded:!((av.flyCur||0)>.3),groundY:av.root.position.y}); if(!it) return; if(av._hwL!==it){ av._hwL=it; av.accLift=0; try{ accLiftFit(av); }catch(e){} } /* (03:48 主委「姓名不要擋住頭飾 頭飾比較高 姓名就往上」: once the hat is on, the name goes above its real top — the moon ring, the glass globe) */
