@@ -30,7 +30,7 @@ function build(d){const S=new T.Group(),B=['parts','hips','torso','head','legL',
  /* 戴鹿角的位置：lakefly.js 的 wear 是照另一個頭量的，這裡移到自己的頭頂 */const cap=new T.Group();cap.position.set(0,d.skull[1]-.31,-.07);head.add(cap);
  S.userData={me:1,h:d.h,skin:{head:cap},J:{parts,hips,torso,head,legL,legR,armL,armR},hold,hat,ph:Math.random()*9,a:[0,-.12,0,.12,0,0],vel:0,step:0,lx:null,mv:0,sd:0,y0:d.at[1][1]};return S}
 /* folk.js 叫的：把空位換成自己的身體 */
-async function put(G,sub){const d=await ready;if(!d)return false;const S=build(d),on=sub.children[0]?.castShadow!==false,mask=sub.layers.mask;S.traverse(o=>{if(o.isMesh)o.castShadow=on&&o.userData.shade;o.layers.mask=mask});G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(S);G.userData.body=S;G.userData.real=1;G.userData.h=d.h;if(G.parent)window.LakeCrowns?.update(G,S.userData,0);return true}
+async function put(G,sub){const d=await ready;if(!d)return false;const S=build(d),on=sub.children[0]?.castShadow!==false,mask=sub.layers.mask;S.traverse(o=>{if(o.isMesh)o.castShadow=on&&o.userData.shade;o.layers.mask=mask});G.remove(sub);sub.traverse(o=>o.geometry&&o.geometry.dispose());G.add(S);G.userData.body=S;G.userData.real=1;G.userData.h=d.h;if(G.parent){window.LakeCrowns?.update(G,S.userData,0);window.LakeDizi?.update(G,S.userData,0)}return true}
 /* ---------- 動作：跟小鎮的角色一樣，手腳是整支擺動。a＝[左手前後, 左手開合, 右手前後, 右手開合, 身體前傾, 往上] ---------- */
 function animate(G,u,t,dt){window.LakeCrowns?.update(G,u,dt);const d=G.userData,J=u.J,p=u.ph,S=sin,C=min;dt=C(dt,.1);
  const x=G.position.x,z=G.position.z;if(u.lx!==null&&dt>0){const v=hypot(x-u.lx,z-u.lz)/dt;u.vel+=((v>14?0:v)-u.vel)*C(1,dt*8)}u.lx=x;u.lz=z;const go=(d.moving||u.vel>.35)&&!d.fly?1:0;u.mv+=(go-u.mv)*C(1,dt*9);u.sd+=((d.sad||d.sleep?1:0)-u.sd)*C(1,dt*3);const w=u.mv;u.step+=dt*C(15,max(6.2,u.vel*3.1));const st=S(u.step),amp=C(.75,.42+u.vel*.06)*w,br=S(t*1.9+p);
@@ -50,5 +50,5 @@ function animate(G,u,t,dt){window.LakeCrowns?.update(G,u,dt);const d=G.userData,
  if(d.fly){L=[.30+d.fly.vy*.03,-1.38-.05*S(t*5)];R=[.30+d.fly.vy*.03,1.38+.05*S(t*5)];lean=0;up=0;hx=-d.fly.pit*.50;l1=.52+.06*S(t*4);l2=.28-.06*S(t*4);fast=8}
  if(d.sit){l1=l2=-1.5;up-=.02}
  const A=[...L,...R,lean,up];for(let i=0;i<6;i++)u.a[i]+=(A[i]-u.a[i])*C(1,dt*(i<4?fast:14));const a=u.a;J.armL.rotation.set(a[0],0,a[1]);J.armR.rotation.set(a[2],0,a[3]);J.torso.rotation.set(a[4],by,bz);J.torso.scale.set(1+.004*br,1+.008*br,1+.006*br);J.head.rotation.set(hx-a[4]*.6,hy-by*.6,hz);J.legL.rotation.x+=(l1-J.legL.rotation.x)*(d.fly||d.push>0||d.sit?C(1,dt*8):1);J.legR.rotation.x+=(l2-J.legR.rotation.x)*(d.fly||d.push>0||d.sit?C(1,dt*8):1);J.hips.position.y=u.y0+a[5];
- /* 手上拿的東西：要用手的時候先收起來 */const busy=!!(d.fly||d.fish>0||d.push>0||d.lift>0||d.cover>0);if(u.hid!==busy){u.hid=busy;for(const m of u.hold)m.visible=!busy}}
+ /* 手上拿的東西：要用手的時候先收起來 */const busy=!!(d.fly||d.fish>0||d.push>0||d.lift>0||d.cover>0);if(u.hid!==busy){u.hid=busy;for(const m of u.hold)m.visible=!busy}window.LakeDizi?.update(G,u,dt)}
 return {ready,put,animate,get own(){return own},get data(){return D}}})();

@@ -8,7 +8,7 @@ const {sin,min,max,hypot}=Math,now=()=>performance.now();
 /* 放在 ACC_IDS 算好以後才加，存檔碼的順序不會動（跟財源廣進那頂一樣） */
 ACC[ID]={name:'青竹笛',cat:'裝飾品',slot:'hand',note:'吹笛人送的笛子，拿在手上就可以吹'};
 /* 笛子的模型、手怎麼扶，在 flutekit.js */const {rest}=KIT;
-ACC_BUILD_HAND[ID]=g=>{const q=KIT.model(T,accMat);while(q.children.length)g.add(q.children[0]);g.userData.f=q.userData.f;g.userData.t=q.userData.t;g.userData.flute=1;rest(g)};
+ACC_BUILD_HAND[ID]=g=>{const q=KIT.model(T,accMat);while(q.children.length)g.add(q.children[0]);g.userData.f=q.userData.f;g.userData.t=q.userData.t;g.userData.flute=1;rest(g);window.LakeDizi?.dressTown(g,FX.glow)};
 /* ---------- 閉上眼睛：只在眼睛那一塊貼上閉眼的臉，邊邊淡掉。別人的臉也能用，不用整個人重畫 ---------- */
 const LID=new Map();function lids(av){const l=(av.look||[]).slice();if(!l.length)return null;l[7]=3;const key=l.join()+'|'+(av.pf||'');let tx=LID.get(key);if(!tx){const im=faceTexture(l,false,av.pf||null).image,W=im.width,H=im.height,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   /* 眼睛在臉的 (128±26～50, 140)，整張是 512×256 */const sx=W/512,sy=H/256;x.drawImage(im,0,0);x.globalCompositeOperation='destination-in';const m=document.createElement('canvas');m.width=W;m.height=H;const y=m.getContext('2d');{/* 眼睛那一整條：美容院的大眼睛也蓋得住 */y.save();y.translate(128*sx,138*sy);y.scale(88*sx,40*sy);const g=y.createRadialGradient(0,0,.84,0,0,1);g.addColorStop(0,'#000');g.addColorStop(1,'#0000');y.fillStyle=g;y.beginPath();y.arc(0,0,1,0,7);y.fill();y.restore()}x.drawImage(m,0,0);tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;if(LID.size>24){const [a,b]=LID.entries().next().value;b.dispose();LID.delete(a)}LID.set(key,tx)}
