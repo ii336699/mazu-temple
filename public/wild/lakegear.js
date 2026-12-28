@@ -1,5 +1,6 @@
 /* 雲湖任務的獎勵帶回小鎮（主委 12/28 22:57）：
    「石佛平安符…功能是增加五次挖掘 放在身上不戴也有功能」「青山梅花雛菊 是正常頭飾 哪裡都可以戴」「水上漂稱號移動速度+5%」。
+   23:42：平安符多的五次全部地圖共用；「水上漂要換成那稱號才有用 心靜抓蟲機率提高5%」＝名字前面換上那個稱號才算（index.html 的 lfSpeed、bugTry）。
    只有測試站會載入。index.html 留了幾個小接點（window.MZ_GEAR）：可以穿戴的清單 ids、圖示 icon、頭飾模型 head、多挖幾次 dig()、胸前的平安符 worn()/show()。
    跟青竹笛一樣放在 ACC_IDS 算好以後才加，取回碼的順序不會動。 */
 (()=>{'use strict';
@@ -22,7 +23,7 @@ let FM=null,FQ=null;const fu=()=>FQ||(FQ=new T.GLTFLoader().loadAsync('three-map
 function put(av){if(!av||!av.torso)return;let g=av._fofu;if(!av._fofuOn){if(g){g.parent&&g.parent.remove(g);av._fofu=null}return}if(av.amulet)av.amulet.visible=false;if(g&&g.parent===av.torso)return;if(!FM){fu().then(()=>put(av)).catch(()=>{});return}
  if(!g){g=av._fofu=FM.clone();g.traverse(o=>{if(o.isMesh){o.userData.noMerge=1;o.castShadow=false}});g.scale.setScalar(.205)}g.position.set(0,.268,.203);g.rotation.set(-.2,0,0);av.torso.add(g)}
 function show(av,on){const was=!!av._fofuOn;av._fofuOn=!!on;if(on||was)put(av)}
-const mine=()=>{const av=me();if(!av)return;const w=worn(),was=!!av._fofuOn;show(av,w);if(was&&!w&&!av.fuAnim)av.setAmulet(FX.fuWorn())};
+let ttl=-1;const mine=()=>{const av=me();if(!av)return;/* 換了稱號，走路的速度跟著變 */{const t=FX.title();if(t!==ttl){ttl=t;window.MZ_LFSPEED&&window.MZ_LFSPEED()}}const w=worn(),was=!!av._fofuOn;show(av,w);if(was&&!w&&!av.fuAnim)av.setAmulet(FX.fuWorn())};
 setInterval(()=>{try{mine();remotes.forEach(av=>av._fofuOn&&put(av))}catch(e){}},900);
 {const f=HANDLERS.accWear;if(f)HANDLERS.accWear=(...a)=>{const r=f(...a);mine();return r}}
 /* ---------- 收禮物：做完任務，回到小鎮就有 ---------- */
@@ -30,7 +31,7 @@ const TTL={'稱號「心靜」':58,'稱號「水上飄」':59},GIVE={'石佛平�
 function receive(){if(document.hidden||window.MZ_NOBAGSAVE||!me())return;const s=js('yunhu.story.v2');if(!s||!Array.isArray(s.got)||!s.got.length)return;const id=js('mz.id');if(!id)return;const other=[localStorage.getItem('mz.yunhu.gear.who'),(js('yunhu.wild.v1')||{}).who,localStorage.getItem('mz.flute.who'),localStorage.getItem('mz.yunhu.furniture.who')];if(other.some(w=>w&&w!==id))return;
  const names=new Set(s.got.map(g=>g&&g.name)),a=accState(),d=LF(),new_=[];let wear=false;
  for(const n in GIVE)if(names.has(n)&&!a.owned[GIVE[n]]){a.owned[GIVE[n]]=1;new_.push(n+(GIVE[n]===FU?'（每天多挖 5 次）':''));if(GIVE[n]===FU&&!a.charm){a.charm=FU;wear=true}}
- for(const n in TTL)if(names.has(n)&&!(d.yht&&d.yht[TTL[n]])){(d.yht||(d.yht={}))[TTL[n]]=1;new_.push(n+(TTL[n]===59?'（走路快 5%）':''))}
+ for(const n in TTL)if(names.has(n)&&!(d.yht&&d.yht[TTL[n]])){(d.yht||(d.yht={}))[TTL[n]]=1;new_.push(n+(TTL[n]===59?'（換上它，走路快 5%）':'（換上它，抓蟲機率 +5%）'))}
  /* 在雲湖戴上、拿下的頭飾，回來也一樣 */const at=+s.lakeCrownAt||0;if(at>(bagAt()|| 0)){const want=CROWN[s.lakeCrown]||0;d.lkAt=at;if(want?a.owned[want]&&a.head!==want:ids.includes(a.head)){a.head=want;wear=true}else if(!new_.length)saveBag()}
  if(!new_.length&&!wear)return;localStorage.setItem('mz.yunhu.gear.who',id);saveBag();if(wear){me().setAcc(myEq());mine();markDirty()}try{window.MZ_LFSPEED&&window.MZ_LFSPEED()}catch(e){}profSave();if(new_.length)toast('🎁 從雲湖帶回：'+new_.join('、'),5200)}
 const bagAt=()=>+LF().lkAt||0;
