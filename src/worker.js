@@ -661,7 +661,7 @@ export class Lobby extends DurableObject {
 
   async alarm() {
     const list = (await this.ctx.storage.get("sched")) || [], now = Date.now(), done = new Set(), again = []; const key = e => e.id + "@" + e.at;
-    const told = new Map(); for (const e of list) if (isNY(e) && e.at > now + 1500 && preAt(e) <= now + 1500) { let p = e.pre | 0; while (p < NY_PRE.length && e.at + 10000 - NY_PRE[p] <= now + 1500) p++; told.set(key(e), p); try { await this.hallsAll("/hb", { t: "fwsoon", sh: e.sh, at: e.at + 10000 }); } catch {} }
+    const told = new Map(); for (const e of list) if (isNY(e) && e.at > now + 1500 && preAt(e) <= now + 1500) { let p = e.pre | 0; while (p < NY_PRE.length && e.at + 10000 - NY_PRE[p] <= now + 1500) p++; told.set(key(e), p); try { await this.hallsAll("/hb", { t: "fwsoon", sh: e.sh, at: e.at + 10000, now: Date.now() }); } catch {} }
     for (const e of list) {
       if (e.at > now + 1500) continue; done.add(key(e));
       try { if (e.k === "fw") await this.runFw(e.sh, e.txt, e.cu); else if (e.k === "mkOpen") await this.runMarket({ all: true }); else if (e.k === "mkClose") await this.runMarket({ all: false }); else if (e.k === "ev") await this.evtDo({ op: e.op, min: e.min, ids: e.ids }); else if (e.k === "sl") await this.runLanterns(); else if (e.k === "gift") await this.giftRun(e); } catch {}
