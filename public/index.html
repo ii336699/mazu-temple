@@ -18946,12 +18946,38 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
   tl.addEventListener("pointermove",e=>{ if(!drag) return; drag.mv=Math.max(drag.mv,Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y));
     if(drag.it>=0){ const t=ST().it[drag.it]; if(!t||drag.mv<=6) return; if(FURN[t[0]].wall){ const q=wallAt(e); if(q){ const ox=q[0]!==t[3]?0:drag.ox, oz=q[0]!==t[3]?0:drag.oz; if(!tryMove(t,()=>{ t[3]=q[0]; t[1]=q[1]+ox; t[2]=q[2]+oz; })) selFlash(); else if(q[0]===t[3]){ drag.ox=ox; drag.oz=oz; } furnSel(drag.it); } } else { const p=floorAt(e); if(p){ if(!tryMove(t,()=>{ t[1]=p.x+drag.ox; t[2]=p.z+drag.oz; })) selFlash(); furnSel(drag.it); } } }
     else if(drag.rug){ const p=floorAt(e); if(p){ V.rx=p.x+drag.ox; V.rz=p.z+drag.oz; rugApply(); } } else if(drag.mv>8) yaw=Math.max(-.62,Math.min(.62,drag.yaw-(e.clientX-drag.x)*.006)); });
-  const up=e=>{ if(!drag) return; const d=drag; drag=null; try{ const P=$r("#rP"); P.style.opacity=""; P.style.pointerEvents=""; }catch(_){} if(d.it>=0){ save("mz.bag",bag); const t=ST().it[d.it]; if(t&&d.mv>6&&blocked(t)){ selFlash(); toast("⚠️ 這裡跟別的家具疊在一起了，要的話再移開一點",2400); } return; } if(d.rug){ commit(); return; } if(d.mv<=8&&tab==="u"&&sel>=0){ sel=-1; furnSel(-1); draw(); return; } if(d.mv<=8){ if(tab!=="u"&&tab!=="c"){ const h=pickIt(e); if(h>=0){ interact(h); return; } v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1); D.ray.setFromCamera(v2,D.cam); if(D.ray.ray.distanceToPoint(D.lampShade.position)<.24){ toggleWall(); return; } }
+  // 裝潢完重算地面障礙。只在屋主自己的房間出現，避開門口與移動中的掃地機器人。
+  let houseBug=null, obstacles=null;
+  if(!RM.visit&&RM.lot>=0&&LIFE?.homeRoach&&LIFE.homeLot()===RM.lot){
+    const free=(x,z)=>{
+      if(Math.abs(x)>RW/2-.22||Math.abs(z)>RD/2-.22||(Math.abs(x-1.9)<.76&&z<1.15-RD/2)) return false;
+      if(!obstacles){
+        obstacles=[];
+        ST().it.forEach((t,n)=>{
+          const F=FURN[t[0]]; if(!F||F.wall||F.h<.04||restY(t)>0) return;
+          const [w,d]=foot(t), at=F.id==="appl07"&&D.fg.children[n]?.position;
+          obstacles.push({at:at||{x:t[1],z:t[2]},w:w+.18,d:d+.18});
+        });
+      }
+      for(const u of obstacles) if(Math.abs(x-u.at.x)<u.w&&Math.abs(z-u.at.z)<u.d) return false;
+      return true;
+    };
+    const spot=()=>{
+      for(let i=0;i<54;i++){
+        let x=(Math.random()-.5)*(RW-.54), z=(Math.random()-.5)*(RD-.54);
+        if(i<18) z=RD/2-.35-Math.random()*.65;
+        if(free(x,z)&&Math.hypot(x-av.pos.x,z-av.pos.y)>.7) return {x,z};
+      }
+      return null;
+    };
+    houseBug=LIFE.homeRoach({D,av,el,free,spot,walkTo});
+  }
+  const up=e=>{ if(!drag) return; const d=drag; drag=null; try{ const P=$r("#rP"); P.style.opacity=""; P.style.pointerEvents=""; }catch(_){} if(d.it>=0){ save("mz.bag",bag); const t=ST().it[d.it]; if(t&&d.mv>6&&blocked(t)){ selFlash(); toast("⚠️ 這裡跟別的家具疊在一起了，要的話再移開一點",2400); } return; } if(d.rug){ commit(); return; } if(d.mv<=8&&tab==="u"&&sel>=0){ sel=-1; furnSel(-1); draw(); return; } if(d.mv<=8){ if(tab!=="u"&&tab!=="c"){ if(tab==="l"&&houseBug?.tap(e)) return; const h=pickIt(e); if(h>=0){ interact(h); return; } v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1); D.ray.setFromCamera(v2,D.cam); if(D.ray.ray.distanceToPoint(D.lampShade.position)<.24){ toggleWall(); return; } }
       const p=floorAt(e); if(p&&Math.abs(p.x)<RW/2-.3&&Math.abs(p.z)<RD/2-.3) walkTo(p.x,p.z); } };
   tl.addEventListener("pointerup",up); tl.addEventListener("pointercancel",()=>{ if(drag&&drag.rug) commit(); drag=null; });
   draw();
   /* coming in: the door swings open, you step through it and walk to the middle, the door closes behind you, and the view pulls back */
-  o.update=dt=>{ tIn+=dt; const op=tIn<2.3?Math.min(1,tIn/.45):Math.max(0,1-(tIn-2.3)/.5); D.door.rotation.y=-1.45*op*op*(3-2*op); if(!went&&tIn>.4){ went=true; av.root.visible=true; av.moveSpeed=1.7; goTo(RM.visit?-.3+Math.random()*.6:.9,RM.visit?.9:.5,-1); try{ tone(180,.12,.05,"sine"); }catch(e){} } if(tIn>3.2) av.moveSpeed=2.2; av.update(dt); try{ accTick(av,dt); }catch(e){} rmLbl(av); RPA.forEach(rmLbl); av.root.position.y=0; actTick(dt); fxTick(dt); hopTick(dt); RM.pos={x:av.root.position.x,z:av.root.position.z,r:av.rotY}; try{ peerTick(D,dt); }catch(e){} try{ homeCat(D,dt,av); }catch(e){ console.warn("home cat",e); } try{ discoTick(D,dt); }catch(e){} };
+  o.update=dt=>{ tIn+=dt; const op=tIn<2.3?Math.min(1,tIn/.45):Math.max(0,1-(tIn-2.3)/.5); D.door.rotation.y=-1.45*op*op*(3-2*op); if(!went&&tIn>.4){ went=true; av.root.visible=true; av.moveSpeed=1.7; goTo(RM.visit?-.3+Math.random()*.6:.9,RM.visit?.9:.5,-1); try{ tone(180,.12,.05,"sine"); }catch(e){} } if(tIn>3.2) av.moveSpeed=2.2; av.update(dt); try{ accTick(av,dt); }catch(e){} rmLbl(av); RPA.forEach(rmLbl); av.root.position.y=0; actTick(dt); fxTick(dt); hopTick(dt); RM.pos={x:av.root.position.x,z:av.root.position.z,r:av.rotY}; try{ peerTick(D,dt); }catch(e){} try{ homeCat(D,dt,av); }catch(e){ console.warn("home cat",e); } if(houseBug){ const active=tIn>2.8&&tab==="l"&&!ACT.k&&!D.sel.visible; if(!active) obstacles=null; houseBug.tick(dt,active); } try{ discoTick(D,dt); }catch(e){} };
   o.render=dt=>{ const c=D.cam, asp=innerWidth/innerHeight; c.aspect=asp; const ph=Math.min(.6,(($r("#rP").offsetHeight||220))/innerHeight); const vt=Math.tan(c.fov*Math.PI/360), ht=vt*asp;
     const need=Math.max((Math.max(RW/2+.5,Math.hypot(RW,RD)/2+.3))/ht,(RH+2.2)/(2*vt*Math.max(.3,1-ph))); const d0=Math.min(40,need), pit=.5; let k=Math.min(1,Math.max(0,(tIn-.5)/2.2)); k=k*k*(3-2*k);
     /* while you sleep, sit or change, the view moves in on you */ FOC.k+=((ACT.k&&ACT.ph!=="go"?1:0)-FOC.k)*Math.min(1,(dt||.016)*2.2); const fk=FOC.k*k*FOC.k*(3-2*FOC.k);
@@ -18963,7 +18989,7 @@ RM.open=vis=>{ if(!SHOPX||!SHOPX.enter){ toast("房間還沒準備好，請稍�
       if(x1>x0+2&&y1>y0+2){ C2.aspect=(x1-x0)/(y1-y0); C2.fov=48; C2.position.set(0,1.5,1); C2.rotation.set(-.03,yaw*.45,0,"YXZ"); C2.updateProjectionMatrix();
         const vp=V.vp||(V.vp=new T.Vector4()); renderer.getViewport(vp); const ac=renderer.autoClear; renderer.autoClear=false; renderer.setViewport(x0,y0,x1-x0,y1-y0);
         try{ renderer.render(V.O,C2); } finally{ renderer.autoClear=ac; renderer.setViewport(vp.x,vp.y,vp.z,vp.w); } } } };
-  o.dispose=()=>{ RM.pos=null; RM.av=null; avsOut(D.S);
+  o.dispose=()=>{ houseBug?.dispose(); RM.pos=null; RM.av=null; avsOut(D.S);
     /* (11/17 主委「房間離開後請從門口出來」: leaving a room you step out of that house's front door, facing the street) */
     try{ const lot=RM.lot, B=(typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.B)||[], b=lot>=1000&&lot<1072?{x:62,z:-63,ry:Math.PI}:lot>=0?B.find(q=>q.lot===lot):B.find(q=>q.key==="tw:home"); /* (天后大廈: out of its front door) */ if(b&&meAv){ const fx=Math.sin(b.ry), fz=Math.cos(b.ry), x=b.x+fx*1.6, z=b.z+fz*1.6; if(meAv.seat>=0) try{ standUp(); }catch(_){} meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; meAv.rotY=Math.atan2(fx,fz); } }catch(e){} try{ peerClear(D); }catch(e){} const wasVisit=!!RM.visit; if(!wasVisit){ try{ RM.onLeave&&RM.onLeave(); }catch(e){} } try{ sendPresence(true); }catch(e){} try{ commit(); }catch(e){} try{ quiltFree(ACT.q); }catch(e){} fxClear(); D.glows.forEach(sp=>sp.visible=false); D.pl.forEach(l=>{ l.intensity=0; }); PIX.clear(); if(D.base){ D.hemi.intensity=D.base.hemi; D.sun.intensity=D.base.sun; } while(D.fg.children.length) D.fg.remove(D.fg.children[0]); D.sel.visible=false; modelsFree(); D.S.remove(av.root); try{ av.dispose(); }catch(e){} saveBag(); markDirty(); try{ profSave(true); }catch(e){} V=null; RM.visit=null; RM.lot=-1; }; };
 HANDLERS.roomOpen=()=>{ const c=(typeof LIFE!=="undefined"&&LIFE&&LIFE.homeLot)?LIFE.homeLot():-1; if(c<0){ toast("你還沒有自己的家，到天后新村挑一間買下來，就能佈置房間了",3200); return; } closeSheet(); HANDLERS.lfLotIn(String(c)); }; /* (11/23 主委「我是要大家自己去買家」: no free room any more — only the house you bought) */
@@ -23165,7 +23191,7 @@ function bugDex(){ const dx=BUGDEX(), got=BUGM.filter(b=>dx[b[0]]&&dx[b[0]][0]).
    <div class="lf-dex">${BUGM.map(b=>{ const e=dx[b[0]]&&dx[b[0]][0]; return `<button data-act="lfBugOne" data-v="${b[0]}" class="${e?"":"no"}">${bugIc(b,!e,64)}<b>${e?b[1]:"？？？"}</b><small>${e?`${e} 隻`:"★".repeat(b[4])}</small></button>`; }).join("")}</div>`); }
 HANDLERS.lfBugOne=v=>{ const b=BUG_BY[v], e=BUGDEX()[v]&&BUGDEX()[v][0]; if(!b) return;
   openSheet("lfDexOne","📖 "+(e?b[1]:"？？？"),`<div class="lf-card"><div style="text-align:center">${bugIc(b,!e,120)}</div><div class="nm">${e?b[1]:"還沒抓到"}</div><div class="st">${"★".repeat(b[4])}${"☆".repeat(4-b[4])}　${BUG_RN[b[4]]}</div>
-   <p>${e?b[9]:"還不知道是什麼樣的蟲。"}</p><p class="note">出沒：${b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("、")}・${b[6]==="d"?"白天和黃昏":b[6]==="n"?"晚上和清晨":"整天"}${b[10]==="w"?"・只有冬天":""}${b[0]==="starbug"?"・流星夜":""}${b[7]?"・會飛":""}${e?`<br>抓過 ${e} 隻・小潘收購 ${b[8]} 幣`:""}</p></div><div class="row"><button class="secondary" data-act="lfDexTab" data-v="b">回圖鑑</button></div>`); };
+   <p>${e?b[9]:"還不知道是什麼樣的蟲。"}</p><p class="note">出沒：${b[5].split(" ").map(w=>BUG_WHERE[w]||w).join("、")}・${b[6]==="d"?"白天和黃昏":b[6]==="n"?"晚上和清晨":"整天"}${b[10]==="w"?"・只有冬天":""}${b[0]==="starbug"?"・流星夜":""}${b[7]?"・會飛":""}${b[0]==="cockroach"?"<br>自己家裡全天都能遇見，每天可抓一隻。":""}${e?`<br>抓過 ${e} 隻・小潘收購 ${b[8]} 幣`:""}</p></div><div class="row"><button class="secondary" data-act="lfDexTab" data-v="b">回圖鑑</button></div>`); };
 const dexTabs=()=>[["r","淡水"],["o","海水"],["b","昆蟲"],["s","📮 集章"]].concat(me.sp||(bag.isl&&bag.isl.n>0)?[["i","🏝️ 夢見島"]]:[]);
 function dex(){ if(dexTab==="b") return bugDex(); if(dexTab==="s") return stpBook(); if(dexTab==="i") return islDex(); const d=LF(), got=FISHM.filter(f=>d.fish[f.id]).length; const tabs=dexTabs();
   const list=FISHM.filter(f=>dexTab==="o"?f.w.includes("o"):!f.w.includes("o"));
@@ -24015,7 +24041,7 @@ function bugzOpen(){ if(!SHOPX||!SHOPX.enter) return; const Z=BZD(); const S=new
   const TOPV=id=>{ const k=BUGK[id]; return k==="wall"||k==="flat"; };
   const sprites=[]; const put=()=>{ sprites.forEach(q=>{ S.remove(q.s); q.s.material.dispose(); if(q.s.geometry&&!q.s.isSprite) q.s.geometry.dispose(); }); sprites.length=0;
     BZD().it.forEach((id,i)=>{ const b=BUG_BY[id]; const fl=!!b[7], top=!fl&&TOPV(id), sz=b[4]>=3?.7:.55; let s;
-      if(top){ const m=new T.MeshLambertMaterial({map:bugTexOf(id),transparent:true,alphaTest:.3,side:T.DoubleSide}); const g=new T.PlaneGeometry(sz*.8,sz*.8); g.rotateX(-Math.PI/2); s=new T.Mesh(g,m); }
+      if(id==="cockroach"){ s=roachMesh(sz*.85); s.rotation.set(-Math.PI/2,0,0,"YXZ"); } else if(top){ const m=new T.MeshLambertMaterial({map:bugTexOf(id),transparent:true,alphaTest:.3,side:T.DoubleSide}); const g=new T.PlaneGeometry(sz*.8,sz*.8); g.rotateX(-Math.PI/2); s=new T.Mesh(g,m); }
       else { s=new T.Sprite(new T.SpriteMaterial({map:bugTexOf(id),transparent:true,alphaTest:.3})); s.scale.set(sz,sz,1); s.center.set(.5,fl?.5:.15); s.userData.tx=bugTexOf(id); s.userData.tf=bugTexFlipOf(id); }
       S.add(s); const a=rnd()*6.283, r=1.2+rnd()*6.5, x=Math.cos(a)*r, z=Math.sin(a)*r;
       sprites.push({s,id,fl,top,sz,x,z,h:fl?1+rnd()*1.4:.02,tx:x,tz:z,th:fl?1+rnd()*1.4:.02,ph:rnd()*6.283,wait:rnd()*2,stop:0,face:1,yaw:rnd()*6.283,vx:0,vz:0}); }); };
@@ -24042,9 +24068,9 @@ function bugzOpen(){ if(!SHOPX||!SHOPX.enter) return; const Z=BZD(); const S=new
   o.update=dt=>{ tt+=dt; ct+=dt; dt=Math.min(dt,.1); cam.updateMatrixWorld(); camR.setFromMatrixColumn(cam.matrixWorld,0);
     for(const q of sprites){ if(q.stop>0){ q.stop-=dt; q.vx=q.vz=0; }
       else if(q.wait>0){ q.wait-=dt; q.vx=q.vz=0; if(q.wait<=0){ const a=rnd()*6.283, r=1+rnd()*(q.fl?7:6.5), nx=Math.cos(a)*r, nz=Math.sin(a)*r; const d=Math.hypot(nx-q.x,nz-q.z); if(!q.fl&&d>3.5){ const k=3.5/d; q.tx=q.x+(nx-q.x)*k; q.tz=q.z+(nz-q.z)*k; } else { q.tx=nx; q.tz=nz; } q.th=q.fl?(rnd()<.3?.35:.9+rnd()*1.6):.02; } }
-      else { const dx=q.tx-q.x, dz=q.tz-q.z, d=Math.hypot(dx,dz), sp=q.fl?.9:(q.id==="snail"||q.id==="caterpillar"?.07:.18); if(d<.05){ q.wait=q.fl?(q.th<.5?2+rnd()*4:.3+rnd()*1.2):.8+rnd()*2.5; q.vx=q.vz=0; } else { const st=Math.min(d,sp*dt); q.vx=dx/d*sp; q.vz=dz/d*sp; q.x+=dx/d*st; q.z+=dz/d*st; } }
+      else { const dx=q.tx-q.x, dz=q.tz-q.z, d=Math.hypot(dx,dz), sp=q.id==="cockroach"?1.15:q.fl?.9:(q.id==="snail"||q.id==="caterpillar"?.07:.18); if(d<.05){ q.wait=q.fl?(q.th<.5?2+rnd()*4:.3+rnd()*1.2):.8+rnd()*2.5; q.vx=q.vz=0; } else { const st=Math.min(d,sp*dt); q.vx=dx/d*sp; q.vz=dz/d*sp; q.x+=dx/d*st; q.z+=dz/d*st; } }
       q.h+=(q.th-q.h)*Math.min(1,dt*1.5);
-      if(q.top){ if(q.vx||q.vz){ const want=Math.atan2(-q.vx,-q.vz); let dd=want-q.yaw; dd=Math.atan2(Math.sin(dd),Math.cos(dd)); q.yaw+=dd*Math.min(1,dt*6); } q.s.rotation.y=q.yaw; q.s.position.set(q.x,.03,q.z); }
+      if(q.top){ if(q.vx||q.vz){ const want=Math.atan2(-q.vx,-q.vz); let dd=want-q.yaw; dd=Math.atan2(Math.sin(dd),Math.cos(dd)); q.yaw+=dd*Math.min(1,dt*6); } q.s.rotation.y=q.yaw; if(q.id==="cockroach") q.s.geometry.userData.stride(tt+q.ph,q.vx||q.vz); q.s.position.set(q.x,.03,q.z); }
       else { const sr=q.vx*camR.x+q.vz*camR.z; if(Math.abs(sr)>.02) q.want=(sr>0)===BUG_R.has(q.id)?1:-1; q.face+=((q.want||q.face)-q.face)*Math.min(1,dt*8); const moving=q.vx||q.vz;
         const flap=q.fl?(moving||q.h>.5?.55+.45*Math.abs(Math.cos(tt*(q.fl?16:0)+q.ph)):1):1; const fp=q.face<0; if(q.flip!==fp){ q.flip=fp; q.s.material.map=fp?q.s.userData.tf:q.s.userData.tx; } q.s.scale.set(q.sz*Math.max(.15,Math.abs(q.face)),q.sz*flap,1); q.s.position.set(q.x,q.fl?q.h+(moving?Math.sin(tt*5+q.ph)*.08:0):.02,q.z); } }
     if(ct>3){ ct=0; $b("#bzC").textContent=`💰 ${bag.coins}`; } };
@@ -25524,6 +25550,7 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
  ["goldcicada","金蟬","🪲",50,4,"forest","d",0,3000,"傳說蛻殼的時候會發出金光。"],
  ["mazufly","天后鳳蝶","🦋",40,4,"valley mount","d",1,3600,"白天在東村小溪和山上偶爾出現的傳說蝴蝶，據說是媽祖派來的使者。"],
  ["moonmoth","月光蛾","🦋",150,4,"mount","n",1,3400,"翅膀像月光一樣淡綠透明。"],
+ ["cockroach","蟑螂","🪳",0,1,"park valley","n",0,60,"剛剛還在跟牠對看，眨個眼，怎麼換牠站在我鞋上？"],
  /* 12/1: the winter bugs (the chair's pictures) — only in winter (the 11th field "w"). Kept at the end. (12/1 17:25 主委: 9 kinds — the first 雪跳蟲 picture and the leaf butterfly dropped; 雪跳蟲 is the chair's later picture) */
  ["wintermoth","冬尺蛾","🦋",0,1,"park forest","n",1,200,"最冷的晚上才出來，繞著路燈飛。","w"],
  ["stonefly","冬石蠅","🦗",0,2,"valley forest","d",0,500,"冬天從溪邊石頭下爬出來，翅膀摺得整整齊齊。","w"],
@@ -25548,7 +25575,7 @@ const BUGS=[ /* id, name, emoji, hue shift, rarity 1–4, where, when ("d" day, 
 BUGS.forEach(b=>{ b[8]=Math.max(5,Math.round(b[8]/3/5)*5); }); /* (11/22 晚 主委「昆蟲價格太高了…價格請砍到1/3」: every price a third, to the nearest 5) */
 /* 昆蟲的尺寸 (12/16 09:19 主委「昆蟲加上尺寸（合適範圍內）」): body length, or wingspan for butterflies and moths, in cm — real-world ranges;
    each catch rolls one, the big ones rarer. The biggest of each kind is kept in the 圖鑑 record (BUGDEX[id][2]). */
-const BUGSZ={whitefly:[4,6],ladybug:[.5,.8],bee:[1,1.5],cricket:[1.5,3],dragonfly:[3.5,5],cicada:[3,5.5],swallowtail:[8,13],firefly:[.8,1.5],beetle:[3.5,8.5],stag:[2.5,8],stick:[8,20],hermit:[1.5,6],moth:[15,28],purple:[8,11],longarm:[4.5,7.5],pearl:[11,15],seaslug:[2,5],rainbow:[3,4],golden:[4,8],starbug:[6,10],ant:[.3,1.2],snail:[2,4.5],grasshopper:[2.5,6],yellowfly:[3.5,5],strider:[1,2.5],damsel:[3,5],caterpillar:[2,6],mantis:[5,10],bluefly:[8,10],longhorn:[2,6],katydid:[3,6],bumble:[1.5,2.5],fiddler:[1.5,3.5],leafwing:[7,10],orchid:[3,7],jewel:[1.5,3],lantern:[3,4.5],goldcicada:[3.5,5],mazufly:[10,14],moonmoth:[10,15],wintermoth:[2,3.5],stonefly:[1,2.5],scorpfly:[.3,.6],purplecrow:[7,9],frostleaf:[.1,.3],frostmayfly:[1,2],snowmoth:[2.5,4],icebeetle:[1.5,3],xmasfly:[.8,1.5],isbluehermit:[2,5],istiger:[1,2],ispandan:[2.5,5],isbanyan:[1.5,3],ispalmstick:[8,15],iscerbera:[5,9],isfirefly:[.8,1.5],iscrab:[15,40],islhmoth:[6,10],isdreamfly:[8,12]};
+const BUGSZ={whitefly:[4,6],ladybug:[.5,.8],bee:[1,1.5],cricket:[1.5,3],cockroach:[2.8,4.2],dragonfly:[3.5,5],cicada:[3,5.5],swallowtail:[8,13],firefly:[.8,1.5],beetle:[3.5,8.5],stag:[2.5,8],stick:[8,20],hermit:[1.5,6],moth:[15,28],purple:[8,11],longarm:[4.5,7.5],pearl:[11,15],seaslug:[2,5],rainbow:[3,4],golden:[4,8],starbug:[6,10],ant:[.3,1.2],snail:[2,4.5],grasshopper:[2.5,6],yellowfly:[3.5,5],strider:[1,2.5],damsel:[3,5],caterpillar:[2,6],mantis:[5,10],bluefly:[8,10],longhorn:[2,6],katydid:[3,6],bumble:[1.5,2.5],fiddler:[1.5,3.5],leafwing:[7,10],orchid:[3,7],jewel:[1.5,3],lantern:[3,4.5],goldcicada:[3.5,5],mazufly:[10,14],moonmoth:[10,15],wintermoth:[2,3.5],stonefly:[1,2.5],scorpfly:[.3,.6],purplecrow:[7,9],frostleaf:[.1,.3],frostmayfly:[1,2],snowmoth:[2.5,4],icebeetle:[1.5,3],xmasfly:[.8,1.5],isbluehermit:[2,5],istiger:[1,2],ispandan:[2.5,5],isbanyan:[1.5,3],ispalmstick:[8,15],iscerbera:[5,9],isfirefly:[.8,1.5],iscrab:[15,40],islhmoth:[6,10],isdreamfly:[8,12]};
 const bugSzRoll=id=>{ const r=BUGSZ[id]||[2,5]; return Math.round((r[0]+(r[1]-r[0])*Math.pow(Math.random(),1.8))*10)/10; }; let BUG_LAST=null;
 const BUG_BY={}; BUGS.forEach(b=>{ BUG_BY[b[0]]=b; }); const BUGM=BUGS.filter(b=>b[10]!=="i"), BUGI=BUGS.filter(b=>b[10]==="i"); /* (BUGM: the town's book; BUGI: 夢見島圖鑑) */
 const BUG_RN=["","常見","少見","稀有","傳說"], BUG_RW={1:10,2:3,3:.6,4:.15};
@@ -25578,19 +25605,144 @@ function bugGround(x,z){ if(x>2600&&window.MZ_REGX&&MZ_REGX.zone) return MZ_REGX
    walk  — snail, caterpillar, crabs, mantis, katydid: side on, on the ground; the snail glides, the caterpillar inches, crabs scuttle, katydids hop
    flat  — grasshopper, sea crab, water strider: flat on the ground, hopping / scuttling / gliding
    The card turns to face where it is going. A missed swing sends it off (fliers away in an arc, climbers scurry fast). */
-const BUGK={}; [["fly","whitefly yellowfly swallowtail bluefly purple pearl leafwing moth mazufly starbug moonmoth wintermoth scorpfly purplecrow snowmoth iscerbera islhmoth isdreamfly"],["hover","bee bumble dragonfly damsel firefly frostmayfly xmasfly isfirefly"],["wall","ant beetle stag golden ladybug longhorn jewel longarm rainbow stick cicada cricket orchid"],["perch","lantern goldcicada"],["walk","snail caterpillar hermit fiddler katydid mantis frostleaf iscrab isbluehermit istiger ispalmstick"],["flat","grasshopper seaslug strider stonefly icebeetle ispandan isbanyan"]] /* (石蠅、冰晶甲蟲 are drawn from above: they lie flat and turn the way they go, not stand up on their tails) */.forEach(([k,l])=>l.split(" ").forEach(id=>BUGK[id]=k));
+const BUGK={}; [["fly","whitefly yellowfly swallowtail bluefly purple pearl leafwing moth mazufly starbug moonmoth wintermoth scorpfly purplecrow snowmoth iscerbera islhmoth isdreamfly"],["hover","bee bumble dragonfly damsel firefly frostmayfly xmasfly isfirefly"],["wall","ant beetle stag golden ladybug longhorn jewel longarm rainbow stick cicada cricket cockroach orchid"],["perch","lantern goldcicada"],["walk","snail caterpillar hermit fiddler katydid mantis frostleaf iscrab isbluehermit istiger ispalmstick"],["flat","grasshopper seaslug strider stonefly icebeetle ispandan isbanyan"]] /* (石蠅、冰晶甲蟲 are drawn from above: they lie flat and turn the way they go, not stand up on their tails) */.forEach(([k,l])=>l.split(" ").forEach(id=>BUGK[id]=k));
 const BUG_R=new Set("mazufly starbug moonmoth lantern goldcicada snail".split(" ")); /* (12/2 主委「昆蟲飛行方向修正一下 請不要倒著飛」: 柑橘鳳蝶's picture has its head on the left — it was listed as right, so it always flew tail first) */ /* (pictures whose head points right; the rest point left, top-view ones point up) */
 /* 昆蟲大小 (11/21 主委「請注意一下昆蟲大小 依照真實比例來做」): each kind's real size in cm (wingspan for butterflies, moths, dragonflies;
    body with legs / horns / antennae for the rest), all drawn at the same ×6 so they keep their true proportions to each other — an atlas
    moth is twenty times an ant — with a floor of 6 cm so the very smallest can still be seen at your feet. */
-const BUG_CM={iscrab:16,isbluehermit:4,istiger:2,ispandan:4,isbanyan:2.5,ispalmstick:10,iscerbera:7,isfirefly:1.2,islhmoth:9,isdreamfly:10,wintermoth:3,stonefly:2.5,scorpfly:2.5,purplecrow:8,frostleaf:.8,frostmayfly:2,snowmoth:4,icebeetle:2.5,xmasfly:1.5,whitefly:5,ladybug:.7,bee:1.3,cricket:2.5,dragonfly:7,cicada:5,swallowtail:11,firefly:1.2,beetle:7,stag:6.5,stick:12,hermit:4,moth:24,purple:9,longarm:8,pearl:13,seaslug:4,rainbow:4,golden:7,starbug:10,
+const BUG_CM={iscrab:16,isbluehermit:4,istiger:2,ispandan:4,isbanyan:2.5,ispalmstick:10,iscerbera:7,isfirefly:1.2,islhmoth:9,isdreamfly:10,wintermoth:3,stonefly:2.5,scorpfly:2.5,purplecrow:8,frostleaf:.8,frostmayfly:2,snowmoth:4,icebeetle:2.5,xmasfly:1.5,whitefly:5,ladybug:.7,bee:1.3,cricket:2.5,cockroach:6.2,dragonfly:7,cicada:5,swallowtail:11,firefly:1.2,beetle:7,stag:6.5,stick:12,hermit:4,moth:24,purple:9,longarm:8,pearl:13,seaslug:4,rainbow:4,golden:7,starbug:10,
   ant:.6,snail:3.5,grasshopper:4.5,yellowfly:4,strider:3,damsel:4,caterpillar:4,mantis:8,bluefly:9,longhorn:8,katydid:5.5,bumble:2.2,fiddler:3.5,leafwing:10,orchid:6,jewel:2.5,lantern:7,goldcicada:5,mazufly:12,moonmoth:11};
 const BUG_SZ={fly:.1,hover:.06,wall:.07,perch:.08,walk:.06,flat:.06}; BUGS.forEach(b=>{ if(BUG_CM[b[0]]) BUG_SZ[b[0]]=Math.max(.068,BUG_CM[b[0]]*1.3/100); }); /* (12/3 主委「昆蟲小的有點太小了 幾乎看不到都是看影子在抓」: the floor 3.5 → 6.8 cm, so the smallest are drawn about twice as big (14–16 cm on screen); the big ones stay as they were) */ /* (11/22 主委「魚跟昆蟲大小請用人物做比例 蝴蝶有夠大隻」: your character is about 1.3 m, so bugs are drawn at their real size beside you — ×1.3 only for the picture's blank margin; floor 3.5 cm) */
-const BUG_SP={ant:.55,cricket:.4,ladybug:.22,beetle:.14,stag:.14,golden:.16,longhorn:.18,jewel:.2,longarm:.12,rainbow:.18,stick:.07,cicada:.05,orchid:.04};
+const BUG_SP={ant:.55,cricket:.4,cockroach:.82,ladybug:.22,beetle:.14,stag:.14,golden:.16,longhorn:.18,jewel:.2,longarm:.12,rainbow:.18,stick:.07,cicada:.05,orchid:.04};
 const bugTexF={}; const bugTexFlipOf=id=>bugTexF[id]||(bugTexF[id]=(()=>{ const t=new T.TextureLoader().load(bugPic(id)); t.encoding=T.sRGBEncoding; t.anisotropy=4; t.repeat.set(-1,1); t.offset.set(1,0); return t; })()); /* (a mirrored copy: a Sprite takes no notice of a negative scale, so it is turned round by its picture instead) */
 const bugTexB={}; const bugTexOf=id=>bugTexB[id]||(bugTexB[id]=(()=>{ const t=new T.TextureLoader().load(bugPic(id)); t.encoding=T.sRGBEncoding; t.anisotropy=4; return t; })());
 let _bsh=null; const bugShadowTex=()=>_bsh||(_bsh=new T.CanvasTexture(cvs0(64,64,(x)=>{ const g=x.createRadialGradient(32,32,2,32,32,30); g.addColorStop(0,"rgba(0,0,0,.55)"); g.addColorStop(1,"rgba(0,0,0,0)"); x.fillStyle=g; x.fillRect(0,0,64,64); })));
-function bugMesh(b,kind,s){ const glow=b[0]==="firefly"||b[0]==="starbug"||b[0]==="moonmoth"||b[0]==="xmasfly"; const m=new T.MeshStandardMaterial({map:bugTexOf(b[0]),transparent:true,alphaTest:.3,side:T.DoubleSide,roughness:.75,metalness:0,emissive:new T.Color("#ffffff"),emissiveMap:bugTexOf(b[0]),emissiveIntensity:glow?.45:.18}); /* (lit like the rest of the town, with a little of its own colour so it never goes flat grey) */
+/* 美洲蟑螂。局部 +Y 朝頭、+Z 朝背，足端 z=0。殼、分節的腹面與附肢共用一個有色網格。
+   只更新六足和觸角的頂點，維持單次繪製，房間和昆蟲園也用同一個模型。 */
+function roachMesh(size){
+  const xyz=[],rgb=[],idx=[],legs=[],whiskers=[],unit=size/280,colors=new Map();
+  const paint=c=>{ if(!colors.has(c))colors.set(c,new T.Color(c).convertSRGBToLinear()); return colors.get(c); };
+  function point(x,y,z,c,gain=1){
+    const col=paint(c); rgb.push(col.r*gain,col.g*gain,col.b*gain);
+    xyz.push(x*unit,y*unit,z*unit); return xyz.length/3-1;
+  }
+  function join(a,b,n,flip=false){
+    for(let i=0;i<n;i++){ const j=(i+1)%n;
+      if(flip) idx.push(a+i,b+i,a+j,a+j,b+i,b+j);
+      else idx.push(a+i,a+j,b+i,a+j,b+j,b+i);
+    }
+  }
+  // 由頭到尾的橢圓剖面。上半弧是背甲，下半弧包住腹面。
+  function shell(rows,n,color,offset=0){
+    let last;
+    rows.forEach(([y,w,mid,h],i)=>{
+      const first=xyz.length/3;
+      for(let j=0;j<n;j++){
+        const a=j*Math.PI*2/n, x=Math.cos(a), z=Math.sin(a), c=color(i,j,x,z);
+        point(offset+w*x,y,mid+h*z,c,z<0?.66:1);
+      }
+      if(i)join(last,first,n); last=first;
+    });
+    for(const a of [last-n*(rows.length-1),last]){
+      for(let j=1;j<n-1;j++) if(a===last)idx.push(a,a+j,a+j+1);else idx.push(a,a+j+1,a+j);
+    }
+  }
+  function rod(path,n=5){
+    let last, ref=new T.Vector3(0,0,1);
+    path.forEach(([x,y,z,r,c],i)=>{
+      const p=path[Math.max(i-1,0)],q=path[Math.min(i+1,path.length-1)];
+      const d=new T.Vector3(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize();
+      if(Math.abs(d.dot(ref))>.999)ref.set(1,0,0);
+      const u=new T.Vector3().crossVectors(ref,d).normalize(),v=new T.Vector3().crossVectors(d,u); ref=v;
+      const first=xyz.length/3;
+      for(let j=0;j<n;j++){
+        const a=j*2*Math.PI/n, f=r*Math.cos(a), t=r*Math.sin(a);
+        point(x+u.x*f+v.x*t,y+u.y*f+v.y*t,z+u.z*f+v.z*t,c);
+      }
+      if(i)join(last,first,n); last=first;
+    });
+  }
+  // 腹節、頭、複眼與觸鬚基部
+  const mahogany=0x682317, dark=0x38110c, amber=0xc96927, honey=0xe9a349;
+  shell([[62,5,13,4],[43,24,15,13],[19,30,15,13],[-6,33,14,12],[-18,32,14,12],[-22,33,14,12],[-37,31,14,11],[-41,32,14,11],[-55,29,13,10],[-59,30,13,10],[-72,26,12,9],[-76,26,12,9],[-91,19,11,7],[-103,10,11,4],[-106,4,11,2]],12,(i,j,x,z)=>i>3&&i%2===0?dark:z>0?mahogany:0xa4491e);
+  shell([[81,3,13,2],[78,11,14,7],[70,17,16,11],[59,15,16,9],[54,5,15,5]],10,(i,j,x,z)=>i===1?0x883616:0x49160d);
+  for(const s of [-1,1]){
+    shell([[77,1,19,1],[74,4.4,19,4.2],[68,4.7,19,5.2],[64,1,17,1]],8,(i,j)=>i===1&&j===2?0x945441:0x1c0d0b,s*13);
+    rod([[s*4,76,10,2,mahogany],[s*8,82,6,1.2,amber],[s*13,86,4,.18,dark]],4);
+    rod([[s*10,-98,11,2.4,dark],[s*14,-107,11,1.9,amber],[s*18,-118,14,.1,dark]],5);
+  }
+  // 琥珀色前胸背板及一對深色斑
+  shell([[74,7,21,3],[70,15,22,7],[64,21,22,10],[56,25,22,12],[45,28,21,12],[39,27,21,10],[36,22,21,7],[35,5,21,3]],20,(i,j,x,z)=>{
+    if(z<0)return dark;
+    const r=Math.abs(x);
+    if(i===0||i===6||r>.93)return honey;
+    if(i===1||i===5||r>.76)return 0xb05a1c;
+    return r<.08?0x7c2c12:i===3?0x290c09:0x42130c;
+  });
+  // 疊合的兩片前翅，翅脈順著外緣收尖
+  const wing=[[43,24,11],[32,30,15],[12,35,17],[-13,36,17],[-45,33,16],[-67,29,14],[-88,22,12],[-100,13,9],[-106,5,6],[-107,1,3]];
+  for(const s of [-1,1]){
+    let prev;
+    wing.forEach(([y,w,h],i)=>{
+      const first=xyz.length/3, seam=Math.sin(i*.56)*w*.23, base=16-i*.48;
+      for(let j=0;j<18;j++){
+        const f=j<=14?[0,.05,.2,.22,.25,.45,.47,.51,.68,.7,.72,.851,.87,.9,1][j]:[.78,.4,0][j-15];
+        const x=seam*(1-f)+s*(w*f+(f-1)*.65);
+        const arch=Math.sqrt(Math.max(0,1-f*f));
+        const ridge=(j===3||j===6||j===9||j===12);
+        const z=base+(j>14?-2:h*arch+(ridge?.17:0)+(s===1?1.35:0)*(1-f));
+        const c=j>14?dark:j===0?0x370d07:j===14?0xad5021:ridge?0xb95a26:i>=7?0x9e441c:j===1?0x872e0e:j>7?0x74200b:0x64170b;
+        point(x,y,z,c);
+      }
+      if(i)join(prev,first,18,s===1);prev=first;
+    });
+  }
+  // 三對步足的股節、脛節、跗節、脛刺。交替三足著地。
+  const pairs=[[47,37,57,47,51,65,73],[17,47,29,70,-1,94,-9],[-10,52,-28,56,-76,82,-112]];
+  for(const s of [-1,1]){
+    pairs.forEach(([y,a,b,c,d,e,f],i)=>{
+      const start=xyz.length/3, x=17, knee=i===0?19:22;
+      rod([[s*x,y,10,4.8,dark],[s*(x+a)*.5,(y+b)*.5,15,5.4,0xb14a19],[s*a,b,knee,3.3,mahogany],[s*(a*.78+c*.22),b*.78+d*.22,knee*.8,2.7,amber],[s*c,d,3,2.2,mahogany],[s*(c*.5+e*.5),d*.38+f*.62,1.65,1.52,0xa94611],[s*e,f,1.5,1.15,dark],[s*(e+3.7),f+3,1.6,.68,mahogany],[s*(e+3),f+5,.7,.12,dark]],5);
+      for(let j=0;j<4;j++){
+        const q=.23+j*.185, u=a+(c-a)*q, v=b+(d-b)*q, h=knee*(1-q)+3*q;
+        rod([[s*u,v,h,1.3,0x713016],[s*(u+8),v+(i===2?-4:4),h+4,.1,dark]],3);
+      }
+      legs.push([start,xyz.length/3,s*(i===1?-1:1)]);
+    });
+    const start=xyz.length/3;
+    rod([[s*10,76,18,2,dark],[s*14,83,22,1.8,amber],[s*26,99,27,1.4,mahogany],[s*46,116,32,1.1,0x853411],[s*74,132,33,1,dark],[s*99,140,29,.85,0x612413],[s*121,141,21,.65,dark],[s*137,136,14,.22,mahogany]],5);
+    whiskers.push([start,xyz.length/3,s]);
+  }
+  const g=new T.BufferGeometry(), p=new T.Float32BufferAttribute(xyz,3).setUsage(T.DynamicDrawUsage);
+  g.setIndex(idx);g.setAttribute("position",p);g.setAttribute("color",new T.Float32BufferAttribute(rgb,3));g.computeVertexNormals();g.computeBoundingSphere();g.boundingSphere.radius*=1.16;
+  g.userData.stride=(time,run)=>{
+    const a=run?Math.sin(time*42):0, b=run?Math.cos(time*42):0;
+    for(const [start,end,phase] of legs){
+      const lift=Math.max(0,phase*b);
+      for(let i=start;i<end;i++){
+        const weight=Math.min(1,Math.max(0,(Math.abs(xyz[3*i])/unit-20)/34));
+        p.setY(i,xyz[3*i+1]+unit*weight*a*phase*9);
+        p.setZ(i,xyz[3*i+2]+unit*weight*lift*6);
+      }
+    }
+    for(const [start,end,s] of whiskers){
+      const angle=.13*Math.sin(time*(5+s)+s)+.055*Math.sin(time*10.5+s), ca=Math.cos(angle),sa=Math.sin(angle), rise=unit*7*Math.sin(time*4+s);
+      for(let i=start;i<end;i++){
+        const x=xyz[3*i]-s*10*unit,y=xyz[3*i+1]-76*unit;
+        p.setXYZ(i,s*10*unit+x*ca-y*sa,76*unit+x*sa+y*ca,xyz[3*i+2]+rise*(i-start)/(end-start));
+      }
+    }
+    p.needsUpdate=true;
+  };
+  const m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.04,emissive:0x190803,side:T.DoubleSide}));
+  m.userData.noMerge=1; m.userData.mapKeep=1; m.name="cockroach"; return m;
+}
+function roachStep(o){
+  o.mv=o.mv?0:1;
+  o.st=o.mv?.23+Math.random()*.5:.4+Math.random()*1.2;
+  if(o.mv) o.th+=(Math.random()-.5)*2.7;
+}
+function bugMesh(b,kind,s){ if(b[0]==="cockroach")return roachMesh(s*1.2); const glow=b[0]==="firefly"||b[0]==="starbug"||b[0]==="moonmoth"||b[0]==="xmasfly"; const m=new T.MeshStandardMaterial({map:bugTexOf(b[0]),transparent:true,alphaTest:.3,side:T.DoubleSide,roughness:.75,metalness:0,emissive:new T.Color("#ffffff"),emissiveMap:bugTexOf(b[0]),emissiveIntensity:glow?.45:.18}); /* (lit like the rest of the town, with a little of its own colour so it never goes flat grey) */
   const g=new T.PlaneGeometry(s,s); if(kind==="fly") g.translate(0,s*.28,0); else if(kind==="walk"||kind==="perch") g.translate(0,s*.5,0); const me=new T.Mesh(g,m); me.userData.noMerge=1; me.userData.mapKeep=1; me.renderOrder=2; return me; } /* (mapKeep: shown on the new map too) */
 /* surfaces to climb near (x,z): tree trunks of the loaded districts, and house fronts */
 function bugSurface(x,z,rad){ rad=rad||14; const out=[]; try{ (TOWNX.TREES||[]).forEach(t=>{ if(t.C&&t.C.g.parent&&!t.pine&&t.C.keptT&&t.C.keptT.has(Math.round(t.x*10)+","+Math.round(t.z*10))&&Math.hypot(t.x-x,t.z-z)<rad) out.push({type:"trunk",x:t.x,z:t.z,r:(window.MZ_TSTYLE==="round"?.25:.14)*t.s+.03,y0:.25,y1:(t.pine?.6:1.35)*t.s}); }); }catch(e){}
@@ -25604,7 +25756,7 @@ L.bugTest={LF:()=>LF(),giAdd:(k,n)=>giAdd(k,n),spawn:f=>bugSpawn(f),why:()=>BG2.
 function bugSpawn(force,any,at){ const me0=meAv.pos, p=at?{x:at[0],y:at[1]}:me0, night=(s=>s===3||s===0)(L.slot()), areas=[]; /* (11/29 主委「螢火蟲 獨角仙 蜜蜂有實裝嗎 怎麼大家都找不到」: slot 0 is 清晨, not 夜晚 — night bugs only came in the 2½ min of dawn; now 夜晚 (3) and the dark 清晨 (0)) */ if(ISL.on&&!at) areas.push(["isle",[p.x-26,p.x+26,p.y-26,p.y+26]]); else if(at) areas.push(["ev",[p.x-3.5,p.x+3.5,p.y-3.5,p.y+3.5]]); else for(const k in BUG_AREA) for(const r of BUG_AREA[k]){ const cx=Math.max(r[0],Math.min(r[1],p.x)), cz=Math.max(r[2],Math.min(r[3],p.y)); if(Math.hypot(cx-p.x,cz-p.y)<30) areas.push([k,r]); } if(!areas.length&&any) areas.push(["ev",[p.x-24,p.x+24,p.y-24,p.y+24]]); /* (11/25 活動: the chair's bugs come anywhere in town, or round the spot the chair put them) */ if(!areas.length){ BG2.why='area'; return; }
   const [k,r]=areas[(Math.random()*areas.length)|0]; if(k==="plaza"&&!force&&Math.random()>.12){ BG2.why="rare"; return; } /* (聖誕光螢: very rare) */ let x,z,ok=false,wk=false; for(let t=0;t<20&&!ok;t++){ const a=Math.random()*6.283, d=at?.4+Math.random()*3:6+Math.random()*16; x=Math.max(r[0],Math.min(r[1],p.x+Math.sin(a)*d)); z=Math.max(r[2],Math.min(r[3],p.y+Math.cos(a)*d)); const fw=bugWalk(x,z); ok=(fw||(!bugSand(x,z)&&!(TOWNX.water&&TOWNX.water(x,z))))&&(at?true:Math.hypot(x-p.x,z-p.y)>4); wk=fw; } if(!ok){ BG2.why='spot:'+k; return; } /* (11/30 主委「螢火蟲還是沒看到 完全沒有」: a spot had to be walkable, and in the forest only the trails are — so nothing that flies or crawls on the ground ever came there, only bugs on tree trunks. Fliers may be over any dry ground now) */
   const pool=BUGS.filter(b=>b[5].split(" ").includes(k)&&(!b[6]||(b[6]==="n")===night)&&(b[0]!=="starbug"||L.starNight)&&(b[10]!=="w"||WINTER.on)&&(b[10]!=="i"||k==="isle")&&(b[0]!=="islhmoth"||islLit())); if(!pool.length&&!force) return; if(!pool.length) pool.push(BUGS[0]); const bw0=c=>BUG_RW[c[4]]*(c[2]==="🦋"?.35:c[4]===1?1.5:1)*(c[0]==="firefly"?4:1), LEGB=c=>c[0]==="golden"||c[0]==="goldcicada", oth=pool.reduce((a,c)=>a+(LEGB(c)?0:bw0(c)),0), bw=c=>LEGB(c)?oth/149:bw0(c); /* (12/8 主委「150隻出一隻就好」: 黃金鍬形蟲 (forest, night) and 金蟬 (forest, day) are 1 in 150 of the bugs there — was ~1 in 300 / 500) */ /* (11/29 主委「螢火蟲還是沒看到 完全沒有 請把位置放回森林」: many more of them at night in the forest) */ /* (11/22 晚 主委「蝴蝶數量少一點 常見昆蟲多一點」) */ let tot=0; pool.forEach(c=>tot+=bw(c)); let q=Math.random()*tot, b=pool[0]; for(const c of pool){ q-=bw(c); if(q<=0){ b=c; break; } } if(force&&BUG_BY[force]) b=BUG_BY[force];
-  let kind=BUGK[b[0]]||"flat", surf=null; if(kind==="wall"||kind==="perch"){ surf=bugSurface(x,z); if(!surf&&k==="forest"&&!bugWalk(x,z)&&b[0]!=="stick"&&kind!=="perch"){ const s2=bugSurface(p.x,p.y,30); if(s2){ surf=s2; x=s2.type==="trunk"?s2.x:s2.ox; z=s2.type==="trunk"?s2.z:s2.oz; } } /* (12/8: in the forest off the trails a climbing bug with no tree in reach was dropped — 黃金鍬形蟲 among them; now it finds a tree near you) */ if(!surf&&(b[0]==="stick"||kind==="perch")){ surf=bugSurface(p.x,p.y,30); if(surf){ x=surf.type==="trunk"?surf.x:surf.ox; z=surf.type==="trunk"?surf.z:surf.oz; } else return; } /* (11/21 主委「竹節蟲是爬樹上或是牆壁」: it is never on the ground — a tree or wall near you, or none this time) */ if(!surf) kind=kind==="wall"?"flat":"walk"; } if(!wk&&kind!=="fly"&&kind!=="hover"&&!surf){ BG2.why='ground'; return; } /* (a bug on the ground stays where you can walk up to it) */
+  let kind=BUGK[b[0]]||"flat", surf=null; if(kind==="wall"||kind==="perch"){ if(b[0]!=="cockroach"||!wk||Math.random()<.25) surf=bugSurface(x,z); if(!surf&&k==="forest"&&!bugWalk(x,z)&&b[0]!=="stick"&&kind!=="perch"){ const s2=bugSurface(p.x,p.y,30); if(s2){ surf=s2; x=s2.type==="trunk"?s2.x:s2.ox; z=s2.type==="trunk"?s2.z:s2.oz; } } /* (12/8: in the forest off the trails a climbing bug with no tree in reach was dropped — 黃金鍬形蟲 among them; now it finds a tree near you) */ if(!surf&&(b[0]==="stick"||kind==="perch")){ surf=bugSurface(p.x,p.y,30); if(surf){ x=surf.type==="trunk"?surf.x:surf.ox; z=surf.type==="trunk"?surf.z:surf.oz; } else return; } /* (11/21 主委「竹節蟲是爬樹上或是牆壁」: it is never on the ground — a tree or wall near you, or none this time) */ if(!surf) kind=kind==="wall"?"flat":"walk"; } if(!wk&&kind!=="fly"&&kind!=="hover"&&!surf){ BG2.why='ground'; return; } /* (a bug on the ground stays where you can walk up to it) */
   const s=(BUG_SZ[b[0]]||BUG_SZ[kind])*(kind==="fly"||kind==="hover"?2:2.4), m=bugMesh(b,kind,s); /* (11/22 晚 主委「昆蟲太小了 放大一倍 怎麼都只看到蝴蝶」: twice the size — the ones on the ground, a wall or a trunk a little more, they were the ones nobody saw) */ const gy=bugGround(x,z);
   const o={b,kind,sp:m,m,x,z,gy,h:0,ph:Math.random()*6,age:0,esc:0,tx:null,s0:1,s,th:Math.random()*6.283,mv:0,st:Math.random()*2,face:1,vx:0,vz:0,surf,u:0,y:0,base:[x,z]};
   if(kind==="fly"){ o.h=.9+Math.random()*.7; } else if(kind==="hover"){ o.h=.7+Math.random()*.8; o.hx=x; o.hz=z; m.position.set(x,gy+o.h,z); } /* (11/30 主委「螢火蟲 … 蜜蜂 … 怎麼大家都找不到」: a hovering bug started at the map's centre and drifted toward its spot — more than 45 m from you, so it was taken away the next moment. 螢火蟲、蜜蜂、熊蜂、紅蜻蜓、豆娘 never stayed) */
@@ -25622,7 +25774,7 @@ function bugMove(o,dt){ o.dt=dt; o.ph+=dt; const P=o.m.position, k=o.kind, sp=(B
     faceCam(o,true); const glide=Math.sin(o.ph*.6)>.82; const fl=glide?.92:.3+.7*Math.abs(Math.cos(o.ph*(o.b[4]>=3?6:8)*Math.PI/2)); o.m.scale.set(o.face,fl,1); }
   else if(k==="hover"){ if(!o.tx){ o.st-=dt; if(o.st<=0){ o.st=1.2+Math.random()*2.5; const a=Math.random()*6.283, d=.6+Math.random()*1.6; o.hx=o.base[0]+Math.sin(a)*d; o.hz=o.base[1]+Math.cos(a)*d; o.h=.6+Math.random()*.9; } const kk=Math.min(1,dt*(o.b[0]==="dragonfly"||o.b[0]==="damsel"?5:2.2)); const nx=P.x+(o.hx-P.x)*kk, nz=P.z+(o.hz-P.z)*kk; o.vx=(nx-P.x)/(dt||1); o.vz=(nz-P.z)/(dt||1); P.set(nx+Math.sin(o.ph*47)*.006,o.gy+o.h+Math.sin(o.ph*2.1)*.06+Math.sin(o.ph*53)*.008,nz); }
     faceCam(o,true); o.m.scale.set(o.face,1,1); o.m.rotateZ(Math.sin(o.ph*3.3)*.06); }
-  else if(o.surf){ /* climbing a trunk or a wall */ o.st-=dt; if(o.st<=0){ o.mv=k==="perch"?(Math.random()<.25?1:0):(o.mv?0:1); o.st=o.mv?.5+Math.random()*1.8:.6+Math.random()*2.6; if(o.mv) o.th+=(Math.random()-.5)*1.4; }
+  else if(o.surf){ /* climbing a trunk or a wall */ o.st-=dt; if(o.st<=0&&o.b[0]==="cockroach") roachStep(o); else if(o.st<=0){ o.mv=k==="perch"?(Math.random()<.25?1:0):(o.mv?0:1); o.st=o.mv?.5+Math.random()*1.8:.6+Math.random()*2.6; if(o.mv) o.th+=(Math.random()-.5)*1.4; }
     if(o.mv||o.flee>0){ const v=(k==="perch"?.04:sp)*dt; const S=o.surf; const du=-Math.sin(o.th)*v, dy=Math.cos(o.th)*v; if(S.type==="trunk"){ o.u-=du/S.r; } else o.u+=du; o.y+=dy;
       const lo=S.type==="trunk"?-1e9:S.u0, hi=S.type==="trunk"?1e9:S.u1; if(o.y<S.y0||o.y>S.y1||o.u<lo||o.u>hi||(S.door&&Math.abs(o.u)<S.door&&o.y<2.1&&S.u1-S.u0>2.6)){ o.y=Math.max(S.y0,Math.min(S.y1,o.y)); o.u=Math.max(lo,Math.min(hi,o.u)); o.th+=Math.PI*(.7+Math.random()*.6); } }
     if(k==="perch"){ const S=o.surf; let n; if(S.type==="trunk"){ n=[Math.cos(o.u),0,Math.sin(o.u)]; P.set(S.x+n[0]*(S.r+.02),o.y,S.z+n[2]*(S.r+.02)); } else { P.set(S.ox+S.t[0]*o.u+S.n[0]*.03,o.y,S.oz+S.t[2]*o.u+S.n[2]*.03); } o.vx=0; o.vz=0; faceCam(o,false); o.m.scale.set(o.face,1+Math.sin(o.ph*2.4)*.03,1); }
@@ -25632,9 +25784,10 @@ function bugMove(o,dt){ o.dt=dt; o.ph+=dt; const P=o.m.position, k=o.kind, sp=(B
     if(o.mv||o.flee>0){ let step=v*dt; if(id==="caterpillar"){ const c=(Math.sin(o.ph*4)+1)/2; sx=.86+.18*c; step*=c*2; } if(id==="snail") sx=1+Math.sin(o.ph*3)*.04; if(id==="hermit"||id==="fiddler"){ const c=Math.sin(o.ph*9); step*=Math.max(0,c)*2; lift=Math.max(0,c)*.03; } if(id==="katydid"&&Math.sin(o.ph*1.7)>.93){ step=v*dt*8; lift=.25*Math.sin((o.ph*1.7%6.283)); }
       const nx=o.x+Math.sin(o.th)*step, nz=o.z+Math.cos(o.th)*step; if(bugWalk(nx,nz)&&Math.hypot(nx-o.base[0],nz-o.base[1])<4){ o.x=nx; o.z=nz; } else o.th+=Math.PI*(.6+Math.random()*.8); o.vx=Math.sin(o.th); o.vz=Math.cos(o.th); } else { o.vx=0; o.vz=0; }
     if(!o.tx){ o.gy=bugGroundCache(o); P.set(o.x,o.gy+.01+Math.max(0,lift),o.z); } faceCam(o,false); o.m.scale.set(o.face*sx,1/sx,1); }
-  else { /* flat on the ground */ const id=o.b[0]; o.st-=dt; if(o.st<=0){ o.mv=o.mv?0:1; o.st=o.mv?(id==="grasshopper"?.5:.8+Math.random()*1.5):.8+Math.random()*2.6; if(o.mv) o.th+=(Math.random()-.5)*2; }
-    let lift=0; if(o.mv||o.flee>0){ const v=(id==="grasshopper"?1.6:id==="seaslug"?.4:.3)*(o.flee>0?3:1)*dt; const dir=id==="seaslug"?o.th+Math.PI/2:o.th; const nx=o.x+Math.sin(dir)*v, nz=o.z+Math.cos(dir)*v; if(bugWalk(nx,nz)&&Math.hypot(nx-o.base[0],nz-o.base[1])<4){ o.x=nx; o.z=nz; } else o.th+=Math.PI; if(id==="grasshopper") lift=Math.sin(Math.min(1,(.5-o.st)/.5)*Math.PI)*.35; }
-    if(!o.tx){ o.gy=bugGroundCache(o); P.set(o.x,o.gy+.025+Math.max(0,lift),o.z); } o.m.rotation.set(-Math.PI/2,0,o.th+Math.PI+(o.mv?Math.sin(o.ph*20)*.06:0),"YXZ"); o.m.rotation.set(0,0,0); o.m.rotateY(o.th+Math.PI); o.m.rotateX(-Math.PI/2); }
+  else { /* flat on the ground */ const id=o.b[0]; o.st-=dt; if(o.st<=0&&id==="cockroach") roachStep(o); else if(o.st<=0){ o.mv=o.mv?0:1; o.st=o.mv?(id==="grasshopper"?.5:.8+Math.random()*1.5):.8+Math.random()*2.6; if(o.mv) o.th+=(Math.random()-.5)*2; }
+    let lift=0; if(o.mv||o.flee>0){ const v=(id==="cockroach"?1.2:id==="grasshopper"?1.6:id==="seaslug"?.4:.3)*(o.flee>0?3:1)*dt; const dir=id==="seaslug"?o.th+Math.PI/2:o.th; const nx=o.x+Math.sin(dir)*v, nz=o.z+Math.cos(dir)*v; if(bugWalk(nx,nz)&&Math.hypot(nx-o.base[0],nz-o.base[1])<4){ o.x=nx; o.z=nz; } else o.th+=Math.PI; if(id==="grasshopper") lift=Math.sin(Math.min(1,(.5-o.st)/.5)*Math.PI)*.35; }
+    if(!o.tx){ o.gy=bugGroundCache(o); P.set(o.x,o.gy+(id==="cockroach"?.006:.025)+Math.max(0,lift),o.z); } o.m.rotation.set(-Math.PI/2,0,o.th+Math.PI+(o.mv?Math.sin(o.ph*20)*.06:0),"YXZ"); o.m.rotation.set(0,0,0); o.m.rotateY(o.th+Math.PI); o.m.rotateX(-Math.PI/2); }
+  if(o.b[0]==="cockroach") o.m.geometry.userData.stride(o.ph,o.mv||o.flee>0);
   if(o.shadow){ o.shadow.position.set(P.x,(o.tx?o.gy:o.gy)+.03,P.z); const hgt=Math.max(.2,P.y-o.gy); o.shadow.scale.setScalar(Math.max(.4,1.2-hgt*.35)); o.shadow.material.opacity=Math.max(.15,.7-hgt*.25); }
   if(o.glow){ o.glow.position.copy(P); const on=o.b[0]==="starbug"||L.slot()===0||L.slot()===3; const pu=(Math.sin(o.ph*(o.b[0]==="firefly"?2.6:1.4))+1)/2; o.glow.material.opacity=on?.25+.65*pu:0; o.glow.scale.setScalar(.25+.25*pu); } }
 function bugGroundCache(o){ const kx=Math.round(o.x*2), kz=Math.round(o.z*2); if(o._gk!==kx+"_"+kz){ o._gk=kx+"_"+kz; o._gy=bugGround(o.x,o.z); } return o._gy; }
@@ -25659,17 +25812,18 @@ function bugSwing(){ const o=bugNear; if(!o||BG2.swing) return; if(ISL.on){ cons
   meAv.path=[]; meAv.target.copy(meAv.pos); meAv.faceGoal=Math.atan2(o.sp.position.x-meAv.pos.x,o.sp.position.z-meAv.pos.y);
   const net=netMesh(N.t); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(net); net.position.set(0,-.05,0); net.rotation.set(-2.2,0,0);
   BG2.swing={o,net,t:0,done:0}; try{ tone(320,.16,.05,"sawtooth"); tone(520,.12,.04,"triangle",.08); }catch(e){} }
-function bugTry(o){ const FP=!ISL.on&&!!(window.MZ_FREEPLAY&&MZ_FREEPLAY()); if(ISL.on?!ISLE._t.spend(.3,.2):(!FP&&!enPay(1))) return; /* (11/22 主委「抓昆蟲每次扣1」) */ const N=ISL.on?{t:1,u:((bag.isl.tool||{}).net|0),isl:1}:NETD(), b=o.b, ok=Math.random()<NET_RATE[N.t][b[4]-1]; if(ok){ if(N.isl){ try{ ISLE._t.wear("net"); }catch(e){} N.u=(bag.isl.tool.net|0); } else if(!FP) N.u--; const dx=BUGDEX(), e=dx[b[0]]||(dx[b[0]]=[0,Date.now()]); const first=!e[0]; e[0]++; { const sz=bugSzRoll(b[0]), big=!first&&!(e[2]>=sz); if(!(e[2]>=sz)) e[2]=sz; BUG_LAST={sz,big}; } if(!window.MZ_ISLTAKE||MZ_ISLTAKE("bug:"+b[0])) giAdd("bug:"+b[0],1); save(); try{ if(b[10]==="w") xqAdd("wbug",1); }catch(e3){} try{ profSave(true); statInc("bugCatch"); const D=DAY3("bgR"); D.n++; rankPost("bug",D.n); }catch(_){} try{ if(b[4]>=4){ const L=DAY3("bgL"); L.n++; save(); rankPost("bugL",L.n); } }catch(_){} /* (legendary bugs of the day, for the paper) */
-    bugPuff(o.sp.position,b[4]>=3?"#ffe27a":"#bff0a0",b[4]>=3?26:14,b[4]>=3?2.4:1.6); o.catching=1; o.sp.scale.multiplyScalar(1.4);
+function bugTry(o){ const FP=!ISL.on&&!!(window.MZ_FREEPLAY&&MZ_FREEPLAY()); if(ISL.on?!ISLE._t.spend(.3,.2):(!FP&&!enPay(1))) return; /* (11/22 主委「抓昆蟲每次扣1」) */ const N=ISL.on?{t:1,u:((bag.isl.tool||{}).net|0),isl:1}:NETD(), b=o.b, ok=Math.random()<NET_RATE[N.t][b[4]-1]; if(ok){ if(N.isl){ try{ ISLE._t.wear("net"); }catch(e){} N.u=(bag.isl.tool.net|0); } else if(!FP) N.u--; const dx=BUGDEX(), e=dx[b[0]]||(dx[b[0]]=[0,Date.now()]); const first=!e[0]; e[0]++; { const sz=bugSzRoll(b[0]), big=!first&&!(e[2]>=sz); if(!(e[2]>=sz)) e[2]=sz; BUG_LAST={sz,big}; } if(!window.MZ_ISLTAKE||MZ_ISLTAKE("bug:"+b[0])) giAdd("bug:"+b[0],1); if(o.home) LF().homeRoachDay=today(); save(); try{ if(b[10]==="w") xqAdd("wbug",1); }catch(e3){} try{ profSave(true); statInc("bugCatch"); const D=DAY3("bgR"); D.n++; rankPost("bug",D.n); }catch(_){} try{ if(b[4]>=4){ const L=DAY3("bgL"); L.n++; save(); rankPost("bugL",L.n); } }catch(_){} /* (legendary bugs of the day, for the paper) */
+    if(!o.home) bugPuff(o.sp.position,b[4]>=3?"#ffe27a":"#bff0a0",b[4]>=3?26:14,b[4]>=3?2.4:1.6); o.catching=1; o.sp.scale.multiplyScalar(1.4);
     try{ (b[4]>=3?[784,988,1175,1568,2093]:[784,988,1175]).forEach((f,k)=>tone(f,.13,.05,"triangle",k*.07)); navigator.vibrate&&navigator.vibrate(b[4]>=3?[40,40,80]:40); }catch(_){}
     setTimeout(()=>bugCard(b,first,N),520); if(!N.isl&&N.u<=0) setTimeout(()=>toast(`${NETS[N.t].n}用壞了！`,2400),2600); }
-  else { o.esc++; try{ tone(260,.18,.05,"triangle"); tone(200,.2,.04,"triangle",.1); }catch(_){} bugPuff(o.sp.position,"#ffffff",8,1.2);
+  else { o.esc++; try{ tone(260,.18,.05,"triangle"); tone(200,.2,.04,"triangle",.1); }catch(_){} if(!o.home) bugPuff(o.sp.position,"#ffffff",8,1.2);
     const W=bugRunWord(o); if(b[4]>=3&&o.esc>=2){ bugSay(o,W[1]); setTimeout(()=>{ if(BG2.list.includes(o)) bugRemove(o,true); },350); }
     else if(o.surf||o.kind==="walk"||o.kind==="flat"){ bugSay(o,b[4]>=3?W[0]+"……牠很警覺，只剩一次機會！":W[0]); o.flee=1.6; o.mv=1; o.st=1.6; o.th+=Math.PI*(.6+Math.random()*.8); }
     else { bugSay(o,b[4]>=3?W[0]+"……牠很警覺，只剩一次機會！":W[0]); const a=Math.random()*6.283, d=3+Math.random()*4; let tx=o.x+Math.sin(a)*d, tz=o.z+Math.cos(a)*d; if(!bugWalk(tx,tz)){ tx=o.x-Math.sin(a)*d; tz=o.z-Math.cos(a)*d; } o.tx=[tx,tz,bugGround(tx,tz)]; o.zip=0; } } }
 function bugSay(o,t){ toast(t,1800); }
 /* (11/16 主委: crabs run, they don't fly) what you see when it gets away: [the first time, when it is gone for good] */
 function bugRunWord(o){ const id=o.b[0], k=o.kind;
+  if(id==="cockroach") return ["啊！一溜煙跑掉了！","……鑽進縫裡，不見了。"];
   if(id==="hermit"||id==="fiddler"||id==="seaslug"||id==="iscrab"||id==="isbluehermit") return ["啊！橫著跑走了！","……一溜煙鑽進沙裡，不見了。"];
   if(id==="snail") return ["啊！縮進殼裡，慢慢爬開了。","……躲進石縫裡，找不到了。"];
   if(id==="caterpillar") return ["啊！一扭一扭地爬開了。","……鑽進葉子底下，找不到了。"];
@@ -25679,13 +25833,85 @@ function bugRunWord(o){ const id=o.b[0], k=o.kind;
   return ["啊！飛走了！","……咻！飛得好高，不見了。"]; }
 function bugCard(b,first,N){ const c=document.createElement("div"); c.className="bug-card"; c.innerHTML=`<div class="bc-in r${b[4]}"><div class="bc-burst"></div><img src="${bugPic(b[0])}" alt=""><b>${b[1]}</b><span class="bc-r">${"★".repeat(b[4])}${"☆".repeat(4-b[4])}　${BUG_RN[b[4]]}</span>${first?`<span class="bc-new">新發現！</span>`:""}${BUG_LAST?`<small class="bc-sz" style="font-weight:700">這隻 ${BUG_LAST.sz} 公分${BUG_LAST.big?"，你抓過最大的！":""}</small>`:""}<small>${b[9]}</small><small class="bc-u">${N.isl?"椰葉捕蟲網":NETS[N.t].n}還能用 ${Math.max(0,N.u)} 次</small></div>`;
   document.body.appendChild(c); c.onclick=()=>c.remove(); setTimeout(()=>{ c.classList.add("out"); setTimeout(()=>c.remove(),400); },2600); }
-(function(){ const st=document.createElement("style"); st.textContent=`.bug-card{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(10,20,10,.25);animation:bcF .25s}
+(function(){ const st=document.createElement("style"); st.textContent=`body.shopmode .bug-card{z-index:78} .bug-card{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(10,20,10,.25);animation:bcF .25s}
 .bug-card .bc-in{position:relative;width:min(78vw,300px);padding:18px 16px 14px;border-radius:24px;background:linear-gradient(#fffdf2,#f1f8e4);box-shadow:0 14px 40px rgba(0,0,0,.4);text-align:center;font-family:${UI_FONT};color:#2e4a22;display:flex;flex-direction:column;align-items:center;gap:4px;animation:bcP .5s cubic-bezier(.3,1.7,.5,1);overflow:hidden}
 .bug-card .bc-in.r3{background:linear-gradient(#fffbea,#fff0c0)} .bug-card .bc-in.r4{background:linear-gradient(#fff6d0,#ffd86a);box-shadow:0 0 0 4px #fff3b0,0 14px 50px rgba(255,190,40,.6)}
 .bug-card img{width:120px;height:120px;animation:bcW 1.2s ease-in-out infinite;position:relative} .bug-card b{font-size:24px;font-weight:900} .bug-card .bc-r{color:#c08a1a;font-weight:900;font-size:14px}
 .bug-card .bc-new{background:#e8402e;color:#fff;border-radius:10px;padding:1px 10px;font-weight:900;font-size:13px;animation:bcP .6s .2s both cubic-bezier(.3,1.8,.5,1)} .bug-card small{font-size:12.5px;color:#5a6a4a} .bug-card .bc-u{color:#8a9a7a}
 .bug-card .bc-burst{position:absolute;left:50%;top:78px;width:360px;height:360px;margin:-180px;background:repeating-conic-gradient(rgba(255,220,120,.35) 0 10deg,transparent 10deg 20deg);animation:bcS 6s linear infinite;border-radius:50%}
 .bug-card.out{animation:bcO .4s forwards} @keyframes bcF{from{opacity:0}} @keyframes bcP{0%{transform:scale(.3)}100%{transform:scale(1)}} @keyframes bcW{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}} @keyframes bcS{to{transform:rotate(360deg)}} @keyframes bcO{to{opacity:0;transform:scale(.9)}}`; document.head.appendChild(st); })();
+/* 自家每天可捕獲一隻。借用小鎮的網、判定和圖鑑，房內移動與物件由房間管理。 */
+L.homeRoach=({D,av,el,free,spot,walkTo})=>{
+  const caught=()=>LF().homeRoachDay===today();
+  if(caught()) return {tick(){},tap(){return false;},dispose(){}};
+  const m=roachMesh(.31), p=m.position, pt=new T.Vector3();
+  const o={home:true,b:BUG_BY.cockroach,sp:m,kind:"flat",esc:0,mv:0,st:.6,th:Math.random()*Math.PI*2,flee:0};
+  m.visible=false; D.S.add(m);
+  const btn=document.createElement("button");
+  btn.className="shx-btn"; btn.textContent="抓蟑螂"; btn.hidden=true;
+  btn.style.cssText="position:absolute;right:calc(max(10px,env(safe-area-inset-right,0px)) + 94px);bottom:8px;z-index:7;min-height:36px;padding:6px 14px;font-size:14px";
+  el.appendChild(btn);
+  let fold=null,time=0,retry=0,placed=false,chase=0,net=null,swing=0,done=false;
+  const dropNet=()=>{ if(!net) return; net.parent?.remove(net);
+    net.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); q.material.dispose(); } }); net=null; };
+  const dispose=()=>{ if(done) return; done=true; dropNet(); btn.remove(); D.S.remove(m); m.geometry.dispose(); m.material.dispose(); };
+  const ready=()=>{ if(!enHas(1)) return false;
+    const N=NETD(); if(!N.t||N.u<=0){ const own=netOwned(); if(own.length) netUse(Math.max(...own)); }
+    if(N.t&&N.u>0) return true;
+    toast(N.t?"捕蟲網破了，去雜貨店找威利買一把吧。":"要先到小鎮雜貨店買捕蟲網。",2500); return false; };
+  const dist=()=>Math.hypot(p.x-av.pos.x,p.z-av.pos.y);
+  const start=()=>{ if(done||!m.visible||chase||net||o.catching) return;
+    if(caught()){ dispose(); return; } if(!ready()) return;
+    chase=9; btn.hidden=true; if(dist()>1.2) walkTo(p.x,p.z); };
+  btn.onclick=start;
+  const tap=e=>{ if(done||!m.visible||o.catching) return false;
+    pt.copy(p).project(D.cam);
+    if(Math.abs(pt.z)<=1&&Math.hypot((pt.x+1)*innerWidth/2-e.clientX,(1-pt.y)*innerHeight/2-e.clientY)<=21){ start(); return true; }
+    chase=0; return false; };
+  const tick=(dt,active)=>{
+    if(done) return;
+    if(!active){ m.visible=false; btn.hidden=true; chase=0; dropNet(); if(o.catching) dispose(); return; }
+    dt=Math.min(.06,dt); time+=dt;
+    if(!o.catching&&(!placed||!free(p.x,p.z))){
+      placed=false; m.visible=false; btn.hidden=true; chase=0; dropNet();
+      if(time<retry) return; const q=spot(); if(!q){ retry=time+1; return; }
+      p.set(q.x,.016,q.z); placed=true;
+    }
+    m.visible=true;
+    if(chase>0){
+      chase=Math.max(0,chase-dt);
+      if(dist()<=1.2){
+        chase=0; if(!ready()) return;
+        av.path=[]; av.target.copy(av.pos); av.faceGoal=Math.atan2(p.x-av.pos.x,p.z-av.pos.y);
+        net=netMesh(NETD().t); (av.hands?.[0]||av.root).add(net); net.position.set(0,-.05,0); swing=0;
+        try{ tone(320,.16,.05,"sawtooth"); tone(520,.12,.04,"triangle",.08); }catch(e){}
+      } else if(!chase||(!av.path?.length&&av.target.distanceTo(av.pos)<.05)){
+        chase=0; toast("這裡過不去，等牠跑出來再抓！",1800);
+      }
+    }
+    if(net){
+      const prev=swing; swing+=dt; net.rotation.x=-2.2+Math.min(1,swing/.42)*3.3;
+      if(prev<.26&&swing>=.26){
+        if(caught()){ dispose(); return; }
+        if(dist()<=1.4&&ready()) bugTry(o);
+        if(o.catching&&!caught()){ LF().homeRoachDay=today(); save(); try{ profSave(true); }catch(e){} }
+      }
+      if(o.catching){ p.lerp(pt.set(av.pos.x,1,av.pos.y),Math.min(1,dt*8)); m.scale.multiplyScalar(Math.exp(-dt*7)); }
+      if(swing>.8){ dropNet(); if(o.catching){ dispose(); return; } }
+    }
+    const run=!chase&&(!net||swing>=.26)&&!o.catching;
+    if(run){
+      o.flee=Math.max(0,o.flee-dt); o.st-=dt; if(o.st<=0) roachStep(o);
+      if(o.mv){ const d=dt*(o.flee>0?1.75:.84), x=p.x+Math.sin(o.th)*d, z=p.z+Math.cos(o.th)*d;
+        if(free(x,z)){ p.x=x; p.z=z; } else o.th+=Math.PI*(.66+Math.random()*.68); }
+    }
+    m.rotation.set(-Math.PI/2,o.th+Math.PI,0,"YXZ"); m.geometry.userData.stride(time,run&&o.mv);
+    if(!fold) fold=el.querySelector("#rFold");
+    if(fold&&fold.style.bottom&&btn.style.bottom!==fold.style.bottom) btn.style.bottom=fold.style.bottom;
+    btn.hidden=!!(chase||net||o.catching);
+  };
+  return {tick,tap,dispose};
+};
 L.tick7=dt=>{ try{ bugTick(dt); }catch(e){ console.warn("bugs",e); }  };
 let bugPre=false; function bugTick(dt){ try{ ghqTick(dt); }catch(e){} const p=meAv.pos, inTown=(((TOWNX&&TOWNX.on)||(p.y>FRONT.walk1-3&&Math.abs(p.x)<120))&&!ISL.on)||(ISL.on&&islIn(p.x,p.y)); /* (12/8: the island has its own bugs now) */ const c=bugChip(); if(inTown&&!bugPre){ bugPre=true; BUGS.forEach(b=>bugTexOf(b[0])); }
   for(let i=BUGP.length-1;i>=0;i--){ const q=BUGP[i]; q.t+=dt; q.m.position.x+=q.vx*dt; q.m.position.y+=q.vy*dt; q.m.position.z+=q.vz*dt; q.vy-=3*dt; q.m.material.opacity=Math.max(0,1-q.t/q.l); if(q.t>q.l){ scene.remove(q.m); q.m.material.dispose(); BUGP.splice(i,1); } }
