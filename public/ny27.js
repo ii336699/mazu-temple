@@ -12,19 +12,26 @@ window.TianhouNY27=function(T,scene,opts){
   const solid=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   solid.userData.noSnow=1;
   // Sprite cores are opaque geometry. A single soft point per lamp carries its halo.
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const glow=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{px:{value:600},night:{value:1}},
+    uniforms:{px:{value:600},night:{value:1},phaseNY:{value:0},shimmerNY:{value:0},gildNY:{value:0}},
     vertexShader:`
       attribute vec3 tint;
       attribute float reach;
       varying vec3 tintV;
       varying float bead;
       uniform float px;
+      uniform float phaseNY, shimmerNY, gildNY;
       void main(){
         vec4 v=modelViewMatrix*vec4(position,1.);
-        tintV=tint;
         bead=1.0-step(0.,reach);
+        // The luminous front travels along each span. No new lights, passes
+        // or position updates. A broad crest never extinguishes a bulb.
+        float drift=sin(phaseNY+dot(position,vec3(.48,.17,-.46)));
+        float wave=smoothstep(.45,1.,drift)*shimmerNY*bead;
+        tintV=mix(tint,vec3(1.,.685,.235),gildNY*.82);
+        tintV*=1.+.54*wave+.36*gildNY;
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(abs(reach)*px/max(.1,-v.z),1.+bead*1.35,78.-bead*44.);
       }`,
@@ -104,7 +111,7 @@ window.TianhouNY27=function(T,scene,opts){
     }
     function lantern(x,y,z,r,c=red,rich=false){
       const hot=c===red?apricot:c===jade?cyan:c===wine?pink:ivory;
-      const n=rich?12:7;
+      const n=rich?(low?9:12):(low?6:7);
       lathe(x,y,z,[[-1.13*r,.31*r,copper],[-.94*r,.43*r,light],[-.81*r,.56*r,c,.85],[-.48*r,.91*r,c,1.18],[.02*r,r,hot,1.09],[.5*r,.9*r,c,1.38],[.84*r,.52*r,c,.95],[.92*r,.4*r,gold],[1.05*r,.38*r,light]],n);
       rod(x,y-r,z,x,y-r*1.78,z,r*.078,amber,4,r*.18);
       gem(x,y-1.25*r,z,r*.17,r*.21,light);
@@ -164,7 +171,7 @@ window.TianhouNY27=function(T,scene,opts){
     a.lineTo(.51,-.44);a.lineTo(.51,-.7);a.lineTo(-.5,-.7);a.lineTo(-.5,-.44);a.bezierCurveTo(-.09,-.055,.21,.099,.21,.35);a.bezierCurveTo(.21,.61,-.17,.6,-.21,.375);a.closePath();
     const b=new T.Shape();b.absellipse(0,.021,.55,.76,0,TAU,false);const hole=new T.Path();hole.absellipse(0,.021,.255,.485,0,TAU,true);b.holes.push(hole);
     const c=new T.Shape();c.moveTo(-.5,.72);c.lineTo(.5,.72);c.lineTo(.5,.485);c.bezierCurveTo(.25,.12,.06,-.36,.025,-.705);c.lineTo(-.32,-.705);c.bezierCurveTo(-.254,-.245,-.01,.23,.15,.44);c.lineTo(-.5,.44);c.closePath();
-    for(const s of [a,b,c])shapes.push(new T.ExtrudeGeometry(s,{depth:.1,curveSegments:8,bevelEnabled:true,bevelSize:.043,bevelThickness:.045,bevelSegments:2}));
+    for(const s of [a,b,c])shapes.push(new T.ExtrudeGeometry(s,{depth:.1,curveSegments:low?7:8,bevelEnabled:true,bevelSize:.043,bevelThickness:.045,bevelSegments:low?1:2}));
     return shapes;
   }
   function year(q,y,z,scale,reverse){
@@ -189,8 +196,12 @@ window.TianhouNY27=function(T,scene,opts){
   function writeClock(ms){
     if(!ribbon)return;
     const v=Math.ceil((clockAt-ms)/1000);
-    if(v===ribbon.key&&(!dial||dial.key===v))return;
-    ribbon.key=v;
+    // After the greeting is shown the ribbon remains static. Only the clock
+    // hands still need their once-per-second refresh.
+    const stamp=Math.max(0,v);
+    if(stamp===ribbon.key&&(!dial||dial.key===v))return;
+    const dirty=stamp!==ribbon.key;
+    ribbon.key=stamp;
     const d=new Date(ms+28800000),m=d.getUTCMinutes(),s=d.getUTCSeconds(),h=d.getUTCHours()%12;
     if(dial&&dial.key!==v){
     dial.key=v;
@@ -209,6 +220,7 @@ window.TianhouNY27=function(T,scene,opts){
     }
     circle(13,'#ffc55a');circle(6,'#fff8cd');dial.tex.needsUpdate=true;
     }
+    if(!dirty)return;
     const t=ribbon.ctx,pad=n=>String(n).padStart(2,'0');
     t.fillStyle='#0a2037';t.fillRect(0,0,768,108);t.textAlign='center';t.textBaseline='middle';
     t.strokeStyle='#f5b34b';t.lineWidth=3;t.strokeRect(5,5,758,98);
@@ -396,6 +408,7 @@ window.TianhouNY27=function(T,scene,opts){
   }
   // Layered opalescent pearl with a turquoise bounce light and offset specular glint.
   function pearlBall(q,x,y,z,r,n=12){
+    if(low&&r<.16)n=Math.min(6,n);
     q.lathe(x,y,z,[[-r,0,0x568cae],[-.83*r,.565*r,0x75d5e4],[-.51*r,.864*r,0xaa9ce1],[-.17*r,r,0xffdcf5],[.24*r,.971*r,0xfffaee],[.59*r,.814*r,0xfff7c9],[.89*r,.456*r,0xf0fffd],[r,0,0xf8ffff]],n);
     for(const s of [1,-1]){
       q.gem(x-.31*r*s,y+.4*r,z+s*r*.879,.172*r,.142*r,0xffffff,1.3);
@@ -404,7 +417,7 @@ window.TianhouNY27=function(T,scene,opts){
   }
   // Fluted scallop, with pale pink ridges, an azure throat and gold lip on both sides.
   function shell(q,x,y,z,r,big){
-    const lobes=big?9:7,steps=lobes*(big?6:3);
+    const lobes=big?9:7,steps=lobes*(big?(low?4:6):(low?2:3));
     function pt(t,h,s){
       const a=(t-.5)*2.53,flute=.5-.5*cos(t*TAU*lobes);
       const length=1.43+.254*cos(2*a)+.124*flute;
@@ -560,6 +573,107 @@ window.TianhouNY27=function(T,scene,opts){
         rod(X,Y-.17,Z,X,Y-.302,Z,.013,amber,3,.029);
         halo(X,Y,Z,hot,.937);
       }
+      // Five neighbourhoods share the same double swag. Their pendants are
+      // reliefs built into the same two buffers, including the reversed view.
+      function pendant(X,Y,Z,R,i,featured){
+        const side=Math.sign(i),end=Math.abs(i)===2;
+        const V=(x,y,z,c,l)=>v(X+x*R,Y+y*R,Z+z*R,c,l);
+        const jewel=(x,y,r,h,c)=>gem(X+x*R,Y+y*R,Z,r*R,h*R,c,1.17);
+        const bead=(x,y,c,d)=>halo(X+x*R,Y+y*R,Z,c,-d*R);
+        const point=(x,y,r,c,n=5,a=0)=>star(X+x*R,Y+y*R,Z,r*R,c,a,n);
+        function fold(ax,ay,bx,by,c,d,l=.11){
+          const a=V(ax,ay,.02,c,1.15),b=V(bx,by,.02,c,.96),
+            u=V(l+ax,ay,0,d),w=V(l+bx,by,0,d);
+          I.push(a,b,u,b,w,u);
+        }
+        // A small faceted narrow leaf or petal pointing from root to tip.
+        function petal(ax,ay,bx,by,w,c,q){
+          const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy),u=w*dy/len,t=-w*dx/len;
+          const x=ax+dx*.57,y=ay+dy*.57;
+          const a=V(ax,ay,0,c,.88),b=V(x+u,y+t,0,c),e=V(bx,by,0,q),
+            d=V(x-u,y-t,0,c,.84),m=V(x,y,w*.54,q,1.37);
+          I.push(a,b,m,b,e,m,e,d,m,d,a,m);
+        }
+        function cherry(r){
+          // Notch in each petal, with a pale rim and a warm pollen centre.
+          for(let j=0;j<5;j++){
+            const a=j*TAU/5+.095*side;
+            const p=(x,y,z,c,l)=>V(r*(x*cos(a)+y*sin(a)),r*(y*cos(a)-x*sin(a)),z,c,l);
+            const k=p(0,.16,0,0xf4356b),m=p(0,.58,.11,0xff7898,1.1);
+            p(-.4,.56,0,0xff507c);p(-.39,.87,0,0xff96c0);p(-.15,1,0,0xffd1de);
+            p(0,.865,0,0xff80ae);p(.15,1,0,0xffd1de);p(.39,.87,0,0xff99b3);p(.4,.56,0,0xff5386);
+            for(let u=k+2;u<k+8;u++)I.push(m,u,u+1);
+            I.push(m,k,k+2,m,k+8,k);
+          }
+          jewel(0,0,.24,.25,light);bead(0,0,light,.96);
+        }
+        function curve(n,fn,outer,inside){
+          for(let j=0;j<=n;j++){
+            const [a,b,c,d]=fn(j/n),p=V(a,b,0,outer);V(c,d,.055,inside,1.24);
+            if(j)I.push(p-2,p-1,p,p,p-1,p+1);
+          }
+        }
+        if(style==='sakura'&&end){
+          cherry(1.59);bead(0,-1.92,honey,1.1);
+        }else if(style==='sakura'&&!side&&featured){
+          cherry(1.58);point(0,0,.8,honey);
+        }else if(style==='moon'&&!side){
+          // A crescent traced with two different arcs, open toward the star.
+          curve(24,t=>{
+            const a=.35+4.47*t;
+            return [-.13+1.52*cos(a+1),.1+1.52*sin(a+1),
+              -.13+1.52*cos(a+1)+.69*sin(t*PI),.1+1.52*sin(a+1)+.42*sin(PI*t)];
+          },0xffae36,0xfff4af);
+          point(.31,.29,.88,honey,5,.15);bead(-1.37,-.24,light,.99);
+          point(1.14,1.01,.31,ice,4);point(.03,1.7,.17,honey,4);
+        }else if(style==='moon'&&end){
+          jewel(0,0,.76,1.53,0x73f3ff);bead(0,-1.82,ice,1.08);
+        }else if(style==='iris'&&end){
+          // Two falling rows, alternating lilac, mauve and lavender.
+          for(let j=0;j<4;j++)for(const s of [-1,1]){
+            const f=1-j*.145,h=-j*.79+1.04+(s<0?.23:0);
+            petal(0,h,s*1.22*f,h-1.37*f,.62*f,j<2?0x8a41e1:0xd270f2,j===0?0xc7a5ff:0xffcffc);
+          }
+          jewel(0,-2.21,.34,.72,ice);bead(0,-2.96,honey,1.19);
+        }else if(style==='iris'&&!side&&featured){
+          for(const s of [-1,1])for(let j=0;j<3;j++)
+            petal(s*.16,1.36,s*(1.44-.24*j),1.58-j*.49,.216,0x803bca,0xe6c1ff);
+          point(0,0,1,honey);jewel(0,-1.21,.136,.35,0xe1acff);
+          bead(0,-1.64,ice,.64);
+        }else if(style==='silk'&&!side&&featured){
+          // Double red and gold diamond with interlocking corner loops.
+          for(const r of [1.33,1.53])curve(4,t=>{
+            const a=t*TAU;
+            return [r*sin(a),r*cos(a),(r-.105)*sin(a),(r-.105)*cos(a)];
+          },r>1.4?0xff4811:amber,r>1.4?0xff6f32:light);
+          for(const s of [-1,1]){
+            jewel(s*1.47,0,.15,.22,light);
+            bead(s*1.47,0,light,.73);
+          }
+          point(0,0,.94,honey);
+          jewel(0,-1.46,.18,.2,red);
+          for(let j=-1;j<=1;j++)fold(j*.073-.04,-1.53,j*.21-.04,-2.12+.12*Math.abs(j),0xff3511,0xff9d21,.125);
+        }else if(style==='silk'&&end){
+          point(0,0,1.18,0xff5820,4);
+          point(0,0,.84,0xffb334,4,PI/4);jewel(0,0,.37,.42,light);
+          fold(-.14,-1,-.18,-2.04,0xfe280e,0xff8826,.29);
+          bead(0,-2.21,honey,1.12);
+        }else if(style==='tide'&&end){
+          // Radial scallop with a pearl nestled at the hinge.
+          for(let j=-3;j<=3;j++){
+            const a=j*.349;
+            petal(0,-.71,1.78*sin(a),-.71+1.96*cos(a),.413,j%2?0x31b6f2:0x279aa6,0xc0fff7);
+          }
+          jewel(0,-.68,.5,.54,ivory);bead(0,-.68,honey,1.37);
+        }else if(style==='tide'&&!side&&featured){
+          for(const s of [-1,1])curve(16,t=>{
+            const a=t*TAU*.92,r=1.08-.98*t;
+            return [s*(1.03-r*cos(a)),.05-r*sin(a),s*(1.03-(r-.19)*cos(a)),.05-(r-.19)*sin(a)];
+          },0x25bede,0xaafffa);
+          point(0,.17,.97,honey);jewel(0,-.98,.205,.225,ivory);bead(0,-.98,ice,.96);
+        }else point(0,0,1,side?ice:honey,side?4:5,.132*i);
+        halo(X,Y,Z,side?rim:honey,R*(side?3.18:3.65));
+      }
       const n=w>3?24:tiny?12:16;
       const span=w*(bridge?.19:.232),upper=w*.075;
       for(let j=0;j<=count;j++){
@@ -573,11 +687,15 @@ window.TianhouNY27=function(T,scene,opts){
           if(!key&&Math.abs(i)!==num)continue;
           const u=i/(num+2),X=w*u,top=y-sag*(1-u*u);
           const R=(i?.145:.305)*S,drop=(key?(hung?.799:.685)-.142*Math.abs(i):.365)*S;
-          const Y=top-drop;
+          const rise=key&&!tiny&&!i?(style==='silk'?.28:style==='moon'?.15:style==='sakura'?.127:.084):0;
+          const Y=top-drop+rise;
           rod(X,top,d,X,Y+R*.43,d,.011,gold,3);
-          halo(X,top-drop*.32,d,ice,-.19);
-          star(X,Y,d,R,i?ice:honey,.132*i,i?4:5);
-          halo(X,Y,d,i?rim:honey,R*3.83);
+          halo(X,top-(drop-rise)*.32,d,ice,-.19);
+          if(key&&!tiny)pendant(X,Y,d,R,i,j%4===0||j===count);
+          else {
+            star(X,Y,d,R,i?ice:honey,.132*i,i?4:5);
+            halo(X,Y,d,i?rim:honey,R*3.83);
+          }
         }
         for(const s of [-1,1]){
           const p=w*s,wall=hung&&(key||count===2)&&support(mid+d,across-s*4);
@@ -800,6 +918,11 @@ window.TianhouNY27=function(T,scene,opts){
     wasOn=true;
     for(let i=0;i<(low?1:2)&&queue.length;i++)make(queue.pop());
     const now=frame.now??Date.now();
+    // Align the glow with the clock at every gate, even after tab suspension.
+    const s=(now-clockAt)/1000, goldWash=Math.min(1,Math.max(0,s/.8),Math.max(0,(15-s)/5));
+    glow.uniforms.phaseNY.value=TAU*((now%8000)/8000);
+    glow.uniforms.shimmerNY.value=reduce?0:night*(s>=-10&&s<0?1.27:.76);
+    glow.uniforms.gildNY.value=goldWash;
     if(chunks.some(e=>e.kind&&e.g?.visible))writeClock(now);
     solid.color.setRGB(1,.94+.04*night,.92+.05*night);
     glow.uniforms.px.value=(frame.height||Math.min(1440,innerHeight*(window.devicePixelRatio||1)))*.5*camera.projectionMatrix.elements[5];
