@@ -68,15 +68,16 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
 /* ===== 屋內格局 ===== 一格一公尺。x 往右、z 往前（鏡頭那邊），原點在屋子中間；大門在最裡面那道牆 */
 const TIER=[
  {n:'小房子',a:'小套房',w:6,d:6,dx:1.9,rooms:[['房間',0,0,6,6]],walls:[],fix:[]},
- {n:'中房子',a:'中套房',w:11,d:6,dx:4,rooms:[['房間',0,0,8,6],['廁所',8,2,3,4],['玄關',8,0,3,2]],walls:[['z',8,0,6,.5,1.5],['x',2,8,11,9,10]],
-  fix:[['toilet',10.35,5.45,-PI/2,.42,.36],['basin',10.6,2.75,-PI/2,.45,.27],['tub',8.62,4.95,PI/2,.9,.46]]},
+ /* 中房子 10×8＝80 平方公尺，跟改版前的大間一樣大（12/28 主委「中房子就改80」）：整間是一個大房間，只有角落隔出廁所 */
+ {n:'中房子',a:'中套房',w:10,d:8,dx:3.5,rooms:[['房間',0,0,7,8],['門口',7,0,3,4],['廁所',7,4,3,4]],walls:[['z',7,4,8],['x',4,7,10,7.5,8.5]],
+  fix:[['toilet',9.35,7.45,-PI/2,.42,.36],['basin',9.6,4.95,-PI/2,.45,.27],['tub',7.62,6.95,PI/2,.9,.46]]},
  {n:'大房子',a:'大套房',w:14,d:11,dx:-3,rooms:[['客廳',0,0,8,7],['廚房',0,7,8,4],['房間',8,3,6,8],['廁所',8,0,6,3]],walls:[['z',8,0,11,1,2,4.5,5.5],['x',7,0,8,3,8],['x',3,8,14]],
   fix:[['counter',.42,9,PI/2,1.75,.36],['fridge',.45,7.65,PI/2,.42,.4],['toilet',9.1,.5,0,.36,.42],['basin',10.6,.4,0,.45,.27],['tub',12.95,.62,0,.92,.46]]}];
 /* 隔間的大小玩家可以自己調：pl＝[左右那道牆, 上下那道牆, …]（公尺）。每一格是 [名稱, 最小, 最大, 原本] */
-const LAYR=[[],[['房間寬度',5.4,8.4,8],['玄關深度',1.8,2.9,2]],[['客廳寬度',6,9.2,8],['客廳深度',5.2,7.2,7],['廁所深度',2.4,4,3]]];
+const LAYR=[[],[['廁所寬度',2.6,4,3],['廁所深度',3.1,5,4]],[['客廳寬度',6,9.2,8],['客廳深度',5.2,7.2,7],['廁所深度',2.4,4,3]]];
 const layOf=(k,pl)=>LAYR[k].map((r,i)=>{const v=Array.isArray(pl)?+pl[i]:NaN;return v>=r[1]-.001&&v<=r[2]+.001?Math.round(v*10)/10:r[3];});
 function geo(k,pl){ const t=TIER[k],[X,Z,Y]=layOf(k,pl);
-  if(k===1)return{...t,rooms:[['房間',0,0,X,6],['廁所',X,Z,11-X,6-Z],['玄關',X,0,11-X,Z]],walls:[['z',X,0,6,.5,1.5],['x',Z,X,11,9,10]],fix:[['toilet',10.35,5.45,-PI/2,.42,.36],['basin',10.6,Z+.75,-PI/2,.45,.27],['tub',X+.62,4.95,PI/2,.9,.46]]};
+  if(k===1){const x=10-X,z=8-Z;return{...t,rooms:[['房間',0,0,x,8],['門口',x,0,X,z],['廁所',x,z,X,Z]],walls:[['z',x,z,8],['x',z,x,10,x+.5,x+1.5]],fix:[['toilet',9.35,7.45,-PI/2,.42,.36],['basin',9.6,z+.95,-PI/2,.45,.27],['tub',x+.62,6.95,PI/2,.9,.46]]};}
   if(k===2)return{...t,rooms:[['客廳',0,0,X,Z],['廚房',0,Z,X,11-Z],['房間',X,Y,14-X,11-Y],['廁所',X,0,14-X,Y]],walls:[['z',X,0,11,1,2,4.5,5.5],['x',Z,0,X,3,X],['x',Y,X,14]],fix:[['counter',.42,9,PI/2,1.75,.36],['fridge',1.5,Z+.52,0,.42,.4],['toilet',X+1.1,.5,0,.36,.42],['basin',X+(14-X)*.43,.4,0,.45,.27],['tub',12.95,.62,0,.92,.46]]};
   return t; }
 /* 每一間的範圍 [x0,x1,z0,z1,名稱]，原點在屋子中間：算燈照到哪一間要用 */
@@ -109,7 +110,7 @@ const roomBlocks=(k,pl)=>{const t=geo(k,pl),cx=-t.w/2,cz=-t.d/2,out=[],w1=(ax,q,
   for(const [ax,q,a,b,...op] of t.walls){let s=a;for(let i=0;i<op.length;i+=2){w1(ax,q,s,op[i]);s=op[i+1];}w1(ax,q,s,b);}for(const [f,x,z,r,hw,hd] of t.fix){const s=Math.abs(Math.sin(r))>.5;out.push([cx+x-(s?hd:hw),cx+x+(s?hd:hw),cz+z-(s?hw:hd),cz+z+(s?hw:hd),f==='fridge'?1.8:.9]);}return out;};
 const roomArea=k=>TIER[k].w*TIER[k].d;
 /* 平面圖：大門畫在上面，跟進屋看到的一樣 */
-const RCOL={房間:'#dcb27e',廁所:'#cfe3e4',玄關:'#c49a78',客廳:'#cf9a66',廚房:'#ead7b4'};
+const RCOL={房間:'#dcb27e',廁所:'#cfe3e4',門口:'#dcb27e',客廳:'#cf9a66',廚房:'#ead7b4'};
 function plan(k,pl){ const t=geo(k,pl),u=10,p=t.rooms.map(([n,x,z,w1,d1])=>`<rect x="${x*u}" y="${z*u}" width="${w1*u}" height="${d1*u}" fill="${RCOL[n]}"/>`);let L='';const ln=(ax,q,a,b)=>{if(b>a)L+=ax==='x'?`<line x1="${a*u}" y1="${q*u}" x2="${b*u}" y2="${q*u}"/>`:`<line x1="${q*u}" y1="${a*u}" x2="${q*u}" y2="${b*u}"/>`;};const D0=t.w/2+t.dx;ln('x',0,0,D0-.55);ln('x',0,D0+.55,t.w);ln('z',0,0,t.d);ln('z',t.w,0,t.d);ln('x',t.d,0,t.w);
   for(const [ax,q,a,b,...op] of t.walls){let s=a;for(let i=0;i<op.length;i+=2){ln(ax,q,s,op[i]);s=op[i+1];}ln(ax,q,s,b);}
-  return`<svg viewBox="-3 -3 146 ${t.d*u+6}" role="img" aria-label="${t.n}平面圖" style="width:100%;display:block"><g transform="translate(${(14-t.w)*u/2},0)">${p.join('')}<g stroke="#5a3020" stroke-width="3" stroke-linecap="round">${L}</g><g fill="#3a1d17" font-size="13" text-anchor="middle">${t.rooms.map(([n,x,z,w1,d1])=>`<text x="${(x+w1/2)*u}" y="${(z+d1/2)*u+4.5}">${n}</text>`).join('')}</g></g></svg>`; }
+  return`<svg viewBox="-3 -3 146 ${t.d*u+6}" role="img" aria-label="${t.n}平面圖" style="width:100%;display:block"><g transform="translate(${(14-t.w)*u/2},0)">${p.join('')}<g stroke="#5a3020" stroke-width="3" stroke-linecap="round">${L}</g><g fill="#3a1d17" font-size="13" text-anchor="middle">${t.rooms.filter(q=>q[0]!=='門口').map(([n,x,z,w1,d1])=>`<text x="${(x+w1/2)*u}" y="${(z+d1/2)*u+4.5}">${n}</text>`).join('')}</g></g></svg>`; }
