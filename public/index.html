@@ -9652,6 +9652,10 @@ const _c1=new T.Color();
 function seenOnce(key){ let seen=[]; try{ seen=JSON.parse(localStorage.getItem("mz.seen")||"[]"); }catch(e){} if(seen.includes(key)) return true; seen.push(key); try{ localStorage.setItem("mz.seen",JSON.stringify(seen.slice(-30))); }catch(e){} return false; }
 /* sh: which show (FW_SHOWS), txt: the chair's own closing words. A show is announced ~10 s ahead (el < 0): everyone's phone fetches its song and
    the god drawings in the meantime, with a countdown, so the music and the sky start together */
+/* put the show song where the show is. Our server always sends a song from its beginning, so a browser that has not got all of it cannot jump into the middle: someone who came in
+   half-way heard it from the start, out of step. Then the whole song is fetched once and played from memory, where it can start anywhere. */
+function fwSeek(a,t){ const k=a.seekable, src=TRK_SRC.fw; if(FW.skn!==FW.seed){ FW.skn=FW.seed; FW.skc=0; } if(!FW.skc++&&k&&k.length&&k.end(k.length-1)>t){ try{ a.currentTime=t; }catch(e){} return; } if(/^blob:/.test(a.src||"")){ try{ a.currentTime=t; }catch(e){} return; }
+  if(FW.bl===src) return; FW.bl=src; fetch(src).then(r=>{ if(!r.ok) throw Error(src); return r.blob(); }).then(b=>{ FW.bl=""; if(TRK_SRC.fw!==src||!FW.on) return; if(FW.blu) URL.revokeObjectURL(FW.blu); a.addEventListener("loadedmetadata",()=>{ if(!FW.on) return; try{ a.currentTime=(performance.now()-FW.t0)/1000; }catch(e){} if(curTrack==="fw") trkPlay(a); },{once:true}); a.src=FW.blu=URL.createObjectURL(b); a.load(); }).catch(()=>{ setTimeout(()=>{ if(FW.bl===src) FW.bl=""; },5000); }); }
 function fwSong(src){ TRK_SRC.fw=src; const a=TRK.fw; if(a&&!(a.src||"").endsWith(src)){ try{ a.src=src; a.load(); }catch(e){} } else trk("fw"); TRK.fw.loop=false; /* played once, never looped back to the start */ }
 let fwCountEl=null;
 function fwCountdown(at){ if(!fwCountEl){ fwCountEl=document.createElement("div"); fwCountEl.className="fw-count"; document.body.appendChild(fwCountEl); } const tick=()=>{ const left=(at-performance.now())/1000; if(left<=0||FW.on){ fwCountEl.hidden=true; return; }
@@ -9662,7 +9666,7 @@ async function fwStart(seed,elapsedMs,sh,txt,cu,nx){ if(FWED.on) fwedExit(true);
   FW.nx=nx||null; fwsLoad(2); FW.seed=seed; FW.sh=sh; FW.cust=cust; FW.txt=String(txt||"").slice(0,24); FW_LEN=S.len; fwSong(S.song); nyStop(); NYF.on=!!(S.ny&&!cust); if(NYF.on){ NYF.k=nyStage(sh); nyStart(seed); if(NYF.k!==nyArea()||!nyOut()) nySoon(sh,Date.now()-el*1000); else nySoonOff(); } else if(sh) fwGodsLoad();
   if(el<0){ const at=performance.now()-el*1000; FW.pendingAt=at; fwSharp35(); if(!NYF.on||(NYF.k!=="T"&&nyHere())) fwCountdown(at); setTimeout(renderSparkBtn,0); toast(NYF.on?(NYF.k==="T"?"跨年倒數開始，抬頭看天空！":`${S.pl}的煙火要開始了`):`主委即將施放「${cust?cust.name:S.n}」煙火，先幫你下載音樂`,4000); setTimeout(()=>{ if(FW.seed===seed&&!FW.on) fwGo(seed,0); },-el*1000); return; }
   fwGo(seed,el); }
-function fwGo(seed,el){ /* someone who reloads mid-show picks it up where it is now (already-launched shells are skipped, see fwUpdate) */ sparkDismissed=false; FW.pendingAt=0; FW.endShown=false; FW.ev=NYF.on?[]:FW.cust?fwedEngine(FW.cust,seed):FW.sh?fwProgramN(FW.sh,seed):fwProgram(seed); FW.i=0; FW.t0=performance.now()-el*1000; FW.on=true; FW.endAt=FW.t0+(FW_LEN+2)*1000; try{ trk("fw").currentTime=el; }catch(e){} /* the show song starts where the show is */ FW.rockets.length=0; FW.gerbs.length=0; FW.wheels.length=0; FW.sweeps=[]; FW.fanjets=[];
+function fwGo(seed,el){ /* someone who reloads mid-show picks it up where it is now (already-launched shells are skipped, see fwUpdate) */ sparkDismissed=false; FW.pendingAt=0; FW.endShown=false; FW.ev=NYF.on?[]:FW.cust?fwedEngine(FW.cust,seed):FW.sh?fwProgramN(FW.sh,seed):fwProgram(seed); FW.i=0; FW.t0=performance.now()-el*1000; FW.on=true; FW.endAt=FW.t0+(FW_LEN+2)*1000; if(el>1.2) fwSeek(trk("fw"),el); else try{ trk("fw").currentTime=el; }catch(e){} /* the show song starts where the show is */ FW.rockets.length=0; FW.gerbs.length=0; FW.wheels.length=0; FW.sweeps=[]; FW.fanjets=[];
   while(FW.i<FW.ev.length&&FW.ev[FW.i].t<el-.2) FW.i++;
   if(NYF.on){ renderSparkBtn(); return; } showCaption(FW.cust?`煙火秀「${FW.cust.name}」開始！`:FW.sh?`煙火秀「${FW_SHOWS[FW.sh].n}」開始！`:"全服煙火秀開始！"); toast("主委施放全服煙火！到廟外廣場看，還可以拿仙女棒",4500); renderSparkBtn(); }
 function fwStep35(dt){
@@ -9711,8 +9715,8 @@ function fwStep35(dt){
     if(t>FW_LEN-4.5&&!fwFinale&&FW.i>=FW.ev.length-1){ fwFinale=true; closeSheet(); renderSparkBtn(); } /* the view stays wherever the player is looking */
     if(t>FW_LEN&&!FW.rockets.length){ FW.on=false; renderSparkBtn(); if(!FW.endShown){ FW.endShown=true; if(!NYF.on||FW.txt) setTimeout(fwEndMsg,3800); } }
     // everyone hears the show song, kept in step with the fireworks
-    else if(soundOn&&!(FWED.on&&!FWED.play)&&fwMus()){ const fa=trk("fw"); if(curTrack!=="fw"){ try{ fa.currentTime=t; }catch(e){} setTrack("fw"); }
-      else if(!fa.paused&&fa.readyState>=3&&!fa.seeking&&Math.abs(fa.currentTime-t)>1.2&&t<(fa.duration||1e9)-1&&now-(FW.lastSync||0)>6000){ FW.lastSync=now; try{ fa.currentTime=t; }catch(e){} } } }
+    else if(soundOn&&!(FWED.on&&!FWED.play)&&fwMus()){ const fa=trk("fw"); if(curTrack!=="fw"){ if(Math.abs(fa.currentTime-t)>1.2) fwSeek(fa,t); setTrack("fw"); }
+      else if(!fa.paused&&fa.readyState>=3&&!fa.seeking&&Math.abs(fa.currentTime-t)>1.2&&t<(fa.duration||1e9)-1&&now-(FW.lastSync||0)>6000){ FW.lastSync=now; fwSeek(fa,t); } } }
   FW_TR=0; // particles (their own sparks and trails are round)
   if(!FW.used35) return;
   // fwEmit can append child sparks and trails while this loop is running.
@@ -9758,7 +9762,7 @@ function fwSharp35(){
    ones at a street corner, on the beach, by the woods — now here, now there. Every 13 seconds one place out of the list; which one, what kind and what colours come from the clock,
    so everyone standing there sees the same. Not in the rain, not while a real show is on, not indoors. */
 const MFW={slot:0,api:null,req:0,t0:0,on:false,P:[[38,-90],[46,-97],[29,-64],[44,-77],[24,-53],[60,-80],[84,-73],[20,-100],[8,-116],[2,-122],[40,-121],[70,-121],[30,-140],[58,-152],[44,-160],[84,-158],[0,66],[-14,80],[10,84],[24,80],[-26,86],[33,-6],[-31,20],[92,-236]],M:[[2996,66],[3012,40],[2980,30],[3024,12],[2990,-6],[3006,-24]],
-  C:[["#ff4a5a","#ffb03a"],["#4be8ff","#7a8bff"],["#ffd24a","#ff8a2a"],["#7dff6a","#fff07a"],["#ff6fd0","#b07bff"],["#ffffff","#ffd98a"]]};
+  C:[["#ff4a5a","#ffb03a"],["#4be8ff","#7a8bff"],["#ffd24a","#ff8a2a"],["#7dff6a","#fff07a"],["#ff6fd0","#b07bff"],["#ff7a2a","#ffd24a"]]};
 function mfwAt(p,s0){ if(!MFW.api) return; let y=0; try{ y=groundAt(meAv,p[0],p[1])||0; }catch(e){} const R=fwRng(s0*2654435761>>>0), c=()=>{ const q=MFW.C[(R()*MFW.C.length)|0]; return [q[0],q[1],"#ffe9b0"]; }, k=(R()*5)|0, n=2+(k!==4&&R()<.6?1:0), T0=MFW.now(), A=MFW.api; A.rnd(s0); let t=T0+.1;
   if(k===4){ A.small(t,"gerb",p[0],y,p[1],0,0,c(),3); t+=2.4; } /* a little fountain on the ground first */
   for(let i=0;i<n;i++){ const x=p[0]+(R()-.5)*1.6, z=p[1]+(R()-.5)*1.6; if(k===0) A.small(t,"ball",x,y,z,8+R()*3,0,c()); else A.small(t,k===1?"crackle":["peony","dahlia","peony","strobe","chrys"][(R()*5)|0],x,y,z,11+R()*5,k===1?2.6:3.6+R()*1.6,c()); t+=k===0?.5+R()*.4:.9+R()*1.1; } }
