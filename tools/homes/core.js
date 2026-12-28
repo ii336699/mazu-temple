@@ -27,7 +27,7 @@ const worldOf=(p,x,z)=>p.back?[p.x-x,p.z-z]:[p.x+x,p.z+z];
 function pieces(o,f){ if(!o.gone){for(let i=0;i<o.f;i++){f(WALL[res(o,i,0).m]);{const q=res(o,i,1);f(WIN[q.w]);if(q.ws)f(WIN[q.ws-1]);if(q.wk)f(WIN[q.wk-1]);}const bl=res(o,i,2).b,aw=res(o,i,3).a,dm=res(o,i,4).d;if(i&&bl)f(BAL[bl-1]);if(aw)f(AWN[aw-1]);DEC.forEach((q,n)=>{if(dm>>n&1&&!(i&&n===4))f(q);});}
   f(ROOF[o.roof]);f(DOOR[o.door]);TOPDEC.forEach((q,n)=>{if(o.top>>n&1)f(q);});if(o.fence)f(FENCE[o.fence-1]);f(GND[o.gnd]);for(const t of o.it)f(spec(t[0]));} }
 /* 房子本體是用錢買的；材料只算加蓋的樓層和換上去的設計 */
-const UPW=20,UPS=16;
+const UPW=40,UPS=32;
 function cost(o){ let a=o.gone?0:(o.f-1)*UPW,b=o.gone?0:(o.f-1)*UPS;pieces(o,q=>{a+=q.c[0];b+=q.c[1];});return[a,b]; }
 const uses=o=>{const u={};pieces(o,q=>{if(q.c[2]){const e=u[q.key]=u[q.key]||[0,q.c[2]];e[0]++;}});return u;};
 /* 還沒付的錢＝比「曾經買過的數量」多出來的部分 */

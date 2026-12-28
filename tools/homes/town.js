@@ -1,6 +1,6 @@
 /* ===== 每塊地原本的樣子：只用木頭石頭的設計，所以不用錢。每戶不一樣，但永遠一樣 ===== */
 const rng=n=>{let q=n*7907+13;return()=>((q=q*16807%2147483647)/2147483647);};
-const FREEOF=L=>L.map((q,i)=>i).filter(i=>!L[i].c[2]);
+const FREEOF=L=>L.map((q,i)=>i).filter(i=>!L[i].c[2]&&!L[i].del);
 const FREE={wall:FREEOF(WALL),win:FREEOF(WIN),door:FREEOF(DOOR),roof:FREEOF(ROOF),bal:FREEOF(BAL),awn:FREEOF(AWN),dec:FREEOF(DEC).filter(i=>i!==4),fence:FREEOF(FENCE),item:FREEOF(ITEM).filter(i=>i!==3)};
 const GIFT=[0,1,2,3,5,7,11,12,16,18]; /* 每塊地附一棵樹、一叢灌木 */
 function starter(i,tier){ const p=PLOTS[i],r=rng(p.lot+3),o=base0(),J=n=>r()*n|0,pick=L=>L[J(L.length)];o.s=tier||0;o.f=p.fl>1||J(5)<2||tier>1?2:1;o.mir=J(2);

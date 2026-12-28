@@ -236,6 +236,13 @@ function catHead(x,y,z,yaw,c,mark,s=1){at(x,y,z,yaw,()=>{ball(c,0,0,0,.135,.112,
 const raceme=(x,y,z,L,c=0xb48ad6)=>{bar(0x6f9a4a,x,y,z,x,y-L,z,.008,.004,4);for(let i=0;i<24;i++){const t=i/23,a=i*2.4,q=.1*(1-t*.85);leaf1('petal',i%4===3?0xe2cdf2:c,x+q*Math.cos(a),y-L*t,z+q*Math.sin(a),.135*(1-.5*t),-.7,Math.atan2(Math.cos(a),Math.sin(a)),0,.88+.24*(1-t));}};
 /* 一整面短葉子，給綠籬用 */
 function leafy(W1,H1,T1,n,cols,s=.16){B(0x3a7441,0,H1/2-.03,0,W1,H1-.08,T1*.72);for(let i=0;i<n;i++){const u=((i*.61803)%1-.5)*W1,v=((i*.38197*1.7+.13)%1),f=i%5;if(f===4)leaf1('leaf',cols[i%cols.length],u,H1-.04,(rnd()-.5)*T1*.7,s*(.8+.4*rnd()),-PI/2+.45,rnd()*6.28,0,1.05+.15*rnd());else{const k=f<2?1:-1;at(u,.12+v*(H1-.1),k*T1*.36,k>0?0:PI,()=>leaf1('leaf',cols[i%cols.length],0,.05,0,s*(.8+.4*rnd()),-.35-.3*rnd(),(rnd()-.5)*.8,(rnd()-.5)*1.1,.74+.3*v+.12*rnd()));}}}
+/* 自然的灌木籬：幾團高低胖瘦不一的葉叢，葉子順著葉叢表面亂長，偶爾冒出一枝；bloom 是每一段平均開幾朵花 */
+function hedge(cols,H1,bloom=0,fc=0){const E1=[];for(let k=0;k<3;k++)E1.push([(k-1)*.36+(rnd()-.5)*.14,.27+.07*rnd(),H1*(.40+.16*rnd()),.17+.06*rnd(),(rnd()-.5)*.08]);
+  for(const [x,rx,ry,rz,z] of E1)blob(0x376f3e,x,-ry*.12,z,rx*.93,ry*1.02,rz*.92);
+  const on=(e,a,v)=>{const [x,rx,ry,rz,z]=e,c=Math.sqrt(1-v*v);return[x+rx*c*Math.sin(a),ry*.9+ry*v,z+rz*c*Math.cos(a),Math.atan2(Math.sin(a)/rx,Math.cos(a)/rz),v];};
+  for(let i=0;i<96;i++){const e=E1[rnd()*3|0],q=on(e,rnd()*6.28,-.75+1.72*rnd()),c=cols[rnd()*cols.length|0];if(q[1]<.03)continue;at(q[0],q[1],q[2],q[3],()=>leaf1('leaf',c,(rnd()-.5)*.04,0,.01,.12+.1*rnd(),-.25-1.05*Math.max(0,q[4])-.35*rnd(),(rnd()-.5)*1.1,(rnd()-.5)*2.4,.72+.34*Math.min(1,q[1]/H1)+.14*rnd()));}
+  if(rnd()<.45){const e=E1[rnd()*3|0],x=e[0]+(rnd()-.5)*.2,y=e[2]*1.75;for(let i=0;i<4;i++)leaf1('leaf',cols[i%cols.length],x,y+i*.045,e[4],.13,-.5,i*2.2,.3*(i%2?1:-1),1.08);}
+  for(let n=Math.floor(bloom+rnd());n-->0;){const q=on(E1[rnd()*3|0],(rnd()<.6?0:PI)+(rnd()-.5)*1.5,.05+.7*rnd());at(q[0],q[1],q[2],q[3],()=>{bloom5(fc,0,0,.05,.1+.035*rnd(),0,-.35-.5*q[4],0);B(0xffd45a,0,.01,.1,.018,.018,.09);});}}
 function flowers(x,y,z,w,c,box=Bc){if(box!=null)B(box,x,y,z,w,.24,.38);const n=Math.round(w/.2);each(n,(i,u)=>{const X=x+u*w/n;for(let j=0;j<5;j++)leaf1('leaf',GREEN[(i+j)%5],X+(rnd()-.5)*.14,y+.2+.12*rnd(),z+(j-2)*.075,.17+.05*rnd(),-.5-.9*rnd()+(j<2?1.6:0),(rnd()-.5)*2.2,(rnd()-.5)*1.2,.82+.3*rnd());bloom5(c||[0xff9670,0xffe46f,0xff8a9a][i%3],X+(rnd()-.5)*.06,y+.31+.06*rnd(),z+.12+.05*rnd(),.095,(rnd()-.5)*.9,-.45,c===0xffe46f||(!c&&i%3===1)?0xf08a3a:0xffe46f);if(i%2)bloom5(c||[0xffe46f,0xff8a9a][i>>1&1],X,y+.36,z-.06,.085,(rnd()-.5)*2,-.9);});}
 function begin(){W=I=0;cur.identity();sd=7;swap=false;}
 /* 壓小：方向 4 位元組、顏色 4 位元組（開根號存，暗色才不會一階一階），一戶的記憶體不到原本一半 */
@@ -569,7 +576,7 @@ const F1=k=>()=>RAIL[k](1);
 const FENCE=[
  ['白木籬',WS,10,0,['b',milk,.6],()=>{each(4,(i,u)=>{B(milk,u*.25,.4,0,.14,.72,.05);B(milk,u*.25,.76,0,.1,.1,.05,0,0,0,PI/4);});for(const y of[.24,.56])B(milk,0,y,-.04,1.01,.08,.05);}],
  ['石矮牆',WS,0,16,['b',stoneC,.66],()=>{B(stoneC,0,.3,0,1.01,.6,.26,0,0,0,0,2);B(0xcfc5b2,0,.63,0,1.02,.09,.34);}],
- ['綠籬',OT,4,0,['b',0x4f8f45,.76],()=>leafy(1.02,.78,.46,96,[0x4f8f45,0x5f9f48,0x47873f,0x6ba84a],.21)],
+ ['綠籬',OT,4,0,['b',0x4f8f45,.76],()=>hedge([0x4f8f45,0x5f9f48,0x47873f,0x6ba84a,0x3f7d48],.8)],
  ['原木柵欄',WS,12,0,['b',wood,.62],()=>{B(wood,-.46,.42,0,.13,.84,.13);for(const y of[.3,.62])bar(0xa8683a,-.52,y,0,.52,y,0,.055);}],
  ['紅磚矮牆',TW,0,14,['b',brickC,.72],()=>{B(brickC,0,.32,0,1.01,.64,.22,0,0,0,0,3);each(4,(i,u)=>B(brickC,u*.25,.69,0,.21,.1,.26,0,0,0,0,3));}],
  ['花格磚牆',TW,0,16,['b',0xc8693f,.9],F1('lattice')],
@@ -581,7 +588,7 @@ const FENCE=[
  ['空心磚牆',TW,0,10,['b',0xb9b7b0,.76],()=>{for(let j=0;j<4;j++)each(3,(i,u)=>{const x=u*.333+(j%2?.08:-.08);B(0xb3b1aa,x,.1+j*.19,0,.315,.18,.2);B(0x77756f,x,.1+j*.19,.101,.2,.09,.004);});}],
  ['洗石子牆',TW,0,12,['b',0xb9b1a2,.74],()=>{B(0xb9b1a2,0,.35,0,1.01,.7,.2,0,0,0,0,9);B(cream,0,.73,0,1.02,.07,.26);}],
  ['白牆瓦頂',TW,2,18,['b',0xf1ece0,1.0],()=>{B(0xf1ece0,0,.42,0,1.01,.84,.2);B(stoneC,0,.08,0,1.01,.16,.24,0,0,0,0,2);for(const k of[-1,1])B(0x4a525a,0,.92,k*.13,1.02,.06,.32,0,k*.42,0,0,24);bar(0x4a525a,-.51,1.02,0,.51,1.02,0,.05);}],
- ['朱槿花籬',TW,5,0,['b',0x3f7d48,.86],()=>{leafy(1.02,.88,.46,90,[0x3f7d48,0x4f8f45,0x47873f],.21);for(const [x,y,z] of [[-.32,.6,1],[.08,.42,1],[.36,.72,1],[-.06,.76,1],[.3,.26,1],[-.3,.3,1],[-.1,.55,-1],[.3,.5,-1],[-.36,.72,-1]])at(x,y,z*.25,z>0?0:PI,()=>{bloom5(0xe0457a,0,0,0,.13,0,-.35,0);B(0xffd45a,0,0,.07,.022,.022,.12);});}],
+ ['朱槿花籬',TW,5,0,['b',0x3f7d48,.86],()=>hedge([0x3f7d48,0x4f8f45,0x47873f,0x5f9f48],.88,1.1,0xe0457a)],
  ['日式竹垣',OT,9,0,['b',bamboo,.95],()=>{B(0xd8bd7a,0,.46,0,1.01,.86,.05,0,0,0,0,23);for(const y of[.2,.55,.9])bar(0x8a6b35,-.51,y,.05,.51,y,.05,.04);}],
  ['交叉木欄',WS,10,0,['b',wood,.6],F1('cross')],
  ['橫木板牆',WS,14,0,['b',0xb07a48,.9],F1('slat')],
@@ -947,18 +954,28 @@ function treeRecs(list,X0,Y,Z0,rot){ const c=Math.cos(rot),s=Math.sin(rot);retur
    木頭、竹子、石頭、磚、水泥：用材料。鐵、玻璃、布、磁磚、電器、花草樹木：用錢 */
 const MONEY=[
  [WALL,{鐵皮浪板:3500,二丁掛磁磚:4000,馬賽克磁磚:4000,白方磁磚:3500,直條磁磚:4000,老花磚:5000,菱形花磚:5000,六角磁磚:4000}],
- [WIN,{大玻璃落地窗:4500,窗簾落地窗:5000,鐵窗花:2200,白鐵窗籠:3000,花磚框窗:2500,彩色玻璃窗:4000,大觀景窗:4000}],
- [DOOR,{玻璃門:2200,鐵捲門:4500,鐵花門:4000,白鐵大門:5500,雙開玻璃門:4500,彩繪玻璃門:4000}],
- [BAL,{花台:2000,鐵花陽台:5000,綠竹節陽台:4500,馬賽克矮牆:4500,鐵窗陽台:6000,玻璃陽台:5000,半圓鐵陽台:4500,小窗台陽台:3000}],
- [AWN,{條紋布棚:1500,鐵皮雨遮:2000,採光浪板:2000,帆布捲簾:1500,白鐵雨遮:2500,素色布棚:1200,波浪布棚:2000,圓筒布棚:2200,花台雨遮:2000,金屬百葉:2500,短暖簾:1000,三角彩旗:800,玻璃雨庇:3000,藤蔓棚:1800}],
- [ROOF,{鐵皮加蓋:7000,圓拱鐵皮:7000,溫室玻璃頂:12000,空中花園:12000}],
- [TOPDEC,{風向雞:1200,不鏽鋼水塔:8000,太陽能板:15000,魚骨天線:1500,屋頂小花圃:2000,曬衣架:1000,星星燈架:2000,曬太陽的貓:3000}],
- [DEC,{壁燈:1500,窗台花:1200,爬藤:1000,紅燈籠:1500,冷氣機:6000,春聯:500,八卦鏡:1200,直式招牌:2200,電錶箱:1200,盆栽架:1500,曬衣桿:800,小耳朵:4000,九重葛:2500,彩色燈串:1200,廟會燈排:2200,花磚腰帶:2000,水管:800,燕子窩:800,門牌:500,風鈴:800,鳥籠:1500,晴天娃娃:500,花圈:1000,吊盆:1200,窗邊的貓:3000}],
- [FENCE,{綠籬:1000,綠竹節欄杆:3000,鐵花圍欄:4000,馬賽克矮牆:3000,朱槿花籬:1800,盆栽排排站:2000}],
- [GND,{老花磚地:4000,菱形花磚地:4000,六角磚地:3000,馬賽克地:3000,苔蘚地:800,花田草地:1200}],
- [ITEM,{花叢:800,向日葵:800,機車:15000,腳踏車:7000,荷花大缸:3000,大陶甕:2000,曬衣竿:1000,溜滑梯:7000,陽傘桌:4000,吊床:2000,烤肉架:4000,風車:800,路燈:3000}]];
-for(const [L,M] of MONEY)for(const n in M){const q=L.find(e=>e.n===n);if(!q)throw Error('沒有這個設計：'+n);q.c=[0,0,M[n]];}
-{const P1={1:300,2:500,5:1500,6:1800,7:2000,10:4000,12:5000,14:6000};for(const q of TREE)q.c=[0,0,P1[q.c[0]]||1500];}
+ [WIN,{大玻璃落地窗:4500,窗簾落地窗:5000,鐵窗花:3000,白鐵窗籠:3500,花磚框窗:3500,大觀景窗:4500}],
+ [DOOR,{玻璃門:3000,鐵捲門:4500,鐵花門:4000,白鐵大門:5500,雙開玻璃門:4500}],
+ [BAL,{花台:3000,鐵花陽台:5000,綠竹節陽台:4500,馬賽克矮牆:4500,鐵窗陽台:6000,玻璃陽台:5000,半圓鐵陽台:4500,小窗台陽台:3000}],
+ [AWN,{條紋布棚:3000,鐵皮雨遮:3000,採光浪板:3000,帆布捲簾:3000,白鐵雨遮:3500,素色布棚:3000,波浪布棚:3500,圓筒布棚:3500,花台雨遮:3500,金屬百葉:3500,短暖簾:3000,三角彩旗:3000,玻璃雨庇:4500}],
+ [ROOF,{鐵皮加蓋:7000,圓拱鐵皮:7000}],
+ [TOPDEC,{風向雞:2000,不鏽鋼水塔:8000,太陽能板:15000,魚骨天線:1000,屋頂小花圃:3000,曬衣架:2000}],
+ [DEC,{壁燈:2000,窗台花:2000,爬藤:3000,冷氣機:6000,八卦鏡:1000,電錶箱:1000,盆栽架:2000,曬衣桿:2000,小耳朵:4000,彩色燈串:3000,花磚腰帶:3000,水管:1000,燕子窩:1000,門牌:1000,風鈴:1000,晴天娃娃:1000,花圈:2000,吊盆:2000}],
+ [FENCE,{綠籬:3000,綠竹節欄杆:4000,鐵花圍欄:4500,馬賽克矮牆:4000,朱槿花籬:4000,盆栽排排站:3000}],
+ [GND,{老花磚地:5000,菱形花磚地:5000,六角磚地:4000,馬賽克地:4000,苔蘚地:3000}],
+ [ITEM,{花叢:1000,向日葵:1000,機車:15000,腳踏車:7000,荷花大缸:3000,大陶甕:2000,曬衣竿:2000,溜滑梯:7000,陽傘桌:4000,吊床:3000,烤肉架:4000,風車:1000,路燈:3000}]];
+/* 先不開放，之後當任務獎勵（12/28 14:05 主委）：前六樣是主委指定的，後十二樣是挑出來比較漂亮的。
+   改造畫面看不到，拿到獎勵（存檔 hm.rw 有它的 key）才會出現；第一個免費，想多擺再照這裡的價錢買。
+   木匾額之後要能打三個字；直式招牌要能打四個字、換顏色 */
+const REWARD=[[DEC,{窗邊的貓:3000,九重葛:4000,木匾額:4000,直式招牌:4000,紅燈籠:2000,春聯:1000,廟會燈排:4000}],
+ [WIN,{彩色玻璃窗:6000}],[DOOR,{彩繪玻璃門:6000}],[BAL,{洋樓拱廊:8000}],[AWN,{藤蔓棚:4500}],[ROOF,{溫室玻璃頂:12000,空中花園:12000}],
+ [TOPDEC,{星星燈架:3000,曬太陽的貓:4000}],[GND,{花田草地:4000}],[ITEM,{花拱門:5000,小水池:5000}]];
+for(const [T1,rw] of [[MONEY,0],[REWARD,1]])for(const [L,M] of T1)for(const n in M){const q=L.find(e=>e.n===n);if(!q)throw Error('沒有這個設計：'+n);q.c=[0,0,M[n]];if(rw)q.rw=1;}
+{const P1={1:1000,2:1000,5:2000,6:3000,7:3000,10:4000,12:5000,14:6000};for(const q of TREE)q.c=[0,0,P1[q.c[0]]||2000];}
+/* 刪掉的（主委 12/28「鳥籠刪除」）：編號留著，存檔裡的其他編號才不會跑掉 */
+for(const [L,n] of [[DEC,'鳥籠']]){const q=L.find(e=>e.n===n);q.del=1;q.c=[0,0];q.f=()=>{};}
+/* 木頭、石頭的數量加倍（12/28 主委） */
+for(const L of [WALL,WIN,DOOR,BAL,AWN,ROOF,TOPDEC,DEC,FENCE,GND,ITEM])for(const q of L)if(!q.c[2])q.c=[q.c[0]*2,q.c[1]*2];
 [['WALL',WALL],['WIN',WIN],['DOOR',DOOR],['BAL',BAL],['AWN',AWN],['ROOF',ROOF],['TOP',TOPDEC],['DEC',DEC],['FENCE',FENCE],['GND',GND],['ITEM',ITEM],['TREE',TREE]].forEach(([k,L])=>L.forEach((q,i)=>q.key=k+i));
 
 /* 天后大廈：格局一樣，便宜三分之一（四捨五入到千），因為不能改外觀、沒有院子 */
@@ -993,7 +1010,7 @@ const worldOf=(p,x,z)=>p.back?[p.x-x,p.z-z]:[p.x+x,p.z+z];
 function pieces(o,f){ if(!o.gone){for(let i=0;i<o.f;i++){f(WALL[res(o,i,0).m]);{const q=res(o,i,1);f(WIN[q.w]);if(q.ws)f(WIN[q.ws-1]);if(q.wk)f(WIN[q.wk-1]);}const bl=res(o,i,2).b,aw=res(o,i,3).a,dm=res(o,i,4).d;if(i&&bl)f(BAL[bl-1]);if(aw)f(AWN[aw-1]);DEC.forEach((q,n)=>{if(dm>>n&1&&!(i&&n===4))f(q);});}
   f(ROOF[o.roof]);f(DOOR[o.door]);TOPDEC.forEach((q,n)=>{if(o.top>>n&1)f(q);});if(o.fence)f(FENCE[o.fence-1]);f(GND[o.gnd]);for(const t of o.it)f(spec(t[0]));} }
 /* 房子本體是用錢買的；材料只算加蓋的樓層和換上去的設計 */
-const UPW=20,UPS=16;
+const UPW=40,UPS=32;
 function cost(o){ let a=o.gone?0:(o.f-1)*UPW,b=o.gone?0:(o.f-1)*UPS;pieces(o,q=>{a+=q.c[0];b+=q.c[1];});return[a,b]; }
 const uses=o=>{const u={};pieces(o,q=>{if(q.c[2]){const e=u[q.key]=u[q.key]||[0,q.c[2]];e[0]++;}});return u;};
 /* 還沒付的錢＝比「曾經買過的數量」多出來的部分 */
@@ -1124,7 +1141,7 @@ function fit(o,p){ clampH(p,o);const g=grid(p),seen=new Set();let nt=0;o.it=o.it
 
 /* ===== 每塊地原本的樣子：只用木頭石頭的設計，所以不用錢。每戶不一樣，但永遠一樣 ===== */
 const rng=n=>{let q=n*7907+13;return()=>((q=q*16807%2147483647)/2147483647);};
-const FREEOF=L=>L.map((q,i)=>i).filter(i=>!L[i].c[2]);
+const FREEOF=L=>L.map((q,i)=>i).filter(i=>!L[i].c[2]&&!L[i].del);
 const FREE={wall:FREEOF(WALL),win:FREEOF(WIN),door:FREEOF(DOOR),roof:FREEOF(ROOF),bal:FREEOF(BAL),awn:FREEOF(AWN),dec:FREEOF(DEC).filter(i=>i!==4),fence:FREEOF(FENCE),item:FREEOF(ITEM).filter(i=>i!==3)};
 const GIFT=[0,1,2,3,5,7,11,12,16,18]; /* 每塊地附一棵樹、一叢灌木 */
 function starter(i,tier){ const p=PLOTS[i],r=rng(p.lot+3),o=base0(),J=n=>r()*n|0,pick=L=>L[J(L.length)];o.s=tier||0;o.f=p.fl>1||J(5)<2||tier>1?2:1;o.mir=J(2);
@@ -1239,7 +1256,8 @@ function plan(k,pl){ const t=geo(k,pl),u=10,p=t.rooms.map(([n,x,z,w1,d1])=>`<rec
   return`<svg viewBox="-3 -3 146 ${t.d*u+6}" role="img" aria-label="${t.n}平面圖" style="width:100%;display:block"><g transform="translate(${(14-t.w)*u/2},0)">${p.join('')}<g stroke="#5a3020" stroke-width="3" stroke-linecap="round">${L}</g><g fill="#3a1d17" font-size="13" text-anchor="middle">${t.rooms.map(([n,x,z,w1,d1])=>`<text x="${(x+w1/2)*u}" y="${(z+d1/2)*u+4.5}">${n}</text>`).join('')}</g></g></svg>`; }
 
 /* ===== 撿木頭、石頭：北岸森林的路邊，每天換位置；撿滿今天的份就沒了 ===== */
-const GWOOD=12,GSTONE=12,GW1=12,GS1=10;
+/* 每天木頭 6 堆、石頭 6 堆，一堆 1～3 個，平均各 10 個（12/28 主委） */
+const GWOOD=6,GSTONE=6,GAMT=[1,1,1,2,2,3];
 function Gather(parent,h,env){ const G=new T.Group(),MN=h.mat||patMat(false,env);G.name='路邊的木頭和石頭';parent.add(G);const mk=f=>{begin();f();const g=finishN();const ms=tagM(new T.InstancedMesh(g,MN,16));ms.count=0;ms.frustumCulled=false;ms.castShadow=ms.receiveShadow=true;G.add(ms);return ms;};
   const log=(x,y,z,r,l,a)=>at(x,y,z,a,()=>{D(0x7a4b2e,0,0,0,r,r,l,0,PI/2,9);for(const s of[-1,1]){D(0xe2b67c,s*(l/2+.004),0,0,r*.86,r*.86,.012,0,PI/2,9);D(0xb98250,s*(l/2+.011),0,0,r*.4,r*.4,.012,0,PI/2,8);}});
   const M=[mk(()=>{log(0,.13,-.15,.13,.95,.06);log(.04,.13,.14,.13,.88,-.08);log(0,.35,0,.12,.8,.1);blob(0x5f9c47,.3,.42,.02,.09,.05,.08);}),mk(()=>{blob(0x9c968a,-.2,.02,.05,.26,.24,.22);blob(0x8b857a,.2,.02,-.06,.22,.19,.2);blob(0xb3ac9e,.02,.02,.22,.17,.13,.15);blob(0xa49d90,0,.2,-.02,.18,.15,.16);})];
@@ -1247,7 +1265,7 @@ function Gather(parent,h,env){ const G=new T.Group(),MN=h.mat||patMat(false,env)
   function build(d1,taken){ day=d1;got=taken;let q=7;for(const c of d1)q=(q*131+c.charCodeAt(0))%2147483647;const r=()=>((q=q*16807%2147483647)/2147483647);const seg=[];let sum=0;
     for(const P of h.paths||[])for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];if(!a||!b)continue;const z0=Math.min(a[1],b[1]);if(z0>-146)continue;const l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.4)continue;seg.push([a,b,l]);sum+=l;}
     list=[];for(let n=0;n<4000&&list.length<GWOOD+GSTONE&&sum;n++){let v=r()*sum,s=seg[0];for(const e of seg){if((v-=e[2])<0){s=e;break;}}const u=r(),k=(r()<.5?-1:1)*(1.3+r()*1.6),nx=(s[1][1]-s[0][1])/s[2],nz=-(s[1][0]-s[0][0])/s[2],x=s[0][0]+(s[1][0]-s[0][0])*u+nx*k,z=s[0][1]+(s[1][1]-s[0][1])*u+nz*k;
-      if(z>-147||list.some(e=>(e.x-x)**2+(e.z-z)**2<81)||!h.walk(x,z)||!h.walk(x+.7,z)||!h.walk(x-.7,z)||!h.walk(x,z+.7)||!h.walk(x,z-.7))continue;const y=h.ground(x,z);if(!Number.isFinite(y)||Math.abs(h.ground(x+.5,z)-y)>.3||Math.abs(h.ground(x,z+.5)-y)>.3)continue;list.push({x,z,y,r:r()*6.28,k:list.length%2,i:list.length});}
+      if(z>-147||list.some(e=>(e.x-x)**2+(e.z-z)**2<81)||!h.walk(x,z)||!h.walk(x+.7,z)||!h.walk(x-.7,z)||!h.walk(x,z+.7)||!h.walk(x,z-.7))continue;const y=h.ground(x,z);if(!Number.isFinite(y)||Math.abs(h.ground(x+.5,z)-y)>.3||Math.abs(h.ground(x,z+.5)-y)>.3)continue;list.push({x,z,y,r:r()*6.28,k:list.length%2,i:list.length,n:GAMT[r()*6|0]});}
     draw();return list.length; }
   function draw(){ const n=[0,0],m1=new T.Matrix4(),e=new T.Euler(),qn=new T.Quaternion(),s=new T.Vector3(1.15,1.15,1.15);for(const t of list){if(got>>>t.i&1)continue;e.set(0,t.r,0);m1.compose(new T.Vector3(t.x,t.y+.01,t.z),qn.setFromEuler(e),s);M[t.k].setMatrixAt(n[t.k]++,m1);}M.forEach((ms,i)=>{ms.count=n[i];ms.visible=n[i]>0;ms.instanceMatrix.needsUpdate=true;}); }
   return{group:G,build,get list(){return list;},get day(){return day;},near(x,z){for(const t of list)if(!(got>>>t.i&1)&&(t.x-x)**2+(t.z-z)**2<1.7)return t;return null;},take(t){got=(got|(1<<t.i))>>>0;draw();return got;},left:()=>list.filter(t=>!(got>>>t.i&1)).length}; }
@@ -1257,7 +1275,8 @@ const CSS=".hme{--bg:#2a1512;--panel:#3a1d17;--tile:#4d2a20;--line:#7a4a35;--ink
 const HTML='<div id="hm_stage"><div id="hm_view" tabindex="0" aria-label="房子的 3D 畫面，方向鍵可以轉動"></div><div id="hm_top"><div id="hm_modes"><button data-k="view" data-v="house">房子</button><button data-k="view" data-v="yard">院子</button></div><p id="hm_stock"><span aria-label="剩下的木頭"><i class="hm-wd"></i><b id="hm_wd">0</b></span><span aria-label="剩下的石頭"><i class="hm-st"></i><b id="hm_st">0</b></span><span aria-label="平安幣"><i class="hm-cn"></i><b id="hm_cn">0</b></span></p><button id="hm_out" data-k="out">離開</button></div><button id="hm_undo" data-k="undo">上一步</button><div id="hm_cart" hidden></div><div id="hm_toast" role="status"></div></div><section id="hm_panel" aria-label="改造選單"><div id="hm_bar"><div id="hm_tabs" role="tablist"></div></div><div id="hm_body"></div></section><div id="hm_dlg" hidden></div>';
 const css=h=>'#'+h.toString(16).padStart(6,'0'),FN=['一樓','二樓','三樓'],fmt=n=>Math.round(n).toLocaleString('en-US');
 let EDENV=null,EDMN=null,EDMF=null;const THUMBS=new Map();
-function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],bk=h.bk,sp=!!h.sp;if(!EDENV){EDENV=ENV();EDENV.band.value.set(-2,-1);EDMN=patMat(false,EDENV);EDMF=patMat(true,EDENV);}
+let RW=[]; /* 拿到的任務獎勵設計 */
+function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],bk=h.bk,sp=!!h.sp;RW=h.rw||[];if(!EDENV){EDENV=ENV();EDENV.band.value.set(-2,-1);EDMN=patMat(false,EDENV);EDMF=patMat(true,EDENV);}
   if(!document.getElementById('hmCss')){const s=document.createElement('style');s.id='hmCss';s.textContent=CSS;document.head.appendChild(s);}
   root.classList.add('hme');root.insertAdjacentHTML('beforeend',HTML);const $=s=>root.querySelector(s.replace('#','#hm_'));const cv=$('#view');
   let my=null,paid='',view='house',tab={house:'wall',yard:'tree'},cf=0,wside=0,tool=-1,sel=-1,dirty=true,shadowDue=1,still=0,off=false,saveT=0;const hist=[];
@@ -1273,6 +1292,8 @@ function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],b
   const debt=()=>sp?0:owe(my,bk);
   function keep(){ if(debt())return;if(sp)grant(my,bk);paid=encode(my);clearTimeout(saveT);saveT=setTimeout(()=>{saveT=0;h.save(paid);},1200); }
   function change(fn){ const before=encode(my),o=JSON.parse(JSON.stringify(my)),msg=fn(o);if(msg){toast(msg);return false;}
+    /* 任務獎勵的設計：還沒拿到的不能擺，貼別人的代碼也一樣（原本就在房子上的不管） */
+    {const u0=uses(my),u1=uses(o);if(REWARD.some(([L,M])=>L.some(q=>q.rw&&!RW.includes(q.key)&&u1[q.key]&&u1[q.key][0]>(u0[q.key]?u0[q.key][0]:0)))){toast('裡面有任務獎勵的設計，拿到以後才能用');return false;}}
     clampH(P0,o);for(const t of o.it){const why=freeCell(P0,o,t[1],t[2],t[0]);if(why){toast(`${spec(t[0]).n}擋到了，先把它移開`);return false;}}
     if(!sp){const a=cost(o),c=cost(my),s=stock(),lack=[0,1].find(i=>a[i]>s[i]&&a[i]>c[i]);if(lack!==undefined){toast(`${SNAME[lack]}不夠，還差 ${a[lack]-s[lack]}。北岸森林的路邊每天都能撿`);return false;}}
     if(before===encode(o))return true;hist.push(before);if(hist.length>60)hist.shift();my=o;rebuild();keep();return true; }
@@ -1347,7 +1368,7 @@ const TABS={house:[['size','整棟'],['wall','牆面'],['win','窗戶'],['door',
 const price=(c,key)=>{const h=key&&bk[key];return c[2]?`<small>${h?`<span class="hm-own1">有 ${h}</span>`:''}<span><i class="hm-cn"></i>${fmt(c[2])}</span></small>`:c[0]||c[1]?`<small>${c[0]?`<span><i class="hm-wd"></i>${c[0]}</span>`:''}${c[1]?`<span><i class="hm-st"></i>${c[1]}</span>`:''}</small>`:'<small>免費</small>';};
 const GO=[FT,TW,WS,OT];
 function tiles(k,pic,list,cur,none){ const t=(q,i,p)=>`<button class="hm-tile" data-k="${k}" data-v="${i}" aria-pressed="${!!cur(i)}"><span class="hm-pic" ${p?`data-pic="${p}"`:''}></span><b>${q.n}</b>${price(q.c,q.key)}</button>`,o=none?1:0;
-  return(none?`<div class="hm-tiles">${t({n:none,c:[0,0]},0,'')}</div>`:'')+GO.map(g=>{const l=list.map((q,i)=>[q,i]).filter(q=>q[0].g===g);return l.length?`<h3>${g}<em>${l.length} 種</em></h3><div class="hm-tiles">${l.map(([q,i])=>t(q,i+o,`${pic}:${i+o}`)).join('')}</div>`:'';}).join(''); }
+  return(none?`<div class="hm-tiles">${t({n:none,c:[0,0]},0,'')}</div>`:'')+GO.map(g=>{const l=list.map((q,i)=>[q,i]).filter(q=>q[0].g===g&&!q[0].del&&(!q[0].rw||RW.includes(q[0].key)));return l.length?`<h3>${g}<em>${l.length} 種</em></h3><div class="hm-tiles">${l.map(([q,i])=>t(q,i+o,`${pic}:${i+o}`)).join('')}</div>`:'';}).join(''); }
 const swatch=(k,list,cur,name)=>`<h3>${name}</h3><div class="hm-sw"><label class="hm-own" style="--c:${css(cur)}">自己調<input type="color" id="hm_pick-${k}" data-k="${k}" value="${css(cur)}"></label>${list.map(c=>`<button data-k="${k}" data-v="${c}" aria-pressed="${c===cur}" aria-label="顏色 ${css(c)}" style="--c:${css(c)}"></button>`).join('')}</div>`;
 const seg=(k,list,cur,name)=>`<div class="hm-seg">${name?`<h3>${name}</h3>`:''}<div>${list.map((n,i)=>`<button data-k="${k}" data-v="${i}" aria-pressed="${i===cur}">${n}</button>`).join('')}</div></div>`;
 /* 選樓層＋「跟幾樓一樣」 */
@@ -1413,5 +1434,5 @@ const body={
   function dispose(){ off=true;removeEventListener('resize',size);if(saveT){clearTimeout(saveT);h.save(paid,true);}root.classList.remove('hme');mesh.geometry.dispose();tmesh.geometry.dispose();rt.dispose();sun.shadow.map&&sun.shadow.map.dispose();for(const b of BK.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const S0 of [TS,TT]){for(const b of S0.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const l of S0.leaves){l.g.dispose();l.mat.dispose();}}cellM.geometry.dispose();cellM.dispose();selM.geometry.dispose(); }
   return{render,dispose,out:()=>bye(),act,scenes:[scene,ts],get my(){return my;},get queue(){return queue.length;},O,snap,code:()=>encode(my),debt}; }
 
-return{Town,Gather,Editor,ENV,PLOTS,TIER,SIZES,plan,roomParts,roomBlocks,roomRects,LAYR,layOf,roomArea,priceOf,LOAN_DAYS,WARN,GWOOD,GSTONE,GW1,GS1,has:l=>AT.has(l),starter:(l,t)=>encode(starter(AT.get(l),t)),basic:(l,t)=>encode(basic(AT.get(l),t)),norm:(c,l)=>{const o=decode(c,PLOTS[AT.get(l)]);return o?encode(o):'';},valid:(c,l)=>{try{return!!decode(c,PLOTS[AT.get(l)]);}catch(e){return false;}},cost:(c,l)=>cost(decode(c,PLOTS[AT.get(l)])),owe:(c,l,bk)=>owe(decode(c,PLOTS[AT.get(l)]),bk),grant:(c,l,bk)=>grant(decode(c,PLOTS[AT.get(l)]),bk),refit:(c,l,t)=>{const p=PLOTS[AT.get(l)],o=decode(c,p);if(!o)return null;const n=o.it.length;o.s=t;fit(o,p);return{code:encode(o),lost:n-o.it.length};}};
+return{Town,Gather,Editor,ENV,PLOTS,TIER,SIZES,plan,roomParts,roomBlocks,roomRects,LAYR,layOf,roomArea,priceOf,LOAN_DAYS,WARN,GWOOD,GSTONE,rewards:()=>[WALL,WIN,DOOR,BAL,AWN,ROOF,TOPDEC,DEC,FENCE,GND,ITEM].flatMap(L=>L.filter(q=>q.rw).map(q=>[q.key,q.n])),has:l=>AT.has(l),starter:(l,t)=>encode(starter(AT.get(l),t)),basic:(l,t)=>encode(basic(AT.get(l),t)),norm:(c,l)=>{const o=decode(c,PLOTS[AT.get(l)]);return o?encode(o):'';},valid:(c,l)=>{try{return!!decode(c,PLOTS[AT.get(l)]);}catch(e){return false;}},cost:(c,l)=>cost(decode(c,PLOTS[AT.get(l)])),owe:(c,l,bk)=>owe(decode(c,PLOTS[AT.get(l)]),bk),grant:(c,l,bk)=>grant(decode(c,PLOTS[AT.get(l)]),bk),refit:(c,l,t)=>{const p=PLOTS[AT.get(l)],o=decode(c,p);if(!o)return null;const n=o.it.length;o.s=t;fit(o,p);return{code:encode(o),lost:n-o.it.length};}};
 };

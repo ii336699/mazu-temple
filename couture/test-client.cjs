@@ -70,7 +70,7 @@ async function main(){
   }
   // The real gift search and picker both use this list.
   const list=categories()
-  assert.equal(list.length,36)
+  for(const id of ids)assert(list.some(q=>q[0]===id),id) // later pieces may be added; these 36 must stay
   for(const row of rows)for(const k of [row.h,row.b,row.c]){
     assert(list.some(([id,name])=>id===k&&name.includes(row.name)&&name.includes(ui.giftXName(k))))
     assert(ui.bic(k).includes('/couture-v1/icons/'+k+'.webp'))

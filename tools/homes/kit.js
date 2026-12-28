@@ -84,6 +84,13 @@ function catHead(x,y,z,yaw,c,mark,s=1){at(x,y,z,yaw,()=>{ball(c,0,0,0,.135,.112,
 const raceme=(x,y,z,L,c=0xb48ad6)=>{bar(0x6f9a4a,x,y,z,x,y-L,z,.008,.004,4);for(let i=0;i<24;i++){const t=i/23,a=i*2.4,q=.1*(1-t*.85);leaf1('petal',i%4===3?0xe2cdf2:c,x+q*Math.cos(a),y-L*t,z+q*Math.sin(a),.135*(1-.5*t),-.7,Math.atan2(Math.cos(a),Math.sin(a)),0,.88+.24*(1-t));}};
 /* 一整面短葉子，給綠籬用 */
 function leafy(W1,H1,T1,n,cols,s=.16){B(0x3a7441,0,H1/2-.03,0,W1,H1-.08,T1*.72);for(let i=0;i<n;i++){const u=((i*.61803)%1-.5)*W1,v=((i*.38197*1.7+.13)%1),f=i%5;if(f===4)leaf1('leaf',cols[i%cols.length],u,H1-.04,(rnd()-.5)*T1*.7,s*(.8+.4*rnd()),-PI/2+.45,rnd()*6.28,0,1.05+.15*rnd());else{const k=f<2?1:-1;at(u,.12+v*(H1-.1),k*T1*.36,k>0?0:PI,()=>leaf1('leaf',cols[i%cols.length],0,.05,0,s*(.8+.4*rnd()),-.35-.3*rnd(),(rnd()-.5)*.8,(rnd()-.5)*1.1,.74+.3*v+.12*rnd()));}}}
+/* 自然的灌木籬：幾團高低胖瘦不一的葉叢，葉子順著葉叢表面亂長，偶爾冒出一枝；bloom 是每一段平均開幾朵花 */
+function hedge(cols,H1,bloom=0,fc=0){const E1=[];for(let k=0;k<3;k++)E1.push([(k-1)*.36+(rnd()-.5)*.14,.27+.07*rnd(),H1*(.40+.16*rnd()),.17+.06*rnd(),(rnd()-.5)*.08]);
+  for(const [x,rx,ry,rz,z] of E1)blob(0x376f3e,x,-ry*.12,z,rx*.93,ry*1.02,rz*.92);
+  const on=(e,a,v)=>{const [x,rx,ry,rz,z]=e,c=Math.sqrt(1-v*v);return[x+rx*c*Math.sin(a),ry*.9+ry*v,z+rz*c*Math.cos(a),Math.atan2(Math.sin(a)/rx,Math.cos(a)/rz),v];};
+  for(let i=0;i<96;i++){const e=E1[rnd()*3|0],q=on(e,rnd()*6.28,-.75+1.72*rnd()),c=cols[rnd()*cols.length|0];if(q[1]<.03)continue;at(q[0],q[1],q[2],q[3],()=>leaf1('leaf',c,(rnd()-.5)*.04,0,.01,.12+.1*rnd(),-.25-1.05*Math.max(0,q[4])-.35*rnd(),(rnd()-.5)*1.1,(rnd()-.5)*2.4,.72+.34*Math.min(1,q[1]/H1)+.14*rnd()));}
+  if(rnd()<.45){const e=E1[rnd()*3|0],x=e[0]+(rnd()-.5)*.2,y=e[2]*1.75;for(let i=0;i<4;i++)leaf1('leaf',cols[i%cols.length],x,y+i*.045,e[4],.13,-.5,i*2.2,.3*(i%2?1:-1),1.08);}
+  for(let n=Math.floor(bloom+rnd());n-->0;){const q=on(E1[rnd()*3|0],(rnd()<.6?0:PI)+(rnd()-.5)*1.5,.05+.7*rnd());at(q[0],q[1],q[2],q[3],()=>{bloom5(fc,0,0,.05,.1+.035*rnd(),0,-.35-.5*q[4],0);B(0xffd45a,0,.01,.1,.018,.018,.09);});}}
 function flowers(x,y,z,w,c,box=Bc){if(box!=null)B(box,x,y,z,w,.24,.38);const n=Math.round(w/.2);each(n,(i,u)=>{const X=x+u*w/n;for(let j=0;j<5;j++)leaf1('leaf',GREEN[(i+j)%5],X+(rnd()-.5)*.14,y+.2+.12*rnd(),z+(j-2)*.075,.17+.05*rnd(),-.5-.9*rnd()+(j<2?1.6:0),(rnd()-.5)*2.2,(rnd()-.5)*1.2,.82+.3*rnd());bloom5(c||[0xff9670,0xffe46f,0xff8a9a][i%3],X+(rnd()-.5)*.06,y+.31+.06*rnd(),z+.12+.05*rnd(),.095,(rnd()-.5)*.9,-.45,c===0xffe46f||(!c&&i%3===1)?0xf08a3a:0xffe46f);if(i%2)bloom5(c||[0xffe46f,0xff8a9a][i>>1&1],X,y+.36,z-.06,.085,(rnd()-.5)*2,-.9);});}
 function begin(){W=I=0;cur.identity();sd=7;swap=false;}
 /* 壓小：方向 4 位元組、顏色 4 位元組（開根號存，暗色才不會一階一階），一戶的記憶體不到原本一半 */

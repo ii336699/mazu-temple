@@ -30,19 +30,20 @@ window.Caps61=(()=>{
  function branches(T,g){
    const wood=new T.MeshStandardMaterial({color:0x602239,roughness:.64});
    const flower=new T.SpriteMaterial({map:icon(T,'flower'),transparent:true,depthWrite:false});
+   /* (12/28 02:01 主委「我說發光是花自體發光 不是外面一圈發光」): no round halo behind the branches any more. Each blossom is drawn once more over itself, adding light,
+      in exactly its own petal shape, and breathes (userData.pulse) */
+   const mat=new T.SpriteMaterial({map:icon(T,'flower'),color:0xff5a96,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.5});
    for(const s of [-1,1]){
      for(const path of [[[.235,.242,.076],[.342,.305,.079],[.451,.318,.085],[.565,.405,.038]],[[.358,.308,.079],[.386,.402,.07],[.445,.465,.034]],[[.429,.315,.081],[.492,.288,.106],[.53,.293,.11]]]){
        const line=new T.CatmullRomCurve3(path.map(([x,y,z])=>new T.Vector3(s*x,y,z)));
        const branch=new T.Mesh(new T.TubeGeometry(line,9,.008,5,false),wood);g.add(branch);
        for(const t of [.54,1]){
          const fl=new T.Sprite(flower);fl.position.copy(line.getPoint(t));fl.position.z+=.018;
-         fl.scale.setScalar((t===1?.082:.112)*(path.length===3?.82:1));g.add(fl);
+         fl.scale.setScalar((t===1?.082:.112)*(path.length===3?.82:1));fl.renderOrder=1;g.add(fl);
+         const lit=new T.Sprite(mat);lit.position.copy(fl.position);lit.scale.copy(fl.scale);lit.renderOrder=2;g.add(lit);
        }
      }
    }
-   const cv=document.createElement('canvas');cv.width=cv.height=64;const a=cv.getContext('2d'),v=a.createRadialGradient(32,32,1,32,32,32);v.addColorStop(0,'#ffe7a2');v.addColorStop(1,'#ffb34b00');a.fillStyle=v;a.fillRect(0,0,64,64);
-   const mat=new T.SpriteMaterial({map:new T.CanvasTexture(cv),blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.45});
-   for(const s of [-1,1]){const glow=new T.Sprite(mat);glow.position.set(.43*s,.36,.066);glow.scale.setScalar(.41);g.add(glow)}
    g.userData.pulse=mat;
  }
  const saved={},ready=fetch('/v35/moon67/fit61.json',{cache:'no-store'}).then(r=>r.json()).then(v=>Object.assign(saved,v)).catch(()=>{});

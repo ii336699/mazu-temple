@@ -3,7 +3,8 @@ const CSS=/*CSS*/;
 const HTML='<div id="hm_stage"><div id="hm_view" tabindex="0" aria-label="房子的 3D 畫面，方向鍵可以轉動"></div><div id="hm_top"><div id="hm_modes"><button data-k="view" data-v="house">房子</button><button data-k="view" data-v="yard">院子</button></div><p id="hm_stock"><span aria-label="剩下的木頭"><i class="hm-wd"></i><b id="hm_wd">0</b></span><span aria-label="剩下的石頭"><i class="hm-st"></i><b id="hm_st">0</b></span><span aria-label="平安幣"><i class="hm-cn"></i><b id="hm_cn">0</b></span></p><button id="hm_out" data-k="out">離開</button></div><button id="hm_undo" data-k="undo">上一步</button><div id="hm_cart" hidden></div><div id="hm_toast" role="status"></div></div><section id="hm_panel" aria-label="改造選單"><div id="hm_bar"><div id="hm_tabs" role="tablist"></div></div><div id="hm_body"></div></section><div id="hm_dlg" hidden></div>';
 const css=h=>'#'+h.toString(16).padStart(6,'0'),FN=['一樓','二樓','三樓'],fmt=n=>Math.round(n).toLocaleString('en-US');
 let EDENV=null,EDMN=null,EDMF=null;const THUMBS=new Map();
-function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],bk=h.bk,sp=!!h.sp;if(!EDENV){EDENV=ENV();EDENV.band.value.set(-2,-1);EDMN=patMat(false,EDENV);EDMF=patMat(true,EDENV);}
+let RW=[]; /* 拿到的任務獎勵設計 */
+function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],bk=h.bk,sp=!!h.sp;RW=h.rw||[];if(!EDENV){EDENV=ENV();EDENV.band.value.set(-2,-1);EDMN=patMat(false,EDENV);EDMF=patMat(true,EDENV);}
   if(!document.getElementById('hmCss')){const s=document.createElement('style');s.id='hmCss';s.textContent=CSS;document.head.appendChild(s);}
   root.classList.add('hme');root.insertAdjacentHTML('beforeend',HTML);const $=s=>root.querySelector(s.replace('#','#hm_'));const cv=$('#view');
   let my=null,paid='',view='house',tab={house:'wall',yard:'tree'},cf=0,wside=0,tool=-1,sel=-1,dirty=true,shadowDue=1,still=0,off=false,saveT=0;const hist=[];
@@ -19,6 +20,8 @@ function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],b
   const debt=()=>sp?0:owe(my,bk);
   function keep(){ if(debt())return;if(sp)grant(my,bk);paid=encode(my);clearTimeout(saveT);saveT=setTimeout(()=>{saveT=0;h.save(paid);},1200); }
   function change(fn){ const before=encode(my),o=JSON.parse(JSON.stringify(my)),msg=fn(o);if(msg){toast(msg);return false;}
+    /* 任務獎勵的設計：還沒拿到的不能擺，貼別人的代碼也一樣（原本就在房子上的不管） */
+    {const u0=uses(my),u1=uses(o);if(REWARD.some(([L,M])=>L.some(q=>q.rw&&!RW.includes(q.key)&&u1[q.key]&&u1[q.key][0]>(u0[q.key]?u0[q.key][0]:0)))){toast('裡面有任務獎勵的設計，拿到以後才能用');return false;}}
     clampH(P0,o);for(const t of o.it){const why=freeCell(P0,o,t[1],t[2],t[0]);if(why){toast(`${spec(t[0]).n}擋到了，先把它移開`);return false;}}
     if(!sp){const a=cost(o),c=cost(my),s=stock(),lack=[0,1].find(i=>a[i]>s[i]&&a[i]>c[i]);if(lack!==undefined){toast(`${SNAME[lack]}不夠，還差 ${a[lack]-s[lack]}。北岸森林的路邊每天都能撿`);return false;}}
     if(before===encode(o))return true;hist.push(before);if(hist.length>60)hist.shift();my=o;rebuild();keep();return true; }
@@ -93,7 +96,7 @@ const TABS={house:[['size','整棟'],['wall','牆面'],['win','窗戶'],['door',
 const price=(c,key)=>{const h=key&&bk[key];return c[2]?`<small>${h?`<span class="hm-own1">有 ${h}</span>`:''}<span><i class="hm-cn"></i>${fmt(c[2])}</span></small>`:c[0]||c[1]?`<small>${c[0]?`<span><i class="hm-wd"></i>${c[0]}</span>`:''}${c[1]?`<span><i class="hm-st"></i>${c[1]}</span>`:''}</small>`:'<small>免費</small>';};
 const GO=[FT,TW,WS,OT];
 function tiles(k,pic,list,cur,none){ const t=(q,i,p)=>`<button class="hm-tile" data-k="${k}" data-v="${i}" aria-pressed="${!!cur(i)}"><span class="hm-pic" ${p?`data-pic="${p}"`:''}></span><b>${q.n}</b>${price(q.c,q.key)}</button>`,o=none?1:0;
-  return(none?`<div class="hm-tiles">${t({n:none,c:[0,0]},0,'')}</div>`:'')+GO.map(g=>{const l=list.map((q,i)=>[q,i]).filter(q=>q[0].g===g);return l.length?`<h3>${g}<em>${l.length} 種</em></h3><div class="hm-tiles">${l.map(([q,i])=>t(q,i+o,`${pic}:${i+o}`)).join('')}</div>`:'';}).join(''); }
+  return(none?`<div class="hm-tiles">${t({n:none,c:[0,0]},0,'')}</div>`:'')+GO.map(g=>{const l=list.map((q,i)=>[q,i]).filter(q=>q[0].g===g&&!q[0].del&&(!q[0].rw||RW.includes(q[0].key)));return l.length?`<h3>${g}<em>${l.length} 種</em></h3><div class="hm-tiles">${l.map(([q,i])=>t(q,i+o,`${pic}:${i+o}`)).join('')}</div>`:'';}).join(''); }
 const swatch=(k,list,cur,name)=>`<h3>${name}</h3><div class="hm-sw"><label class="hm-own" style="--c:${css(cur)}">自己調<input type="color" id="hm_pick-${k}" data-k="${k}" value="${css(cur)}"></label>${list.map(c=>`<button data-k="${k}" data-v="${c}" aria-pressed="${c===cur}" aria-label="顏色 ${css(c)}" style="--c:${css(c)}"></button>`).join('')}</div>`;
 const seg=(k,list,cur,name)=>`<div class="hm-seg">${name?`<h3>${name}</h3>`:''}<div>${list.map((n,i)=>`<button data-k="${k}" data-v="${i}" aria-pressed="${i===cur}">${n}</button>`).join('')}</div></div>`;
 /* 選樓層＋「跟幾樓一樣」 */
