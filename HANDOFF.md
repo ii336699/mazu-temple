@@ -9,6 +9,12 @@
 
 
 
+## v117（12/28 21:20）靜心一分鐘的三個惡作劇、敲鐘點、新山羊
+- 靜心（`lakeside.js still`）改成 60 秒。時間表 `E` 的第一格＝還剩幾秒；第五格是動作：show/face/catch/free＝蝴蝶飛到眼前＋假的「🦋 抓」；boss/type/boss_/poof＝`fakeBoss()` 假主委（彩色名字、「...」、最後變回紙人）＋假的打字格；party/party_＝假的「無限暢玩」公告、倒數、按鈕。**全部只有畫面**，沒有碰 EVT、體力、背包、聊天。按了就算「動了」。
+- 假主委的身體：`F.make('boss')`→`LakeMe.put(G,sub,true)`：主委自己的裝置（`localStorage mz.sp==='1'`，由 wild/flute.js 記）用他自己的造型，其他人用 models/me0.bin。
+- 敲鐘：`RING`（玩家站的地方）、`BELLBY`（小盞站的地方）都在鐘旁邊；以前是用 `P.鐘`＝景點瞬移落點，離鐘十公尺。撞鐘和尚也移到鐘樓邊。
+- 山羊 `models/goat.glb` 由 `tools/blender/goat2.py` 產生；`head` 是脖子上的空節點（轉頭的軸），`head_mesh` 在它下面。
+
 ## 倒茶、龍魚魚拓、小島上的影子、獻花（v116，只在測試服，2026-12-28）
 - **倒茶**（主委 20:20）：`lakeplay.js` 新的水柱 `stream(c)`（從壺嘴彎下來、越流越細、會濺；五個茶杯也用）、`spout(壺)`、`mark(高度,顏色)`＝畫在杯子裡外的線。`SG.pour` 改成三圈：每圈每杯一條綠線，倒到就「叮」，不用再猜濃淡，一定過得了關。
 - **龍魚**（20:25、20:27）：魚影改用釣魚的那種（`YunhuWild.fishShade()`）放大，岸邊的和釣的都是；上船前多一段宣紙劇情（`S.part.dragon` 2→3）；湖心立竹竿掛宣紙（`lakeside.js` `paperUp`），牠跳起來靠上去，魚拓跟著頭一路印出來（圖 `models/treasures/dragon-ink.webp`，從 04_DragonPrint.glb 取出）；遊戲條放大、標「線的拉力／會斷」。
