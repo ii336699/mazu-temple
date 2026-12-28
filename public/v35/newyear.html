@@ -76,7 +76,7 @@ nav button{min-width:0;flex:1;padding:0;font-size:13px;letter-spacing:0}
 <script defer src="town/ocean.js?v=35.9.23"></script>
 <script defer src="town/garden.js?v=35.9.23"></script>
 <script defer src="town/join.js?v=35.9.23"></script>
-<script defer src="/ny27.js?v=27d"></script>
+<script defer src="/ny27.js?v=27e"></script>
 </head>
 <body>
 <canvas id="view" aria-label="天后小鎮實景，拖曳轉向，滾輪或雙指縮放" tabindex="0"></canvas>
@@ -277,7 +277,9 @@ function dispatchLite(T,c){
 // Inspect the same indexed mesh and lamp buffers when WebGL is unavailable.
 function showLightWalk(T,canvas){
  const ctx=canvas.getContext('2d',{alpha:false}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.09,180);
- const skin=TianhouNY27(T,scene,{low:true,modern:true,ground:()=>0,houses:[]});
+ // Reduced streetscape for the non-WebGL view. Same lot widths, door offsets and front planes as map 35.
+ const houses=[[38,-73,8,3,3.1,"家具行",1],[49.5,-73,7,2,2.6,"元氣早餐店",1],[73.25,-73,6.5,3,2.35,"書店",1],[83,-73,6,2,2.1,"飲料店",1],[37.9,-81,7.4,2,2.8,"釣具行",1],[46.2,-81,6.4,2,2.3,"美琪冰店",1],[54,-81,6,3,2.1,"中藥行",1],[60.4247,-81,5.748,3,1.974,"",1],[67.5,-81,7,2,2.6,"一粥七天",1],[79,-81,6,4,2.1,"照相館",1],[85.2512,-81,5.4975,2,1.4488,"",0],[91.7,-73,5.8,1,1.6,"",0],[98.5,-73,5.8,1,1.6,"",0],[105.3,-73,5.8,2,1.6,"",0],[119.7,-73,5.8,1,-1.6,"",0],[126.5,-73,5.8,2,1.6,"",0],[91.7,-81,5.8,1,1.6,"",0],[98.5,-81,5.8,1,1.6,"",0],[105.3,-81,5.8,2,1.6,"",0],[119.7,-81,5.8,1,-1.6,"",0],[126.5,-81,5.8,2,-1.6,"",0]].map(([x,z,w,fl,door,name,shop])=>({x,z,w,fl,door,name,kind:shop?'shop':'house',ry:z===-81?0:Math.PI}));
+ const skin=TianhouNY27(T,scene,{low:true,modern:true,ground:()=>0,houses});
  const root=scene.children[0],tmp=new T.Vector3(),vp=new T.Matrix4(),cm=new T.Matrix4();
  const hud=$ny('#hud'),nav=$ny('nav'),path=$ny('#path'),play=$ny('#walkPlay');
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),gamma=x=>255*Math.pow(clamp(x,0,1),1/2.2);
@@ -290,7 +292,7 @@ function showLightWalk(T,canvas){
  const cv=(x,y,z)=>{tmp.set(x,y,z).applyMatrix4(vp);return [(tmp.x+1)*w/2,(1-tmp.y)*h/2];};
  function bg(r){
    const [top,middle,sky,lit]=night?palette[slot]:['#5989b3','#a9cbee','#ffedcc','#ffda9d'];
-   const horizon=clamp(h*.5+unit*Math.tan(r.pitch+tilt),.23*h,h*1.4);
+   const horizon=clamp(h*.5+unit*Math.tan(r.pitch+tilt),.06*h,h*6);
    let gr=ctx.createLinearGradient(0,0,0,horizon);
    gr.addColorStop(0,top);gr.addColorStop(.66,middle);gr.addColorStop(1,sky);
    ctx.fillStyle=gr;ctx.fillRect(0,0,w,h);
@@ -309,32 +311,88 @@ function showLightWalk(T,canvas){
      }
      ctx.lineTo(w,horizon+1);ctx.fill();
    }
-   // Pavilion silhouettes frame the two suspended galleries. These stop at the eaves.
+   if(horizon<h){
+     gr=ctx.createLinearGradient(0,horizon,0,h);
+     gr.addColorStop(0,night?'#27314d':'#bba894');gr.addColorStop(1,night?'#060e20':'#776d68');
+     ctx.fillStyle=gr;ctx.fillRect(0,horizon-1,w,h-horizon+1);
+   }
    if(r.style==='silk'||r.style==='iris'){
-     for(let s of [-1,1]){
-       const project=(l,y)=>cv(r.x+l*r.dx-s*4.05*r.dz,y,r.z+l*r.dz+s*4.05*r.dx);
-       const patch=(a,b,y,Y,color)=>{
-         const pts=[project(a,y),project(b,y),project(b,Y),project(a,Y)];
-         ctx.beginPath();for(const p of pts)ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=color;ctx.fill();
+     // Keep the near face of a shop intact when panning or walking through the row.
+     const eye=r.x+distance,view=cam.matrixWorldInverse;
+     function plane(quad,color){
+       const verts=[];
+       for(const [x,y,z] of quad){
+         tmp.set(x,y,z).applyMatrix4(view);
+         verts.push([tmp.x,tmp.y,-tmp.z]);
+       }
+       const poly=[];
+       for(let i=0;i<4;i++){
+         const a=verts[(i+3)%4],b=verts[i];
+         if((a[2]>.18)!==(b[2]>.18)){
+           const t=(.18-a[2])/(b[2]-a[2]);
+           poly.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.18]);
+         }
+         if(b[2]>.18)poly.push(b);
+       }
+       if(poly.length<3)return;
+       ctx.beginPath();
+       for(const [x,y,z] of poly)ctx.lineTo(w/2+unit*x/z,h/2-unit*y/z);
+       ctx.closePath();ctx.fillStyle=color;ctx.fill();
+     }
+     for(const side of [-1,1]){
+       const kerb=(u,v,c)=>plane([[eye-4,0,-77+side*u],[eye+61,0,-77+side*u],[eye+61,0,-77+side*v],[eye-4,0,-77+side*v]],c);
+       kerb(2.61,6.5,night?'#202137':'#a7978b');kerb(2.6,2.68,night?'#876653':'#ecd7ad');
+     }
+     for(const b of houses.filter(b=>b.x+b.w/2>eye-5&&b.x-eye<56).sort((a,b)=>Math.abs(b.x-eye)-Math.abs(a.x-eye))){
+       const {x,z,fl,door,name}=b,m=b.w/2,sg=z===-81?1:-1,shop=b.kind==='shop';
+       const X=k=>x+sg*k,top=fl*2.95+.5,a=door>0?-m+.37:door+1.02,B=door>0?door-1.02:m-.37;
+       const panel=(l,r,y,Y,color,d=0)=>{
+         const Z=z+sg*d;
+         plane([[X(l),y,Z],[X(l),Y,Z],[X(r),Y,Z],[X(r),y,Z]],color);
        };
-       for(let j=10;j>=0;j--){
-         const a=Math.max(5+j*5.2,distance+2.75),b=10.18+j*5.2;
-         if(b<=a)continue;
-         patch(a,b,-.25,5.96,night?'#14152a':'#8a7779');
-         patch(a,b,4.71,4.77,night?'#dbac70':'#b75436');
-         patch(a,b,5.65,5.77,night?'#6b4860':'#386379');
-         patch(a,b,2.67,2.9,night?'#402737':'#a26248');
-         for(let k=0;k<5;k++){
-           const st=5.4+j*5.2+k*.9;
-           if(st>a)patch(st,st+.68,.61,2.36,night?(k%2?'#895251':'#70454d'):'#cee0df');
+       const frame=night?'#241c2c':'#664748',paint=night?['#613349','#203250','#274548','#613d3a'][Math.floor(x)%4]:'#987256';
+       const glass=night?(shop?'#e89954':'#977466'):'#d8dece',wall=night?'#242037':'#ead5b4';
+       const near=eye<x?-m*sg:m*sg;
+       plane([[X(near),0,z],[X(near),top,z],[X(near),top,z-sg*4.8],[X(near),0,z-sg*4.8]],night?'#151728':'#c6af99');
+       panel(-m,m,0,top,wall);
+       panel(-m,m,0,.36,frame);panel(-m,m,2.7,3.02,paint);
+       panel(-m,m,2.69,2.74,night?'#f6bf78':'#b65738');
+       panel(-m-.11,m+.11,top-.27,top+.09,paint,.14);
+       panel(-m-.11,m+.11,top-.03,top+.045,night?'#a98065':'#9e6560',.14);
+       for(let j=1;j<fl;j++){
+         const y=3*j+(shop&&j===1?1.28:.41);
+         for(let u=-m+.52;u<m-1;u+=1.02){
+           panel(u,u+.86,y,y+1.19,frame);
+           panel(u+.08,u+.78,y+.12,y+1.055,night?(Math.sin(x*5+u*7+j)>.27?'#b47853':'#424060'):'#a5c0cd');
+           panel(u+.39,u+.46,y,y+1.17,frame);
+         }
+       }
+       panel(a,B,.49,2.51,frame);
+       for(let j=0;j<5;j++){
+         const u=a+(B-a)*j/5,v=u+(B-a)/5;
+         panel(u+.06,v-.06,.66,2.31,glass);panel(u+.06,v-.06,.69,1.64,night?'#43284388':'#91635e44');
+       }
+       panel(a,B,1.9,1.97,frame);
+       panel(door-.86,door+.86,0,2.59,paint);panel(door-.71,door+.71,0,2.44,frame);
+       panel(door-.61,door+.61,.04,2.34,night?'#10142a':'#33263b');
+       panel(door-.67,door+.67,2.14,2.33,glass);
+       panel(door-.76,door+.76,0,.085,night?'#f0ae76':'#deb691');
+       if(name){
+         const trim=night?'#dca268':'#f1c369';
+         panel(-m+.28,m-.28,3.11,4.02,trim);
+         panel(-m+.35,m-.35,3.17,3.96,paint);
+         const chars=[...name];
+         for(let j=0;j<chars.length;j++){
+           const u=(j-(chars.length-1)/2)*.72;
+           const [a,b]=cv(X(u),3.55,z),[c,d]=cv(X(u+.65),3.55,z),[e,f]=cv(X(u),2.9,z);
+           if(a<-.1*w||a>w*1.1||b<-.1*h||b>h*1.1||f-b<9||f-b>h*.45)continue;
+           ctx.save();ctx.transform((c-a)/32,(d-b)/32,(e-a)/32,(f-b)/32,a,b);
+           ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 30px serif';ctx.fillStyle='#ffdfae';ctx.fillText(chars[j],0,0);ctx.restore();
          }
        }
      }
    }
    if(horizon>=h)return;
-   gr=ctx.createLinearGradient(0,horizon,0,h);
-   gr.addColorStop(0,night?'#27314d':'#bba894');gr.addColorStop(1,night?'#060e20':'#776d68');
-   ctx.fillStyle=gr;ctx.fillRect(0,horizon-1,w,h-horizon+1);
    ctx.save();ctx.beginPath();ctx.rect(0,horizon,w,h-horizon);ctx.clip();
    for(let j=0;j<62;j++){
      const x=r.x+r.dx*j,z=r.z+r.dz*j;
@@ -424,17 +482,23 @@ function showLightWalk(T,canvas){
    cam.position.set(x,r.y,z);cam.rotation.set(r.pitch+tilt,Math.atan2(-r.dx,-r.dz)+turn,0,'YXZ');
    cam.updateProjectionMatrix();cam.updateMatrixWorld(true);unit=cam.projectionMatrix.elements[5]*h/2;
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+   const preload=(r.style==='silk'||r.style==='iris')&&path.value==0?20:1;
    let target;
-   for(let i=0;!target&&i<35;i++){
+   for(let i=0;(!target||i<preload)&&i<35;i++){
      skin.step(.035,cam,x,z,night?1:0,{active:true,height:h});
      target=root.children.find(o=>o.visible&&o.userData.arcade===r.style&&
        (r.style!=='moon'||o.position.x>25&&o.position.x<34)&&(r.style!=='tide'||o.position.x<0));
    }
    if(!target)throw Error('No light gallery at this position');
-   bg(r);target.updateMatrixWorld(true);pic.fill(0);zbuf.fill(2);
-   for(const o of target.children)if(o.isMesh)raster(o);
+   bg(r);pic.fill(0);zbuf.fill(2);
+   const street=r.style==='silk'||r.style==='iris';
+   const groups=street?[target,...root.children.filter(o=>o.visible&&o.name==='街坊・簷下燈彩')]:[target];
+   for(const group of groups){
+     group.updateMatrixWorld(true);
+     for(const o of group.children)if(o.isMesh)raster(o);
+   }
    fb.putImageData(im,0,0);ctx.drawImage(temp,0,0);
-   for(const o of target.children)if(o.isPoints)lamps(o);
+   for(const group of groups)for(const o of group.children)if(o.isPoints)lamps(o);
    hud.hidden=false;$ny('#veil').classList.add('out');
    if(playing)schedule();
  }

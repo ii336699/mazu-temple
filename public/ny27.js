@@ -520,6 +520,9 @@ window.TianhouNY27=function(T,scene,opts){
       iris:[0xba91ff,0xe2d8ff,0xffeead,0xff9ad3,0x8067c1]
     }[style];
     const [rim,ice,honey,accent,edge]=theme, step=(to-from)/count;
+    // Let longitudinal rails bridge gaps between buildings. Do not end brackets in mid-air.
+    const facades=hung?(opts.houses||[]).filter(b=>!b.deco&&(b.kind==='shop'||b.kind==='house')&&b.w>=3):[];
+    const canAnchor=(x,z)=>facades.some(b=>Math.abs(b.z-z)<.13&&Math.abs(x-b.x)<b.w*.5-.03);
     const mid=(from+to)*.5,x=axis?mid:across,z=axis?across:mid;
     add(label,x,z,Math.hypot((to-from)/2,w)+2,(q,g)=>{
       g.userData.arcade=style;
@@ -622,7 +625,7 @@ window.TianhouNY27=function(T,scene,opts){
               q.lathe(p,H,d,[[0,.128,edge],[.114,.13,honey],[.23,.057,edge],[spring-.26,.046,rim],[spring-.169,.09,honey],[spring,.074,edge]],5);
             }else rod(p,H,d,p,c,d,.034,rim,4);
             for(let i=1;i<=9;i++)led(p-s*.053,H+spring*i/10,d,i%3?ice:honey,.205);
-          }else if(heavy){
+          }else if(heavy&&canAnchor(mid+d,across-s*4)){
             // Attach above the store signs. The pavement is free across the full facade.
             rod(p,c,d,s*4.06,c+.15,d,.022,copper,3);
             rod(p,c,d,s*4.06,c+.52,d,.013,gold,3);
