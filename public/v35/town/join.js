@@ -337,6 +337,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
   if(x>83&&x<115&&z> -261&&z< -231&&forest.ground(x,z)<-.19)return false;
   // A dry shelf beside the waterfall joins the east bank, with no route up the cliff.
   if(x>=101&&x<=106.5&&z>=-232&&z<=-230&&forest.ground(x,z)<.15)return true;
+  // The baked masks also hold the gate's nutcrackers, the small trees by four shops, 大白's old spot, the snowman and the summit's tree.
+  if(window.MZ_XMASOFF&&[[24.4,-52.6,.8],[33.8,-52.6,.8],[85.6,-73.8,.7],[43.4,-80.3,.7],[58,-80.3,.7],[25.8,-91,.7],[20.4,-125,.9],[7.4,-124.6,.8],[65.2,-217,2.3]].some(([a,b,r])=>Math.hypot(x-a,z-b)<r))return true;
   if(z<=-124)return forest.canWalk(x,z);
   if(z<=-30.4&&z>=-40.2&&x>=31.8&&x<=34.4)return x>=32.24&&x<=33.96;
   if(z< -40.2&&z>=-42.1&&x>=32.24&&x<=33.96)return false;
@@ -350,7 +352,13 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
   if((x/9.69)**2+((z+65)/9.16)**2<1)return false;
   if(z< -45&&forest.townTrees.some(([a,b,h])=>Math.hypot(x-a,z-b)<.35*h+.10))return false;
   if(z< -89&&z> -98&&x>33&&x<61){
-   if([[36.6,-92.6],[40.6,-94.6],[53.6,-94.6],[57.8,-92.6],[44.1,-92.4],[43.2,-96.6],[59,-96.6]].some(([a,b])=>Math.hypot(x-a,z-b)<.58))return false;
+   if([[36.6,-92.6],[40.6,-94.6],[53.6,-94.6],[57.8,-92.6],...(window.MZ_XMASOFF?[]:[[44.1,-92.4],[43.2,-96.6],[59,-96.6]])].some(([a,b])=>Math.hypot(x-a,z-b)<.58))return false;
+  }
+  // walk.bin was drawn with the Christmas tree (2.9 m round), its gifts and canes in place. While they are away only the big tree's foot blocks.
+  if(window.MZ_XMASOFF&&z<-89&&z>-98&&x>41&&x<61){
+   const d=Math.hypot(x-47.2,z+93.4);
+   if(d<1.05)return false;
+   if(d<3.5||z>-97.2&&[[44.1,-92.4],[43.2,-96.6],[59,-96.6]].some(([a,b])=>Math.hypot(x-a,z-b)<1))return true;
   }
   // 天后東村北邊的步道：步行圖上有一條看不見的線，東西都沒有卻走不過去（12/27 主委）
   if(x>85&&x<134.8&&z>-120&&z<-118)return true;

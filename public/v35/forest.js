@@ -2097,6 +2097,8 @@ zones.forest=async function(T,scene,options={}) {
     townTrees.push([x,z,.79+.23*rnd()]);
   }
   for(const [x,z,h] of townTrees)tree(x,z,h,false,false,false,rnd,0);
+  // The food court's centre: one big tree of the forest's own kind while the Christmas tree is away (XMASON in index.html).
+  if(window.MZ_XMASOFF){townTrees.push([47.2,-93.4,1.7]);tree(47.2,-93.4,1.7,false,false,true,seeded(4793),0);}
   const bankRng28=seeded(2871);
   for(const [x,z,h] of [[137.4,-51,.83],[145,-54,.93],[144,-66,1.11],[154,-61,.84],[160,-68,.97],[156,-82,.91],[156,-86,.68],[149,-92,.87],[138,-84,.76],[137.2,-91,.74],[151,-97,.89],[142,-107,.95],[144,-109,.68],[159,-108,.85],[177,-93,1.04],[176,-105,.94],[152,-119,1],[177,-121,.82],[144,-121,.77]]){
    tree(x,z,h,false,false,false,bankRng28,0);

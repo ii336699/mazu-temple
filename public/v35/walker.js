@@ -752,7 +752,8 @@ function xmLights(m){ const W=[], B=[], T0=[47.2,8.1,-93.4];
   // The interactive quest character can finish loading after the preview mesh.
   for(const {mesh,k} of actors23)mesh.visible=!window.MZ_XMAS?.anim?.some(a=>a.k===k);
   const atTown=zone.combined&&Math.hypot(cam.position.x-47.2,cam.position.z+93.4)<88;
-  if(!loading&&performance.now()>=retryAt&&(atTown||zone.winterTarget35))christmas();
+  // MZ_XMASOFF: the square's tree, gifts and strings are put away after Christmas.
+  if(!loading&&!window.MZ_XMASOFF&&performance.now()>=retryAt&&(atTown||zone.winterTarget35))christmas();
   for(const o of decor)o.visible=(o.userData.center.y<10||zone.winterTarget35)&&o.userData.center.distanceToSquared(cam.position)<86*86;
   if(manual35){
    const target=zone.winterTarget35?1:0;
