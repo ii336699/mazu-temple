@@ -4227,6 +4227,7 @@ if(!MAPON) { const grassTex=cvs(256,256,(x,w,h)=>{ x.fillStyle="#4e6e2c"; x.fill
   const near=[], far=[]; const NN=Q.lite?60:130, NF=Q.lite?110:230;
   for(let i=0;i<9000&&(near.length<NN||far.length<NF);i++){ let x=rr(-130,130), z=rr(-130,52); /* (11/16: the road and the beach are in front now) */ if(R()<.35&&(near.length||far.length)){ const L0=R()<.5&&near.length?near:far.length?far:near, p=L0[(R()*L0.length)|0]; x=p[0]+rr(-7,7); z=p[1]+rr(-7,7); } /* clumps, like trees seeding near each other */ const d=dist(x,z); if(d<3||d>70) continue; const r=d<15?(R()<.25?rr(1.3,2.2):rr(2.2,4.4)):rr(2,5.4), isNear=d<15;
     if(isNear&&near.length>=NN||!isNear&&far.length>=NF) continue; if(!free(x,z,r*.5+1)) continue; const L=isNear?near:far; if(near.some(s=>Math.hypot(s[0]-x,s[1]-z)<(s[2]+r)*.6)||far.some(s=>Math.hypot(s[0]-x,s[1]-z)<(s[2]+r)*.62)) continue; L.push([x,z,r]); }
+  for(const L of [near,far]) for(let i=L.length-1;i>=0;i--){ const q=L[i]; if(q[0]>69&&q[0]<88&&q[1]<-46.5) L.splice(i,1); } /* (12/29: the houses beside 天后大廈 stand there now; the other trees stay where they were) */
   /* (11/17 主委「外面的櫻花樹的花變成祈願樹這種」: the same little five-petal flowers as the 許願樹 — pink, with a deep pink heart) */
   const blossomTex=cvs(128,128,(x,w,h)=>{ x.clearRect(0,0,w,h); for(let k=0;k<26;k++){ const cx=16+Math.random()*96, cy=16+Math.random()*96, r=5+Math.random()*7; const pk=["#ffd3e2","#ffb8d0","#ffc6da","#fbe7ef","#ff9fc0"][k%5];
       for(let q=0;q<5;q++){ const a=q/5*Math.PI*2; x.fillStyle=pk; x.beginPath(); x.ellipse(cx+Math.cos(a)*r*.55,cy+Math.sin(a)*r*.55,r*.55,r*.4,a,0,7); x.fill(); } x.fillStyle="#d4567c"; x.beginPath(); x.arc(cx,cy,r*.22,0,7); x.fill(); } });
@@ -7661,7 +7662,7 @@ HANDLERS.applyCode=()=>{ const d=readCode(($("#pasteCode")||{}).value); if(!d){ 
    cleared browser brings it back by itself; the 取回碼 moves it to another app or phone. Gifts from the 主委 arrive the same way. ---- */
 /* 天后大廈 (12/16): flats are lots 1000+k — floor 2 + k/8, door 1–8 on each floor (01–05 小間, 06–08 大間): k 0 = 201, k 71 = 1008 (12/16 00:34 主委「樓高減少三層」: 2F–10F) */
 const APT0=1000, APT_N=72, aptNo=i=>{ const k=i-APT0; return (2+Math.floor(k/8))*100+(k%8)+1; }, aptOf=n=>{ n=Math.floor(Number(n)); const f=Math.floor(n/100), d=n%100; return f>=2&&f<=10&&d>=1&&d<=8?APT0+(f-2)*8+d-1:-1; }, isApt=i=>i>=APT0&&i<APT0+APT_N;
-const lotNm=i=>i>=1000?`天后大廈 ${aptNo(i)} 號房`:i<40?`天后新村 ${i+1} 號`:i<63?`住宅巷 ${i-39} 號`:`天后東村 ${i-62} 號`; /* (11/27: lots 63+ are 天后東村) */ /* (11/23 主委「把那些裝飾房子改成玩家可以買」: lots 40+ are the houses of 住宅巷) */
+const lotNm=i=>i>=1000?`天后大廈 ${aptNo(i)} 號房`:i<40?`天后新村 ${i+1} 號`:i<63?`住宅巷 ${i-39} 號`:i<103?`天后東村 ${i-62} 號`:i<112?`天后新村 ${i-62} 號`:i<118?`住宅巷 ${i-88} 號`:`天后東村 ${i-77} 號`; /* (12/29: 103–129 = 新村 41–49、住宅巷 24–29、東村 41–52) */ /* (11/27: lots 63+ are 天后東村) */ /* (11/23 主委「把那些裝飾房子改成玩家可以買」: lots 40+ are the houses of 住宅巷) */
 const PROF={last:"",code:load("mz.rc",""),busy:false,shown:load("mz.rcShown",false)};
 /* the character server is reachable on the site, or simulated inside the test page (window.MZ_SIM, set only by the test build) */
 const NET_ME=()=>USE_CF||!!window.MZ_SIM;
@@ -20712,6 +20713,16 @@ const TOWNB=(()=>{ const out=[]; let sd=101;
     row("gRn","x",-84,Math.PI,-19.8,1,"house",hs([-19.6,-12.6,-5.6],5.6,5.4)); row("gRs","x",-90,0,-19.8,1,"house",hs([-19.6,-12.6,-5.6],5.6,5.4)); /* (fixed houses must stand ≥ width + 0.9 apart, or row() slips a filler house in between) */
     row("gN","x",-105,Math.PI,-19.8,-8.2,"house",hs([-19.6,-13.4],6,5.2)); row("gNs","x",-111,0,-19.8,-8.2,"house",hs([-19.6,-13.4],6,5.2)); }
   LOTS.forEach(L=>out.push({row:"vil"+VIL.lanes.indexOf(L.ry?L.f-3:L.f+3)+(L.ry?"s":"n"),axis:"x",f:L.f,ry:L.ry,c:L.x,w:L.w,d:L.d,kind:"house",fl:L.fl,col:L.col,rcol:L.rcol,roof:L.roof,seed:900+L.i*13,key:"tw:lot:"+L.i,name:null,lot:L.i}));
+  /* 城裡空地加蓋 (12/29 主委「你看一下城裡哪裡還有空位可以蓋房子 蓋一蓋」): twenty-seven more, added after every other building so each house already for
+     sale keeps its number (these are lots 103–129): the two free places in 天后新村's last lane; seven along the river north of it, on a lane of their own;
+     six on the lawn between 住宅巷 and 老街; four beside 天后大廈, on 東村's lane carried on west; six along the river north of 東村; two on 東村's green. The same plots stand in tools/homes/plots.json (new map). */
+  { const pal=[["#f4e4cc","#b8574a"],["#e0ebe5","#4f6f8f"],["#f7dad0","#8a4b3a"],["#e9dff1","#6a5a8a"],["#fbefc2","#a8623a"],["#d9e7f3","#c0504a"],["#eee5da","#5a7a4a"]]; let q=0;
+    const add=(id,f,ry,xs,fls)=>xs.forEach((c,k)=>{ const p=pal[(q++*3)%7], fl=fls[k]; out.push({row:id,axis:"x",f,ry,c,w:5.8,d:6,kind:"house",fl,col:p[0],rcol:p[1],roof:fl===2?(k%2?"hip":"gable"):"tile",seed:2100+q*17}); });
+    add("v2x",-101,Math.PI,[-43.56,-33.78],[2,1]);
+    add("vR",-119.6,Math.PI,[-92.38,-82.45,-72.53,-62.6,-52.67,-42.75,-32.82],[1,2,1,2,1,1,2]);
+    add("eL",-94.6,Math.PI,[67.5,74.85,82.2,89.55,96.9,104.25],[2,1,2,1,2,1]);
+    add("eCw",-55,Math.PI,[75.2,82.6],[1,2]); add("eCsw",-59.4,0,[75.2,82.6],[2,1]);
+    add("eR",-123.6,Math.PI,[84,91.3,98.6,105.9],[2,1,2,1]); add("eR2",-123.6,Math.PI,[119.44,126.76],[1,2]); add("eL2",-94.6,Math.PI,[119.44,126.76],[1,2]); }
   /* (11/14) a generated building may never overlap a named one in the same street front: 一粥七天 had a second wall in the very same plane — that was its flicker */
   for(let i=out.length-1;i>=0;i--){ const b=out[i]; if(b.key||b.deco) continue; if(out.some(q=>q!==b&&q.key&&q.f===b.f&&q.axis===b.axis&&Math.abs(q.c-b.c)<(q.w+b.w)/2-.05)) out.splice(i,1); }
   TW.B=out;
@@ -20756,7 +20767,8 @@ function villageLane(C,li,zc){ street(C,-97,-26,zc-3,zc+3,"x",undefined,undefine
   LOTS.forEach(L=>{ if(L.lane||(L.ry?L.f-3!==zc:L.f+3!==zc)) return; const side=L.ry?1:-1, bx=L.x-L.w/2+.7, bz=L.f+side*-.45;
     const post=new T.Mesh(new T.CylinderGeometry(.05,.05,1.3,6),mat("#6b4a2e")); post.position.set(bx,.65,bz); C.g.add(post);
     const tx=lotTex(L.i); const bd=new T.Mesh(new T.PlaneGeometry(1.2,.75),new T.MeshBasicMaterial({map:tx,side:T.DoubleSide,toneMapped:false})); bd.position.set(bx,1.5,bz); bd.rotation.y=L.ry?Math.PI:0; bd.userData.keep=1; bd.userData.own=1; C.g.add(bd); TW.lotSign[L.i]=bd; });
-  for(const sd of [-1,1]){ const L2=LOTS.filter(L=>!L.lane&&(L.ry?1:-1)===sd&&(L.ry?L.f-3:L.f+3)===zc); const e=Math.max(...L2.map(L=>L.x+L.w/2)); for(let x=e+2.2;x<-28;x+=3.4) tree(C,x,zc+sd*(5+r()*2.5),.95+r()*.35); } }
+  if(li===2) rowBuild(C,["v2x"]); /* (12/29: two more houses where the trees of this side stood) */
+  for(const sd of [-1,1]){ if(li===2&&sd===1) continue; const L2=LOTS.filter(L=>!L.lane&&(L.ry?1:-1)===sd&&(L.ry?L.f-3:L.f+3)===zc); const e=Math.max(...L2.map(L=>L.x+L.w/2)); for(let x=e+2.2;x<-28;x+=3.4) tree(C,x,zc+sd*(5+r()*2.5),.95+r()*.35); } }
 /* ---- the districts: each knows its middle and its size; build(C) puts its things into C.g ---- */
 /* 天后大廈's faces: glass, white mullions, a slab line each floor, a few windows lit warm (painted once, the same every visit) */
 function aptNight(){ const M=APT_TX&&APT_TX.mats; if(!M) return; let n=0; try{ n=_dn.night; }catch(e){} const v=Math.round(Math.max(0,Math.min(1,(n-.15)/.6))*150)/100; M.forEach(m=>{ m.emissiveIntensity=v; }); (APT_TX.glow||[]).forEach(m=>{ m.opacity=Math.min(1,v*.55); m.visible=v>.01; }); }
@@ -20802,8 +20814,11 @@ const CH=[
  {id:"vil0",c:[-60,-64],r:38,build:C=>{ villageLane(C,0,-64); }},
  {id:"vil1",c:[-60,-84],r:38,build:C=>{ villageLane(C,1,-84); }},
  {id:"vil2",c:[-60,-104],r:38,build:C=>{ villageLane(C,2,-104); }},
+ /* (12/29) the lane along the river, houses on its south side, the river in front of the doors */
+ {id:"vil3",c:[-60,-120],r:38,build:C=>{ ground(C,"pave",-97,-26,-124.2,-119.6,.012,false,2); rowBuild(C,["vR"]); for(const x of [-87,-67.5,-47.7]) lamp(C,x,-123.8); }},
  {id:"laneE",c:[50,-108],r:22,build:C=>{ street(C,33.2,66,-111,-105,"x"); rowBuild(C,["hN2","hS2"]); for(const x of [40,54]) lamp(C,gapNear(["hN2"],x),-105.6); ground(C,"pave",62,70,-117,-99,.008,false,2); { const g=new T.Group(); C.g.add(g); pole(g,36,-110.6); pole(g,50,-110.6); pole(g,64,-110.6); wire(g,[36.4,-110.6],[50.4,-110.6],6.8,.5); wire(g,[50.4,-110.6],[64.4,-110.6],6.8,.5); vend(g,65.4,-105.6,Math.PI); } }},
- {id:"laneE2",c:[77,-108],r:14,build:C=>{ street(C,66,86.4,-111,-105,"x"); rowBuild(C,["hN3","hS3"]); ground(C,"plaza",66,87,-118,-111.6,.012,true,4); ground(C,"plaza",66,87,-104.4,-98,.012,true,4); for(const x of [70.4,77.2]) lamp(C,gapNear(["hN3"],x),-105.6); }},
+ {id:"laneE2",c:[77,-108],r:14,build:C=>{ street(C,66,86.4,-111,-105,"x"); rowBuild(C,["hN3","hS3"]); ground(C,"plaza",66,87,-118,-111.6,.012,true,4); ground(C,"plaza",66,87,-104.4,-98.7,.012,true,4); for(const x of [70.4,77.2]) lamp(C,gapNear(["hN3"],x),-105.6);
+   /* (12/29) the alley behind, and three of its six houses */ ground(C,"pave",60,87,-98.7,-94.6,.013,false,2); rowBuild(C,["eL"],[60,87]); for(const x of [71.2,85.9]) lamp(C,x,-98.3); }},
  {id:"pier",c:[28,-124],r:18,build:C=>{ street(C,25,33.2,-131,-105,"z",ROAD_A0,ROAD_A1); /* (11/17 主委「橋頭的磁磚也改成柏油路就好」: the street runs on to the bridge, no tiled square) */ const wood=mat("#8a6246",{roughness:.85}); /* 木板碼頭 (11/16 主委「那座橋請做成木板橋，不要是色塊」): planks with gaps, two beams under them, a rail on both sides */
    { const pw=[mat("#9a7050",{roughness:.85}),mat("#8a6246",{roughness:.85}),mat("#a87c58",{roughness:.85})], dk=mat("#5a3e2a",{roughness:.9}); /* (11/17 主委「釣魚碼頭地名移除 那邊做成一條過去對岸的橋」: the plank walk runs right across the river now) */ for(let k=0;k<28;k++){ const z=-130.6-k*.5; box(3.5,.07,.44,pw[k%3],28+((k*37)%7-3)*.01,.02,z,C.g); }
      for(const x of [26.6,29.4]) box(.16,.14,14,dk,x,-.08,-137.5,C.g); for(const x of [26.1,29.9]){ box(.07,.07,14,wood,x,.85,-137.5,C.g); for(let k=0;k<9;k++) box(.08,.85,.08,wood,x,.43,-130.7-k*1.7,C.g); } }
@@ -21517,12 +21532,15 @@ const NCH=[
    terrain(C,86.5,135,-120,-43.5,valleyH,valleyC);
    /* (11/28 主委「住宅區的路 請連貫起來」: one avenue from end to end, its sidewalks opening where each lane meets it; each lane in two pieces either side) */
    street(C,86.4,110,-111,-105,"x"); street(C,116,133,-111,-105,"x",undefined,undefined,{end1:1}); street(C,88,110,-81,-73,"x"); street(C,116,133,-81,-73,"x",undefined,undefined,{end1:1}); street(C,86.8,110,-61,-55,"x",undefined,undefined,{end0:1}); street(C,116,133,-61,-55,"x",undefined,undefined,{end1:1});
-   street(C,110,116,-118,-46,"z",undefined,undefined,{end0:1,end1:1});
+   street(C,110,116,-123.6,-46,"z",undefined,undefined,{end0:1,end1:1});
    rowBuild(C,["eA","eAs","eB","eBs","eC","eCs","eA2","eAs2","eB2","eBs2","eC2","eCs2"]);
    for(const x of [92,105,121,130]){ lamp(C,x,-105.6); lamp(C,x,-73.6); lamp(C,x,-55.6); }
-   /* the green between the lanes: a little park either side of the avenue */
-   for(const [x0,x1] of [[89,108.5],[117.5,132.5]]){ ground(C,"plaza",x0,x1,-96.4,-89.6,.012,true,4); for(let k=0;k<4;k++){ const x=x0+1.6+k*(x1-x0-3.2)/3; softTree(C,r,x,-97.8,1.05+r()*.3,r()<.25?"pink":""); } nbench(C,(x0+x1)/2-2.2,-93,Math.PI); nbench(C,(x0+x1)/2+2.2,-93,Math.PI); }
-   meadow(C,87,134,-118,-46,PHONE?400:700,160,valleyH,(x,z)=>(z>-98.6&&z<-87.4&&(x<109.5||x>116.5))||z>-48,11); }},
+   /* (12/29: the two greens between the lanes are eight houses now — see laneE2 for the other half of their alley — the lane beside 天后大廈 goes on to four more, and six stand along the river) */
+   ground(C,"pave",87,110,-98.7,-94.6,.013,false,2); rowBuild(C,["eL"],[87,110]); lamp(C,100.6,-98.3);
+   ground(C,"pave",71,87,-59.4,-55,.013,false,2); rowBuild(C,["eCw","eCsw"]);
+   ground(C,"pave",116,131,-98.7,-94.6,.013,false,2); rowBuild(C,["eL2"]); lamp(C,123.1,-98.3);
+   ground(C,"pave",80,131,-128.2,-123.6,.014,false,2); rowBuild(C,["eR","eR2"]); for(const x of [87.6,102.2,123.1]) lamp(C,x,-127.8);
+   meadow(C,87,134,-118,-46,PHONE?400:700,160,valleyH,(x,z)=>z>-48,11); }},
  {id:"front",c:[0,92],r:64,build:C0=>{ nmat(); lawnHole(); const r=rng(29); const C=FRONTG(C0);
    frontGround(C0); sea(C); sun(C);
    /* 椰子樹 on the sand (11/16): along the top of the beach and here and there down it — tall and short, thin and stout */
@@ -22171,8 +22189,6 @@ function town35Seats(){
   for(const [x,z] of XMAS_TABLES)for(const a of [.785,2.356,3.927,5.498]) /* (12/20 16:00 主委「聖誕廣場的桌子椅子改成每桌四個」) */
     TW.seat(x+Math.cos(a)*.85,z+Math.sin(a)*.85,Math.atan2(-Math.cos(a),-Math.sin(a)),.2,0);
   for(const [x,z,gy] of [[12,-125.1,.12],[0,-121],[17,-121],[44,-120.6],[55,-120.6]])benchSeats(x,z,0,.2,gy);
-  for(const [a,b] of [[89,108.5],[117.5,132.5]])for(const offset of [-2.2,2.2])
-    benchSeats((a+b)/2+offset,-93,Math.PI,.2);
   const {cx,cz,H:y}=MT;
   for(const a of [.6,2.3,4]) TW.seat(cx+Math.cos(a)*2,cz+Math.sin(a)*2,Math.atan2(-Math.cos(a),-Math.sin(a)),.06,y);
   for(const sz of [-.75,.75]) TW.seat(cx+2.4,cz+3.1+sz*1.05,sz<0?0:Math.PI,.16,y);
@@ -27900,7 +27916,7 @@ const LOTS_=()=>TOWNX.LOTS||[];
 const HM_P=[20000,40000,60000], HM_A=[13000,27000,40000], HM_N=["小房子","中房子","大房子"], HM_F=["小套房","中套房","大套房"], HM_ROOM=["房間 6×6","房間 10×8、角落有廁所","客廳 8×7、廚房 8×4、房間 6×8、廁所 6×3"], HM_DAY=864e5;
 const hmFlat=i=>isApt(i)||i===40; /* (a flat, and the house in the row on 老街: no outside of their own and no yard, a third cheaper) */
 const hmFull=(k,i)=>(hmFlat(i)?HM_A:HM_P)[k], hmP=(k,i)=>dPrice("tw:furn",hmFull(k,i)), hmN=(k,i)=>(hmFlat(i)?HM_F:HM_N)[k], hmF=n=>Math.round(n).toLocaleString("en-US");
-function hmReady(){ if(window.MZ_HM) return Promise.resolve(window.MZ_HM); if(hmReady.p) return hmReady.p; return hmReady.p=new Promise((ok,no)=>{ const e=document.createElement("script"); e.src="/v35/town/homes.js?v=h12"; e.onload=()=>{ try{ if(!window.MZ_HM) window.MZ_HM=window.MZ_HOMES(T,{gl1:!renderer.capabilities.isWebGL2}); ok(window.MZ_HM); }catch(x){ no(x); } }; e.onerror=()=>{ hmReady.p=null; no(Error("homes.js")); }; document.head.appendChild(e); }); }
+function hmReady(){ if(window.MZ_HM) return Promise.resolve(window.MZ_HM); if(hmReady.p) return hmReady.p; return hmReady.p=new Promise((ok,no)=>{ const e=document.createElement("script"); e.src="/v35/town/homes.js?v=h13"; e.onload=()=>{ try{ if(!window.MZ_HM) window.MZ_HM=window.MZ_HOMES(T,{gl1:!renderer.capabilities.isWebGL2}); ok(window.MZ_HM); }catch(x){ no(x); } }; e.onerror=()=>{ hmReady.p=null; no(Error("homes.js")); }; document.head.appendChild(e); }); }
 /* your own house, with what an owner from before the change is missing filled in: 小屋 → 小房子, 大間 or a built-up one → 大房子, free */
 function hmMine(){ const h=HMD(); if(!h.bk||typeof h.bk!=="object") h.bk={}; h.wd|=0; h.st|=0; if(h.cur<0) return h; const Lt=lotAny(h.cur); if(typeof h.t!=="number"){ h.t=Lt&&(Lt.k==="M"||h.up)?1:0; /* (12/28 主委「現在的大間就當中」: a 大間 bought before, or a 小屋 built up, is the middle size now; the big one adds the living room, the kitchen and the bathroom) */ h.pd=(Lt?Lt.p0||Lt.p:0)+(h.up?h.upP|0:0); }
   if(!hmFlat(h.cur)&&window.MZ_HM&&MZ_HM.has(h.cur)&&!(h.hc&&MZ_HM.valid(h.hc,h.cur))){ h.hc=MZ_HM.basic(h.cur,h.t); MZ_HM.grant(h.hc,h.cur,h.bk); const c=MZ_HM.cost(h.hc,h.cur); h.wd+=c[0]+(h.g0?0:60); h.st+=c[1]+(h.g0?0:50); h.g0=1; h.b0=1; h.cv=1; save(); }
@@ -27925,22 +27941,32 @@ async function hmUp(){ const h=hmMine(); if(!HSV.on||h.cur<0||!h.hc||hmFlat(h.cu
 function hmFit(k){ const h=hmMine(); let lost=0; if(h.hc&&window.MZ_HM&&MZ_HM.has(h.cur)){ for(const t of [0,1,2]) if(t!==k&&MZ_HM.norm(h.hc,h.cur)===MZ_HM.basic(h.cur,t)){ hmBase(h,k); return 0; } /* (still the basic look: the basic look of the new size) */ const r=MZ_HM.refit(h.hc,h.cur,k); if(r){ if(r.up) hmFree(h,r.code); else h.hc=r.code; lost=r.lost; } } return lost; }
 const lotAny=i=>{ if(isApt(i)){ const k=(i-APT0)%8<5?"S":"M"; return {i,k,p:TOWNX.LOT_SZ[k].p,apt:1}; } return LOTS_()[i]; }; /* a house of 天后新村／住宅巷／東村, or a flat in 天后大廈 */
 const HSV={on:false,list:{},at:0,busy:false}; /* the lobby's list: lot → {n, pub, mine} */
-async function hsFetch(force){ if(HSV.busy){ if(force){ try{ await HSV.p; }catch(e){} } else return; } if(!force&&Date.now()-HSV.at<45000) return; HSV.busy=true; HSV.at=Date.now(); let done; HSV.p=new Promise(r=>done=r); try{ const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),4000); const r=await fetch("/houses"+(HSV.ck?"?ck="+HSV.ck:""),{cache:"no-store",signal:ctl.signal}); clearTimeout(t); const j=await r.json(); if(j&&j.ok&&Array.isArray(j.list)){ HSV.on=true; const was=HSV.list; HSV.list={}; j.list.forEach(h=>{ HSV.list[h.l]=h; if(j.same&&!h.c&&was[h.l]&&was[h.l].n===h.n&&was[h.l].c) h.c=was[h.l].c; }); HSV.ck=j.ck||0; HSV.at=Date.now();
-    if(j.sold&&j.sold.l!=null){ const hh=HMD(), Lt=lotAny(j.sold.l), nm=lotNm(j.sold.l), owed=j.sold.ln|0;
+async function hsFetch(force){ if(HSV.busy){ if(force){ try{ await HSV.p; }catch(e){} } else return; } if(!force&&Date.now()-HSV.at<45000) return; HSV.busy=true; HSV.at=Date.now(); let done; HSV.p=new Promise(r=>done=r); try{ const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),4000); const key=me.sp?ck():""; HSV.key=!!key; /* (the chair's page also learns who has been away for 7 days) */ const r=await fetch("/houses"+(HSV.ck?"?ck="+HSV.ck:""),{cache:"no-store",signal:ctl.signal,headers:key?{"x-key":key}:{}}); clearTimeout(t); const j=await r.json(); if(j&&j.ok&&Array.isArray(j.list)){ HSV.on=true; const was=HSV.list; HSV.list={}; j.list.forEach(h=>{ HSV.list[h.l]=h; if(j.same&&!h.c&&was[h.l]&&was[h.l].n===h.n&&was[h.l].c) h.c=was[h.l].c; }); HSV.ck=j.ck||0; HSV.at=Date.now();
+    if(j.sold&&j.sold.l!=null&&HMD().sdAt===j.sold.at) hsPost({op:"soldAck"}); /* (paid already; the answer got lost last time) */
+    else if(j.sold&&j.sold.l!=null){ const hh=HMD(); hh.sdAt=j.sold.at; const Lt=lotAny(j.sold.l), nm=lotNm(j.sold.l), owed=j.sold.ln|0;
       if(j.sold.fc){ hmGone(hh); save(); try{ profSave(true); }catch(e){} hsPost({op:"soldAck"}); setTimeout(()=>{ try{ openSheet("hsold","🏠 房子被抵押了",`<p class="lead">貸款到期還差 <b>${hmF(owed)}</b> 沒還清，${nm}被收走了，已經還的錢不退。</p><p>家具在背包裡，買過的外觀、院子的東西、木頭和石頭都還是你的。</p><p class="note">存夠錢可以再買一間。30 天內不能再貸款。</p><div class="row"><button class="primary" data-act="closeSheet">知道了</button></div>`); }catch(e){} },2500); }
       else { /* (12/9 主委「超過七天沒上的人 房子會出售 錢退給該玩家 家具一樣保存 但房子會讓出來給別人」: the full price back, less what is still owed on it) */
       const paid=typeof hh.pd==="number"?hh.pd:(Lt?Lt.p0||Lt.p:0)+(j.sold.up?(hh.upP|0):0), back=Math.max(0,paid-owed); if(back>0) bag.coins+=back; hmGone(hh); save(); try{ profSave(true); }catch(e){}
-      hsPost({op:"soldAck"}); setTimeout(()=>{ try{ openSheet("hsold","🏠 房子賣掉了",`<p class="lead">你超過 7 天沒有上線，${nm}已經讓給別人了。</p><p>退給你 <b>${hmF(back)}</b> 平安幣（買房子和擴建的錢全部退回${owed?`，已經扣掉還沒還的貸款 ${hmF(owed)}`:""}）。</p><p class="note">家具、買過的外觀和院子的東西都還在；想要的話可以再買一間房子。</p><div class="row"><button class="primary" data-act="closeSheet">知道了</button></div>`); }catch(e){} },2500); } }
+      hsPost({op:"soldAck"}); setTimeout(()=>{ try{ openSheet("hsold",j.sold.ev?"🏠 房子退租了":"🏠 房子賣掉了",`<p class="lead">${j.sold.ev?`你有 ${j.sold.aw||7} 天沒有上線，主委先幫你把${nm}退掉了。`:`你超過 7 天沒有上線，${nm}已經讓給別人了。`}</p><p>退給你 <b>${hmF(back)}</b> 平安幣（買房子和擴建的錢全部退回${owed?`，已經扣掉還沒還的貸款 ${hmF(owed)}`:""}）。</p><p class="note">家具、買過的外觀和院子的東西都還在；想要的話可以再買一間房子。</p><div class="row"><button class="primary" data-act="closeSheet">知道了</button></div>`); }catch(e){} },2500); } }
     const m=j.list.find(h=>h.mine), h=HMD(); j.list.forEach(q=>{ if(q.up) try{ TOWNX.lotUp(q.l); }catch(e){} }); if(m){ h.own=[m.l]; h.cur=m.l; h.pub=!!m.pub; if(m.up) h.up=1; if(typeof m.t==="number"){ if(typeof h.t==="number"&&m.t<h.t){ h.t=m.t; h.pd=Math.min(h.pd|0,hmFull(m.t,m.l)); } else { hmMine(); h.t=m.t; } } else { hmMine(); setTimeout(()=>hsPost({op:"tier",t:hmMine().t,init:1}),1800); } h.ln=m.ln||null; if(!h.hc&&m.c) h.hc=m.c; } else if(h.cur>=0&&HSV.list[h.cur]){ hmGone(h); }
     h.nl=j.nl||0;
     if(j.def&&m){ /* the loan for a bigger house ran out: back to the size it had */ const D=j.def; h.t=D.t; h.pd=Math.min(h.pd|0,hmFull(D.t,m.l)); const lost=hmFit(D.t); try{ ROOMX.shrinkTo&&hmReady().then(()=>ROOMX.shrinkTo(D.t)); }catch(e){} save(); try{ profSave(true); }catch(e){} hsPost({op:"defAck"}); setTimeout(()=>{ try{ openSheet("hdef","🏠 房子退回原本的大小",`<p class="lead">擴建的貸款到期還差 <b>${hmF(D.ln)}</b> 沒還清，房子退回原本的${hmN(D.t,m.l)}，已經還的錢不退。</p><p>放不下的家具收回背包了${lost?`，院子有 ${lost} 樣東西擋到，也先收起來了`:""}，都還是你的。</p><p class="note">30 天內不能再貸款。</p><div class="row"><button class="primary" data-act="closeSheet">知道了</button></div>`); }catch(e){} },2500); }
     hmMine(); if(m&&h.hc&&!hmFlat(m.l)&&m.c!==h.hc&&!(SHOPX&&SHOPX.on)) setTimeout(hmUp,3600);
     save(); lotRefreshAll(); } }catch(e){ console.warn("houses",e); } HSV.busy=false; done(); }
-async function hsPost(b){ for(let n=0;n<4;n++){ let j=null; try{ const r=await fetch("/house",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}); j=await r.json(); }catch(e){ return null; } if(!j||!j.slow) return j; await new Promise(f=>setTimeout(f,1600)); /* (the server takes one change every 1.5 s) */ } return null; }
+async function hsPost(b,key){ for(let n=0;n<4;n++){ let j=null; try{ const r=await fetch("/house",{method:"POST",headers:{"content-type":"application/json",...(key?{"x-key":key}:{})},body:JSON.stringify(b)}); j=await r.json(); }catch(e){ return null; } if(!j||!j.slow) return j; await new Promise(f=>setTimeout(f,1600)); /* (the server takes one change every 1.5 s) */ } return null; }
 const lotOwner=i=>{ const h=HMD(); if(h.cur===i) return {mine:1,n:me.name||"我",pub:h.pub}; const s=HSV.list[i]; return s?{mine:0,n:s.n,pub:s.pub}:null; };
 const nm5=n=>{ n=String(n||"香客"); return n.length>5?n.slice(0,5)+"…":n; };
 const inHouse=i=>{ let n=0, owner=false; const o=lotOwner(i); try{ ROOM_PEERS.forEach(pr=>{ if(pr.hm===i){ n++; if(o&&pr.n===o.n) owner=true; } }); }catch(e){} return {n,owner}; };
-L.lotTxt=i=>{ const o=lotOwner(i); if(o&&o.mine) return {t:"我的家",s:o.pub?"🔓 開放參觀":"🔒 不公開",c:"#d9aa3d"}; if(o) return {t:nm5(o.n)+"的家",s:o.pub?"🔓 歡迎參觀":"🔒 不公開",c:"#3f6a8a"}; const Lt=LOTS_()[i]; return Lt?{t:"售",s:hmF(hmP(0,i))+" 幣起",c:"#b3261e"}:null; };
+/* 退租 (12/29 00:10 主委「如果七天沒上的玩家 請幫我在告示牌顯示一下 只有主委看的到 然後主委功能增加一個退租功能 點告示牌可以退租該玩家 他一樣會收到錢 家具也還在 只是房子退掉了」):
+   the server says how long an owner has been away only to a page that sends the chair's key, and checks key and days again when a house is given back */
+const hmAway=i=>{ const q=me.sp&&HSV.list[i]; return q&&!q.mine&&q.aw>=7?q.aw|0:0; };
+const hmAwayHtml=(i,o)=>{ if(!me.sp||!HSV.on) return ""; const d=hmAway(i); if(d) return `<div class="lf-row"><div class="t"><b>⏰ ${o.n} ${d} 天沒有上線</b><br><small>只有主委看得到。退租以後房子重新出售；他下次上線會收到當初付的錢，家具和買過的外觀都還在。</small></div><button class="secondary" data-act="hmEvict" data-v="${i}">退租</button></div>`; return HSV.key?"":`<p class="note">主委：這台設備還沒輸入管理密碼，所以看不到誰 7 天沒上線，也不能退租。到主委工具輸入一次就可以。</p>`; };
+HANDLERS.hmEvict=v=>{ const i=+v, o=lotOwner(i), d=hmAway(i); if(!o||!d) return; openSheet("lfLot3",`幫 ${o.n} 退租？`,`<p class="lead">${lotNm(i)}會重新掛上「售」，別人就可以買。</p><p>${o.n} 已經 ${d} 天沒有上線。他下次上線會看到通知，買房子和擴建付的錢全部退給他（還沒還的貸款先扣掉），家具、買過的外觀和院子的東西都留著。</p><p class="note">退租以後不能復原，他要重新買一間。</p><div class="row"><button class="primary" data-act="hmEvictDo" data-v="${i}">確定退租</button><button class="secondary" data-act="hmLotAgain" data-v="${i}">先不要</button></div>`); };
+HANDLERS.hmEvictDo=async v=>{ const i=+v, o=lotOwner(i), key=ck(); if(!me.sp||!o||HANDLERS.hmEvictDo.busy) return; if(!key){ toast("請先在主委工具輸入管理密碼",2600); return; } HANDLERS.hmEvictDo.busy=1; try{ const j=await hsPost({op:"evict",l:i,n:o.n},key);
+  if(j&&j.ok){ delete HSV.list[i]; lotRefreshAll(); openSheet("lfLot2","🏠 退租好了",`<p class="lead">${lotNm(i)}重新出售了。</p><p>${o.n} 下次上線會收到錢和通知，家具都還在他的背包裡。</p><div class="row"><button class="primary" data-act="closeSheet">知道了</button></div>`); return; }
+  if(j&&j.why==="key"){ forgetKey({status:200},j); toast(j.locked?"密碼錯太多次，今天先鎖住了":"密碼不對，請到主委工具重新輸入",3000); return; }
+  toast(j&&j.back?`${o.n} 剛剛有上線，不用退租了`:j&&j.gone?"這間房子已經換人了":"現在退不了，等一下再試",3000); await hsFetch(true); if(j) L.lot(i); }finally{ HANDLERS.hmEvictDo.busy=0; } };
+L.lotTxt=i=>{ const o=lotOwner(i); if(o&&o.mine) return {t:"我的家",s:o.pub?"🔓 開放參觀":"🔒 不公開",c:"#d9aa3d"}; const aw=hmAway(i); if(o&&aw) return {t:nm5(o.n)+"的家",s:`${aw} 天沒上線`,c:"#a5482a"}; if(o) return {t:nm5(o.n)+"的家",s:o.pub?"🔓 歡迎參觀":"🔒 不公開",c:"#3f6a8a"}; const Lt=LOTS_()[i]; return Lt?{t:"售",s:hmF(hmP(0,i))+" 幣起",c:"#b3261e"}:null; };
 function homeSpot(){ const h=HMD(); if(isApt(h.cur)) return {x:62,z:-58.8,y:38.2}; if(h.cur>=0){ try{ const q=window.MZ_TOWNH&&MZ_TOWNH.roof(h.cur); if(q) return q; }catch(e){} const Lt=LOTS_()[h.cur]; if(Lt) return {x:Lt.x,z:Lt.f+(Lt.ry?Lt.d/2:-Lt.d/2),y:Lt.fl*3.05+(Lt.k==="S"?3.4:4.6)}; } return null; }
 let HMK=null;
 /* 我的家 標記 (11/21 主委「我的家的標記太大 太低 用一個光束 上面再放一個家的符號 不用太大」): a soft golden beam of light rising from the
@@ -27971,7 +27997,7 @@ L.lot=async i=>{ const Lt=lotAny(i); if(!Lt) return; if(HMD().cur===i) try{ ROOM
      <div class="lf-row"><div class="t"><b>📐 換大小</b><br><small>擴建付差價就好，縮小不退錢。家具和外觀都留著。</small></div><button class="secondary" data-act="hmSize">看格局</button></div>
      <div class="lf-row"><div class="t"><b>${h.pub?"🔓 開放參觀":"🔒 不公開"}</b><br><small>${h.pub?"鎮上的人都可以進來看你的家；你在家的時候，大家會在房間裡看到你。":ap?"只有你自己進得去，別人輸入你的房號會看到「主人沒開放參觀」。":"只有你自己進得去，門牌上會寫「不公開」。"}</small></div><button class="secondary" data-act="lfLotPub">${h.pub?"改成不公開":"開放參觀"}</button></div>
      <div class="lf-row"><div class="t"><b>賣掉房子</b><br><small>退回一半的錢（${hmF(hmHalf(h))} 平安幣${h.ln?`，要先扣掉貸款 ${hmF(h.ln.l)}`:""}）。家具收回背包，買過的外觀和院子的東西都留著。</small></div><button class="secondary" data-act="lfLotSell">賣掉</button></div>`); return; }
-  if(o){ openSheet("lfLot","🏡 "+o.n+"的家",`<p class="lead">門牌：${lotNm(i)}・<b>${o.n}</b>的家（${hmN(k,i)}）。</p>${who}${o.pub?`<div class="row"><button class="primary" data-act="lfLotVisit" data-v="${i}">進去參觀</button></div><p class="note">主人開放大家參觀。進去以後可以坐坐椅子、躺躺床，但不能動主人的家具。</p>`:`<p class="note">🔒 主人沒有開放參觀。</p>`}`); return; }
+  if(o){ openSheet("lfLot","🏡 "+o.n+"的家",`<p class="lead">門牌：${lotNm(i)}・<b>${o.n}</b>的家（${hmN(k,i)}）。</p>${who}${o.pub?`<div class="row"><button class="primary" data-act="lfLotVisit" data-v="${i}">進去參觀</button></div><p class="note">主人開放大家參觀。進去以後可以坐坐椅子、躺躺床，但不能動主人的家具。</p>`:`<p class="note">🔒 主人沒有開放參觀。</p>`}${hmAwayHtml(i,o)}`); return; }
   const mine=h.cur, sp0=shopDisc("tw:furn")?"家具行美雲幫你跟屋主談了折扣。":"";
   openSheet("lfLot",(ap?"🏢 ":"🏡 ")+lotNm(i),`<p class="lead">${ap?"這一戶還沒有人住。":"門口的牌子：<b>售</b>。"}先選大小，以後可以擴建也可以縮小。</p>
    ${[0,1,2].map(q=>hmCard(q,i,`${mine>=0?"":`<button class="primary" data-act="hmDeal" data-v="${i}:${q}">買這個</button>`}<button class="secondary" data-act="lfLotPeek" data-v="${i}:${q}">👀 看空屋</button>`)).join("")}
@@ -28039,8 +28065,10 @@ L.apt=async()=>{ await hsFetch(true); const h=HMD(), mineA=isApt(h.cur), tk=new 
    ${mineA?`<div class="row"><button class="primary" data-act="lfLotIn" data-v="${h.cur}">🏠 回自己家（${aptNo(h.cur)} 號房）</button><button class="secondary" data-act="aptMine">⚙️ 我的房間設定</button></div>`:""}
    <div class="lf-row"><div class="t"><b>🔢 去幾號房？</b><br><small>2 到 10 樓，每層 01–08 號，例如 803。</small></div></div>
    <div class="row"><input id="aptNo" type="tel" inputmode="numeric" maxlength="4" placeholder="房號" style="width:7em;font-size:20px;padding:8px 10px;border-radius:10px;border:1px solid #d8c9a8;text-align:center"><button class="primary" data-act="aptGo">去這一間</button></div>
-   ${h.cur<0?`<div class="lf-row"><div class="t"><b>🔑 還沒有家？</b><br><small>天后大廈現在還有 ${Math.max(0,free)} 戶空著。小套房 13,000、中套房 27,000、大套房 40,000，格局跟天后新村一樣，便宜三分之一（不能改外觀，也沒有院子）。</small></div><button class="secondary" data-act="aptFree">看空房</button></div>`:!mineA?`<p class="note">你的家在${lotNm(h.cur)}。一個人只能有一個家。</p>`:""}`);
+   ${h.cur<0?`<div class="lf-row"><div class="t"><b>🔑 還沒有家？</b><br><small>天后大廈現在還有 ${Math.max(0,free)} 戶空著。小套房 13,000、中套房 27,000、大套房 40,000，格局跟天后新村一樣，便宜三分之一（不能改外觀，也沒有院子）。</small></div><button class="secondary" data-act="aptFree">看空房</button></div>`:!mineA?`<p class="note">你的家在${lotNm(h.cur)}。一個人只能有一個家。</p>`:""}${aptAway()}`);
   setTimeout(()=>{ try{ const el=document.getElementById("aptNo"); if(el) el.addEventListener("keydown",e=>{ if(e.key==="Enter") HANDLERS.aptGo(); }); }catch(e){} },50); };
+/* the flats have no boards of their own, so the chair reads here who has been away for 7 days (12/29); a room number opens that flat, with 退租 */
+const aptAway=()=>{ if(!me.sp||!HSV.on) return ""; const A=aptTaken().filter(hmAway).sort((a,b)=>a-b); return A.length?`<div class="lf-row"><div class="t"><b>⏰ 7 天以上沒上線</b><br><small>只有主委看得到。點房號可以退租。</small><div class="chips" style="margin-top:8px">${A.map(i=>`<button class="chip" data-act="aptUnit" data-v="${i}">${aptNo(i)}・${nm5(HSV.list[i].n)}・${hmAway(i)} 天</button>`).join("")}</div></div></div>`:""; };
 HANDLERS.aptOpen=()=>L.apt();
 HANDLERS.aptMine=()=>{ const h=HMD(); if(isApt(h.cur)) L.lot(h.cur); };
 HANDLERS.aptGo=async()=>{ const el=document.getElementById("aptNo"), raw=String(el&&el.value||"").replace(/[^0-9]/g,""), i=aptOf(raw);
@@ -31358,7 +31386,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       const w=woodTx(i),key=JSON.stringify([w.title,w.sub]);
       const at=window.MZ_TOWNH?.sign?.(i);
       let entry=LS.b[i];
-      if(entry&&at&&(Math.abs(entry.g.position.x-at.x)>.02||Math.abs(entry.g.position.z-at.z)>.02)){const y=M.zone?.ground(at.x,at.z);entry.g.position.set(at.x,Number.isFinite(y)?y:0,at.z);entry.g.updateMatrix();entry.g.updateMatrixWorld(true);added=true;}
+      if(entry&&at&&(Math.abs(entry.g.position.x-at.x)>.02||Math.abs(entry.g.position.z-at.z)>.02)){const y=M.zone?.ground(at.x,at.z);entry.g.position.set(at.x,Number.isFinite(y)?y:0,at.z);entry.hit?.position.set(at.x,1.1,at.z);entry.g.updateMatrix();entry.g.updateMatrixWorld(true);added=true;}
       if(entry?.face.key===key)continue;
       const face=signFace35(w);
       if(!entry){
@@ -31366,7 +31394,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
         const g=new T.Group();g.position.set(x,Number.isFinite(y)?y:0,z);g.rotation.y=lot.ry?Math.PI:0;
         const post=new T.Mesh(LS.post,LS.wood);post.position.y=.62;
         const board=new T.Mesh(LS.board,[LS.wood,face.mat]);board.position.y=1.55;g.add(post,board);
-        LS.g.add(g);LS.b[i]={face,board,g};added=true;
+        LS.g.add(g);LS.b[i]={face,board,g,hit:addHit("tw:lot:"+i,x,0,z,.75,2.2)};added=true; /* (12/29: a tap on the board itself counts — some boards stood outside the area of their own house) */
       }else{
         entry.board.material[1]=face.mat;releaseFace35(entry.face);entry.face=face;
       }
@@ -31768,7 +31796,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-h6":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-s6":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h5":f==="town/homes.js"?"?v=h12":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-h7":f==="town/land.js"?"?v=35.9.90-l1":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-s6":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h5":f==="town/homes.js"?"?v=h13":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");

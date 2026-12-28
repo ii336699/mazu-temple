@@ -246,14 +246,15 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
    const k=((767-j)*1024+i)*4;
    mask28.data[k]=255;mask28.data[k+1]=mask28.data[k+2]=mask28.data[k+3]=0;
   }
-  // Yards bring their own ground: no town grass or meadow flowers inside a plot.
-  for(const p of window.MZ_HM?.PLOTS||[]){
-   const z0=p.back?p.z:p.z-p.d,z1=z0+p.d;
+  // Yards bring their own ground: no town grass or meadow flowers inside a plot, nor on the lanes of the new houses (12/29).
+  const bare28=(x0,x1,z0,z1)=>{
    for(let j=Math.max(0,Math.floor((z0+132)*4-.5));j<=Math.min(767,Math.ceil((z1+132)*4-.5));j++)
-    for(let i=Math.max(0,Math.floor((p.x-p.w/2+110)*4-.5));i<=Math.min(1023,Math.ceil((p.x+p.w/2+110)*4-.5));i++){
+    for(let i=Math.max(0,Math.floor((x0+110)*4-.5));i<=Math.min(1023,Math.ceil((x1+110)*4-.5));i++){
      const k=((767-j)*1024+i)*4;mask28.data[k]=255;mask28.data[k+1]=mask28.data[k+2]=mask28.data[k+3]=0;
     }
-  }
+  };
+  for(const p of window.MZ_HM?.PLOTS||[]){const z0=p.back?p.z:p.z-p.d;bare28(p.x-p.w/2,p.x+p.w/2,z0,z0+p.d);}
+  for(const q of [[-96.7,-26.3,-123.9,-119.9],[59.2,130.6,-98.4,-94.9],[79.8,130.6,-127.9,-123.9],[110.3,115.7,-127.9,-117],[70.8,87.3,-59.1,-55.3]])bare28(...q);
   field.mask.needsUpdate=true;
  }
  const lawn=forest.townLawn(group,field.mask,field.grass,view);
@@ -443,7 +444,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
  return {...forest,omitSea35:o=>seaOmit.push(o),combined:true,previewSea35:sea.preview35,previewFloor35:paving.preview35,roofs35,underRoof35,setWeather35,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
   east28,insideBounds:(x,z)=>z<=-123||x> -101&&x<137||east28.limit(x,z),
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
-  townLots:layout.town,sideFix35,innControls:{tv:I.tv,curt:I.curt},
+  townLots:[...layout.town,...(window.MZ_TOWNB||[]).filter(b=>b.lot>=103)],sideFix35,innControls:{tv:I.tv,curt:I.curt},
   staticView35:staticView35(T,[city,temple,coast,road],sky,sun),
   snowState(on){
    for(const [m,amount,shine] of panes28){

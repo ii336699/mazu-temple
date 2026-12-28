@@ -7,8 +7,8 @@ const clean=(v,n)=>String(v||'').replace(/[<>&"]/g,'').slice(0,n);
 export const store=new Map(); const ctx={storage:{get:async k=>{const v=store.get(k);return v===undefined?undefined:structuredClone(v)},put:async(k,v)=>{store.set(k,structuredClone(v))},delete:async k=>store.delete(k)}};
 let shift=0; const D={now:()=>Date.now()+shift}; const json=o=>new Response(JSON.stringify(o),{headers:{'content-type':'application/json'}});
 const F=new (Object.getPrototypeOf(async function(){}).constructor)('url','req','json','clean','Date','crypto',body.replace(/now - \(this\.lastHouse\.get\(uid\) \|\| 0\) < 1500/,'false')+'\nreturn json({ok:false,fell:1});');
-const self={ctx};
-export async function call(uid,path,b){ const url=new URL('http://x'+path); const req=new Request(url,b?{method:'POST',headers:{'x-uid':uid},body:JSON.stringify(b)}:{headers:{'x-uid':uid}}); return (await F.call(self,url,req,json,clean,D,{randomUUID:()=>'u'})).json(); }
+const self={ctx,checkKey:async q=>q.headers.get('x-key')==='chair'?{ok:true}:{ok:false}};
+export async function call(uid,path,b,key){ const url=new URL('http://x'+path); const req=new Request(url,b?{method:'POST',headers:{'x-uid':uid,'x-key':key||''},body:JSON.stringify(b)}:{headers:{'x-uid':uid,'x-key':key||''}}); return (await F.call(self,url,req,json,clean,D,{randomUUID:()=>'u'})).json(); }
 export const day=n=>{shift+=n*864e5;}; export const setShift=n=>{shift=n};
 if(process.argv[2]==='test'){
  const eq=(n,x,y)=>{const ok=JSON.stringify(x)===JSON.stringify(y);console.log(ok?'ok  ':'BAD ',n,ok?'':JSON.stringify(x)+' ≠ '+JSON.stringify(y));};
@@ -28,7 +28,18 @@ if(process.argv[2]==='test'){
  r=await call(V,'/houses');eq('買房沒還清被抵押',[r.list.some(x=>x.mine),r.sold.fc,r.sold.ln],[false,1,27000]);await call(V,'/house',{op:'soldAck'});r=await call(V,'/houses');eq('知道了就不再說',r.sold,null);
  r=await call(U,'/house',{op:'defAck'});r=await call(U,'/houses');eq('退回通知收掉',r.def,null);
  day(31);r=await call(U,'/house',{op:'tier',t:2,ln:20000});eq('30 天後可以再貸',[r.ok,r.ln.f],[true,1]);r=await call(U,'/house',{op:'tier',t:0});eq('縮小後 from 也跟著',r.ln.f,0);r=await call(U,'/house',{op:'pay',a:20000});eq('還清',r.ln,null);
- store.set('HS',{...store.get('HS'),5:{u:W,n:'丙',pub:true,at:D.now()-8*864e5,up:1,ln:{s:9,l:7,d:D.now()+864e5,f:0}}});store.set('F:'+W,{at:D.now()-8*864e5});store.set('HSW',0);r=await call(W,'/houses');eq('七天沒上線讓出，附欠款',[r.sold.up,r.sold.ln,r.list.some(x=>x.l===5)],[1,7,false]);
+ /* 主委退租（12/29）：七天沒上線不會自動賣掉，只有帶主委密碼的人看得到天數、按得了退租 */
+ store.set('HS',{...store.get('HS'),5:{u:W,n:'丙',pub:true,at:D.now()-60*864e5,up:1,t:1,ln:{s:9,l:7,d:D.now()+9*864e5,f:0}}});store.set('F:'+W,{at:D.now(),play:D.now()-8.5*864e5,full:{x:1}});store.set('HR:5','room');
+ r=await call(U,'/houses');eq('一般玩家看不到天數，房子也還在',[r.list.some(x=>x.l===5),r.list.some(x=>'aw' in x)],[true,false]);
+ r=await call(U,'/houses',null,'wrong');eq('密碼不對也看不到',r.list.some(x=>'aw' in x),false);
+ r=await call(U,'/houses',null,'chair');eq('主委看得到幾天，其他人沒標',r.list.filter(x=>x.aw).map(x=>[x.l,x.aw]),[[5,8]]);
+ r=await call(U,'/house',{op:'evict',l:5,n:'丙'});eq('沒有密碼不能退租',[r.ok,r.why,!!store.get('HS')[5]],[false,'key',true]);
+ r=await call(U,'/house',{op:'evict',l:5,n:'別人'},'chair');eq('換人了不能退',[r.ok,r.gone],[false,true]);
+ store.set('F:'+W,{play:D.now()-3600e3});r=await call(U,'/house',{op:'evict',l:5,n:'丙'},'chair');eq('剛回來上線就不能退',[r.ok,r.back,!!store.get('HS')[5]],[false,true,true]);
+ store.set('F:'+W,{play:D.now()-8.5*864e5,full:{x:1}});r=await call(U,'/house',{op:'evict',l:5,n:'丙'},'chair');eq('退租成功',[r.ok,r.n,!!store.get('HS')[5],store.has('HR:5'),store.get('F:'+W).full.x],[true,'丙',false,false,1]);
+ r=await call(U,'/house',{op:'evict',l:5,n:'丙'},'chair');eq('不會退兩次',[r.ok,r.gone],[false,true]);
+ r=await call(W,'/houses');eq('他回來會收到通知（附欠款、天數）',[r.sold.l,r.sold.ev,r.sold.aw,r.sold.up,r.sold.ln,r.list.some(x=>x.mine)],[5,1,8,1,7,false]);
+ await call(W,'/house',{op:'soldAck'});r=await call(W,'/houses');eq('收過就不再發',r.sold,null);r=await call(W,'/house',{op:'buy',l:103,n:'丙',t:0});eq('可以再買一間（新蓋的 103）',r.ok,true);
  r=await call(U,'/house',{op:'sell'});eq('賣掉',r.ok,true);
  process.exit();
 }

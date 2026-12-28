@@ -1309,14 +1309,13 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/houses" || url.pathname === "/house") { // 天后新村 (11/16): 40 houses, one owner each, one house per player; the owner decides whether others may come in
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
       const HS = (await this.ctx.storage.get("HS")) || {}; const mine = () => { for (const l in HS) if (HS[l].u === uid) return +l; return -1; };
-      { /* (12/9 主委「超過七天沒上的人 房子會出售 錢退給該玩家 家具一樣保存 但房子會讓出來給別人 如果現在就可以查詢 前面七天都沒上的人那就直接執行」):
-           at most once an hour, every house whose owner has not played for 7 days (last save, else when bought) goes back on sale; HSOLD:<uid> tells
-           that player's page to give the full price back (the furniture is in their own save, not the house); HSLOG keeps who and when. */
-        const tn = Date.now(), SW = (await this.ctx.storage.get("HSW")) || 0;
-        if (tn - SW > 3600e3) { await this.ctx.storage.put("HSW", tn); const log = [];
-          for (const l of Object.keys(HS)) { const H = HS[l]; if (!H || !H.u) continue; const F = await this.ctx.storage.get("F:" + H.u); const last = Math.max(Number(F && (F.play || F.at)) || 0, Number(H.at) || 0);
-            if (tn - last > 7 * 864e5) { await this.ctx.storage.put("HSOLD:" + H.u, { l: +l, up: H.up ? 1 : 0, ln: H.ln ? H.ln.l : 0, at: tn }); delete HS[l]; await this.ctx.storage.delete("HR:" + l); log.push({ l: +l, n: H.n, u: H.u, last, at: tn }); } }
-          if (log.length) { await this.ctx.storage.put("HS", HS); const L0 = (await this.ctx.storage.get("HSLOG")) || []; await this.ctx.storage.put("HSLOG", L0.concat(log).slice(-500)); } } }
+      /* (12/9 主委「超過七天沒上的人 房子會出售」: a house used to go back on sale by itself after 7 days. 12/29 00:10 主委「如果七天沒上的玩家 請幫我在告示牌顯示一下
+         只有主委看的到 … 點告示牌可以退租該玩家 他一樣會收到錢 家具也還在 只是房子退掉了」: nothing happens by itself any more — the chair's page sees how many
+         days an owner has been away (o.aw, 7 or more) and may give the house back with op "evict". The last time each owner played is kept in memory:
+         it is read again only for someone who seemed to be away.) */
+      const lastPlay = async (H, fresh) => { const C = this.hsLast || (this.hsLast = new Map()), tn = Date.now(), c = C.get(H.u); if (!fresh && c && (tn - c.v < 7 * 864e5 || tn - c.at < 600e3)) return Math.max(c.v, Number(H.at) || 0);
+        const F = await this.ctx.storage.get("F:" + H.u), v = Number(F && (F.play || F.at)) || 0; C.set(H.u, { v, at: tn }); return Math.max(v, Number(H.at) || 0); };
+      const awayDays = async (H, fresh) => Math.floor((Date.now() - await lastPlay(H, fresh)) / 864e5);
       { /* (12/27 主委「可以貸款買 但一個月內要還清 沒還清房子會被抵押」「退回原本大小」) H.t = 0 小 1 中 2 大; H.ln = {s: sum, l: left, d: due, f: the size before, -1 = the house was bought
            with it}. Past the due time: back to the size it had, or the house goes back on sale. HSDEF / HSOLD tell the owner's page; HSNL = no new loan for 30 days. */
         const tn = Date.now(); let ch = false;
@@ -1324,9 +1323,9 @@ export class Lobby extends DurableObject {
           if (L0.f >= 0) { H.t = L0.f; H.up = L0.f > 0 ? 1 : 0; delete H.ln; await this.ctx.storage.put("HSDEF:" + H.u, { l: +l, t: L0.f, ln: L0.l, at: tn }); }
           else { await this.ctx.storage.put("HSOLD:" + H.u, { l: +l, fc: 1, ln: L0.l, at: tn }); delete HS[l]; await this.ctx.storage.delete("HR:" + l); const G0 = (await this.ctx.storage.get("HSLOG")) || []; await this.ctx.storage.put("HSLOG", G0.concat([{ l: +l, n: H.n, u: H.u, last: tn, at: tn, fc: 1 }]).slice(-500)); } }
         if (ch) await this.ctx.storage.put("HS", HS); }
-      if (url.pathname === "/houses") { const nl = (await this.ctx.storage.get("HSNL:" + uid)) || 0; const ck = (await this.ctx.storage.get("HSC")) || 1, same = Number(url.searchParams.get("ck")) === ck; /* (the designs are sent only when one has changed since this page last asked) */
+      if (url.pathname === "/houses") { const nl = (await this.ctx.storage.get("HSNL:" + uid)) || 0; const ck = (await this.ctx.storage.get("HSC")) || 1, same = Number(url.searchParams.get("ck")) === ck; const aw = {}; if (req.headers.get("x-key") && (await this.checkKey(req)).ok) for (const l in HS) { if (!HS[l] || !HS[l].u || HS[l].u === uid) continue; const d = await awayDays(HS[l]); if (d >= 7) aw[l] = d; } /* (the designs are sent only when one has changed since this page last asked) */
         return json({ ok: true, ck, same, sold: (await this.ctx.storage.get("HSOLD:" + uid)) || null, def: (await this.ctx.storage.get("HSDEF:" + uid)) || null, nl: nl > Date.now() ? nl : 0,
-        list: Object.keys(HS).map(l => { const H = HS[l], me = H.u === uid, o = { l: +l, n: H.n, pub: !!H.pub, up: !!H.up, dd: H.dd || "", mine: me }; if (H.t !== undefined) o.t = H.t; if (H.c && !same) o.c = H.c; if (me && H.ln) o.ln = H.ln; return o; }) }); }
+        list: Object.keys(HS).map(l => { const H = HS[l], me = H.u === uid, o = { l: +l, n: H.n, pub: !!H.pub, up: !!H.up, dd: H.dd || "", mine: me }; if (H.t !== undefined) o.t = H.t; if (H.c && !same) o.c = H.c; if (me && H.ln) o.ln = H.ln; if (aw[l]) o.aw = aw[l]; return o; }) }); }
       if (req.method === "GET") { const l = url.searchParams.get("l") | 0, H = HS[l]; if (!H) return json({ ok: false, empty: true }); if (!H.pub && H.u !== uid) return json({ ok: false, closed: true, n: H.n }); return json({ ok: true, n: H.n, pub: !!H.pub, up: !!H.up, room: (await this.ctx.storage.get("HR:" + l)) || "" }); }
       this.lastHouse = this.lastHouse || new Map(); const now = Date.now(); if (now - (this.lastHouse.get(uid) || 0) < 1500) return json({ ok: false, slow: true }); this.lastHouse.set(uid, now);
       let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), have = mine();
@@ -1337,6 +1336,11 @@ export class Lobby extends DurableObject {
         HS[l] = H; await this.ctx.storage.put("HS", HS); return json({ ok: true, ln: H.ln || null }); }
       if (op === "defAck") { await this.ctx.storage.delete("HSDEF:" + uid); return json({ ok: true }); }
       if (op === "soldAck") { await this.ctx.storage.delete("HSOLD:" + uid); return json({ ok: true }); }
+      if (op === "evict") { /* 主委退租: only a house whose owner has been away 7 days or more, looked up again at this moment; HSOLD tells the owner's page to pay back what the house cost (less an unpaid loan) */
+        const auth = await this.checkKey(req); if (!auth.ok) return json({ ...auth, ok: false, why: "key" }); const l = Math.floor(Number(b.l)), H = HS[l]; if (!H || !H.u || H.u === uid || (b.n && b.n !== H.n)) return json({ ok: false, gone: true });
+        const d = await awayDays(H, true); if (d < 7) return json({ ok: false, back: true }); const last = await lastPlay(H);
+        await this.ctx.storage.put("HSOLD:" + H.u, { l, up: H.up ? 1 : 0, ln: H.ln ? H.ln.l : 0, at: now, ev: 1, aw: d }); delete HS[l]; await this.ctx.storage.put("HS", HS); await this.ctx.storage.delete("HR:" + l);
+        const G0 = (await this.ctx.storage.get("HSLOG")) || []; await this.ctx.storage.put("HSLOG", G0.concat([{ l, n: H.n, u: H.u, last, at: now, ev: 1 }]).slice(-500)); return json({ ok: true, l, n: H.n }); }
       if (have < 0) return json({ ok: false, none: true });
       if (op === "sell") { delete HS[have]; await this.ctx.storage.put("HS", HS); await this.ctx.storage.delete("HR:" + have); return json({ ok: true, l: have }); }
       if (op === "up") { if (have < 0) return json({ ok: false }); HS[have].up = 1; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have }); } /* (11/26 主委「買小間房子的人 可以在裡面加蓋成大間 外觀也會變成兩層樓」「付完錢馬上完成」) */
