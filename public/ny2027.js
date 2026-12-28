@@ -355,7 +355,7 @@ function moon(){ const z=-24, b=.4393, B=n=>20.43+b*n, D=74.93, h0=A.ground(0,0)
 /* c: the middle of the area's sky, for turning towards; o: origin in the world; f: audience side; view: the 看煙火視角 camera; water: [level, x0,x1,z0,z1] the reflections show on */
 const STG={T:{n:"天后宮",o:[0,0],f:1,c:[0,40,-14],y0:3,run:temple,rs:1.55,see:[0,38],view:{cam:[0,6,50],tgt:[0,31,-14]}},
   S:{n:"海邊",o:[0,86],f:-1,c:[0,30,-50],y0:-1.4,run:sea,rs:1.36,see:[0,80],view:{cam:[0,5,68],tgt:[0,25,136]},water:[-1.35,-190,190,107,420]},
-  W:{n:"天后小鎮",o:[29,-96],f:1,c:[0,40,-20],y0:.3,run:town,rs:1.3,see:[29,-62],view:{cam:[29,3.2,-55],tgt:[29,27,-118]}},
+  W:{n:"天后小鎮",o:[29,-96],f:1,c:[0,40,-20],y0:.3,run:town,rs:1.3,see:[29,-62],view:{cam:[29,12.5,-54],tgt:[29,33.5,-118]}},
   F:{n:"森林",o:[66,-212],f:1,c:[0,60,0],y0:1,run:forest,rs:1.42,see:[58,-150],view:{cam:[58,14,-140],tgt:[66,45,-212]}},
   M:{n:"望月丘陵",o:[3000,0],f:1,c:[0,44,-20],y0:6,run:moon,rs:1.45,see:[3000,60],view:{cam:[3000,9.5,62],tgt:[3000,40,-20]}}};
 let ST=STG.T, key="", ci=0, lastT=-1e9, seed=1, dead=false;

@@ -4,7 +4,7 @@
 用法：python3 build.py <放 ESC-50 wav 的資料夾> <輸出資料夾>"""
 import sys, os, json, subprocess, numpy as np, soundfile as sf
 from scipy.signal import butter, sosfiltfilt, iirnotch, filtfilt
-SRC, OUT = sys.argv[1], sys.argv[2]; SR = 44100
+SRC, OUT = sys.argv[1], sys.argv[2]; SR = 44100; SMALL = len(sys.argv) > 3  # 第三個參數：只做小煙火用的小檔
 # (檔名, 開始秒, 長度秒, 要去掉的蟲鳴/口哨頻率)
 C = {
  "big": [("3-251617-A",.21,2.6),("3-251617-A",2.92,2.05),("1-115545-B",.21,3.4),("1-115545-C",.49,3.0),("1-115546-A",.61,2.6),("2-117615-C",3.34,1.6),("2-117615-D",1.97,1.55),("3-119120-C",1.94,1.42),("3-119120-C",3.4,1.55),("4-119648-D",3.42,1.5)],
@@ -13,6 +13,7 @@ C = {
  "crackle": [("4-119648-D",1.4,1.12),("3-119120-E",1.4,1.0),("3-119120-E",3.58,.95),("5-160614-B",1.0,1.5,1),("5-160614-B",2.5,1.7,1),("1-115545-A",.05,2.2),("5-160614-H",.0,1.9),("5-160614-E",1.0,.6),("1-160563-A",.0,1.6)],
  "lift": [("3-119120-A",2.72,.42),("3-119120-A",3.19,.7),("4-119647-A",.65,.6),("4-119648-C",2.74,.55),("4-119647-B",1.95,.5)],
 }
+if SMALL: C = {"pop": C["pop"], "crackle": [C["crackle"][i] for i in (0, 1, 7)]}
 def load(n):
     x, sr = sf.read(os.path.join(SRC, n + "-48.wav")); x = x if x.ndim == 1 else x.mean(1); assert sr == SR; return x
 def notch(x):
