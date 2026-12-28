@@ -65,6 +65,24 @@ async function actor(layer=0) {
     assert(b.setFromObject(prop(hero)).min.y>.04);
   }
   hero.userData.moving=false;
+  // 流蘇：笛子轉到哪個方向，穗尾都要在繩結的正下方（最多斜 20 度）
+  const plumb=(root,mover)=>{
+    const tips=[];root.traverse(o=>{if(o.userData.hang)tips.push(o)});assert(tips.length);
+    for(let i=0;i<60;i++){
+      mover.rotation.set(i*.71,i*1.13,i*.37);mover.updateMatrixWorld(true);
+      for(const o of tips){
+        o.userData.hang();
+        const a=new T.Vector3().applyMatrix4(o.matrixWorld),z=new T.Vector3(0,-.1,0).applyMatrix4(o.matrixWorld).sub(a).normalize();
+        assert(z.y<-.93,'流蘇沒有向下 '+z.y);
+        const w=new T.Matrix4().multiplyMatrices(o.parent.matrixWorld,o.matrix).elements;
+        o.matrixWorld.elements.forEach((e,k)=>assert(Math.abs(e-w[k])<1e-5));
+      }
+    }
+    mover.rotation.set(0,0,0);
+  };
+  {const g=new T.Group();g.add(K.model(T));plumb(g,g)}
+  {const g=new T.Group(),f=K.model(T);g.add(f);
+   await D.dress(f);plumb(prop(f),g);prop(f).traverse(o=>{if(o.isMesh&&!o.userData.hang)assert(!o.name.includes('流蘇'))});}
   for(const action of ['fish','fly','push','lift','cover']){
     hero.userData[action]=action==='fly'?{pit:.2,vy:0}:1;
     animate();assert(!grip(hero).visible);assert(!u.hold.some(m=>m.visible));

@@ -9,6 +9,13 @@
 
 
 
+## v125（12/29 凌晨）青竹笛：流蘇垂直、排歌、別人聽得到
+- 流蘇永遠向下：`wild/flutekit.js` 的 `hang()`；`three-maps/lakedizi.js` 讀模型時用 `cut()` 把流蘇從竹管剪開，畫之前才算方向（最多斜 20 度）。影子、倒影那兩份由 `LakeDizi.update` 一起算。
+- 小鎮手上拿著青竹笛，到雲湖也會拿著（`LakeMe.hand`；`S.holdDizi===0` 才是自己收起來）。`lakeme.js` 不再畫存下來的那支死的笛子。
+- 排歌：`MZFluteKit.songs / playSong / panel`。每人三首，每首最多 96 個音；存 `localStorage mz.flute.songs.<mz.id>`，小鎮再合進存檔 `bag.lf.fls`（每首留比較新的）。
+- 播放走跟自己按一樣的 `note(n,w) / off(w)`，w＝那個音要響的時間，所以別人聽到的拍子一樣。
+- 兩個玩家實際連線測：`tools/test/two/`（本機 `wrangler dev` 跑真的 worker）。結果：B 聽到的音和間隔跟 A 一樣，26 公尺外聽不到。
+
 ## v124（12/29 00:00）稱號要換上才有用、姜太公護符不戴也有用
 - 主委 12/28 23:42：水上飄、心靜都是「名字前面換上」才算。小鎮看 `DQ.title()`（59 → `lfSpeed` 快 5%；58 → `bugTry` 每一級機率加 5 個百分點）；雲湖、惡地看 `window.LakeTitle()`（讀 mz.bag 的 ttlX，兩秒一次）。
 - 姜太公護符：有就每天多釣 20 次（`jtgOn` 改看有沒有，不看有沒有戴）；雲湖 `hasAcc('jtgfu')`。

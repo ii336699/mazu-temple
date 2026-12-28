@@ -36,11 +36,13 @@ function start(){if(ME.on)return;if(!has())return;try{closeSheet()}catch(e){}
  const why=FX.bikeOn()?'先下車，再吹笛子':meAv.hold?'先把香放下，再吹笛子':FX.flying()?'先回到地上，再吹笛子':FX.morph()?'先變回自己，再吹笛子':'';if(why)return toast(why,2200);
  if(!held()){accState().hand=ID;saveBag();meAv.setAcc(myEq())}const a=ensureAudio();if(!a)toast('聲音關著，打開右上角的聲音才聽得到笛聲',2600);
  meAv.target.copy(meAv.pos);meAv.path=[];/* 轉過來面對鏡頭，看得到自己在吹 */if(meAv.seat<0)meAv.faceGoal=Math.atan2(camera.position.x-meAv.pos.x,camera.position.z-meAv.pos.y);
- ME.on=true;ME.s=Math.random().toString(36).slice(2,7);ME.t0=now();ME.ev=[];ME.n=0;ME.vo=a?KIT.voice(a,audioOut(a)):null;ME.vo&&ME.vo.set(vol());begin(meAv).on=true;ME.pan=KIT.panel({note,off,close:stop});/* 人往上移，不要被按鈕擋住 */window.MZ_FLUPAD=innerWidth<900?ME.pan.el.offsetHeight*2:0;document.body.classList.add('mz-flute');chip();markDirty()}
-const endCur=()=>{const e=ME.ev[ME.ev.length-1];if(e&&!e[2])e[2]=max(40,Math.round(now()-ME.t0-e[0]))};
-function note(n){endCur();ME.ev.push([Math.round(now()-ME.t0),n,0]);ME.n++;if(ME.ev.length>14)ME.ev.shift();if(!ME.vo){const a=ensureAudio();if(a)ME.vo=KIT.voice(a,audioOut(a))}if(ME.vo){ME.vo.set(vol());ME.vo.on_(n)}ME.last=now();const S=meAv._flu;S&&hit(S);puff(meAv,n);send()}
-function off(){endCur();ME.vo&&ME.vo.off();send()}
+ ME.on=true;ME.s=Math.random().toString(36).slice(2,7);ME.t0=now();ME.ev=[];ME.n=0;ME.vo=a?KIT.voice(a,audioOut(a)):null;ME.vo&&ME.vo.set(vol());begin(meAv).on=true;/* 人往上移，不要被按鈕擋住 */ME.pan=KIT.panel({note,off,close:stop,changed:()=>keepSongs(),sized:h=>{window.MZ_FLUPAD=innerWidth<900?min(h,380)*2:0}});document.body.classList.add('mz-flute');chip();markDirty()}
+/* w＝要在什麼時候發生（播放排好的歌會提早排，自己按就是現在） */const endCur=w=>{const e=ME.ev[ME.ev.length-1];if(e&&!e[2])e[2]=max(40,Math.round((w||now())-ME.t0-e[0]))},au=w=>w&&FX.ac?FX.ac.currentTime+max(0,w-now())/1000:0;
+function note(n,w){endCur(w);ME.ev.push([Math.round((w||now())-ME.t0),n,0]);ME.n++;if(ME.ev.length>14)ME.ev.shift();if(!ME.vo){const a=ensureAudio();if(a)ME.vo=KIT.voice(a,audioOut(a))}if(ME.vo){ME.vo.set(vol());ME.vo.on_(n,au(w))}ME.last=now();setTimeout(()=>{if(!ME.on)return;const S=meAv._flu;S&&hit(S);puff(meAv,n)},w?max(0,w-now()):0);send()}
+function off(w){endCur(w);ME.vo&&ME.vo.off(au(w));send()}
 function stop(){if(!ME.on)return;ME.on=false;endCur();if(ME.pan){const p=ME.pan;ME.pan=null;p.remove()}window.MZ_FLUPAD=0;ME.vo&&ME.vo.end();ME.vo=null;if(meAv.label)meAv.label.visible=true;if(meAv._flu)meAv._flu.on=false;document.body.classList.remove('mz-flute');chip();markDirty()}
+/* 三首歌收進存檔（bag.lf.fls），換手機也在；跟這台裝置的那一份比，每一首留比較新的 */
+let songT=0;const keepSongs=(quick)=>{try{const d=LX.LF(),a=KIT.songs.all(),b=Array.isArray(d.fls)?d.fls:[],m=KIT.songs.merge(a,b);if(JSON.stringify(m)!==JSON.stringify(a)){KIT.songs.put(m);ME.pan&&ME.pan.refresh()}if(m.some(o=>o.t)&&JSON.stringify(m)!==JSON.stringify(d.fls)){d.fls=m;saveBag();clearTimeout(songT);songT=setTimeout(()=>profSave(),quick?0:2500)}}catch(e){}};
 const out=()=>ME.on?[ME.s,Math.round(now()-ME.t0),ME.n-ME.ev.length,...ME.ev.flat()]:0;
 /* ---------- 別人吹：晚一點點放，節奏才會跟他按的一樣 ---------- */
 const LATE=1000,AHEAD=350,HEAR=26;const near=av=>hypot(av.pos.x-meAv.pos.x,av.pos.y-meAv.pos.y);
@@ -66,6 +68,6 @@ const chip=()=>{let s=false;try{s=!ME.on&&!LX.busy()&&held()&&has()&&meAv&&meAv.
 let raf=0;const loop=()=>{raf=requestAnimationFrame(loop);try{if(ME.on){/* 自己的名字會擋到笛子，吹的時候先收起來 */if(meAv.label)meAv.label.visible=false;if(!held()||meAv.hold||window.MZ_GLIDE)stop();else if(ME.vo)ME.vo.set(vol())}let L=null;remotes.forEach(av=>{if(av._fp)(L=L||[]).push(av)});if(L){if(L.length>1)L.sort((a,b)=>near(a)-near(b));/* 最多聽最近的三個人 */L.forEach((av,i)=>playPeer(av,av._fp,i<3))}}catch(e){if(!loop.e){loop.e=1;console.warn('笛子',e)}}};loop();
 /* ---------- 在雲湖做完《會笑的竹子》，吹笛人送的 ---------- */
 const gift=()=>{try{if(has())return;const s=JSON.parse(localStorage.getItem('yunhu.story.v2')||'{}');if(!(s.side&&s.side.cl_s07||(s.got||[]).some(g=>g.name==='青竹笛')))return;const id=JSON.parse(localStorage.getItem('mz.id')||'""'),w=localStorage.getItem('mz.flute.who');if(w&&w!==id)return;localStorage.setItem('mz.flute.who',id);giveAcc(ID);profSave();toast('🎵 吹笛人把「青竹笛」送給你了！裝在手上，按「吹笛」就可以吹',4600)}catch(e){}};
-gift();setInterval(gift,6000);/* 雲湖「靜心一分鐘」會出現一個假的主委：主委自己的裝置就用他現在的造型 */setInterval(()=>{try{localStorage.setItem('mz.sp',meAv&&meAv.sp?'1':'0')}catch(e){}},8000);document.addEventListener('visibilitychange',()=>document.hidden||gift());
+gift();setInterval(gift,6000);keepSongs();setInterval(()=>keepSongs(1),9000);/* 雲湖「靜心一分鐘」會出現一個假的主委：主委自己的裝置就用他現在的造型 */setInterval(()=>{try{localStorage.setItem('mz.sp',meAv&&meAv.sp?'1':'0')}catch(e){}},8000);document.addEventListener('visibilitychange',()=>document.hidden||gift());
 /* 這個檔比人物晚載入：手上本來就裝著的，現在才畫得出來 */try{if(held()){meAv.setAcc(myEq());markDirty()}}catch(e){}
 window.MZ_FLUTE={pay:()=>{const f=out();return f?{flu:f}:{}},start,stop,note,off,ME,peer,begin,hit,out,ID}})();

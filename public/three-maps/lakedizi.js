@@ -8,6 +8,7 @@ window.LakeDizi = (() => {
     if(!pending) {
       pending=Promise.resolve().then(()=>new THREE.GLTFLoader().loadAsync(url)).then(({scene})=>{
         if(!scene.getObjectByProperty('isMesh',true))throw Error(url);
+        cut(scene);
         source=scene;
         return scene;
       }).catch(error=>{
@@ -18,6 +19,60 @@ window.LakeDizi = (() => {
     }
     return pending;
   }
+  // 模型裡的流蘇跟竹管是同一塊，方向是固定的。讀進來以後把流蘇剪開，另外掛在繩結上，
+  // 才能不管笛子怎麼拿都垂向地面（主委 12/28 23:49）。
+  const KNOT=new THREE.Vector3();
+  let tassel=0;
+  function cut(scene) {
+    const found=[];
+    scene.traverse(o=>{if(o.isMesh)found.push(o)});
+    const loose=[];
+    for(const o of found) {
+      const g=o.geometry, p=g.attributes.position, n=p.count, ix=g.index?g.index.array:Array.from({length:n},(_,i)=>i);
+      // 同一個位置的點算同一點，找出一塊一塊分開的零件
+      const seen=new Map(), root=new Int32Array(n), at=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i};
+      for(let i=0;i<n;i++) {
+        const k=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*2e4)).join();
+        root[i]=seen.has(k)?seen.get(k):i; if(!seen.has(k))seen.set(k,i);
+      }
+      for(let i=0;i<ix.length;i+=3){const a=at(ix[i]);root[at(ix[i+1])]=a;root[at(ix[i+2])]=a}
+      const sum=new Map();
+      for(let i=0;i<n;i++){const a=at(i),s=sum.get(a)||[0,0];s[0]+=p.getY(i);s[1]++;sum.set(a,s)}
+      const hang=i=>{const s=sum.get(at(i));return s[0]/s[1]<-.030};
+      const body=[], drop=[];
+      for(let i=0;i<ix.length;i+=3)(hang(ix[i])?drop:body).push(ix[i],ix[i+1],ix[i+2]);
+      if(!drop.length)continue;
+      loose.push([o,drop]);
+      g.setIndex(body);
+    }
+    if(!loose.length)return;
+    // 繩結＝流蘇最上面那一圈的中心
+    let top=-9, low=9, cx=0, cz=0, c=0;
+    for(const [o,ids] of loose)for(const i of ids){const y=o.geometry.attributes.position.getY(i);top=Math.max(top,y);low=Math.min(low,y)}
+    for(const [o,ids] of loose)for(const i of ids){const p=o.geometry.attributes.position;if(p.getY(i)>top-.012){cx+=p.getX(i);cz+=p.getZ(i);c++}}
+    KNOT.set(cx/c,top,cz/c); tassel=top-low;
+    for(const [o,ids] of loose) {
+      const map=new Map(), list=[], index=ids.map(i=>{if(!map.has(i)){map.set(i,list.length);list.push(i)}return map.get(i)}), g=new THREE.BufferGeometry();
+      for(const [name,a] of Object.entries(o.geometry.attributes)) {
+        const k=a.itemSize, out=new Float32Array(list.length*k), get=['getX','getY','getZ','getW'];
+        const S=a.array||a.data.array, unit=!a.normalized?1:S instanceof Uint8Array?255:S instanceof Int8Array?127:S instanceof Uint16Array?65535:32767;
+        list.forEach((i,j)=>{for(let q=0;q<k;q++)out[j*k+q]=a[get[q]](i)/unit});
+        g.setAttribute(name,new THREE.BufferAttribute(out,k));
+      }
+      g.setIndex(index); g.translate(-KNOT.x,-KNOT.y,-KNOT.z);
+      g.computeBoundingSphere(); g.boundingSphere.center.set(0,0,0); g.boundingSphere.radius=tassel*1.15;
+      const m=new THREE.Mesh(g,o.material);
+      m.name='流蘇'; m.position.copy(KNOT); o.add(m);
+    }
+  }
+  function sway(item) {
+    const list=[];
+    item.traverse(o=>{if(o.name==='流蘇')list.push(o)});
+    const kit=window.MZFluteKit;
+    if(!list.length||!kit?.hang)return;
+    // 兩種材質分在兩片竹管底下，各自掛，晃的時候一起晃
+    for(const m of list)kit.hang(THREE,[m],KNOT,tassel);
+  }
   function model(mask) {
     const item=source.clone();
     item.name='雲湖 · 青竹笛';
@@ -25,6 +80,7 @@ window.LakeDizi = (() => {
       o.layers.mask=mask;
       if(o.isMesh)o.castShadow=!!(mask&32);
     });
+    sway(item);
     return item;
   }
   // KIT.lip 會以吹孔為中心把 +Y 轉向角色左側。新笛沿 X，吹孔在 +0.203 m。
@@ -104,6 +160,9 @@ window.LakeDizi = (() => {
     const swing=arm.rotation.x;
     arm.rotation.z=Math.max(.26,arm.rotation.z);
     state.grip.rotation.set(-.6*swing,2.075+Math.max(-.46,Math.min(0,swing)),.08);
+    // 影子和倒影那兩份不會自己更新流蘇，這裡一起算
+    state.grip.updateWorldMatrix(true,true);
+    state.grip.traverse(o=>o.userData.hang?.());
   }
   function setActive(value) {
     if(enabled===!!value)return;

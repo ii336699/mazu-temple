@@ -21,7 +21,8 @@
   const catalog=[flute,charm,...furniture], base='models/treasures/';
   const has=(s,c)=>!!c && Array.isArray(s?.got) && s.got.some(g=>g?.name===c.n);
   const pic=(c,style)=>'<img alt="" decoding="async" src="'+base+c.file+'.webp" style="object-fit:contain;'+style+'">';
-  const equipped=s=>has(s,flute)&&s.holdDizi===1;
+  /* 在小鎮就拿在手上的話，來雲湖也拿著；在這裡按過收起或手持，就照按的 */
+  const equipped=s=>s?.holdDizi===1&&has(s,flute)||s?.holdDizi!==0&&window.LakeMe?.hand==='bamboo_flute';
   function book(s) {
     const count=furniture.filter(c=>has(s,c)).length;
     const hand=has(s,flute)
@@ -43,7 +44,7 @@
   }
   function bind(lake,ui,panel,message) {
     const s=lake.S, sync=()=>window.LakeDizi?.setActive(equipped(s));
-    sync();
+    sync(); window.LakeMe?.ready?.then(sync);
     function refresh(){
       sync();
       const page=panel.querySelector('article');
@@ -62,7 +63,7 @@
     panel.addEventListener('click',e=>{
       if(!e.target.closest('button[data-yh-flute]')||!has(s,flute))return;
       e.stopPropagation();
-      if(equipped(s))delete s.holdDizi;
+      if(equipped(s))s.holdDizi=0;
       else s.holdDizi=1;
       lake.save(); refresh();
     });
