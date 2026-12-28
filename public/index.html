@@ -1834,11 +1834,11 @@ window.TianhouSky35=function(T){
   tex.needsUpdate=true;
   return tex;
  })();
- const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,extensions:{derivatives:true},depthWrite:false,fog:false,uniforms:{cumulus35:{value:0},grain35:{value:grain35},wind35:{value:0},phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
+ const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,extensions:{derivatives:true},depthWrite:false,fog:false,uniforms:{fwDim35:{value:0},cumulus35:{value:0},grain35:{value:grain35},wind35:{value:0},phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
 varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}`,fragmentShader:`
 varying vec3 ray;uniform float phase;uniform vec3 sunDir35,moonDir35,seaHaze35;uniform vec2 drift35;
-uniform float cumulus35,cloudCover35,lightning35,island35,wind35;
+uniform float cumulus35,cloudCover35,lightning35,island35,wind35,fwDim35;
 uniform sampler2D grain35;
 // World directions keep the dust lanes fixed as the player moves or turns.
 vec3 nightLights35(vec3 v,float az,float h){
@@ -1980,6 +1980,7 @@ void main(){
   c=mix(c,cloud,mix(clamp(cloudCover35*.87,0.,1.),1.,discMask35));
  }
  if(island35>0.&&v.y<0.)c=mix(c,vec3(.19,.40,.56)*(1.-.77*m),smoothstep(0.,.15,-v.y));
+ if(fwDim35>0.)c=mix(c,vec3(.016,.026,.066)*(1.9-1.1*clamp(v.y*1.6,0.,1.)),fwDim35*m); // 跨年煙火時極光、銀河退到後面，煙火才看得清楚
  c+=vec3(.65,.72,.88)*lightning35;
  gl_FragColor=vec4(c,1.);
 }
@@ -2185,6 +2186,7 @@ float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
  };
  skyDome.samplePhase35=(t,now)=>skyDome.sampleCycle35(preset(clampPhase(t)),now);
  skyDome.gamePhase35=(daySeconds,fw,lake,island,now=performance.now())=>{
+  u.fwDim35.value+=((fw?.dim35||0)-u.fwDim35.value)*.025;if(u.fwDim35.value<.004)u.fwDim35.value=0;
   const p=Number.isFinite(window.MZ_TOD)?window.MZ_TOD:(Date.now()/1000%daySeconds)/daySeconds;
   const show=!!(lake?.on||(!island?.on&&(fw?.on||(fw?.pendingAt>0&&fw.pendingAt-now<=4500))));
   // If the sky is already dark, never fast-forward through a sunrise.
@@ -9265,7 +9267,7 @@ function fwsLoad(){ if(FWS.st||typeof ensureAudio!=="function") return; const a=
     for(const g of ["big","boom","pop"]) for(const q of FWS.T[g]){ const i0=Math.max(0,((q[0]-.06)*sr)|0), i1=Math.min(d.length,((q[0]+.12)*sr)|0); let pk=0; for(let i=i0;i<i1;i++) pk=Math.max(pk,Math.abs(d[i])); let i=i0; while(i<i1&&Math.abs(d[i])<pk*.2) i++; L.push(i/sr-q[0]); }
     L.sort((x,y)=>x-y); FWS.sh=Math.max(-.05,Math.min(.1,L[L.length>>1]-.003)); FWS.b=b; FWS.t=performance.now(); }).catch(()=>{ FWS.st=0; FWS.bad=(FWS.bad|0)+1; if(FWS.bad>3) FWS.st=2; }); }
 setInterval(()=>{ if(FWS.b&&!FW.on&&!FW.pendingAt&&performance.now()-FWS.t>180000){ FWS.b=null; FWS.st=0; } },30000);
-function fwsOut(a){ if(FWS.out&&FWS.out.context===a) return FWS.out; const c=a.createDynamicsCompressor(); c.threshold.value=-12; c.knee.value=8; c.ratio.value=5; c.attack.value=.002; c.release.value=.22; c.connect(sfxBus(a)); const w=a.createGain(); w.gain.value=1; /* 回聲: two late, dull answers from the houses and the hills */
+function fwsOut(a){ if(FWS.out&&FWS.out.context===a) return FWS.out; const c=a.createDynamicsCompressor(); c.threshold.value=-12; c.knee.value=8; c.ratio.value=5; c.attack.value=.002; c.release.value=.22; { const m=a.createGain(); m.gain.value=.62; c.connect(m).connect(sfxBus(a)); } /* (the compressor makes everything louder by itself; brought back down so it never drowns the song) */ const w=a.createGain(); w.gain.value=1; /* 回聲: two late, dull answers from the houses and the hills */
   for(const [t,f,g] of [[.29,1100,.3],[.61,620,.24]]){ const dl=a.createDelay(1), lp=a.createBiquadFilter(), k=a.createGain(); dl.delayTime.value=t; lp.type="lowpass"; lp.frequency.value=f; k.gain.value=g; w.connect(dl).connect(lp).connect(k).connect(c); } FWS.wet=w; return FWS.out=c; }
 /* one piece: kind, distance, side (−1 … 1), loudness, speed */
 function fwsPlay(kind,d,pan,vol,rate,late=0){ const a=ac; if(!a||!FWS.b||a.state==="closed") return false; const max=Q.low?16:30; if(FWS.n>=max||(FWS.n>max*.6&&(kind==="pop"||kind==="lift"))) return true; const L=FWS.T[kind], R=FWS.re[kind]||(FWS.re[kind]=[]); let i=0; do i=(Math.random()*L.length)|0; while(R.includes(i)); R.push(i); if(R.length>Math.min(6,L.length-2)) R.shift();
@@ -9389,9 +9391,9 @@ const FW_SHOWS=[{n:"經典煙火秀",d:"3 分 36 秒・媽祖",len:218,song:"fws
 /* 跨年夜煙火 (12/25 16:02、12/28 14:08 主委「每個地區煙火不一樣 … 每個地區的時間不同 晚上21 22 23 00:00 各一場 最後一場在廟裡」): their own engine and programmes, in ny2027.js,
    fetched when a show is announced. Here: where each one is (ar), how a player gets there, the camera, the sound. A show stands at its real place: from the next area it is seen
    (and heard, softly) far off; its song plays only for those who are there. Midnight is for everybody: the countdown and the last words open in front of whoever is watching. */
-window.MZ_NYTEST=/[?&]fireworks\b/.test(location.search)&&/^(main-test-|localhost|127\.)/.test(location.hostname);
+window.MZ_NYTEST=/[?&]fireworks\b/.test(location.search)&&/^(ny-fw-test-|main-test-|localhost|127\.)/.test(location.hostname);
 const NYF={on:false,api:null,req:null,k:"T",tk:0,sn:{}};
-const FWSKY={get on(){ return FW.on||(NYF.on&&FW.pendingAt>0); },get pendingAt(){ return FW.pendingAt; }}; /* (the countdown is seen in a night sky) */
+const FWSKY={get on(){ return FW.on||(NYF.on&&FW.pendingAt>0); },get dim35(){ return NYF.on&&(NYF.k==="T"||nyHere())&&(FW.on||FW.pendingAt>0)?.8:0; },get pendingAt(){ return FW.pendingAt; }}; /* (the countdown is seen in a night sky) */
 function nyArea(){ if(window.MZ_REGX&&MZ_REGX.k) return MZ_REGX.k==="moon"?"M":"X"; if(LAKE.on) return NYF.k; const z=meAv.pos.y, k=nyArea.k, h=q=>k===q?3:0; return nyArea.k=nyAreaZ(z,h); }
 function nyAreaZ(z,h){ if(z>58-h("S")) return "S"; if(z<-145+h("F")) return "F"; if(z<-52+h("W")) return "W"; return "T"; }
 /* which programme this player gets: the show's own place; the 23:00 one has a second programme for whoever is on 望月丘陵 */
@@ -9424,16 +9426,15 @@ function nyTick(){ if(!NYF.api) return; const t0=FW.pendingAt||FW.t0, t=(perform
   if(!NYF.api.tick(t,NYF.k)){ nyStop(); NYF.on=false; const N=FW.nx, S=N&&FW_SHOWS[N.sh]; if(S&&N.at>Date.now()){ const d=new Date(N.at); toast(`🎆 下一場 ${p2(d.getHours())}:${p2(d.getMinutes())} 在${S.pl}`,6000); } } }
 /* the fixed viewpoints: during the 2027 show the first one is the whole of the area you are in */
 function fwSpots(){ if(!NYF.on||!NYF.api) return FW_SPOTS; const v=NYF.api.view(NYF.k); return NYF.k==="T"?[v,...FW_SPOTS]:[v]; }
-/* 跨年煙火測試頁 (12/25 20:45 主委「煙火有測試頁面可以看嗎」): the test site opened with ?fireworks. Plays the 2027 show on this phone only, in any area, from any part. Never on the live site. */
-if(window.MZ_NYTEST){ const AR=[["T","天后宮",[0,38]],["W","小鎮",[29,-62]],["S","海邊",[0,80]],["F","森林",[58,-150]],["M","望月丘陵",[3000,60]]], PT=[["倒數",-10],["開場",12.5],["百花",31],["錦扇",51.5],["銀瀑",73.5],["主角",95],["高潮",141],["2027",157.5]];
-  const st=document.createElement("style"); st.textContent=`#nyt{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:60;padding:10px;border-radius:16px;background:rgba(24,8,10,.86);border:1px solid var(--gold-soft);color:var(--ink);font-size:14px}#nyt[hidden]{display:none}#nyt .r{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}#nyt button{flex:1 1 21%;min-height:42px;padding:4px 2px;border-radius:11px;border:1px solid var(--gold-soft);background:rgba(255,255,255,.07);color:var(--ink);font-size:15px;white-space:nowrap}#nyt .r.a button{flex:1 1 17%}#nyt button.on{border-color:var(--gold);color:var(--gold);background:rgba(142,28,20,.6);font-weight:700}#nytOpen{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:60;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--gold-soft);background:rgba(24,8,10,.7);color:var(--gold);font-size:15px}#nytOpen[hidden]{display:none}#fwBtns{display:none!important}`; document.head.append(st);
-  const box=document.createElement("div"), op=document.createElement("button"); box.id="nyt"; op.id="nytOpen"; op.textContent="選段落"; box.hidden=op.hidden=true; let ar="T", pt=0, busy=false;
-  const draw=()=>{ box.innerHTML=`<b>跨年煙火測試</b>　只有你自己看得到<div class="r a">${AR.map(q=>`<button data-a="${q[0]}" class="${q[0]===ar?"on":""}">${q[1]}</button>`).join("")}</div><div class="r">${PT.map((q,i)=>`<button data-p="${i}" class="${i===pt?"on":""}">${q[0]}</button>`).join("")}</div><div class="r"><button data-x="1">${LAKE.on?"離開煙火視角，自己走動":"收起"}</button></div>`; };
-  const land=async(x,z,hill)=>{ if(meAv.seat>=0) try{ standUp(); }catch(e){} const X=window.MZ_REGX; if(hill!==!!(X&&X.k)){ if(!X||!X.goTo||!(await X.goTo(hill?"moon":"home",hill?[x-3000,z]:[x,z]))) return false; await new Promise(r=>setTimeout(r,900)); } meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; markDirty(); return true; };
-  const play=async()=>{ if(busy) return; busy=true; try{ ensureAudio(); const A=AR.find(q=>q[0]===ar), hill=ar==="M"; if(sheetKind) closeSheet(); if(LAKE.on){ FWV=0; lakeSet(false); }
-      if(nyArea()!==ar){ toast(`正在前往${A[1]}…`,2400); let ok=false; for(let i=0;i<12&&!ok;i++){ ok=await land(A[2][0],A[2][1],hill); if(!ok) await new Promise(r=>setTimeout(r,1000)); } if(!ok){ toast("那張地圖還沒載入完，請再按一次",2800); box.hidden=false; op.hidden=true; return; } for(let i=0;i<40&&nyArea()!==ar;i++) await new Promise(r=>setTimeout(r,100)); await new Promise(r=>setTimeout(r,700)); }
-      FW.on=false; FW.pendingAt=0; NYF.k=ar; fwStart(1+(Math.random()*2e9|0),PT[pt][1]*1000,4,""); for(let i=0;i<60&&!NYF.api;i++) await new Promise(r=>setTimeout(r,100)); if(NYF.api){ NYF.k=ar; FWV=1; lakeSet(true,fwSpots()[0]); renderSparkBtn(); } else toast("煙火沒載入成功，請再按一次",2800); }finally{ busy=false; } };
-  box.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.x){ box.hidden=true; op.hidden=false; fwLeaveSpot(); return; } if(b.dataset.a) ar=b.dataset.a; else pt=+b.dataset.p; draw(); box.hidden=true; op.hidden=false; play(); }; op.onclick=()=>{ draw(); box.hidden=false; op.hidden=true; }; document.body.append(box,op);
+/* 跨年夜煙火測試頁 (12/25 20:45 主委「煙火有測試頁面可以看嗎」; 12/28 四場各一套): the test site opened with ?fireworks. Plays any of the four shows on this phone only, from any part. Never on the live site. */
+if(window.MZ_NYTEST){ const AR=[["W",5,"21:00 小鎮"],["S",6,"22:00 海邊"],["F",7,"23:00 森林"],["M",7,"23:00 望月丘陵"],["T",4,"00:00 全廟"]], PT={W:[["開始",-6],["圖案",18.5],["木馬",38],["糖果雨",52],["泡泡",64.5],["結尾",70]],S:[["開始",-6],["海上花",15],["飛魚",28],["孔雀",40.8],["銀瀑",62.5],["結尾",66.5]],F:[["開始",-6],["火山",19],["四季",31],["鳳凰",47],["極光",63.5],["結尾",73.5]],M:[["開始",-6],["流星",19],["玉兔",31],["月蝶",47],["銀河",63.5],["結尾",73.5]],T:[["倒數",-10],["開場",12.5],["百花",31],["錦扇",51.5],["銀瀑",73.5],["雙龍",95],["高潮",141],["新年快樂",157.5]]};
+  const st=document.createElement("style"); st.textContent=`#nyt{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:60;padding:10px;border-radius:16px;background:rgba(24,8,10,.86);border:1px solid var(--gold-soft);color:var(--ink);font-size:14px}#nyt[hidden]{display:none}#nyt .r{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}#nyt button{flex:1 1 21%;min-height:42px;padding:4px 2px;border-radius:11px;border:1px solid var(--gold-soft);background:rgba(255,255,255,.07);color:var(--ink);font-size:15px;white-space:nowrap}#nyt .r.a button{flex:1 1 30%}#nyt button.on{border-color:var(--gold);color:var(--gold);background:rgba(142,28,20,.6);font-weight:700}#nytOpen{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:60;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--gold-soft);background:rgba(24,8,10,.7);color:var(--gold);font-size:15px}#nytOpen[hidden]{display:none}#fwBtns{display:none!important}`; document.head.append(st);
+  const box=document.createElement("div"), op=document.createElement("button"); box.id="nyt"; op.id="nytOpen"; op.textContent="選場次"; box.hidden=op.hidden=true; let ar="T", pt=0, busy=false;
+  const draw=()=>{ box.innerHTML=`<b>跨年夜煙火測試</b>　只有你自己看得到<div class="r a">${AR.map(q=>`<button data-a="${q[0]}" class="${q[0]===ar?"on":""}">${q[2]}</button>`).join("")}</div><div class="r">${PT[ar].map((q,i)=>`<button data-p="${i}" class="${i===pt?"on":""}">${q[0]}</button>`).join("")}</div><div class="r"><button data-x="1">${LAKE.on?"離開煙火視角，自己走動":"收起"}</button></div>`; };
+  const play=async()=>{ if(busy) return; busy=true; try{ ensureAudio(); fwsLoad(); const A=AR.find(q=>q[0]===ar); if(sheetKind) closeSheet(); if(LAKE.on){ FWV=0; lakeSet(false); }
+      if(nyArea()!==ar){ toast(`正在前往${A[2].slice(6)}…`,2400); if(!(await nyGo(ar))){ box.hidden=false; op.hidden=true; return; } for(let i=0;i<40&&nyArea()!==ar;i++) await new Promise(r=>setTimeout(r,100)); await new Promise(r=>setTimeout(r,700)); }
+      FW.on=false; FW.pendingAt=0; NYF.k=ar; fwStart(1+(Math.random()*2e9|0),PT[ar][pt][1]*1000,A[1],""); for(let i=0;i<60&&!NYF.api;i++) await new Promise(r=>setTimeout(r,100)); if(NYF.api){ NYF.k=ar; FWV=1; lakeSet(true,fwSpots()[0]); renderSparkBtn(); } else toast("煙火沒載入成功，請再按一次",2800); }finally{ busy=false; } };
+  box.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.x){ box.hidden=true; op.hidden=false; fwLeaveSpot(); return; } if(b.dataset.a){ const n=b.dataset.a; if(n!==ar){ ar=n; pt=0; draw(); return; } } else pt=+b.dataset.p; draw(); box.hidden=true; op.hidden=false; play(); }; op.onclick=()=>{ draw(); box.hidden=false; op.hidden=true; }; document.body.append(box,op);
   const w=setInterval(()=>{ const l=$("#loading"); if(l&&!l.hasAttribute("data-done")&&l.isConnected&&getComputedStyle(l).display!=="none") return; if(!meAv||sheetKind) return; clearInterval(w); draw(); box.hidden=false; },500); }
 const FW_GOD_NAMES=["mazu","guangong","xuantian","guanyin","yuelao","tudi","caishen","wenchang","zhusheng","dizang","doumu","jiutian","huye"];
 const FW_GOD_LABEL={mazu:"天上聖母",guangong:"關聖帝君",xuantian:"玄天上帝",guanyin:"觀世音菩薩",yuelao:"月下老人",tudi:"福德正神",caishen:"武財神",wenchang:"文昌帝君",zhusheng:"註生娘娘",dizang:"地藏王菩薩",doumu:"斗姥元君",jiutian:"九天玄女",huye:"虎爺"};

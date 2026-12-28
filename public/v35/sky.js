@@ -16,11 +16,11 @@ window.TianhouSky35=function(T){
   tex.needsUpdate=true;
   return tex;
  })();
- const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,extensions:{derivatives:true},depthWrite:false,fog:false,uniforms:{cumulus35:{value:0},grain35:{value:grain35},wind35:{value:0},phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
+ const skyDome=new T.Mesh(new T.SphereGeometry(148,24,18),new T.ShaderMaterial({side:T.BackSide,extensions:{derivatives:true},depthWrite:false,fog:false,uniforms:{fwDim35:{value:0},cumulus35:{value:0},grain35:{value:grain35},wind35:{value:0},phase:{value:0},orb:{value:new T.Vector3()},sunDir35:{value:new T.Vector3()},moonDir35:{value:new T.Vector3()},glare35:{value:1},seaHaze35:{value:new T.Vector3()},drift35:{value:new T.Vector2()},cloudCover35:{value:0},lightning35:{value:0},island35:{value:0}},vertexShader:`
 varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}`,fragmentShader:`
 varying vec3 ray;uniform float phase;uniform vec3 sunDir35,moonDir35,seaHaze35;uniform vec2 drift35;
-uniform float cumulus35,cloudCover35,lightning35,island35,wind35;
+uniform float cumulus35,cloudCover35,lightning35,island35,wind35,fwDim35;
 uniform sampler2D grain35;
 // World directions keep the dust lanes fixed as the player moves or turns.
 vec3 nightLights35(vec3 v,float az,float h){
@@ -156,6 +156,7 @@ void main(){
   c=mix(c,cloud,mix(clamp(cloudCover35*.87,0.,1.),1.,discMask35));
  }
  if(island35>0.&&v.y<0.)c=mix(c,vec3(.19,.40,.56)*(1.-.77*m),smoothstep(0.,.15,-v.y));
+ if(fwDim35>0.)c=mix(c,vec3(.016,.026,.066)*(1.9-1.1*clamp(v.y*1.6,0.,1.)),fwDim35*m); // 跨年煙火時極光、銀河退到後面，煙火才看得清楚
  c+=vec3(.65,.72,.88)*lightning35;
  gl_FragColor=vec4(c,1.);
 }
@@ -361,6 +362,7 @@ float shadowBlend35(sampler2D tex,vec2 size,float bias,float radius,vec4 pos){
  };
  skyDome.samplePhase35=(t,now)=>skyDome.sampleCycle35(preset(clampPhase(t)),now);
  skyDome.gamePhase35=(daySeconds,fw,lake,island,now=performance.now())=>{
+  u.fwDim35.value+=((fw?.dim35||0)-u.fwDim35.value)*.025;if(u.fwDim35.value<.004)u.fwDim35.value=0;
   const p=Number.isFinite(window.MZ_TOD)?window.MZ_TOD:(Date.now()/1000%daySeconds)/daySeconds;
   const show=!!(lake?.on||(!island?.on&&(fw?.on||(fw?.pendingAt>0&&fw.pendingAt-now<=4500))));
   // If the sky is already dark, never fast-forward through a sunrise.
