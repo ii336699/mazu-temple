@@ -11,6 +11,7 @@ const PATGL1=`uniform sampler2D hmPat;vec4 hmPt(vec3 u){vec2 t=u.xy*224.,dx=dFdx
  return mix(q,vec4(hmK4.w,hmW4.w,hmN4.w,1.),smoothstep(3.1,4.6,ld));}\n`;
 const PATGL2='uniform mediump sampler2DArray hmPat;vec4 hmPt(vec3 u){return texture(hmPat,u);}\n';
 const PATFRAG='vec3 k0=hmK;float lay=floor(hmU.z+.5);if(lay>.5&&lay<35.){vec4 q0=hmPt(vec3(hmU.xy,lay));k0*=q0.r*2.008;k0=mix(k0,vec3(.72,.67,.58),q0.g);k0=mix(k0,vec3(.03,.22,.17),q0.b);}diffuseColor.rgb*=k0;';
+/* 晚上只有窗戶的玻璃（40）和彩色玻璃（42）會亮；陽台、雨庇這種後面沒有房間的玻璃（41）不亮（12/29 主委「玻璃陽台為啥晚上會發亮」） */
 /* 玻璃：不是真的把街景再畫一次，而是照視角算出「這個方向的天空長怎樣」。
    近看的窗戶多一步：順著視線往屋裡推，看得到天花板、地板和後牆。晚上天空變暗，大部分的窗戶會亮起黃光 */
 const GLASSFN=`uniform vec3 hmEye,hmDay;uniform float hmNight,hmLamp;
@@ -27,14 +28,14 @@ const GLASSFN=`uniform vec3 hmEye,hmDay;uniform float hmNight,hmLamp;
  vec3 glowAt(vec3 p){float y=p.y<2.85?p.y:mod(p.y-2.85,2.7);return mix(vec3(.96,.58,.24),vec3(1.,.84,.50),smoothstep(.5,2.1,y))*litAt(p);}
  /* 牆面被門燈和窗光照到的亮度 */
  float washAt(vec3 p,vec3 n){float s=1.-smoothstep(.45,.8,abs(n.y));return s*(.52*exp(-(p.y-1.9)*(p.y-1.9)*.42)+.20*smoothstep(8.5,3.,p.y))+(1.-s)*.07*smoothstep(2.6,.4,p.y);}`;
-const GLASSUSE=far=>`float hmL=floor(hmU.z+.5);if(hmL<35.5)outgoingLight+=diffuseColor.rgb*vec3(1.,.70,.38)*washAt(hmW,normalize(hmN))*hmLamp;else if(hmL>42.5)outgoingLight=mix(outgoingLight,min(vec3(1.),hmK*1.25+vec3(.12,.07,.02)),hmLamp);else{vec3 V=normalize(hmEye-hmW),n=normalize(hmN);if(dot(n,V)<0.)n=-n;float nv=max(0.,dot(n,V)),fz=pow(1.-nv,4.),lt=litAt(hmW)*hmLamp;
-  ${far?'vec3 r=reflect(-V,n);outgoingLight=mix(hmK*.75*mix(hmDay,vec3(.10),hmNight),mix(vec3(.62,.86,.93),vec3(.13,.45,.76),clamp(r.y*.8+.45,0.,1.))*mix(hmDay,vec3(.035,.05,.10),hmNight),.42+.45*fz);outgoingLight=mix(outgoingLight,glowAt(hmW)*(1.-.35*fz),hmLamp);':`
+const GLASSUSE=far=>`float hmL=floor(hmU.z+.5);if(hmL<35.5)outgoingLight+=diffuseColor.rgb*vec3(1.,.70,.38)*washAt(hmW,normalize(hmN))*hmLamp;else if(hmL>42.5)outgoingLight=mix(outgoingLight,min(vec3(1.),hmK*1.25+vec3(.12,.07,.02)),hmLamp);else{vec3 V=normalize(hmEye-hmW),n=normalize(hmN);if(dot(n,V)<0.)n=-n;float nv=max(0.,dot(n,V)),fz=pow(1.-nv,4.),lampG=hmLamp*(abs(hmL-41.)<.5?.07:1.);
+  ${far?'vec3 r=reflect(-V,n);outgoingLight=mix(hmK*.75*mix(hmDay,vec3(.10),hmNight),mix(vec3(.62,.86,.93),vec3(.13,.45,.76),clamp(r.y*.8+.45,0.,1.))*mix(hmDay,vec3(.035,.05,.10),hmNight),.42+.45*fz);outgoingLight=mix(outgoingLight,glowAt(hmW)*(1.-.35*fz),lampG);':`
   n=normalize(n+.012*vec3(sin(hmW.y*5.1+hmW.x*2.),sin(hmW.x*4.3+hmW.z*3.7),sin(hmW.y*3.9)));vec3 r=reflect(-V,n);r=normalize(vec3(r.x,r.y*.62+.40,r.z));
   float tint=step(41.5,hmU.z);vec3 dm=mix(hmDay,vec3(.12),hmNight);vec3 rm=hmU.z<40.5&&abs(n.y)<.3?roomAt(hmW,normalize(vec3(n.x,0.,n.z)),-V):hmK*.45;vec3 under=hmU.z<40.5&&abs(n.y)<.3?mix(rm*vec3(.62,.80,.92),hmK,.30)*dm:hmK*.85*dm;
     float sh=smoothstep(.0,.05,abs(fract(dot(hmW,vec3(.42,.36,.42))+dot(V.xz,vec2(.9,-.9)))-.5)-.36);
   vec3 L=normalize(vec3(-.55,.62,.56));float sp=max(0.,dot(r,L));
   outgoingLight=mix(under,skyAt(r),(.40+.52*fz)*(1.-.62*tint)*(1.-.45*hmNight))+vec3(.20,.23,.24)*sh*dm+vec3(1.,.90,.68)*(pow(sp,220.)*1.3+pow(sp,18.)*.10)*(1.-hmNight)*hmDay;
-  outgoingLight=mix(outgoingLight,mix(glowAt(hmW)*(1.-.35*fz),hmK*vec3(1.05,.80,.52),tint*.8),hmLamp);`}}
+  outgoingLight=mix(outgoingLight,mix(glowAt(hmW)*(1.-.35*fz),hmK*vec3(1.05,.80,.52),tint*.8),lampG);if(abs(hmL-41.)<.5)outgoingLight=mix(outgoingLight,hmK*vec3(.34,.42,.56),.6*hmNight);`}}
  #include <envmap_fragment>`;
 /* 遠近交換：靠近時細緻的房子一點一點浮出來，簡單的一點一點退掉，兩邊剛好互補，不會突然跳出來。band＝[開始, 結束] 公尺 */
 /* far：遠看的零件；fade：近看的模型正在交換的那一段 */
