@@ -2,7 +2,7 @@
 //   node tools/test/homes_server.mjs test    → 每一條印 ok 或 BAD
 //   node tools/test/homes_server.mjs serve   → 開在 8799，給本機模擬器當伺服器（/__day1 快轉一天）
 import fs from 'node:fs'; import http from 'node:http';
-const s=fs.readFileSync(new URL('../../src/worker.js',import.meta.url),'utf8'); const a=s.indexOf('    if (url.pathname === "/houses" || url.pathname === "/house") {'), b=s.indexOf('    if (url.pathname === "/save" ||'); const body=s.slice(a,b);
+const s=fs.readFileSync(new URL('../../src/worker.js',import.meta.url),'utf8'); const a=s.indexOf('    if (url.pathname === "/houses" || url.pathname === "/house") {'), b=s.indexOf('    if (url.pathname === "/save" ||'); const body=s.split('\n').filter(l=>/^const (SIGN_BAD|signBad) = /.test(l)).join('\n')+'\n'+s.slice(a,b);
 const clean=(v,n)=>String(v||'').replace(/[<>&"]/g,'').slice(0,n);
 export const store=new Map(); const ctx={storage:{get:async k=>{const v=store.get(k);return v===undefined?undefined:structuredClone(v)},put:async(k,v)=>{store.set(k,structuredClone(v))},delete:async k=>store.delete(k)}};
 let shift=0; const D={now:()=>Date.now()+shift}; const json=o=>new Response(JSON.stringify(o),{headers:{'content-type':'application/json'}});
@@ -19,6 +19,7 @@ if(process.argv[2]==='test'){
  r=await call(U,'/house',{op:'tier',t:2,ln:5});eq('有貸款不能再貸',r.noloan,true);
  r=await call(U,'/house',{op:'pay',a:1000});eq('還 1000',r.ln.l,39000);
  r=await call(U,'/house',{op:'look',c:'H3'+'0'.repeat(81)});eq('存外觀',r.ok,true);r=await call(U,'/house',{op:'look',c:'H4'+'0'.repeat(97)});eq('存新版外觀',r.ok,true);r=await call(U,'/house',{op:'look',c:'<script>'});eq('壞代碼不收',r.ok,false);
+ {const C='H4'+'0'.repeat(87),n4=t=>[...t].map(c=>c.codePointAt(0).toString(36).padStart(4,'0')).join('');for(const [t,c,ok] of [['匾額三個字',C+'~0q'+n4('林家園'),true],['招牌四個字換色',C+'~1s'+n4('阿嬤麵店')+'0'.repeat(5)+'zzzzz',true],['不雅字不收',C+'~0q'+n4('幹你娘'),false],['長度不對不收',C+'~0q'+n4('林家'),false]]){r=await call(U,'/house',{op:'look',c});eq(t,r.ok,ok);}r=await call(U,'/house',{op:'look',c:'H3'+'0'.repeat(81)});}
  r=await call(V,'/houses');eq('別人看得到大小和外觀、看不到貸款',[r.list[0].t,!!r.list[0].c,'ln' in r.list[0],r.list[0].mine],[2,true,false,false]);const ck=r.ck;r=await call(V,'/houses?ck='+ck);eq('沒變就不重送外觀',[r.same,'c' in r.list[0]],[true,false]);
  r=await call(V,'/house',{op:'buy',l:1003,n:'乙',t:1,ln:27000});eq('貸款買套房',[r.ok,r.ln.f],[true,-1]);
  day(29);r=await call(U,'/houses');eq('29 天還在',[r.list.length,r.def,r.sold],[2,null,null]);

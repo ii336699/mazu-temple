@@ -7,11 +7,11 @@ const ROOFC=[0x306257,0x7b3d31,0xb5442e,0x944229,0x474f64,0x4a525a,0x395545,0x67
 const DOORC=[0x904729,0x643b32,0xb12a22,0x3f7d63,0x3f6f9c,0xd98a3a,0xfff5db,0x3b3f46,0xb07a48,0x673445];
 const ITC=[0xff8a9a,0xf0b23c,0xe0457a,0xfff5db,0xb98ad6,0x5b8fc2,0x5f9a8e,0xe05a3a,0x7dbb4a,0xffe3b2];
 const MAXI=24, MAXT=8, TREENEAR=45, SNAME=['木頭','石頭'];
-const flr=(m0,ca,w0,b,a,d0)=>({m:m0,ca,w:w0,b,a,d:d0,ws:0,wk:0,sm:[-1,-1,-1,-1,-1]}); /* w 正面的窗、ws 兩側、wk 後面（0＝原本的小窗） */
+const flr=(m0,ca,w0,b,a,d0)=>({m:m0,ca,w:w0,b,a,d:d0,q:'',s:'',sc:-1,st:-1,ws:0,wk:0,sm:[-1,-1,-1,-1,-1]}); /* w 正面的窗、ws 兩側、wk 後面（0＝原本的小窗）；q 匾額的字、s 招牌的字、sc 招牌板子的顏色、st 招牌字的顏色（-1＝原本的） */
 const base0=()=>({s:0,f:2,mir:0,hx:-9,hz:-9,roof:0,cc:0x306257,door:1,cd:0x904729,cb:0x643b32,top:0,fence:1,gnd:0,fl:[flr(2,0xc9c0b0,0,0,2,0b10001),flr(1,0xc98f5a,0,1,0,0),flr(1,0xc98f5a,0,0,0,0)],it:[]});
 /* 這層樓的某個部位，如果勾了「跟幾樓一樣」就去拿那一層的 */
 const res=(o,i,c)=>{let j=i;for(let n=0;n<3;n++){const t=o.fl[j].sm[c];if(t<0||t>=o.f)break;j=t;}return o.fl[j];};
-const FIELD=[['m','ca'],['w','ws','wk'],['b'],['a'],['d']];
+const FIELD=[['m','ca'],['w','ws','wk'],['b'],['a'],['d','q','s','sc','st']];
 const own=(o,i,c)=>{const r=res(o,i,c);for(const k of FIELD[c])o.fl[i][k]=r[k];o.fl[i].sm[c]=-1;return o.fl[i];};
 function link(o,i,c,t){ let j=t;for(let n=0;n<3;n++){if(j===i){own(o,t,c);break;}const q=o.fl[j].sm[c];if(q<0||q>=o.f)break;j=q;}o.fl[i].sm[c]=t; }
 const grid=p=>({nx:Math.floor(p.w-.2),nz:Math.floor(p.d+.01)});
@@ -46,9 +46,9 @@ function drawHouse(o){ setSize(o.s);const k=o.mir?-1:1,dx=k*w*.25,wx=-k*w*.232,t
       for(const s of[-1,1]){at(s*m,wy,-d*.52,s*PI/2,side);at(s*w*.23,wy,-d,PI,rear);}for(const x of q.win)at(x,wy,0,0,WIN[wn.w].f);if(!i)at(dx,0,0,0,DOOR[o.door].f);
       const bl=i?res(o,i,2).b:0;if(bl){const b0=BAL[bl-1];b0.f();if(b0.post){const lo=i>1&&BAL[res(o,i-1,2).b-1]?.post?-FH+2.2:-y;for(const s of[-1,1]){B(Bc,s*(m-.1),lo/2,b0.post,.16,-lo,.16);if(lo===-y)B(stoneC,s*(m-.1),-y+.2,b0.post,.34,.4,.34,0,0,0,0,2);}}}
       const aw=res(o,i,3).a;if(aw)at(0,i?-.12:0,0,0,AWN[aw-1].f);
-      const dm=res(o,i,4).d;DEC.forEach((e,n)=>{if(dm>>n&1)at(0,i?-.03:0,0,0,()=>e.f(q));});
+      const dm=res(o,i,4).d;q.F=res(o,i,4);q.eave=i===o.f-1&&!FLAT(o.roof);/* 最上面那層有屋簷，匾額要掛低一點才看得到 */DEC.forEach((e,n)=>{if(dm>>n&1)at(0,i?-.03:0,0,0,()=>e.f(q));});
       /* 每一戶門邊都有一盞門燈（掛了壁燈或紅燈籠就用那個） */
-      if(!i&&!(dm&5))at(dx-k*.98,2.02,0,0,()=>{B(iron,0,.16,.1,.05,.2,.2);B(iron,0,.12,.17,.24,.05,.24);B(0xffe9a0,0,-.02,.17,.16,.24,.16);B(iron,0,-.16,.17,.2,.04,.2);}); }); }
+      if(!i&&!(dm&5))at(dx-k*.98,q.eave&&dm>>8&1?1.76:2.02,0,0,()=>{B(iron,0,.16,.1,.05,.2,.2);B(iron,0,.12,.17,.24,.05,.24);B(0xffe9a0,0,-.02,.17,.16,.24,.16);B(iron,0,-.16,.17,.2,.04,.2);}); }); }
   at(0,top,0,0,()=>{ROOF[o.roof].f();const fl0=FLAT(o.roof),far=ROOF[o.roof].far;TOPDEC.forEach((e,n)=>{if(!(o.top>>n&1)||e.flat&&!fl0)return;const [u,v]=TSLOT[n];if(fl0)at(k*u*w,.2,-v*d,0,e.f);else if(n===0)at(-k*w*.29,RTOP[o.roof]*.42,-d*.74,0,e.f);else at(k*u*w*(far==='h'?.35:far==='f'?0:.9)+(far==='f'?0:0),RTOP[o.roof]-.05,far==='f'?-d*(.5+u):-d/2,0,e.f);});}); }
 function fenceRuns(p,o){ const x=p.w/2-.16,zb=-p.d+.16,g=o.hx+doorX(o);return[[-x,zb,x,zb,PI],[-x,-.16,-x,zb,-PI/2],[x,-.16,x,zb,PI/2],[-x,-.16,g-.75,-.16,0],[g+.75,-.16,x,-.16,0]].map(r=>[...r,Math.hypot(r[2]-r[0],r[3]-r[1])]).filter(r=>r[5]>.35&&(r[4]!==0||r[2]>r[0])); }
 const itemCol=t=>t[5]||spec(t[0]).col||0xffffff;
@@ -99,11 +99,15 @@ function Buckets(sc,shadow,MATF){ const map=new Map();return{map,begin(){for(con
   end(){for(const b of map.values()){b.mesh.count=b.n;b.mesh.visible=b.n>0;if(b.n){b.mesh.instanceMatrix.updateRange.count=b.n*16;b.mesh.instanceMatrix.needsUpdate=true;b.ib.updateRange.count=b.n*12;b.ib.needsUpdate=true;}}}};}
 const n36=(v,l)=>Math.max(0,Math.round(v)).toString(36).padStart(l,'0'),lim=(v,n)=>Math.max(0,Math.min(v|0,n-1));
 function encode(o){ return'H4'+[o.s+(o.mir?3:0),o.f,o.roof,o.door,o.fence,o.gnd].map(v=>v.toString(36)).join('')+n36(o.top,3)+n36(o.cb,5)+n36(o.cc,5)+n36(o.cd,5)+n36((o.hx+10)*20,3)+n36((o.hz+10)*20,3)
-  +o.fl.map(F=>n36(F.m,1)+n36(F.ca,5)+n36(F.w,1)+n36(F.b,1)+n36(F.a,1)+n36(F.d,6)+n36(F.sm.reduce((a,v)=>a*4+v+1,0),2)+n36(F.ws,1)+n36(F.wk,1)).join('')+o.it.map(t=>n36(t[0],2)+n36(t[1],1)+n36(t[2],1)+n36(t[3]*3+t[4],1)+n36(t[5],5)).join(''); }
-function decode(s,p){ s=String(s).trim();let q=2;const g=l=>parseInt(s.slice(q,q+=l),36),col=()=>Math.min(g(5),0xffffff);
+  +o.fl.map(F=>n36(F.m,1)+n36(F.ca,5)+n36(F.w,1)+n36(F.b,1)+n36(F.a,1)+n36(F.d,6)+n36(F.sm.reduce((a,v)=>a*4+v+1,0),2)+n36(F.ws,1)+n36(F.wk,1)).join('')+o.it.map(t=>n36(t[0],2)+n36(t[1],1)+n36(t[2],1)+n36(t[3]*3+t[4],1)+n36(t[5],5)).join('')+codeT(o); }
+/* 匾額和招牌的字接在外觀代碼後面，沒有的房子代碼不變：~ 樓層 q 三個字 ／ ~ 樓層 s 四個字 板子的顏色 字的顏色。一個字四碼，顏色五碼（zzzzz＝原本的） */
+const n4=(s,n)=>{const L=[...s];return Array.from({length:n},(_,i)=>n36(L[i]?L[i].codePointAt(0):0,4)).join('');},nc=v=>v>=0?n36(v,5):'zzzzz';
+const codeT=o=>o.fl.map((F,i)=>(F.d>>8&1&&F.q?'~'+i+'q'+n4(F.q,3):'')+(F.d>>9&1&&(F.s||F.sc>=0||F.st>=0)?'~'+i+'s'+n4(F.s,4)+nc(F.sc)+nc(F.st):'')).join('');
+function readT(o,L){ for(const t of L){const m=/^([012])(?:q([0-9a-z]{12})|s([0-9a-z]{16})([0-9a-z]{5})([0-9a-z]{5}))$/.exec(t);if(!m)return false;const F=o.fl[m[1]],tx=(c,n)=>{let s='';for(let i=0;i<n;i++){const v=parseInt(c.slice(i*4,i*4+4),36);if(v>32&&v<0x110000&&!(v>=0xd800&&v<0xe000))s+=String.fromCodePoint(v);}s=cleanT(s,n);return badT(s)?'':s;},co=c=>{const v=parseInt(c,36);return v<=0xffffff?v:-1;};if(m[2])F.q=tx(m[2],3);else{F.s=tx(m[3],4);F.sc=co(m[4]);F.st=co(m[5]);}}return true; }
+function decode(s,p){ const [s0,...ex]=String(s).trim().split('~');s=s0;if(ex.length&&s[1]!=='4')return null;let q=2;const g=l=>parseInt(s.slice(q,q+=l),36),col=()=>Math.min(g(5),0xffffff);
   if(/^H(?:[23][0-9a-z]{81}|4[0-9a-z]{87})([0-9a-z]{10})*$/.test(s)){const v4=s[1]==='4',v3=v4||s[1]==='3',a=g(1),o=base0();o.s=v3?Math.min(2,a%3):a&1;o.mir=v3?(a>=3?1:0):a>>1&1;o.f=Math.max(1,lim(g(1),4));o.roof=lim(g(1),ROOF.length);o.door=lim(g(1),DOOR.length);o.fence=lim(g(1),FENCE.length+1);o.gnd=lim(g(1),GND.length);o.top=g(3)&(1<<TOPDEC.length)-1;o.cb=col();o.cc=col();o.cd=col();o.hx=g(3)/20-10;o.hz=g(3)/20-10;
     for(const F of o.fl){F.m=lim(g(1),WALL.length);F.ca=col();F.w=lim(g(1),WIN.length);F.b=lim(g(1),BAL.length+1);F.a=lim(g(1),AWN.length+1);F.d=g(6)&(2**DEC.length-1);let v=g(2);for(let c=4;c>=0;c--){F.sm[c]=v%4-1;v=v/4|0;}if(v4){F.ws=lim(g(1),WIN.length+1);F.wk=lim(g(1),WIN.length+1);}}
-    while(q<s.length&&o.it.length<MAXI){const t=[lim(g(2),NT+ITEM.length),g(1),g(1)],v=g(1);t.push((v/3|0)%8,v%3,col());o.it.push(t);}return fit(o,p);}
+    while(q<s.length&&o.it.length<MAXI){const t=[lim(g(2),NT+ITEM.length),g(1),g(1)],v=g(1);t.push((v/3|0)%8,v%3,col());o.it.push(t);}if(!readT(o,ex))return null;return fit(o,p);}
   /* 第一版的代碼：換成新的寫法 */
   if(/^H1[0-9a-z]{33}([0-9a-z]{9})*$/.test(s)){const o=base0(),a=g(1);o.s=a&1;o.mir=a>>1&1;o.f=Math.max(1,lim(g(1),4));const mt=lim(g(1),4);o.roof=lim(g(1),5);const wn=lim(g(1),5);o.door=lim(g(1),4);const aw=lim(g(1),4),bl=lim(g(1),5);o.fence=lim(g(1),5);o.gnd=lim(g(1),4);const de=g(2),ca=col();o.cb=col();o.cc=col();o.hx=g(3)/20-10;o.hz=g(3)/20-10;o.top=(de&1)|(de>>6&1)<<1|(de>>7&1)<<2;
     const dm=(de>>1&1)|(de>>2&1)<<1|(de>>4&1)<<2|(de>>5&1)<<3|(de>>3&1)<<4;o.fl.forEach((F,i)=>{F.m=mt===3?(i?1:2):mt;F.ca=mt===3&&!i?0xc9c0b0:ca;F.w=wn;F.b=i===1?bl:0;F.a=i?0:aw;F.d=i?dm&0b110:dm;});const mp=[0,5,2,11,2,23,NT,NT+1,NT+2,NT+3,NT+4,NT+5,NT+6,NT+7];

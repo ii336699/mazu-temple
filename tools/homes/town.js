@@ -17,9 +17,9 @@ function basic(i,tier){ const p=PLOTS[i],o=base0(),t=tier||0,[a,b,c]=BASEC[i%BAS
   const g=grid(p),put=(k,ok)=>{let best=null,bd=-1;for(let x=0;x<g.nx;x++)for(let z=0;z<g.nz;z++){if(freeCell(p,o,x,z,k)||o.it.some(q=>Math.abs(q[1]-x)+Math.abs(q[2]-z)<2))continue;const [u,v]=cellPos(p,x,z),far=Math.min(Math.abs(u-o.hx),3.6)-(ok?0:Math.abs(v+1))*.3-Math.abs(v+p.d*.35)*(ok?.2:0);if(far>bd){bd=far;best=[x,z];}}if(best)o.it.push([k,best[0],best[1],0,1,0]);};put(0,1);put(23,0);return o; }
 
 /* ===== 小鎮：近的一戶合成一個模型，遠的全鎮共用簡單零件 ===== */
-function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=patMat(false,env,true),MF=patMat(true,env),BK=Buckets(G,true,MF),TS=TreeSet(G,true,env);G.name='天后小鎮・住宅';G.position.y=.045;G.matrixAutoUpdate=false;G.updateMatrix();parent.add(G);
+function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=patMat(false,env,true),MF=patMat(true,env),MT=GLYPH.mat(env),BK=Buckets(G,true,MF),TS=TreeSet(G,true,env);G.name='天后小鎮・住宅';G.position.y=.045;G.matrixAutoUpdate=false;G.updateMatrix();parent.add(G);
   /* 每種材質先掛一個空的東西：新地圖載入時會替場景裡的材質加上調色和積雪，這樣後來才蓋的房子也有 */
-  for(const m1 of [MN,MNF,MF,...Object.values(TS.mats)]){const e=new T.BufferGeometry();e.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));const q=tagM(new T.Mesh(e,m1));q.visible=false;q.name='住宅・材質';G.add(q);}G.updateMatrixWorld(true);
+  for(const m1 of [MN,MNF,MF,MT,...Object.values(TS.mats)]){const e=new T.BufferGeometry();e.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));const q=tagM(new T.Mesh(e,m1));q.visible=false;q.name='住宅・材質';G.add(q);}G.updateMatrixWorld(true);
   const homes=[],codes=[],far=[],trs=[],near=new Map(),C=PLOTS.map(p=>{const [x,z]=worldOf(p,0,-p.d/2);return[x,z];}),GR=new Map();
   PLOTS.forEach((p,i)=>{const [cx,cz]=C[i],a=Math.max(p.w/2,p.o[1]/2+Math.abs(p.o[0]-p.x))+1,b=Math.max(p.d/2,p.o[2]-p.d/2)+1;for(let x=Math.floor((cx-a)/8);x<=Math.floor((cx+a)/8);x++)for(let z=Math.floor((cz-b)/8);z<=Math.floor((cz+b)/8);z++){const k=x*1000+z;(GR.get(k)||GR.set(k,[]).get(k)).push(i);}});
   /* 門燈照在地上的光圈和燈旁邊的光暈：全鎮各一次畫完 */
@@ -39,19 +39,19 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
   function set(lot,code,tier,gone){ const i=AT.get(lot);if(i===undefined)return;const key=(code||'')+'|'+tier+'|'+(gone?1:0);if(codes[i]===key)return;codes[i]=key;let o=null;try{o=code?decode(code,PLOTS[i]):null;}catch(e){}if(!o)o=starter(i,tier);if(o.s!==tier){o.s=tier;o=fit(o,PLOTS[i]);}homes[i]=o;far[i]=farParts(PLOTS[i],o);trs[i]=treeParts(PLOTS[i],o,i);const n=near.get(i);if(n)n.old=true;if(!queue.includes(i))queue.push(i);solids(i);LT.old=true;dirty=true; }
   /* 每一戶的細緻模型載入時就全部蓋好，走路時不用再蓋（以前走近才蓋，所以會卡一下、跳出東西）。之後只有主人改了外觀才重蓋那一戶 */
   function bakeNear(i){ const t0=performance.now();let n=near.get(i);if(!n){const p=PLOTS[i];n={mesh:tagM(new T.Mesh(new T.BufferGeometry(),MN))};n.mesh.castShadow=n.mesh.receiveShadow=true;n.mesh.name='住宅・'+p.lot;n.mesh.position.set(p.x,0,p.z);n.mesh.rotation.y=p.back?PI:0;n.mesh.matrixAutoUpdate=false;n.mesh.updateMatrix();G.add(n.mesh);n.mesh.updateMatrixWorld(true);near.set(i,n);}
-    n.mesh.geometry.dispose();const g=n.mesh.geometry=bake(PLOTS[i],homes[i]);g.computeBoundingSphere();tris+=g.index.count/3-(n.tri||0);n.tri=g.index.count/3;n.old=false;st.bakes++;st.ms=performance.now()-t0;st.tris=tris; }
+    n.mesh.geometry.dispose();const g=n.mesh.geometry=bake(PLOTS[i],homes[i]);setText(n.mesh,TXT,MT);g.computeBoundingSphere();tris+=g.index.count/3-(n.tri||0);n.tri=g.index.count/3;n.old=false;st.bakes++;st.ms=performance.now()-t0;st.tris=tris; }
   let tris=0,queue=[],lastJob=0;
   async function prep(pause){ let t0=performance.now();for(let i=0;i<PLOTS.length;i++){const n=near.get(i);if(homes[i]&&(!n||n.old))bakeNear(i);if(performance.now()-t0>14){if(pause)await pause();t0=performance.now();}}dirty=true; }
   /* 鏡頭：不可以跑進房子裡 */
   function camOK(x,y,z){ const L=GR.get(Math.floor(x/8)*1000+Math.floor(z/8));if(L)for(const i of L){const p=PLOTS[i],o=homes[i];if(!o||o.gone)continue;const [W1,D1]=SIZES[o.s],u=(p.back?p.x-x:x-p.x)-o.hx,v=(p.back?p.z-z:z-p.z)-o.hz;if(Math.abs(u)<W1/2+.55&&v<1.2&&v>-D1-.45&&y<GH+FH*(o.f-1)+RTOP[o.roof]*(1-Math.abs(u)/(W1/2+.6)*.5)+.5)return false;}return true; }
-  const drop=(i,n)=>{G.remove(n.mesh);n.mesh.geometry.dispose();tris-=n.tri||0;near.delete(i);};
+  const drop=(i,n)=>{G.remove(n.mesh);setText(n.mesh,null);n.mesh.geometry.dispose();tris-=n.tri||0;near.delete(i);};
   let lite=false;
   /* 多遠換成簡單的樣子：全鎮的房子越華麗，換得越近，手機要畫的量才不會一直變多 */
   const reach=full=>{const k=Math.min(1,Math.sqrt(700000/Math.max(1,tris))),a=(lite?66:84)*k;return full?[1e5,2e5]:[a,a+16*k];};
   function fill(cam,full){ const e=cam.matrixWorld.elements,fx=-e[8],fz=-e[10],fl=Math.hypot(fx,fz)||1,px=cam.position.x,pz=cam.position.z,high=cam.position.y>14,REACH=full?400:high?190:150,half=Math.atan(Math.tan(cam.fov*PI/360)*cam.aspect)+.42,down=fl<.55,[R0,R1]=reach(full);
     env.band.value.set(R0,R1);BK.begin();TS.begin();const L=[];st.near=st.seen=0;
     for(let i=0;i<PLOTS.length;i++){if(!homes[i])continue;const p=PLOTS[i],D0=Math.hypot(p.x-px,p.z-pz),D1=D0>REACH;if(!near.has(i)&&D0<R1+1.5)bakeNear(i);const n=near.get(i),ok=n&&n.tri;
-      if(n){n.mesh.visible=!D1&&D0<R1+1.5;if(n.mesh.visible){st.near++;n.mesh.material=D0>R0-1.5?MNF:MN;}}
+      if(n){n.mesh.visible=!D1&&D0<R1+1.5;if(n.mesh.visible){st.near++;n.mesh.material=D0>R0-1.5?MNF:MN;const t1=n.mesh.userData.txt;if(t1)t1.visible=D0<=R0-1.5;}}
       if(D1)continue;st.seen++;if(!ok||D0>R0-1.5)for(const r of far[i])BK.add(r.k,r);
       for(const t of trs[i]){const dx=t.x-px,dz=t.z-pz,D2=Math.hypot(dx,dz),a=D2<17||down?0:Math.acos(Math.max(-1,Math.min(1,(dx*fx+dz*fz)/(D2*fl))));if(D2<17||down||a<half+Math.asin(Math.min(1,4/D2)))L.push([t,Math.hypot(D2,cam.position.y-3)]);}}
     L.sort((a,b)=>a[1]-b[1]);let bud=lite?34:60;for(const [t,D2] of L)TS.add(t.q,D2<TREEFAR&&bud-->0?0:1,D2);

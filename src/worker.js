@@ -434,6 +434,9 @@ return; }
 }
 
 const LAMPS = 140;
+/* the words on a house's board and sign (tools/homes/text.js has the same list; change both) */
+const SIGN_BAD = /幹你|幹您|幹妳|幹林|幹爆|操你|操妳|操他|肏|屌|雞掰|機掰|雞巴|機巴|雞歪|機歪|靠北|靠杯|靠腰|他媽|她媽|你媽|妳媽|王八|混蛋|白[痴癡]|智障|腦殘|低能|賤人|賤貨|婊|妓|淫|做愛|性交|強[姦暴奸]|口交|陰莖|陰道|龜頭|射精|屁眼|支那|fuck|shit|sex|porn|cunt|dick/i;
+const signBad = c => c.split("~").slice(1).some(t => { let s = ""; for (let i = 2; i < (t[1] === "q" ? 14 : 18); i += 4) { const v = parseInt(t.slice(i, i + 4), 36); if (v > 0x10ffff || v >= 0xd800 && v < 0xe000) return true; if (v > 32) s += String.fromCodePoint(v); } return SIGN_BAD.test(s.normalize("NFKC")); });
 const clean = (t, n) => String(t || "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const addsLine = t => /(加|\+|十|＋)(賴|赖|line|ㄌㄞ)/i.test(String(t || "").normalize("NFKC").replace(/[\s._\-~*·・、，,。]/g, "")); // 加賴 / +賴 is refused everywhere
 const looksLikeAd = t => addsLine(t) || /(https?:|www\.|\.com|\.tw|line|@)/i.test(t) || (t.match(/\d/g) || []).length >= 6;
@@ -1294,7 +1297,7 @@ export class Lobby extends DurableObject {
         H.t = t; H.up = t > 0 ? 1 : 0; if (H.ln && H.ln.f > t) H.ln.f = t; await this.ctx.storage.put("HS", HS); return json({ ok: true, l: have, ln: H.ln || null }); } /* (擴建、縮小; init: an owner from before the change) */
       if (op === "pay") { const H = HS[have], a = money(b.a); if (!H.ln || !a) return json({ ok: false }); H.ln.l = Math.max(0, H.ln.l - a); if (!H.ln.l) delete H.ln; await this.ctx.storage.put("HS", HS); return json({ ok: true, ln: H.ln || null }); }
       if (op === "early") { const H = HS[have], n = Math.max(1, Math.min(30, Math.floor(Number(b.n)) || 1)); if (!H.ln) return json({ ok: false }); H.ln.d -= n * 864e5; await this.ctx.storage.put("HS", HS); return json({ ok: true, ln: H.ln }); } /* (only one's own loan, only sooner: the chair's test button) */
-      if (op === "look") { const c = String(b.c || ""); if (!/^H(?:3[0-9a-z]{81}|4[0-9a-z]{87})(?:[0-9a-z]{10}){0,24}$/.test(c)) return json({ ok: false }); if (HS[have].c === c) return json({ ok: true }); HS[have].c = c; await this.ctx.storage.put("HS", HS); await this.ctx.storage.put("HSC", ((await this.ctx.storage.get("HSC")) || 1) + 1); return json({ ok: true }); } /* (the owner's design: at most 323 letters) */
+      if (op === "look") { const c = String(b.c || ""); if (!/^H(?:3[0-9a-z]{81}|4[0-9a-z]{87})(?:[0-9a-z]{10}){0,24}(?:~[012](?:q[0-9a-z]{12}|s[0-9a-z]{26})){0,6}$/.test(c)) return json({ ok: false }); if (signBad(c)) return json({ ok: false, why: "word" }); if (HS[have].c === c) return json({ ok: true }); HS[have].c = c; await this.ctx.storage.put("HS", HS); await this.ctx.storage.put("HSC", ((await this.ctx.storage.get("HSC")) || 1) + 1); return json({ ok: true }); } /* (the owner's design: at most about 460 letters, the words on the sign and the board included) */
       if (op === "set") { if (typeof b.pub === "boolean") HS[have].pub = b.pub; if (b.n) HS[have].n = clean(b.n, 10) || HS[have].n; await this.ctx.storage.put("HS", HS); return json({ ok: true }); }
       if (op === "door") { const OK = ["wreath", "stocking", "bell", "mistletoe", "holly", "lights", "star", "candycane", "poinsettia", "lantern", "minitree", "snowman"]; const v = String(b.dd || ""); HS[have].dd = OK.includes(v) ? v : ""; await this.ctx.storage.put("HS", HS); return json({ ok: true }); } /* (12/1 聖誕「裝飾門」: one Christmas piece hung at the owner's door, the same for everyone) */
       if (op === "room") { const r = String(b.room || ""); if (r.length > 24000) return json({ ok: false, big: true }); await this.ctx.storage.put("HR:" + have, r); return json({ ok: true }); }

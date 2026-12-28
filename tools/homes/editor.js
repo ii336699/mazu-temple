@@ -2,9 +2,9 @@
 const CSS=/*CSS*/;
 const HTML='<div id="hm_stage"><div id="hm_view" tabindex="0" aria-label="房子的 3D 畫面，方向鍵可以轉動"></div><div id="hm_top"><div id="hm_modes"><button data-k="view" data-v="house">房子</button><button data-k="view" data-v="yard">院子</button></div><p id="hm_stock"><span aria-label="剩下的木頭"><i class="hm-wd"></i><b id="hm_wd">0</b></span><span aria-label="剩下的石頭"><i class="hm-st"></i><b id="hm_st">0</b></span><span aria-label="平安幣"><i class="hm-cn"></i><b id="hm_cn">0</b></span></p><button id="hm_out" data-k="out">離開</button></div><button id="hm_undo" data-k="undo">上一步</button><div id="hm_cart" hidden></div><div id="hm_toast" role="status"></div></div><section id="hm_panel" aria-label="改造選單"><div id="hm_bar"><div id="hm_tabs" role="tablist"></div></div><div id="hm_body"></div></section><div id="hm_dlg" hidden></div>';
 const css=h=>'#'+h.toString(16).padStart(6,'0'),FN=['一樓','二樓','三樓'],fmt=n=>Math.round(n).toLocaleString('en-US');
-let EDENV=null,EDMN=null,EDMF=null;const THUMBS=new Map();
+let EDENV=null,EDMN=null,EDMF=null,EDMT=null;const THUMBS=new Map();
 let RW=[]; /* 拿到的任務獎勵設計 */
-function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],bk=h.bk,sp=!!h.sp;RW=h.rw||[];if(!EDENV){EDENV=ENV();EDENV.band.value.set(-2,-1);EDMN=patMat(false,EDENV);EDMF=patMat(true,EDENV);}
+function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],bk=h.bk,sp=!!h.sp;RW=h.rw||[];if(!EDENV){EDENV=ENV();EDENV.band.value.set(-2,-1);EDMN=patMat(false,EDENV);EDMF=patMat(true,EDENV);EDMT=GLYPH.mat(EDENV);}
   if(!document.getElementById('hmCss')){const s=document.createElement('style');s.id='hmCss';s.textContent=CSS;document.head.appendChild(s);}
   root.classList.add('hme');root.insertAdjacentHTML('beforeend',HTML);const $=s=>root.querySelector(s.replace('#','#hm_'));const cv=$('#view');
   let my=null,paid='',view='house',tab={house:'wall',yard:'tree'},cf=0,wside=0,tool=-1,sel=-1,dirty=true,shadowDue=1,still=0,off=false,saveT=0;const hist=[];
@@ -14,7 +14,7 @@ function Editor(h){ const R=h.renderer,root=h.el,me=AT.get(h.lot),P0=PLOTS[me],b
   const cam=new T.PerspectiveCamera(38,1,.5,260),BK=Buckets(scene,true,EDMF),TS=TreeSet(scene,true,EDENV),mesh=tagM(new T.Mesh(new T.BufferGeometry(),EDMN));mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.position.set(P0.x,0,P0.z);mesh.rotation.y=P0.back?PI:0;scene.add(mesh);
   const NB=PLOTS.map((p,i)=>i).filter(i=>i!==me&&Math.hypot(PLOTS[i].x-P0.x,PLOTS[i].z-P0.z)<30&&h.state(PLOTS[i].lot)).map(i=>{const p=PLOTS[i],o=h.state(p.lot),[x,z]=worldOf(p,0,-p.d/2);return{far:farParts(p,o),tr:treeParts(p,o,i),c:new T.Vector3(x,3.5,z)};});
   const deco=[];{const add=(x,y,z,sx,sy,sz,c)=>{const q=lin(c);deco.push({k:'box',m:Float32Array.from(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion(),new T.Vector3(sx,sy,sz)).elements),c:Float32Array.of(q.r,q.g,q.b,0,1,1,1,1,1,1,1e7,1e7)});};add(P0.x,-.2,P0.z,240,.1,240,0xb4d07f);const s=P0.back?-1:1;add(P0.x,-.12,P0.z+s*3.1,90,.08,6.1,0xe3d3b4);}
-  let mine=null,mtr=null;const rebuild=()=>{mesh.geometry.dispose();mesh.geometry=bake(P0,my);mtr=treeParts(P0,my,me);dirty=true;shadowDue=1;};
+  let mine=null,mtr=null;const rebuild=()=>{mesh.geometry.dispose();mesh.geometry=bake(P0,my);setText(mesh,TXT,EDMT);mtr=treeParts(P0,my,me);dirty=true;shadowDue=1;};
   const stock=()=>h.stock(),left2=()=>{const c=cost(my),s=stock();return[Math.max(0,s[0]-c[0]),Math.max(0,s[1]-c[1])];};
   let toastT=0;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2400);}
   const debt=()=>sp?0:owe(my,bk);
@@ -85,7 +85,7 @@ const VIEWS={
  gnd:i=>[()=>B(GND[i].def,0,-.1,0,2.4,.2,2.4,0,0,0,0,GND[i].l),0,0,0,7.4,1.15]};
 const SV=[2.4,1.7,.4,6.6];const DECV={0:[.17,1.8,0,3.6],3:[1.05,1.9,0,6],4:[1.9,.7,.8,5],5:SV,7:[.17,2.3,0,3.4],8:[0,2.5,0,6.4],9:[2,1.6,.4,7],10:SV,13:SV,16:[0,2.3,0,7.5],17:[0,.8,0,8],18:[0,2.4,0,6.4],19:[1.9,1.4,0,7.5],20:[.17,2.4,0,3],21:[1.9,1.85,0,3],23:[-1.9,2,.2,4.4],25:[1.05,1.7,0,4.2],29:[-.95,.86,.2,2.7]};
   function thumb(id){ const [k,n]=id.split(':'),i=+n;ctx.A=0xffe3b2;ctx.B=0x874136;ctx.C=0x3c6971;ctx.D=wood;ctx.wl=0;TT.begin();
-    let cx=0,cy=1.4,cz=0,D0=8,hi;if(k==='tree'){const K0=TREE[i];TT.add(treeRecs(growTree(i,K0.leaf,1,3),0,0,0,0),0,8);D0=K0.pl==='brush'?5.4:K0.pl?3.2:K0.hero||K0.gold?10.6:K0.s===.72?7:8.6;cy=K0.pl?.35:K0.hero||K0.gold?2:1.65;tmesh.visible=false;}else{const v=VIEWS[k](i);begin();v[0]();tmesh.geometry.dispose();tmesh.geometry=finishN();[,cx,cy,cz,D0,hi]=v;tmesh.visible=W>0;}
+    let cx=0,cy=1.4,cz=0,D0=8,hi;if(k==='tree'){const K0=TREE[i];TT.add(treeRecs(growTree(i,K0.leaf,1,3),0,0,0,0),0,8);D0=K0.pl==='brush'?5.4:K0.pl?3.2:K0.hero||K0.gold?10.6:K0.s===.72?7:8.6;cy=K0.pl?.35:K0.hero||K0.gold?2:1.65;tmesh.visible=false;}else{const v=VIEWS[k](i);begin();v[0]();tmesh.geometry.dispose();tmesh.geometry=finishN();setText(tmesh,TXT,EDMT);[,cx,cy,cz,D0,hi]=v;tmesh.visible=W>0;}
     TT.end();const sx=.36,sy=hi||.24;tc.position.set(cx+D0*sx,cy+D0*sy,cz+D0*Math.sqrt(Math.max(.05,1-sx*sx-sy*sy*.5)));tc.lookAt(cx,cy,cz);tc.updateMatrixWorld();EDENV.eye.value.copy(tc.position);
     withR(()=>{const r0=R.getRenderTarget();R.shadowMap.enabled=false;R.setRenderTarget(rt);R.setScissorTest(false);try{R.render(ts,tc);R.readRenderTargetPixels(rt,0,0,TP*2,TP*2,buf);}finally{R.setRenderTarget(r0);}});
     const row=TP*8;for(let y=0;y<TP*2;y++)img.data.set(buf.subarray((TP*2-1-y)*row,(TP*2-y)*row),y*row);for(let q=3;q<img.data.length;q+=4)img.data[q]=255;bx2.putImageData(img,0,0);const c=document.createElement('canvas');c.width=c.height=TP;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(big2,0,0,TP,TP);THUMBS.set(id,c);EDENV.eye.value.copy(cam.position);return c; }
@@ -102,6 +102,9 @@ const seg=(k,list,cur,name)=>`<div class="hm-seg">${name?`<h3>${name}</h3>`:''}<
 /* 選樓層＋「跟幾樓一樣」 */
 function floors(c,roof){ const lo=c===2?1:0,L=[];for(let i=lo;i<my.f;i++)L.push(i);if(cf<lo||(cf>=my.f&&!(roof&&cf===3)))cf=lo;const btn=L.map(i=>`<button data-k="cf" data-v="${i}" aria-pressed="${cf===i}">${FN[i]}</button>`).join('')+(roof?`<button data-k="cf" data-v="3" aria-pressed="${cf===3}">屋頂</button>`:'');
   return`<div class="hm-floor"><div class="hm-seg"><div>${btn}</div></div>${cf<3?L.filter(i=>i!==cf).map(i=>`<label class="hm-chk"><input type="checkbox" id="hm_same-${c}-${cf}-${i}" data-k="same" data-c="${c}" data-v="${i}" ${my.fl[cf].sm[c]===i?'checked':''}><span>跟${FN[i]}一樣</span></label>`).join(''):''}</div>`; }
+/* 匾額、招牌：掛上去以後，最上面就有打字的地方 */
+const wordIn=(k,v,name)=>`<h3>${name}<em>最多 ${TXTN[k]} 個字</em></h3><div class="hm-code"><input class="hm-word" type="text" data-w="${k}" value="${v.replace(/&/g,'&amp;')}" placeholder="${TXT0[k]}" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${name}"></div>`;
+const words=r=>(r.d>>8&1?`<div class="hm-words">${wordIn(0,r.q,FN[cf]+'匾額的字')}</div>`:'')+(r.d>>9&1?`<div class="hm-words">${wordIn(1,r.s,FN[cf]+'招牌的字')}${swatch('sc',SIGNC,r.sc>=0?r.sc:my.cc,'板子的顏色')}${swatch('st',TXTC,r.st>=0?r.st:milk,'字的顏色')}</div>`:'');
 const itemPanel=t=>{const q=spec(t[0]),tr=isTree(t[0]);return`<div class="hm-item"><h3>${q.n}</h3><div class="hm-acts"><button data-k="rot">轉方向</button><button data-k="big">大小：${['小','中','大'][t[4]]}</button><button data-k="del">收起來</button><button data-k="done">好了</button></div><p>點院子裡的空格，就會搬過去。</p>${tr?`<h3>葉子的顏色（森林裡有的）</h3><div class="hm-sw">${LEAF.map((l,i)=>`<button class="hm-leaf" data-k="ic" data-v="${i+1}" aria-pressed="${(t[5]||q.leaf+1)===i+1}" style="--a:${css(l[1][0])};--b:${css(l[1][3]||l[1][1])}">${l[0]}</button>`).join('')}</div>`:q.col?swatch('ic',ITC,itemCol(t),'顏色'):''}</div>`;};
 const plant=(k,list,pic,off)=>{const t=my.it[sel];return t?itemPanel(t):`<h3>${tool<0?'先挑一樣，再點院子的格子':`點格子放下「${spec(tool).n}」`}<em>${k==='tree'?`大樹 ${treesOf(my)} / ${MAXT}・`:''}全部 ${my.it.length} / ${MAXI}</em></h3>`+(k==='tree'?`<div class="hm-tiles">${list.map((q,i)=>`<button class="hm-tile" data-k="tool" data-v="${i}" aria-pressed="${tool===i}"><span class="hm-pic" data-pic="tree:${i}"></span><b>${q.n}</b>${price(q.c,q.key)}</button>`).join('')}</div>`:tiles('tool2',pic,list,i=>tool===i+off));};
 const body={
@@ -112,7 +115,7 @@ const body={
  bal:()=>{if(my.f<2)return'<p>蓋到兩層以上，就能裝陽台。</p><div class="hm-acts"><button data-k="f" data-v="1">加蓋二樓</button></div>';const f=floors(2),r=res(my,cf,2);return f+tiles('b','bal',BAL,i=>r.b===i,'不裝陽台');},
  awn:()=>{const f=floors(3),r=res(my,cf,3);return f+tiles('a','awn',AWN,i=>r.a===i,'不裝雨遮');},
  roof:()=>swatch('cc',ROOFC,my.cc,'屋頂的顏色')+tiles('roof','roof',ROOF,i=>my.roof===i),
- dec:()=>{const f=floors(4,true);if(cf===3)return f+tiles('top','top',TOPDEC,i=>my.top>>i&1);const r=res(my,cf,4);return f+tiles('d','dec',DEC,i=>r.d>>i&1);},
+ dec:()=>{const f=floors(4,true);if(cf===3)return f+tiles('top','top',TOPDEC,i=>my.top>>i&1);const r=res(my,cf,4);return f+words(r)+tiles('d','dec',DEC,i=>r.d>>i&1);},
  tree:()=>plant('tree',TREE,'tree',0),item:()=>plant('item',ITEM,'item',NT),
  fence:()=>tiles('fence','fence',FENCE,i=>my.fence===i,'不圍'),gnd:()=>tiles('gnd','gnd',GND,i=>my.gnd===i)};
   function ui(){ root.dataset.view=view;left2().forEach((v,i)=>{$(['#wd','#st'][i]).textContent=sp?'不限':fmt(v);});$('#cn').textContent=sp?'不限':fmt(h.coins());cart();$('#undo').disabled=!hist.length;$('#modes').querySelectorAll('button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===view));
@@ -126,9 +129,17 @@ const body={
   const revert=()=>{my=fit(decode(paid,P0),P0);my.s=h.tier;sel=tool=-1;hist.length=0;cf=Math.min(cf,my.f-1);rebuild();guides();ui();};
   const bye=then=>{if(debt()){const n=debt(),can=h.coins()>=n;ask('還有試裝沒買',`<p>現在這個樣子還要 <b>${fmt(n)}</b> 平安幣。${can?'':'身上的平安幣不夠，'}不買的話，會換回原本買過的樣子。</p>`,[['再改一下','shut'],['不要了，離開','drop'],...(can?[['買下再離開','payout','hm-ok']]:[])]);bye.then=then;return;}off=true;if(saveT){clearTimeout(saveT);saveT=0;}h.save(paid,true);h.close(then);};
   function pay(){ const n=debt();if(!n)return true;if(!h.pay(n))return false;grant(my,bk);keep();return true; }
+  /* 掛上匾額或招牌時，鏡頭轉過去看得到字的那一面 */
+  let close9=0;const lookAt9=n=>{const k0=my.mir?-1:1,k=n===9?signK({fl:cf,k:k0,F:res(my,cf,4)}):k0,[x,z]=worldOf(P0,my.hx+(n===8?0:k*SIZES[my.s][0]*.42),my.hz+.4);close9=1;O.gt.set(x,(cf?GH+FH*(cf-1):0)+(n===8?1.9:1.05),z);O.gth=(P0.back?PI:0)+(n===8?.12*k:k*.95);O.gph=1.38;O.gr=n===8?8.5:7.5;};
+  /* 邊打邊換：注音還在選字的時候先不動 */
+  function word(e){ const t=e.target;if(!t.dataset||t.dataset.w===undefined)return;const k=+t.dataset.w,end=e.type==='change',f=['q','s'][k],now=()=>res(my,cf,4)[f];if(e.type==='input'&&e.isComposing)return;const s=cleanT(t.value,TXTN[k]);
+    if(badT(s)){toast('這幾個字不能用，換別的字');if(end)t.value=now();return;}
+    if(s!==now()){change(o=>{own(o,cf,4)[f]=s;});cart();$('#undo').disabled=!hist.length;}
+    if((end||e.type==='compositionend')&&t.value!==s)t.value=s; }
   function act(k,v,el){ const n=+v;
     if(k==='out'){bye();return;}if(k==='sizes'){bye('sizes');return;}if(k==='shut'){shut();return;}if(k==='drop'){shut();revert();bye(bye.then);return;}if(k==='payout'){shut();if(pay())bye(bye.then);return;}if(k==='undo'){undo();return;}if(k==='base'){if(change(o=>{const b=basic(me,o.s);for(const q of['f','fl','roof','cc','door','cd','cb','top'])o[q]=b[q];cf=0;})){sel=-1;goHome();guides();ui();toast('換回基礎外觀了');}return;}
     if(k==='pay'){if(pay()){ui();toast('買好了！以後收起來再裝都不用錢');}return;}if(k==='revert'){revert();return;}
+    if(k==='tab'||k==='cf'||k==='view')if(close9){close9=0;goHome();}
     if(k==='tab'){if(wside&&v!=='win'){wside=0;O.gth=(P0.back?PI:0)+.5;}tab[view]=v;sel=tool=-1;ui();$('#tabs').querySelector('[aria-selected=true]')?.scrollIntoView({inline:'center',block:'nearest'});guides();return;}
     if(k==='view'){view=v;sel=tool=-1;goHome();}
   else if(k==='cf')cf=n;
@@ -141,7 +152,8 @@ const body={
   else if(k==='wside'){wside=n;O.gth=(P0.back?PI:0)+[.5,1.2,PI-.5][n];}
   else if(k==='b')setF(2,F=>{F.b=n;});
   else if(k==='a')setF(3,F=>{F.a=n;});
-  else if(k==='d'){if(n===4&&cf)toast('信箱只能放一樓');else setF(4,F=>{F.d^=1<<n;});}
+  else if(k==='d'){if(n===4&&cf)toast('信箱只能放一樓');else if(setF(4,F=>{F.d^=1<<n;})&&(n===8||n===9)&&res(my,cf,4).d>>n&1){lookAt9(n);ui();$('#body').scrollTop=0;guides();return;}}
+  else if(k==='sc'||k==='st')setF(4,F=>{F[k]=n;});
   else if(k==='top')TOPDEC[n].flat&&!FLAT(my.roof)&&!(my.top>>n&1)?toast('這個要放在平屋頂上'):change(o=>{o.top^=1<<n;});
   else if(k==='roof')change(o=>{o.roof=n;o.cc=ROOF[n].def;if(!FLAT(n))TOPDEC.forEach((q,i)=>{if(q.flat)o.top&=~(1<<i);});});
   else if(k==='tool')tool=tool===n?-1:n;
@@ -157,7 +169,8 @@ const body={
   else if(['cb','cc','cd','door','fence','gnd'].includes(k))change(o=>{o[k]=n;});
     guides();ui(); }
   const onC=e=>{const b=e.target.closest('button[data-k]');if(b&&root.contains(b)){e.stopPropagation();act(b.dataset.k,b.dataset.v,b);}},onX=e=>{const t=e.target;if(t.type==='color')act(t.dataset.k,parseInt(t.value.slice(1),16),t);else if(t.type==='checkbox')act(t.dataset.k,t.dataset.v,t);};
-  root.addEventListener('click',onC);root.addEventListener('change',onX);addEventListener('resize',size);
+  root.addEventListener('click',onC);root.addEventListener('change',onX);for(const q of['input','compositionend','change'])root.addEventListener(q,word);root.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.dataset.w!==undefined)e.target.blur();});
+  GLYPH.on=()=>{dirty=true;for(const id of['dec:8','dec:9'])THUMBS.delete(id);if(!off)root.querySelectorAll('.hm-pic[data-pic="dec:8"],.hm-pic[data-pic="dec:9"]').forEach(e=>queue.push(e));};addEventListener('resize',size);
   rebuild();size();goHome(true);guides();ui();
-  function dispose(){ off=true;removeEventListener('resize',size);if(saveT){clearTimeout(saveT);h.save(paid,true);}root.classList.remove('hme');mesh.geometry.dispose();tmesh.geometry.dispose();rt.dispose();sun.shadow.map&&sun.shadow.map.dispose();for(const b of BK.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const S0 of [TS,TT]){for(const b of S0.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const l of S0.leaves){l.g.dispose();l.mat.dispose();}}cellM.geometry.dispose();cellM.dispose();selM.geometry.dispose(); }
+  function dispose(){ off=true;GLYPH.on=()=>{};setText(mesh,null);setText(tmesh,null);removeEventListener('resize',size);if(saveT){clearTimeout(saveT);h.save(paid,true);}root.classList.remove('hme');mesh.geometry.dispose();tmesh.geometry.dispose();rt.dispose();sun.shadow.map&&sun.shadow.map.dispose();for(const b of BK.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const S0 of [TS,TT]){for(const b of S0.map.values()){b.mesh.geometry.dispose();b.mesh.dispose();}for(const l of S0.leaves){l.g.dispose();l.mat.dispose();}}cellM.geometry.dispose();cellM.dispose();selM.geometry.dispose(); }
   return{render,dispose,out:()=>bye(),act,scenes:[scene,ts],get my(){return my;},get queue(){return queue.length;},O,snap,code:()=>encode(my),debt}; }
