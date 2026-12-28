@@ -203,7 +203,7 @@ window.TianhouNY27=function(T,scene,opts){
       rod(x,3.34,0,x*.72,4.83,0,.082,gold,6);rod(x,4.36,0,x*1.17,5.2,0,.076,light,6);
       lantern(x*1.116,4.16,0,.421,red,true);rod(x*1.116,4.5,0,x*1.116,5.14,0,.023,gold);
       lantern(x*.933,3.88,0,.295,jade,true);star(x,5.87,0,.52,light,.16*side);halo(x,5.87,0,gold,2.15);
-      wire(x,5.65,-.13,0,8.12,-.13,1.32,13,[gold,ivory,amber,ivory],0,.059);
+      wire(x,5.65,0,side*1.31,7.811,0,.98,11,[gold,ivory,amber,ivory],0,.059);
       for(let i=0;i<3;i++){
         const h=4.9+i*.37,l=5.48-i*.53;
         rod(side*1.9,h,0,side*l,h+.18,0,.178,jade,6,.077);
@@ -272,11 +272,25 @@ window.TianhouNY27=function(T,scene,opts){
     }
   }
   function thread(q,n,point,r,c,rEnd=r,edges=4){
-    let a=point(0);
-    for(let j=1;j<=n;j++){
-      const b=point(j/n);
-      q.rod(...a,...b,r+(rEnd-r)*(j-1)/n,c,edges,r+(rEnd-r)*j/n);
-      a=b;
+    // Shared rings remove the wedges that separate adjoining cylinders on tight turns.
+    const a=new T.Vector3(),b=new T.Vector3(),tangent=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
+    const path=Array.from({length:n+1},(_,i)=>new T.Vector3(...point(i/n)));
+    let last=-1;
+    for(let j=0;j<=n;j++){
+      tangent.subVectors(path[Math.min(n,j+1)],path[Math.max(0,j-1)]).normalize();
+      if(!j)a.set(0,Math.abs(tangent.z)>.64?1:0,Math.abs(tangent.z)>.64?0:1);
+      u.crossVectors(tangent,a).normalize();v.crossVectors(u,tangent).normalize();a.copy(v);
+      const rad=r+(rEnd-r)*j/n;
+      const begin=q.P.length/3;
+      for(let k=0;k<edges;k++){
+        const t=k*TAU/edges;
+        b.copy(path[j]).addScaledVector(u,rad*cos(t)).addScaledVector(v,rad*sin(t));
+        q.v(b.x,b.y,b.z,c,.96+.195*(u.y*cos(t)+v.y*sin(t))+.12*Math.abs(v.z*sin(t)));
+        const f=(k+1)%edges;
+        if(j)q.I.push(last+k,begin+k,begin+f,last+k,begin+f,last+f);
+        if((j===0||j===n)&&k>1)q.I.push(begin,begin+k-1,begin+k);
+      }
+      last=begin;
     }
   }
   function streetGate(q,g){
@@ -410,7 +424,7 @@ window.TianhouNY27=function(T,scene,opts){
       [...pos(t,.06,-.285),0x43c7cf],[...pos(t,-.24,-.278),lagoon],[...pos(t,-.34,-.19),deep]]);
     for(const s of [1,-1]){
       for(const [o,z,r,c] of [[-.34,.204,.056,shellGold],[.342,.204,.05,light],[.202,.26,.022,pearl]]){
-        thread(q,40,t=>pos(t,o,z*s),r,c,r,5);
+        thread(q,low?30:40,t=>pos(t,o,z*s),r,c,r,5);
       }
       for(let i=1;i<32;i++){
         const [px,py,pz]=pos(i/32,-.045,.312*s);
@@ -427,10 +441,10 @@ window.TianhouNY27=function(T,scene,opts){
           const a=t*PI*2.155-.86*PI, b=radius*(1-.923*t);
           return [cx+s*d*b*cos(a),cy+b*sin(a),dz];
         }
-        thread(q,27,t=>curl(t),.361,lagoon,.051,8);
+        thread(q,low?23:34,t=>curl(t),.361,lagoon,.051,9);
         for(const f of [-1,1]){
-          thread(q,27,t=>curl(t,(.314-.268*t)*f),.111,foam,.043,6);
-          thread(q,27,t=>{let p=curl(t,(.326-.271*t)*f);p[1]+=.089*(1-t);return p;},.024,shellGold,.012);
+          thread(q,low?23:34,t=>curl(t,(.314-.268*t)*f),.111,foam,.043,6);
+          thread(q,low?23:34,t=>{let p=curl(t,(.326-.271*t)*f);p[1]+=.089*(1-t);return p;},.024,shellGold,.012);
         }
         pearlBall(q,cx,cy,0,.146,9);
       }
