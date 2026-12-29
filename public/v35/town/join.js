@@ -143,7 +143,8 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
      const form=.94+.34*Math.sin(a)+.21*Math.cos(b)+.12*Math.sin(3*a+b)+.055*Math.sin(7*b);
      const coast35=1-T.MathUtils.smoothstep(z,17,66);
      const h=startY*Math.max(0,1-d/24)+lift*form*coast35;
-     p.push(px,h,pz);uv.push(Math.max(0,d),form);
+     const y=nx===-1&&forestSide&&window.MZ_YUNHU_TRAIL?window.MZ_YUNHU_TRAIL.rim(px,pz,h):h;
+     p.push(px,y,pz);uv.push(Math.max(0,d),form);
      const k=start+i*stride+j;
      if(i&&j)idx.push(k-stride-1,k-stride,k-1,k-1,k-stride,k);
     }

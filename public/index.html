@@ -5911,7 +5911,7 @@ function camLimit(from,to,out){
     const n=Math.min(16,Math.ceil(from.distanceTo(to)));
     for(let i=1;i<=n;i++){
       out.lerpVectors(from,to,i/n);
-      if(out.y<region.ground(out.x,out.z)+.32)return out.lerpVectors(from,to,Math.max(.15,(i-1)/n));
+      if(out.y<region.ground(out.x,out.z)+.32||window.MZ_YH?.on&&!window.MZ_YH.open(out.x,out.z))return out.lerpVectors(from,to,Math.max(.15,(i-1)/n));
     }
     return out.copy(to);
   }
@@ -6342,8 +6342,8 @@ function walkTo(x,z,stationKey){
  keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; const lim=tapWalk35&&!myFly; if(lim&&Math.hypot(x-meAv.pos.x,z-meAv.pos.y)>TAP_FAR) return tapNo35("太遠了，點近一點的地方"); try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:window.MZ_REGX?.k?[[x,z]]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0;
  if(!myFly&&window.MZ_REGX?.k){
    if(!walkable(x,z))return;
-   const [west,east,north,south]=window.MZ_REGX.journey?window.MZ_REGX.zone.bounds:[-96,96,-93,98];
-   const l=Math.max(3000+west,Math.floor(Math.min(meAv.pos.x,x)-18)),r=Math.min(3000+east,Math.ceil(Math.max(meAv.pos.x,x)+18));
+   const YH=window.MZ_YH?.on?window.MZ_YH:null,RO=YH?YH.ox:3000,[west,east,north,south]=YH?YH.bounds():window.MZ_REGX.journey?window.MZ_REGX.zone.bounds:[-96,96,-93,98];
+   const l=Math.max(RO+west,Math.floor(Math.min(meAv.pos.x,x)-18)),r=Math.min(RO+east,Math.ceil(Math.max(meAv.pos.x,x)+18));
    const n=Math.max(north,Math.floor(Math.min(meAv.pos.y,z)-18)),b=Math.min(south,Math.ceil(Math.max(meAv.pos.y,z)+18));
    pth=bankPath28(meAv.pos.toArray(),[x,z],l,r,n,b,walkable);
    if(!pth?.length){tapMark.visible=false;return;}
@@ -6813,7 +6813,7 @@ HANDLERS.onlineGo=v=>{ if(!me.sp) return; const o=ONLINE.get(v); if(!o){ toast("
   if(hm>=1000){ x=62; z=-64.8; } else if(hm>=0){ try{ const Lt=TOWNX.LOTS[hm]; if(Lt){ x=Lt.x; z=Lt.f+(Lt.ry?-1.6:1.6); } }catch(e){} }
   closeSheet(); if(meAv.seat>=0) try{ standUp(); }catch(e){} const a=Math.random()*6.283; x+=Math.sin(a)*1.4; z+=Math.cos(a)*1.4; meAv.pos.set(x,z); meAv.target.set(x,z); meAv.path=[]; toast(`🫥 瞬移到 ${String(pr.n||"玩家").slice(0,10)} 身邊${hm>=0?"（他在家裡，你在他家門口）":""}`,2400); };
 },0);
-let roster70=[]; function peerArea70(pr){return Number.isFinite(pr.x)&&pr.x>=2600&&pr.x<=3400} function syncPeers(peers){ roster70=peers; const hill70=window.MZ_REGION==="moon",same70=pr=>peerArea70(pr)===hill70,peerX70=(pr,d)=>hill70?num(pr.x,2600,3400,d):num(pr.x,-110,160,d); try{ onlineNote(peers); }catch(e){} ROOM_PEERS.clear(); for(const p of peers){ const pr=p.presence; if(!p.sameTab&&pr&&pr.v===1&&Number.isInteger(pr.hm)&&pr.hm>=0&&pr.hm<APT0+APT_N) ROOM_PEERS.set(p.peer,pr); /* (12/19 23:19 主委「為什麼天后大廈 我們去同一間房間看不到別人」: flats are numbered from 1000 (APT0) and this stopped at 200, so nobody in a flat was ever counted as inside it) */ } const seen=new Set(); const valid=peers.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.v===1&&p.presence.u!==0&&same70(p.presence)), nReal=PEERS.n=valid.length, cap=figCap(nReal);
+let roster70=[]; function peerArea70(pr){return !Number.isFinite(pr.x)?0:pr.x>=2600&&pr.x<=3400?1:pr.x>=5600&&pr.x<11600?2+Math.round((pr.x-6000)/1000):0} /* (0 小鎮、1 望月丘陵、2 雲湖、3–7 畫閣和四幅畫：只看得到同一張地圖的人) */ function syncPeers(peers){ roster70=peers; const hill70=window.MZ_REGION==="moon",yh70=window.MZ_YH?.on?window.MZ_YH.area(window.MZ_YH.ox):0,area70=hill70?1:yh70,same70=pr=>peerArea70(pr)===area70,peerX70=(pr,d)=>yh70?num(pr.x,window.MZ_YH.ox-399,window.MZ_YH.ox+399,d):hill70?num(pr.x,2600,3400,d):num(pr.x,-110,160,d); try{ onlineNote(peers); }catch(e){} ROOM_PEERS.clear(); for(const p of peers){ const pr=p.presence; if(!p.sameTab&&pr&&pr.v===1&&Number.isInteger(pr.hm)&&pr.hm>=0&&pr.hm<APT0+APT_N) ROOM_PEERS.set(p.peer,pr); /* (12/19 23:19 主委「為什麼天后大廈 我們去同一間房間看不到別人」: flats are numbered from 1000 (APT0) and this stopped at 200, so nobody in a flat was ever counted as inside it) */ } const seen=new Set(); const valid=peers.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.v===1&&p.presence.u!==0&&same70(p.presence)), nReal=PEERS.n=valid.length, cap=figCap(nReal);
   const rank=new Map(); if(nReal>cap){ const mx=meAv.pos.x, mz=meAv.pos.y; valid.map(p=>{ const pr=p.presence; return [p.peer,pr.q===1?-1:Math.hypot(peerX70(pr,0)-mx,num(pr.z,-300,125,HZ+12)-mz)]; }).sort((a,b)=>a[1]-b[1]).forEach(([id],i)=>rank.set(id,i)); }
   let made=0;
   for(const p of peers){ if(p.sameTab||p.kind!=="viewer") continue; const pr=p.presence||{}; if(pr.v!==1||pr.u===0||ISL.on||!same70(pr)) continue; /* (夢見島: nobody else on your island) */
@@ -7010,7 +7010,7 @@ function cutSfx(){ if(AU.bus){ try{ AU.bus.disconnect(); }catch(e){} AU.bus=null
 const ZEN_SONGS=[["music.mp3","廟裡音樂","廟裡音樂"],["rearsong.mp3","後殿音樂","廟裡音樂"],["catsong.mp3","貓咪歌","廟裡音樂"],
   ["fwsong.mp3","經典煙火歌","煙火"],["fw1.mp3","春櫻","煙火"],["fw2.mp3","龍騰","煙火"],["fw3.mp3","眾神","煙火"],
   ...[0,10,9,8,11,7,6,5,4,3,2,1].map(i=>["busk/b"+String(i+1).padStart(2,"0")+".m4a",["記得我忘記","慢慢欣賞","可鹽可甜","妳沒有說","龜毛先生","詩情難忘","一個人的旅程","禁止正常","撲火","晚安以前","那個我","城市停電了"][i],"街頭藝人玖玖"])];
-const areaTrack39=()=>window.MZ_REGION==="moon"?(typeof FW!=="undefined"&&FW.on&&NYF.on&&fwMus()?"fw":"moon"):window.MZ_REGION==="cloudlake"?"cloudlake":null;
+const areaTrack39=()=>window.MZ_REGION==="moon"?(typeof FW!=="undefined"&&FW.on&&NYF.on&&fwMus()?"fw":"moon"):null;
 const TRK_SRC={moon:"/v35/moon67/audio/suno_d_2.m4a",cloudlake:"/v35/zones67/cloudlake39.m4a",race:"racesong.mp3",main:"music.mp3",rear:"rearsong.mp3",cat:"catsong.mp3",fw:"fwsong.mp3",claw:"clawsong.mp3",out:XMW()?((window.IMG_PACK&&IMG_PACK["xmassong.mp3"])||"xmassong.mp3"):"townsong.mp3", /* (12/29 10:08 主委「四個煙火 跟小鎮常駐音樂 幫我改」: his 小鎮音樂; the one before is outsong.mp3) */ /* (12/1 主委「聖誕音樂我給你了」: in winter, outside the temple — the town, the shop street, the beach — plays the chair's two Christmas songs, one after the other) */room:"roomsong.mp3",forest:XMW()?((window.IMG_PACK&&IMG_PACK["xmassong.mp3"])||"xmassong.mp3"):"forestsong.mp3", /* (12/1 主委「森林的歌為什麼沒換」: the forest plays the Christmas songs in winter too) */spring:"springsong.mp3",journey:"busk/b07.m4a",zen:(()=>{ try{ const v=JSON.parse(localStorage.getItem("mz.zenSong")); if(ZEN_SONGS.some(q=>q[0]===v)) return v; }catch(e){} return "rearsong.mp3"; })()}, TRK_TOP={moon:.32,cloudlake:.34,race:.45,main:.38,rear:.38,cat:.55,fw:.6,claw:.5,zen:.4,out:.25,room:.26,forest:.3,spring:.32,journey:.38} /* (out, room: the chair's songs are mixed about 3.5 dB louder than music.mp3) */;
 const TRK={main:bgm}, TRG={}, MIX={moon:0,cloudlake:0,main:1,race:0,rear:0,cat:0,fw:0,claw:0,zen:0,out:0,room:0,forest:0,spring:0,journey:0}, STALL={t:0,last:-1,n:0}; let duckF=1;
 function trkRoute(n){ if(!ac||TRG[n]!==undefined||!TRK[n]) return; try{ const sN=ac.createMediaElementSource(TRK[n]), g=ac.createGain(); g.gain.value=0; sN.connect(g).connect(audioOut(ac)); TRK[n].volume=1; TRG[n]=g; }catch(e){ TRG[n]=null; } }
@@ -7068,7 +7068,7 @@ function musicTick(dt){ const z=meAv.pos.y, isOut=Math.abs(meAv.pos.x)>25.6||z<-
   const want=window.MUS_OV||areaTrack39()||((fwMus()&&!(FWED.on&&!FWED.play))?"fw":(SHOPX&&SHOPX.mode==="race"&&SHOPX.on)?"race":(SHOPX&&SHOPX.mode==="claw"&&SHOPX.on)?"claw":(SHOPX&&SHOPX.on&&SHOPX.mode==="room")?"room":catMode?"cat":inZen?"zen":(()=>{ if(!(TOWNX&&TOWNX.on)) return 0; const x=meAv.pos.x; MUS2.sp=Math.hypot(x-99,z+245.5)<(MUS2.k==="spring"?30:24); MUS2.fo=z<(MUS2.k==="forest"?-140:-144)&&x>-20; MUS2.ig=!!window.MZ_IGPARTY&&Math.hypot(x+1.5,z+126.6)<(MUS2.k==="cat"?13:10); MUS2.k=MUS2.ig?"cat":MUS2.sp?"spring":MUS2.fo?"forest":0; return MUS2.k; })()||(isOut?"out":rearZone?"rear":"main")); /* (MUS_OV: the photo album's ending plays its own song, 11/22) */ /* (11/22 主委: 森林的歌 Moonlit Spring Magic, 女神泉的歌 Floating Fairy Sanctuary — near the spring its song, in the forest and on the mountain the forest song, cross-faded like every other change; a little give at the edges so walking along a boundary does not flip back and forth) */ /* out: anywhere outside the stone balustrade (the 禪房 side, the shop street, the town) except the zen garden; room: in 我的房間 */ if(want!==curTrack) setTrack(want);
   const mv=mVol(), near=Math.max((OP&&OP.on)?OP.prox:0,(typeof BUSK!=="undefined"?BUSK.prox*.9*bVol():0)), live=soundOn&&audioUnlocked&&!document.hidden&&!gameAsleep; duckF+=((duckT>0?.42:1)-duckF)*Math.min(1,dt*(duckT>0?2.5:1));
   for(const n in TRK){ const a=TRK[n], on=n===curTrack; MIX[n]+=((on?1:0)-MIX[n])*Math.min(1,dt*(on?.9:1.4)); /* about a 2-second cross-fade */
-    const lv=MIX[n]*TRK_TOP[n]*mv*duckF*(1-near)*(bgmHush?0:1)*(window.MZ_REGX?.film33?.music??1); trkLevel(n,lv<.004?0:lv);
+    const lv=MIX[n]*TRK_TOP[n]*mv*duckF*(1-near)*(bgmHush?0:1)*(window.MZ_REGX?.film33?.music??1)*(window.MZ_YH?.on?0:1); trkLevel(n,lv<.004?0:lv);
     if(!on&&MIX[n]<.01&&!a.paused) a.pause(); }
   const a=TRK[curTrack]; STALL.t+=dt; if(live&&a&&STALL.t>1){ STALL.t=0; if(a.paused){ if(!(curTrack==="fw"&&a.ended)&&!(curTrack==="race"&&window.MZ_RACE_HOLD)) trkPlay(a); STALL.n=0; } /* a show song that has finished stays finished */
     else if(curTrack==="fw"){ STALL.n=0; } /* the show song is never nudged or reloaded: while it is still downloading that made it stutter and jump back */
@@ -32134,9 +32134,10 @@ const RGX=(()=>{
   const ON=true;
   const R={on:ON,k:null,st:"off",sc:null,zone:null,api:null,cam:new T.PerspectiveCamera(),err:null,shT:0,lit:null};
   const B=localField34?"/v35/":"/v35/moon67/";
+  const YHR=()=>window.MZ_YH?.on?window.MZ_YH:null; /* (x 5600 以東是雲湖：three-maps/host.js) */
   const inR=x=>x>RGX_OX-400;
-  const ground=(x,z)=>{ const Z=R.zone; if(!Z) return 0; const g=Z.ground(x-RGX_OX,z); return Number.isFinite(g)?g:0; };
-  const canWalk=(x,z)=>{ const Z=R.zone; if(!Z) return false; const lx=x-RGX_OX, g=Z.ground(lx,z); if(localField34&&Z.bounds){const [w,e,n,s]=Z.bounds;if(lx<w||lx>e||z<n||z>s||Z.insideBounds&&!Z.insideBounds(lx,z))return false;} if(!Number.isFinite(g)) return false; if(Z.collides&&Z.collides(lx,z)) return false; const w=Z.walkable||Z.canWalk; return w?!!w(lx,z):true; };
+  const ground=(x,z)=>{ const Y=x>5500&&YHR(); if(Y) return Y.ground(x,z); const Z=R.zone; if(!Z) return 0; const g=Z.ground(x-RGX_OX,z); return Number.isFinite(g)?g:0; };
+  const canWalk=(x,z)=>{ const Y=x>5500&&YHR(); if(Y) return Y.walk(x,z); const Z=R.zone; if(!Z) return false; const lx=x-RGX_OX, g=Z.ground(lx,z); if(localField34&&Z.bounds){const [w,e,n,s]=Z.bounds;if(lx<w||lx>e||z<n||z>s||Z.insideBounds&&!Z.insideBounds(lx,z))return false;} if(!Number.isFinite(g)) return false; if(Z.collides&&Z.collides(lx,z)) return false; const w=Z.walkable||Z.canWalk; return w?!!w(lx,z):true; };
   let baseW=null, baseG=null; const myW=(x,z)=>inR(x)?canWalk(x,z):(baseW(x,z)||(homeGate&&lane(x,z)&&Number.isFinite(homeGround72(x,z)))), myG=(av,x,z)=>inR(x)?ground(x,z):baseG(av,x,z);
   function hook(){ if(walkable!==myW){ baseW=walkable; walkable=myW; } if(groundAt!==myG){ baseG=groundAt; groundAt=myG; } }
   /* GPT's scripts: run once, models read from /moon67/models */
@@ -32277,12 +32278,22 @@ const RGX=(()=>{
       return R0.call(this,s,c);
     } finally { if(window.MZ_MEM35){ MZ_MEM35.cfg='w'; MZ_MEM35.upd=0; } if(!MAPON&&sky)sky.visible=keep.skyVisible; scene.background=keep.bg; scene.fog=keep.fog; this.autoClear=keep.ac; MAPX.zone=keep.z; if(MAPX.gw) MAPX.gw.visible=keep.gv; inside=0; } };
   /* tap on the hills' ground to walk there */
-  R.rayGround=ray=>{ if(!R.zone) return null; const p=new T.Vector3(); for(let t=.5;t<240;t+=.5){ ray.at(t,p); if(!inR(p.x)) continue; const g=ground(p.x,p.z); if(p.y<=g+.02){ return {x:p.x,z:p.z,d:t}; } } return null; };
+  R.rayGround=ray=>{ if(!R.zone&&!YHR()) return null; const p=new T.Vector3(); for(let t=.5;t<240;t+=.5){ ray.at(t,p); if(!inR(p.x)) continue; const g=ground(p.x,p.z); if(p.y<=g+.02){ return {x:p.x,z:p.z,d:t}; } } return null; };
   R.ground=ground; R.canWalk=canWalk;  R.load=load; R.inR=inR; R.gates=GATES;
   R.tick=()=>{ if(localField34){if(R.k){hook();R.journey.tick();}return;} if(!ON||(!R.k&&!entranceOpen())) return; if(entranceOpen())homeGateEnsure();  if(R.k||homeGate) hook(); gatesTick(); const t=performance.now()/1000; doorLight40(t); for(const k in GM){ const d=GM[k].userData.disc;if(k==="homeMoon")continue; if(d) d.rotation.z=t*.4; } };
   setInterval(()=>{ try{ R.tick(); }catch(e){ if(!R.terr){ R.terr=1; console.warn("丘陵",e); } } },100);
   R.goTo=(to,land)=>go(to,land); /* (帶我去看煙火: nyGo) */
   return R; })(); window.MZ_REGX=RGX;
+/* ===== 雲湖（主委 12/29 22:20「介面請還原成我本來遊戲的介面」）：跟望月丘陵一樣是接在小鎮上的地圖，程式在 three-maps/host.js，走進西邊森林的門才下載 ===== */
+const YHG={at:[-35.5,-203],yaw:0}; /* 門在西邊森林小木橋旁的山腳；回來站在門前 */
+const YHE={T,renderer,scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
+  view:{get yaw(){return camYaw},set yaw(v){camYaw=v},get pitch(){return camPitch},set pitch(v){camPitch=v},get dist(){return camDist},set dist(v){camDist=v}},
+  release:()=>releaseInput35(),stand:()=>{ if(meAv.seat>=0) try{ standUp(); }catch(e){} try{ closeSheet(); }catch(e){} },
+  peers:()=>{ try{ syncPeers(roster70); sendPresence(true); }catch(e){ console.warn("雲湖連線",e); } },
+  land:()=>window.MZ_YUNHU_TRAIL?[window.MZ_YUNHU_TRAIL.x+3.8,window.MZ_YUNHU_TRAIL.z,Math.PI/2]:[YHG.at[0],YHG.at[1]+3,0],
+  home:(x,z)=>{ const y=MAPON?MAPX.zone?.ground(x,z):TOWNX.ground(x,z); return Number.isFinite(y)?y:0; },
+  refresh:()=>{ try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ MZ_QUEST.refresh40(); }catch(e){} markDirty(); }};
+window.MZ_YHGO=async()=>{ try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=1"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; } };
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moonBusy29)releaseInput35();});
 {
  const startHill63=setInterval(()=>{
