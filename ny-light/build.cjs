@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const shore = require('./fw-shore.cjs');
 const town = require('./fw-town.cjs');
+const sparks = require('./fw-sparks.cjs');
 const read = path => fs.readFileSync('public/'+path, 'utf8');
 const marker = '/* ny27:show-lights */';
 let html=read('index.html');
@@ -17,6 +18,7 @@ for(const [oldName,name] of [
 ]) edit('跨年・'+oldName,'跨年・'+name);
 edit('["海上花",13]','["海上之花",13]');
 edit('00:00 全廟','00:00 天后宮');
+edit('/ny2027.js?v=7','/ny2027.js?v=8-sparks');
 edit('${q[2]}</button>`).join("")}</div><div class="r">${PT[ar]', '${q[2]}${q[0]==="M"?"":"<br>"+FW_SHOWS[q[1]].n.slice(3)}</button>`).join("")}</div><div class="r">${PT[ar]');
 edit('#nyt .r.a button{flex:1 1 30%}', '#nyt .r.a button{flex:1 1 30%;font-size:14px;line-height:1.32;white-space:normal}#nyt{max-height:85vh;overflow:auto}');
 
@@ -98,6 +100,7 @@ edit('m.renderOrder=2; m.userData.keep=1; m.userData.own=1; m.raycast=()=>{}; C.
 
 const changes=[
   ['index.html',town(shore(html))],
+  ['ny2027.js',sparks(read('ny2027.js'))],
   ['v35/town/ocean.js',shore.ocean(read('v35/town/ocean.js'))],
   ['v35/town/strand.js',shore.strand(read('v35/town/strand.js'))]
 ];
