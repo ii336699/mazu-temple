@@ -7435,6 +7435,7 @@ function openChair(){ if(!me.sp) return;
   <div class="ct-group"><span class="group-label">表演與活動</span><div class="ct-grid">${ctTile("ahOpen","🎉","活動中心","全部活動在這裡：選活動、時長、日期、時間")}${ctTile("fwedOpen","🎼","煙火編排器","自己排")}${ctTile("chairIchi","🎫","一番賞","選獎品、價錢、上架、得獎名單")}${ctTile("marketOpen","🏮","夜市攤位","一攤一攤開關"+(Object.keys(MK.open).length?`・${Object.keys(MK.open).length} 攤營業中`:""))}${ctTile("reloadAll","🔄","大家更新","倒數 1 分鐘，所有人自動重新整理")}</div></div>
 
   <div class="ct-group"><span class="group-label">環境</span><div class="ct-grid">${ctTile("wxOpen","🌦️","天氣",WX_KINDS[wxNow()].n)}${ctTile("noFog","🌫️",NOFOG.on?"恢復霧氣":"除霧",NOFOG.on?"目前無霧":"看清遠方")}${ctTile("toggleCats","🐱",CATS.off?"放出貓咪":"收起貓咪",CATS.off?"已收起":"跳舞中")}</div></div>
+  <div class="ct-group"><span class="group-label">給 Claude 看位置</span><div class="ct-grid">${ctTile("posOpen","📍","座標定位","點東西看座標、一鍵複製")}${ctTile("camCode","📷","記錄視角","複製現在看到的畫面角度")}</div></div>
   <div class="ct-group"><span class="group-label">線上人數</span><div class="crowd-row"><span class="crowd-now"><span>全廟 <b>${shownTotal()}</b> 人</span><small>這殿 ${hallShown(HALLS.current(),Date.now())} 人・${CROWD.real?"真實人數":CROWD.at&&CROWD.target!=null?`目標 ${CROWD.target}`:"自動"}</small></span><input id="crowdIn" type="text" inputmode="numeric" maxlength="3" placeholder="目標"><button class="chip" data-act="crowdSet">設定</button><button class="chip" data-act="crowdAuto">自動</button><button class="chip" data-act="crowdReal" aria-pressed="${!!CROWD.real}">真實人數</button></div>
     <p class="real-count" id="realCount">真實線上人數：讀取中…</p><p class="note">目標是全廟人數，會依序分到各殿（前一殿快滿才開下一殿）。約 1 分鐘慢慢變到目標，之後在上下 10 人內浮動。「自動」：真實玩家超過 60 人時只顯示真實玩家；60 人以下會再加上約 20 位假人（上下浮動）。「真實人數」不加假人，有多少玩家就顯示多少。</p></div>
   <div class="ct-group"><span class="group-label">主委自己</span><div class="ct-grid">${ctTile("chairHide",chairHidden?"👁":"🫥",chairHidden?"解除隱形":"隱形",chairHidden?"隱形中":"")}${ctTile("chairBuild","🏗️","建築模式","移動屋頂與裝飾")}${ctTile("chairSpeed","🏃","移動速度",CHAIR_SPD+"×")}${ctTile("chairFly","🕊️",myFly?"降落":"飛行",myFly?"飛行中 · F":"快捷鍵 F")}${ctTile("chairRsl","🦌",window.MZ_RSL?"下麋鹿雪橇":"麋鹿雪橇",window.MZ_RSL?"飛行中":"")}${ctTile("chairTod","🌗","白天黑夜",["自動","白天","黃昏","夜晚"][TODSET.i])}${ctTile("chairCs","💰",myCs?"變回主委":"變身財神爺",myCs?"發金光中":"")}${ctTile("giftList","🎁","送禮","平安幣・道具")}${ctTile("pSzMe","🦖","變大小",(window.MZ_SZME||100)!==100?((window.MZ_SZME/100)+"×"):"")}${ctTile("pMoMe","🪄","變身",MO.me?moName(MO.me)+"中":"狗屎・消波塊")}</div></div>
@@ -7445,7 +7446,7 @@ function chairSearch35(state){
   const norm=t=>t.normalize("NFKC").toLowerCase();
   const groups=Array.from(sheetBody.querySelectorAll(".ct-group:not(#ctFav)"),group=>{
     const label=group.querySelector(".group-label").textContent;
-    const tiles=Array.from(group.querySelectorAll(".ct"),tile=>[tile,norm(label+" "+tile.textContent+" "+({chairFly:"飛行 起飛 降落",wxOpen:"天氣 下雪 暴雪 下雨 雷雨 晴天 陰天 風大 白天 晚上",noFog:"霧氣 除霧"}[tile.dataset.act]||""))]);
+    const tiles=Array.from(group.querySelectorAll(".ct"),tile=>[tile,norm(label+" "+tile.textContent+" "+({chairFly:"飛行 起飛 降落",wxOpen:"天氣 下雪 暴雪 下雨 雷雨 晴天 陰天 風大 白天 晚上",noFog:"霧氣 除霧",posOpen:"定位 位置 座標 複製定位",camCode:"定位 視角 鏡頭 複製"}[tile.dataset.act]||""))]);
     return {group,tiles};
   });
   function filter(){
@@ -31946,7 +31947,11 @@ window.MZ_MEM35=(()=>{ const S={on:false,packed:0,rest:0,back:0,trim:0,adopt:0,B
   const shrink=c=>{ const R=c.__rel; if(R.busy||c.width<=1||Math.max(c.width,c.height)<=256) return 0; clearTimeout(R.t); if(!R.lo&&!R.redo) try{ R.lo=MZREL.small(c); }catch(e){ return 0; } const b=c.width*c.height*4; c.width=c.height=1; MZREL.bytes+=b; MZREL.n++; return b; };
   /* the curtain while a new place gets its paints ready: it lifts by itself once nothing is waiting any more. few: do not bother when hardly
      anything is waiting. ready: do not lift before this says so */
-  S.veil=(text,most,few,ready)=>{ if(!S.spread||S.vl) return; let el=null, n=0, clear=0, max=1, p=0; const t0=performance.now();
+  /* (12/29 20:48 主委「為什麼現在讀取都會跳一個藍色的 變成有兩個讀取畫面」: on a computer the maple trees outside the bath get their shadow paint a moment after
+     they were first drawn, every time you come in, and that raised this curtain over the loading screen. Never two covers: while the game's own loading
+     screen is up — it waits until nothing is waiting for its paint any more — this one stays away) */
+  const covered=()=>["loading","zonePack","dlPack"].some(id=>{ const e=document.getElementById(id); return !!e&&!e.hidden&&!e.hasAttribute("data-done"); });
+  S.veil=(text,most,few,ready)=>{ if(!S.spread||S.vl||covered()) return; let el=null, n=0, clear=0, max=1, p=0; const t0=performance.now();
     const show=()=>{ el=document.createElement("div"); el.id="veil35"; el.style.cssText="position:fixed;inset:0;z-index:2147480000;background:radial-gradient(120% 90% at 50% 30%,#2b3a63,#141a30 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#ffeec2;font:800 17px/1.5 "+(typeof UI_FONT!=="undefined"?UI_FONT:"sans-serif")+";transition:opacity .35s;touch-action:none"; el.innerHTML=`<div>${text}</div><div style="width:min(56vw,230px);height:7px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden"><i style="display:block;height:100%;width:4%;border-radius:9px;background:linear-gradient(90deg,#ffd97a,#ffb35c);transition:width .3s"></i></div>`; document.body.appendChild(el); };
     if(!few) show(); S.vl=1; const end=()=>{ clearInterval(iv); S.vl=0; if(el){ el.style.opacity=0; el.style.pointerEvents="none"; setTimeout(()=>el.remove(),380); } };
     const iv=setInterval(()=>{ n++; const ok=!ready||ready(), w=S.skip; if(performance.now()-t0>most) return end(); if(few&&!el){ if(w>few) show(); else if(n>8) return end(); } if(!ok){ p=Math.min(.35,p+.006); } else { max=Math.max(max,w); if(w===0){ if(++clear>4) return end(); } else clear=0; p=Math.max(p,.35+.63*(1-w/max)); } if(el) el.querySelector("i").style.width=Math.round(4+96*p)+"%"; },110); };
