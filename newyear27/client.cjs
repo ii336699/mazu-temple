@@ -37,9 +37,53 @@ module.exports = function(h){
   one(':"在背包的「背飾」穿上"}</small>',':g.k==="ny27lamp"?"在家中的「燈具」擺放":"在背包的「背飾」穿上"}</small>')
   one('F.map((f,i)=>(f.hk?"hearth":f.c)===ck','F.map((f,i)=>f.id!=="ny27lamp"&&(f.hk?"hearth":f.c)===ck')
   one('if(k==="fortunecrown"||isHairCGift(k))return;','if(CoutureGift.ny(k)||k==="fortunecrown"||isHairCGift(k))return;')
-  one('典藏款一次只能送一個人：按最下面的「← 選別人」，選一位玩家或自己，就會出現。','跨年禮包和典藏款限送一位玩家。按最下面的「← 選別人」指定收件人。')
+  one('典藏款一次只能送一個人：按最下面的「← 選別人」，選一位玩家或自己，就會出現。','<button class="chip" style="margin-top:8px" data-act="giftHunt" data-v="跨年禮包">🎆 跨年禮包</button><br>整包可群送。要送單件或其他典藏款，請指定一位玩家。')
   one('是典藏款，一次只能送一個人。','一次只能送一個人。')
   one('el.style.maxHeight=q.startsWith("典藏")?', 'el.style.maxHeight=(q.includes("跨年")||q.startsWith("典藏"))?')
   one('if(prism&&j.duplicate)return toast(', 'if(g.k==="ny27pack"&&j.added>0)return toast("🎁 已送出跨年禮包，"+GIFT_TO[1]+" 新增 "+j.added+" 件",3200);if(prism&&j.duplicate)return toast(')
-  return h
+  // The group catalog contains the bundle only. Keep all individual
+  // collection items in their existing named-player categories.
+  one('c.unshift(...CoutureGift.cats);c.push(["silk"',`c.unshift(...CoutureGift.cats);
+  if(me.sp&&GIFT_TO?.[0]==="all")c.unshift(["ny27","🎆 跨年禮包",()=>[["ny27pack","2027 跨年禮包（四件）"]]]);
+  c.push(["silk"`)
+  one('送給：<b>${esc(name)}</b>', '送給：<b>${ALL&&GIFT_ONLINE?(GSC.on?"排定時間在線的玩家":"目前在線的玩家"):esc(name)}</b>')
+  one('async function giftGo(g){',`let ny27Sending=false;
+async function ny27SendGroup(target) {
+  if(ny27Sending)return false;
+  if(!me.sp||!NET_ME()){toast("請由主委連線後贈送");return false;}
+  const key=ck();
+  if(!key){toast("請先在主委工具輸入密碼");return false;}
+  ny27Sending=true;
+  try{
+    const r=await fetch("/gift",{method:"POST",headers:{...mzHead(),"x-key":key},
+      body:JSON.stringify({kind:"x",k:"ny27pack",n:1,...target})});
+    const j=await r.json();
+    if(!j.ok){
+      if(j.nouser)toast("找不到玩家 "+(j.missing||"")+"，請修正 ID 後再送。這次未送出。",4300);
+      else if(j.bound)toast("請確認收件人，這次未送出。");
+      else{forgetKey(r,j);toast(j.locked?"主委驗證暫時鎖定":"無法送出，請確認主委身分。",3000);}
+      return false;
+    }
+    save("mz.rk",key);
+    if(j.all)toast("跨年禮包已開放全服領取，期限 14 天。",3600);
+    else if(!j.recipients)toast("目前沒有在線的玩家，未送出禮包。",3300);
+    else toast("跨年禮包已送給 "+j.sent+" 位玩家"+(j.recipients>j.sent?"，另有 "+(j.recipients-j.sent)+" 位已集齊。":"。"),3600);
+    return true;
+  }catch(e){toast("無法確認送禮結果，重送只會補齊缺件。",3500);return false;}
+  finally{ny27Sending=false;}
 }
+async function ny27SendSelected(pids){
+  if(!Array.isArray(pids)||!pids.length)return false;
+  return ny27SendGroup({to:"selected",pids});
+}
+async function giftGo(g){
+  if(g.kind==="x"&&g.k==="ny27pack"&&GIFT_TO?.[0]==="all"){
+    if(!me.sp||!NET_ME())return toast("請由主委連線後贈送");
+    if(GSC.on)return gscAdd({...g,n:1});
+    const online=GIFT_ONLINE;
+    if(!confirm("確定送出「2027 跨年禮包」給"+(online?"目前在線的所有玩家":"全伺服器玩家（14 天內可領取）")+"？已擁有的品項不會重複發放。"))return;
+    return ny27SendGroup({to:"all",online});
+  }`)
+  return require('./ny-batch-ui.cjs')(h)
+}
+
