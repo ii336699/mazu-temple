@@ -97,7 +97,7 @@ function build(T,group,baseGround,edgeX=-108){
   grain.minFilter=T.LinearMipmapLinearFilter;grain.magFilter=T.LinearFilter;grain.needsUpdate=true;
   const rockMat=new T.MeshLambertMaterial({vertexColors:true,map:grain,side:T.DoubleSide});
   const gardenMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  const ridge=batch(),stone=batch(),garden=batch(),tree=batch(true);
+  const ridge=batch(),stone=batch(),garden=batch();
   // A staggered ribbon with folded rock sides. The strip dips into the existing
   // meadow on three sides and turns under itself beyond the gate.
   const rows=68,cols=19;
@@ -190,101 +190,215 @@ function build(T,group,baseGround,edgeX=-108){
     }
   }
   garden.finish('迎風野菊・黃白花叢',gardenMat,false);
-  // A gnarled pine on the exposed southern lip and a taller maple to the
-  // north. Follow a transported frame so the two twisting trunks stay closed.
-  function limb(x,y,z,points,bark){
-    const segments=points[0][3]>.19?3:2,N=(points.length-1)*segments,S=points[0][3]>.19?8:5;
-    const curve=new T.CatmullRomCurve3(points.map(q=>new T.Vector3(x+q[0],y+q[1],z+q[2])));
-    const axis=new T.Vector3(1,0,0),color=C(bark);
-    for(let j=0;j<=N;j++){
-      const t=j/N,dir=curve.getTangent(t),p=curve.getPoint(t);
-      const b=dir.clone().cross(axis).normalize();axis.crossVectors(b,dir).normalize();
-      const m=Math.min(points.length-2,Math.floor(j/segments)),r=mix(points[m][3],points[m+1][3],j/segments-m);
-      for(let i=0;i<S;i++){
-        const a=TAU*i/S,c=Math.cos(a)*r,d=Math.sin(a)*r;
-        const v=p.clone().addScaledVector(axis,c).addScaledVector(b,d);
-        const k=tree.v(v.x,v.y,v.z,color,.76+.14*(i%3)+.15*t+.11*Math.cos(4*a+2*t));
-        const h=i===0?k+S-1:k-1;
-        if(j)tree.i.push(h-S,k-S,h,h,k-S,k);
+  // Two original Yunhu v131 pines (three-maps/cloudlake.js). Keep the source
+  // seeds, branching, brush atlas and pigments. Fewer rings on small twigs,
+  // three columns per spray, two shared batches for the whole approach.
+  function pines(){
+    const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+    const mat=(color,opt)=>new T.MeshStandardMaterial({color,...opt});
+    function field(x,z,salt=71){
+      const ix=Math.floor(x),iz=Math.floor(z),u=x-ix,v=z-iz,fx=u*u*(3-2*u),fz=v*v*(3-2*v);
+      function n(i,j){let k=Math.imul(i+salt,374761393)^Math.imul(j-salt,668265263);k=Math.imul(k^(k>>>13),1274126177);return ((k^(k>>>16))>>>0)/4294967295;}
+      return mix(mix(n(ix,iz),n(ix+1,iz),fx),mix(n(ix,iz+1),n(ix+1,iz+1),fx),fz);
+    }
+    function ink50(m){
+      m.onBeforeCompile=sh=>{
+        sh.vertexShader='varying vec3 fibre50;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfibre50=position;');
+        sh.fragmentShader='varying vec3 fibre50;\n'+sh.fragmentShader.replace('#include <tonemapping_fragment>',`
+          vec3 p50=fibre50,n50=normalize(vNormal);
+          float rim50=abs(dot(n50,normalize(vViewPosition)));
+          float inkline=1.-smoothstep(.035,.264+fwidth(rim50)*.33,rim50);
+          float swirl50=sin(p50.y*4.14+p50.z*5.43+sin(9.*p50.x+p50.y*2.61)+sin(p50.z*9.34+p50.x*4.39));
+          float scratch50=sin(dot(p50,vec3(13.91,2.34,11.2))+swirl50*3.4+sin(9.*p50.y+3.12*p50.z));
+          float fleck50=fract(52.982*fract(dot(floor(p50.xz*81.+p50.y*11.),vec2(.06711,.00584))));
+          float grit50=1.-smoothstep(.02,.14,length(fwidth(p50)));
+          vec3 wet50=gl_FragColor.rgb*vec3(.82,.94,.934);
+          wet50*=.93+.127*swirl50+.038*scratch50+grit50*.154*(fleck50-.48);
+          float patina50=smoothstep(.61,.96,scratch50)*smoothstep(.17,.85,swirl50)*grit50;
+          gl_FragColor.rgb=mix(wet50+vec3(.028,.033,.021)*patina50*(.12+.82*fleck50),vec3(.005,.018,.018),inkline*(.73+.15*swirl50));
+          #include <tonemapping_fragment>`);
+      };return m;
+    }
+
+    // Pine boughs. Four separate brush studies share one cutout sheet.
+    // Long needles follow each twig, with a broken, wind-combed upper edge.
+    const pineAtlas=(()=>{
+      const sheet=document.createElement('canvas');sheet.width=mobile?512:1024;sheet.height=mobile?256:512;
+      const ctx=sheet.getContext('2d');if(mobile)ctx.scale(.5,.5);let key=173;
+      const r=()=>((key=(1664525*key+1013904223)>>>0)/4294967296);
+      ctx.fillStyle='white';ctx.fillRect(0,0,14,14);
+      for(let tile=0;tile<4;tile++){
+        ctx.save();ctx.translate(512*(tile%2),256*(tile>>1));
+        ctx.beginPath();ctx.rect(15,9,482,229);ctx.clip();
+        const wash=(x,y,q,v,w,g)=>{
+          const d=Math.max(.01,Math.hypot(q-x,v-y)),a=w*(v-y)/d,b=w*(x-q)/d;
+          ctx.fillStyle='rgb('+g+','+g+','+g+')';ctx.beginPath();ctx.moveTo(x-a,y-b);
+          ctx.quadraticCurveTo((q+x)*.5-a*.74,(v+y)*.5-b*.74-3,q,v);
+          ctx.lineTo(x+a,y+b);ctx.closePath();ctx.fill();
+        };
+        // A tapered twig and uneven, directional tufts. The sunlit tips
+        // separate over small gaps, leaving negative space between shoots.
+        for(let tier=1;tier>=0;tier--){
+          const n=[15,12,16,14][tile]-tier*3;
+          for(let j=0;j<n;j++){
+            let u=(j+.13+.74*r())/n,f=2*u-1;
+            const x=99+311*u,y=134+29*f*f+20*Math.sin(8*u+tile*2.4)+tier*37+14*r();
+            const sway=.72*f+.19*Math.sin(j*2.1)+.17*(tile-1.5);
+            const L=61+39*r()+tile*2;
+            const t=191+13*r(),b=255+(x-255)*.69;
+            wash(250,215,b,t,5.4,65);
+            wash(b,t,x,y,3.8,85);
+            const value=157+33*r()-tier*46;
+            for(let k=0;k<21;k++){
+              const a=sway+.97*((k+r())/21-.5);
+              const l=Math.min(y-13,L*(.5+.56*r()));
+              const dx=l*Math.sin(a),dy=l*Math.cos(a);
+              const pigment=Math.round(value+57*r());
+              const x0=x+(r()-.5)*8,y0=y+13*r();
+              const w=1.15+1.32*r(),bend=8*Math.sin(a)+5*r();
+              ctx.fillStyle='rgb('+pigment+','+pigment+','+pigment+')';
+              ctx.beginPath();ctx.moveTo(x0-w,y0);
+              ctx.quadraticCurveTo(x0+.51*dx-bend-w,y0-.63*dy,x0+dx,y0-dy);
+              ctx.quadraticCurveTo(x0+.51*dx-bend+w,y0-.63*dy,x0+w,y0);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+      }
+      const tex=new T.CanvasTexture(sheet);tex.anisotropy=4;return tex;
+    })();
+    const pineMat=mat(0xffffff,{map:pineAtlas,vertexColors:true,alphaTest:.37,side:T.DoubleSide,roughness:.94});
+    /* 松針、梅花貼到鏡頭前會整片擋住，靠太近就慢慢變透 */const near58=s=>{s.fragmentShader=s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+{float dz58=1./gl_FragCoord.w;if(dz58<1.7&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(.55,1.7,dz58))discard;}`)};
+    pineMat.onBeforeCompile=sh=>{near58(sh);
+      sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>',`
+        if(vUv.x>.014)gl_FragColor.rgb=gl_FragColor.rgb*.46+diffuseColor.rgb*.33;
+        #include <tonemapping_fragment>`);
+    };
+    const uv52=new WeakMap();
+    function foliageUV(P){
+      if(!uv52.has(P))uv52.set(P,[]);
+      const u=uv52.get(P);
+      while(u.length<2*P.length/3)u.push(.006,.987);
+      return u;
+    }
+    function sprayInk(P,C,I,x,y,z,w,d,seed,rich,shade){
+      const uv=foliageUV(P),theta=1.71*seed,base=rich===2?.172:.075;
+      const vigor=field(seed,5,731);
+      const count=rich===2?6+Math.floor(3*vigor):rich?5+Math.floor(2*vigor):4;
+      for(let j=0;j<count;j++){
+        const a=theta+j*2.39,cs=Math.cos(a),sn=Math.sin(a),f=field(seed,j,512),tile=Math.floor(4*f)%4;
+        const lateral=j===0?0:j===count-1?.21:j%2?.42:.56;
+        const X=x+cs*w*lateral,Y=y+w*(.065-.24*lateral+.09*f-base),Z=z+sn*d*lateral;
+        const span=w*(j===0?1.66:1.153+.39*f),rise=w*(j===0?.95:.49+.285*f)*(.89+.31*vigor),o=P.length/3;
+        const tilt=j===0?.83:j===1?.31:.38+.33*field(j,seed,83);
+        for(let b=0;b<=1;b++)for(let k=0;k<3;k++){
+          let u=k/2,v=u-.5,dy=b-.24,off=(dy*tilt+.38*v*v+.21*v*(f-.5))*d;
+          P.push(X+v*span*sn+off*cs,Y+dy*rise*(1.-.69*tilt)-w*.4*v*v+w*.149*v,Z-v*span*cs+off*sn);
+          const c=shade*(.44+1.17*b)*(.68+.51*f);
+          C.push((.049+.066*b)*c,(.142+.128*b)*c,(.124+.034*b)*c);
+          uv.push(((tile%2)+.024+u*.952)*.5,1-((tile>>1)+.941-b*.918)*.5);
+          if(b&&k){let i=o+k;I.push(i-1,i,i+3,i-1,i+3,i+2)}
+        }
       }
     }
-  }
-  // Scalloped boughs with light-catching, raised leaf tips. One opaque
-  // silhouette per cluster keeps the pine legible against the bright sky.
-  function bough(x,y,z,r,h,palette,isMaple){
-    const col=C(pick(palette)),N=mobile?8:9,o=rand()*TAU;
-    const bottom=tree.v(x,y-h*.69,z,col,.43);
-    for(let j=0;j<3;j++){
-      for(let i=0;i<N;i++){
-        const a=i*TAU/N+o+Math.sin(j*3.2)*.09;
-        const size=[.71,1,.57][j]*r*(.88+.19*rand()+.12*Math.sin(3*a));
-        const px=x+size*.79*Math.cos(a),pz=z+size*Math.sin(a),py=y+h*([-.47,.21,.76][j]+.32*(rand()-.5));
-        const k=tree.v(px,py,pz,col,[.46,.98,1.29][j]*(.8+.38*rand()));
-        const l=i===0?k+N-1:k-1;
-        if(!j)tree.i.push(bottom,l,k);
-        else tree.i.push(l-N,l,k-N,k-N,l,k);
+
+    const bark=batch(), needles=batch(true);
+    function elderPine(x,z,seed,reedsPine,X,Z,heading,size){
+      const rnd=(a,b)=>mix(a,b,(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+      const barkP=[],barkC=[],barkI=[],needleP=[],needleC=[],needleI=[];
+      const stem=reedsPine?[[0,-.24,0],[.13,1.28,-.03],[.21,2.53,-.05],[-.18,3.65,.27],[-.72,4.68,.73],[-1.11,5.85,1.23],[-1.83,6.57,1.66],[-2.48,6.65,1.88]]:[[-.05,-.31,.02],[-.19,.84,.04],[-.50,2.04,.22],[-.35,3.13,.38],[.29,4.14,.29],[1.14,5.15,.05],[2.17,5.92,-.19],[3.11,6.54,-.28],[3.43,6.92,-.35]];
+      const scar=new T.Color(0x6e543e), litBark=new T.Color(0x957960),shBark=new T.Color(0x4f4737),mossB=new T.Color(0x71805a);
+      for(const m of [scar,litBark,shBark,mossB])m.convertSRGBToLinear();
+      function tube(points,r0,r1,N,nSides,branchSeed,rootLeg=false){
+        const curve=new T.CatmullRomCurve3(points.map(v=>V(...v))),frame=curve.computeFrenetFrames(N,false),start=barkP.length/3;
+        for(let j=0;j<=N;j++){const u=j/N,pos=curve.getPointAt(u),A=frame.normals[j],B=frame.binormals[j];
+          for(let i=0;i<nSides;i++){const a=i/nSides*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);
+            const fluting=.061*Math.sin(i*3.+branchSeed+j*.23)+.087*Math.cos(a*3+j*.31+branchSeed);
+            let r=mix(r1,r0,(1-u)**1.18)*(1+fluting);if(!rootLeg&&r0>.6)r*=1+.28*(1.-smooth(0,.16,u));
+            const p=pos.clone().addScaledVector(A,c*r).addScaledVector(B,sn*r);
+            barkP.push(p.x,p.y,p.z);
+            const co=scar.clone().lerp(i%3?litBark:shBark,.18+.52*field(i*.84,j*.16+branchSeed,57)).lerp(mossB,.50*(1.-smooth(.15,1.53,p.y))*(.46+.54*sn*sn));barkC.push(co.r,co.g,co.b);
+            if(j){const n=start+j*nSides+i,k0=start+(j-1)*nSides+i,n1=start+j*nSides+(i+1)%nSides,k1=start+(j-1)*nSides+(i+1)%nSides;barkI.push(k0,k1,n,n,k1,n1);}
+          }
+        }
       }
-    }
-    const top=tree.v(x,y+h,z,col,1.28);
-    for(let i=0;i<N;i++)tree.i.push(top,top-N+(i+1)%N,top-N+i);
-    // A single masked card prints several needles or a lobed maple leaf.
-    const count=mobile?10:16;
-    for(let i=0;i<count;i++){
-      const a=i*2.4+o,d=r*(.76+.16*rand()),height=(.08+.30*rand())*h;
-      const px=x+.79*d*Math.cos(a),pz=z+d*Math.sin(a),py=y+height;
-      const radius=isMaple?.208:.159,dx=radius*Math.sin(a+.25),dz=radius*Math.cos(a+.25);
-      const atlas=isMaple?.5:0,tilt=radius*(rand()-.25);
-      const corner=(u,v,g)=>tree.v(px+dx*u+v*.11*Math.cos(a),py+radius*v+tilt*u,pz-dz*u+v*.11*Math.sin(a),col,g,atlas+.25+.22*u,.5+.45*v);
-      const a0=corner(-1,-1,.57),a1=corner(1,-1,.68),a2=corner(1,1,1.52),a3=corner(-1,1,1.27);
-      tree.i.push(a0,a1,a2,a0,a2,a3);
-    }
-  }
-  function specimen(x,z,maple){
-    const y=surface(x,z)-.21,shade=maple?0x794436:0x75513b;
-    const trunk=maple?
-      [[0,-.2,0,.46],[.19,.85,-.22,.37],[.23,1.65,-.57,.32],[-.04,2.86,-.52,.24],[.21,3.77,.19,.19],[.05,4.76,.18,.118],[.39,5.53,.82,.062]]:
-      [[0,-.2,0,.55],[.07,.76,.21,.39],[.24,1.25,.84,.35],[-.09,1.96,.88,.30],[-.14,2.56,1.55,.263],[.02,3.16,1.44,.19],[.15,3.65,.87,.17],[-.05,4.26,.52,.10],[.16,4.58,.04,.05]];
-    limb(x,y,z,trunk,shade);
-    for(let i=0;i<4;i++){
-      const a=i*1.57+.3,dx=Math.cos(a),dz=Math.sin(a);
-      limb(x,y,z,[[.05,.82,0,.2],[dx*.64,.47,dz*.44,.13],[dx,0,dz*.75,.025]],shade);
-    }
-    const clumps=maple?
-      [[3,-.2,3.6,-2.17,1.27],[4,.22,4.02,1.49,1.16],[4,1.73,4.43,-.84,1.33],[4,-1.4,4.55,.11,1.6],[5,-.22,5.4,-1.48,1.65],[5,1.02,5.45,.39,1.38],[5,.05,5.88,1.28,1.43],[5,1.68,5.22,2.14,1.12]]:
-      [[2,.28,1.77,2.33,1.02],[4,-.72,2.86,2.5,1.16],[5,.12,3.32,.04,1.01],[5,.72,3.51,1.86,.86],[6,-.45,3.84,-.74,1.07],[6,-.38,4.32,1.03,1.28],[7,.17,4.68,.15,1.09]];
-    const palette=maple?[0xe06820,0xeb7722,0xed9829,0xcc4718,0xffac2e]:[0x739534,0x618339,0x446f34,0x68893a,0x507438];
-    for(const [j,dx,H,dz,r] of clumps){
-      const [a,b,c]=trunk[j];
-      limb(x,y,z,[[a,b,c,.137],[mix(a,dx,.45),mix(b,H,.61)-.13,mix(c,dz,.45),.093],[dx,H,dz,.032]],shade);
-      bough(x+dx,y+H,z+dz,r,r*(maple?.60:.33),palette,maple);
-      for(let k=0;k<2;k++){
-        const angle=k*Math.PI+rand()*3;
-        bough(x+dx+Math.sin(angle)*r*.6,y+H+r*.09,z+dz+Math.cos(angle)*r*.64,r*.59,r*(maple?.46:.26),palette,maple);
+      const signature=field(x,z,873)*137.5;
+      const spread=.86+.32*field(x,z,211),tint=.98+.31*field(x,z,381);
+      function pad(x,y,z,w,d,hh,phase){
+        sprayInk(needleP,needleC,needleI,x,y-.063,z,w*1.18*spread,d*1.06,phase+signature,2,tint);
       }
+      tube(stem,.65,.05,mobile?12:16,mobile?7:9,2);
+      for(let j=0;j<7;j++){
+        const a=j*2.399+.17,d=rnd(1.3,2.52),xx=Math.cos(a)*d,zz=Math.sin(a)*d;
+        tube([[0,.52,0],[xx*.18,.30,zz*.23],[xx*.48,.15+Math.sin(j)*.10,zz*.45],[xx,.02,zz]],.29,.024,4,5,j,true);
+      }
+      const limbs=reedsPine?[
+        [[.18,1.82,-.07],[.97,2.34,-.31],[1.92,2.82,-.68],[3.6,2.99,-.67]],
+        [[.04,3.02,.11],[.16,3.61,.96],[.35,3.82,1.94],[-.37,4.00,2.79]],
+        [[-.27,3.84,.33],[-1.49,4.20,.30],[-2.45,4.26,-.07],[-4.1,4.45,-.46]],
+        [[-.73,4.71,.75],[-.26,5.34,1.04],[.85,5.42,.53],[2.25,5.50,-.21]],
+        [[-1.15,5.95,1.28],[-1.66,6.27,1.28],[-2.81,6.31,1.20],[-3.69,6.1,.89]]
+      ]:[
+        [[-.43,2.79,.24],[-1.44,3.27,.37],[-2.65,3.82,.12],[-4.64,4.33,-.26]],
+        [[-.12,3.71,.31],[.29,4.16,1.10],[1.1,4.60,2.17],[2.28,5.,3.03]],
+        [[.44,4.40,.15],[-.11,5.01,-.60],[-.86,5.39,-2.09],[-1.74,5.66,-2.85]],
+        [[.92,4.86,.15],[2.02,5.02,.34],[3.11,5.27,.57],[4.18,5.50,.30]],
+        [[1.71,5.61,-.1],[2.36,6.03,-.83],[3.22,6.15,-1.65],[4.71,6.57,-2.12]],
+        [[2.41,6.12,-.21],[2.33,6.52,-.37],[1.71,6.84,-.26],[.94,7.03,-.23]],
+        [[2.83,6.45,-.27],[3.29,6.76,.23],[3.89,7.01,.73],[4.81,7.22,1.30]]
+      ];
+      for(let i=0;i<limbs.length;i++){
+        const L=limbs[i],end=L[3];
+        const [bx,by,bz]=L[0],turn=(field(signature,i,906)-.5)*.87;
+        const reach=.78+.42*field(signature,i,158),lift=(field(signature,i,487)-.5)*.89;
+        for(let j=1;j<4;j++){
+          const t=j/3,a=turn*t,dx=L[j][0]-bx,dz=L[j][2]-bz,m=mix(1,reach,t);
+          L[j][0]=bx+m*(dx*Math.cos(a)-dz*Math.sin(a));
+          L[j][1]+=lift*t*t;
+          L[j][2]=bz+m*(dx*Math.sin(a)+dz*Math.cos(a));
+        }
+        tube(L,.26-i*.016,.041,mobile?6:8,5,3+i);
+        for(let j=0;j<4;j++){
+          const anc=L[j<2?2:3],sign=j%2?1:-1;
+          const x2=anc[0]+rnd(.16,.57)*(anc[0]>0?1:-1),y2=anc[1]+rnd(.19,.34),z2=anc[2]+sign*rnd(.34,1.04);
+          const xx=x2+rnd(.26,.63)*(anc[0]>0?1:-1),yy=y2+rnd(.07,.19),zz=z2+sign*rnd(.15,.39);
+          tube([anc,[x2,y2,z2],[xx,yy,zz]],.079,.016,3,4,j+4*i);
+          pad(xx,yy+.23,zz,rnd(.54,.95),rnd(.34,.73),rnd(.38,.68),i*.83+j);
+          if(j<2)pad(x2-.1,y2+.35,z2-.16,rnd(.48,.71),rnd(.32,.63),.44,i+j*.23);
+        }
+        pad(end[0]-.10,end[1]+.38,end[2],1.16,.87,.75,i*.89);
+      }
+      if(reedsPine){pad(-2.51,6.80,1.71,.76,.81,.54,2.4);}else{pad(3.44,7.22,-.34,1.29,1.0,.89,.6);pad(2.89,7.16,-.69,.86,.64,.61,1.9);}
+      const c=Math.cos(heading)*size,s=Math.sin(heading)*size;
+      const groundY=surface(X,Z);
+      function append(target,P,C,I,uv){
+        const tone=new T.Color();
+        let start;
+        for(let i=0,j=0;i<P.length;i+=3,j+=2){
+          let x=X+c*P[i]+s*P[i+2], z=Z-s*P[i]+c*P[i+2];
+          let y=groundY+size*(P[i+1]-.12);
+          if(P[i+1]<.60){
+            // Follow the bank without stretching exposed roots down the cliff.
+            for(let n=0;n<8&&surface(x,z)<groundY-.75;n++){x=mix(X,x,.9);z=mix(Z,z,.9);}
+            y+=Math.min(0,surface(x,z)-groundY)*(1.-smooth(.13,.60,P[i+1]));
+          }
+          const ix=target.v(x,y,z,tone.setRGB(C[i],C[i+1],C[i+2]),1,uv?.[j],uv?.[j+1]);
+          if(!i)start=ix;
+        }
+        for(const i of I)target.i.push(start+i);
+      }
+      append(bark,barkP,barkC,barkI);
+      append(needles,needleP,needleC,needleI,foliageUV(needleP));
     }
+    // 霧汀老松 by the ferry landing; 折梢風松 from the reed bank.
+    elderPine(-10.15,42.59,565722130,false,-121.12,-175.76,1.03,.64);
+    elderPine(55,-53,2470623870,true,-120.91,-184.36,2.56,.68);
+    bark.finish('雲湖・盤根與分岔松枝',ink50(mat(0xffffff,{vertexColors:true,roughness:.91})));
+    needles.finish('雲湖・臨風疊翠松針',pineMat,false);
   }
-  specimen(-121.36,-175.96,false);specimen(-120.64,-184.49,true);
-  // Two 64-pixel cutouts. The bottom-left corner remains opaque and is
-  // sampled by the sculpted branches, so the whole grove stays one batch.
-  const pixels=new Uint8Array(128*64*4);
-  for(let j=0;j<64;j++)for(let i=0;i<128;i++){
-    const x=((i%64)-31.5)/27,y=(j-31.5)/28,k=4*(j*128+i);
-    const a=Math.atan2(x,y),r=Math.hypot(x,y);
-    let inside=false;
-    if(i>=64)inside=r<(.69+.26*Math.cos(7*a)+.05*Math.cos(21*a))*(1-.33*smooth(-.12,-.8,y));
-    else for(let l=-4;l<=4;l++){
-      const b=l*.227,U=x*Math.cos(b)-(y+.68)*Math.sin(b),V=(y+.68)*Math.cos(b)+x*Math.sin(b);
-      const t=V/(1.55-.16*Math.abs(l)+.09*Math.cos(7*l));
-      if(t>0&&t<1&&Math.abs(U)<.089*Math.sin(Math.PI*t)**.69)inside=true;
-    }
-    const white=i<4&&j<4;
-    pixels[k]=pixels[k+1]=pixels[k+2]=white?255:202+42*y+9*Math.cos(7*a);
-    pixels[k+3]=inside||white?255:0;
-  }
-  const tips=new T.DataTexture(pixels,128,64,T.RGBAFormat);
-  tips.magFilter=tips.minFilter=T.LinearFilter;tips.needsUpdate=true;
-  const treeMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:tips,alphaTest:.51});
-  tree.finish('崖松與丹楓',treeMat);
+  pines();
   if(window.MZ_YUNHU_GATE)window.MZ_YUNHU_GATE(T,root,ground);
   return {root,ground,walk,floor};
 }
