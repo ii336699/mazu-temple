@@ -49,15 +49,15 @@ async function go(){if(busy||on)return false;busy=true;err=null;curtain('正在�
 function leave(){if(!on)return;const [x,z,yaw]=E.land();hold(false);on=false;region(null);lights(false);camera.far=keepFar;camera.updateProjectionMatrix();if(E.MAPX.gw)E.MAPX.gw.visible=true;zone=lsc=id=null;const p=me();p.pos.set(x,z);p.target.set(x,z);p.path=[];p.gy=0;const y=E.home(x,z);p.root.position.set(x,y,z);E.focus.set(x,y+1,z);V.yaw=yaw;V.dist=4.6;try{EM.leave()}catch(e){console.warn(e)}E.peers();E.refresh()}
 /* ---------- 畫面：先雲湖，再把人疊上去 ---------- */
 let hooked=false;function hook(){if(hooked)return;hooked=true;const P0=renderer.render;let inside=0,last=0;
- renderer.render=function(s,c){if(!on||inside||s!==scene||c!==camera||!lsc)return P0.call(this,s,c);inside=1;const M=E.MAPX,R=E.RGX,sky=E.sky(),W=window.MZ_MEM35||{};
-  const k={rk:R.k,sv:sky?.visible,bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:M.zone,gv:M.gw&&M.gw.visible};R.k=null;
+ renderer.render=function(s,c){if(!on||inside||s!==scene||c!==camera||!lsc)return P0.call(this,s,c);inside=1;const M=E.MAPX,sky=E.sky(),W=window.MZ_MEM35||{};
+  const k={sv:sky?.visible,bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:M.zone,gv:M.gw&&M.gw.visible};
   try{const gy=ground(camera.position.x,camera.position.z)+.35;if(camera.position.y<gy){camera.position.y=gy;camera.updateMatrixWorld(true)}
    W.cfg='y';this.toneMapping=T.NoToneMapping;this.shadowMap.enabled=true;this.shadowMap.type=T.PCFSoftShadowMap;this.shadowMap.autoUpdate=false;
    try{EM.animate(performance.now())}catch(e){if(!err){err=e;console.error('雲湖畫面',e)}}
    this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;
    document.body.classList.toggle('yhCine',!!EM.cine);if(EM.cine||!on||!lsc)return;
    lightSync();if(sky)sky.visible=false;W.cfg='Y';scene.background=null;scene.fog=lsc.fog;this.autoClear=false;M.zone=null;if(M.gw)M.gw.visible=false;return P0.call(this,s,c)
-  }finally{if(on)R.k=k.rk;W.cfg='w';if(sky)sky.visible=k.sv;scene.background=k.bg;scene.fog=k.fog;this.autoClear=k.ac;this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;M.zone=k.z;if(M.gw)M.gw.visible=on?k.gv:true;inside=0}}}
+  }finally{W.cfg='w';if(sky)sky.visible=k.sv;scene.background=k.bg;scene.fog=k.fog;this.autoClear=k.ac;this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;M.zone=k.z;if(M.gw)M.gw.visible=on?k.gv:true;inside=0}}}
 return {get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
  bounds:()=>zone?zone.bounds:[-90,90,-90,90],
  /* 在屋子裡（畫閣）鏡頭不要穿過牆 */open:(x,z)=>id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds),
