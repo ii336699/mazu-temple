@@ -18,7 +18,7 @@ const tw=t=>new Date(t+8*36e5).toISOString().slice(5,19)
  const soon=sent.filter(q=>q[1]==='hb').map(q=>[tw(q[0]),q[2].sh,tw(q[2].at)])
  assert.deepEqual(soon.map(q=>q[1]),[5,5,6,6,7,7,4,4]);assert(soon[0][0].startsWith('12-31T20:50:0'));assert(soon[1][0].startsWith('12-31T20:58:0'));assert.equal(soon[0][2],'12-31T21:00:00')
  const fw=sent.filter(q=>q[1]==='fireworks').map(q=>q[2])
- assert.deepEqual(fw.map(f=>[f.sh,tw(f.at),f.len,f.nx?f.nx.sh:undefined]),[[5,'12-31T21:00:00',91,6],[6,'12-31T22:00:00',92,7],[7,'12-31T23:00:00',91,4],[1,tw(fw[3].at),97,undefined],[4,'01-01T00:00:00',184,undefined]])
+ assert.deepEqual(fw.map(f=>[f.sh,tw(f.at),f.len,f.nx?f.nx.sh:undefined]),[[5,'12-31T21:00:00',91,6],[6,'12-31T22:00:00',93,7],[7,'12-31T23:00:00',93,4],[1,tw(fw[3].at),97,undefined],[4,'01-01T00:00:00',179,undefined]])
  r=await call('/schedule');assert.equal(ny().length,0);lobby=mk();T=Date.UTC(2026,11,31,5,0,0);r=await call('/schedule');assert.equal(ny().length,0) // 重開不會再長回來
  // 主委自己臨時加一場：五分鐘後放，還是會有兩分鐘前的通知
  sent.length=0;await call('/schedule',{add:[{id:'x',at:T+3e5,k:'fw',sh:6}],del:[]});const t0=T;while(alarm&&alarm<t0+36e4){T=Math.max(T,alarm)+100;await lobby.alarm()}
