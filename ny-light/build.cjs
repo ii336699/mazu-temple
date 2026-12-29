@@ -3,7 +3,6 @@
 const fs = require('node:fs');
 const shore = require('./fw-shore.cjs');
 const town = require('./fw-town.cjs');
-const moon = require('./fw-moon.cjs');
 const read = path => fs.readFileSync('public/'+path, 'utf8');
 const marker = '/* ny27:show-lights */';
 let html=read('index.html');
@@ -27,7 +26,7 @@ const anchor='const FWSKY=';
 edit('return FW.on||(NYF.on&&FW.pendingAt>0);', 'return NYF.on?!!NYF.api:FW.on;');
 edit('get pendingAt(){ return FW.pendingAt; }','get pendingAt(){ return NYF.on&&!NYF.api?0:FW.pendingAt; }');
 edit(anchor,marker+`
-const NYLight27=window.NYLight27={S:0,W:0,M:0,T:false,original:false};
+const NYLight27=window.NYLight27={S:0,W:0,T:false,original:false};
 function nyLightStep27(dt){
   const L=NYLight27;
   const active=NYF.on&&NYF.api&&!L.original&&nyOut();
@@ -36,7 +35,6 @@ function nyLightStep27(dt){
   const ramp=Math.min(.1,Math.max(0,dt))*1.75;
   L.S=k==="S"?Math.min(1,L.S+ramp):0;
   L.W=k==="W"?Math.min(1,L.W+ramp):0;
-  L.M=k==="M"?Math.min(1,L.M+ramp):0;
 }
 `+anchor);
 edit('  // The frame hooks below belong to the world and always run.', '  nyLightStep27(dt);\n  // The frame hooks below belong to the world and always run.');
@@ -101,8 +99,7 @@ edit('m.renderOrder=2; m.userData.keep=1; m.userData.own=1; m.raycast=()=>{}; C.
      'if(m.material.uniforms)m.material.uniforms.nySea27={get value(){return window.NYLight27?.S||0}};\n  m.renderOrder=2; m.userData.keep=1; m.userData.own=1; m.raycast=()=>{}; C.g.add(m); }\n/* glitter rising');
 
 const changes=[
-  ['index.html',town(moon(shore(html)))],
-  ['v35/moon67/moon.js',moon.moon(read('v35/moon67/moon.js'))],
+  ['index.html',town(shore(html))],
   ['v35/town/ocean.js',shore.ocean(read('v35/town/ocean.js'))],
   ['v35/town/strand.js',shore.strand(read('v35/town/strand.js'))]
 ];
