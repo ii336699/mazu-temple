@@ -13,6 +13,11 @@ const tw=t=>new Date(t+8*36e5).toISOString().slice(5,19)
  assert.deepEqual(ny().map(e=>[e.sh,tw(e.at)]),[[5,'12-31T20:59:50'],[6,'12-31T21:59:50'],[7,'12-31T22:59:50'],[4,'12-31T23:59:50']])
  // 主委打開排程再存一次，不會少也不會變
  r=await call('/schedule',{items:r.items});assert.equal(ny().length,4)
+ // 玩家自己排的煙火：跨年場的時段排不進去，別的時段照常
+ {const S={song:0,name:'x',ev:[{t:1,ty:'peony',x:0,y:30,s:1}]},bk=(h,m,u)=>call('/pfw',{uid:u,name:'香客',at:Date.UTC(2026,11,31,h-8,m),show:S})
+  for(const h of [21,22,23]){const q=await bk(h,0,'aa'+h);assert.equal(q.ok,false);assert.equal(q.taken,true)}
+  const q=await bk(20,30,'bb');assert.equal(q.ok,true);const g=await call('/pfw?uid=bb');assert.deepEqual(g.taken.map(e=>[tw(e.at).slice(6,11),e.mine]).sort(),[['00:00',false],['20:30',true],['21:00',false],['22:00',false],['23:00',false]])
+  r=await call('/schedule');await call('/schedule',{add:[],del:r.items.filter(e=>e.pu).map(e=>e.id)})}
  await call('/schedule',{add:[{id:'mid',at:Date.UTC(2026,11,31,15,59,40),k:'fw',sh:1}],del:[]}) // 午夜前剛好有別場在放
  while(alarm&&alarm<Date.UTC(2026,11,31,16,10,0)){T=Math.max(T,alarm)+700;await lobby.alarm()} // 鬧鐘晚 0.7 秒才響
  const soon=sent.filter(q=>q[1]==='hb').map(q=>[tw(q[0]),q[2].sh,tw(q[2].at)])

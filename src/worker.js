@@ -1292,7 +1292,7 @@ export class Lobby extends DurableObject {
       if (req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} const uid = clean(b.uid, 40), name = clean(b.name, 10) || "香客", at = Math.floor(Number(b.at) || 0), sh = b.show || {};
         const tw = new Date(at + 8 * 3600e3), mins = tw.getUTCHours() * 60 + tw.getUTCMinutes();
         if (!uid || at < now + 5 * 60e3 || at > now + 2 * 864e5 || at % (30 * 60e3) !== 0 || mins < 20 * 60 || mins > 23 * 60) return json({ ok: false });
-        if (list.some(e => e.at === at && e.cu)) return json({ ok: false, taken: true }); if (mineOf(uid)) return json({ ok: false, mine: true });
+        if (list.some(e => e.at === at && e.cu) || list.some(e => isNY(e) && Math.abs(e.at + 10000 - at) < 6 * 60e3)) return json({ ok: false, taken: true }); /* (12/29: nor in the hour of a New Year show — it would be skipped) */ if (mineOf(uid)) return json({ ok: false, mine: true });
         const LENS = [218, 97, 126, 186], song = LENS[sh.song | 0] ? sh.song | 0 : 0, TY = /^(peony|chrys|willow|kamuro|kamuroPink|senrin|crossette|palm|fourcolor|multi|rainbow|tail|meteor|glitter|crackle|strobe|twinkle|bees|silkfall|giant|giantcc|giantduo|giantwillow|god|mine|fan|fanjet|wheel|skyline|spiral)$/, HEX = /^#[0-9a-f]{6}$/i;
         const num = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v * 100) / 100)) : lo; };
         const ev = (Array.isArray(sh.ev) ? sh.ev : []).slice(0, 600).filter(e => e && TY.test(e.ty)).map(e => { const o = { t: num(e.t, 0, LENS[song]), ty: e.ty, x: num(e.x, -60, 60), y: num(e.y, 0, 95), s: num(e.s, 0, 3) | 0 }; if (Array.isArray(e.c) && e.c.length === 2 && e.c.every(h => HEX.test(h))) o.c = [e.c[0], e.c[1]]; return o; }).sort((a, b) => a.t - b.t);
@@ -1301,7 +1301,7 @@ export class Lobby extends DurableObject {
         list.push({ id, at, k: "fw", sh: song, txt: plain(name + "的煙火秀", 24), daily: false, cu: id, pu: uid, pn: name }); await this.ctx.storage.put("sched", list); await this.schedArm(list);
         return json({ ok: true, at }); }
       const uid = clean(url.searchParams.get("uid"), 40);
-      return json({ ok: true, taken: list.filter(e => e.cu && e.at > now - 600e3 && String(e.cu).startsWith("p")).map(e => ({ at: e.at, name: e.pn || "", mine: !!uid && e.pu === uid })) });
+      return json({ ok: true, taken: list.filter(e => e.cu && e.at > now - 600e3 && String(e.cu).startsWith("p")).map(e => ({ at: e.at, name: e.pn || "", mine: !!uid && e.pu === uid })).concat(list.filter(e => isNY(e) && e.at > now).map(e => ({ at: e.at + 10000, name: "跨年", mine: false }))) });
     }
     if (url.pathname === "/housefree") { /* (12/10 主委「哪些房子釋出了 趕緊來買的廣告」: for the paper — which lots are taken (numbers only) and which went back on sale in the last 3 days; no names) */
       const HS = (await this.ctx.storage.get("HS")) || {}, L0 = (await this.ctx.storage.get("HSLOG")) || [], tn = Date.now();
