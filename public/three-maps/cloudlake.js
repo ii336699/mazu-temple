@@ -172,15 +172,21 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     }
     const walks47=[[-22,53,3.5,-15,55,4.12],[49,-27,7.62,54.4,-27,7.81],[26,39,1.87,27,47,2.9],[-25,60,4.8,-43,58,6.1],[55,-39,10.45,72,-41,11],[9,44,1.65,11,61,4.3]];
     const flats47=[[-14.5,55,4.12,4.1],[55.3,-27,7.81,3.02],[-47,58,6.1,6],[72,-41,11,5],[11,61,4.3,5],[27,48,2.9,6],[57,18,4.1,5.2]];
+    // Same segment and tie order as the authored trail. Precompute only constants.
+    const trailParts=(()=>{
+      const parts=[];
+      const push=(a,b,c,A,B,C)=>{const u=A-a,v=B-b;parts.push(a,b,c,u,v,C,u*u+v*v)};
+      for(let i=1;i<anchors.length;i++)push(...anchors[i-1],...anchors[i]);
+      for(const row of walks47)push(...row);
+      return Float64Array.from(parts);
+    })();
     function pathInfo(x,z){
       let d2=Infinity,height=0;
-      for(let n=1;n<anchors.length;n++){
-        let a=anchors[n-1],b=anchors[n],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v));
-        let d=(a[0]+t*u-x)**2+(a[1]+t*v-z)**2;if(d<d2){d2=d;height=mix(a[2],b[2],t);}
-      }
-      for(const [a,b,c,A,B,C] of walks47){
-        const u=A-a,v=B-b,t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v));
-        let d=(a+t*u-x)**2+(b+t*v-z)**2;if(d<d2){d2=d;height=mix(c,C,t)}
+      const p=trailParts;
+      for(let n=0;n<p.length;n+=7){
+        const a=p[n],b=p[n+1],u=p[n+3],v=p[n+4],t=clamp(((x-a)*u+(z-b)*v)/p[n+6]);
+        const d=(a+t*u-x)**2+(b+t*v-z)**2;
+        if(d<d2){d2=d;height=mix(p[n+2],p[n+5],t)}
       }
       return [Math.sqrt(d2),height];
     }
@@ -210,14 +216,25 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const shoreX=126*259/193-129.5, shoreZ=135*252/193-138;
     function dockAxis(z){return -1.82+1.45*smooth(shoreZ,45,z);}
     function ferryPath(x,z){return z>28.7&&z<45.2?Math.abs(x-dockAxis(z)):999;}
+    const mountainData=peaks.map(([px,pz,py,w,d])=>({px,pz,py,w,d,power:.90+.21*field(px,pz,600)}));
     function h(x,z){
-      let r=lakeR(x,z), a=Math.atan2(z-cz,x-cx);
+      const r=lakeR(x,z);
       let y=mix(-9,0.2,smooth(.3,1,r))+8.1*smooth(1.01,1.58,r)+1.45*Math.sin(x*.103+z*.038)*Math.sin(z*.103-x*.026)*smooth(1.02,1.25,r);
       let envelope=smooth(1.03,1.42,r);
+      let warp=0;
+      if(envelope>0){
       let high=0;
-      for(const [px,pz,py,w,d] of peaks){let q=((x-px)/w)**2+((z-pz)/d)**2;high=Math.max(high,py*Math.exp(-1.64*Math.pow(q,.90+.21*field(px,pz,600))));}
+      for(let j=0;j<mountainData.length;j++){
+        const {px,pz,py,w,d,power}=mountainData[j];
+        if(high>=py)continue;
+        const q=((x-px)/w)**2+((z-pz)/d)**2;
+        // For q>=1 and power>=.90, the monotone summit envelope is bounded by
+        // .195 at q=1, .0034 at q=4 and .000008 at q=9. Keep a wide safety margin.
+        if((q>=1&&high>=py*.2)||(q>=4&&high>=py*.004)||(q>=9&&high>=py*.00001))continue;
+        high=Math.max(high,py*Math.exp(-1.64*Math.pow(q,power)));
+      }
       // Broken weathered ridges, not parallel sine cuts along every summit.
-      const heightBand=smooth(17,39,high),warp=field(x*.026,z*.031,87),
+      const heightBand=smooth(17,39,high);warp=field(x*.026,z*.031,87);const
         wall=field(x*.103+z*.017+warp*1.8,z*.05-x*.027,63),
         spur=field(z*.168+warp*.85,x*.119-z*.035,17),
         flank=field(x*.065,z*.058,41);
@@ -227,6 +244,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       y+=envelope*smooth(13,39,high)*(13*(torn-.47)+8*(flank-.5)+6.23*(field(x*.14+spur*.44,z*.087+flank*.74,309)-.52));
       // Low wooded fingers below the bare ridges.
       y+=smooth(1.04,1.27,r)*(1-smooth(1.32,1.64,r))*field(x*.057,z*.05,803)*3.5;
+      }
       // Carve a headwater shelf, two short drops and a sheltered stream mouth.
       if(z< -54&&z> -92&&Math.abs(x+27)<12){
         const axis=-27+.17*(-70-z)+Math.sin((z+70)*.62)*1.12;
@@ -360,18 +378,20 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     // at its crown as a tall one. Convex ribs guide the interrupted dry strokes.
     function relief53(geometry,cols,rows,wrap){
       const p=geometry.attributes.position,v=new Float32Array(p.count*2);
+      const sampleOffsets=[];
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6;
+        for(const r of [2,6,12,19])sampleOffsets.push(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r*(wrap?.32:1)));
+      }
       for(let i=0;i<p.count;i++){
         const y=p.getY(i),x=i%cols,z=(i/cols)|0;
         let high=y,low=y,shoulder=0;
-        for(let j=0;j<12;j++){
-          const a=j*Math.PI/6;
-          for(let r of [2,6,12,19]){
-            const u=x+Math.round(Math.cos(a)*r),w=z+Math.round(Math.sin(a)*r*(wrap?.32:1));
-            const n=clamp(w,0,rows-1)*cols+(wrap?(u+cols)%cols:clamp(u,0,cols-1));
-            const h=p.getY(n);
-            high=Math.max(high,h);low=Math.min(low,h);
-            if(r===2)shoulder+=y-h;
-          }
+        for(let j=0;j<sampleOffsets.length;j+=2){
+          const u=x+sampleOffsets[j],w=z+sampleOffsets[j+1];
+          const n=clamp(w,0,rows-1)*cols+(wrap?(u+cols)%cols:clamp(u,0,cols-1));
+          const h=p.getY(n);
+          high=Math.max(high,h);low=Math.min(low,h);
+          if(j%8===0)shoulder+=y-h;
         }
         v[i*2]=clamp((y-low)/Math.max(6,high-low));
         v[i*2+1]=clamp(.5+shoulder*.037);
@@ -587,6 +607,26 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       depthAttr[i]=waterY-surface(p.getX(i)+cx,p.getZ(i)+cz);
     }
     waterG.setAttribute('soundings',new T.BufferAttribute(depthAttr,1));
+    // The shoreline discards every normalized radius above
+    // 1.046 * (1 + .047 + .023) = 1.11922. Keep a small precision margin.
+    // Test the closest point of each whole grid cell, never just the corners.
+    // Leave all heights, soundings and the order of surviving triangles intact.
+    {
+      const ids=waterG.index.array,p=waterG.attributes.position;
+      let count=0;
+      for(let i=0;i<ids.length;i+=6){
+        let loX=Infinity,hiX=-Infinity,loZ=Infinity,hiZ=-Infinity;
+        for(let k=0;k<6;k++){
+          const j=ids[i+k],x=p.getX(j),z=p.getZ(j);
+          loX=Math.min(loX,x);hiX=Math.max(hiX,x);
+          loZ=Math.min(loZ,z);hiZ=Math.max(hiZ,z);
+        }
+        const dx=Math.max(loX,-hiX,0)/rx,dz=Math.max(loZ,-hiZ,0)/rz;
+        if(dx*dx+dz*dz>1.122*1.122)continue;
+        for(let k=0;k<6;k++)ids[count++]=ids[i+k];
+      }
+      waterG.setIndex(new T.BufferAttribute(ids.slice(0,count),1));
+    }
     const mirrorRT=new T.WebGLRenderTarget(448,288,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false});
     const mirrorCamera=new T.PerspectiveCamera(),mirrorSees=mirrorCamera.layers.enable(2),mirrorProjection=new T.Matrix4();
     const mirrorUV=new T.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
@@ -637,6 +677,40 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const lastEye=V(999,999,999),lastLook=new T.Quaternion(),lakeBox=new T.Box3(V(-55,.4,-72),V(46,.6,43)),visibleLake=new T.Frustum(),pv=new T.Matrix4();
     let lastAspect=0,lastT=-1;
     const fineLayer=[];
+    // Bound all samples of the full authored water, including the portion off
+    // screen. This must remain valid while the same reflection is reused.
+    const mirrorCorners=Array.from({length:4},()=>new T.Vector4()), mirrorSaved=new T.Vector4();
+    function cropMirror(rt,projection,pond,level){
+      const p=mirrorCorners, centerX=pond?11:cx, centerZ=pond?59.78:cz;
+      const halfX=pond?4.35:55.01, halfZ=pond?3.74:61.01;
+      let u0=1,v0=1,u1=0,v1=0;
+      function include(x,y,w){
+        const d=Math.max(.001,w), u=clamp(x/d), v=clamp(y/d);
+        u0=Math.min(u0,u); u1=Math.max(u1,u); v0=Math.min(v0,v); v1=Math.max(v1,v);
+      }
+      for(let i=0;i<4;i++){
+        const a=p[i].set(centerX+((i===1||i===2)?halfX:-halfX),level,centerZ+(i>=2?halfZ:-halfZ),1).applyMatrix4(projection);
+        include(a.x,a.y,a.w);
+      }
+      // The UV extrema are at the corners, or where an edge hits max(w,.001).
+      // For the main lake the shader uses ready * step(.001,w); the pool
+      // also samples points behind the previous camera. Keep both half-spaces.
+      for(let i=0;i<4;i++){
+        const a=p[i],b=p[(i+1)%4];
+        if((a.w<.001)===(b.w<.001))continue;
+        const t=(.001-a.w)/(b.w-a.w);include(mix(a.x,b.x,t),mix(a.y,b.y,t),.001);
+      }
+      // Lake: (0.036 * .083, 0.056 * .079). Pool: shell + bend give
+      // max offsets below (.125,.101). Add a filter/precision guard and
+      // align outwards to 2x2 fragment quads. Keep the original viewport.
+      const du=pond?.132:.005, dv=pond?.112:.006,W=rt.width,H=rt.height;
+      const x=Math.max(0,2*Math.floor((u0-du)*W*.5)-4);
+      const y=Math.max(0,2*Math.floor((v0-dv)*H*.5)-4);
+      const right=Math.min(W,2*Math.ceil((u1+du)*W*.5)+4);
+      const top=Math.min(H,2*Math.ceil((v1+dv)*H*.5)+4);
+      if(!(right>x&&top>y)||((right-x)*(top-y)>.955*W*H))return;
+      rt.scissor.set(x,y,right-x,top-y);rt.scissorTest=true;
+    }
     function reflectLake(cam,renderer,pond=false){
       const level=pond?4.239:waterY,rt=pond?pondRT:mirrorRT;
       if(pond&&cam.position.distanceToSquared(pondBoxCenter)>35*35)return;
@@ -651,8 +725,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }else{
         lastEye.copy(cam.position);lastLook.copy(cam.quaternion);lastAspect=cam.aspect;lastT=skyTime.value;
       }
-      cam.updateMatrixWorld();
-      const pos=cam.getWorldPosition(V()),look=cam.getWorldDirection(V()),up=V(0,1,0).transformDirection(cam.matrixWorld);
+      const pos=V().setFromMatrixPosition(cam.matrixWorld),look=V(0,0,-1).transformDirection(cam.matrixWorld),up=V(0,1,0).transformDirection(cam.matrixWorld);
       mirrorCamera.position.set(pos.x,2*level-pos.y,pos.z);
       mirrorCamera.up.set(up.x,-up.y,up.z);look.y*=-1;
       mirrorCamera.lookAt(mirrorCamera.position.clone().add(look));
@@ -668,8 +741,15 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       mirrorCamera.projectionMatrixInverse.copy(mirrorCamera.projectionMatrix).invert();
       const saved=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate;if(shade70)shade70.hold=1;
       for(const o of fineLayer)o.visible=false;water.visible=false;renderer.shadowMap.needsUpdate=false;low60(true);
-      try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,mirrorCamera);(pond?pondReady:waterUniforms.ready).value=1;}
-      finally{low60(false);for(const o of fineLayer)o.visible=true;water.visible=true;renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;if(shade70)shade70.hold=0;}
+      const keepScissor=rt.scissorTest;mirrorSaved.copy(rt.scissor);
+      try{
+        if(!keepScissor)cropMirror(rt,pond?pondMatrix:mirrorProjection,pond,level);
+        renderer.setRenderTarget(rt);
+        if(!renderer.autoClear||!renderer.autoClearColor||!renderer.autoClearDepth)renderer.clear();
+        renderer.render(scene,mirrorCamera);
+        (pond?pondReady:waterUniforms.ready).value=1;
+      }
+      finally{rt.scissor.copy(mirrorSaved);rt.scissorTest=keepScissor;low60(false);for(const o of fineLayer)o.visible=true;water.visible=true;renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;if(shade70)shade70.hold=0;}
     }
 
     const bark=mat(0x63554b);
@@ -1662,7 +1742,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       for(const {p,c,shape,arc} of beds.values()){
         const geo=new T.BufferGeometry();
         geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));
-        geo.setAttribute('arc65',new T.Int16BufferAttribute(arc.map(v=>Math.round(v*2048)),3));
+        const packedArc=new Int16Array(arc.length);
+        for(let i=0;i<arc.length;i++)packedArc[i]=Math.round(arc[i]*2048);
+        geo.setAttribute('arc65',new T.BufferAttribute(packedArc,3));
         geo.setAttribute('blade64',new T.Int8BufferAttribute(shape,2));const o=new T.Mesh(geo,bladeMat);o.name='坡岸花草';parent.add(o);
       }
       beds.clear();
@@ -1728,6 +1810,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         beam(polar46(X,Y-.121,Z,R*.604,a),polar46(X,Y-.121,Z,R*.604,a+oct),.082,bronze);
       }
     }
+    const towerStart=root.children.length;
     for(let [r,y,d,m] of [[7.6,-4.5,12,trailStone],[7.72,1.57,.17,white46],[7.51,1.7,.11,trailStone],[3.81,1.92,.35,white46]])disc46(2,y,-9,r,r,d,m,32);
     for(let i=0;i<32;i++){
       if(i>=7&&i<=9)continue;
@@ -1755,6 +1838,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     disc46(2,24.53,-9,.45,.03,2.79,bronze);
     for(let j=0;j<6;j++)disc46(2,23.44+j*.275,-9,.71-j*.064,.48-j*.048,.161,bronze,12);
     mesh(new T.SphereGeometry(.239,12,9),bronze,2,25.9,-9);
+    const towerParts=new Set(root.children.slice(towerStart));
     function way46(x){let t=clamp((x-9)/41);return -9+14*t+2.95*Math.sin(2*Math.PI*t);}
     function deck46(x){return 1.75+.44*smooth(19,39,x)+.63*Math.sin(Math.PI*clamp((x-9)/30))**2;}
     function landing52(x){return 2.19+1.91*smooth(39.75,50,x);}
@@ -1914,7 +1998,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     });
     // The tile courses follow the same swept corners as the pagoda and bell canopy.
     function tiles52(X,Y,Z,R0,H,level){
-      craft47(root,'飛簷・筒瓦與斗栱',X,Y,Z,0,(B,E,D,A,L,R,tau)=>{
+      const detail=craft47(root,'飛簷・筒瓦與斗栱',X,Y,Z,0,(B,E,D,A,L,R,tau)=>{
         for(let i=0;i<8;i++){
           const a=i*oct,amber=0xbb8b4f,wood=0x5a261d;
           const bay=(r,y,t=0)=>polar46(0,y,0,R0*r,a+oct*t);
@@ -1938,6 +2022,16 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
           for(let j=1;j<6;j++)R(wood,bay(.61,-.208,j/6),bay(.88,.018+.24*Math.pow(Math.abs(j-3)/2,2),j/6),.056,.051,5);
         }
       });
+      if(level>=0){
+        // Only the pagoda receives this glaze. The bell canopy keeps its original colours.
+        const a=detail.geometry.attributes.color;
+        for(let j=0;j<a.count;j++){
+          const r=a.getX(j),g=a.getY(j),b=a.getZ(j);
+          if(r>.22)a.setXYZ(j,r*.82,g*.96,b*1.14);
+          else if(r>g)a.setXYZ(j,r*.58+.015,g*.68+.011,b*.85+.012);
+          else a.setXYZ(j,r*.89+.011,g*.83,b*.89);
+        }
+      }
     }
     for(let i=0;i<5;i++)tiles52(2,5.48+3.88*i,-9,(3.46-.379*i)*1.48+.45,i===4?2.78:1.92,i);
     tiles52(53,11.2,-19,4.23,2.62,-1);
@@ -1965,15 +2059,114 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     });
     // Batch solid props locally so the woodwork detail does not create hundreds of draw calls.
     root.updateMatrixWorld(true);
+    // 霽月琉璃塔 ／ 淡設色。朱柱、瓦、窗和鎏金保留原有的幾何與陰影。
+    // All colours belong to the tower itself, never to shared bridge materials.
+    const pagodaPaint=new Map([
+      [verm,0x803f36,0],[bronze,0xc89a59,1],[rice46,0xffedbf,2],
+      [tile46,0x293c44,3],[jade46,0x243942,3],[dark,0xd3c5a2,4],
+      [white46,0xeee5ce,5],[trailStone,0x9caba9,5]
+    ].map(([m,c,k])=>[m,[new T.Color(c).convertSRGBToLinear(),k]]));
+    // A single filtered tile. Red is pooled ink, green is dry brush, blue is
+    // the small landscape in the eight window bays. No screen-space outline pass.
+    const fibres=(()=>{
+      const n=128,p=new Uint8Array(n*n*4),tau=2*Math.PI;
+      let seed=16563;const rnd=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+      const grid=Float32Array.from({length:n*n},rnd);
+      const cloud=(x,y,N,M)=>{
+        x*=N;y*=M;let a=Math.floor(x),b=Math.floor(y);
+        const s=smooth(0,1,x-a),t=smooth(0,1,y-b),ix=a&(N-1),jx=(a+1)&(N-1),iy=(b&(M-1))*n,jy=((b+1)&(M-1))*n;
+        return mix(mix(grid[ix+iy],grid[jx+iy],s),mix(grid[ix+jy],grid[jx+jy],s),t);
+      };
+      for(let i=0;i<n;i++){
+        const u=i/n,drift=.02*Math.sin(u*tau)+.006*Math.sin(3*tau*u);
+        const ridge=.32+.16*Math.sin((u+.15)*tau)+.058*Math.cos(3*tau*u)+.11*(cloud(u,.58,16,4)-.5);
+        const fore=.15+.10*Math.sin((u-.22)*tau)+.078*cloud(u,.29,16,4);
+        for(let j=0;j<n;j++){
+          const v=j/n,k=(j*n+i)*4,fibre=rnd()-.5;
+          const wash=.55*cloud(u,v,4,4)+.29*cloud(u,v,8,16)+.16*cloud(u,v,32,32)+.084*fibre;
+          const brush=.49*cloud(u,v+drift,4,64)+.29*cloud(u,v+drift,16,128)+.22*rnd();
+          const h=v+.052*(brush-.5)+.034*fibre;
+          const hills=.26*smooth(0,.055,ridge-h)*smooth(-.22,.01,h-ridge)+.5*smooth(0,.042,fore-h)*smooth(-.32,0,h-fore);
+          p[k]=255*clamp(wash);p[k+1]=255*clamp(brush);p[k+2]=255*clamp(hills);p[k+3]=255;
+        }
+      }
+      const t=new T.DataTexture(p,n,n,T.RGBAFormat);
+      t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
+      t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;
+      return t;
+    })();
+    function paintMaterial(side){
+      const m=mat(0xffffff,{vertexColors:true,roughness:.92,side});
+      // Keep the tile discoverable by the normal scene disposal path.
+      m.userInk=fibres;m.extensions={derivatives:true};
+      m.customProgramCacheKey=()=> 'lake-pagoda-ink-1';
+      m.onBeforeCompile=s=>{
+        s.uniforms.inkPaper={value:fibres};s.uniforms.inkHour=hour50;
+        s.vertexShader='attribute vec3 bayInk; varying vec3 bayCoord; varying vec3 inkworld;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          bayCoord=bayInk; inkworld=position-vec3(2.,0.,-9.);`);
+        s.fragmentShader='uniform sampler2D inkPaper; uniform vec2 inkHour; varying vec3 bayCoord; varying vec3 inkworld;\n'+s.fragmentShader.replace('#include <tonemapping_fragment>',`
+          vec3 P=inkworld;
+          float kind=floor(bayCoord.z+.5);
+          vec2 plains=vec2(P.x*.337-P.z*.245+P.y*.025,P.y*.32+P.z*.06+P.x*.045);
+          vec2 UV=bayCoord.xy/255.;
+          vec2 proj=kind==2.?UV*.98+.01:kind==0.?plains.yx:plains;
+          vec3 tap=texture2D(inkPaper,proj).rgb;
+          float pool=tap.r-.5, grain=tap.g-.5;
+          float stroke=pool*1.33+grain*.84;
+          float line=abs(dot(normalize(vViewPosition),normal));
+          float rim=1.-smoothstep(.095,.47+fwidth(line)*.18,line+grain*.19+pool*.13);
+          float dusk=inkHour.x, night=inkHour.y;
+          vec3 coal=vec3(.012,.019,.022);
+          vec3 wash=gl_FragColor.rgb;
+          float k=clamp(.16+.84*(1.-night),0.,1.);
+          float dry=smoothstep(.105,.45,grain+.5*pool);
+          if(kind==2.){
+            float fade=clamp(1.-1.65*length((UV-.5)*vec2(.56,1.)),.0,1.);
+            float dash=smoothstep(.0,.032,min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y)));
+            vec3 lamp=mix(vec3(1.,.9,.638),vec3(1.,.465,.102),clamp(.17+.35*dusk+.76*night,0.,1.));
+            wash=(wash*.54+lamp*(.41+.39*dusk+.69*night)*(.68+.43*fade))*(1.+stroke*.32-tap.b*1.21)*(.45+.55*dash);
+          } else {
+            if(kind==1.)wash=wash*.9+vec3(.31,.185,.065)*(.8+.29*k+.18*line);
+            if(kind==3.)wash=wash*.81+vec3(.022,.038,.05)*(.69+.31*k);
+            if(kind==4.){
+              float y=mod(P.y-2.08,3.88);
+              float border=1.-smoothstep(.022,.048,min(abs(y-.43),abs(y-2.66))+.017*grain);
+              wash=mix(wash,coal,border*.91);
+            }
+            if(kind==5.)wash*=.91-.36*(1.-smoothstep(.39,1.54,P.y));
+            wash*=clamp(1.+stroke*.97,.22,1.73);
+            wash+=vec3(.118,.119,.106)*dry*k;
+            wash=mix(wash,coal,rim*(.81+.18*pool));
+          }
+          gl_FragColor.rgb=wash;
+          #include <tonemapping_fragment>`);
+      };
+      return m;
+    }
+
     const batches=new Map(), block=32,candidates=[];
     const baseMats=new Set([...palette46,...pathWood,elm,dark,trim,rainwood,cleat,rope,straw,trailStone,paper,baseCol,teaGreen,teaCream,warmCloth,signFace]);
     root.traverse(o=>{let g=o.geometry;if(o.isMesh&&!o.isInstancedMesh&&g?.attributes?.normal&&!o.material.transparent&&baseMats.has(o.material)&&o.parent!==boat&&!glowLanterns.includes(o)){candidates.push(o);}});
     const wpos=V(),wpn=V(),nm=new T.Matrix3();
     for(const o of candidates){
-      const w=o.getWorldPosition(wpos), hash=[o.material.id,Math.floor(w.x/block),Math.floor(w.z/block)].join(':');
+      const w=o.getWorldPosition(wpos),ink=towerParts.has(o)?pagodaPaint.get(o.material):null;
+      const hash=ink?'pagoda-'+o.material.side:[o.material.id,Math.floor(w.x/block),Math.floor(w.z/block)].join(':');
       let b=batches.get(hash);if(!b){b={m:o.material,pos:[],norm:[],ind:[],objects:[]};batches.set(hash,b);}
       const g=o.geometry,P=g.attributes.position,N=g.attributes.normal,offset=b.pos.length/3;nm.getNormalMatrix(o.matrixWorld);
       for(let i=0;i<P.count;i++){wpos.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);wpn.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();b.pos.push(wpos.x,wpos.y,wpos.z);b.norm.push(wpn.x,wpn.y,wpn.z);}
+      if(ink){
+        if(!b.tone){b.tone=[];b.bay=[];b.m=paintMaterial(o.material.side)}
+        const [swatch,type]=ink;
+        const win=type===2,doorUV=g.attributes.uv;
+        const jitter=.96+.08*field(o.position.x*18,o.position.y*13+o.position.z,369);
+        for(let i=0;i<P.count;i++){
+          const l=3*(offset+i),x=b.pos[l]-2,y=b.pos[l+1],z=b.pos[l+2]+9;
+          const pigment=jitter*(.966+.034*Math.sin(.94*y+.46*x-.34*z));
+          b.tone.push(swatch.r*pigment,swatch.g*pigment,swatch.b*pigment);
+          // type and in-plane paper coordinates, normalized bytes
+          b.bay.push(win?Math.round(doorUV.getX(i)*255):0,win?Math.round(doorUV.getY(i)*255):0,type);
+        }
+      }
       const k=g.index??null;for(let i=0;i<(k?k.count:P.count);i++)b.ind.push(offset+(k?k.getX(i):i));
       b.objects.push(o);
     }
@@ -1981,7 +2174,12 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       if(b.objects.length<2)continue;
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));g.setIndex(b.ind);
       for(const o of b.objects){o.parent.remove(o);o.geometry.dispose();}
-      mesh(g,b.m);
+      if(b.tone){
+        g.setAttribute('color',new T.Uint16BufferAttribute(b.tone.map(v=>Math.round(v*65535)),3,true));
+        g.setAttribute('bayInk',new T.Uint8BufferAttribute(b.bay,3,false));
+      }
+      const joined=mesh(g,b.m);
+      if(b.tone)joined.name='霽月・煙墨';
     }
 // Static reliefs and timber work share one indexed draw per site.
  function craft47(parent,name,x,y,z,bearing,artist){
@@ -2097,8 +2295,12 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     /* 慈雲石佛：主委 12/26 16:23 給的這一尊（本來 1 公尺高，放大成跟以前一樣高） */
     ci48.traverse(o=>{if(o.isMesh){const m=o.material=o.material.clone();m.emissive.set('#ffffff');m.emissiveMap=m.map;m.emissiveIntensity=.10;if(m.map)m.map.anisotropy=4}});
     ci48.scale.setScalar(8.11);ci48.position.set(-47,6.05,58);ci48.rotation.y=Math.PI*.5;root.add(ci48);
+    // bake consumes and copies each rock immediately. Reuse the input sphere,
+    // restoring the exact Float32 vertex positions before recomputing normals.
+    const cragScratch=new T.SphereGeometry(1,26,18),cragOrigin=cragScratch.attributes.position.array.slice();
     function crag48(bake,x,y,z,w,h,d,i){
-      const geo=new T.SphereGeometry(1,26,18),v=geo.attributes.position;
+      const geo=cragScratch,v=geo.attributes.position;
+      v.array.set(cragOrigin);
       for(let j=0;j<v.count;j++){
         let a=v.getX(j),b=v.getY(j),c=v.getZ(j);
         const warp=1+.162*Math.sin(4*a+3*b+i)*Math.cos(5*c+1.23*i)+.058*Math.sin(11*a+7*c+2*b);
@@ -2733,7 +2935,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const indexOf=g=>g.index?g.index.array:Uint32Array.from({length:g.attributes.position.count},(_,i)=>i);
     /* 同一份點，後面接上簡單的清單；要畫哪一段用 drawRange 換 */
     const chain=(g,ids,levels,box)=>{
-      const lists=[ids,...levels.map(l=>lean(g.attributes.position,ids,l[1]))],q=new T.BufferGeometry(),all=new Uint32Array(lists.reduce((n,l)=>n+l.length,0)),part=[];let n=0;
+      const lists=[ids,...levels.map(l=>lean(g.attributes.position,ids,l[1]))],q=new T.BufferGeometry(),IndexArray=g.attributes.position.count<=65535?Uint16Array:Uint32Array,all=new IndexArray(lists.reduce((n,l)=>n+l.length,0)),part=[];let n=0;
       for(const l of lists){all.set(l,n);part.push([n,l.length]);n+=l.length}
       for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);
       q.setIndex(new T.BufferAttribute(all,1));q.setDrawRange(...part[0]);
@@ -2827,6 +3029,165 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         /* 整塊的東西接這裡 */
       }
     }
+
+    // Tighten culling for the current eye. Reflection and normal passes each
+    // see their own camera. Leave the actual mesh, order and material unchanged.
+    {
+      const scissorClip=new T.Matrix4(), test=new T.Frustum(), vp=new T.Matrix4(), box=new T.Box3(), bounds=new T.Sphere(), mat4=new T.Matrix4();
+      const batches=[],blocks=[],hidden=[],packed=[],plants=[];
+      for(const o of root.children){
+        if(!o.isMesh||!o.frustumCulled||(o.material.transparent&&!/^(疊墨山脊|飛白山脊)$/.test(o.name))||o.children.length)continue;
+        const g=o.geometry;
+        if(o.isInstancedMesh){
+          // The original remains the sole caster and collision target. Its child
+          // shares geometry, with a separate short list for the colour pass.
+          if(shade70&&o.castShadow&&(o.name==='聽竹・墨篁'||o.name==='疏影・梅')){
+            if(!g.boundingBox)g.computeBoundingBox();
+            const n=o.instanceMatrix.count,copy=new T.InstancedMesh(g,o.material,n);
+            copy.receiveShadow=o.receiveShadow;copy.renderOrder=o.renderOrder;
+            copy.frustumCulled=true;copy.visible=false;copy.raycast=()=>{};
+            copy.instanceMatrix.setUsage(T.DynamicDrawUsage);
+            if(o.instanceColor)copy.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage);
+            o.add(copy);
+            plants.push({o,copy,local:g.boundingBox.clone().expandByScalar(.03),centers:[],version:-1,kept:new Int32Array(n)});
+            continue;
+          }
+          if(o.castShadow||!(o.name==='幽澗・蘭'||o===pebbles||o.name==='晴汀・雛菊'||o.geometry.attributes.position===rock.attributes.position))continue;
+          if(!g.boundingBox)g.computeBoundingBox();
+          const local=g.boundingBox.getBoundingSphere(new T.Sphere());local.radius+=.035;
+          batches.push({o,local,version:-1,kept:new Int32Array(o.instanceMatrix.count),used:-1,centers:[],count:0});
+          continue;
+        }
+        if(o.name==='汀岸草坡'&&g.attributes.foot50){
+          // Shader offsets the real foot by at most 2.3m in any axis.
+          const ext=new T.Box3(),foot=g.attributes.foot50,v=new T.Vector3();
+          for(let i=0;i<foot.count;i++)ext.expandByPoint(v.fromBufferAttribute(foot,i));
+          blocks.push({o,local:ext.expandByScalar(3),mask:0});
+          continue;
+        }
+        if(!/^(無縫山湖地形|疊墨山脊|飛白山脊|雲外山嶺|松汀・沿岸長針松|松汀・山林長針松|盤根與分岔松枝|臨風疊翠・松針|坡岸花草|松汀・淺水|聽經廊|松壑・分泉|洞府・崖石|青荷葉|重瓣粉蓮|梅塢・崖石與虯枝|藏書與石榻|慈雲・依崖|飛霧崖石|蘭澗・崖石|竹徑・苔石)$/.test(o.name))continue;
+        if(!g.boundingBox)g.computeBoundingBox();
+        if(g.boundingBox&&!g.boundingBox.isEmpty())blocks.push({o,local:g.boundingBox.clone().expandByScalar(o.name==='坡岸花草'?3:.5),mask:0});
+      }
+      function viewPlants(b){
+        const {o,copy,local,centers,kept}=b;
+        if(!o.visible||!o.count||o.layers.mask!==1||!test.intersectsObject(o))return;
+        const m=o.instanceMatrix,c=o.instanceColor;
+        const fresh=b.version!==m.version||b.count!==o.count||b.color!==c?.version;
+        // Standing still can reuse the exact same visible subset. Reflections
+        // omit these populations entirely, so they never evict this cache.
+        if(!fresh&&b.vp?.equals(vp)&&b.world.equals(o.matrixWorld)){
+          if(b.visibleCount!==o.count){
+            b.mask=o.layers.mask;o.layers.mask=32;hidden.push(b);
+            copy.visible=b.visibleCount>0;
+          }
+          return;
+        }
+        if(!b.vp){b.vp=new T.Matrix4();b.world=new T.Matrix4()}
+        b.vp.copy(vp);b.world.copy(o.matrixWorld);
+        if(fresh){
+          b.version=m.version;b.count=o.count;b.color=c?.version;
+          for(let j=0;j<o.count;j++){
+            const ext=centers[j]||(centers[j]=new T.Box3());
+            o.getMatrixAt(j,mat4);ext.copy(local).applyMatrix4(mat4);
+          }
+        }
+        const identity=o.matrixWorld.equals(identity4);
+        let n=0,change=fresh;
+        for(let j=0;j<o.count;j++){
+          const ext=identity?centers[j]:box.copy(centers[j]).applyMatrix4(o.matrixWorld);
+          if(!test.intersectsBox(ext))continue;
+          if(kept[n]!==j){kept[n]=j;change=true}
+          n++;
+        }
+        // Hide only in the player's view. Layer 5 is retained for LakeSun.
+        b.visibleCount=n;
+        if(n===o.count){b.dirty=true;return}
+        b.mask=o.layers.mask;o.layers.mask=32;hidden.push(b);
+        if(!n){b.dirty=true;return}
+        if(change||b.dirty||copy.count!==n){
+          const dst=copy.instanceMatrix,col=copy.instanceColor;
+          for(let i=0;i<n;i++){
+            const j=kept[i]*16;
+            for(let p=0;p<16;p++)dst.array[i*16+p]=m.array[j+p];
+            if(c)for(let p=0;p<3;p++)col.array[i*3+p]=c.array[kept[i]*3+p];
+          }
+          dst.updateRange.count=n*16;dst.needsUpdate=true;
+          if(c){col.updateRange.count=n*3;col.needsUpdate=true}
+          b.dirty=false;
+        }
+        copy.count=n;copy.visible=true;
+      }
+      function pack(batch){
+        const {o,local,kept,centers}=batch;
+        if(!o.visible||!o.count||o.castShadow||!test.intersectsObject(o))return;
+        const m=o.instanceMatrix,c=o.instanceColor,a=m.array,b=c?.array;
+        const fresh=batch.version!==m.version||batch.count!==o.count;
+        if(fresh){
+          batch.version=m.version;batch.count=o.count;
+          if(!batch.src){batch.src=new Float32Array(a.length);if(b)batch.color=new Float32Array(b.length)}
+          batch.src.set(a.subarray(0,o.count*16));if(b)batch.color.set(b.subarray(0,o.count*3));
+          for(let j=0;j<o.count;j++){
+            const s=centers[j]||(centers[j]=new T.Sphere());
+            o.getMatrixAt(j,mat4);s.copy(local).applyMatrix4(mat4);
+          }
+        }
+        let used=0,changed=fresh;
+        const identity=o.matrixWorld.equals(identity4);
+        for(let j=0;j<o.count;j++){
+          const s=identity?centers[j]:bounds.copy(centers[j]).applyMatrix4(o.matrixWorld);
+          if(!test.intersectsSphere(s))continue;
+          if(kept[used]!==j){kept[used]=j;changed=true}
+          if(used!==j){a.copyWithin(used*16,j*16,j*16+16);if(b)b.copyWithin(used*3,j*3,j*3+3)}
+          used++;
+        }
+        if(used&&(changed||used!==batch.used)){
+          m.updateRange.count=used*16;m.needsUpdate=true;
+          if(c){c.updateRange.count=used*3;c.needsUpdate=true}
+          batch.version=m.version;
+        }
+        batch.used=used;
+        if(used<o.count){o.count=used;packed.push(batch)}
+      }
+      const identity4=new T.Matrix4();
+      const before=scene.onBeforeRender,after=scene.onAfterRender;
+      function reset(){
+        for(const b of hidden){b.o.layers.mask=b.mask;if(b.copy)b.copy.visible=false}
+        for(const b of packed){
+          const o=b.o;
+          if(b.used){
+            o.instanceMatrix.array.set(b.src.subarray(0,b.count*16));
+            if(b.color)o.instanceColor.array.set(b.color.subarray(0,b.count*3));
+          }
+          o.count=b.count;
+        }
+        hidden.length=packed.length=0;
+      }
+      scene.onBeforeRender=function(r,sc,cam,rt){
+        reset();before.call(this,r,sc,cam,rt);
+        if(!cam?.isPerspectiveCamera||cam.isArrayCamera)return;
+        vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+        // Narrow the CPU culling volume only. Never alter the shader's projection,
+        // the texture viewport or the oblique clipping plane.
+        if(cam===mirrorCamera && (rt===mirrorRT||rt===pondRT) && rt.scissorTest){
+          const a=rt.scissor,w=a.z+8,h=a.w+8;
+          scissorClip.set(rt.width/w,0,0,(rt.width-2*a.x-a.z)/w,
+                          0,rt.height/h,0,(rt.height-2*a.y-a.w)/h,
+                          0,0,1,0, 0,0,0,1);
+          vp.premultiply(scissorClip);
+        }
+        test.setFromProjectionMatrix(vp);
+        for(const b of blocks){
+          const o=b.o;
+          if(!o.visible||o.layers.mask!==1||(o.castShadow&&!shade70)||test.intersectsBox(box.copy(b.local).applyMatrix4(o.matrixWorld)))continue;
+          // LakeSun uses layer 5 for shadow-only objects. Keep every shadow caster.
+          b.mask=o.layers.mask;o.layers.mask=o.castShadow?32:0;hidden.push(b);
+        }
+        for(const b of batches)pack(b);
+        for(const b of plants)viewPlants(b);
+      };
+      scene.onAfterRender=function(r,sc,cam){reset();after.call(this,r,sc,cam)};
+    }
     // Unlit elements receive the same dusk and moonlight as the terrain.
     const skyBound=new Set();
     root.traverse(o=>{
@@ -2903,7 +3264,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       view47('plum50','疏影梅塢',-21.13,53.6,-14,55,.174),
       view47('orchid50','幽蘭石澗',51.62,-27,55.3,-27,-.164),
       view47('daisy50','晴汀雛菊原',26.4,43.8,27,49,-.158));
-    return {stand,inner:inner57,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
+    return {onLakeDispose(fn){skym.addEventListener('dispose',fn)},stand,inner:inner57,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
       update:(t,dt,camera,renderer)=>{
         if(shade70){shade70.ground=ground;shade70.on(renderer);}
         t=Number.isFinite(t)?t:0;skyTime.value=t;rush60+=(dt||0)*(window.LakeRush||0);drift60.value=t+rush60;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);
