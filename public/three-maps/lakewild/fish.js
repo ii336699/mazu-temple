@@ -5,7 +5,7 @@ const Y=window.YunhuWild;if(!Y||!Y.parts)return;const {X,H,tone}=Y,T=THREE,{sin,
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),sm=(a,b,v)=>{const t=max(0,min(1,(v-a)/(b-a)));return t*t*(3-2*t)},turn=a=>atan2(sin(a),cos(a));
 /* ---------- 會上鉤什麼 ---------- */
 function pool(rg,far){return Y.fish.filter(f=>Y.isOut(f)&&(f.far?far&&(!f.at||f.at.includes(rg)):f.at.includes(rg)&&!(far&&f.id==='lake_luanshi')))}
-function pick(rg,far,bait,rand=random,js=!!Y.rod()?.js){const P=pool(rg,far),n=Y.count('f');for(const f of P)if(f.gate&&n>=f.gate&&f.bait===bait&&(!f.need||js)&&rand()<f.chance)return f;const C=P.filter(f=>!f.gate),w=C.map(f=>[0,9,5,2][f.r]*(f.bait===bait?5:1));
+function pick(rg,far,bait,rand=random,js=!!Y.rod()?.js){const P=pool(rg,far),n=Y.count('f');for(const f of P)if(f.gate&&n>=f.gate&&f.bait===bait&&(!f.need||js)&&rand()<f.chance)return f;const C=P.filter(f=>!f.gate),w=C.map(f=>[0,9,5,1][f.r]*(f.bait===bait?5:1));
  /* 江山竿：從常見、少見移一個百分點給稀有，跟月櫻竿在望月丘陵的算法一樣 */if(js){const sum=w.reduce((a,b)=>a+b,0),ra=w.reduce((a,b,i)=>a+(C[i].r===3?b:0),0);if(ra&&ra<sum)w.forEach((b,i)=>w[i]*=C[i].r===3?1+sum*.01/ra:1-sum*.01/(sum-ra))}
  let t=rand()*w.reduce((a,b)=>a+b,0);return C[w.findIndex(q=>(t-=q)<0)]||C[0]||null}
 /* ---------- 這塊水還有幾條 ---------- */
