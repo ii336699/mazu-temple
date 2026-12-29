@@ -347,6 +347,7 @@ async function enter(v,opts={}){
     button.onclick=()=>teleport(o);row.append(button);return row;
   }));
   $('#portal').hidden=true;closeAtlas();renderer.shadowMap.needsUpdate=true;if(!frame)frame=requestAnimationFrame(animate);
+  /* 畫出幾格以後，才把「正在前往…」慢慢收掉 */{let n=4;const go=()=>--n?requestAnimationFrame(go):window.MZ_ARRIVE?.();requestAnimationFrame(go)}
   tell(v.id==='desert'&&zone.seed!=null?'本次沙漠地圖：'+zone.seed:scrolls58.some(s=>s.id===v.id)||v.id==='cloudlake'?(sessionStorage.lkHint?'':(sessionStorage.lkHint=1,'手指在畫面上拖，可以轉頭看。')):'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
   artUI58();
   if(v.id==='bian'&&['market','ferry','pottery'].includes(opts.spot)){
@@ -363,7 +364,7 @@ async function enter(v,opts={}){
    if(view)teleport(view);
   }
  }catch(e){
-  console.error(e);if(next)release(next);openAtlas();if(window.Lake){Lake.fallback();return}
+  console.error(e);window.MZ_ARRIVE?.();if(next)release(next);openAtlas();if(window.Lake){Lake.fallback();return}
   tell(renderer?v.title+'無法載入，其他地圖仍能選。':'這個瀏覽器不支援 WebGL，請換 Safari 或 Chrome。',false);
  }finally{entering=false;}
 }
