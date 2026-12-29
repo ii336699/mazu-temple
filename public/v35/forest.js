@@ -3232,7 +3232,8 @@ uniform sampler2D pileMask;
    scene.fog.color.copy(fog35[i]).lerp(fog35[j],u);
   }
   if(portalRoot){
-   const alpha=ss(1.5,1.75,t);
+   // Once the arch has moved to the northern path it is an all-day entrance.
+   const alpha=portalRoot.userData.moved?1:ss(1.5,1.75,t);
    portalRoot.visible=alpha>0;
    for(const m of portalMats35){
     m.opacity=alpha;

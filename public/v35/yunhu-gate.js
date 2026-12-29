@@ -2,6 +2,87 @@
    The four stone lights share one model and two instanced draws. */
 (()=>{
 'use strict';
+// Keep the real Cloudlake view on the original mesh. The waterline is at
+// row 302 of the 512px texture. The gold follows the circle AND the jambs.
+const rimGLSL=`
+uniform float uLakeT, uLakeNear;
+vec3 gilt(vec2 q) {
+  q.x=abs(q.x);
+  float edge=abs(q.y>.402 ? q.x-.264 : length(q)-.481);
+  float pulse=.88+.12*sin(1.8*uLakeT+q.y*6.);
+  return vec3(1.,.56,.135)*uLakeNear*pulse*
+    (.62*exp2(-edge*140.)+.22*exp2(-edge*29.));
+}
+`;
+const viewGLSL=`
+float lakeHash(vec2 v){
+  vec3 h=fract(v.xyx*vec3(.1031,.1030,.0973));
+  h+=dot(h,h.yzx+33.33);
+  return fract((h.x+h.y)*h.z);
+}
+float lakeNoise(vec2 p) {
+  vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
+  return mix(mix(lakeHash(a),lakeHash(a+vec2(1.,0.)),b.x),
+             mix(lakeHash(a+vec2(0.,1.)),lakeHash(a+1.),b.x),b.y);
+}
+vec3 lakeView(vec2 uv) {
+  float t=uLakeT;
+  float x=uv.x, y=uv.y;
+  float depth=max(0.,y-.59),water=smoothstep(.59,.675,y);
+  vec2 st=uv;
+  float sparkle=0.;
+  if(y>.59){
+    float wave=sin(222.*depth-2.15*t+sin(19.*x+.79*t));
+    float swell=sin(109.*depth-1.44*t+sin(8.*x-.63*t));
+    float fine=sin(406.*depth+3.17*t+1.7*sin(28.*x+.6*t));
+    st+=water*(.65+depth)*vec2(.010*swell+.006*wave,.003*wave+.0016*fine);
+    // A few broken glints in the sun's reflection, below the bridge.
+    float sun=1.-smoothstep(.01,.095+.14*depth,abs(x-.30+.024*swell));
+    sparkle=water*(.08+.49*sun)*smoothstep(.9,1.68,wave+.49*swell+.36*fine);
+  }
+  vec3 c=mapTexelToLinear(texture2D(map,st)).rgb;
+  if(y>.24 && y<.715){
+    // Two winds carry soft veils around the foothills and over the lake.
+    vec2 p=vec2(x*3.9-.33*t,y*22.+.49*sin(6.*x-.8*t));
+    float wisps=.68*lakeNoise(p)+.32*lakeNoise(p*vec2(2.4,2.)+vec2(.46*t,3.));
+    float bank=smoothstep(.24,.5,y)*(1.-smoothstep(.58,.715,y));
+    float veil=bank*smoothstep(.28,.87,wisps)*(.24+.19*smoothstep(.05,.22,abs(x-.5)));
+    c=mix(c,vec3(.92,.965,1.),veil);
+  }
+  return c+vec3(1.,.86,.56)*sparkle+gilt(uv-.5);
+}
+`;
+function lakeLight(tr){
+  const still=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const time={value:0},near={value:0};
+  let last=0;
+  function step(renderer,scene,camera){
+    const now=performance.now(),dt=Math.min(.1,(now-last)*.001);
+    last=now;
+    if(!still?.matches)time.value+=dt;
+    const p=window.MZ_LIFEX?.meAv?.()?.pos;
+    const d=p?Math.hypot(p.x-tr.x,p.y-tr.z):Math.hypot(camera.position.x-tr.x,camera.position.z-tr.z);
+    const k=Math.min(1,Math.max(0,(10-d)/6));
+    near.value+=(k*k*(3-2*k)-near.value)*(1-Math.exp(-7*dt));
+  }
+  return function(mesh,mat){
+    // Retain r128's sRGB conversion, scene fog and the painted tiles' lighting.
+    const lake=mat.name==='Lake';
+    mesh.onBeforeRender=step;
+    mat.customProgramCacheKey=()=>lake?'yunhu-lake-1':'yunhu-rim-1';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.uLakeT=time;shader.uniforms.uLakeNear=near;
+      const f=shader.fragmentShader;
+      const head=rimGLSL+(lake?viewGLSL:'');
+      // Insert below the sampler declarations provided by the built-in material.
+      shader.fragmentShader=f.replace('void main() {',head+'\nvoid main() {')
+        .replace(lake?'#include <map_fragment>':'#include <emissivemap_fragment>',lake?
+          'diffuseColor.rgb *= lakeView(vUv);':
+          `#include <emissivemap_fragment>
+           if(uLakeNear>.001) totalEmissiveRadiance+=gilt((vUv*vec2(1774.,887.)-vec2(880.,577.))/576.);`);
+    };
+  };
+}
 function shimmer(T,parent) {
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
   const n=33,p=new Float32Array(n*3),phase=new Float32Array(n);
@@ -41,7 +122,7 @@ function shimmer(T,parent) {
 function install(T,root,ground,doc){
   const tr=window.MZ_YUNHU_TRAIL, gate=doc.scene.getObjectByName('Yunhu'), lamp=doc.scene.getObjectByName('Guide');
   if(!gate||!lamp)throw Error('找不到月洞門或石燈');
-  const shared=new Map();
+  const shared=new Map(),light=lakeLight(tr);
   doc.scene.traverse(m=>{
     if(!m.isMesh)return;
     const old=m.material;
@@ -58,6 +139,7 @@ function install(T,root,ground,doc){
       shared.set(old,mat);
     }
     if(mat.name==='Lake')tr.door=m;
+    if(mat.name==='Lake'||mat.name==='Painted')light(m,mat);
     m.material=mat;m.castShadow=mat.name!=='Lake'&&mat.name!=='Silk';
     m.receiveShadow=m.castShadow;m.userData.noMerge=1;
   });
