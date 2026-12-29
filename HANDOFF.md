@@ -8,6 +8,17 @@
 
 
 
+## 12/29 深夜｜雲湖接進小鎮（分支 yunhu-live，還沒上正式）
+主委 12/29 22:02–22:27：雲湖要跟望月丘陵一樣在遊戲裡面，不要第一人稱、介面用原本的、東西帶得進來也帶得回去、看得到別人、有路回小鎮。
+- 分支：`yunhu-live`（從 main 開），測試站 `yunhu-live-test`＝它加上 skin-fix-test 的 package.json、wrangler.jsonc（這兩個檔不要併回 main）。網址 https://yunhu-live-test-mazu-temple.harper88888.workers.dev/ 。舊的 lake-next／audio-fix 是獨立頁面的第一人稱版，**以後改雲湖請改 yunhu-live**，不然要再搬一次。
+- 做法：`public/three-maps/host.js` 把雲湖那頁的檔案（清單讀 three-maps/index.html）載進小鎮這一頁，放在 x=6000（畫閣 7000、太液 8000、千里 9000、汴京 10000、竹林 11000）。先畫雲湖，再把小鎮的人疊上去。`walker.js` 看到 `window.YUNHU_EMBED` 就改用這裡的位置、鏡頭、畫布。index.html 的接點搜 `MZ_YH`、`YHE`。
+- 開關：index.html 開頭 `/^(yunhu-live-|localhost|127\.)/` 那一段。正式站網址不符合，所以門、檔案都不會出現。**上正式＝把這個條件拿掉**。
+- 入口：西山月洞門（v35/yunhu-gate.js、yunhu-trail.js，從 audio-fix 搬來），走近按「前往雲湖」→ `MZ_YHGO()`。
+- 抓到的：`three-maps/lakewild/core.js` 記在 `yunhu.wild.v1`，host.js 每 1.5 秒叫 `wild/lake.js` 的 receive() 收進包包，再通知 core.js 清掉。
+- 劇情進度：`yunhu.story.v2` 會抄一份到 `bag.lf.yst` 跟著存檔走；進雲湖時存檔裡的比較多就用存檔的；同一支手機換角色會分開放。
+- 獎勵：頭飾、平安符、稱號 57–59、青竹笛走 `wild/lakegear.js`、`wild/flute.js`（window.MZ_GEAR／MZ_FLUTE 的接點已搬進 index.html）。
+- **還沒做**：①任務送的家具 7 件（yunhu-rewards.cjs 是照 338 件那版寫的，main 後來多了 15 件，編號和取回碼要重排；`story.got` 有記，之後補發得到）②兩個帳號互相看得到，還沒實測 ③整段劇情在新版重玩 ④public/three-maps 裡用不到的檔（沙漠、曠野）上正式前要清掉。
+
 ## 2026-12-29 21:4x 讀取時多跳一個藍色畫面、主委的座標定位不見了（已上正式站，主委 12/29 21:39「部屬」；上線前備份 `backup-prod-1229-2140`）
 - 主委 12/29 20:48「為什麼現在讀取都會跳一個藍色的 變成有兩個讀取畫面」「然後複製定位功能怎麼不見了」。
 - 藍色畫面是 `MZ_MEM35.veil`（12/25 加的「正在整理畫面…」）。電腦進新地圖時，禪房楓庭 6 個材質先畫過一次，`sky.js` 的 `installMotion35` 才改它們的影子，一次重做 3 個以上就叫出藍色那層，蓋在原本的讀取畫面上面，最久 20 秒。
