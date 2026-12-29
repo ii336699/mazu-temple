@@ -16,7 +16,7 @@ const ids=()=>Array.from(r.ST().it,t=>t[0]);
 const at=i=>r.ST().it.findIndex(t=>t[0]===i);
 const row=i=>r.ST().it[at(i)];
 const tiers=[[],[503,504,505],[500,501,502,503,504,505]];
-assert.equal(r.FURN.length,513); // 506–512：雲湖任務的七件
+assert.equal(r.FURN.length,513); // 多的七件是雲湖任務的（跨年禮包組裝後排 507–513）
 assert.equal(r.FURN[479].id,"lamp08");
 assert(old>=0&&old<274);
 assert.equal(r.FURN[old].p,6888);
