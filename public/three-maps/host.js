@@ -54,15 +54,15 @@ let keepFar=0;
 function activate(){if(!on){on=true;hook();keepFar=camera.far;camera.far=900;camera.updateProjectionMatrix();lights(true);if(E.MAPX.gw)E.MAPX.gw.visible=false;region('cloudlake')}
  V.dist=id==='shuge'?3.2:4.6;setTimeout(()=>{if(on)E.peers()},0)}
 async function go(){if(busy||on)return false;busy=true;err=null;curtain('正在前往雲湖…');try{E.stand();if(!loading){storyIn();await Promise.race([Promise.resolve(window.MZ_BODY?.save()).catch(()=>{}),new Promise(r=>setTimeout(r,2600))])}await load();await EM.enter('cloudlake');if(!on||err)throw err||Error('雲湖沒有打開');let n=5;await new Promise(r=>{const f=()=>--n?requestAnimationFrame(f):r();requestAnimationFrame(f)});return true}catch(e){console.warn('雲湖',e);if(on)leave();else E.toast('雲湖暫時打不開，等一下再試一次',3600);return false}finally{busy=false;uncover()}}
-function leave(){if(!on)return;try{catches();storyOut(1)}catch(e){}const [x,z,yaw]=E.land();hold(false);on=false;region(null);lights(false);camera.far=keepFar;camera.updateProjectionMatrix();if(E.MAPX.gw)E.MAPX.gw.visible=true;zone=lsc=id=null;const p=me();p.pos.set(x,z);p.target.set(x,z);p.path=[];p.gy=0;const y=E.home(x,z);p.root.position.set(x,y,z);E.focus.set(x,y+1,z);V.yaw=yaw;V.dist=4.6;try{EM.leave()}catch(e){console.warn(e)}E.peers();E.refresh()}
+function leave(){if(!on)return;try{catches();storyOut(1)}catch(e){}const [x,z,yaw]=E.land();hold(false);on=false;region(null);lights(false);camera.far=keepFar;camera.updateProjectionMatrix();if(E.MAPX.gw)E.MAPX.gw.visible=true;zone=lsc=id=null;const p=me();p.pos.set(x,z);p.target.set(x,z);p.path=[];p.gy=0;const y=E.home(x,z);p.root.position.set(x,y,z);E.focus.set(x,y+1,z);V.yaw=yaw;V.pitch=.3;V.dist=4.6;camera.position.set(x+sin(yaw)*4.4,y+2.4,z+cos(yaw)*4.4);camera.lookAt(E.focus);camera.updateMatrixWorld(true);p.rotY=p.faceGoal=yaw;try{EM.leave()}catch(e){console.warn(e)}E.peers();E.refresh()}
 /* ---------- 說話的鏡頭：站在自己斜後方，兩個人都在對話框上面 ---------- */
 let tk=0,tkT=0,tkSide=0,tkWho=null;const tp=new T.Vector3(),tq=new T.Quaternion(),ta=new T.Vector3(),tl=new T.Vector3(),tm4=new T.Matrix4(),UP=new T.Vector3(0,1,0);
 function talkView(){const H=window.LakeStory?.H,n=H&&H.face,now=performance.now(),dt=min(.1,(now-tkT)/1000);tkT=now;const p=me(),want=!!(n&&Number.isFinite(n.x)&&document.body.classList.contains('lktalk')&&!H.cam&&!H.view&&!H.film);let d=0,ux=0,uz=0;
  if(want){ux=n.x+ox-p.pos.x;uz=n.z-p.pos.y;d=hypot(ux,uz);if(d<.35||d>7)return tk=0,false;ux/=d;uz/=d;p.rotY=p.faceGoal=Math.atan2(ux,uz);
-  const gy=ground(p.pos.x,p.pos.y),ny=ground(n.x+ox,n.z),b=1.7,sd=1.15,room=s=>{let k=0;for(const f of [.35,.7,1]){const x=p.pos.x-ux*b*f-uz*sd*f*s,z=p.pos.y-uz*b*f+ux*sd*f*s;if(EM.walk(x-ox,z)&&ground(x,z)<gy+.9)k++;else break}return k};
+  const gy=ground(p.pos.x,p.pos.y),ny=ground(n.x+ox,n.z),up=innerWidth<innerHeight*.85,b=up?2.9:1.7,sd=up?.5+.75*max(0,1-d/4):1.15,room=s=>{let k=0;for(const f of [.35,.7,1]){const x=p.pos.x-ux*b*f-uz*sd*f*s,z=p.pos.y-uz*b*f+ux*sd*f*s;if(EM.walk(x-ox,z)&&ground(x,z)<gy+.9)k++;else break}return k};
   if(tkWho!==n){tkWho=n;tkSide=room(1)>=room(-1)?1:-1}const k=max(.4,room(tkSide)/3),s=tkSide;
-  ta.set(p.pos.x-ux*b*k-uz*sd*k*s,max(gy,ny)+1.95,p.pos.y-uz*b*k+ux*sd*k*s);ta.y=max(ta.y,ground(ta.x,ta.z)+1.2);
-  const m=.62;tl.set(p.pos.x+(n.x+ox-p.pos.x)*m,gy+(ny-gy)*m+.42,p.pos.y+(n.z-p.pos.y)*m);tm4.lookAt(ta,tl,UP);tp.copy(ta);tq.setFromRotationMatrix(tm4)}
+  ta.set(p.pos.x-ux*b*k-uz*sd*k*s,max(gy,ny)+(up?2.3:1.95),p.pos.y-uz*b*k+ux*sd*k*s);ta.y=max(ta.y,ground(ta.x,ta.z)+1.2);
+  const m=up?.72:.62;tl.set(p.pos.x+(n.x+ox-p.pos.x)*m,gy+(ny-gy)*m+(up?.35:.42),p.pos.y+(n.z-p.pos.y)*m);tm4.lookAt(ta,tl,UP);tp.copy(ta);tq.setFromRotationMatrix(tm4)}
  else tkWho=null;
  tk=max(0,min(1,tk+(want?1:-1)*dt*2.6));if(!tk)return false;const e=tk*tk*(3-2*tk);camera.position.lerp(tp,e);camera.quaternion.slerp(tq,e);camera.updateMatrixWorld(true);return true}
 /* ---------- 畫面：先雲湖，再把人疊上去 ---------- */
