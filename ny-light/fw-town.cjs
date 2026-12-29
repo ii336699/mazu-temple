@@ -6,8 +6,8 @@ module.exports=h=>{
   }
   // The tower, pavilion, red lanterns and store interiors use four separate
   // shader hooks in v35/town/facades.js. A few also glow at phase zero.
-  patch('const injLook=(m,sh)=>{',String.raw`// 「齊迎新年」只暫停照明，店家營業、住宅外觀與日夜時間都照常更新。
-const townPower27=()=>1-(window.NYLight27?.W||window.NYLight27?.S||0);
+  patch('const injLook=(m,sh)=>{',String.raw`// 僅在海邊觀賞「海上之花」時壓低遠處的燈光。小鎮煙火照常亮燈。
+const townPower27=()=>1-(window.NYLight27?.S||0);
 const townPowerUniform27={get value(){return townPower27();}};
 function townShader27(sh){
   const u=sh.uniforms;
