@@ -193,6 +193,8 @@ const streetSurface30=`
   bands.y=max(bands.y,min(end-1.32-d.x,width-1.32-d.y));
   bands.z=max(bands.z,min(width-3.5,min(end-1.65-d.x,.067-d.y)));
  }
+ // A paved lane without asphalt: it joins the pavements it meets.
+ void walk29(inout vec3 bands,vec2 q,vec2 size){vec2 d=size-abs(q);bands.x=max(bands.x,min(d.x,d.y));}
  vec3 street29(vec3 base,vec2 p,float px){
   vec3 b=vec3(-500.);
   if(p.y< -52.){
@@ -204,7 +206,11 @@ const streetSurface30=`
    link29(b,p-vec2(81.5,-77.),53.5,4.);
    link29(b,p-vec2(110.,-58.),23.,3.);
    link29(b,p.yx-vec2(-93.75,-23.),40.25,3.);
-   link29(b,p.yx-vec2(-86.,113.),28.5,3.);
+   link29(b,p.yx-vec2(-90.55,113.),33.05,3.);
+   walk29(b,p-vec2(-60.75,-121.9),vec2(36.25,2.3));
+   walk29(b,p-vec2(94.85,-96.65),vec2(36.1,2.05));
+   walk29(b,p-vec2(105.2,-125.9),vec2(25.7,2.3));
+   walk29(b,p-vec2(79.,-57.2),vec2(8.5,2.2));
   }
   link29(b,p.yx-vec2(-35.75,29.12),98.25,4.);
   link29(b,p-vec2(18.,60.65),128.,3.25);

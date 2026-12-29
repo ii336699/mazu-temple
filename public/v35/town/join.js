@@ -246,6 +246,15 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
    const k=((767-j)*1024+i)*4;
    mask28.data[k]=255;mask28.data[k+1]=mask28.data[k+2]=mask28.data[k+3]=0;
   }
+  // Yards bring their own ground: no town grass or meadow flowers inside a plot, nor on the lanes of the new houses (12/29).
+  const bare28=(x0,x1,z0,z1)=>{
+   for(let j=Math.max(0,Math.floor((z0+132)*4-.5));j<=Math.min(767,Math.ceil((z1+132)*4-.5));j++)
+    for(let i=Math.max(0,Math.floor((x0+110)*4-.5));i<=Math.min(1023,Math.ceil((x1+110)*4-.5));i++){
+     const k=((767-j)*1024+i)*4;mask28.data[k]=255;mask28.data[k+1]=mask28.data[k+2]=mask28.data[k+3]=0;
+    }
+  };
+  for(const p of window.MZ_HM?.PLOTS||[]){const z0=p.back?p.z:p.z-p.d;bare28(p.x-p.w/2,p.x+p.w/2,z0,z0+p.d);}
+  for(const q of [[-96.7,-26.3,-123.9,-119.9],[59.2,130.6,-98.4,-94.9],[79.8,130.6,-127.9,-123.9],[110.3,115.7,-127.9,-117],[70.8,87.3,-59.1,-55.3]])bare28(...q);
   field.mask.needsUpdate=true;
  }
  const lawn=forest.townLawn(group,field.mask,field.grass,view);
@@ -352,6 +361,10 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
    if(d<1.05)return false;
    if(d<3.5||z>-97.2&&[[44.1,-92.4],[43.2,-96.6],[59,-96.6]].some(([a,b])=>Math.hypot(x-a,z-b)<1))return true;
   }
+  // 天后東村北邊的步道：步行圖上有一條看不見的線，東西都沒有卻走不過去（12/27 主委）
+  if(x>85&&x<134.8&&z>-120&&z<-118)return true;
+  // 市集攤位往廣場移了一公尺，讓後面四戶的院子跟大家一樣大（12/28 主委「改成一樣大」）
+  if(x>35.8&&x<58.2&&z>-99.9&&z<-95.9)return z<-98.9||Math.abs(((x-35)%6)-3)>1.75;
   const i=Math.round((z+305)*4)*1181+Math.round((x+110)*4);
   return !!(bits[i>>3]&(1<<(i&7)));
  }
@@ -431,7 +444,7 @@ window.TianhouZones.joinTown=async function(T,scene,forest,camera,renderer,mobil
  return {...forest,omitSea35:o=>seaOmit.push(o),combined:true,previewSea35:sea.preview35,previewFloor35:paving.preview35,roofs35,underRoof35,setWeather35,selectFloor,onStep(x,z){if(onRamp(x,z))upstairs=z< -36;},ground,canWalk,solids35,propBlock35,root:scene,bounds:[-108,166,-302,121],
   east28,insideBounds:(x,z)=>z<=-123||x> -101&&x<137||east28.limit(x,z),
   paths:[...forest.paths,...roads],landmarks:[...sites,...forest.landmarks],
-  townLots:layout.town,sideFix35,innControls:{tv:I.tv,curt:I.curt},
+  townLots:[...layout.town,...(window.MZ_TOWNB||[]).filter(b=>b.lot>=103)],sideFix35,innControls:{tv:I.tv,curt:I.curt},
   staticView35:staticView35(T,[city,temple,coast,road],sky,sun),
   snowState(on){
    for(const [m,amount,shine] of panes28){

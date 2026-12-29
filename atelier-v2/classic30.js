@@ -207,7 +207,7 @@ a.arms.forEach((arm,j)=>arm.children.forEach((x,k)=>{if(x!==a.hands[j]&&x.isMesh
 a.legs.forEach(leg=>leg.children.forEach((x,k)=>{if(k||(pants&&i!==23))hide(x)}))
 let prev=a.legs.map(x=>x.children[0].material)
 a.legs.forEach((x,j)=>x.children[0].material=a.hands[j].material)
-let tex=new T.CanvasTexture(canvas);tex.encoding=T.sRGBEncoding;tex.anisotropy=4
+let tex=ClothPic.take(T,canvas)
 let mat=new T.MeshStandardMaterial({map:tex,roughness:.85,side:T.DoubleSide})
 let p=[],u=[],f=[],count=0
 function commit(parent,name){
@@ -388,7 +388,7 @@ if(pants)for(let j=0;j<2;j++){
 }
 }
 const restoreHands=wardrobeHands(T,a,parts)
-return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});mat.dispose();tex.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
+return {count,parts,pose,dispose(){restoreHands();pivots.forEach((arm,j)=>arm.position.x=oldX[j]);parts.forEach(o=>{o.parent.remove(o);o.geometry.dispose()});ClothPic.drop(mat.map);mat.dispose();a.legs.forEach((x,j)=>x.children[0].material=prev[j]);saved.forEach(([o,v])=>o.visible=v)}}
 }
 
 const slots=[0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
