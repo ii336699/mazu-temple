@@ -62,7 +62,7 @@ function apply(html) {
   sub(model,'if(F.c==="yunhu"){ gl.load("three-maps/models/treasures/"+F.file+".glb",done,undefined,fail);return; }\n '+model);
   const kit='"wild/flutekit.js","wild/flute.js"';
   sub(kit,'"wild/flutekit.js","three-maps/lakedizi.js","wild/flute.js"');
-  sub('s.src=u+"?v=1228a"','s.src=u+(u==="wild/flute.js"?"?v=1228-yh1":"?v=1228a")');
+  sub('s.src=u+"?v=1229a"','s.src=u+(u==="wild/flute.js"?"?v=1228-yh1":"?v=1229a")');
   const launch='setTimeout(()=>{ window.BD_BASE="three-maps/";';
   sub(launch,'('+receiveFurniture.toString()+')(ROOMX,window.MZ_LIFEX,saveBag);\n  '+launch);
 

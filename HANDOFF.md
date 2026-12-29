@@ -14,6 +14,7 @@
 - 小鎮大河的「龍魚」（`arowana`）和「鱘龍魚」（`sturgeon`）是別的魚，不要一起改。
 - 舊存檔的「龍魚圖鑑」一進雲湖就換成新名字（`lake.js`，在「荷花盆栽」那段前面），不會變成兩本。
 - 程式裡的英文代號（`dragon`、`dragonfish`、`cl_s10`）沒有動。
+- 改 `index.html` 載入曠野、雲湖檔案的版號（`s.src=u+"?v=…"`）時，`atelier-v2/yunhu-rewards.cjs` 第 65 行要改成一樣的，不然測試站組裝會失敗、網頁停在舊版。推之前先在本機跑一次 `wrangler.jsonc` 的 build。
 
 ## v130（12/29 01:5x）三幅畫的音樂、影子最後一關答案會記住
 - 主委 01:34 給三首：〈蓮池畔〉→ 太液荷風；suno_d_2_2（綿長、開闊）→ 千里江山圖；suno_d_3_1（輕、留白多）→ 竹林雅聚。`three-maps/audio/*.mp3`，`lakesound.js` 的 `SONG`、`VOL`。清明上河圖維持原本那首。
