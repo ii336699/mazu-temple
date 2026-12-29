@@ -91,7 +91,7 @@ window.MZ_YUNHU_GATE=function(T,root,ground){
     if(lighting){lighting.visible=near;return;}
     if(loading||!near||performance.now()<next||!T.GLTFLoader)return;
     loading=true;
-    new T.GLTFLoader().loadAsync('/v35/yunhu.glb?v=1').then(doc=>{
+    new T.GLTFLoader().loadAsync('/v35/yunhu.glb?v=2').then(doc=>{
       lighting=install(T,root,ground,doc);
     }).catch(err=>{
       next=performance.now()+Math.min(60000,3000*2**attempt++);
