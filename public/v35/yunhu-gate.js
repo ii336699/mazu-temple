@@ -132,7 +132,7 @@ function lakeLight(tr){
     e[0]=(tr.z-m[14]+.0298)/2.86;
     e[1]=(tr.y+1.41-m[13])/2.86;
     e[2]=(m[12]-tr.x)/2.86;
-    const p=window.MZ_LIFEX?.meAv?.()?.pos;
+    const p=(tr.me?.()||window.MZ_LIFEX?.meAv?.())?.pos;
     const d=p?Math.hypot(p.x-tr.x,p.y-tr.z):Math.hypot(camera.position.x-tr.x,camera.position.z-tr.z);
     const k=Math.min(1,Math.max(0,(10-d)/6));
     near.value+=(k*k*(3-2*k)-near.value)*(1-Math.exp(-7*dt));
@@ -242,7 +242,7 @@ window.MZ_YUNHU_GATE=function(T,root,ground){
   const tr=window.MZ_YUNHU_TRAIL;
   let loading=false,lighting=null,next=0,attempt=0;
   function step(){
-    const av=window.MZ_LIFEX?.meAv?.(), pos=av?.pos;
+    const av=tr.me?.()||window.MZ_LIFEX?.meAv?.(), pos=av?.pos;
     // Only pay for the GLB on the west side. Standalone map previews have no avatar.
     const near=!pos||Math.hypot(pos.x-tr.x,pos.y-tr.z)<78;
     if(lighting){lighting.visible=near;return;}
@@ -256,6 +256,6 @@ window.MZ_YUNHU_GATE=function(T,root,ground){
     }).finally(()=>{loading=false});
   }
   tr.update=step;
-  if(!window.MZ_LIFEX&&!window.document?.getElementById?.('loading'))step();
+  if(!tr.me&&!window.MZ_LIFEX&&!window.document?.getElementById?.('loading'))step();
 };
 })();

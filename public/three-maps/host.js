@@ -36,12 +36,12 @@ function load(){return loading||(loading=(async()=>{
  await Promise.all([...d.querySelectorAll('link[rel=stylesheet]')].map(l=>l.getAttribute('href')).filter(h=>!/^(ui|task)\.css|^bad\//.test(h)).map(h=>add('link',{rel:'stylesheet',href:at(h)})));
  const L=[...d.querySelectorAll('script[src]')].map(s=>s.getAttribute('src')).filter(s=>!/^(three\.min|load|task|routes)\.js|^bad\//.test(s)&&!(/flutekit/.test(s)&&window.FluteKit));
  for(const s of L)await add('script',{src:at(s),async:false});
- await add('link',{rel:'stylesheet',href:at('host.css?v=1')});
+ await add('link',{rel:'stylesheet',href:at('host.css?v=2')});
  if(!EM.enter)throw Error('雲湖程式沒有載入');return EM})().catch(e=>{loading=null;document.getElementById('yunhuRoot')?.remove();throw e}))}
 /* ---------- 進去、出來 ---------- */
 function curtain(t){cover?.remove();cover=document.createElement('div');cover.id='yhCover';cover.innerHTML='<span></span><i></i>';cover.firstChild.textContent=t;document.body.append(cover)}
 function uncover(){const c=cover;if(!c)return;cover=null;c.classList.add('off');setTimeout(()=>c.remove(),900)}
-function region(k){E.RGX.k=k;window.MZ_REGION=k||undefined;document.body.classList.toggle('inYunhu',!!k)}
+function place(){const b=document.getElementById("mmBox")?.getBoundingClientRect();if(b&&b.height)document.body.style.setProperty("--yhTop",Math.round(b.bottom+8)+"px")}addEventListener("resize",()=>{if(on)setTimeout(place,300)});function region(k){if(k)place();E.RGX.k=k;window.MZ_REGION=k||undefined;document.body.classList.toggle('inYunhu',!!k)}
 let keepFar=0;
 function activate(){if(!on){on=true;hook();keepFar=camera.far;camera.far=900;camera.updateProjectionMatrix();lights(true);if(E.MAPX.gw)E.MAPX.gw.visible=false;region('cloudlake')}
  V.dist=id==='shuge'?3.2:4.6;setTimeout(()=>{if(on)E.peers()},0)}
@@ -58,7 +58,18 @@ let hooked=false;function hook(){if(hooked)return;hooked=true;const P0=renderer.
    document.body.classList.toggle('yhCine',!!EM.cine);if(EM.cine||!on||!lsc)return;
    lightSync();if(sky)sky.visible=false;W.cfg='Y';scene.background=null;scene.fog=lsc.fog;this.autoClear=false;M.zone=null;if(M.gw)M.gw.visible=false;return P0.call(this,s,c)
   }finally{W.cfg='w';if(sky)sky.visible=k.sv;scene.background=k.bg;scene.fog=k.fog;this.autoClear=k.ac;this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;M.zone=k.z;if(M.gw)M.gw.visible=on?k.gv:true;inside=0}}}
-return {get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
+/* ---------- 小地圖、大地圖：從能走的地方畫出來 ---------- */
+const MP={};
+function chart(){if(!zone||!EM?.walk)return null;let m=MP[id];if(m)return m;const [w,e,n,s]=zone.bounds,st=max(.6,Math.sqrt((e-w)*(s-n)/40000)),W=Math.ceil((e-w)/st),H=Math.ceil((s-n)/st),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const g=cv.getContext('2d'),im=g.createImageData(W,H),z0=zone,i0=id;m=MP[id]={cv,w,n,st,W,H,ok:false};let r=0;
+ (function go(){if(zone!==z0){if(r<H)delete MP[i0];return}const t=performance.now();while(r<H&&performance.now()-t<5){for(let c=0;c<W;c++){const x=w+(c+.5)*st,z=n+(r+.5)*st,k=(r*W+c)*4;let ok=false;try{ok=EM.walk(x,z)}catch(e){}const q=ok?[222,204,158]:[47,92,92];im.data[k]=q[0];im.data[k+1]=q[1];im.data[k+2]=q[2];im.data[k+3]=255}r++}g.putImageData(im,0,0);if(r<H)setTimeout(go,30);else m.ok=true})();return m}
+function names(g,X,Y,f,pad){g.font='900 '+f+'px "LXGW WenKai TC",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=f*.3;g.strokeStyle='rgba(26,15,9,.9)';g.fillStyle='#fff1c8';const put=[];
+ for(const o of zone.landmarks||[]){if(!o.name)continue;const [a,b]=o.marker||[o.x,o.z],nm=o.name.split('・')[0],x=X(a),y=Y(b),hw=nm.length*f*.5;if(pad&&!pad(x,y))continue;if(put.some(q=>abs(q[0]-x)<q[2]+hw&&abs(q[1]-y)<f*1.15))continue;put.push([x,y,hw]);g.strokeText(nm,x,y);g.fillText(nm,x,y)}}
+function mini(g,w,h,arrow){g.fillStyle='#2f5c5c';g.fillRect(0,0,w,h);const m=chart();if(!m)return;const p=me(),k=w/52,X=x=>w/2+(x-(p.pos.x-ox))*k,Y=z=>h/2+(z-p.pos.y)*k;g.imageSmoothingEnabled=true;g.drawImage(m.cv,X(m.w),Y(m.n),m.W*m.st*k,m.H*m.st*k);names(g,X,Y,w/9.5,(x,y)=>y<h*.8&&!(y<h*.18&&x>w*.3));arrow(g,w/2,h/2,PI-p.rotY,w/15,'#ffe14a')}
+let big=null;function atlas(arrow){big?.remove();const m=chart();if(!m)return;const o=big=document.createElement('div');o.id='yhMap';o.innerHTML='<div class="hd"><b></b><button type="button">關閉</button></div><canvas></canvas>';o.querySelector('b').textContent=(id==='cloudlake'?'雲湖':zone.title||'畫中')+'・點一下就走過去';document.body.append(o);
+ const c=o.querySelector('canvas'),g=c.getContext('2d');let S=1,ax=0,ay=0;const draw=()=>{if(big!==o||!zone)return o.remove();const r=c.getBoundingClientRect(),d=min(2,devicePixelRatio||1);if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}S=min(c.width/(m.W*m.st),c.height/(m.H*m.st));ax=(c.width-m.W*m.st*S)/2;ay=(c.height-m.H*m.st*S)/2;g.fillStyle='#1c3b3c';g.fillRect(0,0,c.width,c.height);g.drawImage(m.cv,ax,ay,m.W*m.st*S,m.H*m.st*S);const X=x=>ax+(x-m.w)*S,Y=z=>ay+(z-m.n)*S;names(g,X,Y,15*d);const p=me();arrow(g,X(p.pos.x-ox),Y(p.pos.y),PI-p.rotY,9*d,'#ffe14a');setTimeout(draw,300)};draw();
+ const end=()=>{o.remove();if(big===o)big=null};o.querySelector('button').onclick=end;c.onclick=e=>{const r=c.getBoundingClientRect(),q=c.width/r.width,x=((e.clientX-r.left)*q-ax)/S+m.w,z=((e.clientY-r.top)*q-ay)/S+m.n;for(let a=0;a<49;a++){const R=a?1+Math.floor((a-1)/12)*1.2:0,u=x+cos(a)*R,v=z+sin(a)*R;if(EM.walk(u,v)){end();E.walkTo(u+ox,v);return}}E.toast('那裡走不過去',1500)}}
+return {mini,atlas,get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
  bounds:()=>zone?zone.bounds:[-90,90,-90,90],
  /* 在屋子裡（畫閣）鏡頭不要穿過牆 */open:(x,z)=>id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds),
  area:x=>x>=5600&&x<11600?2+Math.round((x-6000)/1000):0}

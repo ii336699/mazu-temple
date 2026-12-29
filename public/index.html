@@ -919,6 +919,13 @@ const MZ_ENTRY=(()=>{
 <script src="/v35/moon67/rewards59.js?v=35.9.69"></script>
 <script src="/v35/moon67/dig/items.js?v=35.9.69"></script>
 <script src="/v35/moon67/shoal/fish.js?v=35.9.69"></script>
+<!-- 西山・雲湖 Only the test hosts provide the destination. Share the same trail on both town maps. -->
+<script>
+if(/^(yunhu-live-|localhost|127\.)/.test(location.host)){
+  for(const [file,version] of [["yunhu-trail",2],["yunhu-gate",4]])
+    document.write('<script src="/v35/'+file+'.js?v='+version+'"><\/script>');
+}
+</script>
 <!-- three.js r128, our copy: new paints are prepared in the background (tools/three/patch.py). The original is the spare one -->
 <script src="/lib/three128a.js"></script>
 <script defer src="/ny27.js?v=6ca038c4"></script>
@@ -941,7 +948,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/homes","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g2":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.90-s6":file==="town/hall"?"35.9.71-h1":file==="town/join"?"35.9.90-h6":file==="town/facades"?"35.9.90-h5":file==="walker"?"35.9.90-h2":file==="town/homes"?"h12":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g2":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.90-y1":file==="town/hall"?"35.9.71-h1":file==="town/join"?"35.9.90-y1":file==="town/facades"?"35.9.90-h5":file==="walker"?"35.9.90-h2":file==="town/homes"?"h12":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -6160,6 +6167,12 @@ function onTap0(cx,cy){ ensureAudio(); if(POSF.on){ POSF.tap(cx,cy); return; } i
   try{ if(window.MZ_BELLTAP&&window.MZ_BELLTAP(raycaster)) return; }catch(e){}
   if(giftTap(raycaster)) return;
   if(buildTap(raycaster)) return;
+  // A tap on the lake itself walks to the threshold. Crossing still needs the player’s choice.
+  const ygate=window.MZ_YUNHU_TRAIL;
+  if(ygate?.door&&meAv&&Math.hypot(meAv.pos.x-ygate.x,meAv.pos.y-ygate.z)<35&&!myFly&&!ISL.on&&
+     raycaster.intersectObject(ygate.door,false).length){
+    tapGy=0; tapGyS=-1; walkTo(ygate.x+1.4,ygate.z); return;
+  }
   if(window.MZ_REGX&&MZ_REGX.k){ const g=MZ_REGX.rayGround(raycaster.ray); if(g){ tapGy=0; tapGyS=-1; tapGround35(raycaster.ray,g); } return; } /* (望月丘陵: its own ground) */
   let hits; if(MAPON&&MAPX.zone){ /* (新地圖: tapping the ground walks there — found on the new map's own ground; the old floors are not used) */ const hs=raycaster.intersectObjects(pickables,true).filter(h=>!MAPX.floorOnly(h.object)), g=MAPX.rayGround(raycaster.ray);
     if(g&&(!hs.length||g.d<hs[0].distance)){ tapGy=innUp(g.x-INN.DX,g.z)&&MAPX.zone.ground(g.x,g.z)>2.3?INN.F2:0; tapGyS=tapGy?innSuiteAt(g.x,g.z):-1; tapGround35(raycaster.ray,g); return; } hits=hs; }
@@ -6180,7 +6193,7 @@ function onTap0(cx,cy){ ensureAudio(); if(POSF.on){ POSF.tap(cx,cy); return; } i
   if(act&&stations[act]||act==="altar"){ goStation(act); return; }
   if(h.object===cushions&&h.instanceId!=null){ trySit(h.instanceId); return; }
   if(h.object===ZEN.cush&&h.instanceId!=null){ trySit(ZEN.s0+h.instanceId); return; }
-  if(h.object.userData.floor){ /* (11/30 主委「電腦版改成滑鼠點一下就會移動 之前會亂飄的原因不是誤點」: one click walks again) */ const onIsl=typeof ISL!=="undefined"&&ISL.on&&islIn(h.point.x,h.point.z); tapGy=!onIsl&&h.point.y>3?INN.F2:0; /* (12/8 主委「小島上點一個地方 人物會突然跑去很遠的地方 還會跑進海底」: on the island ground higher than 3 m was taken for the inn's upstairs, and the way there led back towards the town) */ tapGyS=tapGy>0?innSuiteAt(h.point.x,h.point.z):-1; if(h.object===floor&&h.point.z<-9.6&&Math.abs(h.point.x)<3){ goStation("altar"); return; } const c=myFly?flyClamp(h.point.x,h.point.z):onIsl?[h.point.x,h.point.z]:clampSpot(h.point.x,h.point.z); walkTo(c[0],c[1]); } } /* (the town's edges clamped an island tap to z −137: you ran off into the sea) */
+  if(h.object.userData.floor){ /* (11/30 主委「電腦版改成滑鼠點一下就會移動 之前會亂飄的原因不是誤點」: one click walks again) */ const onIsl=typeof ISL!=="undefined"&&ISL.on&&islIn(h.point.x,h.point.z); tapGy=!onIsl&&!window.MZ_YUNHU_TRAIL?.walk(h.point.x,h.point.z)&&h.point.y>3?INN.F2:0; /* (12/8 主委「小島上點一個地方 人物會突然跑去很遠的地方 還會跑進海底」: on the island ground higher than 3 m was taken for the inn's upstairs, and the way there led back towards the town) */ tapGyS=tapGy>0?innSuiteAt(h.point.x,h.point.z):-1; if(h.object===floor&&h.point.z<-9.6&&Math.abs(h.point.x)<3){ goStation("altar"); return; } const c=myFly?flyClamp(h.point.x,h.point.z):onIsl?[h.point.x,h.point.z]:clampSpot(h.point.x,h.point.z); walkTo(c[0],c[1]); } } /* (the town's edges clamped an island tap to z −137: you ran off into the sea) */
 const isIn=z=>z<HZ;
 // zones: M main hall, C courtyard, S± side hall, P± garden path; doors link them
 function zoneOf(x,z){ if(TOWNX&&z<-50.5) return "T"; /* 天后小鎮 */ if(z>45.2) return "F"; /* 廟前 (11/16) */ if(x<-23.3&&z>ZEN.Z0-1&&z<ZEN.Z1+1) return "Z"; if(x>23.3&&z>-52&&z<13) return "R"; const ax=Math.abs(x), sd=x<0?"-":"+"; if(z>=HZ+.1) return "C"; if(z<RH.z0) return ax<RH.x?"H":"Q"+sd; if(z<RY0) return "B"; if(ax>=12.2&&z<SHZ0-.05) return "K"+sd; if(ax<12.2) return "M"; if(ax>=GH.x0&&ax<GH.x1&&z>SHZ1&&z<GH.z1&&Math.abs(ax-SHXC)>1.1) return "G"+sd; /* inside a garden-path hall, off the path */ return (z<SHZ1?"S":"P")+sd; }
@@ -6226,7 +6239,7 @@ function walkable(x,z){ { const S=window.__statue; if(S&&S.userData.colG){ const
   if(ax>=RS.x0+.6&&ax<=RS.x1-.6&&z<RS.z0&&z>=-38.4) return true;                 // inside a 側殿
   if(ax>RH.x-.6&&ax<RH.x+.7&&Math.abs(z+36.5)<.7) return true;                    // arched door between them
   return false; }
-function clampSpot(x,z){ if(z<RY0&&z>RH.z0&&Math.abs(x)<2.65&&z>-18.1) z=-18.2; for(const [px,pz] of RPINE){ const d=Math.hypot(x-px,z-pz); if(z<RY0&&d<1.05){ x=px+(x-px)/(d||1)*1.1; z=pz+(z-pz)/(d||1)*1.1; } } // in front of the fountain, not into it
+function clampSpot(x,z){ if(window.MZ_YUNHU_TRAIL?.walk(x,z))return [x,z]; if(z<RY0&&z>RH.z0&&Math.abs(x)<2.65&&z>-18.1) z=-18.2; for(const [px,pz] of RPINE){ const d=Math.hypot(x-px,z-pz); if(z<RY0&&d<1.05){ x=px+(x-px)/(d||1)*1.1; z=pz+(z-pz)/(d||1)*1.1; } } // in front of the fountain, not into it
   if(opInside(x,z)){ const o=opRect(); z=z<OP.z?o.z0-.3:o.z1+.3; } if(ptInside(x,z)){ const o=ptRect(); z=z<PT.z?o.z0-.3:o.z1+.3; } const r=ZRECT[zoneOf(x,z)]; return [Math.max(r[0],Math.min(r[1],x)),Math.max(r[2],Math.min(r[3],z))]; }
 function frontPath(fx,fz,tx,tz){ const F=FRONT, lv=z=>z<F.wallZ-.3?1:z<F.walk1+.1?2:3; let a=lv(fz); const b=lv(tz), out=[];
   while(a!==b){ const n=a<b?a+1:a-1; if(a===1&&n===2) out.push([0,48.4],[0,57.9]); else if(a===2&&n===1) out.push([0,57.9],[0,48.4]); else if(a===2&&n===3) out.push([0,63.3],[0,68.3]); else out.push([0,68.3],[0,63.3]); a=n; }
@@ -10967,7 +10980,7 @@ const FLY_H=3, FLY_MAX=40; let flyDir=0, flySentAt=0;
 for(const [id,d] of [["#flyUp",1],["#flyDn",-1]]){ const b=$(id); b.addEventListener("pointerdown",e=>{ e.preventDefault(); flyDir=d; try{ b.setPointerCapture(e.pointerId); }catch(err){} }); for(const ev of ["pointerup","pointercancel","lostpointercapture"]) b.addEventListener(ev,()=>{ if(flyDir===d) flyDir=0; }); }
 function flyCtlTick(dt){ let d=flyDir; if(keys.has(" ")) d=1; else if(keys.has("shift")) d=-1; if(!myFly||!d) return; meAv.flyGoal=Math.max(.6,Math.min(FLY_MAX,(meAv.flyGoal||FLY_H)+d*dt*3.2*CHAIR_SPD)); /* the chair's speed setting also speeds up rising and sinking */
   const now=performance.now(); if(now-flySentAt>400){ flySentAt=now; markDirty(); } }
-function flyClamp(x,z){ if(x>2600) return [x,z]; /* (望月丘陵) */ const B=WORLD_BOX; return [Math.max(B.x0+1,Math.min(B.x1+20,x)),Math.max(B.z0+1,Math.min(B.z1-1,z))]; } /* (was ±140: flying stopped dead short of 天后山 and the coast, 11/16) — over the sea up to 20 m out */ /* flying goes anywhere, walls and closed areas included */
+function flyClamp(x,z){ if(x>2600) return [x,z]; /* (望月丘陵) */ const B=WORLD_BOX; if(window.MZ_YUNHU_TRAIL?.walk(x,z))return [x,z]; return [Math.max(B.x0+1,Math.min(B.x1+20,x)),Math.max(B.z0+1,Math.min(B.z1-1,z))]; } /* (was ±140: flying stopped dead short of 天后山 and the coast, 11/16) — over the sea up to 20 m out */ /* flying goes anywhere, walls and closed areas included */
 /* 主委 walking speed: 1× (normal) up to 5×, remembered on this device; only ever applies while signed in as 主委 */
 const CHAIR_SPDS=[1,1.5,2,3,5,8]; let CHAIR_SPD=load("mz.spd",1); if(!CHAIR_SPDS.includes(CHAIR_SPD)) CHAIR_SPD=1;
 function applyChairSpeed(){ if(!meAv) return; const sk=window.MZ_SZWALK?window.MZ_SZWALK():1, ch=me&&me.sp&&CHAIR_SPD>1?CHAIR_SPD:1; meAv.moveSpeed=ch===1&&sk===1?undefined:4.97*ch*sk; if(ch===1&&sk===1&&window.MZ_LFSPEED) window.MZ_LFSPEED(); /* (this runs 1.5 s after the page opens and wiped the speed of a hat already on) */ } /* (12/12: a giant takes longer strides) */
@@ -18997,7 +19010,7 @@ const MMAP=(()=>{
   const label=k=>LBL[k]||(typeof STATION_LABEL!=="undefined"&&STATION_LABEL[k])||"";
   const pois=()=>Object.keys(stations).filter(k=>!SKIP.has(k)&&label(k)&&!/^tw:(house|soon):/.test(k)&&(!/^tw:lot:/.test(k)||(typeof LIFE!=="undefined"&&LIFE&&LIFE.isHome&&LIFE.isHome(k)))).map(k=>({k,n:label(k),x:stations[k].approach.x,z:stations[k].approach.y,c:catOf(k)}));
   /* the ground: every walkable spot, sampled once in small steps after the game has loaded */
-  let B=[WORLD_BOX.x0,WORLD_BOX.x1+12,WORLD_BOX.z0,WORLD_BOX.z1], ST=.5, W=1, H=1; /* (11/16 晚上 主委「小地圖請更新」: the whole map — the beach and sea in front, 天后新村, the mountains and the river) */ const base=document.createElement("canvas"); let ready=false, row=0, img=null;
+  const pass=window.MZ_YUNHU_TRAIL; let B=[pass?pass.x-17:WORLD_BOX.x0,WORLD_BOX.x1+12,WORLD_BOX.z0,WORLD_BOX.z1], ST=.5, W=1, H=1; /* (11/16 晚上 主委「小地圖請更新」: the whole map — the beach and sea in front, 天后新村, the mountains and the river) */ const base=document.createElement("canvas"); let ready=false, row=0, img=null;
   const sizeUp=()=>{ try{ if(MM_TOWN&&typeof TOWNX!=="undefined"&&TOWNX){ const r=TOWNX.zrect||TOWNX.ZR||[-8,182,-137.5,-50.5]; B=[Math.min(B[0],r[0]),Math.max(B[1],r[1]),Math.min(B[2],r[2]),Math.max(B[3],r[3])]; } }catch(e){} /* (the town, when this version has it) */
     ST=Math.max(.5,Math.sqrt((B[1]-B[0])*(B[3]-B[2])/90000)); W=Math.ceil((B[1]-B[0])/ST); H=Math.ceil((B[3]-B[2])/ST); base.width=W; base.height=H; };
   const sample=()=>{
@@ -19007,7 +19020,7 @@ const MMAP=(()=>{
     if(row<H){ setTimeout(sample,30); return; }
     const t=document.createElement("canvas"); t.width=W; t.height=H; t.getContext("2d").putImageData(img,0,0); const x=base.getContext("2d");
     const e=document.createElement("canvas"); e.width=W; e.height=H; const ge=e.getContext("2d"); ge.drawImage(t,0,0); ge.globalCompositeOperation="source-in"; ge.fillStyle="#8a6a44"; ge.fillRect(0,0,W,H); /* a brown edge round the paths */ for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) x.drawImage(e,dx,dy); x.drawImage(t,0,0);
-    /* (11/22 主委「小地圖上顯示森林路的位置」: the forest, 西山 and mountain trails as brown lines, though they are no longer drawn on the ground) */ try{ const TR=window.MZ_TRAILS||[]; x.save(); x.lineCap="round"; x.lineJoin="round"; for(const [w,c] of [[2.6,"#6a4a2a"],[1.5,"#c99a5e"]]){ x.lineWidth=Math.max(1.2,w/ST); x.strokeStyle=c; for(const P of TR){ x.beginPath(); P.forEach((q,i)=>x[i?"lineTo":"moveTo"](px(q[0]),pz(q[1]))); x.stroke(); } } x.restore(); }catch(e){}
+    /* (11/22 主委「小地圖上顯示森林路的位置」: the forest, 西山 and mountain trails as brown lines, though they are no longer drawn on the ground) */ try{ const TR=[...(window.MZ_TRAILS||[])]; if(pass)TR.push(pass.path); x.save(); x.lineCap="round"; x.lineJoin="round"; for(const [w,c] of [[2.6,"#6a4a2a"],[1.5,"#c99a5e"]]){ x.lineWidth=Math.max(1.2,w/ST); x.strokeStyle=c; for(const P of TR){ x.beginPath(); P.forEach((q,i)=>x[i?"lineTo":"moveTo"](px(q[0]),pz(q[1]))); x.stroke(); } } x.restore(); }catch(e){}
     ready=true; img=null; };
   setTimeout(sample,4000);
   const px=(x)=>(x-B[0])/ST, pz=(z)=>(z-B[2])/ST;
@@ -19019,10 +19032,19 @@ const MMAP=(()=>{
     ["天后山頂",(x,z)=>Math.hypot(x-66,z+208)<10],["女神泉",(x,z)=>Math.hypot(x-87,z+246)<15],["天后山",(x,z)=>z<-150&&Math.hypot(x-66,z+212)<44],["西山",(x,z)=>z<-143.6&&x<14],
     ["女神谷",(x,z)=>(z<-176&&x>84)||(z<-140&&x>118)],["北岸森林",(x,z)=>z<-143.6],["大河",(x,z)=>z<-136],["東村小溪",(x,z)=>x>=134],["天后東村",(x,z)=>x>=87],["天后新村",(x,z)=>x<-14],
     ["西公園",(x,z)=>z<-114&&x<33],["河濱公園",(x,z)=>z<-114],["鎮口",(x,z)=>z>-62&&x>=14&&x<45],["巨像廣場",(x,z)=>x<18&&z>-102],["大街",(x,z)=>x<34&&z>-102],["住宅巷",(x,z)=>z<=-102],["美食廣場",(x,z)=>z<=-86],["老街",()=>true]];
-  const areaAt=(x,z)=>{ if(!(x>-110&&x<190&&z>-305&&z<125)) return null; for(const a of AREAS) if(a[1](x,z)) return a[0]; return null; }; window.MZ_AREA=areaAt;
+  const areaAt=(x,z)=>{ if(pass?.walk(x,z))return "雲湖山徑"; if(!(x>-110&&x<190&&z>-305&&z<125)) return null; for(const a of AREAS) if(a[1](x,z)) return a[0]; return null; }; window.MZ_AREA=areaAt;
   const ALBL=[["天后宮",0,-2],["禪院",-48,-20],["商店街",40,2],["禪房・溫泉",48,-40],["廟前沙灘",-40,78],["鎮口",31,-57],["巨像廣場",0,-66],["大街",27,-88],["老街",62,-77],["天后大廈",62,-58.8],["美食廣場",62,-93],["住宅巷",58,-108],["天后新村",-58,-92],
     ["西公園",6,-124],["河濱公園",60,-130],["大河",-45,-140],["天后東村",110,-82],["東村小溪",162,-96],["北岸森林",48,-160],["天后山",66,-178],["女神泉",87,-256],["女神谷",132,-222],["西山",-45,-228]];
-  const drawAreas=(g,X,Y,fs,w,h,skip)=>{ g.save(); g.font=`900 ${fs}px "LXGW WenKai TC",sans-serif`; g.textAlign="center"; g.textBaseline="middle"; g.lineJoin="round"; g.lineWidth=fs*.3; g.strokeStyle="rgba(26,15,9,.9)"; g.fillStyle="#fff1c8";
+  if(pass) ALBL.push(["雲湖入口",pass.x+4,pass.z-9]);
+  const drawAreas=(g,X,Y,fs,w,h,skip)=>{ g.save();
+    if(pass){
+      const a=X(pass.x),b=Y(pass.z);
+      if(!(skip&&skip(a,b))){
+        g.beginPath();g.arc(a,b,fs*.34,0,Math.PI*2);g.fillStyle="#75e3df";g.fill();
+        g.lineWidth=fs*.17;g.strokeStyle="#3b3130";g.stroke();
+        g.lineWidth=fs*.07;g.strokeStyle="#ffe497";g.stroke();
+      }
+    } g.font=`900 ${fs}px "LXGW WenKai TC",sans-serif`; g.textAlign="center"; g.textBaseline="middle"; g.lineJoin="round"; g.lineWidth=fs*.3; g.strokeStyle="rgba(26,15,9,.9)"; g.fillStyle="#fff1c8";
     for(const [n,x,z] of ALBL){ const sx=X(x), sy=Y(z); if(sx<-fs*4||sy<-fs||sx>w+fs*4||sy>h+fs||(skip&&skip(sx,sy))) continue; g.strokeText(n,sx,sy); g.fillText(n,sx,sy); } g.restore(); };
   { const css=document.createElement("style"); css.textContent=`#areaBan{position:fixed;left:50%;top:34vh;z-index:12;transform:translate(-50%,10px);pointer-events:none;text-align:center;opacity:0;transition:opacity .7s ease,transform .7s ease;white-space:nowrap}
 #areaBan.on{opacity:1;transform:translate(-50%,0)}#areaBan small{display:block;font:800 12px/1.2 sans-serif;letter-spacing:.35em;padding-left:.35em;color:#ffe2a0;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7);margin-bottom:5px}
@@ -19069,7 +19091,7 @@ const MMAP=(()=>{
   rowEl.querySelector("#enPill").onclick=()=>{ try{ toast(`體力 ${Math.round(bag.en)} / ${enMax()}・今天還能恢復 ${Math.round(SHOPX&&SHOPX.recLeft?SHOPX.recLeft():0)}（泡溫泉、靜坐、吃東西）`,3200); }catch(e){} };
   const arrow=(g,x,y,a,s,c)=>{ g.save(); g.translate(x,y); g.rotate(a); g.fillStyle=c; g.strokeStyle="#000"; g.lineWidth=1.5*DPR; g.beginPath(); g.moveTo(0,-s); g.lineTo(s*.7,s*.75); g.lineTo(0,s*.35); g.lineTo(-s*.7,s*.75); g.closePath(); g.fill(); g.stroke(); g.restore(); };
   const drawMini=()=>{ const w=cv.width, h=cv.height, k=2.2*DPR*ST;
-    if(window.MZ_REGX?.k&&MZ_REGX.mini)return MZ_REGX.mini(cx,w,h); /* px per sample */ cx.fillStyle="#2a1a12"; cx.fillRect(0,0,w,h); if(!ready){ return; }
+    if(window.MZ_YH?.on)return MZ_YH.mini(cx,w,h,arrow); if(window.MZ_REGX?.k&&MZ_REGX.mini)return MZ_REGX.mini(cx,w,h); /* px per sample */ cx.fillStyle="#2a1a12"; cx.fillRect(0,0,w,h); if(!ready){ return; }
     const mx=meAv.pos.x, mz=meAv.pos.y; cx.imageSmoothingEnabled=true; cx.drawImage(base,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); try{ const pl=paths(); if(pl.width>1) cx.drawImage(pl,w/2-px(mx)*k,h/2-pz(mz)*k,W*k,H*k); }catch(e){}
     for(const p of pois()){ const x=w/2+(p.x-mx)/ST*k, y=h/2+(p.z-mz)/ST*k; if(x<-4||y<-4||x>w+4||y>h+4) continue; cx.fillStyle=p.c[2]; cx.beginPath(); cx.arc(x,y,2.6*DPR,0,7); cx.fill(); }
     try{ drawAreas(cx,x=>w/2+(x-mx)/ST*k,z=>h/2+(z-mz)/ST*k,9*DPR,w,h,(sx,sy)=>sy>h-17*DPR||(sy<15*DPR&&sx>w*.3)); }catch(e){} /* (not under the 地圖・導航 caption or the clock) */
@@ -19100,7 +19122,7 @@ const MMAP=(()=>{
     mc.addEventListener("click",e=>{ if(!fit) return; const r=mc.getBoundingClientRect(), x=(e.clientX-r.left)*fit.d, y=(e.clientY-r.top)*fit.d; let best=null, bd=22*fit.d;
       for(const p of pois()){ if(p.c[0]!==cat) continue; const dx=fit.ox+px(p.x)*fit.s-x, dy=fit.oy+pz(p.z)*fit.s-y, dd=Math.hypot(dx,dy); if(dd<bd){ bd=dd; best=p; } } if(best) go(best.k); });
     requestAnimationFrame(draw); };
-  rowEl.querySelector("#mmBox").onclick=()=>window.MZ_REGX?.k&&MZ_REGX.atlas?MZ_REGX.atlas():open();
+  rowEl.querySelector("#mmBox").onclick=()=>window.MZ_YH?.on?MZ_YH.atlas(arrow):window.MZ_REGX?.k&&MZ_REGX.atlas?MZ_REGX.atlas():open();
   return {open};
 })();
 /* 主委: unlimited 平安幣 and 扭蛋幣 — topped up again straight after anything is spent */
@@ -20335,7 +20357,7 @@ return RM; })();
 TOWNX=(()=>{
 const TW={on:false}; setInterval(()=>{ try{ const x=meAv.pos.x, z=meAv.pos.y; const out=!(Math.abs(x)<=26&&z>-47&&z<46); document.body.classList.toggle("out-temple",out); if(out&&meAv.hold){ meAv.hold=0; try{ renderHold(); }catch(_){} markDirty(); toast("出了廟，香先收起來",2000); } /* (12/3 主委「玩家離開廟宇後會自動把香收起來」) */ }catch(e){} },500); /* (inside the temple or not: the worship buttons only show inside; it lives here because meAv is not reachable from a separate <script>) */ window.MZ_GOTOWN=()=>{ meAv.pos.set(28,-62); meAv.target.set(28,-62); toast("🏮 已到天后小鎮鎮口",2000); }; /* (the test page's 「去小鎮」 button) */
 const LINK=[28,-49.8], MOUTH=[28,-51.3];
-const ZR=[-100,182,-298,-50.5]; /* (north to −298, 11/17 晚) */ /* (west to 天后新村 since 11/16) */ /* (south over the river to the mountain since 11/13) */ /* (out to the beach since 11/12) */
+const ZR=[window.MZ_YUNHU_TRAIL?.x??-100,182,-298,-50.5]; /* (north to −298, 11/17 晚) */ /* (west to 天后新村 since 11/16) */ /* (south over the river to the mountain since 11/13) */ /* (out to the beach since 11/12) */
 /* where you can walk: streets, the square, the park, the pier — minus the solid things standing on them */
 const WALK=[[-26,-20,-131,-54],[-26,-8,-111,-105],[-97,-20,-67,-61],[-97,-20,-87,-81],[-97,-20,-107,-101],[25,33.2,-131,-50.3],[33.2,88,-81,-73],[33.2,60,-100,-90],[-8,66,-111,-105],[-8,66,-131,-117],[26.2,29.8,-144.6,-130.5],[4,25,-90,-84],[57.4,66.6,-73,-66.2],[59.9,63.1,-143.8,-131]]; /* (+ the west alley and the fountain square, 11/13) */
 /* (the old street runs east only: west of the main street stands the great 媽祖 statue, 42 m tall, at x 0, z −65) */
@@ -20351,7 +20373,7 @@ TW.in=(x,z)=>z<-50.5;
    can walk on now — lawns, the beach, the forest floor, round the mountain — except: inside a house or shop, the stall boxes, the
    river (the bridges and the pier still cross it), the brook and the springs, the sea past the waterline, rocks and tree trunks. */
 let BFOOT=null; const bfoot=()=>{ if(BFOOT) return BFOOT; try{ BFOOT=TOWNB.map(b=>{ const d=b.d||6, m=-.35; /* (11/18: grown by your width, not shrunk — you stopped a hand's breadth inside the walls) */ if(b.axis==="x"){ const zb=b.f-Math.cos(b.ry)*d; return [b.c-b.w/2+m,b.c+b.w/2-m,Math.min(b.f,zb)+m,Math.max(b.f,zb)-m]; } const xb=b.f-Math.sin(b.ry)*d; return [Math.min(b.f,xb)+m,Math.max(b.f,xb)-m,b.c-b.w/2+m,b.c+b.w/2-m]; }); }catch(e){ return []; } return BFOOT; };
-TW.walk=(x,z)=>{ if(solHit(x,z)) return false; for(const b of BLOCK) if(inR(b,x,z)) return false; for(const w of WALK) if(inR(w,x,z)) return true;
+TW.walk=(x,z)=>{ if(window.MZ_YUNHU_TRAIL?.walk(x,z))return true; if(solHit(x,z)) return false; for(const b of BLOCK) if(inR(b,x,z)) return false; for(const w of WALK) if(inR(w,x,z)) return true;
   const B=WORLD_BOX; if(x<B.x0+1||z<B.z0+1) return false;
   if(x<=134.5&&z>=-143.6&&z<=-131.4&&riverH(x,z)<-.1&&!(x>RV.bx0&&x<RV.bx1)&&!(x>26.3&&x<29.7)) return false; /* (and the plank bridge at the end of the main street, 11/17) */ /* the river (its banks you can walk on; the village avenue crosses it on a bridge) */
   for(const r of bfoot()) if(inR(r,x,z)) return false;
@@ -22009,8 +22031,8 @@ function footBridge(C){ const dx=WP2[1][0]-WP2[0][0], dz=WP2[1][1]-WP2[0][1], an
   for(const sd of [-1.05,1.05]) for(let k=-4;k<=4;k++){ const t=k*1.1, x=FOOTB.x+Math.sin(ang)*t+Math.cos(ang)*sd, z=FOOTB.z+Math.cos(ang)*t-Math.sin(ang)*sd; put(C,GEO.b,NM.woodD,x,.5,z,.07,.75,.07,ang); }
   for(let k=-9;k<=9;k+=18){} }
 const WWD=(z0,z1)=>C=>{ nmat(); const r=krng(616+(z0|0)); if(z0>=-176) terrain(C,-104,14,z0,z1,southH,westC,.012); else if(z1<=-176) terrain(C,-104,21,z0,z1,southH,westC,.012); else { terrain(C,-104,14,-176,z1,southH,westC,.012); terrain(C,-104,21,z0,-176,southH,westC,.012); } /* (11/18 主委 (19.8, −193.3)「草皮明顯有斷層」: a block straddling −176 was laid only to x 14, leaving a 7 m hole by the mountain where the far backdrop showed through) */ pathRibbons(C,-104,z1>-176?14:21,z0,z1,[],(x,z)=>TW.ground(x,z)); /* (11/22 主委「小路刪掉 我自己畫」: the 西山 trails are no longer drawn) */ for(const P of WPS){ const Q=P.filter(q=>q[1]>=z0-4&&q[1]<z1+4&&q[0]<22); if(Q.length>1) pathLamps(C,Q,9,1.8); } C.props=[-104,z1>-176?14:21,z0,z1,503+(z0|0),PROPOK];
-  WWT.forEach(([x,z,s])=>{ if(z<z0||z>=z1) return; (C.lpt||(C.lpt=[])).push([x,southH(x,z)-.1,z,s*(westMtn(x,z)>4?.85:1),1,r()*6.283,r()<.22?"leaf":"deep"]); });
-  for(let k=0;k<(z1-z0)*4;k++){ const x=-102+r()*122, z=z0+r()*(z1-z0); if(x>14&&z>-176) continue; if(x>21) continue; if(wpD(x,z)<1.4||s1D(x,z)<3.8) continue; const h=southH(x,z), q=r(); if(h>6) continue; if(q<.72) tuft(C,r,x,h,z,.5+r()*.6); else if(q<.88) mossRock(C,r,x,h-.15,z,.5+r()*1.1,r()<.7); else starFlower(C,r,x,h,z,.7+r()*.4); }
+  WWT.forEach(([x,z,s])=>{ if(z<z0||z>=z1) return; if(window.MZ_YUNHU_TRAIL?.clear(x,z,.94)){ r();r();return; } (C.lpt||(C.lpt=[])).push([x,southH(x,z)-.1,z,s*(westMtn(x,z)>4?.85:1),1,r()*6.283,r()<.22?"leaf":"deep"]); });
+  for(let k=0;k<(z1-z0)*4;k++){ const x=-102+r()*122, z=z0+r()*(z1-z0); if(x>14&&z>-176) continue; if(x>21) continue; if(window.MZ_YUNHU_TRAIL?.clear(x,z,.35)||wpD(x,z)<1.4||s1D(x,z)<3.8) continue; const h=southH(x,z), q=r(); if(h>6) continue; if(q<.72) tuft(C,r,x,h,z,.5+r()*.6); else if(q<.88) mossRock(C,r,x,h-.15,z,.5+r()*1.1,r()<.7); else starFlower(C,r,x,h,z,.7+r()*.4); }
   for(let k=0;k<(z1-z0)*.6;k++){ const i=(r()*SPATH.length)|0, p=SPATH[i]; if(p[1]<z0||p[1]>=z1) continue; const q=SPATH[Math.min(SPATH.length-1,i+1)], dx=q[0]-p[0], dz=q[1]-p[1], L=Math.hypot(dx,dz)||1, sd=r()<.5?-1:1, d=3.6+r()*.8; const x=p[0]-dz/L*d*sd, z=p[1]+dx/L*d*sd; if(onFootB(x,z)) continue; if(r()<.6) reeds(C,r,x,z); else rock(C,r,x,-.3,z,.3+r()*.4); }
   const sub=P=>{ const o=[]; for(const q of P){ if(q[1]>=z0&&q[1]<z1+6) o.push(q); } return o; };
   
@@ -22242,7 +22264,7 @@ function town35Tick(dt){
   TW.on=TW.in(px,pz);
   town35Register();town35IndexTrees();
   cartTick31(px,pz);
-  { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&px<2600&&((TW.on&&(px<B.x0+m||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } }
+  { /* 地圖邊界 (11/16 主委：「不要做圍牆，走過去角色會說：先別過去不認識的地方吧！等等迷路了！然後往回走」) */ const B=WORLD_BOX, m=3.2; if(!islIn(px,pz)&&px<2600&&((TW.on&&((px<B.x0+m&&!window.MZ_YUNHU_TRAIL?.atEdge(px,pz))||pz<B.z0+m))||(pz>58&&Math.abs(px)>FRONT.xMax-1.5))&&!(TW.edgeT>nowS)){ TW.edgeT=nowS+6000; try{ meAv.say("先別過去不認識的地方吧！等等迷路了！","#ffe9b0",3.4); }catch(e){} try{ const tx=pz>58?Math.sign(px)*(FRONT.xMax-7):Math.max(B.x0+7,Math.min(px,B.x1-7)), tz=pz>58?pz:Math.max(B.z0+7,pz); if(typeof inputReset==="function") inputReset(); meAv.path=[]; meAv.target.set(tx,tz); }catch(e){} } }
   if(!window.MZ_REGX?.journey&&TW.on&&!greeted&&pz<-56){ greeted=true; try{ toast("🏮 歡迎來到天后小鎮",2600); statInc("townIn"); }catch(e){} } if(!TW.on&&pz>-40) greeted=false; };
 
 function load(d){ if(MAPON&&!d.isl)return; const C={g:new T.Group(),picks:[],baked:[],id:d.id}; C.g.userData.noMerge=1; if(MAPON&&d.isl)Object.assign(C.g.userData,{mapKeep:1,mzRC:"g",islKeep:1}); /* (12/18 11:45 主委「看不到昆蟲 冰池不見了 大白不見了 企鵝不見了 椅子不能坐」: on the new map the districts are built again — what they set up (the benches you sit on, the ice pond, the fishing spots, the Christmas pieces) is needed — but their own houses, ground and trees stay hidden and are let go) */ const t0=performance.now(); try{ d.build(C); try{ wFix(C); }catch(e){ console.warn("water depth",e); } }catch(e){ console.warn("town district "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+": "+e.message); } const t1=performance.now(); try{ bake(C); }catch(e){ console.warn("town bake "+d.id,e); (TW.loadErr||(TW.loadErr=[])).push(d.id+" 合併: "+e.message); } scene.add(C.g); try{ treesFlush(C); }catch(e){ console.warn("trees",e); } (TW.loadLog||(TW.loadLog=[])).push([d.id,Math.round(t1-t0),Math.round(performance.now()-t1)]); LIVE[d.id]=C; try{ if(typeof WORLD!=="undefined") WORLD.warm=2; }catch(e){}
@@ -22982,6 +23004,15 @@ const IS=(()=>{
 TW.isl=IS;
 { const t0=TW.tick; TW.tick=dt=>{ try{ if(ISL.on) IS.tick(dt); }catch(e){ console.warn("isl tick",e); } t0(dt); }; }
 
+// The original town stops at −104. Use its own height function at the join.
+if(!MAPON&&window.MZ_YUNHU_TRAIL){
+  const t=window.MZ_YUNHU_TRAIL,g=TW.ground,cam=TW.camOK;
+  const path=t.build(T,scene,(x,z)=>southH(x,z)+.012,-104);
+  path.root.userData.noMerge=1;path.root.userData.mapKeep=1;
+  pickables.push(path.floor);
+  TW.ground=(x,z)=>(t.walk(x,z)||t.atEdge(x,z))?path.ground(x,z):g(x,z);
+  TW.camOK=(x,y,z)=>t.walk(x,z)?y>path.ground(x,z)+.48:cam(x,y,z);
+}
 return TW; })();
 /* ===== 🏝️ 夢見島：上島、回小鎮 (11/25). The first time you go you are alone (主委 11/24「只有第一次孤立」): the chat, the 香客留言
    marquee, the hall and the online list are put away and a line at the top says the fog swallows every sound from the shore. Later trips
@@ -28232,7 +28263,7 @@ function sideFit(){ if(!SIDE) return; SIDE.style.transform=""; const kids=[...SI
   let topLimit=8; for(const b of document.querySelectorAll(".icon-btn")){ const r=b.getBoundingClientRect(); if(r.width&&r.left>innerWidth*.55&&r.bottom<innerHeight*.75) topLimit=Math.max(topLimit,r.bottom+8); }
   const R=SIDE.getBoundingClientRect(), avail=R.bottom-topLimit, need=R.height; if(need>avail&&avail>40) SIDE.style.transform=`scale(${Math.max(.45,avail/need).toFixed(3)})`; }
 setInterval(()=>{ try{ sideStack(); }catch(e){} },700); /* (also catches a button that was shown or hidden, which the watcher above does not see) */
-const ACT_IDS=["nearChip","lfChip","bugChip","netSw","digChip","lfTalk","stpChip"]; /* (11/16: the 「點我：…」 chip for shops and spots joins the column too — it sat under 「跟…說話」) */
+const ACT_IDS=["yhGateAct","moonGateAct","nearChip","lfChip","bugChip","netSw","digChip","lfTalk","stpChip"]; /* (11/16: the 「點我：…」 chip for shops and spots joins the column too — it sat under 「跟…說話」) */
 /* ===== 小鎮指引 (11/24 主委 依團隊建議): after the 參拜指引, four things to try in town, 200 平安幣 each (800 in all), once per character.
    Any order; the pill (in town only) shows the first one not done; tapping it lists all four. ===== */
 const TG=[["dig","⛏️ 挖一次寶","到雜貨店找威利買鏟子，走到地上的裂縫按「挖」"],["fish","🎣 釣一條魚","到釣具行買釣竿和魚餌，在河邊、海邊拋竿"],["gift","🎁 送鎮民一樣禮物","跟鎮上的人說話，按「送禮」，挖到、釣到、種的都可以送"],["spring","⛲ 找到女神泉","森林深處有一座泉水，聽說住著一位女神"]];
@@ -31802,7 +31833,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-h7":f==="town/land.js"?"?v=35.9.90-l1":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-s6":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h5":f==="town/homes.js"?"?v=h13":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-y1":f==="town/land.js"?"?v=35.9.90-l1":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-y1":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h5":f==="town/homes.js"?"?v=h13":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
@@ -32286,14 +32317,17 @@ const RGX=(()=>{
   return R; })(); window.MZ_REGX=RGX;
 /* ===== 雲湖（主委 12/29 22:20「介面請還原成我本來遊戲的介面」）：跟望月丘陵一樣是接在小鎮上的地圖，程式在 three-maps/host.js，走進西邊森林的門才下載 ===== */
 const YHG={at:[-35.5,-203],yaw:0}; /* 門在西邊森林小木橋旁的山腳；回來站在門前 */
-const YHE={T,renderer,scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
+/* 走到西山月洞門前面出現「前往雲湖」 */
+{ const t=window.MZ_YUNHU_TRAIL; let b=null; if(t){ t.me=()=>meAv; setInterval(()=>{ try{ if(document.hidden||!meAv) return; t.update?.(); const p=meAv.pos, ok=!RGX.k&&!window.MZ_HOLD&&!myFly&&!window.MZ_GLIDE&&!window.moonBusy29&&!document.querySelector("#sheet.open")&&Math.hypot(p.x-t.x,p.y-t.z)<3.4&&t.walk(p.x,p.y);
+    if(!ok){ if(b) b.hidden=true; return; } if(!b){ b=document.createElement("button"); b.id="yhGateAct"; b.type="button"; b.className="glass near-chip"; b.textContent="前往雲湖"; b.onclick=()=>{ b.hidden=true; window.MZ_YHGO(); }; document.body.appendChild(b); } b.hidden=false; }catch(e){ if(!t.err){ t.err=String(e); console.warn("月洞門",e); } } },300); } }
+const YHE={T,renderer,walkTo:(x,z)=>walkTo(x,z),scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
   view:{get yaw(){return camYaw},set yaw(v){camYaw=v},get pitch(){return camPitch},set pitch(v){camPitch=v},get dist(){return camDist},set dist(v){camDist=v}},
   release:()=>releaseInput35(),stand:()=>{ if(meAv.seat>=0) try{ standUp(); }catch(e){} try{ closeSheet(); }catch(e){} },
   peers:()=>{ try{ syncPeers(roster70); sendPresence(true); }catch(e){ console.warn("雲湖連線",e); } },
   land:()=>window.MZ_YUNHU_TRAIL?[window.MZ_YUNHU_TRAIL.x+3.8,window.MZ_YUNHU_TRAIL.z,Math.PI/2]:[YHG.at[0],YHG.at[1]+3,0],
   home:(x,z)=>{ const y=MAPON?MAPX.zone?.ground(x,z):TOWNX.ground(x,z); return Number.isFinite(y)?y:0; },
   refresh:()=>{ try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ MZ_QUEST.refresh40(); }catch(e){} markDirty(); }};
-window.MZ_YHGO=async()=>{ try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=1"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; } };
+window.MZ_YHGO=async()=>{ try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=2"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; } };
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moonBusy29)releaseInput35();});
 {
  const startHill63=setInterval(()=>{
