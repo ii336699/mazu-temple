@@ -164,7 +164,7 @@ const schedClean = e => { e = e || {}; const o = { id: clean(e.id, 12) || Math.r
   o.g.from = clean(g.from, 16) || "主委"; o.on = e.on ? 1 : 0; o.txt = plain(e.txt, 40); return o; };
 const evtClean = e => { const now = Date.now(); e = e || {}; return { now, fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; };
 /* fireworks: how long each show is (s). 0 classic, 1 春櫻, 2 龍騰, 3 眾神; 跨年夜 (12/28 14:08 主委「每個地區的時間不同 晚上21 22 23 00:00 各一場」): 4 全廟 (three minutes), 5 小鎮, 6 海邊, 7 森林・望月丘陵 */
-const FW_LENS = [218, 97, 126, 186, 184, 91, 92, 91], NY_SH = 4;
+const FW_LENS = [218, 97, 126, 186, 179, 91, 93, 93], NY_SH = 4;
 const NY27 = Date.UTC(2026, 11, 31, 16, 0, 0); /* 2027/1/1 00:00 in Taiwan */
 const NY_PRE = [600000, 120000], preAt = e => { for (let i = e.pre | 0; i < NY_PRE.length; i++) { const t = e.at + 10000 - NY_PRE[i]; if (t > Date.now() - 60000) return t; } return Infinity; }; /* (players are told 10 and 2 minutes before a New Year show, so they can walk there) */
 const isNY = e => e && e.k === "fw" && e.sh >= NY_SH && !e.cu;
