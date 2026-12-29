@@ -29,7 +29,7 @@ function receive(){rodGet();const W=js(Y.KEY);if(!W||!W.q)return;const me=js('mz
  for(const i in q.bait||{})d.bait[i]=Math.max(0,(d.bait[i]|0)-(q.bait[i]|0));
  if(q.en&&!LX.boss())bag.en=Math.max(0,(bag.en??100)-q.en);
  save();try{if(nb)LX.statInc('bugCatch',nb);if(nf)LX.statInc('lfFish',nf);if(nd)LX.statInc('digN',nd);if(q.cast)LX.statInc('lfCast',q.cast);if(nb){const D=LX.DAY3('bgR');D.n+=nb;LX.rankPost('bug',D.n)}if(nLeg){const D=LX.DAY3('bgL');D.n+=nLeg;LX.rankPost('bugL',D.n)}if(nf)LX.rankPost('fish',LX.fishDay().n);if(fLeg){const D=LX.DAY3('fsL');D.n+=fLeg;LX.rankPost('fishL',D.n)}save()}catch(e){console.warn('雲湖統計',e)}LX.profSave();
- if(nb||nk||nd)toast('從雲湖帶回來：'+[nb?'昆蟲 '+nb+' 隻':'',nk?'魚 '+nk+' 條':'',nd?'挖到的 '+nd+' 樣':''].filter(Boolean).join('、')+(full?'（背包滿了，'+full+' 條先放生）':''),4200)}
+ if((nb||nk||nd)&&(!window.MZ_YH?.on||full))toast('從雲湖帶回來：'+[nb?'昆蟲 '+nb+' 隻':'',nk?'魚 '+nk+' 條':'',nd?'挖到的 '+nd+' 樣':''].filter(Boolean).join('、')+(full?'（背包滿了，'+full+' 條先放生）':''),4200)}
 /* 等開場的讀取畫面收起來再收，提示才看得到 */const loading=()=>{const l=document.getElementById('loading');if(!l||l.hidden)return false;const c=getComputedStyle(l);return c.display!=='none'&&c.visibility!=='hidden'&&+c.opacity>.05};
 let tries=0;const wait=setInterval(()=>{if(++tries>900)clearInterval(wait);if(loading()||!LX.meAv()||document.hidden)return;clearInterval(wait);receive()},700);
 addEventListener('storage',e=>{if(e.key===Y.KEY)setTimeout(()=>loading()||receive(),400)});addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>loading()||receive(),300)});
