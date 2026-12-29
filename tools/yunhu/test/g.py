@@ -21,7 +21,7 @@ def tap(x,y): c({'tap':[x,y]});
 def st(): return js('HU.st()')
 def load(url='/three-maps/?zone=cloudlake',S=None,how=False,extra=None):
     store={'yunhu.story.v2':dict({'main':0,'part':{},'side':{},'got':[],'seed':12345,'track':'main','v':5},**(S or {}))}
-    if not how: store['yunhu.how']={k:1 for k in ('敲竹子','蘭花仙的扇子','看影子','四個人一首歌','五個茶杯','轉經輪','照影子','畫影子','補敲晨鐘','坐好','泡茶','聞聞看','接花瓣','編花環','聽竹子','送山羊過湖','釣龍魚')}
+    if not how: store['yunhu.how']={k:1 for k in ('敲竹子','蘭花仙的扇子','看影子','四個人一首歌','五個茶杯','轉經輪','照影子','畫影子','補敲晨鐘','坐好','泡茶','聞聞看','接花瓣','編花環','聽竹子','送山羊過湖','釣擬龍魚')}
     else: store['yunhu.how']=None
     if extra: store.update(extra)
     c({'clear':1}); r=c({'goto':url,'store':store}); js(open('/tmp/cave/human.js',encoding='utf-8').read()); time.sleep(.4); js("Lake.state().viewing58&&Lake.ctx.into()"); c({'clock':'install','pause':1}); run(1200); return r.get('sec')
