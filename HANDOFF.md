@@ -17,6 +17,7 @@
 - 抓到的：`three-maps/lakewild/core.js` 記在 `yunhu.wild.v1`，host.js 每 1.5 秒叫 `wild/lake.js` 的 receive() 收進包包，再通知 core.js 清掉。
 - 劇情進度：`yunhu.story.v2` 會抄一份到 `bag.lf.yst` 跟著存檔走；進雲湖時存檔裡的比較多就用存檔的；同一支手機換角色會分開放。
 - 獎勵：頭飾、平安符、稱號 57–59、青竹笛走 `wild/lakegear.js`、`wild/flute.js`（window.MZ_GEAR／MZ_FLUTE 的接點已搬進 index.html）。
+- 鏡頭（主委 12/30 00:01、00:24）：平常看得到自己；小遊戲、對畫、四幅畫裡面用第一人稱，玩完跳回來。host.js 的 `eyes()` 決定哪些算，`fpView()` 推鏡頭；說話用 `talkView()`。抱石頭、提油燈是第三人稱，拿在自己身上（`EM.hold`）。
 - **還沒做**：①任務送的家具 7 件（yunhu-rewards.cjs 是照 338 件那版寫的，main 後來多了 15 件，編號和取回碼要重排；`story.got` 有記，之後補發得到）②兩個帳號互相看得到，還沒實測 ③整段劇情在新版重玩 ④public/three-maps 裡用不到的檔（沙漠、曠野）上正式前要清掉。
 
 ## 2026-12-29 21:4x 讀取時多跳一個藍色畫面、主委的座標定位不見了（已上正式站，主委 12/29 21:39「部屬」；上線前備份 `backup-prod-1229-2140`）
