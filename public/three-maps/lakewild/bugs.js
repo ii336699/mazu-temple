@@ -18,11 +18,11 @@ const LAND=(x,z)=>!onBridge(x,z)&&X.zone.ground(x,z)>1.2&&x<84;
 /* 常見的：住的地方最多，路上偶爾也會遇到 */
 const COMMON={hushui:(x,z)=>shore(x,z)?3:0,meifen:(x,z)=>isAt('梅',x,z)?6:LAND(x,z)?.8:0,chahua:(x,z)=>isAt('茶',x,z)||isAt('茶2',x,z)?6:LAND(x,z)?.8:0,baici:(x,z)=>isAt('菊',x,z)||isAt('梅',x,z)||isAt('蘭',x,z)?3:LAND(x,z)?1:0,cuizhu:(x,z)=>isAt('竹',x,z)?5:0,muyu:(x,z)=>isAt('佛',x,z)?7:0,wuyu:(x,z)=>onBridge(x,z)||isAt('塔',x,z)?3:shore(x,z)?3:0};
 const sp=id=>Y.bugBy['lake_'+id];
-/* 傳說 300 隻出 1 隻、稀有每一種 1/25（主委 12/29 14:38「太容易出了 稀有也有點偏高」，本來 1/150、1/13）；少見每一種 1/13；剩下的是常見的 */
+/* 傳說共用 1/150；其他住在這裡的，每一種 1/13；剩下的是常見的 */
 /* 玩家自己走到牠住的地方就算，不然住得很小塊的（聽經廊、石碑）幾乎不會出來 */
 const here=(b,x,z)=>{const h=HOME[b.id.slice(5)];return h(x,z)||h(X.x,X.z)};
-function pick(x,z){const n=Y.count('b'),L=Y.bugs.filter(b=>b.r===4&&n>=b.gate&&Y.isOut(b)&&here(b,x,z));if(L.length&&!list.some(o=>o.b.r===4)&&random()<1/300)return L[floor(random()*L.length)];
- const M=Y.bugs.filter(b=>b.r>1&&b.r<4&&Y.isOut(b)&&here(b,x,z));let q=random();for(const b of M)if((q-=b.r===3?1/25:1/13)<0)return b;
+function pick(x,z){const n=Y.count('b'),L=Y.bugs.filter(b=>b.r===4&&n>=b.gate&&Y.isOut(b)&&here(b,x,z));if(L.length&&!list.some(o=>o.b.r===4)&&random()<1/150)return L[floor(random()*L.length)];
+ const M=Y.bugs.filter(b=>b.r>1&&b.r<4&&Y.isOut(b)&&here(b,x,z));let q=random();for(const b of M)if((q-=1/13)<0)return b;
  const C=Object.keys(COMMON).filter(k=>Y.isOut(sp(k))).map(k=>[k,COMMON[k](x,z)]).filter(c=>c[1]>0);let s=C.reduce((a,c)=>a+c[1],0)*random();for(const c of C)if((s-=c[1])<0)return sp(c[0]);return null}
 /* ---------- 爬在樹、石頭、柱子上：從地圖本身的形狀量出來 ---------- */
 let solid=null;const SKIP=/坡岸花草|山泉瀑布|嵐|湖面|山脊|山湖地形|雲外|荷葉|粉蓮|垂岸|草坡|分泉映松|跳起|蝴蝶|落花|小鳥|魚影|彩虹|雛菊|梅$|蘭$|苔岸|連續屋面/;
