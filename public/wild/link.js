@@ -39,6 +39,47 @@ HANDLERS.wildGo=v=>{const [from,to]=v.split(':');closeSheet();const s=story();s.
 const goMoon=async()=>{try{await RGX.load()}catch(e){return}buildMoon();if(mst){RGX.go('moon',[mst.px-LX.OX,mst.pz]);LX.look(Math.PI)}};
 /* 從別張地圖坐車回來：/?train=temple、/?train=moon */
 const Q=new URLSearchParams(location.search).get('train');let came=0;function arrive(){if(came||!Q)return;const p=me();if(!p||!LX.MAPX.zone||LX.busy())return;came=1;const s=story();s.stamp=s.stamp||{};s.stamp[Q]=today();try{localStorage.setItem('badlands.story.v1',JSON.stringify(s))}catch(e){}if(Q==='moon')return goMoon();if(tst&&tst.on){const p=me();p.pos.set(tst.px,tst.pz);p.target.set(tst.px,tst.pz);p.path=[];LX.look(Math.PI);yes('天后宮站，到了。拜拜請往左，吃飯請往右。',3600)}}
+/* 西山月洞門跟火車各走自己的路，從山路進出不需要車票，也不記車站章。 */
+const passQuery=new URLSearchParams(location.search);
+const tryPass=!Q&&passQuery.get('trail')==='yunhu';
+let backToPass=tryPass||(!Q&&passQuery.get('from')==='yunhu'),leavingPass=false,passDeadline=0;
+function nearPass(p){
+ const t=window.MZ_YUNHU_TRAIL;
+ if(!p||!t?.walk||abs(p.pos.y-t.z)>1.45||p.pos.x<t.x-.5||!at(t.x,t.z,2.65))return false;
+ return !RGX?.k&&!LX.busy()&&!window.MZ_HOLD&&!window.MZ_FLUX?.flying()
+    &&!document.querySelector('#sheet.open')&&t.walk(p.pos.x,p.pos.y);
+}
+window.addEventListener('pageshow',()=>{leavingPass=false});
+async function toYunhu(){
+ const p=me();if(leavingPass||!nearPass(p))return;
+ leavingPass=true;show(null);p.path=[];p.target.set(p.pos.x,p.pos.y);
+ yes('穿過月洞門，前往雲湖…',2800);
+ // 沿用搭車時保存造型的流程。手機儲存空間不足也能繼續過門。
+ try{await Promise.race([window.MZ_BODY?.save(),new Promise(r=>setTimeout(r,2600))])}catch{}
+ if(!nearPass(me())){leavingPass=false;return}
+ setTimeout(()=>{leavingPass=false},6500);
+ location.assign('/three-maps/?zone=cloudlake&from=xishan');
+}
+function clearPassReturn(){
+ backToPass=false;
+ try{const u=new URL(location.href);u.searchParams.delete(tryPass?'trail':'from');history.replaceState(history.state,'',u)}catch{}
+}
+function arrivePass(p){
+ if(!backToPass||LX.busy())return;
+ // 手機先等主畫面載入；若山路檔案失敗，留在安全的出生點，不在日後突然移動玩家。
+ const now=performance.now();
+ if(!passDeadline)passDeadline=now+15000;
+ if(now>=passDeadline){clearPassReturn();yes('山路還沒載入，先回小鎮。');return}
+ const t=window.MZ_YUNHU_TRAIL;
+ if(!t?.walk||RGX?.k||window.MZ_HOLD)return;
+ const x=tryPass?-96:t.x+3.8,z=tryPass?t.center(x):t.z;
+ if(!t.walk(x,z)||LX.newMap!==false&&!Number.isFinite(LX.MAPX.zone?.ground(x,z)))return;
+ clearPassReturn();
+ p.pos.set(x,z);p.target.set(x,z);p.path=[];p.gy=0;
+ // 人物朝山下，鏡頭留在門前，避免穿過門內的景片。
+ p.rotY=p.faceGoal=tryPass?-Math.PI/2:Math.PI/2;LX.look(Math.PI/2);
+ yes(tryPass?'沿石階上山，穿過月洞門就能前往雲湖。':'回到西山了，沿山路下去就是小鎮。');
+}
 /* ================= 3 自己的博物館 ================= */
 const MS=()=>{const t=T2();if(!t.mus||typeof t.mus!=='object')t.mus={f:{},b:{},g:{},m:0};for(const k of['f','b','g'])if(!t.mus[k]||typeof t.mus[k]!=='object')t.mus[k]={};return t.mus};
 const FL=()=>LX.FISH.filter(f=>f&&f.id&&!f.gone&&f.w!=='isl'),BL=()=>LX.BUGS.filter(b=>b[10]!=='i'),GL=()=>LX.DIGS.filter(d=>d[3]==='fossil'),picId=u=>u;
@@ -67,10 +108,16 @@ window.MZ_WDAILY=()=>{if(!open()||!W)return true;const M=t2ML(),td=today(),w=M.w
  const R=LX.t2h('wild'+td+LX.GU());if(R<.24){const L=W.odd.filter(o=>!w.o[o[0]]&&cond(o[5]));if(L.length){const o=L[floor(R*1e4)%L.length];w.o[o[0]]=1;mlAdd(o[1],'wild',body(o[1],o[2]),o[3]||null);if(o[4])w.q.push([td+1,o[4]]);return true}}
  return false};
 /* ================= 每 0.3 秒看一下 ================= */
-let paid=0;function tick(){const p=me();if(!p||!LX.MAPX.zone)return;if(!gate)buildGate();if(!tst)buildTemple();arrive();buildMoon();const M=RGX&&RGX.mu;if(M&&M.api&&!M.wild){M.wild=1;refill()}
+let paid=0;function tick(){const p=me();if(!p)return;
+ window.MZ_YUNHU_TRAIL?.update?.();
+ arrivePass(p);
+ // 舊地圖沒有 MAPX.zone 或車站，月洞門仍然可用。
+ if(LX.newMap===false)return !leavingPass&&nearPass(p)?show('yunhu','前往雲湖',toYunhu):show(null);
+ if(!LX.MAPX.zone)return;if(!gate)buildGate();if(!tst)buildTemple();arrive();buildMoon();const M=RGX&&RGX.mu;if(M&&M.api&&!M.wild){M.wild=1;refill()}
  if(!paid){paid=1;const s=story();if(s.coins>(s.paid||0)){const n=s.coins-(s.paid||0);s.paid=s.coins;localStorage.setItem('badlands.story.v1',JSON.stringify(s));t2give(n);save();yes('從曠野帶回來 '+n+' 平安幣',3200)}}
  const k=RGX&&RGX.k;if(k==='museum'){const M=RGX.mu,c=M&&M.cur&&M.cur.pos;if(c&&hypot(p.pos.x-c.x,p.pos.y-c.y)<3.4)return show('mus','跟小潘說話',()=>{line='';museum()})}
  else if(k==='moon'){if(mst&&at(mst.px,mst.pz,3.6))return show('tm','搭火車',()=>ticket('moon'))}
+ else if(!leavingPass&&nearPass(p))return show('yunhu','前往雲湖',toYunhu);
  else{if(tst&&tst.on&&at(tst.px,tst.pz,3.8))return show('tt','搭火車',()=>ticket('temple'));if(at(GATE[0],GATE[1],2.6))return show('g','前往寂寞曠野',()=>{yes('往寂寞曠野…',3000);setTimeout(()=>location.href='/three-maps/?zone=badlands',500)})}show(null)}
 setInterval(()=>{try{tick();if(tst&&tst.az)B.animFolk(tst.az,performance.now()/1000,.3)}catch(e){if(!window.MZ_WERR){window.MZ_WERR=String(e&&e.stack||e);console.warn('曠野連接',e)}}},300);
 window.MZ_WILD={data,own,give,museum,refill,ticket,st:()=>({tst,mst,gate:!!gate}),DK};

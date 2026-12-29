@@ -1285,6 +1285,7 @@ zones.forest=async function(T,scene,options={}) {
  const L=new T.TextureLoader();
  const [map,buf,walkBuf,turfBuf,mask]=await Promise.all([load('layout.json').then(r=>r.json()),load('heights.f32').then(r=>r.arrayBuffer()),load('walk.bits').then(r=>r.arrayBuffer()),load('turf.bits').then(r=>r.arrayBuffer()),L.loadAsync(new URL('terrain-mask.png?v=17',assetBase).href)]);
  mask.generateMipmaps=false;mask.minFilter=T.LinearFilter;mask.magFilter=T.LinearFilter;
+ const yunhu=window.MZ_YUNHU_TRAIL;
  const [x0,x1,z0,z1]=map.bounds, [hh,ww]=map.shape,[wh,wW]=map.walkShape,heights=new Float32Array(buf),walk=new Uint8Array(walkBuf);
  if(heights.length!==hh*ww||walk.length!==Math.ceil(wh*wW/8))throw new Error('森林地形資料長度不符');
  function originalRaw(x,z){return heights[Math.round((z-z0)*2)*ww+Math.round((x-x0)*2)];}
@@ -1515,7 +1516,7 @@ zones.forest=async function(T,scene,options={}) {
  const mapleTints=new Set([...maple.flat(),...ledgeMaple]);
  function tree(x,z,s,isPine,gold=false,hero=false,rnd=rng,footY=ground(x,z)){
   // Consume the original seeded sequence even for excluded planting sites.
-  if(westWall(x,z)||(Math.hypot(x-66,z+212)<41&&gradeAt(x,z)>1.05)){
+  if(yunhu?.clear(x,z,.94)||westWall(x,z)||(Math.hypot(x-66,z+212)<41&&gradeAt(x,z)>1.05)){
    const n=isPine?17:1+5*(gold?10:hero?8:6);
    for(let i=0;i<n;i++)rnd();
    return;
@@ -2080,6 +2081,9 @@ zones.forest=async function(T,scene,options={}) {
    }
   }
  }
+ // Remove props after placement, preserving the seeded layout elsewhere.
+ if(yunhu)for(const k of ['brush','boulder','flower','fern','reed','crag'])
+  treeParts[k]=treeParts[k].filter(([x,,z,s])=>!yunhu.clear(x,z,Math.min(1.25,s*.8)));
  const crown=crownBody();
  const shapes={trunk:barkV24(T,.15,.36,1,.11,.6),bough:fork(),root:colorize(new T.CylinderGeometry(.12,1.04,1,8,3),(_,y)=>[.69-.17*y,.64-.17*y,.57-.15*y]),canopy:crown,needles:crown,brush:shrub(true),
   boulder:slateGeometry(),fern:bladePatch('fern'),grass:bladePatch('grass'),reed:bladePatch('reed'),
@@ -2745,6 +2749,7 @@ uniform vec4 pileBounds;
  function dryMeadow(x,z){return x>19&&x<105&&z< -256&&(x<81||z< -264);}
  // Clip the two grass systems against the real decks and south-bank streets.
  function clearDeck(x,z){
+  if(!town&&yunhu?.clear(x,z,.02))return true;
   if(town||z< -145||z> -122.9)return false;
   if(z> -144.05&&z< -131.03&&(Math.abs(x-streetBridge.x)<streetBridge.width*.5+.2||Math.abs(x+23)<3.28||Math.abs(x-61.5)<1.56))return true;
   // The town field owns the entire paved bank, including the western lots.
@@ -3242,7 +3247,10 @@ uniform sampler2D pileMask;
   fireflyLight35.value=Math.max(0,t-1);motes.visible=t>1;
  }
  setPhase(skyDome.material.uniforms.phase?.value??0,skyDome.orbit35);
- return {spawn:[28,-145.5],lookAt:[33,-154],ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk,portal:canWalk(portal.x,portal.z)?portal:undefined,
+ // The local extension shares its height function with ray and foot placement.
+ const spur=yunhu?.build(T,group,ground);
+ if(spur){paths.push(yunhu.path);landmarks.push({name:'雲湖山徑',x:-115,z:yunhu.center(-115),lookAt:[yunhu.x,yunhu.z]});}
+ return {spawn:[28,-145.5],lookAt:[33,-154],ground:spur?spur.ground:ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk:spur?(x,z)=>spur.walk(x,z)||canWalk(x,z):canWalk,portal:canWalk(portal.x,portal.z)?portal:undefined,
   townLawn,townTrees,townCanopy,updateTownTrees,water35:springWork.water35,meadowShader:meadowGLSL+daylightGLSL,
   title:'北岸森林',sky:0x89c9e9,fog:[0xa6d5e8,42,186],root:group,skyDome,snow27,setPhase,updateOrbit35,snapTarget35,lightOffset:key,setNight(flag){setPhase(flag?2:0);},onContextRestored(){springWork.onContextRestored();},update(t,dt,camera,renderer){
    if(camera&&camera.position){

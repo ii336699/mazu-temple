@@ -42,8 +42,10 @@ function close(){journal.close();api.resetInput()}
 function panel(title,html){api.resetInput();journal.innerHTML='<div class="row"><h2>'+title+'</h2><button data-do="close">關閉</button></div>'+html;if(!journal.open)journal.showModal();journal.scrollTop=0}
 function maps(){
  const flat=document.body.classList.contains('flat')?'&flat=1':'';
- const link=v=>'<a class="quest" href="?zone='+v.id+flat+'"><b>'+v.title+'</b><em>'+(api.state().zoneId===v.id?'重新進入':'進入 ›')+'</em></a>';
- panel('換地圖', (/[a-z0-9]-mazu-temple\.|127\.0\.0\.1|localhost/.test(location.hostname)?'<a class="quest" href="workshop.html?zone='+areaOf(api.state().zoneId).id+flat+'">委託人小遊戲 · 測試用 ›</a>':'')+'<p>換到別的地方，任務進度會幫你留著。</p>'+api.trips.slice(0,3).map(link).join('')+'<h3>雲湖 · 塔內畫閣</h3>'+api.trips.slice(3).map(link).join(''))
+ const viaPass=new URLSearchParams(location.search).get('from')==='xishan'&&areaOf(api.state().zoneId).id==='cloudlake';
+ const home=viaPass?'<a class="quest" href="/?from=yunhu"><b>回西山</b><em>雲湖月洞門 ›</em></a>':'';
+ const link=v=>'<a class="quest" href="?zone='+v.id+flat+(viaPass&&areaOf(v.id).id==='cloudlake'?'&amp;from=xishan':'')+'"><b>'+v.title+'</b><em>'+(api.state().zoneId===v.id?'重新進入':'進入 ›')+'</em></a>';
+ panel('換地圖',home+(/[a-z0-9]-mazu-temple\.|127\.0\.0\.1|localhost/.test(location.hostname)?'<a class="quest" href="workshop.html?zone='+areaOf(api.state().zoneId).id+flat+'">委託人小遊戲 · 測試用 ›</a>':'')+'<p>換到別的地方，任務進度會幫你留著。</p>'+api.trips.slice(0,3).map(link).join('')+'<h3>雲湖 · 塔內畫閣</h3>'+api.trips.slice(3).map(link).join(''))
 }
 function book(area=regionFor(current())){
  const list=tasks.filter(q=>regionFor(q)===area),count=list.filter(won).length;
