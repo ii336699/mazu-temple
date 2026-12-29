@@ -1197,6 +1197,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const boulders=new T.InstancedMesh(pebbleG,mat(0xffffff,{roughness:.9}),13);boulders.name='苔原礫岩';root.add(boulders);ink50(boulders.material);
     const rockSpots=[[-10.95,41.39,.91],[-12.7,42.1,.7],[-9.1,41.7,.76],[-6.8,43.4,.45],[5.8,41.1,.94],[6.7,40.4,.49],[9.6,39.85,.94],[12.0,40.5,.48],[18.4,46.3,1.06],[30.1,36.1,.7],[35.8,39.7,.9],[35.7,40.9,.82],[28.4,41.6,.57]];
     rockSpots.forEach(([x,z,k],i)=>{set(boulders,i,x,surface(x,z)+k*.12,z,k*1.18,k*.73,k*.88,i*2.43,.12*(i%3-1));boulders.setColorAt(i,new T.Color(i%3===0?0x85935e:0x667675).convertSRGBToLinear());});
+    /* 小地圖左上角那一段沒有任務也沒有人，不開放（主委 12/30 01:03、01:10 圈的）：在路變成一人寬的地方用石頭擋住，walkable 也擋。不加進 rockSpots，後面的亂數才不會跟著變 */
+    const westRocks=[[-47.9,-35.3,1.0],[-46.5,-35.9,1.25],[-45.0,-35.4,1.15],[-43.7,-35.9,1.0]],westRock=new T.InstancedMesh(pebbleG,boulders.material,westRocks.length);westRock.name='西岸盡頭的石頭';root.add(westRock);
+    westRocks.forEach(([x,z,k],i)=>{set(westRock,i,x,surface(x,z)+k*.18,z,k*1.12,k*.78,k*.84,i*1.9+.4,.10*(i%3-1));westRock.setColorAt(i,new T.Color(i%3===0?0x85935e:0x667675).convertSRGBToLinear());});
     const bladesG=new T.BufferGeometry(),bp=[],bi=[];
     for(let j=0;j<7;j++){
       const dx=rnd(-.22,.22),dz=rnd(-.22,.22),a=rnd(0,6.28),w=rnd(.033,.048),l=rnd(.387,.681),k=bp.length/3;
@@ -3217,6 +3220,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
        下面這幾塊是大山以內的地方，坡再陡都走得上去；細竹子、矮石頭、樹枝也不擋（石頭和樹在 tools/lake-nav） */
     const INNER57=[[-57,56,36,87],[-78,-57,66,87],[34,62,-74,36],[62,72,-28,0],[-22,-4,-30,-13]],inner57=(x,z)=>INNER57.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d);
     function walkable(x,z){
+      if(x<-28&&z<-34.2)return false;/* 小地圖左上角那一段不開放 */
       if(blossomTrees.some(([u,v])=>Math.hypot(x-u,z-v)<.372))return false;
 
       const d=x-lipX,u=Math.abs(z-lipZ);
