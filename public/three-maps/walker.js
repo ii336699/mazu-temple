@@ -269,6 +269,7 @@ function animate(t){
  const ms=t-(prev||t), dt=Math.min(.055,ms/1000);prev=t;
  if(!zone||!atlas.hidden||contextPaused||document.hidden)return;
  if(EM){EM.cine=true;[x,z,yaw,pitch]=EM.pull();if(!(window.LakeHook?.paused)&&!viewing58)EM.cine=false}
+ if(viewing58&&!zone.bookView){fly58=null;viewing58=false;document.body.classList.remove('push58','book58');renderer.domElement.style.filter='';mist58.style.opacity=0;resize()}/* 跳任務的時候還在飛進畫裡 */
  if(viewing58){
   if(fly58){flyFrame58(dt,t);return}
   const saved=zone.ratio,fit=size58().h;if(auto58>0){auto58-=dt;if(auto58<=0){enterPainting58();return}}

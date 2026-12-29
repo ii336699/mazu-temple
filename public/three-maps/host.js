@@ -7,7 +7,7 @@ window.YunhuHost=E=>{'use strict';
 const {T,renderer,scene,camera}=E,V=E.view,BASE='/three-maps/',me=E.me,{sin,cos,abs,min,max,hypot,PI}=Math;
 const OX={cloudlake:6000,shuge:7000,taiye:8000,qianli:9000,bian:10000,zhulin:11000},IDS=Object.keys(OX);
 let ox=6000,zone=null,id=null,lsc=null,lit=null,loading=null,held=false,on=false,EM=null,busy=false,cover=null,err=null;
-const b0=new T.Vector3(),bq=new T.Quaternion();
+const UP=new T.Vector3(0,1,0),b0=new T.Vector3(),bq=new T.Quaternion();
 /* ---------- 給 walker.js 用的 ---------- */
 function hold(h){if(h===held)return;held=h;if(h){E.release();const p=me();p.path=[];p.target.copy(p.pos);window.MZ_HOLD=true}else window.MZ_HOLD=false}
 function build(root){return {root,base:BASE,renderer,cine:false,
@@ -19,6 +19,7 @@ function build(root){return {root,base:BASE,renderer,cine:false,
  before(c,cam,h){hold(h);if(cam){c.fov=63;c.near=.15;c.far=900;c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix()}b0.copy(c.position);bq.copy(c.quaternion)},
  after(c){return b0.distanceToSquared(c.position)>4e-6||bq.angleTo(c.quaternion)>.002},
  onZone(i,z,s){id=i;ox=OX[i]||6000;zone=z;lsc=s;activate()},
+ /* 抱著石頭、提著燈走路：拿在自己身上，不要飄在鏡頭前面 */hold(o,h,f,s=0){if(fk>.5){o.children.forEach(c=>c.visible=true);return}const p=me(),r=p.rotY;o.position.set(p.pos.x-ox+sin(r)*f+cos(r)*s,p.root.position.y+h,p.pos.y+cos(r)*f-sin(r)*s);o.quaternion.setFromAxisAngle(UP,r);o.children.forEach((c,i)=>c.visible=!i)},
  toast:s=>E.toast(s,3200),fail(e){err=e;E.toast('雲湖載入失敗：'+String(e&&e.message||e).slice(0,60),4200)},home:()=>leave()}}
 /* ---------- 地面和走路（世界座標） ---------- */
 const ground=(x,z)=>{if(!zone)return 0;const g=zone.ground(x-ox,z);return Number.isFinite(g)?g:0};
@@ -55,9 +56,15 @@ function activate(){if(!on){on=true;hook();keepFar=camera.far;camera.far=900;cam
  V.dist=id==='shuge'?3.2:4.6;setTimeout(()=>{if(on)E.peers()},0)}
 async function go(){if(busy||on)return false;busy=true;err=null;curtain('正在前往雲湖…');try{E.stand();if(!loading){storyIn();await Promise.race([Promise.resolve(window.MZ_BODY?.save()).catch(()=>{}),new Promise(r=>setTimeout(r,2600))])}await load();await EM.enter('cloudlake');if(!on||err)throw err||Error('雲湖沒有打開');let n=5;await new Promise(r=>{const f=()=>--n?requestAnimationFrame(f):r();requestAnimationFrame(f)});return true}catch(e){console.warn('雲湖',e);if(on)leave();else E.toast('雲湖暫時打不開，等一下再試一次',3600);return false}finally{busy=false;uncover()}}
 function leave(){if(!on)return;try{catches();storyOut(1)}catch(e){}const [x,z,yaw]=E.land();hold(false);on=false;region(null);lights(false);camera.far=keepFar;camera.updateProjectionMatrix();if(E.MAPX.gw)E.MAPX.gw.visible=true;zone=lsc=id=null;const p=me();p.pos.set(x,z);p.target.set(x,z);p.path=[];p.gy=0;const y=E.home(x,z);p.root.position.set(x,y,z);E.focus.set(x,y+1,z);V.yaw=yaw;V.pitch=.3;V.dist=4.6;camera.position.set(x+sin(yaw)*4.4,y+2.4,z+cos(yaw)*4.4);camera.lookAt(E.focus);camera.updateMatrixWorld(true);p.rotY=p.faceGoal=yaw;try{EM.leave()}catch(e){console.warn(e)}E.peers();E.refresh()}
+/* ---------- 小遊戲用第一人稱，玩完跳回看得到自己（主委 12/30 00:01） ---------- */
+let fk=0,fT=0;const fe=new T.Euler(0,0,0,'YXZ'),fq=new T.Quaternion(),fp=new T.Vector3();const PICT=new Set(['taiye','qianli','bian','zhulin']);
+function eyes(){const H=window.LakeStory?.H,b=document.body.classList;if(!H)return false;if(PICT.has(id))return true;if(H.film||b.contains('lktalk')&&!H.cam)return false;
+ return !!(H.cam||H.view||H.brush||H.quarry||H.nojump||b.contains('lkaim')||b.contains('lkpaint')||(window.YunhuWild?.fpT||0)>performance.now())}
+function fpView(){const now=performance.now(),dt=min(.1,(now-fT)/1000);fT=now;const w=eyes();fk=PICT.has(id)?1:max(0,min(1,fk+(w?3.4:-2.6)*dt));if(!fk)return 0;const e=fk*fk*(3-2*fk),p=me();fp.set(p.pos.x,ground(p.pos.x,p.pos.y)+1.55,p.pos.y);fe.set((.22-V.pitch)/.8,V.yaw,0);fq.setFromEuler(fe);camera.position.lerp(fp,e);camera.quaternion.slerp(fq,e);
+ const a=innerWidth/innerHeight,f=PICT.has(id)?min(96,max(63,Math.atan(.5/a)*360/PI)):63;camera.fov+=(f-camera.fov)*e;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);return e}
 /* ---------- 說話的鏡頭：站在自己斜後方，兩個人都在對話框上面 ---------- */
-let tk=0,tkT=0,tkSide=0,tkWho=null;const tp=new T.Vector3(),tq=new T.Quaternion(),ta=new T.Vector3(),tl=new T.Vector3(),tm4=new T.Matrix4(),UP=new T.Vector3(0,1,0);
-function talkView(){const H=window.LakeStory?.H,n=H&&H.face,now=performance.now(),dt=min(.1,(now-tkT)/1000);tkT=now;const p=me(),want=!!(n&&Number.isFinite(n.x)&&document.body.classList.contains('lktalk')&&!H.cam&&!H.view&&!H.film);let d=0,ux=0,uz=0;
+let tk=0,tkT=0,tkSide=0,tkWho=null;const tp=new T.Vector3(),tq=new T.Quaternion(),ta=new T.Vector3(),tl=new T.Vector3(),tm4=new T.Matrix4();
+function talkView(){const H=window.LakeStory?.H,n=H&&H.face,now=performance.now(),dt=min(.1,(now-tkT)/1000);tkT=now;const p=me(),want=!!(n&&Number.isFinite(n.x)&&document.body.classList.contains('lktalk')&&!H.cam&&!H.view&&!H.film&&!PICT.has(id));let d=0,ux=0,uz=0;
  if(want){ux=n.x+ox-p.pos.x;uz=n.z-p.pos.y;d=hypot(ux,uz);if(d<.35||d>7)return tk=0,false;ux/=d;uz/=d;p.rotY=p.faceGoal=Math.atan2(ux,uz);
   const gy=ground(p.pos.x,p.pos.y),ny=ground(n.x+ox,n.z),up=innerWidth<innerHeight*.85,b=up?2.9:1.7,sd=up?.5+.75*max(0,1-d/4):1.15,room=s=>{let k=0;for(const f of [.35,.7,1]){const x=p.pos.x-ux*b*f-uz*sd*f*s,z=p.pos.y-uz*b*f+ux*sd*f*s;if(EM.walk(x-ox,z)&&ground(x,z)<gy+.9)k++;else break}return k};
   if(tkWho!==n){tkWho=n;tkSide=room(1)>=room(-1)?1:-1}const k=max(.4,room(tkSide)/3),s=tkSide;
@@ -69,15 +76,15 @@ function talkView(){const H=window.LakeStory?.H,n=H&&H.face,now=performance.now(
 const c0=new T.Vector3(),q0=new T.Quaternion();
 let hooked=false;function hook(){if(hooked)return;hooked=true;const P0=renderer.render;let inside=0,last=0;
  renderer.render=function(s,c){if(!on||inside||s!==scene||c!==camera||!lsc)return P0.call(this,s,c);inside=1;const M=E.MAPX,sky=E.sky(),W=window.MZ_MEM35||{};
-  const k={sv:sky?.visible,bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:M.zone,gv:M.gw&&M.gw.visible};let tw=false;
+  const k={sv:sky?.visible,bg:scene.background,fog:scene.fog,ac:this.autoClear,tm:this.toneMapping,se:this.shadowMap.enabled,st:this.shadowMap.type,au:this.shadowMap.autoUpdate,z:M.zone,gv:M.gw&&M.gw.visible};let tw=false,fe1=0,fv0=camera.fov;const mr=me().root,mv=mr.visible;
   try{const gy=ground(camera.position.x,camera.position.z)+.35;if(camera.position.y<gy){camera.position.y=gy;camera.updateMatrixWorld(true)}
-   c0.copy(camera.position);q0.copy(camera.quaternion);tw=talkView();
+   c0.copy(camera.position);q0.copy(camera.quaternion);fv0=camera.fov;fe1=fpView();tw=talkView()||fe1>0;
    W.cfg='y';this.toneMapping=T.NoToneMapping;this.shadowMap.enabled=true;this.shadowMap.type=T.PCFSoftShadowMap;this.shadowMap.autoUpdate=false;
    try{EM.animate(performance.now())}catch(e){if(!err){err=e;console.error('雲湖畫面',e)}}
    this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;
    document.body.classList.toggle('yhCine',!!EM.cine);if(EM.cine||!on||!lsc)return;
-   lightSync();if(sky)sky.visible=false;W.cfg='Y';scene.background=null;scene.fog=lsc.fog;this.autoClear=false;M.zone=null;if(M.gw)M.gw.visible=false;return P0.call(this,s,c)
-  }finally{if(tw){camera.position.copy(c0);camera.quaternion.copy(q0);camera.updateMatrixWorld(true)}W.cfg='w';if(sky)sky.visible=k.sv;scene.background=k.bg;scene.fog=k.fog;this.autoClear=k.ac;this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;M.zone=k.z;if(M.gw)M.gw.visible=on?k.gv:true;inside=0}}}
+   lightSync();if(sky)sky.visible=false;W.cfg='Y';scene.background=null;scene.fog=lsc.fog;this.autoClear=false;M.zone=null;if(M.gw)M.gw.visible=false;if(fe1>.5)mr.visible=false;return P0.call(this,s,c)
+  }finally{mr.visible=mv;if(tw){if(camera.fov!==fv0){camera.fov=fv0;camera.updateProjectionMatrix()}camera.position.copy(c0);camera.quaternion.copy(q0);camera.updateMatrixWorld(true)}W.cfg='w';if(sky)sky.visible=k.sv;scene.background=k.bg;scene.fog=k.fog;this.autoClear=k.ac;this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;M.zone=k.z;if(M.gw)M.gw.visible=on?k.gv:true;inside=0}}}
 /* ---------- 小地圖、大地圖：從能走的地方畫出來 ---------- */
 const MP={};
 function chart(){if(!zone||!EM?.walk)return null;let m=MP[id];if(m)return m;const [w,e,n,s]=zone.bounds,st=max(.6,Math.sqrt((e-w)*(s-n)/40000)),W=Math.ceil((e-w)/st),H=Math.ceil((s-n)/st),cv=document.createElement('canvas');cv.width=W;cv.height=H;
