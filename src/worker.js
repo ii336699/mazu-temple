@@ -162,7 +162,7 @@ const schedClean = e => { e = e || {}; const o = { id: clean(e.id, 12) || Math.r
   if (dan) { const n = Math.floor(Number(g.n) || 0); if (!Object.hasOwn(DAN_MIN, String(g.k)) || n < 1 || n > 20) return null; o.g = { kind: "dan", k: String(g.k), n }; }
   else { const c = giftClean(g); if (!c || (c.kind === "x" && giftSolo(c.k))) return null; o.g = { kind: c.kind, k: c.k, n: c.n, ...(c.it ? { it: c.it } : {}) }; }
   o.g.from = clean(g.from, 16) || "主委"; o.on = e.on ? 1 : 0; o.txt = plain(e.txt, 40); return o; };
-const evtClean = e => { const now = Date.now(); e = e || {}; return { now, fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; };
+const evtClean = e => { const now = Date.now(); e = e || {}; return { now, fish: +e.fish > now ? +e.fish : 0, bug: e.bug && +e.bug.until > now ? { until: +e.bug.until, ids: (e.bug.ids || []).slice(0, 60) } : { until: 0, ids: [] }, dig: +e.dig > now ? +e.dig : 0, free: +e.free > now ? +e.free : 0, mf: e.mf ? 1 : 0, drops: (e.drops || []).filter(d => +d.until > now).slice(-40) }; };
 /* fireworks: how long each show is (s). 0 classic, 1 春櫻, 2 龍騰, 3 眾神; 跨年夜 (12/28 14:08 主委「每個地區的時間不同 晚上21 22 23 00:00 各一場」): 4 全廟 (three minutes), 5 小鎮, 6 海邊, 7 森林・望月丘陵 */
 const FW_LENS = [218, 97, 126, 186, 179, 91, 93, 93], NY_SH = 4;
 const NY27 = Date.UTC(2026, 11, 31, 16, 0, 0); /* 2027/1/1 00:00 in Taiwan */
@@ -636,6 +636,7 @@ export class Lobby extends DurableObject {
     else if (b.op === "bug") e.bug = b.off ? { until: 0, ids: [] } : { until, ids: (Array.isArray(b.ids) ? b.ids : []).map(str).filter(Boolean).slice(0, 60) };
     else if (b.op === "dig") e.dig = b.off ? 0 : until;
     else if (b.op === "free") e.free = b.off ? 0 : until;
+    else if (b.op === "mfw") e.mf = b.off ? 1 : 0; /* 晚上的小煙火 (12/29 10:56 主委「隨機小煙火的開關在哪」): mf 1 = switched off for everyone, until the chair turns it on again (結束全部活動 leaves it) */
     else if (b.op === "drop") { const x = Number(b.x), z = Number(b.z); if (!isFinite(x) || !isFinite(z)) return null; e.drops.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), k: b.k === "dig" ? "dig" : "bug", b: str(b.b), n: Math.max(1, Math.min(20, Number(b.n) || 1)), x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, until, ...(b.p ? { p: 1 } : {}) }); /* (p: one the chair put down by hand from the 圖鑑, 12/26 16:13) */ e.drops = e.drops.slice(-40); }
     else if (b.op === "clear") { e.drops = b.k ? e.drops.filter(d => d.k !== b.k) : []; }
     else if (b.op === "stop") { e.fish = 0; e.bug = { until: 0, ids: [] }; e.dig = 0; e.free = 0; e.drops = []; }
