@@ -4,7 +4,15 @@ const fs = require('node:fs')
 if (process.env.CF_WORKERS_BRANCH && process.env.CF_WORKERS_BRANCH !== 'main') process.exit(0)
 const page = 'public/index.html', mark = '/* hair-c6:gift-only */'
 let h = fs.readFileSync(page,'utf8')
-if (h.includes(mark)) process.exit(0)
+// Final client build stage. The isolated wardrobe fixture in tools/test/chk.sh
+// includes neither the room module nor the kitchen and bathroom assets.
+function buildHearth() {
+  if (fs.existsSync('hearth') || fs.existsSync('public/v35/town/homes.js')) require('../hearth/build.cjs')
+}
+if (h.includes(mark)) {
+  buildHearth()
+  process.exit(0)
+}
 function patch(a,b,n=1) {
   if (h.split(a).length !== n+1) throw Error('Hair C anchor changed: '+a.slice(0,60))
   h = h.split(a).join(b)
@@ -60,3 +68,4 @@ patch('if(has)return dup(); return giftXApply(k,n)?1:0;', 'if(isHairCGift(k))ret
 patch('A、B 系列是主委送的','A、B、C 系列是主委送的')
 for (const [,s] of h.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(s)
 fs.writeFileSync(page,h)
+buildHearth()
