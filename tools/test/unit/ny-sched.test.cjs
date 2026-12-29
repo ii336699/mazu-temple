@@ -11,6 +11,8 @@ const tw=t=>new Date(t+8*36e5).toISOString().slice(5,19)
 ;(async()=>{
  let r=await call('/schedule');const ny=()=>r.items.filter(e=>/^ny27/.test(e.id)).sort((a,b)=>a.at-b.at)
  assert.deepEqual(ny().map(e=>[e.sh,tw(e.at)]),[[5,'12-31T20:59:50'],[6,'12-31T21:59:50'],[7,'12-31T22:59:50'],[4,'12-31T23:59:50']])
+ // 晚上小煙火的開關：預設開，關了會記住，「結束全部活動」不會動到它，沒密碼不能改
+ assert.equal((await call('/evt')).mf,0);assert.equal((await call('/evt',{op:'mfw',off:1})).e.mf,1);await call('/evt',{op:'stop'});lobby=mk();assert.equal((await call('/evt')).mf,1);assert.equal((await call('/evt',{op:'free',min:5})).e.mf,1);assert.equal((await call('/evt',{op:'mfw',off:0})).e.mf,0)
  // 主委打開排程再存一次，不會少也不會變
  r=await call('/schedule',{items:r.items});assert.equal(ny().length,4)
  await call('/schedule',{add:[{id:'mid',at:Date.UTC(2026,11,31,15,59,40),k:'fw',sh:1}],del:[]}) // 午夜前剛好有別場在放

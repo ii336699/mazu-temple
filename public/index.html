@@ -9777,7 +9777,7 @@ const MFW={slot:0,api:null,req:0,t0:0,on:false,P:[[38,-90],[46,-97],[29,-64],[44
 function mfwAt(p,s0){ if(!MFW.api) return; let y=0; try{ y=groundAt(meAv,p[0],p[1])||0; }catch(e){} const R=fwRng(s0*2654435761>>>0), c=()=>{ const q=MFW.C[(R()*MFW.C.length)|0]; return [q[0],q[1],"#ffe9b0"]; }, k=(R()*5)|0, n=2+(k!==4&&R()<.6?1:0), T0=MFW.now(), A=MFW.api; A.rnd(s0); let t=T0+.1;
   if(k===4){ A.small(t,"gerb",p[0],y,p[1],0,0,c(),3); t+=2.4; } /* a little fountain on the ground first */
   for(let i=0;i<n;i++){ const x=p[0]+(R()-.5)*1.6, z=p[1]+(R()-.5)*1.6; if(k===0) A.small(t,"ball",x,y,z,8+R()*3,0,c()); else A.small(t,k===1?"crackle":["peony","dahlia","peony","strobe","chrys"][(R()*5)|0],x,y,z,11+R()*5,k===1?2.6:3.6+R()*1.6,c()); t+=k===0?.5+R()*.4:.9+R()*1.1; } }
-function mfwTick(){ const now=Date.now(), slot=Math.floor(now/13000), P=meAv.pos; if(slot!==MFW.slot){ const first=!MFW.slot; MFW.slot=slot; const quiet=FW.on||FW.pendingAt||LAKE.on||FWED.on||document.hidden||!(_dn.night>.75)||!nyOut()||/^(rain|storm|blizzard)$/.test(wxNow()); const X=window.MZ_REGX, L=X&&X.k?(X.k==="moon"?MFW.M:null):MFW.P;
+function mfwTick(){ const now=Date.now(), slot=Math.floor(now/13000), P=meAv.pos; if(slot!==MFW.slot){ const first=!MFW.slot; MFW.slot=slot; const quiet=window.MZ_EVT?.mf||FW.on||FW.pendingAt||LAKE.on||FWED.on||document.hidden||!(_dn.night>.75)||!nyOut()||/^(rain|storm|blizzard)$/.test(wxNow()); const X=window.MZ_REGX, L=X&&X.k?(X.k==="moon"?MFW.M:null):MFW.P;
     if(!first&&!quiet&&L){ const R=fwRng(slot*7919), p=L[(R()*L.length)|0]; if(Math.hypot(p[0]-P.x,p[1]-P.y)<95){ if(MFW.api) mfwAt(p,slot); else mfwLoad(); } } }
   if(MFW.on||(MFW.api&&MFW.t0&&MFW.kick)){ MFW.kick=0; MFW.on=MFW.api.run(MFW.now()); if(!MFW.on) MFW.t0=0; } }
 MFW.now=()=>{ const n=performance.now(); if(!MFW.t0) MFW.t0=n; MFW.kick=1; return (n-MFW.t0)/1000; };
@@ -10042,6 +10042,7 @@ function ahDraw(){ const L=AH_LIST(), cur=ahGet(), now=Date.now(), EV=window.MZ_
   const sch=(SCHED.items||[]).slice().sort((a,b)=>a.at-b.at).map(e=>`<div class="sched-row"><span>${ahLabel(e)}</span><button class="chip" data-act="schedDelA" data-v="${e.id}">刪除</button></div>`).join("");
   openSheet("ah","🎉 活動中心",`${backBtn}<p class="lead" style="margin-bottom:8px">照順序選：① 活動 → ② 時長 → ③ 日期 → ④ 時間，最後按「確定」。</p>
     ${step("①","選擇活動",true,s1)}${step("②","選擇活動時長",done1,done1?s2:"")}${step("③","選擇或輸入活動日期",done2,done2?s3:"")}${step("④","選擇活動時間",done3,done3?s4:"")}${sum}
+    <div class="ct-group"><span class="group-label">🎇 晚上的小煙火</span><p class="note">天黑以後，街角、海邊、森林會自動放兩三發小的。開或關是全部玩家一起，關了會一直關到你再打開。</p><div class="chips">${pick("ahMfw","1","開",!EV.mf)}${pick("ahMfw","0","關",EV.mf)}</div></div>
     <div class="ct-group"><span class="group-label">現在進行中</span>${on.join("")||`<p class="note">沒有進行中的活動。</p>`}${on.length?`<div class="row" style="margin-top:6px"><button class="secondary" data-act="ahStop" data-v="all">結束全部活動</button></div>`:""}</div>
     <div class="ct-group"><span class="group-label">已排定</span>${sch||`<p class="note">還沒有排定的活動。</p>`}</div>`);
   const t=$("#fwTxt"); if(t) t.oninput=()=>{ AH.txt=t.value; }; }
@@ -10054,6 +10055,7 @@ HANDLERS.ahDay=v=>{ AH.day=v; if(AH.tm==="now"&&v!==ahDay(0)) AH.tm=""; ahDraw()
 HANDLERS.ahDaySet=()=>{ const v=($("#ahDayIn")||{}).value; if(!v){ toast("請選日期"); return; } if(v<ahDay(0)){ toast("這天已經過了"); return; } HANDLERS.ahDay(v); };
 HANDLERS.ahTm=v=>{ AH.tm=v; ahDraw(); };
 HANDLERS.ahTmSet=()=>{ const v=($("#ahTmIn")||{}).value; if(!v){ toast("請選時間"); return; } AH.tm=v; if(ahAt()<Date.now()-30000){ AH.tm=""; toast("這個時間已經過了"); ahDraw(); return; } ahDraw(); };
+HANDLERS.ahMfw=async v=>{ if(!me.sp) return; const off=v==="0", E=window.MZ_EVT; if(!E||!!E.mf===off) return; await window.MZ_EVTX.send({op:"mfw",off:off?1:0},2); if(!!E.mf===off) toast(off?"晚上的小煙火關掉了":"晚上的小煙火打開了",2200); if(sheetKind==="ah") ahDraw(); };
 HANDLERS.ahStop=v=>{ if(v==="mk"){ HANDLERS.mkAll("0"); setTimeout(ahDraw,800); return; } try{ window.MZ_EVTX.send(v==="all"?{op:"stop"}:v==="clear"?{op:"clear"}:{op:v,off:1}); }catch(e){} if(v==="all") try{ HANDLERS.mkAll("0"); }catch(e){} };
 HANDLERS.schedDelA=async id=>{ const keep=SCHED.items; SCHED.items=SCHED.items.filter(e=>e.id!==id); if(!(await schedSave())) SCHED.items=keep; ahDraw(); };
 HANDLERS.ahGo=async()=>{ const c=ahGet(); if(!c) return; const a=AH.a, now=!c[5]||AH.tm==="now";
@@ -27827,7 +27829,7 @@ const evOn=k=>k==="bug"?EVT.bug.until>Date.now():EVT[k]>Date.now();
 const evHM=t=>{ const d=new Date(t); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
 function evPick(){ const ids=EVT.bug.ids.filter(k=>BUG_BY[k]); const L2=ids.length?ids:BUGM.filter(b=>b[0]!=="starbug"&&(b[0]!=="cockroach"||wildRoachDue())).map(b=>b[0]); return L2[(Math.random()*L2.length)|0]; }
 function evtSet(e,quiet){ if(!e) return; const was={fish:evOn("fish"),bug:evOn("bug"),dig:evOn("dig"),free:evOn("free")}, oldIds=new Set(EVT.drops.map(d=>d.id));
-  EVT.fish=+e.fish||0; EVT.bug=e.bug&&+e.bug.until?{until:+e.bug.until,ids:Array.isArray(e.bug.ids)?e.bug.ids:[]}:{until:0,ids:[]}; EVT.dig=+e.dig||0; EVT.free=+e.free||0; FREE_EV=slotOf(Math.max(0,EVT.free-(+e.now||Date.now()))); EVT.drops=Array.isArray(e.drops)?e.drops.filter(d=>+d.until>Date.now()):[];
+  EVT.fish=+e.fish||0; EVT.bug=e.bug&&+e.bug.until?{until:+e.bug.until,ids:Array.isArray(e.bug.ids)?e.bug.ids:[]}:{until:0,ids:[]}; EVT.dig=+e.dig||0; EVT.free=+e.free||0; EVT.mf=e.mf?1:0; FREE_EV=slotOf(Math.max(0,EVT.free-(+e.now||Date.now()))); EVT.drops=Array.isArray(e.drops)?e.drops.filter(d=>+d.until>Date.now()):[];
   if(!quiet){ const say=[]; if(evOn("free")&&!was.free) say.push(`🎉 無限暢玩開始！到 ${evHM(EVT.free)} 釣魚、抓蟲、挖寶都不用體力、沒有次數限制（女神池除外）`); if(evOn("fish")&&!was.fish) say.push(`🎣 釣魚熱門時間開始！到 ${evHM(EVT.fish)} 稀有的魚機率加倍`); if(evOn("bug")&&!was.bug) say.push(`🦋 昆蟲大量出現！到 ${evHM(EVT.bug.until)} 小鎮到處都是${EVT.bug.ids.length&&EVT.bug.ids.length<=3?EVT.bug.ids.map(k=>BUG_BY[k]?BUG_BY[k][1]:"").filter(Boolean).join("、"):"昆蟲"}`); if(evOn("dig")&&!was.dig) say.push(`⛏️ 挖寶熱門時間開始！到 ${evHM(EVT.dig)} 地上的裂縫冒得特別多`);
     for(const d of EVT.drops) if(!oldIds.has(d.id)&&!d.p) say.push(d.k==="dig"?"⛏️ 小鎮某處出現了一個發粉紅光的活動地洞！":`🦋 小鎮某處出現了一群${BUG_BY[d.b]?BUG_BY[d.b][1]:"昆蟲"}！`);
     say.slice(0,3).forEach((t,i)=>setTimeout(()=>{ try{ toast(t,4200); }catch(e){} },i*4400)); if(say.length){ try{ [784,988,1175].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.09)); }catch(e){} } }
@@ -27865,8 +27867,8 @@ function evDigDrops(){ const p=meAv.pos, now=Date.now(), got=(LF().evd||{}); for
   for(const d of EVT.drops){ if(d.k!=="dig"||+d.until<now||got[d.id]) continue; if(DG.list.some(o=>o.ev===d.id)) continue; if(Math.hypot(p.x-d.x,p.y-d.z)>45) continue; digSpawn([d.x,d.z],d.id); } }
 /* 主委：活動控制台 */
 let EVSEL=new Set(), EVN=5, EVMIN=30;
-function evApply(b){ const now=Date.now(), until=now+(b.min||30)*60000, e={fish:EVT.fish,bug:{...EVT.bug},dig:EVT.dig,free:EVT.free,drops:EVT.drops.slice()};
-  if(b.op==="free") e.free=b.off?0:until; else if(b.op==="fish") e.fish=b.off?0:until; else if(b.op==="bug") e.bug=b.off?{until:0,ids:[]}:{until,ids:b.ids||[]}; else if(b.op==="dig") e.dig=b.off?0:until;
+function evApply(b){ const now=Date.now(), until=now+(b.min||30)*60000, e={fish:EVT.fish,bug:{...EVT.bug},dig:EVT.dig,free:EVT.free,mf:EVT.mf,drops:EVT.drops.slice()};
+  if(b.op==="mfw") e.mf=b.off?1:0; else if(b.op==="free") e.free=b.off?0:until; else if(b.op==="fish") e.fish=b.off?0:until; else if(b.op==="bug") e.bug=b.off?{until:0,ids:[]}:{until,ids:b.ids||[]}; else if(b.op==="dig") e.dig=b.off?0:until;
   else if(b.op==="drop") e.drops.push({id:now.toString(36)+Math.random().toString(36).slice(2,6),k:b.k,b:b.b||"",n:b.n||1,x:b.x,z:b.z,until,...(b.p?{p:1}:{})});
   else if(b.op==="clear") e.drops=b.k?e.drops.filter(d=>d.k!==b.k):[]; else if(b.op==="stop"){ e.fish=0; e.bug={until:0,ids:[]}; e.dig=0; e.free=0; e.drops=[]; } return e; }
 const evtRe=hub=>{ if(hub===2) return; if(hub){ try{ if(sheetKind==="ah") HANDLERS.ahOpen(); }catch(e){} return; } evtOpen(); };
