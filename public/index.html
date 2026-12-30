@@ -934,7 +934,7 @@ const MZ_ENTRY=(()=>{
 if(/^(yunhu-live-|localhost|127\.)/.test(location.host)){
   for(const [file,version] of [["yunhu-trail",4],["yunhu-gate",5]])
     document.write('<script src="/v35/'+file+'.js?v='+version+'"><\/script>');
-  const anCss=document.createElement("link");anCss.rel="stylesheet";anCss.href="/annie/street.css?v=1";document.head.appendChild(anCss);
+  const anCss=document.createElement("link");anCss.rel="stylesheet";anCss.href="/annie/street.css?v=2";document.head.appendChild(anCss);
   window.MZ_YUNHU_ON=1; document.write('<script src="/three-maps/lakewild/data.js?v=135"><\/script>');
 }
 </script>
@@ -19052,7 +19052,7 @@ const MMAP=(()=>{
   const pois=()=>Object.keys(stations).filter(k=>!SKIP.has(k)&&label(k)&&!/^tw:(house|soon):/.test(k)&&(!/^tw:lot:/.test(k)||(typeof LIFE!=="undefined"&&LIFE&&LIFE.isHome&&LIFE.isHome(k)))).map(k=>({k,n:label(k),x:stations[k].approach.x,z:stations[k].approach.y,c:catOf(k)}))
     .concat(window.MZ_YUNHU_ON&&LIFE?.anniePoint&&!ISL.on?[{k:"annie",n:"Annie",...LIFE.anniePoint(),c:CAT[4]}]:[]);
   // Put her portrait next to the actual pin so neighbouring destinations remain visible.
-  const annieHead16={complete:true,naturalWidth:0};
+  const annieHead16=new Image();if(window.MZ_YUNHU_ON)annieHead16.src="/annie/icon.webp";
   function drawAnnie16(g,x,y,d){
     g.save();g.translate(x,y);g.scale(d,d);
     g.beginPath();g.arc(0,0,4,0,Math.PI*2);
@@ -25293,6 +25293,7 @@ function talk(n){
     const action=qNow();if(action?.t==="💬 阿嬤"){action.f();return;}
   }
   const R=NR(n.id), day=today(); let gain=0; if(R.d!==day){ R.d=day; R.a=Math.min(100,R.a+1); gain=1; } const t=tier(R.a), inTemple=!!(n.tv&&!(TOWNX&&TOWNX.on)), pool=inTemple?(TEMPLE_L[n.id]||[]).concat(TEMPLE_G):n.L[t].concat(t?n.L[t-1]:[]); let line=pool[(Math.random()*pool.length)|0]; if(typeof line==="function") line=line(); /* (12/8: a line can depend on the hour — the shop people on their break) */
+  if(!inTemple)line=anWelcomeLine(n.id)||line;
   for(const k of [10,30,60]) if(R.a>=k&&!(R.r&GF[k])){ R.r|=GF[k]; const G=GIFTS[k]; bag.coins+=G[0]; if(G[1]) bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+G[1]); let fu=""; if(G[2]&&typeof ROOMX!=="undefined"&&ROOMX) try{ fu=ROOMX.grant(G[2]); }catch(e){}
     line+=`……對了，這個送你。`; setTimeout(()=>toast(`🎁 ${n.n}送你：${[G[0]?G[0]+" 平安幣":"",G[1]?G[1]+" 枚扭蛋幣":"",fu?"「"+fu+"」":""].filter(Boolean).join("、")}`,3600),600); try{ profSave(true); }catch(e){} }
   save(); if(gain) try{ tone(880,.08,.04,"triangle"); }catch(e){} npcSheet(n,line); }
@@ -25860,7 +25861,7 @@ HANDLERS.lfWear=v=>{ const [i,n]=v.split(":").map(Number); wearNow(i,n); salon(k
 HANDLERS.lfBuy=v=>{ const [i,n]=v.split(":").map(Number), k=kindOf(i), j=n-SLOT[k][1], P=priceOf(k,j), o=OWN(); if(j<0||owned2(k,j)) return; if(bag.coins<P&&!me.sp){ try{ buzz(); }catch(e){} toast(`平安幣不夠（還差 ${P-bag.coins}）`,2400); return; } if(!me.sp) bag.coins-=P; if(!ownHas(k,j)){ const kk=ownKey(k,j); o[kk]=(+o[kk]||0)+2**(j%30); } save(); try{ chaChing(); statInc("lfBuy"+k); }catch(e){} wearNow(i,n); toast("換好了！好看喔",2200); salon(k); };
 /* 小鎮街角 · Annie  ── 13 張回憶以固定位元記錄，測試副本永遠不進 LF。 */
 const annieCards=[["阿光","第二十四張","照相館","聊聊最後一格底片","阿光｜你要我自己的照片？等一下，我找一下。\n玩家｜這整面牆都是你拍的，沒有一張有你？\n阿光｜底片有二十四格，前二十三格都給客人。最後一格才輪到我。\n玩家｜誰幫你按的？\n阿光｜我媽。她喊「阿光，看這裡」，我就笑了。","他笑起來有酒窩耶。……你怎麼把相簿闔起來了？我還沒看他的頭髮。","背面有一行小小的鉛筆字。『這次有看鏡頭，媽。』"],["阿翔","等你看日出","天后山露營地","望月丘陵挖到的山松果、湖岸漂木或乾芒草束，任選一件","阿翔｜你幫我找個東西把相片墊高好不好？桌腳有點跛。\n玩家｜你拿相片墊桌腳？\n阿翔｜先救出來再罵我。這張我從那塊石頭跑了九次，才趕上倒數。\n玩家｜你怎麼只戴了一半帽子？\n阿翔｜第九次有點趕。","等一下，他手伸出來這邊可不可以放大？我在看……袖口。","日出那天他五點就起床。背面寫的卻是『下次記得叫醒你。』"],["Kevin","未說的花語","美容院","把 Annie 的評語帶給 Kevin，聊聊「修一點點」到底是多少。","Kevin｜你跟那個剛回國的說，我這個叫自然蓬鬆。\n玩家｜她剛在路口說，你那個叫「客人回家洗完，隔天再來問你怎麼吹」。\nKevin｜行。你來評評理。客人說「修一點點」，到底是多少？\n玩家｜我覺得要先讓客人比給你看。\nKevin｜……照片給你。這句不准跟她說是你教我的。","拍照還自備電風扇。他那張價目表上怎麼沒寫，這個髮型要含一台風扇？","花遮住了半邊的鬢角。Annie 拿便利貼在空白處畫出她認為應該修掉的那一撮。"],["阿凱","陪你再一趟","老街東段","香菇雞湯、番茄炒蛋或鹹粥，任選一份。打工拿到的鹹粥也收","阿凱｜有沒有吃的？我腿軟，站不起來拿相簿。\n玩家｜你今天又去爬山？\n阿凱｜兩趟。\n玩家｜練體力喔？\n阿凱｜第一趟爬到山頂，才發現墨鏡還在家。\n玩家｜所以第二趟是為了……\n阿凱｜這張啊。你自己看，差很多。","……他有沒有說下次幾點要去？我阿嬤最近想運動。\n阿嬤｜我膝蓋剛貼好，你不要亂講喔。","同一張照片洗了兩份，一份背面寫『有戴』，另一份寫『這張不要給人看』。"],["文雄老闆","無名相簿","書店","替他從書架找出當書籤的照片","文雄｜有一張，夾在《如何克服害羞》裡。\n玩家｜那本書在哪？\n文雄｜在櫃檯下面。\n玩家｜暢銷書怎麼藏下面？\n文雄｜有人拿去結帳，我就要解釋照片是誰。\n玩家｜我幫你換張書籤？\n文雄｜好。麻煩用背面朝上。","你有沒有發現，他從頭到尾沒抬頭？……他一抬頭，我倒是馬上低頭了。","紙角有一道書脊壓出來的痕。『第七頁。今天有跟她說早安。』"],["小潘","圖鑑之外","收藏家小屋","雲湖挖到的小洞天湖石、睡醒的蓮蓬或半截晚風笛，任選一件","小潘｜我拿我的照片跟你換一件雲湖的收藏。\n玩家｜成交。\n小潘｜等等，那個透明套要還我。\n玩家｜你這張也有編號？\n小潘｜有，孤品。世界上最後一次有這麼多頭髮。","他說孤品喔？你再去問一下有沒有複本。……透明套啦，我要透明套。","收藏欄上寫著『產地　天后小鎮。保存狀況　本人覺得很好。』"],["阿哲","偷偷全糖","60風飲料店","蜂蜜罐一個或糖一份。蜂蜜罐可在小鎮挖到，糖在雜貨店有賣","阿哲｜拿一點甜的來，我教你怎麼看這張。\n玩家｜這是你第一天上班？\n阿哲｜嗯。你看，我那天笑得多開心。\n小安｜他以為拍照的時候可以不用搖飲料。\n阿哲｜拍完她說，剛剛那杯忘了加糖。","那頭瀏海整整齊齊的，帽子摘下來也沒塌。我明天去買一杯，順便問他怎麼戴的。","杯貼寫『無糖』，旁邊用鉛筆補了一句『自己那杯偷偷全糖』。"],["阿龍老闆","留給秀琴","元氣早餐店","問問那盤蘿蔔糕後來給了誰","阿龍｜那時候我天天送她早餐，風雨無阻。\n秀琴｜蘿蔔糕。連送三十二天。\n阿龍｜第三十三天妳就自己來店裡了。\n秀琴｜我來叫你換蛋餅。\n阿龍｜妳看，她連第幾天都記得。\n秀琴｜……照片你拿去啦。","阿嬤說阿龍叔以前很會追人。我本來不信。三十二天，我連同一間早餐店都沒辦法去那麼久。","背面只有兩個字。『秀琴。』相紙上還沾著一點油。"],["許伯","初遇香草","中藥行","跟他核對照片裡那支冰的口味","許伯｜這張可以。你先幫我看看，我手裡拿什麼口味？\n玩家｜香草。\n許伯｜那就對了。她第一次問我要吃什麼，我緊張到只敢照招牌第一行念。\n玩家｜後來呢？\n許伯｜後來她看到我就先挖好了。我哪捨得換。","五十年都點同一個口味喔。你等一下，我去買兩支。阿嬤那支要先拿杯子接著，她吃得慢。","最早的冰店價目表，香草排在第一行。"],["老王","月櫻初試","大河橋邊","給他看今天的漁獲，交一尾鯉魚、吳郭魚或鯽魚。大小不限","老王｜借一尾魚，我教你看照片的訣竅。\n玩家｜你要拿去煮嗎？\n老王｜鏡頭在這裡，手往前一點。再前一點。\n玩家｜這樣看起來魚好大！\n老王｜對。阿財那張就是這樣拍的。\n玩家｜那你的呢？\n老王｜……我這張在拍月亮。","這一頁我翻回去三次。他們兩個到底在比魚，還是在比誰比較會拍？","背面寫著『明天四點半，老地方。』"],["阿財伯","再比一場","釣具行","請他說說手上那盞燈。跟老王誰先拿都可以","阿財伯｜天都黑了還不回家，老王那傢伙。\n玩家｜那你提燈去找他？\n阿財伯｜我去看他有沒有偷釣。\n玩家｜你還帶兩個便當喔？\n阿財伯｜第二個是怕我自己吃不飽。","我問阿嬤，他們誰比較厲害。她說三十年了，沒人比得過他們兩張嘴。","也是『明天四點半，老地方。』兩張湊齊時，讓玩家把照片翻過來並排看。"],["阿土伯","榕樹之約","天后大廈附近","小鎮挖到的舊報紙或泛黃的老照片，任選一件","阿土伯｜找張舊紙給我墊著，這相簿黏住啦。\n玩家｜這張在大榕樹下拍的？\n阿土伯｜對。晴子在旁邊一直喊頭低一點、再低一點。\n玩家｜她那麼會拍喔？\n阿土伯｜她嫌我擋到她剛種的花。","原來我阿嬤年輕時就這麼會指揮人。……你不要跟她講我這樣說。","有一行熟悉的字。『花有拍到，這張可以。晴子。』"],["小胖","第一支送你","美食廣場","陪小胖蓋一個冰淇淋章，免交物品，也不用先集滿其他印章","小胖｜我的黃金時期就是現在！\n玩家｜怎麼說？\n小胖｜我今天有兩支冰啊。這支給你。\n玩家｜那照片呢？\n小胖｜我挑好了。阿嬤說這張最像我，因為嘴巴還沒擦。","這張我不修。嘴角那一點冰要留著。\n小胖｜那我可以再吃一支嗎？\nAnnie｜你先去洗手。","他自己在背面蓋了一個歪歪的甜筒章。這張收在封底。"]];
-const annieMedia=false;
+const annieMedia=true;
 let anDemo=null, anTry=null, anScene=null, anSaveTimer=0;
 const anNew=()=>({s:0,photos:0});
 function anChair(){return !!(window.MZ_YUNHU_ON&&me?.sp)}
@@ -25882,7 +25883,7 @@ function anCount(){const a=annieState();return annieCards.filter((c,i)=>a.photos
 function anBtn(act,t,v='',p=false){return `<button type="button" class="${p?'primary':'secondary'}" data-act="${act}" data-v="${esc(String(v))}">${t}</button>`}
 function anRow(...buttons){return '<div class="anRow">'+buttons.join('')+'</div>'}
 function anSay(t,n='Annie'){
-  return `<div class="anSay">${n==='Annie'?'<span class="anMonogram" aria-hidden="true">A</span>':''}<div><b>${esc(n)}</b>${esc(t)}</div></div>`
+  return `<div class="anSay">${n==='Annie'?'<img src="/annie/icon.webp" alt="">':''}<div><b>${esc(n)}</b>${esc(t)}</div></div>`
 }
 function anPage(kind,title,html){
   const test=annieTesting();
@@ -25900,9 +25901,70 @@ function anVisit(){
 }
 function anFind(){if(window.MZ_REGX?.k||SHOPX?.on)return toast('請先回到小鎮街上。');closeSheet();annieTrack()}
 HANDLERS.anFind=anFind;
+/* Annie 回鎮。角色完成登入的台灣日期只寫一次，和接任務、好感次數分開。 */
+let anCheckAgain=0;
+function anLoginTick(){
+  if(!window.MZ_YUNHU_ON||Number.isInteger(bag.lf?.annie?.welcomeDay)||annieTesting())return;
+  if(!meAv||firstVisitPending||SAVE.dead||SAVE.migrate||SAVE.migBusy||window.MZ_NOBAGSAVE||document.hidden)return;
+  if(!me?.sp&&(!SAVE.on||!SAVE.sid))return;
+  const now=Date.now();
+  if(now<anCheckAgain)return;
+  anCheckAgain=now+500;
+  try{if(localStorage.getItem('mz.pend'))return}catch(e){}
+  const a=annieState();
+  a.welcomeDay=today();
+  annieSave();
+}
+function anFirstLoginDay(){
+  if(!window.MZ_YUNHU_ON)return false;
+  const a=annieTesting()?anDemo.a:bag.lf?.annie;
+  return !!a&&a.welcomeDay===today()&&!(annieTesting()&&anDemo.tomorrow);
+}
+const anWelcomeTalk={
+  po:[[1,'你有遇到我孫女 Annie 嗎？她去國外念髮型設計，以前練習綁頭髮，都是拿阿嬤的頭來綁。'],
+      [2,'她現在剪個頭髮，人家要提前好幾個月約。啊我早上才說瀏海有點長，她連早餐都沒吃就拿剪刀來了。']],
+  lin:[[4,'我翻雜誌看到一行小字，寫著「髮型設計／Annie」。晴子一看，連我這本都抱回去啦！']],
+  kai:[[8,'晴子阿嬤的孫女回來了！我剛跑完天后山，她看我一眼就說，這個髮型下次記得逆著風跑回去。']],
+  pang:[[16,'Annie 姊姊說剪瀏海的時候要閉眼睛。我一閉眼睛，冰淇淋就滴到褲子上了……']],
+  tu:[[32,'Annie 出國留學那年，晴子天天問我那邊幾點。今天她沒問，牽著孫女的手從我面前走過去，笑得喔！']],
+  k_photo_0:[[64,'那位知名髮型設計師 Annie，原來是晴子阿嬤的孫女！她小時候的證件照還是我爸拍的。']],
+  annie:[[256,'我阿嬤有沒有拿雜誌給你看？她把我的名字圈起來，旁邊還寫「我孫女」。……你那本也有喔？']],
+  k_beauty_0:[[128,'Annie？我看過她在國外的作品。剪得怎樣？你坐好，我剪給你比。']]
+};
+function anWelcomeLine(id){
+  const lines=anWelcomeTalk[id];
+  if(!Array.isArray(lines)||!anFirstLoginDay())return '';
+  const a=annieState(),next=lines.find(([bit])=>!(a.welcomeRead&bit));
+  if(!next)return '';
+  a.welcomeRead=(a.welcomeRead|0)|next[0];
+  annieSave();
+  return next[1];
+}
+function anWelcomeStore(k,lines){
+  const id=k==='tw:photo'?'k_photo_0':k==='tw:beauty'?'k_beauty_0':'';
+  const text=id&&anWelcomeLine(id);
+  return text?lines.concat([[0,text]]):lines;
+}
+const anWelcomeIntro=[
+  ['Annie','欸，等一下。你後面有一撮頭髮翹起來了……好，這樣順多了。'],
+  ['Annie','啊，忘了說。我叫 Annie，晴子阿嬤的孫女，剛從國外回來。'],
+  ['阿嬤','她出國念髮型設計，現在可是很有名的設計師喔！來，阿嬤拿雜誌給你看。'],
+  ['Annie','阿嬤！我明明只寄了一本給妳，妳怎麼有一整袋？'],
+  ['阿嬤','一本我自己看，其他的要拿去給人家看啊。'],
+  ['小鎮街角','Annie 紅著臉把雜誌塞回袋裡，順手接過阿嬤拎著的兩大袋菜。'],
+  ['Annie','等一下，妳瀏海怎麼一邊高一邊低？'],
+  ['阿嬤','我自己剪的啊。你看，這孩子一回來就嫌我亂剪。']
+];
+function anSceneLines(k){
+  if(k!=='hello')return anPlays[k];
+  if(anFirstLoginDay())return anWelcomeIntro.concat(anPlays.hello.slice(2));
+  return [anPlays.hello[0],['Annie','嗨，我是 Annie，晴子阿嬤的孫女。你來得剛好，幫我評評理。'],...anPlays.hello.slice(1)];
+}
+/* END Annie 回鎮 */
+
 const anPlays={
  hello:[
-  ['小鎮街角','剛從國外回來的 Annie 蹲下來，替晴子阿嬤綁好鬆掉的鞋帶。行李箱還沒打開，她就陪阿嬤出門散步了。'],
+  ['小鎮街角','一個圍著工作裙的女孩蹲下來，替晴子阿嬤綁好鬆掉的鞋帶。'],
   ['阿嬤','這孩子在國外替人家剪頭髮，回來第一件事就嫌我亂剪。'],['Annie','妳拿廚房剪刀剪瀏海。我不嫌妳，難道嫌那把剪刀？'],
   ['阿嬤','妳不要看現在這樣。我年輕的時候，鎮上的男生喔，一個個都帥得跟什麼一樣。'],['Annie','我昨天一下車就看到一個穿拖鞋追垃圾車的。妳說誰？'],
   ['阿嬤','全部啊。'],['Annie','……等一下。妳說全部？'],
@@ -25921,9 +25983,9 @@ const anPlays={
   ['阿嬤','剪好妳幫我拍一張喔？'],['Annie','拍兩張。第二張我坐妳旁邊。'],['阿嬤','那妳這次回來要待幾天？'],
   ['Annie','妳瀏海兩個禮拜就長回來了。我走了，妳又要拿廚房剪刀剪喔？'],['阿嬤','那明天早餐吃什麼？'],['Annie','妳不要又早起。我去買。']]
 };
-function anRun(k){anScene={k,i:0};anDraw()}
+function anRun(k){anScene={k,i:0,lines:anSceneLines(k)};anDraw()}
 function anDraw(){
-  const {k,i}=anScene, lines=anPlays[k],last=i+3>=lines.length;
+  const {k,i,lines}=anScene,last=i+3>=lines.length;
   anPage('Story',k==='end'?'少了一張':'戀與深淵',
     '<div class="anSub">'+(k==='hello'?'晴子阿嬤的孫女':'小鎮街角')+'　'+(1+Math.floor(i/3))+' / '+Math.ceil(lines.length/3)+'</div>'+
     lines.slice(i,i+3).map(([n,t])=>anSay(t,n==='玩家'?(me.name||n):n)).join('')+
@@ -25935,7 +25997,7 @@ HANDLERS.anLine=v=>{
   if(!anScene||sheetKind!=='lfNpcAnStory'||!anVisit())return;
   const {k,i}=anScene;
   if(+v===-1&&i>=3){anScene.i-=3;return anDraw()}
-  if(+v===1&&i+3<anPlays[k].length){anScene.i+=3;return anDraw()}
+  if(+v===1&&i+3<anScene.lines.length){anScene.i+=3;return anDraw()}
   anScene=null;
   const a=annieState();
   if(k==='hello'&&!a.s){a.s=1;annieSave();return anAlbum()}
@@ -25943,7 +26005,7 @@ HANDLERS.anLine=v=>{
   if(['four','pair','rivals','eight'].includes(k)){a[k]=1;annieSave()}
   annieTalk();
 };
-function anFamily(){return '<div class="anLetter"><small>小鎮拾光　／　最後一頁</small><b>晴子阿嬤 ＆ Annie</b>阿嬤悄悄牽住 Annie 的手。<br>「這張妳要洗兩份喔。」</div>'}
+function anFamily(){return '<div class="anPortrait"><img src="/annie/family.webp" alt="晴子阿嬤和 Annie 在街角牽著手"></div>'}
 HANDLERS.anShutter=v=>{
   const a=annieState();
   if(sheetKind!=='lfNpcAnCamera'||!anVisit()||a.s!==1||anCount()!==13)return;
@@ -25980,7 +26042,8 @@ function annieTalk(){
     if(n>=8&&!a.eight)return anRun('eight');
     if(n===13)return anRun('end');
   }
-  anMenu();
+  const news=anWelcomeLine('annie');
+  anMenu(news);
 }
 function anMenu(msg=''){
   if(!anVisit())return;
@@ -26003,7 +26066,7 @@ HANDLERS.anChat=()=>{
 };
 function anAlbum(){
   const a=annieState();if(!a.s)return anFind();
-  anPage('Album','戀與深淵　'+anCount()+' / 13','<div class="anSub">小鎮拾光　／　文字相簿</div><p>'+esc(anHint())+'</p>'+
+  anPage('Album','戀與深淵　'+anCount()+' / 13','<div class="anSub">小鎮拾光　／　動態相簿</div><p>'+esc(anHint())+'</p>'+
    '<div class="anGrid">'+annieCards.map(([n,t,loc],i)=>{
     const got=!!(a.photos&(1<<i));
     return `<button class="anCard${got?' got':''}" data-act="anPhoto" data-v="${i}">
@@ -26024,9 +26087,20 @@ function anniePhoto(i,earned=false,back=false){
     (annieMedia?video:'<div class="anInk">'+esc(ink)+'</div>')+
     (first?anSay('完了，這根本是戀與深淵。')+anSay('深淵？',me.name||'玩家')+anSay('我已經放大四次了，還停在第一張。'):'')+anSay(msg)):
     '<p><b>'+esc(loc)+'</b></p><p>'+esc(req)+'</p>'+anSay(annieNeed(i),anHasLabel(i)))+
-    anRow(anBtn('anAlbum','回相簿'),got?anBtn('anFlip',back?'看題字':'回顧對話',i+':'+(back?0:1),true):'')+
+    anRow(anBtn('anAlbum','回相簿'),got?anBtn('anFlip',back?'看正面':'翻到背面',i+':'+(back?0:1),true):'')+
     (got&&!back&&annieMedia?anRow(anBtn('anPlay','重播動態照片')):'')+
     annieBackToShop(i));
+  const clip=got&&!back&&sheetBody.querySelector?.('.anBook video');
+  if(clip){
+    const fallback=()=>{
+      if(!clip.isConnected||!clip.hasAttribute('src'))return;
+      const img=document.createElement('img');img.className='anSnap';img.alt=n+'・'+t;img.src=clip.poster;
+      clip.replaceWith(img);
+      sheetBody.querySelector('[data-act="anPlay"]')?.closest('.anRow')?.remove();
+    };
+    clip.addEventListener('error',fallback,{once:true});
+    if(clip.error)fallback();
+  }
   sheetBody.scrollTop=0;
 }
 function anHasLabel(i){return annieHas(i)?'現在就能去找他':'借照條件'}
@@ -26243,7 +26317,7 @@ function anShoot(){
 
 /* 主委工具 · 只限測試服與本機。角色測試用記憶體副本，沒有任何帳號寫入。 */
 function anSandbox(s=1,n=0,h=0){
-  anDemo={a:{s,photos:(1<<n)-1},r:{a:h,d:-1,g:-1},coins:500000,own:[]};
+  anDemo={a:{s,photos:(1<<n)-1,welcomeDay:today()},r:{a:h,d:-1,g:-1},coins:500000,own:[]};
   if(n===13)Object.assign(anDemo.a,{four:1,rivals:1,eight:1,pair:1});
 }
 function anTestMenu(){
@@ -26258,7 +26332,8 @@ function anTestMenu(){
     anRow(anBtn('anStart','收滿 4 張','four'),anBtn('anStart','收滿 8 張','eight'),anBtn('anStart','最後一張','last'))+
     anRow(anBtn('anStart','13 張交件','end'),anBtn('anStart','原地試髮','style'))+
     anRow(anBtn('anStart','阿嬤的梳妝台','comb'),anBtn('anStart','三地街拍','road'))+
-    (a?.s===2?'<div class="anSub">調整測試好感</div>'+anRow(...[0,10,30,60,100].map(v=>anBtn('anRank',v,v)))+anRow(anBtn('anDemoDay','模擬隔天'),anBtn('anStyle','再試髮')):'')+
+    (a?.s===2?'<div class="anSub">調整測試好感</div>'+anRow(...[0,10,30,60,100].map(v=>anBtn('anRank',v,v)))+anRow(anBtn('anStyle','再試髮')):'')+
+    (a?anRow(anBtn('anNews',anFirstLoginDay()?'首日閒聊':'查看隔天'),anBtn('anDemoDay','模擬隔天')):'')+
     anRow(anBtn('anWarp','移到 Annie 身旁'),anBtn('chairBack','主委工具'))+
     (a?.s===1?'<div class="anSub">點選鎮民，直接測借照和交件</div><div class="anOptions">'+annieCards.map(([n],i)=>anBtn('anSimCard',(a.photos&(1<<i)?'✓ ':'')+n,i)).join('')+'</div>':''));
 }
@@ -26272,9 +26347,15 @@ HANDLERS.anStop=()=>{
   if(!annieTesting())return;
   closeSheet();anScene=null;anDemo=null;anGiftPick=null;toast('已退出 Annie 測試，原本的進度已恢復。',2500);
 };
+HANDLERS.anNews=()=>{
+  if(!annieTesting()||sheetKind!=='lfNpcAnTest')return;
+  const names={annie:'Annie',po:'晴子阿嬤',lin:'林阿姨',kai:'阿凱',tu:'阿土伯',pang:'小胖',k_photo_0:'阿光',k_beauty_0:'Kevin'};
+  const first=anFirstLoginDay();
+  anPage('News',first?'首日閒聊':'隔天的街角',first?Object.entries(names).map(([id,n])=>anWelcomeTalk[id].map(([,t])=>anSay(t,n)).join('')).join(''):'<p>鎮民已經恢復平常的對話。借照和造型進度不變。</p>');
+};
 HANDLERS.anDemoDay=()=>{
   if(!annieTesting())return;
-  const {a,r}=anDemo;r.d=r.g=a.bday=-1;toast('已重設測試副本的每日次數。');anTestMenu();
+  const {a,r}=anDemo;anDemo.tomorrow=true;r.d=r.g=a.bday=-1;toast('試玩已到隔天，村民恢復日常對話。');anTestMenu();
 };
 HANDLERS.anRank=v=>{
   if(!annieTesting()||![0,10,30,60,100].includes(+v))return;
@@ -26324,7 +26405,7 @@ HANDLERS.anLake=()=>anMap('lake');
 HANDLERS.anTown=()=>anMap('town');
 /* end Annie street quest */
 
-L.tick3=dt=>{ if(anTry&&sheetKind!=="lfNpcAnStyle")anExit(); if(window.MZ_YUNHU_ON)anShotTick(); if(PV&&sheetKind!=="lfSalon") endTry();  };
+L.tick3=dt=>{ if(anTry&&sheetKind!=="lfNpcAnStyle")anExit(); if(window.MZ_YUNHU_ON){anLoginTick();anShotTick()} if(PV&&sheetKind!=="lfSalon") endTry();  };
 L.more2=k=>{ if(k==="tw:barber"){ barber(); return true; } if(k==="tw:beauty"){ beauty(); return true; } return L.more3?L.more3(k):false; };
 
 /* ---------- 小吃廣場的兩個攤位: 擠冰淇淋 (stack the swirls straight) and 中藥對對碰 (find the pairs) ---------- */
@@ -26699,7 +26780,7 @@ L.keeper=(k,open)=>{ const K=KEEP[k]; if(!K) return false; if(K.soon&&!me.sp){ t
     try{ openSheet("shut",`🕒 ${nm}${bk?"休息時間":"休息中"}`,`<p class="lead" style="text-align:center;font-size:20px;margin:6px 0">營業時間<br><b style="font-size:26px;color:#ffd76a">${hrs(k)}</b></p><p class="note" style="text-align:center">休息時間：每天 ${bks}${bk?"":"（店員會出來散步）"}</p><p class="note" style="text-align:center">現在 ${nowS}・${bk?`${who}出來散步了，在附近找找看，可以跟他們聊天、送東西<br>${wh?wh+" 小時 ":""}${wm} 分鐘後回來上班`:`${who}不在店裡<br>${wh?wh+" 小時 ":""}${wm?wm+" 分鐘":""}後開門`}</p>`); }catch(e){ toast(`🕒 ${nm}休息中（營業時間 ${hrs(k)}）`,3600); } return true; }
   try{ if(typeof KA==="function"){ const A=KA(k); if(A.d!==today()){ A.d=today(); A.a=Math.min(100,A.a+1); save(); } } }catch(e){}
   ivOpen(k,open); const go=()=>{ if(IV.opened) return; IV.opened=true; const run=()=>{ try{ (K.go||(()=>open&&open()))(); }catch(e){ console.warn(e); } }; const resume=()=>{ try{ const er=erAt(k); if(er){ erSheet(er,run); return; } }catch(e){ console.warn("errand",e); } run(); }; if(!annieShopOffer(k,resume))resume(); };
-  const S=KS[k]; const full=Date.now()-(K._last||0)>180e3; K._last=Date.now(); let lines=full?(K.fights?[...K.fights[(Math.random()*K.fights.length)|0],...K.end]:K.lines):K.quick; const openAt=full&&K.openAt!=null?K.openAt:lines.length;
+  const S=KS[k]; const full=Date.now()-(K._last||0)>180e3; K._last=Date.now(); let lines=full?(K.fights?[...K.fights[(Math.random()*K.fights.length)|0],...K.end]:K.lines):K.quick; lines=anWelcomeStore(k,lines); const openAt=full&&K.openAt!=null?K.openAt:lines.length;
   try{ const A=KA(k), t=A.a>=60?3:A.a>=30?2:A.a>=10?1:0; if(t&&GOSSIP[k]&&Math.random()<.45) lines=lines.concat([[0,GOSSIP[k][t-1][0].replace(/^[^：]+：「?/,"").replace(/」?（.*）$|」$/,"")]]); }catch(e){}
   let i=0; const next=()=>{ if(!IV.scene||IV.k!==k) return; if(i===openAt) go(); if(i>=lines.length){ S.busy=false; S.mode=(K.mode==="doze"||S.inv)?"idle":K.mode; go(); return; } const [w,text]=lines[i++];
     if(w==="wake"){ S.mode="wake"; S.t=0; try{ tone(880,.08,.06,"square"); }catch(e){} setTimeout(next,700); return; } if(K.mode==="argue"&&w>=0) S.spk=w; if(w===-1||/幫忙|要不要/.test(text)){ S.mode="idle"; S.inv=1; } /* (asking you: everyone turns to look at you) */ ivLine(w,text); setTimeout(next,Math.min(3600,1000+text.length*95)); };
