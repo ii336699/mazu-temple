@@ -15,7 +15,7 @@ module.exports=h=>{
   H("const LAMPM={};",`
 /* ny27lamp. The chair's grant, never imported room.inv, controls ownership.
    Keep the same existing post-HSTART layout import guards as the other recent furnishings. */
-const NY27L=FURN.push({id:"ny27lamp",n:"火樹銀花桌燈",c:"lamp",src:"ny27",p:0,k:0,
+const NY27L=FURN.push({id:"ny27lamp",n:"火樹銀花煙火燈",c:"lamp",src:"ny27",p:0,k:0,
  w:.582,h:.84412,d:.558,small:true,wall:false,hide:false,top:0,ly:.58,lx:.018})-1;
 const ny27LampOwn=()=>Number(CoutureGift.has("ny27lamp"));
 /* Share the room's fixed point-light pool. Each instance has its own glow materials

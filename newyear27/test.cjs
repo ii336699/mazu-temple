@@ -42,9 +42,9 @@ async function call(uid,p,b,sign=false){
   return (await worker.fetch(req,env)).json()
 }
 const parts=['hb_ny27','ny27lamp','ny27noir','ny27red'],bundle='ny27pack'
-const pack={to:'bbbb2222',kind:'x',k:bundle,n:1}
+const item={to:'bbbb2222',kind:'x',n:1}
 const own={kind:'x',k:'couture',to:'me',n:1,own:1}
-const gifts=u=>call(u,'/gifts'),give=opts=>call(A,'/gift',{...pack,...opts},true)
+const gifts=u=>call(u,'/gifts'),give=(k,opts={})=>call(A,'/gift',{...item,k,...opts},true)
 function same(a,b){assert.deepEqual([...a].sort(),[...b].sort())}
 function raffle(k){
   const pr={}
@@ -52,156 +52,182 @@ function raffle(k){
   pr.A[0].l=[{t:'x',k,n:1}]
   return ichiOpt({pr})
 }
-async function delivered(u,rights){
+async function delivered(u,rights,notices=rights){
   const res=await gifts(u)
-  same(db.get('couture:'+u),rights)
-  same(res.couture,rights)
-  assert.deepEqual(res.gifts.map(g=>[g.kind,g.k,g.n]),[['x',bundle,1]])
+  same(db.get('couture:'+u)||[],rights);same(res.couture,rights)
+  same(res.gifts.map(g=>g.k),notices)
+  for(const g of res.gifts)assert.deepEqual([g.kind,g.n,g.from],['x',1,'主委'])
   assert.deepEqual((await gifts(u)).gifts,[])
+  return res.gifts
 }
-async function quiet(u,rights=[]){
-  const box=await gifts(u)
-  same(box.couture,rights)
-  assert.deepEqual(box.gifts,[])
-}
+const quiet=(u,rights=[])=>delivered(u,rights,[])
 const all={to:'all',online:false},current={to:'all',online:true},chosen={to:'selected',pids:['bbbb2222','cccc3333']}
-const timer=(on,k=bundle,n=1)=>({add:[{id:'ny27',at:now+HOUR,k:'gift',on,g:{kind:'x',k,n}}],del:[]})
-async function sent(opts,n){
-  const result=await give(opts)
-  assert.equal(result.ok,true,JSON.stringify(opts))
-  assert.equal(result.sent,n,JSON.stringify(opts))
+const timer=(on,k,n=1)=>({add:[{id:'nysend',at:now+HOUR,k:'gift',on,txt:'新年快樂',g:{kind:'x',k,n}}],del:[]})
+async function sent(k,opts,n){
+  const result=await give(k,opts)
+  assert.equal(result.ok,true,JSON.stringify({k,opts}))
+  assert.equal(result.sent,n,JSON.stringify({k,opts}))
+  return result
 }
-async function direct(){
+async function chair(){
   reset()
   assert.equal((await call(A,'/gift',own)).ok,false)
-  assert.equal((await call(A,'/gift',pack)).ok,false)
-  assert.deepEqual((await gifts(A)).couture,[])
-  assert.equal((await call(A,'/gift',own,true)).ok,true)
-  const chair=await gifts(A)
-  assert.deepEqual(chair.gifts,[])
-  for(const id of parts)assert(chair.couture.includes(id),'Missing chair grant '+id)
-  assert(!chair.couture.includes(bundle))
-  assert(!raffle('prismhat').why,'Control raffle fixture must be valid')
-  for(const k of [bundle,...parts]){
-    for(const bad of [{online:true},{n:2},{kind:'acc'},...(k===bundle?[]:[all,current,{to:'online'},chosen])])
-      assert.equal((await give({...bad,k})).ok,false,JSON.stringify({k,...bad}))
-    assert.equal((await call(B,'/pgift',{...pack,k,to:'cccc3333'})).ok,false,'Player transfer '+k)
-    assert(raffle(k).why,'Unexpected raffle prize '+k)
-    if(k!==bundle)for(const on of [0,1])
-      assert.equal((await call(A,'/schedule',timer(on,k),true)).ok,false,'Scheduled single '+k)
+  await quiet(A)
+  const chair=await call(A,'/gift',own,true)
+  assert.equal(chair.ok,true)
+  for(const res of [chair,await call(A,'/me'),await gifts(A)]){
+    for(const id of parts)assert(res.couture.includes(id),'Missing chair entitlement '+id)
+    assert(!res.couture.includes(bundle))
   }
-  assert.equal((await give({to:'dddd4444'})).ok,false)
-  for(const uid of [B,C]){
-    const r=await gifts(uid)
-    assert.deepEqual(r.couture,[]);assert.deepEqual(r.gifts,[])
-  }
-  const r=await give()
-  assert.equal(r.ok,true);assert.equal(r.duplicate,false);assert.equal(r.added,4)
-  await delivered(B,parts)
-  assert(pings.length>0&&pings.every(p=>p.to===pack.to&&!p.all))
-  assert.deepEqual((await gifts(C)).gifts,[])
-  const retry=await give()
-  assert.equal(retry.ok,true);assert.equal(retry.duplicate,true);assert.equal(retry.added,0)
-  assert.deepEqual((await gifts(B)).gifts,[]);same(db.get('couture:'+B),parts)
-  // Existing ownership must survive a partial delivery, without duplicate notifications.
-  await st.put('couture:'+C,['fortunecrown','ny27noir','hb_ny27'])
-  const partial=await give({to:'cccc3333'})
-  assert.equal(partial.ok,true);assert.equal(partial.duplicate,false);assert.equal(partial.added,2)
-  await delivered(C,['fortunecrown',...parts])
   assert.deepEqual((await gifts(A)).gifts,[])
-  // Individual items can still be sent directly to one account.
-  reset()
-  for(const k of parts)assert.equal((await give({k})).ok,true,k)
-  const one=await gifts(B)
-  same(one.couture,parts)
-  same(one.gifts.map(g=>g.k),parts)
-  await quiet(C)
+  await quiet(B)
 }
 async function denied(){
   reset()
   online=['bbbb2222']
-  for(const opts of [all,current,{to:'online'},chosen]){
-    assert.equal((await call(A,'/gift',{...pack,...opts})).ok,false)
-    assert.equal((await give({...opts,n:2})).ok,false)
-    assert.equal((await give({...opts,kind:'acc'})).ok,false)
+  assert(!raffle('prismhat').why,'Control raffle fixture must be valid')
+  for(const k of [bundle,...parts]){
+    assert.equal((await call(B,'/pgift',{...item,k,to:'cccc3333'})).ok,false,'Player transfer '+k)
+    assert(raffle(k).why,'Unexpected raffle prize '+k)
+    for(const opt of [{},{to:'me'},all,current,{to:'online'},chosen]){
+      assert.equal((await call(A,'/gift',{...item,k,...opt})).ok,false)
+      for(const bad of [{n:2},{n:'1'},{kind:'acc'},...(k===bundle?[{}]:[])])
+        assert.equal((await give(k,{...opt,...bad})).ok,false,JSON.stringify({k,...opt,...bad}))
+    }
+    for(const on of [0,1]){
+      assert.equal((await call(A,'/schedule',timer(on,k))).ok,false)
+      assert.equal((await call(A,'/schedule',timer(on,k,2),true)).ok,false)
+      if(k===bundle)assert.equal((await call(A,'/schedule',timer(on,k),true)).ok,false)
+    }
   }
-  for(const on of [0,1]){
-    assert.equal((await call(A,'/schedule',timer(on))).ok,false)
-    assert.equal((await call(A,'/schedule',timer(on,bundle,2),true)).ok,false)
+  for(const k of ['clo89','clo90','furn506','ny27pack!']){
+    assert.equal((await give(k,all)).ok,false)
+    assert.equal((await call(A,'/schedule',timer(0,k),true)).ok,false)
   }
-  assert.equal((await give({to:'selected',pids:[]})).ok,false)
-  assert.equal((await give({to:'selected',pids:['bbbb2222','cccc3333','dddd4444']})).ok,false)
+  for(const opt of [{online:true},{...current,online:'1'},{to:'selected',pids:[]},
+      {to:'selected',pids:[...chosen.pids,'dddd4444']},{...all,pids:chosen.pids},{to:'dddd4444'}])
+    assert.equal((await give('ny27lamp',opt)).ok,false,JSON.stringify(opt))
   assert.deepEqual(db.get('sched')||[],[])
-  await quiet(B);await quiet(C)
+  await quiet(A);await quiet(B);await quiet(C)
+}
+async function direct(){
+  for(const k of parts){
+    reset()
+    const first=await give(k)
+    assert.deepEqual(first,{ok:true,added:1,duplicate:false,u:A})
+    assert.deepEqual(await give(k),{ok:true,added:0,duplicate:true,u:A})
+    assert(pings.length>0&&pings.every(p=>p.to===item.to&&!p.all))
+    await delivered(B,[k]);await quiet(C)
+    assert.equal(db.get('P:'+B).ga?.a.hb_ny27,k==='hb_ny27'?now:undefined)
+    assert.equal((await give(k,{to:'me'})).added,1)
+    await delivered(A,[k])
+  }
+  reset()
+  await st.put('couture:'+B,['fortunecrown'])
+  for(const k of parts)assert.equal((await give(k)).added,1)
+  await delivered(B,['fortunecrown',...parts],parts)
 }
 async function selected(){
-  reset()
-  player(D,'dddd4444')
-  await st.put('couture:'+B,['fortunecrown',parts[0]])
-  await sent({...chosen,pids:[...chosen.pids,'bbbb2222']},2)
-  await delivered(B,['fortunecrown',...parts]);await delivered(C,parts)
-  await quiet(D);await quiet(A)
-  await sent(chosen,0)
-  online=['bbbb2222','dddd4444']
-  await sent(current,1)
-  await quiet(B,['fortunecrown',...parts]);await quiet(C,parts);await delivered(D,parts)
-  const directAgain=await give()
-  assert.equal(directAgain.duplicate,true);assert.equal(directAgain.added,0)
-  await quiet(B,['fortunecrown',...parts])
+  for(const k of parts){
+    reset();player(D,'dddd4444')
+    const prior=parts.filter(p=>p!==k)
+    await st.put('couture:'+B,['fortunecrown',...prior])
+    const group=await sent(k,{...chosen,pids:[...chosen.pids,'bbbb2222']},2)
+    assert.equal(group.recipients,2)
+    assert(pings.length>0&&pings.every(p=>JSON.stringify(p.ny27To)===JSON.stringify(chosen.pids)))
+    await delivered(B,['fortunecrown',...parts],[k]);await delivered(C,[k])
+    await quiet(D);await quiet(A)
+    await sent(k,chosen,0)
+    online=['bbbb2222','dddd4444']
+    await sent(k,current,1)
+    await quiet(B,['fortunecrown',...parts]);await quiet(C,[k]);await delivered(D,[k])
+    assert.equal((await give(k)).duplicate,true)
+  }
 }
 async function snapshots(){
-  for(const opts of [current,{to:'online'}]){
+  for(const k of parts)for(const opts of [current,{to:'online'}]){
     reset()
-    // Same player seen through both the device UID and player ID.
     online=['bbbb2222','u:'+B]
-    await sent(opts,1)
+    await sent(k,opts,1)
     online=['cccc3333']
-    await quiet(C);await delivered(B,parts)
-    await sent(opts,1);await sent(opts,0)
-    await delivered(C,parts);await quiet(B,parts)
-    player(D,'dddd4444')
-    online=['dddd4444']
-    await quiet(D)
+    await quiet(C);await delivered(B,[k])
+    await sent(k,opts,1);await sent(k,opts,0)
+    await delivered(C,[k]);await quiet(B,[k])
+    player(D,'dddd4444');online=['dddd4444'];await quiet(D)
   }
 }
 async function broadcast(){
   reset()
-  // No players connected. Direct recipients do not get a second notice.
-  await give()
-  assert.equal((await give(all)).ok,true)
-  await delivered(B,parts);await delivered(C,parts)
-  await quiet(C,parts)
-  assert.equal((await give(all)).ok,true)
+  // Each offer expires 14 days after that piece was last offered.
+  for(const [i,k] of parts.entries()){
+    now=BASE+i*DAY
+    assert.equal((await give(k,all)).ok,true)
+    await delivered(B,parts.slice(0,i+1),[k])
+  }
+  await delivered(C,parts)
+  assert.equal((await give(parts[1],all)).ok,true)
   await quiet(B,parts);await quiet(C,parts)
-  await sent(chosen,0)
-  now+=14*DAY-1000
-  player(D,'dddd4444');await delivered(D,parts)
-  now+=2000
-  player(E,'eeee5555');await quiet(E)
-  await quiet(D,parts);await quiet(C,parts)
+  await sent(parts[0],chosen,0)
+  now=BASE+14*DAY
+  player(D,'dddd4444');await delivered(D,parts.slice(1))
+  now=BASE+16*DAY
+  player(E,'eeee5555');await delivered(E,[parts[1],parts[3]])
+  now=BASE+17*DAY
+  await quiet(A);await quiet(B,parts);await quiet(C,parts)
 }
 async function scheduled(){
-  for(const on of [0,1]){
+  for(const k of parts)for(const on of [0,1]){
     reset()
-    // Snapshot membership at alarm time, not when the chair creates the event.
     online=['bbbb2222']
-    const r=await call(A,'/schedule',timer(on),true)
+    const r=await call(A,'/schedule',timer(on,k),true)
     assert.equal(r.ok,true);assert.equal(r.items.length,1)
+    assert.equal(r.items[0].g.k,k)
     await quiet(B);await quiet(C)
     online=['cccc3333'];now+=HOUR+1000
     await lobby.alarm()
     online=['bbbb2222']
     assert.deepEqual(db.get('sched'),[])
-    await delivered(C,parts)
-    if(on)await quiet(B);else await delivered(B,parts)
-    await lobby.alarm();await quiet(C,parts)
+    const [mail]=await delivered(C,[k])
+    assert.equal(mail.msg,'新年快樂')
+    if(on)await quiet(B);else await delivered(B,[k])
+    await lobby.alarm();await quiet(C,[k])
     now+=DAY
     player(D,'dddd4444')
-    if(on)await quiet(D);else await delivered(D,parts)
+    if(on)await quiet(D);else await delivered(D,[k])
+  }
+}
+async function legacy(){
+  reset()
+  const old={g:'old',kind:'x',k:bundle,n:1,from:'主委',at:now}
+  await st.put('ny27:all',old)
+  await st.put('couture:'+B,['ny27lamp'])
+  await st.put('couture:'+C,parts)
+  await st.put('G:'+C,[old])
+  now+=2*DAY
+  await give('ny27lamp',all)
+  // Old grants fill missing pieces and still allow previously queued mail.
+  await delivered(B,parts,[bundle]);await delivered(C,parts,[bundle])
+  now=BASE+14*DAY
+  await delivered(A,['ny27lamp'])
+  for(const on of [0,1]){
+    reset()
+    const previous=timer(on,bundle).add[0]
+    previous.id='alreadybooked'
+    await st.put('sched',[previous])
+    const next=timer(on,'ny27lamp')
+    next.add[0].at+=DAY
+    const r=await call(A,'/schedule',next,true)
+    assert.equal(r.items.length,2)
+    online=['cccc3333'];now+=HOUR+1000
+    await lobby.alarm()
+    await delivered(C,parts,[bundle])
+    if(on)await quiet(B);else await delivered(B,parts,[bundle])
+    now+=DAY;await lobby.alarm()
+    await quiet(C,parts)
   }
 }
 ;(async()=>{
-  for(const test of [direct,denied,selected,snapshots,broadcast,scheduled]){
+  for(const test of [chair,denied,direct,selected,snapshots,broadcast,scheduled,legacy]){
     await test()
     console.log('NY27 gifts passed:',test.name)
   }
