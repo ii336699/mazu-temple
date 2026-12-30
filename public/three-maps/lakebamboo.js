@@ -134,12 +134,72 @@ async function shadow(id){return arena(id,2,{n:6,up:1.05,R:1.85,tilt:.30,hint:'�
  H.brush={auto:async()=>{while(!c.done){if(!busy&&L.length)await choose(me);await wait(25)}}};c.begun.then(start)})}
 /* ================= 四姊妹唱歌：風吹到誰，就點誰 ================= */
 async function song(id,names,center,from){const y=X.zone.ground(...center),KEY=[392,440,523,659],W=['梅','蘭','竹','菊'];const N=names.map(n=>cast.byName(n)),SONG=[[0,1,2,3],[3,2,1,0,1],[0,2,1,3,2,2],[0,1,2,3,2,1,0,3]];
- return PL.play(id,{c:[center[0],y+.95,center[1]],R:1.35,w:tall()?1.98:2.3,dir:[from[0]-center[0],.62,from[1]-center[1]],hint:'看風吹到誰',how:['四個人一首歌','風吹到誰，誰就會唱一個音。','記住順序，照著點她們！']},async c=>{let ph=0,at=0,inp=false,done=false,bad=0;const lay=N.map((n,i)=>{const o=new T.Object3D();o.position.set(n.x,y+.75,n.z);X.scene.add(o);c.over.then(()=>X.scene.remove(o));return o}),gl=glow('#fff0b8',1.5);gl.material.opacity=0;c.add(gl,0,-9,0);
-  const sing=(i,v=1)=>{const n=N[i],f=KEY[i];n.G.userData.hop=.55;n.G.userData.speak=.5;n.G.userData.laugh=i===2?.6:0;G.tone(f,1.1,'sine',.13*v);G.tone(f*2.01,.5,'triangle',.045*v);if(i===2)hiss(.5,2600,.08);gl.position.set(n.x,y+.8,n.z);gl.material.opacity=1;const q=ringAt(c,n.x,y+.05,n.z,['#f5a3b5','#cdb0e6','#cfe8a0','#ffe08a'][i],.9);void q;aside2(i)};
+ // 直式鏡頭會退進竹林。借用前幾關的竹林通道，離開時回復原狀。
+ const U=X.zone.uniforms,lane=U.lane.value.clone(),radius=U.laneR.value.clone();
+ U.lane.value.set(center[0],from[1]+7,center[0],center[1]);U.laneR.value.set(4.3,1);
+ try{return await PL.play(id,{c:[center[0],y+.88,center[1]],R:1.44,w:tall()?1.98:2.2,dir:[from[0]-center[0],.62,from[1]-center[1]],hint:'',how:['四姊妹・一起唱','誰亮起來，就跟著她唱！','點人、點名字，或按 1–4。','慢一拍也沒關係，她會等你。']},async c=>{
+  let ph=0,at=0,playing=-1,hit=false,done=false,closed=false,elapsed=0,nextBeat=0;
+  const lay=N.map(n=>n.G),gl=glow('#fff0b8',1.5);gl.material.opacity=0;c.add(gl,0,-9,0);
+  const row=document.createElement('div'),cue=document.createElement('div'),tip=c.el.querySelector('p');
+  const go=c.el.querySelector('.how .go');if(go)go.textContent='點一下或按 Enter 開始';
+  row.className='singers';cue.className='singCue';cue.setAttribute('role','status');
+  const keys=names.map((name,i)=>{
+   const b=document.createElement('button'),k=document.createElement('span');
+   b.type='button';k.textContent=i+1;b.append(k,name);b.setAttribute('aria-keyshortcuts',String(i+1));
+   b.onclick=e=>{e.stopPropagation();answer(i)};row.append(b);return b
+  });
+  const sing=(i,v=1)=>{const n=N[i],f=KEY[i];n.G.userData.hop=.55;n.G.userData.speak=.5;n.G.userData.laugh=i===2?.6:0;G.tone(f,1.1,'sine',.13*v);G.tone(f*2.01,.5,'triangle',.045*v);if(i===2)hiss(.5,2600,.08);gl.position.set(n.x,y+.8,n.z);gl.material.opacity=1;ringAt(c,n.x,y+.05,n.z,['#f5a3b5','#cdb0e6','#cfe8a0','#ffe08a'][i],.9);if(done)aside2(i)};
   const aside2=i=>{const e=document.createElement('span');e.className='znote';e.textContent=W[i];const v=new T.Vector3(N[i].x,y+1.75,N[i].z).project(c.cam);e.style.left=((v.x*.5+.5)*c.el.clientWidth).toFixed(0)+'px';e.style.top=((-v.y*.5+.5)*c.el.clientHeight).toFixed(0)+'px';c.el.append(e);setTimeout(()=>e.remove(),900)};
-  const show=async()=>{inp=false;at=0;c.hint('第 '+(ph+1)+' / '+SONG.length+' 句　聽好，記住順序');await wait(quick()?20:900);for(const i of SONG[ph]){if(done)return;sing(i);await wait(quick()?15:max(420,620-ph*50))}await wait(quick()?15:300);inp=true;c.hint('換你點　'+'○'.repeat(SONG[ph].length))};
-  c.down=async e=>{if(!inp||done)return;const i=e._i??c.nearX(e,lay,90);if(i<0)return;if(i!==SONG[ph][at]){inp=false;bad++;G.bad();c.mid(['唱錯了，再聽一次','蘭花仙：「是我是我！輪到我了嗎？」','再聽一次'][bad%3],1400);await wait(quick()?20:1500);show();return}sing(i);G.buzz(10);at++;c.hint('換你點　'+'●'.repeat(at)+'○'.repeat(SONG[ph].length-at));if(at>=SONG[ph].length){inp=false;c.thump(.5);ph++;if(ph>=SONG.length){done=true;await wait(quick()?20:900);c.hint('四個人，一起唱！');for(const i of [0,1,2,3,3,2,1,0]){sing(i,.8);await wait(quick()?15:230)}for(let i=0;i<4;i++)sing(i,.8);G.good();await wait(quick()?20:1700);c.finish(true);return}c.mid(['好聽！','四個人剛剛好！','整片竹林都在聽！'][ph-1],1100);await wait(quick()?20:1300);show()}};
-  c.tick=dt=>{gl.material.opacity=max(0,gl.material.opacity-dt*1.6)};H.brush={auto:async()=>{while(!done){if(inp)await c.down({_i:SONG[ph][at]});await wait(20)}}};c.begun.then(show)})}
+  // 保持指示在唱歌的人頭上，螢幕轉向時也跟著換位置。
+  const pos=new T.Vector3(),place=()=>{
+   const n=N[playing];if(!n)return;
+   pos.set(n.x,n.G.position.y+1.66,n.z).project(c.cam);
+   cue.style.left=clamp((.5+pos.x*.5)*c.el.clientWidth,49,c.el.clientWidth-49)+'px';
+   cue.style.top=max(73,(.5-pos.y*.5)*c.el.clientHeight)+'px'
+  };
+  const mark=()=>{
+   const count=at+(hit?1:0);
+   tip.textContent='第 '+(ph+1)+' / '+SONG.length+' 句　'+'●'.repeat(count)+'○'.repeat(SONG[ph].length-count)
+  };
+  const prompt=()=>{
+   playing=SONG[ph][at];hit=false;elapsed=0;
+   keys.forEach((b,i)=>{b.classList.toggle('on',i===playing);b.classList.remove('sung')});
+   cue.classList.remove('sung');cue.textContent='跟'+names[playing]+'唱';place();mark();sing(playing)
+  };
+  const answer=i=>{
+   if(playing<0||done||closed||hit||i<0||!c.ready)return;
+   if(i!==playing){cue.textContent='這裡！'+names[playing];return}
+   hit=true;keys[i].classList.add('sung');cue.classList.add('sung');cue.textContent='接到了！';
+   sing(i,.68);G.buzz(10);mark();
+   // 跟上就踩著原拍子往下唱，慢了保留同一拍，接到後留一點回應時間。
+   nextBeat=quick()?0:max(1.12-.08*ph,elapsed+.24)+(at+1===SONG[ph].length?.32:0)
+  };
+  const finale=async()=>{
+   done=true;playing=-1;cue.remove();row.remove();c.hint('四個人，一起唱！');
+   for(const i of [0,1,2,3,3,2,1,0]){if(closed)return;sing(i,.8);await wait(quick()?15:230)}if(closed)return;for(let i=0;i<4;i++)sing(i,.8);G.good();await wait(quick()?20:1700);if(!closed)c.finish(true)
+  };
+  c.tick=dt=>{
+   if(closed||c.hold||!c.ready)return;
+   if(playing<0){gl.material.opacity=max(0,gl.material.opacity-dt*1.6);return}
+   elapsed+=dt;place();gl.material.opacity=hit?.55:.77+.22*cos(elapsed*7);
+   if(!hit||elapsed<nextBeat)return;
+   if(++at===SONG[ph].length){at=0;if(++ph===SONG.length){finale();return}}
+   prompt()
+  };
+  c.down=e=>answer(e._i??c.nearX(e,lay,100));
+  const key=e=>{
+   if(closed||done||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;
+   const i=/^[1-4]$/.test(e.key)?Number(e.key)-1:-1;
+   if(i<0&&!(c.hold&&(e.key==='Enter'||e.key===' ')))return;
+   e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
+   if(c.hold)c.go();else answer(i)
+  };
+  window.addEventListener('keydown',key,true);
+  c.over.then(()=>{closed=true;window.removeEventListener('keydown',key,true)});
+  H.brush={auto:async()=>{while(!done&&!closed){if(playing>=0)answer(playing);await wait(20)}}};
+  c.begun.then(()=>{if(closed)return;c.el.classList.add('sisterSong');c.el.append(row,cue);prompt()})
+ })}finally{U.lane.value.copy(lane);U.laneR.value.copy(radius)}
+}
 /* ================= 菊花仙躲的花叢：一大叢菊花，躲得下一個人 ================= */
 const MUM=[[24.0,52.2],[33.4,48.6],[22.8,45.6]];let MG=null;
 const mums=(seed=1)=>{if(!MG){/* 一朵菊花：三層花瓣合成一個模型 */const P=[],C=[],N=[],I=[],c0=new T.Color('#ffdf62').convertSRGBToLinear(),c1=new T.Color('#ee9a2a').convertSRGBToLinear();for(let l=0;l<3;l++){const n=[15,12,8][l],L=[.125,.095,.062][l],up=[.10,.42,.80][l],w=[.021,.020,.017][l];for(let j=0;j<n;j++){const a=(j+l*.5)/n*PI*2,b=P.length/3,dx=cos(a),dz=sin(a);for(const [t,s2] of [[.06,0],[.55,-1],[.55,1],[1,0]]){const h=.012*l+sin(up)*L*t*(1.0)+(-.030*t*t)*(l===0?1:-.6);P.push(dx*L*t*cos(up)-dz*w*s2,h,dz*L*t*cos(up)+dx*w*s2);const c=c1.clone().lerp(c0,min(1,t*1.5));C.push(c.r,c.g,c.b);N.push(dx*.25,.95,dz*.25)}I.push(b,b+2,b+1,b+1,b+2,b+3)}}{const b=P.length/3,c=new T.Color('#b8641f').convertSRGBToLinear();P.push(0,.050,0);C.push(c.r,c.g,c.b);N.push(0,1,0);for(let j=0;j<9;j++){const a=j/9*PI*2;P.push(cos(a)*.026,.030,sin(a)*.026);C.push(c.r,c.g,c.b);N.push(cos(a)*.5,.8,sin(a)*.5)}for(let j=0;j<9;j++)I.push(b,b+1+(j+1)%9,b+1+j)}

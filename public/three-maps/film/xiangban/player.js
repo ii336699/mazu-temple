@@ -43,7 +43,7 @@ export function play(options = {}) {
   let late, finish, child, poll, timer, observer, started = false, closed = false;
   const promise = new Promise(resolve => { finish = resolve; });
   const guarded = fn => { try { fn(); } catch {} };
-  function close(reason) {
+  async function close(reason) {
     if (closed) return;
     closed = true;
     clearInterval(poll);
@@ -55,6 +55,24 @@ export function play(options = {}) {
     guarded(() => share?.song.pause());
     window.YunhuFilm = null;
     guarded(() => child?.getElementById('song')?.pause());
+    // 月洞門首播要先還原角色和鏡頭。保留不透明的片尾，等遊戲畫好才揭開。
+    // 任務簿重播、小鎮電視不傳 beforeReturn，照常關閉。
+    if (reason !== 'aborted' && valid() && options.beforeReturn) {
+      host.style.transition = 'none';
+      host.style.opacity = '1';
+      frame.inert = true;
+      try {
+        await options.beforeReturn(reason);
+        if (valid() && host.open && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          host.style.transition = 'opacity .32s ease-out';
+          host.style.opacity = '0';
+          await new Promise(done => setTimeout(done, 330));
+        }
+      } catch (e) {
+        console.warn('雲湖片尾還原失敗',e);
+        reason = 'error';
+      }
+    }
     guarded(() => host.close());
     host.remove(); // releases this playback's canvases, image atlases and audio
     const same = valid();

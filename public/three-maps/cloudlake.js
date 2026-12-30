@@ -3253,20 +3253,89 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         gl_FragColor.rgb*=mix(vec3(1.)-tint50.x*vec3(.003,.088,.127),vec3(.365,.51,.71),tint50.y);
       }`);
     });
+    // 湖面流螢。只取一次落點，和造景的亂數分開，飛行與明滅都交給同一批點精靈。
+    const lakeFireflies=(()=>{
+      const limit=smallWater?216:480,positions=[],seeds=[];
+      let state=0x62b95;
+      const pick=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
+      for(let i=0;i<limit*6&&positions.length<limit*3;i++){
+        let x,z;
+        if(i%12===0){x=-12+pick()*21;z=26+pick()*12}
+        else if(i%12===1){x=10+pick()*28;z=way46(x)+(pick()<.5?-1:1)*(3+pick()*6)}
+        else{
+          const a=pick()*2*Math.PI,r=i%4===2?.72+pick()*.26:Math.sqrt(pick());
+          x=cx+rx*r*Math.cos(a);z=cz+rz*r*Math.sin(a);
+        }
+        // 留出飄動的空間，避開岸、島、塔、渡口與曲橋。
+        if(lakeR(x,z)>.99||Math.hypot(x-2,z+9)<8.2||onBridge46(x,z,2.5)
+          ||dockInfo(x,z)[0]<2.35||Math.abs(x+2.35)<3.55&&Math.abs(z-30.6)<2.3)continue;
+        if(Math.max(surface(x-.5,z-.5),surface(x-.5,z+.5),surface(x+.5,z-.5),surface(x+.5,z+.5))>waterY-.08)continue;
+        positions.push(x,waterY+.42+pick()**2*1.05,z);
+        seeds.push(pick()*6.283, pick()*6.283, pick(), pick());
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      geo.setAttribute('flutter',new T.Float32BufferAttribute(seeds,4));
+      const material=new T.ShaderMaterial({
+        uniforms:{time:skyTime,brightness:{value:0},pixelScale:{value:1}},
+        transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+        vertexShader:`
+          uniform float time,brightness,pixelScale;
+          attribute vec4 flutter;
+          varying vec2 light;
+          void main(){
+            float t=time*(.72+.48*flutter.z),a=flutter.x,b=flutter.y;
+            vec3 p=position+vec3(.32*sin(.65*t+a)+.12*cos(.27*t+b),
+              .14*sin(1.05*t+b)+.06*sin(.53*t+a),.34*cos(.52*t+b)+.1*sin(.35*t+a));
+            vec4 view=modelViewMatrix*vec4(p,1.);
+            float d=length(view.xyz);
+            float pulse=smoothstep(-.64,.91,sin(t*(1.94+.42*flutter.w)+a+.72*sin(t*.49+b)));
+            float fade=smoothstep(.65,2.8,d)*(1.-smoothstep(29.,59.,d));
+            light=vec2(brightness*fade*(.08+.92*pulse)*(.72+.28*flutter.z),flutter.w);
+            gl_PointSize=pixelScale*min(28.,5.+140./(d+2.))*(.82+.28*flutter.w+.11*pulse);
+            gl_Position=projectionMatrix*view;
+          }`,
+        fragmentShader:`
+          varying vec2 light;
+          void main(){
+            vec2 p=gl_PointCoord*2.-1.;
+            float r2=dot(p,p);
+            float core=1.-smoothstep(.002,.051,r2),halo=.32*exp(-5.5*r2);
+            vec3 glow=mix(vec3(.66,1.,.18),vec3(1.,.79,.15),light.y);
+            gl_FragColor=vec4(mix(glow,vec3(1.,1.,.68),core*.64),light.x*(.93*core+halo));
+          }`
+      });
+      const points=new T.Points(geo,material);
+      points.name='雲湖・流螢';points.visible=false;points.renderOrder=8;
+      root.add(points);fineLayer.push(points);
+      return points;
+    })();
+    function lightFireflies(renderer){
+      const u=lakeFireflies.material.uniforms,glow=smooth(.06,.84,hour50.value.y);
+      u.brightness.value=glow;
+      lakeFireflies.visible=glow>0;
+      if(!lakeFireflies.visible)return;
+      u.pixelScale.value=clamp(renderer?.getPixelRatio?.()||1,1,smallWater?1.5:2);
+    }
     const landmarks=[
       {name:'山口・返程',x:-17,z:81},{name:'霧汀棧道',x:0,z:38},{name:'礫石湖岸',x:27,z:39},{name:'松風長路',x:48,z:18},
       {name:'飛霧山泉・遠眺',x:51,z:-30},{name:'雲邊茶亭',x:59,z:-66}
     ];
-    function onBridge46(x,z){return x>=8.7&&x<=shoreX&&Math.abs(z-way46(x))<1.26;}
+    // 每塊木板寬 3.26，欄杆在兩邊 1.46。碰到欄杆仍要踩在木板上，
+    // 所以高度取樣包住整塊板，行走才留出角色半徑。
+    function onBridge46(x,z,half=1.26){return x>=8.7&&x<=shoreX&&Math.abs(z-way46(x))<=half;}
+    function dockDeck(x,z,d){
+      return z<=shoreZ&&z>=28.84&&(d<1.73||Math.abs(x+2.35)<2.93&&z<=32.36);
+    }
     function ground(x,z,meshFloor=false){
       if(Math.abs(z+41)<5.32&&Math.abs(x-74)<1.63)return 11+.264*(1-smooth(1.24,1.66,Math.abs(x-74)));
       if(passage(x,z))return 5.2+(Math.hypot(x-lipX-12,z-lipZ)<3.4?.106:0);
       if(x>51&&x<lipX&&Math.abs(z-glade48(x))<2.6)return surface(x,z);
-      if(onBridge46(x,z))return deck46(x);
+      if(onBridge46(x,z,1.64))return deck46(x);
       if(x>shoreX&&bankPath52(x,z))return surface(x,z);
       // 聽經廊下面兩條路高低差一公尺，走路照畫面上的坡走，不會一腳踩空
       if(x>54&&x<63&&z>-46&&z<-37)return surface(x,z);
-      if(Math.hypot(x-2,z+9)<7.6)return 1.75;const [dg,y]=dockInfo(x,z);if(dg<1.65&&z<=shoreZ&&z>28.9)return y;
+      if(Math.hypot(x-2,z+9)<7.6)return 1.75;const [dg]=dockInfo(x,z);if(dockDeck(x,z,dg))return 1.612;
       if(ferryPath(x,z)<2.12&&z>=shoreZ)return surface(x,z);const p=pavilion.worldToLocal(V(x,pavilion.position.y,z));const floorY=meshFloor?surface(x,z):h(x,z);return Math.hypot(p.x,p.z)<4.45?Math.max(floorY,15.09):floorY;}
     /* 主委 12/26 16:48「整張地圖有很多會卡的空氣牆…改為只有旁邊的大山坡度高才上不去」：
        下面這幾塊是大山以內的地方，坡再陡都走得上去；細竹子、矮石頭、樹枝也不擋（石頭和樹在 tools/lake-nav） */
@@ -3289,11 +3358,14 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       if(d>=-1.5&&d<0&&u>=2.59&&u<8.6)return false;
       if(Math.hypot(x+47,z-58)<3.52||Math.hypot((x-11)*.85,z-59.8)<3.96||x>73.21&&x<74.79&&Math.abs(z+41)<4.94)return false;
       if(onBridge46(x,z)||x>shoreX&&bankPath52(x,z))return true;
+      // 不讓岸邊小路和底下的湖床把欄杆外側又標成可以走。
+      if(x>9.17&&onBridge46(x,z,2.04))return false;
       const rd=Math.hypot(x-2,z+9);if(rd<7.56)return rd>4.12&&rd<7.19;
       if(Math.abs(z-66)<.58&&Math.abs(x+24.5)>1.5&&Math.abs(x+24.5)<4.91||Math.hypot(x-53,z+19)<3.77)return false;
       const [dp]=pathInfo(x,z);const [dg]=dockInfo(x,z);
       if(x<-80||x>82&&Math.abs(z-glade48(x))>5||z<-85||z>88)return false;
       if((dg<1.53&&z>28.91&&z<=shoreZ)||(z>=shoreZ&&ferryPath(x,z)<1.66))return true;
+      if(dockDeck(x,z,dg))return false;
       if(dp<2.59||Math.hypot(x-59,z+66)<5.2)return true;
       if(ground(x,z)<.97)return false;
       if(inner57(x,z))return true;
@@ -3325,6 +3397,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         if(shade70){shade70.ground=ground;shade70.on(renderer);}
         t=Number.isFinite(t)?t:0;skyTime.value=t;rush60+=(dt||0)*(window.LakeRush||0);drift60.value=t+rush60;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);
 
+        lightFireflies(renderer);
         boat.position.y=.58+Math.sin(t*.78)*.061;boat.rotation.z=.034*Math.sin(t*.81);
         if(camera?.position){sky.position.copy(camera.position);sky.updateMatrixWorld(true);}
         const eye=camera?.position;

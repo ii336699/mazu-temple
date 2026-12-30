@@ -7,7 +7,7 @@ const X=L.ctx,H=ST.H,T=THREE,{sin,cos,PI,abs,min,max,hypot,atan2,random,floor}=M
 const TEST=!/^mazu-temple\./.test(location.hostname);
 const js=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 /* ---------- 存檔 ---------- */
-const blank=()=>({v:1,who:'',b:{},f:{},d:{},q:{b:[],f:[],d:[],gv:[],net:{},bait:{},sh:0,en:0,cast:0},fd:{d:0,n:0},spots:{},pick:{},dug:{d:0,L:[]}});
+const blank=()=>({v:1,who:'',b:{},f:{},d:{},q:{b:[],f:[],d:[],gv:[],net:{},bait:{},sh:0,en:0,cast:0},fd:{d:0,n:0},spots:{},pick:{}});
 let W={...blank(),...js(Y.KEY,{})};W.q={...blank().q,...W.q};
 {const me=js('mz.id','')||'';if(W.who&&me&&W.who!==me){try{localStorage.setItem(Y.KEY+':'+W.who,JSON.stringify(W))}catch{}W={...blank(),...js(Y.KEY+':'+me,{})}}W.who=me||W.who}
 const save=()=>{try{localStorage.setItem(Y.KEY,JSON.stringify(W))}catch{}};
@@ -61,10 +61,6 @@ const baitUse=i=>{if(boss()||baitN(i)<=0)return;W.q.bait[i]=(W.q.bait[i]|0)+1;sa
 const fishToday=()=>{if(W.fd.d!==today())W.fd={d:today(),n:0};return W.fd};
 /* 小鎮背包裡有沒有這樣飾品（姜太公護符：不戴也多釣 20 次） */const hasAcc=id=>{try{return !!JSON.parse(localStorage.getItem('mz.bag')).acc.owned[id]}catch(e){return false}};
 const fishLeft=()=>{if(boss()||TEST)return 99;const d=lf().fd,m=d&&d.d===today()?d:{n:0};return 30+(m.jb||hasAcc('jtgfu')?20:0)+(have('f','lake_jiangshan')?5:0)-(m.n|0)-W.q.f.filter(q=>floor((q[2]+288e5)/864e5)===today()).length};
-/* 鏟子、今天挖了幾次：跟小鎮一起算（一天 15 次） */
-const shovel=()=>max(0,(lf().sh?.u|0)-(W.q.sh|0));
-/* 石佛平安符：帶在身上就每天多挖五次，不用戴，跟小鎮算同一份（主委 12/28 22:57、23:42） *//* 鎮上科技「挖寶」每一級多 3 次，跟小鎮同一個算法（主委 12/29 00:58「裂縫次數跟整個地圖是共用的」） */const digMax=()=>15+3*(lf().t2?.rs?.dig|0)+(ST.S.got.some(g=>g.name==='石佛平安符')||hasAcc('fofu')?5:0);
-const digLeft=()=>{if(boss()||TEST)return 99;const d=lf(),t=today();return digMax()-(d.dgD===t?d.dgN|0:0)-W.q.d.filter(q=>floor((q[1]+288e5)/864e5)===t).length};
 const bagFull=()=>(lf().inv?.length||0)+W.q.f.filter(q=>!q[3]).length>=40;
 /* 身上帶著的雲湖傳說魚（老漁翁想要）：剛釣到還沒回小鎮的，加上小鎮背包裡的。送給他以後，圖鑑還是算釣到過 */
 const isLeg=id=>{const f=Y.fishBy[id];return !!f&&f.r===4&&!f.need};
@@ -104,5 +100,5 @@ const region=(x,z)=>{if(inPool(x,z)<6)return '瀑';if(hypot(x-2,z+9)<17&&x<13)re
 const parts=[];let scene=null,on=false;const lakeOn=()=>{const s=L.state();return s.zoneId==='cloudlake'&&!s.viewing58&&!!X.scene};
 const hook=window.LakeHook,f0=hook.frame;hook.frame=function(t,dt){f0.call(hook,t,dt);try{const o=lakeOn();if(!o||X.scene!==scene){if(on)parts.forEach(p=>p.leave());fx.length=0;on=false;scene=X.scene;ui.hidden=true;if(!o)return}if(!on){if(!X.zone||!ST.zone||ST.zone!=='cloudlake')return;on=true;if(!W.rod&&ST.S.got.some(g=>g.name==='江山竿')){W.rod=1;save()}ui.hidden=false;parts.forEach(p=>p.enter())}dt=min(.06,dt);const f=free();for(const p of parts)p.frame(dt,f);fxStep(dt);layout()}catch(e){if(!Y.err){Y.err=String(e&&e.stack||e);console.error('雲湖抓蟲釣魚',e)}}};
 ui.hidden=true;
-Object.assign(Y,{TEST,X,H,ST,get W(){return W},save,have,count,record,energy,pay,NETS,RATE,net,nets,netNext,netLeft,rod,rodsOwn,hasJS,bait,baitN,baitsOwn,baitUse,fishLeft,shovel,digLeft,digMax,bagFull,legends,giveLeg,tone,buzz,ui,chip,toast,free,tex,soft,star,puff,ring,water,deep,region,bridgeZ,parts,boss,lf,today});
+Object.assign(Y,{TEST,X,H,ST,get W(){return W},save,have,count,record,energy,pay,NETS,RATE,net,nets,netNext,netLeft,rod,rodsOwn,hasJS,bait,baitN,baitsOwn,baitUse,fishLeft,bagFull,legends,giveLeg,tone,buzz,ui,chip,toast,free,tex,soft,star,puff,ring,water,deep,region,bridgeZ,parts,boss,lf,today});
 })();

@@ -78,8 +78,16 @@ const blossom=()=>{if(blossom.t)return blossom.t;const c=document.createElement(
 function twigs(g){const wood=new T.MeshStandardMaterial({color:0x602239,roughness:.64}),fl_=new T.SpriteMaterial({map:blossom(),transparent:true,depthWrite:false});for(const s of [-1,1])for(const path of [[[.235,.242,.076],[.342,.305,.079],[.451,.318,.085],[.565,.405,.038]],[[.358,.308,.079],[.386,.402,.07],[.445,.465,.034]],[[.429,.315,.081],[.492,.288,.106],[.53,.293,.11]]]){const line=new T.CatmullRomCurve3(path.map(([x,y,z])=>new T.Vector3(s*x,y,z)));g.add(new T.Mesh(new T.TubeGeometry(line,9,.008,5,false),wood));for(const t of [.54,1]){const f=new T.Sprite(fl_);f.position.copy(line.getPoint(t));f.position.z+=.018;f.scale.setScalar((t===1?.082:.112)*(path.length===3?.82:1));g.add(f)}}
  const cv=document.createElement('canvas');cv.width=cv.height=64;const a=cv.getContext('2d'),v=a.createRadialGradient(32,32,1,32,32,32);v.addColorStop(0,'#ffe7a2');v.addColorStop(1,'#ffb34b00');a.fillStyle=v;a.fillRect(0,0,64,64);const m=new T.SpriteMaterial({map:new T.CanvasTexture(cv),blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.45});for(const s of [-1,1]){const q=new T.Sprite(m);q.position.set(.43*s,.36,.066);q.scale.setScalar(.41);g.add(q)}return m}
 function antler(){const g=new T.Group();g.userData.glow=.45;antFile().then(s=>{const m=s.getObjectByName('antler').clone();m.material=m.material.clone();m.material.emissiveMap=m.material.map;m.material.emissive.setRGB(.43,.33,.19);const a=new T.Group(),b=new T.Group();g.userData.pulse=twigs(b);a.add(b);a.scale.setScalar(1/3.97);a.position.y=.136/3.97;b.position.set(0,-.11,-.05);b.scale.setScalar(1.1);m.add(a);const k=.65/.196385;m.position.set(0,-.015,-.24);m.scale.set(k*.93,k*.94,k);m.rotation.x=.7;g.add(m)}).catch(e=>console.warn('鹿角模型',e));return g}
-/* 戴到頭上：頭有多大、頭頂在哪，照這個人物的模型算 */
-function wear(hero){const B=hero.userData.body?.userData,h=B?.skin?.head;if(!h)return null;/* 自己本來戴的頭飾先收起來，換上會發亮的鹿角，不要兩個疊在一起 */B.hat?.forEach(m=>m.visible=false);const g=antler();g.position.set(0,.19,.10);g.scale.set(1.13,1.02,1.13);h.add(g);return g}
+function wear(hero){
+ const B=hero.userData.body?.userData,h=B?.skin?.head;
+ if(!h)return null;
+ /* 先收起原有的頭飾。LakeMe 的頭骨與小鎮相同，只有舊角色需要額外墊高、放大。 */
+ B.hat?.forEach(m=>m.visible=false);
+ const g=antler();
+ if(!B.me){g.position.set(0,.19,.10);g.scale.set(1.13,1.02,1.13)}
+ h.add(g);
+ return g
+}
 /* 撲通：任何時候都能用的一次水花 */
 function splash(x,z,big=1){const fx=build();fx.drops(x,W0,z,70*big|0,2.1,4.8);for(let i=0;i<4;i++)fx.ring(x,z,1.8+i*1.0,1,'#ffffff',i*.12);PL.hiss(.8,700,.17);G.tone(98,.5,'sine',.17);let l=performance.now(),e=l+2600;const f=()=>{const n=performance.now();fx.tick(min(.05,(n-l)/1000));l=n;if(n<e)requestAnimationFrame(f);else fx.clear()};f()}
 const bubbles=(n=8)=>{for(let i=0;i<n;i++){const t=i*.12+random()*.05,f=150+random()*170;G.tone(f,.10,'sine',.11,t);G.tone(f*1.55,.07,'sine',.08,t+.045)}};

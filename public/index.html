@@ -27774,14 +27774,29 @@ const SHOVEL=()=>{ const d=LF(); d.sh=d.sh||{u:0}; return d.sh; };
 const DG={list:[],t:20,act:null,chip:null}; let digNear=null;
 function crackTex(){ return new T.CanvasTexture(cvs0(128,128,(x)=>{ x.strokeStyle="rgba(40,26,14,.85)"; x.lineCap="round"; const br=(x0,y0,a,l,w,dep)=>{ if(dep>4||l<6) return; const x1=x0+Math.cos(a)*l, y1=y0+Math.sin(a)*l; x.lineWidth=w; x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke(); br(x1,y1,a+(Math.random()-.5)*.9,l*.7,w*.7,dep+1); if(Math.random()<.6) br(x1,y1,a+(Math.random()<.5?1:-1)*(.6+Math.random()*.5),l*.55,w*.6,dep+1); };
   for(let k=0;k<5;k++) br(64,64,k/5*6.283+Math.random()*.5,22+Math.random()*10,5,0); const g=x.createRadialGradient(64,64,2,64,64,20); g.addColorStop(0,"rgba(255,230,140,.9)"); g.addColorStop(1,"rgba(255,230,140,0)"); x.fillStyle=g; x.fillRect(0,0,128,128); })); }
-function digSpawn(at,ev,hill57=false){ const p=meAv.pos; for(let t=0;t<25;t++){ const a=Math.random()*6.283, d=8+Math.random()*25, x=at?at[0]:p.x+Math.sin(a)*d, z=at?at[1]:p.y+Math.cos(a)*d; if(!at&&((!hill57&&z>-52)||!bugWalk(x,z))) continue;
+// 雲湖只提供地形。裂縫、鏟子、獎勵及次數都走小鎮同一條流程。
+const inLakeDig=()=>!!(window.MZ_YH?.on&&MZ_YH.id==="cloudlake");
+function lakeDigReady(){
+  const w=window.YunhuWild;
+  return !window.MZ_YHBUSY&&!window.MZ_YHTALK&&w?.free?.()&&!w.fishing?.()&&!document.getElementById("yhMap");
+}
+function lakeDigSite(x,z){
+  const y=window.MZ_YH,g=y.ground(x,z);
+  if(!Number.isFinite(g))return false;
+  for(const [a,b] of [[0,0],[.65,0],[-.65,0],[0,.65],[0,-.65]]){
+    const px=x+a,pz=z+b,h=y.ground(px,pz);
+    if(!y.walk(px,pz)||!Number.isFinite(h)||Math.abs(h-g)>.1||window.YunhuWild?.water?.(px-y.ox,pz)!=null)return false;
+  }
+  return true;
+}
+function digSpawn(at,ev,hill57=false){ const p=meAv.pos,lake=inLakeDig(); for(let t=0;t<(at?1:25);t++){ const a=Math.random()*6.283, d=8+Math.random()*25, x=at?at[0]:p.x+Math.sin(a)*d, z=at?at[1]:p.y+Math.cos(a)*d; if(lake?!lakeDigSite(x,z):!at&&((!hill57&&z>-52)||!bugWalk(x,z))) continue;
     if(hill57){
       if(Math.hypot(x-3055,z-30)<9.2||!Number.isFinite(bugGround(x,z)))continue;
       if([[.6,0],[-.6,0],[0,.6],[0,-.6]].some(([a,b])=>!bugWalk(x+a,z+b)||Math.abs(bugGround(x+a,z+b)-bugGround(x,z))>.1))continue;
     } if(!at&&DG.list.some(o=>Math.hypot(o.x-x,o.z-z)<6)) continue;
-    const gy=bugGround(x,z); const m=new T.Mesh(new T.PlaneGeometry(1.3,1.3),new T.MeshBasicMaterial({map:crackTex(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4})); m.rotation.x=-Math.PI/2; m.rotation.z=Math.random()*6; m.position.set(x,gy+.04,z); m.userData.noMerge=1; scene.add(m);
+    const gy=lake?MZ_YH.ground(x,z):bugGround(x,z); const m=new T.Mesh(new T.PlaneGeometry(1.3,1.3),new T.MeshBasicMaterial({map:crackTex(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4})); m.rotation.x=-Math.PI/2; m.rotation.z=Math.random()*6; m.position.set(x,gy+.04,z); m.userData.noMerge=1; scene.add(m);
     const gl=new T.Sprite(new T.SpriteMaterial({map:FXTX(),color:new T.Color("#ffe27a"),transparent:true,depthWrite:false,blending:T.AdditiveBlending})); gl.position.set(x,gy+.35,z); gl.scale.set(.5,.5,1); scene.add(gl); if(ev){ m.scale.set(1.5,1.5,1.5); gl.material.color.set("#ff9fd0"); }
-    DG.list.push({x,z,gy,m,gl,hill57,ph:Math.random()*6,age:0,ev:ev||null}); return; } }
+    DG.list.push({x,z,gy,m,gl,hill57,lake,ph:Math.random()*6,age:0,ev:ev||null}); return true; } }
 function digRemove(o){ scene.remove(o.m); scene.remove(o.gl); o.m.geometry.dispose(); o.m.material.map.dispose(); o.m.material.dispose(); o.gl.material.dispose(); DG.list.splice(DG.list.indexOf(o),1); }
 function digChip(){ if(DG.chip) return DG.chip; const c=document.createElement("button"); c.id="digChip"; c.style.cssText=`position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 128px);z-index:9;border:0;border-radius:999px;padding:11px 20px;font:900 16px ${UI_FONT};color:#fff;background:linear-gradient(#ffb347,#d4650f);outline:2px solid #ffe2b8;box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.4)`; c.hidden=true; c.textContent="⛏️ 挖"; c.onclick=()=>digStart(); document.body.appendChild(c); return DG.chip=c; }
 function shovelMesh(){ /* (11/22 晚 主委「鏟子很怪」: a plain garden spade — wooden shaft, a cross-grip on top, a metal collar and a flat pointed blade) */
@@ -27792,7 +27807,7 @@ function shovelMesh(){ /* (11/22 晚 主委「鏟子很怪」: a plain garden sp
   const sh=new T.Shape(); sh.moveTo(-.1,0); sh.lineTo(.1,0); sh.lineTo(.1,-.17); sh.quadraticCurveTo(.09,-.25,0,-.3); sh.quadraticCurveTo(-.09,-.25,-.1,-.17); sh.lineTo(-.1,0);
   const bl=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.008,bevelEnabled:false}),steel); bl.position.set(0,-.02,-.004); g.add(bl);
   /* (11/22 晚 主委「鏟子上下拿反了」: the hand holds it near the grip and the blade goes to the far end — the whole spade turned end over end) */ const o=new T.Group(); g.rotation.x=Math.PI; g.position.y=.72; o.add(g); return o; }
-function digStart(){ const o=digNear; if(!o||DG.act||!DG.list.includes(o)||o.hill57!==inHill57()||busy()||F||o.hill57&&(!field39()?.active()||false)) return; const FP=!!(window.MZ_FREEPLAY&&MZ_FREEPLAY()); if(!FP&&!enHas(3)) return; /* (11/24 QA: 體力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&!FP&&(dd.dgN|0)>=digMax()&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!FP&&!enPay(3)) return;
+function digStart(){ const o=digNear; if(!o||DG.act||!DG.list.includes(o)||o.hill57!==inHill57()||o.lake!==inLakeDig()||o.lake&&(!lakeDigReady()||Math.hypot(meAv.pos.x-o.x,meAv.pos.y-o.z)>=1.8)||busy()||F||o.hill57&&(!field39()?.active()||false)) return; const FP=!!(window.MZ_FREEPLAY&&MZ_FREEPLAY()); if(!FP&&!enHas(3)) return; /* (11/24 QA: 體力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&!FP&&(dd.dgN|0)>=digMax()&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!FP&&!enPay(3)) return;
   meAv.path=[]; meAv.target.copy(meAv.pos); meAv.faceGoal=Math.atan2(o.x-meAv.pos.x,o.z-meAv.pos.y); const sv=shovelMesh(); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(sv); sv.position.set(0,-.1,.05); sv.rotation.set(2.6,0,0);
   DG.act={o,sv,t:0,hits:0}; }
 function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.evd={}))[o.ev]=Date.now(); } else if(!(window.MZ_FREEPLAY&&MZ_FREEPLAY())){ S.u--; const dd=LF(); dd.dgN=(dd.dgN|0)+1; } /* (11/25 活動地洞: the chair's hole costs no shovel use and no daily dig, one per player, and gives something good) */ const DP=o.hill57?HillDig57.all:(o.ev?DIGS.filter(c=>["fossil","gem","treasure"].includes(c[3])||c[0]==="$furn"||c[0]==="$hat"||c[0]==="$coins"):DIGS).filter(c=>!(c[6]||[]).includes("winter")||WINTER.on); /* (the winter things only come up in winter) */ const cc=LF().bcc>Date.now(), W=c=>c[5]*(cc&&c[3]==="fossil"?2:1); /* (12/2 椰子汁: fossils twice as likely for 30 minutes) */ let tot=0; DP.forEach(q=>tot+=W(q)); let r=Math.random()*tot, q=DP[0]; for(const c of DP){ r-=W(c); if(r<=0){ q=c; break; } } if(o.force) q=DP.find(c=>c[0]===o.force)||q;
@@ -27802,6 +27817,11 @@ function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.e
   else if(q[0]==="$furn"){ let fu=""; try{ ROOMX.lastF=null; fu=ROOMX.grant("d"); }catch(e){} if(fu){ name=`家具「${fu}」`; line="居然挖到一件家具！回家擺擺看。"; } else { const c=300; bag.coins+=c; name="300 平安幣"; line="一個舊箱子，裡面有一些錢。"; } }
   else if(q[0]==="$hat"){ let k=null; try{ const L2=gachaLeft(); if(L2.length) k=L2[(Math.random()*L2.length)|0]; }catch(e){} if(k){ accState().owned[k]=1; saveBag(); name=`頭飾「${ACC[k].name}」`; line="埋在土裡的頭飾，洗一洗還是好好的！"; ic="🎩"; } else { bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+2); name="扭蛋幣 2 枚"; line="頭飾你都有了，換成扭蛋幣。"; } }
   else { giAdd("dig:"+q[0],1);
+    // 已入背包，只登錄雲湖圖鑑。舊版 q.d 收件佇列仍由 wild/lake.js 結清。
+    if(o.lake&&window.YunhuWild?.digBy?.[q[0]]){
+      const d=LF(),dex=d.yd||(d.yd={}),entry=dex[q[0]]||(dex[q[0]]=[0,Date.now()]);
+      entry[0]++;
+    }
     if(o.hill57&&HillDig57.parts.includes(q)){
       const d=LF();
       if(!d.wang57){d.wang57=1;line="老王好像在蒐集這些舊釣具。回小鎮找他問問吧！"}
@@ -27816,16 +27836,16 @@ function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.e
   const f0=q[0]==="$furn"?RM_last():null; if(f0&&!digReward.again){ const f=f0; let doneP=false; const go=u=>{ if(doneP) return; doneP=true; digReward.again={ic:u||ic,name,line}; try{ digPop(o,q,good,S); } finally{ digReward.again=null; } }; try{ ROOMX.pic(f,go); }catch(e){ go(null); } setTimeout(()=>go(null),1500); return; }
   digPop(o,q,good,S,ic,name,line); }
 const RM_last=()=>{ try{ const f=ROOMX&&ROOMX.lastF; ROOMX.lastF=null; return f; }catch(e){ return null; } };
-function digPop(o,q,good,S,ic,name,line){ if(digReward.again){ ic=digReward.again.ic; name=digReward.again.name; line=digReward.again.line; }
+function digPop(o,q,good,S,ic,name,line){ if(o.lake&&!inLakeDig())return; if(digReward.again){ ic=digReward.again.ic; name=digReward.again.name; line=digReward.again.line; }
   /* the thing pops out of the hole, spins up and lands in your hands */ const isImg=/\.webp$|^data:/.test(ic); const tx=new T.Sprite(new T.SpriteMaterial({map:isImg?new T.TextureLoader().load(ic):new T.CanvasTexture(cvs0(128,128,(x)=>{ x.font="92px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(ic,64,70); })),transparent:true,depthWrite:false})); tx.position.set(o.x,o.gy+.2,o.z); tx.scale.set(.1,.1,1); scene.add(tx); DG.pop={s:tx,t:0,o};
   bugPuff(new T.Vector3(o.x,o.gy+.3,o.z),good?"#ffe27a":"#e8d8b0",good?28:16,good?2.6:1.8);
-  setTimeout(()=>digCard(ic,name,line,q,good,S),900); }
+  setTimeout(()=>{if(!o.lake||inLakeDig())digCard(ic,name,line,q,good,S)},900); }
 function digCard(ic,name,line,q,good,S){ const c=document.createElement("div"); c.className="bug-card"; c.innerHTML=`<div class="bc-in ${good?"r4":q[3]==="junk"?"":"r3"}">${good?`<div class="bc-burst"></div>`:""}${/\.webp$|^data:/.test(ic)?`<img src="${ic}" alt="" style="width:132px;height:132px;object-fit:contain;position:relative;animation:bcW 1.2s ease-in-out infinite">`:`<span style="font-size:96px;line-height:1.1;position:relative;animation:bcW 1.2s ease-in-out infinite">${ic}</span>`}<b>${name}</b>${HillDig57.lures.some(l=>l.dig==="dig:"+q[0])?'<span class="bc-r">傳說釣餌</span>':q[3]==="junk"?`<span class="bc-r" style="color:#8a7a6a">……是垃圾</span>`:({fossil:"化石！",gem:"寶石！",treasure:"寶物！",tackle:"古老的釣具！"})[q[3]]?`<span class="bc-r">${({fossil:"化石！",gem:"寶石！",treasure:"寶物！",tackle:"古老的釣具！"})[q[3]]}</span>`:""}<small>${line}</small><small class="bc-u">鏟子還能用 ${Math.max(0,S.u)} 次</small></div>`;
   document.body.appendChild(c); c.onclick=()=>c.remove(); setTimeout(()=>{ c.classList.add("out"); setTimeout(()=>c.remove(),400); },2800); }
 L.tick8=dt=>{ try{ digTick(dt); }catch(e){ console.warn("dig",e); }  };
 const inHill57=()=>window.MZ_REGX?.k==="moon"&&meAv.pos.x>2600;
 function digTick(dt){ const hill=!!inHill57(),inTown=TOWNX&&TOWNX.on&&!ISL.on&&meAv.pos.x<2600, p=meAv.pos, c=digChip();
-  const area=hill?"moon":inTown?"town":"";
+  const lake=inLakeDig(),area=lake?"cloudlake":hill?"moon":inTown?"town":"";
   if(area!==DG.area57){
     if(DG.act){const a=DG.act;a.sv.parent?.remove(a.sv);rodDispose(a.sv);meAv.root.scale.set(1,1,1);DG.act=null}
     if(DG.pop){const t=DG.pop.s;scene.remove(t);t.material.map.dispose();t.material.dispose();DG.pop=null}
@@ -27833,6 +27853,7 @@ function digTick(dt){ const hill=!!inHill57(),inTown=TOWNX&&TOWNX.on&&!ISL.on&&m
     DG.area57=area;DG.t=hill?0:20;digNear=null;c.hidden=true;
   }
   if(!area){c.hidden=true;return}
+  if(lake&&!DG.act&&!DG.pop&&!lakeDigReady()){c.hidden=true;digNear=null;return}
   if(hill&&!DG.act&&!DG.pop&&(!field39()?.active()||false)){c.hidden=true;return}
   const evD=EVT.dig>Date.now(); DG.t-=dt;
   if(hill){
@@ -27842,7 +27863,10 @@ function digTick(dt){ const hill=!!inHill57(),inTown=TOWNX&&TOWNX.on&&!ISL.on&&m
       DG.t=DG.list.length<3?1.5:7;
     }
   }else{
-    if(DG.t<=0){ DG.t=evD?10+Math.random()*10:90+Math.random()*60; if(DG.list.filter(o=>!o.ev).length<(evD?7:3)) digSpawn(); }
+    if(lake&&DG.t<=0){
+      for(const o of DG.list.slice())if(!o.ev&&o!==DG.act?.o&&Math.hypot(p.x-o.x,p.y-o.z)>45)digRemove(o);
+    }
+    if(DG.t<=0){ DG.t=evD?10+Math.random()*10:90+Math.random()*60; if(DG.list.filter(o=>!o.ev).length<(evD?7:3)&&!digSpawn()&&lake) DG.t=3; }
     try{ evDigDrops(); }catch(e){ console.warn("evt dig",e); }
   }
   const A=DG.act; if(A){ A.t+=dt; const ph=(A.t%.55)/.55, n=Math.floor(A.t/.55); A.sv.rotation.x=2.6-Math.sin(ph*Math.PI)*1.3; if(A.y0==null) A.y0=meAv.root.position.y; meAv.root.position.y=A.y0+Math.abs(Math.sin(ph*Math.PI))*.12; /* (12/2 「挖東西也是」: from the ground you stand on, not from 0) */ meAv.root.scale.set(1+Math.sin(ph*Math.PI)*.06,1-Math.sin(ph*Math.PI)*.06,1+Math.sin(ph*Math.PI)*.06);
@@ -27850,7 +27874,7 @@ function digTick(dt){ const hill=!!inHill57(),inTown=TOWNX&&TOWNX.on&&!ISL.on&&m
     if(A.t>=1.65){ A.sv.parent&&A.sv.parent.remove(A.sv); A.sv.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); q.material.dispose(); } }); meAv.root.position.y=A.y0??meAv.root.position.y; meAv.root.scale.set(1,1,1); DG.act=null; const o=A.o; digReward(o); digRemove(o); } }
   if(DG.pop){ const P=DG.pop; P.t+=dt; const k=Math.min(1,P.t/.8), s=.1+Math.sin(Math.min(1,P.t/.35)*Math.PI/2)*.6; P.s.scale.set(s,s,1); P.s.position.y=P.o.gy+.2+Math.sin(k*Math.PI)*1.6; P.s.material.rotation=k*Math.PI*4; if(P.t>1.1){ scene.remove(P.s); P.s.material.map.dispose(); P.s.material.dispose(); DG.pop=null; } }
   let best=null, bd=1.8; for(const o of DG.list){ o.ph+=dt; o.age+=dt; o.gl.material.opacity=.45+.4*Math.sin(o.ph*3); const s=.4+.12*Math.sin(o.ph*3); o.gl.scale.set(s,s,1); const d=Math.hypot(p.x-o.x,p.y-o.z); if(d<bd){ bd=d; best=o; } }
-  digNear=best; c.hidden=!(best&&!busy()&&!F&&!DG.act); if(!c.hidden) c.textContent=SHOVEL().u>0?(best.ev?"⛏️ 挖開活動地洞":"⛏️ 挖開裂縫"):"⛏️ 挖（沒有鏟子）"; }
+  digNear=best; c.hidden=!(best&&!busy()&&!F&&!DG.act&&(!lake||lakeDigReady())); if(!c.hidden) c.textContent=SHOVEL().u>0?(best.ev?"⛏️ 挖開活動地洞":"⛏️ 挖開裂縫"):"⛏️ 挖（沒有鏟子）"; }
 /* ===== 🎉 活動 (11/25 主委「我能製作昆蟲 釣魚熱門時間(稀有度提高一倍) 製作挖掘地洞(遊戲中鏟子挖寶)的功能 我要做活動用」).
    The chair starts, from 主委工具 →「🎉 活動」: 釣魚熱門時間 (稀有、傳說的魚機率 ×2), 昆蟲大量出現 (chosen kinds, anywhere in town, twice as often),
    挖寶熱門時間 (cracks every 10–20 s), and drops at the chair's own feet: a few bugs of one kind, or an 活動地洞 (pink glow; every player can dig
@@ -28810,7 +28834,7 @@ HANDLERS.yunhuBook=()=>{
   const tasks=side.map(([id,name,who,gift])=>row(name,who+" ・ "+gift,done[id]?"完成":"未完成")).join("");
   const items=(Array.isArray(st.got)?st.got:[]).map(g=>g?.name).filter(Boolean).map(x=>esc(String(x)));
   openSheet("yhQuestLog","📖 雲湖任務簿",`<p class="note">從西山月洞門進入雲湖，就能前往任務地點、重玩小遊戲或重看已解鎖的片尾。</p>
-    ${n===17&&st.part?.eve>=Math.floor((Date.now()+288e5)/864e5)?'<p class="note">爺爺累了，先去看看別人需不需要幫忙吧。</p>':""}
+    ${n===17&&!st.part?.wake&&st.part?.eve>=Math.floor((Date.now()+288e5)/864e5)?'<p class="note">'+(side.some(([id])=>id!=="cl_s12"&&!done[id])?"爺爺累了，先去看看別人需不需要幫忙吧。":"大家的忙都幫完了。讓爺爺好好休息，明天再來吧。")+'</p>':""}
     <h4>大任務</h4>${main}<h4>小任務　${side.filter(([id])=>done[id]).length} / ${side.length}</h4>${tasks}
     <h4>收藏</h4><p class="note">${items.join("、")||"還沒有收藏"}</p>
     <div class="row"><button class="secondary" data-act="qlist">回任務清單</button></div>`);
@@ -30970,7 +30994,7 @@ if(window.MZ_YUNHU_ON){
     const got=new Set((window.MZ_LIFEX.yunhuStory()?.got||[]).map(g=>g&&g.name)); if(!got.size) return; const d=LF(), out=[];
     ROOMX.FURN.forEach((f,i)=>{ if(f.c!=="yunhu"||!got.has(f.n)||(d.yhf|0)>>f.k&1) return; if(!ROOMX.ownId(f.id)&&!ROOMX.giveF(i,1)) return; d.yhf=(d.yhf|0)|1<<f.k; out.push(f.n); });
     if(out.length){ saveBag(); window.MZ_LIFEX.profSave(); toast("🎁 收到雲湖的家具："+out.join("、")+"。回家布置的「我有的」裡面就能擺",5200); } }catch(e){ if(!window.MZ_YHFE){ window.MZ_YHFE=String(e); console.warn("雲湖家具",e); } } },3000);
-  for(const f of ["wild/lake","wild/body","wild/flutekit","three-maps/lakedizi","wild/flute","wild/lakegear"]){ const s=document.createElement("script"); s.src="/"+f+".js?v=yl2"; s.async=false; document.head.appendChild(s); }
+  for(const f of ["wild/lake","wild/body","wild/flutekit","three-maps/lakedizi","wild/flute","wild/lakegear"]){ const s=document.createElement("script"); s.src="/"+f+".js?v="+(f==="wild/lake"?"yl3":"yl2"); s.async=false; document.head.appendChild(s); }
 }
 L.t2=()=>({T2,LV,mlDaily,mlAdd,visNow,antToday,townCore,TOWN:()=>TOWN,ANT,antShots}); /* (for the tests) */
 
@@ -32419,7 +32443,7 @@ const YHE={LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ 
 window.MZ_YHGO=async()=>{
   // 從下載第一個檔案起取消取回碼提醒，讓先前仍在路上的存檔回覆失效（存檔本身照常）。
   PROF.yhLoading++; PROF.cardVisit++; clearTimeout(PROF.cardTimer); PROF.cardTimer=0;
-  try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=15"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; }
+  try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=16"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; }
   finally{ PROF.yhLoading--; }
 };
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moonBusy29)releaseInput35();});

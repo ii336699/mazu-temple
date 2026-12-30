@@ -27,7 +27,10 @@ const ready=(async()=>{const r=await idb();if(r&&r.b)try{D=await open(r.b);own=t
 /* ---------- 組一個身體 ---------- */
 function build(d){const S=new T.Group(),B=['parts','hips','torso','head','legL','legR','armL','armR'].map((n,i)=>{const b=new T.Bone();b.name='我・'+n;b.position.set(...d.at[i]);return b}),[parts,hips,torso,head,legL,legR,armL,armR]=B;parts.add(hips);hips.add(torso,legL,legR);torso.add(head,armL,armR);S.add(parts);
  const inv=d.W.map(w=>new T.Matrix4().makeTranslation(-w[0],-w[1],-w[2])),sk=new T.Skeleton(B,inv),hold=[],hat=[];for(const p of d.parts){/* 手上拿青竹笛的話，由 lakedizi.js 拿真的那一支：存下來的這份流蘇不會動 */if(p.hand===1&&HN==='bamboo_flute'&&d===D&&window.LakeDizi)continue;const m=new T.SkinnedMesh(p.g,p.mt);m.castShadow=p.shade;m.receiveShadow=true;m.userData.shade=p.shade;m.bind(sk,new T.Matrix4());S.add(m);if(p.hand===1)hold.push(m);if(p.hand===2)hat.push(m)}
- /* 戴鹿角的位置：lakefly.js 的 wear 是照另一個頭量的，這裡移到自己的頭頂 */const cap=new T.Group();cap.position.set(0,d.skull[1]-.31,-.07);head.add(cap);
+ /* 小鎮的鹿角已照頭骨原點定位。立體臉沿用小鎮 pfHat 的 HEAD2_F / HEAD2_Z。 */
+ const cap=new T.Group();
+ if(d.skull[1]>.27&&d.skull[2]>.28){cap.scale.set(1,1.0515,1.087);cap.position.z=.002}
+ head.add(cap);
  S.userData={me:1,h:d.h,skin:{head:cap},J:{parts,hips,torso,head,legL,legR,armL,armR},hold,hat,ph:Math.random()*9,a:[0,-.12,0,.12,0,0],vel:0,step:0,lx:null,mv:0,sd:0,y0:d.at[1][1]};return S}
 /* folk.js 叫的：把空位換成自己的身體 */
 /* 假的主委（靜心一分鐘的惡作劇，lakeside.js still）：主委自己的裝置（小鎮記的 mz.sp）用他自己的樣子，別人用基本造型 */let B0=null;const boss=async()=>{const d=await ready;try{if(own&&localStorage.getItem('mz.sp')==='1')return d}catch{}if(!own)return d;return B0||(B0=fetch('/three-maps/models/me0.bin?v=1').then(r=>r.arrayBuffer()).then(open).catch(()=>{B0=null;return d}))};
