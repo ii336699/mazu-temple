@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'../../../public'));
 const T=require(path.join(root,'lib/three128a.js'));
 const read=f=>fs.readFileSync(path.join(root,'three-maps',f),'utf8');
-const view=read('cloudlake.js'),clock=read('lakewild/clock.js');
+const view=read('cloudlake.js'),clock=read('lakewild/clock.js'),src=read('lake.js');
 function block(from,to){
  const a=view.indexOf(from),b=view.indexOf(to,a);
  assert.ok(a>=0&&b>a,from);
@@ -13,11 +13,12 @@ function block(from,to){
 }
 function stage(time=''){
  const noop=()=>{},el=()=>({children:[],style:{},setAttribute:noop,append(o){this.children.push(o)}});
- const document={getElementById:()=>null,querySelector:()=>null,createElement:el};
- const S={main:16,part:{}},H={},MAIN=[];
- const step=(sky,lockSky)=>({zone:'cloudlake',at:()=>[59,-66],sky,lockSky});
- MAIN[16]=step(()=>S.part.outing?2:1,()=>!!S.part.outing);
- MAIN[17]=step(2,true);MAIN[18]=step(2,true);MAIN[19]=step(0,true);MAIN[20]=step();
+ const label=el(),document={getElementById:()=>null,querySelector:()=>null,createElement:()=>label};
+ const S={main:16,part:{}},H={};let now=1e6;
+ const main=src.slice(src.indexOf('const MAIN=['),src.indexOf('/* 播放《'));
+ const sky=src.slice(src.indexOf('const AFTERNOON='),src.indexOf('const asleep='));
+ const MAIN=vm.runInNewContext(sky+main+';MAIN',{S,H,P:{},GATE:{},teaHint:'',min:Math.min,max:Math.max,
+ Date:{now:()=>now},promised:()=>false});
  const X={scene:new T.Scene(),x:-17,z:81},ST={MAIN,S,H,cast:{byName:()=>null},busy:false};
  const Y={X,ST,H,parts:[],tod:.1,toast:noop},window={YunhuWild:Y};
  const skyTime={value:0},hour50={value:new T.Vector2()},flies={material:{uniforms:{brightness:{},pixelScale:{}}}};
@@ -41,13 +42,26 @@ function stage(time=''){
   assert.equal(Y.isOut({t:'3'}),true);assert.equal(Y.isOut({t:'1'}),false);
   assert.equal(flies.visible,true);assert.equal(flies.material.uniforms.brightness.value,1);
  }
- return {window,Y,S,H,ST,X,flies,enter,leave:ctrl.leave,tick,night,select:i=>g.phases50.children[i].onclick()}
+ return {window,Y,S,H,ST,X,flies,enter,label,at:t=>{now=1e6+t*1000},leave:ctrl.leave,tick,night,select:i=>g.phases50.children[i].onclick()}
 }
-test('茶亭告假才入夜，遠離主線或切換小任務都不讓天色跟著小鎮走',()=>{
- const g=stage();g.enter();g.tick(80);
- assert.ok(g.window.LakePhase<.01);
- g.S.part.outing=1;g.tick();g.night();
- g.S.main=17;g.S.part={};
+test('首次入湖至四君子合唱都在上午，回塔重進和手動選夜也不能跳到晚上',()=>{
+ const g=stage('night');g.Y.tod=.7;
+ for(let i=0;i<15;i++){
+  g.S.main=i;g.enter();g.tick();
+  assert.equal(g.window.LakePhase,0);assert.equal(g.Y.slot(),1);assert.equal(g.flies.visible,false);
+  assert.equal(g.label.textContent,'上午');g.leave()
+ }
+});
+test('四姊妹同行、找爺爺都在午後，支線期間太陽才逐漸落下，重進不重置',()=>{
+ const g=stage('night');g.S.main=15;g.enter();g.tick();const afternoon=g.window.LakePhase;
+ assert.ok(afternoon>0&&afternoon<.5);assert.equal(g.label.textContent,'下午');
+ g.S.main=16;g.S.part.outing=1;g.tick();assert.equal(g.window.LakePhase,afternoon);
+ g.S.main=17;g.S.part={night:1,sunsetAt:1e6};g.tick();assert.equal(g.window.LakePhase,afternoon);
+ g.at(120);g.tick();const dusk=g.window.LakePhase;
+ assert.ok(dusk>afternoon&&dusk<=1.1);assert.equal(g.Y.slot(),2);assert.equal(g.label.textContent,'黃昏');
+ g.leave();g.enter();g.tick();assert.equal(g.window.LakePhase,dusk);
+ g.at(240);g.tick();assert.ok(g.window.LakePhase<2);assert.equal(g.flies.visible,true);
+ g.at(300);g.tick();g.night();assert.equal(g.label.textContent,'夜晚');
  for(const p of [.62,.9,.1,.37,.97]){
   g.Y.tod=p;g.H.goal=[98,23];g.H.lock=p>.5;g.ST.busy=p>.6;
   g.H.cam=p>.3?{}:null;g.H.brush=p<.3?{}:null;

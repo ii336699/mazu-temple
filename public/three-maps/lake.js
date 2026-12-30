@@ -119,7 +119,21 @@ function waitAtStone(){
 const teaHint='回雲邊茶亭，陪小盞跟爺爺說晚安。';
 const restHint=()=>'小盞也去睡了。明天再來找他玩吧。';
 const promised=()=>S.part.night===1&&Number.isInteger(S.part.eve)&&S.part.eve>0;
-const waitingForMorning=()=>promised()&&!(TESTING&&S.part.wake)&&today()<=S.part.eve;
+// 只有重進雲湖才重新確認日期，留在湖邊跨午夜不會突然把小盞叫醒。
+let visitDay=today();
+const enteredLake=()=>{visitDay=today()};
+const waitingForMorning=()=>promised()&&!(TESTING&&S.part.wake)&&visitDay<=S.part.eve;
+// 第一天的午後。五分鐘由暖陽轉橙霞，再到藍夜。按出發時間計算，換圖、重登不重置。
+const AFTERNOON=.46,SUNSET_MS=300000;
+function outingSky(){
+ const {sunsetAt,homeAt}=S.part;
+ if(!Number.isFinite(sunsetAt))return 2; // 已經在夜遊的舊存檔保留夜色
+ const t=Date.now(),elapsed=max(0,t-sunsetAt);
+ let f=elapsed/SUNSET_MS;
+ if(homeAt!=null)f+=max(0,t-homeAt)/6000;
+ f=min(1,f);
+ return AFTERNOON+(2-AFTERNOON)*f*f*(3-2*f)
+}
 const asleep=()=>MAIN[S.main]?.k==='dawn'&&promised();
 const playerName=()=>String(window.YUNHU_EMBED?.playerName?.()||'').trim()||'新朋友';
 function sideCheckpoint(){
@@ -128,7 +142,7 @@ function sideCheckpoint(){
  // 跳去測試一個小任務也從夜遊開始，不能沿用先前的約定。
  if(S.main<help)S.part={wow:S.part.wow||[]};
  S.main=help;delete S.part.eve;delete S.part.wake;
- return {...S.part,night:1,helped:1};
+ delete S.part.homeAt;return {...S.part,night:1,helped:1};
 }
 function prepareNight(){
  const step=MAIN[S.main]?.k;
@@ -181,6 +195,7 @@ async function stoneAsleep(id){
   S.part.helped=1;
   await talk(id,[K+'我們去看看，還有誰需要幫忙！',K+'兩個人一起做，比較好玩！'])
  }
+ alive(id);S.part.sunsetAt=Date.now();delete S.part.homeAt
 }
 /* 洞府石門旁邊的三堆疊石，一開始就在。玩照影子的時候，影子照在石門上 */
 function heaps(){if(scene.userData.lampPiles)return;{const g=PL.piles();g.userData.still=1;scene.userData.lampPiles=g;scene.add(g);const Z=X.zone;if(!Z.pileWrap){Z.pileWrap=1;const K=g.userData.K,low=(x,z)=>K.heaps.some(p=>hypot(x-p[0],z-p[1])<.42);low.low=1;(Z.dyn=Z.dyn||[]).push(low)}}}
@@ -306,21 +321,20 @@ const MAIN=[
 {q:2,k:'last',zone:'zhulin',at:()=>[1.4,-40],name:'梅蘭菊無竹　5 / 5',do:'到山亭，請竹仙回來',async run(id){const A=[1.4,-40.2];await fade(()=>{if(!cast.byName('竹仙'))put('zhu',2.3,-41.6,{face:-.6});[['mei',-.6,-39.2],['lan',.2,-38.2],['ju',-1.2,-40.6]].forEach(([i,x,z])=>cast.list.some(c=>c.id===i)||put(i,x,z));if(!cast.byName('小盞')){kid=put('xiaozhan',2.8,-38.8);ghost(kid.G,!S.shadow);kid.follow=false}},hypot(X.x-A[0],X.z-A[1])<16?300:1);alive(id);await reach(id,A,4.5);await fade(()=>{X.put(...snap(1.2,-36.4),1.2,-41);line(['蘭花仙','梅花仙','竹仙','菊花仙','小盞'],[1.2,-41.0],[1.2,-36.4],PL.tall()?.86:1.25)},320);
   await talk(id,['（三個姊妹擠在小路上，誰都不敢先說話。）','竹仙｜我沒有花。你們找我幹嘛。','（風吹過來，整片竹林沙沙地響。）','梅花仙｜風來了，我們只會掉花瓣。','梅花仙｜只有你，風來了會唱歌。',act('蘭花仙','fish',5.7),()=>{for(let i=0;i<4;i++)setTimeout(()=>PL.hiss(.28,2600,.09),420+i*1150)},'蘭花仙｜對啊！我們只會掉頭髮！你還能釣魚！咻——咻咻咻！',act('菊花仙','hop',1.4),'菊花仙｜二、二姊！！！','竹仙｜……釣魚？','蘭花仙｜釣魚竿不是竹子做的嗎？我在誇她耶！','梅花仙｜你先不要說話。',act('菊花仙','shy',5),'（菊花仙抓緊手上的花，往前走了一步。又一步。）',act('菊花仙','shy',0),act('菊花仙','hop',1),'菊花仙｜三、三姊！！沒有你唱歌，我晚上都睡不著！！','（整片竹林都安靜了。這是她這輩子最大聲的一次。）','蘭花仙｜那個……我那天是想說，你沒有花，也很好看。','蘭花仙｜我的嘴巴都比腦袋快。對不起。','竹仙｜……我還以為，我是多出來的那一個。','梅花仙｜梅、蘭、竹、菊。少一個字，就不好聽了。',K+'我泡了茶喔！',K+'你不回來，就會多一杯沒有人喝。','（竹仙低著頭。忍了半拍。）',act('竹仙','laugh',9),'竹仙｜……噗。','竹仙｜釣、釣魚竿……哈哈哈哈哈！',act('蘭花仙','hop',1.6),'蘭花仙｜你看！她笑了！我就說我很會安慰人！',act('菊花仙','hop',1),'菊花仙｜二姊！！！']);await fade(()=>{X.put(...snap(1.2,-36.4),1.2,-41);line(['梅花仙','蘭花仙','竹仙','菊花仙'],[1.2,-41.0],[1.2,-36.4],PL.tall()?.86:.98);const k=cast.byName('小盞');if(k){const q=spot(3.7,-38.6,2);if(q)[k.x,k.z]=q;k.face=atan2(1.2-k.x,-41-k.z)}},320);await talk(id,['竹仙｜……好久沒有一起唱歌了。','菊花仙｜今天晚上……可以唱給我聽嗎？',act('竹仙','laugh',2),'竹仙｜每天晚上都可以。','菊花仙｜那、那我來起音！','蘭花仙｜你起音？真的假的！','梅花仙｜風來了。跟著拍子，咱們一起唱！']);if(!await BB.song(id,['梅花仙','蘭花仙','竹仙','菊花仙'],[1.2,-41.0],[1.2,-36.4]))throw ABORT;alive(id);give('流雲琴案','大任務二',1);
   await talk(id,[K+'出來這麼久，先回去找爺爺一下吧，不然爺爺會擔心我。'])}},
-/* 四姊妹和好，手牽手去湖邊看夕陽。小盞看著地上的四個影子（主委 12/28 11:28「真好 有影子真好」） */
-{q:3,k:'four',sky:1,zone:'cloudlake',at:()=>FOURAT,far:'和小盞出塔，沿湖往渡口走，回去找爺爺',name:'四個影子',do:'和小盞回去找爺爺，先經過渡口',async run(id){await fourShadows(id)}},
-{q:3,k:'gate',zone:'cloudlake',sky:()=>S.part.outing?2:1,lockSky:()=>!!S.part.outing,at:P.門,name:'月洞門',do:'跟著小盞走，經過月洞門再回茶亭',async run(id){kid.G.userData.sad=1;if(!S.part.gate){/* 半路經過石頭和松樹，他才說出來 */if(!S.part.bye){await lead(id,[P.友[0]+1.75,P.友[1]+1.75],{near:4,sad:true,late:'（小盞停下來，等你跟上。）'});kid.G.userData.sad=1;/* 小盞和石頭都要看得到 */const s=stoneAt(),y=X.zone.ground(...s),po=X.camera.aspect<1,cp=new T.Vector3(s[0]+(po?1.0:.9),y+1.55,s[1]+(po?3.7:2.9)),cl=new T.Vector3(s[0]-.42,y+(po?.45:.55),s[1]+.1);try{await fade(()=>{kid.follow=false;kid.lead=null;[kid.x,kid.z]=[s[0]-1.0,s[1]+.42];kid.y=undefined;kid.face=PI*.42;H.lock=true;H.cam={fix:1,apply(){X.camera.position.copy(cp);X.camera.lookAt(cl)}}},350);alive(id);await talk(id,['（小盞在石頭旁邊停下來，摸摸他的頭。）',K+'石頭不會走。松樹也不會走。',K+'你跟他們不一樣，你會動。',K+'會動的，都會走。','你｜那你跟我一起出去玩啊。','（他沒有回答，低著頭往前走。）'])}finally{H.cam=null}S.part.bye=1;save();kid.follow=true}kid.G.userData.sad=1;await lead(id,GATE.kid,{near:4,sad:true,late:'（小盞停下來，等你跟上。）'});
-  await talk(id,['（夕陽把你的影子拉得好長。小盞也往前挪了一步。）','你｜咦？小盞，你的呢？',
+/* 四姊妹和好，手牽手去湖邊。小盞看著地上的四個影子（主委 12/28 11:28「真好 有影子真好」） */
+{q:3,k:'four',sky:AFTERNOON,lockSky:true,zone:'cloudlake',at:()=>FOURAT,far:'和小盞出塔，沿湖往渡口走，回去找爺爺',name:'四個影子',do:'和小盞回去找爺爺，先經過渡口',async run(id){await fourShadows(id)}},
+{q:3,k:'gate',zone:'cloudlake',sky:AFTERNOON,lockSky:true,at:P.門,name:'月洞門',do:'跟著小盞走，經過月洞門再回茶亭',async run(id){kid.G.userData.sad=1;if(!S.part.gate){/* 半路經過石頭和松樹，他才說出來 */if(!S.part.bye){await lead(id,[P.友[0]+1.75,P.友[1]+1.75],{near:4,sad:true,late:'（小盞停下來，等你跟上。）'});kid.G.userData.sad=1;/* 小盞和石頭都要看得到 */const s=stoneAt(),y=X.zone.ground(...s),po=X.camera.aspect<1,cp=new T.Vector3(s[0]+(po?1.0:.9),y+1.55,s[1]+(po?3.7:2.9)),cl=new T.Vector3(s[0]-.42,y+(po?.45:.55),s[1]+.1);try{await fade(()=>{kid.follow=false;kid.lead=null;[kid.x,kid.z]=[s[0]-1.0,s[1]+.42];kid.y=undefined;kid.face=PI*.42;H.lock=true;H.cam={fix:1,apply(){X.camera.position.copy(cp);X.camera.lookAt(cl)}}},350);alive(id);await talk(id,['（小盞在石頭旁邊停下來，摸摸他的頭。）',K+'石頭不會走。松樹也不會走。',K+'你跟他們不一樣，你會動。',K+'會動的，都會走。','你｜那你跟我一起出去玩啊。','（他沒有回答，低著頭往前走。）'])}finally{H.cam=null}S.part.bye=1;save();kid.follow=true}kid.G.userData.sad=1;await lead(id,GATE.kid,{near:4,sad:true,late:'（小盞停下來，等你跟上。）'});
+  await talk(id,['（午後的陽光斜斜照過來。小盞也往前挪了一步。）','你｜咦？小盞，你的呢？',
    K+'小盞沒有影子……',K+'爺爺畫我的時候，連頭上的紅繩都畫了。就差一個影子。',
    K+'有一次，我端著茶跑出去，想請門外的人喝。',K+'他們一看我腳底下，喊了聲「有鬼啊」，全跑了。',
    '你｜等爺爺把影子畫好了，我們再一起出去，好不好？',
    K+'我不想出去了……',K+'因為這樣爺爺就沒人陪了……']);
   await callFromPath(id);alive(id);S.part.gate=1;save()}
   waitAtStone();if(!cast.byName('爺爺'))putYeye();H.goal=P.茶;H.goalText='去雲邊茶亭找爺爺';await reach(id,P.茶,5);
-  if(!S.part.outing){await fade(()=>{alive(id);S.part.outing=1;save()});alive(id)}
   await talk(id,['爺爺｜你就是陪小盞玩的那位吧。他今天笑得好大聲，我在這裡都聽到了。','你｜爺爺，他的影子……','爺爺｜我答應過要替他畫的。','爺爺｜那天他從門外跑回來，茶壺是空的，什麼都沒說。','爺爺｜隔天他就說，不想出去了。','爺爺｜我想，他是嚇到了。我就不敢再提，怕他難過。','（你摸摸口袋。筆、墨、水，剛好都有。）','爺爺｜不急。他哪天想出去了，爺爺再慢慢給他畫。']);
   await stoneAsleep(id)}},
-/* 17　這一晚不限實際天數。支線結束仍須回茶亭。 */
-{q:3,k:'help',zone:'cloudlake',sky:2,lockSky:true,at:()=>{const n=nextHelp();return n?[n.x,n.z]:P.茶},name:'幫大家的忙',do:'陪小盞去幫大家的忙',async run(id){
+/* 17　從午後玩到晚上。支線結束仍須回茶亭。 */
+{q:3,k:'help',zone:'cloudlake',sky:outingSky,lockSky:true,at:()=>{const n=nextHelp();return n?[n.x,n.z]:P.茶},name:'幫大家的忙',do:'陪小盞去幫大家的忙',async run(id){
   kid.follow=true;kid.gone=false;kid.G.visible=true;
   if(todo().length&&!S.part.helped){S.part.helped=1;save()}
   let told=0;H.goal=()=>{const n=nextHelp();return n?[n.x,n.z]:P.茶};
@@ -332,12 +346,15 @@ const MAIN=[
    await wait(quick?40:400);alive(id)
   }
   H.goal=H.goalText=null;
+  // 若很快就幫完忙，讓最後一段日落在對話中平順收尾，不直接切成夜景。
+  if(outingSky()<2&&S.part.homeAt==null){S.part.homeAt=Date.now();save()}
   if(cast.byName('爺爺')){await fade(()=>{alive(id);noYeye()});alive(id)}
-  if(!S.part.helped)await gaze(id,P.渡[0],X.zone.ground(...P.渡)+1,P.渡[1],[K+'你看，湖上的螢火蟲都亮起來了！']);
-  await talk(id,[K+'哇！我們今天幫了好多人耶！',K+'走！回去跟爺爺說！']);kid.G.userData.hop=2
+  await talk(id,[K+'哇！我們今天幫了好多人耶！',K+'走！回去跟爺爺說！']);kid.G.userData.hop=2;
+  if(!quick&&outingSky()<2){await wait(min(6000,max(0,S.part.homeAt+6000-Date.now())));alive(id)}
+  if(!S.part.helped)await gaze(id,P.渡[0],X.zone.ground(...P.渡)+1,P.渡[1],[K+'你看，湖上的螢火蟲都亮起來了！'])
 }},
 /* 18　回茶亭才道別。先說完最後一句，再取當下的台灣日期。 */
-{q:3,k:'dawn',zone:'cloudlake',sky:2,lockSky:true,at:()=>promised()?null:P.茶,name:'明天見',do:teaHint,async run(id){
+{q:3,k:'dawn',zone:'cloudlake',sky:()=>promised()&&!waitingForMorning()?0:2,lockSky:true,at:()=>promised()?null:P.茶,name:'明天見',do:teaHint,async run(id){
   noYeye();
   if(!promised()){
    kid.follow=true;kid.gone=false;kid.G.visible=true;
@@ -672,7 +689,7 @@ async function topTalk(id){let board=null;const y=yeyeTop(),look=new T.Vector3()
  await fade(()=>{board=mapBoard();scene.add(board);if(kid){kid.follow=false;const k=ringAt(2.34,.92);onRoof(kid,2.34,.92,atan2(y.x-k[0],y.z-k[1]))}set('a');X.camera.position.copy(to);cur.copy(to);look.copy(at);H.cam={fix:1,apply(dt){const k=1-Math.exp(-dt*2.4);cur.lerp(to,k);look.lerp(at,k);X.camera.position.copy(cur);X.camera.lookAt(look)}}});
  const turn=k=>()=>{y.face=k==='k'?atan2(kid.x-y.x+RN[0]*.35,kid.z-y.z+RN[1]*.35):atan2(-RT[0]+RN[0]*.25,-RT[1]+RN[1]*.25)};
  try{await talk(id,['（爺爺站在塔的屋頂上，正在畫一張地圖。）',K+'爺爺！',turn('k'),'爺爺｜找到啦。站穩喔，等一下，快畫好了。',K+'你跑這麼高畫什麼？',()=>set('b'),turn('o'),'爺爺｜地圖啊。這裡最高，外面的路都看得到。',K+'要給誰的？','爺爺｜給你的。那三張圖後面的字，也是寫給你的。',()=>set('a'),turn('k'),K+'……可是我說過，我不想出去了。','爺爺｜我知道。你那天在外面嚇到了。爺爺不催你。','爺爺｜哪天你又想出去，地圖就在這裡。','你｜小盞，你跟爺爺說吧。',K+'我才不怕他們呢……我是怕我出去了，爺爺就得一個人喝茶。','（爺爺愣了一下，笑了出來。）','爺爺｜原來是這樣。我還以為你不敢出去了。','爺爺｜會想你啊。可是一想到你在外面玩得很開心，爺爺也開心。','爺爺｜我喝茶很慢的。一杯還沒喝完，你就回來了。',()=>set('b'),turn('o'),'（爺爺在地圖上畫了最後一筆，從最遠的地方，一路彎回茶亭。）','爺爺｜這一條，是回家的路。',()=>set('a'),turn('k'),K+'我一定走這條！','爺爺｜好，換畫你的影子。……咦，墨沒了。','爺爺｜筆也禿了。','爺爺｜水……剛剛被我喝掉了。',K+'我們有！先生的筆、漁夫的墨、荷花池的水！都是玩遊戲拿到的！','爺爺｜（笑）那三個遊戲，沒有白玩。','爺爺｜影子要一筆畫到底，我手會抖。等一下你幫我扶著筆。','爺爺｜屋頂是斜的，影子會歪掉。走，我們下去畫。'])}finally{await fade(()=>{board.parent?.remove(board);H.cam=null;terrace()})}}
-/* 夕陽在湖的那一邊，四姊妹牽著手往渡口走，四個長長的影子倒在路上。後來踩影子也是在這條路上，他會再喊一次「有影子真好」 */
+/* 午後的太陽在湖的那一邊，四姊妹牽著手往渡口走，四個長長的影子倒在路上。後來踩影子也是在這條路上，他會再喊一次「有影子真好」 */
 const FOURAT=[-1,46.4];
 async function fourShadows(id){await reach(id,FOURAT,6);const N=['梅花仙','蘭花仙','竹仙','菊花仙'].map(n=>cast.byName(n)).filter(Boolean),old=N.map(n=>[n.x,n.z,n.face]),y=X.zone.ground(-.8,44),po=X.camera.aspect<1;let walk=null,on=true;
  const A={p:[-.75,y+(po?2.25:1.95),po?50.4:49.2],q:[-.75,y+(po?1.0:.75),42.6]},far_=[new T.Vector3(...A.p),new T.Vector3(...A.q)],B=()=>{const g=X.zone.ground(kid.x,kid.z);return [new T.Vector3(kid.x-.75,g+1.12,kid.z-1.75),new T.Vector3(kid.x+.05,g+.78,kid.z)]};let cam=far_;
@@ -831,13 +848,18 @@ let sideOn=null,cool=0;
 let rest=null; // 玩家自己離開小遊戲：走遠或按「繼續」才重新開始，不會一直被拉回去
 const startMain=()=>{let m=MAIN[S.main];if(!m||m.zone!==zoneId||busy||sideOn)return;
  prepareNight();m=MAIN[S.main];
- if(rest){if(hypot(X.x-rest[0],X.z-rest[1])<7)return;rest=null}const n=S.main;clearExtras();runStep(id=>m.run(id),async()=>{
+ if(rest){if(hypot(X.x-rest[0],X.z-rest[1])<7)return;rest=null}const n=S.main,startedIn=scene;clearExtras();runStep(id=>m.run(id),async()=>{
   if(m.k==='dawn'){
    const token=run;
    await fade(()=>{alive(token);S.main=n+1;save();kid.gone=false;kid.follow=true;kid.G.visible=true;bringKid()});
    alive(token)
   }else{S.main=n+1;save()}
-  const x=MAIN[S.main];if(!x)say('雲湖的大任務全部完成了！',5000);else if(m.k!=='last'&&x.q!==m.q&&x.k!=='film')say('大任務完成！　下一個：'+['','小盞的三個遊戲','梅蘭菊無竹','爺爺去哪了'][x.q],4600)}).then(ok=>{cool=ok?MAIN[S.main]?.k==='film'?0:.5:1.5;if(!ok&&zoneId===m.zone&&!sideOn&&!hopping)rest=[X.x,X.z]})};
+  const x=MAIN[S.main];if(!x)say('雲湖的大任務全部完成了！',5000);else if(m.k!=='last'&&x.q!==m.q&&x.k!=='film')say('大任務完成！　下一個：'+['','小盞的三個遊戲','梅蘭菊無竹','爺爺去哪了'][x.q],4600)}).then(ok=>{
+  // 同一分頁從小鎮重進時，舊場景的等待剛被中止，不能把新場景誤設為暫停。
+  if(scene!==startedIn)return;
+  cool=ok?MAIN[S.main]?.k==='film'?0:.5:1.5;
+  if(!ok&&zoneId===m.zone&&!sideOn&&!hopping)rest=[X.x,X.z]
+ })};
 /* 有作用的獎勵，拿到的時候說一聲（主委 12/28 22:57） */const PERK={'石佛平安符':'石佛平安符：放在身上，每天可以多挖 5 次寶','稱號「水上飄」':'回小鎮打開功德簿，換上「水上飄」，走路快 5%','稱號「心靜」':'回小鎮打開功德簿，換上「心靜」，抓蟲機率 +5%'};
 /* 小鎮那邊名字前面掛的稱號（58 心靜、59 水上飄）。換上才有用（主委 12/28 23:42）。兩秒看一次就好 */{let n=0,at=-9e9;window.LakeTitle=()=>{const t=performance.now();if(t-at>2000){at=t;try{const b=JSON.parse(localStorage.getItem('mz.bag'));n=b&&!b.ttlOff&&b.lf&&b.lf.yht&&b.lf.yht[b.ttlX]?b.ttlX|0:0}catch(e){n=0}}return n}}
 let sideN=0;const startSide=async q=>{if(S.side[q.id]||asleep())return;const my=++sideN;sideOn=q;abort();if(kid&&zoneId==='cloudlake'&&!kid.G.visible){kid.G.visible=true;kid.follow=true;bringKid()}clearExtras();const ok=await runStep(id=>q.run(id),async()=>{S.side[q.id]=1;give(q.gift,q.name);say('小任務完成　'+Object.keys(S.side).length+' / '+SIDE.length+'　・　'+q.gift,3800);{const t=PERK[q.gift];if(t)setTimeout(()=>{if(!busy)say(t,3600)},4000)}});if(my!==sideN)return ok;sideOn=null;clearExtras();if(kid&&zoneId==='cloudlake'){kid.follow=true;kid.y=undefined;kid.G.userData.sad=0}cool=.6;return ok};
@@ -873,7 +895,7 @@ const WK=window.LakeWake,wakes=dt=>{if(zoneId!=='taiye'){return}WK.attach(scene)
  const list=[{id:'boat',x:X.x,z:X.z,fx,fz,size:1,life:4.4,spread:.42,bow:1.25}];if(H.ducks)for(const d of H.ducks)if(d.n.G.visible)list.push({id:d.n.G.uuid,x:d.n.x,z:d.n.z,size:.34,life:2.6,spread:.30,bow:.30});for(const o of scene.children)if(o.name==='鳧雛'&&o.visible&&!(H.ducks&&o!==scene.children.find(q=>q.name==='鳧雛')))list.push({id:o.uuid,x:o.position.x,z:o.position.z,size:.30,life:2.4,spread:.28,bow:.28});
  /* 槳：船在走的時候，左右輪流下水 */
  const b=WK.src.get('boat');if(b&&b.v>.6){oar-=dt;if(oar<0){oar=.62;side=-side;WK.ring(X.x+fx*1.9-fz*side*1.35,X.z+fz*1.9+fx*side*1.35,.10,1.05,1.9,.62);WK.ring(X.x+fx*1.9-fz*side*1.35,X.z+fz*1.9+fx*side*1.35,.04,.62,1.6,.5)}}else oar=.1;WK.frame(dt,list)};let oar=0,side=1;
-function frame(t,dt){const st=L.state();if(st.zoneId!==zoneId||X.scene!==scene){abort();sideOn=null;zoneId=st.zoneId;scene=X.scene;document.body.classList.toggle('lk',ZONES.includes(zoneId));SND.zone(zoneId);if(!ZONES.includes(zoneId)){$('lkGoal').hidden=true;$('lkAct').innerHTML='';$('lkTags').innerHTML='';return}X.camera.layers.enable(1);if(S.up&&zoneId==='cloudlake'){S.up=0;save()}if(zoneId==='cloudlake'){window.LakeNav&&LakeNav.use(X.zone);/* 人不擋路：走到誰身上，誰就先隱藏（主委 12/26） */X.zone.body=null}stage(1);if(zoneId==='cloudlake'){LIFE.enter()}else{LIFE.leave()}guide.at=null;rest=null;cool=.8;enterAt=performance.now()}
+function frame(t,dt){const st=L.state();if(st.zoneId!==zoneId||X.scene!==scene){abort();sideOn=null;zoneId=st.zoneId;scene=X.scene;document.body.classList.toggle('lk',ZONES.includes(zoneId));SND.zone(zoneId);if(!ZONES.includes(zoneId)){$('lkGoal').hidden=true;$('lkAct').innerHTML='';$('lkTags').innerHTML='';return}X.camera.layers.enable(1);if(S.up&&zoneId==='cloudlake'){S.up=0;save()}if(zoneId==='cloudlake'){enteredLake();window.LakeNav&&LakeNav.use(X.zone);/* 人不擋路：走到誰身上，誰就先隱藏（主委 12/26） */X.zone.body=null}stage(1);if(zoneId==='cloudlake'){LIFE.enter()}else{LIFE.leave()}guide.at=null;rest=null;cool=.8;enterAt=performance.now()}
  if(!ZONES.includes(zoneId))return;ui.style.visibility=st.viewing58?'hidden':'';if(st.viewing58)return;cool-=dt;{const d=min(.06,dt);for(const o of extras)if(o.userData.every&&o.visible){const p=o.userData.at||[o.position.x,o.position.z];o.userData.every(d,hypot(X.x-p[0],X.z-p[1])<9)}if(TRAIL)TRAIL.every(d)}if(!busy&&!sideOn&&!H.lock&&cool<0&&!hopping){cool=1;/* 小盞的模型到了才開始（最多等二十秒） */if(!kid||kid.G.userData.real||performance.now()-enterAt>20000)startMain()}
  {const managed=window.YUNHU_EMBED&&(H.pair||H.talkCast);const f=managed?(H.talkCast?.length||H.pair?null:H.lookAt):H.face||H.lookAt;if(H.lock&&f&&f.G.parent)turnTo(f,dt)}follow(dt);for(const n of cast.list){if(n.walk&&!(n.hold>0)){n.walk.t-=dt;if(n.walk.t<0){n.walk.t=2+random()*4;n.walk.a+=(random()-.5)*2.6;n.walk.go=random()<(n.walk.slow?.35:.6)}if(n.walk.go){const v=.75*dt,nx=n.x+sin(n.walk.a)*v,nz=n.z+cos(n.walk.a)*v;if(stepOK(n,nx,nz)&&hypot(nx-n.home[0],nz-n.home[1])<5){n.x=nx;n.z=nz;n.face=n.walk.a}else n.walk.a+=2}n.G.userData.moving=n.walk.go}else if(n.hold>0){n.hold-=dt;n.G.userData.moving=false}
   const y=n.y??X.zone.ground(n.x,n.z);/* soft：位置一秒只算二十次的人和鴨子，中間補順 */const sk=n.soft?1-Math.exp(-dt*16):1;n.G.position.x+=(n.x-n.G.position.x)*sk;n.G.position.z+=(n.z-n.G.position.z)*sk;n.G.position.y+=(y-n.G.position.y)*min(1,dt*12);n.G.rotation.y+=atan2(sin(n.face-n.G.rotation.y),cos(n.face-n.G.rotation.y))*min(1,dt*(n.tv||7));if(!H.film)F.animate(n.G,t,dt)}

@@ -13,9 +13,9 @@ const PARTS={
  paint:[['補顏色　從頭'],['補顏色　還剩三樣',{paint:paint(3)}],['補顏色　剩最後一樣',{paint:paint(5)}]],
  duck0:[['畫閣找小盞（顏色補完）']],
  duck:[['趕鴨子　第 1 批'],['趕鴨子　第 2 批',{duck:3}],['趕鴨子　第 3 批',{duck:6}]],
- sad:[['三個遊戲玩完，領屏風']],ask:[['塔前，梅花仙來求救']],four:[['夕陽，四個影子']],
+ sad:[['三個遊戲玩完，領屏風']],ask:[['塔前，梅花仙來求救']],four:[['午後，四個影子']],
  gate:[['跟小盞走，經過石頭和松樹',{},[-4,46.8]],['走到月洞門',{bye:1},P.友],['去茶亭找爺爺聊',{bye:1,gate:1},P.茶]],
- help:[['夜遊　幫大家的忙',{night:1},P.友,()=>[]],['夜遊　剩兩件',{night:1},P.鐘,()=>HELP.slice(2)],['剩水上飄',{night:1},P.灣,()=>HELP.filter(k=>k!=='cl_s11')],['全部幫完',{night:1,helped:1},P.友,()=>HELP]],
+ help:[['午後出發　幫大家的忙',()=>({night:1,sunsetAt:Date.now()}),P.友,()=>[]],['黃昏　幫大家的忙',()=>({night:1,sunsetAt:Date.now()-120000}),P.友,()=>[]],['夜遊　幫大家的忙',{night:1},P.友,()=>[]],['夜遊　剩兩件',{night:1},P.鐘,()=>HELP.slice(2)],['剩水上飄',{night:1},P.灣,()=>HELP.filter(k=>k!=='cl_s11')],['全部幫完',{night:1,helped:1},P.友,()=>HELP]],
  dawn:[['回茶亭，打勾勾',{night:1},[P.茶[0]-9,P.茶[1]+9],()=>HELP],['已說晚安，等明天',()=>({night:1,eve:today()}),P.茶,()=>HELP],['隔天早上',()=>({night:1,eve:today()-1}),P.友,()=>HELP]],
  miss:[['回茶亭，爺爺不見了',{},[P.茶[0]-9,P.茶[1]+9],()=>HELP]],
  cups:[['茶亭　看紙條'],['茶杯　找小盞・三杯',{note:1}],['茶杯　找小盞・四杯',{note:1,cup:1}],['茶杯　找小盞・五杯',{note:1,cup:2}],['茶杯　找小盞・六杯',{note:1,cup:3}],['茶杯　找小盞・七杯',{note:1,cup:4}]],
@@ -46,7 +46,16 @@ const tab=document.createElement('button');tab.id='lkHopTab';tab.type='button';t
 let todo=[];const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
 /* 現在做到哪一段：這一步的每一段裡，跟存檔對得上、寫得最細的那一個 */
 const same=(a,b)=>Array.isArray(a)?Array.isArray(b)&&a.length===b.length:a&&typeof a==='object'?b&&Object.keys(a).length===Object.keys(b).length:a===b,val=p=>typeof p==='function'?p():p||{};
-const nowOf=l=>{let b=0,n=-1;l.forEach(([,p],i)=>{const o=val(p),k=Object.keys(o);if(k.every(q=>same(o[q],S.part[q]))&&k.length>n){n=k.length;b=i}});return b};
+const nowOf=l=>{
+ if(l===PARTS.help){
+  // 出發時間每秒都不同，直接對照天空和剩下的任務，不用存檔欄位的多寡判斷。
+  const left=HELP.filter(k=>!S.side[k]),sky=MAIN[S.main].sky();
+  if(!left.length)return 5;
+  if(left.length===1&&left[0]==='cl_s11')return 4;
+  if(sky<1.5)return sky<.8?0:1;
+  return left.length===2?3:2
+ }
+ let b=0,n=-1;l.forEach(([,p],i)=>{const o=val(p),k=Object.keys(o);if(k.every(q=>same(o[q],S.part[q]))&&k.length>n){n=k.length;b=i}});return b};
 function draw(){todo=[];let h='<header><b>跳任務</b><button type="button" data-x="1">關閉</button></header>',q=0;const btn=(t,o,on)=>{todo.push(o);return '<button type="button" data-n="'+(todo.length-1)+'"'+(on?' class="now"':'')+'>'+esc(t)+'</button>'};
  MAIN.forEach((m,i)=>{if(m.q!==q){h+=(q?'</div>':'')+'<h4>'+Q[m.q]+'　'+NAME[m.q]+'</h4><div class="g">';q=m.q}const l=PARTS[m.k]||[[m.name]],n=S.main===i?nowOf(l):-1;l.forEach(([t,p,at,dn],j)=>h+=btn(t,()=>({main:i,part:val(p),at/* 函式的留到進了雲湖才算：人在畫裡的時候問不到那裡的地面 */,done:dn?dn():null}),j===n))});
  h+='</div><h4>小任務</h4>';for(const s of SIDE)h+='<h5>'+esc(s.name)+'（'+esc(s.who)+'）'+(S.side[s.id]?'　做過了':'')+'</h5><div class="g">'+(SP[s.id]||[['開始']]).map(([t,p,at])=>btn(t,()=>({side:s.id,part:val(p),at}))).join('')+'</div>';box.innerHTML=h}

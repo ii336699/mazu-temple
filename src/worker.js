@@ -103,7 +103,7 @@ export default {
 
 // 角色存檔 and 主委送禮. A long-lived cookie (set by this server, so Safari keeps it) names each player's saved character;
 // the lobby keeps the save, a short 取回碼 for moving to another app or phone, and any gifts waiting to be opened.
-const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/xbox", "/dan", "/ichi"];
+const PROFILE_PATHS = ["/me", "/me/claim", "/gift", "/gifts", "/pgift", "/houses", "/house", "/save", "/save/migrate", "/save/tea", "/xbox", "/dan", "/ichi"];
 async function profile(req, env, url) {
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)mzu=([a-f0-9]{24,40})/); let uid = m ? m[1] : "";
   if (!uid) { const h = String(req.headers.get("x-mzu") || ""); if (/^[a-f0-9]{24,40}$/.test(h)) uid = h; } /* (11/23 玩家「手機跟電腦紀錄還是分開的」: a browser that dropped its cookie comes back as the same character — the page keeps a copy) */
@@ -480,8 +480,73 @@ const ichiOpt = b => { const px = b.px || {}, num = (v, d, m) => v == null || !N
     return { t, k, n: Math.max(1, num(q.n, 1, t === "coins" ? 1e6 : t === "gacha" ? 999 : t === "acc" ? 1 : t === "pk" ? 20 : t === "dan" ? 20 : 99)), nm: clean(q.nm, 24), ...(c && t === "pk" ? { c } : {}), ...(c === "f" ? { z: num(q.z, 0, 9999) } : {}) }; }).filter(Boolean) }; });
   for (const g of last ? [...ICHI_G, "L"] : ICHI_G) for (let i = 0; i < pr[g].length; i++) if (!pr[g][i].l.length) return { why: "empty", g, i };
   return { name: clean(b.name, 12), px: { coin: num(px.coin, 10000, 1e7), pearl: num(px.pearl, 6, 9999), tok: num(px.tok, 80, 999), max: num(px.max, 20, ICHI_N) }, cnt, last, pr }; };
+// 留一杯給你。YHT: 跟著帳號，回復舊存檔或重新取得取回碼也不能重領。
+const TEA_KEYS = ["07", "08", "09", "10", "11"].map(n => "dig:yh_dig_" + n);
+const teaMap = x => x && typeof x === "object" && !Array.isArray(x);
+const teaCounts = gi => Object.fromEntries(TEA_KEYS.map(k => [k, Number.isSafeInteger(gi?.[k]) && gi[k] > 0 ? gi[k] : 0]));
+
+async function redeemTea(st, uid, sid) {
+  return st.transaction(async tx => {
+    const p = await tx.get("P:" + uid);
+    if (!sid || p?.sid !== sid) return { ok: false, why: "session", other: true };
+    const saved = await tx.get("F:" + uid), bag = saved?.full?.bag;
+    if (!saved?.full?.me || !teaMap(bag)) return { ok: false, why: "save" };
+    const lf = bag.lf, gi = lf?.gi, tea = teaCounts(gi);
+    const receipt = await tx.get("YHT:" + uid);
+    if (receipt) return { ok: true, already: true, at: receipt.at, tea, cozy: await tx.get("cozy:" + uid) || {} };
+    if (!teaMap(lf) || lf.yhTea !== 1) return { ok: false, why: "start" };
+    if (!teaMap(gi) || TEA_KEYS.some(k => !tea[k])) return { ok: false, why: "missing" };
+
+    // 與 cozy/send.js 的整套贈送相同，家具每件最多三份，地板、壁紙、地毯各解鎖一次。
+    const cozy = await tx.get("cozy:" + uid) || {};
+    for (let i = 1; i <= 13; i++) {
+      const id = "cozyd" + i;
+      cozy[id] = i > 10 ? 1 : Math.min(3, (cozy[id] | 0) + 1);
+    }
+    for (const k of TEA_KEYS) {
+      if (--tea[k]) gi[k] = tea[k]; else delete gi[k];
+    }
+    const at = Date.now();
+    lf.yhTea = 2;
+    await tx.put("F:" + uid, { ...saved, at, play: at });
+    await tx.put("cozy:" + uid, cozy);
+    await tx.put("YHT:" + uid, { at });
+    return { ok: true, already: false, at, tea, cozy };
+  });
+}
+
+// 登入時依帳號收據還原進度。交件成功後若收到交件前的自動存檔，只保護五件茶具，
+// 其餘進度仍可儲存。回傳絕對數量讓遺失上次回應的裝置能直接同步，不二次扣件。
+async function syncTea(st, uid, full, previous) {
+  const bag = full?.bag;
+  if (!teaMap(bag)) return;
+  const claimed = bag.lf?.yhTea === 2;
+  if (previous && claimed === (previous.bag?.lf?.yhTea === 2)) return;
+  if (!await st.get("YHT:" + uid)) {
+    if (claimed) delete bag.lf.yhTea;
+    return;
+  }
+  if (!teaMap(bag.lf)) bag.lf = {};
+  bag.lf.yhTea = 2;
+  if (!previous || claimed) return;
+  const tea = teaCounts(previous.bag?.lf?.gi);
+  if (!teaMap(bag.lf.gi)) bag.lf.gi = {};
+  for (const k of TEA_KEYS) {
+    if (tea[k]) bag.lf.gi[k] = tea[k]; else delete bag.lf.gi[k];
+  }
+  return { already: true, tea, cozy: await st.get("cozy:" + uid) || {} };
+}
+
 export class Lobby extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
+  // 只讓同一帳號的讀檔、存檔、遷移和交件依序執行，避免早先的存檔在交件交易後才寫回。
+  async serialSave(uid, run) {
+    const pending = this.pendingSaves ||= new Map();
+    const next = (pending.get(uid) || Promise.resolve()).catch(() => {}).then(run);
+    pending.set(uid, next);
+    try { return await next; }
+    finally { if (pending.get(uid) === next) pending.delete(uid); }
+  }
   /* (12/2 主委「玩家ID要跟角色走」: the player ID was the device's — every character played on one phone showed the same one, and each save
      put the saving device's ID on the character, so a gift or title sent to an ID could land on another character. Now each character
      gets its ID once and keeps it: the one it already had if no other character holds it, else the device's, else a new one) */
@@ -1356,10 +1421,16 @@ export class Lobby extends DurableObject {
       if (op === "room") { const r = String(b.room || ""); if (r.length > 24000) return json({ ok: false, big: true }); await this.ctx.storage.put("HR:" + have, r); return json({ ok: true }); }
       return json({ ok: false });
     }
-    if (url.pathname === "/save" || url.pathname === "/save/migrate") { /* (11/23 主委「只能有一個檔案」): the whole progress (bag + me) lives here, one copy per character.
+    if (url.pathname === "/save" || url.pathname === "/save/migrate" || url.pathname === "/save/tea") { /* (11/23 主委「只能有一個檔案」): the whole progress (bag + me) lives here, one copy per character.
         GET /save?s=1 — the page opening: a new session id (an older device's saves are refused from now on) and the save.
         POST /save — saving: only from the current session. POST /save/migrate — a device's own progress from before this, offered once. */
       const uid = String(req.headers.get("x-uid") || "").replace(/[^a-f0-9]/g, "").slice(0, 40); if (!uid) return json({ ok: false });
+      return this.serialSave(uid, async () => {
+      if (url.pathname === "/save/tea") {
+        if (req.method !== "POST" || uid.length < 24) return json({ ok: false });
+        const b = await req.json().catch(() => null);
+        return json(await redeemTea(this.ctx.storage, uid, b?.sid));
+      }
       const P = (await this.ctx.storage.get("P:" + uid)) || {}; const now = Date.now();
       const coinsOf = f => { try { return Math.max(0, Math.floor(Number(f && f.bag && f.bag.coins) || 0)); } catch { return 0; } };
       const keepOld = async (F, why) => { if (!F || !F.full) return; const H = Array.isArray(P.fh) ? P.fh : [];
@@ -1367,13 +1438,15 @@ export class Lobby extends DurableObject {
           let first = F; const old = H.slice().sort((a, b) => (a.saved || 0) - (b.saved || 0))[0]; if (old) { const O = await this.ctx.storage.get("FH:" + uid + ":" + old.k); if (O && O.full) first = O; }
           await this.ctx.storage.put("F0:" + uid, first); P.f0 = { at: first.at || 0, c: coinsOf(first.full) }; } const last = H[H.length - 1]; if (why !== "force" && last && now - last.saved < 30 * 60e3) return;
         const k = (P.fk | 0) % 12; await this.ctx.storage.put("FH:" + uid + ":" + k, F); P.fh = H.filter(h => h.k !== k).concat([{ at: F.at || 0, c: coinsOf(F.full), k, saved: now, why: why || "" }]).slice(-12); P.fk = k + 1; };
-      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid; const pid = P.code ? await this.pidFor(uid, P) : ""; await this.ctx.storage.put("P:" + uid, P); const F = await this.ctx.storage.get("F:" + uid); return json({ ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "", pfresh: F && F.pfresh ? 1 : 0, pid }); }
+      if (req.method === "GET") { const sid = crypto.randomUUID().slice(0, 12); P.sid = sid; const pid = P.code ? await this.pidFor(uid, P) : ""; await this.ctx.storage.put("P:" + uid, P); const F = await this.ctx.storage.get("F:" + uid); return json({ ok: true, sid, full: F ? F.full : null, at: F ? F.at : 0, pend: F && F.pend || "", pfresh: F && F.pfresh ? 1 : 0, pid,
+        ...await syncTea(this.ctx.storage, uid, F?.full) }); }
       let b = {}; let raw = ""; try { raw = await req.text(); if (raw.length > 1600000) return json({ ok: false, big: true }); /* (11/24: was 120 KB — a full bag stopped saving; this store holds up to 2 MB a value) */ b = JSON.parse(raw); } catch { return json({ ok: false }); }
       if (!b.sid || b.sid !== P.sid) return json({ ok: false, other: true });
       const full = b.full; if (!full || typeof full !== "object" || !full.bag || !full.me) return json({ ok: false });
       const F = await this.ctx.storage.get("F:" + uid);
       try { /* (11/30 玩家「扭蛋幣早上有增加 晚上打開又回到昨天的上限」: a page still running the version from before 11/29 cuts 扭蛋幣 at 255 on every win — a save without the new version mark never lowers a count above 255 to 255 or less) */
         if (!b.v && F && F.full && F.full.bag && (F.full.bag.gacha | 0) > 255 && (full.bag.gacha | 0) <= 255) full.bag.gacha = F.full.bag.gacha; } catch {}
+      const teaSync = await syncTea(this.ctx.storage, uid, full, F?.full);
       if (url.pathname === "/save/migrate") {
         const t = Math.min(now, Math.max(0, Number(b.t) || 0)); /* when the offering device was last played */
         if (!F) { await this.ctx.storage.put("F:" + uid, { full, at: now, play: t }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, used: "mine" }); }
@@ -1381,7 +1454,8 @@ export class Lobby extends DurableObject {
         await keepOld({ full, at: now }, "force"); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, used: "server", full: F.full, at: F.at });
       }
       try { watchNote(P, F, full, now); } catch {}
-      await keepOld(F); await this.ctx.storage.put("F:" + uid, { full, at: now, play: now }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, at: now });
+      await keepOld(F); await this.ctx.storage.put("F:" + uid, { full, at: now, play: now }); await this.ctx.storage.put("P:" + uid, P); return json({ ok: true, at: now, ...teaSync });
+      });
     }
     /* 丹藥 (12/25 12:21 主委「一定要確保萬無一失 不要有漏洞可以無限使用 無限暢玩 或從任何管道獲得 這只有主委能送」). How many a character has and until when
        it plays without limits live only here, in "DN:" + uid — never in the save, so an edited, copied or restored save changes nothing, and a second

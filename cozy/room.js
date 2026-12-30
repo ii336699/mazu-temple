@@ -28,6 +28,7 @@ RM.cozyCats=cozyRows.map((rows,j)=>{
  return [code,'🏡 '+name,()=>keys];
 });
 RM.cozyNames=cozyNames;
+RM.teaChairItems=()=>({...cozyReceipts});
 RM.syncCozy=data=>{
  if(!data||typeof data!=='object')return;
  if(!bag.room&&!Object.keys(data).length){cozyReceipts={};return}

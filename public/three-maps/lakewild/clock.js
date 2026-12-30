@@ -1,4 +1,4 @@
-/* 雲湖的白天晚上（主委 12/26 04:01「分白天晚上」）。跟小鎮同一個時鐘：24 分鐘一天，大家看到的天色都一樣。
+/* 雲湖的日夜。劇情有指定天色時跟隨玩家進度，其他時候用小鎮的時鐘，24 分鐘一天。
    時段編號跟主遊戲一樣：0 清晨、1 白天、2 黃昏、3 夜晚。天色本身是 cloudlake.js 畫的，這裡只告訴它現在幾點（window.LakeClock）。 */
 (()=>{'use strict';
 const Y=window.YunhuWild;if(!Y||!Y.parts)return;const {X,H,ST}=Y,{min,max,hypot}=Math,DAY=1440,sm=(a,b,v)=>{const t=max(0,min(1,(v-a)/(b-a)));return t*t*(3-2*t)};
@@ -6,19 +6,19 @@ const now=()=>typeof Y.tod==='number'?Y.tod:(Date.now()/1000%DAY)/DAY;
 /* 0 白天、1 黃昏或清晨、2 夜晚 */
 const sky=p=>p<.30?0:p<.42?sm(.30,.42,p):p<.50?1:p<.58?1+sm(.50,.58,p):p<.86?2:p<.90?2-sm(.86,.90,p):p<.945?1:p<.985?1-sm(.945,.985,p):0;
 const slotOf=p=>p<.32||p>=.97?1:p<.5?2:p<.86?3:0;
-/* 故事裡寫明「夕陽」「傍晚」的地方，走近了就停在黃昏；第一次進來、跟小盞玩的第一段也是黃昏。
-   那一步自己寫了 sky（0 白天、1 黃昏、2 夜晚）就照它：畫影子、踩影子、送小盞出門是白天，爺爺說完故事，天色才快轉到晚上（主委 12/27、12/28）。快轉的時候 lake.js 直接給 H.sky */
+/* 故事情節需要的光線。未指定整段時刻的橋段，仍只在靠近目標時調整天色。 */
 const EVE=/夕陽|（傍晚|PL\.shade\(|明天見/;let held=false,ht=0,slow=0;
-function hold(){const m=ST.MAIN[ST.S.main];if(!m||m.zone!=='cloudlake')return false;/* 開場那一幕停在黃昏；認識小盞以後時間就會走，才會有晚上（主委 12/26「為什麼雲湖沒有晚上」） */if(ST.S.main<1)return true;if(ST.S.main<2&&(ST.busy||H.lock||H.brush)&&held)return true;if(m.eve===undefined)m.eve=m.sky!==undefined||EVE.test(String(m.run));if(!m.eve)return false;if(H.lock||H.cam||H.brush)return held||ST.busy;/* 小盞就在旁邊，天色也不要變 */if(m.sky!==undefined&&ST.busy){const k=ST.cast.byName('小盞');if(k&&k.G.visible&&hypot(k.x-X.x,k.z-X.z)<(held?20:14))return true}let g=H.goal||m.at;try{if(typeof g==='function')g=g()}catch{g=null}return !!g&&hypot(g[0]-X.x,g[1]-X.z)<(held?34:26)}
+function hold(){const m=ST.MAIN[ST.S.main];if(!m||m.zone!=='cloudlake')return false;if(m.eve===undefined)m.eve=m.sky!==undefined||EVE.test(String(m.run));if(!m.eve)return false;if(H.lock||H.cam||H.brush)return held||ST.busy;/* 小盞就在旁邊，天色也不要變 */if(m.sky!==undefined&&ST.busy){const k=ST.cast.byName('小盞');if(k&&k.G.visible&&hypot(k.x-X.x,k.z-X.z)<(held?20:14))return true}let g=H.goal||m.at;try{if(typeof g==='function')g=g()}catch{g=null}return !!g&&hypot(g[0]-X.x,g[1]-X.z)<(held?34:26)}
 /* 停住的時候是哪個天色 */const heldSky=()=>{const m=ST.MAIN[ST.S.main],k=typeof m?.sky==='function'?m.sky():m?.sky;return k??1};
-/* 在「陪小盞玩」這一晚，故事時段跟著主線存檔走。小任務會換目標、暫停主線，不能靠距離或 busy 判斷。 */
+/* 魚蟲、草葉、燈光、湖面和流螢共用同一時刻。第一、二章從塔裡或畫裡返回湖邊也還在上午。 */
 function lockedSky(){
  const m=ST.MAIN[ST.S.main];
- if(m?.zone!=='cloudlake'||!m.lockSky||H.film)return null;
- return typeof m.lockSky==='function'&&!m.lockSky()?null:heldSky()
+ if(!m||H.film)return null;
+ if(m.q===1||m.q===2)return 0;
+ return m.zone==='cloudlake'&&m.lockSky?heldSky():null
 }
 const phaseSlot=v=>v<.5?1:v<1.5?2:3;
-let slot=null,phase=1,mats=[],moth=null,last=-1;
+let slot=null,phase=0,mats=[],moth=null,last=-1;
 window.LakeClock=()=>phase;
 window.LakeClock.locked=lockedSky;
 Y.slot=()=>slot??slotOf(now());Y.night=()=>max(0,phase-1);
@@ -43,8 +43,9 @@ function frame(dt,free){
   phase+=Math.sign(want-phase)*min(Math.abs(want-phase),dt*(slow>0&&!held?.06:.35))
  }
  dim();
- const s=fast||held?phaseSlot(hs):slotOf(p);
- if(s!==slot){const old=slot;slot=s;tag.textContent=NAME[s];tag.hidden=false;if(old!==null&&free&&!Y.fishing?.()&&!held&&!fast)Y.toast(SAY[s],3200)}
+ const s=locked!=null&&hs<.8?1:fast||held?phaseSlot(hs):slotOf(p);
+ const label=locked!=null&&s===1?(hs===0?'上午':'下午'):NAME[s];
+ if(s!==slot||tag.textContent!==label){const old=slot;slot=s;tag.textContent=label;tag.hidden=false;if(old!==null&&old!==s&&free&&!Y.fishing?.()&&!held&&!fast)Y.toast(SAY[s],3200)}
 }
 Y.parts.unshift({enter(){
  const locked=lockedSky();

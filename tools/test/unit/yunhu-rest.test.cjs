@@ -17,7 +17,7 @@ const code=[
  cut('const TESTING=','\n'),cut('const kidBack=','/* ---------- 平常聊天'),
  cut("ui.addEventListener('click',async",'/* ---------- 測試站：'),
  cut('async function hop({','if(TESTING)window.LakeJump'),
- '({S,MAIN,SIDE,H,kid,todo,sideOpen,startMain,startSide,hop,waitingForMorning,get busy(){return busy}})'
+ '({S,MAIN,SIDE,H,kid,todo,sideOpen,startMain,startSide,hop,enteredLake,waitingForMorning,reenter(){abort();scene=X.scene={};rest=null;enteredLake()},get busy(){return busy}})'
 ].join('\n');
 const key='yunhu.story.v2',last='cl_s07',midnight=Date.parse('2026-12-31T00:00:00+08:00');
 const day=86400000,yesterday=Math.floor((midnight-1+288e5)/day);
@@ -67,8 +67,44 @@ test('茶亭初見只約好不要玩太晚，接著開放小任務',async()=>{
  assert.match(r.log.join(''),/我跟阿松.*太晚/);
  assert.doesNotMatch(r.log.join(''),/打勾勾|明天見/);
  assert.equal(g.S.part.eve,undefined);assert.equal(r.saved.some(s=>s.part.eve),false);
- assert.equal(r.local().part.night,1);
+ assert.equal(r.local().part.night,1);assert.equal(r.local().part.sunsetAt,midnight-500);
+ assert.equal(g.MAIN[16].sky,g.MAIN[17].sky());
+ assert.ok(g.MAIN[16].sky>0&&g.MAIN[16].sky<.5);
  assert.equal(g.todo().length,1);
+});
+test('五分鐘由午後漸變入夜，換機和重新整理不中斷，支線未做完過幾天還是夜晚',async()=>{
+ const start=midnight-10e3,r=load(state(16,{gate:1,bye:1}),{now:start});
+ await r.run();
+ const nick=r.local();
+ assert.equal(nick.part.sunsetAt,start);
+ let prev=r.g.MAIN[16].sky;
+ for(let sec=0;sec<=300;sec+=10){
+  await r.tick(start+sec*1e3);
+  const v=r.g.MAIN[17].sky();
+  assert.ok(v>=prev&&v-prev<.08&&v<=2);
+  if(sec===150){
+   assert.ok(v>1&&v<1.5);
+   const h=load(nick,{now:start+sec*1e3});
+   assert.equal(h.g.MAIN[17].sky(),v)
+  }
+  prev=v
+ }
+ assert.equal(prev,2);
+ const h=load(nick,{now:start+day*3});
+ await h.run();
+ assert.equal(h.g.S.main,17);assert.equal(h.g.MAIN[17].sky(),2);assert.equal(h.g.S.part.eve,undefined);
+});
+test('提早幫完忙在回程前收成夜色，沒有先記下隔天的日期',async()=>{
+ const start=midnight-80000,r=load(state(17,{night:1,sunsetAt:start,helped:1},null),{now:start+20000});
+ let done;
+ r.hooks.talk=()=>new Promise(ok=>done=ok);
+ await r.run();
+ assert.equal(r.local().part.homeAt,start+20000);
+ const before=r.g.MAIN[17].sky();
+ await r.tick(start+23000);const middle=r.g.MAIN[17].sky();
+ assert.ok(before<middle&&middle<2);
+ await r.tick(start+26000);assert.equal(r.g.MAIN[17].sky(),2);done();await r.flush();
+ assert.equal(r.local().main,18);assert.equal(r.g.MAIN[18].sky(),2);assert.equal(r.local().part.eve,undefined)
 });
 test('解任務途中跨日，最後一件完成仍須回茶亭。勾勾對話說完才起算',async()=>{
  const r=load(state()),{g}=r;
@@ -97,7 +133,7 @@ test('先解完所有必要小任務的進度也能接回茶亭，不必重解�
  assert.equal(r.local().main,18);assert.equal(r.local().part.eve,yesterday);
  assert.match(r.log.join(''),/打勾勾/);
 });
-test('晚安後重登不能直接找爺爺，台灣午夜才接早安，不重複打勾勾',async()=>{
+test('晚安後仍在湖邊跨午夜要維持夜色，台灣隔天重進才接早安，不重複打勾勾',async()=>{
  const r=load(state(18,{night:1},null));
  await r.run();
  const h=load(r.local()),{g}=h;
@@ -107,9 +143,22 @@ test('晚安後重登不能直接找爺爺，台灣午夜才接早安，不重�
  assert.equal(g.kid.G.visible,false);assert.equal(g.sideOpen(),false);
  await g.startSide({id:'cl_s12',run:async()=>assert.fail('道晚安後不再接支線')});await h.flush();
  assert.equal(h.local().side.cl_s12,undefined);
- await h.tick(midnight);assert.equal(h.local().main,19);
+ await h.tick(midnight);assert.equal(h.local().main,18);assert.ok(g.waitingForMorning());
+ assert.equal(g.MAIN[18].sky(),2);assert.equal(g.kid.G.visible,false);
+ g.enteredLake();assert.equal(g.MAIN[18].sky(),0);
+ await h.tick(midnight+1);assert.equal(h.local().main,19);
  assert.equal(g.kid.G.visible,true);assert.equal(g.sideOpen(),true);
  await h.run();assert.match(h.log.join(''),/叫爺爺起床/);assert.doesNotMatch(h.log.join(''),/打勾勾/);
+});
+test('同一分頁往返小鎮，舊夜晚中斷的等待不會使重進後原地卡住',async()=>{
+ const r=load(state(18,{night:1,eve:yesterday},null));
+ await r.run();assert.equal(r.g.S.main,18);assert.ok(r.g.busy);
+ // 還在「明天見」的計時器中，回小鎮後等到隔天再入場。
+ await r.tick(midnight);assert.equal(r.g.S.main,18);
+ r.g.reenter();await r.tick(midnight+500);
+ assert.equal(r.g.MAIN[18].sky(),0);
+ await r.run();assert.equal(r.g.S.main,19);
+ await r.run();assert.match(r.log.join(''),/叫爺爺起床/)
 });
 test('舊版 17、18 的約定或測試跨日旗標不能略過晚安，後面章節不回退',async()=>{
  for(const main of [17,18]){

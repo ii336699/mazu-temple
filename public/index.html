@@ -7374,7 +7374,7 @@ $("#sayBtn").onclick=()=>{ if(USE_CF||window.MZ_SIM||true) crOpen(); else openSa
 
 /* ================= sheets ================= */
 const sheet=$("#sheet"), sheetBody=$("#sheetBody"); let sheetKind=null, chairSession35=null;
-function openSheet(kind,title,html){ if(kind!=="gift") window.MZ_GIFTWANT=null; crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ if(sheetKind==="chair"&&chairSession35)chairSession35.scroll=sheetBody.scrollTop; sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",kind==="yhQuestLog"||kind==="bag"||kind==="pgift"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
+function openSheet(kind,title,html){ if(kind!=="gift") window.MZ_GIFTWANT=null; crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ if(sheetKind==="chair"&&chairSession35)chairSession35.scroll=sheetBody.scrollTop; sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",kind==="lfTea"||kind==="yhQuestLog"||kind==="bag"||kind==="pgift"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
 function closeSheet(){ sheet.classList.remove("peek"); if(!sheetKind) return; crumb("走動"); const k=sheetKind; sheetKind=null; window.MZ_GIFTWANT=null; chairSession35=null; sheet.classList.remove("open"); if(k==="look") endCustomize(); if(k==="facefit"){ try{ meAv.setLook(me.look); }catch(e){} } if(k==="hatfit"||k==="facefit"||(k==="lfSalon"&&document.body.classList.contains("customizing"))){ customizing=false; pvYaw=0; pvMode="full"; if(meAv.label) meAv.label.visible=true; document.body.classList.remove("customizing"); setOthersVisible(true); updateStandBtn(); } }
 $("#sheetClose").onclick=closeSheet;
 sheetBody.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b) return; ensureAudio(); const a=b.dataset.act;
@@ -7726,10 +7726,10 @@ async function profRestore(){ try{ const ctl=new AbortController(); const t=setT
    happened here in the meantime, this device takes it over. (If both changed, this device keeps its own and saves it.) */
 /* 單一存檔: saving the whole progress — every 10 s when something changed, and when the page is hidden or closed */
 function saveDead(){ if(SAVE.dead) return; SAVE.dead=true; saveBlock("角色在另一台裝置開啟了","同一個角色一次只能在一台裝置上玩。這台已經停止存檔，另一台的進度不會被蓋掉。","在這台繼續玩"); }
-async function fullSave(beacon){ if(!SAVE.on||SAVE.dead||!me||me.sp) return; if(SAVE.migrate){ if(!beacon&&!SAVE.migBusy&&Date.now()-(SAVE.migT||0)>15000) try{ migrateGo(); }catch(e){} return; } let body=""; try{ body=JSON.stringify({sid:SAVE.sid,v:2,full:{bag,me}}); /* v: saves from this version on (see the worker) */ }catch(e){ return; }
+async function fullSave(beacon){ if(SAVE.teaSending||!SAVE.on||SAVE.dead||!me||me.sp) return; if(SAVE.migrate){ if(!beacon&&!SAVE.migBusy&&Date.now()-(SAVE.migT||0)>15000) try{ migrateGo(); }catch(e){} return; } let body=""; try{ body=JSON.stringify({sid:SAVE.sid,v:2,full:{bag,me}}); /* v: saves from this version on (see the worker) */ }catch(e){ return; }
   /* (11/24 玩家「昨晚過了12點做的都不見了」: a save bigger than 118 KB was skipped without a word, so a full bag stopped saving — the server keeps up to 1.5 MB now, and failures are told) */ if(body.length>1500000){ saveWarn("big"); return; } const key=body.slice(body.indexOf('"full"')); if(key===SAVE.last) return;
   if(beacon){ try{ fetch("/save",{method:"POST",headers:{"content-type":"application/json"},body,keepalive:body.length<60000}).catch(()=>{}); SAVE.last=key; }catch(e){} return; }
-  if(SAVE.busy) return; SAVE.busy=true; try{ const r=await fetch("/save",{method:"POST",headers:{"content-type":"application/json"},body}); if(r.status===503){ saveWarn("quota"); SAVE.busy=false; return; } const j=await r.json(); if(j&&j.ok){ SAVE.last=key; SAVE.fail=0; } else if(j&&j.other) saveDead(); else saveWarn(j&&j.big?"big":"x"); }catch(e){ saveWarn("net"); } SAVE.busy=false; }
+  if(SAVE.busy) return; SAVE.busy=true; try{ const r=await fetch("/save",{method:"POST",headers:{"content-type":"application/json"},body}); if(r.status===503){ saveWarn("quota"); SAVE.busy=false; return; } const j=await r.json(); if(j&&j.ok){ SAVE.last=key; SAVE.fail=0; if(j.tea)LIFE.teaReceipt(j); } else if(j&&j.other) saveDead(); else saveWarn(j&&j.big?"big":"x"); }catch(e){ saveWarn("net"); } SAVE.busy=false; }
 function saveWarn(why){ SAVE.fail=(SAVE.fail|0)+1; if(SAVE.fail===3) crSend("save",{msg:"存檔失敗 "+why}); if(SAVE.fail>=3&&Date.now()-(SAVE.warnT||0)>120000){ SAVE.warnT=Date.now(); toast(why==="quota"?"⚠️ 伺服器暫時有問題，進度存不上去，先不要關遊戲":why==="big"?"⚠️ 存檔太大存不進去，請截圖給主委":"⚠️ 進度暫時沒存到伺服器，請檢查網路，先不要關遊戲",6000); } }
 setInterval(()=>fullSave(false),60000); /* (11/24 主委「他十二點上傳失敗是為什麼」: 主委「不要每十秒存一次」: once a minute plus on leaving) */ document.addEventListener("visibilitychange",()=>{ if(document.hidden) fullSave(true); }); addEventListener("pagehide",()=>fullSave(true));
 /* a device that had a character before the one save existed offers it once; the one played most recently wins (11/23 主委「不要因為錢比較多變新存檔 可能玩家買了什麼東西結果舊的比較多錢」); if the server's wins, this device loads it (the other one is kept among the old saves, so 主委 can bring it back) */
@@ -27490,6 +27490,113 @@ HANDLERS.mystTake=v=>{ const m=MQ(), q=m.o[+v]; if(!q||q[1]>Date.now()) return; 
   openSheet("lfMyst","🎁 家具做好了",`<div style="text-align:center"><img src="${myFPic(i)}" alt="" style="width:170px;height:170px;object-fit:contain"></div><p class="lead" style="text-align:center"><b>${MYFN(i)}</b></p><p class="lead">美雲姐：「這是我老公看著「${MYN[i]}」設計的，全鎮只有這樣換得到！」</p><p class="note">回家在房間的「家具」分頁，「神秘昆蟲」分類就能擺出來。</p><div class="row"><button class="primary" data-act="mystDesk">好</button></div>`); };
 HANDLERS.mystShop=()=>{ MYS.skip=1; try{ ROOMX.furnShop(); }finally{ MYS.skip=0; } };
 { const F0=ROOMX.furnShop; ROOMX.furnShop=()=>{ if(!MYS.skip&&mystMei()) return; F0(); const m=MQ(), b=document.querySelector("#sheetBody"); if(m.s>=3&&b) b.insertAdjacentHTML("afterbegin",`<div class="lf-row" style="background:#fff3cf;border-radius:12px"><img src="${myPic(myHave()[0]??18)}" alt="" style="width:48px;height:48px;object-fit:contain"><div class="t"><b>神秘昆蟲</b><br><small>${myHave().length?`你帶了 ${myHave().reduce((a,i)=>a+m.b[i],0)} 隻`:"把奇怪的蟲送給美雲姐"}${m.o.length?`・正在做 ${m.o.length} 件`:""}</small></div><button class="primary" data-act="mystDesk">看看</button></div>`); }; }
+/* 雲湖拾珍 · 留一杯給你。由家具行進入，任務清單只看進度。 */
+const TEA_IDS=["yh_dig_07","yh_dig_08","yh_dig_09","yh_dig_10","yh_dig_11"];
+const teaSet=()=>TEA_IDS.map(id=>({id,name:DIG_BY[id][1],pic:DIG_BY[id][2],n:GI()["dig:"+id]|0}));
+const teaCount=()=>TEA_IDS.filter(id=>GI()["dig:"+id]>0).length;
+const teaOpen=()=>window.MZ_YUNHU_ON&&TEA_IDS.every(id=>DIG_BY[id]);
+let teaBusy=false;
+function teaRow(){
+  if(!teaOpen())return "";
+  const s=LF().yhTea,n=teaCount();
+  const note=s===2?"已收下竹影茶寮整套家具":s!==1?"美雲姐在找阿母的五件茶具":n===5?"茶具找齊了，來開壺吧！":"金竹葉茶具　"+n+" / 5";
+  return `<div class="lf-row" style="border-radius:14px;background:#e7eee0;padding:9px 10px;margin:0 0 10px;gap:8px;color:#284734"><img width="46" height="46" alt="" src="${DIG_BY[TEA_IDS[0]][2]}"><div class="t"><b>留一杯給你</b><br><small style="color:#48634a">${note}</small></div><button class="primary" data-act="yhTea">${s===2?"回顧":s===1?"查看":"聊聊"}</button></div>`;
+}
+function teaLog(add){
+  if(!teaOpen()||LF().yhTea===2)return;
+  const n=teaCount(),started=LF().yhTea===1;
+  if(!started&&!n)return;
+  const miss=teaSet().filter(q=>!q.n).map(q=>q.name).join("、");
+  const tip=!started?"茶具上有片金竹葉，去小鎮家具行問問美雲姐。":n===5?"找齊了！回小鎮家具行找美雲姐，換「竹影茶寮」。":"到雲湖找地上的裂縫，還缺"+miss+"。";
+  add("🍵","留一杯給你　"+n+" / 5",tip);
+}
+function teaDesk(error=""){
+  if(!teaOpen())return;
+  const s=LF().yhTea,n=teaCount(),done=s===2,ask=s!==1&&!done,ready=n===5;
+  const text=done?"你看，這一匙剛好能泡兩杯。阿母每次都說她隨手抓的，原來是算好了啊。這套竹影茶寮送你。哪天搬好了，記得留一杯給我！":
+    ask?"那年茶寮淹了水，桌椅我都照記憶做回來了，只有阿母那五件茶具怎麼也找不到。你去雲湖挖寶的時候，能幫我留意一下嗎？上頭都有小小的金竹葉。":
+    ready?"五件都在……連杯口那條金線都還在。你坐，今天換我泡茶給你喝。":n?"這片金竹葉我認得。你先幫我收著，等五件都齊了，咱們再一起開壺。":"帶把鏟子去雲湖，瞧瞧地上的裂縫。慢慢找，不急，我先把那兩張椅子擦乾淨。";
+  const parts=teaSet().map(q=>`<span style="text-align:center;display:block;min-width:0;color:${q.n?"#234e3e":"#796950"}"><img src="${q.pic}" style="width:100%;max-width:60px;aspect-ratio:1;display:block;object-fit:contain;margin:auto;${q.n?"":"filter:grayscale(.95);opacity:.53"}" alt=""><b style="font-size:clamp(11px,3vw,13px);line-height:1.4;display:block">${q.name}</b><small style="font-size:12px">${q.n?"✓ 已找到":"待尋"}</small></span>`).join("");
+  const reward=done?`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px 2px;margin:6px auto;max-width:350px">${["床","燈","桌","椅 A","椅 B","盆栽","窗簾","掛畫","衣櫃","電視"].map((label,i)=>`<span style="text-align:center;font-size:12px"><i style="background:url(/room/f/thumb-cozyd.webp) ${-42*(i%8)}px ${-42*Math.floor(i/8)}px / 336px auto no-repeat;width:42px;height:42px;display:block;margin:auto"></i>${label}</span>`).join("")}</div><div style="font-size:13px;text-align:center">地板　·　壁紙　·　地毯</div>`:"";
+  const help=done?"回家打開房間的「家具」就能擺放，地板、壁紙和地毯可在各自的分頁找到。":ask?"以前挖到的也算。每個帳號可以換一次。":ready?"交出上面五種茶具各一件，多的會留在背包。已達持有上限的品項不再增加。":"每種先幫你留一件，重複的可以賣給小潘。進度可看任務清單。";
+  const action=done?"":teaBusy?'<button class="primary" disabled>正在核對茶具…</button>':ask?'<button class="primary" data-act="yhTeaStart">我來找找看</button>':ready?'<button class="primary" data-act="yhTeaGive">交出五件茶具</button>':'<button class="primary" data-act="yhTeaLeave">我再去找找</button>';
+  openSheet("lfTea","🍵 留一杯給你",`<section style="color:#3f422e;line-height:1.7"><p style="font-size:15px;margin:3px 0 12px">美雲姐：「${text}」</p>
+    ${done?"":`<div style="padding:10px 6px;background:#f4efdf;border-radius:12px"><b style="display:block;text-align:center;font-size:14px">金竹葉茶具　${n} / 5</b><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px">${parts}</div></div>`}
+    <div style="background:#e6efde;color:#274b3b;border-radius:12px;padding:10px;margin-top:10px"><div style="font-weight:700;text-align:center">${done?"已收下":"集齊可換"}　竹影茶寮 · 13 件</div>${reward}</div>
+    <p style="font-size:14px;margin:9px 0 12px;color:#705f4c">${help}</p>
+    ${error?`<p style="color:#a0392b" role="alert">${error}</p>`:""}<div class="row"><button class="secondary" data-act="mystShop">看家具</button>${action}</div></section>`);
+  sheetBody.scrollTop=0;
+}
+HANDLERS.yhTea=()=>teaDesk();
+HANDLERS.yhTeaLeave=()=>closeSheet();
+HANDLERS.yhTeaStart=()=>{
+  if(sheetKind!=="lfTea"||LF().yhTea||!teaOpen())return;
+  LF().yhTea=1;save();teaDesk();fullSave(false);
+};
+// 連線中斷後重送，沿用伺服器已扣過的數量，不再從本機扣第二次。
+L.teaReceipt=j=>{
+  if(!j?.ok||!j.tea||!j.cozy||!TEA_IDS.every(id=>Number.isInteger(j.tea["dig:"+id])&&j.tea["dig:"+id]>=0)||
+    !Array.from({length:13},(_,i)=>j.cozy["cozyd"+(i+1)]>0).every(Boolean))return false;
+  if(LF().yhTea===2)return true;
+  const g=GI();
+  ROOMX.syncCozy(j.cozy);SAVE.cozy=j.cozy;
+  for(const id of TEA_IDS){const k="dig:"+id;if(j.tea[k])g[k]=j.tea[k];else delete g[k]}
+  LF().yhTea=2;save();return true;
+};
+async function teaPost(url,body){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14000);
+  try{
+    const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),signal:ctrl.signal});
+    const j=await r.json();if(j?.other)saveDead();
+    if(!j?.ok||SAVE.dead)throw Error(j?.why||"save");
+    return j;
+  }finally{clearTimeout(timer)}
+}
+// 主委沿用本機存檔，不替一般玩家建立離線發獎管道。
+function teaChair(){
+  const cozy=ROOMX.teaChairItems(),tea={};
+  for(let n=1;n<=13;n++){const k="cozyd"+n;cozy[k]=n>10?1:Math.min(3,(cozy[k]|0)+1)}
+  for(const id of TEA_IDS)tea["dig:"+id]=GI()["dig:"+id]-1;
+  LF().yhTeaChair=cozy;
+  return {ok:true,tea,cozy};
+}
+if(me?.sp&&LF().yhTea===2&&LF().yhTeaChair)ROOMX.syncCozy?.(LF().yhTeaChair);
+HANDLERS.yhTeaGive=async()=>{
+  if(teaBusy||sheetKind!=="lfTea"||!teaOpen()||LF().yhTea!==1||teaCount()!==5)return;
+  if(SAVE.silk||SAVE.checkout||!ROOMX.syncCozy||(!me.sp&&(!SAVE.on||!SAVE.sid||SAVE.migrate||SAVE.dead)))return teaDesk("連上存檔後再來開壺，茶具先收好。");
+  const sid=SAVE.sid;
+  SAVE.teaSending=teaBusy=true;teaDesk();
+  let err="";
+  try{
+    let receipt;
+    if(me.sp)receipt=teaChair();
+    else{
+      for(let i=0;SAVE.busy&&i<60;i++)await new Promise(r=>setTimeout(r,100));
+      if(SAVE.busy||SAVE.dead||SAVE.sid!==sid)throw Error("busy");
+      if(LF().yhTea!==2){
+        const j=await teaPost("/save",{sid,v:2,full:{bag,me}});
+        receipt=j.tea?j:await teaPost("/save/tea",{sid});
+      }
+    }
+    if(SAVE.sid!==sid||SAVE.dead||window.MZ_NOBAGSAVE) return;
+    if(LF().yhTea!==2&&!L.teaReceipt(receipt))throw Error("save");
+    try{chaChing()}catch(e){}
+  }catch(e){
+    err=e.message==="missing"?"還差一點，請核對背包裡的五件茶具。":"暫時沒收到回覆，請再試一次。美雲姐會先核對是否已經交過。";
+  }finally{
+    SAVE.teaSending=teaBusy=false;
+    if(!SAVE.dead&&SAVE.sid===sid&&!window.MZ_NOBAGSAVE){
+      if(sheetKind==="lfTea")teaDesk(LF().yhTea===2?"":err);
+      else toast(LF().yhTea===2?"已收下竹影茶寮整套家具！":err,3600);
+    }
+  }
+};
+{ const shop=ROOMX.furnShop; ROOMX.furnShop=()=>{
+  shop();
+  if(sheetKind==="lfFurn"||sheetKind==="lfMyst")sheetBody.insertAdjacentHTML("afterbegin",teaRow());
+}; }
+/* 雲湖茶具支線結束 */
+
 /* the book */
 function mystDex(){ const m=MQ(), n=Object.keys(m.d).length; openSheet("lfDex","📖 神秘昆蟲",`${dexRegions67()}<p class="note">找到 ${n} / ${MYT} 種。每張地圖都可能出現，可遇不可求。身上會飄著發亮的粒子。${myKnown()?"送給家具行的美雲姐，一天後可以拿到對應的家具。":""}</p>
    <div class="lf-dex">${MYN.map((nm,i)=>{ const e=m.d[i]; return `<button data-act="mystOne" data-v="${i}" class="${e?"":"no"}"><img src="${myPic(i)}" alt="" style="width:64px;height:64px;object-fit:contain;${e?"":"filter:brightness(0) opacity(.4)"}"><b>${e?myName(i):"？？？"}</b><small>${e?`${e[0]} 隻`:"★".repeat(MYR(i))}</small></button>`; }).join("")}</div>
@@ -27904,6 +28011,10 @@ function digReward(o){
     if(o.lake&&!o.ev&&q[3]==="yunhu"){
       const d=LF(),dex=d.yd||(d.yd={}),entry=dex[q[0]]||(dex[q[0]]=[0,Date.now()]);
       entry[0]++;
+      if(teaReserved(q[8])){
+        const have=lakeDigs.filter(t=>t[8].reserve&&GI()["dig:"+t[0]]>0).length;
+        line=have===5?"金竹葉茶具找齊了！回小鎮家具行找美雲姐。":"金竹葉茶具　"+have+" / 5　"+(d.yhTea?"先替美雲姐收好。":"去小鎮家具行問問美雲姐。");
+      }
     }
     if(o.hill57&&HillDig57.parts.includes(q)){
       const d=LF();
@@ -28076,19 +28187,20 @@ HANDLERS.evGo=v=>{ const p=meAv.pos, min=EVMIN;
 function shovelShop(){ const S=SHOVEL(); return `<h4 style="margin:10px 0 4px">鏟子</h4><div class="lf-row"><img src="${MZIMG("cook/shovel.webp")}" alt="" style="width:56px;height:56px;object-fit:contain"><div class="t"><b>鏟子</b>　${dPrice("tw:grocer",400)} 幣<br><small>地上發光的裂縫可以挖，能挖 30 次。${S.u>0?`（你的還能用 ${S.u} 次）`:""}</small></div><button class="primary" data-act="digBuy">買</button></div>`; }
 HANDLERS.digBuy=()=>{ const S=SHOVEL(), pr=dPrice("tw:grocer",400); if(!me.sp){ if(bag.coins<pr){ try{ buzz(); }catch(e){} toast("平安幣不夠",2000); return; } bag.coins-=pr; } S.u+=30; save(); try{ profSave(true); chaChing(); }catch(e){} toast("威利：「好鏟子！挖到寶要分我看喔！」",2400); grocer(); };
 function hillReserve58(q){return HillDig57.parts.includes(q)&&LF().wang57!==3?1:0}
-function digReserve(q){return q[8]?.reserve||hillReserve58(q)}
+function teaReserved(item){return item?.reserve&&LF().yhTea!==2?1:0}
+function digReserve(q){return teaReserved(q[8])||hillReserve58(q)}
 function lakeAvailable(id,n,discard=false){
   const item=id.startsWith("dig:")&&DIG_BY[id.slice(4)]?.[8];
   if(item&&item.p==null&&!discard)return 0;
-  return Math.max(0,(n|0)-(item?.reserve||0));
+  return Math.max(0,(n|0)-teaReserved(item));
 }
 function lakePrice(q){
   if(q.p==null)return "　雲湖藏品，未鑑定，暫不收購。";
-  return "　雲湖・"+q.category+"。小潘收購每件 "+q.p+" 平安幣。"+(q.reserve?"替美雲姐保留一件。":"");
+  return "　雲湖・"+q.category+"。小潘收購每件 "+q.p+" 平安幣。"+(teaReserved(q)?"替美雲姐保留一件。":"");
 }
 function hillPrice58(q){return "　威利雜貨店、收藏家小潘都收，每件 "+q[4]+" 平安幣。"+(hillReserve58(q)?"替老王保留一件。":"")}
 function digSellRows(kinds,who){ const g=GI(); const ks=Object.keys(g).filter(k=>k.startsWith("dig:")&&DIG_BY[k.slice(4)]&&(HillDig57.all.includes(DIG_BY[k.slice(4)])||kinds.includes(DIG_BY[k.slice(4)][3]))&&DIG_BY[k.slice(4)][4]>0&&g[k]>0);
-  return ks.map(k=>{ const q=DIG_BY[k.slice(4)]; return `<div class="lf-row">${giIc(k,52)}<div class="t"><b>${q[1]}</b> ×${g[k]}　${q[4]} 幣<br><small>${q[7]}${q[8]?.reserve?"　替美雲姐保留一件。":hillReserve58(q)?"　替老王保留一件。":""}</small></div><button class="primary" ${g[k]<=digReserve(q)?"disabled":""} data-act="digSell" data-v="${who}:${q[0]}">賣</button></div>`; }).join(""); }
+  return ks.map(k=>{ const q=DIG_BY[k.slice(4)]; return `<div class="lf-row">${giIc(k,52)}<div class="t"><b>${q[1]}</b> ×${g[k]}　${q[4]} 幣<br><small>${q[7]}${teaReserved(q[8])?"　替美雲姐保留一件。":hillReserve58(q)?"　替老王保留一件。":""}</small></div><button class="primary" ${g[k]<=digReserve(q)?"disabled":""} data-act="digSell" data-v="${who}:${q[0]}">賣</button></div>`; }).join(""); }
 HANDLERS.digSell=v=>{ const [who,id]=v.split(":"), q=DIG_BY[id]; if(!q||!(GI()["dig:"+id]>0)) return; if(!q[4]||GI()["dig:"+id]<=digReserve(q)) return; giAdd("dig:"+id,-1);if(LF().lure57==="dig:"+id&&!GI()["dig:"+id])LF().lure57=""; bag.coins+=q[4]; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`賣了${q[1]}（+${q[4]} 平安幣）`,2000); if(who==="w") grocer(); else if(who==="t") tackle(); else HANDLERS.lfBugCol(); };
 L.digSpawn=digSpawn; L.dig=()=>DG;
 /* ================= 🏡 天后新村 (11/16 主委): 40 houses, ONE owner each and one house per player (the lobby keeps who owns which:
@@ -28833,7 +28945,7 @@ L.pgCard=rows=>{ const ids=[...new Set(rows.map(r=>r.fid).filter(Boolean))], ove
   L.bic=(k,cls)=>String(k).slice(3)==="pg"?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">🎁</span>`:I0(k,cls);
   L.bagEntries=(out,tab)=>{ if(tab==="all"||tab==="goods") out.push({id:"lf:pg",ic:"lf_pg",name:"送禮給玩家",desc:"把昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。"}); E0(out,tab); };
   L.bagActs=(k,e)=>{ if(k==="pg") return `<button class="chip" data-act="pgBag">選人送禮</button>`; const gift=(c,id)=>pgBound69(id)?`<small>望月丘陵限定・不可贈送</small>`:`<button class="chip" data-act="pgFrom" data-v="${c}:${id}">🎁 送給玩家</button>`;
-    if(k.startsWith("my_")) return `<small>神秘昆蟲・不可贈送</small>`; if(k==="gi_bug~cockroach"){ const cm=BUGDEX().cockroach?.[2], code="b:cockroach"+(cm?":"+cm:""); return `<button class="chip" data-act="showSet" data-v="${esc(code)}">✨ 拿出來炫耀</button>`+gift("b","cockroach"); } if(k.startsWith("gi_bug~")&&BUG_BY[k.slice(7)]) return gift("b",k.slice(7)); if(k.startsWith("gi_dig~")&&pgDigOk(k.slice(7))){const id="dig:"+k.slice(7);return lakeAvailable(id,GI()[id])?gift("d",k.slice(7)):DIG_BY[k.slice(7)]?.[8]?.reserve?"<small>替美雲姐保留一件。</small>":"<small>未鑑定・不可贈送</small>"} const a=A0(k,e); return FBY[k]?a+gift("f",k):a; }; }
+    if(k.startsWith("my_")) return `<small>神秘昆蟲・不可贈送</small>`; if(k==="gi_bug~cockroach"){ const cm=BUGDEX().cockroach?.[2], code="b:cockroach"+(cm?":"+cm:""); return `<button class="chip" data-act="showSet" data-v="${esc(code)}">✨ 拿出來炫耀</button>`+gift("b","cockroach"); } if(k.startsWith("gi_bug~")&&BUG_BY[k.slice(7)]) return gift("b",k.slice(7)); if(k.startsWith("gi_dig~")&&pgDigOk(k.slice(7))){const id="dig:"+k.slice(7);return lakeAvailable(id,GI()[id])?gift("d",k.slice(7)):teaReserved(DIG_BY[k.slice(7)]?.[8])?"<small>替美雲姐保留一件。</small>":"<small>未鑑定・不可贈送</small>"} const a=A0(k,e); return FBY[k]?a+gift("f",k):a; }; }
 HANDLERS.pgBag=()=>L.pgOpen(); HANDLERS.pgFrom=v=>{ const j=v.indexOf(":"); if(pgBound69(v.slice(j+1)))return; L.pgOpen(null,null,[v.slice(0,j),v.slice(j+1)]); };
 
 /* 威利's ingredients */
@@ -28941,6 +29053,7 @@ function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="goo
   /* 六個人各要什麼、背包有沒有、今天交了幾件，一次看完再決定去找誰 */
   if(qMap()==="moon"&&QI().moonComplete50){const J=jobs58();add("🌙","丘陵委託",J.length?J.map(job=>{const o=offer58(job);return o?`<div style="display:flex;gap:10px;align-items:center;margin:7px 0 0"><img width="38" height="38" style="flex:none;object-fit:contain" src="${o.item.icon}" alt=""><span><b>${QNPC[job.host].name}</b>（${hosts58[job.host]}）今天 ${job.n}／${MAX58} 件<br>要 ${o.item.name}，背包有 ${o.count}</span></div>`:""}).join("")+`<div style="margin-top:7px">不想做的可以當面換一個，每人一天能換 ${ROLL58} 次。</div>`:"今天的委託都做完了，明天再來。")}
   window.MZ_REGX?.journey?.rows(add);
+  teaLog(add);
   if(LF().wang57===1)add("🎣","誰的舊釣具？","老王好像在蒐集這些零件，回小鎮找他問問。");
   if(LF().wang57===2)add("🎣","月櫻竿 · 老王的舊釣具", (wangParts57().every(p=>p.have)?"找齊了！回小鎮交給老王。":"帶鏟子去望月丘陵，找地上會發光的裂縫。")+wangList57());
   const life=window.MZ_REGX?.moonLife39;
