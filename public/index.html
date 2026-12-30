@@ -934,7 +934,7 @@ const MZ_ENTRY=(()=>{
 if(/^(yunhu-live-|localhost|127\.)/.test(location.host)){
   for(const [file,version] of [["yunhu-trail",4],["yunhu-gate",5]])
     document.write('<script src="/v35/'+file+'.js?v='+version+'"><\/script>');
-  const anCss=document.createElement("link");anCss.rel="stylesheet";anCss.href="/annie/street.css?v=2";document.head.appendChild(anCss);
+  const anCss=document.createElement("link");anCss.rel="stylesheet";anCss.href="/annie/street.css?v=3";document.head.appendChild(anCss);
   window.MZ_YUNHU_ON=1; document.write('<script src="/three-maps/lakewild/data.js?v=135"><\/script>');
 }
 </script>
@@ -7379,7 +7379,7 @@ const sheet=$("#sheet"), sheetBody=$("#sheetBody"); let sheetKind=null, chairSes
 function openSheet(kind,title,html){
   if(sheetKind==="lfNpcAnStyle"&&kind!==sheetKind)LIFE?.annieExit?.();
   if(sheetKind==="lfNpcAnPhoto")anReleaseVideo();
-  sheet.classList.toggle("anTall",["lfNpcAnPhoto","lfNpcAnAlbum","lfNpcAnTest","lfNpcAnCamera","lfNpcAnUnlock"].includes(kind));
+  sheet.classList.toggle("anTall",["lfNpcAnPhoto","lfNpcAnAlbum","lfNpcAnTest"].includes(kind));
   sheet.classList.toggle("anHair",kind==="lfNpcAnStyle");
   if(kind!=="gift") window.MZ_GIFTWANT=null; crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ if(sheetKind==="chair"&&chairSession35)chairSession35.scroll=sheetBody.scrollTop; sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",String(kind).startsWith("lfNpcAn")||kind==="lfTea"||kind==="yhQuestLog"||kind==="bag"||kind==="pgift"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
 function anReleaseVideo(){const v=sheetBody.querySelector('.anBook video');if(v){v.pause();v.removeAttribute('src');v.load()}}
@@ -25084,6 +25084,12 @@ function annieBorrowState(){
   if(!window.MZ_YUNHU_ON)return;
   return annieTesting()?annieState():LF().annie;
 }
+// 舊版在向這三人借照時寫 search，0 也代表已問過，不能清掉已挖的進度。
+function anAsked(i){
+  const a=annieBorrowState();
+  if(!Number.isInteger(i)||!annieSubjects[i]||!a?.s)return false;
+  return !!((a.asked|a.photos)&(1<<i))||!!(annieAreas[i]&&Number.isInteger(a.search?.[i])&&a.search[i]>=0);
+}
 function annieOrdinary(i,q){
   if(!q||q[3]==="special"||q[3]==="tackle"||digReserve(q))return false;
   if(i===5)return q[3]==="yunhu"&&q[8]?.category==="湖畔拾遺"&&q[8].p!=null;
@@ -25093,15 +25099,16 @@ function annieOrdinary(i,q){
 // 和 digReward 的原結算一起存檔。記下受託之後真正挖到的物件，不改掉落、不補發道具。
 function annieNoteDig(o,q){
   const a=annieBorrowState(),i=o.lake?5:o.hill57?1:11;
-  if(o.ev||a?.s!==1||a.photos&(1<<i)||a.search?.[i]==null)return;
-  a.search[i]=Math.min(3,(a.search[i]|0)+1);
+  if(o.ev||a?.s!==1||a.photos&(1<<i)||!anAsked(i))return;
+  const search=a.search||(a.search={});
+  search[i]=Math.min(3,(search[i]|0)+1);
   if(!annieOrdinary(i,q))return;
   const found=a.finds||(a.finds={}),list=found[i]||(found[i]=[]);
   if(!list.includes(q[0]))list.push(q[0]);
 }
 function annieChoices(i){
   const d=LF(),a=annieBorrowState(),want=annieRequests[i],list=[];
-  if(!want)return list;
+  if(!want||!anAsked(i)||a?.s!==1||a.photos&(1<<i))return list;
   if(i===9){
     d.inv.forEach(([id,cm],index)=>{
       if(want.includes(id)&&Number.isFinite(cm)&&cm>0)list.push({id,index,cm,name:FBY[id].n+" "+cm+" 公分",n:1});
@@ -25128,27 +25135,30 @@ function annieChoices(i){
   }
   return list;
 }
-function annieHas(i){return !annieRequests[i]||annieChoices(i).length>0}
+function annieHas(i){
+  const a=annieBorrowState();
+  return a?.s===1&&anAsked(i)&&!(a.photos&(1<<i))&&(!annieRequests[i]||annieChoices(i).length>0);
+}
 function annieNeed(i){
   const a=annieBorrowState();
-  if(a?.photos&(1<<i))return "已收錄";
+  if(!anAsked(i))return "";
+  if(a.photos&(1<<i))return "已收錄";
+  const hint=[annieCards[i][3].replace(/。$/,"")];
+  if(annieAreas[i]){
+    const n=a.search?.[i]|0;
+    hint.push("一般裂縫 "+n+"/3"+(n>=3?"，也可交受託後在"+annieAreas[i]+"挖到的一般拾遺":""));
+  }
   const list=annieChoices(i);
   if(list.length){
     const names=[...new Set(list.map(c=>i===9?FBY[c.id].n:c.name))];
-    return (list[0].alt?"可替代":"可交")+"　"+names.slice(0,3).join("、")+(names.length>3?"等":"")+(i===9?"（可挑大小）":"");
+    hint.push((list[0].alt?"可替代":"可交")+"　"+names.slice(0,3).join("、")+(names.length>3?"等":"")+(i===9?"（可挑大小）":""));
   }
-  const n=a?.search?.[i];
-  if(n!=null)return n<3?annieAreas[i]+"一般裂縫 "+n+"/3":"可交受託後在"+annieAreas[i]+"挖到的一般拾遺";
-  if(annieAreas[i])return "先問他，再到"+annieAreas[i]+"挖掘";
-  if(i===3)return "到一粥七天打工拿鹹粥";
-  if(i===6)return "可向威利買糖";
-  if(i===9)return "帶一尾大河的魚過來";
-  return i===12?"陪他蓋甜筒章":"和他聊聊就好";
+  return hint.join("。");
 }
 function annieOffer(i){
   const a=annieBorrowState();
   if(i===0&&a?.s===2&&a.road===1)return "討論街拍";
-  return i>=0&&a?.s===1&&!(a.photos&(1<<i))?"借張照片":"";
+  return Number.isInteger(i)&&annieSubjects[i]&&a?.s===1&&!(a.photos&(1<<i))?"借張照片":"";
 }
 // 店內的原分支仍會先處理跑腿，從任務、確認頁或收照頁都可返回。
 let annieTicket=0;
@@ -25185,67 +25195,99 @@ function annieBorrowButton(id,kind="lfNpc"){
   };
   return '<button class="primary" data-act="annieBorrowStart" data-v="'+token+'">📷 '+label+(kind==="lfNpcStore"?"・"+esc(annieCards[i][0]):"")+'</button>';
 }
-function annieVoices(lines){
-  return lines.map(line=>{
-    const [who,...text]=line.split("｜"),player=who==="玩家";
-    return '<div style="margin:9px 0;line-height:1.55;'+(player?'text-align:right;padding-left:10%':'padding-right:10%')+'"><b style="font-size:13px;color:'+(player?"#a8e3da":"#ffda9b")+'">'+esc(player?(me.name||"你"):who)+'</b><br>'+esc(text.join("｜"))+'</div>';
-  }).join("");
-}
 const annieReplies={
   0:[3,"誰幫你按的？"],2:[3,"先讓客人比給你看"],4:[5,"幫他換張書籤"],
   7:[2,"那第三十三天呢？"],8:[1,"招牌第一行，香草！"],10:[1,"你提燈去找他？"],12:[5,"和小胖蓋一個甜筒章"]
 };
-function annieBorrow(i,chosen=null){
-  const a=annieState();
-  if(a.s!==1||a.photos&(1<<i))return;
-  if(annieAreas[i]&&a.search?.[i]==null){
-    (a.search||(a.search={}))[i]=0;
-    annieSave();
+function annieBorrow(i){
+  const a=annieBorrowState();
+  if(a?.s!==1||!Number.isInteger(i)||!annieSubjects[i]||a.photos&(1<<i))return;
+  const [who,,,ask,story]=annieCards[i];
+  const lines=story.split("\n").map(line=>{
+    const at=line.indexOf("｜");
+    return at<0?[who,line]:[line.slice(0,at),line.slice(at+1)];
+  });
+  const [split,reply]=annieReplies[i]||[3,null];
+  const spokenReply=reply&&["玩家","你"].includes(lines[split]?.[0]);
+  const tail=lines.slice(split+(spokenReply?1:0));
+  const testing=annieTesting(),ticket=++annieTicket,desk=IV.annieDesk;
+  let serial=0;
+  // 跨畫面、關店或切換測試副本之後，舊的按鈕或回呼不能收件。
+  const current=()=>ticket===annieTicket&&testing===annieTesting()&&a===annieBorrowState()&&a.s===1&&
+    !(a.photos&(1<<i))&&(!desk||(IV.scene&&desk===IV.annieDesk&&desk.k===IV.k));
+  function request(){
+    anSpeak(lines.slice(0,split),()=>{
+      if(!current())return;
+      prepare();
+    });
   }
-  const [who,title,,ask,story]=annieCards[i],lines=story.split("\n");
-  const testing=annieTesting(),ticket=++annieTicket,actions=new Map();
-  function button(text,run,css="primary"){
-    const key=ticket+"."+actions.size;
-    actions.set(key,run);
-    return '<button class="'+css+'" data-act="annieBorrowStep" data-v="'+key+'">'+esc(text)+'</button>';
+  function prepare(){
+    if(annieAreas[i]&&a.search?.[i]==null)(a.search||(a.search={}))[i]=0;
+    if(!(a.asked&(1<<i))){
+      a.asked=((a.asked|0)|(1<<i))&8191;
+      annieSave();
+    }
+    choose();
   }
-  const [split,reply]=annieReplies[i]||[1,null];
-  let html='<p class="note" style="margin:0">戀與深淵　·　'+esc(title)+'</p>';
-  if(!chosen){
-    html+=annieVoices(lines.slice(0,split));
+  function finish(choice){
+    if(!current()||!anAsked(i))return;
+    function receive(){
+      if(current())annieCollect(i,choice);
+    }
+    if(tail.length)anSpeak(tail,receive);
+    else receive();
+  }
+  function choose(selected=null){
+    if(!current()||!anAsked(i))return;
+    const actions=new Map();
+    function button(text,run,css="primary"){
+      const key=ticket+"."+(++serial);
+      actions.set(key,run);
+      return '<button class="'+css+'" data-act="annieBorrowStep" data-v="'+key+'">'+esc(text)+'</button>';
+    }
+    let html="";
     if(reply){
-      html+='<div class="row">'+button(reply,()=>annieBorrow(i,{chat:true}))+'</div>';
+      if(i===12&&selected){
+        html='<div style="margin:14px auto;padding:10px 14px;width:fit-content;transform:rotate(-7deg);border:3px double #ffa98e;border-radius:40px;color:#ffa98e;font-weight:bold">🍦 小胖親手蓋章</div>'+
+          '<div class="row">'+button("收下照片",()=>finish({chat:true}))+'</div>';
+      }else{
+        const words=spokenReply?lines[split][1]:reply;
+        html='<div class="row">'+button(words,()=>i===12?choose({chat:true}):finish({chat:true}))+'</div>';
+      }
+    }else if(selected){
+      html='<p class="lead">把「'+esc(selected.name)+'」×1 交給'+esc(who)+'嗎？</p>'+
+        '<div class="row">'+button("重選",()=>choose(),"secondary")+
+        button(testing?"試交，不扣物品":"交給"+who,()=>finish(selected))+'</div>';
     }else{
       const choices=annieChoices(i),n=a.search?.[i];
-      html+='<div class="group"><b>任選一件</b><p class="note">'+esc(ask)+'</p>';
+      html='<div class="group"><b>任選一件</b><p class="note">'+esc(ask)+'</p>';
       if(n!=null)html+='<p class="note">'+annieAreas[i]+'一般裂縫 '+n+'/3　挖滿三次還沒找到，就能改交受託後在這裡挖到的一般拾遺。</p>';
-      if(!choices.length&&testing)html+=button("模擬交件",()=>annieCollect(i,{simulate:true}));
+      if(!choices.length&&testing)html+=button("模擬交件",()=>finish({simulate:true}));
       else if(!choices.length)html+='<p class="lead">背包裡還沒有。找到後再回來就好。</p>';
       for(const c of choices){
         const icon=i===9?'<img src="'+fishIcon(c.id)+'" alt="">':c.id==="cg"?"🥣":c.id==="sugar"?"🍬":giIc(c.id,42);
-        html+='<div class="lf-row">'+icon+'<div class="t"><b>'+esc(c.name)+'</b>'+(i===9?"":" ×"+c.n)+(c.alt?"<br>替代品":"")+'</div>'+button("選這"+(i===9?"尾":"件"),()=>annieBorrow(i,c))+'</div>';
+        html+='<div class="lf-row">'+icon+'<div class="t"><b>'+esc(c.name)+'</b>'+(i===9?"":" ×"+c.n)+(c.alt?"<br>替代品":"")+'</div>'+button("選這"+(i===9?"尾":"件"),()=>choose(c))+'</div>';
       }
       html+='</div>';
     }
-  }else{
-    html+=annieVoices(lines.slice(split));
-    if(i===12)html+='<div style="margin:14px auto;padding:10px 14px;width:fit-content;transform:rotate(-7deg);border:3px double #ffa98e;border-radius:40px;color:#ffa98e;font-weight:bold">🍦 小胖親手蓋章</div>';
-    if(!reply)html+='<p class="lead">確定交給'+esc(who)+'「'+esc(chosen.name)+'」×1？</p>';
-    html+='<div class="row">'+(!reply?button("重選",()=>annieBorrow(i),"secondary"):"")+button(reply?"收下照片":testing?"試交，不扣物品":"交出並收下照片",()=>annieCollect(i,chosen))+'</div>';
+    html+='<div class="row">'+annieBackToShop(i)+(!selected?button("再說一次",request,"secondary"):"")+
+      button("下次再聊",closeSheet,"secondary")+'</div>';
+    HANDLERS.annieBorrowStep=v=>{
+      const action=actions.get(v);
+      if(!action||sheetKind!=="lfNpcBorrow"||!current()||!anAsked(i))return;
+      actions.clear();
+      action();
+    };
+    openSheet("lfNpcBorrow",(testing?"試玩 · ":"")+"📷 "+who,html);
+    sheetBody.scrollTop=0;
   }
-  html+='<div class="row">'+annieBackToShop(i)+button("下次再聊",closeSheet,"secondary")+'</div>';
-  HANDLERS.annieBorrowStep=v=>{
-    const action=actions.get(v);
-    if(!action||sheetKind!=="lfNpcBorrow"||testing!==annieTesting())return;
-    actions.clear();
-    action();
-  };
-  openSheet("lfNpcBorrow",(testing?"試玩 · ":"")+"📷 "+who,html);
-  sheetBody.scrollTop=0;
+  // 已問過就能直接選物。對話型仍先讓玩家聽見問題，接著才顯示回答。
+  if(!reply&&anAsked(i))prepare();
+  else request();
 }
 function annieCollect(i,chosen){
-  const a=annieState();
-  if(a.s!==1||a.photos&(1<<i))return;
+  const a=annieBorrowState();
+  if(!chosen||a?.s!==1||!anAsked(i)||a.photos&(1<<i))return;
   if(annieRequests[i]){
     const testing=annieTesting(),items=annieChoices(i);
     // 每次確認都重查背包。魚的格位、品種、尺寸都必須相同，絕不默換另一尾。
@@ -25547,10 +25589,10 @@ function annieMeet16(a){
   a.av.moveTo(a.x,a.z);a.av.faceGoal=meAv.faceGoal+Math.PI;
   markDirty();annieTalk();return true;
 }
-function annieBeside16(x,z,angle,radius,av){
+function annieBeside16(x,z,angle,radius,av,unloaded=false){
   for(const extra of [0,.63,-.63,1.57,-1.57,2.35,-2.35,Math.PI]){
     const u=x+Math.sin(angle+extra)*radius,v=z+Math.cos(angle+extra)*radius;
-    if(npcLane43(x,z,u,v)&&npcSpace43(av,u,v,.62,false))return [u,v];
+    if((unloaded?walkable(u,v):npcLane43(x,z,u,v))&&npcSpace43(av,u,v,.62,false))return [u,v];
   }
   return null;
 }
@@ -25565,7 +25607,8 @@ function annieTrack(){
   closeSheet();
   const a=annieNpc(),{x,z}=anniePoint16(),p=meAv.pos;
   if(annieMeet16(a))return true;
-  const goal=annieBeside16(x,z,Math.atan2(p.x-x,p.y-z),.94,a?.av);
+  const unloaded=!MAPON&&!a&&TOWNX?.paved?.(x,z)===false;
+  const goal=annieBeside16(x,z,Math.atan2(p.x-x,p.y-z),.94,a?.av,unloaded);
   if(!goal){toast("Annie 旁邊有點擠，等一下再試試吧。");return false}
   tapGy=0;tapGyS=-1;walkTo(...goal);
   annieWalk16.track={goal,ttl:100};
@@ -25653,7 +25696,7 @@ function annieTick16(dt,p,inTown,made){
     av.legs[1].rotation.x=-av.legs[0].rotation.x;
   }
   if(!w.preview&&w.cut<0){w.x=a.x;w.z=a.z}
-  if(w.track&&near&&d<=1.12&&!busy()&&!F)annieMeet16(a);
+  if(w.track&&near&&(d<=1.12||(!meAv.path?.length&&p.distanceTo(meAv.target)<.05))&&!busy()&&!F)annieMeet16(a);
   return near?d:null;
 }
 L.anniePoint=anniePoint16;
@@ -25665,7 +25708,7 @@ L.annieTap=rc=>{
     if(q===a.av.shadow)return false;
     for(;q;q=q.parent)if(!q.visible)return false;
     return true;
-  });
+  })||L.annieMarkHit18?.(rc);
   if(!h||!tapSees35(rc.ray,{d:h.distance}))return false;
   annieTrack();return true;
 };
@@ -25778,7 +25821,7 @@ function tvTick(dt,inTown){ const now=Date.now();
     if(v.ph==="in"&&av.seat>=0&&av.kneel>.9){ v.ph="pray"; v.t=0; v.bows=0; }
     if(v.ph==="pray"){ if(av.bowT<0&&v.t>2+v.bows*5&&v.bows<3){ av.bowT=0; v.bows++; } if(v.t>24){ v.ph="out"; v.t=0; av.seat=-1; const E=tvGate(); npcGo(av,E[0],E[1]); } }
     if(v.ph==="out"&&(av.pos.y<-51.2||v.t>70)){ tvDrop(v); n.tv=null; n.back=1; continue; }
-    if(v.ph==="out"&&!av.path.length&&av.pos.distanceTo(av.target)<.05&&!(sheetKind&&sheetKind.indexOf("lfNpc")===0&&talkN===n)){ const E=tvGate(); npcGo(av,E[0],E[1]); } /* (after a chat on the way out, walk on) */
+    if(v.ph==="out"&&!av.path.length&&av.pos.distanceTo(av.target)<.05&&!((sheetKind&&(sheetKind.indexOf("lfNpc")===0||anSpeaking()))&&talkN===n)){ const E=tvGate(); npcGo(av,E[0],E[1]); } /* (after a chat on the way out, walk on) */
     if(v.ph==="in"&&v.t>150){ tvDrop(v); n.tv=null; n.back=1; continue; }
     av.update(dt); if(n.hunch) av.torso.rotation.x+=n.hunch; } }
 function tvDrop(v){ try{ scene.remove(v.av.root); v.av.dispose&&v.av.dispose(); }catch(e){} const i=TV.indexOf(v); if(i>=0) TV.splice(i,1); }
@@ -25804,7 +25847,7 @@ function npcTick(dt){ const p=meAv.pos, inTown=TOWNX&&TOWNX.on; let best=null, b
         }
       } }catch(e){ console.warn("npc",e); continue; } }
     if(o&&((!inTown&&!n.front)||d>75)){ try{ scene.remove(o.av.root); o.av.dispose&&o.av.dispose(); }catch(e){} delete NL[n.id]; continue; } if(!o) continue;
-    const av=o.av; o.t-=dt; const talking=sheetKind&&sheetKind.indexOf("lfNpc")===0&&talkN===n;
+    const av=o.av; o.t-=dt; const talking=(sheetKind&&(sheetKind.indexOf("lfNpc")===0||anSpeaking()))&&talkN===n;
     if(talking){ av.target.copy(av.pos); av.path=[]; av.faceGoal=Math.atan2(p.x-av.pos.x,p.y-av.pos.y); }
     else if(wk){
       if(o.retry>0&&(o.retry-=dt)<=0)npcGo(av,n.home[0],n.home[1]);
@@ -25819,13 +25862,16 @@ function npcTick(dt){ const p=meAv.pos, inTown=TOWNX&&TOWNX.on; let best=null, b
       else { o.go=""; const far=q<.5&&!n.front&&!n.vis, R0=far?26:n.rad; o.t=far?14+Math.random()*14:6+Math.random()*9; for(let k=0;k<5;k++){ const a=Math.random()*6.283, rr=(far?.4+.6*Math.random():Math.random())*R0, x=n.home[0]+Math.sin(a)*rr, z=n.home[1]+Math.cos(a)*rr; if(n.front?(walkable(x,z)&&npcGoOK(av,x,z)):(z<-51.5&&TOWNX.walk(x,z)&&npcStep(x,z)&&npcGoOK(av,x,z))) break; } } }
     if(townWalk&&!talking)npcYield43(av,o,dt,MAPON||!!n.shop);
     av.update(dt); if(n.hunch) av.torso.rotation.x+=n.hunch; if(n.id==="po"&&(overlap32(av)||(QON&&QS().moon_main?.s===8&&!QS().moon_main.done)))continue; const dd=Math.hypot(p.x-av.pos.x,p.y-av.pos.y); if(dd<bd){ bd=dd; best=n; } }
-  if(!inTown) for(const v of TV){ if(v.n.id==="po"&&overlap32(v.av))continue; const dd=Math.hypot(p.x-v.av.pos.x,p.y-v.av.pos.y); if(dd<bd){ bd=dd; best=v.n; } const talking=sheetKind&&sheetKind.indexOf("lfNpc")===0&&talkN===v.n; if(talking&&v.av.seat<0){ v.av.target.copy(v.av.pos); v.av.path=[]; v.av.faceGoal=Math.atan2(p.x-v.av.pos.x,p.y-v.av.pos.y); if(v.ph==="out") v.t=Math.min(v.t,40); } } /* (the townsfolk who came to pray can be talked to in the temple too) */
+  if(!inTown) for(const v of TV){ if(v.n.id==="po"&&overlap32(v.av))continue; const dd=Math.hypot(p.x-v.av.pos.x,p.y-v.av.pos.y); if(dd<bd){ bd=dd; best=v.n; } const talking=(sheetKind&&(sheetKind.indexOf("lfNpc")===0||anSpeaking()))&&talkN===v.n; if(talking&&v.av.seat<0){ v.av.target.copy(v.av.pos); v.av.path=[]; v.av.faceGoal=Math.atan2(p.x-v.av.pos.x,p.y-v.av.pos.y); if(v.ph==="out") v.t=Math.min(v.t,40); } } /* (the townsfolk who came to pray can be talked to in the temple too) */
   try{
     const distance16=annieTick16(dt,p,inTown,made);
     if(distance16!=null&&distance16<bd){bd=distance16;best=annieResident16}
   }catch(e){console.warn("Annie",e)}
   if(!talkChip){ talkChip=document.createElement("button"); talkChip.id="lfTalk"; talkChip.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 178px);z-index:9;border:0;border-radius:999px;padding:10px 18px;font:900 15px "+UI_FONT+";color:#3a2a10;background:linear-gradient(#ffe7a8,#f2c25a);box-shadow:0 4px 14px rgba(0,0,0,.35)"; talkChip.hidden=true; talkChip.onclick=()=>{ if(talkN===annieResident16)annieMeet16(annieNpc());else if(talkN) talk(talkN); }; document.body.appendChild(talkChip); }
-  const show=best&&!busy()&&!F; if(show&&talkN!==best){ talkChip.textContent=`💬 跟${best.n}說話`; } talkN=best||talkN; if(!best) talkN=sheetKind&&sheetKind.indexOf("lfNpc")===0?talkN:null; talkChip.hidden=!show; }
+  const show=best&&!busy()&&!F; if(show){
+    const text=best===annieResident16&&!annieState().s?"❗ 戀與深淵・跟 Annie 說話":`💬 跟${best.n}說話`;
+    if(talkChip.textContent!==text)talkChip.textContent=text;
+  } if(!anSpeaking())talkN=best||talkN; if(!best) talkN=(sheetKind&&(sheetKind.indexOf("lfNpc")===0||anSpeaking()))?talkN:null; talkChip.hidden=!show; }
 L.npcs=()=>NL; L.npcLine=(x0,z,old)=>NPCS.map((n,i)=>{ const keep=n.sh; if(old) n.sh=null; const av=npcMake(n); n.sh=keep; if(old&&old[n.id]) av.root.scale.set(...old[n.id]); av.pos.set(x0+i*1.3,z); av.target.copy(av.pos); av.root.position.set(x0+i*1.3,0,z); av.rotY=0; av.root.rotation.y=0; return av; }); /* (test: the ten in a row) */
 
 /* ---------- 理髮廳 and 美容院: pay once for a style, then wear it whenever you like (it also shows in 換裝 once bought) ---------- */
@@ -25860,7 +25906,7 @@ HANDLERS.lfTry=v=>{ const [i,n]=v.split(":").map(Number); tryOn(i,n); toast("試
 HANDLERS.lfWear=v=>{ const [i,n]=v.split(":").map(Number); wearNow(i,n); salon(kindOf(i)); };
 HANDLERS.lfBuy=v=>{ const [i,n]=v.split(":").map(Number), k=kindOf(i), j=n-SLOT[k][1], P=priceOf(k,j), o=OWN(); if(j<0||owned2(k,j)) return; if(bag.coins<P&&!me.sp){ try{ buzz(); }catch(e){} toast(`平安幣不夠（還差 ${P-bag.coins}）`,2400); return; } if(!me.sp) bag.coins-=P; if(!ownHas(k,j)){ const kk=ownKey(k,j); o[kk]=(+o[kk]||0)+2**(j%30); } save(); try{ chaChing(); statInc("lfBuy"+k); }catch(e){} wearNow(i,n); toast("換好了！好看喔",2200); salon(k); };
 /* 小鎮街角 · Annie  ── 13 張回憶以固定位元記錄，測試副本永遠不進 LF。 */
-const annieCards=[["阿光","第二十四張","照相館","聊聊最後一格底片","阿光｜你要我自己的照片？等一下，我找一下。\n玩家｜這整面牆都是你拍的，沒有一張有你？\n阿光｜底片有二十四格，前二十三格都給客人。最後一格才輪到我。\n玩家｜誰幫你按的？\n阿光｜我媽。她喊「阿光，看這裡」，我就笑了。","他笑起來有酒窩耶。……你怎麼把相簿闔起來了？我還沒看他的頭髮。","背面有一行小小的鉛筆字。『這次有看鏡頭，媽。』"],["阿翔","等你看日出","天后山露營地","望月丘陵挖到的山松果、湖岸漂木或乾芒草束，任選一件","阿翔｜你幫我找個東西把相片墊高好不好？桌腳有點跛。\n玩家｜你拿相片墊桌腳？\n阿翔｜先救出來再罵我。這張我從那塊石頭跑了九次，才趕上倒數。\n玩家｜你怎麼只戴了一半帽子？\n阿翔｜第九次有點趕。","等一下，他手伸出來這邊可不可以放大？我在看……袖口。","日出那天他五點就起床。背面寫的卻是『下次記得叫醒你。』"],["Kevin","未說的花語","美容院","把 Annie 的評語帶給 Kevin，聊聊「修一點點」到底是多少。","Kevin｜你跟那個剛回國的說，我這個叫自然蓬鬆。\n玩家｜她剛在路口說，你那個叫「客人回家洗完，隔天再來問你怎麼吹」。\nKevin｜行。你來評評理。客人說「修一點點」，到底是多少？\n玩家｜我覺得要先讓客人比給你看。\nKevin｜……照片給你。這句不准跟她說是你教我的。","拍照還自備電風扇。他那張價目表上怎麼沒寫，這個髮型要含一台風扇？","花遮住了半邊的鬢角。Annie 拿便利貼在空白處畫出她認為應該修掉的那一撮。"],["阿凱","陪你再一趟","老街東段","香菇雞湯、番茄炒蛋或鹹粥，任選一份。打工拿到的鹹粥也收","阿凱｜有沒有吃的？我腿軟，站不起來拿相簿。\n玩家｜你今天又去爬山？\n阿凱｜兩趟。\n玩家｜練體力喔？\n阿凱｜第一趟爬到山頂，才發現墨鏡還在家。\n玩家｜所以第二趟是為了……\n阿凱｜這張啊。你自己看，差很多。","……他有沒有說下次幾點要去？我阿嬤最近想運動。\n阿嬤｜我膝蓋剛貼好，你不要亂講喔。","同一張照片洗了兩份，一份背面寫『有戴』，另一份寫『這張不要給人看』。"],["文雄老闆","無名相簿","書店","替他從書架找出當書籤的照片","文雄｜有一張，夾在《如何克服害羞》裡。\n玩家｜那本書在哪？\n文雄｜在櫃檯下面。\n玩家｜暢銷書怎麼藏下面？\n文雄｜有人拿去結帳，我就要解釋照片是誰。\n玩家｜我幫你換張書籤？\n文雄｜好。麻煩用背面朝上。","你有沒有發現，他從頭到尾沒抬頭？……他一抬頭，我倒是馬上低頭了。","紙角有一道書脊壓出來的痕。『第七頁。今天有跟她說早安。』"],["小潘","圖鑑之外","收藏家小屋","雲湖挖到的小洞天湖石、睡醒的蓮蓬或半截晚風笛，任選一件","小潘｜我拿我的照片跟你換一件雲湖的收藏。\n玩家｜成交。\n小潘｜等等，那個透明套要還我。\n玩家｜你這張也有編號？\n小潘｜有，孤品。世界上最後一次有這麼多頭髮。","他說孤品喔？你再去問一下有沒有複本。……透明套啦，我要透明套。","收藏欄上寫著『產地　天后小鎮。保存狀況　本人覺得很好。』"],["阿哲","偷偷全糖","60風飲料店","蜂蜜罐一個或糖一份。蜂蜜罐可在小鎮挖到，糖在雜貨店有賣","阿哲｜拿一點甜的來，我教你怎麼看這張。\n玩家｜這是你第一天上班？\n阿哲｜嗯。你看，我那天笑得多開心。\n小安｜他以為拍照的時候可以不用搖飲料。\n阿哲｜拍完她說，剛剛那杯忘了加糖。","那頭瀏海整整齊齊的，帽子摘下來也沒塌。我明天去買一杯，順便問他怎麼戴的。","杯貼寫『無糖』，旁邊用鉛筆補了一句『自己那杯偷偷全糖』。"],["阿龍老闆","留給秀琴","元氣早餐店","問問那盤蘿蔔糕後來給了誰","阿龍｜那時候我天天送她早餐，風雨無阻。\n秀琴｜蘿蔔糕。連送三十二天。\n阿龍｜第三十三天妳就自己來店裡了。\n秀琴｜我來叫你換蛋餅。\n阿龍｜妳看，她連第幾天都記得。\n秀琴｜……照片你拿去啦。","阿嬤說阿龍叔以前很會追人。我本來不信。三十二天，我連同一間早餐店都沒辦法去那麼久。","背面只有兩個字。『秀琴。』相紙上還沾著一點油。"],["許伯","初遇香草","中藥行","跟他核對照片裡那支冰的口味","許伯｜這張可以。你先幫我看看，我手裡拿什麼口味？\n玩家｜香草。\n許伯｜那就對了。她第一次問我要吃什麼，我緊張到只敢照招牌第一行念。\n玩家｜後來呢？\n許伯｜後來她看到我就先挖好了。我哪捨得換。","五十年都點同一個口味喔。你等一下，我去買兩支。阿嬤那支要先拿杯子接著，她吃得慢。","最早的冰店價目表，香草排在第一行。"],["老王","月櫻初試","大河橋邊","給他看今天的漁獲，交一尾鯉魚、吳郭魚或鯽魚。大小不限","老王｜借一尾魚，我教你看照片的訣竅。\n玩家｜你要拿去煮嗎？\n老王｜鏡頭在這裡，手往前一點。再前一點。\n玩家｜這樣看起來魚好大！\n老王｜對。阿財那張就是這樣拍的。\n玩家｜那你的呢？\n老王｜……我這張在拍月亮。","這一頁我翻回去三次。他們兩個到底在比魚，還是在比誰比較會拍？","背面寫著『明天四點半，老地方。』"],["阿財伯","再比一場","釣具行","請他說說手上那盞燈。跟老王誰先拿都可以","阿財伯｜天都黑了還不回家，老王那傢伙。\n玩家｜那你提燈去找他？\n阿財伯｜我去看他有沒有偷釣。\n玩家｜你還帶兩個便當喔？\n阿財伯｜第二個是怕我自己吃不飽。","我問阿嬤，他們誰比較厲害。她說三十年了，沒人比得過他們兩張嘴。","也是『明天四點半，老地方。』兩張湊齊時，讓玩家把照片翻過來並排看。"],["阿土伯","榕樹之約","天后大廈附近","小鎮挖到的舊報紙或泛黃的老照片，任選一件","阿土伯｜找張舊紙給我墊著，這相簿黏住啦。\n玩家｜這張在大榕樹下拍的？\n阿土伯｜對。晴子在旁邊一直喊頭低一點、再低一點。\n玩家｜她那麼會拍喔？\n阿土伯｜她嫌我擋到她剛種的花。","原來我阿嬤年輕時就這麼會指揮人。……你不要跟她講我這樣說。","有一行熟悉的字。『花有拍到，這張可以。晴子。』"],["小胖","第一支送你","美食廣場","陪小胖蓋一個冰淇淋章，免交物品，也不用先集滿其他印章","小胖｜我的黃金時期就是現在！\n玩家｜怎麼說？\n小胖｜我今天有兩支冰啊。這支給你。\n玩家｜那照片呢？\n小胖｜我挑好了。阿嬤說這張最像我，因為嘴巴還沒擦。","這張我不修。嘴角那一點冰要留著。\n小胖｜那我可以再吃一支嗎？\nAnnie｜你先去洗手。","他自己在背面蓋了一個歪歪的甜筒章。這張收在封底。"]];
+const annieCards=[["阿光","第二十四張","照相館","聊聊最後一格底片","阿光｜想借我的照片？這張好了，每一卷底片我都把最後一格留給自己。\n玩家｜前面二十三格都拍客人，最後一格才輪到你喔？\n阿光｜對啊。那時候我連相機都架好了，就是笑不出來。\n玩家｜誰幫你按的？\n阿光｜我媽。她從鏡頭後面探出頭，說「阿光，你又忘了拆鏡頭蓋。」你看，我就笑了。","他笑起來有酒窩耶。……你怎麼把相簿闔起來了？我還沒看他的頭髮。","背面有一行小小的鉛筆字。『這次有看鏡頭，媽。』"],["阿翔","等你看日出","天后山露營地","望月丘陵挖到的山松果、湖岸漂木或乾芒草束，任選一件","阿翔｜有一張我滿喜歡的，在桌上那個相框裡。慢著，先別拿！\n玩家｜你拿相框墊桌腳喔？\n阿翔｜就差那麼一點嘛。幫我從望月丘陵挖個山松果、湖岸漂木或乾芒草束來，換它下來好不好？\n阿翔｜好，桌子不晃了。來，這張我跑了九趟才趕上相機倒數。\n玩家｜難怪你的帽子只戴了一半。\n阿翔｜第九趟有點趕。","等一下，他手伸出來這邊可不可以放大？我在看……袖口。","日出那天他五點就起床。背面寫的卻是『下次記得叫醒你。』"],["Kevin","未說的花語","美容院","回答 Kevin，客人說的「一點點」是多少。","Kevin｜Annie 跟你借我的照片？記得告訴她，這叫自然蓬鬆。\n玩家｜她說要看看鎮上誰最會整理頭髮。\nKevin｜那我先考考你。客人說「修一點點」，到底是多少？\n玩家｜先讓客人比給你看。\nKevin｜……這張給你。記得跟她說，這題我也答對了。","拍照還自備電風扇。他那張價目表上怎麼沒寫，這個髮型要含一台風扇？","花遮住了半邊的鬢角。Annie 拿便利貼在空白處畫出她認為應該修掉的那一撮。"],["阿凱","陪你再一趟","老街東段","香菇雞湯、番茄炒蛋或鹹粥，任選一份。打工拿到的鹹粥也收","阿凱｜我的照片放在樓上。你讓我先坐一下，我今天爬了兩趟天后山……\n玩家｜你連午餐都還沒吃吧？\n阿凱｜餓到腿軟。能帶一份香菇雞湯、番茄炒蛋或鹹粥來嗎？吃完我就去拿。\n阿凱｜有力氣了！來，山頂上這張送你。\n玩家｜你為了拍這張爬了兩趟？\n阿凱｜第一趟到了山頂，才發現墨鏡還在家。\n玩家｜所以你又跑了一趟？\n阿凱｜你把我墨鏡遮住看看。差很多吧！","……他有沒有說下次幾點要去？我阿嬤最近想運動。","同一張照片洗了兩份，一份背面寫『有戴』，另一份寫『這張不要給人看』。"],["文雄老闆","無名相簿","書店","替他從書架找出當書籤的照片","文雄｜有一張，夾在《如何克服害羞》裡。\n玩家｜那本書在哪？\n文雄｜在櫃檯下面。\n玩家｜暢銷書怎麼藏下面？\n文雄｜有人拿去結帳，我就得解釋照片裡的人是誰。\n玩家｜要不要幫你換張書籤？\n文雄｜好。照片你拿去，走出去以前先用背面朝上，拜託。","你有沒有發現，他從頭到尾沒抬頭？……他一抬頭，我倒是馬上低頭了。","紙角有一道書脊壓出來的痕。『第七頁。今天有跟她說早安。』"],["小潘","圖鑑之外","收藏家小屋","雲湖挖到的小洞天湖石、睡醒的蓮蓬或半截晚風笛，任選一件","小潘｜我這張可是孤品。想借？你得先幫我補一格收藏。\n玩家｜你還缺什麼？\n小潘｜雲湖的東西。小洞天湖石、睡醒的蓮蓬、半截晚風笛，挖到任何一件都行。\n小潘｜正好放進這個格子。來，相片借你，透明套要還我。\n玩家｜你怎麼知道這張是孤品？\n小潘｜這輩子最後一次有這麼多頭髮。","他說孤品喔？你再去問一下有沒有複本。……透明套啦，我要透明套。","收藏欄上寫著『產地　天后小鎮。保存狀況　本人覺得很好。』"],["阿哲","偷偷全糖","60風飲料店","蜂蜜罐一個或糖一份。蜂蜜罐可在小鎮挖到，糖在雜貨店有賣","阿哲｜照片嗎？我第一天上班拍的，放在收銀機底下。等我一下，這杯全糖的快來不及了。\n玩家｜怎麼了？\n阿哲｜糖剛好用光了！能幫我帶一份糖或一罐蜂蜜嗎？弄好這杯我就拿給你。\n阿哲｜謝啦。喏，你看我那天笑得多開心。\n小安｜他以為在拍照，手上那杯就不用搖了。\n阿哲｜拍完她才跟我說，那杯也忘了加糖。","那頭瀏海整整齊齊的，帽子摘下來也沒塌。我明天去買一杯，順便問他怎麼戴的。","杯貼寫『無糖』，旁邊用鉛筆補了一句『自己那杯偷偷全糖』。"],["阿龍老闆","留給秀琴","元氣早餐店","問問第三十三天的早餐。","阿龍｜這張是我年輕時天天送秀琴早餐的時候拍的。\n秀琴｜蘿蔔糕。連送三十二天。\n阿龍｜第三十三天她就自己來店裡了。\n秀琴｜我來叫你換蛋餅。\n阿龍｜結果她這一坐，到今天還坐在我旁邊。\n秀琴｜……照片你拿去啦。","阿嬤說阿龍叔以前很會追人。我本來不信。三十二天，我連同一間早餐店都沒辦法去那麼久。","背面只有兩個字。『秀琴。』相紙上還沾著一點油。"],["許伯","初遇香草","中藥行","跟他核對照片裡那支冰的口味","許伯｜這張可以。你先幫我看看，我手裡拿什麼口味？\n玩家｜香草。\n許伯｜那就對了。她第一次問我要吃什麼，我緊張到只敢照招牌第一行念。\n玩家｜後來呢？\n許伯｜後來她看到我就先挖好了。我哪捨得換。","五十年都點同一個口味喔。你等一下，我去買兩支。阿嬤那支要先拿杯子接著，她吃得慢。","最早的冰店價目表，香草排在第一行。"],["老王","月櫻初試","大河橋邊","交一尾鯉魚、吳郭魚或鯽魚給老王，大小不限。","老王｜想知道我這張照片裡的魚為什麼這麼大嗎？\n玩家｜因為你比較會釣？\n老王｜我示範給你看。帶一尾鯉魚、吳郭魚或鯽魚來，大小都行。示範完留給我煮湯，照片就給你。\n老王｜鏡頭在這裡。兩隻手捧住魚，往前伸。再往前一點。\n玩家｜哇，看起來有我半個人這麼大！\n老王｜對。阿財那張就是這樣拍的。\n玩家｜那你自己的呢？\n老王｜……拿去啦。你看後面那個月亮多漂亮。","這一頁我翻回去三次。他們兩個到底在比魚，還是在比誰比較會拍？","背面寫著『明天四點半，老地方。』"],["阿財伯","再比一場","釣具行","請他說說手上那盞燈。跟老王誰先拿都可以","阿財伯｜天都黑了還不回家，老王那傢伙。\n玩家｜那你提燈去找他？\n阿財伯｜我去看他有沒有偷釣。\n玩家｜你還帶兩個便當喔？\n阿財伯｜第二個是怕我自己吃不飽。","我問阿嬤，他們誰比較厲害。她說三十年了，沒人比得過他們兩張嘴。","燈籠底下有行小字。『明天四點半，老地方。別讓我去找你。』"],["阿土伯","榕樹之約","天后大廈附近","小鎮挖到的舊報紙或泛黃的老照片，任選一件","阿土伯｜你說榕樹下那張喔？在這裡。哎呀，相簿這兩頁黏住了。\n玩家｜等一下，硬拉會把照片撕破啦。\n阿土伯｜那你幫我在小鎮挖張舊報紙，或是泛黃的老照片。我從旁邊慢慢推進去，把它們分開。\n阿土伯｜有了有了！這張借你。晴子那時候一直喊我頭低一點，再低一點。\n玩家｜她在幫你喬角度喔？\n阿土伯｜她嫌我擋到她剛種的花。","原來我阿嬤年輕時就這麼會指揮人。……你不要跟她講我這樣說。","有一行熟悉的字。『花有拍到，這張可以。晴子。』"],["小胖","第一支送你","美食廣場","陪小胖蓋一個冰淇淋章，免交物品，也不用先集滿其他印章","小胖｜我的黃金時期就是現在！\n玩家｜怎麼說？\n小胖｜我今天有兩支冰啊。這支給你。\n玩家｜那照片呢？\n小胖｜我挑好了。阿嬤說這張最像我，因為嘴巴還沒擦。","這張我不修。嘴角那一點冰要留著。","他自己在背面蓋了一個歪歪的甜筒章。"]];
 const annieMedia=true;
 let anDemo=null, anTry=null, anScene=null, anSaveTimer=0;
 const anNew=()=>({s:0,photos:0});
@@ -25945,106 +25991,134 @@ function anWelcomeStore(k,lines){
   const text=id&&anWelcomeLine(id);
   return text?lines.concat([[0,text]]):lines;
 }
+/* 戀與深淵沿用露咪和望月丘陵的 lmTalk，一人一句，說完才確認接取。 */
 const anWelcomeIntro=[
-  ['Annie','欸，等一下。你後面有一撮頭髮翹起來了……好，這樣順多了。'],
-  ['Annie','啊，忘了說。我叫 Annie，晴子阿嬤的孫女，剛從國外回來。'],
-  ['阿嬤','她出國念髮型設計，現在可是很有名的設計師喔！來，阿嬤拿雜誌給你看。'],
-  ['Annie','阿嬤！我明明只寄了一本給妳，妳怎麼有一整袋？'],
-  ['阿嬤','一本我自己看，其他的要拿去給人家看啊。'],
-  ['小鎮街角','Annie 紅著臉把雜誌塞回袋裡，順手接過阿嬤拎著的兩大袋菜。'],
-  ['Annie','等一下，妳瀏海怎麼一邊高一邊低？'],
-  ['阿嬤','我自己剪的啊。你看，這孩子一回來就嫌我亂剪。']
+ ['Annie','欸，可以幫我拿一下這疊雜誌嗎？謝啦，我阿嬤一路上逢人就發一本。'],
+ ['Annie','我叫 Annie，是晴子阿嬤的孫女。剛從國外回來，做髮型設計的。'],
+ ['阿嬤','她出國留學的時候，剪壞了還會打電話回來哭。現在可紅了，人家指名要她替模特兒做造型呢！'],
+ ['Annie','阿嬤，那通電話的事可以不用跟每個人講。']
 ];
-function anSceneLines(k){
-  if(k!=='hello')return anPlays[k];
-  if(anFirstLoginDay())return anWelcomeIntro.concat(anPlays.hello.slice(2));
-  return [anPlays.hello[0],['Annie','嗨，我是 Annie，晴子阿嬤的孫女。你來得剛好，幫我評評理。'],...anPlays.hello.slice(1)];
-}
-/* END Annie 回鎮 */
-
 const anPlays={
  hello:[
-  ['小鎮街角','一個圍著工作裙的女孩蹲下來，替晴子阿嬤綁好鬆掉的鞋帶。'],
-  ['阿嬤','這孩子在國外替人家剪頭髮，回來第一件事就嫌我亂剪。'],['Annie','妳拿廚房剪刀剪瀏海。我不嫌妳，難道嫌那把剪刀？'],
-  ['阿嬤','妳不要看現在這樣。我年輕的時候，鎮上的男生喔，一個個都帥得跟什麼一樣。'],['Annie','我昨天一下車就看到一個穿拖鞋追垃圾車的。妳說誰？'],
-  ['阿嬤','全部啊。'],['Annie','……等一下。妳說全部？'],
-  ['小鎮街角','阿嬤掀開便當盒，Annie 在盒蓋上敲了兩下，把最大塊的蛋夾回阿嬤碗裡。'],
-  ['Annie','你跟大家熟吧？幫我借張照片。每個人自己覺得最帥的那張。'],['玩家','妳想看帥哥喔？'],['Annie','我想知道以前的人怎麼整理頭髮。你笑什麼？']
+  ['阿嬤','來，你看封面這個男生。他的頭髮就是我們家 Annie 剪的。'],
+  ['Annie','帥吧？我那天光是撥他額頭前面這一撮，就撥了半個鐘頭。'],
+  ['阿嬤','這樣就叫帥喔？我年輕的時候，咱們鎮上的男孩子，一個個都帥得跟什麼一樣。'],
+  ['Annie','一個個？連剛剛穿拖鞋追垃圾車的阿土伯也是？'],
+  ['阿嬤','妳阿土伯以前在榕樹下等公車，多少女孩子陪他等。家就住對面，搭什麼公車啦！'],
+  ['Annie','……你跟鎮上的人熟吧？能不能幫我跟他們借照片？每個人挑一張自己覺得最帥的。'],
+  ['玩家','妳想看帥哥喔？'],
+  ['Annie','我是想看看以前流行什麼髮型。記得跟他們說，臉要拍清楚一點。']
  ],
- four:[['小鎮街角','Annie 把四張照片排在膝上，用梳子的尖端量額頭。'],['玩家','量出什麼了？'],['Annie','他們那個年代好像真的比較會拍。'],['阿嬤','我就跟妳說吧！']],
- rivals:[['Kevin','風那麼大，妳在路邊剪得準嗎？'],['Annie','你剪完要吹二十分鐘才敢讓客人出門。我剪完，現在就能看風一吹會變怎樣。'],['Kevin','好啊。你轉過去，讓我看後面。'],['玩家','我是來問路的耶。']],
- pair:[['玩家','兩張背面都寫明天四點半，你們誰會先到？'],['老王','四點半就是四點半啦！'],['阿財伯','對啦，誰先到有差喔？'],['照片背面','兩人各自借走了你的筆，把時間偷偷改早了十分鐘。']],
- eight:[['小鎮街角','阿嬤從菜籃裡拿出一盒芭樂。Annie 把阿嬤那幾片切薄，自己的那幾片才沾梅粉。'],['阿嬤','咦？最漂亮的那一個，妳還沒看到喔。'],['Annie','妳早點講啊！……芭樂吃慢一點啦。']],
- end:[['小鎮街角','Annie 朝路邊長椅招了招手，晴子阿嬤也過來一起看。'],
-  ['Annie','十三張，都在這裡。妳說最漂亮的那一個，在哪張？'],['阿嬤','妳把照片翻過來看看。'],
-  ['Annie','這個字……阿嬤，這是妳寫的耶！'],['阿嬤','那時候我有一台相機，他們一看到我就叫我幫忙拍。喊一次不夠，還要再拍一張。'],
-  ['Annie','難怪。妳都在相機後面。怎麼連一張妳的都沒有？'],['阿嬤','有啊。妳剛才一直看她的那一張。'],['Annie','哪張？'],['阿嬤','鏡子裡面那個啊。'],
-  ['小鎮街角','阿嬤把小圓鏡舉在兩人中間，笑得很得意。Annie 替她把碎髮別到耳後，拿出剪刀。'],['Annie','坐好。妳瀏海都戳到眼睛了。'],
-  ['阿嬤','剪好妳幫我拍一張喔？'],['Annie','拍兩張。第二張我坐妳旁邊。'],['阿嬤','那妳這次回來要待幾天？'],
-  ['Annie','妳瀏海兩個禮拜就長回來了。我走了，妳又要拿廚房剪刀剪喔？'],['阿嬤','那明天早餐吃什麼？'],['Annie','妳不要又早起。我去買。']]
+ first:[['Annie','這張可以再放大一點嗎？'],['玩家','再放大就看不到髮型了。'],['Annie','沒關係。……我是說，頭髮我看完了。']],
+ four:[['Annie','你看，四個人，四種不同的分線。那時候大家還滿會打扮的嘛。'],['阿嬤','早上七點的公車，六點就起來梳頭了。'],['Annie','阿嬤，妳怎麼連人家幾點起床都知道？']],
+ rivals:[['Kevin','我聽說妳在研究鎮上的髮型。我的那張看清楚了？'],['Annie','看清楚啦。你拍照那天，旁邊是不是還站了一台電風扇？'],['Kevin','自然風。'],['Annie','喔，難怪，襯衫扣子都快吹開了。']],
+ pair:[['Annie','老王跟阿財伯的照片，背面怎麼都寫明天四點半？'],['玩家','他們約了去釣魚，說好誰都不准偷跑。'],['Annie','那剛才他們怎麼一前一後來問我，四點能不能借到腳踏車？']],
+ eight:[['Annie','八張了。阿嬤，妳看這張，這個髮型最近又流行回來了。'],['阿嬤','妳想學喔？我跟妳講他怎麼弄的。'],['Annie','妳知道他用哪一牌髮蠟？'],['阿嬤','他午睡起來就長這樣。']],
+ end:[
+  ['Annie','十三張……等一下，這張在榕樹下的，真的是阿土伯？'],
+  ['玩家','他本人挑的。'],
+  ['阿嬤','怎麼樣？阿嬤有沒有騙妳？'],
+  ['Annie','好啦，算妳贏。那班公車要是我碰上了，我也會陪他等。'],
+  ['玩家','妳不是只想看髮型嗎？'],
+  ['Annie','本來是啊。結果看完一張又想看下一張，越陷越深……'],
+  ['玩家','那這本就叫《戀與深淵》好了。'],
+  ['Annie','……筆拿來。封面我自己寫。'],
+  ['Annie','跑了這麼多趟，換我幫你啦。想換髮型，路上叫住我就行。']
+ ]
 };
-function anRun(k){anScene={k,i:0,lines:anSceneLines(k)};anDraw()}
-function anDraw(){
-  const {k,i,lines}=anScene,last=i+3>=lines.length;
-  anPage('Story',k==='end'?'少了一張':'戀與深淵',
-    '<div class="anSub">'+(k==='hello'?'晴子阿嬤的孫女':'小鎮街角')+'　'+(1+Math.floor(i/3))+' / '+Math.ceil(lines.length/3)+'</div>'+
-    lines.slice(i,i+3).map(([n,t])=>anSay(t,n==='玩家'?(me.name||n):n)).join('')+
-    anRow(i?anBtn('anLine','上一頁',-1):'',anBtn('anLine',!last?'繼續':k==='hello'?'好，我去借照片':k==='end'?'替她們拍照':'知道了',1,true))+
-    (!last?anRow(anBtn('anLine',k==='hello'?'略過對話，接下任務':'略過對話',2)):''));
-  sheetBody.scrollTop=0;
+function anSceneLines(k){
+  if(k!=='hello')return anPlays[k];
+  const start=anFirstLoginDay()?anWelcomeIntro:[
+    ['Annie','嗨，我是 Annie，晴子阿嬤的孫女。阿嬤剛翻出我在國外工作時寄給她的雜誌。']
+  ];
+  return start.concat(anPlays.hello);
 }
-HANDLERS.anLine=v=>{
-  if(!anScene||sheetKind!=='lfNpcAnStory'||!anVisit())return;
-  const {k,i}=anScene;
-  if(+v===-1&&i>=3){anScene.i-=3;return anDraw()}
-  if(+v===1&&i+3<anScene.lines.length){anScene.i+=3;return anDraw()}
-  anScene=null;
+function anSpeak(lines,done){
   const a=annieState();
-  if(k==='hello'&&!a.s){a.s=1;annieSave();return anAlbum()}
-  if(k==='end'&&a.s===1&&anCount()===13)return anPage('Camera','今天換妳入鏡',anFamily()+anRow(anBtn('anShutter','略過拍照'),anBtn('anShutter','拍一張','snap',true)));
-  if(['four','pair','rivals','eight'].includes(k)){a[k]=1;annieSave()}
-  annieTalk();
-};
-function anFamily(){return '<div class="anPortrait"><img src="/annie/family.webp" alt="晴子阿嬤和 Annie 在街角牽著手"></div>'}
-HANDLERS.anShutter=v=>{
+  const pages=lines.map(([who,line])=>(who==='玩家'?'你':who)+'｜'+esc(line));
+  if(!pages.length)return done?.();
+  const finish=()=>{
+    if(anScene!==finish)return;
+    anScene=null;
+    if(annieState()===a)done?.();
+  };
+  anScene=finish;
+  lmTalk('Annie',pages,finish);
+}
+function anSpeaking(){return !!anScene&&sheetKind==='lmTalk'&&LM.done===anScene}
+let anPending=null;
+function anAsk(){
   const a=annieState();
-  if(sheetKind!=='lfNpcAnCamera'||!anVisit()||a.s!==1||anCount()!==13)return;
-  a.s=2;a.peak=anMax();annieSave();
-  anPage('Unlock','街頭造型已解鎖',(v==='snap'?'<div class="anFlash"></div>':'')+anFamily()+
-    '<p class="anInk">今天，換我幫妳拍。　Annie</p>'+anSay('換你啦。站這裡，背對著風。你說的「一點點」是多少？先用手比給我看。')+
-    anRow(anBtn('anAlbum','翻相簿'),anBtn('anStyle','幫我換個造型','',true)));
+  if(a.s||!anVisit())return;
+  anPending=a;
+  openSheet('qAsk','📜 戀與深淵','<p style="margin:6px 0;line-height:1.7">幫 Annie 跟鎮上 13 位居民各借一張本人最滿意的照片，好嗎？</p><p class="note">可以分次找，先問誰都行。收齊再回來找 Annie。</p>'+anRow(anBtn('anAccept','好，交給我','',true),anBtn('qClose','先不用')));
+}
+HANDLERS.anAccept=()=>{
+  const a=annieState();
+  if(a.s||sheetKind!=='qAsk'||anPending!==a||!anVisit())return;
+  anPending=null;a.s=1;annieSave();closeSheet();
+  toast('📜 接下「戀與深淵」　打開任務清單查看名單。',3100);
 };
+function anRun(k){
+  const a=annieState();
+  anSpeak(anSceneLines(k),()=>{
+    if(!anVisit())return;
+    if(k==='hello'&&!a.s){a.invited=1;annieSave();return anAsk()}
+    if(a.s!==1)return;
+    if(k==='end'){
+      if(anCount()!==13)return;
+      a.s=2;a.peak=anMax();annieSave();
+      openSheet('qDone','📜 任務完成','<p class="lead"><b>戀與深淵</b>　13 / 13</p><p>已解鎖 Annie 的街頭造型。在小鎮遇見她，就能直接試髮。</p>'+anRow(anBtn('anStyle','幫我換個造型','',true),anBtn('qClose','好')));
+      return;
+    }
+    if(['first','four','pair','rivals','eight'].includes(k)){
+      a[k]=1;
+      if(k==='four'||k==='eight')a.first=1;
+      if(k==='eight')a.four=1;
+      annieSave();
+    }
+    anMenu('還缺 '+(13-anCount())+' 張。先問誰都可以，照片借到了我再好好看。');
+  });
+}
 function anHint(){
   const a=annieState(),n=anCount();
-  if(a.s===2)return '街頭造型已解鎖。遇見 Annie，就能請她幫你換髮型。';
-  if(!a.s)return '晴子阿嬤的孫女回來了。到小鎮街上找 Annie 聊聊。';
-  if(n===13)return '全借到了！回小鎮街上，陪 Annie 和阿嬤一起翻相簿。';
+  if(a.s===2)return '街頭造型已解鎖。路上遇到 Annie 就能請她換髮型。';
+  if(!a.s)return '到小鎮老街找晴子阿嬤的孫女 Annie 說話。';
+  if(n===13)return '照片都到齊了！回小鎮找 Annie 交任務。';
   const miss=annieCards.findIndex((c,i)=>!(a.photos&(1<<i)));
-  if(n===12)return miss===12?'去美食廣場找那個一手拿兩支冰的，記得帶衛生紙。':'還缺'+annieCards[miss][0]+'，往'+annieCards[miss][2]+'走。……我哪有一直記他在哪裡。';
-  return '跟本人借一張他最帥的照片，先找誰都行。';
+  if(n===12)return '最後一位是'+annieCards[miss][0]+'，去'+annieCards[miss][2]+'找他。';
+  return '找本人借一張他最滿意的照片。打開相簿查看還沒問過誰。';
 }
 function annieLog(add){
   if(!window.MZ_YUNHU_ON)return;
-  const a=annieState();
-  add('📷',(annieTesting()?'【測試】':'')+'戀與深淵　'+anCount()+' / 13',esc(anHint())+
-    anRow(a.s?anBtn('anAlbum','相簿與線索'):'',anBtn('anFind','找 Annie','',true)));
-  if(a.s===2&&anMax()>=30&&!a.comb)add('🪮','阿嬤的梳妝台','把梅雪紫玉梳交給 Annie，或分三天幫阿嬤梳頭。已梳 '+(a.brush||0)+' / 3 天。');
+  const a=annieState(),n=anCount();
+  const status=!a.s?'可以接取':a.s===2?'已完成':n===13?'可以交件':n+' / 13';
+  const asked=a.s===1?annieCards.map(([name],i)=>{
+    if(a.photos&(1<<i)||!anAsked(i))return '';
+    const need=annieNeed(i);
+    return need?'<br>・'+esc(name)+'　'+esc(need):'';
+  }).join(''):'';
+  add(!a.s?'❗':'📜',(annieTesting()?'【測試】':'')+'戀與深淵　'+status,esc(anHint())+asked+
+    anRow(a.s?anBtn('anAlbum','查看相簿','',a.s===1&&n<13):'',anBtn('anFind','找 Annie','',!a.s||n===13)));
+  if(a.s===2&&anMax()>=30&&!a.comb)add('🪮','阿嬤的梳妝台',a.combKnown||a.brush?'把梅雪紫玉梳交給 Annie，或分三天幫阿嬤梳頭。已梳 '+(a.brush||0)+' / 3 天。':'回小鎮問 Annie 有什麼事。');
   if(a.s===2&&anMax()>=60&&a.road!==3)add('📸','十分鐘後再拍一次',!a.road?'找 Annie 接委託。':a.road===1?'去照相館問阿光。':anRoadList());
 }
 function annieTalk(){
   if(!window.MZ_YUNHU_ON||!anVisit())return;
   const a=annieState(),n=anCount();
-  if(!a.s)return anRun('hello');
+  if(!a.s)return a.invited?anAsk():anRun('hello');
   if(a.s===1){
+    if(n===13)return anRun('end');
+    if(n>=8&&!a.eight)return anRun('eight');
     if(n>=4&&!a.four)return anRun('four');
+    if(n===1&&!a.first)return anRun('first');
     if((a.photos&4)&&!a.rivals)return anRun('rivals');
     if((a.photos&1536)===1536&&!a.pair)return anRun('pair');
-    if(n>=8&&!a.eight)return anRun('eight');
-    if(n===13)return anRun('end');
   }
-  const news=anWelcomeLine('annie');
-  anMenu(news);
+  anMenu(anWelcomeLine('annie'));
 }
+
+
 function anMenu(msg=''){
   if(!anVisit())return;
   const a=annieState(),r=anFriend(),top=anMax(),next=[10,30,60,100].find(x=>x>top);
@@ -26068,26 +26142,26 @@ function anAlbum(){
   const a=annieState();if(!a.s)return anFind();
   anPage('Album','戀與深淵　'+anCount()+' / 13','<div class="anSub">小鎮拾光　／　動態相簿</div><p>'+esc(anHint())+'</p>'+
    '<div class="anGrid">'+annieCards.map(([n,t,loc],i)=>{
-    const got=!!(a.photos&(1<<i));
+    const got=!!(a.photos&(1<<i)),detail=!got&&anAsked(i)?annieNeed(i):'';
     return `<button class="anCard${got?' got':''}" data-act="anPhoto" data-v="${i}">
      ${got&&annieMedia?'<img loading="lazy" src="/annie/'+i+'.jpg" alt="">':'<span>'+String(i+1).padStart(2,'0')+'</span>'}
-     <b>${esc(n)}</b><small>${esc(got?t:loc)}</small>${got?'':('<em>'+esc(annieNeed(i))+'</em>')}</button>`
+     <b>${esc(n)}</b><small>${esc(got?t:loc)}</small>${detail?'<em>'+esc(detail)+'</em>':''}</button>`
    }).join('')+'</div>'+
-   (a.s===2?anFamily()+'<p class="anInk">今天，換我幫妳拍。　Annie</p>':'')+
    anRow(anNear()?anBtn('anTalk','跟 Annie 說話','',true):anBtn('anFind','找 Annie')));
 }
 HANDLERS.anAlbum=anAlbum;
 function anniePhoto(i,earned=false,back=false){
   const a=annieState();if(!a.s||!Number.isInteger(i)||!annieCards[i])return;
-  const [n,t,loc,req,dlg,msg,ink]=annieCards[i], got=!!(a.photos&(1<<i));
-  const first=earned&&anCount()===1;
+  const [n,t,loc,,,,ink]=annieCards[i], got=!!(a.photos&(1<<i));
+  const hint=!got&&anAsked(i)?annieNeed(i):'還沒問過本人，去找他借照片吧。';
   const video=`<video aria-label="${esc(n+'・'+t)}" muted playsinline autoplay loop preload="metadata" poster="/annie/${i}.jpg" src="/annie/${i}.mp4"></video>`;
   anPage('Photo',n+' · '+(got?t:'借照線索'),
-    (got?(back?'<div class="anBack"><div class="anInk">'+esc(ink)+'</div>'+dlg.split('\n').map(x=>anSay(x.split('｜').slice(1).join('｜'),x.split('｜')[0])).join('')+'</div>':
-    (annieMedia?video:'<div class="anInk">'+esc(ink)+'</div>')+
-    (first?anSay('完了，這根本是戀與深淵。')+anSay('深淵？',me.name||'玩家')+anSay('我已經放大四次了，還停在第一張。'):'')+anSay(msg)):
-    '<p><b>'+esc(loc)+'</b></p><p>'+esc(req)+'</p>'+anSay(annieNeed(i),anHasLabel(i)))+
+    (got?(back?'<div class="anBack"><div class="anInk">'+esc(ink)+'</div></div>':
+      (annieMedia?video:'<div class="anInk">'+esc(ink)+'</div>')+
+      (earned?'<p class="anSub">已收進相簿　'+anCount()+' / 13</p>':'')):
+      '<p><b>'+esc(loc)+'</b></p><p>'+esc(hint)+'</p>')+
     anRow(anBtn('anAlbum','回相簿'),got?anBtn('anFlip',back?'看正面':'翻到背面',i+':'+(back?0:1),true):'')+
+    (got&&back?anRow(anBtn('anReplay','回想借照經過',i),!IV.scene&&anNear()?anBtn('anComment','問問 Annie',i):''):'')+
     (got&&!back&&annieMedia?anRow(anBtn('anPlay','重播動態照片')):'')+
     annieBackToShop(i));
   const clip=got&&!back&&sheetBody.querySelector?.('.anBook video');
@@ -26103,7 +26177,15 @@ function anniePhoto(i,earned=false,back=false){
   }
   sheetBody.scrollTop=0;
 }
-function anHasLabel(i){return annieHas(i)?'現在就能去找他':'借照條件'}
+function anRecall(i,comment){
+  const a=annieState();
+  if(sheetKind!=='lfNpcAnPhoto'||!Number.isInteger(i)||!annieCards[i]||!(a.photos&(1<<i)))return;
+  if(comment&&(IV.scene||!anNear()))return;
+  const lines=comment?[['Annie',annieCards[i][5]]]:annieCards[i][4].split('\n').map(x=>x.split('｜'));
+  anSpeak(lines,()=>anniePhoto(i,false,true));
+}
+HANDLERS.anReplay=v=>anRecall(+v,false);
+HANDLERS.anComment=v=>anRecall(+v,true);
 HANDLERS.anPhoto=v=>anniePhoto(+v);
 HANDLERS.anFlip=v=>{const [i,b]=v.split(':');anniePhoto(+i,false,b==='1')};
 HANDLERS.anPlay=()=>{const v=sheetBody.querySelector('.anBook video');if(v){v.currentTime=0;v.play().catch(()=>toast('請再點一下重播。'))}};
@@ -26137,7 +26219,7 @@ function anStyling(g=0,start=anStyles[g][0]){
   if(!anTry){
     if(customizing||typeof AnnieHair==='undefined')return toast('請稍後再試。');
     releaseInput35();stopFollow();pendingStation=null;
-    if(meAv.seat>=0)standUp();
+    if(meAv.seat>=0){meAv.seat=-1;updateStandBtn();}
     anTry={g,id:-1,old:[pvYaw,pvSpin,pvMode],busy:false,token:0};
     customizing=true;pvYaw=pvSpin=0;pvMode='face';meAv.target.copy(meAv.pos);meAv.path=[];
     document.body.classList.add('customizing');
@@ -26237,6 +26319,7 @@ const anCombId='dig:yh_dig_30';
 function anUnlocked(g){return annieState().s===2&&anMax()>=g}
 HANDLERS.anComb=()=>{
   const a=annieState();if(!anVisit()||!anUnlocked(30)||a.comb)return;
+  if(!a.combKnown){a.combKnown=1;annieSave()}
   const have=lakeAvailable(anCombId,GI()[anCombId])>0;
   anPage('Comb','阿嬤的梳妝台',anSay('阿嬤的梳子都磨掉半截了。聽說雲湖梅樹那裡有梅雪紫玉梳。要是找不到，就來陪我幫她梳頭吧。')+
    '<p>交一把梳子，或分三天幫忙。完成可獲得「晴子的小髮捲」。</p>'+
@@ -26253,7 +26336,8 @@ HANDLERS.anBrush=v=>{
     if(a.brush<3){annieSave();return anMenu('阿嬤說這邊綁太高。……妳以前明明也綁得一高一低的。明天再來喔！')}
   }else return;
   a.comb=1;anGrant(89);annieSave();
-  anPage('Done','獲得「晴子的小髮捲」',anSay('妳小時候沒它就不肯讓我綁頭髮。舊的不能丟喔。','阿嬤')+anSay('我知道啦。所以舊的放我這邊。')+anRow(anBtn('anStyle','試試女款',89,true)));
+  anSpeak([['阿嬤','這把舊梳子不能丟喔。妳小時候沒它就不肯讓我綁頭髮。'],['Annie','我知道啦。舊的放我這邊，妳想幫我綁的時候就來找我。']],
+    ()=>anPage('Done','獲得「晴子的小髮捲」',anRow(anBtn('anStyle','試試女款',89,true))));
 };
 /* 街拍只留地點旗標。相片只在玩家當下的頁面顯示。 */
 const anSpots=[['老街街口',38,-77],['大河橋邊',29,-130],['廟前沙灘',40,84]];
@@ -26310,7 +26394,7 @@ function anShoot(){
     if(a.shots===7){a.road=3;anGrant(65)}
     annieSave();
     anPage('Snap',a.road===3?'獲得「逆風少年」':anSpots[i][0],'<div class="anFlash"></div><img class="anSnap" src="'+photo+'" alt="街拍">'+
-      (a.road===3?anSay('第三張好像有一撮翹起來了。','阿光')+anSay('那撮本來就要翹。你再按一次。'):anRoadList()));
+      (a.road===3?'<p>三處街拍都完成了。</p>':anRoadList()));
   },1000);
 }
 
@@ -26351,7 +26435,8 @@ HANDLERS.anNews=()=>{
   if(!annieTesting()||sheetKind!=='lfNpcAnTest')return;
   const names={annie:'Annie',po:'晴子阿嬤',lin:'林阿姨',kai:'阿凱',tu:'阿土伯',pang:'小胖',k_photo_0:'阿光',k_beauty_0:'Kevin'};
   const first=anFirstLoginDay();
-  anPage('News',first?'首日閒聊':'隔天的街角',first?Object.entries(names).map(([id,n])=>anWelcomeTalk[id].map(([,t])=>anSay(t,n)).join('')).join(''):'<p>鎮民已經恢復平常的對話。借照和造型進度不變。</p>');
+  if(first)return anSpeak(Object.entries(names).flatMap(([id,n])=>anWelcomeTalk[id].map(([,t])=>[n,t])),anTestMenu);
+  anPage('News','隔天的街角','<p>鎮民已經恢復平常的對話。借照和造型進度不變。</p>');
 };
 HANDLERS.anDemoDay=()=>{
   if(!annieTesting())return;
@@ -26391,7 +26476,7 @@ async function anMap(target){
   anMoving=true;
   try{
     closeSheet();releaseInput35();stopFollow();pendingStation=null;tapMark.visible=false;
-    if(meAv.seat>=0)standUp();meAv.moveTo(meAv.pos.x,meAv.pos.y);
+    if(meAv.seat>=0){meAv.seat=-1;updateStandBtn();}meAv.moveTo(meAv.pos.x,meAv.pos.y);
     if(from==='lake'){lake.leave();if(lake.on||r.k)throw Error('leave lake')}
     if(from==='moon'&&!(await r.goTo('home',r.gates.moonHome.land)))throw Error('leave moon');
     if(target==='lake'&&!(await window.MZ_YHGO()))throw Error('enter lake');
@@ -29655,7 +29740,7 @@ function tgMark(k){ const i=TG.findIndex(q=>q[0]===k); if(i<0||tgDone(i)) return
 window.MZ_TGEV=k=>{ if(k==="digN") tgMark("dig"); else if(k==="lfFish") tgMark("fish"); else if(k==="npcGift") tgMark("gift"); };
 function tgDraw(){ const b=document.getElementById("tgBtn"); if(!b) return; const on=!!(TOWNX&&TOWNX.on)&&!tgAll()&&!me.sp; b.hidden=!on; if(!on) return; const i=TG.findIndex((q,j)=>!tgDone(j)), n=TG.filter((q,j)=>tgDone(j)).length; document.getElementById("tgStep").textContent=`小鎮指引 ${n}/${TG.length}`; document.getElementById("tgText").textContent=TG[i][1].replace(/^\S+\s/,""); }
 function tgTick(){ try{ if(!window.MZ_REGION&&TOWNX&&TOWNX.on&&!me.sp&&!LF().stpH&&window.MZ_STPN&&window.MZ_STPN()<MSPOT.length){ LF().stpH=1; save(); if(!stpGot()) setTimeout(()=>{if(window.MZ_REGION){LF().stpH=0;save();return}if(!stpGot())toast("📮 聽說小胖在找人一起去集章，去跟他聊聊吧！",5000)},6000); } }catch(e){} try{ if(TOWNX&&TOWNX.on&&!tgDone(3)&&Math.hypot(meAv.pos.x-85.4,meAv.pos.y-250.2*-1)<16) tgMark("spring"); }catch(e){} tgDraw(); }
-HANDLERS.tgOpen=()=>openSheet("tgGuide","🗺️ 小鎮指引",`<p class="lead">參拜完，來小鎮走走吧！每完成一項送 ${TG_PAY} 平安幣，順序不限。</p>${TG.map((q,i)=>`<div class="lf-row" style="${tgDone(i)?"opacity:.55":""}"><span style="font-size:26px;width:44px;text-align:center">${tgDone(i)?"✅":q[1].split(" ")[0]}</span><div class="t"><b>${q[1].replace(/^\S+\s/,"")}</b><br><small>${q[2]}</small></div><small>${tgDone(i)?"完成":"+"+TG_PAY}</small></div>`).join("")}<div class="lf-row"><span style="font-size:26px;width:44px;text-align:center">📮</span><div class="t"><b>小鎮巡禮集章冊 ${window.MZ_STPN?window.MZ_STPN():0}/${MSPOT.length}</b><br><small>${stpGot()?`鎮上 ${MSPOT.length} 張集章桌，自己找找看，找不到就問小胖。蓋滿好像有紀念禮物。`:"小胖有集章冊，去跟他聊聊吧！"}</small></div><button class="secondary" data-act="tgStp">看集章冊</button></div><p class="note">找不到地方的話，左上的「地圖・導航」可以帶你去。</p>`);
+HANDLERS.tgOpen=()=>openSheet("tgGuide","🗺️ 小鎮指引",`<p class="lead">參拜完，來小鎮走走吧！每完成一項送 ${TG_PAY} 平安幣，順序不限。</p>${TG.map((q,i)=>`<div class="lf-row" style="${tgDone(i)?"opacity:.55":""}"><span style="font-size:26px;width:44px;text-align:center">${tgDone(i)?"✅":q[1].split(" ")[0]}</span><div class="t"><b>${q[1].replace(/^\S+\s/,"")}</b><br><small>${q[2]}</small></div><small>${tgDone(i)?"完成":"+"+TG_PAY}</small></div>`).join("")}<div class="lf-row"><span style="font-size:26px;width:44px;text-align:center">📮</span><div class="t"><b>小鎮巡禮集章冊 ${window.MZ_STPN?window.MZ_STPN():0}/${MSPOT.length}</b><br><small>${stpGot()?`鎮上 ${MSPOT.length} 張集章桌，自己找找看，找不到就問小胖。蓋滿好像有紀念禮物。`:"小胖有集章冊，去跟他聊聊吧！"}</small></div><button class="secondary" data-act="tgStp">看集章冊</button></div>${annieLogCards18()}<p class="note">找不到地方的話，左上的「地圖・導航」可以帶你去。</p>`);
 HANDLERS.tgStp=()=>{ if(window.MZ_STPBOOK) window.MZ_STPBOOK(); };
 { const b=document.getElementById("tgBtn"); if(b) b.onclick=()=>{ try{ ensureAudio(); }catch(e){} HANDLERS.tgOpen(); }; }
 L.tg=()=>({m:TGD().m,all:tgAll()});
@@ -30166,16 +30251,23 @@ HANDLERS.yunhuBook=()=>{
     <h4>收藏</h4><p class="note">${items.join("、")||"還沒有收藏"}</p>
     <div class="row"><button class="secondary" data-act="qlist">回任務清單</button></div>`);
 };
+/* 小鎮任務入口 18 */
+function annieLogCards18(){
+  if(!window.MZ_YUNHU_ON)return "";
+  const cards=[];
+  annieLog((icon,title,body)=>cards.push(`<div class="good" style="display:block;padding:9px 12px;margin:6px 0"><b>${icon} ${title}</b><div style="margin-top:4px;line-height:1.5">${body}</div></div>`));
+  return cards.join("");
+}
 function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="good" style="display:block;padding:9px 12px;margin:6px 0"><b>${ic} ${t}</b><br><small style="line-height:1.5">${nx}</small></div>`); const tmr="明天再來找", td=today();
   /* 六個人各要什麼、背包有沒有、今天交了幾件，一次看完再決定去找誰 */
   if(qMap()==="moon"&&QI().moonComplete50){const J=jobs58();add("🌙","丘陵委託",J.length?J.map(job=>{const o=offer58(job);return o?`<div style="display:flex;gap:10px;align-items:center;margin:7px 0 0"><img width="38" height="38" style="flex:none;object-fit:contain" src="${o.item.icon}" alt=""><span><b>${QNPC[job.host].name}</b>（${hosts58[job.host]}）今天 ${job.n}／${MAX58} 件<br>要 ${o.item.name}，背包有 ${o.count}</span></div>`:""}).join("")+`<div style="margin-top:7px">不想做的可以當面換一個，每人一天能換 ${ROLL58} 次。</div>`:"今天的委託都做完了，明天再來。")}
-  window.MZ_REGX?.journey?.rows(add);
+  try{window.MZ_REGX?.journey?.rows?.(add)}catch(e){console.warn("ql journey",e)}
   annieLog(add);
   teaLog(add);
   if(LF().wang57===1)add("🎣","誰的舊釣具？","老王好像在蒐集這些零件，回小鎮找他問問。");
   if(LF().wang57===2)add("🎣","月櫻竿 · 老王的舊釣具", (wangParts57().every(p=>p.have)?"找齊了！回小鎮交給老王。":"帶鏟子去望月丘陵，找地上會發光的裂縫。")+wangList57());
   const life=window.MZ_REGX?.moonLife39;
-  if(life?.active())add("🌙","望月丘陵",'<div class="row" style="flex-wrap:wrap">'+(life.lampLabel?.()?'<button class="secondary" data-act="hill39" data-v="lamp">'+life.lampLabel()+'</button>':"")+'<button class="secondary" data-act="hill39" data-v="journal">丘陵手記</button><button class="secondary" data-act="hill39" data-v="open">圖鑑與珍藏</button>'+'</div>');
+  try{if(life?.active?.())add("🌙","望月丘陵",'<div class="row" style="flex-wrap:wrap">'+(life.lampLabel?.()?'<button class="secondary" data-act="hill39" data-v="lamp">'+life.lampLabel()+'</button>':"")+'<button class="secondary" data-act="hill39" data-v="journal">丘陵手記</button><button class="secondary" data-act="hill39" data-v="open">圖鑑與珍藏</button>'+'</div>');}catch(e){console.warn("ql moon",e)}
   try{ if(XMW()){ const Q=XQ();
     ["ld","ig","sg"].forEach(k=>{ if(!bqLive(k)) return; const B=BQ[k], S=B.S(); if(S.ch>=B.N) return; if(k==="ig"?!(S.ch>0||(Q.sb|0)>0||S.tk===0):S.ch<1) return; add(B.ic,B.t,bqNext(k)+bqPills(k,1)); }); /* (12/7: the same words as the book and the cards — bqNext) */
     { const n=Q.sd===td?(Q.bd|0):0; if(n>0&&n<6) add("🔔","小精靈的鈴鐺",`今天找到 ${n} / 6 個，聽叮噹叮噹的聲音找。`); }
@@ -30183,7 +30275,7 @@ function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="goo
   } }catch(e){ console.warn("ql winter",e); }
   try{ const g=GQ(); if(g.s>0&&g.s<GQ_N){ const st=GQ_STEP[g.s]; add("⛲","女神泉",g.d===td?tmr+"女神泉。":`帶${st?st.ask:"東西"}去女神泉。`); } }catch(e){}
   try{ for(const nid in NQ){ const c=nqCur(nid); if(!c||c.done||!c.open) continue; const have=nqItems(c.q[1]).length; add("📜",`${NB[nid]?NB[nid].n:nid}的委託`,`要 ${nqName(c.q[1])} ×${c.q[2]}（有 ${Math.min(have,c.q[2])}）${have>=c.q[2]?"——拿去給"+(NB[nid]?NB[nid].n:"他")+"。":"。"}`); } }catch(e){ console.warn("ql nq",e); }
-  try{ if(window.MZ_QUEST&&MZ_QUEST.rows) MZ_QUEST.rows(add); }catch(e){ console.warn("ql quest",e); } /* (12/19: the new quest engine's quests join the same list) */
+  try{ if(window.MZ_QUEST&&MZ_QUEST.rows) MZ_QUEST.rows(add,false); }catch(e){ console.warn("ql quest",e); } /* (12/19: the new quest engine's quests join the same list) */
   const bk=(()=>{ try{ return XMW()?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="xqBook">🎄 看聖誕任務冊</button></div>`:""; }catch(e){ return ""; } })(); /* (12/2 主委「聖誕任務冊也放進去任務清單讓玩家檢閱」) */
   const yh=window.MZ_YUNHU_ON?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="yunhuBook">📖 雲湖任務簿</button></div>`:"";
   openSheet("qlist","📋 任務清單",yh+bk+(L2.length?L2.join(""):`<p class="lead">${yh?"目前沒有其他小鎮任務。":"現在身上沒有任務。"}</p><p class="note">跟鎮上的人多聊聊，他們有事會拜託你。</p>`)); }
@@ -30201,7 +30293,14 @@ function advOpen(){ if(!XMW()||!advOn()) return; const Q=XQ(), D=advDay(), b=Q.a
 HANDLERS.advDoor=v=>{ const d=+v, Q=XQ(); if(!advOn()||d!==advDay()||((Q.adv|0)&(1<<d))) return; Q.adv=(Q.adv|0)|(1<<d); const g=ADV_G(d); advGive(g.k,g.n); if(g.t) advGive(g.t,g.m); save(); try{ profSave(true); }catch(e){} try{ jingle(.05,0,3); }catch(e){} toast(`🎄 12/${d} 的禮物：${advTxt(g)}！`,3200); advOpen(); };
 HANDLERS.advOpen=()=>advOpen(); L.advOpen=advOpen;
 setInterval(()=>{ try{ if(bag.en>enMax()+.01){ bag.en=enMax(); save(); try{ SHOPX.wallet(); }catch(e){} } }catch(e){} },5000); /* (when the 冰咖啡's 30 minutes are over, the extra goes) */
-setInterval(()=>{ try{ const d=document.getElementById("dayBtn"); if(!d||document.getElementById("qlBtn")) return; const b=document.createElement("button"); b.className=d.className.replace("dq-fest",""); b.id="qlBtn"; b.setAttribute("aria-label","任務清單"); b.innerHTML=`<span class="dq-ic" style="font-size:21px;line-height:1">📋</span><span class="cap">任務</span>`; b.onclick=()=>{ try{ ensureAudio(); }catch(e){} if(sheetKind==="qlist") closeSheet(); else questList(); }; d.parentNode.insertBefore(b,d.nextSibling); }catch(e){} },1500);
+function questButton18(){
+  const d=document.getElementById("dayBtn")||document.getElementById("boardBtn");
+  if(!d||document.getElementById("qlBtn"))return;
+  const b=document.createElement("button");b.className="icon-btn glass dq-tool";b.style.position="relative";b.id="qlBtn"; b.setAttribute("aria-label","任務清單"); b.innerHTML=`<span class="dq-ic" style="font-size:21px;line-height:1">📋</span><span class="cap">任務</span><i id="anLogDot18" class="dq-dot" hidden></i>`;
+  b.onclick=()=>{try{ensureAudio()}catch(e){} if(sheetKind==="qlist")closeSheet();else questList()};
+  d.parentNode.insertBefore(b,d.nextSibling);
+}
+questButton18();setInterval(questButton18,1500);
 { const E0=L.bagEntries, A0=L.bagActs, I0=L.bic, XBI={g_wd:"🪵",g_sb:"❄️"}; /* (12/28: how much wood and how many snowballs you have was only written in the Christmas book, which is put away: they are in the bag now) */
   L.bic=(k,cls)=>String(k).slice(3)==="g_xq"||XBI[String(k).slice(3)]?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">${XBI[String(k).slice(3)]||"🎄"}</span>`:I0(k,cls);
   L.bagEntries=(out,tab)=>{ if(XMW()&&(tab==="all"||tab==="goods")) out.push({id:"lf:g_xq",ic:"lf_g_xq",name:"聖誕任務",desc:`完成任務拿聖誕家具（已拿到 ${XQT.filter(t=>XQ().d[t[0]]&&!xqOff(t[0])).length} / ${XQT.filter(t=>!xqOff(t[0])).length}）。`}); E0(out,tab);
@@ -31047,8 +31146,21 @@ function qMark(key,kind,xz,y,model){ let m=QV.marks.get(key); if(!m){ if(kind===
     else { m=new T.Sprite(new T.SpriteMaterial({map:qSpr(),transparent:true,depthWrite:false,depthTest:false})); m.scale.setScalar(.8); m.renderOrder=9; }
     m.userData.kind=kind; m.userData.noMerge=1; m.traverse(o=>{ o.userData.noMerge=1; }); scene.add(m); QV.marks.set(key,m); } /* (kept out of the town's mesh merging, which would bake it into the street) */
   m.userData.on=1; m.userData.xz=xz; m.userData.y=y; return m; }
+L.annieMarkHit18=rc=>{
+  const sprite=QV.marks.get("g:annie18");
+  return sprite?.visible&&sprite.userData.on?rc.intersectObject(sprite,false)[0]:null;
+};
 function qMarkAll(){ QV.tt=0; QV.now=null; if(QV.chip)QV.chip.hidden=true; }
 function qMarksTick(dt){ const t=performance.now()/1000; QV.marks.forEach(m=>m.userData.on=0);
+  if(window.MZ_YUNHU_ON&&!sheetKind&&!customizing&&annieTown16()){
+    const a=annieNpc();
+    if(a?.av.root.visible&&qNear([a.x,a.z],24)){
+      const phase=annieState().s;
+      if(!phase||phase===1&&anCount()===annieCards.length||annieWalk16.track){
+        qMark("g:annie18","give",[a.x,a.z],2.55);
+      }
+    }
+  }
   for(const job of jobs58()){const pos=qNpcPos(job.host);if(qNear(pos,24))qMark("moonErrand58:"+job.host,"give",pos,1.9)}
   for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
     if(!S&&qAvail(q)){ const p=qNpcPos(q.giver); if(p&&(q.map!=="moon"||qNear(p,24))) qMark("g:"+q.id,"give",p,q.mark49??({cake49:1.69,bloom49:1.69,altar49:1.66,yueya:1.87})[q.giver]); continue; }
@@ -31064,13 +31176,25 @@ function qMarksTick(dt){ const t=performance.now()/1000; QV.marks.forEach(m=>m.u
 function qTrack(){ let el=QV.track; if(!el){ el=QV.track=document.createElement("button"); el.id="qTrack"; el.className="glass"; el.onclick=()=>{ try{ ensureAudio(); }catch(e){} try{ if(sheetKind==="qlist") closeSheet(); else questList(); }catch(e){ HANDLERS.qList(); } };
     const st=document.createElement("style"); st.textContent="#qTrack{position:relative;order:3;align-self:flex-start;pointer-events:auto;max-width:min(62vw,300px);text-align:left;padding:7px 12px;border-radius:12px;border:1px solid var(--gold);color:#fff;font-size:13px;line-height:1.35}#qTrack b{color:var(--gold);display:block;font-size:12px}#qTrack .qDist48{white-space:nowrap;display:inline-block;color:var(--gold)}#qTrack[hidden]{display:none!important}body.hideui #qTrack,body.inshop #qTrack{display:none!important}"; document.head.appendChild(st); document.getElementById("chairBtn").parentElement.appendChild(el); }
   const d=qData32(); let q=QDEF.find(o=>o.id===d.qt&&QS()[o.id]&&!QS()[o.id].done&&qOpen(o)); if(!q) q=QDEF.find(o=>qOpen(o)&&QS()[o.id]&&!QS()[o.id].done);
+  if(window.MZ_YUNHU_ON){
+    const first=anFirstLoginDay(),stage=(annieTesting()?annieState():d.annie)?.s||0;
+    const dot=document.getElementById("anLogDot18");
+    if(dot)dot.hidden=!first||!!stage;
+    if(!q&&annieTown16()&&!customizing&&stage!==2&&(first||stage===1||annieWalk16.track)){
+      const msg=stage===1?`<b>📷 戀與深淵　${anCount()} / ${annieCards.length}</b>${esc(anHint())}`:
+        "<b>❗ 戀與深淵</b>到小鎮街上找 Annie";
+      if(el.innerHTML!==msg)el.innerHTML=msg;
+      el.hidden=false;return;
+    }
+  }
   if(!q||!qStep(q)){ el.hidden=true;if(el.textContent)el.textContent="";return; } const st=qStep(q); el.hidden=false;
   const h=`<b>${"📜 "}${q.name}</b>${myFly?"先降落才能互動":st.rest?tripHint32(st):st.game==="fireflies"&&MZ_QUEST.hunt32?MZ_QUEST.hunt32.hint(QS()[q.id]):q.id===gateQuest40?gateHint48(st,true):qHint(q,st)}`; if(el.innerHTML!==h) el.innerHTML=h; }
 HANDLERS.qList=()=>{ const row=(q,s)=>{ const S=QS()[q.id], st=qStep(q); return `<div class="good" style="display:block;padding:8px 10px;margin:6px 0;${S&&S.done?"opacity:.55":""}"><b>${q.name}</b>${q.test?'<span class="isl-goalb">測試</span>':""}<div class="note" style="margin:3px 0 0">${S&&S.done?"✅ 完成":st?`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`:`去找${(QNPC[q.giver]||{}).name||""}`}</div>${st&&!S.done&&qData32().qt!==q.id?`<button class="secondary" data-act="qTrackSet" data-v="${q.id}" style="margin-top:6px">顯示在畫面上</button>`:""}</div>`; };
   const open=QDEF.filter(qOpen), on=open.filter(q=>QS()[q.id]&&!QS()[q.id].done), av=open.filter(qAvail), done=open.filter(q=>QS()[q.id]&&QS()[q.id].done);
   const bagI=Object.entries(QI()).filter(([k,n])=>n>0);
-  openSheet("qList","📜 任務",(on.length?"<b>進行中</b>"+on.map(row).join(""):"")+(av.length?"<b style='display:block;margin-top:10px'>可以接的</b>"+av.map(row).join(""):"")+(done.length?"<b style='display:block;margin-top:10px'>已完成</b>"+done.map(row).join(""):"")+(!open.length?"<p class='note'>這裡還沒有任務。</p>":"")); };
-MZ_QUEST.rows=add=>{ for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
+  const annie18=annieLogCards18();
+  openSheet("qList","📜 任務",(on.length?"<b>進行中</b>"+on.map(row).join(""):"")+annie18+(av.length?"<b style='display:block;margin-top:10px'>可以接的</b>"+av.map(row).join(""):"")+(done.length?"<b style='display:block;margin-top:10px'>已完成</b>"+done.map(row).join(""):"")+(!open.length&&!annie18?"<p class='note'>這裡還沒有任務。</p>":"")); };
+MZ_QUEST.rows=(add,includeTown=true)=>{ if(includeTown)annieLog(add); for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
     if(S&&!S.done){ const st=qStep(q); add("📜",q.name,`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`); } else if(qAvail(q)) add("❗",q.name,`去找${(QNPC[q.giver]||{}).name||"委託人"}接任務。`); } };
 HANDLERS.qTrackSet=v=>{ qData32().qt=v; qSave32(); qTrack(); HANDLERS.qList(); };
 let check59=null;
