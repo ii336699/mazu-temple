@@ -960,7 +960,7 @@ const MZ_ENTRY=(()=>{
 if(/^(yunhu-live-|localhost|127\.)/.test(location.host)){
   for(const [file,version] of [["yunhu-trail",4],["yunhu-gate",5]])
     document.write('<script src="/v35/'+file+'.js?v='+version+'"><\/script>');
-  const anCss=document.createElement("link");anCss.rel="stylesheet";anCss.href="/annie/street.css?v=3";document.head.appendChild(anCss);
+  const anCss=document.createElement("link");anCss.rel="stylesheet";anCss.href="/annie/street.css?v=4";document.head.appendChild(anCss);
   window.MZ_YUNHU_ON=1; document.write('<script src="/three-maps/lakewild/data.js?v=135"><\/script>');
 }
 </script>
@@ -7408,7 +7408,7 @@ function openSheet(kind,title,html){
   sheet.classList.toggle("anTall",["lfNpcAnPhoto","lfNpcAnAlbum","lfNpcAnTest"].includes(kind));
   sheet.classList.toggle("anHair",kind==="lfNpcAnStyle");
   if(kind!=="gift") window.MZ_GIFTWANT=null; crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ if(sheetKind==="chair"&&chairSession35)chairSession35.scroll=sheetBody.scrollTop; sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",String(kind).startsWith("lfNpcAn")||kind==="lfTea"||kind==="yhQuestLog"||kind==="bag"||kind==="pgift"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
-function anReleaseVideo(){const v=sheetBody.querySelector('.anBook video');if(v){v.pause();v.removeAttribute('src');v.load()}}
+function anReleaseVideo(){sheet.classList.remove('anFocus');const v=sheetBody.querySelector('.anBook video');if(v){v.pause();v.removeAttribute('src');v.load()}}
 function closeSheet(){ if(sheetKind==="lfNpcAnStyle")LIFE?.annieExit?.(); if(sheetKind==="lfNpcAnPhoto")anReleaseVideo();sheet.classList.remove("peek"); if(!sheetKind) return; crumb("走動"); const k=sheetKind; sheetKind=null; window.MZ_GIFTWANT=null; chairSession35=null; sheet.classList.remove("open"); if(k==="look") endCustomize(); if(k==="facefit"){ try{ meAv.setLook(me.look); }catch(e){} } if(k==="hatfit"||k==="facefit"||(k==="lfSalon"&&document.body.classList.contains("customizing"))){ customizing=false; pvYaw=0; pvMode="full"; if(meAv.label) meAv.label.visible=true; document.body.classList.remove("customizing"); setOthersVisible(true); updateStandBtn(); } }
 $("#sheetClose").onclick=closeSheet;
 sheetBody.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b) return; ensureAudio(); const a=b.dataset.act;
@@ -26180,7 +26180,7 @@ function anniePhoto(i,earned=false,back=false){
   const a=annieState();if(!a.s||!Number.isInteger(i)||!annieCards[i])return;
   const [n,t,loc,,,,ink]=annieCards[i], got=!!(a.photos&(1<<i));
   const hint=!got&&anAsked(i)?annieNeed(i):'還沒問過本人，去找他借照片吧。';
-  const video=`<video aria-label="${esc(n+'・'+t)}" muted playsinline autoplay loop preload="metadata" poster="/annie/${i}.jpg" src="/annie/${i}.mp4"></video>`;
+  const video=`<button type="button" class="anZoom" data-act="anZoom" aria-expanded="false" aria-label="放大照片"><video aria-label="${esc(n+'・'+t)}" muted playsinline autoplay loop preload="metadata" poster="/annie/${i}.jpg" src="/annie/${i}.mp4"></video><span>放大</span></button>`;
   anPage('Photo',n+' · '+(got?t:'借照線索'),
     (got?(back?'<div class="anBack"><div class="anInk">'+esc(ink)+'</div></div>':
       (annieMedia?video:'<div class="anInk">'+esc(ink)+'</div>')+
@@ -26214,6 +26214,15 @@ HANDLERS.anReplay=v=>anRecall(+v,false);
 HANDLERS.anComment=v=>anRecall(+v,true);
 HANDLERS.anPhoto=v=>anniePhoto(+v);
 HANDLERS.anFlip=v=>{const [i,b]=v.split(':');anniePhoto(+i,false,b==='1')};
+HANDLERS.anZoom=()=>{
+  const btn=sheetBody.querySelector('.anZoom');
+  if(sheetKind!=='lfNpcAnPhoto'||!btn)return;
+  const big=sheet.classList.toggle('anFocus'),label=big?'縮小':'放大';
+  btn.setAttribute('aria-expanded',String(big));
+  btn.setAttribute('aria-label',label+'照片');
+  btn.querySelector('span').textContent=label;
+  sheetBody.scrollTop=0;
+};
 HANDLERS.anPlay=()=>{const v=sheetBody.querySelector('.anBook video');if(v){v.currentTime=0;v.play().catch(()=>toast('請再點一下重播。'))}};
 
 
