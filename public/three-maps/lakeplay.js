@@ -13,7 +13,10 @@ const hiss=(d=.5,f=900,v=.05)=>{const a=ear();if(!a)return;const n=a.sampleRate*
 const fit=(R,w=0)=>{const cam=X.camera,v=cam.fov*PI/360,h=atan(tan(v)*cam.aspect);return w?max(R/sin(v),w/(tan(v)*cam.aspect)):R/sin(min(v,h))};
 const tall=()=>X.camera.aspect<1;
 /* 一個鏡頭：c 看哪裡、R 要放進畫面的半徑、w 直式要看到的半寬、dir 從哪個方向看 */
-async function stage(id,o){const cam=X.camera;const goal=o=>{const c=new T.Vector3(...o.c),d=fit(o.R,o.w),p=c.clone().addScaledVector(new T.Vector3(...o.dir).normalize(),d);return {c,p,q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,c,new T.Vector3(0,1,0))),d}};
+async function stage(id,o){const cam=X.camera;const goal=o=>{const c=new T.Vector3(...o.c),d=fit(o.R,o.w),p=c.clone().addScaledVector(new T.Vector3(...o.dir).normalize(),d);const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,c,new T.Vector3(0,1,0)));
+ // 舞台下方留給落下的箭頭，轉向時用當前視角重新取景。
+ if(o.frameY)q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-atan(o.frameY*tan(cam.fov*PI/360))));
+ return {c,p,q,d}};
  let from={p:cam.position.clone(),q:cam.quaternion.clone()},to=goal(o),cur=o,asp=cam.aspect,t=0,secs=o.secs||1.5,back=false,T0=0;const p0=from.p.clone(),q0=from.q.clone();H.lock=true;document.body.classList.add('lkpaint');const el=$('lkBrush');el.hidden=false;el.className='play';el.innerHTML='<p></p><button>先離開</button><div class="mid"></div>';const hintEl=el.querySelector('p');hintEl.textContent=o.hint||'';let finish;const over=new Promise(r=>finish=r);el.querySelector('button').onclick=()=>finish(false);const kill={run:id,at:[0,0],r:0,auto:1,kill:()=>{drop(kill);finish(null)}};addPoint(kill);const things=[];/* 剛好站在鏡頭旁邊的人先不畫，不然畫面角落會有一顆大頭 */const big=new Set(),close_=all=>{for(const n of cast.list){const q=n.G.position,d=all?9:hypot(q.x-cam.position.x,q.y+.95-cam.position.y,q.z-cam.position.z);if(d<(o.near||1.45)&&n.name!=='小盞'&&n.G.visible!==false){n.G.visible=false;big.add(n)}else if(d>(o.near||1.45)+.15&&big.has(n)){n.G.visible=true;big.delete(n)}}};
  const ray=new T.Raycaster(),v2=new T.Vector2();const c={el,over,finish,shake:0,stop:0,punch:0,off:new T.Vector3(),
    /* 打中的感覺：停幾格、鏡頭往前頂一下、搖一下、手機震一下。p 是力道 0～1 */thump(p=1){c.shake=max(c.shake,.5*p);c.stop=.05*p;c.punch=max(c.punch,p);G.buzz(p>.85?[16,40,28]:p>.4?16:8)},
@@ -65,11 +68,20 @@ const stream=(c,color='#d79a4a')=>{const N=26,R=9,g=new T.BufferGeometry(),P=new
 /* 壺嘴在哪裡（茶壺歪著也對） */const spout=(pot,v)=>{pot.updateMatrixWorld(true);return pot.localToWorld(v.set(.196,.150,0))};
 /* 杯子上的線：裡面一圈、外面一圈，從上面、旁邊都看得到 */const mark=(l,color)=>{const y=.046+.09*l,g=new T.Group(),r=y<.10?.062+(y-.056)/.044*.028:.09+(y-.10)/.043*.012,R=y<.05?.042+(y-.022)/.028*.028:y<.10?.07+(y-.05)/.05*.028:.098+(y-.10)/.042*.010,mt=new T.MeshBasicMaterial({color,transparent:true});for(const [q,w] of [[r,.0042],[R+.001,.0034]]){const o=mk(new T.TorusGeometry(q,w,8,48),mt);o.rotation.x=PI/2;o.position.y=y;o.castShadow=false;g.add(o)}g.userData.mt=mt;return g};
 /* 爺爺的藏杯遊戲。玩偶跟著杯子走，停下來才可以掀蓋。 */
+const CUP_SECS=[.59,.47,.37,.32,.28];
+// 茶亭的桌面是圓的。六、七杯時一起縮小碗、間距和前後移動幅度，保留桌邊的空間。
+function cupLayout(won){
+ const n=3+clamp(won|0,0,CUP_SECS.length-1),gap=min(.282,1.24/(n-1));
+ return {n,gap,scale:gap/.282}
+}
 async function cups(id,k){
- const S=env.S,[tx,y,tz]=TABLE,x=tx+.087,z=tz+.205,gap=.282;
- let ph=clamp(S.part.cup|0,0,3);
- const view=()=>({c:[x,y+.135,z],R:.33+.052*min(2,ph),w:.48+.154*min(2,ph),dir:[0,1,.88]});
- return play(id,{...view(),how:['杯裡的小盞','記住小盞玩偶藏在哪一杯，跟著它看。','杯子停下來後，點一下把它找出來。','從三杯到五杯，每一回都會更快！']},async c=>{
+ const S=env.S,[tx,y,tz]=TABLE,x=tx+.087,z=tz+.205,rounds=CUP_SECS.length;
+ let ph=clamp(S.part.cup|0,0,rounds),layout=cupLayout(ph);
+ const view=()=>({c:[x,y+.135*layout.scale,z],R:.33+.052*min(2,ph),dir:[0,1,.88],
+  // 玩偶探頭比杯緣更靠近鏡頭。依視角留出兩邊的髮髻，轉動手機後也會重算。
+  get w(){const cam=X.camera;return .48+.154*min(2,ph)+.12*clamp((tan(cam.fov*PI/360)*cam.aspect-.35)/.5)},
+  how:['杯裡的小盞','記住小盞玩偶藏在哪一杯，跟著它看。','杯子停下來後，點一下把它找出來。','一共五回，從三杯到七杯，越換越快！']});
+ return play(id,view(),async c=>{
   if(k){k.follow=false;k.x=x;k.z=tz-1.95;k.y=undefined;k.face=0}
   // 用小盞原有的雙髮髻造型做大頭玩偶。把臉朝向鏡頭，直式也能看清楚。
   const doll=F.person(F.LOOK.xiaozhan),face=doll.userData.H;
@@ -105,12 +117,12 @@ async function cups(id,k){
    doll.rotation.y=atan2(x-doll.parent.position.x,c.cam.position.z-z);
    doll.scale.setScalar(.076+.178*q);face.rotation.z=.09*sin(c.t*5);
   };
-  const at=i=>x+(i-(cu.length-1)/2)*gap;
+  const at=i=>x+(i-(cu.length-1)/2)*layout.gap;
   const line=()=>cu.forEach((g,i)=>g.position.set(at(i),y,z));
   const answer=()=>cu.indexOf(doll.parent);
   let phase='',time=0,step=0,swaps=[],choice=-1,closed=false,hammer;
-  const set=(s,msg)=>{phase=s;time=0;c.hint('第 '+(ph+1)+' / 3 回　'+msg)};
-  // 每一步交換相鄰的兩杯。後兩回也會同時交換兩組，軌跡各自留在自己的區間內。
+  const set=(s,msg)=>{phase=s;time=0;c.hint('第 '+(ph+1)+' / '+rounds+' 回　'+msg)};
+  // 每一步交換相鄰的兩杯。第二回起也會同時交換兩組，軌跡各自留在自己的區間內。
   const plan=()=>{
    const moves=[],count=5+2*ph,n=cu.length;
    let pos=answer(),hits=0;
@@ -133,9 +145,9 @@ async function cups(id,k){
   };
   const begin=()=>{
    choice=-1;step=0;
-   while(pool.length<3+ph)makeCup();
+   while(pool.length<layout.n)makeCup();
    cu.splice(0,cu.length,...pool);line();
-   for(const g of cu){g.visible=true;lift(g,1)}
+   for(const g of cu){g.visible=true;g.scale.setScalar(layout.scale);g.userData.top=.115*layout.scale;lift(g,1)}
    cu[floor(random()*cu.length)].add(doll);peek(1);
    swaps=plan();set('show','記住小盞在哪一杯')
   };
@@ -163,7 +175,7 @@ async function cups(id,k){
    select(h?h.i:c.near(e,cu,min(75,c.el.clientWidth/(2*cu.length))))
   };
   const key=e=>{
-   if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||c.hold||!/^([1-5])$/.test(e.key))return;
+   if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||c.hold||!/^([1-7])$/.test(e.key))return;
    e.preventDefault();e.stopImmediatePropagation();select(+e.key-1)
   };
   addEventListener('keydown',key,true);
@@ -186,9 +198,9 @@ async function cups(id,k){
     for(const g of cu)lift(g,1-ease(clamp((time-.21)/.37)));
     if(time>=.72){G.tok(350);set('shuffle','跟著杯子看')}
    }else if(phase==='shuffle'){
-    const u=clamp(time/[.59,.47,.37][ph]),a=PI*ease(u);
+    const u=clamp(time/CUP_SECS[ph]),a=PI*ease(u);
     for(const {i,dir} of swaps[step]){
-     const mid=at(i)+gap/2,d=gap*.5*cos(a),arc=.185*dir*sin(a);
+     const mid=at(i)+layout.gap/2,d=layout.gap*.5*cos(a),arc=.185*layout.scale*dir*sin(a);
      cu[i].position.set(mid-d,y,z+arc);cu[i+1].position.set(mid+d,y,z-arc)
     }
     if(u>=1){
@@ -202,8 +214,8 @@ async function cups(id,k){
     lift(cu[right],ease(clamp(t/.38)));
     peek(ease(clamp((t-.22)/.32)));
     if(t>=1.55){
-     if(ok&&++ph===3){unlock();return}
-     if(ok)c.look(view(),.45);
+     if(ok&&++ph===rounds){unlock();return}
+     if(ok){layout=cupLayout(ph);c.look(view(),.45)}
      begin()
     }
    }else if(phase==='hammer'){
@@ -211,7 +223,7 @@ async function cups(id,k){
     if(time>=1.9)c.finish(true)
    }
   };
-  if(ph===3)unlock();else begin();
+  if(ph===rounds)unlock();else begin();
   H.brush={cu,TABLE,get st(){return {ph,phase,answer:answer(),step}},
    auto:async()=>{while(!closed&&!hammer){if(phase==='pick')select(answer());await wait(60)}}};
  })
@@ -310,4 +322,4 @@ async function shade(id,k,q0){const y=X.zone.ground(...q0)+.014,o=[q0[0],y,q0[1]
    g.strokeStyle='#17161a';g.lineCap=g.lineJoin='round';for(let i=1;i<at;i++){const a=px(Q[i-1]),b=px(Q[i]);g.globalAlpha=won?1-bloom*.75:1;g.lineWidth=9+4.5*sin(i*.4);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}g.globalAlpha=1;if(at<Q.length){const [x,z]=px(Q[at]);g.fillStyle='#ffd35c';g.beginPath();g.arc(x,z,15+5*sin(t*5),0,7);g.fill();g.globalAlpha=.45;g.beginPath();g.arc(x,z,30+10*sin(t*5),0,7);g.fill();g.globalAlpha=1;/* 接下來往哪邊 */for(let k=1;k<=3;k++){const p=Q[min(Q.length-1,at+k*4+floor((t*6)%4))],[u,w]=px(p);g.globalAlpha=.9-k*.2;g.beginPath();g.arc(u,w,7,0,7);g.fill()}g.globalAlpha=1}tx.needsUpdate=true};
   /* 畫完以後，畫的影子變成真的影子。點他一下，影子就跟著動 */
   const fin=async()=>{c.thump(1);c.hint('影子畫好了！');bar.remove();[330,392,494,587,784].forEach((f,i)=>G.tone(f,1.3,'sine',.09,i*.2));await wait(1700);if(!pl.parent)return;br.visible=false;env.ghost(k.G,false);real=true;c.look({c:[o[0]+ox*.75,y+.34,o[2]+oz*.75],R:tall()?1.5:1.3,w:.92,dir:[ox*.95+.6*oz,1.15,oz*.95-.6*ox]},1.4);await wait(1300);c.hint('點小盞一下（1 / 3）');/* 點三下，一下一句，講完就往下走（主委 12/28 21:15「點小盞他一直重複說一樣的話」：以前要停手兩秒多才會結束，一直點就一直重複） */const A=[['hop',1.7,'小盞：「咦？」'],['wave',1.9,'小盞：「它也跟我打招呼！」'],['laugh',2.6,'小盞：「它學我！！」']];let n=0,last_=0;const tap=()=>{if(n>=3||last_&&!c.autoTap&&performance.now()-last_<750)return;const [q,s,m]=A[n];for(const x of ['hop','wave','laugh'])k.G.userData[x]=0;k.G.userData[q]=s;c.mid(m,1700);G.buzz(12);[[523],[523,659],[523,659,784,1047]][n].forEach((f,i)=>G.tone(f,.6,'triangle',.09,i*.11));n++;last_=performance.now();c.hint(n<3?'再點一下（'+(n+1)+' / 3）':'小盞有影子了！')};let t0_=performance.now();c.down=tap;c.up=null;c.move=null;if(c.autoTap)for(let i=0;i<3;i++){tap();await wait(60)}while(pl.parent){await wait(80);const idle=performance.now()-(last_||t0_);if(n>=3){if(idle>(c.autoTap?80:2000))break}else if(idle>7000)tap()}c.down=null;c.finish(true)};c.over.then(v=>{if(v!==true&&!env.S.shadow)env.ghost(k.G,true)});H.brush={auto(){c.autoTap=1;Q.forEach(q=>mv(...q,1))},Q,o,get at(){return at}}})}
-return {fit,tall,statue,cups,wheels,lamp,piles,shade,stage,play,M,mk,lathe,glow,ringAt,cupMesh,kettle,stream,spout,mark,oilLamp,drone,hiss,TABLE,ear}};
+return {fit,tall,statue,cups,cupLayout,wheels,lamp,piles,shade,stage,play,M,mk,lathe,glow,ringAt,cupMesh,kettle,stream,spout,mark,oilLamp,drone,hiss,TABLE,ear}};

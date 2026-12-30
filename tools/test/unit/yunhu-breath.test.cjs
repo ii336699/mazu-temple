@@ -43,7 +43,7 @@ function start(tall=false,how=false,story=false){
   const key=(type,repeat=false)=>window.fire(type,{code:'Space',key:' ',repeat});
   let time=0;
   const tick=n=>{for(let i=0;i<n;i++)c.tick(1/60,time+=1/60)};
-  return {H,c,window,document,key,tick,options,zhu,scene,result,tones,panel,tip,title,dot,zone,warn,dialogue,kid,dizi};
+  return {G,H,c,window,document,key,tick,options,zhu,scene,result,tones,panel,tip,title,dot,zone,warn,dialogue,kid,dizi};
 }
 const down=c=>c.down({pointerId:1}),up=c=>c.up({pointerId:1});
 function follow({H,c,tick},frames){
@@ -132,4 +132,65 @@ test('實際支線過關播放原合奏，接回小盞對話與同行狀態',asy
  follow(g,1800);assert.ok(H.brush.st.done);await result;
  assert.ok(tones.length>8);assert.equal(dialogue.length,2);assert.match(dialogue[1].join(''),/慢半拍/);
  assert.equal(kid.follow,true);assert.deepEqual(dizi,{x:2,z:3,face:1});
+});
+
+function listen(g){
+ const ac={currentTime:1},out={},starts=[],releases=[],created=[],ends=[];
+ let muted=false;
+ g.G.ear=()=>muted?null:ac;
+ g.G.output=a=>a===ac?out:null;
+ g.window.MZFluteKit={voice(a,dest){
+  created.push([a,dest]);
+  return {on:false,set:noop,on_(n){starts.push(n);this.on=true},
+   off(when){if(this.on)releases.push(when??ac.currentTime);this.on=false},
+   end(){this.off();ends.push(ac.currentTime)}};
+ }};
+ return {ac,out,starts,releases,created,ends,mute:v=>muted=v,frames(n){ac.currentTime+=n/60;g.tick(n)}};
+}
+test('長按換音，放開停止，觸控連點仍有起音且只用一個音效聲部',async()=>{
+ const g=start(),a=listen(g);
+ a.frames(40);assert.equal(a.created.length,0);
+ down(g.c);
+ assert.deepEqual(a.starts,[4]);
+ assert.equal(a.created[0][0],a.ac);assert.equal(a.created[0][1],a.out);
+ a.frames(19);assert.equal(a.starts.length,1);
+ a.frames(41);assert.deepEqual(a.starts,[4,5,6,8]);
+ up(g.c);assert.equal(a.releases.at(-1),a.ac.currentTime);
+ a.frames(36);assert.equal(a.starts.length,4);
+ for(let i=0;i<3;i++){
+  down(g.c);up(g.c);
+  const release=a.releases.at(-1);
+  assert.ok(release>a.ac.currentTime&&release<=a.ac.currentTime+.1);
+  a.frames(3);
+ }
+ assert.equal(a.starts.length,7);
+ assert.notEqual(a.starts[4],a.starts[5]);
+ assert.equal(a.created.length,1);
+ g.c.finish(false);await g.result;
+ assert.equal(a.ends.length,1);
+});
+test('空白鍵、指標、失焦與失敗重試正確收氣，靜音不會跳過小鎮音效管線',async()=>{
+ const g=start(false,true),a=listen(g);
+ a.mute(true);g.key('keydown');a.frames(21);assert.equal(a.created.length,0);
+ a.mute(false);a.frames(20);assert.equal(a.created.length,1);
+ g.key('keydown',true);down(g.c);up(g.c);assert.equal(a.releases.length,0);
+ g.window.fire('blur');assert.equal(a.releases.length,1);
+ a.frames(120);assert.equal(a.starts.length,1);
+ g.key('keyup');down(g.c);g.c.up({type:'pointercancel',pointerId:1});assert.equal(a.releases.length,2);
+ down(g.c);a.frames(240);assert.equal(g.H.brush.st.phase,'failed');assert.equal(a.releases.length,3);
+ const n=a.starts.length;a.frames(60);assert.equal(a.starts.length,n);
+ down(g.c);assert.equal(a.starts.at(-1),4);assert.equal(a.created.length,1);
+ g.c.finish(false);await g.result;assert.equal(a.ends.length,1);
+});
+test('過關收起吹奏的聲部，四根竹子的原合奏與對話接續，無音訊支援時仍可通關',async()=>{
+ const g=start(false,false,true),a=listen(g);
+ await new Promise(resolve=>setImmediate(resolve));
+ follow(g,1800);
+ assert.ok(g.H.brush.st.done);assert.equal(a.ends.length,1);
+ assert.equal(g.tones.length,0);
+ await g.result;
+ assert.ok(g.tones.length>8);assert.match(g.dialogue[1].join(''),/慢半拍/);
+ assert.equal(a.ends.length,1);
+ const silent=start();listen(silent);silent.G.ear=()=>{throw Error('無法開啟音訊')};
+ follow(silent,1800);assert.equal(await silent.result,true);
 });

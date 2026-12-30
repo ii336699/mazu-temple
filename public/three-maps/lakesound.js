@@ -7,7 +7,8 @@ const Z={cloudlake:[.5,.35,[293.7,329.6,370,440,493.9,587.3],5200],shuge:[.12,0,
 /* 太液荷風＝主委的〈蓮池畔〉；千里江山圖＝綿長開闊的 suno_d_2_2；竹林雅聚＝輕、留白多的 suno_d_3_1（主委 12/29 01:34「你判斷哪首適合哪裡就放進去」） */const SONG={cloudlake:'lake',shuge:'lake',bian:'bian',taiye:'taiye',qianli:'qianli',zhulin:'zhulin'},VOL={lake:.34,bian:.40,taiye:.36,qianli:.36,zhulin:.34},trk={};let playing=null;
 // Keep per-track ducking and fades independent of the two town sliders.
 const audible=()=>on&&Z[zone]&&!document.hidden&&!parked;
-const wanted=()=>audible()&&town?.music!==0?SONG[zone]||null:null;
+let recital=null;
+const wanted=()=>!recital&&audible()&&town?.music!==0?SONG[zone]||null:null;
 function volumes(){
  const t=ac.currentTime;
  for(const [node,v] of [[out,town?.effects??1],[songs,town?.music??1]]){
@@ -16,9 +17,22 @@ function volumes(){
   else node.gain.setTargetAtTime(target,t,.022);
  }
 }
+// 舞曲和原本的配樂共用小鎮的音樂音量，休息或退場時不疊播。
+function accompany(a){
+ start();
+ const g=ac?.createGain();
+ if(g){
+  g.gain.value=.70;
+  ac.createMediaElementSource(a).connect(g).connect(songs);
+  if(ac.state==='suspended')ac.resume().catch(()=>{});
+ }
+ const sync=()=>{a.muted=!audible()||town?.music===0;if(!g)a.volume=.7*(town?.music??1)};
+ recital=sync;sync();music();
+ return ()=>{a.pause();g?.disconnect();if(recital===sync){recital=null;music()}}
+}
 function syncTown(){
  if(!town)return;
- on=town.on;
+ on=town.on;recital?.();
  if(!Z[zone])return;
  if(!ac){start();return}
  volumes();
@@ -58,7 +72,7 @@ function start(){
  const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=.07;lg.gain.value=170;l.connect(lg).connect(windF.frequency);l.start();set(zone,true);phrase()}
 function pluck(f,at,v){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),n=ac.createBiquadFilter(),t=ac.currentTime+at;o.type='triangle';o2.type='sine';o.frequency.setValueAtTime(f*1.006,t);o.frequency.exponentialRampToValueAtTime(f,t+.09);o2.frequency.value=f*2.003;n.type='lowpass';n.frequency.setValueAtTime(2600,t);n.frequency.exponentialRampToValueAtTime(500,t+1.6);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0004,t+3.4);o.connect(n);const h=ac.createGain();h.gain.value=.22;o2.connect(h).connect(n);n.connect(g).connect(out);o.start(t);o2.start(t);o.stop(t+3.6);o2.stop(t+3.6)}
 let at=2;function phrase(){clearTimeout(timer);const z=Z[zone];if(ac&&on&&z&&!SONG[zone]&&!document.hidden){const n=1+Math.floor(Math.random()*4);let t=.05;for(let i=0;i<n;i++){at=Math.max(0,Math.min(z[2].length-1,at+Math.floor(Math.random()*5)-2));pluck(z[2][at]/(Math.random()<.25?2:1),t,.055+Math.random()*.035);t+=.42+Math.random()*.7}}timer=setTimeout(phrase,(z?z[3]:6000)*(.7+Math.random()*.9))}
-function set(id,force){if(id===zone&&!force)return;if(id!==zone)dk=1;zone=id;if(!ac){if(town&&Z[id])start();return}const z=Z[id],t=ac.currentTime;volumes();if(z){wind.gain.setTargetAtTime(z[0]*.10,t,1.2);water.gain.setTargetAtTime(z[1]*.09,t,1.2)}music();market()}
+function set(id,force){if(id===zone&&!force)return;if(id!==zone)dk=1;zone=id;recital?.();if(!ac){if(town&&Z[id])start();return}const z=Z[id],t=ac.currentTime;volumes();if(z){wind.gain.setTargetAtTime(z[0]*.10,t,1.2);water.gain.setTargetAtTime(z[1]*.09,t,1.2)}music();market()}
 addEventListener('pointerdown',()=>{if(town&&!Z[zone])return;start();if(ac&&ac.state==='suspended'&&on)ac.resume();if(playing&&trk[playing]?.a.paused&&on)music()},{passive:true});
 document.addEventListener('visibilitychange',()=>{
  set(zone,true);
@@ -73,4 +87,4 @@ const film=(()=>{let el=null,here=false,ok=false,trying=false,want=false,buf=nul
  /* 整首先抓下來再給播放器：iPhone 對一段一段抓的聲音很挑，抓下來的一定放得出來，也可以跳段 */const load=()=>{if(el.dataset.song)return;el.dataset.song=1;el.preload='auto';fetch(URL_).then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).then(b=>URL.createObjectURL(b.type.includes('audio')?b:new Blob([b],{type:'audio/mpeg'}))).catch(()=>URL_).then(u=>{el.src=u;el.load();here=true})},tap=()=>{if(ok||trying)return;el=el||new Audio();if(!el.dataset.song&&!el.src)el.src=hush();trying=true;let p;try{p=el.play()}catch{}Promise.resolve(p).then(()=>{ok=true;if(!window.YunhuFilm)el.pause();if(el.dataset.song&&!window.YunhuFilm)el.currentTime=0;for(const k of EV)removeEventListener(k,tap,true);if(want)load()}).catch(()=>{}).finally(()=>trying=false)},EV=['pointerup','touchend','click','keydown'];for(const k of EV)addEventListener(k,tap,{capture:true,passive:true});
  /* 跟播放器同一套用法，聲音走遊戲的 AudioContext */const backup=async()=>{start();const c=ac||new (window.AudioContext||webkitAudioContext)();if(c.state!=='running')await Promise.race([c.resume(),new Promise(r=>setTimeout(r,600))]);if(c.state!=='running')throw Error('聲音還沒開');buf=buf||await fetch(URL_).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>new Promise((y,n)=>c.decodeAudioData(b,y,n)));const g=c.createGain();g.connect(c.destination);let s=null,at=0,t0=0;const cut=()=>{if(s){try{s.stop()}catch{}s.disconnect();s=null}};return {readyState:4,seeking:false,error:null,get paused(){return !s},get currentTime(){return s?Math.min(buf.duration,at+c.currentTime-t0):at},set currentTime(v){const on=!!s;cut();at=v;if(on)this.play()},get muted(){return g.gain.value<.01},set muted(v){g.gain.value=v?0:.96},volume:1,play(){cut();s=c.createBufferSource();s.buffer=buf;s.connect(g);t0=c.currentTime;s.start(0,at);return Promise.resolve()},pause(){at=this.currentTime;cut()},addEventListener(){}}};
  return {get el(){return el},/* 歌真的下載好、可以放了 */get ready(){return here&&el.readyState>=3},get ok(){return ok},prep(){want=true;if(!el)el=new Audio();if(!trying)load()},backup}})();
-return {film,zone:set,duck,level,whoosh,ear,syncTown,get ctx(){return ac},get out(){return out},get fair(){return fair&&{v:+fair.v.toFixed(2),n:+(fair.n||0).toFixed(1),playing:fair.s.length}},get on(){return on},toggle(v){if(town)return;on=v;if(v){start();ac?.resume()}if(ac)set(zone,true)},get state(){return ac?[ac.state,+out.gain.value.toFixed(2),zone]:null},get song(){const q=playing&&trk[playing];return q?{name:playing,t:+q.a.currentTime.toFixed(1),vol:+q.g.gain.value.toFixed(2),paused:q.a.paused}:null}}})();
+return {film,accompany,zone:set,duck,level,whoosh,ear,syncTown,get ctx(){return ac},get out(){return out},get fair(){return fair&&{v:+fair.v.toFixed(2),n:+(fair.n||0).toFixed(1),playing:fair.s.length}},get on(){return on},toggle(v){if(town)return;on=v;if(v){start();ac?.resume()}if(ac)set(zone,true)},get state(){return ac?[ac.state,+out.gain.value.toFixed(2),zone]:null},get song(){const q=playing&&trk[playing];return q?{name:playing,t:+q.a.currentTime.toFixed(1),vol:+q.g.gain.value.toFixed(2),paused:q.a.paused}:null}}})();

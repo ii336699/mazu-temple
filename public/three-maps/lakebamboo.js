@@ -132,92 +132,22 @@ async function shadow(id){return arena(id,2,{n:6,up:1.05,R:1.85,tilt:.30,hint:'�
   for(const d of dec){const g=d.g,o=(g.userData.out?.25:.80)*clamp((t-g.userData.g0-.35)*2)*(g.userData.g1?0:1);if(!night){{const b=d.k==='girl'||d.k==='scare';lay(d,.22*sin(t*.12)+.10,1,b?1.75:2.15,d.k==='girl'?1.34:b?.92:.74,o*vis)}}else{const dx=g.position.x-lamp[0],dz=g.position.z-lamp[1],r=hypot(dx,dz),k=1-sm(.8,2.0,r);/* 燈靠得夠近，影子才張得開；太遠只剩一條線 */lay(d,dx,dz,mix(2.9,1.95,k),mix(.13,d.k==='girl'?1.49:d.k==='scare'?1.05:.84,k),o*mix(.55,1.0,k)*lit)}}
   if(idle>10&&!busy){idle=3;c.mid(night?'把油燈拖到竹子後面，影子才看得清楚':cloudy()?'等太陽出來，馬上看地上':'看地上，不要看竹子',1700)}};
  H.brush={auto:async()=>{while(!c.done){if(!busy&&L.length)await choose(me);await wait(25)}}};c.begun.then(start)})}
-/* ================= 四姊妹唱歌：風吹到誰，就點誰 ================= */
-async function song(id,names,center,from){const y=X.zone.ground(...center),KEY=[392,440,523,659],W=['梅','蘭','竹','菊'];const N=names.map(n=>cast.byName(n)),SONG=[[0,1,2,3],[3,2,1,0,1],[0,2,1,3,2,2],[0,1,2,3,2,1,0,3]];
- // 直式鏡頭會退進竹林。借用前幾關的竹林通道，離開時回復原狀。
+/* ================= 四姊妹・竹林舞台 ================= */
+async function song(id,names,center,from){
+ const y=X.zone.ground(...center),N=names.map(n=>cast.byName(n));
  const U=X.zone.uniforms,lane=U.lane.value.clone(),radius=U.laneR.value.clone();
  U.lane.value.set(center[0],from[1]+7,center[0],center[1]);U.laneR.value.set(4.3,1);
- try{return await PL.play(id,{c:[center[0],y+.88,center[1]],R:1.44,w:tall()?1.98:2.2,dir:[from[0]-center[0],.62,from[1]-center[1]],hint:'',how:['四姊妹・跟拍唱','誰亮起來，就跟著她唱！','點人、點名字，或按 1–4。','每拍 2 秒，金線用完了，','就從這一句的開頭再唱。']},async c=>{
-  const limit=2;
-  let ph=0,at=0,playing=-1,hit=false,done=false,closed=false,elapsed=0,nextBeat=0,retry=0;
-  const lay=N.map(n=>n.G),gl=glow('#fff0b8',1.5);gl.material.opacity=0;c.add(gl,0,-9,0);
-  const row=document.createElement('div'),cue=document.createElement('div'),tip=c.el.querySelector('p');
-  const go=c.el.querySelector('.how .go');if(go)go.textContent='點一下或按 Enter 開始';
-  row.className='singers';cue.className='singCue';cue.setAttribute('role','status');
-  const keys=names.map((name,i)=>{
-   const b=document.createElement('button'),k=document.createElement('span');
-   b.type='button';k.textContent=i+1;b.append(k,name);b.setAttribute('aria-keyshortcuts',String(i+1));
-   b.onclick=e=>{e.stopPropagation();answer(i)};row.append(b);return b
-  });
-  const sing=(i,v=1)=>{const n=N[i],f=KEY[i];n.G.userData.speak=.72;G.tone(f,1.1,'sine',.13*v);G.tone(f*2.01,.5,'triangle',.045*v);if(i===2)hiss(.5,2600,.08);gl.position.set(n.x,y+.8,n.z);gl.material.opacity=1;ringAt(c,n.x,y+.05,n.z,['#f5a3b5','#cdb0e6','#cfe8a0','#ffe08a'][i],.9);if(done)aside2(i)};
-  const aside2=i=>{const e=document.createElement('span');e.className='znote';e.textContent=W[i];const v=new T.Vector3(N[i].x,y+1.75,N[i].z).project(c.cam);e.style.left=((v.x*.5+.5)*c.el.clientWidth).toFixed(0)+'px';e.style.top=((-v.y*.5+.5)*c.el.clientHeight).toFixed(0)+'px';c.el.append(e);setTimeout(()=>e.remove(),900)};
-  // 保持指示在唱歌的人頭上，螢幕轉向時也跟著換位置。
-  const pos=new T.Vector3(),place=()=>{
-   const n=N[playing];if(!n)return;
-   pos.set(n.x,n.G.position.y+1.66,n.z).project(c.cam);
-   cue.style.left=clamp((.5+pos.x*.5)*c.el.clientWidth,49,c.el.clientWidth-49)+'px';
-   cue.style.top=max(73,(.5-pos.y*.5)*c.el.clientHeight)+'px'
-  };
-  const mark=()=>{
-   const count=at+(hit?1:0);
-   tip.textContent='第 '+(ph+1)+' / '+SONG.length+' 句　'+'●'.repeat(count)+'○'.repeat(SONG[ph].length-count)
-  };
-  const countdown=f=>{
-   row.style.setProperty('--left',String(f));
-   row.classList.toggle('urgent',f<=.25)
-  };
-  // 領唱的人面向玩家，其他人微微側頭接她的拍子。交給人物原本的頸部、胸口關節緩轉。
-  const oldLook=N.map(n=>n.G.userData.look);
-  const listen=i=>N.forEach((n,j)=>{n.G.userData.look=i<0?oldLook[j]:n.G.rotation.y+clamp((i-j)*.19,-.38,.38)});
-  const prompt=()=>{
-   listen(SONG[ph][at]);
-   playing=SONG[ph][at];hit=false;elapsed=0;retry=0;
-   cue.classList.remove('retry');row.classList.remove('pause');countdown(1);
-   keys.forEach((b,i)=>{b.classList.toggle('on',i===playing);b.classList.remove('sung')});
-   cue.classList.remove('sung');cue.textContent='跟'+names[playing]+'唱';place();mark();sing(playing)
-  };
-  const miss=()=>{
-   // 本句重頭接唱，已唱完的句子不受影響。用關卡時鐘等候，離開不留計時器。
-   playing=-1;retry=1.2;at=0;listen(-1);mark();countdown(0);G.bad();
-   keys.forEach(b=>b.classList.remove('on'));row.classList.add('pause');
-   cue.classList.add('retry');cue.style.left='50%';cue.style.top='34%';
-   cue.textContent='慢了一拍，第 '+(ph+1)+' 句再唱一次！'
-  };
-  const answer=i=>{
-   if(playing<0||done||closed||hit||i<0||!c.ready)return;
-   if(i!==playing){cue.textContent='這裡！'+names[playing];return}
-   hit=true;keys[i].classList.add('sung');cue.classList.add('sung');cue.textContent='接到了！';
-   row.classList.add('pause');sing(i,.68);G.buzz(10);mark();
-   // 接到這一拍後，留一點時間看回應再出下一拍。
-   nextBeat=quick()?0:max(1.12-.08*ph,elapsed+.24)+(at+1===SONG[ph].length?.32:0)
-  };
-  const finale=async()=>{
-   done=true;playing=-1;listen(-1);cue.remove();row.remove();c.hint('四個人，一起唱！');
-   for(const i of [0,1,2,3,3,2,1,0]){if(closed)return;sing(i,.8);await wait(quick()?15:230)}if(closed)return;for(let i=0;i<4;i++)sing(i,.8);G.good();await wait(quick()?20:1700);if(!closed)c.finish(true)
-  };
-  c.tick=dt=>{
-   if(closed||c.hold||!c.ready||document.hidden)return;
-   if(retry>0){gl.material.opacity=0;retry-=dt;if(retry<=0)prompt();return}
-   if(playing<0){gl.material.opacity=max(0,gl.material.opacity-dt*1.6);return}
-   elapsed+=dt;place();gl.material.opacity=hit?.55:.77+.22*cos(elapsed*7);
-   if(!hit){if(elapsed>=limit)miss();else countdown(1-elapsed/limit);return}
-   if(elapsed<nextBeat)return;
-   if(++at===SONG[ph].length){at=0;if(++ph===SONG.length){finale();return}}
-   prompt()
-  };
-  c.down=e=>answer(e._i??c.nearX(e,lay,100));
-  const key=e=>{
-   if(closed||done||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;
-   const i=/^[1-4]$/.test(e.key)?Number(e.key)-1:-1;
-   if(i<0&&!(c.hold&&(e.key==='Enter'||e.key===' ')))return;
-   e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
-   if(c.hold)c.go();else answer(i)
-  };
-  window.addEventListener('keydown',key,true);
-  c.over.then(()=>{closed=true;listen(-1);window.removeEventListener('keydown',key,true)});
-  H.brush={auto:async()=>{while(!done&&!closed){if(playing>=0)answer(playing);await wait(20)}}};
-  c.begun.then(()=>{if(closed)return;c.el.classList.add('sisterSong');c.el.append(row,cue);prompt()})
- })}finally{U.lane.value.copy(lane);U.laneR.value.copy(radius)}
+ try{
+  return await PL.play(id,{c:[center[0],y+.88,center[1]],R:1.82,w:tall()?2.03:2.22,
+   frameY:.30,dir:[from[0]-center[0],.62,from[1]-center[1]],hint:''},async c=>{
+    const dance=window.LakeDance(N,T);
+    const stage=window.LakeBeat(c,G,dance,(i,color)=>{
+     const n=N[i];ringAt(c,n.x,n.G.position.y+.05,n.z,color,.88)
+    });
+    H.brush={auto:stage.auto};
+    c.over.then(()=>{stage.close();dance.close()})
+  })
+ }finally{U.lane.value.copy(lane);U.laneR.value.copy(radius)}
 }
 /* ================= 菊花仙躲的花叢：一大叢菊花，躲得下一個人 ================= */
 const MUM=[[24.0,52.2],[33.4,48.6],[22.8,45.6]];let MG=null;

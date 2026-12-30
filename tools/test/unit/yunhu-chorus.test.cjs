@@ -4,98 +4,202 @@ const assert=require('node:assert/strict'),test=require('node:test'),vm=require(
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'../../../public'));
 const T=require(path.join(root,'lib/three128a.js'));
-const src=fs.readFileSync(path.join(root,'three-maps/lakebamboo.js'),'utf8');
-const noop=()=>{},names=['梅花仙','蘭花仙','竹仙','菊花仙'];
+const source=name=>fs.readFileSync(path.join(root,'three-maps',name+'.js'),'utf8');
+const beat=source('lakebeat'),bamboo=source('lakebamboo');
+const names=['梅花仙','蘭花仙','竹仙','菊花仙'],letters='DFJK',arrows=['ArrowLeft','ArrowDown','ArrowUp','ArrowRight'];
+const noop=()=>{},turn=()=>new Promise(setImmediate);
+// 只讀正式譜面來安排輸入。遊戲本身在另一個 VM 用未修改的原始碼執行。
+const chart=vm.runInNewContext(beat.replace('window.LakeBeat=game;','window.chart=flowerChart();')+'\nwindow.chart',{window:{}});
+const notes=chart.notes;
+
+function events(){
+  const sets=new Map();
+  return {
+    addEventListener(type,fn){if(!sets.has(type))sets.set(type,new Set());sets.get(type).add(fn)},
+    removeEventListener(type,fn){sets.get(type)?.delete(fn)},
+    emit(type,e={}){for(const f of sets.get(type)||[])f({type,preventDefault:noop,stopImmediatePropagation:noop,...e})},
+    count(){return [...sets.values()].reduce((n,s)=>n+s.size,0)}
+  };
+}
 function element(){
   const classes=new Set();
-  return {style:{setProperty(k,v){this[k]=v}},children:[],textContent:'',append(...items){this.children.push(...items)},setAttribute:noop,remove:noop,
-    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k),contains:k=>classes.has(k)}};
+  return {
+    style:{setProperty(k,v){this[k]=v}},children:[],textContent:'',hidden:false,
+    set className(s){classes.clear();for(const k of s.split(/\s+/))if(k)classes.add(k)},
+    classList:{add:(...xs)=>xs.forEach(x=>classes.add(x)),remove:(...xs)=>xs.forEach(x=>classes.delete(x)),
+      toggle:(x,on)=>on?classes.add(x):classes.delete(x),contains:x=>classes.has(x)},
+    append(...xs){for(const x of xs){this.children.push(x);x.parent=this}},
+    remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)},
+    setAttribute(k,v){this[k]=v},setPointerCapture:noop,
+    findAll(cls){return this.children.flatMap(x=>[...(x.classList.contains(cls)?[x]:[]),...x.findAll(cls)])}
+  };
 }
-async function stage(w,h){
-  const listeners=new Set(),document={createElement:element},window={
-    addEventListener:(key,fn)=>listeners.add(fn),removeEventListener:(key,fn)=>listeners.delete(fn)};
-  vm.runInNewContext(src,{document,window,performance,Path2D:class{},setTimeout:noop});
-  const uniforms={lane:{value:new T.Vector4()},laneR:{value:new T.Vector2(4,0)}};
+
+async function stage(w=1280,h=720){
+  const window=events(),document={...events(),createElement:element,hidden:false};
+  const calls={good:0,bad:0,mix:0,free:0,close:0,frames:0,rings:0};
+  let audio;
+  class Audio {
+    constructor(url){audio=this;this.src=url;this.currentTime=0;this.paused=true;this.ended=false;this.loads=0;this.plays=0}
+    play(){this.plays++;this.paused=false;this.ended=false;return this.nextPlay?.()||Promise.resolve()}
+    pause(){this.paused=true}
+    removeAttribute(name){delete this[name]}
+    load(){this.loads++;this.error=null}
+    end(){this.currentTime=88;this.paused=this.ended=true;this.onended()}
+  }
+  window.LakeSound={accompany(a){assert.equal(a,audio);calls.mix++;return ()=>calls.free++}};
+  window.LakeDance=(people,three)=>{
+    assert.equal(three,T);assert.deepEqual(Array.from(people,p=>p.name),names);
+    return {frame(pos){assert.ok(Number.isFinite(pos));calls.frames++},close(){calls.close++}};
+  };
+  const context=vm.createContext({window,document,Audio,performance});
+  vm.runInContext(beat,context);vm.runInContext(bamboo,context);
+  const uniforms={lane:{value:new T.Vector4(1,2,3,4)},laneR:{value:new T.Vector2(4,0)}};
   const H={},cam=new T.PerspectiveCamera(63,w/h,.15,900),X={camera:cam,scene:new T.Scene(),zone:{ground:()=>0,uniforms}};
-  const list=names.map((name,i)=>{const x=(i-1.5)*(w<h?.86:.98),G=new T.Group();G.position.set(x,0,0);return {name,G,x,z:0}});
-  const cast={list,byName:name=>list.find(n=>n.name===name)},el=element(),tip=element();
-  Object.assign(el,{clientWidth:w,clientHeight:h,querySelector:k=>k==='p'?tip:null});
-  let start,finish,opts,won=0,missed=0;
-  const over=new Promise(r=>finish=r),begun=new Promise(r=>start=r);
-  const c={el,cam,over,begun,finish,ready:true,hold:true,add:noop,hint:noop,nearX:(e,people)=>people.indexOf(e.target),
-    go(){c.hold=false;start()}};
-  const PL={tall:()=>w<h,ringAt:noop,glow:()=>new T.Sprite(),hiss:noop,play:async(id,o,run)=>{
-    opts=o;cam.position.set(0,1.5,Math.max(3,o.w/(Math.tan(cam.fov*Math.PI/360)*cam.aspect)));
-    cam.lookAt(0,.88,0);cam.updateMatrixWorld(true);await run(c);return c.over
-  }};
-  const G={tone:noop,buzz:noop,good:()=>won++,bad:()=>missed++},env={T,H,X,G,cast,wait:async()=>{}};
-  const result=window.LakeBamboo(env,PL).song(1,names,[0,0],[0,4.6]);
-  const key=(k,repeat=false)=>{for(const fn of listeners)fn({key:k,repeat,preventDefault:noop,stopImmediatePropagation:noop})};
-  assert.ok(!opts.how.join('').includes('記住'));assert.equal(uniforms.laneR.value.y,1);
-  assert.equal(el.children.length,0);key('Enter');await begun;
-  const [row,cue]=el.children;
-  return {c,list,row,cue,tip,opts,key,result,listeners,uniforms,document,missed:()=>missed,won:()=>won,active:()=>row.children.findIndex(b=>b.classList.contains('on'))};
-}
-for(const [w,h] of [[390,844],[844,390],[1280,720]]){
-  test('四姊妹看到就接唱，時間內點錯可補按 '+w+'×'+h,async()=>{
-    const {c,list,row,cue,tip,key,result,listeners,won,active,uniforms}=await stage(w,h);
-    assert.equal(row.children.length,4);
-    for(let j=0;j<23;j++){
-      const i=active();assert.ok(i>=0&&cue.textContent.includes(names[i]));
-      assert.ok(list[i].G.userData.speak>0);
-      list.forEach(({G},j)=>{
-        assert.equal(Math.sign(G.userData.look-G.rotation.y),Math.sign(i-j));
-        assert.ok(!G.userData.hop);
-      });
-      const left=parseFloat(cue.style.left);assert.ok(left>0&&left<w);
-      const before=tip.textContent;
-      key(String(1+(i+1)%4));key(String(i+1),true);c.tick(.35);
-      assert.equal(active(),i);assert.equal(tip.textContent,before);
-      if(j%3===0)c.down({target:list[i].G});
-      else if(j%3===1)row.children[i].onclick({stopPropagation:noop});
-      else key(String(i+1));
-      assert.ok(row.children[i].classList.contains('sung'));assert.notEqual(tip.textContent,before);
-      const progress=tip.textContent;
-      key(String(i+1));assert.equal(tip.textContent,progress);
-      c.tick(2);
-    }
-    assert.equal(await result,true);assert.equal(won(),1);assert.equal(listeners.size,0);
-    assert.ok(list.every(({G})=>G.userData.look===undefined));
+  const list=names.map((name,i)=>({name,G:new T.Group(),x:i-1.5,z:0}));
+  const cast={list,byName:name=>list.find(n=>n.name===name)},el=element();
+  Object.assign(el,{clientWidth:w,clientHeight:h});
+  let finish;
+  const over=new Promise(r=>finish=r),c={el,cam,over,finish,ready:true};
+  const PL={tall:()=>w<h,ringAt:()=>calls.rings++,play:async(id,o,run)=>{await run(c);return over}};
+  const G={buzz:noop,good:()=>calls.good++,bad:()=>calls.bad++};
+  const result=window.LakeBamboo({T,H,X,G,cast},PL).song(1,names,[0,0],[0,4.6]);
+  await turn();
+  assert.equal(uniforms.laneR.value.y,1);
+  assert.match(audio.src,/flower-dance/);assert.equal(audio.plays,0);
+  const find=cls=>el.findAll(cls)[0],lanes=el.findAll('beatLane');
+  assert.equal(lanes.length,4);
+  const go=find('beatGo'),words=find('beatWords'),judge=find('beatJudge'),chain=find('beatChain');
+  assert.match(words.textContent,/80%/);
+  const key=(key,type='keydown',repeat=false)=>window.emit(type,{key,repeat});
+  const start=async()=>{go.onclick();await turn()};
+  const at=t=>{audio.currentTime=t;c.tick()};
+  const play=(n,k=letters[n.i])=>{
+    at(n.t);key(k);
+    if(n.h)at(n.t+n.h);
+    key(k,'keyup');
+  };
+  const exit=async(pass=false)=>{
+    if(pass)go.onclick();else c.finish(false);
+    assert.equal(await result,pass);
+    assert.equal(window.count()+document.count(),0);
+    assert.equal(c.tick,null);assert.equal(audio.onended,null);assert.equal(audio.onerror,null);
+    assert.ok(audio.paused&&!audio.src&&audio.loads>0);assert.equal(calls.free,calls.mix);assert.equal(calls.close,1);
+    assert.deepEqual(uniforms.lane.value.toArray(),[1,2,3,4]);
     assert.deepEqual(uniforms.laneR.value.toArray(),[4,0]);
+    assert.equal(el.findAll('beatNote').length,0);
+    assert.ok(lanes.every(l=>!l.classList.contains('pressed')&&!l.classList.contains('sustain')));
+  };
+  return {document,window,c,audio,calls,find,lanes,key,at,start,play,exit,go,words,judge,chain};
+}
+
+test('竹林踏歌：四軌可單指操作，完整演奏 178 拍後回竹林',async()=>{
+  assert.equal(notes.length,178);assert.equal(notes.filter(n=>n.h>0).length,7);
+  assert.ok(notes[0].t>=2&&notes.at(-1).t+notes.at(-1).h<88);
+  const g=await stage();
+  g.key('Enter');await turn();
+  assert.equal(g.audio.currentTime,0);assert.equal(g.audio.paused,false);assert.equal(g.calls.mix,1);
+  for(const [j,n] of notes.entries()){
+    assert.ok(Number.isInteger(n.i)&&n.i>=0&&n.i<4&&n.h>=0);
+    const prev=notes[j-1];
+    if(prev)assert.ok(n.t-prev.t-prev.h>=(prev.h ? .25 : .22),'相鄰箭頭有換鍵時間');
+    g.play(n,[letters[n.i],arrows[n.i],String(n.i+1)][j%3]);
+  }
+  assert.equal(g.chain.textContent,'178 連擊');assert.equal(g.calls.good,0);
+  g.audio.end();
+  assert.match(g.words.textContent,/命中 178 \/ 178/);
+  assert.equal(g.calls.good,1);assert.equal(g.calls.bad,0);assert.ok(g.calls.rings>=178);
+  await g.exit(true);
+});
+
+for(const count of [143,142]){
+  test('80% 門檻：命中 '+count+' / 178 '+(count===143?'通關':'只補最差段'),async()=>{
+    const g=await stage(390,844);await g.start();
+    for(const n of notes.slice(0,count))g.play(n);
+    g.audio.end();
+    assert.ok(g.words.textContent.includes('命中 '+count+' / 178'));
+    assert.equal(g.calls.good,Number(count===143));assert.equal(g.calls.bad,Number(count===142));
+    if(count===142){
+      assert.match(g.go.textContent,/補唱第 7 段/);
+      await g.start();
+      assert.ok(g.audio.currentTime>73&&g.audio.currentTime<75.57);
+      assert.equal(g.calls.mix,1);
+    }
+    await g.exit(count===143);
   });
 }
-test('準時接唱等到下一拍才換人，離開後放開鍵盤',async()=>{
-  const {c,key,result,active,listeners,won,uniforms}=await stage(360,800);
-  const i=active();key(String(i+1));c.tick(.1);assert.equal(active(),i);
-  c.tick(1.1);assert.notEqual(active(),i);
-  c.finish(false);assert.equal(await result,false);assert.equal(listeners.size,0);
-  c.tick(20);assert.equal(won(),0);assert.deepEqual(uniforms.laneR.value.toArray(),[4,0]);
-});
-test('每拍兩秒，只重唱逾時的那一句，四句可依序完成',async()=>{
-  const {c,active,key,tip,cue,row,missed,won,result}=await stage(390,844);
-  const hit=()=>{key(String(active()+1));c.tick(2)};
-  const lengths=[4,5,6,8];
-  for(let n=0;n<lengths.length;n++){
-    const first=active(),before=tip.textContent;
-    assert.match(before,new RegExp('^第 '+(n+1)+' / 4 句'));
-    for(let i=1;i<lengths[n];i++)hit();
-    c.tick(1);assert.equal(row.style['--left'],'0.5');
-    c.tick(.5);assert.ok(row.classList.contains('urgent'));
-    c.tick(.5);assert.equal(active(),-1);assert.equal(missed(),n+1);
-    assert.equal(tip.textContent,before);assert.ok(cue.textContent.includes('第 '+(n+1)+' 句'));
-    key(String(first+1));c.tick(1.1);assert.equal(active(),-1);
-    c.tick(.11);assert.equal(active(),first);assert.equal(tip.textContent,before);
-    assert.equal(row.style['--left'],'1');
-    for(let i=0;i<lengths[n];i++){c.tick(1.99);hit()}
+
+test('補唱依命中率挑最弱段，反覆挑戰只採最高成績，不重加舊分數',async()=>{
+  const g=await stage(844,390);await g.start();
+  const third=notes.filter(n=>n.t>=31.55&&n.t<42.55);
+  assert.equal(third.length,20);
+  // 第一段 15/24，第二段 17/33，第三段 5/20，後四段全對。
+  // 第二段漏拍最多，第三段命中率最低。
+  for(const n of [...notes.slice(0,15),...notes.slice(24,41),...third.slice(0,5),...notes.slice(77)])g.play(n);
+  g.audio.end();assert.match(g.words.textContent,/命中 138 \/ 178/);
+  for(const [made,total] of [[9,142],[2,142],[9,142],[10,143]]){
+    assert.match(g.go.textContent,/補唱第 3 段/);
+    await g.start();assert.ok(g.audio.currentTime>29&&g.audio.currentTime<third[0].t);
+    for(const n of third.slice(0,made))g.play(n);
+    g.at(42.9);assert.equal(g.audio.paused,true,'一段唱完就結算');
+    assert.ok(g.words.textContent.includes('命中 '+total+' / 178'));
+    assert.equal(g.calls.good,Number(total===143));
   }
-  assert.equal(await result,true);assert.equal(missed(),4);assert.equal(won(),1);
+  assert.equal(g.calls.mix,1);await g.exit(true);
 });
-test('轉向或暫離時暫停倒數，重唱提示期間離開不會重啟',async()=>{
-  const {c,active,result,missed,document,listeners}=await stage(844,390);
-  c.ready=false;c.tick(4);c.ready=true;
-  document.hidden=true;c.tick(10);document.hidden=false;
-  assert.equal(missed(),0);
-  c.tick(2);assert.equal(missed(),1);
-  c.finish(false);assert.equal(await result,false);
-  c.tick(4);assert.equal(active(),-1);assert.equal(listeners.size,0);
+
+test('觸控長音放太早會漏拍，按到尾端才算命中，取消事件不重複計分',async()=>{
+  const g=await stage(390,844);await g.start();
+  const pointer={pointerId:7,button:0,preventDefault:noop,stopPropagation:noop};
+  const [a,b]=notes.filter(n=>n.h);
+  const first=g.lanes[a.i],next=g.lanes[b.i];
+  g.at(a.t);first.onpointerdown(pointer);assert.ok(first.classList.contains('sustain'));
+  g.at(a.t+.06);first.onpointerup(pointer);first.onlostpointercapture(pointer);
+  assert.match(g.judge.textContent,/放太早/);assert.equal(g.chain.textContent,'0 連擊');
+  g.at(b.t);next.onpointerdown(pointer);g.at(b.t+b.h);
+  next.onpointerup(pointer);next.onpointercancel(pointer);
+  assert.equal(g.chain.textContent,'1 連擊');
+  g.audio.end();assert.match(g.words.textContent,/命中 1 \/ 178/);
+  await g.exit();
+});
+
+test('隱藏頁面中斷長音，回來可重新按住，失焦和轉向時保留已得分數',async()=>{
+  const g=await stage();await g.start();
+  const [a,b]=notes;
+  g.at(a.t);g.key(letters[a.i]);g.at(a.t+.16);
+  g.document.hidden=true;g.document.emit('visibilitychange');
+  assert.ok(g.audio.paused);assert.equal(g.find('beatNote'),undefined);
+  assert.ok(!g.lanes[a.i].classList.contains('sustain'));
+  g.document.hidden=false;g.document.emit('visibilitychange');assert.ok(g.audio.paused);
+  await g.start();assert.ok(g.audio.currentTime<a.t);
+  g.play(a);g.window.emit('blur');assert.ok(g.audio.paused);
+  await g.start();g.play(a);g.play(b);assert.equal(g.chain.textContent,'2 連擊');
+  g.c.ready=false;g.c.tick();assert.ok(g.audio.paused);
+  g.c.ready=true;await g.start();g.audio.end();
+  assert.match(g.words.textContent,/命中 2 \/ 178/);assert.equal(g.calls.mix,1);
+  await g.exit();
+});
+
+test('音樂時間停止時箭頭不漂移，方向錯誤與鍵盤長按重複事件不多計分',async()=>{
+  const g=await stage();await g.start();
+  const [a,b]=notes;
+  g.at(a.t-.7);const arrow=g.find('beatNote'),pos=arrow.style.bottom;
+  for(let i=0;i<50;i++)g.c.tick(.25);
+  assert.equal(arrow.style.bottom,pos);
+  const wrong=letters[(a.i+1)%4];
+  g.at(a.t);g.key(letters[a.i],'keydown',true);g.key(wrong);
+  assert.match(g.judge.textContent,/方向錯了/);
+  g.key(wrong,'keyup');
+  g.play(b);assert.equal(g.chain.textContent,'1 連擊');
+  await g.exit();
+});
+
+test('舞曲載入失敗可重試，退出後遲到的播放回應不能重開關卡',async()=>{
+  const g=await stage();
+  g.audio.nextPlay=()=>Promise.reject(new Error('blocked'));
+  await g.start();assert.match(g.go.textContent,/重新載入/);assert.ok(g.audio.paused);
+  let resolve;g.audio.nextPlay=()=>new Promise(r=>resolve=r);
+  await g.start();assert.equal(g.audio.plays,2);assert.equal(g.calls.mix,1);
+  await g.exit();const frames=g.calls.frames;resolve();await turn();
+  assert.equal(g.calls.frames,frames);assert.ok(g.audio.paused);assert.equal(g.c.tick,null);
 });

@@ -152,8 +152,35 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
    pl[i].userData.p=1;
    G.tone(fq[i],.55,'sine',.14*v);G.tone(fq[i]*2.02,.18,'triangle',.05*v);hiss(.08,1500,.05)
   };
+  // 和四根竹子同音的青竹笛。短按接下一音，持續吹氣時用合奏的拍長連奏。
+  const keys=[4,5,6,8],beat=.33;
+  let voice=null,ctx=null,finger=-1,direction=1,nextNote=0,attack=0;
+  const quiet=(end=false)=>{
+   if(!voice)return;
+   if(end){voice.end();voice=ctx=null}
+   else voice.off()
+  };
+  const blow=pressed=>{
+   nextNote=beat;
+   if(auto||!window.MZFluteKit?.voice)return;
+   try{
+    const ac=G.ear();
+    if(!ac){quiet();return}
+    if(ctx!==ac){
+     quiet(true);
+     voice=window.MZFluteKit.voice(ac,G.output(ac));ctx=ac;voice.set(.82)
+    }
+    if(finger<=0)direction=1;
+    else if(finger===keys.length-1)direction=-1;
+    else if(pressed&&abs(air-target)>.10)direction=air<target?1:-1;
+    finger+=direction;
+    if(!voice.on)attack=ac.currentTime;
+    voice.on_(keys[finger]);
+    pl[finger].userData.p=1
+   }catch{quiet(true)} // 裝置沒有可用的音效時仍能完成任務。
+  };
   const finish=async()=>{
-   phase='done';source=null;panel.hidden=true;G.good();c.hint('四根竹子都響了！');
+   phase='done';source=null;quiet(true);panel.hidden=true;G.good();c.hint('四根竹子都響了！');
    if(zhu)zhu.G.userData.laugh=3;
    await wait(900);if(closed)return;
    if(outro){
@@ -174,15 +201,20 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
   const down=key=>{
    if(phase==='done'||closed||c.hold||source!==null)return;
    if(phase==='failed'){
-    at=elapsed=outside=0;air=target=.5;
+    at=elapsed=outside=0;air=target=.5;finger=-1;
     for(const g of pl)g.userData.p=g.userData.bow=0;
    }
-   phase='play';source=key;display()
+   phase='play';source=key;blow(true);display()
   };
-  const up=key=>{if(source===key)source=null};
+  const up=key=>{
+   if(source!==key)return;
+   source=null;
+   // 手機輕點可能在同一個音訊區塊內放開。留一點起音，下一次按下會接管同一個聲部。
+   if(voice?.on)voice.off(max(ctx.currentTime,attack+.075))
+  };
   const pause=()=>{
    if(phase!=='play')return;
-   source=null;phase='paused';display()
+   source=null;phase='paused';quiet();display()
   };
   c.down=e=>down(e.pointerId);
   c.up=e=>{if(e.type==='pointercancel'&&source===e.pointerId)pause();else up(e.pointerId)};
@@ -199,7 +231,7 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
   c.el.addEventListener('lostpointercapture',lost);
   c.begun.then(()=>{if(!closed)panel.hidden=false});
   c.over.then(()=>{
-   closed=true;source=null;
+   closed=true;source=null;quiet(true);
    window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);
    window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',pause);
    c.el.removeEventListener('lostpointercapture',lost);
@@ -215,13 +247,14 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
    if(abs(air-target)>radius){
     outside+=dt;
     if(outside>=grace-1e-8){
-     source=null;phase='failed';outside=grace;G.buzz([20,50,20]);
+     source=null;phase='failed';outside=grace;quiet();G.buzz([20,50,20]);
     }
     return
    }
    outside=0;
    if(elapsed>=duration*(at+1)/pl.length){
-    beep(at);pl[at++].userData.bow=1;G.buzz(12);
+    if(voice)pl[at].userData.p=1;else beep(at);
+    pl[at++].userData.bow=1;G.buzz(12);
     if(at===pl.length)finish()
    }
   };
@@ -230,6 +263,7 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
    if(auto&&phase!=='play'&&phase!=='done')down('auto');
    if(phase==='play'){
     for(let left=dt;left>0&&phase==='play';left-=.05)step(min(.05,left));
+    if(phase==='play'&&source!==null&&!auto&&(nextNote-=dt)<=0)blow(false);
     display()
    }
    pl.forEach((g,i)=>{
