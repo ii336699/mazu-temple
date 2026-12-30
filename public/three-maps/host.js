@@ -10,7 +10,7 @@ let ox=6000,zone=null,id=null,lsc=null,lit=null,loading=null,held=false,on=false
 const UP=new T.Vector3(0,1,0),b0=new T.Vector3(),bq=new T.Quaternion();
 /* ---------- 給 walker.js 用的 ---------- */
 function hold(h){const tk_=document.body.classList.contains('lktalk');h=!!h||tk_;window.MZ_YHTALK=tk_;window.MZ_YHBUSY=h;/* 說話的時候人不能走、鏡頭不能轉（主委 12/30 00:42） */if(h===held)return;held=h;if(h){E.release();const p=me();p.path=[];p.target.copy(p.pos);window.MZ_HOLD=true}else window.MZ_HOLD=false}
-function build(root){return {root,base:BASE,renderer,cine:false,
+function build(root){return {root,base:BASE,renderer,cine:false,playerName:()=>E.playerName?.()||'',
  camera(c){const u=c.userData,l=c.layers.mask;c.copy(camera,false);c.userData=u;c.layers.mask=l;/* 小盞和水波畫在第 1 層（倒影裡看不到他），圖層要留著 */c.position.x-=ox;c.updateProjectionMatrix();c.updateMatrixWorld(true)},
  pull(){const p=me().pos;return [p.x-ox,p.y,-V.yaw,(.22-V.pitch)/.8]},
  push(x,z,yaw,pitch){const p=me();if(x!=null){const wx=x+ox,far=hypot(p.pos.x-wx,p.pos.y-z);if(far>.0005){p.pos.set(wx,z);p.target.set(wx,z);p.path=[]}if(far>3){const y=ground(wx,z);p.gy=0;p.root.position.set(wx,y,z);E.focus.set(wx,y+1,z)}}
@@ -87,7 +87,13 @@ function load(){return loading||(loading=(async()=>{
  if(!EM.enter)throw Error('雲湖程式沒有載入');return EM})().catch(e=>{loading=null;document.getElementById('yunhuRoot')?.remove();throw e}))}
 /* ---------- 抓到的馬上進包包；劇情進度跟著存檔走（換手機也在） ---------- */
 const SK='yunhu.story.v2',WK='yunhu.wild.v1',SW='mz.yunhu.story.who',js=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const steps=s=>s?(s.main|0)*100+Object.keys(s.side||{}).length*10+(s.got||[]).length:-1;
+// 舊版 18 仍在幫忙，進度相當於新版 17。同一段內優先保留已完成的晚安約定。
+const steps=s=>{
+ if(!s)return -1;
+ const p=s.part||{},m=s.main===18&&p.night!==1?17:s.main|0;
+ const promised=m===18&&p.night===1&&Number.isInteger(p.eve)&&p.eve>0;
+ return m*100+Object.keys(s.side||{}).length*10+(s.got||[]).length+(promised?1:0)
+};
 /* 進雲湖以前：這支手機的進度是別人的就先收到旁邊；存檔裡的比較多就用存檔裡的 */
 function storyIn(){const d=E.LF(),id=E.uid();if(!d||!id)return;const w=localStorage.getItem(SW)||js(WK)?.who||localStorage.getItem('mz.yunhu.gear.who')||localStorage.getItem('mz.flute.who')||localStorage.getItem('mz.yunhu.furniture.who')||'';if(w&&w!==id){const o=localStorage.getItem(SK);if(o)put(SK+':'+w,o);const m=localStorage.getItem(SK+':'+id);if(m)put(SK,m);else localStorage.removeItem(SK)}put(SW,id);let far=null;try{far=d.yst?JSON.parse(d.yst):null}catch(e){}if(far&&steps(far)>steps(js(SK)))put(SK,d.yst)}
 let outT=0;function storyOut(now){const d=E.LF();if(!d||E.noSave()||localStorage.getItem(SW)!==E.uid())return;const s=localStorage.getItem(SK);if(!s||s===d.yst||s.length>20000)return;const a=js(SK);let old=null;try{old=d.yst?JSON.parse(d.yst):null}catch(e){}if(steps(a)<steps(old))return;const t=performance.now(),big=steps(a)>steps(old);if(!now&&!big&&t-outT<20000)return;outT=t;d.yst=s;E.save();E.profSave()}

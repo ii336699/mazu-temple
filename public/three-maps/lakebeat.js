@@ -2,50 +2,40 @@
 (()=>{
 'use strict';
 function flowerChart(){
- // 實測每小節起點，後半段略快。每列四拍，平常分八格，過門分十六格。
- // 0–3 是由左到右的軌道，點留空，~ 把前一顆箭頭延長一格。
- const fill='0..1..2.3...1...';
+ // 取原曲各小節實測起拍。第一小節聽前奏，之後只在第一、三拍點一下。
  const bars=[
-  // 前奏先聽一小節，讓玩家熟悉單點、長按和左右移動。
-  [.450,'........'],[2.290,'1~~...2.'],[4.136,'3..2..1.'],[5.976,'0..12.3.'],
-  [7.817,'2~~~~.1.'],[9.657,'0..1..2.'],[11.50,'3~~.1...'],[13.33,'0.1.23..'],[15.18,'2.1.01..'],
-  // 第一段鼓點，前後兩組左右對稱。跨小節留出換手空間，快速連點最多兩下。
-  [17.01,'0.1.3.2.'],[18.84,'1.2.3.2.'],[20.68,'0.12..3.'],[22.51,'2.1.0...'],
-  [24.34,'3.2.0.1.'],[26.17,'2.1.0.1.'],[28.01,'3.21..0.'],[29.84,'1.2.3.2.'],
-  // 收鼓後留出空間，再跟著過門的兩個附點八分音符起步。
-  [31.68,'1~~~~...'],[33.50,'2...1..0'],[35.33,'1..2..3.'],[37.17,'2.12.3..'],[39.00,'0.1.2.3.'],
-  [40.83,fill],[42.66,'2.3.1.0.'],[44.49,'2.1.0.1.'],[46.32,'3.21..0.'],
-  [48.15,'1.2.3.2.'],[49.98,'0.1.2.3.'],[51.81,'1.2.3.2.'],[53.64,'0..12..1'],
-  // 強弱交替，短連點與長按輪流出現。
-  [55.47,fill],[57.29,'2.32.1..'],[59.13,'0~~.2..3'],[60.95,'2.10.1..'],
-  [62.78,'3~~.1.0.'],[64.60,'1.23.21.'],
-  // 最後一段呼應開頭，收尾四拍後留給殘響。
-  [66.43,'0.1.3.2.'],[68.26,'1.2.0.1.'],[70.09,'2.3.2.0.'],[71.92,'1...2...3....1..'],
-  [73.74,fill],[75.57,'2.3.1.0.'],[77.39,'1.2.3.2.'],[79.22,'0.1.2.3.'],
-  [81.05,'2.1.0.1.'],[82.88,'3~~~~..2'],[84.70,'1.0.2.3.'],[86.52,'']
+  0.45,2.29,4.136,5.976,7.817,9.657,11.5,13.33,
+  15.18,17.01,18.84,20.68,22.51,24.34,26.17,28.01,
+  29.84,31.68,33.5,35.33,37.17,39.0,40.83,42.66,
+  44.49,46.32,48.15,49.98,51.81,53.64,55.47,57.29,
+  59.13,60.95,62.78,64.6,66.43,68.26,70.09,71.92,
+  73.74,75.57,77.39,79.22,81.05,82.88,84.7,86.52
  ];
- const start=bars[0][0],beat=(bars[bars.length-1][0]-start)/(4*(bars.length-1)),notes=[];
- for(let b=0;b<bars.length-1;b++){
-  const [t,row]=bars[b],step=(bars[b+1][0]-t)/row.length;
-  for(let j=0;j<row.length;j++){
-   if(row[j]==='.')continue;
-   const i=Number(row[j]),on=t+j*step;
-   let held=0;
-   while(row[j+1]==='~'){held++;j++}
-   notes.push({t:Math.round(on*1000)/1000,i,h:Math.round(held*step*1000)/1000})
+ // 每次最多換到隔壁一軌，兩拍之間有時間讓手指移動。
+ const walk=[0,1,2,3,3,2,1,0,1,1,2,2,3,2,1,0];
+ const notes=[],start=bars[0],beat=(bars[bars.length-1]-start)/(4*(bars.length-1));
+ for(let j=1;j<bars.length-1;j++){
+  for(const t of [bars[j],(bars[j]+bars[j+1])/2]){
+   notes.push({t,i:walk[notes.length%walk.length]})
   }
  }
- return {beat,start,notes}
+ // 角色每拍跳舞，金線每兩拍亮起。收尾讓舞步自然延續到音樂結束。
+ const position=t=>{
+  let j=0;
+  while(j+2<bars.length&&bars[j+1]<=t)j++;
+  return 4*(j+(t-bars[j])/(bars[j+1]-bars[j]))
+ };
+ return {beat,notes,position}
 }
 
 const colors=['#ff95ac','#d3aeff','#69edbe','#ffda68'];
 const letters=['D','F','J','K'],arrows=['ArrowLeft','ArrowDown','ArrowUp','ArrowRight'];
 const bounds=[0,16.90,31.55,42.55,55.36,66.32,75.46,89];
-const lead=1.52,grace=.190,perfect=.084,releaseGrace=.130;
+const lead=1.78,grace=.32,perfect=.14;
 const pct=(n,d)=>d?Math.floor(n*1000/d)/10:0;
 const laneFor=k=>arrows.includes(k)?arrows.indexOf(k):/^[1-4]$/.test(k)?+k-1:letters.indexOf(k.toUpperCase());
 function game(c,G,dance,ring){
- const {beat,start,notes}=flowerChart(),goal=Math.ceil(notes.length*4/5);
+ const {beat,position,notes}=flowerChart(),goal=Math.ceil(notes.length*4/5);
  const parts=bounds.slice(1).map((end,j)=>({best:0,seq:notes.filter(n=>n.t>=bounds[j]&&n.t<end)}));
  const stage=c.el,el=(tag,cls,parent,text)=>{
   const d=document.createElement(tag);d.className=cls;
@@ -55,8 +45,8 @@ function game(c,G,dance,ring){
  };
  const a=new Audio('/three-maps/audio/flower-dance.mp3?v=1');
  a.preload='auto';a.playsInline=true;
- let mode='intro',seq=notes,part=-1,last=0,cursor=0,coming=0,combo=0,bestChain=0,hits=0,base=0,perfects=0;
- let freeAudio=null,closed=false,held=null,focus=-1,lastHit=-5,waitPlay=0,pausedAt=0;
+ let mode='intro',seq=notes,part=-1,last=0,cursor=0,coming=0,combo=0,bestChain=0,hits=0,base=0;
+ let freeAudio=null,closed=false,focus=-1,lastHit=-5,waitPlay=0,pausedAt=0;
  const active=new Map(),down=new Map();
  stage.classList.add('sisterSong');
  const hud=el('div','beatHud',stage),meter=el('div','beatMeter',hud);
@@ -88,7 +78,7 @@ function game(c,G,dance,ring){
   mode=which;panel.hidden=false;pause.hidden=true;board.hidden=true;hud.hidden=true;
   tag.textContent=sub;title.textContent=head;words.textContent=info;go.textContent=button||'';go.hidden=!button
  }
- show('intro','梅 蘭 竹 菊　◆　四君子','竹林踏歌','箭頭落到金線時，點亮同方向的箭頭。\n有長尾就按住，直到尾巴收完。\n方向鍵或 D F J K　・　達成 80% 過關','開 始 演 奏');
+ show('intro','梅 蘭 竹 菊　◆　四君子','竹林踏歌','跟著鼓聲，每兩拍點一下。\n箭頭碰到金線，點發亮的那一格。\n方向鍵或 D F J K　・　達成 80% 過關','開 始 演 奏');
  const update=()=>{
   const count=base+hits;
   score.textContent=pct(count,notes.length)+'%';
@@ -113,52 +103,41 @@ function game(c,G,dance,ring){
  }
  function remove(n){const row=active.get(n);if(row){row.icon.remove();active.delete(n)}}
  function resetInput(){
-  down.clear();held=null;
-  for(const {b} of lanes)b.classList.remove('pressed','sustain')
+  down.clear();
+  for(const {b} of lanes)b.classList.remove('pressed','onBeat')
  }
  function clear(){
   for(const n of active.keys())remove(n);
   resetInput();judge.textContent=''
  }
  function consume(ok,msg){
-  const n=seq[cursor++];n.hit=ok;remove(n);held=null;
-  lanes[n.i].b.classList.remove('sustain');
+  const n=seq[cursor++];n.hit=ok;remove(n);
+  lanes[n.i].b.classList.remove('onBeat');
   if(ok){
    hits++;combo++;bestChain=Math.max(bestChain,combo);
-   const full=msg==='完美！';if(full)perfects++;
+   const full=msg==='完美！';
    focus=n.i;lastHit=a.currentTime;burst(n.i,full);feedback(msg,full?'gold':'nice')
   }else{combo=0;feedback(msg,'lost')}
   update()
  }
  function advance(t){
-  if(held&&t>=held.end)consume(true,held.msg);
-  while(cursor<seq.length&&!held&&seq[cursor].t+grace<t)consume(false,'漏拍')
+  while(cursor<seq.length&&seq[cursor].t+grace<t)consume(false,'漏拍')
  }
  function press(i,id){
   if(mode!=='play'||closed||!c.ready||down.has(id)||document.hidden||a.paused||a.seeking)return;
   const t=a.currentTime;advance(t);
   down.set(id,i);lanes[i].b.classList.add('pressed');
-  if(held||cursor>=seq.length)return;
-  // 快速雙拍的判定時間會重疊。漏了前一拍，仍可接住更靠近按鍵時間的下一拍。
-  const prev=seq[cursor],next=seq[cursor+1];
-  if(prev.i!==i&&next?.i===i&&next.t-t<=grace&&next.t-t<t-prev.t)consume(false,'漏拍');
+  if(cursor>=seq.length)return;
   const n=seq[cursor],dt=t-n.t;
-  if(dt< -grace){if(dt>-.34)feedback('太早了','lost');return}
+  if(dt< -grace){if(dt>-.50)feedback('太早了','lost');return}
   if(n.i!==i){consume(false,'方向錯了');return}
   const msg=Math.abs(dt)<=perfect?'完美！':'跟上了！';
-  if(n.h){
-   held={id,end:n.t+n.h,msg};lanes[i].b.classList.add('sustain');
-   focus=i;lastHit=t;burst(i,false);feedback('按住！','nice');return
-  }
   consume(true,msg)
  }
  function release(id){
   if(!down.has(id))return;
   const i=down.get(id);down.delete(id);
   if(![...down.values()].includes(i))lanes[i].b.classList.remove('pressed');
-  if(held?.id!==id||mode!=='play')return;
-  const good=a.currentTime>=held.end-releaseGrace;
-  consume(good,good?held.msg:'放太早')
  }
  function playFrom(t){
   if(closed||!c.ready||document.hidden)return;
@@ -184,16 +163,16 @@ function game(c,G,dance,ring){
  }
  function begin(j){
   part=j;seq=j<0?notes:parts[j].seq;
-  clear();cursor=coming=combo=hits=perfects=0;lastHit=-5;
+  clear();cursor=coming=combo=hits=0;lastHit=-5;
   base=parts.reduce((s,q,k)=>s+(j>=0&&k!==j?q.best:0),0);
-  last=j<0?88:Math.min(88,seq[seq.length-1].t+seq[seq.length-1].h+.56);
+  last=j<0?88:Math.min(88,seq[seq.length-1].t+.56);
   update();playFrom(j<0?0:Math.max(0,seq[0].t-lead-.36))
  }
  function rest(){
   if(closed||!['play','loading'].includes(mode))return;
   ++waitPlay;
   const n=seq[cursor];
-  // 從暫停處前方預演一小段，不重複計分。長音放到一半也能重新接住。
+  // 從暫停處前方預演一小段，不重複計分。
   if(mode==='play')pausedAt=Math.max(0,Math.min(a.currentTime,n?.t??88)-1.45);
   a.pause();clear();coming=cursor;lastHit=-5;
   show('paused','竹 林 踏 歌','歇一拍','保留目前成績，從上一小節接回來。','繼 續')
@@ -222,19 +201,18 @@ function game(c,G,dance,ring){
   coming=Math.max(cursor,coming);
   while(coming<seq.length&&seq[coming].t<=t+lead){
    const n=seq[coming++],icon=el('span','beatNote',lanes[n.i].well);
-   const tail=n.h?el('i','beatTail',icon):null;
-   makeArrow(icon,n.i);active.set(n,{icon,tail})
+   makeArrow(icon,n.i);active.set(n,{icon})
   }
-  for(const [n,{icon,tail}] of active){
-   const holding=n===seq[cursor]&&held;
-   const gap=holding?0:n.t-t;
-   icon.style.bottom=100*gap/lead+'%';
-   icon.style.opacity=String(Math.min(1,(lead-gap)*7));
-   if(tail)tail.style.height=Math.max(0,100*(holding?n.t+n.h-t:n.h)/lead)+'%'
+  for(const [n,{icon}] of active){
+   const gap=n.t-t;
+   icon.style.bottom=100*Math.max(0,gap)/lead+'%';
+   icon.style.opacity=String(Math.min(1,(lead-gap)*7))
   }
+  const next=seq[cursor];
+  lanes.forEach(({b},i)=>b.classList.toggle('onBeat',i===next?.i&&next.t-t<=grace));
   const pulse=Math.max(0,1-(t-lastHit)*3.9);
-  const pos=(t-start)/beat;
-  line.style.opacity=String(.63+.37*Math.pow(Math.cos(pos*Math.PI),6));
+  const pos=position(t);
+  line.style.opacity=String(.63+.37*Math.pow(Math.cos(pos*Math.PI/2),6));
   dance.frame(pos,t>84.65?4:pulse>0?focus:seq[cursor]?.i??-1,pulse);
   if(part>=0&&t>=last)finish()
  }

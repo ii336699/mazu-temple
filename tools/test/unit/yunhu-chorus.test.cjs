@@ -70,13 +70,12 @@ async function stage(w=1280,h=720){
   const find=cls=>el.findAll(cls)[0],lanes=el.findAll('beatLane');
   assert.equal(lanes.length,4);
   const go=find('beatGo'),words=find('beatWords'),judge=find('beatJudge'),chain=find('beatChain');
-  assert.match(words.textContent,/80%/);
+  assert.match(words.textContent,/80%/);assert.match(words.textContent,/兩拍/);assert.doesNotMatch(words.textContent,/長按|按住/);
   const key=(key,type='keydown',repeat=false)=>window.emit(type,{key,repeat});
   const start=async()=>{go.onclick();await turn()};
   const at=t=>{audio.currentTime=t;c.tick()};
   const play=(n,k=letters[n.i])=>{
     at(n.t);key(k);
-    if(n.h)at(n.t+n.h);
     key(k,'keyup');
   };
   const exit=async(pass=false)=>{
@@ -88,127 +87,105 @@ async function stage(w=1280,h=720){
     assert.deepEqual(uniforms.lane.value.toArray(),[1,2,3,4]);
     assert.deepEqual(uniforms.laneR.value.toArray(),[4,0]);
     assert.equal(el.findAll('beatNote').length,0);
-    assert.ok(lanes.every(l=>!l.classList.contains('pressed')&&!l.classList.contains('sustain')));
+    assert.ok(lanes.every(l=>!l.classList.contains('pressed')&&!l.classList.contains('onBeat')));
   };
   return {document,window,c,audio,calls,find,lanes,key,at,start,play,exit,go,words,judge,chain};
 }
 
-test('竹林踏歌：四軌可單指操作，完整演奏 170 拍後回竹林',async()=>{
-  assert.equal(notes.length,170);assert.equal(notes.filter(n=>n.h>0).length,7);
-  assert.ok(notes[0].t>=2&&notes.at(-1).t+notes.at(-1).h<88);
+test('竹林踏歌：四軌可單指操作，完整演奏 92 拍後回竹林',async()=>{
+  assert.equal(notes.length,92);assert.equal(notes.filter(n=>n.h>0).length,0);
+  assert.ok(notes[0].t>=2&&notes.at(-1).t<88);
   const g=await stage();
   g.key('Enter');await turn();
   assert.equal(g.audio.currentTime,0);assert.equal(g.audio.paused,false);assert.equal(g.calls.mix,1);
   for(const [j,n] of notes.entries()){
-    assert.ok(Number.isInteger(n.i)&&n.i>=0&&n.i<4&&n.h>=0);
+    assert.ok(Number.isInteger(n.i)&&n.i>=0&&n.i<4&&n.h===undefined);
     const prev=notes[j-1];
-    if(prev)assert.ok(n.t-prev.t-prev.h>=(prev.h ? .25 : .22),'相鄰箭頭有換鍵時間');
-    // 過門有附點節奏，保留它，檢查是否連續兩次都得在 300 毫秒內換鍵。
-    if(j>1&&n.t-prev.t<.30)assert.ok(prev.t-notes[j-2].t>=.30,'避免三連急按');
+    if(prev){
+      assert.ok(n.t-prev.t>.90&&n.t-prev.t<.94,'固定兩拍點一次');
+      assert.ok(Math.abs(n.i-prev.i)<=1,'每次最多移動一軌');
+    }
+    const pos=chart.position(n.t);
+    assert.ok(Math.abs(pos-4-j*2)<1e-6,'只在每小節的第一、三拍出現');
     g.play(n,[letters[n.i],arrows[n.i],String(n.i+1)][j%3]);
   }
-  assert.equal(g.chain.textContent,'170 連擊');assert.equal(g.calls.good,0);
+  assert.equal(g.chain.textContent,'92 連擊');assert.equal(g.calls.good,0);
   g.audio.end();
-  assert.match(g.words.textContent,/命中 170 \/ 170/);
-  assert.equal(g.calls.good,1);assert.equal(g.calls.bad,0);assert.ok(g.calls.rings>=170);
+  assert.match(g.words.textContent,/命中 92 \/ 92/);
+  assert.equal(g.calls.good,1);assert.equal(g.calls.bad,0);assert.ok(g.calls.rings>=92);
   await g.exit(true);
 });
 
-for(const count of [136,135]){
-  test('80% 門檻：命中 '+count+' / 170 '+(count===136?'通關':'只補最差段'),async()=>{
+for(const count of [74,73]){
+  test('80% 門檻：命中 '+count+' / 92 '+(count===74?'通關':'只補最差段'),async()=>{
     const g=await stage(390,844);await g.start();
     for(const n of notes.slice(0,count))g.play(n);
     g.audio.end();
-    assert.ok(g.words.textContent.includes('命中 '+count+' / 170'));
-    assert.equal(g.calls.good,Number(count===136));assert.equal(g.calls.bad,Number(count===135));
-    if(count===135){
+    assert.ok(g.words.textContent.includes('命中 '+count+' / 92'));
+    assert.equal(g.calls.good,Number(count===74));assert.equal(g.calls.bad,Number(count===73));
+    if(count===73){
       assert.match(g.go.textContent,/補唱第 7 段/);
       await g.start();
       assert.ok(g.audio.currentTime>73&&g.audio.currentTime<75.57);
       assert.equal(g.calls.mix,1);
     }
-    await g.exit(count===136);
+    await g.exit(count===74);
   });
 }
 
 test('補唱依命中率挑最弱段，反覆挑戰只採最高成績，不重加舊分數',async()=>{
   const g=await stage(844,390);await g.start();
   const third=notes.filter(n=>n.t>=31.55&&n.t<42.55);
-  assert.equal(third.length,20);
-  // 第一段 16/24，第二段 15/31，第三段 5/20，後四段全對。
-  // 第二段漏拍最多，第三段命中率最低。
-  for(const n of [...notes.slice(0,16),...notes.slice(24,39),...third.slice(0,5),...notes.slice(75)])g.play(n);
-  g.audio.end();assert.match(g.words.textContent,/命中 131 \/ 170/);
-  for(const [made,total] of [[9,135],[2,135],[9,135],[10,136]]){
+  assert.equal(third.length,12);
+  // 前兩段各 16 拍，第三段 12 拍，後四段 48 拍。第二段漏 9 拍，第三段只漏 8 拍但命中率最低。
+  for(const n of [...notes.slice(0,13),...notes.slice(16,23),...third.slice(0,4),...notes.slice(44)])g.play(n);
+  g.audio.end();assert.match(g.words.textContent,/命中 72 \/ 92/);
+  for(const [made,total] of [[5,73],[2,73],[5,73],[6,74]]){
     assert.match(g.go.textContent,/補唱第 3 段/);
     await g.start();assert.ok(g.audio.currentTime>29&&g.audio.currentTime<third[0].t);
     for(const n of third.slice(0,made))g.play(n);
     g.at(42.9);assert.equal(g.audio.paused,true,'一段唱完就結算');
-    assert.ok(g.words.textContent.includes('命中 '+total+' / 170'));
-    assert.equal(g.calls.good,Number(total===136));
+    assert.ok(g.words.textContent.includes('命中 '+total+' / 92'));
+    assert.equal(g.calls.good,Number(total===74));
   }
   assert.equal(g.calls.mix,1);await g.exit(true);
 });
 
-test('觸控長音放太早會漏拍，按到尾端才算命中，取消事件不重複計分',async()=>{
+test('整首單指輕點，提早或慢 300 毫秒都算命中，放開不會重複計分',async()=>{
   const g=await stage(390,844);await g.start();
   const pointer={pointerId:7,button:0,preventDefault:noop,stopPropagation:noop};
-  const [a,b]=notes.filter(n=>n.h);
-  const first=g.lanes[a.i],next=g.lanes[b.i];
-  g.at(a.t);first.onpointerdown(pointer);assert.ok(first.classList.contains('sustain'));
-  g.at(a.t+.06);first.onpointerup(pointer);first.onlostpointercapture(pointer);
-  assert.match(g.judge.textContent,/放太早/);assert.equal(g.chain.textContent,'0 連擊');
-  g.at(b.t);next.onpointerdown(pointer);g.at(b.t+b.h);
-  next.onpointerup(pointer);next.onpointercancel(pointer);
-  assert.equal(g.chain.textContent,'1 連擊');
-  g.audio.end();assert.match(g.words.textContent,/命中 1 \/ 170/);
-  await g.exit();
+  for(const [j,n] of notes.entries()){
+    const lane=g.lanes[n.i];
+    g.at(n.t+(j%2?.30:-.30));
+    assert.ok(lane.classList.contains('onBeat'));
+    lane.onpointerdown(pointer);lane.onpointerup(pointer);lane.onlostpointercapture(pointer);
+    assert.equal(g.chain.textContent,(j+1)+' 連擊');
+  }
+  g.audio.end();assert.match(g.words.textContent,/命中 92 \/ 92/);await g.exit(true);
 });
-
-test('按早或按晚 185 毫秒都接得住，長音可提早 125 毫秒收尾',async()=>{
-  const g=await stage(390,844);await g.start();
-  const [hold,b,c,d]=notes;
-  g.at(hold.t);g.key(letters[hold.i]);
-  g.at(hold.t+hold.h-.125);g.key(letters[hold.i],'keyup');
-  g.at(b.t-.185);g.key(letters[b.i]);g.key(letters[b.i],'keyup');
-  g.at(c.t+.185);g.key(letters[c.i]);g.key(letters[c.i],'keyup');
-  assert.equal(g.chain.textContent,'3 連擊');
-  g.at(d.t+.20);g.key(letters[d.i]);g.key(letters[d.i],'keyup');
-  assert.equal(g.chain.textContent,'0 連擊');
-  g.audio.end();assert.match(g.words.textContent,/命中 3 \/ 170/);await g.exit();
-});
-
-test('雙拍漏掉第一拍，提前 80 毫秒按對下一拍仍計分，且不會通過亂按',async()=>{
+test('過早點擊不消耗下一拍，晚超過 320 毫秒就算漏拍',async()=>{
   const g=await stage();await g.start();
-  const j=notes.findIndex((n,i)=>i>0&&n.t-notes[i-1].t<.25);
-  assert.ok(j>0);
-  const first=notes[j-1],second=notes[j];
-  for(const n of notes.slice(0,j-1))g.play(n);
-  g.at(second.t-.080);g.key(letters[second.i]);g.key(letters[second.i],'keyup');
-  assert.equal(g.chain.textContent,'1 連擊');
-  assert.equal(g.judge.textContent,'完美！');
-  g.audio.end();assert.ok(g.words.textContent.includes('命中 '+j+' / 170'));
-  await g.exit();
-  const h=await stage();await h.start();
-  h.at(first.t);h.key(letters[second.i]);h.key(letters[second.i],'keyup');
-  assert.equal(h.judge.textContent,'方向錯了');
-  h.audio.end();assert.match(h.words.textContent,/命中 0 \/ 170/);await h.exit();
+  const [a,b,c]=notes;
+  g.at(a.t-.4);g.key(letters[a.i]);g.key(letters[a.i],'keyup');
+  assert.equal(g.chain.textContent,'0 連擊');
+  g.play(a);g.at(b.t+.35);assert.equal(g.chain.textContent,'0 連擊');
+  g.play(c);assert.equal(g.chain.textContent,'1 連擊');
+  g.audio.end();assert.match(g.words.textContent,/命中 2 \/ 92/);await g.exit();
 });
-
-test('隱藏頁面中斷長音，回來可重新按住，失焦和轉向時保留已得分數',async()=>{
+test('隱藏頁面會暫停，失焦和轉向時保留已得分數',async()=>{
   const g=await stage();await g.start();
   const [a,b]=notes;
-  g.at(a.t);g.key(letters[a.i]);g.at(a.t+.16);
+  g.at(a.t-.6);
   g.document.hidden=true;g.document.emit('visibilitychange');
   assert.ok(g.audio.paused);assert.equal(g.find('beatNote'),undefined);
-  assert.ok(!g.lanes[a.i].classList.contains('sustain'));
+  assert.ok(!g.lanes[a.i].classList.contains('onBeat'));
   g.document.hidden=false;g.document.emit('visibilitychange');assert.ok(g.audio.paused);
   await g.start();assert.ok(g.audio.currentTime<a.t);
   g.play(a);g.window.emit('blur');assert.ok(g.audio.paused);
   await g.start();g.play(a);g.play(b);assert.equal(g.chain.textContent,'2 連擊');
   g.c.ready=false;g.c.tick();assert.ok(g.audio.paused);
   g.c.ready=true;await g.start();g.audio.end();
-  assert.match(g.words.textContent,/命中 2 \/ 170/);assert.equal(g.calls.mix,1);
+  assert.match(g.words.textContent,/命中 2 \/ 92/);assert.equal(g.calls.mix,1);
   await g.exit();
 });
 
@@ -234,4 +211,15 @@ test('舞曲載入失敗可重試，退出後遲到的播放回應不能重開�
   await g.start();assert.equal(g.audio.plays,2);assert.equal(g.calls.mix,1);
   await g.exit();const frames=g.calls.frames;resolve();await turn();
   assert.equal(g.calls.frames,frames);assert.ok(g.audio.paused);assert.equal(g.c.tick,null);
+});
+
+test('四君子結束自動收下流雲琴案，小盞說要回去找爺爺',()=>{
+  const story=source('lake');
+  const end=story.slice(story.indexOf('if(!await BB.song'),story.indexOf("{q:3,k:'four'"));
+  assert.match(end,/give\('流雲琴案','大任務二',1\)/);
+  assert.doesNotMatch(end,/await prize|我也要去/);
+  assert.equal(end.match(/await talk\(/g)?.length,1);
+  assert.match(end,/await talk\(id,\[K\+'出來這麼久/);
+  assert.match(end,/出來這麼久，先回去找爺爺一下吧，不然爺爺會擔心我。/);
+  assert.match(story,/m.k!=='last'&&x.q!==m.q/);
 });

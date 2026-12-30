@@ -11,8 +11,16 @@ const slotOf=p=>p<.32||p>=.97?1:p<.5?2:p<.86?3:0;
 const EVE=/夕陽|（傍晚|PL\.shade\(|明天見/;let held=false,ht=0,slow=0;
 function hold(){const m=ST.MAIN[ST.S.main];if(!m||m.zone!=='cloudlake')return false;/* 開場那一幕停在黃昏；認識小盞以後時間就會走，才會有晚上（主委 12/26「為什麼雲湖沒有晚上」） */if(ST.S.main<1)return true;if(ST.S.main<2&&(ST.busy||H.lock||H.brush)&&held)return true;if(m.eve===undefined)m.eve=m.sky!==undefined||EVE.test(String(m.run));if(!m.eve)return false;if(H.lock||H.cam||H.brush)return held||ST.busy;/* 小盞就在旁邊，天色也不要變 */if(m.sky!==undefined&&ST.busy){const k=ST.cast.byName('小盞');if(k&&k.G.visible&&hypot(k.x-X.x,k.z-X.z)<(held?20:14))return true}let g=H.goal||m.at;try{if(typeof g==='function')g=g()}catch{g=null}return !!g&&hypot(g[0]-X.x,g[1]-X.z)<(held?34:26)}
 /* 停住的時候是哪個天色 */const heldSky=()=>{const m=ST.MAIN[ST.S.main],k=typeof m?.sky==='function'?m.sky():m?.sky;return k??1};
+/* 在「陪小盞玩」這一晚，故事時段跟著主線存檔走。小任務會換目標、暫停主線，不能靠距離或 busy 判斷。 */
+function lockedSky(){
+ const m=ST.MAIN[ST.S.main];
+ if(m?.zone!=='cloudlake'||!m.lockSky||H.film)return null;
+ return typeof m.lockSky==='function'&&!m.lockSky()?null:heldSky()
+}
+const phaseSlot=v=>v<.5?1:v<1.5?2:3;
 let slot=null,phase=1,mats=[],moth=null,last=-1;
 window.LakeClock=()=>phase;
+window.LakeClock.locked=lockedSky;
 Y.slot=()=>slot??slotOf(now());Y.night=()=>max(0,phase-1);
 Y.isOut=q=>!q.t||q.t.includes(String(Y.slot()));
 const NAME=['清晨','白天','黃昏','夜晚'],SAY=['天快亮了，湖邊安安靜靜的。','天亮了。','太陽要下山了。','天黑了，晚上的蟲和魚出來了。'];
@@ -20,7 +28,30 @@ const tag=document.createElement('span');tag.id='ywTime';document.getElementById
 /* 有幾種草是自己發亮的顏色，晚上會比旁邊亮很多，跟著暗下來 */
 function gather(){mats=[];moth=null;const seen=new Set();X.scene.traverse(o=>{if(o.isMesh&&/^(坡岸花草|石間草與苔岸)$/.test(o.name)&&o.material.color&&!seen.has(o.material)){seen.add(o.material);mats.push([o.material,o.material.color.clone()])}if(o.name==='白蝴蝶'&&o.material.isShaderMaterial&&!/ywN/.test(o.material.fragmentShader)){const m=o.material;m.uniforms.ywN={value:0};m.fragmentShader='uniform float ywN;\n'+m.fragmentShader.replace(/\}\s*$/,'gl_FragColor.rgb*=mix(vec3(1.),vec3(.52,.62,.78),ywN);}');m.needsUpdate=true;moth=m}})}
 function dim(){const n=Y.night();if(Math.abs(n-last)<.01)return;last=n;for(const [m,c] of mats)m.color.setRGB(c.r*(1-.50*n),c.g*(1-.40*n),c.b*(1-.26*n));if(moth)moth.uniforms.ywN.value=n}
-function frame(dt,free){ht-=dt;if(ht<0){ht=.4;held=hold()}const p=now(),fast=typeof H.sky==='number',hs=fast?H.sky:held?heldSky():1,want=fast||held?hs:sky(p);if(fast)phase=want;/* 停住的黃昏放開以後慢慢變，不要一下子天黑 */if(held)slow=20;else slow=max(0,slow-dt);phase+=Math.sign(want-phase)*min(Math.abs(want-phase),dt*(slow>0&&!held?.06:.35));dim();const s=fast||held?hs<.5?1:hs<1.5?2:3:slotOf(p);if(s!==slot){const old=slot;slot=s;tag.textContent=NAME[s];tag.hidden=false;if(old!==null&&free&&!Y.fishing?.()&&!held&&!fast)Y.toast(SAY[s],3200)}}
-Y.parts.unshift({enter(){held=hold();phase=held?heldSky():sky(now());slot=null;last=-1;gather();dim()},leave(){tag.hidden=true;slot=null},frame});
+function frame(dt,free){
+ const locked=lockedSky(),p=now();
+ if(locked!=null){
+  // 解鎖後第一幀重新判定，不能沿用切換前的目標，也不延遲二十秒。
+  held=true;ht=slow=0;
+ }else if((ht-=dt)<=0){ht=.4;held=hold()}
+ const fast=locked!=null||typeof H.sky==='number';
+ const hs=locked??(fast?H.sky:held?heldSky():1),want=fast||held?hs:sky(p);
+ if(fast)phase=want;
+ else{
+  // 一般黃昏段落結束，沿用原本的漸變。
+  if(held)slow=20;else slow=max(0,slow-dt);
+  phase+=Math.sign(want-phase)*min(Math.abs(want-phase),dt*(slow>0&&!held?.06:.35))
+ }
+ dim();
+ const s=fast||held?phaseSlot(hs):slotOf(p);
+ if(s!==slot){const old=slot;slot=s;tag.textContent=NAME[s];tag.hidden=false;if(old!==null&&free&&!Y.fishing?.()&&!held&&!fast)Y.toast(SAY[s],3200)}
+}
+Y.parts.unshift({enter(){
+ const locked=lockedSky();
+ held=locked!=null||hold();phase=locked??(held?heldSky():sky(now()));
+ slot=null;last=-1;gather();dim();
+ // 第一批魚和蟲在其他模組的 enter() 就會生成。
+ if(locked!=null)frame(0,false)
+},leave(){tag.hidden=true;slot=null},frame});
 Y.clock={now,sky,slotOf,get phase(){return phase},get held(){return held},EVE};
 })();

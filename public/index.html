@@ -934,7 +934,7 @@ const MZ_ENTRY=(()=>{
 if(/^(yunhu-live-|localhost|127\.)/.test(location.host)){
   for(const [file,version] of [["yunhu-trail",4],["yunhu-gate",5]])
     document.write('<script src="/v35/'+file+'.js?v='+version+'"><\/script>');
-  window.MZ_YUNHU_ON=1; document.write('<script src="/three-maps/lakewild/data.js?v=134"><\/script>');
+  window.MZ_YUNHU_ON=1; document.write('<script src="/three-maps/lakewild/data.js?v=135"><\/script>');
 }
 </script>
 <!-- three.js r128, our copy: new paints are prepared in the background (tools/three/patch.py). The original is the spare one -->
@@ -25060,10 +25060,11 @@ HANDLERS.lfNpcTalk=v=>talk(NB[v]);
 HANDLERS.lfDust=()=>{ const d=LF(), n=NB.doc; if((d.dust|0)<8){ npcSheet(n,`星砂要 8 顆才夠做一件喔（你有 ${d.dust|0} 顆）。流星掉下來的地方撿得到。`); return; } let fu=""; try{ fu=ROOMX.grant("m"); }catch(e){} if(!fu){ npcSheet(n,"星空的家具你都收齊了！太了不起了。"); return; } d.dust-=8; save(); try{ profSave(true); chaChing(); }catch(e){} npcSheet(n,`用 8 顆星砂……完成了！這件「${fu}」送你。`); };
 HANDLERS.lfNpcTip=v=>{ const n=NB[v]; npcSheet(n,tipFor(n)); };
 HANDLERS.lfNpcGift=v=>{ const n=NB[v], R=NR(v), d=LF(); if(R.g===today()){ npcSheet(n,"今天已經收過你的禮物了，謝謝你！"); return; } const cnt={}; d.inv.forEach(([id])=>cnt[id]=(cnt[id]||0)+1); const crops=L.cropList?L.cropList():[];
-  if(!Object.keys(cnt).length&&!crops.length&&!Object.keys(GI()).length){ npcSheet(n,"心意到了就好～（你身上還沒有可以送的東西：去釣魚或種東西吧）"); return; }
-  openSheet("lfNpcG","🎁 送給"+n.n,`<p class="lead">要送什麼呢？</p>${Object.keys(cnt).map(id=>`<div class="lf-row"><img src="${fishIcon(id)}" alt=""><div class="t"><b>${FBY[id].n}</b> ×${cnt[id]}</div><button class="primary" data-act="lfNpcGive" data-v="${v}:f:${id}">送</button></div>`).join("")}${crops.map(c=>`<div class="lf-row"><span style="font-size:30px;width:64px;text-align:center">${c.ic}</span><div class="t"><b>${c.n}</b> ×${c.k}</div><button class="primary" data-act="lfNpcGive" data-v="${v}:c:${c.id}">送</button></div>`).join("")}${Object.entries(GI()).map(([id,k])=>`<div class="lf-row">${giIc(id,56)}<div class="t"><b>${esc(giInfo(id).n)}</b> ×${k}</div><button class="primary" data-act="lfNpcGive" data-v="${v}:g:${id}">送</button></div>`).join("")}`); };
+  const gifts=Object.entries(GI()).map(([id,n])=>[id,lakeAvailable(id,n)]).filter(([,n])=>n>0);
+  if(!Object.keys(cnt).length&&!crops.length&&!gifts.length){ npcSheet(n,"心意到了就好～（你身上還沒有可以送的東西：去釣魚或種東西吧）"); return; }
+  openSheet("lfNpcG","🎁 送給"+n.n,`<p class="lead">要送什麼呢？</p>${Object.keys(cnt).map(id=>`<div class="lf-row"><img src="${fishIcon(id)}" alt=""><div class="t"><b>${FBY[id].n}</b> ×${cnt[id]}</div><button class="primary" data-act="lfNpcGive" data-v="${v}:f:${id}">送</button></div>`).join("")}${crops.map(c=>`<div class="lf-row"><span style="font-size:30px;width:64px;text-align:center">${c.ic}</span><div class="t"><b>${c.n}</b> ×${c.k}</div><button class="primary" data-act="lfNpcGive" data-v="${v}:c:${c.id}">送</button></div>`).join("")}${gifts.map(([id,k])=>`<div class="lf-row">${giIc(id,56)}<div class="t"><b>${esc(giInfo(id).n)}</b> ×${k}</div><button class="primary" data-act="lfNpcGive" data-v="${v}:g:${id}">送</button></div>`).join("")}`); };
 HANDLERS.lfNpcGive=v=>{ const [nid,k,...rest]=v.split(":"), id=rest.join(":"), n=NB[nid], R=NR(nid), d=LF(); let ok=false, liked=false;
-  if(k==="f"){ const i=d.inv.findIndex(e=>e[0]===id); if(i>=0){ d.inv.splice(i,1); ok=true; } } else if(k==="g"){ const g=GI(); if(g[id]>0){ giAdd(id,-1); ok=true; } } else if(L.cropTake&&L.cropTake(id)){ ok=true; }
+  if(k==="f"){ const i=d.inv.findIndex(e=>e[0]===id); if(i>=0){ d.inv.splice(i,1); ok=true; } } else if(k==="g"){ const g=GI(); if(lakeAvailable(id,g[id])>0){ giAdd(id,-1); ok=true; } } else if(L.cropTake&&L.cropTake(id)){ ok=true; }
   if(!ok) return; const tg=giftTags(k,id), P=NPC_P[nid]||{like:n.likes||[],hate:[]}, hated=(P.hate||[]).some(t=>tg.includes(t))&&!(P.like||[]).includes(id); liked=!hated&&((P.like||[]).some(t=>tg.includes(t))||(n.likes||[]).includes(id));
   R.g=today(); R.a=Math.max(0,Math.min(100,R.a+(hated?-2:liked?5:3))); save(); try{ (hated?[392,330]:[659,784,988]).forEach((f,q)=>tone(f,.1,.05,"triangle",q*.07)); }catch(e){}
   try{ L.onGift&&L.onGift(nid,k,id,tg); }catch(e){} try{ statInc("npcGift"); }catch(e){} npcSheet(n,hated?(P.hy||"呃……謝謝……"):liked?(P.ly||"哇！這是我最喜歡的！太謝謝你了！"):NPC_NEUTRAL[(Math.random()*NPC_NEUTRAL.length)|0]); };
@@ -27618,7 +27619,7 @@ function bugFirst(){ const d=LF(); d.fb=d.fb||{}; const got=[]; let c=0, g=0;
   [...new Set(bugList())].forEach(id=>{ const b=BUG_BY[id]; if(!b||b[4]<3||d.fb[id]) return; d.fb[id]=1; const leg=b[4]>=4; c+=leg?2000:500; g+=leg?3:1; got.push(`${leg?"🌟 傳說":"✨ 稀有"}・${b[1]}：${leg?2000:500} 平安幣＋扭蛋幣 ${leg?3:1}`); });
   if(!got.length) return false; bag.coins+=c; bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+g); save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.18,.05,"triangle",k*.09)); }catch(e){}
   openSheet("lfBfirst","🎁 收藏家小潘",`<p class="lead">小潘：「天啊！這${got.length>1?"幾":"一"}隻我第一次看你抓到！這是謝禮，請收下！」</p><p>${got.join("<br>")}</p><div class="row"><button class="primary" data-act="lfBugCol">謝謝小潘</button></div>`); return true; }
-HANDLERS.lfBugCol=(noCheck)=>{ if(noCheck!=1&&(mystPan()||bugFirst())) return; openSheet("lfBugCol","🔬 收藏家小潘",`<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button class="secondary" data-act="lfRank" data-v="bug">🏆 抓昆蟲排名</button><button class="secondary" data-act="lfRankAll">小鎮排行榜</button></div><p class="lead">小潘：「昆蟲、化石、古物、寶石，每一樣都是寶貝！賣給我，我會好好收藏。」</p><h4 style="margin:10px 0 4px">昆蟲</h4>${bugSellSheet()}${islBugSell()}${(()=>{ const r=digSellRows(["fossil","old","gem","treasure"],"d"); return r?`<h4 style="margin:10px 0 4px">化石・古物・寶石與丘陵收購</h4>`+r:""; })()}${L.bikeBox?L.bikeBox():""}<h4 style="margin:10px 0 4px">✨ 星砂</h4><p class="note">8 顆星砂可以換一件星空家具（你有 ${LF().dust|0} 顆）。</p><div class="row"><button class="secondary" data-act="lfDustP" ${(LF().dust|0)>=8?"":"disabled"}>用 8 顆星砂換星空家具</button></div>`); };
+HANDLERS.lfBugCol=(noCheck)=>{ if(noCheck!=1&&(mystPan()||bugFirst())) return; openSheet("lfBugCol","🔬 收藏家小潘",`<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button class="secondary" data-act="lfRank" data-v="bug">🏆 抓昆蟲排名</button><button class="secondary" data-act="lfRankAll">小鎮排行榜</button></div><p class="lead">小潘：「昆蟲、化石、古物、寶石，每一樣都是寶貝！賣給我，我會好好收藏。」</p><h4 style="margin:10px 0 4px">昆蟲</h4>${bugSellSheet()}${islBugSell()}${(()=>{ const r=digSellRows(["fossil","old","gem","treasure","yunhu"],"d"); return r?`<h4 style="margin:10px 0 4px">化石・古物・寶石與各地挖寶</h4>`+r:""; })()}${L.bikeBox?L.bikeBox():""}<h4 style="margin:10px 0 4px">✨ 星砂</h4><p class="note">8 顆星砂可以換一件星空家具（你有 ${LF().dust|0} 顆）。</p><div class="row"><button class="secondary" data-act="lfDustP" ${(LF().dust|0)>=8?"":"disabled"}>用 8 顆星砂換星空家具</button></div>`); };
 /* (11/22 主委「八顆星砂換家具換成收藏家換」: 博士 is gone; 小潘 makes the star furniture now) */
 HANDLERS.lfDustP=()=>{ const d=LF(); if((d.dust|0)<8){ toast(`星砂要 8 顆才夠（你有 ${d.dust|0} 顆）`,2400); return; } let fu=""; try{ fu=ROOMX.grant("m"); }catch(e){} if(!fu){ toast("小潘：「星空的家具你都收齊了！太了不起了。」",2800); return; } d.dust-=8; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`小潘：「8 顆星砂……完成了！這件「${fu}」送你。」`,3400); HANDLERS.lfBugCol(1); };
 /* (12/9 主委「身上或冰箱昆蟲園有的昆蟲 跟魚 都會開啟圖鑑 因為送給玩家玩家反應沒有開圖鑑」): every fish in the bag or the fridge and every bug in the bag
@@ -27750,7 +27751,9 @@ const DIGS=[ /* id, name, picture, kind (junk/old/fossil/gem/gift/treasure/tackl
  ["$gacha", "扭蛋幣", "🎟️", "special", 0, 3, [], ""],
  ["$furn", "家具", "🪑", "special", 0, 2, [], ""],
  ["$hat", "頭飾", "🎩", "special", 0, 1, [], ""]];
-const DIG_BY={}; DIGS.concat(HillDig57.all).forEach(q=>{ if(/\.webp$/.test(q[2])) q[2]=MZIMG(q[2]); /* (the test page keeps these pictures in IMG_PACK) */ DIG_BY[q[0]]=q; if(q[3]!=="special") GINFO["dig:"+q[0]]={n:q[1],ic:q[2],cat:q[3],tags:q[6],d:q[7]}; });
+// 雲湖拾珍和小鎮共用背包、送禮與炫耀登記。不要加入小鎮的隨機獎池。
+const lakeDigs=(window.YunhuWild?.digPick?YunhuWild.digs:[]).map(q=>[q.id,q.n,q.pic,"yunhu",q.p,q.w,[],q.d,q]);
+const DIG_BY={}; DIGS.concat(HillDig57.all,lakeDigs).forEach(q=>{ if(/\.webp$/.test(q[2])) q[2]=MZIMG(q[2]); /* (the test page keeps these pictures in IMG_PACK) */ DIG_BY[q[0]]=q; if(q[3]!=="special") GINFO["dig:"+q[0]]={n:q[1],ic:q[2],cat:q[3],tags:q[6],d:q[7]}; });
 // 老王的五件舊釣具。只以實際持有數判定交件，未接以前的挖掘也有效。
 function wangParts57(){
  const g=GI();
@@ -27781,11 +27784,11 @@ const SHOVEL=()=>{ const d=LF(); d.sh=d.sh||{u:0}; return d.sh; };
 const DG={list:[],t:20,act:null,chip:null}; let digNear=null;
 function crackTex(){ return new T.CanvasTexture(cvs0(128,128,(x)=>{ x.strokeStyle="rgba(40,26,14,.85)"; x.lineCap="round"; const br=(x0,y0,a,l,w,dep)=>{ if(dep>4||l<6) return; const x1=x0+Math.cos(a)*l, y1=y0+Math.sin(a)*l; x.lineWidth=w; x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke(); br(x1,y1,a+(Math.random()-.5)*.9,l*.7,w*.7,dep+1); if(Math.random()<.6) br(x1,y1,a+(Math.random()<.5?1:-1)*(.6+Math.random()*.5),l*.55,w*.6,dep+1); };
   for(let k=0;k<5;k++) br(64,64,k/5*6.283+Math.random()*.5,22+Math.random()*10,5,0); const g=x.createRadialGradient(64,64,2,64,64,20); g.addColorStop(0,"rgba(255,230,140,.9)"); g.addColorStop(1,"rgba(255,230,140,0)"); x.fillStyle=g; x.fillRect(0,0,128,128); })); }
-// 雲湖只提供地形。裂縫、鏟子、獎勵及次數都走小鎮同一條流程。
+// 雲湖共用小鎮裂縫與鏟子。一般挖掘使用當地名單，活動地洞保留原獎勵。
 const inLakeDig=()=>!!(window.MZ_YH?.on&&MZ_YH.id==="cloudlake");
 function lakeDigReady(){
   const w=window.YunhuWild;
-  return !window.MZ_YHBUSY&&!window.MZ_YHTALK&&w?.free?.()&&!w.fishing?.()&&!document.getElementById("yhMap");
+  return !!lakeDigs.length&&!window.MZ_YHBUSY&&!window.MZ_YHTALK&&w?.free?.()&&!w.fishing?.()&&!document.getElementById("yhMap");
 }
 function lakeDigSite(x,z){
   const y=window.MZ_YH,g=y.ground(x,z),h=[];
@@ -27797,7 +27800,7 @@ function lakeDigSite(x,z){
   }
   return Math.hypot(h[1]-h[2],h[3]-h[4])<1.3*.65;
 }
-// 保留小鎮排程。雲湖先找視線前方，窄岸再沿等高線找，避免隔著山挑到遠處的平地。
+// 雲湖先找視線前方，窄岸再沿等高線找，避免隔著山挑到遠處的平地。
 function lakeDigSpot(p){
   const y=window.MZ_YH,h=y.ground(p.x,p.y);
   const look=typeof camera!=='undefined'&&camera.getWorldDirection(new T.Vector3());
@@ -27874,7 +27877,23 @@ function shovelMesh(){ /* (11/22 晚 主委「鏟子很怪」: a plain garden sp
 function digStart(){ const o=digNear; if(!o||DG.act||!DG.list.includes(o)||o.hill57!==inHill57()||o.lake!==inLakeDig()||o.lake&&(!lakeDigReady()||Math.hypot(meAv.pos.x-o.x,meAv.pos.y-o.z)>=1.8)||busy()||F||o.hill57&&(!field39()?.active()||false)) return; const FP=!!(window.MZ_FREEPLAY&&MZ_FREEPLAY()); if(!FP&&!enHas(3)) return; /* (11/24 QA: 體力 before the shovel) */ const S=SHOVEL(); if(S.u<=0){ toast("要先有鏟子：小鎮主街的雜貨店（威利）有賣",2600); return; } const dd=LF(); if(dd.dgD!==today()){ dd.dgD=today(); dd.dgN=0; } if(!o.ev&&!FP&&(dd.dgN|0)>=digMax()&&!me.sp){ toast(`今天挖了 ${DIG_DAY} 次，手好痠……明天再挖吧`,2600); return; } if(!FP&&!enPay(3)) return;
   meAv.path=[]; meAv.target.copy(meAv.pos); meAv.faceGoal=Math.atan2(o.x-meAv.pos.x,o.z-meAv.pos.y); const sv=shovelMesh(); const hand=meAv.hands&&meAv.hands[0]; (hand||meAv.root).add(sv); sv.position.set(0,-.1,.05); sv.rotation.set(2.6,0,0);
   DG.act={o,sv,t:0,hits:0}; }
-function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.evd={}))[o.ev]=Date.now(); } else if(!(window.MZ_FREEPLAY&&MZ_FREEPLAY())){ S.u--; const dd=LF(); dd.dgN=(dd.dgN|0)+1; } /* (11/25 活動地洞: the chair's hole costs no shovel use and no daily dig, one per player, and gives something good) */ const DP=o.hill57?HillDig57.all:(o.ev?DIGS.filter(c=>["fossil","gem","treasure"].includes(c[3])||c[0]==="$furn"||c[0]==="$hat"||c[0]==="$coins"):DIGS).filter(c=>!(c[6]||[]).includes("winter")||WINTER.on); /* (the winter things only come up in winter) */ const cc=LF().bcc>Date.now(), W=c=>c[5]*(cc&&c[3]==="fossil"?2:1); /* (12/2 椰子汁: fossils twice as likely for 30 minutes) */ let tot=0; DP.forEach(q=>tot+=W(q)); let r=Math.random()*tot, q=DP[0]; for(const c of DP){ r-=W(c); if(r<=0){ q=c; break; } } if(o.force) q=DP.find(c=>c[0]===o.force)||q;
+function digPrize(o){
+  if(o.lake&&!o.ev){
+    const forced=o.force&&lakeDigs.find(q=>q[0]===o.force);
+    if(forced)return forced;
+    const item=YunhuWild.digPick(o.x-MZ_YH.ox,o.z);
+    return DIG_BY[item.id];
+  }
+  const DP=o.hill57?HillDig57.all:(o.ev?DIGS.filter(c=>["fossil","gem","treasure"].includes(c[3])||c[0]==="$furn"||c[0]==="$hat"||c[0]==="$coins"):DIGS).filter(c=>!(c[6]||[]).includes("winter")||WINTER.on);
+  const cc=LF().bcc>Date.now(),W=c=>c[5]*(cc&&c[3]==="fossil"?2:1);
+  let tot=0;DP.forEach(q=>tot+=W(q));let r=Math.random()*tot,q=DP[0];
+  for(const c of DP){r-=W(c);if(r<=0){q=c;break}}
+  return (o.force&&DP.find(c=>c[0]===o.force))||q;
+}
+function digReward(o){
+  const S=SHOVEL(),q=digPrize(o);
+  if(o.ev){const dd=LF();(dd.evd||(dd.evd={}))[o.ev]=Date.now()}
+  else if(!(window.MZ_FREEPLAY&&MZ_FREEPLAY())){S.u--;const dd=LF();dd.dgN=(dd.dgN|0)+1}
   let ic=q[2], name=q[1], line=q[7], extra="";
   if(q[0]==="$coins"){ const c=50+((Math.random()*6)|0)*50; bag.coins+=c; name=`${c} 平安幣`; line="一小袋錢，誰掉的呢？"; }
   else if(q[0]==="$gacha"){ bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+1); name="扭蛋幣 1 枚"; line="拿去廟埕的招財貓扭蛋機轉頭飾吧。"; }
@@ -27882,7 +27901,7 @@ function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.e
   else if(q[0]==="$hat"){ let k=null; try{ const L2=gachaLeft(); if(L2.length) k=L2[(Math.random()*L2.length)|0]; }catch(e){} if(k){ accState().owned[k]=1; saveBag(); name=`頭飾「${ACC[k].name}」`; line="埋在土裡的頭飾，洗一洗還是好好的！"; ic="🎩"; } else { bag.gacha=Math.min(GACHA_MAX,(bag.gacha||0)+2); name="扭蛋幣 2 枚"; line="頭飾你都有了，換成扭蛋幣。"; } }
   else { giAdd("dig:"+q[0],1);
     // 已入背包，只登錄雲湖圖鑑。舊版 q.d 收件佇列仍由 wild/lake.js 結清。
-    if(o.lake&&window.YunhuWild?.digBy?.[q[0]]){
+    if(o.lake&&!o.ev&&q[3]==="yunhu"){
       const d=LF(),dex=d.yd||(d.yd={}),entry=dex[q[0]]||(dex[q[0]]=[0,Date.now()]);
       entry[0]++;
     }
@@ -27896,7 +27915,7 @@ function digReward(o){ const S=SHOVEL(); if(o.ev){ const dd=LF(); (dd.evd||(dd.e
     }
   }
   save(); try{ profSave(true); statInc("digN"); }catch(e){}
-  const good=["fossil","gem","treasure","tackle"].includes(q[3])||q[0]==="$furn"||q[0]==="$hat"; try{ (good?[659,784,988,1319,1568]:q[3]==="junk"?[523,440]:[659,784,988]).forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){}
+  const good=q[8]?.r>=3||["fossil","gem","treasure","tackle"].includes(q[3])||q[0]==="$furn"||q[0]==="$hat"; try{ (good?[659,784,988,1319,1568]:q[3]==="junk"?[523,440]:[659,784,988]).forEach((f,k)=>tone(f,.12,.05,"triangle",k*.07)); }catch(e){}
   const f0=q[0]==="$furn"?RM_last():null; if(f0&&!digReward.again){ const f=f0; let doneP=false; const go=u=>{ if(doneP) return; doneP=true; digReward.again={ic:u||ic,name,line}; try{ digPop(o,q,good,S); } finally{ digReward.again=null; } }; try{ ROOMX.pic(f,go); }catch(e){ go(null); } setTimeout(()=>go(null),1500); return; }
   digPop(o,q,good,S,ic,name,line); }
 const RM_last=()=>{ try{ const f=ROOMX&&ROOMX.lastF; ROOMX.lastF=null; return f; }catch(e){ return null; } };
@@ -27904,7 +27923,7 @@ function digPop(o,q,good,S,ic,name,line){ if(o.lake&&!inLakeDig())return; if(dig
   /* the thing pops out of the hole, spins up and lands in your hands */ const isImg=/\.webp$|^data:/.test(ic); const tx=new T.Sprite(new T.SpriteMaterial({map:isImg?new T.TextureLoader().load(ic):new T.CanvasTexture(cvs0(128,128,(x)=>{ x.font="92px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(ic,64,70); })),transparent:true,depthWrite:false})); tx.position.set(o.x,o.gy+.2,o.z); tx.scale.set(.1,.1,1); scene.add(tx); DG.pop={s:tx,t:0,o};
   bugPuff(new T.Vector3(o.x,o.gy+.3,o.z),good?"#ffe27a":"#e8d8b0",good?28:16,good?2.6:1.8);
   setTimeout(()=>{if(!o.lake||inLakeDig())digCard(ic,name,line,q,good,S)},900); }
-function digCard(ic,name,line,q,good,S){ const c=document.createElement("div"); c.className="bug-card"; c.innerHTML=`<div class="bc-in ${good?"r4":q[3]==="junk"?"":"r3"}">${good?`<div class="bc-burst"></div>`:""}${/\.webp$|^data:/.test(ic)?`<img src="${ic}" alt="" style="width:132px;height:132px;object-fit:contain;position:relative;animation:bcW 1.2s ease-in-out infinite">`:`<span style="font-size:96px;line-height:1.1;position:relative;animation:bcW 1.2s ease-in-out infinite">${ic}</span>`}<b>${name}</b>${HillDig57.lures.some(l=>l.dig==="dig:"+q[0])?'<span class="bc-r">傳說釣餌</span>':q[3]==="junk"?`<span class="bc-r" style="color:#8a7a6a">……是垃圾</span>`:({fossil:"化石！",gem:"寶石！",treasure:"寶物！",tackle:"古老的釣具！"})[q[3]]?`<span class="bc-r">${({fossil:"化石！",gem:"寶石！",treasure:"寶物！",tackle:"古老的釣具！"})[q[3]]}</span>`:""}<small>${line}</small><small class="bc-u">鏟子還能用 ${Math.max(0,S.u)} 次</small></div>`;
+function digCard(ic,name,line,q,good,S){ const c=document.createElement("div"); c.className="bug-card"; c.innerHTML=`<div class="bc-in ${good?"r4":q[3]==="junk"?"":"r3"}">${good?`<div class="bc-burst"></div>`:""}${/\.webp$|^data:/.test(ic)?`<img src="${ic}" alt="" style="width:132px;height:132px;object-fit:contain;position:relative;animation:bcW 1.2s ease-in-out infinite">`:`<span style="font-size:96px;line-height:1.1;position:relative;animation:bcW 1.2s ease-in-out infinite">${ic}</span>`}<b>${name}</b>${q[3]==="yunhu"?`<span class="bc-r">雲湖・${q[4]==null?"未鑑定":q[8].category}</span>`:HillDig57.lures.some(l=>l.dig==="dig:"+q[0])?'<span class="bc-r">傳說釣餌</span>':q[3]==="junk"?`<span class="bc-r" style="color:#8a7a6a">……是垃圾</span>`:({fossil:"化石！",gem:"寶石！",treasure:"寶物！",tackle:"古老的釣具！"})[q[3]]?`<span class="bc-r">${({fossil:"化石！",gem:"寶石！",treasure:"寶物！",tackle:"古老的釣具！"})[q[3]]}</span>`:""}<small>${line}</small><small class="bc-u">鏟子還能用 ${Math.max(0,S.u)} 次</small></div>`;
   document.body.appendChild(c); c.onclick=()=>c.remove(); setTimeout(()=>{ c.classList.add("out"); setTimeout(()=>c.remove(),400); },2800); }
 L.tick8=dt=>{ try{ digTick(dt); }catch(e){ console.warn("dig",e); }  };
 const inHill57=()=>window.MZ_REGX?.k==="moon"&&meAv.pos.x>2600;
@@ -27914,7 +27933,7 @@ function digTick(dt){ const hill=!!inHill57(),inTown=TOWNX&&TOWNX.on&&!ISL.on&&m
     if(DG.act){const a=DG.act;a.sv.parent?.remove(a.sv);rodDispose(a.sv);meAv.root.scale.set(1,1,1);DG.act=null}
     if(DG.pop){const t=DG.pop.s;scene.remove(t);t.material.map.dispose();t.material.dispose();DG.pop=null}
     while(DG.list.length)digRemove(DG.list[0]);
-    DG.area57=area;DG.t=hill?0:20;digNear=null;c.hidden=true;
+    DG.area57=area;DG.t=hill||lake?0:20;digNear=null;c.hidden=true;
   }
   if(!area){c.hidden=true;return}
   if(lake&&!DG.act&&!DG.pop&&!lakeDigReady()){c.hidden=true;digNear=null;return}
@@ -27930,7 +27949,12 @@ function digTick(dt){ const hill=!!inHill57(),inTown=TOWNX&&TOWNX.on&&!ISL.on&&m
     if(lake&&DG.t<=0){
       for(const o of DG.list.slice())if(!o.ev&&o!==DG.act?.o&&Math.hypot(p.x-o.x,p.y-o.z)>45)digRemove(o);
     }
-    if(DG.t<=0){ DG.t=evD?10+Math.random()*10:90+Math.random()*60; if(DG.list.filter(o=>!o.ev).length<(evD?7:3)&&!digSpawn()&&lake) DG.t=3; }
+    if(DG.t<=0){
+      const count=DG.list.filter(o=>!o.ev).length;
+      // 雲湖可走的湖岸很窄。初到就出現第一處，之後補到五處；照常跟小鎮共用挖掘次數。
+      DG.t=evD?10+Math.random()*10:lake?(count===0?6:30+Math.random()*20):90+Math.random()*60;
+      if(count<(evD?7:lake?5:3)&&!digSpawn()&&lake)DG.t=3;
+    }
     try{ evDigDrops(); }catch(e){ console.warn("evt dig",e); }
   }
   const A=DG.act; if(A){ A.t+=dt; const ph=(A.t%.55)/.55, n=Math.floor(A.t/.55); A.sv.rotation.x=2.6-Math.sin(ph*Math.PI)*1.3; if(A.y0==null) A.y0=meAv.root.position.y; meAv.root.position.y=A.y0+Math.abs(Math.sin(ph*Math.PI))*.12; /* (12/2 「挖東西也是」: from the ground you stand on, not from 0) */ meAv.root.scale.set(1+Math.sin(ph*Math.PI)*.06,1-Math.sin(ph*Math.PI)*.06,1+Math.sin(ph*Math.PI)*.06);
@@ -28052,10 +28076,20 @@ HANDLERS.evGo=v=>{ const p=meAv.pos, min=EVMIN;
 function shovelShop(){ const S=SHOVEL(); return `<h4 style="margin:10px 0 4px">鏟子</h4><div class="lf-row"><img src="${MZIMG("cook/shovel.webp")}" alt="" style="width:56px;height:56px;object-fit:contain"><div class="t"><b>鏟子</b>　${dPrice("tw:grocer",400)} 幣<br><small>地上發光的裂縫可以挖，能挖 30 次。${S.u>0?`（你的還能用 ${S.u} 次）`:""}</small></div><button class="primary" data-act="digBuy">買</button></div>`; }
 HANDLERS.digBuy=()=>{ const S=SHOVEL(), pr=dPrice("tw:grocer",400); if(!me.sp){ if(bag.coins<pr){ try{ buzz(); }catch(e){} toast("平安幣不夠",2000); return; } bag.coins-=pr; } S.u+=30; save(); try{ profSave(true); chaChing(); }catch(e){} toast("威利：「好鏟子！挖到寶要分我看喔！」",2400); grocer(); };
 function hillReserve58(q){return HillDig57.parts.includes(q)&&LF().wang57!==3?1:0}
+function digReserve(q){return q[8]?.reserve||hillReserve58(q)}
+function lakeAvailable(id,n,discard=false){
+  const item=id.startsWith("dig:")&&DIG_BY[id.slice(4)]?.[8];
+  if(item&&item.p==null&&!discard)return 0;
+  return Math.max(0,(n|0)-(item?.reserve||0));
+}
+function lakePrice(q){
+  if(q.p==null)return "　雲湖藏品，未鑑定，暫不收購。";
+  return "　雲湖・"+q.category+"。小潘收購每件 "+q.p+" 平安幣。"+(q.reserve?"替美雲姐保留一件。":"");
+}
 function hillPrice58(q){return "　威利雜貨店、收藏家小潘都收，每件 "+q[4]+" 平安幣。"+(hillReserve58(q)?"替老王保留一件。":"")}
 function digSellRows(kinds,who){ const g=GI(); const ks=Object.keys(g).filter(k=>k.startsWith("dig:")&&DIG_BY[k.slice(4)]&&(HillDig57.all.includes(DIG_BY[k.slice(4)])||kinds.includes(DIG_BY[k.slice(4)][3]))&&DIG_BY[k.slice(4)][4]>0&&g[k]>0);
-  return ks.map(k=>{ const q=DIG_BY[k.slice(4)]; return `<div class="lf-row">${giIc(k,52)}<div class="t"><b>${q[1]}</b> ×${g[k]}　${q[4]} 幣<br><small>${q[7]}${hillReserve58(q)?"　替老王保留一件。":""}</small></div><button class="primary" ${g[k]<=hillReserve58(q)?"disabled":""} data-act="digSell" data-v="${who}:${q[0]}">賣</button></div>`; }).join(""); }
-HANDLERS.digSell=v=>{ const [who,id]=v.split(":"), q=DIG_BY[id]; if(!q||!(GI()["dig:"+id]>0)) return; if(!q[4]||GI()["dig:"+id]<=hillReserve58(q)) return; giAdd("dig:"+id,-1);if(LF().lure57==="dig:"+id&&!GI()["dig:"+id])LF().lure57=""; bag.coins+=q[4]; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`賣了${q[1]}（+${q[4]} 平安幣）`,2000); if(who==="w") grocer(); else if(who==="t") tackle(); else HANDLERS.lfBugCol(); };
+  return ks.map(k=>{ const q=DIG_BY[k.slice(4)]; return `<div class="lf-row">${giIc(k,52)}<div class="t"><b>${q[1]}</b> ×${g[k]}　${q[4]} 幣<br><small>${q[7]}${q[8]?.reserve?"　替美雲姐保留一件。":hillReserve58(q)?"　替老王保留一件。":""}</small></div><button class="primary" ${g[k]<=digReserve(q)?"disabled":""} data-act="digSell" data-v="${who}:${q[0]}">賣</button></div>`; }).join(""); }
+HANDLERS.digSell=v=>{ const [who,id]=v.split(":"), q=DIG_BY[id]; if(!q||!(GI()["dig:"+id]>0)) return; if(!q[4]||GI()["dig:"+id]<=digReserve(q)) return; giAdd("dig:"+id,-1);if(LF().lure57==="dig:"+id&&!GI()["dig:"+id])LF().lure57=""; bag.coins+=q[4]; save(); try{ profSave(true); chaChing(); }catch(e){} toast(`賣了${q[1]}（+${q[4]} 平安幣）`,2000); if(who==="w") grocer(); else if(who==="t") tackle(); else HANDLERS.lfBugCol(); };
 L.digSpawn=digSpawn; L.dig=()=>DG;
 /* ================= 🏡 天后新村 (11/16 主委): 40 houses, ONE owner each and one house per player (the lobby keeps who owns which:
    /houses, /house). The board at the door shows 「售」 and the price, or whose home it is and whether it is open to visitors; the
@@ -28681,7 +28715,7 @@ HANDLERS.lfNq=nid=>{ const c=nqCur(nid); if(!c||c.done||!c.open) return; const i
   const enc=id=>id.replace(/:/g,"~"), dec=s=>s.replace(/~/g,":");
   /* 丟掉東西 (12/16): how many of a town thing may be thrown away, and doing it */
   L.isFish=k=>!!FBY[k];
-  L.bagDelMax=k=>{ const d=LF(); if(FBY[k]) return (d.inv||[]).filter(f=>f[0]===k).length; if(k.startsWith("c_")){ const c=GD2().crop; return c[k.slice(2)]|0; } if(k.startsWith("gi_")) return GI()[dec(k.slice(3))]|0; if(k.startsWith("in_")) return INGD()[k.slice(3)]|0;
+  L.bagDelMax=k=>{ const d=LF(); if(FBY[k]) return (d.inv||[]).filter(f=>f[0]===k).length; if(k.startsWith("c_")){ const c=GD2().crop; return c[k.slice(2)]|0; } if(k.startsWith("gi_")){const id=dec(k.slice(3));return lakeAvailable(id,GI()[id],true)} if(k.startsWith("in_")) return INGD()[k.slice(3)]|0;
     if(k==="g_cg") return d.cg|0; if(k.startsWith("g_pk_")) return (d.pk&&d.pk[k.slice(2)])|0; return 0; };
   L.bagDel=(k,q)=>{ const d=LF(), n=Math.min(q,L.bagDelMax(k)); if(n<=0) return 0;
     if(FBY[k]){ let left=n; for(let i=d.inv.length-1;i>=0&&left>0;i--) if(d.inv[i][0]===k){ d.inv.splice(i,1); left--; } }
@@ -28693,7 +28727,7 @@ HANDLERS.lfNq=nid=>{ const c=nqCur(nid); if(!c||c.done||!c.open) return; const i
     save(); return n; };
   L.bic=(k,cls)=>{ const id=k.slice(3); if(id.startsWith("my_")) return `<span class="bic ${cls||""}" style="background:url(${myPic(+id.slice(3))}) center/contain no-repeat"></span>`; if(id==="q_pearl58")return '<span class="bic '+(cls||'')+'" style="background:url('+HillDig57.path+'pearl58.webp) center/contain no-repeat"></span>'; if(id.startsWith("gi_")){ const g=giInfo(dec(id.slice(3))); return /\.(webp|png|jpg)$|^data:/.test(g.ic)?`<span class="bic ${cls||""}" style="background:url(${g.ic}) center/contain no-repeat"></span>`:em(g.ic,cls); } const P={q_stone:"stone",q_dust:"dust",g_dht:"dht",g_rcp:"rcp",g_spd:"spd",g_pk_duck:"pk_duck",g_pk_siwu:"pk_siwu",g_pk_lu:"pk_lu",g_pk_beef:"pk_beef"}; if(id.startsWith("in_")) P[id]=id; if(P[id]) return `<span class="bic ${cls||""}" style="background:url(${MZIMG("cook/"+P[id]+".webp")}) center/contain no-repeat"></span>`; if(id==="t_net") P[id]="net"+(NETD().t||1); if(/^t_net\d$/.test(id)) P[id]="net"+id.slice(5); if(id==="t_sh") P[id]="shovel"; if(P[id]) return `<span class="bic ${cls||""}" style="background:url(${MZIMG("cook/"+P[id]+".webp")}) center/contain no-repeat"></span>`; return I0(k,cls); };
   L.bagEntries=(out,tab)=>{ E0(out,tab); if(tab!=="all"&&tab!=="goods") return; const d=LF(), g=GI();
-    Object.keys(g).filter(k=>g[k]>0).forEach(k=>{ const q=giInfo(k); out.push({id:"lf:gi_"+enc(k),ic:"lf_gi_"+enc(k),n:g[k],name:q.n,desc:(q.d||"")+(k.startsWith("bug:")&&(BUGDEX()[k.slice(4)]||[])[2]?`　你抓過最大的一隻 ${BUGDEX()[k.slice(4)][2]} 公分。`:"")+(k.startsWith("bug:")?"　可以賣給收藏家小潘（每天 10 隻），或送給鎮上的人。":k.startsWith("dig:")?(HillDig57.all.includes(DIG_BY[k.slice(4)])?hillPrice58(DIG_BY[k.slice(4)]):DIG_BY[k.slice(4)]&&DIG_BY[k.slice(4)][3]==="tackle"?"":"　化石、古物、寶石賣給收藏家小潘，垃圾給威利回收；也可以送人。"):k.startsWith("ck:")||k.startsWith("cz:")?"":"")}); });
+    Object.keys(g).filter(k=>g[k]>0).forEach(k=>{ const q=giInfo(k); out.push({id:"lf:gi_"+enc(k),ic:"lf_gi_"+enc(k),n:g[k],name:q.n,desc:(q.d||"")+(k.startsWith("bug:")&&(BUGDEX()[k.slice(4)]||[])[2]?`　你抓過最大的一隻 ${BUGDEX()[k.slice(4)][2]} 公分。`:"")+(k.startsWith("bug:")?"　可以賣給收藏家小潘（每天 10 隻），或送給鎮上的人。":k.startsWith("dig:")?(DIG_BY[k.slice(4)]?.[8]?lakePrice(DIG_BY[k.slice(4)][8]):HillDig57.all.includes(DIG_BY[k.slice(4)])?hillPrice58(DIG_BY[k.slice(4)]):DIG_BY[k.slice(4)]&&DIG_BY[k.slice(4)][3]==="tackle"?"":"　化石、古物、寶石賣給收藏家小潘，垃圾給威利回收；也可以送人。"):k.startsWith("ck:")||k.startsWith("cz:")?"":"")}); });
     myHave().forEach(i=>out.push({id:"lf:my_"+i,ic:"lf_my_"+i,n:MQ().b[i],name:myKnown()?MYN[i]:"？？？（奇怪的蟲）",desc:["","這是什麼東西？拿去問問收藏家小潘。","小潘說家具行的美雲姐看過這種蟲，拿去問問她。",`神秘昆蟲。送給家具行的美雲姐，一天後可以拿到「${MYFN(i)}」。`][Math.min(3,MQ().s)]}));
     Object.keys(INGD()).filter(k=>INGD()[k]>0&&IB[k]).forEach(k=>out.push({id:"lf:in_"+k,ic:"lf_in_"+k,n:INGD()[k],name:IB[k][1],desc:`雜貨店買的${SEASON.has(k)?"調味料":"食材"}，在家裡的廚房煮菜用。`}));
     const N=NETD(); for(const t of netOwned()) out.push({id:"lf:t_net"+t,ic:"lf_t_net"+t,n:netLeft(t),name:NETS[t].n+(t===N.t?"（手上）":""),desc:`抓蟲用。還能用 ${netLeft(t)} 次。${t===N.t?"現在手上拿的就是這支。":"在背包裡，要用就按「換這支」。"}走近飛來飛去的蟲，按「🦋 抓蟲」。`});
@@ -28720,7 +28754,7 @@ const pgName=(c,k)=>c==="m"?myName(+k):c==="f"?((FBY[k]||{}).n||k):giInfo((c==="
 /* (12/9 01:17 主委「為什麼我還是不能送昆蟲 魚類 跟挖掘道具??」): the chair's 送禮 sheet lists every insect, fish and thing dug up (not taken from the chair's bag) */
 /* 12/27 20:31 主委「以後自動 有新物品昆蟲魚頭飾服飾 都自動幫我加進去送禮清單」: read straight from the registers (BUG_BY / FBY / DIG_BY / MYN) — whatever is entered there, on any map, is
    in this list, in the search and in the raffle's prizes. Never name a map or a kind here to leave it out: a thing taken off for good is marked .gone where it is defined. */
-const pkHill=(k,n)=>pgBound69(k)||HillDig57.all.includes(DIG_BY[k])?n+"（望月丘陵）":n;
+const pkHill=(k,n)=>pgBound69(k)||HillDig57.all.includes(DIG_BY[k])?n+"（望月丘陵）":DIG_BY[k]?.[3]==="yunhu"?n+"（雲湖）":n;
 L.pkCats=()=>[["b","🦋 昆蟲",Object.values(BUG_BY).map(b=>[b[0],pkHill(b[0],b[1])])],["m","✨ 神秘昆蟲",MYN.map((n,i)=>[String(i),n])],["f","🐟 魚",Object.values(FBY).filter(f=>!f.gone).map(f=>[f.id,pkHill(f.id,f.n)])],["d","⛏️ 挖到的東西",Object.values(DIG_BY).filter(q=>pgDigOk(q[0])).map(q=>[q[0],pkHill(q[0],q[1])])]];
 /* what is entered in the game but in no list (the 送禮 page says so to the 主委). Empty = everything is in. */
 L.listMiss=()=>{ const out=[], X=giftIndex(), has=(t,k,c)=>X.some(q=>q.t===t&&q.k===String(k)&&(!c||q.c===c)), named=n=>X.some(q=>q.n.includes(n));
@@ -28735,7 +28769,7 @@ L.pkFishSize=k=>{ const f=FBY[k]; return f?Math.round((f.sz[0]+f.sz[1])/2*10)/10
 const pgIc=(c,k,w)=>c==="m"?`<img src="${myPic(+k)}" alt="" style="width:${w}px;height:${w}px;object-fit:contain">`:c==="f"?`<img src="${fishIcon(k)}" alt="" style="width:${w}px;height:${w}px;object-fit:contain">`:giIc((c==="b"?"bug:":"dig:")+k,w);
 function pgHave(){ const g=GI(), d=LF();
   return { b:Object.keys(g).filter(k=>k.startsWith("bug:")&&g[k]>0&&BUG_BY[k.slice(4)]&&!pgBound69(k.slice(4))).map(k=>({c:"b",k:k.slice(4),n:g[k]})),
-    d:Object.keys(g).filter(k=>k.startsWith("dig:")&&g[k]>0&&pgDigOk(k.slice(4))).map(k=>({c:"d",k:k.slice(4),n:g[k]})),
+    d:Object.keys(g).filter(k=>k.startsWith("dig:")&&lakeAvailable(k,g[k])>0&&pgDigOk(k.slice(4))).map(k=>({c:"d",k:k.slice(4),n:lakeAvailable(k,g[k])})),
     f:d.inv.map(([id,sz],i)=>FBY[id]&&!pgBound69(id)?{c:"f",k:id,i,s:sz}:null).filter(Boolean) }; } /* (12/27 21:00 主委「神秘昆蟲不能互送 只有我能送」: not here, nor in the worker's /pgift) */
 function pgFix(H){ PG.sel=PG.sel.filter(s=>{ if(s.c==="f") return H.f.some(q=>q.i===s.i&&q.k===s.k&&q.s===s.s); const q=H[s.c].find(z=>z.k===s.k); if(!q) return false; s.n=Math.min(s.n,q.n,20); return s.n>0; }); }
 function pgWho(){ PG.to=null; const mine=myPid(); const here=[...remotes.entries()].filter(([id])=>PG_OK(id)&&id!==mine).map(([id,av])=>[id,av.name||"香客"]); try{ const F=window.MZ_FAKE; if(F) F.list().forEach(av=>here.push([F.id(av),F.name(av)])); }catch(e){} here.sort((a,b)=>String(a[1]).localeCompare(String(b[1]),"zh-Hant")); /* (12/8: the make-believe players are listed with the real ones) */
@@ -28799,7 +28833,7 @@ L.pgCard=rows=>{ const ids=[...new Set(rows.map(r=>r.fid).filter(Boolean))], ove
   L.bic=(k,cls)=>String(k).slice(3)==="pg"?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">🎁</span>`:I0(k,cls);
   L.bagEntries=(out,tab)=>{ if(tab==="all"||tab==="goods") out.push({id:"lf:pg",ic:"lf_pg",name:"送禮給玩家",desc:"把昆蟲、魚、挖到的東西送給別的玩家。對方不在線上也收得到，他一上線就會看到通知。"}); E0(out,tab); };
   L.bagActs=(k,e)=>{ if(k==="pg") return `<button class="chip" data-act="pgBag">選人送禮</button>`; const gift=(c,id)=>pgBound69(id)?`<small>望月丘陵限定・不可贈送</small>`:`<button class="chip" data-act="pgFrom" data-v="${c}:${id}">🎁 送給玩家</button>`;
-    if(k.startsWith("my_")) return `<small>神秘昆蟲・不可贈送</small>`; if(k==="gi_bug~cockroach"){ const cm=BUGDEX().cockroach?.[2], code="b:cockroach"+(cm?":"+cm:""); return `<button class="chip" data-act="showSet" data-v="${esc(code)}">✨ 拿出來炫耀</button>`+gift("b","cockroach"); } if(k.startsWith("gi_bug~")&&BUG_BY[k.slice(7)]) return gift("b",k.slice(7)); if(k.startsWith("gi_dig~")&&pgDigOk(k.slice(7))) return gift("d",k.slice(7)); const a=A0(k,e); return FBY[k]?a+gift("f",k):a; }; }
+    if(k.startsWith("my_")) return `<small>神秘昆蟲・不可贈送</small>`; if(k==="gi_bug~cockroach"){ const cm=BUGDEX().cockroach?.[2], code="b:cockroach"+(cm?":"+cm:""); return `<button class="chip" data-act="showSet" data-v="${esc(code)}">✨ 拿出來炫耀</button>`+gift("b","cockroach"); } if(k.startsWith("gi_bug~")&&BUG_BY[k.slice(7)]) return gift("b",k.slice(7)); if(k.startsWith("gi_dig~")&&pgDigOk(k.slice(7))){const id="dig:"+k.slice(7);return lakeAvailable(id,GI()[id])?gift("d",k.slice(7)):DIG_BY[k.slice(7)]?.[8]?.reserve?"<small>替美雲姐保留一件。</small>":"<small>未鑑定・不可贈送</small>"} const a=A0(k,e); return FBY[k]?a+gift("f",k):a; }; }
 HANDLERS.pgBag=()=>L.pgOpen(); HANDLERS.pgFrom=v=>{ const j=v.indexOf(":"); if(pgBound69(v.slice(j+1)))return; L.pgOpen(null,null,[v.slice(0,j),v.slice(j+1)]); };
 
 /* 威利's ingredients */
@@ -31058,7 +31092,7 @@ if(window.MZ_YUNHU_ON){
     const got=new Set((window.MZ_LIFEX.yunhuStory()?.got||[]).map(g=>g&&g.name)); if(!got.size) return; const d=LF(), out=[];
     ROOMX.FURN.forEach((f,i)=>{ if(f.c!=="yunhu"||!got.has(f.n)||(d.yhf|0)>>f.k&1) return; if(!ROOMX.ownId(f.id)&&!ROOMX.giveF(i,1)) return; d.yhf=(d.yhf|0)|1<<f.k; out.push(f.n); });
     if(out.length){ saveBag(); window.MZ_LIFEX.profSave(); toast("🎁 收到雲湖的家具："+out.join("、")+"。回家布置的「我有的」裡面就能擺",5200); } }catch(e){ if(!window.MZ_YHFE){ window.MZ_YHFE=String(e); console.warn("雲湖家具",e); } } },3000);
-  for(const f of ["wild/lake","wild/body","wild/flutekit","three-maps/lakedizi","wild/flute","wild/lakegear"]){ const s=document.createElement("script"); s.src="/"+f+".js?v="+(f==="wild/lake"?"yl3":"yl2"); s.async=false; document.head.appendChild(s); }
+  for(const f of ["wild/lake","wild/body","wild/flutekit","three-maps/lakedizi","wild/flute","wild/lakegear"]){ const s=document.createElement("script"); s.src="/"+f+".js?v="+(f==="wild/lake"?"yl4":"yl2"); s.async=false; document.head.appendChild(s); }
 }
 L.t2=()=>({T2,LV,mlDaily,mlAdd,visNow,antToday,townCore,TOWN:()=>TOWN,ANT,antShots}); /* (for the tests) */
 
@@ -31071,11 +31105,11 @@ const DIG_R={junk:0,old:1,tackle:1,gift:2,fossil:2,special:3,gem:3,treasure:4};
 L.showList=()=>{ const d=LF(), out=[], per={}; const fs=d.inv.concat(FZ().it).filter(q=>q&&FBY[q[0]]&&!FBY[q[0]].gone).sort((a,b)=>(b[1]||0)-(a[1]||0)), seen=new Set();
   fs.forEach(q=>{ const id=q[0], f=FBY[id], cm=Math.round(q[1]||0), c="f:"+id+(cm?":"+cm:""); if(seen.has(c)||(per[id]=(per[id]|0)+1)>3) return; seen.add(c); out.push({c,n:cm?`${f.n} ${cm} 公分`:f.n,img:fishIcon(id),r:f.r|0,s:cm}); });
   const dx=BUGDEX(); bugList().forEach(id=>{ const b=BUG_BY[id]; if(!b) return; const sz=(dx[id]||[])[2]; out.push({c:"b:"+id+(sz?":"+sz:""),n:sz?`${b[1]} ${sz} 公分`:b[1],img:bugPic(id),r:b[4]|0,s:sz||0}); });
-  const g=GI(); Object.keys(g).forEach(k=>{ if(!k.startsWith("dig:")||!(g[k]>0)) return; const q=DIG_BY[k.slice(4)]; if(!q) return; out.push({c:"d:"+q[0],n:q[1],img:q[2],r:DIG_R[q[3]]|0,s:0}); });
+  const g=GI(); Object.keys(g).forEach(k=>{ if(!k.startsWith("dig:")||!(g[k]>0)) return; const q=DIG_BY[k.slice(4)]; if(!q) return; out.push({c:"d:"+q[0],n:q[1],img:q[2],r:q[8]?.r||DIG_R[q[3]]|0,s:0}); });
   myHave().forEach(i=>out.push({c:"m:"+i,n:myName(i),img:myPic(i),r:MYR(i),s:0})); /* (12/27 20:31 主委「神秘昆蟲為啥不能炫耀」) */
   return out.sort((a,b)=>b.r-a.r||b.s-a.s); };
 L.showHas=c=>L.showList().some(q=>q.c===c);
-L.showInfo=c=>{ const [t,id]=String(c||"").split(":"); if(t==="f"&&FBY[id]) return {n:FBY[id].n,r:FBY[id].r|0}; if(t==="b"&&BUG_BY[id]) return {n:BUG_BY[id][1],r:BUG_BY[id][4]|0}; if(t==="d"&&DIG_BY[id]) return {n:DIG_BY[id][1],r:DIG_R[DIG_BY[id][3]]|0}; if(t==="m"&&MYN[+id]) return {n:myName(+id),r:MYR(+id)}; return null; };
+L.showInfo=c=>{ const [t,id]=String(c||"").split(":"); if(t==="f"&&FBY[id]) return {n:FBY[id].n,r:FBY[id].r|0}; if(t==="b"&&BUG_BY[id]) return {n:BUG_BY[id][1],r:BUG_BY[id][4]|0}; if(t==="d"&&DIG_BY[id]) return {n:DIG_BY[id][1],r:DIG_BY[id][8]?.r||DIG_R[DIG_BY[id][3]]|0}; if(t==="m"&&MYN[+id]) return {n:myName(+id),r:MYR(+id)}; return null; };
 /* (19:47 主委「拿魚就用模型啊！還要游動 還有螃蟹章魚海馬 各種不同魚類 怎麼會都用游動的」): the fish's own model, and each kind moves
    its own way — fish wriggle their tails, long ones ripple the whole body, crabs twitch their legs and claws, the octopus curls its arms,
    the squid waves its tentacles, the seahorse sways and flutters its fin, the puffer breathes, the flatfish ripples, the sunfish beats its fins */
@@ -32497,7 +32531,7 @@ const YHG={at:[-35.5,-203],yaw:0}; /* 門在西邊森林小木橋旁的山腳；
 /* 走到西山月洞門前面出現「前往雲湖」 */
 { const t=window.MZ_YUNHU_TRAIL; let b=null; if(t){ t.me=()=>meAv; setInterval(()=>{ try{ if(document.hidden||!meAv) return; t.update?.(); const p=meAv.pos, ok=!PROF.yhLoading&&!window.MZ_YH?.on&&!RGX.k&&!window.MZ_HOLD&&!myFly&&!window.MZ_GLIDE&&!window.moonBusy29&&!document.querySelector("#sheet.open")&&Math.hypot(p.x-t.x,p.y-t.z)<3.4&&t.walk(p.x,p.y);
     if(!ok){ if(b) b.hidden=true; return; } if(!b){ b=document.createElement("button"); b.id="yhGateAct"; b.type="button"; b.className="glass near-chip"; b.textContent="前往雲湖"; b.onclick=()=>{ b.hidden=true; window.MZ_YHGO(); }; document.body.appendChild(b); } b.hidden=false; }catch(e){ if(!t.err){ t.err=String(e); console.warn("月洞門",e); } } },300); } }
-const YHE={LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ try{ profSave(true); }catch(e){} },uid:()=>load("mz.id",""),noSave:()=>!!window.MZ_NOBAGSAVE,T,renderer,walkTo:(x,z)=>walkTo(x,z),scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
+const YHE={playerName:()=>me?.name||'',LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ try{ profSave(true); }catch(e){} },uid:()=>load("mz.id",""),noSave:()=>!!window.MZ_NOBAGSAVE,T,renderer,walkTo:(x,z)=>walkTo(x,z),scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
   view:{get yaw(){return camYaw},set yaw(v){camYaw=v},get pitch(){return camPitch},set pitch(v){camPitch=v},get dist(){return camDist},set dist(v){camDist=v}},
   release:()=>releaseInput35(),stand:()=>{ if(meAv.seat>=0) try{ standUp(); }catch(e){} try{ closeSheet(); }catch(e){} },
   peers:()=>{ try{ syncPeers(roster70); sendPresence(true); }catch(e){ console.warn("雲湖連線",e); } },
@@ -32519,7 +32553,7 @@ function prepareYunhuHost(cover){
       if(window.MZ_YH) return finish();
       try{
         script=document.createElement("script");
-        script.src="/three-maps/host.js?v=17";
+        script.src="/three-maps/host.js?v=18";
         script.onload=()=>finish();
         script.onerror=()=>finish(new Error("host.js"));
         timer=setTimeout(()=>finish(new Error("host.js 載入逾時")),30000);
