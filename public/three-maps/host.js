@@ -37,7 +37,7 @@ function load(){return loading||(loading=(async()=>{
  await Promise.all([...d.querySelectorAll('link[rel=stylesheet]')].map(l=>l.getAttribute('href')).filter(h=>!/^(ui|task)\.css|^bad\//.test(h)).map(h=>add('link',{rel:'stylesheet',href:at(h)})));
  const L=[...d.querySelectorAll('script[src]')].map(s=>s.getAttribute('src')).filter(s=>!/^(three\.min|load|task|routes)\.js|^bad\//.test(s)&&!(/flutekit/.test(s)&&window.FluteKit)&&!(/lakewild\/data/.test(s)&&window.YunhuWild)&&!(/lakedizi/.test(s)&&window.LakeDizi));
  for(const s of L)await add('script',{src:at(s),async:false});
- await add('link',{rel:'stylesheet',href:at('host.css?v=3')});
+ await add('link',{rel:'stylesheet',href:at('host.css?v=5')});
  if(!EM.enter)throw Error('雲湖程式沒有載入');return EM})().catch(e=>{loading=null;document.getElementById('yunhuRoot')?.remove();throw e}))}
 /* ---------- 抓到的馬上進包包；劇情進度跟著存檔走（換手機也在） ---------- */
 const SK='yunhu.story.v2',WK='yunhu.wild.v1',SW='mz.yunhu.story.who',js=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -86,6 +86,10 @@ let hooked=false;function hook(){if(hooked)return;hooked=true;const P0=renderer.
    document.body.classList.toggle('yhCine',!!EM.cine);if(EM.cine||!on||!lsc)return;
    lightSync();if(sky)sky.visible=false;W.cfg='Y';scene.background=null;scene.fog=lsc.fog;this.autoClear=false;M.zone=null;if(M.gw)M.gw.visible=false;if(fe1>.5)mr.visible=false;return P0.call(this,s,c)
   }finally{mr.visible=mv;if(tw){if(camera.fov!==fv0){camera.fov=fv0;camera.updateProjectionMatrix()}camera.position.copy(c0);camera.quaternion.copy(q0);camera.updateMatrixWorld(true)}W.cfg='w';if(sky)sky.visible=k.sv;scene.background=k.bg;scene.fog=k.fog;this.autoClear=k.ac;this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;M.zone=k.z;if(M.gw)M.gw.visible=on?k.gv:true;inside=0}}}
+/* ---------- 出塔、回畫閣（舊的網頁上面那排有，接進小鎮以後要自己畫）；玩小遊戲的時候把小鎮的按鈕收起來，不要跟「先離開」疊在一起 ---------- */
+let outB=null;setInterval(()=>{const q=i=>document.getElementById(i),b=document.body.classList,H=window.LakeStory?.H,play=on&&!!(q('lkBrush')&&!q('lkBrush').hidden||q('lkGame')&&!q('lkGame').hidden||H?.film);b.toggle('yhPlay',play);
+ const ok=on&&id&&id!=='cloudlake'&&!busy&&!play&&!b.contains('lktalk')&&!b.contains('push58')&&!b.contains('book58')&&!b.contains('hopping')&&EM?.ready();if(!ok){if(outB)outB.hidden=true;return}
+ if(!outB){outB=document.createElement('button');outB.id='yhOut';outB.type='button';outB.onclick=()=>{outB.hidden=true;q(id==='shuge'?'leave58':'back58')?.click()};document.body.append(outB)}outB.textContent=id==='shuge'?'出塔':'回畫閣';outB.hidden=false},250);
 /* ---------- 小地圖、大地圖：從能走的地方畫出來 ---------- */
 const MP={};
 function chart(){if(!zone||!EM?.walk)return null;let m=MP[id];if(m)return m;const [w,e,n,s]=zone.bounds,st=max(.6,Math.sqrt((e-w)*(s-n)/40000)),W=Math.ceil((e-w)/st),H=Math.ceil((s-n)/st),cv=document.createElement('canvas');cv.width=W;cv.height=H;
@@ -99,6 +103,6 @@ let big=null;function atlas(arrow){big?.remove();const m=chart();if(!m)return;co
  const end=()=>{o.remove();if(big===o)big=null};o.querySelector('button').onclick=end;c.onclick=e=>{const r=c.getBoundingClientRect(),q=c.width/r.width,x=((e.clientX-r.left)*q-ax)/S+m.w,z=((e.clientY-r.top)*q-ay)/S+m.n;for(let a=0;a<49;a++){const R=a?1+Math.floor((a-1)/12)*1.2:0,u=x+cos(a)*R,v=z+sin(a)*R;if(EM.walk(u,v)){end();E.walkTo(u+ox,v);return}}E.toast('那裡走不過去',1500)}}
 return {mini,atlas,get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
  bounds:()=>zone?zone.bounds:[-90,90,-90,90],
- /* 在屋子裡（畫閣）鏡頭不要穿過牆 */open:(x,z)=>id==='cloudlake'&&zone&&me().pos.x-ox>77?EM.walk(x-ox,z):id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds),
+ /* 在屋子裡（畫閣）鏡頭不要穿過牆 */open:(x,z)=>id==='cloudlake'&&zone?(me().pos.x-ox>77?EM.walk(x-ox,z):hypot(x-ox-2,z+9)>4.9/* 湖心塔的牆 */):id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds),
  area:x=>x>=5600&&x<11600?2+Math.round((x-6000)/1000):0}
 };
