@@ -2127,6 +2127,13 @@ zones.forest=async function(T,scene,options={}) {
  // Remove props after placement, preserving the seeded layout elsewhere.
  if(yunhu)for(const k of ['brush','boulder','flower','fern','reed','crag'])
   treeParts[k]=treeParts[k].filter(([x,,z,s])=>!yunhu.clear(x,z,Math.min(1.25,s*.8)));
+ // The west pass reuses this forest's crowns, seasonal materials and LOD.
+ const apron=yunhu?.banks?.(ground,x0);
+ if(apron){
+  const slopeRand=seeded(17946);
+  apron.plant((x,z,s,y)=>tree(x,z,s,false,false,false,slopeRand,y),
+   (x,z,s,y,i)=>add('brush',x,y,z,s,s*.85,s*.92,undergrowth[i%undergrowth.length],0,i*2.4));
+ }
  const crown=crownBody();
  const shapes={trunk:barkV24(T,.15,.36,1,.11,.6),bough:fork(),root:colorize(new T.CylinderGeometry(.12,1.04,1,8,3),(_,y)=>[.69-.17*y,.64-.17*y,.57-.15*y]),canopy:crown,needles:crown,brush:shrub(true),
   boulder:slateGeometry(),fern:bladePatch('fern'),grass:bladePatch('grass'),reed:bladePatch('reed'),
@@ -3370,7 +3377,7 @@ uniform sampler2D pileMask;
  }
  setPhase(skyDome.material.uniforms.phase?.value??0,skyDome.orbit35);
  // The local extension shares its height function with ray and foot placement.
- const spur=yunhu?.build(T,group,ground);
+ const spur=yunhu?.build(T,group,ground,x0,apron);
  if(spur){paths.push(yunhu.path);landmarks.push({name:'雲湖山徑',x:-115,z:yunhu.center(-115),lookAt:[yunhu.x,yunhu.z]});}
  return {portalVeil69,buildMoonArch68,spawn:[28,-145.5],lookAt:[33,-154],ground:spur?spur.ground:ground,bounds:map.bounds,landmarks,paths,walkToPool,canWalk:spur?(x,z)=>spur.walk(x,z)||canWalk(x,z):canWalk,portal:portalRoot?portal:undefined,
   townLawn,townTrees,townCanopy,updateTownTrees,water35:springWork.water35,meadowShader:meadowGLSL+daylightGLSL,

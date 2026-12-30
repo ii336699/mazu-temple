@@ -30,7 +30,65 @@ function rim(x,z,y){
   const k=smooth(108,113,-x)*smooth(165,133,-x)*smooth(19,7,Math.abs(z-Z));
   return mix(y,Math.min(y,-1.1),k);
 }
-function build(T,group,baseGround,edgeX=-108){
+// One-metre samples shared by the forest's instanced groves and the trail.
+// This apron only carries scenery. The original path keeps its own floor,
+// mouse target and walk mask. Stop before the river on the south side.
+function banks(baseGround,edgeX=-108){
+  const low=-51,high=31,first=-6,last=34,width=last-first+1;
+  const grid=new Float32Array((high-low+1)*width);
+  const index=(d,t)=>(t-low)*width+d-first;
+  for(let t=low;t<=high;t++){
+    const z=Z+t,base=baseGround(edgeX,z);
+    const end=smooth(low,low+10,t)*smooth(high,high-7,t);
+    for(let d=first;d<=last;d++){
+      const x=edgeX-d,a=Math.abs(z-center(x));
+      const swell=.85*Math.sin(.32*t+.18*d)+.47*Math.cos(.57*t-.31*d)+.25*Math.sin(.68*d+.73*t);
+      const rise=smooth(-3.6,15,d+1.6*swell);
+      const ridge=base+.28+.19*swell+rise*(6.6+1.45*swell)
+        +1.35*Math.sin(t*.11-d*.16)*smooth(1,10,d);
+      // The inside cheeks tuck just under the old shoulders. Ease into two
+      // higher, asymmetric spurs beyond the pines and dip behind the arch.
+      const below=mix(base,Y,smooth(101,117.8,-x))-.64;
+      // The old map ends four metres earlier, before the trail rises.
+      // Cover that seam too, without raising the walkable centre.
+      const skirt=base+.04-.75*smooth(3,2,a);
+      const valley=Math.max(skirt,mix(below,ridge,smooth(2.8,12+.9*swell,a)));
+      const outer=smooth(29+2*swell,17,d);
+      // Keep the overlap with the walkable meadow below ankle height.
+      const inner=smooth(-4.25-1.12*Math.cos(t*.53)+.46*Math.sin(t*1.1),-.85,d);
+      const limit=base+.071+.025*Math.cos(t*.91)+Math.max(0,d)*.66;
+      grid[index(d,t)]=mix(base-.52,mix(-2.5,Math.min(limit,valley),outer),end*inner);
+    }
+  }
+  function height(x,z){
+    const u=edgeX-x,v=z-Z,d=Math.floor(u),t=Math.floor(v);
+    const k=index(d,t),fx=u-d,fz=v-t;
+    const a=grid[k],b=grid[k+1],c=grid[k+width],e=grid[k+width+1];
+    return fx+fz<=1?a+(b-a)*fx+(c-a)*fz:e+(b-e)*(1-fz)+(c-e)*(1-fx);
+  }
+  function plant(tree,brush){
+    // Group by slope and leave the gate silhouette and approach clear.
+    for(const [d,t,s] of [[2,-41,1.1],[6,-38,.81],[3,-32,.92],[11,-30,1.2],
+      [4,-24,.82],[8,-22,1.07],[2,-18,.68],[13,-17,.92],[7,-14,.74],
+      [3,-10.6,.86],[11,-8.5,.67],[18,-11,.78],[20,-7.5,.54],
+      [16,9,.63],[9,8.7,.78],[4,12.7,.73],[13,14.6,.89],[7,17.2,.97],
+      [2.2,19.3,.78],[10,23,.84],[4,25,1.12],[1.5,26.8,.69]]){
+      const x=edgeX-d,z=Z+t;
+      tree(x,z,s,height(x,z)-.12);
+    }
+    for(let i=0;i<32;i++){
+      const t=i<19?-42+1.94*i:6.5+1.64*(i-19);
+      const d=.15+3.3*(.5+.5*Math.cos(i*2.39))+(i%4===2?6:0);
+      for(let j=0;j<(i%3===0&&!window.MZ_PHONE?2:1);j++){
+        const x=edgeX-d-j*.66,z=Z+t+Math.sin(i*1.7+j);
+        const s=1.04+.32*Math.cos(i*3.91+j*1.57);
+        brush(x,z,s,height(x,z)-.08,i*3+j);
+      }
+    }
+  }
+  return {low,high,first,last,width,grid,height,plant};
+}
+function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
   const root=new T.Group();
   root.name='西山・通往雲湖的石徑';group.add(root);
   const mobile=!!window.MZ_PHONE;
@@ -114,7 +172,7 @@ function build(T,group,baseGround,edgeX=-108){
   }
   const floor=ridge.finish('山徑・土坡與崖面',rockMat,false);floor.userData.floor=1;
   // Closed, irregular bevelled slabs and mossy stones, batched once.
-  function rock(x,z,rx,rz,h,slab=false){
+  function rock(x,z,rx,rz,h,slab=false,y=surface(x,z)){
     const small=rx<.35,n=slab?10:small?5:7,off=rand()*TAU,turn=(rand()-.5)*.65;
     const shape=Array.from({length:n},(_,i)=>{
       const a=off+i/n*TAU,s=.84+rand()*.25,U=rx*Math.cos(a)*s,V=rz*Math.sin(a)*s;
@@ -122,7 +180,7 @@ function build(T,group,baseGround,edgeX=-108){
     });
     const pigment=C(pick(slab?[0xb5a296,0xb7a79a,0xb6a698,0xb0a394]:[0x928477,0x8f8677,0x817975,0x9a917d,0x8a7970]));
     const moss=C(pick([0x8eac3e,0x98a83c,0x829d37,0x798e40]));
-    const y=surface(x,z),slope=slab?(level(x+.05,z)-level(x-.05,z))*10:0;
+    const slope=slab?(level(x+.05,z)-level(x-.05,z))*10:0;
     const rings=slab?[[1,-.9],[1,.21],[.90,.82],[.64,1]]:small?[[1,-.51],[.6,.76]]:[[.92,-1.55],[1,.34],[.81,.78],[.49,1]];
     let last;
     for(let j=0;j<rings.length;j++){
@@ -160,11 +218,10 @@ function build(T,group,baseGround,edgeX=-108){
     }
   }
   for(const [x,z,r,h] of [[-121.3,-184.8,1.7,2.05],[-119.7,-183.88,1.31,1.27],[-117.8,-183.25,1.15,1.19],[-121.6,-175.85,1.19,.63],[-120.5,-176.5,.95,.61],[-118.6,-176.91,.8,.48]])rock(x,z,r,r*.87,h);
-  stone.finish('青石汀步・青苔山岩',rockMat);
   // Wild daisies and grass blades. All local to the route with one colour pass.
   const blades=[0x66882e,0x97ad31,0x9cb43a,0x7a982a,0x638735,0x98b941];
-  function tuft(x,z,h,flower){
-    const y=surface(x,z)-.036;
+  function tuft(x,z,h,flower,base=surface(x,z)){
+    const y=base-.036;
     for(let j=0;j<(mobile?4:6);j++){
       const a=j*2.4+rand(),dx=Math.cos(a),dz=Math.sin(a),w=.023+rand()*.037,r=.06+rand()*.19;
       const col=pick(blades);
@@ -189,6 +246,43 @@ function build(T,group,baseGround,edgeX=-108){
       if(!socket(a,b))tuft(a,b,.16+rand()*.21,k<2&&j%3!==0);
     }
   }
+  // Keep the new scenery out of the raycast floor. Share the stone batch
+  // (and its grain) so the banks add no materials or render passes.
+  const {low,high,first,last,width,grid,height}=apron;
+  const meadow=C(0x8abb65),moss=C(0x83a850),grove=C(0x508257),far=C(0x397763);
+  for(let t=low;t<=high;t++)for(let d=first;d<=last;d++){
+    const x=edgeX-d,z=Z+t,y=grid[(t-low)*width+d-first];
+    const w=Math.sin(.52*t+.23*d)+.5*Math.cos(.88*t-.61*d);
+    const tint=meadow.clone().lerp(moss,smooth(.6,7,d+1.4*w))
+      .lerp(grove,smooth(2,13,d+1.5*w)*smooth(3,16,Math.abs(t)))
+      .lerp(far,smooth(14,23,d+w));
+    const k=stone.v(x,y,z,tint,.98+.064*w+.11*(rand()-.5));
+    if(d>first&&t>low)stone.i.push(k-width-1,k-width,k-1,k-width,k,k-1);
+  }
+  for(const side of [-1,1]){
+    for(let i=0;i<12;i++){
+      const d=rand()*14+.32,t=side*(5.6+rand()*18),r=.45+rand()*.93;
+      const x=edgeX-d,z=Z+t;
+      if(Math.abs(z-center(x))<5.1)continue;
+      rock(x,z,r,r*.86,r*(.51+.48*rand()),false,height(x,z));
+      rock(x+.78*r,z+side*r*.63,r*.57,r*.44,r*.41,false,height(x+.78*r,z+side*r*.63));
+    }
+    for(let i=0;i<(mobile?12:20);i++){
+      const z=Z+side*(5.3+rand()*21),x=edgeX+.67+rand()*.85;
+      for(let j=0;j<5;j++){
+        const u=x+rand()-.5,v=z+1.5*rand()-.75;
+        tuft(u,v,.19+rand()*.24,j===0,height(u,v));
+      }
+    }
+    for(let i=0;i<(mobile?17:29);i++){
+      const x=edgeX+1.52-15*rand(),z=Z+side*(4.7+rand()*19);
+      for(let j=0;j<5;j++){
+        const u=x+1.2*rand()-.6,v=z+.85*rand()-.43;
+        tuft(u,v,.19+rand()*.28,j<2,height(u,v));
+      }
+    }
+  }
+  stone.finish('青石汀步・青苔山岩',rockMat);
   garden.finish('迎風野菊・黃白花叢',gardenMat,false);
   // Two original Yunhu v131 pines (three-maps/cloudlake.js). Keep the source
   // seeds, branching, brush atlas and pigments. Fewer rings on small twigs,
@@ -402,5 +496,5 @@ function build(T,group,baseGround,edgeX=-108){
   if(window.MZ_YUNHU_GATE)window.MZ_YUNHU_GATE(T,root,ground);
   return {root,ground,walk,floor};
 }
-window.MZ_YUNHU_TRAIL={x:X,y:Y,z:Z,path,center,walk,atEdge,clear,rim,build};
+window.MZ_YUNHU_TRAIL={x:X,y:Y,z:Z,path,center,walk,atEdge,clear,rim,banks,build};
 })();
