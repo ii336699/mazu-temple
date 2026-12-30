@@ -9,20 +9,20 @@ function flowerChart(){
   // 前奏先聽一小節，讓玩家熟悉單點、長按和左右移動。
   [.450,'........'],[2.290,'1~~...2.'],[4.136,'3..2..1.'],[5.976,'0..12.3.'],
   [7.817,'2~~~~.1.'],[9.657,'0..1..2.'],[11.50,'3~~.1...'],[13.33,'0.1.23..'],[15.18,'2.1.01..'],
-  // 第一段鼓點，前後兩組左右對稱。
-  [17.01,'0.1.3.2.'],[18.84,'1.2.3.21'],[20.68,'0.12..3.'],[22.51,'2.1.0...'],
-  [24.34,'3.2.0.1.'],[26.17,'2.1.0.12'],[28.01,'3.21..0.'],[29.84,'1.2.3.2.'],
+  // 第一段鼓點，前後兩組左右對稱。跨小節留出換手空間，快速連點最多兩下。
+  [17.01,'0.1.3.2.'],[18.84,'1.2.3.2.'],[20.68,'0.12..3.'],[22.51,'2.1.0...'],
+  [24.34,'3.2.0.1.'],[26.17,'2.1.0.1.'],[28.01,'3.21..0.'],[29.84,'1.2.3.2.'],
   // 收鼓後留出空間，再跟著過門的兩個附點八分音符起步。
   [31.68,'1~~~~...'],[33.50,'2...1..0'],[35.33,'1..2..3.'],[37.17,'2.12.3..'],[39.00,'0.1.2.3.'],
-  [40.83,fill],[42.66,'2.3.1.0.'],[44.49,'2.1.0.12'],[46.32,'3.21..0.'],
-  [48.15,'1.2.3.21'],[49.98,'0.1.2.3.'],[51.81,'1.2.3.21'],[53.64,'0..12..1'],
+  [40.83,fill],[42.66,'2.3.1.0.'],[44.49,'2.1.0.1.'],[46.32,'3.21..0.'],
+  [48.15,'1.2.3.2.'],[49.98,'0.1.2.3.'],[51.81,'1.2.3.2.'],[53.64,'0..12..1'],
   // 強弱交替，短連點與長按輪流出現。
   [55.47,fill],[57.29,'2.32.1..'],[59.13,'0~~.2..3'],[60.95,'2.10.1..'],
   [62.78,'3~~.1.0.'],[64.60,'1.23.21.'],
   // 最後一段呼應開頭，收尾四拍後留給殘響。
-  [66.43,'0.1.3.2.'],[68.26,'1.2.0.1.'],[70.09,'2.3.2.10'],[71.92,'1...2...3....1..'],
-  [73.74,fill],[75.57,'2.3.1.0.'],[77.39,'1.2.3.21'],[79.22,'0.1.2.3.'],
-  [81.05,'2.1.0.12'],[82.88,'3~~~~..2'],[84.70,'1.0.2.3.'],[86.52,'']
+  [66.43,'0.1.3.2.'],[68.26,'1.2.0.1.'],[70.09,'2.3.2.0.'],[71.92,'1...2...3....1..'],
+  [73.74,fill],[75.57,'2.3.1.0.'],[77.39,'1.2.3.2.'],[79.22,'0.1.2.3.'],
+  [81.05,'2.1.0.1.'],[82.88,'3~~~~..2'],[84.70,'1.0.2.3.'],[86.52,'']
  ];
  const start=bars[0][0],beat=(bars[bars.length-1][0]-start)/(4*(bars.length-1)),notes=[];
  for(let b=0;b<bars.length-1;b++){
@@ -41,7 +41,7 @@ function flowerChart(){
 const colors=['#ff95ac','#d3aeff','#69edbe','#ffda68'];
 const letters=['D','F','J','K'],arrows=['ArrowLeft','ArrowDown','ArrowUp','ArrowRight'];
 const bounds=[0,16.90,31.55,42.55,55.36,66.32,75.46,89];
-const lead=1.52,grace=.168,perfect=.084;
+const lead=1.52,grace=.190,perfect=.084,releaseGrace=.130;
 const pct=(n,d)=>d?Math.floor(n*1000/d)/10:0;
 const laneFor=k=>arrows.includes(k)?arrows.indexOf(k):/^[1-4]$/.test(k)?+k-1:letters.indexOf(k.toUpperCase());
 function game(c,G,dance,ring){
@@ -138,8 +138,11 @@ function game(c,G,dance,ring){
   if(mode!=='play'||closed||!c.ready||down.has(id)||document.hidden||a.paused||a.seeking)return;
   const t=a.currentTime;advance(t);
   down.set(id,i);lanes[i].b.classList.add('pressed');
-  const n=seq[cursor];if(!n||held)return;
-  const dt=t-n.t;
+  if(held||cursor>=seq.length)return;
+  // 快速雙拍的判定時間會重疊。漏了前一拍，仍可接住更靠近按鍵時間的下一拍。
+  const prev=seq[cursor],next=seq[cursor+1];
+  if(prev.i!==i&&next?.i===i&&next.t-t<=grace&&next.t-t<t-prev.t)consume(false,'漏拍');
+  const n=seq[cursor],dt=t-n.t;
   if(dt< -grace){if(dt>-.34)feedback('太早了','lost');return}
   if(n.i!==i){consume(false,'方向錯了');return}
   const msg=Math.abs(dt)<=perfect?'完美！':'跟上了！';
@@ -154,7 +157,7 @@ function game(c,G,dance,ring){
   const i=down.get(id);down.delete(id);
   if(![...down.values()].includes(i))lanes[i].b.classList.remove('pressed');
   if(held?.id!==id||mode!=='play')return;
-  const good=a.currentTime>=held.end-.105;
+  const good=a.currentTime>=held.end-releaseGrace;
   consume(good,good?held.msg:'放太早')
  }
  function playFrom(t){
