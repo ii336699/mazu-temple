@@ -64,127 +64,156 @@ const stream=(c,color='#d79a4a')=>{const N=26,R=9,g=new T.BufferGeometry(),P=new
   for(const o of dr){const u=o.userData;if(!o.visible)continue;u.t+=dt;u.v[1]-=2.6*dt;o.position.x+=u.v[0]*dt;o.position.y+=u.v[1]*dt;o.position.z+=u.v[2]*dt;if(o.position.y<u.y||u.t>.5)o.visible=false}return head>=1&&tail===0}}};
 /* 壺嘴在哪裡（茶壺歪著也對） */const spout=(pot,v)=>{pot.updateMatrixWorld(true);return pot.localToWorld(v.set(.196,.150,0))};
 /* 杯子上的線：裡面一圈、外面一圈，從上面、旁邊都看得到 */const mark=(l,color)=>{const y=.046+.09*l,g=new T.Group(),r=y<.10?.062+(y-.056)/.044*.028:.09+(y-.10)/.043*.012,R=y<.05?.042+(y-.022)/.028*.028:y<.10?.07+(y-.05)/.05*.028:.098+(y-.10)/.042*.010,mt=new T.MeshBasicMaterial({color,transparent:true});for(const [q,w] of [[r,.0042],[R+.001,.0034]]){const o=mk(new T.TorusGeometry(q,w,8,48),mt);o.rotation.x=PI/2;o.position.y=y;o.castShadow=false;g.add(o)}g.userData.mt=mt;return g};
-/* 五盞歸位：杯蓋和杯墊都看得到，兩兩調換，配對順序自由。 */
-function cupSeal(i){
- const cv=document.createElement('canvas');cv.width=cv.height=256;
- const a=cv.getContext('2d'),ink=['#ae3556','#316849','#d55c20','#324983','#006d79'][i];
- a.translate(128,128);
- const dot=(x,y,r,col)=>{a.fillStyle=col;a.beginPath();a.arc(x,y,r,0,2*PI);a.fill()};
- const draw=(p,col=ink)=>{a.fillStyle=col;a.fill(new Path2D(p))};
- dot(0,0,128,'#faf2d6');dot(0,0,122,ink);dot(0,0,116,'#fff8e8');
- if(i===0){
-  for(let j=0;j<5;j++){dot(0,-54,41,ink);a.rotate(PI*.4)}
-  dot(0,0,24,'#ffcf64');
-  for(let j=0;j<5;j++){dot(0,-37,6,'#fff8c9');a.rotate(PI*.4)}
- }else if(i===1){
-  draw('M-62 78 L-39 21 L-27 26 L-42 87 Z M-37 13 L-12 -44 L-1 -39 L-24 18 Z M-10 -51 L11 -92 L21 -88 L2 -46 Z');
-  draw('M-5 -40 Q42 -93 87 -48 Q45 -55 -5 -40 M-5 -40 Q66 -36 77 29 Q50 -12 -5 -40 M-5 -40 Q29 21 11 79 Q-8 39 -5 -40 M-38 24 Q-94 -3 -83 -66 Q-57 -18 -38 24 M-38 24 Q-66 0 -99 18 Q-75 31 -38 24');
- }else if(i===2){
-  draw('M-92 0 Q-29 -94 48 -19 L94 -55 Q77 0 94 55 L46 19 Q-36 85 -92 0 M-47 -33 Q-29 -77 14 -64 L7 -34 M-40 32 Q-9 81 19 66 L-1 31');
-  dot(-52,-7,9,'#fffbe4');dot(-52,-7,4,'#332e23');
- }else if(i===3){
-  dot(-8,1,85,ink);dot(24,-23,76,'#fff8e8');
-  draw('M34 -67 Q35 -23 78 -19 Q35 -16 34 29 Q30 -15 -11 -19 Q30 -23 34 -67','#d58712');
- }else{
-  draw('M-98 45 L-39 -57 L-15 -22 L11 -77 L96 45 Z M-73 57 Q-24 52 78 61 L-24 78 Z');
-  draw('M-55 -11 L-39 -40 L-21 -10 L-40 -21 Z M-7 -8 L12 -54 L46 -4 L20 -15 L8 5 L5 -13 Z','#fff8e8');
- }
- const tx=new T.CanvasTexture(cv);tx.encoding=T.sRGBEncoding;return tx;
-}
+/* 爺爺的藏杯遊戲。玩偶跟著杯子走，停下來才可以掀蓋。 */
 async function cups(id,k){
- const S=env.S,goal=[0,1,2,3,4],names=['梅花','竹葉','金魚','月亮','青山'];
- let ph=clamp(S.part.cup|0,0,2);
- const saved=S.part.cupOrder,valid=Array.isArray(saved)&&saved.length===5&&goal.every(i=>saved.includes(i))&&saved.some((v,i)=>v!==i);
- const order=valid?saved.slice():[[2,4,3,1,0],[0,4,3,1,2],[0,1,4,2,3]][ph];
- return play(id,{c:[TABLE[0]+.064,TABLE[1]+.06,TABLE[2]+.305],R:.50,w:.72,dir:[0,1,.66],
-  how:['五盞歸位','看看杯蓋和下方杯墊上的畫。','點兩只杯子交換位置，讓上下圖案相同。']},async c=>{
-  if(k){k.follow=false;k.x=TABLE[0]+.05;k.z=TABLE[2]-(tall()?1.25:1.95);k.y=undefined;k.face=0}
-  const tex=goal.map(cupSeal),cu=[],pads=[],dots=[],borders=[];
-  const [x,y,z]=TABLE,at=i=>x+.064+(i-2)*.26,base=z+.16,correct=i=>order[i]===i;
-  const disk=(parent,j,h,r)=>{
-   const f=mk(new T.CircleGeometry(r,48),new T.MeshBasicMaterial({map:tex[j],toneMapped:false}));
-   f.rotation.x=-PI/2;f.position.y=h;f.castShadow=false;parent.add(f)
+ const S=env.S,[tx,y,tz]=TABLE,x=tx+.087,z=tz+.205,gap=.282;
+ let ph=clamp(S.part.cup|0,0,3);
+ const view=()=>({c:[x,y+.135,z],R:.33+.052*min(2,ph),w:.48+.154*min(2,ph),dir:[0,1,.88]});
+ return play(id,{...view(),how:['杯裡的小盞','記住小盞玩偶藏在哪一杯，跟著它看。','杯子停下來後，點一下把它找出來。','從三杯到五杯，每一回都會更快！']},async c=>{
+  if(k){k.follow=false;k.x=x;k.z=tz-1.95;k.y=undefined;k.face=0}
+  // 用小盞原有的雙髮髻造型做大頭玩偶。把臉朝向鏡頭，直式也能看清楚。
+  const doll=F.person(F.LOOK.xiaozhan),face=doll.userData.H;
+  face.scale.setScalar(1.24);face.rotation.x=-.72;doll.name='小盞玩偶';
+  const jade=M('#5da79d',{roughness:.24,side:T.DoubleSide}),gold=M('#d59b45',{metalness:.23,roughness:.29});
+  const glaze=M('#fff3d8',{roughness:.21,side:T.DoubleSide});
+  const rim=(p,r,h,w)=>{const o=mk(new T.TorusGeometry(r,w,8,44),gold,0,h);o.rotation.x=PI/2;p.add(o)};
+  // 一樣的青瓷蓋碗，不留能辨識正解的記號。
+  const bowl=new T.Group(),cap=new T.Group();
+  bowl.add(lathe([[.001,0],[.058,0],[.06,.018],[.048,.026],[.092,.061],[.112,.12],[.118,.15],[.113,.151],[.1,.105],[.067,.06],[.001,.044]],glaze));
+  rim(bowl,.116,.152,.004);rim(bowl,.06,.012,.003);
+  cap.add(lathe([[.001,0],[.111,0],[.117,.006],[.086,.019],[.05,.031],[.001,.034]],jade));
+  rim(cap,.113,.007,.003);rim(cap,.079,.022,.002);rim(cap,.108,-.002,.002);
+  cap.add(mk(new T.CylinderGeometry(.023,.011,.023,24),gold,0,.043));
+  cap.add(mk(new T.SphereGeometry(.021,20,12),glaze,0,.055));
+  // 杯底的淡影也會隨杯子交錯，行動裝置關閉陰影時仍看得出前後。
+  const cv=document.createElement('canvas');cv.width=cv.height=64;
+  const ctx=cv.getContext('2d'),shade=ctx.createRadialGradient(32,32,9,32,32,32);
+  shade.addColorStop(0,'#351607a8');shade.addColorStop(1,'#35160700');ctx.fillStyle=shade;ctx.fillRect(0,0,64,64);
+  const soft=mk(new T.PlaneGeometry(.266,.266),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false}),0,.001);
+  soft.rotation.x=-PI/2;soft.castShadow=false;soft.raycast=()=>{};bowl.add(soft);
+  const cu=[],pool=[];
+  const makeCup=()=>{
+   const g=bowl.clone(),lid=cap.clone();
+   g.add(lid);g.userData={lid,top:.115};pool.push(g);return c.add(g,x,y,z);
   };
-  for(const i of goal){
-   const cup=cupMesh(),pad=new T.Group();
-   cup.userData.top=.147;disk(cup,order[i],.146,.103);
-   c.add(cup,at(i),y,base);cu.push(cup);
-   const mat=new T.MeshBasicMaterial({color:'#bb8c4f'});
-   const rim=mk(new T.CylinderGeometry(.116,.113,.012,48),mat);
-   pad.add(rim);borders.push(mat);disk(pad,i,.008,.098);
-   c.add(pad,at(i),y+.012,z+.47);pads.push(pad);
-   const tick=new T.Group(),jade=new T.MeshBasicMaterial({color:'#0b705a'}),white=new T.MeshBasicMaterial({color:'#fffee8'});
-   tick.add(mk(new T.CylinderGeometry(.042,.042,.008,32),jade));
-   for(const [dx,dz,len,r] of [[-.012,.006,.024,-.72],[.008,0,.044,.82]]){
-    const line=mk(new T.BoxGeometry(len,.005,.010),white,dx,.006,dz);line.rotation.y=r;tick.add(line)
+  const lift=(g,q)=>{
+   const a=2.72*q,l=g.userData.lid;
+   l.rotation.x=-a;l.position.set(0,.152+.116*sin(a),.116*(cos(a)-1));
+  };
+  const peek=q=>{
+   doll.visible=q>0;doll.position.y=.046+.019*q;
+   doll.rotation.y=atan2(x-doll.parent.position.x,c.cam.position.z-z);
+   doll.scale.setScalar(.076+.178*q);face.rotation.z=.09*sin(c.t*5);
+  };
+  const at=i=>x+(i-(cu.length-1)/2)*gap;
+  const line=()=>cu.forEach((g,i)=>g.position.set(at(i),y,z));
+  const answer=()=>cu.indexOf(doll.parent);
+  let phase='',time=0,step=0,swaps=[],choice=-1,closed=false,hammer;
+  const set=(s,msg)=>{phase=s;time=0;c.hint('第 '+(ph+1)+' / 3 回　'+msg)};
+  // 每一步交換相鄰的兩杯。後兩回也會同時交換兩組，軌跡各自留在自己的區間內。
+  const plan=()=>{
+   const moves=[],count=5+2*ph,n=cu.length;
+   let pos=answer(),hits=0;
+   for(let j=0;j<count;j++){
+    const must=hits<ph+2&&count-j<=ph+2-hits;
+    const options=[];
+    for(let i=0;i<n-1;i++){
+     if(must&&i!==pos&&i+1!==pos)continue;
+     if(i===moves[j-1]?.[0].i&&!must)continue;
+     options.push(i)
+    }
+    const take=a=>a[floor(random()*a.length)],i=take(options);
+    const pair=a=>({i:a,dir:random()<.5?-1:1}),move=[pair(i)];
+    const other=options.filter(a=>abs(a-i)>1);
+    if(other.length&&random()<ph*.38)move.push(pair(take(other)));
+    for(const {i:a} of move)if(pos===a||pos===a+1){pos=2*a+1-pos;hits++}
+    moves.push(move);
    }
-   c.add(tick,at(i)+.079,y+.04,z+.547);dots.push(tick);
-  }
-  let selected=-1,busy=false,closed=false,swap=null,hammer=null,elapsed=0;
-  const halo=mk(new T.RingGeometry(.111,.127,64),new T.MeshBasicMaterial({color:'#ffc637',side:T.DoubleSide,toneMapped:false}));
-  halo.rotation.x=-PI/2;halo.castShadow=false;halo.visible=false;c.add(halo,x,y,base);
-  const count=()=>goal.filter(correct).length;
-  const hint=()=>{
-   halo.visible=selected>=0;if(selected>=0)halo.position.set(at(selected),y+.231,base);
-   dots.forEach((d,i)=>{d.visible=correct(i);borders[i].color.set(correct(i)?'#2ac19f':i===selected?'#ff8921':'#b98a50')});
-   c.hint(selected<0?'點兩只杯子交換，讓上下圖案相同　'+count()+' / 5':'選了'+names[order[selected]]+'，再點一只杯子交換')
+   return moves
+  };
+  const begin=()=>{
+   choice=-1;step=0;
+   while(pool.length<3+ph)makeCup();
+   cu.splice(0,cu.length,...pool);line();
+   for(const g of cu){g.visible=true;lift(g,1)}
+   cu[floor(random()*cu.length)].add(doll);peek(1);
+   swaps=plan();set('show','記住小盞在哪一杯')
   };
   const unlock=()=>{
-   busy=true;G.tok(150);c.thump(.55);
+   phase='hammer';time=0;G.tok(150);c.thump(.55);
+   pool.forEach(g=>g.visible=false);
    hammer=new T.Group();const wood=M('#7a4a2b'),head=mk(new T.CylinderGeometry(.045,.045,.15,20),wood);head.rotation.z=PI/2;hammer.add(head);
    const stem=mk(new T.CylinderGeometry(.012,.014,.42,10),wood,0,-.02,.22);stem.rotation.x=PI/2;hammer.add(stem,glow('#ffe2a0',.6));
-   c.add(hammer,x,y+.05,z+.16);if(k)k.G.userData.hop=1;
+   c.add(hammer,x,y+.05,z);if(k)k.G.userData.hop=1;
    c.hint('桌子「喀」一聲，跳出一根鐘槌！')
   };
   const select=i=>{
-   if(closed||busy||c.hold||!c.ready||i<0||i>=5)return;
-   if(correct(i)){c.hint(names[i]+'已經放好了，看看還沒打勾的杯子。');return}
-   if(selected<0||selected===i){selected=selected===i?-1:i;G.tok(380);hint();return}
-   swap={a:selected,b:i,t:0};busy=true;selected=-1;halo.visible=false;G.tok(280)
-  };
-  const settle=(a,b)=>{
-   [cu[a],cu[b]]=[cu[b],cu[a]];[order[a],order[b]]=[order[b],order[a]];
-   for(const i of [a,b]){
-    cu[i].position.set(at(i),y,base);
-    if(correct(i))ringAt(c,at(i),y+.15,base,'#ffe493',.13);
-   }
-   swap=null;busy=false;const n=count();ph=min(2,n);
-   S.part.cup=ph;
-   if(n<5)S.part.cupOrder=order.slice();else delete S.part.cupOrder;
-   env.save();hint();
-   if(n===5)unlock();
-   else if(correct(a)||correct(b)){G.tok(620);G.buzz(10);if(k)k.G.userData.hop=.4}
+   if(closed||phase!=='pick'||c.hold||!c.ready||i<0||i>=cu.length)return;
+   choice=i;const ok=i===answer();
+   if(ok){
+    S.part.cup=ph+1;delete S.part.cupOrder;env.save();
+    G.good();if(k)k.G.userData.hop=.6
+   }else G.bad();
+   set('reveal',ok?'找到小盞了！':'這杯是空的，再試這一回！')
   };
   c.down=e=>{
-   c.cam.updateMatrixWorld(true);
-   const i=c.near(e,cu,min(90,c.el.clientWidth*.13));
-   select(i>=0?i:c.near(e,pads,min(70,c.el.clientWidth*.13)))
+   if(phase!=='pick')return;
+   c.cam.updateMatrixWorld(true);cu.forEach(g=>g.updateMatrixWorld(true));
+   const h=c.hit(e,cu);
+   select(h?h.i:c.near(e,cu,min(75,c.el.clientWidth/(2*cu.length))))
   };
   const key=e=>{
    if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||c.hold||!/^([1-5])$/.test(e.key))return;
    e.preventDefault();e.stopImmediatePropagation();select(+e.key-1)
   };
   addEventListener('keydown',key,true);
-  c.over.then(()=>{closed=true;removeEventListener('keydown',key,true);tex.forEach(t=>t.dispose())});
+  c.over.then(()=>{
+   closed=true;removeEventListener('keydown',key,true);
+   for(const root of [bowl,cap,doll,hammer])root?.traverse(o=>{
+    o.geometry?.dispose();
+    // 玩偶的材質由人物系統共用。
+    if(root!==doll&&o.material){o.material.map?.dispose();o.material.dispose()}
+   })
+  });
   c.tick=dt=>{
-   if(closed)return;
-   if(hammer){
-    elapsed+=dt;const q=min(1,elapsed*1.6);hammer.position.y=y+.05+.30*sin(q*PI*.9)*(1-q*.4);hammer.rotation.y=q*5;
-    if(elapsed>=1.9)c.finish(true);return
+   if(closed||!c.ready||c.hold||!dt)return;
+   // 慢幀也保留每次交錯的中間畫面；翻轉手機時則等鏡頭重新就定位。
+   time+=window.LakeQuick?dt:min(.06,dt);
+   if(phase==='show'){
+    peek(1);if(time>=1.85)set('hide','盯緊這一杯！')
+   }else if(phase==='hide'){
+    peek(1-ease(clamp(time/.36)));
+    for(const g of cu)lift(g,1-ease(clamp((time-.21)/.37)));
+    if(time>=.72){G.tok(350);set('shuffle','跟著杯子看')}
+   }else if(phase==='shuffle'){
+    const u=clamp(time/[.59,.47,.37][ph]),a=PI*ease(u);
+    for(const {i,dir} of swaps[step]){
+     const mid=at(i)+gap/2,d=gap*.5*cos(a),arc=.185*dir*sin(a);
+     cu[i].position.set(mid-d,y,z+arc);cu[i+1].position.set(mid+d,y,z-arc)
+    }
+    if(u>=1){
+     for(const {i} of swaps[step])[cu[i],cu[i+1]]=[cu[i+1],cu[i]];
+     line();time=0;step++;G.tok(300);
+     if(step===swaps.length)set('pick','小盞在哪裡？點一杯')
+    }
+   }else if(phase==='reveal'){
+    const right=answer(),ok=choice===right,t=time-(ok?0:.48);
+    lift(cu[choice],ease(clamp(time/.38)));
+    lift(cu[right],ease(clamp(t/.38)));
+    peek(ease(clamp((t-.22)/.32)));
+    if(t>=1.55){
+     if(ok&&++ph===3){unlock();return}
+     if(ok)c.look(view(),.45);
+     begin()
+    }
+   }else if(phase==='hammer'){
+    const q=min(1,time*1.6);hammer.position.y=y+.05+.30*sin(q*PI*.9)*(1-q*.4);hammer.rotation.y=q*5;
+    if(time>=1.9)c.finish(true)
    }
-   if(swap){
-    const {a,b}=swap,t=ease(min(1,(swap.t+=dt)/.40)),h=sin(t*PI);
-    cu[a].position.set(at(a)+(b-a)*.26*t,y+.085*(1-t)+.24*h,base-.12*h);
-    cu[b].position.set(at(b)+(a-b)*.26*t,y+.048*h,base+.07*h);
-    if(t>=1)settle(a,b)
-   }else cu.forEach((g,i)=>{g.position.y+=(y+(i===selected?.085:0)-g.position.y)*min(1,dt*18)});
   };
-  hint();
-  H.brush={cu,goal,TABLE,get st(){return {order:order.slice(),selected,busy,ph}},
-   auto:async()=>{while(!closed&&!hammer){
-    if(!busy&&c.ready){const a=goal.find(i=>!correct(i));selected=-1;select(a);select(order.indexOf(a))}
-    await wait(60)
-   }}};
+  if(ph===3)unlock();else begin();
+  H.brush={cu,TABLE,get st(){return {ph,phase,answer:answer(),step}},
+   auto:async()=>{while(!closed&&!hammer){if(phase==='pick')select(answer());await wait(60)}}};
  })
 }
 /* ================= 轉經輪：現場真的七個，用中間四個 ================= */

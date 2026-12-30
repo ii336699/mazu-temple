@@ -86,3 +86,21 @@ test('單批繪製、手機減量、不重畫倒影，離開地圖時釋放材�
     release(root);assert.equal(disposed,2);
   }
 });
+test('夜間有獨飛的流螢，也有同方向聚散、各自明滅的螢群，直式畫面在渡口看得到',()=>{
+  for(const mobile of [false,true]){
+    const {points}=lake(mobile),{swarm,position,flutter}=points.geometry.attributes;
+    const groups=new Map();let solo=0,close=0;
+    for(let i=0;i<position.count;i++){
+      const phase=swarm.getZ(i);
+      if(phase<0){solo++;continue}
+      const x=position.getX(i)-swarm.getX(i),z=position.getZ(i)-swarm.getY(i);
+      const g=groups.get(phase)||{x,z,pulse:new Set()};
+      assert.ok(Math.hypot(g.x-x,g.z-z)<.001);
+      g.pulse.add(flutter.getX(i));groups.set(phase,g);
+      if(Math.abs(x+1.82)<3&&z>18&&z<28)close++;
+    }
+    assert.ok(solo>position.count*.18&&solo<position.count*.5);
+    assert.ok([...groups.values()].filter(g=>g.pulse.size>=5).length>=12);
+    assert.ok(close>8);
+  }
+});

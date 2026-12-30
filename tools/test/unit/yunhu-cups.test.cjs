@@ -14,75 +14,117 @@ async function game(width,height,part){
     querySelector:selector=>selector==='button'?exit:hint};
   const ctx=new Proxy({},{get:()=>()=>({addColorStop:noop})});
   const document={body:{classList},getElementById:()=>el,createElement:()=>({getContext:()=>ctx})};
-  const window={},localStorage={getItem:()=>'{"五盞歸位":1}'};
-  vm.runInNewContext(source,{window,document,localStorage,performance,Path2D:class{},requestAnimationFrame:noop,
+  const window={},localStorage={getItem:()=>'{"杯裡的小盞":1}'};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'three-maps/folk.js'),'utf8'),{THREE:T,window,location:{search:''},URLSearchParams});
+  vm.runInNewContext(source,{window,document,localStorage,performance,
     addEventListener:(type,fn)=>keys.add(fn),removeEventListener:(type,fn)=>keys.delete(fn)});
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(63,width/height,.15,900),H={},saves=[];
-  const play=window.LakePlay({T,H,X:{camera:cam},S:{part},G:{ear:noop,buzz:noop,tok:noop},
+  const play=window.LakePlay({T,H,X:{camera:cam},F:window.LakeFolk,S:{part},G:{ear:noop,buzz:noop,tok:noop,good:noop,bad:noop},
     cast:{list:[]},save:()=>saves.push(JSON.parse(JSON.stringify(part))),alive:noop,isRun:()=>true,
     addPoint:noop,drop:noop,wait:turn,fade:async f=>f(),extra(o,...p){o.position.set(...p);scene.add(o)}});
   const done=play.cups(1);
   await turn();
-  const frame=n=>{for(let i=0;i<n;i++)H.cam.apply(1/60);cam.updateMatrixWorld()};
-  frame(1);
-  const {cu,goal}=H.brush;
-  const pads=scene.children.filter(o=>o.children[0]?.geometry?.type==='CylinderGeometry'&&o.children[1]?.geometry?.type==='CircleGeometry');
-  assert.equal(cu.length,5);assert.equal(pads.length,5);
-  const state=()=>H.brush.st;
-  const tap=(i,list=cu)=>{
-    const o=list[i],v=o.getWorldPosition(new T.Vector3());
-    v.y+=o.userData.top||0;v.project(cam);
-    assert.ok(Math.abs(v.x)<.98&&Math.abs(v.y)<.95&&Math.abs(v.z)<1,'杯子及杯墊在畫面內');
+  const frame=(n=1)=>{for(let i=0;i<n;i++)H.cam.apply(1/60);cam.updateMatrixWorld()};
+  frame();
+  const {cu}=H.brush,state=()=>H.brush.st;
+  const until=phase=>{
+    for(let j=0;j<600&&state().phase!==phase;j++)frame();
+    assert.equal(state().phase,phase);
+  };
+  const tap=i=>{
+    const o=cu[i],v=o.getWorldPosition(new T.Vector3());
+    v.y+=o.userData.top;v.project(cam);
+    assert.ok(Math.abs(v.x)<.98&&Math.abs(v.y)<.95&&Math.abs(v.z)<1,'杯子在畫面內');
     const e={pointerId:1,target:el,clientX:width*(1+v.x)/2,clientY:height*(1-v.y)/2};
     el.onpointerdown(e);el.onpointerup(e);
   };
   const key=i=>keys.forEach(fn=>fn({key:String(i+1),preventDefault:noop,stopImmediatePropagation:noop}));
-  const check=()=>{
-    const map=o=>o.children.find(m=>m.material?.map)?.material.map;
-    assert.equal(new Set(pads.map(map)).size,5);
-    const {order}=state();
-    for(let i=0;i<5;i++){
-      assert.equal(map(cu[i]),map(pads[order[i]]),'杯蓋圖案跟著杯子移動');
-      assert.equal(cu[i].position.x,pads[i].position.x,'杯子對齊正下方的杯墊');
-    }
-  };
   const finish=async expected=>{
     if(!expected)exit.onclick();else frame(130);
     await turn();
     assert.equal(H.brush,null);assert.equal(keys.size,0);assert.equal(scene.children.length,0);
     assert.equal(await done,expected);
   };
-  return {goal,frame,state,tap,key,check,pads,finish,saves};
+  return {frame,state,tap,key,until,finish,saves,cu,scene,cam,hint};
 }
 
-for(const [w,h,ph] of [[1280,720,0],[390,844,1],[844,390,2]]){
-  test('五盞歸位：舊進度 '+ph+'，點杯蓋和杯墊配對 '+w+'×'+h,async()=>{
-    const g=await game(w,h,{cup:ph}),wrong=()=>g.state().order.filter((v,i)=>v!==g.goal[i]).length;
-    assert.equal(wrong(),5-ph);g.check();
-    if(ph){g.tap(0);assert.equal(g.state().selected,-1,'已配好的位置不能再換')}
-    while(wrong()){
-      const before=wrong(),{order}=g.state(),i=order.findIndex((v,j)=>v!==g.goal[j]),j=order.indexOf(g.goal[i]);
-      g.tap(i);assert.equal(g.state().selected,i);
-      g.tap(j,g.pads);assert.ok(g.state().busy);
-      g.key(0);g.frame(27);g.check();
-      assert.ok(wrong()<before);
-      if(wrong())assert.deepEqual(g.saves.at(-1).cupOrder,[...g.state().order]);
+for(const [width,height] of [[1280,720],[390,844],[844,390]]){
+  test('杯裡的小盞：三、四、五杯依次加速。'+width+'×'+height,async()=>{
+    const g=await game(width,height,{}),{cu}=g;
+    const doll=g.scene.getObjectByName('小盞玩偶');
+    let lastFrames=Infinity;
+    for(let r=0;r<3;r++){
+      g.until('show');g.frame(32);g.scene.updateMatrixWorld(true);
+      assert.equal(cu.length,3+r);
+      assert.equal(g.state().ph,r);
+      assert.ok(doll.visible&&doll.userData.H);
+      const tracked=doll.parent;
+      assert.equal(cu[g.state().answer],tracked);
+      for(const o of cu){
+        assert.ok(o.userData.lid.rotation.x< -1);
+        assert.equal(o.userData.fill,undefined);
+        assert.equal(o.userData.lid.children[0].material,cu[0].userData.lid.children[0].material);
+        for(const dx of [-.12,.12]){
+          const p=o.localToWorld(new T.Vector3(dx,.15,0)).project(g.cam);
+          assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1,'左右杯緣可見');
+        }
+      }
+      g.tap(0);g.key(0);assert.equal(g.state().phase,'show');
+      g.until('shuffle');
+      assert.equal(doll.visible,false);
+      g.key(1);g.tap(1);assert.equal(g.state().phase,'shuffle');
+      let frames=0,arc=false,changes=0,where=g.state().answer;
+      while(g.state().phase==='shuffle'&&frames++<500){
+        g.frame();
+        assert.equal(doll.parent,tracked);
+        assert.equal(doll.visible,false);
+        for(let i=0;i<cu.length;i++){
+          const a=cu[i];
+          assert.equal(a.userData.lid.rotation.x+0,0);
+          for(let j=i+1;j<cu.length;j++){
+            assert.ok(a.position.distanceTo(cu[j].position)>.24,'移動時沒有穿杯');
+            if(Math.abs(a.position.z-cu[j].position.z)>.32)arc=true;
+          }
+        }
+        if(g.state().answer!==where){changes++;where=g.state().answer}
+      }
+      assert.ok(arc);assert.ok(changes>=2+r);
+      assert.equal(g.state().phase,'pick');assert.equal(g.state().step,5+2*r);
+      assert.ok(frames/g.state().step<lastFrames);
+      lastFrames=frames/g.state().step;
+      assert.equal(g.saves.length,r);
+      const slot=cu.indexOf(tracked);
+      if(r===1)g.key(slot);else g.tap(slot);
+      g.key((slot+1)%cu.length);
+      g.frame(40);
+      assert.equal(g.state().phase,'reveal');
+      assert.ok(doll.visible);
+      assert.ok(tracked.userData.lid.rotation.x< -1);
+      assert.equal(g.saves.at(-1).cup,r+1);
+      assert.equal(g.saves.length,r+1);
     }
-    assert.equal(g.saves.at(-1).cupOrder,undefined);
+    g.until('hammer');assert.match(g.hint.textContent,/鐘槌/);
     await g.finish(true);
   });
 }
-
-test('五盞歸位：任意交換可續玩，中途退出只保留換好的位置',async()=>{
-  const g=await game(390,844,{cup:0,cupOrder:[0,0,0,1,2]});
-  const expected=[...g.state().order];
-  assert.equal(new Set(expected).size,5,'錯誤存檔會回到可解開的排列');
-  g.key(0);g.key(0);assert.equal(g.state().selected,-1);
-  g.key(0);g.key(1);g.frame(27);
-  [expected[0],expected[1]]=[expected[1],expected[0]];
-  assert.deepEqual(g.saves.at(-1).cupOrder,expected);
-  g.key(1);g.key(2);g.frame(8);await g.finish(false);
-  assert.equal(g.saves.length,1);
-  const resumed=await game(390,844,g.saves[0]);
-  assert.deepEqual([...resumed.state().order],expected);resumed.check();await resumed.finish(false);
+test('杯裡的小盞：猜錯會揭曉並重試當回，途中離開時只保留過關進度',async()=>{
+  const part={cup:1,cupOrder:[1,0,3,4,2]},g=await game(390,844,part);
+  g.until('pick');
+  const right=g.state().answer,bad=(right+1)%4;
+  g.tap(bad);g.frame(25);
+  assert.equal(g.state().phase,'reveal');
+  assert.ok(g.cu[bad].userData.lid.rotation.x< -1);
+  const doll=g.scene.getObjectByName('小盞玩偶');
+  assert.equal(doll.visible,false);
+  g.frame(45);assert.ok(doll.visible);assert.equal(doll.parent,g.cu[right]);
+  g.until('show');assert.equal(g.cu.length,4);assert.equal(g.saves.length,0);
+  g.until('pick');g.tap(g.state().answer);g.until('shuffle');
+  assert.equal(g.cu.length,5);assert.equal(part.cup,2);assert.equal(part.cupOrder,undefined);
+  await g.finish(false);
+  const retry=await game(844,390,part);
+  assert.equal(retry.cu.length,5);
+  retry.until('pick');retry.key(retry.state().answer);assert.equal(part.cup,3);
+  await retry.finish(false);
+  const won=await game(1280,720,part);
+  assert.equal(won.state().phase,'hammer');await won.finish(true);
 });

@@ -770,15 +770,23 @@ if(blue){
 
 if(town){
  if(figures){
-   const {cast,pose,materials}=figures;
+   const {cast,pose,materials,rig}=figures;
    const {portrait,finishFaces,portraitSkin65}=makePortraits(faceAtlas());
-   const {dress,millinery}=costumes(portraitSkin65,new Float32Array(17*16),()=>{});
+   // 單幅畫的人物也沿用汴京服飾各段的關節編號，衣褶和墨線跟著同一節手臂動。
+   let meshIds,lineIds;
+   function bindPart(id){
+     if(!rig)return;
+     while(meshIds.length<pos.length/3)meshIds.push(id);
+     while(lineIds.length<lp.length/3)lineIds.push(id);
+   }
+   const {dress,millinery}=costumes(portraitSkin65,new Float32Array(17*16),bindPart);
    return cast.map((spec,id)=>{
      const actor={id,woman:false,age:false,trim:0xcacaca,base:0,job:{kind:'watch'},hands:[],skin:0xe8b78f,skirt:spec.robe,...spec};
-     grids64=[];dress(actor);
+     grids64=[];meshIds=[];lineIds=[];dress(actor);bindPart(1);
      local(0,0,0,actor.turn||0,()=>{
        portrait(actor);millinery(actor,actor.age?0x605f5e:0x242227);
      });
+     bindPart(2);
      const group=flush('汴京人物');
      const face=finishFaces();
      group.add(face);
@@ -788,6 +796,7 @@ if(town){
        if(o!==face)o.material=o.isMesh?materials.robe:materials.ink;
        if(o.isMesh)normals64(geometry);
      }
+     if(rig)rig(group,actor,face,meshIds,lineIds);
      scene.remove(group);
      return group;
    });

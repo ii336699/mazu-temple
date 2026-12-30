@@ -1412,7 +1412,7 @@ zones.forest=async function(T,scene,options={}) {
  for(let x=x0;x<=x1;x+=x>=45&&x<116?.5:1)xs.push(x);
  for(let z=z0;z<=z1;z+=z>=-250&&z< -181?.5:1)zs.push(z);
  const at=(A,p)=>{let l=0,r=A.length-1;while(l+1<r){let m=(l+r)>>1;if(A[m]<=p)l=m;else r=m;}return l;};
- function ground(x,z){if(onDeck(x,z))return streetBridge.top;x=clamp(x,x0,x1);z=clamp(z,z0,z1);const i=at(xs,x),j=at(zs,z),u=(x-xs[i])/(xs[i+1]-xs[i]),v=(z-zs[j])/(zs[j+1]-zs[j]);const a=raw(xs[i],zs[j]),b=raw(xs[i+1],zs[j]),c=raw(xs[i],zs[j+1]),d=raw(xs[i+1],zs[j+1]);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
+ function oldGround(x,z){if(onDeck(x,z))return streetBridge.top;x=clamp(x,x0,x1);z=clamp(z,z0,z1);const i=at(xs,x),j=at(zs,z),u=(x-xs[i])/(xs[i+1]-xs[i]),v=(z-zs[j])/(zs[j+1]-zs[j]);const a=raw(xs[i],zs[j]),b=raw(xs[i+1],zs[j]),c=raw(xs[i],zs[j+1]),d=raw(xs[i+1],zs[j+1]);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
  const group=new T.Group();group.name='北岸森林・西山・女神泉';scene.add(group);
  // Keep deck heights for walking. Only the visible bed passes beneath the existing bridges.
  function bedHeight(x,z){
@@ -1424,20 +1424,47 @@ zones.forest=async function(T,scene,options={}) {
   if(Math.abs(x-137)<=1.5&&Math.abs(z+193)<=1.35)return Math.min(y,-1.14);
   return y;
  }
- const p=[],ix=[];for(const z of zs)for(const x of xs)p.push(x,bedHeight(x,z),z);
- for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){const a=j*xs.length+i,b=a+1,c=a+xs.length;ix.push(a,c,b,b,c,c+1);}
+ // Keep the walk/river grids unchanged. Extend only the visible forest to
+ // the west, joining both sides with a single vertex at every old edge knot.
+ const apron=yunhu?.upland?.(x0);
+ const west=apron?.columns||0;
+ const landX=west?Array.from({length:west},(_,k)=>x0-west+k).concat(xs):xs;
+ const p=[],ix=[],stride=landX.length;
+ const inPass=z=>apron&&z>=apron.first&&z<=apron.last;
+ for(const z of zs)for(const x of landX){
+  let y=bedHeight(Math.max(x0,x),z);
+  if(x<x0&&!inPass(z))y-=6;
+  else if(x< -99&&inPass(z))y=apron.vertex(x,z,y);
+  p.push(x,y,z);
+ }
+ for(let j=0;j<zs.length-1;j++)for(let i=inPass(zs[j])&&inPass(zs[j+1])?0:west;i<stride-1;i++){
+  const a=j*stride+i,b=a+1,c=a+stride;ix.push(a,c,b,b,c,c+1);
+ }
+ // Footsteps, lamp sockets, foliage and the stones use the drawn diagonals.
+ function ground(x,z){
+  if(x>=-99||!inPass(z))return oldGround(x,z);
+  x=Math.max(landX[0],x);
+  const i=at(landX,x),j=at(zs,z),u=x-landX[i],v=(z-zs[j])/(zs[j+1]-zs[j]);
+  const a=3*(j*stride+i)+1,b=a+3,c=a+3*stride,d=c+3;
+  return u+v<=1?p[a]+(p[b]-p[a])*u+(p[c]-p[a])*v:p[d]+(p[c]-p[d])*(1-u)+(p[b]-p[d])*(1-v);
+ }
  function geo(p,ix,uv){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));if(ix)g.setIndex(ix);if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;}
  // The original topology is continuous. These submission batches share one
  // set of positions and normals; only their index ranges are separate.
- const afterDark={value:0},surface=geo(p,ix), surfMat=terrainMaterial(T,mask,map.bounds,afterDark,tianhouField28(T,ground,map.SPI2));
+ // Extend the existing road mask once. The ground, velvet lawn and grass
+ // tips read the very same texels, including on either side of the fork.
+ const landBox=apron?apron.paint(mask,map.bounds):map.bounds;
+ const afterDark={value:0},surface=geo(p,ix), surfMat=terrainMaterial(T,mask,landBox,afterDark,tianhouField28(T,ground,map.SPI2));
  const terrainRoot=new T.Group();terrainRoot.name='原版連續地形｜草皮與步道共用一張網格';group.add(terrainRoot);
  terrainRoot.userData.surface=surface;
  const terrainBatches=[];
- for(let j=0;j<zs.length-1;j+=28)for(let i=0;i<xs.length-1;i+=28){
-  const id=[],g=new T.BufferGeometry(),bb=new T.Box3(),v3=new T.Vector3(),j1=Math.min(j+28,zs.length-1),i1=Math.min(i+28,xs.length-1);
+ for(let j=0;j<zs.length-1;j+=28)for(let i=0;i<stride-1;i+=28){
+  if(i<west&&(zs[j]>=apron.last||zs[Math.min(j+28,zs.length-1)]<=apron.first))continue;
+  const id=[],g=new T.BufferGeometry(),bb=new T.Box3(),v3=new T.Vector3(),j1=Math.min(j+28,zs.length-1),i1=Math.min(i+28,stride-1);
   for(let t=j;t<=j1;t++)for(let k=i;k<=i1;k++) {
-   const a=t*xs.length+k;bb.expandByPoint(v3.fromBufferAttribute(surface.attributes.position,a));
-   if(t<j1&&k<i1){const b=a+1,c=a+xs.length;id.push(a,c,b,b,c,c+1);}
+   if(i<west&&!inPass(zs[t]))continue;
+   const a=t*stride+k;bb.expandByPoint(v3.fromBufferAttribute(surface.attributes.position,a));
+   if(t<j1&&k<i1&&(i>=west||zs[t]<apron.last)){const b=a+1,c=a+stride;id.push(a,c,b,b,c,c+1);}
   }
   for(const [name,attr] of Object.entries(surface.attributes))g.setAttribute(name,attr);
   g.setIndex(id);g.boundingBox=bb;g.boundingSphere=bb.getBoundingSphere(new T.Sphere());
@@ -2128,11 +2155,11 @@ zones.forest=async function(T,scene,options={}) {
  if(yunhu)for(const k of ['brush','boulder','flower','fern','reed','crag'])
   treeParts[k]=treeParts[k].filter(([x,,z,s])=>!yunhu.clear(x,z,Math.min(1.25,s*.8)));
  // The west pass reuses this forest's crowns, seasonal materials and LOD.
- const apron=yunhu?.banks?.(ground,x0);
+
  if(apron){
   const slopeRand=seeded(17946);
   apron.plant((x,z,s,y)=>tree(x,z,s,false,false,false,slopeRand,y),
-   (x,z,s,y,i)=>add('brush',x,y,z,s,s*.85,s*.92,undergrowth[i%undergrowth.length],0,i*2.4));
+   (x,z,s,y,i)=>add('brush',x,y,z,s,s*.85,s*.92,undergrowth[i%undergrowth.length],0,i*2.4),ground);
  }
  const crown=crownBody();
  const shapes={trunk:barkV24(T,.15,.36,1,.11,.6),bough:fork(),root:colorize(new T.CylinderGeometry(.12,1.04,1,8,3),(_,y)=>[.69-.17*y,.64-.17*y,.57-.15*y]),canopy:crown,needles:crown,brush:shrub(true),
@@ -2605,7 +2632,7 @@ zones.forest=async function(T,scene,options={}) {
  for(const [x,y,z] of posts){
   for(let j=at(zs,z-3.8);j<zs.length&&zs[j]<z+3.8;j++)
    for(let i=at(xs,x-3.8);i<xs.length&&xs[i]<x+3.8;i++){
-    const k=i+j*xs.length,d2=(x-xs[i])**2+(z-zs[j])**2+2*(p[k*3+1]-y)**2;
+    const k=i+west+j*stride,d2=(x-xs[i])**2+(z-zs[j])**2+2*(p[k*3+1]-y)**2;
     warmth[k]=Math.max(warmth[k],Math.round(255*Math.max(0,1-d2/14)**2));
    }
  }
@@ -2755,6 +2782,8 @@ zones.forest=async function(T,scene,options={}) {
  const lawn=[];
  const turfBits=new Uint8Array(turfBuf);
  const {xs,zs,group,mask,vegView}=field;
+ const edge=field.south?field.bounds[0]:map.bounds[0]; // source mask, independent of the added columns
+ const passTurf=(x,z)=>inPass(z)&&z< -146&&z> -267&&x>edge-49;
  const x0=xs[0],x1=xs[xs.length-1],z0=zs[0],z1=zs[zs.length-1];
  const town=field.south;
  const label=town?'小鎮':'北岸';
@@ -2880,6 +2909,7 @@ uniform vec4 pileBounds;
  // Clip the two grass systems against the real decks and south-bank streets.
  function clearDeck(x,z){
   if(!town&&yunhu?.clear(x,z,.02))return true;
+  if(!town&&apron&&x<edge&&(!passTurf(x,z)||apron.road(x,z)>.41))return true;
   if(town||z< -145||z> -122.9)return false;
   if(z> -144.05&&z< -131.03&&(Math.abs(x-streetBridge.x)<streetBridge.width*.5+.2||Math.abs(x+23)<3.28||Math.abs(x-61.5)<1.56))return true;
   // The town field owns the entire paved bank, including the western lots.
@@ -2894,8 +2924,8 @@ uniform vec4 pileBounds;
    continue;
   }
   const y=p[a*3+1];
-  const n=surface.attributes.normal.array,ny=n[a*3+1],k=(z-z0)*2*ww+(x-x0)*2;
-  const allowed=(turfBits[k>>3]&(1<<(k&7)))&&(y>-.075||dryMeadow(x,z))&&
+  const n=surface.attributes.normal.array,ny=n[a*3+1],k=(z-z0)*2*ww+(x-edge)*2;
+  const allowed=(x<edge?passTurf(x,z):(turfBits[k>>3]&(1<<(k&7))))&&(y>-.075||dryMeadow(x,z))&&
     !(x>116&&x<131&&Math.abs(z+246)<3.2)&&Math.hypot(x-66,z+212)>6.7;
   knotGrid[4*a]=n[a*3]/Math.max(.45,ny);knotGrid[4*a+1]=y;
   knotGrid[4*a+2]=n[a*3+2]/Math.max(.45,ny);
@@ -2911,12 +2941,12 @@ uniform vec4 pileBounds;
   h.vertexShader="uniform float lawnSnow35;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n transformed.y*=1.-smoothstep(.1,.8,lawnSnow35);");
  };
  for(let i=0;i<(town?2900:3700);i++){
-  const X=x0+2+random26()*(x1-x0-4),Z=z0+2+random26()*(z1-z0-4),patch=i%5===0;
+  const X=edge+2+random26()*(x1-edge-4),Z=z0+2+random26()*(z1-z0-4),patch=i%5===0;
   const n=patch?9+Math.floor(25*random26()):1,angle=TAU*random26(),swatch=Math.floor(6*random26());
   for(let j=0;j<n;j++){
    const q=j*2.39996+random26()*.74,r=Math.sqrt(j)*(.26+random26()*.48);
    const x=X+Math.cos(q)*r,z=Z+Math.sin(q)*r*.53+.41*r*Math.cos(q+angle);
-   if(x<x0||x>=x1||z<z0||z>=z1||(!town&&westWall(x,z)))continue;
+   if(x<edge||x>=x1||z<z0||z>=z1||(!town&&westWall(x,z)))continue;
    const a=at(xs,x)+at(zs,z)*xs.length;
    if(Math.min(knotGrid[a*4+3],knotGrid[(a+1)*4+3],knotGrid[(a+xs.length)*4+3],knotGrid[(a+xs.length+1)*4+3])<.64)continue;
    if(town?z< -121||!town.grass(x,z):closest(x,z,paths)<1.65||gradeAt(x,z)>.64)continue;
@@ -3088,10 +3118,10 @@ uniform sampler2D pileMask;
    const x=4*(i+(u+.10+.8*rnd())/N),z=4*(j+(v+.10+.8*rnd())/N);
    const a=rnd(),b=rnd();
    if(x<x0||x>x1||z<z0||z>z1||clearDeck(x,z))continue;
-   const k=Math.min(hh-1,Math.floor((z-z0)*hh/(z1-z0)))*ww+Math.min(ww-1,Math.floor((x-x0)*ww/(x1-x0)));
+   const k=Math.min(hh-1,Math.floor((z-z0)*hh/(z1-z0)))*ww+Math.min(ww-1,Math.floor((x-edge)*ww/(x1-edge)));
 
    if(town){if(!town.grass(x,z))continue;}
-   else if(!(onGrass(k)||onGrass(k-1)||onGrass(k+1)||onGrass(k-ww)||onGrass(k+ww))||Math.hypot(x-66,z+212)<6.7||(x>116&&x<131&&Math.abs(z+246)<3.2))continue;
+   else if(!(x<edge||onGrass(k)||onGrass(k-1)||onGrass(k+1)||onGrass(k-ww)||onGrass(k+ww))||Math.hypot(x-66,z+212)<6.7||(x>116&&x<131&&Math.abs(z+246)<3.2))continue;
    const I=at(xs,x),J=at(zs,z),dx=xs[I+1]-xs[I],dz=zs[J+1]-zs[J];
    const upper=(x-xs[I])/dx+(z-zs[J])/dz>1;
    const q=(I+J*xs.length+(upper?1+xs.length:0))*4,sign=upper?-1:1;
@@ -3101,7 +3131,7 @@ uniform sampler2D pileMask;
    // Interleaved populations; the coarse set is present up close as well.
    const rank=(a*79.7+b*41.5)%1;
    const reach=band===0?9.4+5.2*rank:band===1?14.1+15.6*rank:26+31*rank;
-   data.push(x,Y-.006,z,town||onGrass(k)?a:-a,gx,gz,b,reach);
+   data.push(x,Y-.006,z,town||x<edge||onGrass(k)?a:-a,gx,gz,b,reach);
   }
   cell={data:new Float32Array(data),epoch:0};bladeCache.set(key,cell);return cell;
  }
@@ -3136,7 +3166,7 @@ uniform sampler2D pileMask;
 
  return {lawn,blades,updateLawn,flowers26};
  }
- const {lawn,blades,updateLawn,flowers26}=makeLawn({xs,zs,mask,group,vegView,bounds:map.bounds});
+ const {lawn,blades,updateLawn,flowers26}=makeLawn({xs:landX,zs,mask,group,vegView,bounds:landBox});
  function townLawn(parent,mask,grass,view){
   const local=new T.Group();local.name='小鎮・連續絨草';parent.add(local);
   const X=Array.from({length:513},(_,i)=>i*.5-110);

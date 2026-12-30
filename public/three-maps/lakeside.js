@@ -103,13 +103,13 @@ async function petals(id,k,need=36){const o=snap(-17.4,53.6),y=X.zone.ground(...
    for(let i=L.length-1;i>=0;i--){const m=L[i],q=m.userData;if(q.fly){q.fly+=dt;q.y+=dt*(1.1+q.fly);q.u+=dt*sin(t*3+q.a)*.6;m.position.set(o[0]+q.fly*.5,q.y,o[1]+q.u);m.rotation.set(-PI/2,0,q.a);m.scale.x=(q.b?1:.17*q.k)*(q.b?1:abs(sin(t*18+q.a)));if(q.fly>1.5&&q.nm&&!q.call){q.call=1;c.mid('小盞：「'+q.nm+'——！回來——！」',1500);G.tone(520,.18,'triangle',.06);G.tone(700,.25,'triangle',.06,.14)}if(q.fly>2.6){if(q.nm)line_.unshift(NM.indexOf(q.nm));c.drop(m);L.splice(i,1)}continue}if(q.h&&q.h.up&&!q.upd&&q.y<y+1.7){q.upd=1;q.lift=1.0;c.mid('（它又飄上去了。）',1200)}q.lift=max(0,(q.lift||0)-dt);q.y-=q.v*dt*(q.lift>0?-1.6:1);const su=q.u+(q.b?0:(q.h.sway||.16)*sin(t*(q.h.spin?2.6:1.7)+q.a));m.position.set(o[0]+.05,q.y,o[1]+su);if(q.b)m.rotation.set(.2,PI*1.5,.15*sin(t*2));else m.rotation.set(t*1.3+q.a,q.a+t*(q.h.spin||1),.6*sin(t*2+q.a));
     if(q.y<y+.60&&q.y>y+.40&&abs(su-u)<.47){L.splice(i,1);dip=q.b?.13:.06;G.buzz(q.b?[10,30,10]:8);ringAt(c,o[0]-.1,y+.66,o[1]+su,'#ffd3df',q.b?.5:.28);if(q.b){c.mid('一隻睡著的小鳥。噓——',1500);G.tone(880,.3,'sine',.06)}else{n++;G.tone([523,587,659,784,880][n%5],.35,'sine',.09);c.mid('「'+q.nm+'」',1000)}q.hz=su-u;m.position.y=y+.55;if(!q.b)m.scale.setScalar(.17*q.k);m.rotation.set(q.b?.1:-PI/2+.2*sin(q.a),q.b?PI*1.5:0,q.a);m.position.x=o[0]+(random()-.5)*.35;hold.push(m);c.hint('接到　'+min(n,need)+' / '+need);if(n>=need){done=true;fin()}}else if(q.y<y+.05){if(q.b){q.fly=.01;c.mid('小鳥：嚇我一跳！',1100)}else{q.fly=.01;m.material=mats[3];if(n<3)c.mid('沒接到，變成白蝴蝶了',1000)}}}};
   const fin=async()=>{G.good();k.G.userData.hop=2;c.hint('三十六片，全部都有名字了！');await wait(1700);c.finish(true)};H.brush={auto(){n=need;done=true;fin()},get st(){return {n,u,span:c.span,L:L.map(m=>[m.userData.u,m.userData.y-y,m.userData.fly?1:0,m.userData.b?1:0])}}}})}
-/* 會笑的竹子：每一口氣都能停下來再接。四根竹子依次回應，不用選音。 */
+/* 會笑的竹子：按住吹氣，放開換氣，讓光點跟著綠區走。 */
 async function bambooBreath(id,{zhu=null,outro=null}={}){
  const o=snap(44,10),y=X.zone.ground(...o),dir=[1,.16,0];
  return PL.play(id,{
   c:[o[0],y+1.08,o[1]-(zhu?.24:0)],R:1.75,w:zhu?1.62:1.32,cut:PL.tall()?3.4:1.53,dir,
-  hint:'吹響竹子　0 / 4',
-  how:['跟著竹子吹氣','按住畫面任一處或空白鍵吹氣。','光點進入綠色區域就放開。','吹響四根竹子就完成了。']
+  hint:'按住往右，放開往左',
+  how:['跟著竹風吹笛','按住畫面或空白鍵往右。','放開，光點就往左。','跟著綠色區域走 30 秒。','連續離開 3 秒就得重來。']
  },c=>{
   const fq=[392,440,494,587];
   const pl=['#7fae62','#5f9c5b','#9bb860','#4f8a6b'].map((color,i)=>{
@@ -130,16 +130,22 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
   if(zhu){zhu.x=o[0]-.25;zhu.z=o[1]-1.42;zhu.y=undefined;zhu.face=PI/2}
   const panel=document.createElement('div');
   panel.className='bambooBreath';panel.hidden=!!c.hold;
-  panel.innerHTML='<div><strong aria-live="polite"></strong><small></small></div><div class="air"><i></i></div>';
+  panel.innerHTML='<div><strong aria-live="polite"></strong><span></span><small></small></div><div class="air"><b></b><i></i></div>';
   c.el.append(panel);
-  const title=panel.querySelector('strong'),tip=panel.querySelector('small'),dot=panel.querySelector('i');
-  const ready=.65,seconds=[.95,1.25,1.05,1.35];
-  let at=0,air=0,source=null,closed=false,done=false,auto=false;
+  const title=panel.querySelector('strong'),warn=panel.querySelector('span'),tip=panel.querySelector('small');
+  const dot=panel.querySelector('i'),zone=panel.querySelector('b');
+  const duration=30,grace=3,radius=.14,speed=.48;
+  let at=0,air=.5,target=.5,elapsed=0,outside=0,phase='ready',source=null,closed=false,auto=false;
+  zone.style.width=radius*200+'%';
+  const text=(el,value)=>{if(el.textContent!==value)el.textContent=value};
   const display=()=>{
-   const release=air>=ready;
-   panel.classList.toggle('ready',release);
-   title.textContent=release?'現在放開':source!==null?'繼續吹氣':air?'再吹一點':'按住吹氣';
-   tip.textContent=release?'鬆開手指或空白鍵':source!==null?'等光點進入綠色區域':'按住畫面或空白鍵';
+   const danger=phase==='play'&&outside>0;
+   panel.classList.toggle('danger',danger||phase==='failed');
+   text(title,phase==='ready'?'按住開始吹笛':phase==='failed'?'氣息斷了':phase==='paused'?'已暫停':
+    danger?(air<target?'按住往右 →':'← 放開往左'):'氣息穩定');
+   text(warn,danger?max(.1,grace-outside).toFixed(1)+' 秒內回來':'');
+   text(tip,phase==='failed'?'按住再試一次':phase==='paused'?'按住繼續':elapsed>=duration?'回到綠區':'剩 '+Math.ceil(duration-elapsed)+' 秒');
+   zone.style.left=(target-radius)*100+'%';dot.style.left=air*100+'%';
   };
   display();
   const beep=(i,v=1)=>{
@@ -147,7 +153,7 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
    G.tone(fq[i],.55,'sine',.14*v);G.tone(fq[i]*2.02,.18,'triangle',.05*v);hiss(.08,1500,.05)
   };
   const finish=async()=>{
-   done=true;panel.hidden=true;G.good();c.hint('四根竹子都響了！');
+   phase='done';source=null;panel.hidden=true;G.good();c.hint('四根竹子都響了！');
    if(zhu)zhu.G.userData.laugh=3;
    await wait(900);if(closed)return;
    if(outro){
@@ -166,31 +172,28 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
    if(!closed)c.finish(true)
   };
   const down=key=>{
-   if(done||closed||c.hold||source!==null)return;
-   source=key;hiss(.35,1500,.05);display()
-  };
-  const up=(key,cancel=false)=>{
-   if(done||closed||key===null||key!==source)return;
-   source=null;
-   if(cancel||air<ready){
-    if(cancel&&air>=ready){air=ready-.03;dot.style.left=air*100+'%'}
-    display();return
+   if(phase==='done'||closed||c.hold||source!==null)return;
+   if(phase==='failed'){
+    at=elapsed=outside=0;air=target=.5;
+    for(const g of pl)g.userData.p=g.userData.bow=0;
    }
-   beep(at);pl[at].userData.bow=1;G.buzz(12);
-   at++;air=0;dot.style.left='0%';
-   if(at===pl.length){finish();return}
-   c.hint('吹響竹子　'+at+' / '+pl.length);display()
+   phase='play';source=key;display()
+  };
+  const up=key=>{if(source===key)source=null};
+  const pause=()=>{
+   if(phase!=='play')return;
+   source=null;phase='paused';display()
   };
   c.down=e=>down(e.pointerId);
-  c.up=e=>up(e.pointerId,e.type==='pointercancel');
+  c.up=e=>{if(e.type==='pointercancel'&&source===e.pointerId)pause();else up(e.pointerId)};
   const key=e=>{
-   if(closed||done||!(e.code==='Space'||e.key===' '))return;
+   if(closed||phase==='done'||!(e.code==='Space'||e.key===' '))return;
    if(e.type==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.target?.closest?.('input,textarea,select,[contenteditable="true"]')))return;
    e.preventDefault();e.stopPropagation();
    if(e.type==='keyup')up('space');
    else if(!e.repeat){if(c.hold)c.go();down('space')}
   };
-  const pause=()=>up(source,true),lost=e=>up(e.pointerId,true);
+  const lost=e=>{if(source===e.pointerId)pause()};
   window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);
   window.addEventListener('blur',pause);document.addEventListener('visibilitychange',pause);
   c.el.addEventListener('lostpointercapture',lost);
@@ -202,15 +205,33 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
    c.el.removeEventListener('lostpointercapture',lost);
    if(zhu){Object.assign(zhu,original);zhu.G.userData.laugh=0}
   });
+  const step=dt=>{
+   // 目標的最快移速低於光點。達到 30 秒時若還在容錯期內，保留剩餘秒數讓玩家追上。
+   elapsed=min(duration,elapsed+dt);
+   if(duration-elapsed<1e-8)elapsed=duration;
+   target=.5+.215*sin(elapsed*.83)+.105*sin(elapsed*1.64);
+   if(auto)source=air<target?'auto':null;
+   air=clamp(air+speed*dt*(source===null?-1:1));
+   if(abs(air-target)>radius){
+    outside+=dt;
+    if(outside>=grace-1e-8){
+     source=null;phase='failed';outside=grace;G.buzz([20,50,20]);
+    }
+    return
+   }
+   outside=0;
+   if(elapsed>=duration*(at+1)/pl.length){
+    beep(at);pl[at++].userData.bow=1;G.buzz(12);
+    if(at===pl.length)finish()
+   }
+  };
   c.tick=(dt,t)=>{
    if(closed||c.hold)return;
-   if(auto&&!done&&source===null)down('auto');
-   if(!done&&source!==null&&air<1){
-    const prev=air;
-    air=min(1,air+dt/seconds[at]);dot.style.left=air*100+'%';
-    if(prev<ready&&air>=ready){display();G.buzz(10)}
+   if(auto&&phase!=='play'&&phase!=='done')down('auto');
+   if(phase==='play'){
+    for(let left=dt;left>0&&phase==='play';left-=.05)step(min(.05,left));
+    display()
    }
-   if(auto&&air>=ready)up('auto');
    pl.forEach((g,i)=>{
     const u=g.userData,active=i===at;
     u.p=max(0,u.p-dt*2.6);u.bow=max(0,u.bow-dt*2.2);
@@ -222,7 +243,7 @@ async function bambooBreath(id,{zhu=null,outro=null}={}){
     if(active)u.shine.position.y=.82+.58*air
    })
   };
-  H.brush={auto(){auto=true},get st(){return {at,air,held:source!==null,done}}}
+  H.brush={auto(){auto=true},get st(){return {at,air,target,radius,elapsed,outside,phase,held:source!==null,done:phase==='done'}}}
  })
 }
 /* ================= 照順序：雛菊（會瞪人） ================= */

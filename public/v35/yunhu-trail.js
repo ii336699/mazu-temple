@@ -23,12 +23,93 @@ function atEdge(x,z){
 function clear(x,z,pad=0){
   return x<=-91&&x>=-108&&Math.abs(z-Z)<7&&Math.abs(z-center(x))<1.69+pad;
 }
-// Lower only the two nearest ridges behind the new bluff. Keep the seam
-// where the old western grass meets the decorative backdrop unchanged.
+// The mountain join uses the actual western forest grid, including its half-
+// metre rows. Only the distant painted strip ducks below the new foothills.
+function span(z){return smooth(-268,-244,z)*smooth(-145,-155,z);}
 function rim(x,z,y){
-  if(x>=-108||x< -165||Math.abs(z-Z)>19)return y;
-  const k=smooth(108,113,-x)*smooth(165,133,-x)*smooth(19,7,Math.abs(z-Z));
-  return mix(y,Math.min(y,-1.1),k);
+  const d=-108-x;
+  if(d<0||d>49||!span(z))return y;
+  return mix(y,Math.min(y,-2.5),span(z)*smooth(48,22,d));
+}
+// Round spurs with the same smooth, raised-cosine profile as the original
+// western peaks. A broad saddle carries the path; no separate cliff strip.
+function upland(edge){
+  const {sin,cos,abs,hypot,pow,max,min}=Math;
+  function vertex(x,z,base){
+    if(x>=-99||z<=-268||z>=-145)return base;
+    const a=abs(z-center(x)),d=edge-x,t=z-Z;
+    const lift=smooth(101,117.8,-x);
+    const lane=mix(base,Y,lift);
+    const sway=1.27*sin(.24*t+.13*d)+.58*cos(.41*t-.43*d)+.37*sin(.71*t+.4*d);
+    const peak=(u,v,r,s,h)=>{
+      const f=max(0,1-hypot((d-u+.58*sway)/r,(t-v+.83*cos(.19*d+.13*t))/s));
+      return h*pow(f*f*(3-2*f),1.2);
+    };
+    const mound=peak(19,-18,19,21,12.1)+peak(28,16,22,19,12.6)
+      +peak(30,-55,24,26,18.8)+peak(14,-68,16,21,12.8)+peak(6,-49,8,13,3.8)+peak(12,23,14,14,5.3)
+      +peak(35,-11,29,34,9.5)+peak(13,-41,14,18,5.3);
+    const hill=smooth(-.15,13.7,d+1.2*sway)*smooth(45,31,d);
+    let h=base+hill*(2.95+.51*sway+.59*sin(.24*t-.18*d))+mound*(1+.048*sway);
+    // Taper distant ends below the existing ridges. Keep the near verge
+    // exactly on the forest height at the river and the northern end.
+    h=mix(base-6*smooth(0,9,d),h,span(z)*smooth(53,34,d+1.9*sway));
+    const shelf=mix(2.7,4.5,smooth(110,120,-x));
+    const mouth=1-smooth(shelf,shelf+5.4+.62*sway,a);
+    return mix(h,lane,mouth*smooth(25,16,d));
+  }
+  function road(x,z){
+    if(x< -124||x> -90||abs(z-Z)>5)return 0;
+    const r=1.55+.12*sin(x*1.23)+.09*sin(z*2.35)+.23*smooth(111,117,-x);
+    return smooth(r+.87,r-.85,abs(z-center(x)))*smooth(-124,-122,x)*smooth(-90,-92,x);
+  }
+  function paint(mask,bounds){
+    const [west,east,north,south]=bounds;
+    const img=mask.image,w=img.width,h=img.height,step=(east-west)/w;
+    const extra=Math.ceil(56/step),left=west-step*extra;
+    const canvas=document.createElement('canvas');
+    canvas.width=w+extra;canvas.height=h;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#000';ctx.fillRect(0,0,extra,h);ctx.drawImage(img,extra,0);
+    // Alter only the small box occupied by the winding path. Including
+    // the half-texel offset preserves the original terrain UVs elsewhere.
+    const u=Math.floor((-125-left)/step),v=Math.floor((-187-north)*h/(south-north));
+    const area=ctx.getImageData(u,v,Math.ceil(36/step),Math.ceil(15*h/(south-north)));
+    for(let j=0;j<area.height;j++)for(let i=0;i<area.width;i++){
+      const k=4*(j*area.width+i);
+      const f=road(left+(u+i+.5)*step,north+(v+j+.5)*(south-north)/h);
+      area.data[k]=max(area.data[k],Math.round(255*f));
+    }
+    ctx.putImageData(area,u,v);
+    mask.image=canvas;mask.needsUpdate=true;
+    return [left,east,north,south];
+  }
+  // Scatter in groves with open gaps; never feed this sequence into the
+  // main forest's RNG or move any of its plants.
+  function plant(tree,brush,height){
+    let seed=3791;
+    const r=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const set=[];
+    for(const [u,v,rx,rz,n] of [[5,-59,5,10,5],[17,-51,9,13,9],[10,-32,9,9,8],
+      [27,-30,12,15,9],[7,-14,7,9,7],[21,-11,6,6,4],[28,1,6,9,6],
+      [6,12,7,8,7],[18,14,8,9,6],[29,22,10,12,5],[4,22,5,8,5]]){
+      const until=set.length+(window.MZ_PHONE?Math.ceil(n*.73):n);
+      for(let j=0;j<n*4&&set.length<until;j++){
+        const b=j*2.39996+r()*.8,l=Math.sqrt(r());
+        const x=edge-u+rx*l*cos(b),z=Z+v+rz*l*sin(b);
+        const s=.64+.51*r();
+        if(x>edge-.55||z> -150||x> -129&&abs(z-center(x))<5.6||set.some(([a,b,k])=>hypot(a-x,b-z)<2.18*(k+s)))continue;
+        if(hypot(height(x+.5,z)-height(x-.5,z),height(x,z+.5)-height(x,z-.5))>1.24)continue;
+        set.push([x,z,s]);tree(x,z,s,height(x,z)-.12);
+      }
+    }
+    for(let i=0;i<(window.MZ_PHONE?76:134);i++){
+      const x=edge+.36-r()*31,z=Z-62+r()*90;
+      if(x> -129&&abs(z-center(x))<3.9)continue;
+      const y=height(x,z);if(y<.2)continue;
+      brush(x,z,.44+.92*r(),y-.12,i);
+    }
+  }
+  return {joined:true,first:-268,last:-145,columns:56,vertex,plant,road,paint};
 }
 // One-metre samples shared by the forest's instanced groves and the trail.
 // This apron only carries scenery. The original path keeps its own floor,
@@ -104,6 +185,7 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
     return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
   }
   function level(x,z){
+    if(apron.joined)return baseGround(x,z);
     if(x<=-117.8)return Y;
     const base=baseAt(x,z);
     const lift=.038*smooth(-91.1,-92.4,x);
@@ -112,6 +194,7 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
   const half=x=>1.37+.13*Math.sin(x*1.7)+.085*Math.sin(x*4.2)+.29*smooth(112,117,-x);
   const shelf=x=>2.73+2.36*smooth(112.6,120.5,-x)+.14*Math.sin(x*1.1);
   function surface(x,z){
+    if(apron.joined)return baseGround(x,z);
     const d=z-center(x),a=Math.abs(d),b=shelf(x),y=level(x,z);
     if(a<=2.25&&x<=-92&&x>=-123)return y;
     const edge=smooth(b-.37,b+1.5,a);
@@ -120,7 +203,7 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
     const bank=(.085*Math.cos(x*1.3+z)+.054*Math.sin(x*2.1-z*.6)+.065)*smooth(2.25,b,a);
     return mix(y+bank,side,Math.max(edge,smooth(-92,-90.8,x),smooth(-123,-124.8,x)));
   }
-  const ground=(x,z)=>x>=-125&&x<=-91&&Math.abs(z-Z)<9?
+  const ground=apron.joined?baseGround:(x,z)=>x>=-125&&x<=-91&&Math.abs(z-Z)<9?
     Math.max(surface(x,z),baseAt(x,z)):baseGround(x,z);
   let seed=871651;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -156,6 +239,9 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
   const rockMat=new T.MeshLambertMaterial({vertexColors:true,map:grain,side:T.DoubleSide});
   const gardenMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const ridge=batch(),stone=batch(),garden=batch();
+  // The standalone old town has no forest terrain shader.
+  let floor=null;
+  if(!apron.joined){
   // A staggered ribbon with folded rock sides. The strip dips into the existing
   // meadow on three sides and turns under itself beyond the gate.
   const rows=68,cols=19;
@@ -170,7 +256,8 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
       if(i&&j)ridge.i.push(k-cols-1,k-1,k-cols,k-cols,k-1,k);
     }
   }
-  const floor=ridge.finish('山徑・土坡與崖面',rockMat,false);floor.userData.floor=1;
+  floor=ridge.finish('山徑・土坡與崖面',rockMat,false);floor.userData.floor=1;
+  }
   // Closed, irregular bevelled slabs and mossy stones, batched once.
   function rock(x,z,rx,rz,h,slab=false,y=surface(x,z)){
     const small=rx<.35,n=slab?10:small?5:7,off=rand()*TAU,turn=(rand()-.5)*.65;
@@ -181,6 +268,7 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
     const pigment=C(pick(slab?[0xb5a296,0xb7a79a,0xb6a698,0xb0a394]:[0x928477,0x8f8677,0x817975,0x9a917d,0x8a7970]));
     const moss=C(pick([0x8eac3e,0x98a83c,0x829d37,0x798e40]));
     const slope=slab?(level(x+.05,z)-level(x-.05,z))*10:0;
+    const bank=slab&&apron.joined?(level(x,z+.05)-level(x,z-.05))*10:0;
     const rings=slab?[[1,-.9],[1,.21],[.90,.82],[.64,1]]:small?[[1,-.51],[.6,.76]]:[[.92,-1.55],[1,.34],[.81,.78],[.49,1]];
     let last;
     for(let j=0;j<rings.length;j++){
@@ -188,7 +276,7 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
       for(let i=0;i<n;i++){
         const [dx,dz,q]=shape[i],s=r*(slab?1:.88+.17*q);
         const color=pigment.clone().lerp(moss,slab?(j===1&&q<.22?.5:0):smooth(1.1,2.7,j+q-.37)*.92);
-        row.push(stone.v(x+dx*s,y+slope*dx*s+(height+(q-.5)*(slab?.13:.22))*h,z+dz*s,color,[.39,.66,.91,1.18][j]));
+        row.push(stone.v(x+dx*s,y+slope*dx*s+bank*dz*s+(height+(q-.5)*(slab?.13:.22))*h,z+dz*s,color,[.39,.66,.91,1.18][j]));
       }
       if(last)for(let i=0;i<n;i++){
         const l=(i+1)%n;
@@ -209,6 +297,7 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
   for(const sign of [-1,1]){
     for(let i=0;i<28;i++){
       const x=-94-i*1.03+.26*rand(),r=.44+.66*rand(),z=center(x)+sign*(shelf(x)-.33+rand()*.28);
+      if(apron.joined&&(i%8<4||i%6===0))continue;
       if(socket(x,z)||Math.abs(x+122)<.75||(i%7===1&&x> -118)||(sign>0&&i%4===0))continue;
       rock(x,z,r*(.92+rand()*.41),r,r*(sign<0?.53+rand()*.89:.24+rand()*.59));
     }
@@ -243,9 +332,10 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
     const x=-92.4-j*.73,z=center(x)+sign*(half(x)+.12+rand()*.41);
     for(let k=0;k<(mobile?4:6);k++){
       const a=x+.78*(rand()-.5),b=z+.49*(rand()-.5);
-      if(!socket(a,b))tuft(a,b,.16+rand()*.21,k<2&&j%3!==0);
+      if((!apron.joined||j%3===0)&&!socket(a,b))tuft(a,b,.16+rand()*.21,k<2&&j%3!==0);
     }
   }
+  if(!apron.joined){
   // Keep the new scenery out of the raycast floor. Share the stone batch
   // (and its grain) so the banks add no materials or render passes.
   const {low,high,first,last,width,grid,height}=apron;
@@ -281,6 +371,7 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
         tuft(u,v,.19+rand()*.28,j<2,height(u,v));
       }
     }
+  }
   }
   stone.finish('青石汀步・青苔山岩',rockMat);
   garden.finish('迎風野菊・黃白花叢',gardenMat,false);
@@ -496,5 +587,5 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
   if(window.MZ_YUNHU_GATE)window.MZ_YUNHU_GATE(T,root,ground);
   return {root,ground,walk,floor};
 }
-window.MZ_YUNHU_TRAIL={x:X,y:Y,z:Z,path,center,walk,atEdge,clear,rim,banks,build};
+window.MZ_YUNHU_TRAIL={x:X,y:Y,z:Z,path,center,walk,atEdge,clear,rim,banks,upland,build};
 })();

@@ -1322,6 +1322,35 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const o=new T.InstancedMesh(g,mat(0xffffff,{vertexColors:true,side:T.DoubleSide}),planted.length);o.name=i?'垂岸花瓣':'垂岸花梗';root.add(o);
       planted.forEach(([x,y,z,k,a],n)=>set(o,n,x,y,z,k,k,k,a));
     }
+    // 地洞只壓低腳下這圈短草。新增與移除才寫入該片草的尺寸，重疊的活動洞各自計數。
+    const digMeadow=[];
+    function partGrass(x,z,crack){
+      const touched=[];
+      for(const patch of digMeadow){
+        const {X,Z,foot,land,cover}=patch;
+        if(x<X-1.5||x>X+19.5||z<Z-1.5||z>Z+19.5)continue;
+        const near=[];
+        for(let i=0;i<foot.count;i++){
+          const a=foot.getX(i)-x,b=foot.getZ(i)-z,d=a*a+b*b;
+          if(d>1.1)continue;
+          const entry=cover.get(i)||{size:land.getZ(i),count:0};
+          entry.count++;cover.set(i,entry);near.push(i);
+          land.setZ(i,Math.min(land.getZ(i),entry.size*smooth(.40,1.1,d)));
+        }
+        if(near.length){land.needsUpdate=true;touched.push({near,cover,land})}
+      }
+      function restore(){
+        crack.removeEventListener('removed',restore);
+        for(const {near,cover,land} of touched){
+          for(const i of near){
+            const e=cover.get(i);
+            if(!--e.count){land.setZ(i,e.size);cover.delete(i)}
+          }
+          land.needsUpdate=true;
+        }
+      }
+      if(touched.length)crack.addEventListener('removed',restore);
+    }
     // Ink meadow. Each rooted spray faces the eye, including on steep downward views.
     {
       let state=348108;const rand50=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
@@ -1419,6 +1448,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         const geom=new T.InstancedBufferGeometry();geom.index=quad.index;geom.setAttribute('position',quad.attributes.position);geom.setAttribute('uv',quad.attributes.uv);
         geom.setAttribute('foot50',new T.InstancedBufferAttribute(new Float32Array(foot),4));
         geom.setAttribute('land50',new T.InstancedBufferAttribute(new Float32Array(land),4));
+        digMeadow.push({X,Z,foot:geom.attributes.foot50,land:geom.attributes.land50,cover:new Map()});
         geom.instanceCount=foot.length/4;geom.boundingSphere=new T.Sphere(V(X+9,10.7,Z+9),18.7);
         const patch=mesh(geom,velvet);patch.name='汀岸草坡';fineLayer.push(patch);
       }
@@ -3253,46 +3283,73 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         gl_FragColor.rgb*=mix(vec3(1.)-tint50.x*vec3(.003,.088,.127),vec3(.365,.51,.71),tint50.y);
       }`);
     });
-    // 湖面流螢。只取一次落點，和造景的亂數分開，飛行與明滅都交給同一批點精靈。
+    // 渡口、荷岸和曲橋邊有大小不同的螢群，空水面留給獨飛的光點。
+    // 與造景分開取亂數。每群共用一個漂移相位，個別飛行和明滅留在同一批點精靈。
     const lakeFireflies=(()=>{
-      const limit=smallWater?216:480,positions=[],seeds=[];
+      const limit=smallWater?216:480,positions=[],seeds=[],swarms=[];
       let state=0x62b95;
       const pick=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
-      for(let i=0;i<limit*6&&positions.length<limit*3;i++){
-        let x,z;
-        if(i%12===0){x=-12+pick()*21;z=26+pick()*12}
-        else if(i%12===1){x=10+pick()*28;z=way46(x)+(pick()<.5?-1:1)*(3+pick()*6)}
-        else{
-          const a=pick()*2*Math.PI,r=i%4===2?.72+pick()*.26:Math.sqrt(pick());
-          x=cx+rx*r*Math.cos(a);z=cz+rz*r*Math.sin(a);
-        }
-        // 留出飄動的空間，避開岸、島、塔、渡口與曲橋。
+      function place(x,z,dx=0,dz=0,phase=-1){
         if(lakeR(x,z)>.99||Math.hypot(x-2,z+9)<8.2||onBridge46(x,z,2.5)
-          ||dockInfo(x,z)[0]<2.35||Math.abs(x+2.35)<3.55&&Math.abs(z-30.6)<2.3)continue;
-        if(Math.max(surface(x-.5,z-.5),surface(x-.5,z+.5),surface(x+.5,z-.5),surface(x+.5,z+.5))>waterY-.08)continue;
-        positions.push(x,waterY+.42+pick()**2*1.05,z);
-        seeds.push(pick()*6.283, pick()*6.283, pick(), pick());
+          ||dockInfo(x,z)[0]<2.35||Math.abs(x+2.35)<3.55&&Math.abs(z-30.6)<2.3)return false;
+        if(Math.max(surface(x-.55,z-.55),surface(x-.55,z+.55),surface(x+.55,z-.55),surface(x+.55,z+.55))>waterY-.08)return false;
+        positions.push(x,waterY+.44+pick()**1.65*1.03,z);
+        seeds.push(pick()*6.283,pick()*6.283,pick(),pick());
+        swarms.push(dx,dz,phase);
+        return true;
+      }
+      // 橢圓長軸隨群變化，近岸留白。飛行收束時往群心靠，不靠放大光暈填滿畫面。
+      for(const [x,z,n,r] of [
+        [-5.8,23.7,18,1.65],[3.1,18.4,23,2.2],[-1.3,7.1,12,1.35],
+        [-2.15,26,17,1.24],[.74,23.7,11,1.55],
+        [-16,29,19,2.45],[-28,17,16,2.2],[-39,3,24,2.5],[-41,-23,14,1.9],
+        [-28,-46,18,2.15],[-10,-55,21,2.7],[6,-50,14,1.65],[21,-46,20,2.45],
+        [29,-34,16,1.9],[28,-16,21,2.35],[16,-10,14,1.45],[24,2,18,2.25],
+        [32,9,16,1.85],[14,16,19,2.45],[-21,-6,15,2.1]
+      ]){
+        const phase=pick()*6.283,u=Math.cos(phase),v=Math.sin(phase);
+        let left=smallWater?Math.round(n*(z>17&&Math.abs(x)<5?.7:.42)):n;
+        for(let i=0;left>0&&i<n*3;i++){
+          const a=pick()*6.283,d=r*pick()**.64,l=d*Math.cos(a),w=.69*d*Math.sin(a);
+          const dx=l*u-w*v,dz=l*v+w*u;
+          if(place(x+dx,z+dz,dx,dz,phase))left--;
+        }
+      }
+      for(let i=0;i<limit*6&&positions.length<limit*3;i++){
+        if(i%10===0){
+          const x=10+pick()*28;
+          place(x,way46(x)+(pick()<.5?-1:1)*(3+pick()*6));
+        }else{
+          const a=pick()*6.283,r=i%3===1?.78+pick()*.2:Math.sqrt(pick());
+          place(cx+rx*r*Math.cos(a),cz+rz*r*Math.sin(a));
+        }
       }
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
       geo.setAttribute('flutter',new T.Float32BufferAttribute(seeds,4));
+      geo.setAttribute('swarm',new T.Float32BufferAttribute(swarms,3));
       const material=new T.ShaderMaterial({
         uniforms:{time:skyTime,brightness:{value:0},pixelScale:{value:1}},
         transparent:true,depthWrite:false,blending:T.AdditiveBlending,
         vertexShader:`
           uniform float time,brightness,pixelScale;
           attribute vec4 flutter;
+          attribute vec3 swarm;
           varying vec2 light;
           void main(){
             float t=time*(.72+.48*flutter.z),a=flutter.x,b=flutter.y;
+            float g=swarm.z,grouped=step(0.,g),drift=time*.38+g;
+            float gather=.5+.5*cos(drift+.24*sin(a));
             vec3 p=position+vec3(.32*sin(.65*t+a)+.12*cos(.27*t+b),
               .14*sin(1.05*t+b)+.06*sin(.53*t+a),.34*cos(.52*t+b)+.1*sin(.35*t+a));
+            p.xz+=grouped*(vec2(.39*sin(drift),.32*cos(.83*time*.38+g))-swarm.xy*(.42*gather));
+            p.y+=grouped*(.14+.12*sin(.61*time+g+.7*a)+.18*(1.-gather));
             vec4 view=modelViewMatrix*vec4(p,1.);
             float d=length(view.xyz);
-            float pulse=smoothstep(-.64,.91,sin(t*(1.94+.42*flutter.w)+a+.72*sin(t*.49+b)));
+            float pulse=smoothstep(-.69,.91,sin(t*(1.68+.46*flutter.w)+a+.72*sin(t*.49+b)));
             float fade=smoothstep(.65,2.8,d)*(1.-smoothstep(29.,59.,d));
-            light=vec2(brightness*fade*(.08+.92*pulse)*(.72+.28*flutter.z),flutter.w);
-            gl_PointSize=pixelScale*min(28.,5.+140./(d+2.))*(.82+.28*flutter.w+.11*pulse);
+            light=vec2(brightness*fade*(.08+.92*pulse)*(.73+.27*flutter.z),flutter.w);
+            gl_PointSize=pixelScale*min(30.,6.8+186./(d+2.))*(.78+.3*flutter.w+.11*pulse);
             gl_Position=projectionMatrix*view;
           }`,
         fragmentShader:`
@@ -3300,9 +3357,9 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
           void main(){
             vec2 p=gl_PointCoord*2.-1.;
             float r2=dot(p,p);
-            float core=1.-smoothstep(.002,.051,r2),halo=.32*exp(-5.5*r2);
-            vec3 glow=mix(vec3(.66,1.,.18),vec3(1.,.79,.15),light.y);
-            gl_FragColor=vec4(mix(glow,vec3(1.,1.,.68),core*.64),light.x*(.93*core+halo));
+            float core=1.-smoothstep(.002,.043,r2),halo=.28*exp(-5.5*r2)+.21*exp(-23.*r2);
+            vec3 glow=mix(vec3(.48,1.,.24),vec3(1.,.75,.095),smoothstep(.06,.88,light.y));
+            gl_FragColor=vec4(mix(glow,vec3(1.,1.,.63),core*.53),light.x*(.93*core+halo));
           }`
       });
       const points=new T.Points(geo,material);
@@ -3340,6 +3397,19 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     /* 主委 12/26 16:48「整張地圖有很多會卡的空氣牆…改為只有旁邊的大山坡度高才上不去」：
        下面這幾塊是大山以內的地方，坡再陡都走得上去；細竹子、矮石頭、樹枝也不擋（石頭和樹在 tools/lake-nav） */
     const INNER57=[[-57,56,36,87],[-78,-57,66,87],[34,62,-74,36],[62,72,-28,0],[-22,-4,-30,-13]],inner57=(x,z)=>INNER57.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d);
+    // 北岸的地面依三角網格判定。只補這兩處，保留別處的山坡、樹石和支路。
+    function navArea(bounds,open,test){
+      const [l,r,n,s]=bounds;
+      return {bounds,open,contains:(x,z)=>x>=l&&x<=r&&z>=n&&z<=s&&test(x,z)};
+    }
+    // 茶亭西側的山也有一段被舊的內圈矩形放行。沿坡腳收邊，保留平緩的地方。
+    const northCliff=navArea([34,50,-74,-54],false,(x,z)=>grade(x,z)>.96);
+    // 北岸小徑往坡側拓寬約一公尺，兩端漸收。上沿用連續曲線，避免沿三角面的小凹角卡步。
+    const northBank=navArea([2,20,-75,-58],true,(x,z)=>{
+      const edge=.64*x-74.65-1.03*smooth(3.5,10,x)*smooth(20,15,x);
+      return z>=edge&&surface(x,z)>=.97;
+    });
+    const navAreas=[northCliff,northBank];
     function walkable(x,z){
       if(x<-28&&z<-34.2)return false;/* 小地圖左上角那一段不開放 */
       if(blossomTrees.some(([u,v])=>Math.hypot(x-u,z-v)<.372))return false;
@@ -3368,7 +3438,8 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       if(dockDeck(x,z,dg))return false;
       if(dp<2.59||Math.hypot(x-59,z+66)<5.2)return true;
       if(ground(x,z)<.97)return false;
-      if(inner57(x,z))return true;
+      if(northCliff.contains(x,z))return false;
+      if(inner57(x,z)||northBank.contains(x,z))return true;
       const a=(h(x+.45,z)-h(x-.45,z))/.9,b=(h(x,z+.45)-h(x,z-.45))/.9;
       return a*a+b*b<.93;
     }
@@ -3392,7 +3463,13 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       view47('plum50','疏影梅塢',-21.13,53.6,-14,55,.174),
       view47('orchid50','幽蘭石澗',51.62,-27,55.3,-27,-.164),
       view47('daisy50','晴汀雛菊原',26.4,43.8,27,49,-.158));
-    return {onLakeDispose(fn){skym.addEventListener('dispose',fn)},stand,inner:inner57,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
+    // 鏟子只能落在岸上的土層，橋面、渡口、塔基、棧道上的高度不算泥地。
+    function digSoil(x,z){
+      if(onBridge46(x,z,1.65)||dockDeck(x,z,dockInfo(x,z)[0])||Math.hypot(x-2,z+9)<7.6||passage(x,z))return false;
+      const y=surface(x,z);
+      return y>waterY+.35&&Math.abs(ground(x,z,true)-y)<.08;
+    }
+    return {digSoil,partGrass,onLakeDispose(fn){skym.addEventListener('dispose',fn)},stand,inner:inner57,navAreas,onCliff:northCliff.contains,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
       update:(t,dt,camera,renderer)=>{
         if(shade70){shade70.ground=ground;shade70.on(renderer);}
         t=Number.isFinite(t)?t:0;skyTime.value=t;rush60+=(dt||0)*(window.LakeRush||0);drift60.value=t+rush60;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);

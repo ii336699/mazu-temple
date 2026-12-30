@@ -293,23 +293,31 @@ const people=[];
  const gray=`void finish(vec3 c){
    float value=dot(c,vec3(.299,.587,.114));
    float mist=smoothstep(10.,45.,length(cameraPosition-P));
-   vec3 ink=mix(vec3(clamp(value,.07,.96)),paper,mist);
+   // 白袍與鬚髮的高光留作紙白，夜色、燈光跟整張畫共用。
+   float wash=clamp((value-.07)/.81,0.,1.);
+   vec3 ink=mix(vec3(.07),paper,mix(wash,1.,mist));
    gl_FragColor=vec4(night(ink),1.);
  }`;
- const mono=(body,vertexShader=vert)=>mat(gray+body,{vertexShader});
+ const personVert=`attribute vec3 color;attribute float joint;
+   uniform mat4 poseRig[8];varying vec3 P,N,tone;
+   void place(){
+     mat4 posed=modelMatrix*poseRig[int(joint)];
+     P=(posed*vec4(position,1.)).xyz;N=mat3(posed)*normal;tone=color;
+     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+   }`;
+ const mono=(body,main='void main(){place();}')=>mat(gray+body,{vertexShader:personVert+main,uniforms:{...U}});
  const materials={
-   robe:mono(`void main(){vec3 n=normalize(N+1e-5);
+   get robe(){return mono(`void main(){vec3 n=normalize(N+1e-5);
     float light=dot(n,normalize(vec3(-.52,.81,.31))),edge=abs(dot(n,normalize(cameraPosition-P)));
-    finish(tone*(.88+.22*light)*mix(.47,1.,smoothstep(.02,.30,edge)));}`),
-   ink:mono('void main(){finish(tone*.75);}'),
-   portrait:body=>mono(body,`attribute vec3 color;attribute vec4 lids61,mouth61;
-    varying vec4 eyelid,lip,move61;varying vec3 P,N,tone;uniform float now;
+    finish(tone*(.88+.22*light)*mix(.47,1.,smoothstep(.02,.30,edge)));}`)},
+   get ink(){return mono('void main(){finish(tone*.75);}')},
+   portrait:body=>mono(body,`attribute vec4 lids61,mouth61;
+    varying vec4 eyelid,lip,move61;uniform float now,voice;
     void main(){
-     P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;tone=color;
+     place();
      float phase=now+modelMatrix[3].x*1.82;
      eyelid=lids61*.0625-3.;lip=mouth61*.0625-3.;
-     move61=vec4(1.-smoothstep(.0,.11,abs(mod(phase,4.)-2.)),.15*sin(phase),0.,.12);
-     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+     move61=vec4(1.-smoothstep(.0,.11,abs(mod(phase,4.)-2.)),.15*sin(phase),0.,voice);
     }`)
  };
  // 屈膝坐凳。踝與鞋底的位置不往下移，膝向前、腰降至凳面，袍襬隨腿折下。
@@ -321,7 +329,47 @@ const people=[];
    }
  }
  const shade=mat(`void main(){if(match>0.)discard;float d=length(st*2.-1.);gl_FragColor=vec4(.12,.105,.08,.27*(1.-smoothstep(.12,1.,d)));}`,{transparent:true,depthWrite:false});
- const figures=await Z.bian.figures(T,{cast,pose,materials});
+ // 0 固定下襬和雙足，1 腰，2 頸，3–6 兩邊的肩肘，7 扇子。只更新關節，不重建頂點。
+ const motions=[],part=id=>id>=10?id-7:id<=2?id:0;
+ function rig(group,actor,face,meshIds,lineIds){
+   const joints=Array.from({length:8},()=>new T.Matrix4()),voice={value:0};
+   for(const o of group.children){
+     const g=o.geometry,ids=o===face?new Uint8Array(g.attributes.position.count).fill(2):Uint8Array.from(o.isMesh?meshIds:lineIds,part);
+     g.setAttribute('joint',new T.BufferAttribute(ids,1));
+     o.material.uniforms.poseRig={value:joints};
+   }
+   face.material.uniforms.voice=voice;
+   const R=new T.Matrix4(),rot=new T.Euler(),lower=actor.seat?.276:0;
+   function pivot(i,parent,x,y,z,pitch,yaw=0,roll=0){
+     y-=lower;
+     R.makeRotationFromEuler(rot.set(pitch,yaw,roll,'YXZ'));
+     const e=R.elements;
+     R.setPosition(x-e[0]*x-e[4]*y-e[8]*z,y-e[1]*x-e[5]*y-e[9]*z,z-e[2]*x-e[6]*y-e[10]*z);
+     joints[i].multiplyMatrices(joints[parent],R);
+   }
+   // 館裡三人、亭中兩人各自輪流說話，聽的人轉向說話者，偶爾輕點頭。
+   const {id,hands,staff}=actor,atPavilion=id>=5,table=atPavilion?[5,6]:[1,2,3];
+   const glances=table.map(k=>k===id?0:clamp(Math.atan2(cast[k].x-actor.x,cast[k].z-actor.z)-actor.yaw-(actor.turn||0),-.55,.55));
+   motions[id]=(t,ph)=>{
+     const cycle=(atPavilion?t/3.85:t/3.26)%table.length,k=floor(cycle),u=cycle-k;
+     const speaking=table[k]===id?sm(.03,.17,u)*sm(.93,.72,u):0;
+     const breath=sin(t*1.48+ph),slow=sin(t*.72+ph),beat=sin(t*4.15+ph);
+     const gaze=staff?.22*slow:mix(glances[(k+table.length-1)%table.length],glances[k],sm(.01,.25,u));
+     const nod=staff?0:sm(.54,.64,u)*sm(.81,.66,u)*(1-speaking)*(.06+.04*sin(t+ph));
+     voice.value=speaking*(.43+.27*sin(t*15+ph)+.14*sin(t*22+ph));
+     pivot(1,0,0,.768,0,(staff?.006:.018)*breath+.048*speaking,gaze*.19,.008*slow);
+     pivot(2,1,0,1.362,0,.027*slow+nod+.046*speaking*beat,gaze*.81+.056*slow,.024*breath);
+     for(let j=0;j<2;j++){
+       if(staff&&j===1)continue; // 拄杖的手和杖子固定
+       const {elbow,hand}=hands[j],arm=3+2*j,fan=actor.pose===3&&j===0;
+       const gesture=speaking*(.75+.25*beat)*(actor.pose===0||fan||j===1?1:.28);
+       pivot(arm,1,(j?1:-1)*actor.arm,1.243,0,.019*breath-.082*gesture);
+       pivot(arm+1,arm,elbow[0],elbow[1],elbow[2],-.026*slow-.14*gesture+(fan?.10*beat:0));
+       if(fan)pivot(7,arm+1,hand[0],hand[1],hand[2],.30*sin(t*4.15+ph-.38),.15*slow);
+     }
+   };
+ }
+ const figures=await Z.bian.figures(T,{cast,pose,materials,rig});
  figures.forEach((G,i)=>{
    const {x,z,y,yaw,seat,staff,woman}=cast[i];
    G.name='雅聚 · '+(i+1);G.position.set(x,y,z);G.rotation.y=yaw;
@@ -337,7 +385,7 @@ const people=[];
      put(col(new T.BoxGeometry(.47,.065,.37),WOOD),M.plain,0,.39,.057,stool);
      for(const a of [-1,1])for(const b of [-1,1])put(col(new T.BoxGeometry(.046,.36,.046),INK),M.plain,.185*a,.18,.133*b+.057,stool);
    }
-   scene.add(G);people.push({G,ph:r(0,6),height:G.scale.y});block(x,z,seat?.52:.34);
+   scene.add(G);people.push({G,ph:r(0,6),move:motions[i]});block(x,z,seat?.52:.34);
  });
 }
 
@@ -370,7 +418,7 @@ const bounds=[-20,20,-50,21],spawn=[-16.6,-2.2],lookAt=[-3,-9],pitch=.05;
 const surf=(x,z)=>{if(onPavilion(x,z))return pavilionY;const d=deck(x,z);if(d!==null)return d;if(onHall(x,z)||(abs(x-hall.x)<hall.w/2+.4&&abs(z-hall.z)<hall.d/2+.5))return floorY+.015;return ground(x,z)};
 /* 路：從溪邊過橋，一路上到山亭，中間一公尺寬都不會被擋 */
 const walkable=(x,z)=>{const post=abs(x-pav.x)<2.2&&abs(z-pav.z)<2||z<-13.6&&x>3.6;if(onPath(x,z)<1.05&&!post&&(deck(x,z)!==null||streamD(x,z)>1.75))return true;if(!free(x,z))return false;if(deck(x,z)!==null)return true;if(z<hall.z-hall.d/2+.4&&z>hall.z-hall.d/2-.4&&abs(x-hall.x)<hall.w/2+.3)return false;return streamD(x,z)>1.75&&!inDome(x,z,.93)};
-let book=false,lit=null;const update=(t,dt,camera)=>{U.now.value=t;{const d=U.dusk.value;scene.background.setRGB(.893*(1-.64*d),.868*(1-.60*d),.815*(1-.48*d));if(!lit){lit=[];scene.children.forEach(o=>o.isLight&&lit.push([o,o.intensity]))}for(const [o,i] of lit)o.intensity=i*(1-.52*d)}const s=camera.userData.scroll58;U.match.value=s?s.strength:0;book=!!s;for(const p of people){/* 鏡頭鑽進誰的身體裡，誰就整個不見 */const c=camera.position,d=Math.hypot(c.x-p.G.position.x,c.z-p.G.position.z);p.in=Math.abs(c.y-p.G.position.y-1)<1.3&&d<(p.in?.78:.66);p.G.visible=!s&&!p.in;p.G.scale.y=p.height*(1+.004*sin(t*1.6+p.ph))}};
+let book=false,lit=null;const update=(t,dt,camera)=>{U.now.value=t;{const d=U.dusk.value;scene.background.setRGB(.893*(1-.64*d),.868*(1-.60*d),.815*(1-.48*d));if(!lit){lit=[];scene.children.forEach(o=>o.isLight&&lit.push([o,o.intensity]))}for(const [o,i] of lit)o.intensity=i*(1-.52*d)}const s=camera.userData.scroll58;U.match.value=s?s.strength:0;book=!!s;for(const p of people){/* 鏡頭鑽進誰的身體裡，誰就整個不見 */const c=camera.position,d=Math.hypot(c.x-p.G.position.x,c.z-p.G.position.z);p.in=Math.abs(c.y-p.G.position.y-1)<1.3&&d<(p.in?.78:.66);p.G.visible=!s&&!p.in;if(p.G.visible&&d<45)p.move(t,p.ph)}};
 function bookView(cam,angle,lift){const aspect=cam.aspect,tw=max(W,H*aspect),th=tw/aspect;cam.projectionMatrix.makeOrthographic(-tw/2,tw/2,th/2,-th/2,.01,970);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
  const tilt=Math.asin(S)+lift;cam.position.set(480*cos(tilt)*sin(angle),480*sin(tilt)+(A-.5)*H/cos(tilt),480*cos(tilt)*cos(angle));cam.rotation.set(-tilt,angle,0,'YXZ');cam.userData.scroll58={strength:max(.0001,1-sm(.002,.173,hypot(angle,lift)))}}
 const spot=(name,x,z,a,b,p=.02)=>({name,x,z,lookAt:[a,b],pitch:p});

@@ -348,6 +348,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .dl-skip{margin-top:22px}.dl-skip[hidden]{display:none}
 .loading{position:fixed;inset:0;display:grid;place-items:center;background:#140906;z-index:20;font-family:var(--f-display);font-size:20px;letter-spacing:.2em;color:var(--gold);transition:opacity .6s}
 .loading[data-done]{opacity:0;pointer-events:none}
+/* 雲湖入口先畫出遮罩。地圖的 host.css 必須等場景程式載入後才會到。 */
+#yhCover{position:fixed;inset:0;z-index:2147480000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(120% 90% at 50% 32%,#4b7a78,#1d3c40 58%,#142724);color:#fbf3dc;font:600 19px/1.5 "Noto Serif TC","Songti TC",serif;letter-spacing:.12em;transition:opacity .8s;pointer-events:auto;touch-action:none}
+#yhCover.off{opacity:0;pointer-events:none}
+#yhCover i{width:24px;height:24px;border:2px solid #fbf3dc44;border-top-color:#fbf3dc;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){#yhCover i{animation:yhWaiting .9s linear infinite}}
+@keyframes yhWaiting{to{transform:rotate(1turn)}}
 /* v35.9.28 • 首次入場與選圖。沿用 dl-bg 的花枝、宮燈和廟門，分開定位以適應橫直螢幕。 */
 #loading.arrival{
   --brush:"DFKai-SB","BiauKai","KaiTi",var(--f-display);
@@ -912,6 +918,7 @@ const MZ_ENTRY=(()=>{
 </nav>
 <button class="act-open glass" id="actOpen" hidden aria-label="打開參拜按鈕">🙏 參拜</button>
 
+<template id="yhLoadingTemplate"><div id="yhCover" role="status"><span>正在前往雲湖…</span><i aria-hidden="true"></i></div></template>
 <section class="sheet" id="sheet" aria-modal="false" role="dialog" aria-labelledby="sheetTitle">
   <div class="sheet-head"><h2 class="sheet-title" id="sheetTitle"></h2><button class="sheet-close" id="sheetClose">關閉</button></div>
   <div class="sheet-body" id="sheetBody"></div>
@@ -925,7 +932,7 @@ const MZ_ENTRY=(()=>{
 <!-- 西山・雲湖 Only the test hosts provide the destination. Share the same trail on both town maps. -->
 <script>
 if(/^(yunhu-live-|localhost|127\.)/.test(location.host)){
-  for(const [file,version] of [["yunhu-trail",3],["yunhu-gate",4]])
+  for(const [file,version] of [["yunhu-trail",4],["yunhu-gate",4]])
     document.write('<script src="/v35/'+file+'.js?v='+version+'"><\/script>');
   window.MZ_YUNHU_ON=1; document.write('<script src="/three-maps/lakewild/data.js?v=134"><\/script>');
 }
@@ -952,7 +959,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/homes","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g2":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.90-y2":file==="town/hall"?"35.9.71-h1":file==="town/join"?"35.9.90-y1":file==="town/facades"?"35.9.90-h5":file==="walker"?"35.9.90-h2":file==="town/homes"?"h12":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g2":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.90-y3":file==="town/hall"?"35.9.71-h1":file==="town/join"?"35.9.90-y1":file==="town/facades"?"35.9.90-h5":file==="walker"?"35.9.90-h2":file==="town/homes"?"h12":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -27781,20 +27788,77 @@ function lakeDigReady(){
   return !window.MZ_YHBUSY&&!window.MZ_YHTALK&&w?.free?.()&&!w.fishing?.()&&!document.getElementById("yhMap");
 }
 function lakeDigSite(x,z){
-  const y=window.MZ_YH,g=y.ground(x,z);
+  const y=window.MZ_YH,g=y.ground(x,z),h=[];
   if(!Number.isFinite(g))return false;
   for(const [a,b] of [[0,0],[.65,0],[-.65,0],[0,.65],[0,-.65]]){
-    const px=x+a,pz=z+b,h=y.ground(px,pz);
-    if(!y.walk(px,pz)||!Number.isFinite(h)||Math.abs(h-g)>.1||window.YunhuWild?.water?.(px-y.ox,pz)!=null)return false;
+    const px=x+a,pz=z+b,v=y.ground(px,pz);
+    if(!y.walk(px,pz)||y.digSoil?.(px,pz)===false||!Number.isFinite(v)||Math.abs(v-g)>.45||window.YunhuWild?.water?.(px-y.ox,pz)!=null)return false;
+    h.push(v);
   }
-  return true;
+  return Math.hypot(h[1]-h[2],h[3]-h[4])<1.3*.65;
 }
-function digSpawn(at,ev,hill57=false){ const p=meAv.pos,lake=inLakeDig(); for(let t=0;t<(at?1:25);t++){ const a=Math.random()*6.283, d=8+Math.random()*25, x=at?at[0]:p.x+Math.sin(a)*d, z=at?at[1]:p.y+Math.cos(a)*d; if(lake?!lakeDigSite(x,z):!at&&((!hill57&&z>-52)||!bugWalk(x,z))) continue;
+// 保留小鎮排程。雲湖先找視線前方，窄岸再沿等高線找，避免隔著山挑到遠處的平地。
+function lakeDigSpot(p){
+  const y=window.MZ_YH,h=y.ground(p.x,p.y);
+  const look=typeof camera!=='undefined'&&camera.getWorldDirection(new T.Vector3());
+  const forward=look?Math.atan2(look.x,look.z):Math.random()*Math.PI*2;
+  const check=(a,d)=>{
+    const x=p.x+Math.sin(a)*d,z=p.y+Math.cos(a)*d;
+    if(Math.abs(y.ground(x,z)-h)>1.6+d*.28||DG.list.some(o=>Math.hypot(o.x-x,o.z-z)<6))return null;
+    return lakeDigSite(x,z)?[x,z]:null;
+  };
+  for(let i=0;i<18;i++){
+    const spot=check(forward+(Math.random()-.5)*(i<10?.64:1.86),4.5+Math.random()*6);
+    if(spot)return spot;
+  }
+  const dx=y.ground(p.x+.6,p.y)-y.ground(p.x-.6,p.y),dz=y.ground(p.x,p.y+.6)-y.ground(p.x,p.y-.6);
+  if(Math.hypot(dx,dz)>.25){
+    const along=Math.atan2(dz,-dx),side=Math.cos(forward-along)<0?Math.PI:0;
+    const radius=4.5+Math.random()*2;
+    for(let j=0;j<3;j++)for(let k=0;k<2;k++)for(let i=0;i<=16;i++){
+      const spot=check(along+side+k*Math.PI+(i%2?-1:1)*Math.ceil(i/2)*.045,radius+j*2.8);
+      if(spot)return spot;
+    }
+  }
+  const start=Math.random()*Math.PI*2;
+  for(let i=0;i<40;i++){
+    const spot=check(start+i*2.4,5+Math.random()*(i<24?9:28));
+    if(spot)return spot;
+  }
+}
+// 只在生成當下按實際三角地面鋪一次。斜坡上不會有半片裂縫埋在土裡。
+function lakeDigPatch(x,z,gy,angle){
+  const geo=new T.PlaneGeometry(1.3,1.3,8,8).rotateZ(angle).rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const h=MZ_YH.ground(x+pos.getX(i),z+pos.getZ(i));
+    pos.setY(i,Number.isFinite(h)?Math.max(-.7,Math.min(.7,h-gy)):0);
+  }
+  return geo;
+}
+function digSpawn(at,ev,hill57=false){
+  const p=meAv.pos,lake=inLakeDig();
+  if(lake){
+    if(at){
+      if(!lakeDigSite(at[0],at[1]))return false;
+    }else{
+      at=lakeDigSpot(p);
+      if(!at)return false;
+    }
+  }
+  for(let t=0;t<(at?1:25);t++){
+    const a=Math.random()*6.283,d=8+Math.random()*25,x=at?at[0]:p.x+Math.sin(a)*d,z=at?at[1]:p.y+Math.cos(a)*d;
+    if(!at&&((!hill57&&z>-52)||!bugWalk(x,z)))continue;
     if(hill57){
       if(Math.hypot(x-3055,z-30)<9.2||!Number.isFinite(bugGround(x,z)))continue;
       if([[.6,0],[-.6,0],[0,.6],[0,-.6]].some(([a,b])=>!bugWalk(x+a,z+b)||Math.abs(bugGround(x+a,z+b)-bugGround(x,z))>.1))continue;
     } if(!at&&DG.list.some(o=>Math.hypot(o.x-x,o.z-z)<6)) continue;
-    const gy=lake?MZ_YH.ground(x,z):bugGround(x,z); const m=new T.Mesh(new T.PlaneGeometry(1.3,1.3),new T.MeshBasicMaterial({map:crackTex(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4})); m.rotation.x=-Math.PI/2; m.rotation.z=Math.random()*6; m.position.set(x,gy+.04,z); m.userData.noMerge=1; scene.add(m);
+    const gy=lake?MZ_YH.ground(x,z):bugGround(x,z);
+    const mat=new T.MeshBasicMaterial({map:crackTex(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4});
+    const angle=Math.random()*6,m=new T.Mesh(lake?lakeDigPatch(x,z,gy,angle):new T.PlaneGeometry(1.3,1.3),mat);
+    if(!lake){m.rotation.x=-Math.PI/2;m.rotation.z=angle}
+    m.position.set(x,gy+.04,z); m.userData.noMerge=1; scene.add(m);
+    if(lake)MZ_YH.partGrass?.(x,z,m);
     const gl=new T.Sprite(new T.SpriteMaterial({map:FXTX(),color:new T.Color("#ffe27a"),transparent:true,depthWrite:false,blending:T.AdditiveBlending})); gl.position.set(x,gy+.35,z); gl.scale.set(.5,.5,1); scene.add(gl); if(ev){ m.scale.set(1.5,1.5,1.5); gl.material.color.set("#ff9fd0"); }
     DG.list.push({x,z,gy,m,gl,hill57,lake,ph:Math.random()*6,age:0,ev:ev||null}); return true; } }
 function digRemove(o){ scene.remove(o.m); scene.remove(o.gl); o.m.geometry.dispose(); o.m.material.map.dispose(); o.m.material.dispose(); o.gl.material.dispose(); DG.list.splice(DG.list.indexOf(o),1); }
@@ -31946,7 +32010,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-y1":f==="town/land.js"?"?v=35.9.90-l1":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-y2":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h5":f==="town/homes.js"?"?v=h13":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-y1":f==="town/land.js"?"?v=35.9.90-l1":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-y3":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h5":f==="town/homes.js"?"?v=h13":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");
@@ -32431,7 +32495,7 @@ const RGX=(()=>{
 /* ===== 雲湖（主委 12/29 22:20「介面請還原成我本來遊戲的介面」）：跟望月丘陵一樣是接在小鎮上的地圖，程式在 three-maps/host.js，走進西邊森林的門才下載 ===== */
 const YHG={at:[-35.5,-203],yaw:0}; /* 門在西邊森林小木橋旁的山腳；回來站在門前 */
 /* 走到西山月洞門前面出現「前往雲湖」 */
-{ const t=window.MZ_YUNHU_TRAIL; let b=null; if(t){ t.me=()=>meAv; setInterval(()=>{ try{ if(document.hidden||!meAv) return; t.update?.(); const p=meAv.pos, ok=!RGX.k&&!window.MZ_HOLD&&!myFly&&!window.MZ_GLIDE&&!window.moonBusy29&&!document.querySelector("#sheet.open")&&Math.hypot(p.x-t.x,p.y-t.z)<3.4&&t.walk(p.x,p.y);
+{ const t=window.MZ_YUNHU_TRAIL; let b=null; if(t){ t.me=()=>meAv; setInterval(()=>{ try{ if(document.hidden||!meAv) return; t.update?.(); const p=meAv.pos, ok=!PROF.yhLoading&&!window.MZ_YH?.on&&!RGX.k&&!window.MZ_HOLD&&!myFly&&!window.MZ_GLIDE&&!window.moonBusy29&&!document.querySelector("#sheet.open")&&Math.hypot(p.x-t.x,p.y-t.z)<3.4&&t.walk(p.x,p.y);
     if(!ok){ if(b) b.hidden=true; return; } if(!b){ b=document.createElement("button"); b.id="yhGateAct"; b.type="button"; b.className="glass near-chip"; b.textContent="前往雲湖"; b.onclick=()=>{ b.hidden=true; window.MZ_YHGO(); }; document.body.appendChild(b); } b.hidden=false; }catch(e){ if(!t.err){ t.err=String(e); console.warn("月洞門",e); } } },300); } }
 const YHE={LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ try{ profSave(true); }catch(e){} },uid:()=>load("mz.id",""),noSave:()=>!!window.MZ_NOBAGSAVE,T,renderer,walkTo:(x,z)=>walkTo(x,z),scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
   view:{get yaw(){return camYaw},set yaw(v){camYaw=v},get pitch(){return camPitch},set pitch(v){camPitch=v},get dist(){return camDist},set dist(v){camDist=v}},
@@ -32440,11 +32504,57 @@ const YHE={LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ 
   land:()=>window.MZ_YUNHU_TRAIL?[window.MZ_YUNHU_TRAIL.x+3.8,window.MZ_YUNHU_TRAIL.z,Math.PI/2]:[YHG.at[0],YHG.at[1]+3,0],
   home:(x,z)=>{ const y=MAPON?MAPX.zone?.ground(x,z):TOWNX.ground(x,z); return Number.isFinite(y)?y:0; },
   refresh:()=>{ try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ MZ_QUEST.refresh40(); }catch(e){} markDirty(); }};
+// 點擊當下先顯示，讓瀏覽器畫完一幀，再下載程式或重進已載入的雲湖。
+function prepareYunhuHost(cover){
+  return new Promise((resolve,reject)=>{
+    let frame, timer, script;
+    const finish=error=>{
+      if(cover){cancelAnimationFrame(frame);window.removeEventListener("pagehide",cancel);}
+      clearTimeout(timer);
+      if(script){script.onload=script.onerror=null;script.remove?.();}
+      if(error) reject(error); else resolve();
+    };
+    const cancel=()=>finish(new DOMException("雲湖載入已取消","AbortError"));
+    const start=()=>{
+      if(window.MZ_YH) return finish();
+      try{
+        script=document.createElement("script");
+        script.src="/three-maps/host.js?v=17";
+        script.onload=()=>finish();
+        script.onerror=()=>finish(new Error("host.js"));
+        timer=setTimeout(()=>finish(new Error("host.js 載入逾時")),30000);
+        document.head.append(script);
+      }catch(e){finish(e);}
+    };
+    if(!cover) return start();
+    window.addEventListener("pagehide",cancel,{once:true});
+    frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(start);});
+  });
+}
 window.MZ_YHGO=async()=>{
+  if(PROF.yhLoading||window.MZ_YH?.on) return false;
   // 從下載第一個檔案起取消取回碼提醒，讓先前仍在路上的存檔回覆失效（存檔本身照常）。
   PROF.yhLoading++; PROF.cardVisit++; clearTimeout(PROF.cardTimer); PROF.cardTimer=0;
-  try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=16"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; }
-  finally{ PROF.yhLoading--; }
+  let cover;
+  try{
+    cover=document.getElementById?.("yhLoadingTemplate")?.content.firstElementChild.cloneNode(true);
+    if(cover){
+      document.getElementById("yhCover")?.remove();
+      document.body.append(cover);
+      YHE.release();
+    }
+    await prepareYunhuHost(cover);
+    if(!window.MZ_YH) window.MZ_YH=window.YunhuHost(YHE);
+    return await window.MZ_YH.go(cover);
+  }catch(e){
+    if(e?.name==="AbortError")return false;
+    console.warn("雲湖",e);
+    if(!document.hidden)toast("雲湖暫時打不開，等一下再試一次",3600);
+    return false;
+  }finally{
+    PROF.yhLoading--;
+    if(cover&&!cover.classList.contains("off"))cover.remove();
+  }
 };
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moonBusy29)releaseInput35();});
 {

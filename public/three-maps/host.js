@@ -23,7 +23,16 @@ function build(root){return {root,base:BASE,renderer,cine:false,
  toast:s=>E.toast(s,3200),fail(e){err=e;E.toast('雲湖載入失敗：'+String(e&&e.message||e).slice(0,60),4200)},home:()=>leave()}}
 /* ---------- 地面和走路（世界座標） ---------- */
 const ground=(x,z)=>{if(!zone)return 0;const g=id==='cloudlake'?zone.ground(x-ox,z,true):zone.ground(x-ox,z);return Number.isFinite(g)?g:0};
-const walk=(x,z)=>{if(!zone||!EM)return false;const lx=x-ox;if(!EM.walk(lx,z))return false;const p=me().pos;return hypot(p.x-x,p.y-z)>1.3||abs(ground(x,z)-ground(p.x,p.y))<.95};
+const walk=(x,z)=>{
+ if(!zone||!EM)return false;
+ const lx=x-ox,p=me().pos,d=hypot(p.x-x,p.y-z);
+ if(!EM.walk(lx,z)){
+  // 更新前已經在茶亭西側陡坡上的人可逐步走下來，坡下不能反向登山。
+  if(id!=='cloudlake'||d>.51||!zone.onCliff?.(lx,z)||!zone.onCliff(p.x-ox,p.y))return false;
+  return ground(x,z)<=ground(p.x,p.y);
+ }
+ return d>1.3||abs(ground(x,z)-ground(p.x,p.y))<.95
+};
 const open=(x,z)=>id==='cloudlake'&&zone?(me().pos.x-ox>77?EM.walk(x-ox,z):hypot(x-ox-2,z+9)>4.9/* 湖心塔的牆 */):id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds);
 /* 跟著實際三角網格走。岔路用最近步道估高時，跨一步可能突然相差近一公尺。
    坡地沿著相同半徑抬鏡頭，不把地面當牆壁逐格縮放。 */
@@ -91,7 +100,13 @@ function place(){const b=document.getElementById("mmBox")?.getBoundingClientRect
 let keepFar=0;
 function activate(){if(!on){on=true;hook();keepFar=camera.far;camera.far=900;camera.updateProjectionMatrix();lights(true);if(E.MAPX.gw)E.MAPX.gw.visible=false;region('cloudlake')}
  V.dist=id==='shuge'?3.2:4.6;setTimeout(()=>{if(on)E.peers()},0)}
-async function go(){if(busy||on)return false;busy=true;err=null;curtain('正在前往雲湖…');try{E.stand();if(!loading){storyIn();await Promise.race([Promise.resolve(window.MZ_BODY?.save()).catch(()=>{}),new Promise(r=>setTimeout(r,2600))])}await load();await EM.enter('cloudlake');if(!on||err)throw err||Error('雲湖沒有打開');let n=5;await new Promise(r=>{const f=()=>--n?requestAnimationFrame(f):r();requestAnimationFrame(f)});return true}catch(e){console.warn('雲湖',e);if(on)leave();else E.toast('雲湖暫時打不開，等一下再試一次',3600);return false}finally{busy=false;uncover()}}
+async function go(entryCover){
+ if(busy||on)return false;
+ busy=true;err=null;
+ try{
+  // 沿用小鎮已顯示的遮罩，避免交接時露出上一張地圖。
+  if(entryCover)cover=entryCover;else curtain('正在前往雲湖…');
+  E.stand();if(!loading){storyIn();await Promise.race([Promise.resolve(window.MZ_BODY?.save()).catch(()=>{}),new Promise(r=>setTimeout(r,2600))])}await load();await EM.enter('cloudlake');if(!on||err)throw err||Error('雲湖沒有打開');let n=5;await new Promise(r=>{const f=()=>--n?requestAnimationFrame(f):r();requestAnimationFrame(f)});return true}catch(e){console.warn('雲湖',e);if(on)leave();else E.toast('雲湖暫時打不開，等一下再試一次',3600);return false}finally{busy=false;uncover()}}
 function openBook(){
  const st=window.LakeStory;
  if(!on||busy||!EM?.ready()||!st?.canBook||document.querySelector('#yhMap,#yw .ov:not([hidden])'))return false;
@@ -240,7 +255,7 @@ function mini(g,w,h,arrow){g.fillStyle='#2f5c5c';g.fillRect(0,0,w,h);const m=cha
 let big=null;function atlas(arrow){big?.remove();const m=chart();if(!m)return;const o=big=document.createElement('div');o.id='yhMap';o.innerHTML='<div class="hd"><b></b><button type="button">關閉</button></div><canvas></canvas>';o.querySelector('b').textContent=(id==='cloudlake'?'雲湖':zone.title||'畫中')+'・點一下就走過去';document.body.append(o);
  const c=o.querySelector('canvas'),g=c.getContext('2d');let S=1,ax=0,ay=0;const draw=()=>{if(big!==o||!zone)return o.remove();const r=c.getBoundingClientRect(),d=min(2,devicePixelRatio||1);if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}S=min(c.width/(m.W*m.st),c.height/(m.H*m.st));ax=(c.width-m.W*m.st*S)/2;ay=(c.height-m.H*m.st*S)/2;g.fillStyle='#1c3b3c';g.fillRect(0,0,c.width,c.height);g.drawImage(m.cv,ax,ay,m.W*m.st*S,m.H*m.st*S);const X=x=>ax+(x-m.w)*S,Y=z=>ay+(z-m.n)*S;names(g,X,Y,15*d);const p=me();arrow(g,X(p.pos.x-ox),Y(p.pos.y),PI-p.rotY,9*d,'#ffe14a');setTimeout(draw,300)};draw();
  const end=()=>{o.remove();if(big===o)big=null};o.querySelector('button').onclick=end;c.onclick=e=>{const r=c.getBoundingClientRect(),q=c.width/r.width,x=((e.clientX-r.left)*q-ax)/S+m.w,z=((e.clientY-r.top)*q-ay)/S+m.n;for(let a=0;a<49;a++){const R=a?1+Math.floor((a-1)/12)*1.2:0,u=x+cos(a)*R,v=z+sin(a)*R;if(EM.walk(u,v)){end();E.walkTo(u+ox,v);return}}E.toast('那裡走不過去',1500)}}
-return {mini,atlas,openBook,exitGallery,get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
+return {mini,atlas,openBook,exitGallery,partGrass:(x,z,m)=>zone?.partGrass?.(x-ox,z,m),digSoil:(x,z)=>zone?.digSoil?.(x-ox,z),get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
  bounds:()=>zone?zone.bounds:[-90,90,-90,90],
  /* 在屋子裡（畫閣）鏡頭不要穿過牆 */open,slopeCamera,
  area:x=>x>=5600&&x<11600?2+Math.round((x-6000)/1000):0}

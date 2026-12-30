@@ -58,6 +58,53 @@ test('five seated guests keep their feet above the actual walking surface',()=>{
   }
   assert.equal(zone.ground(3.48,-45.48),zone.ground(4.98,-45.38));
 });
+test('robes, outlines and portraits use the scroll paper as their lightest wash',()=>{
+  for(const p of people){
+    for(const o of p.children.filter(o=>o.geometry.attributes.joint)){
+      const src=o.material.fragmentShader;
+      assert.ok(src.includes('vec3 ink=mix(vec3(.07),paper,mix(wash,1.,mist))'));
+      assert.ok(src.includes('gl_FragColor=vec4(night(ink),1.)'));
+    }
+  }
+});
+test('guests turn, talk and fan without scaling bodies or moving seated feet',()=>{
+  camera.position.set(5,4,-22);
+  const models=people.map(p=>{
+    const face=p.children.find(o=>o.geometry.attributes.lids61);
+    const {poseRig,voice}=face.material.uniforms;
+    assert.equal(poseRig.value.length,8);
+    assert.ok(face.geometry.attributes.joint.array.every(j=>j===2));
+    let fixed=0;
+    for(const o of p.children.filter(o=>o.geometry.attributes.joint)){
+      assert.equal(o.material.uniforms.poseRig.value,poseRig.value);
+      const {position,joint}=o.geometry.attributes;
+      assert.equal(position.count,joint.count);
+      assert.ok(joint.array.every(j=>j<8));
+      for(let i=0;i<position.count;i++)if(position.getY(i)<.20){
+        assert.equal(joint.getX(i),0);
+        fixed++;
+      }
+    }
+    assert.ok(fixed>0);
+    return {p,voice,joints:poseRig.value,scale:p.scale.clone(),origin:p.position.clone()};
+  });
+  const identity=new T.Matrix4();
+  const frames=[1.43,4.71,7.69].map(t=>{
+    zone.update(t,.016,camera);
+    for(const {p,scale,origin,joints} of models){
+      assert.ok(p.scale.equals(scale)&&p.position.equals(origin));
+      assert.ok(joints[0].equals(identity));
+      for(const m of joints)assert.ok(Math.abs(m.determinant()-1)<1e-6);
+    }
+    return models.map(m=>({joints:m.joints.map(j=>j.clone()),talk:m.voice.value>0}));
+  });
+  for(const [i,m] of models.entries()){
+    for(const joint of [1,2,3,4])assert.ok(!frames[0][i].joints[joint].equals(frames[1][i].joints[joint]),m.p.name);
+  }
+  assert.ok(!frames[0][5].joints[7].equals(frames[1][5].joints[7]));
+  assert.ok(frames.every(f=>f[0].joints[6].equals(identity)));
+  assert.deepEqual(frames.map(f=>f.flatMap((p,i)=>p.talk?[i]:[])),[[1,5],[2,6],[3]]);
+});
 test('portraits disappear under the original scroll and inside the camera, then return',()=>{
   zone.bookView(camera,0,0);
   zone.update(0,.016,camera);

@@ -41,7 +41,7 @@ test('雲湖使用小鎮的時鐘、世界座標及裂縫，水邊、陡坡和�
   assert.equal(DG.area57,'cloudlake');tick(19);assert.equal(DG.list.length,0);tick(1.01);
   const o=DG.list[0];assert.ok(o.lake);assert.equal(o.gy,4);assert.ok(o.x>6000&&o.z>0);
   assert.equal(o.m.parent,c.scene);assert.equal(o.gl.parent,c.scene);
-  for(const setup of [c=>c.YunhuWild.water=x=>x<100?.5:null,c=>c.MZ_YH.ground=x=>x,c=>c.MZ_YH.walk=()=>false]){
+  for(const setup of [c=>c.YunhuWild.water=x=>x<100?.5:null,c=>c.MZ_YH.ground=x=>x,c=>c.MZ_YH.digSoil=()=>false,c=>c.MZ_YH.walk=()=>false]){
     const s=stage();setup(s.c);s.tick(21);assert.equal(s.DG.list.length,0);
   }
 });
@@ -104,4 +104,40 @@ test('獎勵入袋後換地圖，延遲卡片不跳到下一張地圖',()=>{
   c.MZ_YH.id='shuge';tick(.02);
   timers.find(([,t])=>t===900)[0]();assert.equal(draws.some(d=>d.className==='bug-card'),false);
   assert.equal(state.inv['dig:bi'],1);assert.equal(DG.pop,null);
+});
+test('附近可挖時優先從鏡頭前方選點，裂縫順著雲湖的緩坡貼地',()=>{
+  const {c,DG,tick}=stage();
+  c.camera=new T.PerspectiveCamera(55,1,.15,100);
+  c.MZ_YH.ground=(x,z)=>4+.52*(x-6005)+.08*(z-50);
+  tick(20.1);
+  const o=DG.list[0];
+  assert.ok(o&&o.z<50&&Math.abs(o.x-6005)<2);
+  assert.ok(Math.hypot(o.x-6005,o.z-50)<11);
+  const points=o.m.geometry.getAttribute('position');
+  assert.ok(points.count>4);
+  for(let i=0;i<points.count;i++){
+    const h=c.MZ_YH.ground(o.x+points.getX(i),o.z+points.getZ(i));
+    assert.ok(Math.abs(o.m.position.y+points.getY(i)-h-.04)<.00001);
+  }
+  assert.ok(DG.t>=90&&DG.t<=150);
+});
+test('雲湖附近只有水面、斷層或斜向陡坡時不放裂縫',()=>{
+  for(const ground of [(x,z)=>x*.5+z*.5,(x,z)=>Math.floor(x*2)]){
+    const {c,DG,tick}=stage();
+    c.MZ_YH.ground=ground;tick(20.1);
+    assert.equal(DG.list.length,0);assert.equal(DG.t,3);
+  }
+});
+test('同一片岸草只在地洞出現時壓低，重疊時等兩洞移除才完全恢復',()=>{
+  const src=read('three-maps/cloudlake.js');
+  const foot=new T.InstancedBufferAttribute(new Float32Array([2,1,3,1, 5,1,3,1]),4);
+  const land=new T.InstancedBufferAttribute(new Float32Array([0,0,1,1, 0,0,1,1]),4);
+  const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
+  const {digMeadow,partGrass}=vm.runInNewContext(src.slice(src.indexOf('const digMeadow='),src.indexOf('// Ink meadow.'))+';({digMeadow,partGrass})',{smooth});
+  const cover=new Map(),scene=new T.Scene(),a=new T.Mesh(),b=new T.Mesh();
+  scene.add(a,b);digMeadow.push({X:0,Z:0,foot,land,cover});
+  partGrass(2,3,a);partGrass(2.3,3,b);
+  assert.equal(land.getZ(0),0);assert.equal(land.getZ(1),1);
+  scene.remove(b);assert.equal(land.getZ(0),0);
+  scene.remove(a);assert.equal(land.getZ(0),1);assert.equal(cover.size,0);
 });
