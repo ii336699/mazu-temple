@@ -1,8 +1,18 @@
 /* 雲湖小遊戲。每個都回傳 Promise：完成 true（或結果），中途離開 false。 */
 window.LakeGames=(()=>{
 const $=id=>document.getElementById(id),{sin,cos,PI,max,min,abs,hypot,floor,random,atan2}=Math,clamp=(x,a=0,b=1)=>min(b,max(a,x)),tau=PI*2;
-let ac;const ear=()=>{try{ac=ac||new (window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch{}return ac};addEventListener('pointerdown',ear,{passive:true});
-const tone=(f,d=.4,type='sine',v=.12,at=0)=>{const a=ear();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)};
+// Effects share the lake's gain (including sounds that are already playing).
+// A standalone game preview may not load lakesound.js.
+let ac;
+function ear(){
+ const sound=window.LakeSound;
+ if(sound?.ear)return sound.ear();
+ if(window.YUNHU_EMBED)return null;
+ try{ac=ac||new (window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch{}
+ return ac;
+}
+const output=a=>window.LakeSound?.ctx===a?window.LakeSound.out:a.destination;
+const tone=(f,d=.4,type='sine',v=.12,at=0)=>{const a=ear();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(output(a));o.start(t);o.stop(t+d+.05)};
 const bell=(f=196,v=.16)=>[1,2.01,2.74,4.1].forEach((k,i)=>tone(f*k,2.6/(1+i*.7),'sine',v/(1+i)));
 const cup=n=>{const f=[392,440,494,587,659,784][n];tone(f*2,.7,'sine',.13);tone(f*4.2,.25,'sine',.04)},/* 震動：Android 有感覺；iPhone 的瀏覽器不支援，會自動略過 */buzz=p=>{try{navigator.vibrate&&!document.hidden&&navigator.vibrate(p)}catch{}},good=()=>{[523,659,784].forEach((f,i)=>tone(f,.3,'triangle',.09,i*.09));buzz([14,50,14,50,28])},bad=()=>{tone(150,.25,'triangle',.1);buzz(55)},tok=(f=300)=>{buzz(8);tone(f,.09,'square',.05);tone(f*2.7,.05,'triangle',.05)};
 let cur=null;
@@ -113,5 +123,5 @@ function stroke(){const g=open('小盞的影子','扶著爺爺的筆，從紅點
  const path=n=>{c.beginPath();P.slice(0,n).forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p))};let a=0;
  g.loop((dt,T)=>{paper(c,360,430);if(g.won){a=min(1,a+dt*.75);path(P.length);c.save();c.clip();const q=c.createRadialGradient(180,302,4,180,302,20+190*a);q.addColorStop(0,'#26252aee');q.addColorStop(.75,'#2c2b30cc');q.addColorStop(1,'#2c2b3000');c.fillStyle=q;c.fillRect(0,280,360,150);c.restore()}else{c.setLineDash([5,8]);c.strokeStyle='#8f836aaa';c.lineWidth=3;path(P.length);c.stroke();c.setLineDash([])}
   c.strokeStyle='#1c1b1d';c.lineCap=c.lineJoin='round';for(let i=1;i<at;i++){c.globalAlpha=g.won?1-a*.7:1;c.lineWidth=6+3.5*sin(i*.45);c.beginPath();c.moveTo(...P[i-1]);c.lineTo(...P[i]);c.stroke()}c.globalAlpha=1;boy(c,180,205,2.1,1);if(at<P.length){c.fillStyle='#9a3f2e';c.beginPath();c.arc(...P[at],7+2*sin(T*5),0,tau);c.fill()}});return g.p}
-return {statue,mixing,paste,alike,lab,TUBES,cups,wheels,lamp,rhythm,still,tea,guess,petals,simon,ferry,dragon,stroke,mixOf,css,tone,bell,tok,good,bad,buzz,cup,get current(){return cur}};
+return {ear,output,statue,mixing,paste,alike,lab,TUBES,cups,wheels,lamp,rhythm,still,tea,guess,petals,simon,ferry,dragon,stroke,mixOf,css,tone,bell,tok,good,bad,buzz,cup,get current(){return cur}};
 })();

@@ -5,7 +5,7 @@ window.LakeBamboo=(env,PL)=>{
 const {X,T,H,G,F,say,wait,alive,cast,put,remove,S,save}=env,{M,mk,lathe,glow,ringAt,hiss}=PL,{sin,cos,PI,abs,min,max,hypot,atan2,random,floor,sqrt}=Math,clamp=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{const q=clamp((x-a)/(b-a));return q*q*(3-2*q)};
 const tall=PL.tall,quick=()=>!!window.LakeQuick,pick=a=>a[floor(random()*a.length)];
 /* 聲音從左邊或右邊來 */
-const pan=(f,p,d=.16,v=.10,type='triangle',at=0)=>{const a=PL.ear();if(!a)return;try{const o=a.createOscillator(),g=a.createGain(),s=a.createStereoPanner?a.createStereoPanner():null,t=a.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);if(s){s.pan.value=clamp(p,-1,1);g.connect(s).connect(a.destination)}else g.connect(a.destination);o.start(t);o.stop(t+d+.03)}catch{}};
+const pan=(f,p,d=.16,v=.10,type='triangle',at=0)=>{const a=PL.ear();if(!a)return;try{const o=a.createOscillator(),g=a.createGain(),s=a.createStereoPanner?a.createStereoPanner():null,t=a.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);if(s){s.pan.value=clamp(p,-1,1);g.connect(s).connect(G.output(a))}else g.connect(G.output(a));o.start(t);o.stop(t+d+.03)}catch{}};
 const giggle=(p=0,v=1)=>[640,760,690,820].forEach((f,i)=>pan(f+random()*40,p,.10,.075*v,'triangle',i*.095));
 const knock=(i=0)=>{G.tok(210+i*16);hiss(.05,1700,.05)};
 /* ---------- 一根會動的竹子：可以倒、可以抖、可以變淡 ---------- */

@@ -13,9 +13,9 @@ function drop(){for(const m of [wake,rings])if(m){m.parent?.remove(m);m.geometry
 const ring=(x,z,r=.12,v=.7,life=2.2,a=.5)=>{if(pool.length>=NR)pool.shift();pool.push({x,z,r,v,life,a,t:0})};
 let pw,iw,vi;
 const put=(x,z,nx,nz,half,amp)=>{for(let k=0;k<PN;k++){const o=vi*3;pw[o]=x+nx*half*PROF[k][0];pw[o+1]=Y;pw[o+2]=z+nz*half*PROF[k][0];iw[vi]=PROF[k][1]*amp;vi++}};
-/* list：[{id,x,z,size,life,spread,bow}]，size 1 = 船 */
+/* 船的 fx、fz 跟船頭；鴨子沒有提供朝向，沿用位移推算。 */
 function frame(dt,list){if(!sc)return;dt=min(.1,dt);const seen=new Set();
- for(const s of list){seen.add(s.id);let q=src.get(s.id);if(!q){q={h:[],x:s.x,z:s.z,v:0,a:0,still:random()*2,dx:0,dz:1};src.set(s.id,q)}const mx=s.x-q.x,mz=s.z-q.z,d=hypot(mx,mz);if(d>3){q.h=[];q.x=s.x;q.z=s.z;continue}q.v+=((dt?d/dt:0)-q.v)*min(1,dt*5);if(d>.0004){const k=min(1,dt*9);q.dx+=(mx/d-q.dx)*k;q.dz+=(mz/d-q.dz)*k;const l=hypot(q.dx,q.dz)||1;q.dx/=l;q.dz/=l}q.x=s.x;q.z=s.z;for(const p of q.h)p.t+=dt;q.h=q.h.filter(p=>p.t<s.life);
+ for(const s of list){seen.add(s.id);let q=src.get(s.id);if(!q){q={h:[],x:s.x,z:s.z,v:0,a:0,still:random()*2,dx:0,dz:1};src.set(s.id,q)}const mx=s.x-q.x,mz=s.z-q.z,d=hypot(mx,mz);if(d>3){q.h=[];q.x=s.x;q.z=s.z;continue}q.v+=((dt?d/dt:0)-q.v)*min(1,dt*5);if(Number.isFinite(s.fx)&&Number.isFinite(s.fz)){q.dx=s.fx;q.dz=s.fz}else if(d>.0004){const k=min(1,dt*9);q.dx+=(mx/d-q.dx)*k;q.dz+=(mz/d-q.dz)*k;const l=hypot(q.dx,q.dz)||1;q.dx/=l;q.dz/=l}q.x=s.x;q.z=s.z;for(const p of q.h)p.t+=dt;q.h=q.h.filter(p=>p.t<s.life);
   const go=min(1,q.v/(s.size>.8?1.6:.7)),L=q.h[0];if(q.v>.12&&(!L||hypot(L.x-s.x-q.dx*s.bow,L.z-s.z-q.dz*s.bow)>.13+.17*s.size)){q.h.unshift({x:s.x+q.dx*s.bow,z:s.z+q.dz*s.bow,nx:-q.dz,nz:q.dx,dx:q.dx,dz:q.dz,t:0,g:go});if(q.h.length>NP-1)q.h.pop()}
   q.s=s;q.still-=dt*(q.v<.2?1:0);if(q.still<0){q.still=1.5+random()*1.6;ring(s.x,s.z,.16+.5*s.size,.34+.2*s.size,2.4,.32)}}
  for(const k of [...src.keys()])if(!seen.has(k))src.delete(k);

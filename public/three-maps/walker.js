@@ -113,7 +113,7 @@ function flyFrame58(dt,t){
  /* 牆上那幅畫的顏色慢慢退掉，換成畫裡真的山和房子；換過去的那一下有一陣薄霧 */const s=1-smooth58(.34,.80,f.t);camera.userData.scroll58=f.t<.84?{strength:Math.max(.0011,s)}:null;mist58.style.opacity=(.26*smooth58(.60,.82,f.t)*(1-smooth58(.86,1,f.t))).toFixed(3);
  zone.update(t/1000,dt,camera,renderer);renderer.render(scene,camera);return true
 }
-function enterPainting58(){if(viewing58){if(fly58){fly58=null;renderer.domElement.style.filter='';document.body.classList.remove('push58');mist58.style.opacity=0;camera.near=.15;camera.far=Math.max(420,window.innerWidth*.39);view58(false);resize();setCamera()}else view58(false);if(zoneId==='taiye'&&z>22)boat58=2.55;focusGame()}}
+function enterPainting58(){if(viewing58){if(fly58){fly58=null;renderer.domElement.style.filter='';document.body.classList.remove('push58');mist58.style.opacity=0;camera.near=.15;camera.far=Math.max(420,window.innerWidth*.39);view58(false);resize();setCamera()}else view58(false);if(!EM&&zoneId==='taiye'&&z>22)boat58=2.55;/* 連上小鎮後由角色駕船，避免每幀重設自動前進 */focusGame()}}
 function tower58(){if(viewing58)view58(false);enter(scrolls58[0])}
 $('#enter58').onclick=enterPainting58;$('#close58').onclick=$('#back58').onclick=tower58;
 $('#align58').onclick=()=>yaw58=tilt58=0;

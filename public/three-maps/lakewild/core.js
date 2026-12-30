@@ -76,7 +76,7 @@ const giveLeg=o=>{
  save();
 };
 /* ---------- 聲音 ---------- */
-let own=null;const tone=(f,d=.1,v=.05,type='sine',at=0)=>{try{const S=window.LakeSound;if(S&&!S.on)return;const ac=S?.ctx||own||(own=new(window.AudioContext||webkitAudioContext)());if(ac.state!=='running')return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0003,t+max(.03,d));o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}catch{}};
+let own=null;const tone=(f,d=.1,v=.05,type='sine',at=0)=>{try{const S=window.LakeSound;if(S&&!S.on)return;const ac=S?.ear?S.ear():S?.ctx||own||(own=new(window.AudioContext||webkitAudioContext)());if(ac?.state!=='running')return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0003,t+max(.03,d));o.connect(g).connect(S?.out||ac.destination);o.start(t);o.stop(t+d+.05)}catch{}};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
 /* ---------- 畫面 ---------- */
 const ui=document.createElement('div');ui.id='yw';ui.innerHTML='<div class="chips"></div><div class="toast"></div>';document.body.append(ui);

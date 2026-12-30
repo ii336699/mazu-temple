@@ -268,6 +268,9 @@ body.lakeview .top,body.lakeview .actions,body.lakeview .rot,body.lakeview .joy,
 .fold-btn .fo-shut{display:none}body.toolsfold .fold-btn .fo-shut{display:inline}body.toolsfold .fold-btn .fo-open{display:none}
 body.toolsfold .tools>.icon-btn:not(.fold-btn){display:none}body.toolsfold .tools{grid-template-columns:42px}
 body.toolsfold .fold-btn.ping::after{content:"";position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#ff4a3a;box-shadow:0 0 6px #ff4a3a}
+/* Let the town volume controls clear the Yunhu quest markers and exit button. */
+body.inYunhu>.top:has(#volPop:not([hidden])){z-index:54}
+body.inYunhu #volPop{top:var(--yhSpeakerBottom,66px);box-sizing:border-box;max-height:calc(100dvh - var(--yhSpeakerBottom,66px) - 22px - env(safe-area-inset-top,0px));overflow:auto}
 .tools{position:relative}.vol-pop{position:absolute;right:0;top:50px;z-index:30;width:min(280px,calc(100vw - 32px));padding:12px 14px;border-radius:16px;border:1px solid var(--gold-soft)}.vol-pop[hidden]{display:none}.vol-mute{width:100%;margin-top:4px;justify-content:center}
 .vol-row{display:grid;grid-template-columns:5em 1fr 3.2em;align-items:center;gap:10px;margin:10px 0;font-size:14px}.vol-row input{width:100%;accent-color:var(--gold);touch-action:pan-x}.vol-row b{font-weight:500;color:var(--gold);text-align:right;font-variant-numeric:tabular-nums}
 /* 背包: a game-style inventory, tabs on top and a grid of item slots */
@@ -5916,6 +5919,7 @@ function camLimit(from,to,out){
   // The hills have their own terrain. The temple's room and courtyard bounds are in another map.
   const region=window.MZ_REGX;
   if(region?.k&&region.inR(from.x)){
+    if(window.MZ_YH?.on&&MZ_YH.id==="cloudlake"&&MZ_YH.slopeCamera)return MZ_YH.slopeCamera(from,to,out);
     const n=Math.min(16,Math.ceil(from.distanceTo(to)));
     for(let i=1;i<=n;i++){
       out.lerpVectors(from,to,i/n);
@@ -7111,11 +7115,20 @@ const sfx={ // 叮咚: a two-note door chime (high then low), each note with a s
   bell(){ [[262,4,.12],[524,3,.05],[786,2.2,.03],[1310,1.5,.015]].forEach(([f,d,v])=>tone(f,d,v)); },
   clack(){ tone(820,.08,.18,"triangle"); noiseBurst(.06,.25,2400); }, coin(k=1){ tone(1568,.45,.07*k,"sine"); tone(3136,.18,.012*k,"sine"); tone(2093,.5,.06*k,"sine",.08); tone(4186,.16,.01*k,"sine",.08); },
   rattle(){ for(let i=0;i<8;i++) noiseBurst(.05,.2,1800+Math.random()*900,i*.09); }, fire(){ noiseBurst(1.4,.25,600); noiseBurst(.9,.15,1600,.2); } };
+// In the embedded lake, the town owns the audio context and the saved sliders.
+window.MZ_YH_AUDIO={get on(){return soundOn},get music(){return mVol()},get effects(){return sVol()},
+  context:()=>ac||ensureAudio(),output:audioOut};
 function renderSound(){ $("#soundBtn").setAttribute("aria-pressed",String(soundOn)); $("#soundWave").style.display=soundOn?"":"none"; $("#soundOff").style.display=soundOn?"none":""; $("#soundBtn").setAttribute("aria-label",soundOn?"關閉音樂":"開啟音樂"); }
 // The speaker button opens a small volume panel: music and sound-effect sliders plus mute-all.
 function renderVolPop(){ for(const k of ["m","s","b","o"]){ const r=$(`[data-vol="${k}"]`); if(r) r.value=VOL[k]; $("#vol"+k).textContent=VOL[k]+"%"; } $("#muteBtn").textContent=soundOn?"🔇 全部靜音":"🔊 開啟聲音"; }
-$("#soundBtn").onclick=e=>{ e.stopPropagation(); const p=$("#volPop"); p.hidden=!p.hidden; if(!p.hidden) renderVolPop(); };
-$("#muteBtn").onclick=()=>{ soundOn=!soundOn; save("mz.sound",soundOn); renderSound(); if(soundOn) ensureAudio(); else stopAllSound(); renderVolPop(); toast(soundOn?"聲音已開啟":"已全部靜音"); };
+// Daily tasks and mail can move the speaker to a different toolbar row.
+function positionYunhuVolume(){
+  const p=$("#volPop"),btn=$("#soundBtn");
+  if(!p.hidden&&document.body.classList.contains("inYunhu")) p.style.setProperty("--yhSpeakerBottom",(btn.offsetTop+btn.offsetHeight+24)+"px");
+}
+window.addEventListener("resize",positionYunhuVolume);
+$("#soundBtn").onclick=e=>{ e.stopPropagation(); const p=$("#volPop"); p.hidden=!p.hidden; if(!p.hidden){renderVolPop();positionYunhuVolume();} };
+$("#muteBtn").onclick=()=>{ soundOn=!soundOn; save("mz.sound",soundOn); renderSound(); if(soundOn) ensureAudio(); else stopAllSound(); window.LakeSound?.syncTown?.(); renderVolPop(); toast(soundOn?"聲音已開啟":"已全部靜音"); };
 document.addEventListener("pointerdown",e=>{ const p=$("#volPop"); if(!p.hidden&&!p.contains(e.target)&&!$("#soundBtn").contains(e.target)) p.hidden=true; },true);
 window.addEventListener("pointerdown",()=>{ if(!soundOn) return; playMusic(); if(ac&&ac.state!=="running"&&ac.state!=="closed") ac.resume(); },{capture:true});
 document.addEventListener("visibilitychange",()=>{ if(document.hidden){ stopAllSound(); return; } AUQ.until=performance.now()+1500; if(soundOn&&ac){ if(ac.state!=="running"&&ac.state!=="closed") ac.resume(); playMusic(); } });
@@ -8425,7 +8438,7 @@ HANDLERS.bagSel=v=>{ bagSel=v; openBag(); };
 HANDLERS.bagHold=()=>{ $("#holdBtn").click(); if(sheetKind==="bag") openBag(); };
 HANDLERS.bagGo=v=>goStation(v);
 document.addEventListener("input",e=>{ const k=e.target&&e.target.dataset&&e.target.dataset.vol; if(!k) return; VOL[k]=+e.target.value; save("mz.vol",VOL); const lb=$("#vol"+k); if(lb) lb.textContent=VOL[k]+"%";
-  if(k==="m"){ /* the music level follows VOL.m every frame */ } });
+  if(k==="m"||k==="s") window.LakeSound?.syncTown?.(); });
 document.addEventListener("change",e=>{ if(e.target&&e.target.dataset&&e.target.dataset.vol==="s") sfx.coin(); });
 function dbgHTML(){ const t=(k,n)=>`<button class="chip" data-act="dbg" data-v="${k}" aria-pressed="${!!DBG[k]}">${n}</button>`; return `<div class="group"><span class="group-label">綠點測試（只影響這台手機，重新整理就恢復）</span><p class="note">一次關一個，看哪一個關掉後綠點不見，告訴我是哪一個。</p><div class="chips">${t("point","① 關掉點光源")}${t("spot","② 關掉聚光燈")}${t("tone","③ 關掉色調映射")}${t("env","④ 關掉環境反光")}</div></div>`; }
 function openGfx(){ const opt=(v,t,d)=>`<button class="good" data-act="quality" data-v="${v}" aria-pressed="${Q.mode===v}" style="${Q.mode===v?"border-color:var(--gold);background:rgba(142,28,20,.35)":""}"><span class="name">${t}${Q.mode===v?"　✓":""}</span><span class="meta">${d}</span></button>`;
@@ -15722,7 +15735,7 @@ if(firstVisit) setTimeout(async()=>{ if(await profRestore()){ firstVisitPending=
   if(inApp&&!seen){ const box=$("#inapp"); box.hidden=false; const done=()=>{ if(gameAsleep) return; box.hidden=true; try{ sessionStorage.setItem("mz.inapp","1"); }catch(e){} };
     $("#inappNo").onclick=done;
     const guide=()=>{ $("#inappHelp").hidden=false; $("#inappArrow").hidden=false; $("#inappYes").hidden=true; };
-    const sleepHere=()=>{ if(gameAsleep) return; gameAsleep=true; try{ for(const n in TRK) TRK[n].pause(); }catch(e){} try{ ac&&ac.suspend(); }catch(e){} soundOn=false; try{ window.__mzDisconnect&&window.__mzDisconnect(); }catch(e){}
+    const sleepHere=()=>{ if(gameAsleep) return; gameAsleep=true; try{ for(const n in TRK) TRK[n].pause(); }catch(e){} try{ ac&&ac.suspend(); }catch(e){} soundOn=false; window.LakeSound?.syncTown?.(); try{ window.__mzDisconnect&&window.__mzDisconnect(); }catch(e){}
       $("#inappT").textContent="已改用瀏覽器參拜"; $("#inappNo").textContent="繼續在這裡玩"; $("#inappNo").onclick=()=>location.reload(); box.querySelector(".inapp-card > p").textContent="這個視窗的遊戲已經暫停、音樂也關了，不會跟瀏覽器裡的遊戲打架。可以點左上角的 ✕ 把這個視窗關掉。"; };
     $("#inappYes").onclick=()=>{ sleepHere(); setTimeout(guide,700);
       if(/Line\//i.test(ua)){ location.href=SITE+"?openExternalBrowser=1"; return; }
@@ -32405,7 +32418,7 @@ const YHE={LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ 
 window.MZ_YHGO=async()=>{
   // 從下載第一個檔案起取消取回碼提醒，讓先前仍在路上的存檔回覆失效（存檔本身照常）。
   PROF.yhLoading++; PROF.cardVisit++; clearTimeout(PROF.cardTimer); PROF.cardTimer=0;
-  try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=14"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; }
+  try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=15"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; }
   finally{ PROF.yhLoading--; }
 };
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moonBusy29)releaseInput35();});

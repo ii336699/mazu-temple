@@ -627,56 +627,82 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
       waterG.setIndex(new T.BufferAttribute(ids.slice(0,count),1));
     }
-    const mirrorRT=new T.WebGLRenderTarget(448,288,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false});
+    const ua=window.navigator?.userAgent||"";
+    const smallWater=!!(window.MZ_PHONE||window.MZ_SMOOTH||/Android|iPhone|iPad|iPod/.test(ua)
+      ||window.navigator?.maxTouchPoints>1&&/Mac/.test(ua));
+    // Local noise for filtered surface normals. Never advance the world's seed.
+    const windTex=(()=>{
+      const a=new Uint8Array(64*64*4);let s=72071;
+      for(let i=0;i<a.length;i++)a[i]=(s=Math.imul(1664525,s)+1013904223)>>>24;
+      const tex=new T.DataTexture(a,64,64,T.RGBAFormat);
+      tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;
+      tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
+      return tex;
+    })();
+    const mirrorRT=new T.WebGLRenderTarget(smallWater?448:768,smallWater?288:448,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,stencilBuffer:false});
     const mirrorCamera=new T.PerspectiveCamera(),mirrorSees=mirrorCamera.layers.enable(2),mirrorProjection=new T.Matrix4();
     const mirrorUV=new T.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
     const waterPlane=new T.Plane(),clip=new T.Vector4(),qClip=new T.Vector4();
-    const waterUniforms={hour:hour50,time:{value:0},mirror:{value:mirrorRT.texture},mirrorMatrix:{value:mirrorProjection},ready:{value:0},sun:{value:sunDir}};
+    const mirrorEye=V(),mirrorBounds=new T.Vector4(0,0,1,1);
+    const waterUniforms={mirrorBounds:{value:mirrorBounds},windTex:{value:windTex},mirrorEye:{value:mirrorEye},hour:hour50,time:{value:0},mirror:{value:mirrorRT.texture},mirrorMatrix:{value:mirrorProjection},ready:{value:0},sun:{value:sunDir}};
     const waterM=new T.ShaderMaterial({uniforms:waterUniforms,transparent:true,depthWrite:false,
       vertexShader:`attribute float soundings;varying float depthLake;varying vec3 wp;void main(){depthLake=soundings;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-      fragmentShader:`varying float depthLake;varying vec3 wp; uniform vec2 hour;uniform float time,ready;uniform vec3 sun;uniform sampler2D mirror;uniform mat4 mirrorMatrix;
+      fragmentShader:`varying float depthLake;varying vec3 wp; uniform vec2 hour;uniform float time,ready;uniform vec3 sun;uniform sampler2D mirror,windTex;uniform mat4 mirrorMatrix;uniform vec3 mirrorEye;uniform vec4 mirrorBounds;
       void main(){
         vec2 p=(wp.xz-vec2(-4.,-13.))/vec2(44.,52.);
         float a=atan(p.y,p.x),rad=length(p)/(1.+.047*sin(3.*a+.52)+.023*sin(7.*a-.6));
         if(rad>1.046)discard;
         vec2 w=wp.xz;
-        float shift=sin(w.x*.103-w.y*.133)*.63+sin(w.y*.174+w.x*.221)*.47;
-        float r1=sin(w.y*1.62+w.x*.4+shift*1.77+time*.68),r2=sin(w.y*.76-w.x*1.72+shift-.53*time),r3=sin(w.x*.45+w.y*.93-shift+time*.39);
-        float lee=.27+.73*smoothstep(-.94,.65,sin(w.x*.079+w.y*.112)+.38*sin(w.x*.223-w.y*.041));
         vec3 v=normalize(cameraPosition-wp);
-        vec3 ripple=normalize(vec3((.025*r2+.011*r1)*lee,1.,(.036*r1+.02*r3)*lee));
+        float shoal=1.-smoothstep(.02,1.68,depthLake);
+        // Two wind directions, fixed to the world. Mip-filter the fine wavelets
+        // so the narrow ripples disappear into the distance instead of flickering.
+        vec2 wind=vec2(w.x*.94+w.y*.34,w.y*.94-w.x*.34);
+        vec2 flow=vec2(time*.0027,-time*.009);
+        vec2 chop=texture2D(windTex,wind*vec2(.013,.046)+flow).rg*2.-1.;
+        vec2 fine=texture2D(windTex,(wind.yx+wind*.28)*vec2(.081,.022)-flow.yx*.78).gb*2.-1.;
+        float shift=sin(wind.x*.22+wind.y*.14+time*.23);
+        float r1=sin(wind.y*3.4+shift+time*.94),r2=sin(wind.y*5.9+wind.x*.98-time*1.13);
+        float lee=(.62+.22*shift+.16*sin(wind.y*.66+wind.x*.3-time*.33))*(1.-.53*shoal);
+        float reach=smoothstep(.012,.18,v.y);
+        vec2 slopes=lee*(.035*chop+.024*fine+reach*vec2(.009*r2,.016*r1+.009*r2));
+        vec3 ripple=normalize(vec3(slopes.x,1.,slopes.y));
         float facing=clamp(dot(v,ripple),0.,1.);
-        float fr=.46+.515*pow(1.-facing,1.84);
-        float shoal=1.-smoothstep(.015,1.48,depthLake);
-        fr*=1.-.87*shoal;
-        vec3 base=mix(vec3(.008,.093,.162),vec3(.093,.41,.343),shoal);
-        vec4 m=mirrorMatrix*vec4(wp,1.);
-        vec2 uv=m.xy/max(m.w,.001)+vec2(ripple.x*.083,ripple.z*.079);
-        float ok=step(.001,m.w);
-        vec3 reflectColor=mix(vec3(.35,.51,.74),texture2D(mirror,clamp(uv,.002,.998)).rgb,ready*ok);
-        vec3 c=mix(base,reflectColor*vec3(.88,.96,1.),fr);
-        vec3 H=normalize(v+sun);float glint=pow(max(0.,dot(H,ripple)),110.)*.29+pow(max(0.,dot(H,ripple)),30.)*.039;
-        vec3 a50=mix(vec3(1.,.656,.28),vec3(.43,.742,1.),hour.y);
-        c+=a50*(glint+.89*pow(max(0.,dot(-normalize(v.xz),normalize(sun.xz))),170.)*pow(lee,.92)*(.078+.64*pow(max(0.,r1*r3+.2*r2),4.))*(1.-shoal));
-        float band=sin(rad*388.-time*.96+shift*2.44)*lee;
-        float foam=smoothstep(.980,1.010,rad)*(1.-smoothstep(1.011,1.033,rad))*smoothstep(.37,.88,band);
-        float caustic=pow(max(0.,sin(w.x*4.2+2.*r2)*sin(w.y*3.7+r3)),4.)*shoal*.039;
-        c+=caustic*vec3(.71,1.,.83)+foam*.070;
-
-
-        float pool48=dot(c,vec3(.28,.54,.18));
-        c=mix(c,vec3(.82,.986,.926)*pool48+.031,.57-.31*hour.x);
-        c*=mix(vec3(1.),vec3(.59,.72,.91),hour.y);
-        gl_FragColor=vec4(c,mix(.98,.29,shoal)+.06*foam);
+        float fr=(.10+.72*pow(1.-facing,3.2))*(1.-.86*shoal);
+        vec3 base=mix(vec3(.013,.119,.145),vec3(.13,.38,.319),shoal);
+        base=mix(base,base*vec3(1.15,.81,.87),hour.x);
+        base=mix(base,vec3(.008,.039,.068),hour.y);
+        // Reproject the reflected sight line between captures. Weight nearby
+        // shallows towards their waterline. Feather the guard band on fast pans.
+        float parallax=(1.-shoal)*5./(5.+max(.1,cameraPosition.y-wp.y));
+        vec4 m=mirrorMatrix*vec4(wp-(cameraPosition-mirrorEye)*parallax,1.);
+        vec2 coord=m.xy/max(m.w,.001);
+        vec2 uv=coord+vec2(dot(slopes,vec2(viewMatrix[0].x,viewMatrix[2].x))*.052,
+                           (.54*chop.y+.46*fine.x+.48*r1)*.008*lee)*(.52+.48*reach);
+        vec2 margin=min(uv-mirrorBounds.xy,mirrorBounds.zw-uv);
+        float valid=ready*step(.001,m.w)*smoothstep(.002,.038,min(margin.x,margin.y));
+        vec3 haze=mix(mix(vec3(.48,.63,.64),vec3(.76,.54,.36),hour.x),vec3(.068,.12,.19),hour.y);
+        vec3 reflection=mix(haze,texture2D(mirror,clamp(uv,.002,.998)).rgb,valid);
+        vec3 c=mix(base,reflection*vec3(.88,.965,.99),fr);
+        vec3 H=normalize(v+sun);
+        float spark=max(0.,dot(H,ripple));
+        float glint=.33*pow(spark,810.)+.055*pow(spark,64.);
+        float trail=pow(max(0.,dot(-normalize(v.xz+.00001),normalize(sun.xz))),124.);
+        float gleam=smoothstep(.56,.94,abs(chop.x+.42*fine.y+.17*r1));
+        vec3 light=mix(mix(vec3(1.,.93,.72),vec3(1.,.62,.27),hour.x),vec3(.43,.69,1.),hour.y);
+        c+=light*(glint+.23*trail*gleam*lee)*(1.-shoal);
+        float foam=smoothstep(.979,1.008,rad)*(1.-smoothstep(1.01,1.035,rad))*smoothstep(.29,.86,chop.x+.27*r1);
+        c+=foam*.052+vec3(.63,.98,.85)*.022*shoal*max(0.,r1*r2);
+        gl_FragColor=vec4(c,mix(.98,.32,shoal)+.05*foam);
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }`
     });
     const water=mesh(waterG,waterM,cx,waterY,cz);water.name='雲影湖面・即時倒影';water.renderOrder=2;
-    const wDispose=waterM.dispose.bind(waterM);waterM.dispose=()=>{mirrorRT.dispose();wDispose();};
-    const lastEye=V(999,999,999),lastLook=new T.Quaternion(),lakeBox=new T.Box3(V(-55,.4,-72),V(46,.6,43)),visibleLake=new T.Frustum(),pv=new T.Matrix4();
-    let lastAspect=0,lastT=-1;
-    const fineLayer=[];
+    const wDispose=waterM.dispose.bind(waterM);waterM.dispose=()=>{windTex.dispose();mirrorRT.dispose();wDispose();};
+    const lastEye=mirrorEye,lastLook=new T.Quaternion(),lakeBox=new T.Box3(V(-55,.4,-72),V(46,.6,43)),visibleLake=new T.Frustum(),pv=new T.Matrix4();
+    let lastAspect=0,lastT=-1,lastPhase=-1,lastZoom=0;
+    const fineLayer=[],hiddenForWater=[];
     // Bound all samples of the full authored water, including the portion off
     // screen. This must remain valid while the same reflection is reused.
     const mirrorCorners=Array.from({length:4},()=>new T.Vector4()), mirrorSaved=new T.Vector4();
@@ -700,10 +726,10 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         if((a.w<.001)===(b.w<.001))continue;
         const t=(.001-a.w)/(b.w-a.w);include(mix(a.x,b.x,t),mix(a.y,b.y,t),.001);
       }
-      // Lake: (0.036 * .083, 0.056 * .079). Pool: shell + bend give
+      // Lake: ripple offset plus a guard for motion. Pool: shell + bend give
       // max offsets below (.125,.101). Add a filter/precision guard and
       // align outwards to 2x2 fragment quads. Keep the original viewport.
-      const du=pond?.132:.005, dv=pond?.112:.006,W=rt.width,H=rt.height;
+      const du=pond?.132:.019, dv=pond?.112:.027,W=rt.width,H=rt.height;
       const x=Math.max(0,2*Math.floor((u0-du)*W*.5)-4);
       const y=Math.max(0,2*Math.floor((v0-dv)*H*.5)-4);
       const right=Math.min(W,2*Math.ceil((u1+du)*W*.5)+4);
@@ -713,34 +739,39 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     }
     function reflectLake(cam,renderer,pond=false){
       const level=pond?4.239:waterY,rt=pond?pondRT:mirrorRT;
-      if(pond&&cam.position.distanceToSquared(pondBoxCenter)>35*35)return;
       if(!renderer?.setRenderTarget||!cam?.isPerspectiveCamera||cam.position.y<=level+.05)return;
+      if(pond&&cam.position.distanceToSquared(pondBoxCenter)>35*35)return;
       cam.updateMatrixWorld();
       if(!visibleLake.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(pond?pondBox:lakeBox))return;
-      /* 倒影一秒最多畫 20 次（跟清明上河圖一樣）；幾乎沒動的時候一秒 9 次 */const calm=(eye,look,t)=>{const a=skyTime.value-t;return a>=0&&(a<.047||a<.11&&eye.distanceToSquared(cam.position)<.0025&&Math.abs(look.dot(cam.quaternion))>.99999)};
-      if(!pond&&waterUniforms.ready.value&&lastAspect===cam.aspect&&calm(lastEye,lastLook,lastT))return;
-      if(pond){
-        if(pondReady.value&&cam.aspect===poolAspect&&calm(poolEye,poolLook,poolT))return;
-        poolEye.copy(cam.position);poolLook.copy(cam.quaternion);poolT=skyTime.value;poolAspect=cam.aspect;
-      }else{
-        lastEye.copy(cam.position);lastLook.copy(cam.quaternion);lastAspect=cam.aspect;lastT=skyTime.value;
-      }
+      // Surface animation is full-rate. Only renew the planar image once
+      // the viewpoint changes enough, or occasionally for the sky and boat.
+      const age=skyTime.value-(pond?poolT:lastT);
+      const delta=(pond?poolEye:lastEye).distanceToSquared(cam.position);
+      const turn=Math.abs((pond?poolLook:lastLook).dot(cam.quaternion));
+      const steady=delta<.0025&&turn>.99999;
+      const interval=steady?(smallWater?.46:.31):pond?.145:smallWater?.104:.079;
+      if((pond?pondReady:waterUniforms.ready).value&&cam.aspect===(pond?poolAspect:lastAspect)
+        &&(pond||Math.abs(phase50-lastPhase)<.07&&Math.abs(cam.projectionMatrix.elements[5]-lastZoom)<.07)
+        &&delta<.64&&turn>.9987&&age>=0&&age<interval)return;
       const pos=V().setFromMatrixPosition(cam.matrixWorld),look=V(0,0,-1).transformDirection(cam.matrixWorld),up=V(0,1,0).transformDirection(cam.matrixWorld);
       mirrorCamera.position.set(pos.x,2*level-pos.y,pos.z);
       mirrorCamera.up.set(up.x,-up.y,up.z);look.y*=-1;
       mirrorCamera.lookAt(mirrorCamera.position.clone().add(look));
       mirrorCamera.near=cam.near;mirrorCamera.far=cam.far;
       mirrorCamera.updateMatrixWorld();mirrorCamera.projectionMatrix.copy(cam.projectionMatrix);/* 多畫一圈邊，轉頭時邊緣不會空掉 */mirrorCamera.projectionMatrix.elements[0]*=.86;mirrorCamera.projectionMatrix.elements[5]*=.93;
-      (pond?pondMatrix:mirrorProjection).copy(mirrorUV).multiply(mirrorCamera.projectionMatrix).multiply(mirrorCamera.matrixWorldInverse);
       waterPlane.setFromNormalAndCoplanarPoint(V(0,1,0),V(0,level,0)).applyMatrix4(mirrorCamera.matrixWorldInverse);
       clip.set(waterPlane.normal.x,waterPlane.normal.y,waterPlane.normal.z,waterPlane.constant);
       const e=mirrorCamera.projectionMatrix.elements;
       qClip.set((Math.sign(clip.x)+e[8])/e[0],(Math.sign(clip.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
       const dot=clip.dot(qClip);if(Math.abs(dot)<1e-6)return;
+      (pond?pondMatrix:mirrorProjection).copy(mirrorUV).multiply(mirrorCamera.projectionMatrix).multiply(mirrorCamera.matrixWorldInverse);
       clip.multiplyScalar(2/dot);e[2]=clip.x;e[6]=clip.y;e[10]=clip.z+1-.002;e[14]=clip.w;
       mirrorCamera.projectionMatrixInverse.copy(mirrorCamera.projectionMatrix).invert();
       const saved=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate;if(shade70)shade70.hold=1;
-      for(const o of fineLayer)o.visible=false;water.visible=false;renderer.shadowMap.needsUpdate=false;low60(true);
+      for(const o of fineLayer)if(o.visible){hiddenForWater.push(o);o.visible=false}
+      const waterVisible=water.visible;
+      water.visible=false;renderer.shadowMap.needsUpdate=false;low60(true);
+      sky.position.copy(mirrorCamera.position);sky.updateMatrixWorld(true);
       const keepScissor=rt.scissorTest;mirrorSaved.copy(rt.scissor);
       try{
         if(!keepScissor)cropMirror(rt,pond?pondMatrix:mirrorProjection,pond,level);
@@ -748,8 +779,24 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         if(!renderer.autoClear||!renderer.autoClearColor||!renderer.autoClearDepth)renderer.clear();
         renderer.render(scene,mirrorCamera);
         (pond?pondReady:waterUniforms.ready).value=1;
+        if(pond){
+          poolEye.copy(cam.position);poolLook.copy(cam.quaternion);poolT=skyTime.value;poolAspect=cam.aspect;
+        }else{
+          if(rt.scissorTest){
+            const r=rt.scissor;
+            mirrorBounds.set(r.x/rt.width,r.y/rt.height,(r.x+r.z)/rt.width,(r.y+r.w)/rt.height);
+          }else mirrorBounds.set(0,0,1,1);
+          lastEye.copy(cam.position);lastLook.copy(cam.quaternion);lastAspect=cam.aspect;lastT=skyTime.value;
+          lastPhase=phase50;lastZoom=cam.projectionMatrix.elements[5];
+        }
       }
-      finally{rt.scissor.copy(mirrorSaved);rt.scissorTest=keepScissor;low60(false);for(const o of fineLayer)o.visible=true;water.visible=true;renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;if(shade70)shade70.hold=0;}
+      finally{
+        rt.scissor.copy(mirrorSaved);rt.scissorTest=keepScissor;low60(false);
+        for(const o of hiddenForWater)o.visible=true;
+        hiddenForWater.length=0;water.visible=waterVisible;
+        sky.position.copy(cam.position);sky.updateMatrixWorld(true);
+        renderer.setRenderTarget(saved);renderer.shadowMap.needsUpdate=shadow;if(shade70)shade70.hold=0;
+      }
     }
 
     const bark=mat(0x63554b);
@@ -3033,6 +3080,11 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
     }
 
+    // Thin outline shells, distant relief carvings and petals cost as
+    // much as the buildings. Preserve the main silhouettes and lily pads.
+    root.traverse(o=>{
+      if(o.isMesh&&/^(飛白山脊|聽經廊・|重瓣粉蓮|0[234]__)/.test(o.name))fineLayer.push(o);
+    });
     // Tighten culling for the current eye. Reflection and normal passes each
     // see their own camera. Leave the actual mesh, order and material unchanged.
     {
@@ -3206,7 +3258,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       {name:'飛霧山泉・遠眺',x:51,z:-30},{name:'雲邊茶亭',x:59,z:-66}
     ];
     function onBridge46(x,z){return x>=8.7&&x<=shoreX&&Math.abs(z-way46(x))<1.26;}
-    function ground(x,z){
+    function ground(x,z,meshFloor=false){
       if(Math.abs(z+41)<5.32&&Math.abs(x-74)<1.63)return 11+.264*(1-smooth(1.24,1.66,Math.abs(x-74)));
       if(passage(x,z))return 5.2+(Math.hypot(x-lipX-12,z-lipZ)<3.4?.106:0);
       if(x>51&&x<lipX&&Math.abs(z-glade48(x))<2.6)return surface(x,z);
@@ -3215,7 +3267,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       // 聽經廊下面兩條路高低差一公尺，走路照畫面上的坡走，不會一腳踩空
       if(x>54&&x<63&&z>-46&&z<-37)return surface(x,z);
       if(Math.hypot(x-2,z+9)<7.6)return 1.75;const [dg,y]=dockInfo(x,z);if(dg<1.65&&z<=shoreZ&&z>28.9)return y;
-      if(ferryPath(x,z)<2.12&&z>=shoreZ)return surface(x,z);const p=pavilion.worldToLocal(V(x,pavilion.position.y,z));if(Math.hypot(p.x,p.z)<4.45)return Math.max(h(x,z),15.09);return h(x,z);}
+      if(ferryPath(x,z)<2.12&&z>=shoreZ)return surface(x,z);const p=pavilion.worldToLocal(V(x,pavilion.position.y,z));const floorY=meshFloor?surface(x,z):h(x,z);return Math.hypot(p.x,p.z)<4.45?Math.max(floorY,15.09):floorY;}
     /* 主委 12/26 16:48「整張地圖有很多會卡的空氣牆…改為只有旁邊的大山坡度高才上不去」：
        下面這幾塊是大山以內的地方，坡再陡都走得上去；細竹子、矮石頭、樹枝也不擋（石頭和樹在 tools/lake-nav） */
     const INNER57=[[-57,56,36,87],[-78,-57,66,87],[34,62,-74,36],[62,72,-28,0],[-22,-4,-30,-13]],inner57=(x,z)=>INNER57.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d);

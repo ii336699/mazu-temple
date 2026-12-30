@@ -250,23 +250,39 @@ if(!room){
  water=new T.Mesh(floor,liquid);scene.add(water);water.name='水上微波';liquid.addEventListener('dispose',()=>{rt.dispose();painting.dispose()});
 }
 const mirrorCam=new T.PerspectiveCamera();
-let wasBook=false,prevX=0,prevZ=0,effort=0,last=-5;
+let wasBook=false,effort=0,last=-5;
+// Row in the direction of travel, including sidesteps and turns across ±π.
+// Looking around at rest must not swivel the hull under the player.
+let rowX=NaN,rowZ=NaN,course=0,bearing=0,steered=false;
+function steerBoat(x,z,face,dt){
+ const dx=x-rowX,dz=z-rowZ,d=hypot(dx,dz);
+ if(!Number.isFinite(d)||d>3){course=bearing=face;effort=0}
+ else{
+  if(d>.0004)course=Math.atan2(dx,-dz);
+  const turn=Math.atan2(sin(course-bearing),cos(course-bearing));
+  bearing+=turn*(1-Math.exp(-dt*11));
+  effort=mix(effort,dt>0?clamp(d/(7.5*dt)):0,1-Math.exp(-dt*12));
+ }
+ rowX=x;rowZ=z;steered=true;
+ return bearing
+}
 function update(t,dt,camera,renderer){
  now.value=t;
  let x=camera.position.x,z=camera.position.z;
  const book=camera.userData.scroll58;scene.userData.me58=book?null:[x,z];
  match.value=book?book.strength:0;
- effort=mix(effort,clamp(hypot(x-prevX,z-prevZ)*8),.18);prevX=x;prevZ=z;
  seer=camera;for(let cb of motion)cb(t,dt);
  if(room)return;
  if(book)dome.position.set(0,0,0);else dome.position.copy(camera.position);
  if(craft){
  craft.visible=!book&&camera.position.y<2.52;
  if(craft.visible){
- let yaw=camera.rotation.y;
- craft.position.set(x,.032+.029*sin(1.35*t),z);craft.rotation.y=yaw;craft.rotation.z=.014*sin(t*1.8);
+ if(!steered)steerBoat(x,z,-camera.rotation.y,dt);
+ const yaw=-bearing;
+ craft.position.set(rowX,.032+.029*sin(1.35*t),rowZ);craft.rotation.y=yaw;craft.rotation.z=.014*sin(t*1.8);
  blade.position.copy(craft.position);blade.rotation.set(.28*effort*cos(4*t),yaw+.55*effort*sin(4*t),.06,'YXZ');
- }blade.visible=craft.visible;axis.value.set(x,z,craft.visible?effort:0)
+ }else rowX=rowZ=NaN;
+ steered=false;blade.visible=craft.visible;axis.value.set(x,z,craft.visible?effort:0)
  }
  if(!town&&!book&&renderer.getRenderTarget&&(!wasBook||t-last>.047)){/* 清明上河圖的水幾乎不照影子，不用把整個城再畫一次 */
  last=t;
@@ -2686,6 +2702,6 @@ if(blue||town){
  }
 }
 
-return {spawn,lookAt,pitch,bounds,ground,walkable,landmarks,update,bookView:room?null:bookView,ratio:W/H}
+return {spawn,lookAt,pitch,bounds,ground,walkable,landmarks,update,steerBoat:lotus?steerBoat:null,bookView:room?null:bookView,ratio:W/H}
 }
 })();

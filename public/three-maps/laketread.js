@@ -27,5 +27,5 @@ function make(g,[x,z],k){const {sx,sz,h}=lie(g,x,z),G=new T.Group(),mat=stone(),
  plate.position.y=UP;G.add(seat,plate,halo);G.position.set(x,h,z);G.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-sx,1,-sz).normalize());X.scene.add(G);
  const o={x,z,G,p:UP,/* 踩下去多少：0 沒踩、1 踩到底 */press(k){o.p=UP-(UP-DN)*max(0,min(1,k));plate.position.y=o.p},/* 有沒有發亮 */lit(on){halo.visible=!!on;halo.material.opacity=on?.85:0;lit.color.set(on?'#ffe2ac':'#ffffff');lit.emissive.set(on?'#2c1f08':'#000000')},
   at:(u,v)=>h+sx*(u-x)+sz*(v-z)+(hypot(u-x,v-z)<RP+.03?o.p:SEAT),get top(){return h+o.p}};return o}
-return {AT,/* 進雲湖時擺好 */enter(){const Z=X.zone;if(!Z.treadWrap){const g=Z.treadWrap=Z.ground;Z.ground=(x,z)=>{if(x>86&&x<95&&z>15&&z<21)for(const t of list)if(hypot(x-t.x,z-t.z)<RS)return t.at(x,z);return g(x,z)}}
+return {AT,/* 進雲湖時擺好 */enter(){const Z=X.zone;if(!Z.treadWrap){const g=Z.treadWrap=Z.ground;Z.ground=(x,z,meshFloor)=>{if(x>86&&x<95&&z>15&&z<21)for(const t of list)if(hypot(x-t.x,z-t.z)<RS)return t.at(x,z);return g(x,z,meshFloor)}}
   if(!list.length||list[0].G.parent!==X.scene){list=[];const g=Z.treadWrap;list=AT.map((p,k)=>make(g,p,k))}return list},get list(){return list}}};
