@@ -28,12 +28,17 @@ setInterval(()=>{try{mine();remotes.forEach(av=>av._fofuOn&&put(av))}catch(e){}}
 {const f=HANDLERS.accWear;if(f)HANDLERS.accWear=(...a)=>{const r=f(...a);mine();return r}}
 /* ---------- 收禮物：做完任務，回到小鎮就有 ---------- */
 const TTL={'稱號「心靜」':58,'稱號「水上飄」':59},GIVE={'石佛平安符':FU};for(const id of ids)GIVE[HEAD[id][1]]=id;const CROWN={Jade:'hl_jade',Plum:'hl_plum',Daisy:'hl_daisy'};
-function receive(){if(document.hidden||window.MZ_NOBAGSAVE||!me())return;const s=js('yunhu.story.v2');if(!s||!Array.isArray(s.got)||!s.got.length)return;const id=js('mz.id');if(!id)return;const other=[localStorage.getItem('mz.yunhu.gear.who'),(js('yunhu.wild.v1')||{}).who,localStorage.getItem('mz.flute.who'),localStorage.getItem('mz.yunhu.furniture.who')];if(other.some(w=>w&&w!==id))return;
+/* 換角色後，只有這個角色的任務進度和背包能決定獎勵。舊版的裝備、笛子領獎者可能是上一個角色。 */
+function receive(){
+ if(document.hidden||window.MZ_NOBAGSAVE||!me())return;
+ const id=js('mz.id');if(!id)return;
+ const s=LX.yunhuStory?LX.yunhuStory():localStorage.getItem('mz.yunhu.story.who')===id?js('yunhu.story.v2'):null;
+ if(!Array.isArray(s?.got)||!s.got.length)return;
  const names=new Set(s.got.map(g=>g&&g.name)),a=accState(),d=LF(),new_=[];let wear=false;
  for(const n in GIVE)if(names.has(n)&&!a.owned[GIVE[n]]){a.owned[GIVE[n]]=1;new_.push(n+(GIVE[n]===FU?'（每天多挖 5 次）':''));if(GIVE[n]===FU&&!a.charm){a.charm=FU;wear=true}}
  for(const n in TTL)if(names.has(n)&&!(d.yht&&d.yht[TTL[n]])){(d.yht||(d.yht={}))[TTL[n]]=1;new_.push(n+(TTL[n]===59?'（換上它，走路快 5%）':'（換上它，抓蟲機率 +5%）'))}
  /* 在雲湖戴上、拿下的頭飾，回來也一樣 */const at=+s.lakeCrownAt||0;if(at>(bagAt()|| 0)){const want=CROWN[s.lakeCrown]||0;d.lkAt=at;if(want?a.owned[want]&&a.head!==want:ids.includes(a.head)){a.head=want;wear=true}else if(!new_.length)saveBag()}
- if(!new_.length&&!wear)return;localStorage.setItem('mz.yunhu.gear.who',id);saveBag();if(wear){me().setAcc(myEq());mine();markDirty()}try{window.MZ_LFSPEED&&window.MZ_LFSPEED()}catch(e){}profSave();if(new_.length)toast('🎁 從雲湖帶回：'+new_.join('、'),5200)}
+ if(!new_.length&&!wear)return;saveBag();if(wear){me().setAcc(myEq());mine();markDirty()}try{window.MZ_LFSPEED&&window.MZ_LFSPEED()}catch(e){}profSave();if(new_.length)toast('🎁 從雲湖帶回：'+new_.join('、'),5200)}
 const bagAt=()=>+LF().lkAt||0;
 setTimeout(receive,2600);setInterval(receive,5000);addEventListener('storage',e=>{if(e.key==='yunhu.story.v2')setTimeout(receive,500)});document.addEventListener('visibilitychange',()=>document.hidden||setTimeout(receive,600));
 window.MZ_GEAR={ids:[...ids,FU],icon,head,dig,worn,show,receive};

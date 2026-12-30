@@ -14,12 +14,35 @@ const save=()=>{try{localStorage.setItem(Y.KEY,JSON.stringify(W))}catch{}};
 const today=()=>floor((Date.now()+288e5)/864e5);
 let bag0=null,bagT=-9e9;const bag=()=>{const t=performance.now();if(t-bagT>1500){bagT=t;bag0=js('mz.bag',null)}return bag0};
 const lf=()=>bag()?.lf||{},boss=()=>!!js('mz.me',null)?.sp;
-/* 主遊戲收走以後（另一個分頁開著），這邊的待收清單要跟著清 */
-addEventListener('storage',e=>{if(e.key===Y.KEY&&e.newValue){try{const n=JSON.parse(e.newValue);W.q={...blank().q,...n.q};W.b=n.b;W.f=n.f;W.d=n.d||{}}catch{}}bagT=-9e9});
+/* 主遊戲收走以後，同頁面和另一個分頁的待收清單都要跟著清。 */
+Y.afterReceive=n=>{
+ if(n.who&&W.who&&n.who!==W.who)return;
+ W.q={...blank().q,...n.q};W.b=n.b;W.f=n.f;W.d=n.d||{};bagT=-9e9;
+};
+addEventListener('storage',e=>{if(e.key===Y.KEY&&e.newValue){try{Y.afterReceive(JSON.parse(e.newValue))}catch{}}bagT=-9e9});
 /* ---------- 圖鑑：主遊戲的加上這裡的 ---------- */
 const have=(k,id)=>{const m=k==='b'?lf().bug:k==='d'?lf().yd:lf().fish;return !!(W[k][id]?.[0]||m?.[id]?.[0])};
 const count=k=>(k==='b'?Y.bugs:k==='d'?Y.digs:Y.fish).filter(q=>have(k,q.id)).length;
-/* back：看完就放回去的（江山鯤），記進圖鑑，不進背包 */const record=(k,q,cm,back)=>{const first=!have(k,q.id),e=W[k][q.id]||(W[k][q.id]=[0,0,Date.now()]),old=max(e[1],k==='b'?+(lf().bug?.[q.id]?.[2]||0):+(lf().fish?.[q.id]?.[1]||0));e[0]++;e[1]=max(e[1],cm);W.q[k].push(back?[q.id,cm,Date.now(),1]:[q.id,cm,Date.now()]);save();return {first,big:!first&&cm>old}};
+/* 釣到的魚要等玩家選好才交給小鎮。先存起來，避免收魚動畫中途重整遺失。 */
+const settleFish=(row,back=false)=>{
+ if(!row||W.pendingFish!==row)return;
+ delete W.pendingFish;
+ if(back)row[3]=1; // 放生仍登錄圖鑑和當日次數
+ W.q.f.push(row);save();
+};
+if(Array.isArray(W.pendingFish))settleFish(W.pendingFish);
+const record=(k,q,cm,back)=>{
+ const first=!have(k,q.id),e=W[k][q.id]||(W[k][q.id]=[0,0,Date.now()]),old=max(e[1],k==='b'?+(lf().bug?.[q.id]?.[2]||0):+(lf().fish?.[q.id]?.[1]||0));
+ e[0]++;e[1]=max(e[1],cm);
+ const row=[q.id,cm,Date.now()],r={first,big:!first&&cm>old};
+ if(k==='f'&&back==='choose'){
+  W.pendingFish=row;r.settle=release=>settleFish(row,release);
+ }else{
+  if(back)row[3]=1; // 江山鯤自己跳回湖裡
+  W.q[k].push(row);
+ }
+ save();return r;
+};
 /* ---------- 體力、網子、釣竿、餌、今天能釣幾條 ---------- */
 const energy=()=>boss()||!bag()?Infinity:Math.round((bag().en??100)-W.q.en);
 const pay=n=>{if(boss()||!bag())return true;if(energy()<n){if(!TEST){toast('體力不夠了，回小鎮休息一下再來');return false}}W.q.en+=n;save();return true};
@@ -42,11 +65,16 @@ const fishLeft=()=>{if(boss()||TEST)return 99;const d=lf().fd,m=d&&d.d===today()
 const shovel=()=>max(0,(lf().sh?.u|0)-(W.q.sh|0));
 /* 石佛平安符：帶在身上就每天多挖五次，不用戴，跟小鎮算同一份（主委 12/28 22:57、23:42） *//* 鎮上科技「挖寶」每一級多 3 次，跟小鎮同一個算法（主委 12/29 00:58「裂縫次數跟整個地圖是共用的」） */const digMax=()=>15+3*(lf().t2?.rs?.dig|0)+(ST.S.got.some(g=>g.name==='石佛平安符')||hasAcc('fofu')?5:0);
 const digLeft=()=>{if(boss()||TEST)return 99;const d=lf(),t=today();return digMax()-(d.dgD===t?d.dgN|0:0)-W.q.d.filter(q=>floor((q[1]+288e5)/864e5)===t).length};
-const bagFull=()=>!TEST&&(lf().inv?.length||0)+W.q.f.filter(q=>!q[3]).length>=40;
+const bagFull=()=>(lf().inv?.length||0)+W.q.f.filter(q=>!q[3]).length>=40;
 /* 身上帶著的雲湖傳說魚（老漁翁想要）：剛釣到還沒回小鎮的，加上小鎮背包裡的。送給他以後，圖鑑還是算釣到過 */
 const isLeg=id=>{const f=Y.fishBy[id];return !!f&&f.r===4&&!f.need};
 const legends=()=>{const G=(W.q.gv||[]).map(g=>g.join()),L=W.q.f.filter(q=>!q[3]&&isLeg(q[0])).map(q=>({f:Y.fishBy[q[0]],cm:q[1],q}));for(const e of lf().inv||[])if(isLeg(e[0])){const i=G.indexOf(e[0]+','+e[1]);if(i>=0)G.splice(i,1);else L.push({f:Y.fishBy[e[0]],cm:e[1],e})}return L};
-const giveLeg=o=>{if(o.q){const q=W.q.f.find(q=>q[0]===o.q[0]&&q[2]===o.q[2]&&!q[3]);if(q)q[3]=1}else(W.q.gv||(W.q.gv=[])).push([o.e[0],o.e[1]]);save()};
+const giveLeg=o=>{
+ const item=o.q||o.e,q=o.q&&W.q.f.find(q=>q[0]===item[0]&&q[1]===item[1]&&q[2]===item[2]&&!q[3]);
+ // 對話期間小鎮可能已經收走待領的魚，這時要從背包交給老漁翁。
+ if(q)q[3]=1;else(W.q.gv||(W.q.gv=[])).push([item[0],item[1]]);
+ save();
+};
 /* ---------- 聲音 ---------- */
 let own=null;const tone=(f,d=.1,v=.05,type='sine',at=0)=>{try{const S=window.LakeSound;if(S&&!S.on)return;const ac=S?.ctx||own||(own=new(window.AudioContext||webkitAudioContext)());if(ac.state!=='running')return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0003,t+max(.03,d));o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}catch{}};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};

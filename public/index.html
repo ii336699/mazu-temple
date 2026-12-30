@@ -7354,7 +7354,7 @@ $("#sayBtn").onclick=()=>{ if(USE_CF||window.MZ_SIM||true) crOpen(); else openSa
 
 /* ================= sheets ================= */
 const sheet=$("#sheet"), sheetBody=$("#sheetBody"); let sheetKind=null, chairSession35=null;
-function openSheet(kind,title,html){ if(kind!=="gift") window.MZ_GIFTWANT=null; crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ if(sheetKind==="chair"&&chairSession35)chairSession35.scroll=sheetBody.scrollTop; sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",kind==="bag"||kind==="pgift"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
+function openSheet(kind,title,html){ if(kind!=="gift") window.MZ_GIFTWANT=null; crumb("面板:"+kind+":"+String(title||"").slice(0,12)); const same=sheet.classList.contains("open")&&sheetKind===kind&&$("#sheetTitle").textContent===title, keepY=same?sheetBody.scrollTop:0; /* redrawing the panel you are in (after tapping a button in it) keeps your place instead of jumping to the top */ if(sheetKind==="chair"&&chairSession35)chairSession35.scroll=sheetBody.scrollTop; sheetKind=kind; sheet.classList.toggle("look",kind==="look"); sheet.classList.toggle("lt",kind==="yhQuestLog"||kind==="bag"||kind==="pgift"||kind==="lfDex"||kind==="lfDexOne"||kind==="lfTackle"||kind==="lfFurn"); /* + 釣具行, 家具行 (buying is white) */ /* 物品欄 and 圖鑑 are white (theme1.css) */ sheet.classList.toggle("tall",kind==="chair"||kind==="msgs"); $("#sheetTitle").textContent=title; sheetBody.innerHTML=html; sheet.classList.add("open"); sheetBody.scrollTop=keepY; }
 function closeSheet(){ sheet.classList.remove("peek"); if(!sheetKind) return; crumb("走動"); const k=sheetKind; sheetKind=null; window.MZ_GIFTWANT=null; chairSession35=null; sheet.classList.remove("open"); if(k==="look") endCustomize(); if(k==="facefit"){ try{ meAv.setLook(me.look); }catch(e){} } if(k==="hatfit"||k==="facefit"||(k==="lfSalon"&&document.body.classList.contains("customizing"))){ customizing=false; pvYaw=0; pvMode="full"; if(meAv.label) meAv.label.visible=true; document.body.classList.remove("customizing"); setOthersVisible(true); updateStandBtn(); } }
 $("#sheetClose").onclick=closeSheet;
 sheetBody.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b) return; ensureAudio(); const a=b.dataset.act;
@@ -24522,7 +24522,7 @@ function heldTick(dt){ WU.uT.value+=dt; if(!F&&!HELD){ camK=0; camL=0; return; }
   if(L.heldFreeze&&H.t>2) H.t=1.2; if(H.t>3.6||(sheetKind==="lfCard"&&H.t>3.3)){ meAv.headForce=null; meAv.tiltForce=null; scene.remove(g); if(!g.userData.model) g.traverse(q=>{ if(q.isMesh){ q.geometry.dispose(); q.material.dispose(); } }); if(g.userData.tex) g.userData.tex.dispose(); HELD=null; } }
 function card(f,size,first){ openSheet("lfCard","🎣 釣到了！",`<div class="lf-card"><img src="${fishIcon(f.id)}" alt=""><div class="nm">${f.n}</div><div class="st">${"★".repeat(f.r)}${"☆".repeat(4-f.r)}　${RN[f.r]}・${f.w==="isl"?(f.iw==="sea"?"夢見島・海水魚":"夢見島・淡水魚"):f.w.includes("o")?"海水魚":"淡水魚"}</div>
   ${first?`<div class="lf-new">第一次釣到！已登錄圖鑑</div>`:""}<p class="lead" style="margin:8px 0">${size} 公分。${f.d}</p><div class="row"><button class="primary" data-act="lfAgain">再釣一次</button><button class="secondary" data-act="lfRelease">放生</button></div><p class="note">釣到的魚收在背包裡，可以到釣具行或雜貨店賣，一條 ${price(f,size)} 平安幣左右。</p></div>`); }
-const FISH_DAY=30, fishDay=()=>{ const d=LF(); if(!d.fd||d.fd.d!==today()) d.fd={d:today(),n:0}; return d.fd; }, fishLeft=()=>me.sp?99:FISH_DAY+jtgBonus()+5*((window.MZ_TECH&&MZ_TECH("fish"))|0)-fishDay().n; /* (12/11 科技研究院: +5 a level) */ /* (姜太公護符 worn: 20 more a day) */
+const FISH_DAY=30, fishDay=()=>{ const d=LF(); if(!d.fd||d.fd.d!==today()) d.fd={d:today(),n:0}; return d.fd; }, fishLeft=()=>me.sp?99:FISH_DAY+jtgBonus()+(LF().fish.lake_jiangshan?.[0]>0?5:0)+5*((window.MZ_TECH&&MZ_TECH("fish"))|0)-fishDay().n; /* (12/11 科技研究院: +5 a level) */ /* (姜太公護符 worn: 20 more a day) */
 /* (12/7 主委「確保姜太公一天只會增加一次 20次釣魚次數 不要被重複洗次數」): the first time today the charm is worn the day's bonus is written
    into today's count (fd.jb) — after that it is just the 20, whether you keep it on or take it off and on again */
 const jtgBonus=()=>{ const f=fishDay(); if(!f.jb&&jtgOn()){ f.jb=1; try{ save(); }catch(e){} } return f.jb?20:0; }; /* (11/16: 30 a day, about 5000 平安幣 with ordinary gear) */
@@ -24689,7 +24689,7 @@ const stars=(v,lo,hi)=>{ const n=Math.max(1,Math.min(5,Math.round(1+4*(v-lo)/(hi
 function tackle(){ if(fishFirst()) return; const d=LF(); const tabs=[["rf","溪釣竿"],["rs","海釣竿"],["bf","溪釣餌"],["bs","海釣餌"],["sell","賣魚"]]; let body="";
   if(tkTab==="rf"||tkTab==="rs"){ const k=tkTab==="rf"?"f":"s", eq=k==="f"?d.eqF:d.eqS, cur=rodFor(k==="f"?"r":"o");
     body=`<p class="note" style="margin:6px 0">${k==="f"?"溪釣竿用在大河、溪谷和泉池。":"海釣竿用在海邊。"}釣竿不會壞。越稀有的魚越難拉，好竿子拉起來比較穩。</p>`+RODS.map((r,i)=>{ if(r.k!==k) return ""; const own=hasRod(i), using=cur===r;
-      if(r.hid&&!own){ if(i===12)return LF().wang57?'<p class="note">月櫻竿 · 找老王打聽丘陵的舊釣具。</p>':""; if(i===5) return `<div class="lf-row"><div class="t"><b>？？？</b><br><small>${GQ().s>0?"阿財伯：「你也去過女神泉了？傳說女神會把誠心人的釣竿洗成一支會發光的竿子。」":"阿財伯：「森林最裡面的女神泉，傳說藏著一支會發光的釣竿……」"}</small></div></div>`; const A=L.npcA("k_tackle_0"), st=d.stone|0, can=A>=100&&st>=3; return `<div class="lf-row"><div class="t"><b>？？？</b><br><small>${A<40?"阿財伯：「流星夜的時候抬頭看看天空吧。掉下來的石頭……可是好東西。」":A<100?`阿財伯：「我年輕時見過一支用流星石打的竿子，夜裡像一道流星。等我們再熟一點，我再跟你說。」<br>（阿財伯的好感 ${A}／100）`:can?"阿財伯：「三顆流星石都帶來了？好！老頭子今天就幫你打一支星空竿！」":`阿財伯：「你是我最好的釣友了。帶 3 顆流星石來，我幫你打一支星空竿。」<br>（流星石 ${st}／3）`}</small></div>${can?`<button class="primary" data-act="lfForge">打造</button>`:""}</div>`; }
+      if(r.hid&&!own){ if(i===13)return '<p class="note">江山竿 · 在雲湖完成老漁翁的「就差這一條」，用一條雲湖傳說魚交換。</p>'; if(i===12)return LF().wang57?'<p class="note">月櫻竿 · 找老王打聽丘陵的舊釣具。</p>':""; if(i===5) return `<div class="lf-row"><div class="t"><b>？？？</b><br><small>${GQ().s>0?"阿財伯：「你也去過女神泉了？傳說女神會把誠心人的釣竿洗成一支會發光的竿子。」":"阿財伯：「森林最裡面的女神泉，傳說藏著一支會發光的釣竿……」"}</small></div></div>`; const A=L.npcA("k_tackle_0"), st=d.stone|0, can=A>=100&&st>=3; return `<div class="lf-row"><div class="t"><b>？？？</b><br><small>${A<40?"阿財伯：「流星夜的時候抬頭看看天空吧。掉下來的石頭……可是好東西。」":A<100?`阿財伯：「我年輕時見過一支用流星石打的竿子，夜裡像一道流星。等我們再熟一點，我再跟你說。」<br>（阿財伯的好感 ${A}／100）`:can?"阿財伯：「三顆流星石都帶來了？好！老頭子今天就幫你打一支星空竿！」":`阿財伯：「你是我最好的釣友了。帶 3 顆流星石來，我幫你打一支星空竿。」<br>（流星石 ${st}／3）`}</small></div>${can?`<button class="primary" data-act="lfForge">打造</button>`:""}</div>`; }
       return `<div class="lf-row"><img class="rodic" src="${i===12?Hill59.base+'rod60.webp':'rods/r'+i+'.webp'}" alt=""><div class="t"><b>${r.n}</b>${r.hid?"":`　${dPrice("tw:tackle",r.p)} 幣${shopDisc("tw:tackle")?`<s style="opacity:.5;margin-left:4px">${r.p}</s>`:""}`}<br><small>${r.d}<br>操控 ${stars(r.ctl,0,.15)}　力量 ${stars(r.pow,1,1.75)}　魚運 ${stars(r.luck,1,2.6)}<br><span style="color:#2e7d4f">${rodFxTxt(r)}</span></small></div>${own?`<button class="${using?"secondary":"primary"}" data-act="lfRodEq" data-v="${i}" ${using?"disabled":""}>${using?"使用中":"換這支"}</button>`:`<button class="primary" data-act="lfRod" data-v="${i}">買</button>`}</div>`; }).join(""); }
   else if(tkTab==="bf"||tkTab==="bs"){ const k=tkTab==="bf"?"f":"s"; body=`<p class="note" style="margin:6px 0">一包 10 份，魚咬一次用掉一份。沒有餌不能拋竿。每種餌會把它寫的那幾種魚的機率變成 6 倍，而且咬得比較快（沒釣過的魚顯示「？？？」）。釣魚時按左下角可以換釣竿和釣餌，下面會看到這裡現在可能釣到什麼。</p>`+BAITS.map((b,i)=>b.k!==k?"":`<div class="lf-row"><img class="rodic" src="baits/b${i}.webp" alt="" style="border-radius:12px"><div class="t"><b>${b.n}</b>　${dPrice("tw:tackle",b.p)} 幣／10 份${d.bait[i]?`｜有 ${d.bait[i]} 份`:""}<br><small>${b.d}<br><span style="color:#2e7d4f">引來（機率 ×${BAIT_X}、上鉤更快）：${b.t.map(id=>d.fish[id]&&d.fish[id][0]?FBY[id].n:"？？？").join("、")}</span></small></div><button class="primary" data-act="lfBait" data-v="${i}">買</button></div>`).join(""); }
   else body=`<h4 style="margin:10px 0 4px">賣魚</h4>${sellSheet("t")}`;
@@ -28758,6 +28758,39 @@ HANDLERS.xqBook=()=>xqBook(); L.xqBook=xqBook;
    only what you have taken on, each with its next step in a line */
 HANDLERS.hill39=v=>{closeSheet();window.MZ_REGX?.moonLife39?.[v]?.()};
 HANDLERS.zoneTask39=v=>{closeSheet();window.MZ_REGX?.journey?.task(v)};
+/* 在鎮上看自己的任務進度，不載入雲湖場景。進入雲湖後交給原本的互動任務簿。 */
+HANDLERS.yunhuBook=()=>{
+  if(!window.MZ_YUNHU_ON)return;
+  if(window.MZ_YH?.on){
+    if(MZ_YH.openBook?.()){ closeSheet(); return; }
+    toast("先完成眼前的互動，再打開雲湖任務簿",2300);return;
+  }
+  const st=window.MZ_LIFEX?.yunhuStory?.()||{}, n=st.main|0, done=st.side||{};
+  const chapters=[["小盞的三個遊戲","虹橋屏風",9],["梅蘭菊無竹","流雲琴案",6],["爺爺去哪了","青山玉簪",16],["相伴","片尾動畫",1]];
+  const side=[
+    ["cl_s01","霧裡的晨鐘","撞鐘和尚","晨鐘擺飾"],
+    ["cl_s02","安靜一分鐘","行腳僧","稱號「心靜」"],
+    ["cl_s03","一壺三味","茶婆婆","雲霧茶譜"],
+    ["cl_s04","每一片都有名字","梅花仙","梅花髮飾"],
+    ["cl_s05","一株漂來的蘭","蘭花仙","蘭花盆栽"],
+    ["cl_s06","雛菊花環","菊花仙","雛菊花環"],
+    ["cl_s07","會笑的竹子","吹笛人","青竹笛"],
+    ["cl_s08","擺渡","船家","荷花盆栽"],
+    ["cl_s09","石佛前獻花","香客","石佛平安符"],
+    ["cl_s10","雲湖三寶・擬龍魚","老漁翁","三寶魚拓"],
+    ["cl_s11","水上飄","老漁翁","稱號「水上飄」"],
+    ["cl_s12","就差這一條","老漁翁","江山竿"]
+  ];
+  let at=0;
+  const row=(name,text,status)=>`<div class="good" style="flex-direction:row;gap:8px;align-items:center;padding:10px 12px;margin:5px 0"><div style="flex:1"><b>${name}</b><br><small>${text}</small></div><strong style="font-size:13px;color:${status==="完成"?"#29734d":"#84512e"}">${status}</strong></div>`;
+  const main=chapters.map(([name,gift,len])=>{const k=n-at;at+=len;return row(name,gift,k>=len?"完成":k<0?"未開始":k+" / "+len)}).join("");
+  const tasks=side.map(([id,name,who,gift])=>row(name,who+" ・ "+gift,done[id]?"完成":"未完成")).join("");
+  const items=(Array.isArray(st.got)?st.got:[]).map(g=>g?.name).filter(Boolean).map(x=>esc(String(x)));
+  openSheet("yhQuestLog","📖 雲湖任務簿",`<p class="note">從西山月洞門進入雲湖，就能前往任務地點、重玩小遊戲或重看已解鎖的片尾。</p>
+    <h4>大任務</h4>${main}<h4>小任務　${side.filter(([id])=>done[id]).length} / ${side.length}</h4>${tasks}
+    <h4>收藏</h4><p class="note">${items.join("、")||"還沒有收藏"}</p>
+    <div class="row"><button class="secondary" data-act="qlist">回任務清單</button></div>`);
+};
 function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="good" style="display:block;padding:9px 12px;margin:6px 0"><b>${ic} ${t}</b><br><small style="line-height:1.5">${nx}</small></div>`); const tmr="明天再來找", td=today();
   /* 六個人各要什麼、背包有沒有、今天交了幾件，一次看完再決定去找誰 */
   if(qMap()==="moon"&&QI().moonComplete50){const J=jobs58();add("🌙","丘陵委託",J.length?J.map(job=>{const o=offer58(job);return o?`<div style="display:flex;gap:10px;align-items:center;margin:7px 0 0"><img width="38" height="38" style="flex:none;object-fit:contain" src="${o.item.icon}" alt=""><span><b>${QNPC[job.host].name}</b>（${hosts58[job.host]}）今天 ${job.n}／${MAX58} 件<br>要 ${o.item.name}，背包有 ${o.count}</span></div>`:""}).join("")+`<div style="margin-top:7px">不想做的可以當面換一個，每人一天能換 ${ROLL58} 次。</div>`:"今天的委託都做完了，明天再來。")}
@@ -28775,7 +28808,8 @@ function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="goo
   try{ for(const nid in NQ){ const c=nqCur(nid); if(!c||c.done||!c.open) continue; const have=nqItems(c.q[1]).length; add("📜",`${NB[nid]?NB[nid].n:nid}的委託`,`要 ${nqName(c.q[1])} ×${c.q[2]}（有 ${Math.min(have,c.q[2])}）${have>=c.q[2]?"——拿去給"+(NB[nid]?NB[nid].n:"他")+"。":"。"}`); } }catch(e){ console.warn("ql nq",e); }
   try{ if(window.MZ_QUEST&&MZ_QUEST.rows) MZ_QUEST.rows(add); }catch(e){ console.warn("ql quest",e); } /* (12/19: the new quest engine's quests join the same list) */
   const bk=(()=>{ try{ return XMW()?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="xqBook">🎄 看聖誕任務冊</button></div>`:""; }catch(e){ return ""; } })(); /* (12/2 主委「聖誕任務冊也放進去任務清單讓玩家檢閱」) */
-  openSheet("qlist","📋 任務清單",bk+(L2.length?L2.join(""):`<p class="lead">現在身上沒有任務。</p><p class="note">跟鎮上的人多聊聊，他們有事會拜託你。</p>`)); }
+  const yh=window.MZ_YUNHU_ON?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="yunhuBook">📖 雲湖任務簿</button></div>`:"";
+  openSheet("qlist","📋 任務清單",yh+bk+(L2.length?L2.join(""):`<p class="lead">${yh?"目前沒有其他小鎮任務。":"現在身上沒有任務。"}</p><p class="note">跟鎮上的人多聊聊，他們有事會拜託你。</p>`)); }
 HANDLERS.qlist=()=>questList(); L.questList=questList;
 /* 🎄 聖誕倒數月曆 (12/2, while the chair slept: something to come back for every day) — 12/1 to 12/25 in Taiwan time, one door a day, opened
    only on its own day (a missed day stays shut); a small gift behind each, bigger ones on Sundays, 12/24 and 12/25. Kept in xq.adv (bits). */
@@ -30895,13 +30929,24 @@ let T2t=0, T2m=0;
 if(window.MZ_YUNHU_ON){
   window.MZ_LIFEX={T,scene,toast,openSheet,closeSheet,HANDLERS,textSprite,LF,GI,giAdd,FISH,FBY,BUGS,BUG_BY,DIGS,DIG_BY,T2,save,t2give,today,twNow,LV,mlAdd,t2ML,heartsN,NR,T2NPC,GU,t2h,esc,meAv:()=>meAv,look:y=>window.MZ_LOOK(y),cam:()=>camera.position,get MAPX(){ return MAPX; },get newMap(){return MAPON;},OX:3000,/* 雲湖的魚和昆蟲 (wild/lake.js) */L,BUGDEX,GINFO,BUGK,BUG_SZ,BUGSZ,BUG_WHERE,NETD,FMODEL,WN,fishDay,statInc:(k,n)=>statInc(k,n),rankPost:(g,n)=>rankPost(g,n),DAY3,FGLB:()=>FGLB,bag:()=>bag,boss:()=>!!me.sp,profSave:()=>{ try{ profSave(true); }catch(e){} },busy:()=>{ const l=document.getElementById("loading"); return !!(l&&l.offsetParent!==null&&getComputedStyle(l).opacity!=="0"&&!l.hidden); }};
   window.MZ_FLUX={glow:m=>avGlowMat(m),ACC,ACC_BUILD_HAND,HAT_FIT,HAT_FIT0,fuWorn,title:()=>DQ?DQ.title():0,accMat,accState,giveAcc,saveBag,myEq,markDirty,faceTexture,G,cvs,parts,camera,remotes,stopAct,ensureAudio,audioOut,sVol,bikeOn:()=>!!((LIFE.bikeOn&&LIFE.bikeOn())||(LIFE.sledOn&&LIFE.sledOn())),flying:()=>!!(myFly||window.MZ_GLIDE),morph:()=>!!MO.me,home:()=>!!(ROOMX&&ROOMX.pos),get ac(){ return ac; },get soundOn(){ return soundOn; }};
+  /* 只讀目前角色的雲湖進度。進雲湖前也能從角色自己的背包補領或查閱，不採用別人的裝備領取標記。 */
+  window.MZ_LIFEX.yunhuStory=()=>{
+    try{
+      if(document.hidden||window.MZ_NOBAGSAVE||SAVE.dead||!meAv)return null;
+      const id=load("mz.id",""); if(!id)return null;
+      const key="yunhu.story.v2", current=localStorage.getItem("mz.yunhu.story.who")===id;
+      const local=load(current?key:key+":"+id,null);
+      let saved=null; try{ saved=JSON.parse(bag.lf?.yst||"null"); }catch(e){}
+      const score=a=>a&&Number.isInteger(a.main)?a.main*100+Object.keys(a.side||{}).length*10+(a.got?.length||0):-1;
+      return score(saved)>score(local)?saved:local;
+    }catch(e){return null;}
+  };
   /* 任務送的家具：雲湖的進度裡有拿到、還沒領過的，放進「我有的」。bag.lf.yhf 記領過哪幾件，賣不掉也不會重複領 */
   setInterval(()=>{ try{ if(document.hidden||window.MZ_NOBAGSAVE||!meAv||!ROOMX||!ROOMX.FURN||ROOMX.visit||window.MZ_LIFEX.busy()) return;
-    const me0=load("mz.id",""), who=localStorage.getItem("mz.yunhu.story.who"); if(!me0||who!==me0) return;
-    const got=new Set(((load("yunhu.story.v2",null)||{}).got||[]).map(g=>g&&g.name)); if(!got.size) return; const d=LF(), out=[];
+    const got=new Set((window.MZ_LIFEX.yunhuStory()?.got||[]).map(g=>g&&g.name)); if(!got.size) return; const d=LF(), out=[];
     ROOMX.FURN.forEach((f,i)=>{ if(f.c!=="yunhu"||!got.has(f.n)||(d.yhf|0)>>f.k&1) return; if(!ROOMX.ownId(f.id)&&!ROOMX.giveF(i,1)) return; d.yhf=(d.yhf|0)|1<<f.k; out.push(f.n); });
     if(out.length){ saveBag(); window.MZ_LIFEX.profSave(); toast("🎁 收到雲湖的家具："+out.join("、")+"。回家布置的「我有的」裡面就能擺",5200); } }catch(e){ if(!window.MZ_YHFE){ window.MZ_YHFE=String(e); console.warn("雲湖家具",e); } } },3000);
-  for(const f of ["wild/lake","wild/body","wild/flutekit","three-maps/lakedizi","wild/flute","wild/lakegear"]){ const s=document.createElement("script"); s.src="/"+f+".js?v=yl1"; s.async=false; document.head.appendChild(s); }
+  for(const f of ["wild/lake","wild/body","wild/flutekit","three-maps/lakedizi","wild/flute","wild/lakegear"]){ const s=document.createElement("script"); s.src="/"+f+".js?v=yl2"; s.async=false; document.head.appendChild(s); }
 }
 L.t2=()=>({T2,LV,mlDaily,mlAdd,visNow,antToday,townCore,TOWN:()=>TOWN,ANT,antShots}); /* (for the tests) */
 
@@ -32347,7 +32392,7 @@ const YHE={LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ 
   land:()=>window.MZ_YUNHU_TRAIL?[window.MZ_YUNHU_TRAIL.x+3.8,window.MZ_YUNHU_TRAIL.z,Math.PI/2]:[YHG.at[0],YHG.at[1]+3,0],
   home:(x,z)=>{ const y=MAPON?MAPX.zone?.ground(x,z):TOWNX.ground(x,z); return Number.isFinite(y)?y:0; },
   refresh:()=>{ try{ window.MZ_HEADWEAR_RESET&&MZ_HEADWEAR_RESET(); }catch(e){} try{ MZ_QUEST.refresh40(); }catch(e){} markDirty(); }};
-window.MZ_YHGO=async()=>{ try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=13"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; } };
+window.MZ_YHGO=async()=>{ try{ if(!window.MZ_YH){ await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="/three-maps/host.js?v=14"; s.onload=ok; s.onerror=()=>no(Error("host.js")); document.head.append(s); }); window.MZ_YH=window.YunhuHost(YHE); } return await window.MZ_YH.go(); }catch(e){ console.warn("雲湖",e); toast("雲湖暫時打不開，等一下再試一次",3600); return false; } };
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moonBusy29)releaseInput35();});
 {
  const startHill63=setInterval(()=>{

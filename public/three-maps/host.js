@@ -37,13 +37,13 @@ function load(){return loading||(loading=(async()=>{
  await Promise.all([...d.querySelectorAll('link[rel=stylesheet]')].map(l=>l.getAttribute('href')).filter(h=>!/^(ui|task)\.css|^bad\//.test(h)).map(h=>add('link',{rel:'stylesheet',href:at(h)})));
  const L=[...d.querySelectorAll('script[src]')].map(s=>s.getAttribute('src')).filter(s=>!/^(three\.min|load|task|routes)\.js|^bad\//.test(s)&&!(/flutekit/.test(s)&&window.FluteKit)&&!(/lakewild\/data/.test(s)&&window.YunhuWild)&&!(/lakedizi/.test(s)&&window.LakeDizi));
  for(const s of L)await add('script',{src:at(s),async:false});
- await add('link',{rel:'stylesheet',href:at('host.css?v=5')});
+ await add('link',{rel:'stylesheet',href:at('host.css?v=6')});
  if(!EM.enter)throw Error('雲湖程式沒有載入');return EM})().catch(e=>{loading=null;document.getElementById('yunhuRoot')?.remove();throw e}))}
 /* ---------- 抓到的馬上進包包；劇情進度跟著存檔走（換手機也在） ---------- */
 const SK='yunhu.story.v2',WK='yunhu.wild.v1',SW='mz.yunhu.story.who',js=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const steps=s=>s?(s.main|0)*100+Object.keys(s.side||{}).length*10+(s.got||[]).length:-1;
 /* 進雲湖以前：這支手機的進度是別人的就先收到旁邊；存檔裡的比較多就用存檔裡的 */
-function storyIn(){const d=E.LF(),id=E.uid();if(!d||!id)return;const w=localStorage.getItem(SW)||js(WK)?.who||'';if(w&&w!==id){const o=localStorage.getItem(SK);if(o)put(SK+':'+w,o);const m=localStorage.getItem(SK+':'+id);if(m)put(SK,m);else localStorage.removeItem(SK)}put(SW,id);let far=null;try{far=d.yst?JSON.parse(d.yst):null}catch(e){}if(far&&steps(far)>steps(js(SK)))put(SK,d.yst)}
+function storyIn(){const d=E.LF(),id=E.uid();if(!d||!id)return;const w=localStorage.getItem(SW)||js(WK)?.who||localStorage.getItem('mz.yunhu.gear.who')||localStorage.getItem('mz.flute.who')||localStorage.getItem('mz.yunhu.furniture.who')||'';if(w&&w!==id){const o=localStorage.getItem(SK);if(o)put(SK+':'+w,o);const m=localStorage.getItem(SK+':'+id);if(m)put(SK,m);else localStorage.removeItem(SK)}put(SW,id);let far=null;try{far=d.yst?JSON.parse(d.yst):null}catch(e){}if(far&&steps(far)>steps(js(SK)))put(SK,d.yst)}
 let outT=0;function storyOut(now){const d=E.LF();if(!d||E.noSave()||localStorage.getItem(SW)!==E.uid())return;const s=localStorage.getItem(SK);if(!s||s===d.yst||s.length>20000)return;const a=js(SK);let old=null;try{old=d.yst?JSON.parse(d.yst):null}catch(e){}if(steps(a)<steps(old))return;const t=performance.now(),big=steps(a)>steps(old);if(!now&&!big&&t-outT<20000)return;outT=t;d.yst=s;E.save();E.profSave()}
 function catches(){const q=js(WK)?.q,Y=window.MZ_YUNHU;if(!q||!Y||E.noSave())return;if(!(q.b?.length||q.f?.length||q.d?.length||q.gv?.length||q.en||q.sh||q.cast||Object.keys(q.net||{}).length||Object.keys(q.bait||{}).length))return;Y.receive();dispatchEvent(new StorageEvent('storage',{key:WK,newValue:localStorage.getItem(WK)}))}
 setInterval(()=>{if(!on)return;try{catches();storyOut()}catch(e){console.warn('雲湖存檔',e)}},1500);addEventListener('visibilitychange',()=>{if(on&&document.hidden)try{storyOut(1)}catch(e){}});
@@ -55,7 +55,14 @@ let keepFar=0;
 function activate(){if(!on){on=true;hook();keepFar=camera.far;camera.far=900;camera.updateProjectionMatrix();lights(true);if(E.MAPX.gw)E.MAPX.gw.visible=false;region('cloudlake')}
  V.dist=id==='shuge'?3.2:4.6;setTimeout(()=>{if(on)E.peers()},0)}
 async function go(){if(busy||on)return false;busy=true;err=null;curtain('正在前往雲湖…');try{E.stand();if(!loading){storyIn();await Promise.race([Promise.resolve(window.MZ_BODY?.save()).catch(()=>{}),new Promise(r=>setTimeout(r,2600))])}await load();await EM.enter('cloudlake');if(!on||err)throw err||Error('雲湖沒有打開');let n=5;await new Promise(r=>{const f=()=>--n?requestAnimationFrame(f):r();requestAnimationFrame(f)});return true}catch(e){console.warn('雲湖',e);if(on)leave();else E.toast('雲湖暫時打不開，等一下再試一次',3600);return false}finally{busy=false;uncover()}}
-function leave(){if(!on)return;window.MZ_YHBUSY=window.MZ_YHTALK=false;tag(false);fk=0;try{catches();storyOut(1)}catch(e){}const [x,z,yaw]=E.land();hold(false);on=false;region(null);lights(false);camera.far=keepFar;camera.updateProjectionMatrix();if(E.MAPX.gw)E.MAPX.gw.visible=true;zone=lsc=id=null;const p=me();p.pos.set(x,z);p.target.set(x,z);p.path=[];p.gy=0;const y=E.home(x,z);p.root.position.set(x,y,z);E.focus.set(x,y+1,z);V.yaw=yaw;V.pitch=.3;V.dist=4.6;camera.position.set(x+sin(yaw)*4.4,y+2.4,z+cos(yaw)*4.4);camera.lookAt(E.focus);camera.updateMatrixWorld(true);p.rotY=p.faceGoal=yaw;try{EM.leave()}catch(e){console.warn(e)}E.peers();E.refresh()}
+function openBook(){
+ const st=window.LakeStory;
+ if(!on||busy||!EM?.ready()||!st?.canBook||document.querySelector('#yhMap,#yw .ov:not([hidden])'))return false;
+ if(!st.openBook())return false;
+ hold(true);
+ return true;
+}
+function leave(){if(!on)return;if(document.querySelector('#lkBook:not([hidden])'))window.LakeStory?.closeBook();window.MZ_YHBUSY=window.MZ_YHTALK=false;tag(false);fk=0;try{catches();storyOut(1)}catch(e){}const [x,z,yaw]=E.land();hold(false);on=false;region(null);lights(false);camera.far=keepFar;camera.updateProjectionMatrix();if(E.MAPX.gw)E.MAPX.gw.visible=true;zone=lsc=id=null;const p=me();p.pos.set(x,z);p.target.set(x,z);p.path=[];p.gy=0;const y=E.home(x,z);p.root.position.set(x,y,z);E.focus.set(x,y+1,z);V.yaw=yaw;V.pitch=.3;V.dist=4.6;camera.position.set(x+sin(yaw)*4.4,y+2.4,z+cos(yaw)*4.4);camera.lookAt(E.focus);camera.updateMatrixWorld(true);p.rotY=p.faceGoal=yaw;try{EM.leave()}catch(e){console.warn(e)}E.peers();E.refresh()}
 /* ---------- 小遊戲用第一人稱，玩完跳回看得到自己（主委 12/30 00:01） ---------- */
 let fk=0,fT=0;const fe=new T.Euler(0,0,0,'YXZ'),fq=new T.Quaternion(),fp=new T.Vector3();const PICT=new Set(['taiye','qianli','bian','zhulin']);
 function eyes(){const H=window.LakeStory?.H,b=document.body.classList;if(!H)return false;if(PICT.has(id))return true;if(H.film||b.contains('lktalk')&&!H.cam)return false;
@@ -101,7 +108,7 @@ function mini(g,w,h,arrow){g.fillStyle='#2f5c5c';g.fillRect(0,0,w,h);const m=cha
 let big=null;function atlas(arrow){big?.remove();const m=chart();if(!m)return;const o=big=document.createElement('div');o.id='yhMap';o.innerHTML='<div class="hd"><b></b><button type="button">關閉</button></div><canvas></canvas>';o.querySelector('b').textContent=(id==='cloudlake'?'雲湖':zone.title||'畫中')+'・點一下就走過去';document.body.append(o);
  const c=o.querySelector('canvas'),g=c.getContext('2d');let S=1,ax=0,ay=0;const draw=()=>{if(big!==o||!zone)return o.remove();const r=c.getBoundingClientRect(),d=min(2,devicePixelRatio||1);if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}S=min(c.width/(m.W*m.st),c.height/(m.H*m.st));ax=(c.width-m.W*m.st*S)/2;ay=(c.height-m.H*m.st*S)/2;g.fillStyle='#1c3b3c';g.fillRect(0,0,c.width,c.height);g.drawImage(m.cv,ax,ay,m.W*m.st*S,m.H*m.st*S);const X=x=>ax+(x-m.w)*S,Y=z=>ay+(z-m.n)*S;names(g,X,Y,15*d);const p=me();arrow(g,X(p.pos.x-ox),Y(p.pos.y),PI-p.rotY,9*d,'#ffe14a');setTimeout(draw,300)};draw();
  const end=()=>{o.remove();if(big===o)big=null};o.querySelector('button').onclick=end;c.onclick=e=>{const r=c.getBoundingClientRect(),q=c.width/r.width,x=((e.clientX-r.left)*q-ax)/S+m.w,z=((e.clientY-r.top)*q-ay)/S+m.n;for(let a=0;a<49;a++){const R=a?1+Math.floor((a-1)/12)*1.2:0,u=x+cos(a)*R,v=z+sin(a)*R;if(EM.walk(u,v)){end();E.walkTo(u+ox,v);return}}E.toast('那裡走不過去',1500)}}
-return {mini,atlas,get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
+return {mini,atlas,openBook,get on(){return on},get id(){return id},get ox(){return ox},get err(){return err},IDS,ground,walk,go,leave,load,get EM(){return EM},
  bounds:()=>zone?zone.bounds:[-90,90,-90,90],
  /* 在屋子裡（畫閣）鏡頭不要穿過牆 */open:(x,z)=>id==='cloudlake'&&zone?(me().pos.x-ox>77?EM.walk(x-ox,z):hypot(x-ox-2,z+9)>4.9/* 湖心塔的牆 */):id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds),
  area:x=>x>=5600&&x<11600?2+Math.round((x-6000)/1000):0}

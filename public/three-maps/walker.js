@@ -137,7 +137,8 @@ function near58(){
 window.addEventListener('keydown',e=>{
  if(!atlas.hidden||!zone||entering||e.repeat)return;
  if(viewing58){if(e.key==='Escape')tower58();else if(['Enter','w','W',' '].includes(e.key))enterPainting58();return}
- if(e.code==='KeyE'){
+ /* 任務系統已依互動提示決定 E 的用途，不能再按距離強制進畫閣。 */
+ if(e.code==='KeyE'&&!window.LakeHook?.owns?.(zoneId)){
  if(zoneId==='shuge'&&nearest59()>=0)pushIn58(scrolls58[1+nearest59()]);
  if(zoneId==='cloudlake'&&Math.hypot(x-2,z+9)<7.4)tower58()
  }
