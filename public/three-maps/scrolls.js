@@ -4,7 +4,10 @@
 (()=>{
 'use strict';
 const Z=window.TianhouZones=window.TianhouZones||{};
-for(const id of ['shuge','taiye','qianli','bian'])Z[id]=async(T,scene)=>{
+for(const id of ['shuge','taiye','qianli','bian'])Z[id]=(T,scene)=>build(T,scene,id);
+// Reuse the Song figures without constructing the river, the city or its animation atlas.
+Z.bian.figures=(T,options)=>build(T,new T.Scene(),'bian',options);
+async function build(T,scene,id,figures){
 const lotus=id==='taiye',blue=id==='qianli',town=id==='bian',room=id==='shuge';
 const V=(...a)=>new T.Vector3(...a),{sin,cos,PI,abs,max,min,pow,hypot,sqrt}=Math,tau=PI*2;
 let seed=7715;function r(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
@@ -12,9 +15,9 @@ const pick=a=>a[Math.floor(r(0,a.length))],clamp=x=>min(1,max(0,x)),sm=(a,b,x)=>
 const color=h=>Array.isArray(h)?h:[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255],shade=(h,s)=>color(h).map(q=>q*s),tint=(h,k,t)=>color(h).map((q,i)=>mix(q,color(k)[i],clamp(t)));
 const W=blue?204.8:town?110:42,H=blue?78.4:town?41.31:39.34,S=blue?.19:town?.43:.38,C=sqrt(1-S*S),A=blue?.74:town?.355:.74;
 /* 牛、驢、豬：tools/yunhu/beasts.py 捏好的，一邊蓋城一邊下載 */
-const herd64=town?(async()=>{for(let i=0;i<2;i++)try{const r=await fetch('/three-maps/models/beasts.bin?v=1');if(r.ok)return await r.arrayBuffer()}catch(e){}console.warn('上河圖的牲口沒有載入');return null})():null;
+const herd64=town&&!figures?(async()=>{for(let i=0;i<2;i++)try{const r=await fetch('/three-maps/models/beasts.bin?v=1');if(r.ok)return await r.arrayBuffer()}catch(e){}console.warn('上河圖的牲口沒有載入');return null})():null;
 const loader=new T.TextureLoader(),art=async file=>{let t=await loader.loadAsync('/three-maps/'+file+'.jpg');t.anisotropy=4;return t};
-const painting=room?null:await art(id);
+const painting=room||figures?null:await art(id);
 scene.fog=null;scene.background=new T.Color(0x30271f);scene.children.forEach(o=>{if(o.isLight)o.castShadow=false});
 let now={value:0},match={value:0},painter={value:painting},mir={value:null},mvp={value:new T.Matrix4()},axis={value:new T.Vector3()},out=[];
 const uniform={moment:now,match,pigment:painter,reflection58:mir,mirrorMatrix:mvp,bow:axis};
@@ -219,7 +222,7 @@ function vessel(x,y,z,L,B,angle,awning=true){
  }
  })}
 let water,rt,craft,blade,dome,seer=null;
-if(!room){
+if(!room&&!figures){
  const sky=shader(`void main(){
  vec3 v=normalize(P-cameraPosition);if(match>0.)v.y+=.22;
  float cloud=noise(v.xz*4.+moment*.002+v.y*4.)*.58+noise(v.xz*7.+v.y*16.)*.3+noise(v.xz*14.+v.y*37.)*.12;
@@ -766,6 +769,29 @@ if(blue){
 }
 
 if(town){
+ if(figures){
+   const {cast,pose,materials}=figures;
+   const {portrait,finishFaces,portraitSkin65}=makePortraits(faceAtlas());
+   const {dress,millinery}=costumes(portraitSkin65,new Float32Array(17*16),()=>{});
+   return cast.map((spec,id)=>{
+     const actor={id,woman:false,age:false,trim:0xcacaca,base:0,job:{kind:'watch'},hands:[],skin:0xe8b78f,skirt:spec.robe,...spec};
+     grids64=[];dress(actor);
+     local(0,0,0,actor.turn||0,()=>{
+       portrait(actor);millinery(actor,actor.age?0x605f5e:0x242227);
+     });
+     const group=flush('汴京人物');
+     const face=finishFaces();
+     group.add(face);
+     for(const o of group.children){
+       const geometry=o.geometry;
+       if(actor.seat)pose(geometry.attributes.position);
+       if(o!==face)o.material=o.isMesh?materials.robe:materials.ink;
+       if(o.isMesh)normals64(geometry);
+     }
+     scene.remove(group);
+     return group;
+   });
+ }
  bounds=[-66,66,-49,58];spawn=[-23,54.4];lookAt=[-15.5,14];pitch=.06;
  // Parallel river banks, arch in a diagonal street. No centre pier in the channel.
  let bank=x=>1.2*sin(x*.095)+.52*cos(x*.32);
@@ -1225,6 +1251,7 @@ if(town){
  let x=-52+i*5.1;if(!far58.includes(i)){nStalls++;continue}stall(x,1.27,-16.49,0,i%2);stop(x,-16.49,1.25,.67)}
  const stallOffset=-3.62,bridgeStalls=[.106,.161,.741,.815,.889];
  for(let t of bridgeStalls)stall(...path(t,stallOffset),angle,t<.2);
+ function faceAtlas(){
  // Six Blender profiles re-sculpted as a ring cage in millimetres.
  // The first and last rings close underneath the chin and the hair.
  // y, half width, front, temple depth, back, vertical UV (at 128px)
@@ -1259,7 +1286,7 @@ if(town){
  function faceLod(B,k){let a=faceLevels[k],q=new Uint32Array(a.length);for(let i=0;i<a.length;i++)q[i]=B+a[i];return q}
  const nasalForms=[[19,10,1,1],[14,9,0,.8],[21,9,3,1.04],[17,13,1,.78],[16,10,2,.82],[14,12,-1,.66],[17,8,-3,.73],[19,13,3,.87],[22,10,0,1.19],[16,11,-2,.77]];
  const canvas=typeof document!=='undefined'?document.createElement('canvas'):null;
- if(canvas)canvas.width=canvas.height=2048;
+ if(canvas)canvas.width=canvas.height=figures?128:2048;
  const ctx=canvas?.getContext('2d'),facePos=[],faceUV=[],faceIx=[];
  const names59={
  role:['小販','行商','士子','舟工','茶娘','遊春仕女','挑夫','掌櫃','繡娘','老者'],
@@ -1272,6 +1299,9 @@ if(town){
  const eyes=[[10.8,6.58,-1.46,1.2],[11.05,6.69,-2.29,1.67],[10.12,8.43,-.68,2.28],[11.15,5.86,.35,1.08],[9.67,8.96,-.43,2.12],[10.43,5.5,-.69,2.49],[10.24,6.07,1.21,1.82],[10.17,7.32,-1.98,1.27],[10.47,6.91,-.31,1.34],[10.02,7.9,.44,2.29]];
  const lips=[[10.43,1.61,.54,0],[11.31,2.1,2.19,.04],[9.1,2.25,1.18,0],[10.43,1.86,-.18,0],[9.62,2.19,.53,.65],[11.7,1.48,.26,0],[10.55,2.61,.86,.04],[11.62,2.19,2.46,1.22],[9.94,2.2,.73,.26],[11,1.92,1.56,-.12]];
  const details=[];
+ return {portraitRows,portraitCols,faceStride,faceLevels,faceLod,nasalForms,canvas,ctx,facePos,faceUV,faceIx,names59,eyes,lips,details};
+ }
+ const atlas=faceAtlas(),{names59,faceLod,faceStride,facePos}=atlas;
 
  // Separate draw batches share one palette. Vertex positions are authored in
  // actor space. Use full precision for world translation, also in the reflection.
@@ -1511,6 +1541,7 @@ if(town){
  const census=[],seen=new Set();
  scene.userData.census=census;scene.userData.wardrobe=names59;
  const hue59=[0x6f6a58,0x5f7375,0x8a6147,0xaa683c,0x7e6860,0x856048,0x746c60,0x73694a,0x996d5f,0x555153,0x846649,0x9a6a4c,0x646953,0x9b8769];
+ function makePortraits({portraitRows,portraitCols,faceStride,faceLevels,nasalForms,canvas,ctx,facePos,faceUV,faceIx,eyes,lips,details}){
  // Common head atlas contains only the soft colour and brow washes.
  // Lids, irises and expressive lips are resolved after the animated pose.
  // Keep the original body pigments. Only the portrait and ears use the new tones.
@@ -1518,7 +1549,7 @@ if(town){
  [0xc08a65,0xdba07b],[0xd8a17d,0xe8b18a],[0xc8926c,0xd59a77],[0xe8b78f,0xf6c49f]]);
  function portrait(m){
  const {face,nose,eye,lip,woman,age,id}=m;const skin=portraitSkin65.get(m.skin)??m.skin;
- const x0=id%16*128,y0=(id>>4)*128;
+ const x0=figures?0:id%16*128,y0=figures?0:(id>>4)*128;
  if(ctx){
  const c=ctx;
  c.save();c.translate(x0,y0);c.fillStyle='#'+skin.toString(16).padStart(6,'0');c.fillRect(0,0,128,128);
@@ -1597,15 +1628,16 @@ if(town){
  faces.setAttribute('lids61',new T.InterleavedBufferAttribute(params,4,0));
  faces.setAttribute('mouth61',new T.InterleavedBufferAttribute(params,4,4));
  faces.setIndex(faceIx);normals64(faces);
- const tx=canvas?new T.CanvasTexture(canvas):new T.Texture();tx.anisotropy=2;
- const mat=shader(`uniform sampler2D portraits;
+ const tx=canvas?new T.CanvasTexture(figures?canvas.cloneNode():canvas):new T.Texture();tx.anisotropy=2;
+ if(figures&&canvas)tx.image.getContext('2d').drawImage(canvas,0,0);
+ const mat=(figures?figures.materials.portrait:shader)(`uniform sampler2D portraits;
  varying vec4 eyelid,lip,move61;
  float feather(float d,float radius,float aa){return 1.-smoothstep(radius-aa,radius+aa,d);}
  float soft(float t){return exp2(-1.45*t*t);}
  void main(){
  vec2 coord=fract(vec2(tone.x,1.-tone.y)*16.)*128.-64.;
  float browMotion=1.2*move61.w-.54*move61.x;
- vec3 c=texture2D(portraits,tone.xy).rgb;
+ vec3 c=texture2D(portraits,${figures?"vec2(tone.x*16.,1.-(1.-tone.y)*16.)":"tone.xy"}).rgb;
  vec3 n=normalize(N+vec3(.0001)),V=normalize(cameraPosition-P),L=normalize(vec3(-.51,.64,.65));
  float nl=dot(n,L),edge=abs(dot(n,V));
  float woman=mod(floor(tone.z+.5),2.),elder=step(1.5,tone.z);
@@ -1691,11 +1723,18 @@ if(town){
  c*=.944+.056*smoothstep(.04,.34,edge);
  finish(c);
  }`);
- mat.extensions.derivatives=true;mat.uniforms={...uniform,portraits:{value:tx}};mat.addEventListener('dispose',()=>tx.dispose());
+ mat.extensions.derivatives=true;mat.uniforms={...mat.uniforms,portraits:{value:tx}};mat.addEventListener('dispose',()=>tx.dispose());
+ if(figures){
+   facePos.length=faceUV.length=faceIx.length=details.length=0;
+   return new T.Mesh(faces,mat);
+ }
  const o=new T.Mesh(faces,mat);moving(o,headI,rigMaterial(mat));
  mat.defines={PORTRAIT61:1};
  o.name='汴京百相 · 臉型與五官';scene.add(o);divide(o);track60();facePos.length=faceUV.length=faceIx.length=headI.length=details.length=0
  }
+ return {portrait,finishFaces,portraitSkin65};
+ }
+ const {portrait,finishFaces,portraitSkin65}=makePortraits(atlas);
  // Each head's last palette row is free. Keep the eyes, lips and jaw on the
  // same clock as the body, including mirror renders. No atlas uploads per frame.
  function expression(m,t){
@@ -1724,6 +1763,7 @@ if(town){
  (1-focus)*(talking?.22+.17*sin(t*1.25+phase):.08+.075*sin(clock))
  }
 
+ function costumes(portraitSkin65,palette,bind){
  // Blender meshes retain their woven bindings and folds as vertex colours.
  // Decode once per market, then reuse the existing skinning and ink passes.
  const caps63=(()=>{
@@ -1986,6 +2026,9 @@ if(town){
  bind(m.base+14);
  }
  }
+ return {dress,millinery};
+ }
+ const {dress,millinery}=costumes(portraitSkin65,palette,bind);
   const bags=Object.create(null);
  function deal(category,variants){
  const pool=bags[category]||(bags[category]=[]);

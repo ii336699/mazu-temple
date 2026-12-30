@@ -1,4 +1,4 @@
-/* 雲湖・相伴 | optional in-game player. Importing the module does not fetch the film. */
+/* 雲湖・如影隨行 | optional in-game player. Importing the module does not fetch the film. */
 const reel = new URL('./', import.meta.url);
 let current = null;
 /* 先把畫下載好，等一下不用等。art 的清單在 painting.js */
@@ -6,8 +6,8 @@ let warmed = null;
 export function prepare() {
   return warmed ||= (async () => {
     const get = u => fetch(new URL(u,reel)).then(r => r.blob()).catch(() => {});
-    const code = await fetch(new URL('painting.js?v=8',reel)).then(r => r.text()).catch(() => '');
-    get('direct.js?v=10'); get('effects.js?v=9'); get('calligraphy.js?v=6'); get('screen.css?v=8'); get('yun.woff');
+    const code = await fetch(new URL('painting.js?v=9',reel)).then(r => r.text()).catch(() => '');
+    get('direct.js?v=11'); get('effects.js?v=9'); get('calligraphy.js?v=7'); get('screen.css?v=9'); get('yun.woff?v=9');
     const names = ART.filter(n => code.includes(n));
     for (const n of names) await get(n === 'vvhero' ? 'art/vvhero.webp' : 'art/'+n+'.webp?v='+(n === 'friends' || n === 'bough5' ? 7 : 6));
   })();
@@ -30,14 +30,14 @@ export function play(options = {}) {
   const previous = H?.lock, host = document.createElement('dialog');
   const frame = document.createElement('iframe'), status = document.createElement('div');
   const cancel = document.createElement('button');
-  host.setAttribute('aria-label', '雲湖片尾動畫《相伴》');
+  host.setAttribute('aria-label', '雲湖片尾動畫《如影隨行》');
   host.style.cssText = 'position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:#171613;color:#fff3d5;overflow:hidden;z-index:2147483647;box-sizing:border-box;touch-action:manipulation';
   status.textContent = '正在鋪紙研墨…';
   status.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;color:#fff3d5;background:#171613;font:18px serif;letter-spacing:.18em';
   cancel.type = 'button';
   cancel.textContent = back;
   cancel.style.cssText = 'position:absolute;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));border-radius:30px;border:1px solid #e0bc7d88;padding:9px 16px;background:#1e2627;color:#ffeac1;cursor:pointer;font:16px serif';
-  frame.title = '相伴・小盞大俠回來了！';
+  frame.title = '如影隨行・小盞大俠回來了！';
   frame.allow = 'autoplay';
   frame.style.cssText = 'display:block;position:absolute;inset:0;border:0;width:100%;height:100%;background:#171613';
   let late, finish, child, poll, timer, observer, started = false, closed = false;
@@ -124,7 +124,7 @@ export function play(options = {}) {
     poll = setInterval(() => { if (!host.isConnected || !valid()) abort(); },150);
     // 自己開始：畫面先留著雲湖，準備好了才淡進來。要等比較久才出現「正在鋪紙研墨」
     if (autoStart) {host.style.opacity='0';host.style.transition='opacity .7s';late=setTimeout(() => {host.style.opacity='1';},3000);}
-    frame.src = reel.href;
+    frame.src = new URL('?v=4',reel).href;
     host.append(frame,status,cancel);
     (document.fullscreenElement || document.body).append(host);
     if (host.showModal) host.showModal();

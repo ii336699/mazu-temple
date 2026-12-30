@@ -491,15 +491,14 @@ function shot(index,t){
 
 
 function title(){
- let el=document.getElementById('title'),d=el.getContext('2d')
- let block=surface(780,1000);inscribe(block.getContext('2d'),0,0,780,1000,.714)
- const tall=matchMedia('(max-aspect-ratio:1/1)').matches
- if(tall){el.width=1230;el.height=516;d.drawImage(block,192,0,583,457,6,33,570,447);d.drawImage(block,200,456,566,535,612,0,540,510)}
- else{el.width=590;el.height=1000;d.drawImage(block,-187,0)}
+ inscribe.title(document.getElementById('title'),matchMedia('(max-aspect-ratio:1/1)').matches)
+}
+function writeTitle(ctx,progress){
+ inscribe(ctx,1200,115,384,620,progress)
 }
 function lastPage(ctx){
  ctx.drawImage(art.inkwave,0,0,W,H)
- inscribe(ctx,1218,175,350,486,1)
+ writeTitle(ctx,1)
 }
 const rolled=frames.map((r,i)=>[0,16,37.35].includes(r[0])||r[1]==='wave'?i:-1)
 const high=n=>frames[n][1]==='townphoto'
@@ -596,7 +595,7 @@ function render(t){
   else{develop(n,u);c.drawImage(paint,0,0)}
  }else{shot(n,t)}
  photograph(t)
- if(t>137.5)inscribe(c,1218,175,350,486,pin((t-137.5)/7.4))
+ if(t>137.5)writeTitle(c,pin((t-137.5)/7.4))
 }
 
 window.ending={high,keyAt:n=>frames[n][1],cover,loaded,render,title,lastPage,stepAt,art}

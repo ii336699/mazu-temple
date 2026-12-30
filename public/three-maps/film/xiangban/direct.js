@@ -1,4 +1,4 @@
-/* 雲湖 · 相伴  /  片尾控制及對白 */
+/* 雲湖 · 如影隨行  /  片尾控制及對白 */
 (() => {
 'use strict'
 const $=id=>document.getElementById(id),root=$('theatre'),screen=$('film'),M=$('menu'),E=window.ending
@@ -10,7 +10,7 @@ const END=147
 const parts=[
  [0,'壹','爺爺，我回來了！'],[16,'貳','小盞大俠打擂臺'],[37.35,'參','牽手逛老街'],
  [47.17,'肆','大俠開飯啦！'],[58.7,'伍','比屋頂還高'],[71,'陸','望月丘陵'],
- [82.53,'柒','換我當你的影子'],[99,'捌','雪橇快跑'],[109,'玖','爺爺？'],[124.05,'拾','相伴']
+ [82.53,'柒','換我當你的影子'],[99,'捌','雪橇快跑'],[109,'玖','爺爺？'],[124.05,'拾','如影隨行']
 ]
 const chapter=parts[Number(new URLSearchParams(location.search).get('chapter'))-1]
 const entry=chapter?.[0]||0
@@ -85,6 +85,8 @@ function draw(){
  const cue=show&&script.find(r=>r[0]<=t&&r[1]>t)
  if(cue){$('say').textContent=cue[3];$('name').textContent=cue[2];$('lines').style.opacity=Math.max(0,Math.min(1,(t-cue[0])*6,(cue[1]-t)*7))}
  else{$('lines').style.opacity=0;$('say').textContent='';$('name').textContent=''}
+ const verse=show&&t>=141.3?(t>=141.95?'second':'first'):''
+ if($('verse').className!==verse)$('verse').className=verse
  const nShot=E.stepAt(t)
  if(nShot!==painted){root.classList.toggle('high',E.high(nShot));let file=E.keyAt(nShot)
  $('wash').style.backgroundImage='url("'+E.art[file].src+'")';painted=nShot}

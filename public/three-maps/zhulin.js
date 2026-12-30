@@ -3,6 +3,19 @@
 (()=>{
 'use strict';
 const Z=window.TianhouZones=window.TianhouZones||{};
+// 畫閣已有 scrolls.js。從網址直接進畫時沿用這支檔案的路徑和版本。
+const sourceURL=typeof document!=='undefined'&&document.currentScript?.src;
+let pending;
+function loadFigures(){
+ if(Z.bian?.figures)return Promise.resolve();
+ if(!pending)pending=new Promise((ok,no)=>{
+   const script=document.createElement('script'),url=new URL(sourceURL||'/three-maps/zhulin.js',document.baseURI);
+   url.pathname=url.pathname.replace(/[^/]+$/,'scrolls.js');
+   script.src=url.href;script.onload=()=>Z.bian?.figures?ok():no(Error('汴京人物載入失敗'));
+   script.onerror=()=>no(Error('無法載入 scrolls.js'));document.head.appendChild(script);
+ }).catch(e=>{pending=null;throw e});
+ return pending;
+}
 Z.zhulin=async(T,scene)=>{
 const {sin,cos,PI,abs,max,min,pow,hypot,sqrt,floor}=Math,tau=PI*2,V=(...a)=>new T.Vector3(...a);
 let seed=20261223;const r=(a=0,b=1)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296};
@@ -31,8 +44,11 @@ const ground=(x,z)=>{
  return mix(-.95,h,sm(1.35,2.7,streamD(x,z)))};
 const deck=(x,z)=>abs(x-BR.x)<BR.w&&abs(z-BR.z)<BR.l?.62+.34*cos((x-BR.x)/BR.w*PI/2):null;
 const floorY=ground(4,-14)+.42;
+// 山亭建在石基上，柱腳、凳腳和玩家踩的是同一個平面。
+const pavilionY=ground(pav.x,pav.z)+.30;
+const onPavilion=(x,z)=>abs(x-pav.x)<=1.82&&abs(z-pav.z)<=1.64;
 const onHall=(x,z)=>abs(x-hall.x)<hall.w/2-.25&&abs(z-hall.z)<hall.d/2-.2;
-const DATA=await fetch('/three-maps/zhulin.json?v=2').then(r=>r.json());
+const [DATA]=await Promise.all([fetch('/three-maps/zhulin.json?v=2').then(r=>r.json()),loadFigures()]);
 /* ---------- ink ---------- */
 const tex=await new T.TextureLoader().loadAsync('/three-maps/zhulin.jpg?v=3').catch(()=>null);if(tex)tex.anisotropy=4;
 const U={now:{value:0},match:{value:0},pigment:{value:tex},wind:{value:1},ready:{value:tex?1:0},/* 清場：這一段路（從 xy 到 zw）旁邊的竹子縮進地裡，空出地方玩 */lane:{value:new T.Vector4(0,0,0,1)},laneR:{value:new T.Vector2(4,0)},/* 天黑、油燈、雲影 */dusk:{value:0},lampP:{value:new T.Vector4(0,-99,0,0)},shade:{value:0}};
@@ -171,13 +187,16 @@ const relief=(name,top,foot,zr,zf,m,fold,o={})=>{const nu=150,nt=64,P=[],U2=[],I
  const lineAt=(L,u)=>{let k=1;while(k<L.length-1&&u>L[k][0])k++;const [a,b]=L[k-1],[c,d]=L[k];return b+(d-b)*clamp((u-a)/(c-a))};
  for(const back of [0,1]){const base=P.length/3;for(let j=0;j<=nt;j++)for(let i=0;i<=nu;i++){const a=i/nu,u=mix(u0,u1,a),t=j/nt,vt=lineAt(top,u),vf=max(vt+.004,lineAt(foot,u)),v=mix(vt,vf,t);
   const e=sm(0,edge,a)*sm(1,1-edge,a);let z;if(!back){const f=(sin(u*83+sin(t*5+u*21)*1.3)*.5+sin(u*171+t*4)*.3+sin(u*37+t*9)*.45)*fold*sm(0,.12,t);z=mix(zr,zf,pow(t,.72)*mix(.35,1,e))+f*e-(1-e)*1.2;const x=(u-.5)*W;P.push(x,yAt(v,z),z)}
-  else{z=zr-(zf-zr)*.7*pow(t,.6)*mix(.3,1,e)-.05-(1-e)*1.2;const x=(u-.5)*W,yt=yAt(vt,zr-(1-e)*1.2);P.push(x,mix(yt,o.y0??-1,t),z)}U2.push(a*(o.rep||1),1-t)}
+  else{z=zr-(zf-zr)*.7*pow(t,.6)*mix(.3,1,e)-.05-(1-e)*1.2;const x=(u-.5)*W,yt=yAt(vt,zr-(1-e)*1.2);
+   // 山的背面退到簷外，正面的畫面投影保持原樣。
+   if(o.clearPavilion)z=max(z,pav.z+2.1-6*sm(6.4,8.4,x));
+   P.push(x,mix(yt,o.y0??-1,t),z)}U2.push(a*(o.rep||1),1-t)}
   for(let j=0;j<nt;j++)for(let i=0;i<nu;i++){const a=base+j*(nu+1)+i,b=a+nu+1;back?I.push(a,a+1,b,a+1,b+1,b):I.push(a,b,a+1,a+1,b,b+1)}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U2,2));g.setIndex(I);g.computeVertexNormals();put(col(g,PALE),m).name=name};
 relief('遠峰左',[[.272,.335],[.285,.24],[.30,.152],[.325,.138],[.385,.143],[.415,.165],[.44,.185],[.447,.24],[.455,.30]],[[0,.37],[1,.37]],-55,-51.5,M.far,.35,{y0:4});
 relief('遠峰中',[[.455,.29],[.47,.20],[.482,.10],[.49,.068],[.512,.060],[.563,.07],[.587,.11],[.602,.18],[.615,.25]],[[0,.33],[1,.33]],-57,-53.5,M.far,.35,{y0:4});
 relief('遠峰右',[[.595,.24],[.615,.15],[.64,.07],[.657,.034],[.68,.015],[.76,.009],[.85,.018],[.90,.05],[.945,.093],[.978,.14],[.99,.22],[1.0,.34]],[[0,.36],[1,.36]],-60,-54.5,M.far,.5,{y0:4});
-relief('右嶺',[[.555,.45],[.585,.40],[.64,.29],[.66,.215],[.685,.165],[.725,.118],[.755,.080],[.80,.070],[.84,.085],[.87,.108],[.905,.14],[.94,.17],[.97,.155],[1.0,.17],[1.03,.25],[1.12,.42]],[[0,.455],[.8,.455],[1.2,.47]],-42.5,-34.5,M.crag,.85,{y0:3,edge:.07});
+relief('右嶺',[[.555,.45],[.585,.40],[.64,.29],[.66,.215],[.685,.165],[.725,.118],[.755,.080],[.80,.070],[.84,.085],[.87,.108],[.905,.14],[.94,.17],[.97,.155],[1.0,.17],[1.03,.25],[1.12,.42]],[[0,.455],[.8,.455],[1.2,.47]],-42.5,-34.5,M.crag,.85,{y0:3,edge:.07,clearPavilion:true});
 relief('左崖',[[-.16,.50],[-.06,.36],[.0,.335],[.025,.298],[.055,.283],[.10,.288],[.145,.305],[.185,.34],[.27,.405],[.33,.45],[.37,.485],[.405,.525],[.43,.572]],[[-.2,.585],[.43,.585]],-35.5,-26.8,M.crag,.8,{y0:-1,edge:.05});
 /* rocks, set where the scroll has them */
 const rock=(x,z,s,sy=.75,up=0,dark=0,solid=1)=>{const g=new T.SphereGeometry(1,22,15),p=g.attributes.position,a=r(0,9);for(let i=0;i<p.count;i++){const v=V().fromBufferAttribute(p,i),n=1+.17*sin(v.x*3.1+a)*cos(v.z*2.7+a*2)+.12*sin(v.y*5.3+a*3+v.x*3)+.05*sin(v.z*9+a);v.multiplyScalar(n);const f=max(abs(v.x),abs(v.y),abs(v.z));v.multiplyScalar(mix(1,.86/f,.42));if(v.y<-.45)v.y=-.45;p.setXYZ(i,v.x*s,v.y*s*sy,v.z*s*.82)}
@@ -190,7 +209,7 @@ for(let i=0;i<26;i++){const t=i/25,x=mix(-7.6,-1.2,t),z=mix(-9.4,-8.2,t);if(onPa
 for(const s of [-1,1])for(let i=0;i<7;i++){const x=BR.x-BR.w+(i+.5)*BR.w*2/7,g=new T.BoxGeometry(1.14,.34,1.16,5,2,4),p=g.attributes.position;for(let j=0;j<p.count;j++)p.setXYZ(j,p.getX(j)+r(-.03,.03),p.getY(j)+r(-.03,.03),p.getZ(j)+r(-.03,.03));g.computeVertexNormals();const o=put(col(g,[.86,.845,.10]),M.slab,x,deck(x,BR.z)-.17,BR.z+s*.6);o.rotation.z=-.34*sin((x-BR.x)/BR.w*PI/2)*PI/2/BR.w}
 for(const x of [-13.2,-10.5,-7.8])for(const z of [-.55,.55])rock(x,BR.z+z,.62,1.0,-.55,0,0); /* 橋墩在橋面下，不擋橋面上的人 */
 /* 竹裡館：左邊一段瓦頂矮屋，右邊一間人字頂的廳，前面整片打開。以前格子、欄杆、屋梁全部疊在一起很亂，現在只留柱子、白牆、圓窗、茶桌 */
-{const G=new T.Group();G.position.set(0,floorY,0);scene.add(G);const zf=hall.z+hall.d/2,zb=hall.z-hall.d/2,beam=(a,b,t,c=INK,m=M.plain)=>{const A1=V(...a),B1=V(...b),g=new T.BoxGeometry(t,t,A1.distanceTo(B1));const o=put(col(g,c),m,0,0,0,G);o.position.copy(A1).lerp(B1,.5);o.lookAt(o.position.clone().add(B1.clone().sub(A1)));return o},LIME=[.93,.915,.87],WD=[.40,.375,.345];
+{const G=new T.Group();G.position.set(0,floorY,0);scene.add(G);const zf=hall.z+hall.d/2,zb=hall.z-hall.d/2,beam=(a,b,t,c=INK,m=M.plain)=>{const A1=V(...a),B1=V(...b),g=new T.BoxGeometry(t,t,A1.distanceTo(B1));const o=put(col(g,c),m,0,0,0,G);o.position.copy(A1).lerp(B1,.5);o.quaternion.setFromUnitVectors(V(0,0,1),B1.sub(A1).normalize());return o},LIME=[.93,.915,.87],WD=[.40,.375,.345];
  put(col(new T.BoxGeometry(hall.w+.9,.42,hall.d+1.0),[.70,.685,.65]),M.plain,hall.x,-.21,hall.z,G);put(col(new T.BoxGeometry(hall.w+.5,.03,hall.d+.6),[.88,.865,.82]),M.plain,hall.x,.0,hall.z,G);
  put(col(new T.BoxGeometry(2.4,.2,.5),[.80,.785,.74]),M.plain,10.4,-.30,zf+.72,G);
  const X=[4.9,7.6,10.4,15.9];for(const x of X)for(const z of [zf,zb]){const c=put(col(new T.CylinderGeometry(.10,.11,3.1,10),INK),M.plain,x,1.55,z,G);put(col(new T.CylinderGeometry(.17,.19,.14,12),[.62,.61,.58]),M.plain,x,.08,z,G);block(x,z,.15)}
@@ -201,32 +220,127 @@ for(const x of [-13.2,-10.5,-7.8])for(const z of [-.55,.55])rock(x,BR.z+z,.62,1.
   /* 牆上掛一幅直的畫 */put(col(new T.PlaneGeometry(.92,1.9),[.80,.78,.72]),M.plain,6.25,1.78,zb+.09,G);put(col(new T.PlaneGeometry(.74,1.36),[.95,.935,.895]),M.plain,6.25,1.78,zb+.11,G);for(const [x,h0,l] of [[-.12,1.24,1.02],[.06,1.20,1.10],[.18,1.30,.7]])beam([6.25+x,h0,zb+.13],[6.25+x+.05,h0+l,zb+.13],.018);for(let k=0;k<9;k++){const a=(k%2?1:-1)*(.5+.1*k),o=put(col(new T.PlaneGeometry(.035,.24),[.20,.205,.20]),M.plain,6.25+[-.12,.06,.18][k%3]+.05+(k%2?.07:-.07),1.62+k*.075,zb+.135,G);o.rotation.z=a}}
  /* 左右兩面矮牆 */
  for(const x of [X[0],X[3]]){put(col(new T.BoxGeometry(.10,.95,hall.d),LIME),M.plain,x,.475,hall.z,G);put(col(new T.BoxGeometry(.18,.09,hall.d+.1),WD),M.plain,x,.98,hall.z,G)}
- const roof=(pts,m=M.tile,c=PALE,sag=.30)=>{const g=new T.BufferGeometry(),P=[],U2=[],I=[];const n=14;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const u=i/n,v=j/n,a=V(...pts[0]).lerp(V(...pts[1]),u),b=V(...pts[3]).lerp(V(...pts[2]),u),q=a.lerp(b,v);q.y-=sag*sin(v*PI);P.push(q.x,q.y,q.z);U2.push(u,v)}for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i;I.push(a,a+1,a+n+1,a+1,a+n+2,a+n+1)}g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U2,2));g.setIndex(I);g.computeVertexNormals();return put(col(g,c),m,0,0,0,G)};
- /* 左邊瓦頂：前後兩片、左邊一片，屋脊收乾淨 */
- roof([[5.6,4.75,hall.z],[10.2,4.75,hall.z],[10.2,2.98,zf+1.15],[3.6,2.98,zf+1.15]]);roof([[5.6,4.75,hall.z],[10.2,4.75,hall.z],[10.2,2.98,zb-1.0],[3.6,2.98,zb-1.0]]);roof([[5.6,4.75,hall.z],[5.6,4.75,hall.z],[3.6,2.98,zf+1.15],[3.6,2.98,zb-1.0]]);beam([5.5,4.80,hall.z],[10.2,4.80,hall.z],.17);beam([5.6,4.78,hall.z],[3.6,3.02,zf+1.15],.11);beam([5.6,4.78,hall.z],[3.6,3.02,zb-1.0],.11);
- /* 右邊廳：人字頂，正面是一整片白牆 */
- const gx=13.15,gw=3.45,gy=6.35,ze=zf+.95;
- {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([gx-gw,3.18,zf-.02,gx+gw,3.18,zf-.02,gx,gy-.12,zf-.02],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1],2));g.setIndex([0,1,2]);g.computeVertexNormals();put(col(g,LIME),M.plain,0,0,0,G);const g2=g.clone();put(col(g2,LIME),M.plain,0,0,zb-zf+.04,G);
-  beam([gx,4.05,zf+.02],[gx,gy-.2,zf+.02],.11);beam([gx-1.75,4.55,zf+.02],[gx+1.75,4.55,zf+.02],.11)}
- for(const s of [-1,1]){roof([[gx,gy,ze],[gx,gy,zb-.7],[gx+s*(gw+.75),2.80,zb-.7],[gx+s*(gw+.75),2.80,ze]],M.thatch,[.80,.785,.74],.16);beam([gx,gy+.02,ze+.01],[gx+s*(gw+.75),2.82,ze+.01],.13)}
- beam([gx,gy+.08,ze+.05],[gx,gy+.08,zb-.75],.17);
+ // 梁和屋面都取自同一組局部座標。瓦頂兩條斜脊沿著瓦面分段走，谷線直接落在右廳的坡面上。
+ const gx=13.15,gy=6.35,gw=3.85,eave=3.08,reach=hall.d/2+1.05,peak=4.78;
+ const slope=y=>gw*(gy-y)/(gy-eave),valley=y=>gx-slope(y);
+ const roof=(surface,m=M.tile,c=PALE)=>{
+   const g=new T.BufferGeometry(),P=[],U2=[],I=[],n=32;
+   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+     const u=i/n,v=j/n;
+     const point=surface(u,v);
+     P.push(...point);
+     // 兩屋相交處只裁面，茅草紋理仍按高度等距排列。
+     U2.push(u,m===M.thatch?(gy-point[1])/(gy-eave):v);
+     if(i&&j){const a=P.length/3-1;I.push(a-n-2,a-n-1,a,a-n-2,a,a-1)}
+   }
+   g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+   g.setAttribute('uv',new T.Float32BufferAttribute(U2,2));g.setIndex(I);g.computeVertexNormals();
+   if(g.attributes.normal.getY((n+1)*n/2+n/2)<0){
+     for(let j=0;j<I.length;j+=3){const k=I[j];I[j]=I[j+1];I[j+1]=k}
+     g.setIndex(I);g.computeVertexNormals();
+   }
+   return put(col(g,c),m,0,0,0,G);
+ };
+ const hip=(v,s)=>[mix(5.6,3.6,v),mix(peak,eave,v)-.22*sin(PI*v),hall.z+s*reach*v];
+ const trim=(fn,t,n=1)=>{for(let j=0;j<n;j++)beam(fn(j/n),fn((j+1)/n),t)};
+ const ridgeX=valley(peak);
+ for(const s of [-1,1]){
+   const tile=(u,v)=>{const [x,y,z]=hip(v,s);return [mix(x,valley(y),u),y,z]};
+   roof(tile);trim(v=>tile(0,v),.115,16);trim(v=>tile(1,v),.09,16);trim(u=>tile(u,1),.14);
+ }
+ roof((u,v)=>hip(v,2*u-1));trim(u=>hip(1,2*u-1),.14);
+ beam([5.5,peak+.035,hall.z],[ridgeX,peak+.035,hall.z],.165);
+ const gable=(s,u,v)=>[gx+s*gw*v,mix(gy,eave,v),hall.z+(2*u-1)*reach];
+ // 右廳白牆與椽條共用屋脊及簷口，室內外兩面封合。
+ for(const s of [-1,1]){
+   const z=hall.z+s*(hall.d/2-.02),front=z+s*.035;
+   const g=new T.BufferGeometry().setFromPoints([V(gx-gw,eave,z),V(gx+gw,eave,z),V(gx,gy,z)]);
+   g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1],2));g.setIndex(s>0?[0,1,2]:[2,1,0]);g.computeVertexNormals();
+   put(col(g,LIME),M.plain,0,0,0,G);
+   beam([gx-gw,eave,front],[gx+gw,eave,front],.15);
+   beam([gx,eave,front],[gx,gy,front],.11);
+   beam([valley(4.55)+.095,4.55,front],[gx+slope(4.55)-.095,4.55,front],.11);
+   const panel=(u,v)=>gable(s,u,v*(s<0?slope(hip(abs(2*u-1),1)[1])/gw:1));
+   roof(panel,M.thatch,[.80,.785,.74]);
+   trim(v=>panel(0,v),.14);trim(v=>panel(1,v),.14);
+   if(s>0)trim(u=>panel(u,1),.14);
+ }
+ beam(gable(1,0,0),gable(1,1,0),.19);
  /* 茶桌和杯子 */ put(col(new T.BoxGeometry(1.8,.09,1.0),WD),M.plain,12.6,.62,hall.z+.3,G);for(const a of [-.75,.75])for(const b of [-.38,.38])beam([12.6+a,0,hall.z+.3+b],[12.6+a,.6,hall.z+.3+b],.08,WD);block(12.6,hall.z+.3,.9);
  for(const x of [12.1,12.6,13.1])put(col(new T.CylinderGeometry(.075,.05,.09,12),PALE),M.wash,x,.71,hall.z+.3,G);const tp=put(col(new T.SphereGeometry(.16,16,12),[.30,.30,.30]),M.wash,12.45,.78,hall.z+.05,G);tp.scale.y=.8;
  G.name='竹裡館'}
 /* the hillside pavilion */
-{const G=new T.Group(),y=ground(pav.x,pav.z);G.position.set(pav.x,y,pav.z);scene.add(G);for(const a of [-1,1])for(const b of [-1,1]){put(col(new T.CylinderGeometry(.08,.09,2.3,8),INK),M.plain,a*1.5,1.15,b*1.3,G);block(pav.x+a*1.5,pav.z+b*1.3,.12)}
- const g=new T.ConeGeometry(2.75,1.75,4,8,true);g.rotateY(PI/4);g.computeVertexNormals();put(col(g,[.62,.615,.60]),M.plain,0,3.1,0,G);for(let i=0;i<4;i++){const a=i*PI/2+PI/4,o=put(col(new T.CylinderGeometry(.045,.045,3.25,6),INK),M.plain,1.375*sin(a),3.1,1.375*cos(a),G);o.quaternion.setFromUnitVectors(V(0,1,0),V(-2.75*sin(a),1.75,-2.75*cos(a)).normalize())}G.name='山亭'}
+{const G=new T.Group(),y=pavilionY;G.position.set(pav.x,y,pav.z);scene.add(G);put(col(new T.BoxGeometry(3.64,.65,3.28),[.68,.665,.61]),M.plain,0,-.412,0,G);put(col(new T.BoxGeometry(3.68,.09,3.32),PALE),M.plain,0,-.045,0,G);for(const a of [-1,1])for(const b of [-1,1]){put(col(new T.CylinderGeometry(.08,.09,2.58,8),INK),M.plain,a*1.5,1.29,b*1.3,G);block(pav.x+a*1.5,pav.z+b*1.3,.12)}
+ for(const s of [-1,1]){
+   put(col(new T.BoxGeometry(3.32,.15,.13),INK),M.plain,0,2.54,1.3*s,G);
+   put(col(new T.BoxGeometry(.13,.15,2.96),INK),M.plain,1.5*s,2.54,0,G);
+ }
+ const g=new T.ConeGeometry(2.75,1.75,4,8,true);g.rotateY(PI/4);g.computeVertexNormals();put(col(g,[.62,.615,.60]),M.plain,0,3.1,0,G);for(let i=0;i<4;i++){const a=i*PI/2+PI/4,o=put(col(new T.CylinderGeometry(.045,.045,hypot(2.75,1.75),6),INK),M.plain,1.375*sin(a),3.1,1.375*cos(a),G);o.quaternion.setFromUnitVectors(V(0,1,0),V(-2.75*sin(a),1.75,-2.75*cos(a)).normalize())}G.name='山亭'}
 /* 石板路：讓人一眼看出往哪走 */
 for(const L of [trail,trail2])for(let i=1;i<L.length;i++){const [a,b]=L[i-1],[c,e]=L[i],n=max(1,Math.round(hypot(c-a,e-b)/1.05));for(let k=0;k<n;k++){const t=(k+.5)/n,s=k%2?1:-1,x=mix(a,c,t)+(e-b)/hypot(c-a,e-b)*.20*s,z=mix(b,e,t)-(c-a)/hypot(c-a,e-b)*.20*s;if(deck(x,z)!==null||streamD(x,z)<1.9||z<-13.6&&x>3.6)continue;const g=new T.CylinderGeometry(1,1.06,.09,11,1),p=g.attributes.position,q=r(0,6);for(let j=0;j<p.count;j++){const an=Math.atan2(p.getZ(j),p.getX(j)),m=1+.10*sin(an*3+q)+.06*sin(an*5+q*2);p.setX(j,p.getX(j)*m);p.setZ(j,p.getZ(j)*m)}g.computeVertexNormals();const y=ground(x,z),gx=(ground(x+.4,z)-ground(x-.4,z))/.8,gz=(ground(x,z+.4)-ground(x,z-.4))/.8,o=put(col(g,[.80,.785,.74]),M.slab,x,y+.004,z);o.scale.set(r(.42,.52),1,r(.36,.46));/* 整塊石頭的上面跟坡面一樣斜 */o.quaternion.setFromUnitVectors(V(0,1,0),V(-gx,1,-gz).normalize());}}
-/* 畫裡的人：跟雲湖的人同一種小人，衣服只用墨色和白，臉看得清楚（以前是白白的假人） */
+/* 竹林雅聚沿用汴京的衣褶、臉型、髮冠和五官。只在這幅畫用黑白墨色。 */
 const people=[];
-function person(x,z,face,o={}){const F=window.LakeFolk;if(!F)return;const y=(o.y??ground(x,z)),G=F.make('crowd',{h:o.h||1.36,robe:o.robe||'#e9e4d6',trim:o.trim||'#4a4a48',hair:o.old?'#d9d5c9':'#2a2a2a',skin:'#efdcc6',hat:o.hat||0,wide:0,beard:o.beard?(o.old?'#e4e0d4':'#33312f'):0,buns:o.buns?.8:0});G.position.set(x,y-(o.seat?.30:0),z);G.rotation.y=face;G.scale.setScalar(1);
- if(o.staff){const st=put(col(new T.CylinderGeometry(.018,.022,1.7,7),WOOD),M.plain,.44,.85,.22,G);st.name='杖'}scene.add(G);G.traverse(q=>{q.castShadow=false});people.push({G,ph:r(0,6)});block(x,z,o.seat?.5:.34);return G}
-{const WHT='#ece7da',GR='#8f918f',DK='#5b5d5c',y=floorY;
- person(-4.9,-6.6,-1.2,{robe:WHT,staff:1,beard:1,hat:'#3a3a38'});
- person(11.35,hall.z+.55,1.2,{seat:1,y,robe:WHT,beard:1});person(13.95,hall.z+.35,-1.4,{seat:1,y,robe:DK,trim:'#d8d3c4'});person(12.6,hall.z-.80,0,{seat:1,y,robe:GR,old:1,beard:1});
- person(8.4,hall.z+.9,.2,{y,robe:GR,buns:1,h:1.22});
- person(3.5,-45.6,.9,{seat:1,y:ground(3.5,-45.6),robe:GR,beard:1});person(5.0,-45.3,-1.0,{seat:1,y:ground(5.0,-45.3),robe:DK,trim:'#d8d3c4',old:1,beard:1})}
+{
+ const y=floorY+.015,cast=[
+  {x:-4.9,z:-6.6,y:ground(-4.9,-6.6),yaw:-1.2,robe:0xdddcd8,hat:6,coat:4,pose:4,face:1,eye:3,nose:0,lip:0,staff:true,age:true},
+  {x:11.22,z:hall.z+.55,y,yaw:1.54,turn:.21,robe:0xdddcd8,hat:3,coat:3,pose:0,face:2,eye:1,nose:3,lip:1,seat:true},
+  {x:13.97,z:hall.z+.35,y,yaw:-1.49,turn:-.15,robe:0x525252,hat:5,coat:8,pose:4,face:1,eye:2,nose:8,lip:3,seat:true},
+  {x:12.6,z:hall.z-.76,y,yaw:.04,turn:.27,robe:0x888888,hat:4,coat:1,pose:0,face:0,eye:6,nose:1,lip:5,seat:true,age:true},
+  {x:8.4,z:hall.z+.9,y,yaw:.42,robe:0x999999,hat:11,coat:2,pose:0,face:3,eye:0,nose:1,lip:2,woman:true},
+  {x:3.48,z:-45.48,y:pavilionY,yaw:.97,turn:-.19,robe:0xbababa,hat:3,coat:3,pose:3,face:0,eye:4,nose:1,lip:5,seat:true},
+  {x:4.98,z:-45.38,y:pavilionY,yaw:-.97,turn:.14,robe:0x636363,hat:7,coat:4,pose:0,face:2,eye:8,nose:3,lip:6,seat:true,age:true}
+ ];
+ const gray=`void finish(vec3 c){
+   float value=dot(c,vec3(.299,.587,.114));
+   float mist=smoothstep(10.,45.,length(cameraPosition-P));
+   vec3 ink=mix(vec3(clamp(value,.07,.96)),paper,mist);
+   gl_FragColor=vec4(night(ink),1.);
+ }`;
+ const mono=(body,vertexShader=vert)=>mat(gray+body,{vertexShader});
+ const materials={
+   robe:mono(`void main(){vec3 n=normalize(N+1e-5);
+    float light=dot(n,normalize(vec3(-.52,.81,.31))),edge=abs(dot(n,normalize(cameraPosition-P)));
+    finish(tone*(.88+.22*light)*mix(.47,1.,smoothstep(.02,.30,edge)));}`),
+   ink:mono('void main(){finish(tone*.75);}'),
+   portrait:body=>mono(body,`attribute vec3 color;attribute vec4 lids61,mouth61;
+    varying vec4 eyelid,lip,move61;varying vec3 P,N,tone;uniform float now;
+    void main(){
+     P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;tone=color;
+     float phase=now+modelMatrix[3].x*1.82;
+     eyelid=lids61*.0625-3.;lip=mouth61*.0625-3.;
+     move61=vec4(1.-smoothstep(.0,.11,abs(mod(phase,4.)-2.)),.15*sin(phase),0.,.12);
+     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+    }`)
+ };
+ // 屈膝坐凳。踝與鞋底的位置不往下移，膝向前、腰降至凳面，袍襬隨腿折下。
+ function pose(p){
+   for(let i=0;i<p.count;i++){
+     const h=p.getY(i),z=p.getZ(i),bend=sm(.40,.78,h);
+     p.setY(i,h-.276*clamp((h-.41)/.36));
+     p.setZ(i,z+.276*(1-bend));
+   }
+ }
+ const shade=mat(`void main(){if(match>0.)discard;float d=length(st*2.-1.);gl_FragColor=vec4(.12,.105,.08,.27*(1.-smoothstep(.12,1.,d)));}`,{transparent:true,depthWrite:false});
+ const figures=await Z.bian.figures(T,{cast,pose,materials});
+ figures.forEach((G,i)=>{
+   const {x,z,y,yaw,seat,staff,woman}=cast[i];
+   G.name='雅聚 · '+(i+1);G.position.set(x,y,z);G.rotation.y=yaw;
+   if(woman)G.scale.setScalar(.94);
+   if(staff)put(col(new T.CylinderGeometry(.018,.022,1.56,7),WOOD),M.plain,.16,.78,.267,G);
+   if(y===pavilionY||y===floorY+.015){
+     const shadow=put(col(new T.PlaneGeometry(seat?1.12:.73,seat?.80:.49).rotateX(-PI/2),INK),shade,x+.10*sin(yaw),y+.008,z+.10*cos(yaw));
+     shadow.rotation.y=yaw;
+   }
+   if(seat){
+     // 凳腳和凳面固定在平台上，不跟著呼吸起伏。
+     const stool=new T.Group();stool.position.copy(G.position);stool.rotation.y=yaw;scene.add(stool);
+     put(col(new T.BoxGeometry(.47,.065,.37),WOOD),M.plain,0,.39,.057,stool);
+     for(const a of [-1,1])for(const b of [-1,1])put(col(new T.BoxGeometry(.046,.36,.046),INK),M.plain,.185*a,.18,.133*b+.057,stool);
+   }
+   scene.add(G);people.push({G,ph:r(0,6),height:G.scale.y});block(x,z,seat?.52:.34);
+ });
+}
+
 /* ---------- bamboo ---------- */
 const stalks=[];const tryStalk=(x,z,h,q,gap)=>{if(streamD(x,z)<2.5||onPath(x,z)<1.1||inDome(x,z,.80)||(abs(x-hall.x)<hall.w/2+1.2&&z>hall.z-hall.d/2-1.4&&z<hall.z+hall.d/2+4.6&&!(x<4.6&&z<-13))||hypot(x-pav.x,z-pav.z)<2.6||!free(x,z,gap))return;block(x,z,q+.02);stalks.push({x,z,y:ground(x,z)-.1,h,q,ph:r(0,tau),bx:r(-.75,.75),bz:r(-.3,.55),sgn:1})};
 const clump=(cx,cz,n,R)=>{for(let i=0;i<n;i++){const a=r(0,tau),d=R*sqrt(r());tryStalk(cx+d*sin(a),cz+d*cos(a),r(4.4,7.6),r(.042,.078),.2)}};
@@ -253,10 +367,10 @@ for(const [u,v,y0] of DATA.bamboo){let y=y0,x,z;const h=r(3.4,6.0);for(let k=0;k
  for(const [m,L] of byMat){if(L.length<4)continue;let nv=0,ni=0;for(const o of L){nv+=o.geometry.attributes.position.count;ni+=o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count}const P=new Float32Array(nv*3),N=new Float32Array(nv*3),K=new Float32Array(nv*3),U2=new Float32Array(nv*2),I=new Uint32Array(ni);let a=0,b=0;const v=V(),nm=new T.Matrix3();for(const o of L){const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,k=g.attributes.color,u=g.attributes.uv;nm.getNormalMatrix(o.matrixWorld);for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).toArray(P,(a+i)*3);v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize().toArray(N,(a+i)*3);K[(a+i)*3]=k.getX(i);K[(a+i)*3+1]=k.getY(i);K[(a+i)*3+2]=k.getZ(i);if(u){U2[(a+i)*2]=u.getX(i);U2[(a+i)*2+1]=u.getY(i)}}if(g.index)for(let i=0;i<g.index.count;i++)I[b++]=a+g.index.getX(i);else for(let i=0;i<p.count;i++)I[b++]=a+i;a+=p.count;o.parent.remove(o);g.dispose()}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3));g.setAttribute('color',new T.BufferAttribute(K,3));g.setAttribute('uv',new T.BufferAttribute(U2,2));g.setIndex(new T.BufferAttribute(I,1));put(g,m).name='合併'}}
 const bounds=[-20,20,-50,21],spawn=[-16.6,-2.2],lookAt=[-3,-9],pitch=.05;
-const surf=(x,z)=>{const d=deck(x,z);if(d!==null)return d;if(onHall(x,z)||(abs(x-hall.x)<hall.w/2+.4&&abs(z-hall.z)<hall.d/2+.5))return floorY;return ground(x,z)};
+const surf=(x,z)=>{if(onPavilion(x,z))return pavilionY;const d=deck(x,z);if(d!==null)return d;if(onHall(x,z)||(abs(x-hall.x)<hall.w/2+.4&&abs(z-hall.z)<hall.d/2+.5))return floorY+.015;return ground(x,z)};
 /* 路：從溪邊過橋，一路上到山亭，中間一公尺寬都不會被擋 */
 const walkable=(x,z)=>{const post=abs(x-pav.x)<2.2&&abs(z-pav.z)<2||z<-13.6&&x>3.6;if(onPath(x,z)<1.05&&!post&&(deck(x,z)!==null||streamD(x,z)>1.75))return true;if(!free(x,z))return false;if(deck(x,z)!==null)return true;if(z<hall.z-hall.d/2+.4&&z>hall.z-hall.d/2-.4&&abs(x-hall.x)<hall.w/2+.3)return false;return streamD(x,z)>1.75&&!inDome(x,z,.93)};
-let book=false,lit=null;const update=(t,dt,camera)=>{U.now.value=t;{const d=U.dusk.value;scene.background.setRGB(.893*(1-.64*d),.868*(1-.60*d),.815*(1-.48*d));if(!lit){lit=[];scene.children.forEach(o=>o.isLight&&lit.push([o,o.intensity]))}for(const [o,i] of lit)o.intensity=i*(1-.52*d)}const s=camera.userData.scroll58;U.match.value=s?s.strength:0;book=!!s;for(const p of people){/* 鏡頭鑽進誰的身體裡，誰就整個不見 */const c=camera.position,d=Math.hypot(c.x-p.G.position.x,c.z-p.G.position.z);p.in=Math.abs(c.y-p.G.position.y-1)<1.3&&d<(p.in?.78:.66);p.G.visible=!s&&!p.in;p.G.scale.y=1+.010*sin(t*1.6+p.ph)}};
+let book=false,lit=null;const update=(t,dt,camera)=>{U.now.value=t;{const d=U.dusk.value;scene.background.setRGB(.893*(1-.64*d),.868*(1-.60*d),.815*(1-.48*d));if(!lit){lit=[];scene.children.forEach(o=>o.isLight&&lit.push([o,o.intensity]))}for(const [o,i] of lit)o.intensity=i*(1-.52*d)}const s=camera.userData.scroll58;U.match.value=s?s.strength:0;book=!!s;for(const p of people){/* 鏡頭鑽進誰的身體裡，誰就整個不見 */const c=camera.position,d=Math.hypot(c.x-p.G.position.x,c.z-p.G.position.z);p.in=Math.abs(c.y-p.G.position.y-1)<1.3&&d<(p.in?.78:.66);p.G.visible=!s&&!p.in;p.G.scale.y=p.height*(1+.004*sin(t*1.6+p.ph))}};
 function bookView(cam,angle,lift){const aspect=cam.aspect,tw=max(W,H*aspect),th=tw/aspect;cam.projectionMatrix.makeOrthographic(-tw/2,tw/2,th/2,-th/2,.01,970);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
  const tilt=Math.asin(S)+lift;cam.position.set(480*cos(tilt)*sin(angle),480*sin(tilt)+(A-.5)*H/cos(tilt),480*cos(tilt)*cos(angle));cam.rotation.set(-tilt,angle,0,'YXZ');cam.userData.scroll58={strength:max(.0001,1-sm(.002,.173,hypot(angle,lift)))}}
 const spot=(name,x,z,a,b,p=.02)=>({name,x,z,lookAt:[a,b],pitch:p});
