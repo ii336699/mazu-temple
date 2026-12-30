@@ -167,6 +167,32 @@ body.hideui .fly-ctl{display:none!important}
 .standup{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);border-radius:999px;padding:8px 18px;font-size:14px;z-index:5}
 
 /* Bottom sheet */
+/* 任務清單的地圖索引 */
+#sheet:has(.qlIndex19){max-height:78vh;max-height:78dvh;background:rgba(31,15,11,.975)}
+.qlIndex19{width:100%;min-width:0;flex:none;max-width:740px;margin:0 auto;line-height:1.5;overflow-wrap:anywhere}
+.qlIndex19 .qlTabs19{position:sticky;top:-4px;z-index:2;background:#21130e;border-bottom:1px solid var(--gold-soft);padding:1px 0}
+.qlIndex19 .qlTabs19 button{padding:8px 2px;min-width:0;min-height:44px;font-size:14px;line-height:1.4;letter-spacing:0;touch-action:manipulation}
+.qlIndex19 .qlBook19{width:100%;margin-top:10px}
+.qlIndex19 h3{display:flex;gap:10px;align-items:center;margin:17px 0 8px;color:var(--gold);font-size:15px;letter-spacing:2px}
+.qlIndex19 h3:after{content:"";height:1px;flex:1;background:var(--gold-soft)}
+.qlIndex19 .qlItem19{display:block;padding:11px 13px;margin:7px 0;font-size:15px}
+.qlTitle19{display:flex;align-items:baseline;gap:6px;justify-content:space-between}
+.qlTitle19 b{line-height:1.55;color:var(--ink)}
+.qlTag19{font-size:13px;color:var(--gold);white-space:nowrap}
+.qlTip19{margin-top:4px;font-size:14px;line-height:1.65;color:var(--muted)}
+.qlTip19 .anRow{display:flex;gap:7px;flex-wrap:wrap;margin:5px 0 0}
+.qlTip19 button{min-width:0;font-size:14px;padding:7px 12px;min-height:39px;white-space:normal}
+.qlIndex19 summary{cursor:pointer;font-size:14px;color:var(--muted);padding:9px 3px}
+.qlIndex19 .qlItem19 .anRow button{flex:1 1 auto}
+#qTrack{position:relative;order:3;align-self:flex-start;pointer-events:auto;max-width:min(62vw,300px);text-align:left;padding:7px 12px;border-radius:12px;border:1px solid var(--gold);color:#fff;font-size:13px;line-height:1.35;touch-action:manipulation}
+#qTrack b{display:block;color:var(--gold);font-size:12px}
+#qTrack b:after{content:"　收合 ▴";white-space:nowrap}
+#qTrack .qOpen19{display:block;margin:6px 0 0;color:#ffe5ad;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+#qTrack[aria-expanded=false]{min-height:38px}
+#qTrack[aria-expanded=false] b:after{content:"　展開 ▾"}
+#qTrack[aria-expanded=false] span,#qTrack[hidden],body.hideui #qTrack,body.inshop #qTrack,body.inYunhu #qTrack,body.isl-on #qTrack{display:none!important}
+
+
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:12;max-height:62%;display:flex;flex-direction:column;border-radius:20px 20px 0 0;
   background:var(--glass-strong);border-top:1px solid var(--gold-soft);box-shadow:0 -10px 40px rgba(0,0,0,.5);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
 .sheet.open{transform:none}
@@ -30224,7 +30250,13 @@ HANDLERS.yunhuBook=()=>{
     if(MZ_YH.openBook?.()){ closeSheet(); return; }
     toast("先完成眼前的互動，再打開雲湖任務簿",2300);return;
   }
-  const st=window.MZ_LIFEX?.yunhuStory?.()||{}, n=st.main|0, done=st.side||{};
+  questList("cloudlake");
+};
+/* 只讀目前角色的故事。離開雲湖後，不能再用留在頁面上的 LakeStory。 */
+function lakeRows19(add){
+  if(!window.MZ_YUNHU_ON)return;
+  const live=window.MZ_YH?.on?window.LakeStory:null;
+  const st=live?.S||window.MZ_LIFEX?.yunhuStory?.(true)||{};
   const chapters=[["小盞的三個遊戲","虹橋屏風",9],["梅蘭菊無竹","流雲琴案",6],["爺爺去哪了","青山玉簪",16],["如影隨行","片尾動畫",1]];
   const side=[
     ["cl_s01","霧裡的晨鐘","撞鐘和尚","晨鐘擺飾"],
@@ -30240,17 +30272,69 @@ HANDLERS.yunhuBook=()=>{
     ["cl_s11","水上飄","老漁翁","稱號「水上飄」"],
     ["cl_s12","就差這一條","老漁翁","江山竿"]
   ];
+  const done=st.side||{}, p=st.part||{};
+  const left=side.filter(([id])=>id!=="cl_s12"&&!done[id]);
+  let n=Number.isInteger(st.main)?Math.max(0,st.main):0;
+  // 跨圖預覽比照 lake.js 的舊版步數與 prepareNight，不改存檔。
+  if(!live&&st.v>0&&st.v<5){
+    if(st.v===3&&n>=10)n++;
+    if(n>=9)n=n===9?8:n<22?9:n<=26?n-12:n===27?31:32;
+  }
+  if(n===18&&(p.night!==1||left.length))n=17;
+  const asleep=n===18&&Number.isInteger(p.eve)&&p.eve>0;
+  const tomorrow=asleep&&Math.floor((Date.now()+288e5)/864e5)>p.eve;
+  // 現場優先顯示當下指引。其他地圖不載入雲湖，也不列出後續步驟。
+  const hints=[
+    "從西山月洞門進入雲湖，找門邊的小盞。","跟小盞去認識他的朋友。","到湖心塔的畫閣找小盞。",
+    "走進〈清明上河圖〉，照畫像找六個人。","回畫閣告訴小盞。","走進〈千里江山圖〉補上顏色。",
+    "回畫閣找小盞。","走進〈太液荷風〉，把九隻小鴨趕上木架。","回畫閣找小盞。",
+    "到塔外找小盞。","跟梅花仙回梅樹下。","去問問旁邊的蘭花仙。","去花圃找菊花仙。",
+    "走進〈竹林雅聚〉找竹仙。","到山亭請竹仙回來。",
+    "和小盞出塔，經過渡口回去找爺爺。","跟著小盞經過月洞門，回雲邊茶亭。","","",
+    "和小盞回雲邊茶亭叫爺爺起床。","去雲邊茶亭看看爺爺留下了什麼。","帶鐘槌去聽雲鐘樓。",
+    "去聽經廊，照石碑上的字轉經輪。","提著油燈去棲霞洞府。","去棲霞洞府找機關。",
+    "照第一張圖找爺爺畫畫的地方。","照第二張圖找爺爺畫畫的地方。","照第三張圖找爺爺畫畫的地方。",
+    "上湖心塔的屋頂看看。","跟爺爺一起替小盞畫上影子。","帶小盞到渡口照照水面。","去月洞門等小盞。"
+  ];
+  let hint=(!live?.sideOn&&live?.H?.goalText)||live?.MAIN?.[n]?.do||hints[n]||"";
+  if(n===3)hint=hint.replace(/<span class="lkProgress">([0-6]\/6)<\/span>/g,"$1");
+  if(n===1&&p.asked===1)hint="想玩的時候，跟小盞說。";
+  if(n===17||n===18){
+    hint=left.length?"陪小盞去幫大家的忙，還有 "+left.length+" 件。":"和小盞回雲邊茶亭，跟爺爺說晚安。";
+    if(asleep)hint=tomorrow?"今天可以再進雲湖找小盞了。":"小盞也去睡了，明天再進雲湖找他玩吧。";
+  }
   let at=0;
-  const row=(name,text,status)=>`<div class="good" style="flex-direction:row;gap:8px;align-items:center;padding:10px 12px;margin:5px 0"><div style="flex:1"><b>${name}</b><br><small>${text}</small></div><strong style="font-size:13px;color:${status==="完成"?"#29734d":"#84512e"}">${status}</strong></div>`;
-  const main=chapters.map(([name,gift,len])=>{const k=n-at;at+=len;return row(name,gift,k>=len?"完成":k<0?"未開始":k+" / "+len)}).join("");
-  const tasks=side.map(([id,name,who,gift])=>row(name,who+" ・ "+gift,done[id]?"完成":"未完成")).join("");
-  const items=(Array.isArray(st.got)?st.got:[]).map(g=>g?.name).filter(Boolean).map(x=>esc(String(x)));
-  openSheet("yhQuestLog","📖 雲湖任務簿",`<p class="note">從西山月洞門進入雲湖，就能前往任務地點、重玩小遊戲或重看已解鎖的片尾。</p>
-    ${n===17&&!st.part?.wake&&st.part?.eve>=Math.floor((Date.now()+288e5)/864e5)?'<p class="note">'+(side.some(([id])=>id!=="cl_s12"&&!done[id])?"爺爺累了，先去看看別人需不需要幫忙吧。":"大家的忙都幫完了。讓爺爺好好休息，明天再來吧。")+'</p>':""}
-    <h4>大任務</h4>${main}<h4>小任務　${side.filter(([id])=>done[id]).length} / ${side.length}</h4>${tasks}
-    <h4>收藏</h4><p class="note">${items.join("、")||"還沒有收藏"}</p>
-    <div class="row"><button class="secondary" data-act="qlist">回任務清單</button></div>`);
-};
+  for(const [title,gift,len] of chapters){
+    const k=n-at;at+=len;
+    if(k<0)break;
+    const film=at===32;
+    if(k>=len){
+      add("📜",title,film?"可在雲湖任務簿再看一次。":"獎勵　"+gift,"main","已完成");
+      continue;
+    }
+    // 夜遊前不先講次日的故事。與小盞道別後才等隔天。
+    const name=n===15||n===16?"回去找爺爺":n===17?"幫大家的忙":n===18?(asleep?"明天見":"回雲邊茶亭"):title;
+    add("📜",name,esc(hint),"main",!n&&!live?"未開始":film?"進行中":k+" / "+len);
+    break;
+  }
+  // 老漁翁的三件委託，和現場一樣優先續玩水上飄或交傳說魚。
+  const ready=n>=17&&!asleep;
+  const antler=ready&&(live?.antlerOn?.()??["cap61_antler","shiming71"].includes(bag.acc?.head));
+  const legend=ready&&!done.cl_s12&&(live?!!window.YunhuWild?.legends?.()?.length:
+    Array.isArray(bag.lf?.inv)&&bag.lf.inv.some(e=>{const f=window.YunhuWild?.fishBy?.[e?.[0]];return f?.r===4&&!f.need}));
+  const first=!done.cl_s11&&(p.fly>2||p.fly===2&&antler)?10:legend?11:!done.cl_s10?9:10;
+  for(const [id,name,who,gift] of side){
+    let info=who+"　・　獎勵　"+gift, status="可接取";
+    if(done[id])status="已完成";
+    else if(!ready){info="";status="未開放"}
+    else if(live?.sideOn?.id===id){info=esc(live.H?.goalText||info);status="進行中"}
+    else if(id==="cl_s12"&&!legend){info="先釣到一條雲湖傳說魚，再找老漁翁。這件不影響主線。";status="未開始"}
+    else if(who==="老漁翁"&&id!==side[first][0]){info="先找老漁翁完成「"+side[first][1]+"」。";status="未開始"}
+    else if(id==="cl_s11"&&!antler&&!(p.fly>2))info="到望月丘陵完成《櫻花下等你》，戴上櫻枝鹿角再找老漁翁。";
+    add("🪷",name,info,"side",status);
+  }
+}
+
 /* 小鎮任務入口 18 */
 function annieLogCards18(){
   if(!window.MZ_YUNHU_ON)return "";
@@ -30258,27 +30342,140 @@ function annieLogCards18(){
   annieLog((icon,title,body)=>cards.push(`<div class="good" style="display:block;padding:9px 12px;margin:6px 0"><b>${icon} ${title}</b><div style="margin-top:4px;line-height:1.5">${body}</div></div>`));
   return cards.join("");
 }
-function questList(){ const L2=[]; const add=(ic,t,nx)=>L2.push(`<div class="good" style="display:block;padding:9px 12px;margin:6px 0"><b>${ic} ${t}</b><br><small style="line-height:1.5">${nx}</small></div>`); const tmr="明天再來找", td=today();
-  /* 六個人各要什麼、背包有沒有、今天交了幾件，一次看完再決定去找誰 */
-  if(qMap()==="moon"&&QI().moonComplete50){const J=jobs58();add("🌙","丘陵委託",J.length?J.map(job=>{const o=offer58(job);return o?`<div style="display:flex;gap:10px;align-items:center;margin:7px 0 0"><img width="38" height="38" style="flex:none;object-fit:contain" src="${o.item.icon}" alt=""><span><b>${QNPC[job.host].name}</b>（${hosts58[job.host]}）今天 ${job.n}／${MAX58} 件<br>要 ${o.item.name}，背包有 ${o.count}</span></div>`:""}).join("")+`<div style="margin-top:7px">不想做的可以當面換一個，每人一天能換 ${ROLL58} 次。</div>`:"今天的委託都做完了，明天再來。")}
-  try{window.MZ_REGX?.journey?.rows?.(add)}catch(e){console.warn("ql journey",e)}
-  annieLog(add);
+/* 任務索引。地圖分頁只決定列表，不切換玩家所在區域，也不改動接取或完成條件。 */
+function questRegion19(){
+  return window.MZ_YH?.on?'cloudlake':(qMap()==="moon"||window.MZ_REGX?.k==="moon"?'moon':'home');
+}
+function townRows19(add){
+  const d=LF(),td=today();
+  annieLog((ic,t,body)=>add(ic,t,body,t.includes("戀與深淵")?"main":"side",t.includes("戀與深淵")&&annieState().s===2?"已完成":""));
+  const ph=d.ph;
+  if(ph?.cam){
+    const n=Math.min(PS_MAX,Object.values(ph.got||{}).filter(Boolean).length);
+    add('📷','爸爸媽媽的相簿','<div class="anRow"><button class="secondary" data-act="lfPhAlbum">翻開相簿</button></div>','main',n>=PS_MAX?'已完成':n+' / '+PS_MAX);
+  }
+  if(d.gq?.s>0||d.rods&32){
+    const g=d.gq||{},st=GQ_STEP[g.s],done=g.s>=GQ_N||!!(d.rods&32);
+    add('⛲','女神泉',done?'':g.d===td?'明天再到女神泉。':'帶'+(st?.ask||'供品')+'去女神泉。','main',done?'已完成':g.s+' / '+GQ_N);
+  }
+  if(d.lm?.s&&lmOn(d.lm)){
+    const s=d.lm.s,seq=s===7?LM_C1:LM_C2,bits=s===7?d.lm.c1:d.lm.c2;
+    const next=['','到花店問雅琪店長。','到收藏家小屋問小潘。','問問晴子阿嬤。','回到那朵蘑菇旁邊。','到女神泉裝一筒水。','把水帶回去給露咪。'];
+    add('🍄','露咪',next[s]||(s>=9?'':seq.every((_,i)=>bits&(1<<i))?'回去找露咪。':(s===7?'回神湯材料':'族裡的寶物')+'　'+seq.filter((_,i)=>bits&(1<<i)).length+' / '+seq.length),'main',s>=9?'已完成':'進行中');
+  }
+  if(d.wang57===1)add('🎣','誰的舊釣具？','老王好像在蒐集這些零件，回小鎮找他問問。');
+  if(d.wang57===2)add('🎣','月櫻竿 · 老王的舊釣具',(wangParts57().every(p=>p.have)?'找齊了！回小鎮交給老王。':'帶鏟子去望月丘陵，找地上會發光的裂縫。')+wangList57());
+  if(d.wang57===3)add('🎣','月櫻竿 · 老王的舊釣具','','side','已完成');
   teaLog(add);
-  if(LF().wang57===1)add("🎣","誰的舊釣具？","老王好像在蒐集這些零件，回小鎮找他問問。");
-  if(LF().wang57===2)add("🎣","月櫻竿 · 老王的舊釣具", (wangParts57().every(p=>p.have)?"找齊了！回小鎮交給老王。":"帶鏟子去望月丘陵，找地上會發光的裂縫。")+wangList57());
+  if(d.yhTea===2)add('🍵','留一杯給你','','side','已完成');
+  if(d.wl)add('🛒','威利的委託',d.wl===2?'':'找齊十樣東西交給雜貨店的威利，可以分次交。','side',d.wl===2?'已完成':WL_NEED.filter(q=>d.wlGot?.[q[1]]).length+' / '+WL_NEED.length);
+  if(d.er)for(const e of ERR){
+    if(d.er[e.id]===1)add('✉️','店家跑腿','把'+e.it+'送到'+erNm(e.to)+'。');
+  }
+  if(d.stp?.got||d.stp?.m){
+    const n=MSPOT.filter((_,i)=>d.stp.m&(1<<i)).length;
+    add('📮','小鎮巡禮','<button class="secondary" data-act="stpOpenBook">查看集章冊</button>','side',n===MSPOT.length?'已完成':n+' / '+MSPOT.length);
+  }
+  if(d.tg&&TG.some((_,i)=>!(d.tg.m&(1<<i))))add('🗺️','小鎮指引','<button class="secondary" data-act="tgOpen">查看指引</button>','side',TG.filter((_,i)=>d.tg.m&(1<<i)).length+' / '+TG.length);
+  try{for(const nid in NQ){
+    const c=nqCur(nid);if(!c||c.done||!c.open)continue;
+    const have=nqItems(c.q[1]).length,name=NB[nid]?.n||nid;
+    add('📜',name+'的委託','要 '+nqName(c.q[1])+' ×'+c.q[2]+'（有 '+Math.min(have,c.q[2])+'）'+(have>=c.q[2]?'，拿去給'+name+'。':'。'));
+  }}catch(e){console.warn("ql nq",e)}
+  if(XMW()){
+    add('🎄','聖誕任務','<button class="secondary" data-act="xqBook">看聖誕任務冊</button>');
+    const Q=XQ(),D=advDay();
+    if(advOn()&&D&&!((Q.adv|0)&(1<<D)))add('🎄','聖誕倒數月曆','<button class="primary" data-act="advOpen">打開月曆</button>');
+    for(const k of ['ld','ig','sg']){
+      if(!bqLive(k))continue;
+      const B=BQ[k],S=B.S();
+      if(S.ch>=B.N||(k==='ig'?!(S.ch>0||(Q.sb|0)>0||S.tk===0):S.ch<1))continue;
+      add(B.ic,B.t,bqNext(k)+bqPills(k,1));
+    }
+    const n=Q.sd===td?(Q.bd|0):0;
+    if(n>0&&n<6)add('🔔','小精靈的鈴鐺','今天找到 '+n+' / 6 個。聽聽哪裡有鈴聲。');
+  }
+}
+function storyRows19(region,add){
+  const state=LF().qs||{},paused=LF().moonPaused49||{};
+  const jobs=QDEF.filter(q=>q.map==="moon"&&!q.test&&q.id!=="moon_s06");
+  if(region==='home'){
+    const gate=jobs.find(q=>q.id===gateQuest40),s=state[gateQuest40];
+    if(gate&&s){
+      const hint=s.done?'':questRegion19()==='home'&&meAv?gateHint48(gate.steps[s.s]||gate.steps[0]):'回小鎮，過橋到北岸森林尋找月門。';
+      add('🌲',gate.name,hint,'main',s.done?'已完成':'進行中');
+    }
+    return;
+  }
+  // 兩篇續章進入丘陵後才載入。遠端分頁只顯示名稱與既有進度。
+  for(const [id,name] of [['moon_shadow','被偷走的影子'],['moon_mirror','鏡中世界']]){
+    if(!jobs.some(q=>q.id===id))jobs.push({id,name,map:'moon'});
+  }
+  const major=['moon_main','moon_shadow','moon_mirror'];
+  for(const q of jobs){
+    const id=q.id;if(id===gateQuest40)continue;
+    const active=state[id],s=active||paused[id],main=major.includes(id);
+    const embedded=id==='moon_s01'||id==='moon_s02';
+    const ready=!s&&!embedded&&q.steps&&qOpen(q)&&qAvail(q);
+    let status=s?.done?'已完成':active?'進行中':s?'暫停中':ready?'可接取':'未開始';
+    let text='';
+    if(!s?.done){
+      if(s){
+        const step=active&&q.steps&&qOpen(q)?qStep(q):null;
+        text=step?qHint(q,step):'回望月丘陵繼續。';
+        if(q.steps&&s.s>=0&&s.s<q.steps.length)text='第 '+(s.s+1)+' / '+q.steps.length+' 步　'+text;
+        if(step&&qData32().qt!==id)text+='<div><button class="secondary" data-act="qTrackSet" data-v="'+id+'">追蹤任務</button></div>';
+      }else if(embedded)text='跟著「櫻花下等你」進行。';
+      else if(id==='moon_shadow'&&!state.moon_s04?.done)text='先完成「流螢提燈」。';
+      else if(id==='moon_shadow'&&q.steps&&!ready&&questRegion19()==='moon')text='從月見簿提起流螢燈。';
+      else if(q.pre?.some(p=>!state[p]?.done))text='先完成前一段任務。';
+      else if(ready)text='去找'+(QNPC[q.giver]?.name||'委託人')+'。';
+    }
+    add(main?'🌙':'📜',q.name,text,main?'main':'side',status);
+  }
+}
+function hillRows19(add){
+  if(questRegion19()!=='moon')return;
   const life=window.MZ_REGX?.moonLife39;
-  try{if(life?.active?.())add("🌙","望月丘陵",'<div class="row" style="flex-wrap:wrap">'+(life.lampLabel?.()?'<button class="secondary" data-act="hill39" data-v="lamp">'+life.lampLabel()+'</button>':"")+'<button class="secondary" data-act="hill39" data-v="journal">丘陵手記</button><button class="secondary" data-act="hill39" data-v="open">圖鑑與珍藏</button>'+'</div>');}catch(e){console.warn("ql moon",e)}
-  try{ if(XMW()){ const Q=XQ();
-    ["ld","ig","sg"].forEach(k=>{ if(!bqLive(k)) return; const B=BQ[k], S=B.S(); if(S.ch>=B.N) return; if(k==="ig"?!(S.ch>0||(Q.sb|0)>0||S.tk===0):S.ch<1) return; add(B.ic,B.t,bqNext(k)+bqPills(k,1)); }); /* (12/7: the same words as the book and the cards — bqNext) */
-    { const n=Q.sd===td?(Q.bd|0):0; if(n>0&&n<6) add("🔔","小精靈的鈴鐺",`今天找到 ${n} / 6 個，聽叮噹叮噹的聲音找。`); }
-    { const D=advDay(); if(advOn()&&D&&!((Q.adv|0)&(1<<D))) L2.unshift(`<div class="good" style="display:block;padding:9px 12px;margin:6px 0"><b>🎄 聖誕倒數月曆</b><br><small>今天（12/${D}）的格子還沒打開。</small><div class="row" style="margin-top:6px"><button class="primary" data-act="advOpen">打開月曆</button></div></div>`); }
-  } }catch(e){ console.warn("ql winter",e); }
-  try{ const g=GQ(); if(g.s>0&&g.s<GQ_N){ const st=GQ_STEP[g.s]; add("⛲","女神泉",g.d===td?tmr+"女神泉。":`帶${st?st.ask:"東西"}去女神泉。`); } }catch(e){}
-  try{ for(const nid in NQ){ const c=nqCur(nid); if(!c||c.done||!c.open) continue; const have=nqItems(c.q[1]).length; add("📜",`${NB[nid]?NB[nid].n:nid}的委託`,`要 ${nqName(c.q[1])} ×${c.q[2]}（有 ${Math.min(have,c.q[2])}）${have>=c.q[2]?"——拿去給"+(NB[nid]?NB[nid].n:"他")+"。":"。"}`); } }catch(e){ console.warn("ql nq",e); }
-  try{ if(window.MZ_QUEST&&MZ_QUEST.rows) MZ_QUEST.rows(add,false); }catch(e){ console.warn("ql quest",e); } /* (12/19: the new quest engine's quests join the same list) */
-  const bk=(()=>{ try{ return XMW()?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="xqBook">🎄 看聖誕任務冊</button></div>`:""; }catch(e){ return ""; } })(); /* (12/2 主委「聖誕任務冊也放進去任務清單讓玩家檢閱」) */
-  const yh=window.MZ_YUNHU_ON?`<div class="row" style="margin:4px 0 8px"><button class="primary" data-act="yunhuBook">📖 雲湖任務簿</button></div>`:"";
-  openSheet("qlist","📋 任務清單",yh+bk+(L2.length?L2.join(""):`<p class="lead">${yh?"目前沒有其他小鎮任務。":"現在身上沒有任務。"}</p><p class="note">跟鎮上的人多聊聊，他們有事會拜託你。</p>`)); }
+  if(life?.active?.())add("🏮","月光茶亭與丘陵手記",'<div class="row" style="flex-wrap:wrap">'+(life.lampLabel?.()?'<button class="secondary" data-act="hill39" data-v="lamp">'+life.lampLabel()+'</button>':"")+'<button class="secondary" data-act="hill39" data-v="journal">丘陵手記</button><button class="secondary" data-act="hill39" data-v="open">圖鑑與珍藏</button></div>');
+  if(qMap()==="moon"&&QI().moonComplete50){const J=jobs58();add("🌙","丘陵委託",J.length?J.map(job=>{const o=offer58(job);return o?`<div style="display:flex;gap:10px;align-items:center;margin:7px 0 0"><img width="38" height="38" style="flex:none;object-fit:contain" src="${o.item.icon}" alt=""><span><b>${QNPC[job.host].name}</b>（${hosts58[job.host]}）今天 ${job.n}／${MAX58} 件<br>要 ${o.item.name}，背包有 ${o.count}</span></div>`:""}).join("")+`<div style="margin-top:7px">不想做的可以當面換一個，每人一天能換 ${ROLL58} 次。</div>`:"今天的委託都做完了，明天再來。")}
+}
+function questList(){
+  const tabs=[['home','天后小鎮'],['moon','望月丘陵']];
+  if(window.MZ_YUNHU_ON)tabs.push(['cloudlake','雲湖']);
+  const selected=tabs.some(([id])=>id===arguments[0])?arguments[0]:questRegion19();
+  const groups={main:[],side:[]};
+  function add(ic,t,nx,group,status){
+    const kind=group==='main'?'main':'side';
+    if(!t)return;
+    const done=status==='已完成'||status==='完成';
+    const tag=status?'<small class="qlTag19">'+esc(String(status))+'</small>':'';
+    const html='<article class="good qlItem19"><div class="qlTitle19"><b>'+ic+' '+t+'</b>'+tag+'</div>'+(nx?'<div class="qlTip19">'+nx+'</div>':'')+'</article>';
+    groups[kind].push({html,done});
+  }
+  if(selected==='cloudlake')lakeRows19(add);
+  else{
+    storyRows19(selected,add);
+    if(selected==='moon')hillRows19(add);
+    else townRows19(add);
+  }
+  const remote=window.MZ_REGX;
+  if(remote?.journey?.rows&&remote.k===selected)remote.journey.rows(add);
+  const sections=[['main','大任務'],['side','小任務']].map(([key,name])=>{
+    const all=groups[key],open=all.filter(o=>!o.done),done=all.filter(o=>o.done);
+    const render=list=>list.map(o=>o.html).join('');
+    return '<section><h3>'+name+'</h3>'+render(open)+(all.length?'':'<p class="note">目前沒有'+name+'。</p>')+
+      (done.length?'<details><summary>已完成　'+done.length+'</summary>'+render(done)+'</details>':'')+'</section>';
+  }).join('');
+  const here=selected==='cloudlake'&&window.MZ_YH?.on;
+  const links=here?'<button class="secondary qlBook19" data-act="yunhuBook">打開雲湖任務簿</button>':'';
+  const bar=dexRow67(tabs.map(([id,label])=>`<button type="button" aria-pressed="${selected===id}" class="${selected===id?'primary':'secondary'}" data-act="qMap19" data-v="${id}">${label}</button>`).join(''),tabs.length);
+  openSheet("qlist","📋 任務清單",'<div class="qlIndex19"><div class="qlTabs19">'+bar+'</div>'+links+sections+'</div>');
+  sheetBody.scrollTop=0;
+}
+HANDLERS.qMap19=id=>{if(sheetKind==="qlist")questList(id)};
+
+
 HANDLERS.qlist=()=>questList(); L.questList=questList;
 /* 🎄 聖誕倒數月曆 (12/2, while the chair slept: something to come back for every day) — 12/1 to 12/25 in Taiwan time, one door a day, opened
    only on its own day (a missed day stays shut); a small gift behind each, bigger ones on Sundays, 12/24 and 12/25. Kept in xq.adv (bits). */
@@ -31173,30 +31370,55 @@ function qMarksTick(dt){ const t=performance.now()/1000; QV.marks.forEach(m=>m.u
     else if(m.userData.kind==="pick"){ m.position.set(x,y,z); m.userData.gl.material.opacity=.22+.1*Math.sin(t*1.6+x); }
     else { m.position.set(x,y+(k==="n:"+gateQuest40?5:(m.userData.y??2.55))+.1*Math.sin(t*3),z); } }); }
 /* the tracker: the quest you are on and what to do next; tap it for the list */
-function qTrack(){ let el=QV.track; if(!el){ el=QV.track=document.createElement("button"); el.id="qTrack"; el.className="glass"; el.onclick=()=>{ try{ ensureAudio(); }catch(e){} try{ if(sheetKind==="qlist") closeSheet(); else questList(); }catch(e){ HANDLERS.qList(); } };
-    const st=document.createElement("style"); st.textContent="#qTrack{position:relative;order:3;align-self:flex-start;pointer-events:auto;max-width:min(62vw,300px);text-align:left;padding:7px 12px;border-radius:12px;border:1px solid var(--gold);color:#fff;font-size:13px;line-height:1.35}#qTrack b{color:var(--gold);display:block;font-size:12px}#qTrack .qDist48{white-space:nowrap;display:inline-block;color:var(--gold)}#qTrack[hidden]{display:none!important}body.hideui #qTrack,body.inshop #qTrack{display:none!important}"; document.head.appendChild(st); document.getElementById("chairBtn").parentElement.appendChild(el); }
-  const d=qData32(); let q=QDEF.find(o=>o.id===d.qt&&QS()[o.id]&&!QS()[o.id].done&&qOpen(o)); if(!q) q=QDEF.find(o=>qOpen(o)&&QS()[o.id]&&!QS()[o.id].done);
-  if(window.MZ_YUNHU_ON){
-    const first=anFirstLoginDay(),stage=(annieTesting()?annieState():d.annie)?.s||0;
-    const dot=document.getElementById("anLogDot18");
-    if(dot)dot.hidden=!first||!!stage;
-    if(!q&&annieTown16()&&!customizing&&stage!==2&&(first||stage===1||annieWalk16.track)){
-      const msg=stage===1?`<b>📷 戀與深淵　${anCount()} / ${annieCards.length}</b>${esc(anHint())}`:
-        "<b>❗ 戀與深淵</b>到小鎮街上找 Annie";
-      if(el.innerHTML!==msg)el.innerHTML=msg;
-      el.hidden=false;return;
+function qTrack(){
+  let el=QV.track;
+  if(!el){
+    el=QV.track=document.createElement("button");el.id="qTrack";el.className="glass";el.type="button";
+    el.onclick=ev=>{
+      if(ev?.target?.closest?.(".qOpen19")){
+        if(sheetKind==="qlist")closeSheet();else questList(el.dataset.region);
+        return;
+      }
+      QV.fold19=!QV.fold19;
+      el.setAttribute("aria-expanded",String(!QV.fold19));
+    };
+    el.setAttribute("aria-expanded","true");
+    document.getElementById("chairBtn").parentElement.appendChild(el);
+  }
+  const d=qData32(),qs=QS(),here=questRegion19();
+  const first=window.MZ_YUNHU_ON&&anFirstLoginDay(),stage=(annieTesting()?annieState():d.annie)?.s||0;
+  const dot=document.getElementById("anLogDot18");
+  if(dot)dot.hidden=!first||!!stage;
+  // 月門序章的方位只在天后小鎮任務頁更新。不要蓋住廟前指引或雲湖的任務提示。
+  const active=q=>q.id!==gateQuest40&&qs[q.id]&&!qs[q.id].done&&qOpen(q);
+  const q=QDEF.find(o=>o.id===d.qt&&active(o))||QDEF.find(active);
+  let title="",tip="",region="home";
+  if(here!=="cloudlake"&&!customizing){
+    const st=q&&qStep(q);
+    if(st){
+      title="📜 "+q.name;region="moon";
+      tip=myFly?"先降落才能互動":st.rest?tripHint32(st):st.game==="fireflies"&&MZ_QUEST.hunt32?MZ_QUEST.hunt32.hint(qs[q.id]):qHint(q,st);
+    }else if(window.MZ_YUNHU_ON&&annieTown16()&&stage!==2&&(stage===1||annieWalk16.track)){
+      title=stage===1?`📷 戀與深淵　${anCount()} / ${annieCards.length}`:"❗ 戀與深淵";
+      tip=stage===1?esc(anHint()):"到小鎮街上找 Annie";
     }
   }
-  if(!q||!qStep(q)){ el.hidden=true;if(el.textContent)el.textContent="";return; } const st=qStep(q); el.hidden=false;
-  const h=`<b>${"📜 "}${q.name}</b>${myFly?"先降落才能互動":st.rest?tripHint32(st):st.game==="fireflies"&&MZ_QUEST.hunt32?MZ_QUEST.hunt32.hint(QS()[q.id]):q.id===gateQuest40?gateHint48(st,true):qHint(q,st)}`; if(el.innerHTML!==h) el.innerHTML=h; }
-HANDLERS.qList=()=>{ const row=(q,s)=>{ const S=QS()[q.id], st=qStep(q); return `<div class="good" style="display:block;padding:8px 10px;margin:6px 0;${S&&S.done?"opacity:.55":""}"><b>${q.name}</b>${q.test?'<span class="isl-goalb">測試</span>':""}<div class="note" style="margin:3px 0 0">${S&&S.done?"✅ 完成":st?`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`:`去找${(QNPC[q.giver]||{}).name||""}`}</div>${st&&!S.done&&qData32().qt!==q.id?`<button class="secondary" data-act="qTrackSet" data-v="${q.id}" style="margin-top:6px">顯示在畫面上</button>`:""}</div>`; };
-  const open=QDEF.filter(qOpen), on=open.filter(q=>QS()[q.id]&&!QS()[q.id].done), av=open.filter(qAvail), done=open.filter(q=>QS()[q.id]&&QS()[q.id].done);
-  const bagI=Object.entries(QI()).filter(([k,n])=>n>0);
-  const annie18=annieLogCards18();
-  openSheet("qList","📜 任務",(on.length?"<b>進行中</b>"+on.map(row).join(""):"")+annie18+(av.length?"<b style='display:block;margin-top:10px'>可以接的</b>"+av.map(row).join(""):"")+(done.length?"<b style='display:block;margin-top:10px'>已完成</b>"+done.map(row).join(""):"")+(!open.length&&!annie18?"<p class='note'>這裡還沒有任務。</p>":"")); };
+  el.hidden=!title;
+  if(!title){if(el.textContent)el.textContent="";return}
+  el.dataset.region=region;
+  const html=`<b>${title}</b><span class="qTip19">${tip}</span><span class="qOpen19">任務清單</span>`;
+  if(el.innerHTML!==html)el.innerHTML=html;
+}
+HANDLERS.qList=()=>questList();
+
+
 MZ_QUEST.rows=(add,includeTown=true)=>{ if(includeTown)annieLog(add); for(const q of QDEF){ if(!qOpen(q)) continue; const S=QS()[q.id];
     if(S&&!S.done){ const st=qStep(q); add("📜",q.name,`第 ${S.s+1}/${q.steps.length} 步：${qHint(q,st)}`); } else if(qAvail(q)) add("❗",q.name,`去找${(QNPC[q.giver]||{}).name||"委託人"}接任務。`); } };
-HANDLERS.qTrackSet=v=>{ qData32().qt=v; qSave32(); qTrack(); HANDLERS.qList(); };
+HANDLERS.qTrackSet=v=>{
+  const q=QDEF.find(o=>o.id===v);
+  if(!q||q.id===gateQuest40||!qOpen(q)||!qStep(q))return;
+  qData32().qt=v;qSave32();qTrack();questList('moon');
+};
 let check59=null;
 function qTick(dt){ if(!QON) return;
  if(!null&&bag.lf?.qs&&bag.lf!==check59&&!ROOMX.visit){check59=bag.lf;MZ_QUEST.grants59()} escortTick32(dt); if((QV.tt-=dt)<=0){ QV.tt=.25; const n=qNow(); QV.now=n;
@@ -31229,7 +31451,7 @@ MZ_QUEST.startGate48=()=>{
   if(!null&&travelActive39())return;
   if(!states[gateQuest40])states[gateQuest40]={s:0,b:0,t:Date.now()};
   d.qt=gateQuest40;qSave32();qMarkAll();qTrack();
-  // The first-day story now appears on the front page. The tracker stays after closing it.
+  // 月門前導的下一步與距離放在天后小鎮任務列表。
 };
 function gateHint48(st,track=false){
   const dx=67-meAv.pos.x,dz=-280.4-meAv.pos.y,d=Math.hypot(dx,dz);
@@ -32431,14 +32653,20 @@ if(window.MZ_YUNHU_ON){
   window.MZ_LIFEX={T,scene,toast,openSheet,closeSheet,HANDLERS,textSprite,LF,GI,giAdd,FISH,FBY,BUGS,BUG_BY,DIGS,DIG_BY,T2,save,t2give,today,twNow,LV,mlAdd,t2ML,heartsN,NR,T2NPC,GU,t2h,esc,meAv:()=>meAv,look:y=>window.MZ_LOOK(y),cam:()=>camera.position,get MAPX(){ return MAPX; },get newMap(){return MAPON;},OX:3000,/* 雲湖的魚和昆蟲 (wild/lake.js) */L,BUGDEX,GINFO,BUGK,BUG_SZ,BUGSZ,BUG_WHERE,NETD,FMODEL,WN,fishDay,statInc:(k,n)=>statInc(k,n),rankPost:(g,n)=>rankPost(g,n),DAY3,FGLB:()=>FGLB,bag:()=>bag,boss:()=>!!me.sp,profSave:()=>{ try{ profSave(true); }catch(e){} },busy:()=>{ const l=document.getElementById("loading"); return !!(l&&l.offsetParent!==null&&getComputedStyle(l).opacity!=="0"&&!l.hidden); }};
   window.MZ_FLUX={glow:m=>avGlowMat(m),ACC,ACC_BUILD_HAND,HAT_FIT,HAT_FIT0,fuWorn,title:()=>DQ?DQ.title():0,accMat,accState,giveAcc,saveBag,myEq,markDirty,faceTexture,G,cvs,parts,camera,remotes,stopAct,ensureAudio,audioOut,sVol,bikeOn:()=>!!((LIFE.bikeOn&&LIFE.bikeOn())||(LIFE.sledOn&&LIFE.sledOn())),flying:()=>!!(myFly||window.MZ_GLIDE),morph:()=>!!MO.me,home:()=>!!(ROOMX&&ROOMX.pos),get ac(){ return ac; },get soundOn(){ return soundOn; }};
   /* 只讀目前角色的雲湖進度。進雲湖前也能從角色自己的背包補領或查閱，不採用別人的裝備領取標記。 */
-  window.MZ_LIFEX.yunhuStory=()=>{
+  window.MZ_LIFEX.yunhuStory=(forIndex=false)=>{
     try{
       if(document.hidden||window.MZ_NOBAGSAVE||SAVE.dead||!meAv)return null;
       const id=load("mz.id",""); if(!id)return null;
       const key="yunhu.story.v2", current=localStorage.getItem("mz.yunhu.story.who")===id;
       const local=load(current?key:key+":"+id,null);
       let saved=null; try{ saved=JSON.parse(bag.lf?.yst||"null"); }catch(e){}
-      const score=a=>a&&Number.isInteger(a.main)?a.main*100+Object.keys(a.side||{}).length*10+(a.got?.length||0):-1;
+      const score=a=>{
+        if(!a||!Number.isInteger(a.main))return -1;
+        // 任務列表跨區預覽與進入雲湖時採相同的晚安判定。既有家具與頭飾領取沿用原規則。
+        const p=a.part||{},m=forIndex&&a.main===18&&p.night!==1?17:a.main;
+        const promised=forIndex&&m===18&&p.night===1&&Number.isInteger(p.eve)&&p.eve>0;
+        return m*100+Object.keys(a.side||{}).length*10+(a.got?.length||0)+(promised?1:0);
+      };
       return score(saved)>score(local)?saved:local;
     }catch(e){return null;}
   };
