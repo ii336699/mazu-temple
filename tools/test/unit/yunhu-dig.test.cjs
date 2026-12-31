@@ -159,7 +159,7 @@ test('四十件雲湖物品都有獨立的圖示、名稱及代碼，皆由小�
   for(let no=1;no<=40;no++){
     const {c,DG,tick,state,approach,by}=stage(),id='yh_dig_'+String(no).padStart(2,'0'),key='dig:'+id;
     const q=c.YunhuWild.digBy[id],info=c.GINFO[key];
-    assert.equal(by[id][3],'yunhu');assert.equal(info.n,q.n);assert.equal(info.ic,'/dig/'+id+(no>30?'.png':'.webp'));
+    assert.equal(by[id][3],'yunhu');assert.equal(info.n,q.n);assert.equal(info.ic,no>30?'/dig/shore/'+id+'.png':'/dig/'+id+'.webp');
     assert.ok(fs.statSync(path.join(root,info.ic)).size>0);
     approach().force=id;DG.chip.onclick();tick(1.67);
     assert.deepEqual(state.inv,{[key]:1});assert.equal(state.yd[id][0],1);
