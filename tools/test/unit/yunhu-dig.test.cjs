@@ -49,8 +49,8 @@ test('雲湖使用小鎮的時鐘、世界座標及裂縫，水邊、陡坡和�
 test('連點只挖一次，三鏟後體力、鏟次、每日次數、背包及雲湖圖鑑各自只結算一次',()=>{
   const {c,DG,tick,state,approach,draws,timers}=stage(),o=approach();
   o.force='yh_dig_18';DG.chip.onclick();DG.chip.onclick();tick(1.12);
-  assert.equal(DG.act.hits,2);assert.equal(state.energy,7);assert.equal(state.inv['dig:yh_dig_18'],undefined);
-  tick(.55);assert.equal(DG.act,null);assert.equal(state.sh.u,4);assert.equal(state.dgN,3);
+  assert.equal(DG.act.hits,2);assert.equal(state.energy,10);assert.equal(state.inv['dig:yh_dig_18'],undefined);
+  tick(.55);assert.equal(state.energy,7);assert.equal(DG.act,null);assert.equal(state.sh.u,4);assert.equal(state.dgN,3);
   assert.equal(state.inv['dig:yh_dig_18'],1);assert.deepEqual(state.stats,['digN']);assert.equal(state.yd.yh_dig_18[0],1);
   assert.deepEqual(c.YunhuWild.W.q,{d:[],sh:0});assert.equal(DG.list.length,0);assert.equal(o.m.parent,null);
   timers.find(([,t])=>t===900)[0]();assert.match(draws.at(-1).innerHTML,/赤玉錦鯉珮/);
@@ -155,27 +155,27 @@ test('雲湖六秒補第二洞，之後每 30–50 秒補到五洞，熱門時�
     tick(DG.t+.01);assert.equal(DG.list.length,Math.min(n,7));assert.ok(DG.t>=10&&DG.t<=20);
   }
 });
-test('三十件雲湖物品都有獨立的圖示、名稱及代碼，皆由小鎮共用流程入袋登錄',()=>{
-  for(let no=1;no<=30;no++){
+test('四十件雲湖物品都有獨立的圖示、名稱及代碼，皆由小鎮共用流程入袋登錄',()=>{
+  for(let no=1;no<=40;no++){
     const {c,DG,tick,state,approach,by}=stage(),id='yh_dig_'+String(no).padStart(2,'0'),key='dig:'+id;
     const q=c.YunhuWild.digBy[id],info=c.GINFO[key];
-    assert.equal(by[id][3],'yunhu');assert.equal(info.n,q.n);assert.equal(info.ic,'/dig/'+id+'.webp');
+    assert.equal(by[id][3],'yunhu');assert.equal(info.n,q.n);assert.equal(info.ic,'/dig/'+id+(no>30?'.png':'.webp'));
     assert.ok(fs.statSync(path.join(root,info.ic)).size>0);
     approach().force=id;DG.chip.onclick();tick(1.67);
     assert.deepEqual(state.inv,{[key]:1});assert.equal(state.yd[id][0],1);
   }
 });
-test('萬格掉落表與區域加權，只調整最後十三件拾遺，洞口用雲湖本地座標',()=>{
+test('萬格掉落表與區域加權，只調整最後二十三件拾遺，洞口用雲湖本地座標',()=>{
   const {c,prize}=stage(),Y=c.YunhuWild;
   function count(x,z){
-    const totals=Array(30).fill(0);
+    const totals=Array(40).fill(0);
     for(let i=0;i<10000;i++)totals[Y.digPick(x,z,()=>(i+.5)/10000).no-1]++;
     return totals;
   }
   const base=count(-100,99),cave=count(99,17);
-  assert.deepEqual(base,[50,50,50,50,50,50,100,500,600,700,800,300,250,200,150,100,500,143,107,572,357,286,71,1071,643,714,214,500,536,286]);
+  assert.deepEqual(base,[50,50,50,50,50,50,100,500,600,700,800,300,250,200,150,100,500,143,107,390,257,196,71,680,440,490,174,320,296,286,325,155,210,290,70,110,190,110,160,30]);
   assert.deepEqual(cave.slice(0,17),base.slice(0,17));
-  for(const i of [17,22])assert.ok(Math.abs(cave[i]-base[i]*4*5500/(5500+3*(143+71)))<1);
+  for(const i of [17,22,34])assert.ok(Math.abs(cave[i]-base[i]*4*5500/(5500+3*(143+71+70)))<1);
   c.Math.random=()=>.475;
   assert.equal(prize({lake:true,x:6099,z:17})[0],'yh_dig_18');
   assert.equal(prize({lake:true,x:5900,z:99})[0],'yh_dig_20');
@@ -203,8 +203,49 @@ test('雲湖圖鑑分母三十，舊玉璧另列，不會蓋掉新藏品',()=>{
   vm.runInNewContext(script.slice(script.indexOf("let tab='f',top=''"),script.indexOf('/* 每次打開圖鑑')),
     {Y,LX:{DIG_BY:by,BUGDEX:()=>({})},LF:c.LF,HANDLERS:c.HANDLERS,
       openSheet:(i,n,body)=>panel=body,RN:Y.RN,star:r=>'★'.repeat(r)});
-  c.HANDLERS.yunhuTab('d');assert.match(panel,/1 \/ 30/);
+  c.HANDLERS.yunhuTab('d');assert.match(panel,/1 \/ 40/);
   assert.match(panel,/玉璧 × 2/);assert.match(panel,/赤玉錦鯉珮/);
-  assert.equal((panel.match(/data-act="yunhuOne"/g)||[]).length,30);
+  assert.equal((panel.match(/data-act="yunhuOne"/g)||[]).length,40);
   c.HANDLERS.yunhuOne('yh_dig_18');assert.match(panel,/580 幣/);
+});
+
+test('換圖或中斷動作時不消耗雲湖的體力、鏟次及當日次數',()=>{
+ for(const mode of ['zone','walk']){
+  const {c,DG,approach,state,tick,start}=stage();
+  approach();start();tick(.12);
+  if(mode==='zone')c.MZ_YH.id='shuge';else c.meAv.pos.x+=100;
+  tick(1.7);
+  assert.equal(DG.act,null);assert.equal(state.energy,10);assert.equal(state.sh.u,5);
+  assert.equal(state.dgN,2);assert.deepEqual(state.inv,{});
+ }
+});
+test('開挖後切換免費活動，不會只扣鏟次或只扣體力',()=>{
+ for(const first of [true,false]){
+  const {c,approach,state,tick,start}=stage();let free=first;
+  c.MZ_FREEPLAY=()=>free;approach().force='yh_dig_40';start();tick(.22);
+  free=!free;tick(1.5);
+  assert.equal(state.energy,first?10:7);assert.equal(state.sh.u,first?5:4);
+  assert.equal(state.dgN,first?2:3);assert.equal(state.inv['dig:yh_dig_40'],1);
+ }
+});
+test('挖到一半活動洞到期，結算一次且其他普通洞仍然可挖',()=>{
+ const {c,tick,DG,start,state}=stage();tick(.05);const normal=DG.list[0];
+ c.EVT.drops=[{k:'dig',id:'limited',until:Date.now()+60000,x:6005,z:50}];
+ tick(.01);const e=DG.list.find(o=>o.ev);e.force='gkey';start();assert.equal(DG.act.o,e);
+ c.EVT.drops=[];tick(.1);assert.equal(DG.list.length,2);tick(1.6);
+ assert.equal(state.inv['dig:gkey'],1);assert.equal(DG.list.length,1);assert.equal(DG.list[0],normal);
+ vm.runInContext('digRemove({})',vm.createContext(c));
+ assert.equal(DG.list.length,1);c.meAv.pos.set(normal.x,normal.z);tick(.02);
+ assert.equal(DG.chip.hidden,false);normal.force='yh_dig_38';start();tick(1.7);
+ assert.equal(state.inv['dig:yh_dig_38'],1);assert.equal(normal.m.parent,null);
+});
+test('五個舊洞都在遠方時，先找到可挖的位置，才替換其中一個',()=>{
+ const {c,tick,DG}=stage();for(let i=0;i<5;i++)tick(DG.t+.01);
+ const old=DG.list.slice();assert.equal(old.length,5);
+ const p=c.meAv.pos;p.x+=30;
+ for(const o of old){o.x=p.x-27;o.z=p.y+2}
+ c.MZ_YH.walk=()=>false;tick(2.1);assert.equal(DG.list.length,5);
+ assert.ok(old.every(o=>o.m.parent));c.MZ_YH.walk=()=>true;tick(2.1);
+ assert.equal(DG.list.length,5);assert.equal(old.filter(o=>o.m.parent).length,4);
+ assert.ok(DG.list.some(o=>Math.hypot(p.x-o.x,p.y-o.z)<15));
 });

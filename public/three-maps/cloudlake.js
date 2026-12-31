@@ -3414,7 +3414,17 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const edge=.64*x-74.65-1.03*smooth(3.5,10,x)*smooth(20,15,x);
       return z>=edge&&surface(x,z)>=.97;
     });
-    const navAreas=[northCliff,northBank];
+    // 格寬 .25，彎道上格心可比落腳處偏約 .23。只鬆開預算格，
+    // 欄杆仍由 walkable 按腳下的精確橋寬判定。
+    const bridgeDeck=navArea([8.5,40,-11,1],true,
+      (x,z)=>x>=8.7-.125&&x<=shoreX+.125&&Math.abs(z-way46(x))<=1.51);
+    const navAreas=[northCliff,northBank,bridgeDeck];
+    // 只測洞壁與關上的石門。洞外的坡地可以抬高鏡頭跨過。
+    function caveWall(x,z){
+      const d=x-lipX,u=Math.abs(z-lipZ);
+      if(d<0||d>21||u>8.6)return false;
+      return d>=19.3||u>=span50(42+d)-.18||!!this.dyn?.some(block=>!block.low&&block(x,z));
+    }
     function walkable(x,z){
       if(x<-28&&z<-34.2)return false;/* 小地圖左上角那一段不開放 */
       if(blossomTrees.some(([u,v])=>Math.hypot(x-u,z-v)<.372))return false;
@@ -3474,7 +3484,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const y=surface(x,z);
       return y>waterY+.35&&Math.abs(ground(x,z,true)-y)<.08;
     }
-    return {digSoil,partGrass,onLakeDispose(fn){skym.addEventListener('dispose',fn)},stand,inner:inner57,navAreas,onCliff:northCliff.contains,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
+    return {digSoil,partGrass,onLakeDispose(fn){skym.addEventListener('dispose',fn)},stand,inner:inner57,navAreas,caveWall,onCliff:northCliff.contains,bridgeRoute:Array.from({length:83},(_,i)=>[50-i*.5,way46(50-i*.5)]),route:anchors,dockRoute:[[dockAxis(45),45],[dockAxis(42),42],[dockAxis(40),40],...dockLine.map(a=>a.slice(0,2))],spawn:[-17,81],lookAt:[-25,64],ground,walkable,bounds:[-78,116,-85,88],insideBounds:(x,z)=>x<=78.75||x<lipX&&Math.abs(z-glade48(x))<8.6||passage(x,z),landmarks,onContextRestored(){waterUniforms.ready.value=0;pondReady.value=0;},
       update:(t,dt,camera,renderer)=>{
         if(shade70){shade70.ground=ground;shade70.on(renderer);}
         t=Number.isFinite(t)?t:0;skyTime.value=t;rush60+=(dt||0)*(window.LakeRush||0);drift60.value=t+rush60;clock50(dt);waterUniforms.time.value=t;fallTime.value=t;lod60(camera?.position);

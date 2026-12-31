@@ -12,8 +12,8 @@ const near=(L,x,z,r)=>L.some(p=>hypot(p[0]-x,p[1]-z)<r);
 const shore=(x,z,r=3.6)=>{for(let d=1.2;d<=r;d+=.8)for(let a=0;a<12;a++){const u=x+sin(a*.5236)*d,v=z+cos(a*.5236)*d;if(Y.water(u,v)===.5)return [u,v]}return null};
 const onBridge=(x,z)=>x>11&&x<41&&abs(z-Y.bridgeZ(x))<3;
 const HOME={danqing:(x,z)=>isAt('塔',x,z),liuli:(x,z)=>isAt('塔',x,z),junzi:(x,z)=>reunited()&&(isAt('梅',x,z)||isAt('蘭',x,z)||isAt('竹',x,z)||isAt('菊',x,z)),hexin:(x,z)=>onBridge(x,z)&&x>14&&x<35,yanyu:(x,z)=>isAt('瀑',x,z),zhuanjing:(x,z)=>x>70.5&&x<77&&abs(z+41)<4.6&&X.zone.ground(x,z)>10.9,denghua:(x,z)=>isAt('洞',x,z)&&x>84,lanqun:(x,z)=>isAt('蘭',x,z),songzhen:(x,z)=>near(PINE,x,z,11),yuzan:(x,z)=>isAt('鐘',x,z),modian:(x,z)=>isAt('碑',x,z),yunsha:onBridge,jumian:(x,z)=>isAt('菊',x,z)};
-/* 四姊妹團圓＝大任務全部做完 */
-const reunited=()=>ST.S.main>ST.MAIN.findIndex(m=>m.k==='last')||ST.S.got?.some(g=>g.name==='流雲琴案');
+/* 在竹林雅聚找回竹仙，或舊存檔已領取流雲琴案。 */
+const reunited=()=>{const i=ST.MAIN.findIndex(m=>m.k==='last');return i>=0&&ST.S.main>i||ST.S.got?.some(g=>g.name==='流雲琴案')};
 const LAND=(x,z)=>!onBridge(x,z)&&X.zone.ground(x,z)>1.2&&x<84;
 /* 常見的：住的地方最多，路上偶爾也會遇到 */
 const COMMON={hushui:(x,z)=>shore(x,z)?3:0,meifen:(x,z)=>isAt('梅',x,z)?6:LAND(x,z)?.8:0,chahua:(x,z)=>isAt('茶',x,z)||isAt('茶2',x,z)?6:LAND(x,z)?.8:0,baici:(x,z)=>isAt('菊',x,z)||isAt('梅',x,z)||isAt('蘭',x,z)?3:LAND(x,z)?1:0,cuizhu:(x,z)=>isAt('竹',x,z)?5:0,muyu:(x,z)=>isAt('佛',x,z)?7:0,wuyu:(x,z)=>onBridge(x,z)||isAt('塔',x,z)?3:shore(x,z)?3:0};
@@ -22,6 +22,8 @@ const sp=id=>Y.bugBy['lake_'+id];
 /* 玩家自己走到牠住的地方就算，不然住得很小塊的（聽經廊、石碑）幾乎不會出來 */
 const here=(b,x,z)=>{const h=HOME[b.id.slice(5)];return h(x,z)||h(X.x,X.z)};
 function pick(x,z){const n=Y.count('b'),L=Y.bugs.filter(b=>b.r===4&&n>=b.gate&&Y.isOut(b)&&here(b,x,z));if(L.length&&!list.some(o=>o.b.r===4)&&random()<1/150)return L[floor(random()*L.length)];
+ return ordinary(x,z)}
+function ordinary(x,z){
  const M=Y.bugs.filter(b=>b.r>1&&b.r<4&&Y.isOut(b)&&here(b,x,z));let q=random();for(const b of M)if((q-=1/13)<0)return b;
  const C=Object.keys(COMMON).filter(k=>Y.isOut(sp(k))).map(k=>[k,COMMON[k](x,z)]).filter(c=>c[1]>0);let s=C.reduce((a,c)=>a+c[1],0)*random();for(const c of C)if((s-=c[1])<0)return sp(c[0]);return null}
 /* ---------- 爬在樹、石頭、柱子上：從地圖本身的形狀量出來 ---------- */
@@ -78,7 +80,102 @@ function place(b,x,z){const id=b.id.slice(5),px=X.x,pz=X.z;lastWhy=b.n+'：這�
  if(b.k==='rock'){for(let i=0;i<7;i++){const a=random()*6.28,d=.4+random()*2.6,u=x+sin(a)*d,v=z+cos(a)*d;if(hypot(u-px,v-pz)<2.4||busySite(u,v)||!reachable(u,v,1.5))continue;const g=X.zone.ground(u,v),F=tris(Math.round(u/3)*3,Math.round(v/3)*3,2.6,/石|崖|礫|淺水/),al=V(sin(a+1.57),0,cos(a+1.57)),p=track(F,V(u,g+2.6,v),al,V(0,-1,0),3);if(!p)continue;const c=p[floor(p.length/2)];if(c.p.y-g<max(.12,grass(u,v))||c.p.y-g>1.7||c.n.y<.5)continue;return add(b,{path:p,u:p.length*.4,site:[u,v]})}
   /* 附近沒有石頭：白瓷瓢蟲就在路上走 */if(!X.walk(x,z))return null;return add(b,{k:'ground',x,z,home:[x,z],gy:X.zone.ground(x,z)})}
  return null}
-function spawn(id){let x,z,ok=false;for(let i=0;i<22&&!ok;i++){const a=random()*6.283,d=6+random()*16;x=clamp(X.x+sin(a)*d,X.x-11,X.x+11);z=clamp(X.z+cos(a)*d,X.z-11,X.z+11);ok=X.walk(x,z)&&hypot(x-X.x,z-X.z)>4&&abs(X.zone.ground(x,z)-X.elev)<5}if(!ok){lastWhy='附近沒有空地';return null}const b=id?sp(id):pick(x,z);if(!b){lastWhy='這裡沒有蟲住';return null}const o=place(b,x,z);if(o&&id)o.lab=1;return o}
+function spawnSpot(close=false){
+ for(let i=0;i<22;i++){
+  const a=random()*6.283,d=close?4.2+random()*3.2:6+random()*16;
+  const x=clamp(X.x+sin(a)*d,X.x-11,X.x+11),z=clamp(X.z+cos(a)*d,X.z-11,X.z+11);
+  if(X.walk(x,z)&&hypot(x-X.x,z-X.z)>4&&abs(X.zone.ground(x,z)-X.elev)<(close?1.8:5))return [x,z]
+ }
+ lastWhy='附近沒有空地';return null
+}
+function spawn(id){const p=spawnSpot();if(!p)return null;const b=id?sp(id):pick(...p);if(!b){lastWhy='這裡沒有蟲住';return null}const o=place(b,...p);if(o&&id)o.lab=1;return o}
+/* 每份蟲餌只在第一次有空地、符合棲地和時段時消耗。剩餘次數跟著目前角色的雲湖紀錄。 */
+const LURE_TRIES=30;
+const lures=Object.values(Y.lures||{}).filter(l=>Y.bugBy[l.id]?.r===4);
+const left=l=>clamp(Y.W.bugLure?.[l.key]|0,0,LURE_TRIES);
+const current=()=>lures.find(l=>Y.W.pick.bugLure===l.key&&left(l)>0);
+const lureArea=b=>b.id==='lake_junzi'?'梅樹、蘭花、竹林或菊花圃':b.at;
+function blocked(l){
+ const b=Y.bugBy[l.id];
+ if(Y.count('b')<b.gate)return '先登錄 '+b.gate+' 種雲湖昆蟲';
+ if(b.id==='lake_junzi'&&!reunited())return '等四姊妹團圓';
+ if(!HOME[b.id.slice(5)](X.x,X.z))return '請到'+lureArea(b);
+ if(!Y.isOut(b))return '等到'+Y.when(b.t)+'再用';
+ if(!Y.net())return '先帶上捕蟲網';
+ if(!Y.TEST&&Y.energy()<1)return '先補充體力';
+ if(list.some(o=>o.b.r===4))return '附近已有傳說昆蟲';
+ if(list.length>=MAX)return '附近滿了，先抓一隻昆蟲';
+ return ''
+}
+/* 一個生成位置只判定一次傳說。保留最後一格，讓站在棲地等候也能用完這份餌。 */
+function attract(l){
+ const p=spawnSpot(true);if(!p)return false;
+ const n=left(l);
+ if(!n&&!Y.baitUse(l.key))return false;
+ const charges=Y.W.bugLure||(Y.W.bugLure={}),target=Y.bugBy[l.id];
+ const hit=random()<l.factor/150,remaining=(n||LURE_TRIES)-1;
+ if(hit||!remaining){delete charges[l.key];delete Y.W.pick.bugLure}
+ else{charges[l.key]=remaining;Y.W.pick.bugLure=l.key}
+ Y.save();
+ if(hit){
+  const o=place(target,...p);
+  Y.puff(o.m.position,'#ffe88c',16,1.8);Y.toast(target.n+'被香氣引來了！',3200)
+ }else{
+  if(!remaining)Y.toast(l.n+'的香氣散了。');
+  else if(!n)Y.toast('用了 1 份'+l.n+'，在附近等'+target.n+'吧。',3000);
+  if(list.length<MAX-1){const b=ordinary(...p);if(b)place(b,...p)}
+ }
+ return true
+}
+let lureBtn,menu=null,lureUI=0;
+const canLure=()=>!document.hidden&&!swing&&!Y.fishing?.()&&!document.querySelector('#sheet.open,#yhMap,#yhCover:not(.off),#yw .card');
+function closeLures(){if(!menu)return;const d=menu;menu=null;if(d.open)d.close();d.remove();lureUI=0}
+function drawLures(){
+ const rows=menu.querySelectorAll('[data-lure]'),active=current();
+ for(const [i,l] of lures.entries()){
+  const row=rows[i],b=Y.bugBy[l.id],n=left(l),have=Y.baitN(l.key),on=l===active,why=blocked(l);
+  row.disabled=!on&&(!!why||(!n&&!have));
+  row.setAttribute('aria-pressed',String(on));
+  const label=l.n+' ×'+have,action=on?'暫停':n?'繼續引誘':have?'使用 1 份':'在雲湖挖掘取得';
+  const info=[n?'剩 '+n+' 次':'',why,(!why||on)?action:''].filter(Boolean).join(' · ');
+  if(row.querySelector('b').textContent!==label)row.querySelector('b').textContent=label;
+  if(row.querySelector('em').textContent!==info)row.querySelector('em').textContent=info
+ }
+}
+function openLures(){
+ if(menu||!Y.free()||!canLure())return;
+ const d=menu=document.createElement('dialog');d.className='ywLure';d.setAttribute('aria-label','雲湖蟲餌');
+ d.innerHTML='<div><b>雲湖蟲餌</b><button type="button" data-close>關閉</button></div>'+
+  '<p>每份最多引誘 '+LURE_TRIES+' 次。目標出現後香氣散去，離開棲地或時段不符會暫停。</p>'+
+  lures.map(l=>{const b=Y.bugBy[l.id];return '<button type="button" data-lure="'+l.key+'"><img alt="" src="'+l.pic+'"><span><b></b><small>'+b.n+'出現機率 ×'+l.factor+'<br>'+Y.when(b.t)+' · '+lureArea(b)+'</small><em></em></span></button>'}).join('');
+ d.oncancel=e=>{e.preventDefault();closeLures()};
+ d.onkeydown=e=>e.stopPropagation();
+ d.onclick=e=>{
+  const a=e.target.closest('button');
+  if(!a||a.disabled)return;
+  const l=lures.find(q=>q.key===a.dataset.lure);
+  if(!l)return closeLures();
+  if(l===current()){delete Y.W.pick.bugLure;Y.save();closeLures();return}
+  if(!Y.free()||!canLure()||blocked(l)){drawLures();return}
+  if(left(l)){Y.W.pick.bugLure=l.key;Y.save();Y.toast('繼續引誘'+Y.bugBy[l.id].n+'。')}
+  else if(!Y.baitN(l.key)||!attract(l)){closeLures();Y.toast(Y.baitN(l.key)?'附近沒有空地，換個位置試試。':'這種蟲餌用完了。');return}
+  else tick=2;
+  closeLures()
+ };
+ Y.ui.append(d);drawLures();d.showModal()
+}
+function lureFrame(dt,free){
+ if(!lures.length)return;
+ if(!free||swing||Y.fishing?.()){lureBtn.hidden=true;closeLures();return}
+ if((lureUI-=dt)>0)return;
+ lureUI=.35;
+ const active=current(),show=canLure()&&lures.some(l=>left(l)||Y.baitN(l.key)>0);
+ lureBtn.hidden=!show;
+ if(!show)return closeLures();
+ if(menu)drawLures();
+ const t=active?(blocked(active)?'蟲餌暫停':'引誘中')+' · '+left(active):'蟲餌';
+ if(lureBtn.textContent!==t)lureBtn.textContent=t
+}
 /* ---------- 動 ---------- */
 const _n=V(),_y=V(),_x=V(),_c=V(),_M=new T.Matrix4(),_q=new T.Quaternion();
 /* 第一人稱看過去，翅膀要朝著玩家才看得到花紋；頭朝飛的方向 */
@@ -116,14 +213,23 @@ function tryCatch(o,N){if(!Y.pay(1))return;const b=o.b,ok=random()<(tryCatch.sur
  else{o.esc++;tone(260,.18,.05,'triangle');tone(200,.2,.04,'triangle',.1);Y.puff(o.m.position,'#ffffff',8,1.2);const W=WORD(o);if(b.r>=3&&o.esc>=2){Y.toast(W[1]);setTimeout(()=>list.includes(o)&&drop(o,true),350);return}Y.toast(b.r>=3?W[0]+'……牠很警覺，只剩一次機會！':W[0]);if(FLY(o.k)){o.x=o.m.position.x;o.z=o.m.position.z;let q=null;for(let i=0;i<10&&!q;i++){const a=random()*6.283,d=3+random()*4,u=o.x+sin(a)*d,v=o.z+cos(a)*d;if(o.gy===.5?Y.water(u,v)===.5&&reachable(u,v,2.4):X.walk(u,v))q=[u,v,o.gy===.5?.5:X.zone.ground(u,v)]}if(q){o.tx=q;o.zip=0}else o.flee=1.6}else{o.flee=1.6;o.mv=1;o.st=1.6;if(o.sg)o.sg*=-1;if(o.k==='ground')o.head+=PI*(.6+random()*.8)}}}
 function card(b,r,cm,N){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="in r'+b.r+'"><div class="burst"></div><img alt="" src="'+b.pic+'?v=1"><b>'+b.n+'</b><span class="st">'+'★'.repeat(b.r)+'☆'.repeat(4-b.r)+'　'+Y.RN[b.r]+'</span>'+(r.first?'<span class="new">新發現！</span>':'')+'<small><b style="font-size:14px">這隻 '+cm+' 公分'+(r.big?'，你抓過最大的！':'')+'</b></small><small>'+b.d+'</small><small class="u">雲湖昆蟲 '+Y.count('b')+' / 20'+(N.lent?'':'　・　'+Y.NETS[N.t].n+'還能用 '+max(0,Y.netLeft(N.t))+' 次')+'</small></div>';Y.ui.append(c);const off=()=>{if(c.done)return;c.done=1;c.classList.add('out');setTimeout(()=>c.remove(),400)};c.onclick=off;setTimeout(off,r.first?4200:2800);const n=Y.count('b');if(r.first&&[8,12,16].includes(n))setTimeout(()=>Y.toast('雲湖昆蟲登錄 '+n+' 種了！湖邊好像多了一種傳說中的蟲……',4200),r.first?4600:3000)}
 /* ---------- 每一格 ---------- */
-let wasIn=false;
-function frame(dt,free){const story=!!(H.cam||H.view||document.body.classList.contains('lkpaint'));for(const o of list)for(const q of [o.m,o.sh,o.gl,...(o.pals||[])])if(q)q.visible=!story;tick-=dt;if(tick<=0){tick=2;if(!story&&list.length<MAX)spawn()}
+function frame(dt,free){const story=!!(H.cam||H.view||document.body.classList.contains('lkpaint'));for(const o of list)for(const q of [o.m,o.sh,o.gl,...(o.pals||[])])if(q)q.visible=!story;
+ lureFrame(dt,free);
+ if(!menu&&(tick-=dt)<=0){
+  tick=2;
+  if(!story&&list.length<MAX){
+   const l=current();
+   if(!l||blocked(l))spawn();
+   else if(free&&canLure())attract(l)
+  }
+ }
  let best=null,bd=9;for(const o of [...list]){o.age+=dt;const P=o.m.position;o.em??=o.m.material.emissiveIntensity;o.m.material.emissiveIntensity=o.em+(o.b.id==='lake_danqing'?.12:.24)*Y.night();/* 晚上稍微亮一點，才找得到 */if(o.catching){_p.set(0,-.12,-.7).applyQuaternion(X.camera.quaternion).add(X.camera.position);P.lerp(_p,min(1,dt*8));o.m.scale.multiplyScalar(max(.5,1-dt*4));if(o.m.scale.x<.08)drop(o);continue}move(o,dt);const d=hypot(P.x-X.x,P.z-X.z);/* 時間過了，走遠一點就回家去 */if(d>45||o.age>120&&d>5||o.age>200||d>7&&!o.lab&&!Y.isOut(o.b)){drop(o);continue}const a=atan2(P.x-X.x,X.z-P.z)-X.yaw,off=abs(atan2(sin(a),cos(a))),R=o.k==='water'||o.b.id==='lake_hexin'||o.gy===.5&&FLY(o.k)?3.5:o.path?2.7:2.4;if(d<R&&(off<1.15||d<.8)&&!o.tx&&abs(P.y-X.elev-1.1)<2.6){const s=d+off*.8-(o.b.r>=3?1:0);if(s<bd){bd=s;best=o}}}
  near_=best;for(let i=inks.length-1;i>=0;i--){const q=inks[i];q[1]+=dt;q[0].material.opacity=.8*(1-max(0,q[1]-4)/4);if(q[1]>8)wipe(i)}if(swing)swingStep(dt);
  const show=!!best&&free&&!swing&&!Y.fishing?.();btn.hidden=!show;if(show){const N=Y.net(),t='🦋 抓'+(best.b.r>=3?'（'+Y.RN[best.b.r]+'！）':'')+(N?'':'（沒有網子）');if(btn.textContent!==t)btn.textContent=t}const two=show&&Y.nets().length>1;sw.hidden=!two;if(two){const N=Y.net(),t='🔁 '+Y.NETS[N.t].n.replace('捕蟲網','網')+' '+N.u+' 次（換）';if(sw.textContent!==t)sw.textContent=t}}
 function enter(){solid=stalks=heads=blades=null;tcache.clear();list=[];inks=[];tick=1.2;Y.bugs.forEach((b,i)=>setTimeout(()=>texOf(b),900+i*120))}
-function leave(){for(const o of [...list])drop(o);while(inks.length)wipe(0);if(swing){swing.g.parent?.remove(swing.g);swing=null}btn.hidden=sw.hidden=true}
+function leave(){closeLures();lureBtn.hidden=true;lureUI=0;for(const o of [...list])drop(o);while(inks.length)wipe(0);if(swing){swing.g.parent?.remove(swing.g);swing=null}btn.hidden=sw.hidden=true}
 btn=Y.chip('bug','🦋 抓');btn.onclick=swingNet;sw=Y.chip('sw','');sw.onclick=Y.netNext;
+lureBtn=Y.chip('bugBait','蟲餌');lureBtn.onclick=openLures;
 Y.parts.push({enter,leave,frame});
 Y.bugDev={get list(){return list},spawn,place,pick,drop,swingNet,tryCatch,sure:v=>tryCatch.sure=v,clear(){for(const o of [...list])drop(o)},hold(v){tick=v?1e9:0},get near(){return near_},get why(){return lastWhy},HOME,COMMON,AT,PINE,daisy,bamboo,sp,card};
 })();

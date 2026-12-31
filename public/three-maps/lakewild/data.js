@@ -1,4 +1,4 @@
-/* 雲湖的 20 種昆蟲、20 種魚、30 種雲湖拾珍（昆蟲和魚的名單：主委 12/26 00:40；圖和模型：主委 12/26 02:49、02:55）。
+/* 雲湖的 20 種昆蟲、20 種魚、40 種雲湖拾珍（昆蟲和魚的名單：主委 12/26 00:40；圖和模型：主委 12/26 02:49、02:55）。
    雲湖地圖和主遊戲的圖鑑都讀這一份。機率照望月丘陵（主委 02:49「參照望月丘陵」）：
    昆蟲：傳說 150 隻出 1 隻，同時只會有一隻；登錄 8、12、16 種，開啟第 1、2、3 種傳說。其他的，在牠住的地方每一種 1/13。
    魚：常見 9、少見 5、稀有 2，用對餌 ×5；傳說要登錄夠多種、站對地方、用對餌。
@@ -84,19 +84,29 @@ const digs=[
  ["yh_dig_17","荷葉小鴨圖",1,null,500,"","畫上只有一隻鴨，據說原作裡有兩隻。","待鑑藏品"],
  ["yh_dig_18","赤玉錦鯉珮",3,580,143,"洞","尾巴繞成半個圈，正好可以穿一條祈福的紅繩。","湖畔拾遺"],
  ["yh_dig_19","停夏蜓珀",3,780,107,"竹","透過琥珀看湖面，蜻蜓的翅膀好像又搧了一下。","湖畔拾遺"],
- ["yh_dig_20","小洞天湖石",1,65,572,"瀑","從最大的石洞望進去，遠山剛好縮成一座盆景。","湖畔拾遺"],
- ["yh_dig_21","浮光珠蚌",2,180,357,"岸","兩片蚌殼收起了晚霞，中間還夾著一顆小月亮。","湖畔拾遺"],
- ["yh_dig_22","古湖魚骨石",2,260,286,"瀑","從魚尾數到魚頭，小盞數了三次，三次都不一樣。","湖畔拾遺"],
+ ["yh_dig_20","小洞天湖石",1,65,390,"瀑","從最大的石洞望進去，遠山剛好縮成一座盆景。","湖畔拾遺"],
+ ["yh_dig_21","浮光珠蚌",2,180,257,"岸","兩片蚌殼收起了晚霞，中間還夾著一顆小月亮。","湖畔拾遺"],
+ ["yh_dig_22","古湖魚骨石",2,260,196,"瀑","從魚尾數到魚頭，小盞數了三次，三次都不一樣。","湖畔拾遺"],
  ["yh_dig_23","霞光晶蓮",4,880,71,"洞","洞裡照不到日光，它卻記得雲湖傍晚的顏色。","湖畔拾遺"],
- ["yh_dig_24","睡醒的蓮蓬",1,25,1071,"岸","埋了這麼久，還是有一顆蓮子搶先探出了頭。","湖畔拾遺"],
- ["yh_dig_25","半截晚風笛",1,65,643,"竹","只剩半截，吹不成曲子，倒是特別會學風聲。","湖畔拾遺"],
- ["yh_dig_26","三願銅錢",1,50,714,"佛","紅線串了三枚錢。有兩枚磨亮了，還剩一個願望沒許。","湖畔拾遺"],
- ["yh_dig_27","偷睡貓硯",2,360,214,"碑","小盞寫到第三行就沒墨了。他說是貓偷偷喝掉的。","湖畔拾遺"],
- ["yh_dig_28","一盞河燈",1,95,500,"茶","燈底寫著「希望明天也有人陪我喝茶」。","湖畔拾遺"],
- ["yh_dig_29","報春青鳥哨",1,85,536,"菊","輕輕一吹，隔壁樹上的鳥居然回了一聲。","湖畔拾遺"],
- ["yh_dig_30","梅雪紫玉梳",2,220,286,"梅","梳背上的一朵小梅花，摸起來比玉還涼。","湖畔拾遺"]
+ ["yh_dig_24","睡醒的蓮蓬",1,25,680,"岸","埋了這麼久，還是有一顆蓮子搶先探出了頭。","湖畔拾遺"],
+ ["yh_dig_25","半截晚風笛",1,65,440,"竹","只剩半截，吹不成曲子，倒是特別會學風聲。","湖畔拾遺"],
+ ["yh_dig_26","三願銅錢",1,50,490,"佛","紅線串了三枚錢。有兩枚磨亮了，還剩一個願望沒許。","湖畔拾遺"],
+ ["yh_dig_27","偷睡貓硯",2,360,174,"碑","小盞寫到第三行就沒墨了。他說是貓偷偷喝掉的。","湖畔拾遺"],
+ ["yh_dig_28","一盞河燈",1,95,320,"茶","燈底寫著「希望明天也有人陪我喝茶」。","湖畔拾遺"],
+ ["yh_dig_29","報春青鳥哨",1,85,296,"菊","輕輕一吹，隔壁樹上的鳥居然回了一聲。","湖畔拾遺"],
+ ["yh_dig_30","梅雪紫玉梳",2,220,286,"梅","梳背上的一朵小梅花，摸起來比玉還涼。","湖畔拾遺"],
+ ["yh_dig_31","小盞的紙帆船",1,85,325,"岸","船底畫了兩個小人。一個綁著雙髻，另一個，跟你今天穿得好像。","湖畔拾遺"],
+ ["yh_dig_32","打瞌睡的蛙鼓",2,260,155,"瀑","敲一下，青蛙睜一隻眼。再敲一下，牠把另一隻也閉上了。","湖畔拾遺"],
+ ["yh_dig_33","捲雲琉璃風鈴",2,190,210,"鐘","大鐘響完，這一聲小小的叮，總要晚半拍才追上。","湖畔拾遺"],
+ ["yh_dig_34","桂花蜜一罈",1,95,290,"茶","罈口綁得好緊。茶婆婆說，上回小盞只說要嚐一口。","湖畔拾遺"],
+ ["yh_dig_35","抱月白玉兔",3,620,70,"洞","月亮只剩彎彎一角，牠還是得用兩隻手，才抱得住。","湖畔拾遺"],
+ ["yh_dig_36","一隻牡丹繡鞋",2,280,110,"菊","鞋尖沾著花粉。菊花仙堅持，當時她只轉了三圈。","湖畔拾遺"],
+ ["yh_dig_37","盛夏流螢籠",2,220,190,"竹","籠門明明開著，一到傍晚，老朋友們還是會飛回來。","湖畔拾遺"],
+ ["yh_dig_38","笑獅朱砂印",3,480,110,"碑","爺爺每蓋一次印，小獅子就在紙上多笑一回。","湖畔拾遺"],
+ ["yh_dig_39","落梅紫綢傘",2,260,160,"梅","傘上原來只有枝椏。走過梅林，花就一朵朵落在傘上了。","湖畔拾遺"],
+ ["yh_dig_40","金鯉躍雲塔",4,1280,30,"佛","塔裡亮著一盞燈。把耳朵湊近，還聽得見金鯉躍出水面的聲音。","湖畔拾遺"]
 ].map(([id,n,r,p,w,at,d,category],i)=>({no:i+1,id,n,r,p,w,at,d,category,
- where:at?WHERE[at]+'比較容易挖到':'雲湖各處',pic:'/dig/'+id+'.webp',
+ where:at?WHERE[at]+'比較容易挖到':'雲湖各處',pic:'/dig/'+id+(i<30?'.webp':'.png'),
  reserve:category==='任務茶具'?1:0}));
 /* 雲湖座標與昆蟲棲地相同。以裂縫的位置判定，交疊時同一件最多加權一次。 */
 const digAreas=[['梅',-14,55,12],['竹',60,18,24],['菊',27,48,10],['瀑',11,56,10],
@@ -121,6 +131,17 @@ function digPick(x,z,rand=Math.random){
  return curios[curios.length-1]
 }
 const by=o=>Object.fromEntries(o.map(q=>[q.id,q])),bugBy=by(bugs),fishBy=by(fish),digBy=by(digs);
+// 專屬餌沿用小鎮挖掘物的背包鍵。溪釣、海釣數字索引和取回碼維持原樣。
+const lures=Object.create(null);
+for(const [item,id] of [['01','longli'],['02','yunyao'],['03','jiangshan'],['04','danqing'],['05','liuli'],['06','junzi']]){
+ const q=digBy['yh_dig_'+item],key='dig:'+q.id,target=fishBy['lake_'+id]||bugBy['lake_'+id];
+ const kind=target.bait!=null?'f':'b';
+ lures[key]={key,n:q.n,pic:q.pic,id:target.id,kind,base:target.bait,factor:5};
+ target.lure=key;
+ q.d+=' '+(kind==='f'?'雲湖釣魚時點「換」選餌。':'在雲湖點「蟲餌」選用。')+'登錄 '+target.gate+' 種'+(kind==='f'?'魚':'昆蟲')+'後，'+whenFor(target)+'，'+target.n+(kind==='f'?'咬餌':'出現')+'機率提高到 5 倍。';
+}
+function whenFor(t){return (t.t==='0'?'清晨':t.t==='3'?'晚上':t.t==='1'?'白天':'')+(t.need?'用'+t.need:'')+(t.where||t.at)}
+const food=f=>baits[f.bait]+(f.lure?'或'+lures[f.lure].n:'');
 /* 模型：一條魚一個檔，同一張貼圖共用。頭朝 -X、背朝 +Y、身長＝1 */
 const geo=new Map(),tx=new Map();
 const model=(T,f,base='/three-maps/models/fish/')=>{if(!geo.has(f.id)){const t=tx.get(f.tex)||new Promise((ok,no)=>new T.TextureLoader().load(base+'t'+f.tex+'.webp?v=1',q=>{q.encoding=T.sRGBEncoding;q.flipY=false;q.anisotropy=4;ok(q)},undefined,no));tx.set(f.tex,t);const g=new Promise((ok,no)=>new T.GLTFLoader().load(base+String(f.no).padStart(2,'0')+'.glb?v=1',ok,undefined,no));const p=Promise.all([g,t]).then(([g,map])=>{const m=g.scene.getObjectByProperty('isMesh',true);m.material=new T.MeshPhysicalMaterial({map,side:T.DoubleSide,roughness:.36,metalness:.035,clearcoat:.42,clearcoatRoughness:.22,emissive:new T.Color('#fff'),emissiveMap:map,emissiveIntensity:.08});m.name=f.id;return m});p.catch(()=>{geo.delete(f.id);tx.delete(f.tex)});geo.set(f.id,p)}return geo.get(f.id)};
@@ -133,4 +154,4 @@ let rodTx=null;const rodJS=T=>{const lin=c=>new T.Color(c).convertSRGBToLinear()
  /* 小玉山 */const jade=std('#2fa184',{roughness:.22,emissive:lin('#0c3a30')}),blue=std('#2a72b4',{roughness:.22,emissive:lin('#0a2038')});[[0,.085,.030,jade],[.026,.056,.022,blue],[-.025,.050,.021,blue]].forEach(([x,h,r,m])=>{const o=add(new T.ConeGeometry(r,h,5),m,y0+.268*H+h/2-.004,.030);o.position.x=x;o.rotation.y=x*20});const base=add(new T.SphereGeometry(.045,14,8),gd,y0+.266*H,.026);base.scale.set(1.05,.30,.62);
  return G};
 const when=t=>({'0':'清晨','1':'白天','2':'黃昏','3':'晚上','01':'清晨和白天','03':'晚上和清晨'})[t]||'整天';
-return {RN,when,WHERE,bugs,fish,digs,digPick,oldDigIds,baits,rods,bugBy,fishBy,digBy,model,rodJS,KEY:'yunhu.wild.v1'}})();
+return {RN,when,WHERE,lures,food,bugs,fish,digs,digPick,oldDigIds,baits,rods,bugBy,fishBy,digBy,model,rodJS,KEY:'yunhu.wild.v1'}})();

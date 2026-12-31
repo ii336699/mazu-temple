@@ -68,7 +68,8 @@ assert.match(rows({main:17}).side[10].html,/先找老漁翁完成「雲湖三寶
 assert.match(rows({main:17}).side[11].html,/傳說魚/);
 c.bag.lf.inv.push(['lake_longli',121.5]);
 page=rows({main:17});
-assert.equal(page.side[11].status,'可接取');assert.match(page.side[9].html,/先找老漁翁完成「就差這一條/);
+assert.equal(page.side[11].status,'可接取');assert.equal(page.side[9].status,'可接取');
+assert.equal(rows({main:17,side:{cl_s10:1}}).side[10].status,'可接取');
 page=rows(accountA,{S:{main:17,part:{fly:2}},sideOn:{id:'cl_s11'},antlerOn:()=>true,H:{goalText:'<去渡口>'}});
 assert.equal(page.side[10].status,'進行中');assert.equal(page.side[10].html,'&lt;去渡口&gt;');
 assert.doesNotMatch(page.active.html,/去渡口/);

@@ -33,7 +33,7 @@ const walk=(x,z)=>{
  }
  return d>1.3||abs(ground(x,z)-ground(p.x,p.y))<.95
 };
-const open=(x,z)=>id==='cloudlake'&&zone?(me().pos.x-ox>77?EM.walk(x-ox,z):hypot(x-ox-2,z+9)>4.9/* 湖心塔的牆 */):id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds);
+const open=(x,z)=>id==='cloudlake'&&zone?(hypot(x-ox-2,z+9)>4.9&&!zone.caveWall?.(x-ox,z)):id!=='shuge'||!zone||(b=>x-ox>b[0]+.2&&x-ox<b[1]-.2&&z>b[2]+.2&&z<b[3]-.2)(zone.bounds);
 /* 跟著實際三角網格走。岔路用最近步道估高時，跨一步可能突然相差近一公尺。
    坡地沿著相同半徑抬鏡頭，不把地面當牆壁逐格縮放。 */
 function slopeCamera(from,to,out){

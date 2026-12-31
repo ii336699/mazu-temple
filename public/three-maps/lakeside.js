@@ -321,7 +321,30 @@ async function wreath(id,k,need=18){const o=snap(21.5,45.6),y=X.zone.ground(...o
 async function ferry(id,k){const boat=X.scene.getObjectByName('繫舟'),b0=boat.position.clone(),br=boat.rotation.y,W=.5,R=env.rng(env.S.seed+5);
  /* 路線：渡口 → 湖心塔西邊 → 塔和小島中間 → 東北邊的沙灘。兩旁實際量過都是水 */
  const cv=new T.CatmullRomCurve3([[3.6,26.6],[9.5,24.6],[16.5,22.6],[22.6,18.0],[22.0,12.4],[15.6,11.0],[8.4,14.6],[1.0,14.4],[-6.4,11.6],[-10.6,5.4],[-12.4,-2],[-9.0,-12],[-3.4,-19.1],[4.5,-27],[15,-33.4],[25,-36.4],[33.7,-36.5]].map(p=>new T.Vector3(p[0],0,p[1])),false,'centripetal'),D=cv.getLength(),fr=s=>{const t=clamp(s/D),p=cv.getPointAt(t),d=cv.getTangentAt(t);return {x:p.x,z:p.z,dx:d.x,dz:d.z}},at=(s,u)=>{const f=fr(s);return [f.x-f.dz*u,f.z+f.dx*u]};
- const room=s=>{let a=5.2,b=5.2;for(let q=.6;q<5.2;q+=.4){const [x,z]=at(s,-q);if(X.zone.ground(x,z)>.22){a=q-1.1;break}}for(let q=.6;q<5.2;q+=.4){const [x,z]=at(s,q);if(X.zone.ground(x,z)>.22){b=q-1.1;break}}return [-max(.6,a),max(.6,b)]},ROOM=[];for(let i=0;i<=120;i++)ROOM.push(room(D*i/120));const lim=s=>ROOM[clamp(floor(s/D*120),0,120)];
+ // 水線按地面三角形與塔基外沿量。先留船舷及轉舵時的船頭空間，
+ // 再沿航道往前、往後收窄，讓船在過彎前就逐漸回正。
+ // 船長 4.5，半長 2.25 再留 .55 給水線取樣、船頭和轉彎的誤差。
+ const steps=Math.ceil(D*2),ROOM=[],clearance=2.8,travel=5.2;
+ function room(i,side){
+  const f=fr(i*D/steps);
+  for(let q=.25;q<=travel+clearance;q+=.25){
+   const x=f.x-f.dz*q*side,z=f.z+f.dx*q*side;
+   if(hypot(x-2,z+9)<7.72||X.zone.ground(x,z,true)>W-.16)return clamp(q-clearance,0,travel);
+  }
+  return travel;
+ }
+ for(let i=0;i<=steps;i++)ROOM.push([-room(i,-1),room(i,1)]);
+ ROOM[steps]=[0,0]; // 木船在沙灘中央靠岸，山羊才不會隔著一段水跳上岸。
+ function taper(i,j){
+  const r=ROOM[i],prev=ROOM[j],step=.43*D/steps;
+  r[0]=max(r[0],prev[0]-step);r[1]=min(r[1],prev[1]+step);
+ }
+ for(let i=1;i<=steps;i++)taper(i,i-1);
+ for(let i=steps-1;i>=0;i--)taper(i,i+1);
+ const lim=s=>{
+  const t=clamp(s/D)*steps,i=min(floor(t),steps-1),a=ROOM[i],b=ROOM[i+1];
+  return [mix(a[0],b[0],t-i),mix(a[1],b[1],t-i)];
+ };
  const gt=F.make('goat');for(let i=0;i<60&&!gt.userData.real;i++)await wait(50);alive(id);boat.rotation.order='YXZ';boat.updateMatrixWorld(true);
  let r,s=0,u=0,v=0,hd=0,st=0,want=0,hits=0,lit=0,done=false,stun=0,gu=0,gw=0,gnext=7,first=true;const sm=x=>x*x*(3-2*x);
  try{const f0=fr(0);r=await PL.play(id,{c:[f0.x+f0.dx*2,1.2,f0.z+f0.dz*2],R:2.6,dir:[-f0.dx,.40,-f0.dz],hint:'左右拖，轉船頭',how:['送山羊過湖','手指左右拖，船就往那邊轉。','從兩盞水燈中間划過去。','山羊靠哪邊，船就往哪邊歪！']},async c=>{
@@ -334,11 +357,11 @@ async function ferry(id,k){const boat=X.scene.getObjectByName('繫舟'),b0=boat.
    c.add(gt,0,0,0);let px=0,auto=false,oar=0,sd0=1,land=0;const eye=c.cam.position.clone(),look=new T.Vector3(f0.x+f0.dx*3,1,f0.z+f0.dz*3),ap=H.cam.apply.bind(H.cam);H.cam.apply=dt=>{ap(dt);c.cam.position.copy(eye);c.cam.lookAt(look);c.cam.position.add(c.off)};H.brush={auto(){auto=true},skip(){s=D-5}};
    c.down=e=>{px=e.clientX;want=0};/* 像會跟著手指走的搖桿：往回一動，船馬上轉向 */c.move=e=>{const g=c.el.clientWidth*.16;want=(e.clientX-px)/g;if(abs(want)>1){want=Math.sign(want);px=e.clientX-want*g}};c.up=()=>want=0;const kd=e=>{const q={ArrowLeft:-1,a:-1,A:-1,ArrowRight:1,d:1,D:1}[e.key];if(q){want=e.type==='keydown'?q:0;e.preventDefault();e.stopPropagation()}};addEventListener('keydown',kd,true);addEventListener('keyup',kd,true);c.over.then(()=>{removeEventListener('keydown',kd,true);removeEventListener('keyup',kd,true)});
    c.mid('對岸的沙灘，出發！',1600);let lastHint=-1;
-   c.tick=(dt,t)=>{if(land){landing(dt,t);return}const L=lim(s);if(auto){const g=gate.find(g=>g.s>s-.2)||{u:0,s:D},l=lv.find(l=>!l.h&&l.s>s-.6&&l.s-s<4.5&&abs(l.u-u)<1.9);want=clamp(((l?(l.u>=g.u?l.u-2.3:l.u+2.3):g.u)-u)*1.1-hd*1.6-gu*.4,-1,1)}
+   c.tick=(dt,t)=>{if(land){landing(dt,t);return}if(auto){const g=gate.find(g=>g.s>s-.2)||{u:0,s:D},l=lv.find(l=>!l.h&&l.s>s-.6&&l.s-s<4.5&&abs(l.u-u)<1.9);want=clamp(((l?(l.u>=g.u?l.u-2.3:l.u+2.3):g.u)-u)*1.1-hd*1.6-gu*.4,-1,1)}
     stun=max(0,stun-dt);v+=((stun>0?1.0:3.9)-v)*min(1,dt*1.5);
     /* 山羊想去哪邊，船就往哪邊歪 */
     gnext-=dt;if(gnext<0){gw=gw?0:(random()<.5?-1:1);gnext=gw?2.4:4+random()*2.4;if(gw){c.mid(first?(gw<0?'山羊往左邊靠了，往右拉回來！':'山羊往右邊靠了，往左拉回來！'):['山羊：咩。（想看魚）','山羊：咩！（想吃荷葉）','山羊：咩？（在看自己的倒影）'][floor(random()*3)],first?2200:1500);first=false;G.tone(300,.18,'triangle',.05)}}
-    gu+=(gw-gu)*min(1,dt*3);st+=(want-st)*min(1,dt*5);hd+=((st*.66+gu*.20)-hd)*min(1,dt*2.6);const ds=cos(hd)*v*dt;s=min(D,s+ds);u+=sin(hd)*v*dt;if(u<L[0]){u=L[0];hd=max(hd,.04)}if(u>L[1]){u=L[1];hd=min(hd,-.04)}
+    gu+=(gw-gu)*min(1,dt*3);st+=(want-st)*min(1,dt*5);hd+=((st*.66+gu*.20)-hd)*min(1,dt*2.6);const ds=cos(hd)*v*dt;s=min(D,s+ds);u+=sin(hd)*v*dt;const L=lim(s);if(u<L[0]){u=L[0];hd=max(hd,.04)}if(u>L[1]){u=L[1];hd=min(hd,-.04)}
     const f=fr(s),p=at(s,u),yaw=atan2(f.dx,f.dz)-hd,fx=sin(yaw),fz=cos(yaw),rx=-fz,rz=fx;boat.position.set(p[0],.645+.03*sin(t*.9),p[1]);boat.rotation.set(.012*sin(t*1.1),yaw,-gu*.13-.02*sin(t*1.7));
     gt.position.set(p[0]-fx*1.30+rx*gu*.30,boat.position.y+.10+(stun>.6?.12*abs(sin(t*16)):0),p[1]-fz*1.30+rz*gu*.30);gt.rotation.y=yaw-gu*.95+.10*sin(t*.5);gt.rotation.z=-gu*.13;gt.scale.setScalar(.86);const hh=gt.userData.body?.userData?.goat;if(hh)hh.rotation.x=gu?.35*abs(gu)+.08*sin(t*6):.06*sin(t*2);
     for(const g of gate){for(const m of g.m){m.position.y=W+.02*sin(t*1.3+g.s);m.userData.w.scale.setScalar((g.on?2.1:1.0)+.12*sin(t*5+g.s))}if(!g.on&&s>g.s){g.on=abs(u-g.u)<g.half+.25?1:-1;if(g.on>0){lit++;c.thump(.3);const n=[330,349,392,440,494,523,587,659,698,784,880,988,1047,1175,1319][min(14,lit-1)];G.tone(n,.9,'sine',.11);G.tone(n*2.01,.5,'sine',.03);for(const m of g.m){m.userData.f.material.color.set('#fff3c4');ringAt(c,m.position.x,W+.04,m.position.z,'#ffe3a0',1.3)}}else{g.on=0;g.s=-99;c.mid('沒對準水燈，下一對！',1100)}}}

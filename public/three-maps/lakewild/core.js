@@ -54,10 +54,32 @@ const netNext=()=>{const o=nets(),n=net();if(o.length<2||!n)return;W.pick.net=o[
 /* 江山竿：拿雲湖的傳說魚跟老漁翁換的，拿到就能用；測試版先借 */const hasJS=()=>!!(lf().rods&(1<<13))||ST.S.got.some(g=>g.name==='江山竿')||TEST&&ST.S.jsRod!==0;
 const rodsOwn=()=>{const d=lf(),m=d.rods|0||(d.rod?d.rod>=2?0b1000011:1:0);return Y.rods.map((r,i)=>i).filter(i=>Y.rods[i].js?hasJS():boss()||m&(1<<Y.rods[i].bit))};
 const rod=()=>{let o=rodsOwn();if(!o.length)return TEST?{...Y.rods[0],i:0,lent:1}:null;const e=Y.rods.findIndex(r=>r.bit===(lf().eqF|0)-1),i=o.includes(W.pick.rod)?W.pick.rod:o.includes(e)?e:o[o.length-1];return {...Y.rods[i],i}};
-const baitN=i=>boss()?99:max(0,((lf().bait||[])[i]|0)-(W.q.bait[i]|0));
+const lureBag=()=>window.YUNHU_EMBED&&window.MZ_LIFEX?.GI?window.MZ_LIFEX:null;
+const baitN=i=>{
+ if(Y.lures[i]){
+  const owner=js('mz.id','')||'';
+  if(W.who&&owner&&W.who!==owner)return 0;
+  const inv=lureBag()?.GI()||js('mz.bag',null)?.lf?.gi;
+  return max(0,(inv?.[i]|0)-max(0,W.q.bait[i]|0));
+ }
+ if(!Number.isInteger(i)||i<0||i>=Y.baits.length)return 0;
+ return boss()?99:max(0,((lf().bait||[])[i]|0)-(W.q.bait[i]|0));
+};
 const baitsOwn=()=>Y.baits.map((n,i)=>i).filter(i=>TEST||baitN(i)>0);
 const bait=()=>{const o=baitsOwn();if(!o.length)return -1;return o.includes(W.pick.bait)?W.pick.bait:o.find(i=>baitN(i)>0&&i===(lf().bF|0)-1)??o.find(i=>baitN(i)>0)??o[0]};
-const baitUse=i=>{if(boss()||baitN(i)<=0)return;W.q.bait[i]=(W.q.bait[i]|0)+1;save()};
+const baitUse=i=>{
+ if(Y.lures[i]){
+  if(baitN(i)<1)return false;
+  const lx=lureBag();
+  if(lx?.giAdd&&lx.save){lx.giAdd(i,-1);lx.save();bagT=-9e9;return true}
+ }else{
+  if(!Number.isInteger(i)||i<0||i>=Y.baits.length)return false;
+  if(boss()||baitN(i)<=0)return TEST||boss();
+ }
+ W.q.bait[i]=(W.q.bait[i]|0)+1;
+ try{localStorage.setItem(Y.KEY,JSON.stringify(W));return true}
+ catch{if(!--W.q.bait[i])delete W.q.bait[i];return false}
+};
 const fishToday=()=>{if(W.fd.d!==today())W.fd={d:today(),n:0};return W.fd};
 /* 小鎮背包裡有沒有這樣飾品（姜太公護符：不戴也多釣 20 次） */const hasAcc=id=>{try{return !!JSON.parse(localStorage.getItem('mz.bag')).acc.owned[id]}catch(e){return false}};
 const fishLeft=()=>{if(boss()||TEST)return 99;const d=lf().fd,m=d&&d.d===today()?d:{n:0};return 30+(m.jb||hasAcc('jtgfu')?20:0)+(have('f','lake_jiangshan')?5:0)-(m.n|0)-W.q.f.filter(q=>floor((q[2]+288e5)/864e5)===today()).length};
