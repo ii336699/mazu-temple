@@ -772,7 +772,7 @@ function makeElectric(s){
 function asset(id){
  let ref=cache.get(id);
  if(!ref){
-  const file=assets+id+'.bin';
+  const file=assets+id+'.bin'+(id==='old'?'?v=lotus2':'');
   ref={count:0,timer:0};
   ref.job=parse(file).catch(e=>{if(cache.get(id)===ref)cache.delete(id);throw e});
   cache.set(id,ref);
