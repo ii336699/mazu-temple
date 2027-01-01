@@ -539,6 +539,25 @@ async function syncTea(st, uid, full, previous) {
 
 export class Lobby extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
+  /* 香客留言的副本（主委 1/2 07:20「我要你能自動讀取 不用我貼」）：另外抄一份到 D1 資料庫 mazu-msgs，主委的 Claude 從 Cloudflare 那邊讀。
+     只抄時間、名字、內容、有幾張圖、回覆過沒有；玩家 ID 和圖片不抄。遊戲裡看留言照舊用 msgs；資料庫壞了或沒接上，留言一樣收得到。 */
+  async msgCopy(list) {
+    const db = this.env.MSGS; if (!db || !list.length) return false;
+    for (let i = 0; i < list.length; i += 200) {
+      const rows = list.slice(i, i + 200).filter(o => o && o.at).map(o => [o.at, String(o.name || "香客"), String(o.text || ""), (o.im || []).length, o.reply ? 1 : 0]);
+      await db.prepare("INSERT OR REPLACE INTO msgs (at, name, text, img, replied) SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]'), json_extract(value,'$[2]'), json_extract(value,'$[3]'), json_extract(value,'$[4]') FROM json_each(?1)").bind(JSON.stringify(rows)).run();
+    }
+    return true;
+  }
+  /* 第一次（或上次沒抄成）把留著的全部抄過去；遊戲裡已經擠掉的舊留言，副本也跟著刪 */
+  msgSync(one) {
+    this.ctx.waitUntil((async () => { try {
+      if (!this.env.MSGS) return; const done = await this.ctx.storage.get("msgD1");
+      if (done && !one) return; const all = (await this.ctx.storage.get("msgs")) || [];
+      if (!(await this.msgCopy(done ? [one] : all))) return; if (!done) await this.ctx.storage.put("msgD1", 1);
+      if (all.length >= 1000) await this.env.MSGS.prepare("DELETE FROM msgs WHERE at < ?1").bind(all[all.length - 1].at).run();
+    } catch (e) { try { await this.ctx.storage.delete("msgD1"); } catch {} console.warn("留言副本", String(e && e.message || e).slice(0, 200)); } })());
+  }
   // 只讓同一帳號的讀檔、存檔、遷移和交件依序執行，避免早先的存檔在交件交易後才寫回。
   async serialSave(uid, run) {
     const pending = this.pendingSaves ||= new Map();
@@ -788,6 +807,7 @@ export class Lobby extends DurableObject {
   async stMax(k, v) { const st = await this.stGet(); if (!(v > (st.mx[k] || 0))) return; st.mx[k] = v; this.stDirty = true; await this.stSave(); }
 
   async fetch(req) {
+    if (!this.msgSeen) { this.msgSeen = 1; this.msgSync(); }
     const url = new URL(req.url); try { await this.schedSeed(); } catch {} /* (once: the night market's default hours) */
     // 每日統計: things only the server sees are counted here; the pages send their own tallies to POST /stat
     const SRV_ST = { "/wish": "wish", "/lamp": "lamp", "/msg": "msg", "/zhan": "zhan", "/lanterns": "lanterns", "/reply": "reply", "/letters": "letter", "/hongbao": "hongbao", "/hbclaim": "hbclaim", "/nmrec": "nightMarket" };
@@ -1159,7 +1179,7 @@ export class Lobby extends DurableObject {
       const im = imgs.map((d, i) => "mi:" + now + "-" + i); for (let i = 0; i < imgs.length; i++) await this.ctx.storage.put(im[i], imgs[i]);
       const m = (await this.ctx.storage.get("msgs")) || []; const e = id ? { name, text, at: now, id } : { name, text, at: now }; if (im.length) e.im = im; m.unshift(e);
       for (const o of m.slice(1000)) if (o && o.im) for (const k of o.im) await this.ctx.storage.delete(k);
-      await this.ctx.storage.put("msgs", m.slice(0, 1000)); return json({ ok: true });
+      await this.ctx.storage.put("msgs", m.slice(0, 1000)); this.msgSync(e); return json({ ok: true });
     }
     if (url.pathname === "/announce" && req.method === "POST") {
       const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
@@ -1183,7 +1203,7 @@ export class Lobby extends DurableObject {
       const text = plain(b.text, 500), at = Number(b.at) || 0; if (!text || !at) return json({ ok: false });
       const m = (await this.ctx.storage.get("msgs")) || []; const msg = m.find(x => x.at === at);
       if (!msg || !msg.id) return json({ ok: false, noid: true });
-      const now = Date.now(); msg.reply = { text, at: now }; await this.ctx.storage.put("msgs", m);
+      const now = Date.now(); msg.reply = { text, at: now }; await this.ctx.storage.put("msgs", m); this.msgSync(msg);
       const key = "L:" + msg.id; const box = ((await this.ctx.storage.get(key)) || []).filter(l => now - l.at < LETTER_TTL);
       box.unshift({ at: now, text, q: msg.text.slice(0, 80) }); await this.ctx.storage.put(key, box.slice(0, 10));
       return json({ ok: true });
