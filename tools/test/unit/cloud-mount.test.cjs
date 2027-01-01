@@ -35,6 +35,8 @@ assert.ok((town.match(/meWalk/g)||[]).length<=22,'meWalk 只給自己走路用')
   assert.equal(g.out.mtHave('cloud'),false); assert.equal(g.L.lakeCloud(),true); assert.equal(g.L.lakeCloud(),false,'第二次不再發');
   assert.deepEqual(plain(d),{yhFin:1,cloud:1,mt:'cloud'}); assert.deepEqual(log,['save','prof']); assert.equal(g.out.mtCur(),'cloud');
   delete d.cloud; delete d.mt; d.sled=1; assert.equal(g.out.mtCur(),'sled'); g.me.sp=true; assert.equal(g.out.mtHave('cloud'),true); }
-assert.ok(/get finished\(\)\{return S\.main>=MAIN\.length\}/.test(read('three-maps/lake.js')));
+{ const m=read('three-maps/lake.js').match(/get finished\(\)\{return (.+?)\},/);assert.ok(m);
+  const fin=new Function('S','MAIN','SIDE','return '+m[1]),M=Array(32),Q=Array.from({length:12},(_,i)=>({id:'s'+i})),side=n=>Object.fromEntries(Q.slice(0,n).map(q=>[q.id,1]));
+  assert.equal(!!fin({main:32,side:side(11)},M,Q),false,'少一個小任務不算');assert.equal(!!fin({main:31,side:side(12)},M,Q),false,'大任務沒完不算');assert.equal(!!fin({main:32,side:side(12)},M,Q),true); }
 assert.ok(host.includes("import('/three-maps/finish.js")&&/export function show/.test(read('three-maps/finish.js')));
 console.log('雲朵坐騎 OK：新舊地圖過河、雲湖過湖、牆和高處照擋、完成只發一次');

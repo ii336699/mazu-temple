@@ -228,8 +228,8 @@ let hooked=false;function hook(){if(hooked)return;hooked=true;const P0=renderer.
    document.body.classList.toggle('yhCine',!!EM.cine);if(EM.cine||!on||!lsc)return;
    lightSync();if(sky)sky.visible=false;W.cfg='Y';scene.background=null;scene.fog=lsc.fog;this.autoClear=false;M.zone=null;if(M.gw)M.gw.visible=false;if(fe1>.5)mr.visible=false;return P0.call(this,s,c)
   }finally{mr.visible=mv;if(tw){if(camera.fov!==fv0){camera.fov=fv0;camera.updateProjectionMatrix()}camera.position.copy(c0);camera.quaternion.copy(q0);camera.updateMatrixWorld(true)}W.cfg='w';if(sky)sky.visible=k.sv;scene.background=k.bg;scene.fog=k.fog;this.autoClear=k.ac;this.toneMapping=k.tm;this.shadowMap.enabled=k.se;this.shadowMap.type=k.st;this.shadowMap.autoUpdate=k.au;M.zone=k.z;if(M.gw)M.gw.visible=on?k.gv:true;inside=0}}}
-/* ---------- 地圖完成（主委 1/2）：全部任務做完、獎勵卡也收起來了，播一次特效，再送雲朵坐騎。看過就記在背包裡 ---------- */
-let fin=false;
+/* ---------- 地圖完成（主委 1/2）：大任務和 12 個小任務全部做完、獎勵卡也收起來了，播一次特效，再送雲朵坐騎。看過就記在背包裡 ---------- */
+let fin=false,finN=0;
 const clearStage=()=>on&&id==='cloudlake'&&!busy&&!held&&!document.hidden&&!!EM?.ready()&&!!window.LakeStory?.canBook&&!document.querySelector('#sheet.open,#paper.open,#lkPic,#yhMap,#yw .ov:not([hidden]),#yhCover:not(.off)');
 async function finish(preview){
  if(fin||!clearStage())return false;
@@ -245,7 +245,7 @@ async function finish(preview){
   return true;
  }catch(e){console.warn('雲湖完成',e);return false}finally{fin=false}
 }
-setInterval(()=>{try{if(on&&!fin&&!E.noSave()&&window.LakeStory?.finished&&!E.LF()?.yhFin)finish()}catch(e){}},1200);
+/* 等「小任務完成」那行字收掉再播 */setInterval(()=>{try{const ok=on&&!fin&&!E.noSave()&&window.LakeStory?.finished&&!E.LF()?.yhFin&&clearStage();finN=ok?finN+1:0;if(finN>3){finN=0;finish()}}catch(e){}},1200);
 /* ---------- 出塔、回畫閣（舊的網頁上面那排有，接進小鎮以後要自己畫）；玩小遊戲的時候把小鎮的按鈕收起來，不要跟「先離開」疊在一起 ---------- */
 let outB=null,leaving=false;
 function exitReady(){

@@ -28,7 +28,8 @@ const PARTS={
  end2:[['渡口照水面、踩影子'],['小盞出門',{tag2:1},()=>GATE.kid]],
  mei:[['四姊妹吵架']],lan:[['問蘭花仙']],ju:[['問菊花仙']],
  bamboo:['敲竹子','搧風','看影子'].flatMap((t,i)=>[0,3,4,5].map(r=>['找竹仙　'+t+(r?'　第 '+(r+1)+' 回合':''),{zh:i*6+r,z6:1},[SPOT[i].c[0],SPOT[i].c[1]+5]])),
- last:[['山亭和好、合唱']],film:[['小盞晚上回來，接片尾《相伴》',{},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]],['片尾《相伴》還沒看完',{home:1},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]]]};
+ last:[['山亭和好、合唱']],film:[['小盞晚上回來，接片尾《相伴》',{},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]],['片尾《相伴》還沒看完',{home:1},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4]],
+  /* 看「地圖完成」特效用的：看過的也能再看一次 */['12 個小任務都做完，接片尾和地圖完成',{},()=>[GATE.kid[0]+.7,GATE.kid[1]-4.4],()=>{const d=window.MZ_LIFEX?.LF?.();if(d)delete d.yhFin;return SIDE.map(q=>q.id)}]]};
 const isle=[-12.6,-19.1];isle.exact=1;
 const SP={cl_s02:[['從頭',{sit:0}],['數風鈴',{sit:1}],['跟著呼吸',{sit:2}]],cl_s03:[['從頭',{tea:0}],['倒三杯茶',{tea:.5},[59,-62.6]],['猜哪杯是小盞泡的',{tea:1},[59,-62.6]]],
  cl_s05:[['從頭',{lan5:0}],['剩最後一次',{lan5:4}]],cl_s10:[['從頭',{dragon:0,clue:null}],['看三個痕跡',{dragon:1,clue:[]}],['老漁翁拿出宣紙',{dragon:2,clue:null}],['搭船釣擬龍魚',{dragon:3,clue:null},P.灣]],
