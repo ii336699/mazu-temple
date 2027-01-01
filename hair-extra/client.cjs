@@ -12,7 +12,17 @@ module.exports=function client(h,more){
   if(!old[49].endsWith(' A4')||!old[56].endsWith(' B5'))throw Error('Unexpected A/B order')
   old[49]=old[56]=null
   sub('const HAIRS='+names+';', 'const HAIRS='+JSON.stringify(old.concat(more))+';')
-  sub('const HAIR3_AVG='+colors+',','const HAIR3_AVG='+JSON.stringify(JSON.parse(colors).concat(more.map(()=>'#1c37b2')))+',')
+  // Three r128 uses linear COLOR_0 data for dyeGain. These are the actual
+  // per-mesh means of the two six-style packs, in the same order as names.
+  const means=['#1533a5','#1533a5','#1533a4','#1432a1','#1432a2','#1533a3',
+               '#1432a2','#1432a2','#1432a1','#1534a6','#1432a2','#1432a2']
+  sub('const HAIR3_AVG='+colors+',','const HAIR3_AVG='+JSON.stringify(JSON.parse(colors).concat(more.map((n,i)=>i<24?'#1c37b2':means[i-24])))+',')
+  // Hair 88–99 was fitted to the V2 head. The shared meshes undo the V2
+  // scale; these five extra offsets apply to the round head only. Add them
+  // inside pfHair so reapplying a local or remote slider never stacks them.
+  const roundFit={"88":[1.0213777,-0.0000641,0.0123633,-0.0027599],"93":[1.0411255,-0.0157944,0,0],"95":[1.0450216,-0.0045472,0,-0.0110396],"97":[1.0185185,0.0002222,0,-0.0211592],"99":[1,0,0,-0.024839]}
+  const pos='g.position.set(q?q[6]*F[0]:0,q?q[7]*F[1]:0,(q?q[8]*F[2]:0)+z);'
+  sub(pos,pos+' if(!av._h2){const a=('+JSON.stringify(roundFit)+')[av.look?.[1]];if(a){g.scale.x*=a[0];g.position.x+=a[1];g.position.y+=a[2];g.position.z+=a[3];}}')
   const a=h.indexOf('const isHairC='), b=h.indexOf('function localHairC(',a)
   if(a<0||b<a)throw Error('Missing C permissions')
   sub(h.slice(a,b),String.raw`/* hair-extra:client-1 */
@@ -23,7 +33,11 @@ const hairGrantSet=new Set();
 function hairReceive(ids,reset=false){
   if(!Array.isArray(ids)&&!reset)return;
   hairGrantSet.clear();
-  for(const k of Array.isArray(ids)?ids:[])if(/^hst(?:39|[45]\d|60)$/.test(k))hairGrantSet.add(25+Number(k.slice(3)));
+  for(const k of Array.isArray(ids)?ids:[]){
+    if(typeof k!=="string"||!/^hst(?:0|[1-9][0-9]*)$/.test(k))continue;
+    const id=25+Number(k.slice(3));
+    if(id>=64&&validHair(id))hairGrantSet.add(id);
+  }
 }
 function canWearHairC(v){
   if(!validHair(v))return false;
@@ -69,7 +83,7 @@ function hairRead(l){
   sub('hit.length-60','hit.length-96')
   sub('async function giftGo(g){','async function giftGo(g){ if(g.kind==="x"&&/^hst/.test(g.k)&&Number(g.k.slice(3))>=39){if(!me.sp||!NET_ME())return toast("請由主委連線後贈送");g.n=1;}')
   sub('if(prism&&j.duplicate)return','if(j.duplicate&&/^hst/.test(g.k))return toast("這位玩家已擁有這款髮型");if(prism&&j.duplicate)return')
-  sub('L.listMiss=()=>{ const out=[], X=giftIndex(),','L.listMiss=()=>{ const out=[], X=giftIndex();for(let i=64;i<HAIRS.length;i++)if(!X.some(q=>q.t==="x"&&q.k==="hst"+(i-25)))out.push("髮型："+HAIRS[i]);const')
+  sub('L.listMiss=()=>{ const out=[], X=giftIndex(),','L.listMiss=()=>{ const out=[], X=giftIndex();for(let i=64;i<HAIRS.length;i++)if(validHair(i)&&!X.some(q=>q.t==="x"&&q.k==="hst"+(i-25)))out.push("髮型："+HAIRS[i]);const')
   // Match existing gift-only behavior. Preserve the legacy LIFE bit counts.
   sub('put(1,4); for(let i=0;i<13;i++) put((me.look[i]||0)&31,5);',
     'const baseHair=hairWire(me.look)[1]; put(1,4); for(let i=0;i<13;i++) put((i===1?baseHair:me.look[i]||0)&31,5);')
@@ -78,7 +92,7 @@ function hairRead(l){
   // the old55 37..43-bit heuristic, including custom black and both head types.
   sub('if(!Dye55.custom(me.look[14])&&Math.ceil(bits.length/8)*8-at55>=25)',`{
     const id=me.look[1];
-    if(Number.isInteger(id)&&id>=64&&id<=85){
+    if(validHair(id)&&id>=64){
       if(!(me.look[18]>0)){
         if(!extra256(bag)){ if(!(me.look[15]>0))put(0,1); put(0,1); }
         put(0,1);
@@ -91,8 +105,8 @@ function hairRead(l){
   sub('  return {look,coins:',`  if(bits.length-p>7){
     if(bits.length-p<48||bits.length-p>55||get(24)!==0x485201)return null;
     const id=get(8);
-    if(look[1]!==1||id<64||id>87||get(8)!==255-id||get(8)!==0xa5||bits.slice(p).some(Boolean))return null;
-    look[1]=id<=85?id:1;
+    if(look[1]!==1||id<64||id>=HAIRS.length||get(8)!==255-id||get(8)!==0xa5||bits.slice(p).some(Boolean))return null;
+    look[1]=validHair(id)?id:1;
   }
   if(look[1]===49||look[1]===56)look[1]=1;
   return {look,coins:`)
