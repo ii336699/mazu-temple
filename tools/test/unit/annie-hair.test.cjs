@@ -70,7 +70,7 @@ console.log('PASS Annie 24 款：購買、自然髮色、取回碼、主委贈�
   const body=server.replace(/^import .*$/gm,'').replace('export default {','const apiEntry={').replaceAll('export class ','class ')
   const {Hall,Lobby,apiEntry}=new Function('DurableObject','NPCN','buildPaper',body+'\nreturn {Hall,Lobby,apiEntry}')(DurableObject,{},()=>{})
   const map=new Map(),storage={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v)),delete:async k=>map.delete(k),transaction:fn=>fn(storage)}
-  const env={HALL:{get:()=>({fetch:async()=>new Response('[]')}),idFromName:t=>t}},lobby=new Lobby({storage},env);lobby.schedSeed=async()=>{}
+  const env={HALL:{get:()=>({fetch:async()=>new Response('[]')}),idFromName:t=>t}},lobby=new Lobby({storage,waitUntil(p){Promise.resolve(p).catch(()=>{})}},env);lobby.schedSeed=async()=>{}
   env.LOBBY={get:()=>({fetch:(u,i)=>lobby.fetch(new Request(u,i))}),idFromName:t=>t}
   const uid='1'.repeat(32)
   const req=async(uri,data)=>(await apiEntry.fetch(new Request('https://offline.invalid'+uri,{method:data?'POST':'GET',headers:{'x-mzu':uid,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),env)).json()

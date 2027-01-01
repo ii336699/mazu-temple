@@ -12,6 +12,8 @@ function center(x){
 const path=Array.from({length:31},(_,i)=>[-92-i,center(-92-i)]);
 function walk(x,z){
   if(x> -92||x<X||Math.abs(z-Z)>5)return false;
+  /* 霧還沒散：走到霧前面就停（index.html 的 GHOST 會開） */
+  if(x< -104&&window.MZ_YUNHU_TRAIL?.shut)return false;
   const radius=1.54+.23*smooth(111,117,-x)-1.02*smooth(120.2,121.57,-x);
   return Math.abs(z-center(x))<=radius;
 }
@@ -587,5 +589,5 @@ function build(T,group,baseGround,edgeX=-108,apron=banks(baseGround,edgeX)){
   if(window.MZ_YUNHU_GATE)window.MZ_YUNHU_GATE(T,root,ground);
   return {root,ground,walk,floor};
 }
-window.MZ_YUNHU_TRAIL={x:X,y:Y,z:Z,path,center,walk,atEdge,clear,rim,banks,upland,build};
+window.MZ_YUNHU_TRAIL={shut:!!window.MZ_YUNHU_ON,hide:!!window.MZ_YUNHU_ON,x:X,y:Y,z:Z,path,center,walk,atEdge,clear,rim,banks,upland,build};
 })();

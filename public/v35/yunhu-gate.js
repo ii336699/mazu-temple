@@ -111,7 +111,7 @@ function install(T,root,ground,doc,tr,yaw,sockets){
     lighting.add(stones);
   });
   gate.rotation.y=yaw;
-  gate.position.set(tr.x,tr.y-.01,tr.z);gate.userData.noMerge=1;
+  gate.position.set(tr.x,tr.y-.01,tr.z);gate.userData.noMerge=1;gate.visible=!tr.hide;tr.gate=gate;
   root.add(gate);root.updateMatrixWorld(true);return lighting;
 }
 window.MZ_YUNHU_GATE=function(T,root,ground){
@@ -121,7 +121,7 @@ window.MZ_YUNHU_GATE=function(T,root,ground){
     const av=tr.me?.()||window.MZ_LIFEX?.meAv?.(), pos=av?.pos;
     // Only pay for the GLB on the west side. Standalone map previews have no avatar.
     const near=!pos||Math.hypot(pos.x-tr.x,pos.y-tr.z)<78;
-    if(lighting){lighting.visible=near;return;}
+    if(lighting){lighting.visible=near&&!tr.hide;tr.gate.visible=!tr.hide;return;}
     if(loading||!near||performance.now()<next||!T.GLTFLoader)return;
     loading=true;
     model(T).then(doc=>{

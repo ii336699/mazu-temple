@@ -96,6 +96,8 @@ const world={meAv:{pos:{x:60,y:-100}},MZ_YH:{},MZ_REGX:{},qMap:()=>'home',gateQu
   QDEF:[gate],LF:()=>record,QS:()=>qs,qData32:()=>record,qOpen:()=>true,annieTesting:()=>false,customizing:false,
   QV:{track:marker},myFly:false,document:{getElementById:()=>null},L:{},HANDLERS:{},MZ_QUEST:{},esc:String,
   openSheet:(k,t,h)=>world.output=h,sheetBody:{},dexRow67:html=>html,window:null};
+/* 西山有鬼：這裡當作霧已經散了，任務沒在進行 */
+world.GHOST={open:()=>true,tip:()=>'',row(){}};
 world.window=world;
 vm.runInNewContext([
   section('function questRegion19()', 'function townRows19('),
