@@ -1,5 +1,5 @@
 /* ===== 地塊 ===== */
-const PLOTS=/*PLOTS*/.map(p=>({lot:p[0],x:p[1],z:p[2],back:p[3],w:p[4],d:p[5],ow:p[6],od:p[7],fl:p[8],o:[p[9],p[10],p[11]]})); /* 每塊地都是 7.2×6；o＝改之前的位置和大小，原本那棟房子已經不在了，走路要放行 */
+const PLOTS=/*PLOTS*/.map(p=>({lot:p[0],x:p[1],z:p[2],back:p[3],w:p[4],d:p[5],ow:p[6],od:p[7],fl:p[8],o:[p[9],p[10],p[11]]})); /* 每塊地都是 7.2×6（40 號夾在照相館和隔壁中間，是 6.25×7，格子一樣 42 格）；o＝改之前的位置和大小，原本那棟房子已經不在了，走路要放行 */
 const AT=new Map(PLOTS.map((p,i)=>[p.lot,i]));
 const WALLC=[0xffe3b2,0xaccfcc,0xffc499,0xf1ece0,0xffdd93,0xb8d1ac,0xfab19e,0xd5e1df,0xc98f5a,0x8a5a3a,0xb5533a,0xc9c0b0,0x8fb3a8,0x5f6468];
 const TRIMC=[0xbf4831,0x426474,0x874136,0x477576,0x643b32,0x565674,0x395545,0x904729,0xfff5db,0x3b3f46,0x306257,0xc8372b];
