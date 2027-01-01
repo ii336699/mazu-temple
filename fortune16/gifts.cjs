@@ -52,7 +52,7 @@ const nyDeliverable=k=>FT_SETS.has(k)||NY27_KEYS.includes(k);
   C('  const bundle="ny27pack"',stamp+`
   const ftSets=new Map()
   for(const [id,name,style,parts] of ${JSON.stringify(sets)}){
-    const pic=k=>'/fortune16/'+k+'.webp'+(['ftph','ftpeace','ftwh','ftwealth'].includes(k)?'?v=goldwings3':'')
+    const pic=k=>'/fortune16/'+k+'.webp'+(['ftph','ftpeace'].includes(k)?'?v=swallow4':['ftwh','ftwealth'].includes(k)?'?v=goldwings3':'')
     ftSets.set(id,parts)
     items.set(id,{name:name+'組合包',slot:"bundle",cat:"套裝組合包",pic:pic(id)})
     for(const [k,n,slot] of parts){
