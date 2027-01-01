@@ -523,13 +523,362 @@ function pose(av,busy=false){
   arm.rotation.set(swing+(av.walking?(s.dress==='deer'?0:-.245):x),0,z);
  }
 }
+// Rose-pink silk: share flower meshes per renderer, never mutate the asset templates.
+let blossoms;
+function haloFlowerGeometry(){
+ const v=[],c=[],ix=[];
+ const put=(a,r,b,h,R,G,B)=>{
+  const u=Math.cos(a),w=Math.sin(a),x=r*u-b*w,y=r*w+b*u;
+  v.push(x,y,-h-.014);
+  c.push(R,G,B);
+ };
+ const layers=[[9,.173,.40,.006],[7,.137,.51,.024],[5,.093,.73,.046],[4,.061,.87,.066]];
+ layers.forEach(([n,r,width,base],l)=>{
+  for(let i=0;i<n;i++){
+   const a=6.2831853*i/n+l*.74+.29,R=r*(1+.052*Math.cos(4*a));
+   const steps=6,rows=4;
+   for(let j=0;j<=rows;j++){
+    const t=j/rows,dim=[.05,.57,.95,1,.67][j];
+    for(let k=0;k<=steps;k++){
+     const s=2*k/steps-1,edge=Math.abs(s),p=v.length/3,d=steps+1;
+     const scallop=.041*Math.cos(10*s+a)+.032*Math.sin(6*s+a);
+     const f=t-(scallop+.145*edge**4)*t**4;
+     const h=base+R*(.21*t*t+.09*edge*edge*t+.059*t*Math.sin(5*s+a)+.032*Math.sin(t*3.1));
+     const pink=.019+.53*t*t+.07*Math.sin(5*s+a)*t,vein=.045*edge*edge;
+     put(a,R*f,s*width*R*dim+.044*R*t*t,h,1,pink+vein,.16+.71*t+vein);
+     if(k&&j)ix.push(p-d-1,p-d,p-1,p-1,p-d,p);
+    }
+   }
+  }
+ });
+ for(let i=0;i<13;i++){
+  const a=i*2.4,rr=i?.014+.018*(i%2):0,z=.097,p=v.length/3,s=i?.005:.014;
+  put(a,rr,0,z+s,1,1,.81);
+  for(let j=0;j<5;j++){
+   const q=j*1.256637;put(a,rr+s*Math.cos(q),s*Math.sin(q),z,1,.71,.096);
+   ix.push(p,p+j+1,p+(j+1)%5+1);
+  }
+  put(a,0,0,z*.61,.96,.23,.012);ix.push(p+6,p+1,p+3,p+6,p+1,p+4);
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(ix);
+ return geo;
+}
+function haloFlower(s){
+ if(!blossoms)blossoms={refs:0,mat:new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,toneMapped:false}),geo:haloFlowerGeometry()};
+ const pool=blossoms;pool.refs++;
+ s.restore.push(()=>{if(--pool.refs===0){pool.mat.dispose();pool.geo.dispose();blossoms=null}});
+ const mesh=new T.Mesh(pool.geo,pool.mat);
+ mesh.name='FX_粉牡丹';mesh.renderOrder=2;
+ return mesh;
+}
+
+// The stepped peony opens outwards from the cup. Bake the buds, the arched
+// intermediate control points and the turned-back lips just once per trail.
+// Five independently timed whorls share a single draw per live flower.
+function peonyTrail(s){
+ const closed=[],arc=[],open=[],indices=[],colors=[],spans=[];
+ const tiers=[
+  // count, open radius, half width, lip height, arch, delay
+  [8,.220,.116,.093,.020,.055],[7,.179,.103,.134,.020,.118],
+  [6,.137,.089,.157,.016,.183],[5,.097,.070,.172,.010,.251],
+  [4,.059,.057,.181,.006,.316]
+ ];
+ const put=(dst,x,z,r,h,w)=>dst.push(x*r-z*w,h,z*r+x*w);
+ for(let l=0;l<tiers.length;l++){
+  const [count,radius,width,height,curl,delay]=tiers[l];
+  for(let i=0;i<count;i++){
+   const a=2*Math.PI*i/count+.73*l+.19,x=Math.cos(a),z=Math.sin(a);
+   const start=open.length,offset=.024*(1+Math.sin(3*a+.9*l));
+   const r=radius*(1+.046*Math.sin(5*a+l)),base=.009*l;
+   for(let j=0;j<=4;j++){
+    const t=j*.25,lip=t**4,bulge=Math.sin(Math.PI*t);
+    const breadth=[.035,.53,.914,1,.77][j];
+    for(let k=0;k<=6;k++){
+     const p=open.length/3,u=k/3-1,e=u*u;
+     const pleat=Math.cos(8*u+a)+.47*Math.sin(5*u-2*a);
+     const round=1-(.19*e+.127*e*e+.034*pleat)*t*t;
+     const h=t*t*(.019*e+.010*pleat)+lip*((.016-.002*l)*Math.sin(3*a+l)-.011*e+.010*u);
+     const w=u*breadth+.045*lip;
+     // Rounded bud, convex half-open shoulder, then a broad scalloped petal.
+     put(closed,x,z,(.068-.009*l)*(.22+.62*bulge+.35*t)*round,
+         base+(.166-.007*l)*t*(.67+.33*t)+.63*h,(.041-.004*l)*w);
+     put(arc,x,z,r*(.09+.59*t+.11*bulge)*round,
+         base+(.204-.01*l)*t*(.51+.49*t)+.017*bulge+.84*h,.86*width*w);
+     put(open,x,z,r*(.086+.914*t)*round,
+         base+(height-base)*t*(.26+.74*t)+curl*bulge*t*1.52+h,width*w);
+     const shade=.5+.24*pleat+.25*Math.sin(3*a);
+     colors.push(.74+.26*Math.min(1,t*1.48)+.045*t*shade,
+         .026+.031*t*t+(.58-.104*l)*lip+.062*t*shade,
+         .148+.112*t+(.57-.093*l)*lip+.071*t*shade);
+     if(k&&j)indices.push(p-8,p-7,p-1,p-1,p-7,p);
+    }
+   }
+   spans.push({start,end:open.length,delay:delay+offset,duration:.433-.016*l});
+  }
+ }
+ // The stamens rise out of the last whorl, never through the closed bud.
+ const start=open.length;
+ for(let i=0;i<15;i++){
+  const a=2.4*i,x=Math.cos(a),z=Math.sin(a),r=i?.016+.014*(i%2):0;
+  const h=.18+.008*Math.cos(a*5),size=i?.006:.012,p=open.length/3;
+  for(let k=-1;k<6;k++){
+   const rim=k>=0&&k<5,rr=k===5?0:r+(rim?size*Math.cos(k*1.256637):0);
+   const w=rim?size*Math.sin(k*1.256637):0,y=k===5?.082:h+(k===-1?size:0);
+   put(closed,x,z,rr*.18,.53*y,w*.18);put(arc,x,z,rr*.56,.79*y,w*.56);put(open,x,z,rr,y,w);
+   colors.push(1,k===-1?1:rim?.69:.18,k===-1?.77:rim?.064:.008);
+   if(rim)indices.push(p,p+k+1,p+(k+1)%5+1);
+  }
+  indices.push(p+6,p+1,p+3,p+6,p+1,p+4);
+ }
+ spans.push({start,end:open.length,delay:.348,duration:.283});
+ const A=new Float32Array(closed),B=new Float32Array(arc),C=new Float32Array(open);
+ const index=new T.Uint16BufferAttribute(indices,1),color=new T.Float32BufferAttribute(colors,3);
+ const mat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,toneMapped:false});
+ s.restore.push(()=>mat.dispose());
+ const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+ return (centre,k)=>{
+  const geo=new T.BufferGeometry(),dst=new Float32Array(A);
+  const pos=new T.BufferAttribute(dst,3).setUsage(T.DynamicDrawUsage);
+  geo.setIndex(index);geo.setAttribute('color',color);geo.setAttribute('position',pos);
+  s.restore.push(()=>geo.dispose());
+  const m=new T.Mesh(geo,mat);
+  m.name='FX_步步牡丹';m.frustumCulled=false;m.renderOrder=2;m.rotation.y=k*.79;
+  centre.add(m);
+  let lastAge=-1;
+  return age=>{
+   // Skip settled whorls, including the whole hold and fade-out period.
+   const reset=age<lastAge;
+   let dirty=false;
+   for(const {start,end,delay,duration} of spans){
+    if(!reset&&(age<delay||lastAge>=delay+duration))continue;
+    const f=ease((age-delay)/duration),a=(1-f)*(1-f),b=2*f*(1-f),c=f*f;
+    for(let j=start;j<end;j++)dst[j]=a*A[j]+b*B[j]+c*C[j];
+    dirty=true;
+   }
+   if(dirty)pos.needsUpdate=true;
+   lastAge=age;
+   const size=ease(age/.169)*(1-ease((age-.739)/.342));
+   m.scale.setScalar(size);m.visible=size>.001;
+  };
+ };
+}
+// A shared compact 256x128 mask atlas for sparkles, petals, butterfly wings and glow.
+// No framebuffer, lights, additional downloads or shader variants per character.
+let magic;
+function magicPool(){
+ const n=64,pixels=new Uint8Array(n*n*8*4);
+ for(let k=0;k<8;k++)for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=(i+.5)*2/n-1,y=(j+.5)*2/n-1,d=x*x+y*y;
+  let a=0,r=1,g=1,b=1;
+  if(k===0)a=Math.exp(-5*d)*(1-Math.min(1,d));
+  if(k===1)a=Math.min(1,1.4*Math.exp(-98*Math.abs(x*y)-3*d)+.68*Math.exp(-8*d));
+  if(k===4){
+   const t=(1+y)/2,m=.703*Math.sqrt(Math.max(0,1-(y-.08)**2))*(.47+.78*t);
+   const v=Math.max(Math.abs(x)-m, y-.93+.25*Math.max(0,1-Math.abs(x)*3.7));
+   a=clamp(-v*37,0,1)*clamp((t-.05)*18,0,1);
+   g=.09+.66*t+.25*Math.exp(-96*x*x)+.23*Math.exp(-74*v*v);b=.42+.57*t;
+  }
+  if(k===5||k===6){
+   const u=(x+1)/2,t=k===5?y-.76*u+.24:y+.55*u-.16;
+   const w=(k===5?.55:.66)*Math.pow(Math.max(0,Math.sin(u*Math.PI)),.63)*(.62+.58*u);
+   const v=Math.abs(t)-w;
+   a=clamp(-v*30,0,1);
+   const veins=Math.pow(.5+.5*Math.sin(Math.atan2(t,u)*19),12);
+   g=.13+.54*Math.exp(-6*t*t)+.55*Math.exp(-130*v*v)+veins*.2;b=.65+.34*Math.sqrt(u);
+  }
+  if(k===7){
+   const t=(1+y)/2,u=x+.23*Math.sin(2.6*t)-.12;
+   const w=.76*Math.sqrt(Math.max(0,1-(y-.02)**2))*(.37+.82*t);
+   const edge=Math.abs(u)-w,lip=y-.93+.165*u*u+.106*Math.exp(-50*u*u);
+   a=clamp(-Math.max(edge,lip)*29,0,1)*clamp((t-.04)*18,0,1);
+   const rim=Math.exp(-70*edge*edge)+Math.exp(-116*lip*lip);
+   r=.69+.36*t+.07*rim;
+   g=.002+.025*t+.14*rim+.04*Math.exp(-42*u*u);
+   b=.009+.012*t+.046*rim;
+  }
+  const p=4*((j+(k>>2)*n)*4*n+(k%4)*n+i);
+  pixels[p]=Math.min(255,255*r);pixels[p+1]=Math.min(255,255*g);pixels[p+2]=Math.min(255,255*b);pixels[p+3]=255*a;
+ }
+ const tex=new T.DataTexture(pixels,4*n,2*n,T.RGBAFormat);
+ tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
+ const mat=(blending)=>new T.MeshBasicMaterial({map:tex,vertexColors:true,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,blending});
+ return {refs:0,tex,ink:mat(T.NormalBlending),light:mat(T.AdditiveBlending)};
+}
+function magicBatch(s,host,mat,n,name){
+ const geo=new T.BufferGeometry(),idx=[];
+ const att=(k,d)=>{const a=new T.BufferAttribute(new Float32Array(n*4*d),d).setUsage(T.DynamicDrawUsage);geo.setAttribute(k,a);return a};
+ const pos=att('position',3),col=att('color',4),uv=att('uv',2);
+ for(let i=0;i<n*4;i+=4)idx.push(i,i+1,i+2,i,i+2,i+3);
+ geo.setIndex(idx);
+ const mesh=new T.Mesh(geo,mat);mesh.name=name;mesh.renderOrder=mat.blending===T.AdditiveBlending?7:8;
+ mesh.frustumCulled=false;host.add(mesh);s.restore.push(()=>geo.dispose());
+ let j=0;
+ function pt(p,u,v,r,g,b,a){
+  pos.setXYZ(j,p.x,p.y,p.z);uv.setXY(j,u,v);col.setXYZW(j++,r,g,b,a);
+ }
+ return {
+  add(k,A,B,C,D,r,g,b,a,end=a){
+   const u=.002+(k%4)*.25,v=.004+(k>>2)*.50;
+   pt(A,u,v,r,g,b,a);pt(B,u+.246,v,r,g,b,end);pt(C,u+.246,v+.492,r,g,b,end);pt(D,u,v+.492,r,g,b,a);
+  },
+  done(){geo.setDrawRange(0,j*1.5);pos.needsUpdate=uv.needsUpdate=col.needsUpdate=true;j=0}
+ };
+}
+function costumeFX(s,doc){
+ const gold=s.dress==='new',host=mount(s,s.av.root,new T.Group());
+ host.name=gold?'FX_雙寶紅雨':'FX_櫻吹雪';host.visible=false;
+ if(!magic)magic=magicPool();
+ const pool=magic;pool.refs++;
+ s.restore.push(()=>{if(--pool.refs===0){pool.tex.dispose();pool.light.dispose();pool.ink.dispose();magic=null}});
+ const ink=magicBatch(s,host,pool.ink,gold?24:60,'FX_飄瓣'),light=magicBatch(s,host,pool.light,gold?26:58,'FX_光華');
+ const X=new V(),Y=new V(),N=new V(),q=new T.Quaternion(),q2=new T.Quaternion();
+ const a=new V(),b=new V(),c=new V(),d=new V(),p=new V(),u=new V(),v=new V(),w=new V(),o=new V();
+ let amount=0,drift=0,flight=s.av.root.id*.179;
+ const sight=new Float32Array([1,1,1]);
+ function axes(angle){
+  const m=Math.cos(angle),l=Math.sin(angle);
+  u.copy(X).multiplyScalar(m).addScaledVector(Y,l);
+  v.copy(Y).multiplyScalar(m).addScaledVector(X,-l);
+ }
+ function square(batch,k,P,U,V,r,g,h,opa){
+  a.copy(P).sub(U).sub(V);b.copy(P).add(U).sub(V);c.copy(P).add(U).add(V);d.copy(P).sub(U).add(V);
+  batch.add(k,a,b,c,d,r,g,h,opa);
+ }
+ function sprite(batch,k,P,sx,sy,angle,r,g,h,opa){
+  axes(angle);square(batch,k,P,u.multiplyScalar(sx),v.multiplyScalar(sy),r,g,h,opa);
+ }
+ function butterfly(t,i,size,opacity){
+  const phase=i*2.31+t*.96;
+  const ang=.46*Math.sin(phase*2.5)+.44*Math.cos(phase);
+  axes(ang);
+  const swing=.68+.49*Math.sin(phase*10.6);
+  v.multiplyScalar(size);
+  const body=w.copy(u).multiplyScalar(.145*size);square(ink,0,p,body,v,1,.74,.39,.98*opacity);
+  for(let side=-1;side<=1;side+=2){
+   w.copy(u).multiplyScalar(Math.cos(swing)*side).addScaledVector(N,Math.sin(swing)).multiplyScalar(size*1.56);
+   for(let k=0;k<2;k++){
+    // Upper and lower wings hinge together about a shared thorax in 3D.
+    o.copy(p).addScaledVector(v,k?-.23:.26);
+    a.copy(o).addScaledVector(v,k?-.70:-.85);
+    d.copy(o).addScaledVector(v,k?.70:.85);
+    b.copy(a).addScaledVector(w,k?.64:1);
+    c.copy(d).addScaledVector(w,k?.64:1);
+    ink.add(k?6:5,a,b,c,d,1,.61,.84,.99*opacity);
+   }
+  }
+  sprite(light,0,p,size*2.9,size*2.9,0,1,.087,.44,.73*opacity);
+  sprite(light,1,p,size*.65,size*.65,ang,1,.82,.41,.95*opacity);
+ }
+ // Reuse the model's actual polished 3D sycee, with independent transforms.
+ // A slow local orbit on either side leaves the face and chest unobstructed.
+ const sycees=[];
+ if(gold){
+  const original=named(doc.root,'FX_元寶').children.find(n=>n.isMesh);
+  for(const side of [-1,1]){
+   const m=original.clone(false);
+   m.name=side<0?'FX_左招財':'FX_右進寶';m.scale.setScalar(.81);
+   host.add(m);sycees.push(m);
+  }
+ }
+ function gilded(t,lite){
+  for(let i=0;i<2;i++){
+   const side=i?1:-1,a=t*1.21+i*3.141593,yaw=3.141593+side*(t*(i?1.37:1.19)-(i?.91:.58));
+   const m=sycees[i],pos=m.position;
+   pos.set(side*(.705+.061*Math.cos(a)),.475+.151*Math.sin(a)+.023*Math.sin(2*a+.3),.088+.265*Math.sin(a+.64));
+   m.rotation.set(-.29-.085*Math.cos(a),yaw,side*(.084+.135*Math.sin(a*1.45)),'YXZ');
+   sprite(light,0,pos,.187,.14,0,1,.38,.019,.39);
+   const sparkle=(.5+.5*Math.sin(a*3.4+.93))**5;
+   p.copy(pos).addScaledVector(X,side*.070).addScaledVector(Y,.035).addScaledVector(N,.087);
+   sprite(light,1,p,.084,.116,.24*a,1,.83,.29,.96*sparkle);
+   sprite(ink,1,p,.051,.093,.24*a,1,1,.45,.89*sparkle);
+  }
+  // Keep the saturated petals visible on light and dark backdrops. Each
+  // flutters and descends at its own rate, fading away before its next fall.
+  for(let i=0;i<(lite?16:19);i++){
+   const side=i%2?1:-1,angle=t*(1.25+.18*Math.cos(i))+2.39*i;
+   const f=(t*(.245+.051*Math.sin(i*11.32))+i*.618034)%1;
+   const rad=.634+.134*Math.sin(i*7.02+angle*.77)+.055*Math.sin(5*f+i);
+   const z=.48*Math.cos(i*3.55+.603*t)-f*amount*.386;
+   p.set(side*rad,.039+1.395*(1-f)+.038*Math.sin(angle*2.23),z);
+   const cover=clamp((.51-Math.abs(p.dot(X)))*6,0,1)*clamp(p.dot(N)*5,0,1);
+   const alpha=Math.min(1,f*6,(1-f)*6)*(1-cover*clamp((p.y-.62)*7,0,1));
+   const radius=.044+.014*Math.sin(i*2.772);
+   const turn=.32+.65*Math.abs(Math.sin(angle*1.78)),phi=.86*angle+.94*Math.sin(angle);
+   sprite(ink,7,p,radius*turn,radius,phi,1,1,1,alpha);
+   sprite(light,0,p,radius*1.8,radius*1.8,0,1,.015,.011,.125*alpha);
+  }
+ }
+const run=(t,dt,full,local)=>{
+  if(!full){host.visible=false;return}
+  host.visible=true;
+  const lite=phone||!local,phase=t+s.av.root.id*.179;
+  amount+=((s.av.walking?1:0)-amount)*Math.min(1,dt*4);
+  s.av.root.getWorldQuaternion(q).invert();
+  camera.getWorldQuaternion(q2);q.multiply(q2);
+  X.set(1,0,0).applyQuaternion(q);Y.set(0,1,0).applyQuaternion(q);N.set(0,0,1).applyQuaternion(q);
+  if(gold){gilded(t,lite);light.done();ink.done();return}
+  // Integrate speed, never multiply absolute time by a changing walk blend.
+  drift=(drift+dt*.39*amount)%(Math.PI*2);
+  const pulse=.5+.5*Math.sin(phase*1.26);
+  for(let i=0;i<(lite?18:31);i++){
+   const f=(t*.39+.618*i)%1,ang=phase*(.44+.12*Math.sin(i))+2.4*i;
+   const r=.57+.31*Math.abs(Math.sin(i*4.92+f));
+   p.set(r*Math.cos(ang),.045+1.41*f,r*Math.sin(ang));
+   if(p.y>.79&&p.dot(N)>.10&&Math.abs(p.dot(X))<.46)continue;
+   const alpha=(.28+.72*Math.pow(Math.sin(5*phase+i),2))*Math.sin(Math.PI*f);
+   const size=(.021+.059*alpha)*(1+.34*pulse);
+   sprite(light,1,p,size,size*1.23,ang,1,.31,.54,alpha);
+   sprite(ink,1,p,size*.69,size*.92,ang,1,.84,.93,.73*alpha);
+  }
+  {
+   for(let i=0;i<(lite?10:13);i++){
+    const f=(.255*t+.618*i)%1,spin=phase*.75+drift+2.41*i;
+    const r=.68+.169*Math.cos(i*2+phase);
+    p.set(r*Math.cos(spin),.08+1.40*(1-f)+.068*Math.sin(3*spin),r*Math.sin(spin)-.23*amount*f);
+    if(p.y>.77&&p.dot(N)>.12&&Math.abs(p.dot(X))<.46)continue;
+    const size=.042+.022*Math.sin(2*i),op=Math.min(1,f*5,(1-f)*6);
+    sprite(ink,4,p,size*(.35+.60*Math.abs(Math.sin(phase*3+i))),size,spin+Math.sin(t*2+i),1,.58,.77,.97*op);
+    sprite(light,0,p,size*1.9,size*1.7,0,1,.18,.61,.43*op);
+   }
+   // Keep the orbit in character space. A turn of the camera must never
+   // relocate a butterfly. Pause flight when hidden and bound the resume step.
+   const step=Math.min(dt,.095);
+   flight+=step;
+   for(let i=0;i<(lite?2:3);i++){
+    const a=.70*flight+i*2.094395+.071*Math.sin(.89*flight+1.2*i);
+    const z=Math.sin(a),r=.769+.054*Math.sin(2*a+.8*i);
+    const arc=.87+.282*Math.sin(flight*1.19+i*4.4)+.044*Math.sin(2*a+.8*i);
+    const dip=(.5+.5*z)**3;
+    p.set(r*Math.cos(a),arc+(.49+.065*Math.sin(flight*1.47+i)-arc)*dip,r*z);
+    // Soften the wings and glow together if seen across the eyes from the side.
+    const x=p.dot(X)-1.05*X.y,y=p.dot(Y)-1.05*Y.y,depth=p.dot(N)-1.05*N.y;
+    const target=1-.88*Math.exp(-11*x*x-15*y*y)*clamp(depth*3,0,1);
+    sight[i]+=(target-sight[i])*(1-Math.exp(-step*5.4));
+    butterfly(flight,i,.063+.009*Math.sin(flight+i),sight[i]);
+   }
+  }
+  light.done();ink.done();
+ };
+ run.host=host;
+ return run;
+}
 function haloOn(s,doc){
  const player=doc.root.children[0],map=[];
  const ring=copyPart(player.children.find(n=>n.name.startsWith('BK_')),map);
  ring.position.y-=Y;mount(s,s.av.torso,ring);
  const fx=named(ring,'FX_Halo');
+ let center=null;
+ if(s.back==='old'){
+  const core=named(ring,'FX_花心');
+  for(const o of core.children.slice())if(/^FX_(蓮瓣|金蓮蕊)/.test(o.name)){
+   map[o.userData.ftIndex]=undefined;
+   core.remove(o);
+  }
+  center=haloFlower(s);core.add(center);
+ }
  batchMotion(fx);
- s.halo={fx,curves:doc.j.halo.map(([k,path,i])=>[map[k],path,doc.attr(i).array]),
+ s.halo={fx,center,curves:doc.j.halo.filter(([k])=>map[k]).map(([k,path,i])=>[map[k],path,doc.attr(i).array]),
    left:named(ring,'BK_L_Tassel'),right:named(ring,'BK_R_Tassel')};
 }
 function animateHalo(s,t,fxOn){
@@ -545,6 +894,10 @@ function animateHalo(s,t,fxOn){
    out.fromArray(a,3*i).lerp(vec.fromArray(a,3*i+3),f);
    if(k==='scale')o.visible=Math.max(out.x,out.y,out.z)>.001;
   }
+ }
+ if(s.halo.center){
+  s.halo.center.scale.setScalar(.938+.076*Math.cos(2.1*t));
+  s.halo.center.rotation.z=t*.189;
  }
  fx.userData.syncBatch?.();
 }
@@ -603,26 +956,34 @@ function groundLight(s,holder,n){
 function trailOn(s,doc){
  const bin=doc.root.children[0],holder=mount(s,s.av.root,new T.Group());
  holder.name='FortuneFootprints';holder.visible=false;
- const slots=[],n=phone?4:5;
+ const slots=[],n=phone?4:5,makeBloom=s.dress==='old'?peonyTrail(s):null;
  for(let k=0;k<n;k++){
   const root=new T.Group(),map=[],base=k*12;
   holder.add(root);
-  for(const piece of bin.children)if(piece.userData.stamp===base)root.add(copyPart(piece,map));
+  for(const piece of bin.children)if(piece.userData.stamp===base&&!(s.dress==='old'&&piece.name.startsWith('印 · 蓮華漣漪')))root.add(copyPart(piece,map));
   const centre=root.children.find(o=>o.name.startsWith('步 '));
   if(!centre)throw Error('missing footprint');
-  const tracks=doc.j.steps.filter(([i])=>map[i]).map(([i,path,idx])=>[map[i],path,doc.attr(idx).array]);
+  if(makeBloom){
+   // Keep the original ground translation and surrounding sparks. The new
+   // geometry handles its own opening, so discard the old stamp's squash.
+   for(const o of centre.children)map[o.userData.ftIndex]=undefined;
+   centre.clear();centre.scale.setScalar(1);centre.quaternion.identity();
+  }
+  const bloom=makeBloom?.(centre,k);
+  const tracks=doc.j.steps.filter(([i,path])=>map[i]&&(!bloom||map[i]!==centre||path==='translation'))
+    .map(([i,path,idx])=>[map[i],path,doc.attr(idx).array]);
   const origin=tracks.find(([o,key])=>o===centre&&key==='translation')[2];
-  root.visible=false;slots.push({root,tracks,base,centre,origin,age:99,position:new V(),yaw:0});
+  root.visible=false;slots.push({root,tracks,base,centre,origin,bloom,age:99,position:new V(),yaw:0});
  }
  batchMotion(holder);
- s.trail={holder,slots,glow:groundLight(s,holder,n),next:0,side:1,last:new V(),lastT:-Infinity,started:false};
+ s.trail={holder,slots,interval:makeBloom?(phone?.275:.222):.196,glow:groundLight(s,holder,n),next:0,side:1,last:new V(),lastT:-Infinity,started:false};
 }
 function advanceTrail(s,t,dt,fx){
  const {av,trail:r}=s;
  const {holder,slots}=r;
  const moving=fx&&av.walking&&!(av.flyCur>.15)&&av.seat<0&&!av.innLie;
  const pos=av.root.position, yaw=av.root.rotation.y, scale=av.root.scale.x||1;
- if(moving&&(!r.started||(t-r.lastT>=.196&&pos.distanceToSquared(r.last)>.055))){
+ if(moving&&(!r.started||(t-r.lastT>=r.interval&&pos.distanceToSquared(r.last)>.055))){
   const q=slots[r.next];r.next=(r.next+1)%slots.length;
   r.side=-r.side;r.last.copy(pos);r.lastT=t;diag.steps++;
   q.age=0;q.yaw=yaw;q.position.copy(pos);
@@ -650,6 +1011,7 @@ function advanceTrail(s,t,dt,fx){
   }
   const dx=q.centre.position.x,dz=q.centre.position.z;
   for(const n of q.root.children){n.position.x-=dx;n.position.z-=dz}
+  if(q.bloom){q.centre.position.y=0;q.bloom(q.age)}
  }
  holder.visible=any;
  if(any){holder.userData.syncBatch?.();r.glow(slots)}
@@ -772,7 +1134,7 @@ function makeElectric(s){
 function asset(id){
  let ref=cache.get(id);
  if(!ref){
-  const file=assets+id+'.bin'+(id==='old'?'?v=swallow4':id==='new'?'?v=goldwings3':'');
+  const file=assets+id+'.bin'+(id==='old'?'?v=peony-a5eaf02a':id==='new'?'?v=goldwings3':'');
   ref={count:0,timer:0};
   ref.job=parse(file).catch(e=>{if(cache.get(id)===ref)cache.delete(id);throw e});
   cache.set(id,ref);
@@ -827,6 +1189,7 @@ function equip(av,{hat=null,dress=null,back=null}={}){
   if(dress){
    const [body,foot]=need(dress);
    dressOn(s,body);if(foot)trailOn(s,foot);
+   if(dress==='old'||dress==='new')s.shimmer=costumeFX(s,body);
   }
   if(hat)hatOn(s,need(hatFile)[0]);
   if(back==='deer')petOn(s,need(back)[0]);
@@ -853,6 +1216,7 @@ function animate(s,t,context){
  if(!av.root.visible||!av.parts?.visible||!av.root.parent){
   if(s.pet){s.pet.root.visible=false;s.pet.first=true}
   if(s.trail)s.trail.holder.visible=false;
+  if(s.shimmer)s.shimmer.host.visible=false;
   return;
  }
  const gap=dist>650?.18:dist>175?.093:phone&&!local?.047:0;
@@ -864,6 +1228,7 @@ function animate(s,t,context){
   applyClip(s.expression,Math.max(0,u));s.calm=u<0;
  }
  if(s.halo)animateHalo(s,t,full);
+ if(s.shimmer)s.shimmer(t,dt,full,local);
  if(s.trail)advanceTrail(s,t,dt,full);
  if(s.pet){
   if(local||dist<(phone?480:1100))updatePet(s,t,dt,u);

@@ -36,6 +36,6 @@ const FortuneEquip=(()=>{
         effects:!document.hidden})
     }catch(e){report(e)}
   }
-  const pic=(idx,i)=>idx===3&&gowns.has(i)?'<img src="/fortune16/'+['ftwc','ftpc','ftsc'][i-91]+'.webp" alt="" width="42" height="42" style="vertical-align:middle;object-fit:contain;margin-right:4px">':''
+  const pic=(idx,i)=>idx===3&&gowns.has(i)?'<img src="/fortune16/'+['ftwc','ftpc','ftsc'][i-91]+'.webp'+(i===92?'?v=peony-a5eaf02a':'')+'" alt="" width="42" height="42" style="vertical-align:middle;object-fit:contain;margin-right:4px">':''
   return {hat:id=>hats.has(id),dress:id=>gowns.has(id),clear,sync,worn,pose,tick,pic}
 })()

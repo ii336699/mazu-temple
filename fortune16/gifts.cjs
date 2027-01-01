@@ -5,7 +5,7 @@ const sets=[
   ['ftwealth','財源廣進',91,[
     ['ftwh','財源廣進・紫晶元寶冠','head'],['ftwc','財源廣進','style'],['ftwb','財源廣進・聚寶金輪','back']]],
   ['ftpeace','平安順遂',92,[
-    ['ftph','平安順遂・粉蓮金冠','head'],['ftpc','平安順遂','style'],['ftpb','平安順遂・雙蓮月輪','back']]],
+    ['ftph','平安順遂・櫻花牡丹金冠','head'],['ftpc','平安順遂','style'],['ftpb','平安順遂・櫻花牡丹月輪','back']]],
   ['ftstatic','靜電怕怕',93,[
     ['ftsh01','靜電怕怕・圓頂帽','head'],['ftsh04','靜電怕怕・歪頭髮夾','head'],
     ['ftsh05','靜電怕怕・漁夫帽','head'],['ftsh09','靜電怕怕・包臉帽兜','head'],
@@ -52,7 +52,7 @@ const nyDeliverable=k=>FT_SETS.has(k)||NY27_KEYS.includes(k);
   C('  const bundle="ny27pack"',stamp+`
   const ftSets=new Map()
   for(const [id,name,style,parts] of ${JSON.stringify(sets)}){
-    const pic=k=>'/fortune16/'+k+'.webp'+(['ftph','ftpeace'].includes(k)?'?v=swallow4':['ftwh','ftwealth'].includes(k)?'?v=goldwings3':'')
+    const pic=k=>'/fortune16/'+k+'.webp'+(['ftph','ftpc','ftpb','ftpeace'].includes(k)?'?v=peony-a5eaf02a':['ftwh','ftwealth'].includes(k)?'?v=goldwings3':'')
     ftSets.set(id,parts)
     items.set(id,{name:name+'組合包',slot:"bundle",cat:"套裝組合包",pic:pic(id)})
     for(const [k,n,slot] of parts){
