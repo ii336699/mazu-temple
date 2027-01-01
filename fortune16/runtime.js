@@ -124,6 +124,39 @@ const named=(p,n)=>p.getObjectByName(n);
 const leased=new WeakMap();
 const diag={errors:0,shocks:0,steps:0};
 
+// The outdoor map renders without an environment. Keep the original satin,
+// vertex colours and sheer layers, filling only the shaded part of their light.
+function finishLight(mat,trail){
+ const gilt=mat.metalness>=.5;
+ const kind=trail?(gilt?'coin':'step'):(gilt?'gold':'silk');
+ mat.userData.ftLight=kind;
+ mat.userData.avG=1; // Don't let avGlow clone this material or add a second fill.
+ if(gilt)mat.metalness=Math.min(.82,mat.metalness);
+ const fill=trail?(gilt?'0.76':'0.82'):gilt?'0.32':`
+   mix(0.46, 0.065, smoothstep(0.14*ftBase, 0.75*ftBase, ftLit))`;
+ const light=(trail||gilt?'':`
+   float ftBase=max(0.002, dot(diffuseColor.rgb, vec3(0.30,0.55,0.15)));
+   float ftLit=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse, vec3(0.30,0.55,0.15));
+ `)+`
+   totalEmissiveRadiance += diffuseColor.rgb * ${fill};
+ `+(gilt?`
+   // Two broad reflected bands + the fine polished edge on curved wire.
+   float ftBand=dot(normal, vec3(-0.47,0.84,0.26));
+   float ftKey=1.0-smoothstep(0.025,0.29,abs(ftBand-0.42));
+   float ftEdge=1.0-smoothstep(0.0,0.14,abs(ftBand+0.47));
+   float ftRim=1.0-smoothstep(0.0,0.43,abs(normal.z));
+   // Dark red lettering shares the gold atlas. Keep the enamel out of the glint.
+   float ftPolish=smoothstep(0.035,0.30,diffuseColor.g);
+   totalEmissiveRadiance += ftPolish*(diffuseColor.rgb*(0.45*ftKey+0.32*ftEdge+0.26*ftRim)
+     + vec3(0.29,0.205,0.105)*ftKey*ftKey);
+ `:'');
+ mat.onBeforeCompile=sh=>{
+   const at='#include <aomap_fragment>';
+   sh.fragmentShader=sh.fragmentShader.replace(at,at+'\n'+light+'\n');
+ };
+ mat.customProgramCacheKey=()=>'fortuneLight2:'+kind;
+}
+
 function timed(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=window.setTimeout(()=>reject(Error('timeout')),ms)})]).finally(()=>clearTimeout(timer))}
 const matUnlit=(j,p)=>!renderer.isSoftwareRenderer&&!!j.materials?.[p.material]?.extensions?.KHR_materials_unlit;
 async function parse(filename){
@@ -209,15 +242,14 @@ async function parse(filename){
    }
    if(j.steps){
     mat.userData.role='trail';
-    if(vc&&!/金絲鑲緣|金箔蓮瓣|金蕊與方孔錢|赤金水印/.test(m.name)){mat.metalness=0;mat.roughness=.53;if(mat.emissive)mat.emissive.set(0)}
+    // Let the stamped petals and ingots emit their painted colours.
+    if(mat.emissive)mat.emissiveIntensity*=.48;
     mat.side=T.DoubleSide
    }else mat.userData.role='direct';
    mat.userData.noSnow=1;mat.userData.look=1;
-   // Keep metallic gold legible even in night zones without an IBL.
-   if(mat.emissive&&mat.metalness>.6&&mat.emissive.getHex()===0){
-     mat.emissive.copy(mat.color).multiplyScalar(.20);
-     if(mat.map)mat.emissiveMap=mat.map;
-   }
+   // Unlit halo sprites and the pet's dark X-ray frame have their own lighting.
+   if(mat.isMeshStandardMaterial&&!/^Tianhou /.test(mat.name)&&role!=='pal')
+     finishLight(mat,!!j.steps);
    if(blend&&mat.forceSinglePass!=null)mat.forceSinglePass=true;
    ms.set(key,mat);return mat
  }
@@ -517,6 +549,55 @@ function animateHalo(s,t,fxOn){
  fx.userData.syncBatch?.();
 }
 
+// One pooled ground glow pass for all active footprints on a wearer. No lights,
+// fullscreen bloom, render targets or extra texture fetches on the outfit.
+let poolLight=null;
+function groundLight(s,holder,n){
+ if(!poolLight){
+  const size=32,data=new Uint8Array(size*size*4);
+  for(let i=0;i<size*size;i++){
+   const x=((i%size)+.5)*2/size-1,z=(Math.floor(i/size)+.5)*2/size-1;
+   const d=Math.max(0,1-x*x-z*z);
+   data.set([255,255,255,Math.round(255*d*d*d)],4*i);
+  }
+  const map=new T.DataTexture(data,size,size,T.RGBAFormat);
+  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
+  const mat=new T.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,
+   blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide,opacity:.48});
+  poolLight={mat,refs:0};
+ }
+ poolLight.refs++;
+ const geo=new T.BufferGeometry(),idx=[],uv=[];
+ const attr=()=>new T.BufferAttribute(new Float32Array(n*12),3).setUsage(T.DynamicDrawUsage);
+ const pos=attr(),color=attr(),gold=s.dress==='new';
+ for(let i=0;i<4*n;i+=4){
+  idx.push(i,i+1,i+2,i,i+2,i+3);
+  uv.push(0,0,0,1,1,1,1,0);
+ }
+ geo.setIndex(idx);geo.setAttribute('position',pos);geo.setAttribute('color',color);
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const glow=new T.Mesh(geo,poolLight.mat);
+ glow.name='FortuneFootGlow';glow.frustumCulled=false;glow.renderOrder=1;
+ holder.add(glow);
+ s.restore.push(()=>{
+  geo.dispose();
+  if(--poolLight.refs===0){poolLight.mat.map.dispose();poolLight.mat.dispose();poolLight=null}
+ });
+ return slots=>{
+  let j=0;
+  for(const q of slots){
+   if(!q.root.visible)continue;
+   const {x,y,z}=q.root.position,u=q.age/1.10;
+   const a=Math.min(1,u*9)*(1-u*u)*(1-u*u),r=.26+.165*Math.min(1,u*3);
+   for(let k=0;k<4;k++){
+    pos.setXYZ(j,x+(k<2?-r:r),y,z+(k===1||k===2?r:-r));
+    color.setXYZ(j++,a,a*(gold?.49:.105),a*(gold?.038:.365));
+   }
+  }
+  geo.setDrawRange(0,j/4*6);pos.needsUpdate=color.needsUpdate=true;
+ };
+}
+
 // Footstep curves are authored for a treadmill preview. Subtract only its planar
 // travel, keeping the individual petals, ingot, shimmer and contact dynamics.
 function trailOn(s,doc){
@@ -534,7 +615,7 @@ function trailOn(s,doc){
   root.visible=false;slots.push({root,tracks,base,centre,origin,age:99,position:new V(),yaw:0});
  }
  batchMotion(holder);
- s.trail={holder,slots,next:0,side:1,last:new V(),lastT:-Infinity,started:false};
+ s.trail={holder,slots,glow:groundLight(s,holder,n),next:0,side:1,last:new V(),lastT:-Infinity,started:false};
 }
 function advanceTrail(s,t,dt,fx){
  const {av,trail:r}=s;
@@ -571,7 +652,7 @@ function advanceTrail(s,t,dt,fx){
   for(const n of q.root.children){n.position.x-=dx;n.position.z-=dz}
  }
  holder.visible=any;
- if(any)holder.userData.syncBatch?.();
+ if(any){holder.userData.syncBatch?.();r.glow(slots)}
 }
 function petOn(s,doc){
  const map=[],pet=mount(s,s.av.root,copyPart(named(doc.root,'PB_Follower'),map));
@@ -591,6 +672,7 @@ function petOn(s,doc){
    if(!mesh.isMesh)continue;
    const mat=mesh.material.clone();
    mat.skinning=true;
+   if(mat.isMeshStandardMaterial)finishLight(mat,false);
    const skin=new T.SkinnedMesh(mesh.geometry,mat);
    skin.frustumCulled=false;skin.name=mesh.name;skin.bind(skeleton,new M4());
    holder.remove(mesh);holder.add(skin);
