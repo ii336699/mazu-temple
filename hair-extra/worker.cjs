@@ -1,7 +1,8 @@
 'use strict'
-// Extend the account ledger without changing the 41 existing socket flags.
-// A separate 22-bit mask fits on the same WebSocket attachment.
+// Keep the hair grants independent of the couture socket flags. Bits 22/23
+// stay unused. Use arithmetic so slots 32–35 never alias slots 0–3.
 module.exports=function worker(w,count){
+  if(!Number.isInteger(count)||count<0||count>53)throw Error("Invalid hair grant width")
   function sub(a,b){
     if(w.split(a).length!==2)throw Error('Hair worker anchor: '+a.slice(0,90))
     w=w.replace(a,()=>b)
@@ -9,11 +10,11 @@ module.exports=function worker(w,count){
   const gate='if (url.pathname === "/gift" && req.method === "POST") {\n        const auth = await this.checkKey(req); if (!auth.ok) return json(auth);'
   if(!w.includes(gate)||w.indexOf('if(coutureOwnAsk(b))')<w.indexOf(gate))throw Error('Require chair check')
   sub('const coutureKey=uid=>',`/* hair-extra:server-1 */
-const hairKeys=Array.from({length:${count}},(_,i)=>"hst"+(39+i));
-const hairIndex=new Map(hairKeys.map((k,i)=>[k,i]));
-for(const key of hairKeys)coutureSlots.set(key,-1);
-const hairHigh=v=>Number.isInteger(v)&&v>=64&&v<64+hairKeys.length;
-const retiredHair=v=>v===49||v===56;
+const retiredHair=v=>v===49||v===56||v===86||v===87;
+const hairKeys=Array.from({length:${count}},(_,i)=>retiredHair(64+i)?null:"hst"+(39+i));
+const hairIndex=new Map(hairKeys.map((k,i)=>[k,i]).filter(([k])=>k!==null));
+for(const key of hairIndex.keys())coutureSlots.set(key,-1);
+const hairHigh=v=>Number.isInteger(v)&&v>=64&&v<64+hairKeys.length&&!retiredHair(v);
 const blockedHairKey=k=>typeof k==="string"&&k.startsWith("hst")&&
   (!/^hst(?:0|[1-9][0-9]*)$/.test(k)||retiredHair(25+Number(k.slice(3)))||Number(k.slice(3))>=39+hairKeys.length);
 function hairSave(full,owned){
@@ -85,10 +86,10 @@ const coutureKey=uid=>`)
   sub('let missing=style&&!owns(style);',`const l=Array.isArray(p.l)?p.l:null;
   if(l&&l.length>20)l.length=20;
   const id=l&&l[1]===1&&l.length===20?l[19]:l?.[1];
-  const hairAllowed=()=>hairHigh(id)&&!!((a.hairBits||0)&(1<<(id-64)));
+  const hairAllowed=()=>hairHigh(id)&&Math.floor((a.hairBits||0)/2**(id-64))%2===1;
   let missing=(style&&!owns(style))||(hairHigh(id)&&!hairAllowed());`)
   sub('a.coutureBits=0;',`a.coutureBits=0;a.hairBits=0;
-          for(const k of ids)if(hairIndex.has(k))a.hairBits|=1<<hairIndex.get(k);`)
+          for(const k of ids)if(hairIndex.has(k))a.hairBits+=2**hairIndex.get(k);`)
   sub('if(style&&!owns(style))p.l[3]=3;',`if(style&&!owns(style))p.l[3]=3;
   if(l&&l.length>1){
     if(hairAllowed()){l[1]=1;l[19]=id;}
