@@ -941,7 +941,7 @@ if(MAPON){
   // Start map script transfers while the legacy client initializes.
   for(const file of ["forest","walker","town/facades","town/homes","town/garden","town/v24-interior","town/hall","town/join","town/land","town/outside","town/strand","town/ocean","town/v24/rounded"]){
     const l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
-    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g2":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.90-s6":file==="town/hall"?"35.9.71-h1":file==="town/join"?"35.9.90-h6":file==="town/facades"?"35.9.90-h5":file==="walker"?"35.9.90-h2":file==="town/homes"?"h14":"35.9.69");document.head.appendChild(l);
+    l.href="/v35/"+file+".js?v="+(file==="town/garden"?"35.9.71-g2":file==="town/v24-interior"?"35.9.80-b1":file==="forest"?"35.9.90-s6":file==="town/hall"?"35.9.71-h1":file==="town/join"?"35.9.90-h6":file==="town/facades"?"35.9.90-h7":file==="walker"?"35.9.90-h2":file==="town/homes"?"h14":"35.9.69");document.head.appendChild(l);
 
   }
 }
@@ -5904,20 +5904,51 @@ function camOK(x,y,z){ if(z>45.2){ const ax=Math.abs(x), g=z>FRONT.walk1?FRONT.h
 function camRoom(x,z){ const ax=Math.abs(x); if(x>23.3&&z>-52&&z<13){ if(typeof INN!=="undefined"&&INN.cutMode) return "O"; if((typeof meAv!=="undefined"&&meAv&&(meAv.gy||0)>2.3)){ const i=innSuiteAt(x,z); return i>=0&&x-INN.DX>INN.CX1+.1?"RS"+i:"O"; } if(innIn(x,z)) return x-INN.DX<41?"RL":(z>-27.5?"RD":"RO"); return "O"; }
   if(ax<HX&&z>-HZ&&z<HZ) return "M"; if(ax>SHX0&&ax<SHX1+.2&&z>SHZ0&&z<SHZ1) return "S"+Math.sign(x); if(ax>GH.x0&&ax<GH.x1+.2&&z>SHZ1&&z<GH.z1) return "G"+Math.sign(x);
   if(ax<RH.x&&z<RH.z0&&z>RH.z1) return "H"; if(ax>RS.x0&&ax<RS.x1+.2&&z<RS.z0&&z>RS.z1) return "Q"+Math.sign(x); return "O"; }
-function camLimit(from,to,out){
+const CAMHIT={b:false,soft:false}; /* (what the last look found: b = something in the way; soft = only a corner — the far end itself is in the open) */
+function camLimit(from,to,out){ CAMHIT.b=CAMHIT.soft=false;
   // The hills have their own terrain. The temple's room and courtyard bounds are in another map.
   const region=window.MZ_REGX;
   if(region?.k&&region.inR(from.x)){
     const n=Math.min(16,Math.ceil(from.distanceTo(to)));
     for(let i=1;i<=n;i++){
       out.lerpVectors(from,to,i/n);
-      if(out.y<region.ground(out.x,out.z)+.32)return out.lerpVectors(from,to,Math.max(.15,(i-1)/n));
+      if(out.y<region.ground(out.x,out.z)+.32){ let a=(i-1)/n, b=i/n; for(let j=0;j<5;j++){ const m=(a+b)/2; out.lerpVectors(from,to,m); if(out.y<region.ground(out.x,out.z)+.32) b=m; else a=m; } CAMHIT.b=true; return out.lerpVectors(from,to,Math.max(.15,a)); }
     }
     return out.copy(to);
   }
-  if(myFly||(meAv&&(meAv._szCur||1)>1.5)) return out.copy(to); /* (12/12 變巨人: a giant stands over the roofs — the camera does not hide behind walls) */ if(window.MZ_GLIDE){ out.copy(to); let g=null; try{ g=groundAt({gy:0},out.x,out.z); }catch(e){} if(g!=null&&out.y<g+2.2) out.y=g+2.2; return out; } /* (the sleigh glide: the camera flies free behind you, only kept above the slope) */ if(Math.abs(Math.abs(from.x)-23.4)<3.2&&Math.abs(from.z-ZEN.GZ)<2.6) return out.copy(to); /* passing the gates to the 禪院 / 禪房: the camera just goes straight through, no fuss */ let lo=0; const N=24; const room0=camRoom(from.x,from.z); // inside a 偏殿 the camera stays indoors (it used to slip out the garden door and end up behind the trees)
-  const inSide=Math.abs(from.x)>12.5&&from.z<SHZ1-.3, hl=ZEN.hall, inZen=from.x>hl.x0&&from.x<hl.x1&&from.z>hl.z0&&from.z<hl.z1; /* in the 禪堂 the camera stays under its roof, however wide the lens */
-  for(let i=1;i<=N;i++){ const t=i/N, px=from.x+(to.x-from.x)*t, pz=from.z+(to.z-from.z)*t, py=from.y+(to.y-from.y)*t; if(!camOK(px,py,pz)||(inSide&&pz>SHZ1-.9)||camRoom(px,pz)!==room0||(inZen&&(px<hl.x0+.4||px>hl.x1-.4||pz<hl.z0+.4||pz>hl.z1-.4||py>ZEN.FY+3.2))) break; lo=t; } const k=Math.max(.15,lo-.04); return out.set(from.x+(to.x-from.x)*k,from.y+(to.y-from.y)*k,from.z+(to.z-from.z)*k); }
+  if(myFly||(meAv&&(meAv._szCur||1)>1.5)) return out.copy(to); /* (12/12 變巨人: a giant stands over the roofs — the camera does not hide behind walls) */ if(window.MZ_GLIDE){ out.copy(to); let g=null; try{ g=groundAt({gy:0},out.x,out.z); }catch(e){} if(g!=null&&out.y<g+2.2) out.y=g+2.2; return out; } /* (the sleigh glide: the camera flies free behind you, only kept above the slope) */ if(Math.abs(Math.abs(from.x)-23.4)<3.2&&Math.abs(from.z-ZEN.GZ)<2.6) return out.copy(to); /* passing the gates to the 禪院 / 禪房: the camera just goes straight through, no fuss */ let lo=0; const N=24, street=MAPON&&from.z>8&&from.z<46&&Math.abs(from.x)>20; /* (the new map's shopping street goes on past z 13, where the old map had nothing) */ const room0=camRoom(from.x,from.z); // inside a 偏殿 the camera stays indoors (it used to slip out the garden door and end up behind the trees)
+  const inSide=Math.abs(from.x)>12.5&&Math.abs(from.x)<SHX1+.4&&from.z<SHZ1-.3, /* (1/2 主委「服裝店外走路就會出現」: this also caught the shopping street outside the temple wall — in one strip of it the camera was pulled right up to your head) */ hl=ZEN.hall, inZen=from.x>hl.x0&&from.x<hl.x1&&from.z>hl.z0&&from.z<hl.z1; /* in the 禪堂 the camera stays under its roof, however wide the lens */
+  const ok=t=>{ const px=from.x+(to.x-from.x)*t, pz=from.z+(to.z-from.z)*t, py=from.y+(to.y-from.y)*t; const ax=Math.abs(px); if(MAPON&&ax>25.3&&ax<25.9&&py<3.15&&pz>-50&&pz<49&&Math.abs(pz+28)>2.2) return false; /* the red brick wall between the temple and the streets beside it, but for its gate */ return (camOK(px,py,pz)||(street&&py>=.35&&py<40&&ax>25.3&&pz>12.9&&pz<45.3))&&!(inSide&&pz>SHZ1-.9)&&camRoom(px,pz)===room0&&!(inZen&&(px<hl.x0+.4||px>hl.x1-.4||pz<hl.z0+.4||pz>hl.z1-.4||py>ZEN.FY+3.2)); };
+  for(let i=1;i<=N;i++){ const t=i/N; if(!ok(t)){ let a=lo, b=t; for(let j=0;j<5;j++){ const m=(a+b)/2; if(ok(m)) a=m; else b=m; } lo=a; CAMHIT.b=true; CAMHIT.soft=room0==="O"&&ok(1); break; } lo=t; } const k=Math.max(.15,CAMHIT.b?lo-.04:1); return out.set(from.x+(to.x-from.x)*k,from.y+(to.y-from.y)*k,from.z+(to.z-from.z)*k); }
+/* 跟著人走的鏡頭 (1/2 02:50 主委「視角自動遠近處理得很不流暢 玩家常常會突然近突然遠…會讓人頭暈」). Every frame used to ask afresh how far back the
+   camera may stand and how high, and go there: each corner the line of sight brushed pulled it in and let it out again, up to 9 m a second, with the
+   lens widening as well. Now one distance and one height are kept and eased:
+   - a corner that only crosses the line for a moment, with the camera itself in the open, is left alone;
+   - it looks a little ahead of where you walk, so it starts coming in early and slowly;
+   - it goes back out only after the way has been free for a while, slowly — passing one building after another it stays where it is;
+   - another height is taken only when it is clearly better for a while. */
+const CF={d:4.6,v:0,ds:4.6,lift:0,lv:0,want:0,wt:0,ct:0,ot:0,y:null,px:null,pz:null,vx:0,vz:0,off:new T.Vector3(),err:new T.Vector3(),tight:0};
+const CF_T=new T.Vector3(), CF_O=new T.Vector3(), CF_F=new T.Vector3(), CF_L=[0,.3,.6,.9,1.08], CF_D=[0,0,0,0,0], cfP=(pitch,l)=>Math.min(1.2+Math.max(0,l-.9)*.95,pitch+l); /* (the last one nearly straight down: over a shop's board) */
+function cfFree(f,yaw,pp,dist){ CF_T.set(f.x+Math.sin(yaw)*Math.cos(pp)*dist,f.y+Math.sin(pp)*dist,f.z+Math.cos(yaw)*Math.cos(pp)*dist); camLimit(f,CF_T,CF_O); return CAMHIT.b?CF_O.distanceTo(f):dist; }
+/* a spring without any bounce: k = which value, goal, time it takes, fastest */
+function cfDamp(S,k,kv,goal,st,dt,max){ const w=2/st, x=w*dt, e=1/(1+x+.48*x*x+.235*x*x*x); let c=S[k]-goal; const m=max*st; c=Math.max(-m,Math.min(m,c)); const g=S[k]-c, u=(S[kv]+w*c)*dt; S[kv]=(S[kv]-w*u)*e; let o=g+(c+u)*e; if((goal-S[k]>0)===(o>goal)){ o=goal; S[kv]=0; } S[k]=o; }
+function camFollowStep(S,f,yaw,pitch,dist,dt,hold){ dt=Math.min(dt,.1); if(!(dt>0)) return S;
+  const ds0=S.ds; S.ds+=(dist-S.ds)*Math.min(1,dt*6); if(Math.abs(dist-S.ds)<.002) S.ds=dist; if(S.d>=ds0-.05) S.d+=S.ds-ds0; const ds=S.ds;
+  if(S.px===null||Math.hypot(f.x-S.px,f.z-S.pz)>1.5){ S.vx=S.vz=0; } else { const k=Math.min(1,dt*5); S.vx+=((f.x-S.px)/dt-S.vx)*k; S.vz+=((f.z-S.pz)/dt-S.vz)*k; } S.px=f.x; S.pz=f.z;
+  const sp=Math.hypot(S.vx,S.vz), mv=sp>.6&&sp<14, at=(s,pp)=>{ const k=Math.min(s,s*6/sp); CF_F.set(f.x+S.vx*k,f.y,f.z+S.vz*k); const a=cfFree(CF_F,yaw,pp,ds); return CAMHIT.soft&&tol>.5?ds:a; }; /* (how far back it may stand where you will be in s seconds) */
+  const far=(pp,need)=>{ if(mv) for(const s of [.7,1.3,2,2.8]) if((need=Math.min(need,at(s,pp)))<S.d) break; return need; };
+  let tol=0; if(mv){ cfFree(CF_F.set(f.x+S.vx*Math.min(.8,4.8/sp),f.y,f.z+S.vz*Math.min(.8,4.8/sp)),yaw,cfP(pitch,S.lift),ds); if(!CAMHIT.b) tol=.75; } /* (only a corner you are about to have passed is left alone; a wall that stays is not) */
+  let c=0, got=0; for(let i=0;i<5;i++){ const d=CF_D[i]=cfFree(f,yaw,cfP(pitch,CF_L[i]),ds); if(CAMHIT.soft&&S.ot<tol) CF_D[i]=Math.max(d,ds*.81); if(mv&&CF_D[i]>.8) CF_D[i]=Math.min(CF_D[i],at(.6,cfP(pitch,CF_L[i]))); /* (and where you will be in a moment: it rises before the wall, not at it) */ if(CF_D[i]>got+.25){ got=CF_D[i]; c=i; } if(CF_D[i]>ds*.8){ for(let j=i+1;j<5;j++) CF_D[j]=CF_D[i]; break; } }
+  if(hold){ S.want=0; S.wt=0; } else if((c<S.want&&CF_L[S.want]-CF_L[c]>.35)||(c>S.want&&CF_D[c]>CF_D[S.want]+.5)){ S.wt+=dt; if(S.wt>(c<S.want?1.5:CF_D[S.want]<S.d-.4?.05:.25)){ S.wt=0; if(c>S.want||far(cfP(pitch,CF_L[c]),ds)>=Math.min(ds*.8,CF_D[S.want]+.2)) S.want=c; else S.wt=.6; } } else S.wt=0;
+  const up=CF_L[S.want]-S.lift, rise=up>.04&&CF_D[S.want]>S.d-.6; cfDamp(S,"lift","lv",CF_L[S.want],rise?.45:.7,dt,rise?1.5:.9);
+  const pp=cfP(pitch,S.lift); let g=cfFree(f,yaw,pp,ds); const soft=CAMHIT.soft; if(soft){ S.ot+=dt; if(S.ot<tol) g=Math.max(g,Math.min(ds,S.d)); } else S.ot=Math.max(0,S.ot-dt*2);
+  if(rise) g=Math.max(g,Math.min(S.d,CF_D[S.want])); /* (on its way up over the thing: it does not come in first and go out again) */
+  let goal=g; if(mv&&!rise) goal=Math.min(goal,Math.max(at(.35,pp),goal*.45),Math.max(at(.7,pp),goal*.45)); const clip=S.d>g+.05&&!soft;
+  if(goal<S.d-.01){ S.ct=0; cfDamp(S,"d","v",goal,clip?.26:.6,dt,clip?8:3.5); }
+  else if(goal>S.d+.01&&(S.ct+=dt)>.7){ goal=far(pp,goal); if(goal>S.d+.02&&(S.out||goal>S.d+.35||goal>=ds-.02)){ S.out=1; cfDamp(S,"d","v",goal,1,dt,2); } else { S.v*=Math.max(0,1-dt*8); S.out=0; if(goal<S.d+.02) S.ct=.3; } }
+  else S.v*=Math.max(0,1-dt*8);
+  const room=camRoom(f.x,f.z)!=="O"&&!window.MZ_REGX?.k; S.tight=room?Math.max(0,Math.min(13,(1-S.d/Math.max(.1,ds))*22)):0;
+  return S; }
 function wrapA(a){ return ((a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; }
 function lerpAngle(a,b,t){ let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; return a+d*t; }
 
@@ -13901,14 +13932,13 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     tmpV.set(meAv.pos.x,fy+(window.MZ_GLIDE&&window.MZ_GLIDEY!=null?window.MZ_GLIDEY:(meAv.flyCur||0)>.02?(meAv.cloudY35??meAv.root.position.y):meAv.root.position.y),meAv.pos.y); /* (12/1 主委「雪橇滑翔視角掉到地上」: in the glide the camera follows the sleigh's own height) */
     { const sat=meAv.seat>=0&&!customizing&&meAv.kneel>.5; camSeatK+=((sat?1:0)-camSeatK)*Math.min(1,dt*3); if(sat&&meAv.torso){ meAv.torso.getWorldPosition(_v1); tmpV.set(_v1.x,_v1.y,_v1.z); const S=SEATS[meAv.seat]; if(S&&S.win){ tmpV.x+=Math.sin(meAv.rotY)*1.1; tmpV.z+=Math.cos(meAv.rotY)*1.1; tmpV.y+=.35; } } } /* by the window: look past you, out at the view */ /* sitting or lying: aim at the body itself (lying, it is not over the seat point) */
     { const fx=camFocus.x, fy0=camFocus.y, fz=camFocus.z; camFocus.lerp(tmpV,Math.min(1,dt*(window.MZ_CAMSNAP?20:6))); camera.position.x+=camFocus.x-fx; camera.position.y+=camFocus.y-fy0; camera.position.z+=camFocus.z-fz; } /* (12/26 19:36 主委「他自動走向其他方向阿」: the camera used to trail the walker more slowly than the point it looks at, so walking sideways twisted the picture — up to 18° at the sled's speed, more with a wall close behind — while the keys went by camYaw. Now it moves along with that point; only turning, zooming and walls are eased below) */ /* (12/1 主委「視角請保持人物在中間」: on the sleigh the camera keeps up) */
-    // indoors a wall often stops the camera right behind your head: then try it higher up, looking down, and keep the one that stays farthest back
-    let want=0, gotD=0; for(const dp of [0,.3,.6,.9]){ const pp=Math.min(1.2,pitch+dp), cx=camFocus.x+Math.sin(yaw)*Math.cos(pp)*dist, cz=camFocus.z+Math.cos(yaw)*Math.cos(pp)*dist, cy=camFocus.y+Math.sin(pp)*dist;
-      camLimit(camFocus,_v2.set(cx,cy,cz),_camTry); const d=_camTry.distanceTo(camFocus); if(d>gotD+.25){ gotD=d; want=dp; } if(d>dist*.8) break; } if(camSeatK>.05||CAMSEAT.upT>0) want=0;
-    camLift+=(want-camLift)*Math.min(1,dt*(want>camLift?2.2:1.2)); // eases up and down instead of snapping
-    { const pp=Math.min(1.2,pitch+camLift), cx=camFocus.x+Math.sin(yaw)*Math.cos(pp)*dist, cz=camFocus.z+Math.cos(yaw)*Math.cos(pp)*dist, cy=camFocus.y+Math.sin(pp)*dist; camLimit(camFocus,_v2.set(cx,cy,cz),_camBest); gotD=_camBest.distanceTo(camFocus); camTight=Math.max(0,Math.min(24,(1-gotD/dist)*36)); }
-    tmpV.copy(_camBest); { const jump=camera.position.distanceTo(tmpV); camera.position.lerp(tmpV,Math.min(1,dt*(window.MZ_CAMSNAP?16:jump>1.2?2.5:5))); } /* a big sudden change of where the camera should be (a wall, a gate, the lens) is eased in slowly instead of snapping */ camNear+=(Math.max(0,Math.min(1,(gotD-1.3)/2.4))-camNear)*Math.min(1,dt*3);
+    { const S=CF, k0=window.MZ_CAMSNAP?24:11; if(S.y===null) S.y=yaw; S.y+=wrapA(yaw-S.y)*(1-Math.exp(-dt*k0)); yaw=S.y; camFollowStep(S,camFocus,yaw,pitch,dist,dt,camSeatK>.05||CAMSEAT.upT>0); camLift=S.lift; camTight=S.tight;
+      const pp=cfP(pitch,S.lift); tmpV.set(Math.sin(yaw)*Math.cos(pp)*S.d,Math.sin(pp)*S.d,Math.cos(yaw)*Math.cos(pp)*S.d); if(window.MZ_GLIDE){ camLimit(camFocus,_v2.copy(camFocus).add(tmpV),_camBest); tmpV.copy(_camBest).sub(camFocus); }
+      _v2.copy(camera.position).sub(camFocus); if(_v2.distanceToSquared(S.off)>.0009) S.err.copy(_v2).sub(tmpV); /* (something else had the camera — a seat, a show, another map: glide over from there) */ S.err.multiplyScalar(Math.exp(-dt*(window.MZ_CAMSNAP?14:4.5))); if(S.err.lengthSq()<1e-6) S.err.set(0,0,0);
+      camera.position.copy(camFocus).add(tmpV).add(S.err); S.off.copy(camera.position).sub(camFocus); }
+    camNear+=(Math.max(0,Math.min(1,(CF.d-1.3)/2.4))-camNear)*Math.min(1,dt*3);
     { const sh=(sheetKind&&!wide&&sheet.classList.contains("open")&&!sheet.classList.contains("peek"))?sheet.getBoundingClientRect().height:0; sheetOff+=(sh*.42-sheetOff)*Math.min(1,dt*6); if(sheetOff>1) camera.setViewOffset(W,H,0,sheetOff,W,H); }
-    { const k=camNear*(1-camSeatK); camera.lookAt(camFocus.x-Math.sin(yaw)*3.5*k,camFocus.y+.15+.75*k,camFocus.z-Math.cos(yaw)*3.5*k); if(tiltUp>0&&camSeatK<.5) camera.rotateX(tiltUp*1.35); try{ giantShake(); }catch(e){} } /* (seated or lying you stay in the middle of the screen) */ // close up: look at yourself, not past you
+    { const k=camNear*(1-camSeatK)*(1-.88*Math.min(1,CF.lift/.8)); /* (raised over a wall it looks down at you: aiming past you put you below the edge of the picture) */ camera.lookAt(camFocus.x-Math.sin(yaw)*3.5*k,camFocus.y+.15+.75*k,camFocus.z-Math.cos(yaw)*3.5*k); if(tiltUp>0&&camSeatK<.5) camera.rotateX(tiltUp*1.35); try{ giantShake(); }catch(e){} } /* (seated or lying you stay in the middle of the screen) */ // close up: look at yourself, not past you
     dirArrowTick(1-camNear);
   }
   FMK.mk("鏡頭");
@@ -20478,8 +20508,10 @@ TW.walk=(x,z)=>{ if(solHit(x,z)) return false; for(const b of BLOCK) if(inR(b,x,
 const inVil=(x,z)=>x<-17&&z<-50.5&&z>-116; /* (the village moved behind the temple, 11/17) */ TW.inVil=inVil; TW.maxSlope=.62; /* (rise per metre you may still walk up: about 32°) */
 TW.ground=(x,z)=>z>FRONT.walk1?FRONT.h(x,z):inVBB(x,z)?vbbY(x,z):((x>134.5&&z<-40)||(x>111.5&&z<-176))?(inRect(MOUTHB,x,z)?Math.max(eastH(x,z),.12+.22*Math.sin(Math.PI*Math.max(0,Math.min(1,(z-MOUTHB[2])/(MOUTHB[3]-MOUTHB[2]))))):eastH(x,z)+.012):inVil(x,z)?null:(x<=134.5&&z>=-143.6&&z<=-131.4&&!(x>RV.bx0-.3&&x<RV.bx1+.3)&&!(x>-75&&x<-55&&s1D(x,z)<4))?(x>=26&&x<=30?.06:x>=59.6&&x<=63.4?.25+.55*Math.sin(Math.PI*Math.max(0,Math.min(1,(-131.2-z)/12.8))):riverH(x,z)):z<-143.6?(onFootB(x,z)?.1:southH(x,z)):(x>=86.5&&x<=134.5&&z>-120&&z<-43.5&&TW.valleyH)?TW.valleyH(x,z):null; /* (the valley right up to its north end, and the beach dunes: you walk over them, not into them — 11/16) */ /* (11/16: the valley's hills too, now that you can walk on them) */
 /* the camera may not go inside a building, into the mountain or the valley hills (it was slipping into roofs) */
-let CAMBOX=null; const camBoxes=()=>CAMBOX||(CAMBOX=TOWNB.filter(b=>!b.deco).map(b=>{ const d=b.d||7, H=(b.fl||2)*3.05+3; let x0,x1,z0,z1; if(b.axis==="x"){ x0=b.c-b.w/2; x1=b.c+b.w/2; if(Math.abs(b.ry)<.1){ z0=b.f-d; z1=b.f; } else { z0=b.f; z1=b.f+d; } } else { z0=b.c-b.w/2; z1=b.c+b.w/2; if(b.ry>0){ x0=b.f-d; x1=b.f; } else { x0=b.f; x1=b.f+d; } } return [x0-.35,x1+.35,z0-.35,z1+.35,H,b.lot!=null&&b.lot!==40]; }));
-TW.camOK=(x,y,z)=>{ if(y<.35) return false; const TH=window.MZ_TOWNH; if(TH&&!TH.camOK(x,y,z)) return false; for(const B of camBoxes()) if(!(TH&&B[5])&&x>B[0]&&x<B[1]&&z>B[2]&&z<B[3]&&y<B[4]) return false;
+let CAMBOX=null; const camBoxes=()=>CAMBOX||(CAMBOX=TOWNB.filter(b=>!b.deco).map(b=>{ const d=b.d||7, H=(b.fl||2)*3.05+3; let x0,x1,z0,z1; if(b.axis==="x"){ x0=b.c-b.w/2; x1=b.c+b.w/2; if(Math.abs(b.ry)<.1){ z0=b.f-d; z1=b.f; } else { z0=b.f; z1=b.f+d; } } else { z0=b.c-b.w/2; z1=b.c+b.w/2; if(b.ry>0){ x0=b.f-d; x1=b.f; } else { x0=b.f; x1=b.f+d; } } return [x0-.35,x1+.35,z0-.35,z1+.35,H,b.lot!=null]; }));
+/* the buildings near one spot (8 m squares), so the camera does not go through all of them for every step it looks along */
+const CAMGRID=new Map(), CAMNONE=[]; const camBoxesAt=(x,z)=>{ if(!CAMGRID.size){ CAMGRID.set("",CAMNONE); const all=camBoxes().slice(); if(MAPON) TOWNB.forEach(b=>{ if(b.deco||b.kind!=="shop") return; const fx=Math.sin(b.ry), fz=Math.cos(b.ry), q=1.4; all.push(b.axis==="x"?[b.c-b.w/2,b.c+b.w/2,Math.min(b.f,b.f+fz*q),Math.max(b.f,b.f+fz*q),4.5,false,2.3]:[Math.min(b.f,b.f+fx*q),Math.max(b.f,b.f+fx*q),b.c-b.w/2,b.c+b.w/2,4.5,false,2.3]); }); /* (a shop's board and awning over the pavement hid you from a raised camera) */ for(const B of all) for(let i=Math.floor(B[0]/8);i<=Math.floor(B[1]/8);i++) for(let j=Math.floor(B[2]/8);j<=Math.floor(B[3]/8);j++){ const k=i*4096+j; (CAMGRID.get(k)||CAMGRID.set(k,[]).get(k)).push(B); } } return CAMGRID.get(Math.floor(x/8)*4096+Math.floor(z/8))||CAMNONE; };
+TW.camOK=(x,y,z)=>{ if(y<.35) return false; const TH=window.MZ_TOWNH; if(TH&&!TH.camOK(x,y,z)) return false; for(const B of camBoxesAt(x,z)) if(!(TH&&B[5])&&x>B[0]&&x<B[1]&&z>B[2]&&z<B[3]&&y<B[4]&&!(y<B[6])) return false;
   if(inVil(x,z)) return y<40; if(z<-143.6) return y>southH(x,z)+.6; if(x>86.5&&x<134.5&&z<-50&&z>-120) return y>valleyH(x,z)+.6; if((x>134.5&&z<-40)||(x>111.5&&z<-176)) return y>eastH(x,z)+.5; return y<40; };
 /* ---- finding the way: straight if nothing is in between, otherwise along a one-metre grid (A*) and then straightened ---- */
 const clear=(ax,az,bx,bz)=>{ const d=Math.hypot(bx-ax,bz-az), n=Math.max(1,Math.ceil(d/.4)); for(let i=1;i<=n;i++){ const t=i/n; if(!TW.walk(ax+(bx-ax)*t,az+(bz-az)*t)) return false; } return true; };
@@ -31910,7 +31942,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
     }
     /* (12/24 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西」, phones only) faces nobody can ever see are taken out and far pieces have simpler copies ready — see /mapx/phone.js */
     const opt35=PHV&&load("mz.opt35",1)?new Promise(f=>{ const sc=document.createElement("script"); sc.src="/mapx/phone.js?v=1"; sc.onload=()=>{ try{ window.MZ_OPT35.load("/mapx/phone.wasm?v=1"); }catch(e){} f(); }; sc.onerror=()=>f(); document.head.appendChild(sc); }):null;
-    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-h7":f==="town/land.js"?"?v=35.9.90-l1":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-s6":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h5":f==="town/homes.js"?"?v=h14":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
+    const txt=f=>readMap43(B+f+(f==="town/join.js"?"?v=35.9.90-h7":f==="town/land.js"?"?v=35.9.90-l1":f==="walker.js"?"?v=35.9.90-h2":f==="town/garden.js"?"?v=35.9.71-g2":f==="forest.js"?"?v=35.9.90-s6":f==="town/hall.js"?"?v=35.9.71-h1":f==="town/v24-interior.js"?"?v=35.9.80-b1":f==="town/facades.js"?"?v=35.9.90-h7":f==="town/homes.js"?"?v=h14":"?v=35.9.69"),true); /* (garden.js: 禪房楓庭 no longer stops the town — new name so phones fetch it again) */
 
     M.fetchAsset43=url=>readMap43(url,false);
     const fix=s=>s.replace("G.setIndex(indices)\nlet m=new T.Mesh(G,","G.setIndex(indices);verts.length=norms.length=colors.length=indices.length=0;\nlet m=new T.Mesh(G,") /* (12/25: 17 MB of lists the hall was built from, kept by accident) */.split("'town/").join("'"+B+"town/").split("'forest/christmas.glb'").join(PHV?"'/xmas-ph.glb'":"'"+B+"forest/christmas.glb'").split("document.currentScript.src").join("(location.origin+'"+B+"forest.js')");

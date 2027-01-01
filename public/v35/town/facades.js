@@ -386,8 +386,8 @@ function shopRoom8(id,x,z,w,trim){
  items=[0xd9553c,0x317d75,0xf0a533,0x709548,0x4393b1,0xde846d,0xb07fba],shade=pastel?0xe6a68a:cool?0x284762:wal
  const pick=(i)=>items[Math.abs(i)%7]
  B(plaster,0,1.49,-2.44,w,2.9,.12)
- B(shade,0,2.71,-1,w,.15,3);B(shade,0,.16,-1,w,.16,3)
- for(let k of [-1,1]){B(plaster,k*(H-.046),1.45,-.99,.095,2.61,2.85);B(trim,k*(H-.083),1.44,-2.27,.16,2.42,.21)}
+ B(shade,0,2.71,-1,w-.012,.15,3);B(shade,0,.16,-1,w-.012,.16,3)
+ for(let k of [-1,1]){B(plaster,k*(H-.058),1.45,-.99,.095,2.61,2.85);B(trim,k*(H-.083),1.44,-2.27,.16,2.42,.21)}
  for(let j=0;j<10;j++)B(j%2?0xc08753:0xcf9963,0,.237,.24-.274*j,w-.11,.024,.267)
  for(let j=0;j<3;j++){
  let X=w*(j-1)*.316
@@ -951,7 +951,7 @@ shops.forEach(([xx,w,f,name,wall,c,awning],i)=>{
  const trimWidth35=lot.key==='tw:tackle'?w+.04:w
  B(wood,0,1.6,-5.79,trimWidth35,3.2,2.54)
  for(let k of [-1,1]){
- B(wall,k*(L-.19),1.68,-2.32,.38,3.36,4.63,.06);B(c,k*(L-.2),.38,-1,.48,.76,2.22,.06)
+ B(wall,k*(L-.19),1.68,-2.32,.38,3.36,4.63,.06);B(c,k*(L-.19),.38,-1,.46,.76,2.22,.06)
  B(cream,k*(L-.19),(h+3.32)/2,-.05,.29,h-3.32,.23,.06)
  }
  for(let j=1;j<f;j++){
@@ -1043,7 +1043,8 @@ for(let l of [...lots.filter(t=>t!==south[6]),south[6]]){
  if(name){
  B(wall,0,1.52,-(d+A6+2.5)/2,w,3.04,d-A6-2.5)
  B(wall,0,(h+3.04)/2,-d/2,w,h-3.04,d,.09)
- for(let k of [-1,1])B(wall,k*(m-.104),1.48,-d/2,.21,2.96,d)
+ // 側牆要接到上半部的牆（3.04 起、圓角到 3.13），以前只到 2.96，中間空一條看得到店裡（主委 1/2）
+ for(let k of [-1,1])B(wall,k*(m-.104),1.565,-d/2,.21,3.13,d)
  }else if(A6){
  B(wall,0,1.52,-(d+A6)/2,w,3.04,d-A6,.069)
  B(wall,0,(h+3.04)/2,-d/2,w,h-3.04,d,.09)
@@ -1095,7 +1096,7 @@ for(let l of [...lots.filter(t=>t!==south[6]),south[6]]){
  ox=X6-A6*Math.sin(rot);oz=Z6-A6*Math.cos(rot)
  if(!name)windowBay(-k*1.03,1.62,Math.min(3,w-3.78),trim,cream,true)
  ox=X6;oz=Z6;if(name)boutique7(l,dx,A6,false)
- for(let f=1;f<fl;f++){B(trim,0,f*2.93+.22,0,w,.16,.37);for(let s of [-1,1])windowBay(s*w*.222,1.69+f*2.93,w*.29,trim,milk,f===1&&!name)}
+ for(let f=1;f<fl;f++){B(trim,0,f*2.93+.22,0,w+.05,.16,.37);for(let s of [-1,1])windowBay(s*w*.222,1.69+f*2.93,w*.29,trim,milk,f===1&&!name)}
  if(name){
  B(trim,0,3.57,.91,w-.5,1.03,.33,.074);
  for(let i=0;i<14;i++)B(i%2?milk:roof,(i-6.5)*w/14,2.71,.58,w/14,.21,1.35,.05,.29)
