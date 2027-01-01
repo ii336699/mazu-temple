@@ -7555,7 +7555,7 @@ function openChair(){ if(!me.sp) return;
   <p id="ctEmpty" class="note" role="status" hidden>找不到符合的工具，換個關鍵字試試。</p>
   <div id="ctOptions"><div class="ck-row"><input class="mail-box ck" id="readKey" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${load("mz.td","")?"這台已記住，不用輸入":"留言讀取密碼（輸入一次就會記住）"}" value="${esc(String(load("mz.rk","")).startsWith("dev:")?"":load("mz.rk",""))}"><button class="chip ck-eye" type="button" onclick="const i=document.getElementById('readKey'); i.type=i.type==='password'?'text':'password'; this.textContent=i.type==='password'?'👁':'🙈';">👁</button></div>${devRow()}${(()=>{ const h=load("mz.sphide",""); return `<div class="row" style="align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap"><span class="note" style="margin:0;flex:1 1 100%">${!h?"🙈 隱藏主委名字：頭上完全沒有名字，或換成別的名字；別人都不知道你是主委":typeof h==="string"?`🙈 隱藏中：別人看到你是「${esc(h)}」`:"🙈 隱藏中：頭上完全沒有名字"}</span>${h?`<button class="chip" data-act="spHide" data-v="off">取消隱藏</button>`:`<button class="chip" data-act="spHide" data-v="none">完全沒名字</button><input class="mail-box" id="sphName" maxlength="10" placeholder="別的名字" style="width:7.5em"><button class="chip" data-act="spHide" data-v="name">用這個名字</button>`}</div>`; })()}
   </div><div class="ct-group" id="ctFav" hidden><span class="group-label">⭐ 常用（下次開啟時更新）</span><div class="ct-grid"></div></div>
-  ${window.MZ_YUNHU_ON?`<div class="ct-group"><span class="group-label">一鍵換地圖與任務測試</span><div class="ct-grid">${ctTile("anMoon","🌙","望月丘陵","一鍵換地圖")}${ctTile("anLake","🪷","雲湖","一鍵換地圖")}${ctTile("anTown","🏮","回小鎮","一鍵換地圖")}${ctTile("anTest","📷","戀與深淵","Annie 任務測試")}${ctTile("ygTest","🌫️","西山有鬼","任務測試")}</div></div>`:""}
+  ${window.MZ_YUNHU_ON?`<div class="ct-group"><span class="group-label">一鍵換地圖與任務測試</span><div class="ct-grid">${ctTile("anMoon","🌙","望月丘陵","一鍵換地圖")}${ctTile("anLake","🪷","雲湖","一鍵換地圖")}${ctTile("anTown","🏮","回小鎮","一鍵換地圖")}${ctTile("anTest","📷","戀與深淵","Annie 任務測試")}${ctTile("ygTest","🌫️","西山有鬼","任務測試")}${ctTile("allqOpen","✅","完成地圖任務","一次完成整張地圖")}</div></div>`:""}
   <div class="ct-group"><span class="group-label">訊息</span><div class="ct-grid">${ctTile("msgsOpen","📬","香客留言")}${ctTile("annOpen","📢","全服公告","跑馬燈")}${ctTile("boardOpen","📋","公告欄",board.text?"有公告":"空白")}</div></div>
   <div class="ct-group"><span class="group-label">玩家</span><div class="ct-grid">${ctTile("onlineOpen","👥","線上玩家","看誰在哪、瞬移過去")}${ctTile("jailList","🧱","禁閉名單","關在海邊的人、放人")}${ctTile("rcFind","🔑","查取回碼","幫玩家找回角色")}${ctTile("wtOpen","🔎","異常偵測","錢太多、沒開放的頭飾")}</div></div>
   <div class="ct-group"><span class="group-label">頭飾</span><div class="ct-grid">${ctTile("hatFitOpen","🎩","頭飾定位","調整每頂帽子戴的位置")}${ctTile("faceFitOpen","💇","造型定位","髮型、眼睛、鼻子、嘴巴的位置與大小")}</div></div>
@@ -31617,6 +31617,57 @@ const GHOST=(()=>{
   return {open,now,tip,marks,row,tick,lead,stage:()=>st()?.s|0};
 })();
 L.ghostLead=p=>GHOST.lead(p); L.ghostOpen=()=>GHOST.open();
+/* ===== 主委工具：一鍵完成某張地圖的全部任務 (2027/1/2 07:28 主委「讓主委功能裡面加上 完成某個地圖所有任務的功能」) =====
+   只改主委自己的角色。改之前把那張地圖的任務進度存一份在這台裝置，「還原」就回到按下去以前（已經拿到的頭飾、家具、釣竿不收回）。
+   每天換的跑腿、節慶活動、要伺服器收據的「留一杯給你」不算在內。 */
+const ALLQ=(()=>{
+  const KEY="mz.allq.", LK="yunhu.story.v2", copy=o=>o===undefined?null:JSON.parse(JSON.stringify(o)), now=()=>Date.now();
+  const full=n=>(1<<n)-1;
+  const moonIds=()=>{ const ids=QDEF.filter(q=>q.map==="moon"&&!q.test&&q.id!=="moon_s06"&&q.id!==gateQuest40).map(q=>q.id); for(const k of ["moon_shadow","moon_mirror"])if(!ids.includes(k))ids.push(k); return ids; };
+  const LAKE=[["cl_s01","晨鐘擺飾","霧裡的晨鐘"],["cl_s02","稱號「心靜」","安靜一分鐘"],["cl_s03","雲霧茶譜","一壺三味"],["cl_s04","梅花髮飾","每一片都有名字"],["cl_s05","蘭花盆栽","一株漂來的蘭"],["cl_s06","雛菊花環","雛菊花環"],["cl_s07","青竹笛","會笑的竹子"],["cl_s08","荷花盆栽","擺渡"],["cl_s09","石佛平安符","石佛前獻花"],["cl_s10","三寶魚拓","雲湖三寶・擬龍魚"],["cl_s11","稱號「水上飄」","水上飄"],["cl_s12","江山竿","就差這一條"]];
+  const LAKEG=[["虹橋屏風","大任務一"],["毛筆","清明上河圖"],["墨","千里江山圖"],["一盞清水","太液荷風"],["流雲琴案","大任務二"],["青山玉簪","大任務三"],["擬龍魚圖鑑","傳說魚"]], LN=32;
+  const lake=()=>window.LakeStory?.S||window.MZ_LIFEX?.yunhuStory?.(true)||{};
+  /* 雲湖的進度有三個地方：正在跑的雲湖程式、這台裝置、角色存檔。三個一起換，才不會被比較舊的蓋回去 */
+  function lakePut(o){ const d=LF(), id=load("mz.id",""), t=JSON.stringify(o), L0=window.LakeStory; d.yst=t;
+    try{ const who=localStorage.getItem("mz.yunhu.story.who"); localStorage.setItem(!who||who===id?LK:LK+":"+id,t); if(!who&&id)localStorage.setItem("mz.yunhu.story.who",id); }catch(e){}
+    if(L0){ for(const k in L0.S)delete L0.S[k]; Object.assign(L0.S,copy(o)); } }
+  const TOWN=[
+    ["月門序章",()=>!!QS()[gateQuest40]?.done,()=>{ QS()[gateQuest40]={s:QDEF.find(q=>q.id===gateQuest40)?.steps?.length||9,b:0,done:1,at:now()}; }],
+    ["西山有鬼",()=>GHOST.stage()>=4,()=>{ const d=LF(); delete d.ygT; d.yg={s:4,b:7,d:0}; }],
+    ["戀與深淵",()=>{ const a=LF().annie; return !!a&&a.s===2&&a.comb===1&&a.road===3; },()=>{ const d=LF(), a=d.annie||(d.annie=anNew()), r=NR("annie"); Object.assign(a,{s:2,photos:8191,asked:8191,invited:1,first:1,four:1,rivals:1,eight:1,pair:1,comb:1,road:3,shots:7}); delete a.search; delete a.finds; r.a=Math.max(r.a|0,60); a.peak=Math.max(a.peak|0,r.a); if(typeof AnnieHair!=="undefined"){ AnnieHair.grant(113); AnnieHair.grant(65); } }],
+    ["女神泉",()=>!!(LF().rods&32),()=>{ const d=LF(); d.gq=Object.assign(d.gq||{},{s:GQ_N}); d.rods=(d.rods|0)|32; }],
+    ["露咪",()=>(LF().lm?.s|0)>=9,()=>{ const S=LMS(); S.s=9; S.c1=full(LM_C1.length); S.c2=full(LM_C2.length); lmSync(); }],
+    ["老王的舊釣具",()=>LF().wang57===3,()=>{ LF().wang57=3; }],
+    ["威利的委託",()=>LF().wl===2,()=>{ const d=LF(); d.wl=2; d.wlGot=Object.fromEntries(WL_NEED.map(q=>[q[1],1])); d.umb=d.umb||{}; d.umb.r=1; }],
+    ["小鎮巡禮",()=>stpN()===MSPOT.length,()=>{ STP().m=full(MSPOT.length); }],
+    ["小鎮指引",()=>TG.every((_,i)=>TGD().m&(1<<i)),()=>{ TGD().m=full(TG.length); tgDraw(); }],
+    ["鎮民的委託",()=>Object.keys(NQ).every(k=>(NQD()[k]|0)>=NQ[k].length),()=>{ for(const k in NQ)NQD()[k]=NQ[k].length; }]];
+  const M={
+    moon:{n:"望月丘陵",ic:"🌙",keys:["qs","qi","qt","moonPaused49"],count:()=>{ const l=moonIds(); return [l.filter(k=>QS()[k]?.done).length,l.length]; },
+      go(){ const d=LF(), S=QS(); for(const id of moonIds()){ if(S[id]?.done)continue; S[id]={s:QDEF.find(q=>q.id===id)?.steps?.length||9,b:0,done:1,at:now()}; } if(!S[gateQuest40]?.done)TOWN[0][2](); delete d.moonPaused49; d.qt=""; MZ_QUEST.grants59(); },
+      tip:"進望月丘陵會播一次「地圖完成」。"},
+    lake:{n:"雲湖",ic:"🪷",keys:["yst","yhFin","yg","ygB","ygT"],count:()=>{ const s=lake(); return [Math.min(LN,s.main|0)+LAKE.filter(q=>s.side?.[q[0]]).length,LN+LAKE.length]; },
+      go(){ const d=LF(), o=copy(lake())||{}, got=Array.isArray(o.got)?o.got:[]; const add=(name,from)=>{ if(!got.some(g=>g?.name===name))got.push({name,from,at:now()}); };
+        LAKEG.forEach(q=>add(...q)); LAKE.forEach(q=>add(q[1],q[2]));
+        lakePut({seed:Math.floor(Math.random()*1e6),track:"main",...o,v:5,main:LN,shadow:1,part:{wow:o.part?.wow,mo:o.part?.mo,stone:"洞"},side:Object.fromEntries(LAKE.map(q=>[q[0],1])),got}); delete d.yhFin; if(GHOST.stage()<4)TOWN[1][2](); },
+      tip:"進雲湖會播一次「地圖完成」。家具和頭飾過幾秒會自己送到。"},
+    home:{n:"天后小鎮",ic:"🏮",keys:["qs","yg","ygB","ygT","annie","npc","gq","lm","wang57","wl","wlGot","umb","stp","tg","nq"],count:()=>[TOWN.filter(q=>q[1]()).length,TOWN.length],
+      go(){ for(const [n,ok,f] of TOWN)if(!ok())try{ f(); }catch(e){ console.warn("完成任務 "+n,e); } },
+      tip:"包含："+TOWN.map(q=>q[0]).join("、")+"。爸爸媽媽的相簿、每天的跑腿、節慶活動和「留一杯給你」不包含。"}};
+  const bak=k=>{ try{ return JSON.parse(localStorage.getItem(KEY+load("mz.id","")+"."+k)||"null"); }catch(e){ return null; } };
+  function menu(){ if(!me?.sp)return; openSheet("chair","完成地圖任務",`${backBtn}<p class="lead">一次完成一張地圖的全部任務。只改你自己的角色。</p>${Object.entries(M).map(([k,m])=>{ const [a,b]=m.count(); return `<div class="group"><b>${m.ic} ${m.n}　${a} / ${b}</b><p class="note">${m.tip}</p><div class="row"><button class="primary" data-act="allqAsk" data-v="${k}" ${a>=b?"disabled":""}>${a>=b?"已全部完成":"全部完成"}</button>${bak(k)?`<button class="secondary" data-act="allqBack" data-v="${k}">還原</button>`:""}</div></div>`; }).join("")}`); }
+  /* 任務進行到一半時換進度，畫面會對不起來：先回小鎮，正在對話、釣魚、小遊戲就不動 */
+  async function ready(){ if(window.MZ_YH?.on||window.MZ_REGX?.k){ if(!await anMap("town"))return false; } if(window.moonBusy29||window.MZ_HOLD||F||window.MZ_NOBAGSAVE){ toast("先結束現在做的事，再按一次",2400); return false; } if(annieTesting())HANDLERS.anStop(); return true; }
+  const after=()=>{ save(); saveBag(); try{ profSave(true); }catch(e){} qMarkAll(); qTrack(); markDirty(); };
+  HANDLERS.allqOpen=menu;
+  HANDLERS.allqAsk=k=>{ const m=M[k]; if(!me?.sp||!m)return; openSheet("chair","完成地圖任務",`<p class="lead">把「${m.n}」的任務全部標成完成？</p><p class="note">${m.tip}之後可以按「還原」回到現在的進度；已經拿到的東西不會收回。</p><div class="row"><button class="primary" data-act="allqGo" data-v="${k}">全部完成</button><button class="secondary" data-act="allqOpen">先不要</button></div>`); };
+  HANDLERS.allqGo=async k=>{ const m=M[k]; if(!me?.sp||!m||sheetKind!=="chair"||!await ready())return; const d=LF(), old={}; for(const q of m.keys)old[q]=copy(d[q]); if(k==="lake")old.lake=copy(lake());
+    try{ localStorage.setItem(KEY+load("mz.id","")+"."+k,JSON.stringify(old)); }catch(e){ toast("這台裝置存不下備份，先不動",2600); return; }
+    m.go(); after(); toast("✅ "+m.n+"的任務全部完成了",2800); menu(); };
+  HANDLERS.allqBack=async k=>{ const m=M[k], old=me?.sp&&m&&bak(k); if(!old||!await ready())return; const d=LF(); for(const q of m.keys){ if(old[q]==null)delete d[q]; else d[q]=old[q]; } if(k==="lake")lakePut({main:0,part:{},side:{},got:[],v:5,seed:1,track:"main",...old.lake}); if(k==="home")try{ lmSync(); }catch(e){}
+    try{ localStorage.removeItem(KEY+load("mz.id","")+"."+k); }catch(e){} after(); toast(m.n+"的任務回到之前的進度了",2600); menu(); };
+  return {menu,M};
+})();
 
 function qNow(){ if(myFly||window.moonBusy29) return null; /* 飛行中不算 */
   { const y=GHOST.now(); if(y)return y; }
