@@ -26296,9 +26296,9 @@ HANDLERS.anBuy=v=>{
   if(!o?.ok)return;
   if(!o.own){
     const bal=demo?anDemo.coins:bag.coins;
-    if(!Number.isFinite(bal)||bal<o.cost)return toast('平安幣還差 '+anMoney(o.cost-bal)+' 枚。');
+    if((demo||!me.sp)&&(!Number.isFinite(bal)||bal<o.cost))return toast('平安幣還差 '+anMoney(o.cost-bal)+' 枚。');
     if(!o.cost||!anGrant(id))return;
-    if(demo)anDemo.coins-=o.cost;else bag.coins-=o.cost;
+    if(demo)anDemo.coins-=o.cost;else if(!me.sp)bag.coins-=o.cost;/* 主委跟其他店一樣不扣幣 */
     annieSave();
   }
   p.busy=true;pvYaw=0;pvSpin=0;
@@ -26422,7 +26422,15 @@ function anShoot(){
     anShotBusy=false;
     if(sheetKind||a!==annieState()||anShotSpot()!==i){restore();return}
     let photo='';
-    try{photo=snap(480)}catch(e){toast('沒有拍成功，請再拍一次。')}finally{restore()}
+    // 阿光的鏡頭：順著目前看過去的方向靠近，把人放在正中間。拍完馬上放回原本的鏡頭。
+    const cp=camera.position.clone(),cq=camera.quaternion.clone(),g=meAv.root.position.y,dx=cp.x-meAv.pos.x,dz=cp.z-meAv.pos.y,far=Math.hypot(dx,dz)||1,near=Math.min(far,3.3);
+    // 擠在鏡頭和自己中間的人先讓開，不然會拍到別人的後腦勺
+    const aside=[...AV_ALL].filter(v=>{if(v===meAv||!v.root?.visible)return false;const x=v.root.position.x-meAv.pos.x,z=v.root.position.z-meAv.pos.y,k=(x*dx+z*dz)/far;return k>-.2&&k<near+.9&&Math.abs(x*dz-z*dx)/far<1.1});
+    try{
+      for(const v of aside)v.root.visible=false;
+      camera.position.set(meAv.pos.x+dx/far*near,g+1.55,meAv.pos.y+dz/far*near);camera.lookAt(meAv.pos.x,g+1.02,meAv.pos.y);camera.updateMatrixWorld(true);
+      photo=snap(480)
+    }catch(e){toast('沒有拍成功，請再拍一次。')}finally{for(const v of aside)v.root.visible=true;camera.position.copy(cp);camera.quaternion.copy(cq);camera.updateMatrixWorld(true);restore()}
     if(!photo)return;
     a.shots|=1<<i;
     if(a.shots===7){a.road=3;anGrant(65)}

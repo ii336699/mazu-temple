@@ -27,7 +27,7 @@ assert.equal(client(modern),modern);assert.equal(worker(server),server);assert.e
 const base=require(path.join(root,'hair-extra/runtime.cjs'))
 const line=s=>modern.split('\n').find(x=>x.startsWith(s))
 const wear=modern.slice(modern.indexOf('L.annieWear=id=>{'),modern.indexOf('\n',modern.indexOf('function wearNow(')))
-const code=base(modern).replace('return {hairReceive:','let PV=null;const document={getElementById:()=>null},localStorage={setItem(){}},profSave=noop,tone=noop;\n'+wear+'\nreturn {api:AnnieHair,wearNow,annieTone,dyePaint,hairReceive:')
+const code=base(modern).replace('return {hairReceive:','let PV=null;const document={getElementById:()=>null},localStorage={setItem(){}},profSave=noop,tone=noop;\n'+wear+'\nreturn {api:AnnieHair,wearNow,hairAnnieTone,dyePaint,hairReceive:')
 const make=()=>new Function('window','T','loadRaw0',code)({},T,()=>{})
 const x=make(), other=make()
 // 86、87 空著，24 款各有自己的號碼和模型

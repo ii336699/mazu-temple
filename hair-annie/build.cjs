@@ -17,24 +17,26 @@ function client(h){
   }
   if(!h.includes('/* hair-extra:client-1 */'))throw Error('Build after hair-extra')
   if(natural.length!==22)throw Error('Annie colours')
+  // 這幾個名字在遊戲裡不能有第二個（12/31 的剪髮動作也叫 annieCut，撞名會變成扣了錢卻沒換髮型）
+  for(const n of ['hairAnnieOk','hairAnnieBit','hairAnnieTone','HAIR_ANNIE_TONE'])if(h.includes(n))throw Error('Name already used: '+n)
   sub('if(v>=64)return hairGrantSet.has(v);','if(v>=64)return AnnieHair.owned(v);')
   sub('function canWearHairC(v){',MARK+String.raw`
-const ANNIE_TONE=${JSON.stringify(natural)};
-const annieBit=id=>1<<(id-64), annieCut=id=>validHair(id)&&id>=64;
+const HAIR_ANNIE_TONE=${JSON.stringify(natural)};
+const hairAnnieBit=id=>1<<(id-64), hairAnnieOk=id=>validHair(id)&&id>=64;
 /* The dye sliders' own numbers for a natural colour, so everyone else sees it too. */
-function annieTone(id){
-  const c=new T.Color(ANNIE_TONE[id-64]),q={h:0,s:0,l:0};
+function hairAnnieTone(id){
+  const c=new T.Color(HAIR_ANNIE_TONE[id-64]),q={h:0,s:0,l:0};
   for(const k of ["r","g","b"])c[k]=Math.pow(c[k],1/DYE_G);
   c.getHSL(q);
   return [1+Math.round(q.h*72)%72,Math.round(q.s*20),Math.round(q.l*40)];
 }
 const AnnieHair=Object.freeze({
   ids:Object.freeze(${JSON.stringify(ids)}),
-  owned:id=>annieCut(id)&&(hairGrantSet.has(id)||!!((bag.lf?.own?.an|0)&annieBit(id))),
+  owned:id=>hairAnnieOk(id)&&(hairGrantSet.has(id)||!!((bag.lf?.own?.an|0)&hairAnnieBit(id))),
   grant(id){
-    if(!annieCut(id)||AnnieHair.owned(id))return false;
+    if(!hairAnnieOk(id)||AnnieHair.owned(id))return false;
     const lf=bag.lf||(bag.lf={}), o=lf.own||(lf.own={});
-    o.an=(o.an|0)|annieBit(id);
+    o.an=(o.an|0)|hairAnnieBit(id);
     return true;
   },
   /* A player who has not dyed their hair gets the natural colour. Their own dye always stays. */
@@ -42,11 +44,11 @@ const AnnieHair=Object.freeze({
     const l=look.slice(), auto=String(bag.lf?.anDye||"");
     if(l[15]>0&&auto===[l[15],l[16],l[17]].join())l[15]=l[16]=l[17]=0;
     l[1]=id;
-    if(!(l[15]>0)&&ANNIE_TONE[id-64])[l[15],l[16],l[17]]=annieTone(id);
+    if(!(l[15]>0)&&HAIR_ANNIE_TONE[id-64])[l[15],l[16],l[17]]=hairAnnieTone(id);
     return l;
   },
   wear(id){
-    if(!annieCut(id)||!canWearHairC(id))return false;
+    if(!hairAnnieOk(id)||!canWearHairC(id))return false;
     LIFE.annieWear(id);
     return me.look[1]===id;
   }
@@ -54,13 +56,13 @@ const AnnieHair=Object.freeze({
 function canWearHairC(v){`)
   sub('A、B、C、M、F 系列是主委送的）。','A、B、C、M、F 系列是主委送的）。找 Annie 剪過的髮型也可以在這裡換。')
   sub('function wearNow(i,n){ if(i===1&&!canWearHairC(n))return; const l=me.look.slice(); l[i]=n;',String.raw`L.annieWear=id=>{
-  if(!annieCut(id)||!canWearHairC(id))return;
+  if(!hairAnnieOk(id)||!canWearHairC(id))return;
   const l=AnnieHair.dress(me.look,id), own=me.look[15]>0&&String(bag.lf?.anDye||"")!==me.look.slice(15,18).join();
   if(!own)LF().anDye=l[15]>0?l.slice(15,18).join():"";
   me.look[15]=l[15];me.look[16]=l[16];me.look[17]=l[17];
   wearNow(1,id);
 };
-function wearNow(i,n){ if(i===1&&!canWearHairC(n))return; const l=me.look.slice(); if(i===1&&n!==l[1]&&!ANNIE_TONE[n-64]&&l[15]>0&&String(bag.lf?.anDye||"")===l.slice(15,18).join())l[15]=l[16]=l[17]=0; l[i]=n;`)
+function wearNow(i,n){ if(i===1&&!canWearHairC(n))return; const l=me.look.slice(); if(i===1&&n!==l[1]&&!HAIR_ANNIE_TONE[n-64]&&l[15]>0&&String(bag.lf?.anDye||"")===l.slice(15,18).join())l[15]=l[16]=l[17]=0; l[i]=n;`)
   return h
 }
 function worker(w){
