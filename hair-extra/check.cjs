@@ -109,7 +109,7 @@ async function integration(){
   const map=new Map(),storage={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v)),delete:async k=>map.delete(k),transaction:fn=>fn(storage)}
   const key=crypto.randomUUID(),uid=crypto.randomUUID().replaceAll('-',''),mate='a'.repeat(32)
   const env={ADMIN_KEY:key,HALL:{get:()=>({fetch:async()=>new Response('[]')}),idFromName:t=>t}}
-  const lobby=new Lobby({storage},env);lobby.schedSeed=async()=>{}
+  const lobby=new Lobby({storage,waitUntil(p){Promise.resolve(p).catch(()=>{})}},env);lobby.schedSeed=async()=>{}
   env.LOBBY={get:()=>({fetch:(url,init)=>lobby.fetch(new Request(url,init))}),idFromName:t=>t}
   async function request(uri,data,chair=false,who=uid){
     const headers={'x-mzu':who,'content-type':'application/json'}
