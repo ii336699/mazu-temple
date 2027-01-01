@@ -4413,7 +4413,7 @@ function snowFootTick(){ if(!SNFT.im){ const tx=cvs(32,64,(x,w,h)=>{ x.clearRect
   const M4=new T.Matrix4(), Q4=new T.Quaternion(), Y=new T.Vector3(0,1,0), S1=new T.Vector3(1,1,1), V=new T.Vector3(); let ch=false;
   for(const av of AV_ALL){ const r=av.root; if(!r||r.parent!==scene||!r.visible) continue; const p=r.position, L=SNFT.last.get(av);
     if(!L){ SNFT.last.set(av,{x:p.x,z:p.z,s:1}); continue; } const zk=av._szCur||1, dx=p.x-L.x, dz=p.z-L.z, d=Math.hypot(dx,dz); if(d<.42*zk) continue; /* (16:33「腳印也要變大變小」: a giant's prints are as big as its feet, as far apart as its steps) */
-    if(d>2.5*Math.max(1,zk)||(av.flyCur||0)>.3||p.y<-.4||!wxOutdoor(p.x,p.z)){ L.x=p.x; L.z=p.z; continue; }
+    if(d>2.5*Math.max(1,zk)||(av.flyCur||0)>.3||av._cldOn||p.y<-.4||!wxOutdoor(p.x,p.z)){ L.x=p.x; L.z=p.z; continue; }
     if(av.sled&&av.sled.g.visible){ sledPrints(p,dx,dz,d,L); L.x=p.x; L.z=p.z; continue; }
     if(av.bike&&av.bike.visible){ bikePrints(p,dx,dz,d); L.x=p.x; L.z=p.z; continue; }
     { const hh=av.accHead, hid=hh&&hh.userData&&hh.userData.hfx; if(hid&&HFX[hid]&&HFX[hid].foot){ L.x=p.x; L.z=p.z; continue; } } /* (12/3 主委「有貓腳印 就不會有人腳印了 其他腳印也是 有特效腳印就不會有人腳印」: a hat that leaves its own prints (貓掌、貓鈴鐺、老虎) — no shoe prints in the snow as well) */ /* (12/2 主委「騎腳踏車腳印改成輪胎痕」: one tyre track — both wheels run in the same line) */ /* (12/1 主委「雪橇不會有腳印 只有狗腳印跟兩條線」) */
@@ -5844,7 +5844,7 @@ class Avatar{
     else if(this.seat>=0||this.faceGoal!=null){ this.rotY=lerpAngle(this.rotY,this.seat>=0?(SEATS[this.seat]&&SEATS[this.seat].face!=null?SEATS[this.seat].face:Math.PI):this.faceGoal,Math.min(1,dt*6)); }
     const kneelGoal=(!walking&&this.seat>=0)?1:0; this.kneel+= (kneelGoal-this.kneel)*Math.min(1,dt*6);
     const ST=this.seat>=0?SEATS[this.seat]:null, zenK=(ST&&ST.zen)?this.kneel:0, innK=(ST&&ST.inn)?this.kneel:0; this.root.position.set(this.pos.x,(typeof groundAt==="function"?groundAt(this,this.pos.x,this.pos.y):groundH(this.pos.x,this.pos.y))+.1*zenK+(innK?ST.lift*innK:0),this.pos.y); this.root.rotation.y=this.rotY; flyTick(this,dt);
-    const stride=walking&&!((this.flyCur||0)>.3); /* in the air on the cloud the legs stay still */ const k=this.kneel, cad=(this.walkCadence||11)*szCadK(this._szCur||1), w=stride?Math.sin(this.t*cad):0;
+    const stride=walking&&!((this.flyCur||0)>.3)&&!this._cldOn; /* in the air on the cloud the legs stay still */ const k=this.kneel, cad=(this.walkCadence||11)*szCadK(this._szCur||1), w=stride?Math.sin(this.t*cad):0;
     this.hips.position.y=.3-.08*k+(stride?Math.abs(Math.cos(this.t*cad))*.025:0)+(k>.5?.06:0)*k;
     this.legs[0].rotation.x= w*.55*(1-k)+1.45*k; this.legs[1].rotation.x=-w*.55*(1-k)+1.45*k;
     let bowA=0, pray=0;
@@ -5894,10 +5894,10 @@ class Avatar{
     if(this.act<0&&this._prop) actPropClear(this);
     if(this.act>=0){ if(walking||this.seat>=0||this.bowT>=0){ stopAct(this); if(this.isMe){ myAct=[-1,Math.random().toString(36).slice(2,8)]; markDirty(); } } else actPose(this,dt); }
     this.walking=walking;
-    { const hop=walking&&this.seat<0&&!((this.flyCur||0)>.3)&&this.eq&&this.eq[0]==="h_jiangshi"; /* 殭屍官帽: walks by hopping, feet together, arms straight out */
+    { const hop=walking&&this.seat<0&&!this._cldOn&&!((this.flyCur||0)>.3)&&this.eq&&this.eq[0]==="h_jiangshi"; /* 殭屍官帽: walks by hopping, feet together, arms straight out */
       if(hop){ this.hopT=(this.hopT||0)+dt; const ph=Math.abs(Math.sin(this.hopT*6.5)); this.parts.position.y=ph*.26; this.legs[0].rotation.x=this.legs[1].rotation.x=0; this.arms[0].rotation.set(-1.55,0,.08); this.arms[1].rotation.set(-1.55,0,-.08); this.torso.rotation.x=0; this.head.rotation.x=0; this._hop=1; }
       else if(this._hop){ this._hop=0; this.parts.position.y=0; }
-      this._moon=this.eq&&this.eq[0]==="h_astro"&&this.look&&this.look[3]===24&&this.seat<0&&!((this.flyCur||0)>.3);
+      this._moon=this.eq&&this.eq[0]==="h_astro"&&this.look&&this.look[3]===24&&this.seat<0&&!this._cldOn&&!((this.flyCur||0)>.3);
       if(this._moon&&walking&&!hop){ /* on the moon: long, slow, floating bounds */ this.moonT=(this.moonT||0)+dt; const ph=Math.abs(Math.sin(this.moonT*3.4)); this.parts.position.y=ph*.34; const sw=Math.sin(this.moonT*3.4)*.55; this.legs[0].rotation.x=sw; this.legs[1].rotation.x=-sw; this._mw=1; }
       else if(this._mw){ this._mw=0; this.parts.position.y=0; } }
     if(this.rise61||this.eq?.[0]==="cap61_antler")Caps61.pose(T,this,this.eq?.[0]==="cap61_antler"&&this.seat<0&&!(this.act>=0)&&!this.innLie&&!this._hop&&!this.custPose&&!((this.flyCur||0)>.3),this.t);
@@ -6197,7 +6197,7 @@ function tapSees35(ray,g){ /* is a wall, a roof or a tree in front of the clicke
   catch(e){ console.warn("tap sees",e); return true; } finally{ raycaster.near=n; raycaster.far=f; } }
 function tapGround35(ray,g){ if(myFly||window.MZ_GLIDE){ walkTo(g.x,g.z); return; }
   let x=g.x, z=g.z; if(Math.hypot(x-meAv.pos.x,z-meAv.pos.y)<=TAP_FAR){ if(!tapSees35(ray,g)){ tapNo35("那裡被擋住了，請點看得到的地面"); return; }
-    if(!tapGy&&!walkable(x,z)){ const w=offWalkTo(x,z); if(!w||Math.hypot(w[0]-x,w[1]-z)>2.5){ tapNo35("那裡走不過去"); return; } x=w[0]; z=w[1]; } }
+    if(!tapGy&&!meWalk(x,z)){ const w=offWalkTo(x,z); if(!w||Math.hypot(w[0]-x,w[1]-z)>2.5){ tapNo35("那裡走不過去"); return; } x=w[0]; z=w[1]; } }
   walkTo(x,z); }
 function onTap(cx,cy){ tapWalk35=true; try{ onTap0(cx,cy); } finally{ tapWalk35=false; } }
 function onTap0(cx,cy){ ensureAudio(); if(POSF.on){ POSF.tap(cx,cy); return; } if(customizing||(SHOPX&&SHOPX.on)) return; if(sheetKind){ closeSheet(); return; } const r=canvas.getBoundingClientRect(); ndc.set((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1); raycaster.setFromCamera(ndc,camera);
@@ -6284,6 +6284,32 @@ function clampSpot(x,z){ if(window.MZ_YUNHU_TRAIL?.walk(x,z))return [x,z]; if(z<
 function frontPath(fx,fz,tx,tz){ const F=FRONT, lv=z=>z<F.wallZ-.3?1:z<F.walk1+.1?2:3; let a=lv(fz); const b=lv(tz), out=[];
   while(a!==b){ const n=a<b?a+1:a-1; if(a===1&&n===2) out.push([0,48.4],[0,57.9]); else if(a===2&&n===1) out.push([0,57.9],[0,48.4]); else if(a===2&&n===3) out.push([0,63.3],[0,68.3]); else out.push([0,68.3],[0,63.3]); a=n; }
   out.push([tx,tz]); return out; }
+/* ===== ☁️ 雲朵坐騎過河 (1/2 主委「他可以直接飄過河流不用走橋 但她不能飛 只是浮空」) =====
+   Only for your own steps and only while you ride the cloud: water, and the bank right beside it, count as open ground. Walls, houses, rocks,
+   cliffs and the edge of the map still stop you; the sea stays closed. Everyone else (animals, townspeople, treasure spots) keeps using walkable(). */
+const CLOUDW=new Map(); let cloudMap="";
+function cloudWater(x,z){ /* the height of the water at a spot, or null */
+  try{ if(x>5500) return window.MZ_YH?.on?window.MZ_YH.water(x,z):null;
+    if(x>2600){ const Z=window.MZ_REGX?.zone; return Z&&Z.water72?Z.water72(x-3000,z):null; }
+    if(z>-40||!TOWNX||!TOWNX.water||ISL.on||window.MZ_MAPX?.onIsland35) return null;
+    const w=TOWNX.water(x,z); if(w) return w.k==="o"?null:w.y;
+    if(MAPON){ const g=window.MZ_MAPX?.zone?.ground(x,z); if(g<RIVER_Y-.03&&g>-6) return RIVER_Y; } }catch(e){} return null; }
+function cloudNear(x,z){ /* the water here or within 2.6 m (remembered on a quarter-metre grid) */
+  const mk=(window.MZ_REGX?.k||"t")+(MAPON?1:0); if(mk!==cloudMap||CLOUDW.size>60000){ CLOUDW.clear(); cloudMap=mk; }
+  const i=Math.round(x*4), j=Math.round(z*4), k=i*1e5+j; let v=CLOUDW.get(k); if(v!==undefined) return v; v=cloudWater(i/4,j/4);
+  for(let r=.65;v==null&&r<2.7;r+=.65) for(let a=0;a<8&&v==null;a++) v=cloudWater(i/4+Math.cos(a*.7854)*r,j/4+Math.sin(a*.7854)*r);
+  CLOUDW.set(k,v==null?null:v); return v==null?null:v; }
+function cloudOver(x,z){ if(!LIFE||!LIFE.cloudOn||!LIFE.cloudOn()) return false; const w=cloudNear(x,z); if(w==null) return false;
+  if(x>5500) return window.MZ_YH.float(x,z,w);
+  if(x>2600){ const lx=x-3000, Z=window.MZ_REGX.zone, b=Z.bounds; return lx>b[0]+.5&&lx<b[1]-.5&&z>b[2]+.5&&z<b[3]-.5&&!(Z.collides&&Z.collides(lx,z))&&Z.ground(lx,z)<w+1.35; }
+  const B=WORLD_BOX; if(x<B.x0+2||x>B.x1-2||z<B.z0+2) return false;
+  if(MAPON){ const Z=window.MZ_MAPX?.zone; if(!Z||Z.collides&&Z.collides(x,z)||window.MZ_MAPX.homes?.walk(x,z)===false) return false; const g=Z.ground(x,z); return Number.isFinite(g)&&g<w+1.35; }
+  if(typeof colBlocked==="function"&&colBlocked(x,z)) return false; const g=TOWNX.ground(x,z); return g==null||g<w+1.35; }
+const meWalk=(x,z)=>walkable(x,z)||cloudOver(x,z);
+function cloudRoute(x,z,pth){ /* a tap in the town from the cloud: straight over the water when that is the shorter way */
+  if(!LIFE||!LIFE.cloudOn||!LIFE.cloudOn()||meAv.pos.y>-50.5||z>-50.5||x>2600) return null; const P=meAv.pos, d=Math.hypot(x-P.x,z-P.y); if(d>40||!meWalk(x,z)) return null;
+  let wet=false; const n=Math.max(1,Math.ceil(d/.5)); for(let i=0;i<=n&&!wet;i++) wet=cloudNear(P.x+(x-P.x)*i/n,P.y+(z-P.y)*i/n)!=null; if(!wet) return null;
+  const q=bankPath28(P.toArray(),[x,z],Math.floor(Math.min(P.x,x)-9),Math.ceil(Math.max(P.x,x)+9),Math.floor(Math.min(P.y,z)-9),Math.ceil(Math.max(P.y,z)+9),meWalk); return q&&q.length?q:null; }
 /* the zone router plus collision: legs that cross a solid thing get a detour round it */
 function planPath(fx,fz,tx,tz,fg,tg){ let p=planPath0(fx,fz,tx,tz,fg,tg); if(!p||!p.length) p=[[tx,tz]]; /* (12/4 閃退紀錄「pth[0][0]」×100+: since 12/3 the town route is empty until its grid is built, and every other player arriving then (syncPeers) crashed the start — an empty route now means: walk straight there) */ if(!COL.g||(fg||0)>2.3||(tg||0)>2.3) return p; const out=[]; let ax=fx, az=fz;
   for(const [bx,bz] of p){ if(!colClear(ax,az,bx,bz)){ const d=colDetour(ax,az,bx,bz); if(d&&d.length){ out.push(...d); const last=d[d.length-1]; if(colBlocked(bx,bz)){ ax=last[0]; az=last[1]; continue; } } } out.push([bx,bz]); ax=bx; az=bz; }
@@ -6393,12 +6419,14 @@ function bankPath28(start,end,l,r,t,b,ok){
 function walkTo(x,z,stationKey){
  if(directionHeld35()&&!window.MZ_GLIDE)return;
  keyStep35.active=false; if(window.MZ_GLIDE){ window.MZ_GLIDE.tap=[x,z]; showTap&&showTap(x,z); return; } if(window.MZ_HOLD) return; const lim=tapWalk35&&!myFly; if(lim&&Math.hypot(x-meAv.pos.x,z-meAv.pos.y)>TAP_FAR) return tapNo35("太遠了，點近一點的地方"); try{ if(PEER.follow) stopFollow(true); }catch(e){} if(sjGuard(()=>walkTo(x,z,stationKey))) return; closeSheet(); if(!stationKey) showTap(x,z); else { const st=stations[stationKey]; showTap(st.approach.x,st.approach.y); } window.MZ_MEROUTE=1; let pth; try{ pth=myFly?[flyClamp(x,z)]:window.MZ_REGX?.k?[[x,z]]:planPath(meAv.pos.x,meAv.pos.y,x,z,meAv.gy||0,tapGy); } finally{ window.MZ_MEROUTE=0; } if(!pth||!pth.length) pth=[[x,z]]; tapGy=0;
- if(!myFly&&window.MZ_REGX?.k){
-   if(!walkable(x,z))return;
+ const afloat=!myFly&&!window.MZ_REGX?.k&&!stationKey?cloudRoute(x,z,pth):null;
+ if(afloat) pth=afloat; /* ☁️ 坐在雲朵上：直接從水面飄過去 */
+ else if(!myFly&&window.MZ_REGX?.k){
+   if(!meWalk(x,z))return;
    const YH=window.MZ_YH?.on?window.MZ_YH:null,RO=YH?YH.ox:3000,[west,east,north,south]=YH?YH.bounds():window.MZ_REGX.journey?window.MZ_REGX.zone.bounds:[-96,96,-93,98];
    const l=Math.max(RO+west,Math.floor(Math.min(meAv.pos.x,x)-18)),r=Math.min(RO+east,Math.ceil(Math.max(meAv.pos.x,x)+18));
    const n=Math.max(north,Math.floor(Math.min(meAv.pos.y,z)-18)),b=Math.min(south,Math.ceil(Math.max(meAv.pos.y,z)+18));
-   pth=bankPath28(meAv.pos.toArray(),[x,z],l,r,n,b,walkable);
+   pth=bankPath28(meAv.pos.toArray(),[x,z],l,r,n,b,meWalk);
    if(!pth?.length){tapMark.visible=false;return;}
  }else if(MAPON&&!myFly){
    pth=bankRoute28(meAv.pos.x,meAv.pos.y,pth);
@@ -6768,9 +6796,9 @@ let chairHidden=false;
 /* where others should see you heading: walking with the stick or keys, a point about 3 m ahead on your line (so between two updates — one every 0.8 s while walking — they keep walking smoothly instead of stepping half a metre and waiting); otherwise where you are going */
 function presenceGoal(){ const T=meAv.target, P=meAv.pos; if(!((joy.on||keys.size)&&!myFly&&!(meAv.path&&meAv.path.length))) return [T.x,T.y]; const dx=T.x-P.x, dz=T.y-P.y, L=Math.hypot(dx,dz); if(L<.05) return [T.x,T.y];
   /* (12/10 主委「其他玩家移動會卡卡鈍鈍的…有點像瞬移」: the point used to be 3 m ahead, but an update goes out every 0.8 s and in that time you walk 4 m (a bike or sled much more) — so others reached the point, stopped, then jumped on. Now the point is as far as you will really go before the next update, plus a little, so they keep moving; no more messages than before) */
-  const sp=Math.max(4.97,Math.min(30,meAv._spd||0)), K=Math.max(3,Math.min(16,sp*.8*1.2+.6)); let k=K; const st=Math.max(.4,K/10); while(k>.5&&!(walkable(P.x+dx/L*k,P.y+dz/L*k)&&walkable(P.x+dx/L*k*.5,P.y+dz/L*k*.5))) k-=st; return k>.5?[P.x+dx/L*k,P.y+dz/L*k]:[T.x,T.y]; }
+  const sp=Math.max(4.97,Math.min(30,meAv._spd||0)), K=Math.max(3,Math.min(16,sp*.8*1.2+.6)); let k=K; const st=Math.max(.4,K/10); while(k>.5&&!(meWalk(P.x+dx/L*k,P.y+dz/L*k)&&meWalk(P.x+dx/L*k*.5,P.y+dz/L*k*.5))) k-=st; return k>.5?[P.x+dx/L*k,P.y+dz/L*k]:[T.x,T.y]; }
 const MZ_VER=261126; /* (11/26 主委「拉過來對方沒過來」: pages say which build they run, so the chair can tell who still has an old page open) */
-function presencePayload(){ const PG=presenceGoal(); const RP=(()=>{ try{ return ROOMX&&ROOMX.pos&&ROOMX.lot>=0?ROOMX.pos:null; }catch(e){ return null; } })(); return {vr:MZ_VER,hm:RP?ROOMX.lot:-1,hx:RP?+RP.x.toFixed(2):0,hz:RP?+RP.z.toFixed(2):0,hr:RP?+RP.r.toFixed(1):0,v:1,u:(customizing||chairHidden||RP||ISL.on)?0:1,n:SPH()?SPHN().slice(0,10):(me.name||"").slice(0,10),nn:SPH()&&!SPHN()?1:0,k:SPH()?0:(me.no||0),l:me.look,x:+PG[0].toFixed(2),z:+PG[1].toFixed(2),r:+meAv.rotY.toFixed(1),s:meAv.seat,b:myBow,h:meAv.hold?1:0,j:myJiao,f:myBurn,o:myOffers,a:window.MZ_GEAR&&MZ_GEAR.worn()?2:fuWorn()?1:0,...(window.MZ_FLUTE?window.MZ_FLUTE.pay():{}),g:me.lamp??-1,wh:myWhip,m:myMsg,c:myChat,p:myPlant,gf:myGF,fx:myFx,t:threadOn()?1:0,q:me.sp&&!SPH()?1:0,eq:myEq(),um:umbMine(),w:myWish,y:+meAv.headGoal.toFixed(1),sq:mySj?[mySj.g+1,mySj.at]:0,sk:mySparkler?1:0,sh:myShow||0,fs:myFwShow||0,e:myEmo,ac:myAct,sl:mySL,sm:myMassSL||0,fl:(myFly||(window.MZ_PULLED&&meAv.flyGoal>0))?+(meAv.flyGoal||FLY_H).toFixed(1):0,pl:window.MZ_PULLED?1:0,cs:myCs,iy:(meAv.gy||0)>2.3?1:0,lk:INN.lock||0,tl:DQ&&!SPH()?DQ.title():0,bk:(typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn())?2:(typeof LIFE!=="undefined"&&LIFE&&LIFE.bikeOn&&LIFE.bikeOn())?1:0,sbt:window.MZ_SBT||"",rd:window.MZ_RSL?1:0,mo:MO.me|0,sz:(window.MZ_SZME||100)|0,pf:meAv.pf?meAv.pf.map(v=>Math.round(v*1000)):0,p2:meAv.pf2?meAv.pf2.map(v=>Math.round(v*1000)):0,szq:SIZE.nq?1:0,gl:(()=>{ try{ if(typeof LIFE!=="undefined"&&LIFE&&LIFE.chute&&LIFE.chute()) return [1,+meAv.root.position.y.toFixed(1)]; if(window.MZ_GLIDE) return [2,+(window.MZ_GLIDEY!=null?window.MZ_GLIDEY:meAv.root.position.y).toFixed(1)]; }catch(e){} return 0; })(),pc:(()=>{ try{ const p=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets.find(q=>q&&!q.home&&!q.vet&&!q.away):bag.cat.pet); return p&&!p.home&&!p.vet&&!p.away?(p.t|0)+1:0; }catch(e){ return 0; } })(),pc3:(()=>{ try{ return (bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets:[]).filter(q=>q&&!q.home&&!q.vet&&!q.away).slice(0,3).map(q=>petSkin(q)+1); }catch(e){ return []; } })()}; } /* pc: the coat of the cat following you (others see it too) */
+function presencePayload(){ const PG=presenceGoal(); const RP=(()=>{ try{ return ROOMX&&ROOMX.pos&&ROOMX.lot>=0?ROOMX.pos:null; }catch(e){ return null; } })(); return {vr:MZ_VER,hm:RP?ROOMX.lot:-1,hx:RP?+RP.x.toFixed(2):0,hz:RP?+RP.z.toFixed(2):0,hr:RP?+RP.r.toFixed(1):0,v:1,u:(customizing||chairHidden||RP||ISL.on)?0:1,n:SPH()?SPHN().slice(0,10):(me.name||"").slice(0,10),nn:SPH()&&!SPHN()?1:0,k:SPH()?0:(me.no||0),l:me.look,x:+PG[0].toFixed(2),z:+PG[1].toFixed(2),r:+meAv.rotY.toFixed(1),s:meAv.seat,b:myBow,h:meAv.hold?1:0,j:myJiao,f:myBurn,o:myOffers,a:window.MZ_GEAR&&MZ_GEAR.worn()?2:fuWorn()?1:0,...(window.MZ_FLUTE?window.MZ_FLUTE.pay():{}),g:me.lamp??-1,wh:myWhip,m:myMsg,c:myChat,p:myPlant,gf:myGF,fx:myFx,t:threadOn()?1:0,q:me.sp&&!SPH()?1:0,eq:myEq(),um:umbMine(),w:myWish,y:+meAv.headGoal.toFixed(1),sq:mySj?[mySj.g+1,mySj.at]:0,sk:mySparkler?1:0,sh:myShow||0,fs:myFwShow||0,e:myEmo,ac:myAct,sl:mySL,sm:myMassSL||0,fl:(myFly||(window.MZ_PULLED&&meAv.flyGoal>0))?+(meAv.flyGoal||FLY_H).toFixed(1):0,pl:window.MZ_PULLED?1:0,cs:myCs,iy:(meAv.gy||0)>2.3?1:0,lk:INN.lock||0,tl:DQ&&!SPH()?DQ.title():0,bk:(typeof LIFE!=="undefined"&&LIFE&&LIFE.cloudOn&&LIFE.cloudOn())?3:(typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn())?2:(typeof LIFE!=="undefined"&&LIFE&&LIFE.bikeOn&&LIFE.bikeOn())?1:0,sbt:window.MZ_SBT||"",rd:window.MZ_RSL?1:0,mo:MO.me|0,sz:(window.MZ_SZME||100)|0,pf:meAv.pf?meAv.pf.map(v=>Math.round(v*1000)):0,p2:meAv.pf2?meAv.pf2.map(v=>Math.round(v*1000)):0,szq:SIZE.nq?1:0,gl:(()=>{ try{ if(typeof LIFE!=="undefined"&&LIFE&&LIFE.chute&&LIFE.chute()) return [1,+meAv.root.position.y.toFixed(1)]; if(window.MZ_GLIDE) return [2,+(window.MZ_GLIDEY!=null?window.MZ_GLIDEY:meAv.root.position.y).toFixed(1)]; }catch(e){} return 0; })(),pc:(()=>{ try{ const p=bag.cat&&(Array.isArray(bag.cat.pets)?bag.cat.pets.find(q=>q&&!q.home&&!q.vet&&!q.away):bag.cat.pet); return p&&!p.home&&!p.vet&&!p.away?(p.t|0)+1:0; }catch(e){ return 0; } })(),pc3:(()=>{ try{ return (bag.cat&&Array.isArray(bag.cat.pets)?bag.cat.pets:[]).filter(q=>q&&!q.home&&!q.vet&&!q.away).slice(0,3).map(q=>petSkin(q)+1); }catch(e){ return []; } })()}; } /* pc: the coat of the cat following you (others see it too) */
 let lastSent="", lastBeat=0;
 setInterval(()=>{ if(room) sendPresence(true); },50000); // heartbeat while idle
 function sendPresence(force){ if(!room) return; dirty=false; const p=presencePayload(), str=JSON.stringify(p), now=performance.now(); lastSend=now; if(str===lastSent&&force!==true&&now-lastBeat<60000) return; lastSent=str; lastBeat=now; room.presence(p).catch(()=>{}); }
@@ -6879,10 +6907,10 @@ let roster70=[]; function peerArea70(pr){return !Number.isFinite(pr.x)?0:pr.x>=2
     else if(av.swim&&av.swimSave){ if(look.join()!==av.swimSave.join()) av.swimSave=look.slice(); } /* in the hot spring: keep the swimsuit, remember the new clothes for afterwards */
     else if(look.join()!==av.look.join()) av.setLook(look);
     const pno=Number.isInteger(pr.k)&&pr.k>0&&pr.k<1e8?pr.k:0; let nm=pr.nn===1?"":(cleanName(pr.n)||(pno?`香客${pno}`:"香客")); if(pr.q!==1&&[SP_NAME,SP_OLD].includes(nm)) nm=pno?`香客${pno}`:"香客"; /* (nn: the hidden chair — no name at all) */ { const tl=DQ&&pr.q!==1?DQ.ttl(pr.tl|0):""; if(nm!==av.name||av.lblSp!==!!(me&&me.sp)||(av.ttl||"")!==tl){ av.name=nm; av.ttl=tl; av.lblSp=!!(me&&me.sp); av.setName(tl?tl+"・"+nm:nm); } }
-    try{ if(window.MZ_BIKESET&&(pr.bk===1)!==!!av._bkOn){ av._bkOn=pr.bk===1; window.MZ_BIKESET(av,av._bkOn); } }catch(_){ } try{ if(window.MZ_SLEDSET&&(pr.bk===2)!==!!av._sdOn){ av._sdOn=pr.bk===2; window.MZ_SLEDSET(av,av._sdOn); } }catch(_){ } av._rd=pr.rd===1; try{ glRemote(av,Array.isArray(pr.gl)?pr.gl:null); }catch(_){ } try{ const mo=moClamp(pr.mo|0); if(mo!==(av._mo|0)) morphSet(av,mo,!!av._moSeen); av._moSeen=1; }catch(_){ } try{ const sz=szClamp(pr.sz|0); if(sz!==(av._szP||100)){ av._szP=sz; av._szGoal=sz/100; } av._szNQ=pr.szq===1; }catch(_){ } /* (變身, 12/9: smoke only when it changes in front of you, not when they first show up) */ try{ const sb=typeof pr.sbt==="string"?pr.sbt.slice(0,40):""; if(sb!==(av._sbt||"")){ const first=av._sbt===undefined; av._sbt=sb; if(!first&&sb&&window.MZ_SNOWTHROW){ const q=sb.split("|").map(Number); if(q.length===4&&q.every(Number.isFinite)) window.MZ_SNOWTHROW(av,q[1],q[2],q[3]); } } }catch(_){ } /* (12/1 主委「丟雪球別人也要看到」) */ av.pcT=Number.isInteger(pr.pc)&&pr.pc>0&&pr.pc<=12?pr.pc-1:-1; av.pcTs=Array.isArray(pr.pc3)?pr.pc3.slice(0,3).filter(v=>Number.isInteger(v)&&v>0&&(v<=12||v===51)).map(v=>v-1):(av.pcT>=0?[av.pcT]:[]); av.setSp(pr.q===1); if(pr.q===1) av.name=SP_NAME; av.flyGoal=(pr.q===1||pr.pl===1)&&pr.fl?Math.max(.6,Math.min(40,+pr.fl||FLY_H)):0; av.pulled=pr.pl===1; csForm(av,pr.q===1&&pr.cs===1);
+    try{ if(window.MZ_BIKESET&&(pr.bk===1)!==!!av._bkOn){ av._bkOn=pr.bk===1; window.MZ_BIKESET(av,av._bkOn); } }catch(_){ } try{ if(window.MZ_SLEDSET&&(pr.bk===2)!==!!av._sdOn){ av._sdOn=pr.bk===2; window.MZ_SLEDSET(av,av._sdOn); } }catch(_){ } try{ if(window.MZ_CLOUDSET&&(pr.bk===3)!==!!av._cldOn) window.MZ_CLOUDSET(av,pr.bk===3); }catch(_){ } av._rd=pr.rd===1; try{ glRemote(av,Array.isArray(pr.gl)?pr.gl:null); }catch(_){ } try{ const mo=moClamp(pr.mo|0); if(mo!==(av._mo|0)) morphSet(av,mo,!!av._moSeen); av._moSeen=1; }catch(_){ } try{ const sz=szClamp(pr.sz|0); if(sz!==(av._szP||100)){ av._szP=sz; av._szGoal=sz/100; } av._szNQ=pr.szq===1; }catch(_){ } /* (變身, 12/9: smoke only when it changes in front of you, not when they first show up) */ try{ const sb=typeof pr.sbt==="string"?pr.sbt.slice(0,40):""; if(sb!==(av._sbt||"")){ const first=av._sbt===undefined; av._sbt=sb; if(!first&&sb&&window.MZ_SNOWTHROW){ const q=sb.split("|").map(Number); if(q.length===4&&q.every(Number.isFinite)) window.MZ_SNOWTHROW(av,q[1],q[2],q[3]); } } }catch(_){ } /* (12/1 主委「丟雪球別人也要看到」) */ av.pcT=Number.isInteger(pr.pc)&&pr.pc>0&&pr.pc<=12?pr.pc-1:-1; av.pcTs=Array.isArray(pr.pc3)?pr.pc3.slice(0,3).filter(v=>Number.isInteger(v)&&v>0&&(v<=12||v===51)).map(v=>v-1):(av.pcT>=0?[av.pcT]:[]); av.setSp(pr.q===1); if(pr.q===1) av.name=SP_NAME; av.flyGoal=(pr.q===1||pr.pl===1)&&pr.fl?Math.max(.6,Math.min(40,+pr.fl||FLY_H)):0; av.pulled=pr.pl===1; csForm(av,pr.q===1&&pr.cs===1);
     av.umbC=typeof pr.um==="number"&&pr.um>=-1&&pr.um<=8?pr.um|0:-1;
     try{ pfSet(av,pr.pf,pr.p2); }catch(e){} { const eq=Array.isArray(pr.eq)?[pr.eq[0],pr.eq[1],pr.eq[2],pr.eq[3],pr.eq[4]].map(v=>typeof v==="string"&&ACC[v]?v:0):[0,0,0,0]; if(String(eq)!==String(av.eq||[0,0,0,0])) av.setAcc(eq); }
-    av.remoteP=1; { const tx=peerX70(pr,av.target.x), tz=num(pr.z,-300,125,av.target.y); if(Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ /* (gliding / sled flight: the page sends where it is now, ~2–3 times a second; here its speed and heading are worked out from the last two, and the figure flies on along that line at that speed until the next one comes — no stop-and-go) */ const tn=performance.now(), g0=av._gl0; if(g0&&tn-g0.t<2500&&tn-g0.t>60){ const s2=(tn-g0.t)/1000, vx=(tx-g0.x)/s2, vz=(tz-g0.z)/s2, v=Math.hypot(vx,vz); if(v<40){ av._gv=[vx,vz]; } } av._gl0={x:tx,z:tz,t:tn}; const V=av._gv||[0,0], sp=Math.hypot(V[0],V[1]); av.goalX=tx; av.goalZ=tz; av.target.set(tx+V[0]*.55,tz+V[1]*.55); av.path=[]; av.moveSpeed=Math.max(4,sp*1.08); } else if(!Array.isArray(pr.gl)) av._gl0=null; if(!Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ av.goalX=tx; av.goalZ=tz; av.wantGy=!hill70&&pr.iy===1?INN.F2:0; const pth=(hill70||av.flyGoal>0||Array.isArray(pr.gl))?[[tx,tz]]:planPath(av.pos.x,av.pos.y,tx,tz,av.gy||0,pr.iy===1?INN.F2:0); av.target.set(pth[0][0],pth[0][1]); av.path=pth.slice(1); } } av.lk=Number.isInteger(pr.lk)&&pr.lk>=1&&pr.lk<=(MAPON?INN.suites.length:4)?pr.lk:0; const seat=Number.isInteger(pr.s)&&pr.s>=0&&pr.s<SEATS.length?pr.s:-1; av.seat=seat; if(seat>=0) npcYield(seat);
+    av.remoteP=1; { const tx=peerX70(pr,av.target.x), tz=num(pr.z,-300,125,av.target.y); if(Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ /* (gliding / sled flight: the page sends where it is now, ~2–3 times a second; here its speed and heading are worked out from the last two, and the figure flies on along that line at that speed until the next one comes — no stop-and-go) */ const tn=performance.now(), g0=av._gl0; if(g0&&tn-g0.t<2500&&tn-g0.t>60){ const s2=(tn-g0.t)/1000, vx=(tx-g0.x)/s2, vz=(tz-g0.z)/s2, v=Math.hypot(vx,vz); if(v<40){ av._gv=[vx,vz]; } } av._gl0={x:tx,z:tz,t:tn}; const V=av._gv||[0,0], sp=Math.hypot(V[0],V[1]); av.goalX=tx; av.goalZ=tz; av.target.set(tx+V[0]*.55,tz+V[1]*.55); av.path=[]; av.moveSpeed=Math.max(4,sp*1.08); } else if(!Array.isArray(pr.gl)) av._gl0=null; if(!Array.isArray(pr.gl)&&(tx!==av.goalX||tz!==av.goalZ)){ av.goalX=tx; av.goalZ=tz; av.wantGy=!hill70&&pr.iy===1?INN.F2:0; const pth=(hill70||av.flyGoal>0||pr.bk===3||Array.isArray(pr.gl))?[[tx,tz]]:planPath(av.pos.x,av.pos.y,tx,tz,av.gy||0,pr.iy===1?INN.F2:0); av.target.set(pth[0][0],pth[0][1]); av.path=pth.slice(1); } } av.lk=Number.isInteger(pr.lk)&&pr.lk>=1&&pr.lk<=(MAPON?INN.suites.length:4)?pr.lk:0; const seat=Number.isInteger(pr.s)&&pr.s>=0&&pr.s<SEATS.length?pr.s:-1; av.seat=seat; if(seat>=0) npcYield(seat);
     av.faceGoal=num(pr.r,-10,10,Math.PI); av.hold=pr.h===1?1:0; av.vr=+pr.vr||0; av.headGoal=num(pr.y,-1.2,1.2,0); av.sparkler=pr.sk===1; av.show=typeof pr.sh==="string"&&/^[fbdm]:[a-z0-9_]{1,24}(:[0-9.]{1,5})?$/.test(pr.sh)?pr.sh:""; if(Array.isArray(pr.fs)&&Number.isFinite(pr.fs[0])&&pr.fs[0]!==FW.seed){ const sh=FW_SHOWS[pr.fs[2]]?pr.fs[2]|0:0, el=Date.now()-num(pr.fs[1],0,1e13,0); if(el>-15000&&el<FW_SHOWS[sh].len*1000) fwStart(pr.fs[0],el,sh,typeof pr.fs[3]==="string"?pr.fs[3]:""); } av.sq=(Array.isArray(pr.sq)&&pr.sq[0]>=1&&pr.sq[0]<=2)?[pr.sq[0]-1,num(pr.sq[1],0,1e13,0)]:null;
     if(pr.b!==av.lastBow){ av.lastBow=pr.b; if(!quietFx()) av.bow(); }
     if(Array.isArray(pr.j)&&pr.j[1]&&pr.j[1]!==av.lastJ){ av.lastJ=pr.j[1]; const res=RESULT[pr.j[0]]?pr.j[0]:"sheng"; if(!quietFx()) throwJiao(av,res,()=>av.say(RESULT[res].t,RESULT[res].c)); }
@@ -11167,7 +11195,7 @@ const TODSET={i:0,v:[null,.12,.38,.7]}; HANDLERS.chairTod=()=>{ if(!me.sp) retur
    the sleigh in place of the cloud; everyone sees it (presence rd); 「🎁 丟禮物」 drops a present that anyone can pick up (first one wins) */
 HANDLERS.chairRsl=()=>{ if(!me.sp) return; window.MZ_RSL=!window.MZ_RSL; if(window.MZ_RSL&&!myFly) HANDLERS.chairFly(); else if(!window.MZ_RSL&&myFly) HANDLERS.chairFly(); markDirty(); try{ openChair(); }catch(e){} if(window.MZ_RSL) toast("🦌 麋鹿雪橇起飛！按「🎁 丟禮物」撒禮物給大家",3000); };
 HANDLERS.chairFly=()=>toggleChairFlight32(true);
-function toggleChairFlight32(menu){ if(!me.sp) return; myFly=myFly?0:1; meAv.flyGoal=myFly?FLY_H:0; $("#flyCtl").hidden=!myFly; flyDir=0;
+function toggleChairFlight32(menu){ if(!me.sp) return; if(!myFly) try{ LIFE.cloudSet&&LIFE.cloudSet(false,1); }catch(e){} myFly=myFly?0:1; meAv.flyGoal=myFly?FLY_H:0; $("#flyCtl").hidden=!myFly; flyDir=0;
   if(!myFly){ /* (11/16 主委「降落後會降落在當下的地上，不會回到起飛點」) land right below; if that spot cannot be stood on (a roof, the water, a tree), the nearest spot that can, searching outward up to 40 m */
     let px=meAv.pos.x, pz=meAv.pos.y, c=null; const ok=(x,z)=>{ try{ return walkable(x,z); }catch(e){ return false; } };
     if(ok(px,pz)) c=[px,pz]; else for(let r=.75;r<=40&&!c;r+=.75){ const n=Math.max(8,Math.round(r*6)); for(let i=0;i<n;i++){ const a=i/n*6.283, x=px+Math.cos(a)*r, z=pz+Math.sin(a)*r; if(ok(x,z)){ c=[x,z]; break; } } }
@@ -11966,7 +11994,7 @@ function hfxTick(av,dt,near){ const h=av.accHead, id=h&&h.userData.hfx; let F=id
     if(!o.fly&&(o.t==="wisp"||o.add)) s.material.opacity=.6+.35*Math.sin(t*4+i*2); }
   if(F.moo){ av.mooT=(av.mooT??(2+Math.random()*F.moo))-dt; if(av.mooT<0){ av.mooT=F.moo*(.8+Math.random()*.4); const d=Math.hypot(av.root.position.x-meAv.root.position.x,av.root.position.z-meAv.root.position.z); if(d<18) mooSound(Math.max(0,1-d/18)); } }
   if(F.fn&&av.root.visible) try{ F.fn(av,dt,near,h,t); }catch(e){} /* (12/1 聖誕頭飾: their own timed tricks) */
-  if(F.foot&&av.walking&&av.root.visible&&(av.flyCur||0)<.3){ const p=av.root.position; if(av.footX==null||Math.hypot(p.x-av.footX,p.z-av.footZ)>(F.foot.s>.3?.5:.38)){ av.footX=p.x; av.footZ=p.z; if(near) footStep(av,F); } }
+  if(F.foot&&av.walking&&av.root.visible&&!av._cldOn&&(av.flyCur||0)<.3){ const p=av.root.position; if(av.footX==null||Math.hypot(p.x-av.footX,p.z-av.footZ)>(F.foot.s>.3?.5:.38)){ av.footX=p.x; av.footZ=p.z; if(near) footStep(av,F); } }
   if(!near||parts.length>420) return; h.getWorldPosition(_v1);
   { const E=(HAT_FIT[id]||{}).es||1; if(E!==1&&h.userData.hfxK) for(const s of h.userData.hfxK){ s.scale.multiplyScalar(E); s.userData.es0=E; } }
   const TM=av.hfxT||(av.hfxT=[0,0]); [F,F.also].forEach((f,j)=>{ if(!f||!f.r||(f===F&&!f.t&&!f.smoke)) return; if(f.walk&&!av.walking) return; TM[j]=(TM[j]||Math.random()*f.r)-dt; if(TM[j]>0) return; TM[j]=f.r*(.75+Math.random()*.5); for(let n=0;n<(f.burst||1);n++) hfxPart(av,f,_v1); }); }
@@ -12609,7 +12637,7 @@ function avGlowMat(m){ if(!m||!m.isMaterial||m.userData.avG||!(m.isMeshStandardM
   c=m.clone(); c.userData.avG=1; c.userData.noSnow=1; if(MAPON) c.userData.look=1; c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*"+AVG_K.toFixed(2)+"+vec3("+(MAPON?"\n#ifdef TONE_MAPPING\n.022\n#else\n.006\n#endif\n":".022")+")*diffuseColor.a;" /* (+ a faint grey floor: black clothes become very dark grey, not a hole) */); }; c.customProgramCacheKey=()=>(pk?pk.call(c):"")+"avG"; AVG.set(m,c); if(CROWDED.has(m)) CROWDED.add(c); return c; }
 function avGlow(av){ av.root.traverse(o=>{ if(!o.isMesh||!o.material||o===av.shadow) return; if(Array.isArray(o.material)) o.material=o.material.map(avGlowMat); else o.material=avGlowMat(o.material); if(WINTER.coat) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m&&m.userData) m.userData.noSnow=1; }); }); } /* (12/13 22:54 主委「請讓頭飾跟玩家身上的東西不會積雪」: also no snow on anything the player wears, as soon as it appears — not only at the 4-second sweep) */
 function hwTick(av,dt){ const p=av.pos; if(av._hwX!=null&&Math.hypot(p.x-av._hwX,p.y-av._hwZ)>3){ const it=MZHeadwear.get(av.accHead); if(it) it.resetTrail(); } av._hwX=p.x; av._hwZ=p.y; /* (a teleport: what fell at the old spot goes) */
-  const it=MZHeadwear.update(av,dt,camera,{moving:!!(av.walking&&(av.seat??-1)<0),grounded:!((av.flyCur||0)>.3),groundY:av.root.position.y}); if(!it) return; if(av._hwL!==it){ av._hwL=it; av.accLift=0; try{ accLiftFit(av); }catch(e){} } /* (03:48 主委「姓名不要擋住頭飾 頭飾比較高 姓名就往上」: once the hat is on, the name goes above its real top — the moon ring, the glass globe) */
+  const it=MZHeadwear.update(av,dt,camera,{moving:!!(av.walking&&(av.seat??-1)<0),grounded:!((av.flyCur||0)>.3||av._cldOn),groundY:av.root.position.y}); if(!it) return; if(av._hwL!==it){ av._hwL=it; av.accLift=0; try{ accLiftFit(av); }catch(e){} } /* (03:48 主委「姓名不要擋住頭飾 頭飾比較高 姓名就往上」: once the hat is on, the name goes above its real top — the moon ring, the glass globe) */
   if(av!==meAv){ const n=Math.hypot(p.x-meAv.pos.x,p.y-meAv.pos.y)<25; if(av._hwN!==n||av._hwI!==it){ av._hwN=n; av._hwI=it; it.setTrail(n); } } } /* (someone far away: no falling stars/petals past 25 m) */
 function accTick(av,dt){
   if(av.accHead?.userData.pulse)av.accHead.userData.pulse.opacity=.5+.18*Math.sin(av.t*2);
@@ -13930,7 +13958,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     if(keys.has("q")||keys.has("arrowleft")){ camYaw+=dt*1.8; rotAnim=null; } if(keys.has("e")||keys.has("arrowright")){ camYaw-=dt*1.8; rotAnim=null; }
     if(f||r){ const walkYaw=walkHeading25(),fx=-Math.sin(walkYaw),fz=-Math.cos(walkYaw); let mx=fx*f-fz*r, mz=fz*f+fx*r; const L=Math.hypot(mx,mz); mx/=L; mz/=L;
       if(meAv.seat>=0){ meAv.seat=-1; updateStandBtn(); } pendingStation=null; meAv.faceGoal=null; tapMark.visible=false;
-      { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!walkable(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!walkable(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!walkable(nx,nz)||!walkable(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; MVL.step(mx,mz,nx,nz); MVL.quiet=1; meAv.target.set(nx,nz); MVL.quiet=0;
+      { let nx=meAv.pos.x+mx*.5, nz=meAv.pos.y+mz*.5; const inNow=isIn(meAv.pos.y); if(myFly){ [nx,nz]=flyClamp(nx,nz); } else if(!meWalk(meAv.pos.x,meAv.pos.y)){ /* standing on a spot the walk map calls blocked (a god's table after a game): let the stick walk you off it */ if(!meWalk(nx,nz)){ const w=offWalkTo(meAv.pos.x,meAv.pos.y); if(w&&(w[0]-meAv.pos.x)*mx+(w[1]-meAv.pos.y)*mz<=0){ nx=meAv.pos.x; nz=meAv.pos.y; } } } /* (12/3 主委「海邊某些角度可以走下去海裡」「有些人爬上去瀑布頂端」: once a foot was on blocked ground the stick let you walk anywhere — into the sea, up the cliff. Now only a step back toward the nearest open ground is taken) */ else if(!meWalk(nx,nz)||!meWalk(meAv.pos.x+mx*.25,meAv.pos.y+mz*.25)){ [nx,nz]=stickSteer(meAv.pos.x,meAv.pos.y,mx,mz); } meAv.path=[]; MVL.step(mx,mz,nx,nz); MVL.quiet=1; meAv.target.set(nx,nz); MVL.quiet=0;
         keyStep35.active=!joy.on;
       } markDirty(); } }
   MVL.frame();
@@ -13978,7 +14006,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
     { /* during a show the normal view goes wide-angle, so even the biggest shells fit on a phone screen */ const zx=meAv.pos.x<-23.5&&meAv.pos.y>-50?(ZEN.fovX||0):0; camWideX+=((zx+camTight)-camWideX)*Math.min(1,dt*2); const want=(FW.on||FW.pendingAt)?Math.max(30,Math.min(96,fwFov())/FW_ZOOM):55+camWideX; if(Math.abs(camera.fov-want)>.3){ camera.fov+=(want-camera.fov)*Math.min(1,dt*2.5); camera.updateProjectionMatrix(); } }
     { /* seated or lying: aim at the body (not 1 m above the seat), and once settled swing round behind the character */ const ST=meAv.seat>=0?SEATS[meAv.seat]:null, lie=ST&&(ST.kind==="bed"||ST.kind==="futon");
       if(ST&&!customizing){ fy=lie?.35:.75; if(meAv.kneel>.9&&CAMSEAT.done!==meAv.seat){ CAMSEAT.done=meAv.seat; CAMSEAT.pitch0=camPitch; rotAnim={to:camYaw+wrapA(meAv.rotY+Math.PI-camYaw)}; if(lie&&camPitch<.75) camPitch=.75; if(ST.win) camPitch=.18; } } else { if(CAMSEAT.done>=0){ CAMSEAT.upT=1.6; if(CAMSEAT.pitch0!=null){ camPitch=CAMSEAT.pitch0; CAMSEAT.pitch0=null; } } CAMSEAT.done=-1; } CAMSEAT.upT=Math.max(0,(CAMSEAT.upT||0)-dt); } /* (standing up: the old view comes back, and for a moment the camera does not climb) */
-    tmpV.set(meAv.pos.x,fy+(window.MZ_GLIDE&&window.MZ_GLIDEY!=null?window.MZ_GLIDEY:(meAv.flyCur||0)>.02?(meAv.cloudY35??meAv.root.position.y):meAv.root.position.y),meAv.pos.y); /* (12/1 主委「雪橇滑翔視角掉到地上」: in the glide the camera follows the sleigh's own height) */
+    tmpV.set(meAv.pos.x,fy+(window.MZ_GLIDE&&window.MZ_GLIDEY!=null?window.MZ_GLIDEY:(meAv.flyCur||0)>.02?(meAv.cloudY35??meAv.root.position.y):meAv._cldOn?(meAv._cldY??meAv.root.position.y)+.3:meAv.root.position.y),meAv.pos.y); /* (12/1 主委「雪橇滑翔視角掉到地上」: in the glide the camera follows the sleigh's own height) */
     { const sat=meAv.seat>=0&&!customizing&&meAv.kneel>.5; camSeatK+=((sat?1:0)-camSeatK)*Math.min(1,dt*3); if(sat&&meAv.torso){ meAv.torso.getWorldPosition(_v1); tmpV.set(_v1.x,_v1.y,_v1.z); const S=SEATS[meAv.seat]; if(S&&S.win){ tmpV.x+=Math.sin(meAv.rotY)*1.1; tmpV.z+=Math.cos(meAv.rotY)*1.1; tmpV.y+=.35; } } } /* by the window: look past you, out at the view */ /* sitting or lying: aim at the body itself (lying, it is not over the seat point) */
     { const fx=camFocus.x, fy0=camFocus.y, fz=camFocus.z; camFocus.lerp(tmpV,Math.min(1,dt*(window.MZ_CAMSNAP?20:6))); camera.position.x+=camFocus.x-fx; camera.position.y+=camFocus.y-fy0; camera.position.z+=camFocus.z-fz; } /* (12/26 19:36 主委「他自動走向其他方向阿」: the camera used to trail the walker more slowly than the point it looks at, so walking sideways twisted the picture — up to 18° at the sled's speed, more with a wall close behind — while the keys went by camYaw. Now it moves along with that point; only turning, zooming and walls are eased below) */ /* (12/1 主委「視角請保持人物在中間」: on the sleigh the camera keeps up) */
     // indoors a wall often stops the camera right behind your head: then try it higher up, looking down, and keep the one that stays farthest back
@@ -14079,12 +14107,12 @@ if(!MAPON)[8000,20000,45000].forEach(t=>setTimeout(()=>{ try{ colBuild(); }catch
    side that opens up ahead, so you are funnelled through a doorway instead of stopping at an invisible edge and having to let go and push again */
 function offWalkTo(px,pz){ for(let r=.25;r<=8;r+=.25){ const n=Math.max(8,Math.round(r*12)); for(let k=0;k<n;k++){ const a=k/n*6.2832, x=px+Math.cos(a)*r, z=pz+Math.sin(a)*r; if(walkable(x,z)) return [x,z]; } } return null; } /* the nearest open ground (none within 8 m: the stick is left free, so no one is ever stuck) */
 function stickSteer(px,pz,mx,mz){ /* (11/21 主委「爬山靠著牆壁走會突然爬上斜坡往上衝」: a sidestep may not climb — out in the open ground a turned step that would rise more than a gentle slope is not taken, so pushing along the foot of a mountain no longer carries you up it) */
-  const gh=(x,z)=>{ try{ return (TOWNX&&TOWNX.on&&TOWNX.ground)?TOWNX.ground(x,z):null; }catch(e){ return null; } }, h0=gh(px,pz);
-  const ok=(ax,az,L,turned)=>{ const x=px+ax*L, z=pz+az*L; if(!(walkable(x,z)&&walkable(px+ax*L*.5,pz+az*L*.5))) return null; if(turned&&h0!=null){ const h1=gh(x,z); if(h1!=null&&h1-h0>L*.3) return null; } return [x,z]; };
+  const gh=(x,z)=>{ try{ return (TOWNX&&TOWNX.on&&TOWNX.ground)?TOWNX.ground(x,z):null; }catch(e){ return null; } }, h0=cloudOver(px,pz)?null:gh(px,pz);
+  const ok=(ax,az,L,turned)=>{ const x=px+ax*L, z=pz+az*L; if(!(meWalk(x,z)&&meWalk(px+ax*L*.5,pz+az*L*.5))) return null; if(turned&&h0!=null){ const h1=gh(x,z); if(h1!=null&&h1-h0>L*.3) return null; } return [x,z]; };
   let r=ok(mx,mz,.3); if(r) return r;
   for(const a of [.15,.3,.45,.6,.8,1.0,1.25]){ let best=null, bs=-1;
     for(const sg of [1,-1]){ const c=Math.cos(a*sg), s=Math.sin(a*sg), ax=mx*c-mz*s, az=mx*s+mz*c;
-      for(const L of [.5,.3,.18]){ const q=ok(ax,az,L,1); if(q){ let sc=0; for(let k=1;k<7;k++) if(walkable(q[0]+mx*k*.25,q[1]+mz*k*.25)) sc+=10; for(const dx of [-.25,0,.25]) for(const dz of [-.25,0,.25]) if(walkable(q[0]+dx,q[1]+dz)) sc++; if(sc>bs){ best=q; bs=sc; } break; } } }
+      for(const L of [.5,.3,.18]){ const q=ok(ax,az,L,1); if(q){ let sc=0; for(let k=1;k<7;k++) if(meWalk(q[0]+mx*k*.25,q[1]+mz*k*.25)) sc+=10; for(const dx of [-.25,0,.25]) for(const dz of [-.25,0,.25]) if(meWalk(q[0]+dx,q[1]+dz)) sc++; if(sc>bs){ best=q; bs=sc; } break; } } }
     if(best) return best; }
   const nx=px+mx*.5, nz=pz+mz*.5; if(ok(mx,0,.5,1)) return [nx,pz]; if(ok(0,mz,.5,1)) return [px,nz]; return [px,pz]; } /* last resort: slide along the wall as before */
 function colBlocked(x,z){ const C=COL; if(!C.g) return false; const i=Math.floor((x-C.x0)/C.cs), j=Math.floor((z-C.z0)/C.cs); if(i<0||j<0||i>=C.nx||j>=C.nz) return false; return C.g[j*C.nx+i]===1; }
@@ -15534,19 +15562,20 @@ function petSledTick(dt){ const t=performance.now()/1000;
     return list.length; };
   /* (12/16 00:49 主委「坐雪橇時 貓咪 企鵝會跳到雪橇上一起乘坐」): on the husky sled they no longer hang on behind — each one hops up in an arc
      and rides sitting on the sled: one on your lap, the others on the back corners. (The chair's flying reindeer sleigh keeps them flying behind.) */
-  const SEAT=[[0,.62,.3],[-.24,.42,-.46],[.24,.42,-.46]];
-  const ride=(av,list)=>{ av.root.updateMatrixWorld(true); const r=av.rotY||0;
+  const SEAT0=[[0,.62,.3],[-.24,.42,-.46],[.24,.42,-.46]];
+  const SEATC=[[.38,.06,.1],[-.38,.06,.04],[0,.08,-.44]]; /* (on the cloud: round your feet) */
+  const ride=(av,list)=>{ const SEAT=av._cldOn?SEATC:SEAT0; av.root.updateMatrixWorld(true); const r=av.rotY||0;
     list.forEach((o,i)=>{ const g=o.rig.root; _psv.set(SEAT[i][0],SEAT[i][1],SEAT[i][2]).applyMatrix4(av.root.matrixWorld);
       let J=o._sj; if(!J||!o.flying){ J=o._sj={u:0,x:g.position.x,y:g.position.y,z:g.position.z}; if(av===meAv) try{ tone(880+i*120,.07,.04,"triangle"); }catch(e){} } o._fp=null;
       if(J.u<1){ J.u=Math.min(1,J.u+dt/.55); const e=J.u*J.u*(3-2*J.u); g.position.set(J.x+(_psv.x-J.x)*e,J.y+(_psv.y-J.y)*e+Math.sin(J.u*Math.PI)*.9,J.z+(_psv.z-J.z)*e); g.rotation.y=lerpAngle(g.rotation.y,r,Math.min(1,dt*10)); catRigPose(o.rig,"run",(o.ph=(o.ph||0)+dt),1); }
       else { g.position.copy(_psv); g.rotation.y=r+(i?(i===1?.5:-.5):0); catRigPose(o.rig,"sit",(o.ph=(o.ph||0)+dt),1); }
       g.rotation.x=g.rotation.z=0; o.flying=1; });
     return list.length; };
-  const onSled=(()=>{ try{ return !!(typeof LIFE!=="undefined"&&LIFE&&LIFE.sledOn&&LIFE.sledOn()); }catch(e){ return false; } })(), mine=onSled||!!window.MZ_RSL;
+  const onSled=(()=>{ try{ return !!(typeof LIFE!=="undefined"&&LIFE&&(LIFE.sledOn&&LIFE.sledOn()||LIFE.cloudOn&&LIFE.cloudOn())); }catch(e){ return false; } })(), mine=onSled||!!window.MZ_RSL;
   const myPets=CAT.ents.filter(e=>e.kind==="pet"&&e.ref&&!e.ref.home);
   if(mine&&myPets.length){ if(onSled) ride(meAv,myPets.slice(0,3)); else hang(meAv,myPets.slice(0,3)); } else myPets.forEach(e=>{ if(e.flying){ e.flying=0; e._sj=null; e.g.rotation.x=e.g.rotation.z=0; } });
   const by=new Map(); for(const c of RCAT.values()) (by.get(c.k)||by.set(c.k,[]).get(c.k)).push(c);
-  for(const [k,L] of by){ const av=remotes.get(k); if(!av) continue; if(av._sdOn) ride(av,L.sort((a,b)=>a.i-b.i).slice(0,3)); else if(av._rd) hang(av,L.sort((a,b)=>a.i-b.i).slice(0,3)); else L.forEach(c=>{ if(c.flying){ c.flying=0; c._sj=null; c.rig.root.rotation.x=c.rig.root.rotation.z=0; } }); } }
+  for(const [k,L] of by){ const av=remotes.get(k); if(!av) continue; if(av._sdOn||av._cldOn) ride(av,L.sort((a,b)=>a.i-b.i).slice(0,3)); else if(av._rd) hang(av,L.sort((a,b)=>a.i-b.i).slice(0,3)); else L.forEach(c=>{ if(c.flying){ c.flying=0; c._sj=null; c.rig.root.rotation.x=c.rig.root.rotation.z=0; } }); } }
 function rcatTick(dt){ if(!CAT.src) return; let n=0;
   for(const [k,c] of RCAT){ const av=remotes.get(c.k); if(!av||(av.pcTs||[])[c.i]!==c.t||!av.root.visible||CUT.lv>=2){ scene.remove(c.rig.root); try{ c.rig.mesh.material.dispose(); }catch(e){} RCAT.delete(k); } }
   for(const [k0,av] of remotes){ const ts=av.pcTs||[]; if(!ts.length||!av.root.visible||CUT.lv>=2) continue; for(let i=0;i<ts.length;i++){ if(++n>12) break; const k=k0+"#"+i, t=ts[i]; let c=RCAT.get(k);
@@ -23240,7 +23269,7 @@ const ISLE=(()=>{
   let hud=null, wav=null;
   function css(){ if(document.getElementById("islCss")) return; const s=document.createElement("style"); s.id="islCss"; s.textContent=`
     body.isl-solo #sayBtn,body.isl-solo #marquee,body.isl-solo #hallBtn,body.isl-solo #othersBtn,body.isl-solo #boardBtn,body.isl-on #tgBtn,body.isl-on #mmBox,body.isl-on #enPill,body.isl-on #mzTown{display:none!important}
-    body.isl-on #dayBtn,body.isl-on #qlBtn,body.isl-on #emoBtn,body.isl-on #lookBtn,body.isl-on #bagBtn,body.isl-on #othersBtn,body.isl-on #boardBtn,body.isl-on #uiBtn,body.isl-on #foldBtn,body.isl-on #hallBtn,body.isl-on #autoBtn,body.isl-on #guideBtn,body.isl-on #eveBtn,body.isl-on #bikeChip,body.isl-on #sledChip,body.isl-on #digChip,body.isl-on #snwChip,body.isl-on #sgChip,body.isl-on #xnChip,body.isl-on #stpChip,body.isl-on #crChip{display:none!important} /* (12/8 主委「其他依照你說的改」: on the island only the goal, 飽足・水分, the island bag, the map, sound and settings — no coins, no town buttons) */
+    body.isl-on #dayBtn,body.isl-on #qlBtn,body.isl-on #emoBtn,body.isl-on #lookBtn,body.isl-on #bagBtn,body.isl-on #othersBtn,body.isl-on #boardBtn,body.isl-on #uiBtn,body.isl-on #foldBtn,body.isl-on #hallBtn,body.isl-on #autoBtn,body.isl-on #guideBtn,body.isl-on #eveBtn,body.isl-on #bikeChip,body.isl-on #sledChip,body.isl-on #cloudChip,body.isl-on #digChip,body.isl-on #snwChip,body.isl-on #sgChip,body.isl-on #xnChip,body.isl-on #stpChip,body.isl-on #crChip{display:none!important} /* (12/8 主委「其他依照你說的改」: on the island only the goal, 飽足・水分, the island bag, the map, sound and settings — no coins, no town buttons) */
     body.isl-on .toast{top:calc(env(safe-area-inset-top,0px) + 268px)!important} /* (12/8: on the island the bar on the left is taller — the toast goes below it) */
     @media (max-height:520px){ body.isl-on .toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)!important;left:70%!important;max-width:52vw} #islLine{top:calc(env(safe-area-inset-top,0px) + 62px)!important;left:40%!important;right:1%!important} #islLine span{font-size:clamp(18px,3vw,26px)} #islHud{max-width:40vw} } /* (phones held sideways: the toast and the line go to the right half, clear of the bar and the buttons) */
     #islLine{position:fixed;left:0;right:0;top:40%;z-index:9400;text-align:center;pointer-events:none;opacity:0;transition:opacity 1.4s}#islLine.on{opacity:1}
@@ -27576,7 +27605,7 @@ const RECIPES=["當歸鴨麵線","四物雞湯","滷肉飯","牛肉麵","香菇�
 function bookPrize(d){ const r=Math.random(); if(r<.3){ energy(20); return "老闆送你《元氣百科》，翻一翻精神都來了（體力 +20）。"; } if(r<.45&&(d.spd|0)<15){ d.spd=(d.spd|0)+1; lfSpeed(); return `老闆送你《疾走之書》，走路永久變快 1%（現在 +${d.spd}%）。`; }
   if(r<.75){ const left=RECIPES.filter(n=>!(d.rcp||[]).includes(n)); if(left.length){ const n=left[(Math.random()*left.length)|0]; d.rcp=(d.rcp||[]).concat(n); return `老闆送你一本食譜《${n}》，回家的廚房就能煮。`; } }
   const c=100+((Math.random()*5)|0)*100; bag.coins+=c; return `老闆送你一本舊書，翻開掉出 ${c} 平安幣！`; }
-function lfSpeed(){ try{ const d=LF(); if(me.sp&&typeof CHAIR_SPD!=="undefined"&&CHAIR_SPD>1) return; let rid=false; try{ rid=BK.on||SLD.on; }catch(e){} if(rid) return; const sp=(d.spd|0)+(DQ&&DQ.title()===59?5:0); meAv.moveSpeed=window.MZ_RUNHAT===2?sdSpd():window.MZ_RUNHAT?4.97*BK_X*(2/3)*(1+sp/100):sp?4.97*(1+sp/100):undefined; }catch(e){} } window.MZ_LFSPEED=()=>lfSpeed(); /* (🦌 麋鹿角髮箍: running, a third slower than the bike) */
+function lfSpeed(){ try{ const d=LF(); if(me.sp&&typeof CHAIR_SPD!=="undefined"&&CHAIR_SPD>1) return; let rid=false; try{ rid=BK.on||SLD.on||CLD.on; }catch(e){} if(rid) return; const sp=(d.spd|0)+(DQ&&DQ.title()===59?5:0); meAv.moveSpeed=window.MZ_RUNHAT===2?sdSpd():window.MZ_RUNHAT?4.97*BK_X*(2/3)*(1+sp/100):sp?4.97*(1+sp/100):undefined; }catch(e){} } window.MZ_LFSPEED=()=>lfSpeed(); /* (🦌 麋鹿角髮箍: running, a third slower than the bike) */
 setTimeout(lfSpeed,3000);
 
 GL["tw:flower"]=()=>{ openSheet("lfFlw","💐 心語花店",`<p class="lead">雅琪店長：「工讀生來啦！今天的訂單麻煩你囉。客人要什麼花、什麼顏色、什麼感覺，照著包就對了。」</p><div class="row"><button class="primary" data-act="lfFlwGo">開始打工</button><button class="secondary" data-act="lfFlwShop">買種子</button><button class="secondary" data-act="lfRank" data-v="flower">今日排名</button></div><p class="note">每張單照星星發打工費：★★★ 500、★★ 300、★ 200 平安幣。</p>`); };
@@ -30026,8 +30055,8 @@ function bikeOff(av){ if(av.bike){ av.bike.visible=false; } av.parts.position.y=
 window.MZ_BIKEPOSE=dt=>{}; /* (replaced per avatar below: each one gets its own closure) */
 window.MZ_BIKESET=(av,on)=>{ if(on){ if(!av._bkFn) av._bkFn=dt=>bikePose(av,dt); av.custPose=av._bkFn; } else if(av._bkFn&&av.custPose===av._bkFn){ av.custPose=null; bikeOff(av); } };
 const bkOK=()=>document.body.classList.contains("out-temple")&&!CHUTE&&!(meAv.gliding)&&meAv.seat<0;
-function bikeSet(on){ if(on===BK.on) return; if(on&&!bkOK()){ toast("廟裡不能騎腳踏車，到外面再騎吧",2400); return; } BK.on=on; BK.climb=0; BK.pant=0; BK.lastY=null; window.MZ_BIKESET(meAv,on); if(on){ meAv.moveSpeed=bkSpd(); try{ tone(1568,.06,.05,"triangle"); tone(1976,.08,.05,"triangle",.07); }catch(e){} } else { meAv.moveSpeed=undefined; lfSpeed(); } try{ markDirty(); }catch(e){} bikeChip(); }
-function bikeChip(){ let c=document.getElementById("bikeChip"); if(!c){ c=document.createElement("button"); c.id="bikeChip"; c.className="near-chip side-act"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 204px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} bikeSet(!BK.on); }; document.body.appendChild(c); } const show=!!LF().bike&&(BK.on||bkOK()&&!SLD.on&&mtCur()==="bike"); c.hidden=!show; c.textContent=BK.on?"🚲 下車":"🚲 騎腳踏車"; }
+function bikeSet(on){ if(on===BK.on) return; if(on&&!bkOK()){ toast("廟裡不能騎腳踏車，到外面再騎吧",2400); return; } if(on&&CLD.on) cloudSet(false); BK.on=on; BK.climb=0; BK.pant=0; BK.lastY=null; window.MZ_BIKESET(meAv,on); if(on){ meAv.moveSpeed=bkSpd(); try{ tone(1568,.06,.05,"triangle"); tone(1976,.08,.05,"triangle",.07); }catch(e){} } else { meAv.moveSpeed=undefined; lfSpeed(); } try{ markDirty(); }catch(e){} bikeChip(); }
+function bikeChip(){ let c=document.getElementById("bikeChip"); if(!c){ c=document.createElement("button"); c.id="bikeChip"; c.className="near-chip side-act"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 204px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} bikeSet(!BK.on); }; document.body.appendChild(c); } const show=!!LF().bike&&(BK.on||bkOK()&&!SLD.on&&!CLD.on&&mtCur()==="bike"); c.hidden=!show; c.textContent=BK.on?"🚲 下車":"🚲 騎腳踏車"; }
 const bkSpd=()=>4.97*BK_X*(1+((LF().spd|0)/100))*(1+.08*((window.MZ_TECH&&MZ_TECH("bike"))|0)); /* (12/11 腳踏車變速器) */
 function bikeTick(dt){ if(!BK.on) return; if(!bkOK()){ const inT=!document.body.classList.contains("out-temple"); bikeSet(false); if(inT) toast("到廟裡了，先牽著腳踏車走",2200); return; }
   if(!BK.pant&&meAv.moveSpeed!==0&&meAv.moveSpeed!==bkSpd()) meAv.moveSpeed=bkSpd(); /* (something else reset the speed) */
@@ -30064,10 +30093,10 @@ function sledOff(av){ if(av.sled) av.sled.g.visible=false; av.parts.position.y=0
 window.MZ_SLEDSET=(av,on)=>{ if(on){ if(!av._sdFn) av._sdFn=dt=>sledPose(av,dt); av.custPose=av._sdFn; } else { if(av._sdFn&&av.custPose===av._sdFn) av.custPose=null; sledOff(av); } };
 const sdOK=()=>document.body.classList.contains("out-temple")&&!CHUTE&&!(meAv.gliding)&&meAv.seat<0;
 const sdSpd=()=>bkSpd(); /* (12/1 主委「雪橇速度太快 慢1/3」: 1.5× the bike → the bike's own speed) */
-function sledSet(on){ if(on===SLD.on) return; if(on&&!sdOK()){ toast("廟裡不能坐雪橇，到外面再坐吧",2400); return; } if(on&&BK.on) bikeSet(false); SLD.on=on; window.MZ_SLEDSET(meAv,on);
+function sledSet(on){ if(on===SLD.on) return; if(on&&!sdOK()){ toast("廟裡不能坐雪橇，到外面再坐吧",2400); return; } if(on&&BK.on) bikeSet(false); if(on&&CLD.on) cloudSet(false); SLD.on=on; window.MZ_SLEDSET(meAv,on);
   if(on){ meAv.moveSpeed=sdSpd(); try{ tone(1318,.06,.05,"triangle"); tone(1760,.08,.05,"triangle",.07); tone(2093,.1,.04,"triangle",.14); }catch(e){} } else { SLD.fly=null; window.MZ_GLIDE=null; window.MZ_CAMSNAP=0; meAv.root.rotation.z=0; window.MZ_HOLD=false; meAv.moveSpeed=undefined; lfSpeed(); } try{ markDirty(); }catch(e){} sledChip(); }
 function sledChip(){ let c=document.getElementById("sledChip"); if(!c){ c=document.createElement("button"); c.id="sledChip"; c.className="near-chip side-act"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 204px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} sledSet(!SLD.on); }; document.body.appendChild(c); }
-  const show=!!LF().sled&&(SLD.on||sdOK()&&!BK.on&&mtCur()==="sled"); c.hidden=!show; c.textContent=SLD.on?"🛷 下雪橇":"🛷 坐雪橇";
+  const show=!!LF().sled&&(SLD.on||sdOK()&&!BK.on&&!CLD.on&&mtCur()==="sled"); c.hidden=!show; c.textContent=SLD.on?"🛷 下雪橇":"🛷 坐雪橇";
   let j=document.getElementById("sledJump"); if(!j){ j=document.createElement("button"); j.id="sledJump"; j.className="near-chip side-act"; j.style.bottom="calc(env(safe-area-inset-bottom,0px) + 252px)"; j.textContent="⛷️ 往下滑翔"; j.onclick=()=>sledJump(); document.body.appendChild(j); }
   j.hidden=!(SLD.on&&!SLD.fly&&meAv.root.position.y>5); }
 /* the glide: from where you stand, along where you face — 1 m down for every 3 m out; it stops where the ground comes up to meet it, or
@@ -30157,27 +30186,62 @@ const myFlyLike=()=>(meAv.flyCur||0)>.3;
 { const T6=L.tick; L.tick=dt=>{ T6(dt); try{ xgTick(dt); }catch(e){ console.warn("xg",e); } try{ tcTick(dt); }catch(e){ console.warn("crowd",e); } }; }
 L.sledOn=()=>SLD.on; L.sledSet=sledSet; L.sledJump=sledJump; L.sledStep=dt=>{ if(SLD.fly) sledFly(SLD.fly,dt); return !!SLD.fly; }; /* (for the simulator) */
 
+/* ===== ☁️ 雲朵 (1/2 主委「贈送一個雲朵坐騎 用主委現在這個雲就好 速度跟雪橇一樣 但他可以直接飄過河流不用走橋 但她不能飛 只是浮空」) =====
+   The chair's own flying cloud (the same seven puffs and glow), drifting half a metre over the ground or the water. LF().cloud; given when the whole
+   雲湖 is done (L.lakeCloud), and the chair always has it. Same speed as the sled, no breath to catch. Crossing water: cloudOver() by planPath.
+   Getting off over water sets you down on the nearest dry spot. Others see it (presence bk:3). ===== */
+const CLD={on:false}, CLD_H=.5; let cldGeo=null, cldMat=null;
+function cloudGeo(){ if(cldGeo) return cldGeo; const P=[], N=[], I=[]; for(let i=0;i<7;i++){ const g=new T.SphereGeometry(.24+.1*Math.abs(Math.sin(i*2.3)),12,9), p=g.attributes.position, n=g.attributes.normal, b=P.length/3; for(let k=0;k<p.count;k++){ P.push(p.getX(k)+Math.cos(i*.9)*.4,p.getY(k)*.6-.06+.05*Math.abs(Math.sin(i*1.7)),p.getZ(k)+Math.sin(i*.9)*.32); const v=new T.Vector3(n.getX(k),n.getY(k)/.6,n.getZ(k)).normalize(); N.push(v.x,v.y,v.z); } for(const q of g.index.array) I.push(q+b); g.dispose(); }
+  cldGeo=new T.BufferGeometry(); cldGeo.setAttribute("position",new T.Float32BufferAttribute(P,3)); cldGeo.setAttribute("normal",new T.Float32BufferAttribute(N,3)); cldGeo.setIndex(I); cldGeo.userData.shared=1; return cldGeo; }
+function cloudMesh(){ const c=new T.Group(); c.userData.noBake=1; c.userData.noMerge=1; cldMat=cldMat||new T.MeshStandardMaterial({color:"#fff8ea",roughness:.9,emissive:"#806030",emissiveIntensity:.3}); const b=new T.Mesh(cloudGeo(),cldMat); b.userData.shared=1; b.castShadow=true; c.add(b);
+  const gl=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:new T.Color("#ffe2a0"),transparent:true,opacity:.5,blending:T.AdditiveBlending,depthWrite:false})); gl.scale.set(1.8,.8,1); c.add(gl); return c; }
+function cloudPose(av,dt){ if(!av.cldM){ av.cldM=cloudMesh(); av.root.add(av.cldM); } av.cldM.visible=!(av.cloud&&av.cloud.visible);
+  let g=av.root.position.y; const w=cloudWater(av.pos.x,av.pos.y); if(w!=null&&w>g) g=w; const y0=av._cldY; av._cldY=y0==null||Math.abs(g-y0)>5?g:Math.max(g-.22,y0+(g-y0)*(1-Math.exp(-dt*8))); /* (banks and bridges: rises and sinks softly) */
+  av._cldK=(av._cldK||0)+((av.walking?1:0)-(av._cldK||0))*Math.min(1,dt*4); av.root.position.y=av._cldY+CLD_H+Math.sin(av.t*2)*.05; av.torso.rotation.x=.07*av._cldK; av.legs[0].rotation.set(0,0,0); av.legs[1].rotation.set(0,0,0);
+  const s=1+.03*Math.sin(av.t*1.6); av.cldM.scale.set(s,1+.05*Math.sin(av.t*2.1+1),s); }
+window.MZ_CLOUDSET=(av,on)=>{ av._cldOn=on?1:0; if(on){ if(!av._cldFn) av._cldFn=dt=>cloudPose(av,dt); av.custPose=av._cldFn; return; } if(av._cldFn&&av.custPose===av._cldFn) av.custPose=null; if(av.cldM) av.cldM.visible=false; av._cldY=null; av._cldK=0; av.torso.rotation.x=0; };
+const cdOK=()=>sdOK()&&!myFly&&!window.MZ_RSL;
+function cloudLand(){ const px=meAv.pos.x, pz=meAv.pos.y, ok=(x,z)=>{ try{ return walkable(x,z); }catch(e){ return false; } }; if(ok(px,pz)||cloudNear(px,pz)==null) return false;
+  let c=null; for(let r=.5;r<=45&&!c;r+=.5){ const n=Math.max(10,Math.round(r*7)); for(let i=0;i<n&&!c;i++){ const a=i/n*6.283, x=px+Math.cos(a)*r, z=pz+Math.sin(a)*r; if(ok(x,z)&&ok(x+Math.cos(a)*.4,z+Math.sin(a)*.4)&&cloudWater(x,z)==null) c=[x,z]; } }
+  if(!c) return false; meAv.pos.set(c[0],c[1]); meAv.target.set(c[0],c[1]); meAv.path=[]; try{ tapMark.visible=false; }catch(e){} return true; }
+function cloudSet(on,air){ if(on===CLD.on) return; if(on&&!cdOK()){ toast(myFly||window.MZ_RSL?"正在飛行，先降落再換雲朵坐騎":"廟裡不能坐雲朵，到外面再坐吧",2400); return; } if(on){ if(BK.on) bikeSet(false); if(SLD.on) sledSet(false); }
+  CLD.on=on; window.MZ_CLOUDSET(meAv,on);
+  if(on){ meAv.moveSpeed=sdSpd(); try{ tone(1047,.1,.04,"sine"); tone(1319,.12,.04,"sine",.08); tone(1760,.16,.035,"sine",.17); }catch(e){} } else { const wet=!air&&cloudLand(); meAv.moveSpeed=undefined; lfSpeed(); if(wet) toast("☁️ 雲朵把你送回岸邊了",2000); }
+  try{ markDirty(); }catch(e){} cloudChip(); }
+function cloudChip(){ let c=document.getElementById("cloudChip"); if(!c){ c=document.createElement("button"); c.id="cloudChip"; c.className="near-chip side-act"; c.style.bottom="calc(env(safe-area-inset-bottom,0px) + 204px)"; c.onclick=()=>{ try{ ensureAudio(); }catch(e){} cloudSet(!CLD.on); }; document.body.appendChild(c); }
+  const show=mtHave("cloud")&&(CLD.on||cdOK()&&!BK.on&&!SLD.on&&mtCur()==="cloud"); c.hidden=!show; c.textContent=CLD.on?"☁️ 下雲朵":"☁️ 坐雲朵"; }
+function cloudTick(){ if(!CLD.on) return; if(!cdOK()){ const inT=!document.body.classList.contains("out-temple"); cloudSet(false,myFly||CHUTE||meAv.gliding?1:0); if(inT) toast("到廟裡了，先下雲朵",2200); return; }
+  if(meAv.moveSpeed!==sdSpd()) meAv.moveSpeed=sdSpd(); if(meAv.custPose!==meAv._cldFn) window.MZ_CLOUDSET(meAv,true); }
+addEventListener("pagehide",()=>{ if(CLD.on) try{ cloudSet(false); }catch(e){} }); /* (so a place saved on the way out is never the middle of a river) */
+L.cloudOn=()=>CLD.on; L.cloudSet=cloudSet;
+/* the whole 雲湖 done: called by three-maps/host.js. Returns true the first time (host.js then shows 地圖完成). */
+L.lakeCloud=()=>{ const d=LF(); if(d.yhFin) return false; d.yhFin=1; d.cloud=1; if(!BK.on&&!SLD.on) d.mt="cloud"; save(); try{ profSave(true); }catch(e){} cloudChip(); return true; };
+L.lakeCloudCard=()=>{ if(!mtHave("cloud")) return; openSheet("lfCloudGot","☁️ 獲得坐騎「雲朵」",`<p class="lead">雲湖的霧送你一朵雲。坐上去會輕輕浮起來，跟雪橇一樣快。</p><p class="note">河流、溪水和湖面都能直接飄過去，不用找橋。它不會飛高。<br>想換坐騎，打開背包的「坐騎」。</p><div class="row"><button class="primary" data-act="lfCloudRide">現在就坐上去</button><button class="secondary" data-act="closeSheet">等一下再坐</button></div>`); };
+HANDLERS.lfCloudRide=()=>{ closeSheet(); mtSel("cloud"); setTimeout(()=>cloudSet(true),200); };
+
 /* 坐騎 (12/7 主委「物品欄增加坐騎 可以切換自己的坐騎 目前有腳踏車 二哈雪橇」): the bag has a 坐騎 tab with every mount (the ones you do not
    have yet greyed, with how to get one); you pick which one you ride (LF().mt) and the action column shows just that one's button
    (both used to be there, one above the other). Picking another while riding gets you straight onto the new one */
 const MOUNTS=[["bike","🚲","腳踏車","小潘以前騎的腳踏車，前面有個奶油色的籃子。廟外面都能騎，比走路快兩倍；上坡騎一段會停下來喘口氣。","幫收藏家小潘找 5 種昆蟲和 1 件化石，就會送你。"],
-  ["sled","🛷","哈士奇雪橇","聖誕老公公的雪橇，兩隻哈士奇在前面拉。廟外面都能坐，跟腳踏車一樣快、不會喘；在山上高處可以往下滑翔。",XMASON?"完成聖誕老公公的「雪橇任務」就會拿到。":"聖誕節活動的獎勵，活動結束了。"]];
-const mtHave=k=>!!LF()[k];
-function mtCur(){ const d=LF(); if(d.mt&&d[d.mt]) return d.mt; return d.sled?"sled":d.bike?"bike":null; }
-function mtSel(k){ if(!mtHave(k)) return; const was=BK.on||SLD.on; LF().mt=k; save(); if(was){ bikeSet(false); sledSet(false); if(k==="bike") bikeSet(true); else sledSet(true); } bikeChip(); sledChip(); const M=MOUNTS.find(m=>m[0]===k); toast(`${M[1]} 坐騎換成${M[2]}了${was?"":"，到廟外按旁邊的按鈕就能騎"}`,2400); }
-function mtRide(){ const k=mtCur(); if(!k) return; closeSheet(); setTimeout(()=>{ try{ if(k==="bike") bikeSet(!BK.on); else sledSet(!SLD.on); }catch(e){} },200); }
+  ["sled","🛷","哈士奇雪橇","聖誕老公公的雪橇，兩隻哈士奇在前面拉。廟外面都能坐，跟腳踏車一樣快、不會喘；在山上高處可以往下滑翔。",XMASON?"完成聖誕老公公的「雪橇任務」就會拿到。":"聖誕節活動的獎勵，活動結束了。"],
+  ["cloud","☁️","雲朵","雲湖的霧送的一朵雲，浮在半空中，跟雪橇一樣快。河流、溪水和湖面都能直接飄過去，不用走橋；不能往上飛。","雲湖的任務全部完成，就會送你。"]];
+const mtHave=k=>!!LF()[k]||k==="cloud"&&!!(me&&me.sp); /* (the chair: the cloud is his own) */
+function mtCur(){ const d=LF(); if(d.mt&&mtHave(d.mt)) return d.mt; return d.sled?"sled":d.bike?"bike":mtHave("cloud")?"cloud":null; }
+const mtOn=k=>k==="bike"?BK.on:k==="sled"?SLD.on:CLD.on, mtSet=(k,on)=>k==="bike"?bikeSet(on):k==="sled"?sledSet(on):cloudSet(on);
+function mtSel(k){ if(!mtHave(k)) return; const was=BK.on||SLD.on||CLD.on; LF().mt=k; save(); if(was){ ["bike","sled","cloud"].forEach(q=>mtSet(q,false)); mtSet(k,true); } bikeChip(); sledChip(); cloudChip(); const M=MOUNTS.find(m=>m[0]===k); toast(`${M[1]} 坐騎換成${M[2]}了${was?"":"，到廟外按旁邊的按鈕就能騎"}`,2400); }
+function mtRide(){ const k=mtCur(); if(!k) return; closeSheet(); setTimeout(()=>{ try{ mtSet(k,!mtOn(k)); }catch(e){} },200); }
 HANDLERS.mtSel=v=>{ mtSel(v); try{ openBag(); }catch(e){} }; HANDLERS.mtRide=()=>mtRide();
 { const E0=L.bagEntries, A0=L.bagActs, I0=L.bic;
   L.bic=(k,cls)=>{ const id=String(k).slice(3); const M=MOUNTS.find(m=>"mt_"+m[0]===id); return M?`<span class="bic ${cls||""}" style="display:flex;align-items:center;justify-content:center;font-size:34px;background:none">${M[1]}</span>`:I0(k,cls); };
-  L.bagEntries=(out,tab)=>{ E0(out,tab); if(tab!=="all"&&tab!=="goods") return; const cur=mtCur(); MOUNTS.forEach(([k,ic,nm,ds,how])=>{ const own=mtHave(k); out.push({id:"lf:mt_"+k,ic:"lf_mt_"+k,name:nm+(own?"":"（還沒有）"),desc:own?ds:how,lock:!own,on:own&&cur===k,onTx:(k==="bike"?BK.on:SLD.on)?"騎乘中":"使用中"}); }); };
-  L.bagActs=(k,e)=>{ if(!k.startsWith("mt_")) return A0(k,e); const m=k.slice(3); if(!mtHave(m)) return ""; const riding=m==="bike"?BK.on:SLD.on;
-    return mtCur()===m?`<button class="chip" data-act="mtRide">${riding?(m==="bike"?"🚲 下車":"🛷 下雪橇"):(m==="bike"?"🚲 騎上去":"🛷 坐上去")}</button>`:`<button class="chip" data-act="mtSel" data-v="${m}">換成這個坐騎</button>`; }; }
+  L.bagEntries=(out,tab)=>{ E0(out,tab); if(tab!=="all"&&tab!=="goods") return; const cur=mtCur(); MOUNTS.forEach(([k,ic,nm,ds,how])=>{ const own=mtHave(k); out.push({id:"lf:mt_"+k,ic:"lf_mt_"+k,name:nm+(own?"":"（還沒有）"),desc:own?ds:how,lock:!own,on:own&&cur===k,onTx:mtOn(k)?"騎乘中":"使用中"}); }); };
+  L.bagActs=(k,e)=>{ if(!k.startsWith("mt_")) return A0(k,e); const m=k.slice(3); if(!mtHave(m)) return ""; const riding=mtOn(m);
+    return mtCur()===m?`<button class="chip" data-act="mtRide">${riding?{bike:"🚲 下車",sled:"🛷 下雪橇",cloud:"☁️ 下雲朵"}[m]:{bike:"🚲 騎上去",sled:"🛷 坐上去",cloud:"☁️ 坐上去"}[m]}</button>`:`<button class="chip" data-act="mtSel" data-v="${m}">換成這個坐騎</button>`; }; }
 L.mtCur=()=>mtCur(); L.mtSel=k=>mtSel(k); /* (for tests) */
 /* 小潘's bike: 5 different insects + 1 fossil */
 const bikeNeed=()=>{ const g=GI(), bugs=Object.keys(g).filter(k=>k.startsWith("bug:")&&g[k]>0), fos=Object.keys(g).filter(k=>g[k]>0&&!k.startsWith("bug:")&&giInfo(k).cat==="fossil"); return {bugs,fos,ok:bugs.length>=5&&fos.length>=1}; };
 L.bikeBox=()=>{ if(LF().bike) return ""; const N=bikeNeed(); return `<h4 style="margin:10px 0 4px">🚲 小潘的請託</h4><p class="note" style="margin:0 0 6px">小潘：「我想把收藏櫃再補齊一點……給我 <b>5 種不一樣的昆蟲</b>和 <b>1 件化石</b>，我就把以前騎的腳踏車送你！它跑得很快喔，就是上坡會有點喘。」<br>你現在有：昆蟲 ${Math.min(5,N.bugs.length)}/5 種・化石 ${Math.min(1,N.fos.length)}/1 件</p><div class="row"><button class="primary" data-act="lfBikeGet" ${N.ok?"":"disabled"}>交給小潘</button></div>`; };
 HANDLERS.lfBikeGet=()=>{ const N=bikeNeed(); if(!N.ok||LF().bike) return; N.bugs.slice(0,5).forEach(k=>giAdd(k,-1)); giAdd(N.fos[0],-1); LF().bike=1; save(); try{ profSave(true); [784,988,1175,1568].forEach((f,k)=>tone(f,.12,.05,"triangle",k*.09)); }catch(e){} closeSheet(); openSheet("lfBikeGot","🚲 拿到腳踏車了！",`<p class="lead">小潘：「這台腳踏車陪我抓了好多年的蟲，現在交給你了！」</p><p class="note">在廟外面，按下面的「🚲 騎腳踏車」就能騎，速度是走路的兩倍。上坡騎一段會停下來喘口氣。</p>`); bikeChip(); };
-let actT=0, stpT=0; L.tick10=dt=>{ try{ ckTick(dt); }catch(e){} if((stpT-=dt)<0){ stpT=.25; try{ stpTick(); }catch(e){} } try{ bikeTick(dt); }catch(e){ console.warn("bike",e); } try{ sledTick(dt); }catch(e){ console.warn("sled",e); } if((actT-=dt)<0){ actT=1; try{ tgTick(); }catch(e){} try{ bikeChip(); }catch(e){} try{ sledChip(); }catch(e){} try{ actStack(); }catch(e){} } };
+let actT=0, stpT=0; L.tick10=dt=>{ try{ ckTick(dt); }catch(e){} if((stpT-=dt)<0){ stpT=.25; try{ stpTick(); }catch(e){} } try{ bikeTick(dt); }catch(e){ console.warn("bike",e); } try{ sledTick(dt); }catch(e){ console.warn("sled",e); } try{ cloudTick(); }catch(e){ console.warn("cloud",e); } if((actT-=dt)<0){ actT=1; try{ tgTick(); }catch(e){} try{ bikeChip(); }catch(e){} try{ sledChip(); }catch(e){} try{ cloudChip(); }catch(e){} try{ actStack(); }catch(e){} } };
 try{ ROOMX.cookBtn=()=>kitchen(); }catch(e){}
 /* 📜 好感委託 (11/16 主委): every townsperson has three little requests, opened as you get to know them (好感 15 / 40 / 70).
    They ask for things the town already has — a fish, an insect, something from your garden, something dug up, a dish you cooked.
@@ -32811,7 +32875,7 @@ let T2t=0, T2m=0;
 /* 雲湖抓到的、挖到的、任務送的，收進自己的背包：程式在 wild/lake.js、wild/lakegear.js，這裡交出要用的東西 */
 if(window.MZ_YUNHU_ON){
   window.MZ_LIFEX={T,scene,toast,openSheet,closeSheet,HANDLERS,textSprite,LF,GI,giAdd,FISH,FBY,BUGS,BUG_BY,DIGS,DIG_BY,T2,save,t2give,today,twNow,LV,mlAdd,t2ML,heartsN,NR,T2NPC,GU,t2h,esc,meAv:()=>meAv,look:y=>window.MZ_LOOK(y),cam:()=>camera.position,get MAPX(){ return MAPX; },get newMap(){return MAPON;},OX:3000,/* 雲湖的魚和昆蟲 (wild/lake.js) */L,BUGDEX,GINFO,BUGK,BUG_SZ,BUGSZ,BUG_WHERE,NETD,FMODEL,WN,fishDay,statInc:(k,n)=>statInc(k,n),rankPost:(g,n)=>rankPost(g,n),DAY3,FGLB:()=>FGLB,bag:()=>bag,boss:()=>!!me.sp,profSave:()=>{ try{ profSave(true); }catch(e){} },busy:()=>{ const l=document.getElementById("loading"); return !!(l&&l.offsetParent!==null&&getComputedStyle(l).opacity!=="0"&&!l.hidden); }};
-  window.MZ_FLUX={glow:m=>avGlowMat(m),ACC,ACC_BUILD_HAND,HAT_FIT,HAT_FIT0,fuWorn,title:()=>DQ?DQ.title():0,accMat,accState,giveAcc,saveBag,myEq,markDirty,faceTexture,G,cvs,parts,camera,remotes,stopAct,ensureAudio,audioOut,sVol,bikeOn:()=>!!((LIFE.bikeOn&&LIFE.bikeOn())||(LIFE.sledOn&&LIFE.sledOn())),flying:()=>!!(myFly||window.MZ_GLIDE),morph:()=>!!MO.me,home:()=>!!(ROOMX&&ROOMX.pos),get ac(){ return ac; },get soundOn(){ return soundOn; }};
+  window.MZ_FLUX={glow:m=>avGlowMat(m),ACC,ACC_BUILD_HAND,HAT_FIT,HAT_FIT0,fuWorn,title:()=>DQ?DQ.title():0,accMat,accState,giveAcc,saveBag,myEq,markDirty,faceTexture,G,cvs,parts,camera,remotes,stopAct,ensureAudio,audioOut,sVol,bikeOn:()=>!!((LIFE.bikeOn&&LIFE.bikeOn())||(LIFE.sledOn&&LIFE.sledOn())||(LIFE.cloudOn&&LIFE.cloudOn())),flying:()=>!!(myFly||window.MZ_GLIDE),morph:()=>!!MO.me,home:()=>!!(ROOMX&&ROOMX.pos),get ac(){ return ac; },get soundOn(){ return soundOn; }};
   /* 只讀目前角色的雲湖進度。進雲湖前也能從角色自己的背包補領或查閱，不採用別人的裝備領取標記。 */
   window.MZ_LIFEX.yunhuStory=(forIndex=false)=>{
     try{
@@ -34129,7 +34193,7 @@ const RGX=(()=>{
   const run=code=>new Promise((ok,no)=>{ const s=document.createElement("script"); const bad=e=>no(Error(String(e.message||e))); window.addEventListener("error",bad,{once:true}); s.textContent=code; try{ document.head.append(s); }finally{ s.remove(); window.removeEventListener("error",bad); } ok(); });
   let loading=null;
   function load(){ if(!entranceOpen()&&!R.k)return Promise.resolve(null); if(loading) return loading; R.st="load";
-    loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+(localField34==="desert"?"?v=35.9.41":localField34?"?v=35.9.39":localMoon29?(f==="quest.js"?"?v=35.9.70-l1":f==="chapter.js"?"?v=35.9.72":f==="moon.js"?"?v=35.9.73":"?v=35.9.70"):f==="quest.js"?"?v=35.9.33-l1":"?v=35.9.33")); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
+    loading=(async()=>{ const txt=async f=>{ const r=await fetch(B+f+(localField34==="desert"?"?v=35.9.41":localField34?"?v=35.9.39":localMoon29?(f==="quest.js"?"?v=35.9.70-l1":f==="chapter.js"?"?v=35.9.72":f==="moon.js"?"?v=35.9.74":"?v=35.9.70"):f==="quest.js"?"?v=35.9.33-l1":"?v=35.9.33")); if(!r.ok) throw Error("讀不到 "+f); return r.text(); };
 
       const [mj,qj,cj,mirror31,hands31,ending33,crane48,story48,craft49,sounds49]=await Promise.all([txt("moon.js"),txt("quest.js"),txt("chapter.js"),txt("mirror.js"),txt("hands.js"),txt("ending.js"),txt("crane.js"),txt("story.js"),txt("craft.js"),txt("night.js")]);
       if(localMoon29){for(const file of ["field-guide","archive"])await run(await (await fetch("/v35/"+file+".js?v="+(file==="archive"?"35.9.75":"35.9.75"))).text());}
@@ -34274,7 +34338,7 @@ const YHG={at:[-35.5,-203],yaw:0}; /* 門在西邊森林小木橋旁的山腳；
 /* 走到西山月洞門前面出現「前往雲湖」 */
 { const t=window.MZ_YUNHU_TRAIL; let b=null; if(t){ t.me=()=>meAv; setInterval(()=>{ try{ if(document.hidden||!meAv) return; t.update?.(); const p=meAv.pos, ok=!PROF.yhLoading&&!window.MZ_YH?.on&&!RGX.k&&!window.MZ_HOLD&&!myFly&&!window.MZ_GLIDE&&!window.moonBusy29&&!document.querySelector("#sheet.open")&&Math.hypot(p.x-t.x,p.y-t.z)<3.4&&t.walk(p.x,p.y);
     if(!ok){ if(b) b.hidden=true; return; } if(!b){ b=document.createElement("button"); b.id="yhGateAct"; b.type="button"; b.className="glass near-chip"; b.textContent="前往雲湖"; b.onclick=()=>{ b.hidden=true; window.MZ_YHGO(); }; document.body.appendChild(b); } b.hidden=false; }catch(e){ if(!t.err){ t.err=String(e); console.warn("月洞門",e); } } },300); } }
-const YHE={playerName:()=>me?.name||'',LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ try{ profSave(true); }catch(e){} },uid:()=>load("mz.id",""),noSave:()=>!!window.MZ_NOBAGSAVE,T,renderer,walkTo:(x,z)=>walkTo(x,z),scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
+const YHE={cloudGive:()=>!!LIFE?.lakeCloud?.(),cloudCard:()=>LIFE?.lakeCloudCard?.(),playerName:()=>me?.name||'',LF:()=>window.MZ_LIFEX?.LF()||null,save:()=>saveBag(),profSave:()=>{ try{ profSave(true); }catch(e){} },uid:()=>load("mz.id",""),noSave:()=>!!window.MZ_NOBAGSAVE,T,renderer,walkTo:(x,z)=>walkTo(x,z),scene,camera,RGX,get MAPX(){return MAPX},sky:()=>typeof sky!=="undefined"?sky:null,me:()=>meAv,focus:camFocus,toast,
   view:{get yaw(){return camYaw},set yaw(v){camYaw=v},get pitch(){return camPitch},set pitch(v){camPitch=v},get dist(){return camDist},set dist(v){camDist=v}},
   release:()=>releaseInput35(),stand:()=>{ if(meAv.seat>=0) try{ standUp(); }catch(e){} try{ closeSheet(); }catch(e){} },
   peers:()=>{ try{ syncPeers(roster70); sendPresence(true); }catch(e){ console.warn("雲湖連線",e); } },
@@ -34296,7 +34360,7 @@ function prepareYunhuHost(cover){
       if(window.MZ_YH) return finish();
       try{
         script=document.createElement("script");
-        script.src="/three-maps/host.js?v=20";
+        script.src="/three-maps/host.js?v=21";
         script.onload=()=>finish();
         script.onerror=()=>finish(new Error("host.js"));
         timer=setTimeout(()=>finish(new Error("host.js 載入逾時")),30000);

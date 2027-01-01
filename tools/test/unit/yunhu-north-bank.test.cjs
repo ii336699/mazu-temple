@@ -36,7 +36,7 @@ const {pos,walkable,ground,target,bankPath28}=new Function('window','zone',[
   part(walker,'function inBounds(','function allowed('),
   'const EM={walk:walkSurface};',
   part(host,'const ground=(x,z)=>','const open=(x,z)=>'),
-  'const walkable=walk,TOWNX={on:true,ground},myFly=false,isIn=()=>false;',
+  'const walkable=walk,cloudOver=()=>false,meWalk=walkable,TOWNX={on:true,ground},myFly=false,isIn=()=>false;',
   part(town,'function offWalkTo(','function colBlocked('),
   part(town,'function bankPath28','function walkTo'),
   'function target(mx,mz){',

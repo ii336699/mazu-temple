@@ -29,3 +29,4 @@ F=$(mktemp -d); (tar --exclude=.git --exclude='*.mp3' --exclude='*.mp4' --exclud
 if (cd "$F" && env -u CF_WORKERS_BRANCH bash -e -c "$(node -p 'require("fs").readFileSync("wrangler.jsonc","utf8").match(/"command": "([^"]+)"/)[1]')" && node --check src/worker.js && node tools/test/unit/code55.test.cjs public/index.html && node newyear27/test.cjs && node couture/test-worker.cjs src/worker.js && node couture/test-chair.cjs src/worker.js && node prism/test-prism-worker.cjs src/worker.js) > "$F/log" 2>&1; then echo 正式站完整組裝 OK; else echo 正式站完整組裝失敗; grep -m2 Error "$F/log"; fi
 rm -rf "$F"
 node tools/test/unit/annie-hair.test.cjs || echo 髮型、Annie、主委贈送的測試沒過
+node tools/test/unit/cloud-mount.test.cjs || echo 雲朵坐騎測試沒過
