@@ -10,8 +10,8 @@ function look(id,hd=1){return [2,id,9,3,5,2,0,62,2,65,1,1,1,2,16+0xab1234,72,20,
 function full(c){return structuredClone({bag:c.bag,me:c.me})}
 const has=(o,id)=>!!((o['h'+(Math.floor((id-25)/30)||'')]|0)&(1<<((id-25)%30)))
 const eq=assert.deepEqual
-const retired=id=>id===49||id===56
-assert.equal(x.HAIRS.length,86);assert.equal(x.HAIRS.filter(Boolean).length,84)
+const retired=id=>id===49||id===56||id===86||id===87
+assert.equal(x.HAIRS.length,100);assert.equal(x.HAIRS.filter(Boolean).length,96)
 eq(x.HAIRS.slice(0,64),base.HAIRS.map((n,i)=>retired(i)?null:n))
 for(const id of [49,56,86,87]){
   const key='hst'+(id-25)
@@ -24,7 +24,7 @@ for(const id of [49,56,86,87]){
     assert(!has(code.life.own,49)&&!has(code.life.own,56))
     assert.equal(code.look[1],1)
   }
-  if(retired(id)){
+  if(id<64&&retired(id)){
     base.me.look=look(id);base.bag.lf.own={h:1073741823,h1:7}
     const restored=x.readCode(base.lookCode())
     eq(restored.look,look(1));eq(restored.life.own,{h:1056964607,h1:5})
@@ -33,15 +33,15 @@ for(const id of [49,56,86,87]){
 }
 x.bag.lf.own={}
 console.log('PASS | A4 / B5 / F11 / F12 unavailable even to chair; retired MZ saves load safely')
-eq(x.HAIR3_AVG.slice(0,18),base.HAIR3_AVG);assert.equal(x.HAIR3_AVG.length,40)
-for(const id of [-1,49,56,86,87,88,129,256,257,319,1.5,NaN,Infinity,'64',2**32+63]){
+eq(x.HAIR3_AVG.slice(0,18),base.HAIR3_AVG);assert.equal(x.HAIR3_AVG.length,54)
+for(const id of [-1,49,56,86,87,100,129,256,257,319,1.5,NaN,Infinity,'64',2**32+63]){
   assert.equal(x.canWearHairC(id),false);assert.equal(x.sanitizeLook(look(id))[1],1)
   x.me.sp=true;assert.equal(x.canWearHairC(id),false);x.me.sp=false
   x.me.look=look(id);assert.equal(x.readCode(x.lookCode()).look[1],1)
 }
-for(const k of ['hst039','hst-1','hst63','hst65535','hst39x'])assert.equal(x.L.giftApply(k,1),false)
-assert.equal(x.L.giftCats()[0][2]().length,59)
-for(let id=25;id<=85;id++){
+for(const k of ['hst039','hst-1','hst75','hst65535','hst39x'])assert.equal(x.L.giftApply(k,1),false)
+assert.equal(x.L.giftCats()[0][2]().length,71)
+for(let id=25;id<=99;id++){
   if(retired(id))continue
   const k='hst'+(id-25)
   x.hairReceive([]);x.bag.lf.own={}
@@ -52,17 +52,17 @@ for(let id=25;id<=85;id++){
   }
   assert(x.L.giftName(k).includes(x.HAIRS[id].replace(/^✂️ /,'')))
   if(id>=64)assert(!x.L.giftApply(k,1));x.hairReceive([k]);assert(x.L.giftApply(k,1));assert(x.L.giftApply(k,1))
-  for(let j=25;j<=87;j++){
+  for(let j=25;j<=99;j++){
     assert.equal(has(x.bag.lf.own,j),id===j)
     assert.equal(x.premOwned(1,j),id===j)
     if(j>=58)assert.equal(x.canWearHairC(j),id===j)
   }
 }
-console.log('PASS | gift keys hst0..60 excluding hst24/31, 59 × 63 ownership checks, invalid IDs and salon guards')
-x.hairReceive(Array.from({length:22},(_,i)=>'hst'+(39+i)));x.bag.lf.own={e1:3<<28,e2:32767}
-for(let id=25;id<86;id++)x.L.giftApply('hst'+(id-25),1)
+console.log('PASS | gift keys hst0..74 excluding hst24/31/61/62, 71 × 75 ownership checks, invalid IDs and salon guards')
+x.hairReceive(Array.from({length:36},(_,i)=>'hst'+(39+i)));x.bag.lf.own={e1:3<<28,e2:32767}
+for(let id=25;id<100;id++)x.L.giftApply('hst'+(id-25),1)
 base.bag.lf.own=structuredClone(x.bag.lf.own)
-for(let id=0;id<86;id++)for(const hd of [0,1]){
+for(let id=0;id<100;id++)for(const hd of [0,1]){
   if(retired(id))continue
   x.me.look=look(id,hd)
   const code=x.lookCode(),d=x.readCode(code),b=base.readCode(code)
@@ -95,7 +95,7 @@ bad[bad.length-3]^=64
 assert.equal(x.readCode('MZ-'+bad.toString('base64url')),null)
 bad[bad.length-1]=bad.subarray(0,-1).reduce((n,b)=>(n+b)&255,90)
 assert.equal(x.readCode('MZ-'+bad.toString('base64url')),null)
-console.log('PASS | 84 IDs × 2 heads, exact legacy MZ, LIFE v9, local import vs remote, damaged extension')
+console.log('PASS | 96 IDs × 2 heads, exact legacy MZ, LIFE v9, local import vs remote, damaged extension')
 async function integration(){
   // Use the complete built worker. Only the Cloudflare platform and unrelated
   // newspaper imports are replaced. Calls never reach a live endpoint.
@@ -113,13 +113,13 @@ async function integration(){
     const res=await apiEntry.fetch(new Request('https://offline.invalid'+uri,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined}),env)
     const v=await res.json();assert.equal(res.status,200,JSON.stringify(v));return v
   }
-  const c=create({});c.me.look=look(85);c.bag.pfit.r[85]=fit
+  const c=create({});c.me.look=look(99);c.bag.pfit.r[99]=fit
   const profile=await request('/me',{snap:c.lookCode(),id:'testplayer'})
   assert(profile.ok&&profile.code.length===7)
-  const gift={kind:'x',to:profile.pid,k:'hst60',n:1}
+  const gift={kind:'x',to:profile.pid,k:'hst74',n:1}
   assert.equal((await request('/gift',gift)).ok,false)
-  assert.equal((await request('/pgift',{...gift,it:[['b','hst60',1]]},false,mate)).ok,false)
-  for(const k of ['hst24','hst31','hst61','hst62','hst63','hst062','hst-1'])assert.equal((await request('/gift',{...gift,k},true)).ok,false)
+  assert.equal((await request('/pgift',{...gift,it:[['b','hst74',1]]},false,mate)).ok,false)
+  for(const k of ['hst24','hst31','hst61','hst62','hst75','hst062','hst-1'])assert.equal((await request('/gift',{...gift,k},true)).ok,false)
   const get=()=>request('/save?s=1&hair=256')
   let {sid}=await get()
   const put=(full,modern=true)=>request('/save',{sid,v:2,full,...modern?{hair256:1}:{}})
@@ -131,28 +131,32 @@ async function integration(){
   }
   const fake=full(c);fake.bag.lf.own.h2=7
   assert((await put(fake)).ok)
-  let j=await get();sid=j.sid;assert.equal(j.full.me.look[1],1);assert(!has(j.full.bag.lf.own,85))
-  for(const k of ['hst33','hst38','hst39','hst59','hst60']){
+  let j=await get();sid=j.sid;assert.equal(j.full.me.look[1],1);assert(!has(j.full.bag.lf.own,99))
+  for(const k of ['hst33','hst38','hst39','hst59','hst60','hst63','hst68','hst69','hst70','hst72','hst73','hst74']){
     assert((await request('/gift',{...gift,k},true)).ok)
   }
-  const delivered=await request('/gifts');assert.equal(delivered.gifts.length,5)
+  const delivered=await request('/gifts');assert.equal(delivered.gifts.length,12)
   c.hairReceive(delivered.couture);for(const g of delivered.gifts)assert(c.L.giftApply(g.k,g.n))
   assert((await put(full(c))).ok)
   assert.equal((await request('/me/claim',{code:'ZZ'},false,mate)).ok,false)
+  // This account owns #64 but not #96. They share the same bit when
+  // incorrectly using 32-bit shifts; check the saved ledger independently.
+  const granted=(await get()); sid=granted.sid
+  assert(has(granted.full.bag.lf.own,64)&&!has(granted.full.bag.lf.own,96))
   const claimed=await request('/me/claim',{code:profile.code},false,mate)
   assert(claimed.ok&&claimed.u===uid&&claimed.p.pid===profile.pid)
-  assert.equal(c.readCode(claimed.p.snap).look[1],85)
+  assert.equal(c.readCode(claimed.p.snap).look[1],99)
   j=await request('/save?s=1&hair=256',null,false,claimed.u)
-  eq(j.full.me.look,c.me.look);eq(j.full.bag.pfit.r[85],fit)
-  for(const id of [58,63,64,84,85])assert(has(j.full.bag.lf.own,id))
+  eq(j.full.me.look,c.me.look);eq(j.full.bag.pfit.r[99],fit)
+  for(const id of [58,63,64,84,85,88,93,94,95,97,98,99])assert(has(j.full.bag.lf.own,id))
   assert.equal((await put(full(c))).other,true)
   j=await request('/save?s=1');sid=j.sid
   assert.equal(j.full.me.look[1],1)
-  delete j.full.bag.pfit.r[85];delete j.full.bag.lf.own.h2
+  delete j.full.bag.pfit.r[99];delete j.full.bag.lf.own.h2
   j.full.bag.coins++
   assert((await put(j.full,false)).ok)
-  j=await get();sid=j.sid;eq(j.full.me.look,c.me.look);eq(j.full.bag.pfit.r[85],fit)
-  assert.equal(j.full.bag.coins,88124);assert(has(j.full.bag.lf.own,85))
+  j=await get();sid=j.sid;eq(j.full.me.look,c.me.look);eq(j.full.bag.pfit.r[99],fit)
+  assert.equal(j.full.bag.coins,88124);assert(has(j.full.bag.lf.own,99))
   const migrate=await request('/save/migrate',{sid,t:1,full:full(base)})
   assert.equal(migrate.used,'server');assert.equal(migrate.full.me.look[1],1)
   const all={...gift,to:'all',k:'hst40'}
@@ -167,7 +171,7 @@ async function integration(){
   const sender={deserializeAttachment:()=>attachment,serializeAttachment:a=>attachment=a}
   const receiver={send:s=>{deliveredState=JSON.parse(s).p}}
   const hall=new Hall({storage,getWebSockets:()=>[sender,receiver]},env);hall.report=()=>{}
-  for(const id of [58,63,64,65,66,84,85])for(const hd of [0,1]){
+  for(const id of [58,63,64,65,66,84,85,88,93,94,95,97,98,99])for(const hd of [0,1]){
     c.me.look=look(id,hd);c.bag.pfit.r[id]=fit
     c.meAv.pf2=c.myPf2(null,id)
     const p=c.presencePayload()
@@ -184,12 +188,17 @@ async function integration(){
     await hall.webSocketMessage(sender,JSON.stringify({t:'st',p}))
     assert.equal(deliveredState.l[1],1)
   }
+  // #64 must never grant #96 via a wrapped 32-bit shift.
+  c.me.look=look(96)
+  await hall.webSocketMessage(sender,JSON.stringify({t:'st',p:c.presencePayload()}))
+  assert.equal(other.sanitizeLook(deliveredState.l)[1],1)
   c.me.look=look(78);
   await hall.webSocketMessage(sender,JSON.stringify({t:'st',p:c.presencePayload()}))
   assert.equal(other.sanitizeLook(deliveredState.l)[1],1)
   assert((await request('/gift',{...gift,k:'hst60'},true)).duplicate)
+  assert((await request('/gift',{...gift,k:'hst74'},true)).duplicate)
   const asChair=await request('/gift',{own:1,kind:'x',to:'me',k:'couture'},true,mate);
-  assert(asChair.ok&&asChair.couture.filter(x=>/^hst/.test(x)).length===22)
+  assert(asChair.ok&&asChair.couture.filter(x=>/^hst/.test(x)).length===34)
   const leave=await request('/save?s=1&hair=256',null,false,mate)
   assert(!leave.couture.some(x=>/^hst/.test(x)))
   console.log('PASS | Hall.webSocketMessage, reconnect state, 9 independent fit values, old peer fallback')
