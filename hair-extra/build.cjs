@@ -30,3 +30,6 @@ new vm.Script(worker.replace(/^import .*$/gm,'').replace('export default {','con
 fs.writeFileSync(file,html)
 fs.writeFileSync(server,worker)
 console.log('Hair · 64–85 · A4 and B5 retired, chair grants enabled')
+
+// Final main-only pass over the assembled wardrobe and its server grants.
+require('../fortune16/build.cjs')
