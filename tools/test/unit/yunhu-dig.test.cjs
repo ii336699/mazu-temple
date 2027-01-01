@@ -196,6 +196,19 @@ test('茶具每款留第一件，多一件才可變賣，未鑑定物品不收�
     assert.equal(c.bag.coins-before,pending?0:tea?500:2*q.p);
   }
 });
+test('小潘看真假：答案看一次就定，真品仿作各照價收購，只收看過的件數',async()=>{
+  const {c,state}=stage(),q=c.YunhuWild.digs.filter(q=>q.ap),key=id=>'dig:'+id;
+  assert.equal(q.length,6);assert.ok(q.every(a=>a.category==='待鑑藏品'&&a.ap[0]>a.ap[1]*5&&a.ap[2]&&a.ap[3]));
+  let opened='';c.openSheet=(k,t,b)=>opened=b;c.chaChing=c.closeSheet=c.ensureAudio=noop;c.giInfo=()=>({ic:''});c.console={...console,warn:noop};
+  const id='yh_dig_16',[P,F]=q.find(a=>a.id===id).ap;state.inv[key(id)]=3;
+  c.HANDLERS.apSell(id+':1');c.HANDLERS.apSell(id+':0');assert.equal(c.bag.coins,0,'沒看過不能賣');
+  c.Math.random=()=>.1;await c.HANDLERS.apSee(id);assert.match(opened,/真品/);assert.deepEqual([...state.yhAp[id]],[1,0,1]);
+  c.Math.random=()=>.9;await c.HANDLERS.apSee(id);assert.match(opened,/仿作/);assert.deepEqual([...state.yhAp[id]],[1,1,1]);
+  c.HANDLERS.apSell(id+':1');assert.equal(c.bag.coins,P);c.HANDLERS.apSell(id+':1');assert.equal(c.bag.coins,P,'真品只有一件');
+  c.HANDLERS.apSell(id+':0');assert.equal(c.bag.coins,P+F);assert.equal(state.inv[key(id)],1);assert.deepEqual([...state.yhAp[id]],[0,0,1]);
+  await c.HANDLERS.apSee(id);assert.deepEqual([...state.yhAp[id]],[0,1,1]);await c.HANDLERS.apSee(id);assert.deepEqual([...state.yhAp[id]],[0,1,1],'看過的不能重看');
+  c.HANDLERS.apSell(id+':0');assert.equal(state.inv[key(id)],undefined);
+});
 test('雲湖圖鑑分母三十，舊玉璧另列，不會蓋掉新藏品',()=>{
   const {c,by,state}=stage(),script=read('wild/lake.js'),Y=c.YunhuWild;
   let panel='';
