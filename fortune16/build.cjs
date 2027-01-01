@@ -1,0 +1,46 @@
+'use strict'
+if (process.env.CF_WORKERS_BRANCH && process.env.CF_WORKERS_BRANCH!=='main') process.exit(0)
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path')
+const gifts=require('./gifts.cjs')
+const page='public/index.html',server='src/worker.js'
+const text=p=>fs.readFileSync(p,'utf8')
+let h=text(page),w=text(server)
+if(h.includes('/* fortune16:live-v1 */')&&w.includes('/* fortune16:gifts-v1 */')) process.exit(0)
+if(!h.includes('/* hair-extra:client-1 */')||!w.includes('/* hair-extra:server-1 */'))throw Error('Build after production wardrobe and hair.')
+for(const id of gifts.ids){
+ const b=fs.readFileSync('public/fortune16/'+id+'.webp')
+ if(b.toString('ascii',8,12)!=='WEBP'||b.toString('ascii',12,16)!=='VP8X'||!(b[20]&16))throw Error('Missing transparent artwork '+id)
+}
+for(const id of ['new','old','deer']){
+ const b=fs.readFileSync('public/fortune16/'+id+'.bin'),d=JSON.parse(b.toString('utf8',4,4+b.readUInt32LE(0)))
+ if(id==='deer'?!d[0].clips.Shock:!d[0].halo||!d[1].steps)throw Error('Missing animation '+id)
+}
+;({h,w}=gifts(h,w))
+function patch(a,b){
+ const i=h.indexOf(a)
+ if(i<0||i!==h.lastIndexOf(a))throw Error('Fortune game anchor changed: '+a.slice(0,82))
+ h=h.slice(0,i)+b+h.slice(i+a.length)
+}
+const before=(a,b)=>patch(a,b+a),after=(a,b)=>patch(a,a+b)
+before('class Avatar{',';\n'+text(path.join(__dirname,'runtime.js'))+';\n'+text(path.join(__dirname,'bridge.js'))+';\n')
+after('_setLook(l){ NY27Coats.clear(this);',' FortuneEquip.clear(this);this._ftBuilding=true;')
+after('dispose(){ NY27Coats.clear(this);',' FortuneEquip.clear(this);')
+after('finally{ FPF=P0; try{ avMerge(this);','')
+before('if(this._baked&&!this.autoBake) try{ bakeAvatar(this);','this._ftBuilding=false;FortuneEquip.sync(this);')
+after('if(NY27Coats.style(silk)||','FortuneEquip.dress(silk)||')
+after('function bakeAvatar(av){',' if(FortuneEquip.worn(av)){av._baked=0;return}')
+after('Avatar.prototype.setAcc=function(eq){',' FortuneEquip.clear(this);')
+before('CoutureVisual.hatId(eq[0])?CoutureVisual.head(this,eq[0]):','FortuneEquip.hat(eq[0])?new T.Group():')
+before('eq[0]==="prismhat"||CoutureVisual.hatId(eq[0])','FortuneEquip.hat(eq[0])||')
+after('if(this.glow) this.glow.position.y=1.46+this.accLift; try{ accLiftFit(this); }catch(e){}',' FortuneEquip.sync(this);')
+before('this.incense.visible=!!this.hold&&this.root.visible;', 'if(this._ft16)FortuneEquip.pose(this,holding||k>.01||pray>0||throwA>0||!!this.custPose||this.act>=0||this.danceT>0||this._hop||this._moon||this.rise61||this.umb?.visible||this.innLie||this.flyCur>.3);\n    ')
+after('sjUpdate(dt); fwUpdate(dt); updateSkyLanterns(dt);',' FortuneEquip.tick(dt);')
+after('const SPON_RUN=new Set([','"ftwh","ftph","ftsh01","ftsh04","ftsh05","ftsh09",')
+if(!h.includes('MZ_RUNHAT===2?sdSpd()')||!h.includes('av.accHead&&SPON_RUN.has(av.eq&&av.eq[0])?2:0'))throw Error('Sleigh pace changed')
+before('${(idx===3&&isStyleX(i)&&!styleOwned(i))||!premOwned(idx,i)?','${FortuneEquip.pic(idx,i)}')
+before('${names[i]}</button>`).join("")}</div>`;','${FortuneEquip.pic(idx,i)}')
+for(const [,s] of h.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(s)
+new vm.Script(w.replace(/^import .*$/gm,'').replace('export default {','const __builtWorker={').replaceAll('export class ','class '))
+fs.writeFileSync(page,h)
+fs.writeFileSync(server,w)
+console.log('Fortune16: 3 chair bundles, 12 items, 6 sleigh hats, 15 alpha icons, 3 effects')
