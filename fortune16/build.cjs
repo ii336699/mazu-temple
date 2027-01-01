@@ -39,6 +39,45 @@ after('const SPON_RUN=new Set([','"ftwh","ftph","ftsh01","ftsh04","ftsh05","ftsh
 if(!h.includes('MZ_RUNHAT===2?sdSpd()')||!h.includes('av.accHead&&SPON_RUN.has(av.eq&&av.eq[0])?2:0'))throw Error('Sleigh pace changed')
 before('${(idx===3&&isStyleX(i)&&!styleOwned(i))||!premOwned(idx,i)?','${FortuneEquip.pic(idx,i)}')
 before('${names[i]}</button>`).join("")}</div>`;','${FortuneEquip.pic(idx,i)}')
+// Backpack owns wardrobe changes. Keep new-player setup and the home closet.
+before('</head>','<style>\n'+text(path.join(__dirname,'wardrobe.css'))+'\n</style>\n')
+before('const folded67=new Set(["hat"]);',text(path.join(__dirname,'wardrobe.js'))+'\n')
+after('keys,known,has,style,fixed,ownsStyle,','styleKey:v=>styles.get(v),')
+patch('頭飾與背飾已放進背包，服裝可在「換造型」穿上。','請在背包的「頭飾」、「服裝」與「背飾」分別穿戴。')
+patch('大衣在換造型的「服裝」','大衣在背包的「服裝」')
+patch('在換造型的「服裝」或家中衣櫃穿上','在背包的「服裝」或家中衣櫃穿上')
+patch('服裝在換造型的「服裝」或衣櫃換上','服裝在背包的「服裝」或衣櫃換上')
+after('function renderLook(first){',' if(!first&&lookTab==="wear")lookTab="me";')
+patch('["hair","髮型"],["wear","服裝"]];','["hair","髮型"]]; if(first)tabs.push(["wear","服裝"]);')
+patch('data-act="randomLook">隨機一套','data-act="randomLook">${first?"隨機一套":"隨機造型"}')
+after('if(!styleOwned(draftLook[3])) draftLook[3]=Math.floor(Math.random()*16);',
+ ' if(!firstVisitPending)for(const i of [3,4,5,12,14])draftLook[i]=me.look[i];')
+after('function openSheet(kind,title,html){',' if(sheetKind==="bag"&&kind!=="bag")BagWardrobe.leave(); sheet.classList.toggle("bwOpen",kind==="bag"&&bagTab==="wear");')
+after('function closeSheet(){ sheet.classList.remove("peek");',' if(sheetKind==="bag")BagWardrobe.leave(); sheet.classList.remove("bwOpen");')
+after('HANDLERS.bagTab=v=>{',' if(bagTab==="wear"&&v!=="wear")BagWardrobe.leave();')
+patch('if(v!=="tool") bagSub="all"; openBag();','if(v!=="tool") bagSub="all"; openBag();sheetBody.scrollTop=0;')
+after('function openBag(){','\n  const styles=BagWardrobe.owned();')
+before('const cols=window.innerWidth>=480?5:4;', 'cnt.wear=styles.length;\n  ')
+const tabs=h.split('\n').find(l=>l.includes('<div class="inv-tabs" role="tablist">')&&l.includes('tab("hat","頭飾")'))
+if(!tabs)throw Error('Inventory tabs changed')
+patch(tabs,'    ${tabsHTML}')
+before('  const html=`<div class="inv-top"><span class="inv-coin">',[
+ '  const tabsHTML=`'+tabs.trim().replace('${tab("hat","頭飾")}', '${tab("hat","頭飾")}${tab("wear","服裝")}')+'`;',
+ '  if(bagTab==="wear"){openSheet("bag","背包",tabsHTML+BagWardrobe.render(styles));return}',
+ ''
+].join('\n'))
+before('${groups.map(renderGrid67).join("")}${all.length?"":det}', '${bagTab==="all"?`<button class="bag-fold67" data-act="bagTab" data-v="wear"><span>服裝 <small>${styles.length}</small></span><span>${esc(STYLES[me.look[3]])}　›</span></button>`:""}')
+// Reuse the full-body camera without setting customizing, changing presence,
+// rotating the saved avatar, leaving a seat or spawning a second renderer.
+before('if(!customizing){ const d=wrapA(camYaw-meAv.rotY);','const bagFit=BagWardrobe.active()&&!customizing&&!LAKE.on&&!fwView&&!window.GODCAM;\n  ')
+patch('if(!customizing){ const d=wrapA(camYaw-meAv.rotY);','if(!customizing&&!bagFit){ const d=wrapA(camYaw-meAv.rotY);')
+patch('if(customizing){\n    if(pvSpin>0){','if(customizing||bagFit){\n    if(!bagFit&&pvSpin>0){')
+patch('let freeH=H, freeTop=64, offX=0, offY=0;', 'let freeH=H, freeTop=bagFit?98:64, offX=0, offY=0;')
+patch('const face=pvMode==="face"; const subj=face?.9:1.55;', 'const face=!bagFit&&pvMode==="face"; const subj=bagFit?1.88*meAv.root.scale.y:face?.9:1.55;')
+patch('fy=face?.97:.66; if(meAv.label) meAv.label.visible=false; pitch=face?.02:.06; yaw=meAv.rotY+pvYaw;',
+ 'fy=bagFit?meAv.root.position.y+.86*meAv.root.scale.y:face?.97:.66; if(!bagFit&&meAv.label) meAv.label.visible=false; pitch=face?.02:.06; yaw=meAv.rotY+(bagFit?BagWardrobe.angle(dt):pvYaw);')
+h=require('./facepics.cjs')(h)
+
 for(const [,s] of h.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(s)
 new vm.Script(w.replace(/^import .*$/gm,'').replace('export default {','const __builtWorker={').replaceAll('export class ','class '))
 fs.writeFileSync(page,h)
