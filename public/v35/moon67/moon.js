@@ -544,6 +544,11 @@ attribute vec3 color;varying vec3 c,pos;void main(){pos=position;
    }
    pos.needsUpdate=true;
  }
+ /* 雲朵坐騎過水（1/2）：月湖和整條溪的水面高度，不是水就 null */
+ function water72(x,z){
+   if(lakeDistance(x,z)<-.05)return lakeY;
+   return brook(x,z)<-.05?level49(x,z):null;
+ }
  function fishing66(x,z){
    if(lakeDistance(x,z)<-.19)return lakeY;
    if(len((x+36.86)*.755,z+74.91)<3.25&&brook(x,z)<-.32)return level49(x,z);
@@ -2763,7 +2768,7 @@ attribute vec3 color;varying vec3 c,pos;void main(){pos=position;
   b.meshes.forEach(o=>o.removeFromParent?o.removeFromParent():o.parent.remove(o));const batch=obj(geo,b.m,0,0,0);batch.name='批次化景物';batch.castShadow=b.castShadow;
  }
  update(0);
- return {flight66,fishing66,crawl66,stepGrass32,setLake31(b){enterLake31=b;},setFullView31(on){haze31.value=on?0:1;scene.fog.density=.0092*haze31.value;},story:{gong,day,mirror,chimes,winds,moonLens48},spawn:[-1.45,6.48],lookAt:[-1.48,3.27],pitch:-.078,ground:ground31,bounds:[-96,96,-92.85,97.5],landmarks:names.filter((v,i)=>i>0||v.spot===new URLSearchParams(location.search).get('spot')),
+ return {water72,flight66,fishing66,crawl66,stepGrass32,setLake31(b){enterLake31=b;},setFullView31(on){haze31.value=on?0:1;scene.fog.density=.0092*haze31.value;},story:{gong,day,mirror,chimes,winds,moonLens48},spawn:[-1.45,6.48],lookAt:[-1.48,3.27],pitch:-.078,ground:ground31,bounds:[-96,96,-92.85,97.5],landmarks:names.filter((v,i)=>i>0||v.spot===new URLSearchParams(location.search).get('spot')),
    canWalk,paths:routes.map(p=>p.map(([x,n])=>W(x,n))),returnPoint:{x:3.7,z:92,label:'回天后山',radius:1.45}, northAxis:'-Z', update,
    cliffRail,shadowResponse:resonance,chimeCount:chimes.length,onContextRestored:reflectLake.reset,branchSites42:flowering.geometry.getAttribute('anchor'),openTree33,setBloom:(on)=>{openTree33(on?1:0);reflectLake.reset()}};
 };

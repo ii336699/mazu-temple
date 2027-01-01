@@ -1,8 +1,9 @@
 'use strict'
 // Keep the hair grants independent of the couture socket flags. Bits 22/23
 // stay unused. Use arithmetic so slots 32–35 never alias slots 0–3.
-module.exports=function worker(w,count){
-  if(!Number.isInteger(count)||count<0||count>53)throw Error("Invalid hair grant width")
+module.exports=function worker(w,names){
+  const count=names.length, empty=names.map((n,i)=>n?0:64+i).filter(Boolean)
+  if(count>53||!empty.includes(86)||!empty.includes(87))throw Error("Invalid hair grant width")
   function sub(a,b){
     if(w.split(a).length!==2)throw Error('Hair worker anchor: '+a.slice(0,90))
     w=w.replace(a,()=>b)
@@ -10,7 +11,7 @@ module.exports=function worker(w,count){
   const gate='if (url.pathname === "/gift" && req.method === "POST") {\n        const auth = await this.checkKey(req); if (!auth.ok) return json(auth);'
   if(!w.includes(gate)||w.indexOf('if(coutureOwnAsk(b))')<w.indexOf(gate))throw Error('Require chair check')
   sub('const coutureKey=uid=>',`/* hair-extra:server-1 */
-const retiredHair=v=>v===49||v===56||v===86||v===87;
+const retiredHair=v=>v===49||v===56||${JSON.stringify(empty)}.includes(v);
 const hairKeys=Array.from({length:${count}},(_,i)=>retiredHair(64+i)?null:"hst"+(39+i));
 const hairIndex=new Map(hairKeys.map((k,i)=>[k,i]).filter(([k])=>k!==null));
 for(const key of hairIndex.keys())coutureSlots.set(key,-1);

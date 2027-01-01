@@ -16,13 +16,13 @@ const ids=()=>Array.from(r.ST().it,t=>t[0]);
 const at=i=>r.ST().it.findIndex(t=>t[0]===i);
 const row=i=>r.ST().it[at(i)];
 const tiers=[[],[503,504,505],[500,501,502,503,504,505]];
-assert.equal(r.FURN.length,506);
+assert.equal(r.FURN.length,513); // 多的七件是雲湖任務的（跨年禮包組裝後排 507–513）
 assert.equal(r.FURN[479].id,"lamp08");
 assert(old>=0&&old<274);
 assert.equal(r.FURN[old].p,6888);
 assert.equal(r.FURN[old].hfile,"fridge0");
 assert.equal(ix("fridge1"),480);assert.equal(sink,486);assert.equal(ix("stove0"),491);assert.equal(ix("tub"),499);
-assert.equal(new Set(r.FURN.slice(480).map(f=>f.id)).size,26);
+assert.equal(new Set(r.FURN.slice(480,506).map(f=>f.id)).size,26);
 assert.equal(homes.hearthRows(0).length,0);
 assert.equal(homes.hearthRows(1).length,3);
 assert.equal(homes.hearthRows(2).length,5);

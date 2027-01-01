@@ -16,7 +16,7 @@ module.exports=function client(h,more){
   // per-mesh means of the two six-style packs, in the same order as names.
   const means=['#1533a5','#1533a5','#1533a4','#1432a1','#1432a2','#1533a3',
                '#1432a2','#1432a2','#1432a1','#1534a6','#1432a2','#1432a2']
-  sub('const HAIR3_AVG='+colors+',','const HAIR3_AVG='+JSON.stringify(JSON.parse(colors).concat(more.map((n,i)=>i<24?'#1c37b2':means[i-24])))+',')
+  sub('const HAIR3_AVG='+colors+',','const HAIR3_AVG='+JSON.stringify(JSON.parse(colors).concat(more.map((n,i)=>i<24?'#1c37b2':means[i-24]||(i===48?'#3a1521':i===49?'#463021':null))))+',')
   // Hair 88–99 was fitted to the V2 head. The shared meshes undo the V2
   // scale; these five extra offsets apply to the round head only. Add them
   // inside pfHair so reapplying a local or remote slider never stacks them.
@@ -92,7 +92,7 @@ function hairRead(l){
   // the old55 37..43-bit heuristic, including custom black and both head types.
   sub('if(!Dye55.custom(me.look[14])&&Math.ceil(bits.length/8)*8-at55>=25)',`{
     const id=me.look[1];
-    if(validHair(id)&&id>=64){
+    if(id>=64&&validHair(id)){
       if(!(me.look[18]>0)){
         if(!extra256(bag)){ if(!(me.look[15]>0))put(0,1); put(0,1); }
         put(0,1);
@@ -116,6 +116,6 @@ function hairRead(l){
   sub('cl:me.look,ce:myEq()', 'cl:hairWire(me.look),ce:myEq()',2)
   sub('RPA.set(id,a); }','RPA.set(id,a); } else { const next=sanitizeLook(pr.l,pr.q===1); if(String(next)!==String(a.look))a.setLook(next); }')
   sub('"/save?s=1"','"/save?s=1&hair=256"')
-  sub('full:{bag,me}', 'hair256:1,full:{bag,me}',2)
+  sub('full:{bag,me}', 'hair256:1,full:{bag,me}',3) // 第三處是雲湖茶券兌換前的存檔
   return h
 }

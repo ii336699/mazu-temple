@@ -10,8 +10,11 @@ function look(id,hd=1){return [2,id,9,3,5,2,0,62,2,65,1,1,1,2,16+0xab1234,72,20,
 function full(c){return structuredClone({bag:c.bag,me:c.me})}
 const has=(o,id)=>!!((o['h'+(Math.floor((id-25)/30)||'')]|0)&(1<<((id-25)%30)))
 const eq=assert.deepEqual
-const retired=id=>id===49||id===56||id===86||id===87
-assert.equal(x.HAIRS.length,100);assert.equal(x.HAIRS.filter(Boolean).length,96)
+const names=require('./names.json'),last=63+names.length
+// 49、56、86、87 永遠不用；names.json 裡其他的 null 是留給下一批的號碼，還沒填之前也不能穿
+const retired=id=>id===49||id===56||id>=64&&id<=last&&!names[id-64]
+const total=62+names.filter(Boolean).length
+assert.equal(x.HAIRS.length,last+1);assert.equal(x.HAIRS.filter(Boolean).length,total)
 eq(x.HAIRS.slice(0,64),base.HAIRS.map((n,i)=>retired(i)?null:n))
 for(const id of [49,56,86,87]){
   const key='hst'+(id-25)
@@ -33,15 +36,15 @@ for(const id of [49,56,86,87]){
 }
 x.bag.lf.own={}
 console.log('PASS | A4 / B5 / F11 / F12 unavailable even to chair; retired MZ saves load safely')
-eq(x.HAIR3_AVG.slice(0,18),base.HAIR3_AVG);assert.equal(x.HAIR3_AVG.length,54)
-for(const id of [-1,49,56,86,87,100,129,256,257,319,1.5,NaN,Infinity,'64',2**32+63]){
+eq(x.HAIR3_AVG.slice(0,18),base.HAIR3_AVG);assert.equal(x.HAIR3_AVG.length,18+names.length)
+for(const id of [-1,49,56,86,87,100,111,last+1,129,256,257,319,1.5,NaN,Infinity,'64',2**32+63]){
   assert.equal(x.canWearHairC(id),false);assert.equal(x.sanitizeLook(look(id))[1],1)
   x.me.sp=true;assert.equal(x.canWearHairC(id),false);x.me.sp=false
   x.me.look=look(id);assert.equal(x.readCode(x.lookCode()).look[1],1)
 }
-for(const k of ['hst039','hst-1','hst75','hst65535','hst39x'])assert.equal(x.L.giftApply(k,1),false)
-assert.equal(x.L.giftCats()[0][2]().length,71)
-for(let id=25;id<=99;id++){
+for(const k of ['hst039','hst-1','hst75','hst86','hst'+(last-24),'hst65535','hst39x'])assert.equal(x.L.giftApply(k,1),false)
+assert.equal(x.L.giftCats()[0][2]().length,total-25)
+for(let id=25;id<=last;id++){
   if(retired(id))continue
   const k='hst'+(id-25)
   x.hairReceive([]);x.bag.lf.own={}
@@ -52,17 +55,18 @@ for(let id=25;id<=99;id++){
   }
   assert(x.L.giftName(k).includes(x.HAIRS[id].replace(/^✂️ /,'')))
   if(id>=64)assert(!x.L.giftApply(k,1));x.hairReceive([k]);assert(x.L.giftApply(k,1));assert(x.L.giftApply(k,1))
-  for(let j=25;j<=99;j++){
+  for(let j=25;j<=last;j++){
+    if(retired(j))continue
     assert.equal(has(x.bag.lf.own,j),id===j)
     assert.equal(x.premOwned(1,j),id===j)
     if(j>=58)assert.equal(x.canWearHairC(j),id===j)
   }
 }
-console.log('PASS | gift keys hst0..74 excluding hst24/31/61/62, 71 × 75 ownership checks, invalid IDs and salon guards')
-x.hairReceive(Array.from({length:36},(_,i)=>'hst'+(39+i)));x.bag.lf.own={e1:3<<28,e2:32767}
-for(let id=25;id<100;id++)x.L.giftApply('hst'+(id-25),1)
+console.log('PASS | '+(total-25)+' gift keys, every one checked against all others, invalid IDs and salon guards')
+x.hairReceive(Array.from({length:names.length},(_,i)=>'hst'+(39+i)));x.bag.lf.own={e1:3<<28,e2:32767}
+for(let id=25;id<=last;id++)x.L.giftApply('hst'+(id-25),1)
 base.bag.lf.own=structuredClone(x.bag.lf.own)
-for(let id=0;id<100;id++)for(const hd of [0,1]){
+for(let id=0;id<=last;id++)for(const hd of [0,1]){
   if(retired(id))continue
   x.me.look=look(id,hd)
   const code=x.lookCode(),d=x.readCode(code),b=base.readCode(code)
@@ -95,7 +99,7 @@ bad[bad.length-3]^=64
 assert.equal(x.readCode('MZ-'+bad.toString('base64url')),null)
 bad[bad.length-1]=bad.subarray(0,-1).reduce((n,b)=>(n+b)&255,90)
 assert.equal(x.readCode('MZ-'+bad.toString('base64url')),null)
-console.log('PASS | 96 IDs × 2 heads, exact legacy MZ, LIFE v9, local import vs remote, damaged extension')
+console.log('PASS | '+total+' IDs × 2 heads, exact legacy MZ, LIFE v9, local import vs remote, damaged extension')
 async function integration(){
   // Use the complete built worker. Only the Cloudflare platform and unrelated
   // newspaper imports are replaced. Calls never reach a live endpoint.
@@ -119,7 +123,7 @@ async function integration(){
   const gift={kind:'x',to:profile.pid,k:'hst74',n:1}
   assert.equal((await request('/gift',gift)).ok,false)
   assert.equal((await request('/pgift',{...gift,it:[['b','hst74',1]]},false,mate)).ok,false)
-  for(const k of ['hst24','hst31','hst61','hst62','hst75','hst062','hst-1'])assert.equal((await request('/gift',{...gift,k},true)).ok,false)
+  for(const k of ['hst24','hst31','hst61','hst62','hst75','hst86','hst'+(last-24),'hst062','hst-1'])assert.equal((await request('/gift',{...gift,k},true)).ok,false)
   const get=()=>request('/save?s=1&hair=256')
   let {sid}=await get()
   const put=(full,modern=true)=>request('/save',{sid,v:2,full,...modern?{hair256:1}:{}})
@@ -198,7 +202,7 @@ async function integration(){
   assert((await request('/gift',{...gift,k:'hst60'},true)).duplicate)
   assert((await request('/gift',{...gift,k:'hst74'},true)).duplicate)
   const asChair=await request('/gift',{own:1,kind:'x',to:'me',k:'couture'},true,mate);
-  assert(asChair.ok&&asChair.couture.filter(x=>/^hst/.test(x)).length===34)
+  assert(asChair.ok&&asChair.couture.filter(x=>/^hst/.test(x)).length===names.filter(Boolean).length)
   const leave=await request('/save?s=1&hair=256',null,false,mate)
   assert(!leave.couture.some(x=>/^hst/.test(x)))
   console.log('PASS | Hall.webSocketMessage, reconnect state, 9 independent fit values, old peer fallback')
