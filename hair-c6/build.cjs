@@ -1,5 +1,5 @@
 'use strict'
-// Final wardrobe stage of this preview branch.
+// Run after the existing main builds. Only the client is changed.
 const fs = require('node:fs')
 if (process.env.CF_WORKERS_BRANCH && process.env.CF_WORKERS_BRANCH !== 'main') process.exit(0)
 const page = 'public/index.html', mark = '/* hair-c6:gift-only */'
@@ -9,16 +9,7 @@ let h = fs.readFileSync(page,'utf8')
 function buildHearth() {
   if (fs.existsSync('hearth') || fs.existsSync('public/v35/town/homes.js')) require('../hearth/build.cjs')
 }
-function buildAnnie(){
-  const {client,worker}=require('./annie.cjs')
-  h=client(h)
-  for (const [,s] of h.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(s)
-  const server='src/worker.js'
-  if(fs.existsSync(server))fs.writeFileSync(server,worker(fs.readFileSync(server,'utf8')))
-  fs.writeFileSync(page,h)
-}
 if (h.includes(mark)) {
-  buildAnnie()
   buildHearth()
   process.exit(0)
 }
@@ -75,5 +66,6 @@ patch('if(j<0||owned2(k,j)) return;', 'if((i===1&&isHairC(n))||j<0||owned2(k,j))
 patch('if(k==="fortunecrown")return;', 'if(k==="fortunecrown"||isHairCGift(k))return;')
 patch('if(has)return dup(); return giftXApply(k,n)?1:0;', 'if(isHairCGift(k))return 0; if(has)return dup(); return giftXApply(k,n)?1:0;')
 patch('A、B 系列是主委送的','A、B、C 系列是主委送的')
-buildAnnie()
+for (const [,s] of h.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(s)
+fs.writeFileSync(page,h)
 buildHearth()

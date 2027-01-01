@@ -1002,37 +1002,68 @@ export class Lobby extends DurableObject {
     // 活動 (11/25 主委「我能製作昆蟲 釣魚熱門時間 製作挖掘地洞 我要做活動用」): the chair's events for everyone. Anyone reads; changes need the key.
     // { fish: until, bug: { until, ids }, dig: until, drops: [{ id, k: "bug"|"dig", b, n, x, z, until }] }
     /* 聊天室 (11/26 主委「像 RO 的聊天室 可以打標題 開聊天室 玩家可以點擊加入 主委斷線上線也可以看紀錄」): one room at a time, opened and
-       closed by the chair; anyone can join, talk and read what was said (the last 150 lines stay, also after the chair comes back) */
+       closed by the chair; anyone can join, talk and read what was said (the latest 999 public lines survive reconnects) */
     if (url.pathname === "/croom") {
+      // Resolve request I/O before loading the room. Never hold an old snapshot across network awaits.
+      const limit = 999;
+      let b = {};
+      if (req.method === "POST") { try { b = (await req.json()) || {}; } catch {} }
+      const op = String(b.op || "");
+      let special = 0;
+      if (op === "open" || op === "close") { const auth = await this.checkKey(req); if (!auth.ok) return json(auth); }
+      if (op === "say") {
+        if (b.sp && (await this.checkKey(req)).ok) special = 1;
+        if (!this.gib) this.gib = (await this.ctx.storage.get("gib")) || {};
+      }
       const CR = (await this.ctx.storage.get("cr")) || { title: "", open: 0, at: 0, msgs: [], mem: [] };
+      // Number the existing history in place. A clear also advances the cursor, even for an empty room.
+      if (!Number.isSafeInteger(CR.seq)) {
+        CR.seq = 0;
+        for (const m of CR.msgs) m.seq = ++CR.seq;
+      }
+      const append = lines => {
+        for (const m of lines) { m.seq = ++CR.seq; CR.msgs.push(m); }
+        if (CR.msgs.length > limit) CR.msgs.splice(0, CR.msgs.length - limit);
+      };
+      const history = () => {
+        if (url.searchParams.get("meta") === "1") return {};
+        const after = Number(url.searchParams.get("after") || -1);
+        const start = CR.seq - CR.msgs.length;
+        // Older clients and clients that missed a clear or a full window get a fresh snapshot.
+        if (Number.isSafeInteger(after) && after >= start && after <= CR.seq)
+          return { seq: CR.seq, after, msgs: CR.msgs.slice(after - start) };
+        return { seq: CR.seq, msgs: CR.msgs };
+      };
       /* (12/3 主委「全服都看的到 之後不用我開 聊天室會一直開著大家隨時都能聊」): the room replaces the old chat — always open, for the whole server */
       if (!CR.open || !CR.title) { CR.open = 1; CR.title = CR.title || "天后宮聊天室"; CR.at = CR.at || Date.now(); }
-      const pub = () => ({ title: CR.title, open: CR.open, at: CR.at, mem: CR.mem.map(m => m.n).concat((CR.bots || []).filter(x => x.until > Date.now()).map(x => x.n)) }); /* (the demo pilgrims in the room are listed with everyone else) */
+      const pub = () => ({ title: CR.title, open: CR.open, at: CR.at, clearSeq: CR.clearSeq || 0, mem: CR.mem.map(m => m.n).concat((CR.bots || []).filter(x => x.until > Date.now()).map(x => x.n)) }); /* (the demo pilgrims in the room are listed with everyone else) */
       const all = (m) => Promise.all(Array.from({ length: HALLS }, (_, h) => this.env.HALL.get(this.env.HALL.idFromName("hall-" + h)).fetch("https://hall/hb", { method: "POST", body: JSON.stringify(m) }).catch(() => {})));
       { /* (12/10 20:36 主委「假人要有1/3 在聊天室 並且輪流換人 在聊天室的假人 每個平均3-5小時會說一次快捷鍵的話」): a third of the demo
            pilgrims are in the room (the pages tell the server how many there are, ft); each stays 1–4 hours and is then replaced by another;
            each has its own pace (3–5 hours on average between lines) and now and then says one of the quick phrases */
         const tn = Date.now(), H = 3600e3, R = (a, b) => a + Math.random() * (b - a), ex = m => Math.max(20 * 60e3, -Math.log(1 - Math.random()) * m);
-        let ft = url.searchParams.has("ft") ? Number(url.searchParams.get("ft")) : NaN; if (!Number.isFinite(ft) && req.method === "POST") { try { const q = (await req.clone().json()).ft; if (q != null) ft = Number(q); } catch {} } if (Number.isFinite(ft) && ft >= 0) CR.ft = Math.min(400, Math.round(ft));
+        let ft = url.searchParams.has("ft") ? Number(url.searchParams.get("ft")) : NaN; if (!Number.isFinite(ft) && b.ft != null) ft = Number(b.ft); if (Number.isFinite(ft) && ft >= 0) CR.ft = Math.min(400, Math.round(ft));
         const K = Math.max(0, Math.min(80, Math.round((CR.ft == null ? 150 : CR.ft) / 3))); let B = (CR.bots || []).filter(x => x.until > tn), ch = B.length !== (CR.bots || []).length; delete CR.botNext;
         if (B.length > K) { B.sort((a, b) => a.until - b.until); B = B.slice(B.length - K); ch = true; }
         while (B.length < K) { let n = botName(), k = 0; while (B.some(x => x.n === n) && k++ < 8) n = botName(); const m = R(3, 5) * H; B.push({ n, m, until: tn + R(1, 4) * H, next: tn + ex(m) }); ch = true; }
         const said = []; for (const x of B) if (x.next <= tn) { if (tn - x.next < 15 * 60e3) said.push({ n: x.n, t: CR_PHRASES[Math.floor(Math.random() * CR_PHRASES.length)], at: tn, sp: 0, id: "", bot: 1 }); x.next = tn + ex(x.m); ch = true; }
-        CR.bots = B; if (said.length) { CR.msgs.push(...said); CR.msgs = CR.msgs.slice(-150); }
-        if (ch) await this.ctx.storage.put("cr", CR); for (const m of said) await all({ t: "crmsg", m }); }
-      if (req.method !== "POST") return json({ ok: true, cr: pub(), msgs: CR.msgs.slice(-150) });
-      let b = {}; try { b = await req.json(); } catch {} const op = String(b.op || ""), now = Date.now();
+        CR.bots = B; append(said);
+        if (ch) await this.ctx.storage.put("cr", CR);
+        if (said.length) this.ctx.waitUntil(Promise.all(said.map(m => all({ t: "crmsg", m })))); }
+      if (req.method !== "POST") return json({ ok: true, cr: pub(), ...history() });
+      const now = Date.now();
       CR.mem = (CR.mem || []).filter(m => now - m.at < 30 * 60e3);
-      if (op === "open" || op === "close") { const auth = await this.checkKey(req); if (!auth.ok) return json(auth);
-        if (op === "open") { const t = String(b.title || "").replace(/[<>]/g, "").slice(0, 24).trim(); if (!t) return json({ ok: false }); Object.assign(CR, { title: t, open: 1, at: now, msgs: b.keep === false ? [] : CR.msgs }); } else { CR.msgs = []; } /* (always open now: 「close」 only clears the lines) */
+      if (op === "open" || op === "close") {
+        if (op === "open") { const t = String(b.title || "").replace(/[<>]/g, "").slice(0, 24).trim(); if (!t) return json({ ok: false }); Object.assign(CR, { title: t, open: 1, at: now }); }
+        if (op === "close" || b.keep === false) { CR.msgs = []; CR.clearSeq = ++CR.seq; } /* 「close」 only clears the lines */
         await this.ctx.storage.put("cr", CR); await all({ t: "croom", cr: pub() }); return json({ ok: true, cr: pub() }); }
       if (!CR.open) return json({ ok: false, closed: true });
       const n = String(b.n || "").replace(/[<>]/g, "").slice(0, 16) || "香客", id = String(b.id || "").replace(/[^a-z0-9]/g, "").slice(0, 16);
-      if (op === "join" || op === "leave") { CR.mem = CR.mem.filter(m => m.id !== id); if (op === "join") CR.mem.push({ id, n, at: now }); CR.mem = CR.mem.slice(-60); await this.ctx.storage.put("cr", CR); await all({ t: "croom", cr: pub() }); return json({ ok: true, cr: pub(), msgs: CR.msgs.slice(-150) }); }
+      if (op === "join" || op === "leave") { CR.mem = CR.mem.filter(m => m.id !== id); if (op === "join") CR.mem.push({ id, n, at: now }); CR.mem = CR.mem.slice(-60); await this.ctx.storage.put("cr", CR); await all({ t: "croom", cr: pub() }); return json({ ok: true, cr: pub(), ...history() }); }
       if (op === "say") { let t = String(b.t || "").replace(/[<>]/g, "").slice(0, 120).trim(); if (!t) return json({ ok: false });
-        { if (!this.gib) this.gib = (await this.ctx.storage.get("gib")) || {}; if (this.gib[id] && !GIB_L.includes(t)) t = GIB_L[(Math.random() * GIB_L.length) | 0]; } /* (語無倫次: even an old page cannot get his own words into the chat room) */
+        { if (this.gib[id] && !GIB_L.includes(t)) t = GIB_L[(Math.random() * GIB_L.length) | 0]; } /* (語無倫次: even an old page cannot get his own words into the chat room) */
         this.crLast = this.crLast || new Map(); if (now - (this.crLast.get(id) || 0) < 900) return json({ ok: false, slow: true }); this.crLast.set(id, now);
-        const m = { n, t, at: now, sp: b.sp && (await this.checkKey(req)).ok ? 1 : 0, id: String(id || "").slice(0, 16) }; /* (id: the speaker gets a bubble over the head, 12/3) */ CR.msgs.push(m); CR.msgs = CR.msgs.slice(-150); const me = CR.mem.find(q => q.id === id); if (me) me.at = now;
+        const m = { n, t, at: now, sp: special, id: String(id || "").slice(0, 16) }; /* (id: the speaker gets a bubble over the head, 12/3) */ append([m]); const me = CR.mem.find(q => q.id === id); if (me) me.at = now;
         await this.ctx.storage.put("cr", CR); await all({ t: "crmsg", m }); return json({ ok: true }); }
       return json({ ok: false });
     }
