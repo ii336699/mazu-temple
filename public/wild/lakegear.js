@@ -7,7 +7,7 @@
 const FX=window.MZ_FLUX,LX=window.MZ_LIFEX;if(!FX||!LX||!FX.HAT_FIT||FX.ACC.hl_jade)return;
 const {ACC,HAT_FIT,HAT_FIT0,accState,saveBag,myEq,markDirty,remotes}=FX,{T,toast,LF,HANDLERS,profSave}=LX,js=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},me=()=>LX.meAv();
 /* ---------- 三頂頭飾：模型跟雲湖用同一份（three-maps/models/crowns），大小、位置照 lakecrowns.js 的數字 ---------- */
-const DIR='three-maps/models/crowns/',HEAD={hl_jade:['Jade','青山玉簪',[.326,.260,.315],.163,.003,2.995],hl_plum:['Plum','梅花髮飾',[.337,.260,.320],.180,-.006,2.564],hl_daisy:['Daisy','雛菊花環',[.324,.258,.314],.178,0,2.844]},FU='fofu';
+const DIR='three-maps/models/crowns/',HEAD={hl_jade:['Jade4','青山玉簪',[.326,.260,.315],.163,.003,2.995],hl_plum:['Plum','梅花髮飾',[.337,.260,.320],.180,-.006,2.564],hl_daisy:['Daisy','雛菊花環',[.324,.258,.314],.178,0,2.844]},FU='fofu';
 const NOTE={hl_jade:'大任務「爺爺去哪了」的禮物。頭上一座青山，還有一顆小太陽',hl_plum:'梅花仙送的，每一朵都有名字',hl_daisy:'跟菊花仙一起編的花環'},ids=Object.keys(HEAD),icon={[FU]:'acc/fofu.webp'},head={};
 const files=new Map(),model=f=>{if(!files.has(f))files.set(f,new T.GLTFLoader().loadAsync(DIR+f+'.glb').then(g=>{const m=g.scene.children[0];if(!m||!m.isMesh)throw Error(f);
   /* 髮髻旁邊的緞帶往外讓開，跟雲湖一樣 */if(f.startsWith('Daisy')){const p=m.geometry.attributes.position,s=t=>Math.max(0,Math.min(1,t));for(let i=0;i<p.count;i++){const x=p.getX(i);p.setX(i,x+Math.sign(x)*.135*s((-p.getY(i)-.27)/.29)*s((Math.abs(x)-.42)/.18))}m.geometry.computeBoundingBox();m.geometry.computeBoundingSphere()}

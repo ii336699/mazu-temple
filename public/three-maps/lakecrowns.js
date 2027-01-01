@@ -36,7 +36,7 @@ window.LakeCrowns = (() => {
   }
   function icon(name,style) {
     const item=catalog.find(c=>c.name===name);
-    return item ? '<img alt="" src="'+base+item.id+'.webp" style="'+style+'">' : '';
+    return item ? '<img alt="" src="'+base+(item.id==='Jade'?'Jade4':item.id)+'.webp" style="'+style+'">' : '';
   }
   function book() {
     current=selected();
@@ -49,7 +49,7 @@ window.LakeCrowns = (() => {
     ).join('')+'<p class="n">雲湖、小鎮都可以戴。在小鎮的話，到背包的「頭飾」換。</p>';
   }
   function asset(item,far) {
-    const file=item.id+(far?'-LOD':'')+'.glb';
+    const file=(item.id==='Jade'?'Jade4':item.id)+(far?'-LOD':'')+'.glb';
     if (!cache.has(file)) {
       const request=new T.GLTFLoader().loadAsync(base+file).then(g=>{
         const mesh=g.scene.children[0];
