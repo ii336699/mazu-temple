@@ -20,6 +20,7 @@ node tools/test/unit/people-colour.test.cjs || echo 人物顏色測試沒過
 node tools/test/unit/sched-gift.test.cjs || echo 定時贈送測試沒過
 node tools/test/unit/ny-sched.test.cjs || echo 跨年排程測試沒過
 node tools/test/unit/yunhu-furn.test.cjs || echo 家具編號、廚房衛浴組裝沒過
+node tools/test/unit/yunhu-ghost.test.cjs || echo 西山有鬼測試沒過
 # 部署時會先跑的組裝（在暫存資料夾裡試一次；這裡沒過，網站就不會更新）
 R=$PWD; B=$(mktemp -d); mkdir "$B/public"; cp -r atelier-v2 cozy prism couture src "$B/"; cp public/index.html "$B/public/"; [ -d hair-c6 ] && cp -r hair-c6 "$B/" && cp public/hair3-tianhou6.glb "$B/public/"
 if (cd "$B" && node atelier-v2/build.cjs && node cozy/build.cjs && node prism/build.cjs && node couture/build.cjs && { [ ! -f hair-c6/build.cjs ] || env -u CF_WORKERS_BRANCH node hair-c6/build.cjs; } && node --check public/couture-v1/set.js && node "$R/tools/test/unit/code55.test.cjs" public/index.html && node couture/test-client.cjs public/index.html && node couture/test-worker.cjs src/worker.js && node couture/test-chair.cjs src/worker.js && node couture/test-storm.cjs "$R/tools/test/sim/lib/three.min.js" && node --check public/prism-v13.js && node prism/test-prism-worker.cjs src/worker.js) > "$B/log" 2>&1 && node --check "$B/src/worker.js"; then echo 組裝 OK; else echo 組裝失敗; grep -m1 Error "$B/log"; fi
