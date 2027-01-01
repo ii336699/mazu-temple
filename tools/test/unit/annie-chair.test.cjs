@@ -34,7 +34,7 @@ function harness(sp=true){
     closeSheet:()=>{L.annieExit?.();c.sheetKind=null},openSheet:(k,t,s)=>{c.sheetKind=k;c.text=s},sheetKind:null,esc:String,
     annieWarp:()=>true,annieTown16:()=>true,annieNpc:()=>null,annieCut:noop,
     toast:m=>warnings.push(m),document:{body:{classList:{add:noop,remove:noop}}},setTimeout:noop,clearTimeout:noop,
-    updateStandBtn:noop,pvSpin:0,pvYaw:0,pvMode:'full',sanitizeLook:l=>l,AnnieHair:{grant:()=>assert.fail('發放到原存檔'),wear:()=>assert.fail('改動原造型')},HAIRS:Array.from({length:90},(_,i)=>'款式'+i)};
+    updateStandBtn:noop,pvSpin:0,pvYaw:0,pvMode:'full',sanitizeLook:l=>l,AnnieHair:{dress:(l,id)=>Object.assign(l.slice(),{1:id}),grant:()=>assert.fail('發放到原存檔'),wear:()=>assert.fail('改動原造型')},HAIRS:Array.from({length:90},(_,i)=>'款式'+i)};
   c.window=c;
   for(const file of ['v35/moon67/dig/items.js','three-maps/lakewild/data.js'])vm.runInNewContext(read(file),c);
   function hear(limit=32){

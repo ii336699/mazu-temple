@@ -247,7 +247,9 @@ function outlet(){
  if(!outB.isConnected)document.body.append(outB);
  const label=id==='shuge'?'出塔':'回畫閣';
  if(outB.textContent!==label)outB.textContent=label;
- outB.hidden=false;
+ // 手邊已經有同一個按鈕時，上面這顆就先收起來，不要兩顆一樣的。
+ const near=document.querySelector('#lkAct');
+ outB.hidden=!!near?.children&&[...near.children].some(b=>b.textContent===label);
 }
 setInterval(outlet,150);
 /* ---------- 小地圖、大地圖：從能走的地方畫出來 ---------- */
@@ -256,8 +258,8 @@ function chart(){if(!zone||!EM?.walk)return null;let m=MP[id];if(m)return m;cons
  const g=cv.getContext('2d'),im=g.createImageData(W,H),z0=zone,i0=id;m=MP[id]={cv,w,n,st,W,H,ok:false};let r=0;
  (function go(){if(zone!==z0){if(r<H)delete MP[i0];return}const t=performance.now();while(r<H&&performance.now()-t<5){for(let c=0;c<W;c++){const x=w+(c+.5)*st,z=n+(r+.5)*st,k=(r*W+c)*4;let ok=false;try{ok=EM.walk(x,z)}catch(e){}const q=ok?[222,204,158]:[47,92,92];im.data[k]=q[0];im.data[k+1]=q[1];im.data[k+2]=q[2];im.data[k+3]=255}r++}g.putImageData(im,0,0);if(r<H)setTimeout(go,30);else m.ok=true})();return m}
 function names(g,X,Y,f,pad){g.font='900 '+f+'px "LXGW WenKai TC",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=f*.3;g.strokeStyle='rgba(26,15,9,.9)';g.fillStyle='#fff1c8';const put=[];
- for(const o of zone.landmarks||[]){if(!o.name)continue;const [a,b]=o.marker||[o.x,o.z],nm=o.name.split('・')[0],x=X(a),y=Y(b),hw=nm.length*f*.5;if(pad&&!pad(x,y))continue;if(put.some(q=>abs(q[0]-x)<q[2]+hw&&abs(q[1]-y)<f*1.15))continue;put.push([x,y,hw]);g.strokeText(nm,x,y);g.fillText(nm,x,y)}}
-function mini(g,w,h,arrow){g.fillStyle='#2f5c5c';g.fillRect(0,0,w,h);const m=chart();if(!m)return;const p=me(),k=w/52,X=x=>w/2+(x-(p.pos.x-ox))*k,Y=z=>h/2+(z-p.pos.y)*k;g.imageSmoothingEnabled=true;g.drawImage(m.cv,X(m.w),Y(m.n),m.W*m.st*k,m.H*m.st*k);names(g,X,Y,w/9.5,(x,y)=>y<h*.8&&!(y<h*.18&&x>w*.3));arrow(g,w/2,h/2,PI-p.rotY,w/15,'#ffe14a')}
+ for(const o of zone.landmarks||[]){if(!o.name)continue;const [a,b]=o.marker||[o.x,o.z],nm=o.name.split('・')[0],x=X(a),y=Y(b),hw=nm.length*f*.5;if(pad&&!pad(x,y,hw))continue;if(put.some(q=>abs(q[0]-x)<q[2]+hw&&abs(q[1]-y)<f*1.15))continue;put.push([x,y,hw]);g.strokeText(nm,x,y);g.fillText(nm,x,y)}}
+function mini(g,w,h,arrow){g.fillStyle='#2f5c5c';g.fillRect(0,0,w,h);const m=chart();if(!m)return;const p=me(),k=w/52,X=x=>w/2+(x-(p.pos.x-ox))*k,Y=z=>h/2+(z-p.pos.y)*k;g.imageSmoothingEnabled=true;g.drawImage(m.cv,X(m.w),Y(m.n),m.W*m.st*k,m.H*m.st*k);names(g,X,Y,w/9.5,(x,y,hw)=>y<h*.8&&!(y<h*.24&&x+hw>w*.42));arrow(g,w/2,h/2,PI-p.rotY,w/15,'#ffe14a')}
 let big=null;function atlas(arrow){big?.remove();const m=chart();if(!m)return;const o=big=document.createElement('div');o.id='yhMap';o.innerHTML='<div class="hd"><b></b><button type="button">關閉</button></div><canvas></canvas>';o.querySelector('b').textContent=(id==='cloudlake'?'雲湖':zone.title||'畫中')+'・點一下就走過去';document.body.append(o);
  const c=o.querySelector('canvas'),g=c.getContext('2d');let S=1,ax=0,ay=0;const draw=()=>{if(big!==o||!zone)return o.remove();const r=c.getBoundingClientRect(),d=min(2,devicePixelRatio||1);if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}S=min(c.width/(m.W*m.st),c.height/(m.H*m.st));ax=(c.width-m.W*m.st*S)/2;ay=(c.height-m.H*m.st*S)/2;g.fillStyle='#1c3b3c';g.fillRect(0,0,c.width,c.height);g.drawImage(m.cv,ax,ay,m.W*m.st*S,m.H*m.st*S);const X=x=>ax+(x-m.w)*S,Y=z=>ay+(z-m.n)*S;names(g,X,Y,15*d);const p=me();arrow(g,X(p.pos.x-ox),Y(p.pos.y),PI-p.rotY,9*d,'#ffe14a');setTimeout(draw,300)};draw();
  const end=()=>{o.remove();if(big===o)big=null};o.querySelector('button').onclick=end;c.onclick=e=>{const r=c.getBoundingClientRect(),q=c.width/r.width,x=((e.clientX-r.left)*q-ax)/S+m.w,z=((e.clientY-r.top)*q-ay)/S+m.n;for(let a=0;a<49;a++){const R=a?1+Math.floor((a-1)/12)*1.2:0,u=x+cos(a)*R,v=z+sin(a)*R;if(EM.walk(u,v)){end();E.walkTo(u+ox,v);return}}E.toast('那裡走不過去',1500)}}
