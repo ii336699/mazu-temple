@@ -9,7 +9,7 @@
 
 
 
-## 2027-01-02 07:20 全部合在一起（分支 `all-0102`，**還沒上正式站**，等主委選）
+## 2027-01-02 07:20 全部合在一起（分支 `all-0102`）— **已上正式站（主委 1/2 07:19「a b 一起部屬」）**，上線前備份 `backup-prod-0102-0720`
 - 內容＝正式站 7ff2c49 ＋ `cam-0102` 六項（鏡頭、店面、換造型鏡頭、飛行高度、雪堆、木頭）＋ `yunhu-live-test` ff06f48（雲湖、Annie、雲朵坐騎、雲湖藏品、玉鹿角）。**以後雲湖和 Annie 請接著 `all-0102` 改**，不要再從 yunhu-live-test 直接合到 main。
 - 髮型編號：正式站 1/2 06:18 把 88–99 給了主委新送的 M25–M30、F25–F30，跟 Annie 的 88、89 撞號。Annie 的山茶雙髻改 **112**、晴子的小髮捲改 **113**（模型 `public/hair3-11.glb`，存檔 `bag.lf.own.an` 用第 24、25 位）。**100–111 留給主委下一批**（`hair-extra/names.json` 把 null 換成名字，模型放 hair3-9、hair3-10）。
 - `fortune16/build.cjs` 認 `function closeSheet(){ sheet.classList.remove("peek");` 這串字，Annie 那兩句要放在它後面，不然正式站組裝失敗。
