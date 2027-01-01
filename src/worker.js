@@ -551,12 +551,14 @@ export class Lobby extends DurableObject {
   }
   /* 第一次（或上次沒抄成）把留著的全部抄過去；遊戲裡已經擠掉的舊留言，副本也跟著刪 */
   msgSync(one) {
-    this.ctx.waitUntil((async () => { try {
-      if (!this.env.MSGS) return; const done = await this.ctx.storage.get("msgD1");
+    if (!this.env || !this.env.MSGS) return;
+    const run = (async () => { try {
+      const done = await this.ctx.storage.get("msgD1");
       if (done && !one) return; const all = (await this.ctx.storage.get("msgs")) || [];
       if (!(await this.msgCopy(done ? [one] : all))) return; if (!done) await this.ctx.storage.put("msgD1", 1);
       if (all.length >= 1000) await this.env.MSGS.prepare("DELETE FROM msgs WHERE at < ?1").bind(all[all.length - 1].at).run();
-    } catch (e) { try { await this.ctx.storage.delete("msgD1"); } catch {} console.warn("留言副本", String(e && e.message || e).slice(0, 200)); } })());
+    } catch (e) { try { await this.ctx.storage.delete("msgD1"); } catch {} console.warn("留言副本", String(e && e.message || e).slice(0, 200)); } })();
+    if (this.ctx.waitUntil) this.ctx.waitUntil(run);
   }
   // 只讓同一帳號的讀檔、存檔、遷移和交件依序執行，避免早先的存檔在交件交易後才寫回。
   async serialSave(uid, run) {
