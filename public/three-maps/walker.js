@@ -177,6 +177,9 @@ function makeRenderer(){
  camera=new T.PerspectiveCamera(63,1,.15,Math.max(420,window.innerWidth*.39));
  renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
  renderer.outputEncoding=T.sRGBEncoding;renderer.setPixelRatio(renderDpr=maxDpr());
+ /* 新材質交給顯示卡在背景準備，還沒好的那一樣先不畫，畫面不用停下來等（跟小鎮同一份 lib/three128a.js）。
+    只有每一格都會重畫的畫面可以這樣；影子圖、片尾、拍照只畫一次，照舊等它 */
+ renderer.debug.checkShaderErrors=query.get('check')==='1';renderer.skip35=(c,sc)=>soft35&&sc===scene&&(missed35++,true);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;stage.append(renderer.domElement);resize();
  let look=null;
  const onLook=renderer.domElement;onLook.tabIndex=0;onLook.setAttribute('aria-label','遊戲畫面：WASD 移動，滑鼠拖曳轉向');
@@ -284,7 +287,7 @@ function animate(t){
  const sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));
  for(let i=0;i<sub;i++){if(SLIDE.has(zoneId)&&!flying)glide(dx/sub,dz/sub);else{if(allowed(x+dx/sub,z))x+=dx/sub;if(allowed(x,z+dz/sub))z+=dz/sub}if(!flying)zone.onStep?.(x,z);}
  if(flying){const v=k(' ')-k('c')+verticalTouch;flyHeight=clamp(flyHeight+v*dt*7*gears[speedIndex],1.6,90);}
- elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();LH?.frame?.(t/1000,dt);if(dolly58)dollyFrame58(dt);
+ elev+=(zone.ground(x,z)-elev)*Math.min(1,dt*16);setCamera();LH?.frame?.(t/1000,warm35?.0001:dt);if(dolly58)dollyFrame58(dt);
  if(zoneId!=='moon'&&shadowFrame++%4===0)renderer.shadowMap.needsUpdate=true;
  $('#portal').hidden=!(zone.portal&&forestNight&&Math.hypot(x-zone.portal.x,z-zone.portal.z)<4.5&&available.some(v=>v.id===zone.portal.target));
  if(profileForest&&zoneId==='forest'){
@@ -304,8 +307,20 @@ function animate(t){
     metrics=[];
    }
   }finally{info.autoReset=auto;}
- }else{zone.update?.(t/1000,dt,camera,renderer);/* 雲湖片尾：同一個現場，先變成水墨再貼到長長的畫上（lakefilm.js） */const LF=window.LakeStory?.H?.film;if(LF)LF(renderer,scene,camera);else renderer.render(scene,camera);}
+ }else{const LF=window.LakeStory?.H?.film;missed35=0;soft35=!LF;try{zone.update?.(t/1000,dt,camera,renderer);/* 雲湖片尾：同一個現場，先變成水墨再貼到長長的畫上（lakefilm.js） */if(LF)LF(renderer,scene,camera);else if(!warm35?.skip)renderer.render(scene,camera);}finally{soft35=false}warm35?.frame();}
 }
+/* 進地圖：布幕還蓋著的時候，把前後左右都先畫過一遍，材質、形狀、貼圖一次送進顯示卡，之後轉頭、走路才不會一頓一頓。
+   只畫角落一小塊，所以很快；最多等 ms，時間到了就直接開場 */
+let soft35=false,missed35=0,warm35=null;
+const warmUp=(ms,covered)=>new Promise(done=>{let n=0,tries=0;const t0=performance.now(),eye=new T.PerspectiveCamera();
+ const end=()=>{if(!warm35)return;warm35=null;renderer?.setScissorTest(false);done()};warm35={idle:0,/* 布幕蓋著：中間那幾格不用畫整張 */get skip(){return covered&&n>0&&n<4},
+ frame(){this.idle=0;if(performance.now()-t0>ms)return end();
+  if(n>=4){if(!missed35||++tries>40)n++;if(n>5)end();return}/* 最後再完整畫兩格 */
+  const S=scene.userData.lakeSun,hold=S&&S.hold,sh=renderer.shadowMap.needsUpdate;eye.copy(camera,false);eye.fov=96;eye.aspect=1.1;eye.near=camera.near;eye.updateProjectionMatrix();eye.rotation.set(0,Math.PI/2*n-yaw,0,'YXZ');eye.updateMatrixWorld();
+  missed35=0;soft35=true;if(S)S.hold=1;renderer.shadowMap.needsUpdate=false;renderer.setScissor(0,0,16,16);renderer.setScissorTest(true);
+  try{renderer.render(scene,eye)}finally{soft35=false;if(S)S.hold=hold;renderer.shadowMap.needsUpdate=sh;renderer.setScissorTest(false)}
+  if(!missed35||++tries>40){n++;tries=0}missed35=0}};
+ const look=()=>{if(!warm35)return;if(++warm35.idle>30||performance.now()-t0>ms+1500)end();else requestAnimationFrame(look)};requestAnimationFrame(look)});
 async function enter(v,opts={}){
  if(entering)return;entering=true;const ticket=++txn;let next;
  tell('正在載入：'+v.title,false);
@@ -327,7 +342,7 @@ async function enter(v,opts={}){
   if(result&&!result.walkable&&result.canWalk)result.walkable=result.canWalk;if(result?.sky!=null)next.background=new T.Color(result.sky);if(result?.fog?.length===3)next.fog=new T.Fog(...result.fog);if(ticket!==txn){release(next);return;}
   if(!result||!Array.isArray(result.spawn)||!Array.isArray(result.bounds)||typeof result.ground!=='function'||!result.spawn.every(Number.isFinite)||!Number.isFinite(result.ground(...result.spawn)))throw Error('地形或出生點尚未完成');
   /* 這張地圖的人都到齊了才開場 */await window.LakeFolk?.prepare?.(v.id);if(ticket!==txn){release(next);return}
-  /* 換地圖也是慢慢化過去（lake.js MELT） */const melt=scene&&window.LakeMelt?.on();if(melt)setTimeout(()=>LakeMelt.off(1000),260);
+  /* 換地圖也是慢慢化過去（lake.js MELT） */const melt=scene&&window.LakeMelt?.on();
   release(scene);scene=next;zone=result;zoneId=v.id;entry=v;resize();frameMean=16.7;qualityCount=0;qualityAt=0;if(zoneId!=='forest'&&renderDpr!==maxDpr()){renderDpr=maxDpr();renderer.setPixelRatio(renderDpr);resize();}describe(result.combined?{title:'小鎮・天后宮・北岸森林'}:v);setSpawn();resetInput();
   forestNight=false;
   $('#phases').hidden=$('#winter').hidden=zoneId!=='forest';
@@ -347,7 +362,6 @@ async function enter(v,opts={}){
     button.onclick=()=>teleport(o);row.append(button);return row;
   }));
   $('#portal').hidden=true;closeAtlas();renderer.shadowMap.needsUpdate=true;if(!frame)frame=requestAnimationFrame(animate);
-  /* 畫出幾格以後，才把「正在前往…」慢慢收掉 */{let n=4;const go=()=>--n?requestAnimationFrame(go):window.MZ_ARRIVE?.();requestAnimationFrame(go)}
   tell(v.id==='desert'&&zone.seed!=null?'本次沙漠地圖：'+zone.seed:scrolls58.some(s=>s.id===v.id)||v.id==='cloudlake'?(sessionStorage.lkHint?'':(sessionStorage.lkHint=1,'手指在畫面上拖，可以轉頭看。')):'可用移速倍率、飛行和景點瞬移。拖曳轉向。');
   artUI58();
   if(v.id==='bian'&&['market','ferry','pottery'].includes(opts.spot)){
@@ -363,6 +377,9 @@ async function enter(v,opts={}){
      :zone.landmarks.find(o=>o.spot===opts.spot||o.name===({meadow:'女神泉北草甸',wall:'天后山岩壁',river:'東側河口木橋',leaves:'金葉樹下',spring:'女神泉・對岸觀瀑',summit:'天后山頂營火',west:'北岸西泉池',east:'北岸東泉池',ramp:'滑翔傘跳台',trail:'楓林道・往女神泉'})[opts.spot]);
    if(view)teleport(view);
   }
+ /* 都畫過一遍了，才把「正在前往…」或上一張地圖慢慢收掉 */
+  const cover=document.body.classList.contains('arriving');if(!viewing58)await warmUp(cover?9000:4500,cover||!!melt);if(melt)LakeMelt.off(1000);
+  {let n=3;const go=()=>--n?requestAnimationFrame(go):window.MZ_ARRIVE?.();requestAnimationFrame(go)}
  }catch(e){
   console.error(e);window.MZ_ARRIVE?.();if(next)release(next);openAtlas();if(window.Lake){Lake.fallback();return}
   tell(renderer?v.title+'無法載入，其他地圖仍能選。':'這個瀏覽器不支援 WebGL，請換 Safari 或 Chrome。',false);

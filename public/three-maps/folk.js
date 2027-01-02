@@ -152,7 +152,7 @@ function buildSleeve(id,e,sign,root){
  }[id];
  let start=0,lastHolding=null;
  const lastShoulder=new V(),lastElbow=new V(),lastPalm=new V(),lastAxis=new V();
- const tol=1e-9*h*h;
+ const fine=1e-9*h*h;
  // 軸向連續的袖筒。手肘內側縮到彎曲半徑以內，袖底往下多留一些布。
  function band(radius,fold,tight){
   const n=10;
@@ -215,6 +215,7 @@ function buildSleeve(id,e,sign,root){
   return out.normalize()
  }
  return (shoulder,elbow,palm,gripAxis,holding)=>{
+  /* 手動了不到畫面上十分之一個點，袖子就不用重算（遠的人省最多） */const tol=Math.max(fine,1e-8*eye2);
   if(holding===lastHolding&&lastPalm.distanceToSquared(palm)<tol&&lastElbow.distanceToSquared(elbow)<tol&&
      lastShoulder.distanceToSquared(shoulder)<tol&&(!holding||!gripAxis||lastAxis.distanceToSquared(gripAxis)<tol))return;
   lastShoulder.copy(shoulder);lastElbow.copy(elbow);lastPalm.copy(palm);
@@ -935,6 +936,7 @@ function live(G,u,t,dt){const d=G.userData,R=u.rig,p=u.ph,sad=d.sad?1:0,mv=d.mov
  u.wink-=dt;if(u.wink<-.13)u.wink=1.6+Math.random()*3.6;if(R.eyes&&!['yeye','popo','zhu','xingjiao','yuweng'].includes(d.id))R.eyes.scale.y=u.wink<0?.1:1}
 /* 睡著了頭上冒 Z（主委 12/26）：三個一個接一個，越飄越大、越飄越淡 */
 let zTex=null;function zzz(G,u,t){const d=G.userData;if(!d.sleep){if(d.zz)d.zz.visible=false;return}if(!d.zz){if(!zTex){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.font='900 78px "Trebuchet MS",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=12;g.strokeStyle='#2c3f52';g.strokeText('Z',48,50);g.fillStyle='#fff8e2';g.fillText('Z',48,50);zTex=new T.CanvasTexture(c)}d.zz=new T.Group();for(let i=0;i<3;i++){const s=new T.Sprite(new T.SpriteMaterial({map:zTex,transparent:true,depthWrite:false}));s.renderOrder=9;d.zz.add(s)}G.add(d.zz)}d.zz.visible=true;const h=u.h||1.1,m=d.body.children[0]?.layers.mask||1;d.zz.children.forEach((s,i)=>{const p=(t*.36+i/3)%1;s.layers.mask=m;s.position.set(.20+.26*p+.05*Math.sin(p*7+i),h*.98+.62*p,.10);s.scale.setScalar(.10+.17*p);s.material.opacity=Math.min(1,p*6)*(1-p*p);s.material.rotation=.28*Math.sin(p*5+i*2)})}
-function animate(G,t,dt){const u=G.userData.body?.userData;if(u&&u.me)return LakeMe.animate(G,u,t,dt);if(u&&u.skin){zzz(G,u,t);return liveSkin(G,u,t,dt)}if(u&&u.rig)return live(G,u,t,dt);if(!u||!u.H)return;const mv=G.userData.moving?1:0;u.B.scale.y=1+.012*Math.sin(t*2.1+u.ph);u.H.rotation.z=.04*Math.sin(t*1.3+u.ph);u.H.rotation.x=G.userData.sad?.32:.02*Math.sin(t*1.7+u.ph);G.userData.body.position.y=mv?Math.abs(Math.sin(t*9))*.07:(G.userData.hop>0?Math.abs(Math.sin(t*8))*.22:0);if(G.userData.hop>0)G.userData.hop-=dt;if(u.arms&&!u.fixed){const w=G.userData.wave>0;if(w)G.userData.wave-=dt;u.arms[0].rotation.x=mv?Math.sin(t*9)*.7:-.35;u.arms[1].rotation.x=w?-2.6+.35*Math.sin(t*11):mv?-Math.sin(t*9)*.7:-.35}}
+/* 這個人離鏡頭多遠（平方） */let eye2=0;
+function animate(G,t,dt){const u=G.userData.body?.userData;{const c=window.Lake?.ctx?.camera;eye2=c?Math.min(900,c.position.distanceToSquared(G.position)):0}if(u&&u.me)return LakeMe.animate(G,u,t,dt);if(u&&u.skin){zzz(G,u,t);return liveSkin(G,u,t,dt)}if(u&&u.rig)return live(G,u,t,dt);if(!u||!u.H)return;const mv=G.userData.moving?1:0;u.B.scale.y=1+.012*Math.sin(t*2.1+u.ph);u.H.rotation.z=.04*Math.sin(t*1.3+u.ph);u.H.rotation.x=G.userData.sad?.32:.02*Math.sin(t*1.7+u.ph);G.userData.body.position.y=mv?Math.abs(Math.sin(t*9))*.07:(G.userData.hop>0?Math.abs(Math.sin(t*8))*.22:0);if(G.userData.hop>0)G.userData.hop-=dt;if(u.arms&&!u.fixed){const w=G.userData.wave>0;if(w)G.userData.wave-=dt;u.arms[0].rotation.x=mv?Math.sin(t*9)*.7:-.35;u.arms[1].rotation.x=w?-2.6+.35*Math.sin(t*11):mv?-Math.sin(t*9)*.7:-.35}}
 return {prepare,make,animate,crowd,LOOK,person,POSE,SKIN};
 })();
