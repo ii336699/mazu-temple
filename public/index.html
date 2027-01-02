@@ -20754,7 +20754,7 @@ function tpath(fx,fz,tx,tz){ if(clear(fx,fz,tx,tz)) return [[tx,tz]]; if(!GRID&&
   while(hn&&guard++<N){ /* (11/29 主委「點營火 …不管山坡坡度直接衝上山」: 24000 steps was too few for the far walk up to the 山頂 campfire, and a search that gave up walked in a straight line — with the heap the whole map is cheap, so it searches it all) */ const c=pop(); if(c===E) break; const ci0=c%GNX, cj0=(c/GNX)|0, cc=cost[c];
     for(let dj=-1;dj<=1;dj++) for(let di=-1;di<=1;di++){ if(!di&&!dj) continue; const a=ci0+di, b=cj0+dj; if(a<0||b<0||a>=GNX||b>=GNZ||!g[b*GNX+a]) continue; if(di&&dj&&(!g[cj0*GNX+a]||!g[b*GNX+ci0])) continue; const n=b*GNX+a, nc=cc+(di&&dj?1.414:1); if(nc<cost[n]-1e-4){ cost[n]=nc; from[n]=c; if(hn<N) push(n,nc+hx(n)); } } }
   if(from[E]<0&&E!==S) return [[tx,tz]]; const cells=[]; for(let c=E;c>=0&&c!==S;c=from[c]) cells.unshift([GX0+c%GNX+.5,GZ0+Math.floor(c/GNX)+.5]);
-  const out=[]; let ax=fx, az=fz, k=0; while(k<cells.length){ let far=k; for(let m=Math.min(cells.length-1,k+48);m>k;m--) if(clear(ax,az,cells[m][0],cells[m][1])){ far=m; break; } out.push(cells[far]); ax=cells[far][0]; az=cells[far][1]; k=far+1; }
+  const out=[]; let ax=fx, az=fz, k=0; while(k<cells.length){ let far=k, hi=Math.min(cells.length-1,k+48); if(hi>k&&clear(ax,az,cells[hi][0],cells[hi][1])) far=hi; else while(hi-far>1){ const m=(far+hi)>>1; if(clear(ax,az,cells[m][0],cells[m][1])) far=m; else hi=m; } /* (1/2 閃退紀錄: 2.4–3.2 s in 「生活・NPC」 near the mountain top — 阿翔 setting off for the temple. Trying all 48 points from the far end was 98% of it; now the far end, then halving: 7 tries at most) */ out.push(cells[far]); ax=cells[far][0]; az=cells[far][1]; k=far+1; }
   if(TW.walk(tx,tz)) out.push([tx,tz]); return out.length?out:[[tx,tz]]; }
 TW.route=(fx,fz,tx,tz,fg,tg)=>{ const a=TW.in(fx,fz), b=TW.in(tx,tz); if(!GRID&&!window.MZ_MEROUTE&&(a||b)) return a&&b&&clear(fx,fz,tx,tz)?[[tx,tz]]:[]; if(a&&b) return tpath(fx,fz,tx,tz);
   if(a) return tpath(fx,fz,MOUTH[0],MOUTH[1]).concat([LINK.slice()],planPath(LINK[0],LINK[1],tx,tz,0,tg));
@@ -30895,7 +30895,8 @@ window.MZ_SNOWTHROW=(av,x,y,z)=>{ try{ if(!WINTER.on||!av||!av.root||!av.root.pa
 const XPF={pts:null,v:null,n:0};
 function xqPuff(x,y,z,n){ if(!XPF.pts){ const N=160, g=new T.BufferGeometry(); g.setAttribute("position",new T.BufferAttribute(new Float32Array(N*3).fill(-99),3)); const m=new T.PointsMaterial({color:"#ffffff",size:.12,transparent:true,opacity:.9,depthWrite:false}); m.userData.noSnow=1; XPF.pts=new T.Points(g,m); XPF.pts.frustumCulled=false; XPF.v=new Float32Array(N*4); XPF.N=N; scene.add(XPF.pts); }
   const P=XPF.pts.geometry.attributes.position.array; for(let k=0;k<n;k++){ const i=XPF.n=(XPF.n+1)%XPF.N; P[i*3]=x; P[i*3+1]=y; P[i*3+2]=z; const an=Math.random()*6.283, sp=.6+Math.random()*1.6; XPF.v[i*4]=Math.cos(an)*sp; XPF.v[i*4+1]=1+Math.random()*2; XPF.v[i*4+2]=Math.sin(an)*sp; XPF.v[i*4+3]=.7+Math.random()*.4; } }
-function snwTick(dt){ if(!WINTER.on) return; if(!SNW.on){ SNW.on=true; } if(XMASON&&SNW.day!==today()&&!window.MZ_XOSTR&&(SNW.wt=(SNW.wt||0)+dt)<40) return; /* (wait for the old street's light strings: two bells hang there) */ if(SNW.day!==today()){ try{ snwBuild(); }catch(e){ console.warn("snw",e); SNW.day=today(); } }
+function snwTick(dt){ if(!WINTER.on) return; if(!SNW.on){ SNW.on=true; } if(XMASON&&SNW.day!==today()&&!window.MZ_XOSTR&&(SNW.wt=(SNW.wt||0)+dt)<40) return; /* (wait for the old street's light strings: two bells hang there) */ const gs=SNW.day!==today()&&TOWNX&&TOWNX.gridSt&&TOWNX.gridSt(), gw=gs&&!gs[0]&&!gs[3]&&(SNW.gw=(SNW.gw||0)+dt)<90; /* (1/2 閃退紀錄: every device stood still .5–5 s in 「生活」 right after opening — choosing the heaps' places asked for a route, and that finished the whole town's one-metre grid in this one frame. It is being filled in the background anyway: wait for it, a minute and a half at most) */
+  if(SNW.day!==today()&&!gw){ try{ snwBuild(); }catch(e){ console.warn("snw",e); SNW.day=today(); } }
   { /* (1/2 04:36 主委「雪堆修正只有下雪才有」: the heaps grow and melt with the snow on the ground) */ const k=Math.max(0,Math.min(1,((WX.cover||0)-.15)/.7)); SNW.up=k>.35; if(SNW.k!==k||SNW.kn!==SNW.piles.length){ SNW.k=k; SNW.kn=SNW.piles.length; SNW.piles.forEach(p=>{ p.g.visible=k>.03; p.g.scale.setScalar(.2+.8*k); }); } }
   const t=performance.now()/1000; SNW.bells.forEach(q=>{ q.g.position.y=q.y+.45+Math.sin(t*2+q.i)*(q.up?.03:.05); if(q.up===2) q.g.rotation.z=Math.sin(t*1.7+q.i)*.25; else q.g.rotation.y=t*.8+q.i; }); /* (on a light string it swings) */
   /* the jingle: the nearest bell within 16 m rings now and then, louder as you come closer */ SNW.jt-=dt; if(SNW.jt<=0){ SNW.jt=1.6+Math.random()*.8; const p=meAv.pos; let bd=16; SNW.bells.forEach(q=>{ bd=Math.min(bd,Math.hypot(q.x-p.x,q.z-p.y)); }); if(bd<16){ const v=.012+.05*(1-bd/16); try{ jingle(v,0,2+((Math.random()*2)|0)); }catch(e){} } }
@@ -34599,6 +34600,17 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moo
    on the new map: (1) each shop's Christmas pieces (wreath on the door, poinsettia, candy cane, the things hung high on its corners, the little tree)
    are moved onto the wall GPT actually drew — found by looking from the street straight at the shop; (2) after dark, a shop that is open spills a
    warm light out of its windows onto the pavement; (3) the vertical signs of M超商, 夾鬼夾怪 and 衣漾服飾 hang off their new fronts on 禪房街 */
+/* (1/2 閃退紀錄: the tidying-up below stood still for 1–2 s on computers, longer on phones, a few seconds after opening — each look from the street went
+   through every piece of the town, and the porch's planters were looked for in every shape. What lies nowhere near is now left out first, by the ball
+   round each piece; the answers are the same) */
+const ball35=(()=>{ const sp=new T.Sphere(), one=new T.Sphere(), m=new T.Matrix4(), B=new T.Box3();
+  const of=o=>{ const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); if(!o.isInstancedMesh) return sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); B.makeEmpty(); let r=0; for(let i=0;i<o.count;i++){ o.getMatrixAt(i,m); one.copy(g.boundingSphere).applyMatrix4(m); B.expandByPoint(one.center); r=Math.max(r,one.radius); } if(B.isEmpty()) return sp.set(one.center.set(0,0,0),NaN); B.getBoundingSphere(sp); sp.radius+=r; return sp.applyMatrix4(o.matrixWorld); };
+  /* could any of it lie in one of these places? [x0,x1,z0,z1], x without its sign */
+  const near=(o,L)=>{ const s=of(o), r=s.radius+.1, x=Math.abs(s.center.x), z=s.center.z; if(!(r>=0)) return true; return L.some(([a,b,c,d])=>{ const dx=Math.max(a-x,0,x-b), dz=Math.max(c-z,0,z-d); return dx*dx+dz*dz<=r*r||Math.abs(s.center.x)<r; }); };
+  /* every solid piece once; then only those the ray can touch are asked */
+  const rays=(gw,inst)=>{ const L=[]; gw.traverse(o=>{ if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||(!inst&&o.isInstancedMesh)) return; const s=of(o); L.push([o,s.center.x,s.center.y,s.center.z,s.radius+.05]); });
+    return rc=>{ const O=rc.ray.origin, D=rc.ray.direction, H=[]; for(const [o,x,y,z,r] of L){ if(r>=0){ const a=x-O.x, b=y-O.y, c=z-O.z, t=Math.max(0,Math.min(rc.far,a*D.x+b*D.y+c*D.z)), p=a-D.x*t, q=b-D.y*t, u=c-D.z*t; if(p*p+q*q+u*u>r*r) continue; } H.push(o); } return rc.intersectObjects(H,false); }; };
+  return {near,rays}; })();
 (()=>{ if(!MAPON) return; let done=false;
   const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); setTimeout(()=>{ try{ go(M); }catch(e){ window.MZ_SHOP35_ERR=String(e&&e.stack||e).slice(0,300); console.warn("店面",e); } },1500); },1500);
   // Two diffuse lobes, a brighter door and a softer off-centre window.
@@ -34618,7 +34630,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moo
     });
   }
   function go(M){ const gw=M.gw; gw.updateMatrixWorld(true); const rc=new T.Raycaster(), O=new T.Vector3(), D=new T.Vector3(); rc.camera=camera; /* (sprites in GPT's town need a camera to be tested) */
-    const wallAt=(x,y,z,fx,fz,back=4)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=rc.intersectObject(gw,true).find(q=>q.object.isMesh&&!q.object.isSprite&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (+ = the wall stands further out than the old front) */
+    const hits=ball35.rays(gw,true); const wallAt=(x,y,z,fx,fz,back=4)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=hits(rc).find(q=>q.object.isMesh&&!q.object.isSprite&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (+ = the wall stands further out than the old front) */
     const TB=(window.MZ_TOWNB||[]).filter(b=>b.kind==="shop"&&!b.deco), G=new T.Group(); G.name="店面夜光"; G.userData.mapKeep=1; G.userData.noMerge=1; scene.add(G);
     const lamps=[];
     const glowFor=(key,cx,cz,ry,w,fx,fz)=>{
@@ -34671,7 +34683,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moo
     const zw=Z.walkable; Z.walkable=(x,z)=>isOpen(x,z)||!zw||!!zw(x,z); /* (the new map's own walk check; the ground and the solid pieces still count) */
     /* the planters: [x0 (|x| of the bed), the new run along the wall: from, to] */
     const BEDS=[[12.8,12.3,14.25],[17.6,16.4,19.35]], seen=new Set(), v=new T.Vector3(), inv=new T.Matrix4();
-    gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry; if(seen.has(g)) return; const P=g.attributes.position, I=g.index, nv=P.count;
+    gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry; if(seen.has(g)||!ball35.near(o,BEDS.map(B=>[B[0]-.8,B[0]+.8,11.2,15.7]))) return; const P=g.attributes.position, I=g.index, nv=P.count;
       const W=new Float32Array(nv*3); for(let i=0;i<nv;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); W[i*3]=v.x; W[i*3+1]=v.y; W[i*3+2]=v.z; }
       const nt=I?I.count/3:nv/3, tri=[]; let near=false; for(let t=0;t<nt;t++){ const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, c=I?I.getX(t*3+2):t*3+2; tri.push([a,b,c]); if(!near){ const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3, cy=(W[a*3+1]+W[b*3+1]+W[c*3+1])/3; if(cz>11.2&&cz<15.7&&cy>-.4&&cy<1.6&&BEDS.some(B=>Math.abs(cx-B[0])<.8)) near=true; } }
       if(!near) return; /* (17:23 主委「這條斜的又是什麼」: a planter's piece whose middle lay outside the search box stayed behind and was stretched — now each piece is found in the whole shape and moved whole) */
@@ -34686,8 +34698,8 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moo
     /* (16:43 主委「文昌殿門口有一個細的柱子 拔掉 龍柱後面有重疊一根柱子也拔掉」): the thin dark post by the moon door of 文昌殿 (and its twin at
        福德祠), the two hairline strips on those front walls, and GPT's plain red columns standing inside the old dragon pillars — taken out of their shapes */
     const CUT=[ [3.55,4.25,16.8,17.6,5,"8e0f05"], [16.45,16.85,10.8,11.2,4,"4a0d09"], [16.8,17.0,10.45,10.7,4.5,"ffffff"], [13.4,13.6,10.45,10.7,4.5,"ffffff"] ]; /* |x| from–to, z from–to, at least this tall, colour */
-    const seen2=new Set(); R.cut=0;
-    gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry; if(seen2.has(g)) return; const col=o.material&&!Array.isArray(o.material)&&o.material.color?o.material.color.getHexString():""; const C2=CUT.filter(c=>c[5]===col); if(!C2.length) return;
+    const seen2=new Set(); R.cut=0; setTimeout(()=>{ try{ /* (1/2: in a frame of its own, after the planters) */
+    gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry; if(seen2.has(g)) return; const col=o.material&&!Array.isArray(o.material)&&o.material.color?o.material.color.getHexString():""; const C2=CUT.filter(c=>c[5]===col); if(!C2.length||!ball35.near(o,C2.map(c=>[c[0]-.3,c[1]+.3,c[2]-.3,c[3]+.3]))) return;
       const P=g.attributes.position, I=g.index, nv=P.count, W=new Float32Array(nv*3); for(let i=0;i<nv;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); W[i*3]=v.x; W[i*3+1]=v.y; W[i*3+2]=v.z; }
       const nt=I?I.count/3:nv/3, tri=[]; for(let t=0;t<nt;t++){ const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, c=I?I.getX(t*3+2):t*3+2; const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3; if(C2.some(q=>cx>q[0]-.3&&cx<q[1]+.3&&cz>q[2]-.3&&cz<q[3]+.3)) tri.push([t,a,b,c]); }
       if(!tri.length) return; const par=new Map(), f=i=>{ let r=i; while(par.get(r)!==r) r=par.get(r); return r; }, key=new Map();
@@ -34697,7 +34709,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moo
       let n=0; for(const x of bb.values()){ const cx=Math.abs((x[0]+x[3])/2), cz=(x[2]+x[5])/2, sy=x[4]-x[1]; if(!C2.some(q=>cx>q[0]&&cx<q[1]&&cz>q[2]&&cz<q[3]&&sy>q[4])) continue;
         for(const t of x[6]){ if(I){ const a=I.getX(t*3); I.setX(t*3+1,a); I.setX(t*3+2,a); } else { for(let k=1;k<3;k++) P.setXYZ(t*3+k,P.getX(t*3),P.getY(t*3),P.getZ(t*3)); } } n++; }
       if(n){ seen2.add(g); if(I) I.needsUpdate=true; P.needsUpdate=true; R.cut+=n; } }); seen2.clear(); /* (12/25: these two lists kept the shapes from before the phone version's lighter ones — 7 MB) */
-    window.MZ_WC=R; }
+    window.MZ_WC=R; }catch(e){ window.MZ_WC_ERR=String(e&&e.stack||e).slice(0,300); console.warn("文昌殿前",e); } },400); }
 })();
 
 /* (12/20 16:00 主委「禪房裡面為什麼是暗的 還有旁邊三間店也是暗的」「一粥七天外那種紅燈籠沒亮」「商店的聖誕裝飾還是沒放在正確位置上」
@@ -34736,7 +34748,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&window.moo
     const G=new T.Group(); G.name="小鎮夜景"; G.userData.mapKeep=1; G.userData.noMerge=1; scene.add(G); const R={};
     const gy=(x,z)=>{ let g=0; try{ g=Z.ground(x,z); }catch(e){} return Number.isFinite(g)?g:0; };
     const rc=new T.Raycaster(), O=new T.Vector3(), D=new T.Vector3(); rc.camera=camera;
-    const hitAt=(x,y,z,fx,fz,back)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=rc.intersectObject(gw,true).find(q=>q.object.isMesh&&!q.object.isSprite&&!q.object.isInstancedMesh&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (how far out from the given point the first wall is, looking in from the street) */
+    const hits=ball35.rays(gw,false); const hitAt=(x,y,z,fx,fz,back)=>{ O.set(x+fx*back,y,z+fz*back); D.set(-fx,0,-fz); rc.set(O,D); rc.far=back+3; const h=hits(rc).find(q=>q.object.isMesh&&!q.object.isSprite&&!q.object.isInstancedMesh&&q.face&&Math.abs(q.face.normal.y)<.5); return h?back-h.distance:null; }; /* (how far out from the given point the first wall is, looking in from the street) */
     /* (1) GPT's glows */
     const rad=cvs(64,64,(x,W,H)=>{ const g=x.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2); g.addColorStop(0,"rgba(255,255,255,.9)"); g.addColorStop(.12,"rgba(255,255,255,.45)"); g.addColorStop(.4,"rgba(255,255,255,.12)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,W,H); });
     const HL=[]; gw.traverse(o=>{ if(!o.isSprite) return; const m=o.material, im=m&&m.map&&m.map.image; if(!im||im.width!==1) return; m.map=rad; m.opacity=0; m.needsUpdate=true; m.toneMapped=false; o.userData.mzHalo=1; HL.push([o,m.color.r>.9&&m.color.g<.5?.6:.55]); });

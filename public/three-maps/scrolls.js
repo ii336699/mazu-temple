@@ -295,7 +295,7 @@ function update(t,dt,camera,renderer){
  mvp.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
  let saved=renderer.getRenderTarget(),auto=renderer.shadowMap.needsUpdate;
  water.visible=false;if(town&&scene.userData.foam60)scene.userData.foam60.visible=false;renderer.shadowMap.needsUpdate=false;
- try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam)}finally{renderer.setRenderTarget(saved);water.visible=true;if(town&&scene.userData.foam60)scene.userData.foam60.visible=true;renderer.shadowMap.needsUpdate=auto}
+ const m35=window.MZ_MEM35,u35=m35?.upd;if(m35)m35.upd=1;try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam)}finally{if(m35)m35.upd=u35;renderer.setRenderTarget(saved);water.visible=true;if(town&&scene.userData.foam60)scene.userData.foam60.visible=true;renderer.shadowMap.needsUpdate=auto}
  wasBook=true;
  }else if(book)wasBook=false;
 }
