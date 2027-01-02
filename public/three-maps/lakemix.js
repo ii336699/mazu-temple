@@ -20,7 +20,7 @@ function cream(P,R,seg,H){const N=P.N,n2=N*N,col=new Uint8Array(n2*4),nor=new Ui
  const round_=Math.round;return {o,fresh,comb,smooth(){gr.fill(0)}}}
 async function mix(id,{name,recipe,ask='',picture=null,left=null,dose={},at,to,from=null}){
  const a=atan2(to[0]-at[0],to[1]-at[1]),o=[at[0]+sin(a)*1.05,at[1]+cos(a)*1.05],y=max(X.zone.ground(...o),X.zone.ground(...at))+.80,target=G.mixOf(recipe);let out=null;
- const v=await PL.play(id,{c:[o[0]-sin(a)*.03,y+.06,o[1]-cos(a)*.03],R:.50,w:.57,cut:.72,dir:[-sin(a),PL.tall()?1.30:1.05,-cos(a)],hint:ask,how:['調顏色','點旁邊的顏料，倒進盤子裡。','再用手指把顏料揉勻。','跟紙上的顏色要像到 '+NEED+'% 才可以！']},async c=>{
+ const v=await PL.play(id,{c:[o[0]-sin(a)*.03,y+.06,o[1]-cos(a)*.03],R:.50,w:.60,cut:.72,dir:[-sin(a),PL.tall()?1.30:1.05,-cos(a)],hint:ask,how:['調顏色','點旁邊的顏料，倒進盤子裡。','再用手指把顏料揉勻。','跟紙上的顏色要像到 '+NEED+'% 才可以！']},async c=>{
   const tb=new T.Group();c.add(tb,o[0],y,o[1]);tb.rotation.y=a+PI;/* 桌子自己的 +z＝朝玩家 */
   const st=M('#5d5a50',{roughness:.95}),top=mk(new T.CylinderGeometry(.66,.62,.075,48),st,0,-.04,0);top.receiveShadow=true;tb.add(top);tb.add(mk(new T.CylinderGeometry(.16,.24,.80,20),M('#454239',{roughness:.97}),0,-.46,0));
   const plate=lathe([[.001,.004],[.20,.004],[.275,.012],[.315,.036],[.325,.040],[.318,.028],[.22,-.004],[.001,-.004]],M('#b9b3a2',{roughness:.30}),64);plate.position.y=.006;tb.add(plate);
