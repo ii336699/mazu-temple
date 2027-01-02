@@ -1571,15 +1571,15 @@ if(Q.phone&&!Q.off("rel")) try{ MZREL.on=true;
   const hookState=()=>{ const st=renderer.state, f0=st.texImage2D; st.texImage2D=function(){ const A=[...arguments], im=A[A.length-1]; const R=im&&im.__rel; if(R&&im.width<=1&&im.height<=1){ back(im); if(R.redo){ if(!renderer.capabilities.isWebGL2&&!(T.MathUtils.isPowerOfTwo(im.width)&&T.MathUtils.isPowerOfTwo(im.height))){ const l=document.createElement("canvas"); l.width=T.MathUtils.floorPowerOfTwo(im.width); l.height=T.MathUtils.floorPowerOfTwo(im.height); l.getContext("2d").drawImage(im,0,0,l.width,l.height); A[A.length-1]=l; } } else if(R.lo) A[A.length-1]=R.lo; /* (12/10「雪橇變黑色」: while the full picture is fetched back, the chip gets the 128-px copy — never the empty 1×1, which shows black) */ } const r=f0.apply(this,A); if(R&&im.width>1) relLater(im); return r; }; };
   MZREL.hook=hookState;
   /* files: the decoded picture is drawn into our canvas (shrunk to the cap), the file is fetched again from the cache when needed */
-  const IL=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024;
-  const fit=(w,h)=>{ const c=CAPPX(), k=Math.min(1,c/Math.max(w,h)); return [Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))]; };
+  const IL=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024, CAPM=m=>Q.safe?512:m&&m.fine?1024:Q.mode!=="high"||Math.min(screen.width,screen.height)*(devicePixelRatio||1)<=1180?512:1024; /* (1/2 閃退紀錄: 12 statues and pillars round the forecourt held 5.3 MB each. Pictures inside models were limited to 512 on 12/3; since 12/25 they arrive as our own canvases and slipped past that limit. 高畫質 on a newer phone keeps 1024, and so do the dragon pillars (`fine`), which you walk right past) */
+  const fit=(w,h,cap)=>{ const c=cap||CAPPX(), k=Math.min(1,c/Math.max(w,h)); return [Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))]; };
   T.ImageLoader.prototype.load=function(url,onLoad,onProgress,onError){ const me2=this; return IL.call(this,url,img=>{ let out=img; try{ if(!/^blob:/.test(url)){ const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height, [W,H]=fit(w,h);
         out=own(url,W,H,(x)=>x.drawImage(img,0,0,W,H),cb=>{ const im=new Image(); im.crossOrigin=me2.crossOrigin||"anonymous"; im.onload=()=>cb(im); im.onerror=()=>cb(null); im.src=url; }); if(W<w) window.MZ_SHRUNK=(window.MZ_SHRUNK|0)+1; try{ img.removeAttribute("src"); }catch(e){} } }catch(e){ out=img; }
       onLoad&&onLoad(out); },onProgress,onError); };
   const TL=T.TextureLoader.prototype.load; T.TextureLoader.prototype.load=function(url,onLoad,onProgress,onError){ const t=TL.call(this,url,tt=>{ try{ if(tt.image&&tt.image.__rel) tt.image.__rel.texs.add(tt); }catch(e){} onLoad&&onLoad(tt); },onProgress,onError); return t; };
   /* the pictures inside the 3D models: their bytes (a Blob) are kept, the decoded picture lives in our canvas */
   if(T.ImageBitmapLoader){ const BL=T.ImageBitmapLoader.prototype.load; T.ImageBitmapLoader.prototype.load=function(url,onLoad,onProgress,onError){ const me2=this, opt=Object.assign({},me2.options||{}); const man=this.manager; man&&man.itemStart(url);
-      fetch(url,me2.fetchOptions||{}).then(r=>r.blob()).then(b=>createImageBitmap(b,opt).then(bm=>{ let out=bm; try{ const [W,H]=fit(bm.width,bm.height); out=own(url,W,H,(x)=>x.drawImage(bm,0,0,W,H),cb=>{ createImageBitmap(b,opt).then(cb,()=>cb(null)); }); try{ bm.close(); }catch(e){} }catch(e){ out=bm; } onLoad&&onLoad(out); man&&man.itemEnd(url); }))
+      fetch(url,me2.fetchOptions||{}).then(r=>r.blob()).then(b=>createImageBitmap(b,opt).then(bm=>{ let out=bm; try{ const [W,H]=fit(bm.width,bm.height,CAPM(man)); out=own(url,W,H,(x)=>x.drawImage(bm,0,0,W,H),cb=>{ createImageBitmap(b,opt).then(cb,()=>cb(null)); }); try{ bm.close(); }catch(e){} }catch(e){ out=bm; } onLoad&&onLoad(out); man&&man.itemEnd(url); }))
         .catch(e=>{ onError&&onError(e); man&&(man.itemError(url),man.itemEnd(url)); }); return {}; }; }
 }catch(e){ console.warn("rel",e); MZREL.on=false; }
 if(Q.phone&&!Q.off("cap")&&!MZREL.on) try{ const L0=T.ImageLoader.prototype.load, CAPPX=()=>Q.safe?512:1024;
@@ -1591,7 +1591,11 @@ if(Q.phone&&!Q.off("cap")) try{ const cap=(P,o)=>{ const g=P.getParameter; P.get
    "WebGL regression with texture uploads that specify a format and type" — that is the WebGL 2 upload path. On iOS 27 the game now starts
    on WebGL 1 (an older, separate path in the phone's browser engine); 設定 → 畫面濾鏡 → WebGL 1 相容模式 switches it.) */
 Q.gl1=(()=>{ const v=load("mz.gl1",null); if(v!=null) return v===1||v==="1"; return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)); })(); /* (11/21 01:32 主委閃退紀錄寫 GL2: iOS no longer puts its real version in the browser's user agent, so "OS 27_" never matched — every iPhone / iPad now starts on WebGL 1) */
-const renderer=(()=>{ const o={canvas,antialias:PHV&&Q.phone?!Q.safe:!Q.lite&&!(Q.phone&&(Q.safe||Q.low)) /* (手機版; 12/24 00:31 主委「我希望手機還是可以開抗鋸齒」: phones keep anti-aliasing in every 畫質 — at their small drawing size it costs little — except right after a crash) */,powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
+const renderer=(()=>{ const o={canvas,antialias:Q.phone?!(Q.safe&&KQ.lv>=2):!Q.lite /* (手機版; 12/24 00:31 主委「我希望手機還是可以開抗鋸齒」: phones keep anti-aliasing in every 畫質 — at their small drawing size it costs little. 2027-01-02 主委「一定要能順跑 且無鋸齒」: right after a crash too, and on all three maps — about 15 MB, far less than the 48 MB the smaller model pictures give back; only a phone that was closed again and again goes without) */,powerPreference:"high-performance"}; if(Q.gl1){ try{ const ctx=canvas.getContext("webgl",{antialias:o.antialias,powerPreference:o.powerPreference,alpha:false,depth:true,stencil:true,premultipliedAlpha:true,preserveDrawingBuffer:false}); if(ctx) o.context=ctx; else Q.gl1=false; }catch(e){ Q.gl1=false; } } return new T.WebGLRenderer(o); })();
+/* (2027-01-02 主委「一定要…無鋸齒」: ordinary anti-aliasing only smooths the edges of shapes. Leaves, blossoms and vines are pictures with holes: each dot was either there or
+   not, so their edges stayed in steps. With anti-aliasing on, how much of the leaf covers the dot now decides how many of its samples are kept) */
+const LEAFAA=(()=>{ let on=false; try{ on=renderer.getContext().getContextAttributes().antialias&&(renderer.capabilities.isWebGL2||renderer.extensions.has("OES_standard_derivatives")); }catch(e){} if(on) T.ShaderChunk.alphatest_fragment="#ifdef ALPHATEST\n#ifdef MZ_LEAFAA\n\tdiffuseColor.a = clamp( ( diffuseColor.a - ALPHATEST ) / max( fwidth( diffuseColor.a ), .0001 ) + .5, 0., 1. );\n\tif ( diffuseColor.a < .02 ) discard;\n#else\n\tif ( diffuseColor.a < ALPHATEST ) discard;\n#endif\n#endif";
+  return m=>{ m._lf=1; if(!on||!(m.alphaTest>0)||m.transparent||(m.defines&&"MZ_LEAFAA" in m.defines)||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshBasicMaterial||m.isMeshPhongMaterial)) return; m.alphaToCoverage=true; m.defines=Object.assign({},m.defines,{MZ_LEAFAA:""}); m.extensions=Object.assign({},m.extensions,{derivatives:true}); m.needsUpdate=true; }; })();
 /* (12/27 房子改造: works on WebGL 2 and on the iPhones' WebGL 1, as long as many copies can be drawn at once) */ const HM_GL=renderer.capabilities.isWebGL2||(renderer.extensions.has("ANGLE_instanced_arrays")&&renderer.extensions.has("OES_standard_derivatives"));
 /* (12/25 crash log: every model read keeps its whole file in memory — 24 MB in the new map. Once a model is made, its file is let go) */
 if(Q.phone&&T.GLTFLoader) try{ const P0=T.GLTFLoader.prototype.parse; T.GLTFLoader.prototype.parse=function(data,path,ok,bad){ return P0.call(this,data,path,g=>{ try{ const P=g&&g.parser; if(P) setTimeout(()=>{ try{ P.cache&&P.cache.removeAll&&P.cache.removeAll(); for(const k in P.extensions||{}) if(P.extensions[k]&&P.extensions[k].body) P.extensions[k].body=null; }catch(e){} },15e3); }catch(e){} ok&&ok(g); },bad); }; }catch(e){}
@@ -1682,13 +1686,14 @@ const CRB={w:"start",t0:Date.now(),errs:[],sent:{},id:Math.random().toString(36)
    that grew most since the last one, e.g. [faceTexture+130 textSprite+12]: the next log says where they come from) */
 const TXC=new Map(), TXL=new WeakMap(); let TXC0=new Map();
 (()=>{ try{ const skip=/^(tag|lab|Texture|CanvasTexture|DataTexture|load|clone|Tx|Cx|Dx|construct|new|eval|Object|Promise|Array|anonymous|cvs|texRep)$/; /* (cvs and texRep are shared helpers: the caller says more) */
+  const OWN=new Set(), mine=()=>{ for(const m of String(new Error().stack||"").matchAll(/:(\d+):\d+\)?\s*(?:\n|$)/g)) OWN.add(m[1]); }; /* (1/2: Safari also lists the lines of this counter itself, so every iPhone said 行3525 — those lines are learnt once and passed over) */
   const lab=()=>{ const L=String(new Error().stack||"").split("\n"); for(let i=1;i<L.length;i++){ const ln=L[i]; if(/three(\.min)?\.js/.test(ln)) continue; if(/GLTFLoader/.test(ln)) return "GLTF";
-      const m=/^\s*at (?:new |async )?([^\s(]+) \(/.exec(ln)||/^([^@\s]+)@/.exec(ln); const f=m&&m[1]?m[1].replace(/^.*[.\/]/,""):""; if(f){ if(!skip.test(f)) return f.slice(0,16); continue; } const nl=/:(\d+):\d+\)?\s*$/.exec(ln); if(nl) return "行"+nl[1]; } return "?"; }; /* (no name: its line in index.html) */
+      const m=/^\s*at (?:new |async )?([^\s(]+) \(/.exec(ln)||/^([^@\s]+)@/.exec(ln); const f=m&&m[1]?m[1].replace(/^.*[.\/]/,""):""; if(f){ if(!skip.test(f)) return f.slice(0,16); continue; } const nl=/:(\d+):\d+\)?\s*$/.exec(ln); if(nl&&!OWN.has(nl[1])) return "行"+nl[1]; } return "?"; }; /* (no name: its line in index.html) */
   const tag=t=>{ try{ if(!t||TXL.has(t)) return; const k=lab(); TXL.set(t,k); TXC.set(k,(TXC.get(k)||0)+1); }catch(e){} };
-  const Tx=T.Texture, Cx=T.CanvasTexture, Dx=T.DataTexture;
-  T.Texture=class extends Tx{ constructor(...a){ super(...a); tag(this); } }; T.CanvasTexture=class extends Cx{ constructor(...a){ super(...a); tag(this); } }; T.DataTexture=class extends Dx{ constructor(...a){ super(...a); tag(this); } };
-  const ld=T.TextureLoader.prototype.load; T.TextureLoader.prototype.load=function(...a){ const t=ld.apply(this,a); tag(t); return t; };
-  const cl=Tx.prototype.clone; Tx.prototype.clone=function(){ const t=cl.call(this); tag(t); return t; };
+  const Tx=T.Texture, Cx=T.CanvasTexture, Dx=T.DataTexture; mine();
+  mine(); T.Texture=class extends Tx{ constructor(...a){ super(...a); tag(this); } }; T.CanvasTexture=class extends Cx{ constructor(...a){ super(...a); tag(this); } }; T.DataTexture=class extends Dx{ constructor(...a){ super(...a); tag(this); } };
+  mine(); const ld=T.TextureLoader.prototype.load; T.TextureLoader.prototype.load=function(...a){ const t=ld.apply(this,a); tag(t); return t; };
+  mine(); const cl=Tx.prototype.clone; Tx.prototype.clone=function(){ const t=cl.call(this); tag(t); return t; };
   const dp=Tx.prototype.dispose; Tx.prototype.dispose=function(){ const k=TXL.get(this); if(k!==undefined){ TXL.delete(this); TXC.set(k,(TXC.get(k)||1)-1); } return dp.call(this); };
 }catch(e){ console.warn("txc",e); } })();
 function txcTop(){ const d=[]; for(const [k,n] of TXC){ const g=n-(TXC0.get(k)||0); if(g>3) d.push([k,g]); } TXC0=new Map(TXC); d.sort((x,y)=>y[1]-x[1]); return d.length?"["+d.slice(0,2).map(([k,g])=>k+"+"+g).join(" ")+"]":""; }
@@ -1698,7 +1703,7 @@ function crInfo(){ let m={}; try{ const r=renderer.info; m={geo:r.memory.geometr
   let heap=0; try{ heap=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0; }catch(e){}
   let pos=""; try{ pos=Math.round(meAv.pos.x)+","+Math.round(meAv.pos.y); }catch(e){} let mo=0; try{ mo=miniOpen?1:0; }catch(e){}
   let wx=""; try{ wx=WX.kind+(WX.wet>.05?"/濕":"")+(ZEN.refl?"/禪院鏡面":"")+(ZEN.cube?"/溪水":"")+(INN.cube?"/溫泉":""); }catch(e){}
-  return {mt:(CRB.mt||[]).join(" "),t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":"")+(PHV?"/手機版":"")+(window.MZ_MEM35&&MZ_MEM35.on?"/省2":"") /* (12/25 19:24: 「省2」 = paints made in the background, on every device and map; 12/25: 「省」 = already on the version that gives memory back) */,dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
+  return {mt:(CRB.mt||[]).join(" "),t:Date.now(),s:CRB.id,w:CRB.w,pos,wx,mini:mo,npc:(()=>{ try{ return npcs.length; }catch(e){ return 0; } })(),rem:(()=>{ try{ return remotes.size||remotes.length||0; }catch(e){ return 0; } })(),min:Math.round((Date.now()-CRB.t0)/6e3)/10,q:Q.mode+(Q.low?"/low":"")+(Q.safe?"/safe":"")+(PHV?"/手機版":"")+(window.MZ_MEM35&&MZ_MEM35.on?"/省2":"")+(Q.phone?"/"+renderer.getPixelRatio().toFixed(2)+"倍":"") /* (12/25 19:24: 「省2」 = paints made in the background, on every device and map; 12/25: 「省」 = already on the version that gives memory back) */,dres:typeof DRES!=="undefined"?DRES.lvl:-1,heap,...m,err:CRB.errs.slice(-2)}; }
 function crSend(k,info){ try{ if(typeof USE_CF==="undefined"||!USE_CF) return; const ua=navigator.userAgent, dev=/iPhone/.test(ua)?"iPhone":/iPad|Macintosh.*Mobile/.test(ua)||(navigator.maxTouchPoints>1&&/Mac/.test(ua))?"iPad":/Android/.test(ua)?"Android":"電腦";
   const app=/Line\//.test(ua)?"LINE":/FBAN|FBAV|FB_IAB/.test(ua)?"FB":/Instagram/.test(ua)?"IG":/CriOS|Chrome/.test(ua)?"Chrome":/Safari/.test(ua)?"Safari":"其他", os=(ua.match(/OS (\d+)_/)||ua.match(/Android (\d+)/)||[])[1]||"";
   fetch("/crash",{method:"POST",headers:{"content-type":"application/json"},keepalive:true,body:JSON.stringify((()=>{ const o={k,dev,app,os,mem:navigator.deviceMemory||0,scr:Math.round(screen.width*(devicePixelRatio||1))+"x"+Math.round(screen.height*(devicePixelRatio||1)),...info}; if(!o.msg&&o.mt) o.msg="記憶體（分:貼圖張數MB/形狀@哪裡）"+o.mt+(o.pg?"・最近新畫法 "+o.pg:""); delete o.mt; return o; })())}).catch(()=>{}); }catch(e){} }
@@ -1724,7 +1729,7 @@ addEventListener("error",e=>crErr(e.message,(e.filename||"").split("/").pop()+":
 addEventListener("unhandledrejection",e=>{ const r=e.reason; crErr("(promise) "+(r&&r.message||r),r&&r.stack?String(r.stack).split("\n").slice(1,3).join(" "):""); });
 /* 解析度 (DPR): never the phone's full native density. Each setting has a ladder of steps; 自動 / 高畫質 step down when frames keep
    coming late and back up when it is smooth again (see dresTick). 省電 and 低配 stay fixed. */
-const DRES={lvl:0,ema:1,slow:0,fast:0,cool:0,last:0,fw:false};
+const DRES={lvl:0,last:0,fw:false,hold:0,t:0,n:0,bad:0,good:0,try:null,no:0,up:0,upNo:0,find:0,key:null};
 /* (12/7 主委「閃退又增加了 還有一堆人打彈珠都會閃退 小遊戲也很容易閃退」): while a 2D mini-game (打彈珠, the stall games, the temple games) covers
    the whole screen the 3D picture is not drawn anyway — so its drawing buffer is shrunk to almost nothing (on an iPad that frees well over
    100 MB of graphics memory) and the world behind only ticks 10 times a second; all back to normal when the game closes */
@@ -1732,13 +1737,17 @@ const MINI3D={n:0};
 function mini3d(on){ try{ MINI3D.n=Math.max(0,MINI3D.n+(on?1:-1)); applyDPR(); }catch(e){} }
 setInterval(()=>{ try{ if(MINI3D.n>0&&!document.querySelector("body>div.mini")){ MINI3D.n=0; applyDPR(); } }catch(e){} },1500); /* (a game that went away without closing properly never leaves the 3D small) */
 /* Mobile pixel budget: 1.2 MP normally, 0.75 MP after a crash. Fireworks respect the current mobile ladder. */
-const dprBudget=()=>Q.phone?Math.min(Q.safe?1:1.5,Math.sqrt((Q.safe?750000:1200000)/Math.max(1,innerWidth*innerHeight))):9;
-function dprLadder(){ const nd=window.devicePixelRatio||1; const cap=m=>Math.min(nd,m); return Q.lite?[.6]:Q.mode==="low"?[cap(1)*.8]:Q.mode==="high"?[cap(2),cap(1.75),cap(1.5),cap(1.25),1]:[cap(1.5),cap(1.25),1,.85]; }
+/* (iPhone X, XR, 11 have the least memory and closed the game most often: a little smaller) */
+const dprBudget=()=>Q.phone?Math.min(Q.safe?1.25:Math.min(screen.width,screen.height)*(devicePixelRatio||1)<1160?1.35:Q.mode==="high"?2:1.5,Math.sqrt((Q.safe?600000:1200000)/Math.max(1,innerWidth*innerHeight))):9;
+/* (2027-01-02 主委「我要手機能夠順跑 一定要能順跑 且無鋸齒」: 手機順暢 and 低配 drew at 0.6 of the screen's own points and 省電 at 0.8 — on a phone with three dots to a point that
+   is one drawn dot for 14–25 real ones. Every phone setting now starts above 1 with anti-aliasing; a slow phone still steps down, but only when that really helps, see dresTick) */
+function dprLadder(){ const nd=window.devicePixelRatio||1; const cap=m=>Math.min(nd,m); if(Q.phone) return Q.lite?[cap(1.35),cap(1.15),1,.85]:Q.mode==="low"?[cap(1.35),cap(1.2),1]:Q.mode==="high"?[cap(2),cap(1.75),cap(1.5),cap(1.3)]:[cap(1.5),cap(1.35),cap(1.2),1.05]; return Q.lite?[.6]:Q.mode==="low"?[cap(1)*.8]:Q.mode==="high"?[cap(2),cap(1.75),cap(1.5),cap(1.25),1]:[cap(1.5),cap(1.25),1,.85]; }
 /* 12/29 10:11 主委「大煙火 看起來很像沒對焦」: while a show is on, a phone draws at up to twice its CSS size instead of 1.5 (still inside the same 1.2-million-pixel budget,
    and the ladder still steps down when the phone is slow) */
 const fwDpr=v=>DRES.fw&&Q.phone&&!Q.safe&&!Q.lite&&Q.mode!=="low"&&DRES.lvl===0?Math.max(v,Math.min(window.devicePixelRatio||1,2,Math.sqrt(1200000/Math.max(1,innerWidth*innerHeight)))):v;
 function applyDPR(){ const L=dprLadder(); DRES.lvl=Math.min(DRES.lvl,L.length-1); const v=MINI3D.n>0?.25:fwDpr(Math.min(dprBudget(),DRES.fw&&!Q.phone?Math.min(window.devicePixelRatio||1,2):L[DRES.lvl])); if(Math.abs(renderer.getPixelRatio()-v)>.01){ renderer.setPixelRatio(v); if(typeof resize==="function") resize(); } }
-renderer.setPixelRatio(Math.min(dprBudget(),dprLadder()[0]));
+if(Q.phone) try{ const k=load("mz.dres",null); if(k&&k.m===Q.mode&&k.l>0) DRES.kept=DRES.lvl=Math.min(k.l|0,dprLadder().length-1); }catch(e){}
+renderer.setPixelRatio(Math.min(dprBudget(),dprLadder()[DRES.lvl]));
 
 renderer.outputEncoding=T.sRGBEncoding;
 /* WebGL 1 (every iPhone since 11/21): a picture whose sides are not powers of two (most signs, posters, menus) was squeezed on the phone's
@@ -2522,7 +2531,7 @@ function loadRaw(name,lite,cb){ if(!T.GLTFLoader||skipModel35(name)) return; /* 
 const GLB_V={hats8:"1213b"}, GLB_FILE={hats8:"hats8b"}; /* (12/13 20:44: and a new file name — the offline copy on phones ignored ?v=) */
 const LITE_SAME=["hats","weiqiangfar","ghprops","xmas","husky","sled","hats4","reindeer","santaw","isltrees","islship","isltemple","hats5","hats6","hats7","hats8","hats9"]; /* (their -lite.glb is byte for byte the full one: the test page loads the one file — it is at its 511-file limit) */
 const PH_GLB=new Set(["hats","hats3","hats4","hats6","hats7","hats8","hats9","decor","bdx","stage","cat","husky","reindeer","santaw","sled","xmas","fish"]); /* (12/24 02:21 主委「找出所有還可以優化 並且優化後外型不會有太大差異的東西 … 這是給手機的優化」: phones load NAME-ph.glb — the same model, pictures and names with far fewer faces (hats6 28 萬 → 8.6 萬), made by tools/opt/glbsimp.mjs; statues and the lions are not among them) */
-function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const ph=PHV&&!lite&&!IN_ARTIFACT&&PH_GLB.has(name); const gl=new T.GLTFLoader(); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
+function loadRaw0(name,lite,cb,fin){ if(lite&&LITE_SAME.includes(name)) lite=false; const ph=PHV&&!lite&&!IN_ARTIFACT&&PH_GLB.has(name); const man=new T.LoadingManager(); man.fine=name==="decor"; /* (the dragon pillars keep their full picture on phones) */ const gl=new T.GLTFLoader(man); if(window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);
   const fix=g=>{ fin(); g.scene.traverse(o=>{ if(o.isMesh){ if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material.envMapIntensity=.9; if(o.material.map) o.material.map.anisotropy=4; } }); cb(g.scene); };
   const viaScript=()=>{ { const key0="GLB_"+name.toUpperCase().replace(/-/g,"_")+(lite?"_LITE":""); if(window[key0]){ try{ const b=atob(window[key0]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); gl.parse(u.buffer,"",fix,fin); }catch(e){ fin(); } return; } } // already on the page
     const RH={sleepbag:"tent",ghprops:"ghostpet",xmas:"mazu",husky:"mazu",sled:"mazu",fish3:"fish",hats4:"hats3",reindeer:"mazu",santaw:"mazu",isltrees:"mazu",islship:"mazu",isltemple:"mazu",hats5:"hats3",hats6:"hats3",hats7:"hats3",hats8:"hats3",hats9:"hats3"}[name]; /* (test page: these ride inside another model's file — tools/test/publish_prep.py RIDE) */
@@ -13988,11 +13997,25 @@ function mapPhase35(){
 }
 function slowCheck(gap){ try{ const r=renderer.info, tex=r.memory.textures, prog=(r.programs||[]).length; if(gap>2&&!document.hidden&&!VISGAP&&LQ.ready&&SLOW.n<6&&Date.now()-SLOW.sent>60e3){ SLOW.sent=Date.now(); SLOW.n++; crSend("slow",Object.assign(crInfo(),{msg:`卡住 ${gap.toFixed(1)} 秒・新貼圖 ${tex-SLOW.tex}・新著色程式 ${prog-SLOW.prog}・上一格 ${ftTxt(FTM.last)}・最久一格 ${ftTxt(FTM.worst)}・長任務 ${Math.round(LT.max)}ms×${LT.n}${mapPhase35()}${prog-SLOW.prog>=8?progWhy():""}`})); FTM.worst=null; } VISGAP=0; LT.max=0; LT.n=0; SLOW.tex=tex; if(prog!==SLOW.prog||!SLOW.ps) SLOW.ps=new Set(r.programs||[]); SLOW.prog=prog; }catch(e){} }
 function dresTick(){ const now=performance.now(), dt=DRES.last?(now-DRES.last)/1000:0; DRES.last=now; slowCheck(dt); if(document.hidden||!dt||dt>1.5||(DRES.fw&&!Q.phone)) return;
-  const cap=frameCap(), r=dt*cap; DRES.ema+=(r-DRES.ema)*.05; DRES.cool-=dt; const L=dprLadder();
-  if(DRES.ema>1.3){ DRES.slow+=dt; DRES.fast=0; if(DRES.slow>4&&DRES.cool<=0&&DRES.lvl<L.length-1){ DRES.lvl++; DRES.slow=0; DRES.cool=5; applyDPR(); } }
-  else if(cap===60&&DRES.ema<1.08){ DRES.fast+=dt; DRES.slow=0; if(DRES.fast>15&&DRES.cool<=0&&DRES.lvl>0){ DRES.lvl--; DRES.fast=0; DRES.cool=5; applyDPR(); } }
-  else { DRES.slow=Math.max(0,DRES.slow-dt); if(cap!==60) DRES.fast=0; } }
-const dresFloor=()=>DRES.lvl>=dprLadder().length-1;
+  /* (2027-01-02 閃退紀錄: 21 of 22 phones on 自動 had stepped down within their first minute, 13 of them two steps — newest iPhones too — and hardly any came back up. The
+     stutter while the map was still being put together counted as a slow phone; and where the time goes into preparing what to draw, fewer dots do not help at all. Now:
+     nothing counts until the map has been on screen for 8 s, for 6 s after changing places, or while paints are being made; a single long stop never counts; and a step
+     down is a trial — if the frames do not get at least a tenth quicker, the sharp picture comes back and stays for three minutes) */
+  const now2=now, up=MAPON?!!window.MZ_MAPX?.firstView35:LQ.ready, key=window.MZ_YH?.on?MZ_YH.id:window.MZ_REGX?.k||(SHOPX&&SHOPX.on?"s":""), D=DRES;
+  const fresh=()=>{ D.t=D.n=0; };
+  if(!up||MINI3D.n>0){ D.hold=now2+8000; fresh(); return; }
+  if(key!==D.key){ D.key=key; D.hold=Math.max(D.hold,now2+6000); D.bad=D.good=0; D.no=0; if(D.try){ D.try=null; } fresh(); return; }
+  if(window.MZ_MEM35?.skip>0){ D.hold=Math.max(D.hold,now2+1500); fresh(); return; }
+  if(now2<D.hold){ fresh(); return; }
+  if(dt>.25){ D.hold=now2+800; return; } /* (one stop, not a slow phone) */
+  const cap=frameCap(); if(cap!==60){ fresh(); D.bad=0; return; } /* (standing still: it draws less often on purpose) */
+  D.t+=dt; D.n++; if(D.t<2.2) return; const r=D.t/D.n*60, L=dprLadder(); fresh();
+  const go=l=>{ D.lvl=l; D.hold=now2+600; applyDPR(); }, keep=l=>{ D.kept=l; if(Q.phone) try{ save("mz.dres",{m:Q.mode,l}); }catch(e){} }; /* (the step this phone settled on is where it starts next time) */
+  if(D.try){ if(D.try.k++<1) return; /* (the first two seconds after a change are not judged) */ const was=D.try; D.try=null; D.bad=0; if(r>was.r*.88){ D.no=now2+180e3; go(was.l); } else D.find=1; return; }
+  if(r>1.4){ D.good=0; if(D.find&&D.up&&now2-D.up<8e3&&D.lvl<L.length-1){ D.find=0; D.upNo=now2+240e3; go(D.lvl+1); keep(D.lvl); return; } /* (one step too sharp: the one before was the best) */
+    if(++D.bad>=2&&now2>D.no&&D.lvl<L.length-1){ D.bad=0; D.try={r,k:0,l:D.lvl}; go(L.length-1); } /* (straight to the bottom: a screen that refreshes 60 times a second shows nothing of a small gain) */ }
+  else { D.bad=0; if(D.lvl===0&&(D.find||D.kept)){ D.find=0; keep(0); } if(r<1.12){ if(++D.good>=(D.find?1:5)&&D.lvl>0&&!(now2<D.upNo)){ D.good=0; D.up=now2; go(D.lvl-1); } } else { D.good=0; if(D.find&&D.up){ D.find=0; D.upNo=now2+240e3; keep(D.lvl); } } } }
+const dresFloor=()=>DRES.lvl>=dprLadder().length-1||performance.now()<DRES.no;
 /* 效能面板: frames per second, frame time, what one frame draws, lights, resolution and people (this device only) */
 const PERF={on:false,el:null,fr:0,ms:0,t0:0};
 function perfPanel(on){ PERF.on=on; if(on&&!PERF.el){ PERF.el=document.createElement("div"); PERF.el.style.cssText="position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 92px);z-index:9999;background:rgba(0,0,0,.72);color:#bff5c6;font:11px/1.35 ui-monospace,Menlo,monospace;padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre"; document.body.appendChild(PERF.el); } if(PERF.el) PERF.el.hidden=!on; PERF.t0=performance.now(); PERF.fr=0; PERF.ms=0; }
@@ -14127,11 +14150,11 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
   grassLight35();
   try{ if(TOWNX&&TOWNX.fcCull){ camera.updateMatrixWorld(); TOWNX.fcCull(camera); } }catch(e){}
   if(!MAPON&&CURVE.on){ const zf=(typeof TOWNX!=="undefined"&&TOWNX&&TOWNX.zoneNow&&TOWNX.zoneNow()==="vf")?200:90; if(camera.far!==zf){ camera.far=zf; camera.updateProjectionMatrix(); } } /* (滾筒世界: past ~90 m everything has rolled under the horizon, so it is not drawn at all) */
-  FMK.mk("前段其他"); const _f1=performance.now(); if(SHOPX){ try{ SHOPX.tick(dt); }catch(e){ crOnce("SHOPX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f2=performance.now(); if(TOWNX){ try{ TOWNX.tick(dt); }catch(e){ crOnce("TOWNX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f3=performance.now(); if(LIFE){ try{ LIFE.tick(dt); }catch(e){ crOnce("LIFE "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } if(JAIL&&JAIL.fx) try{ jailFrame(); }catch(e){} const _f4=performance.now(); if(SHOPX&&SHOPX.on){ SHOPX.render(dt); lblClear(); } else if(window.MZ_VIEW){ if(window.MZ_VIEW.scene!==scene)MZ_MEM35.cfg="v"; renderer.render(window.MZ_VIEW.scene,window.MZ_VIEW.cam); MZ_MEM35.cfg="w"; lblClear(); } /* (inside a town shop) */ else if(!miniOpen&&!window.MZ_NO3D){ renderer.render(scene,camera); lblRender(); } else lblClear(); const _f5=performance.now(); FTM.last=[_f5-_ft0,_f1-_ft0,_f2-_f1,_f3-_f2,_f4-_f3,_f5-_f4,FMK.a.concat(LPF.a)]; LPF.a=[]; if(_f5-_ft0>(FTM.worst?FTM.worst[0]:0)) FTM.worst=FTM.last; perfTick(_f5-_ft0); requestAnimationFrame(tick); }
+  FMK.mk("前段其他"); const _f1=performance.now(); if(SHOPX){ try{ SHOPX.tick(dt); }catch(e){ crOnce("SHOPX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f2=performance.now(); if(TOWNX){ try{ TOWNX.tick(dt); }catch(e){ crOnce("TOWNX "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } const _f3=performance.now(); if(LIFE){ try{ LIFE.tick(dt); }catch(e){ crOnce("LIFE "+(e&&e.message||e),String(e&&e.stack||"").split("\n").slice(1,3).join(" ")); } } if(JAIL&&JAIL.fx) try{ jailFrame(); }catch(e){} const _f4=performance.now(); if(SHOPX&&SHOPX.on){ SHOPX.render(dt); lblClear(); } else if(window.MZ_VIEW){ if(window.MZ_VIEW.scene!==scene)MZ_MEM35.cfg="v"; renderer.render(window.MZ_VIEW.scene,window.MZ_VIEW.cam); MZ_MEM35.cfg="w"; lblClear(); } /* (inside a town shop) */ else if(window.MZ_HUSH){ /* (1/2: another map is being put together behind the cover — the old picture stays, so the phone has its hands free) */ } else if(!miniOpen&&!window.MZ_NO3D){ renderer.render(scene,camera); lblRender(); } else lblClear(); const _f5=performance.now(); FTM.last=[_f5-_ft0,_f1-_ft0,_f2-_f1,_f3-_f2,_f4-_f3,_f5-_f4,FMK.a.concat(LPF.a)]; LPF.a=[]; if(_f5-_ft0>(FTM.worst?FTM.worst[0]:0)) FTM.worst=FTM.last; perfTick(_f5-_ft0); requestAnimationFrame(tick); }
 // auto: watch the first seconds in the hall and step down on slow devices
 const perf={t:0,n:0,done:false,warm:0};
-function perfSample(dt){ if(perf.done||Q.mode!=="auto"||customizing||document.hidden||MINI3D.n>0) return; perf.warm+=dt; if(perf.warm<3) return; perf.t+=dt; perf.n++;
-  if(perf.t>=4){ perf.done=true; const fps=perf.n/perf.t; if(fps<32){ applyQuality("low",true); toast("偵測到裝置較吃力，已切換為省電畫質，可在背包設定調整",4200); } } }
+function perfSample(dt){ if(perf.done||Q.mode!=="auto"||customizing||document.hidden||MINI3D.n>0) return; if(Q.phone){ if(!(MAPON?window.MZ_MAPX?.firstView35:LQ.ready)||window.MZ_MEM35?.skip>0) return; } perf.warm+=dt; if(perf.warm<(Q.phone?9:3)) return; if(Q.phone&&dt>=.0699) return; perf.t+=dt; perf.n++; /* (1/2: phones are judged on the finished map, not on the seconds it is put together in; and a phone held at 30 frames by its battery saver is not a weak one) */
+  if(perf.t>=4){ perf.done=true; const fps=perf.n/perf.t; if(fps<(Q.phone?26:32)){ applyQuality("low",true); toast("偵測到裝置較吃力，已切換為省電畫質，可在背包設定調整",4200); } } }
 function applyQuality(mode,auto){ if(!auto){ Q.mode=mode; save("mz.q",mode); } Q.low=mode==="low"||Q.lite; try{ poolResize(); }catch(e){}
   DRES.lvl=0; applyDPR(); resize();
   shafts.forEach(m=>m.visible=!Q.low); extraLights.forEach(l=>l.visible=!Q.low); farDecor.forEach(o=>o.visible=!Q.low);
@@ -34095,7 +34118,7 @@ const MAPX=(()=>{ const M={on:false,st:"off",zone:null,gw:null,hid:new Set(),err
       scene.traverseVisible=function(cb){ skip++; try{ return TV.call(this,cb); }finally{ skip--; } };
       gw.traverse=function(cb){ if(skip){ cb(this); return; } return TR.call(this,cb); };
       gw.traverseVisible=function(cb){ if(skip){ if(this.visible) cb(this); return; } return TV.call(this,cb); }; }
-    try{ SNOWC.ok=false; }catch(e){} try{ const L0=dprLadder; dprLadder=()=>Array.from(new Set(L0().map(v=>Math.min(v,1.22)))); applyDPR(); }catch(e){}
+    try{ SNOWC.ok=false; }catch(e){} try{ if(!Q.phone){ const L0=dprLadder; dprLadder=()=>Array.from(new Set(L0().map(v=>Math.min(v,1.22)))); } /* (1/2 主委「無鋸齒」: that limit was for big computer screens; a phone has its own ladder and steps down only when it helps) */ applyDPR(); }catch(e){}
     // Match the current clock and season before the first visible draw.
     try{ const p=phaseNow(zone); if(zone.setPhase) zone.setPhase(p,zone.skyDome.clock35); if(zone.winterLight) zone.winterLight.value=.51*Math.min(1,p)+.49*Math.max(0,p-1); NIGHT8.value=(.5*p); M.zone0=zone; try{ M.tn=templeNight(); }catch(e){ console.warn("廟夜燈",e); } try{ const tg=gw.getObjectByName("天后宮・廟埕與殿堂"); if(tg) nightDeco(tg); }catch(e){ console.warn("夜飾",e); } try{ skyBurner35(gw); }catch(e){ console.warn("天公爐",e); } nightSet(p); M.phase=p;
       if(zone.setWinter){ zone.setWinter(WINTER.on,true); M.win=WINTER.on; zone.snowWeather35?.(WX.cover,WX.snow,WX.gust); } }catch(e){ console.warn("新地圖日夜",e); }
@@ -34163,7 +34186,7 @@ window.MZ_MEM35=(()=>{ const S={on:false,packed:0,rest:0,back:0,trim:0,adopt:0,B
   canvas.addEventListener("webglcontextrestored",()=>{ gen++; F0=null; try{ GPUM.anew(); if(MZREL.on) MZREL.hook(); renderer.shadowMap.needsUpdate=true; }catch(e){ console.warn("恢復",e); } S.again=1; S.anew(); });
   renderer.skip35=()=>{ if(!may) return false; hit=1; return true; };
   const out=()=>{ skip++; S.hits++; if(S.upd&&renderer.getRenderTarget()) S.again=1; };
-  const D0=renderer.renderBufferDirect; renderer.renderBufferDirect=function(c,s,g,m,o,gr){ if(m&&s&&S.spread&&!S.sync){ const b=bit(); if(m._e35!==ep){ m._e35=ep; m._c35=0; } if(b&&!(m._c35&b)){ const k=b+sig(m,o), ok=S.upd||S.warm||!renderer.getRenderTarget(); /* (a picture drawn only once into a hidden canvas — someone's far-away look — is never left half done) */
+  const D0=renderer.renderBufferDirect; renderer.renderBufferDirect=function(c,s,g,m,o,gr){ if(m&&!m._lf) LEAFAA(m); if(m&&s&&S.spread&&!S.sync){ const b=bit(); if(m._e35!==ep){ m._e35=ep; m._c35=0; } if(b&&!(m._c35&b)){ const k=b+sig(m,o), ok=S.upd||S.warm||!renderer.getRenderTarget(); /* (a picture drawn only once into a hidden canvas — someone's far-away look — is never left half done) */
       if(ok&&!known.has(k)&&(spent>lim||(wait.size>=CAP&&!wait.has(k)))){ out(); return; } const t=performance.now(); may=ok; hit=0; try{ D0.call(this,c,s,g,m,o,gr); } finally{ may=false; } spent+=performance.now()-t; if(hit){ wait.set(k,fr); out(); return; } wait.delete(k); known.add(k); m._c35|=b; S.n++; if(g){ g._u35=now; reg(g); } m._u35=now; return; } }
     const pn=renderer.info.programs.length; if(m) m._u35=now; D0.call(this,c,s,g,m,o,gr); if(renderer.info.programs.length>pn&&s&&S.spread&&++again===(PH?3:6)) S.anew(); if(g){ if(!g._r35||g._r35.n!==gen) reg(g); else if(g._r35.dead) g._r35.dead=0; g._u35=now; } };
   const geosOf=(...W)=>{ const G=new Set(), add=g=>{ if(g&&g.isBufferGeometry) G.add(g); }; for(const w of W) TRV.call(w,o=>add(o.geometry)); const lv=L=>{ for(const l of L||[]) if(l) add(l.g); }; for(const {R} of (window.MZ_OPT35&&MZ_OPT35.lod)||[]){ lv(R.L); for(const k of R.kids||[]){ add(k.g0); lv(k.L); } } for(const e of MAPX.lod||[]){ add(e.g0); lv(e.L); } return G; };
@@ -34548,7 +34571,7 @@ function prepareYunhuHost(cover){
       if(window.MZ_YH) return finish();
       try{
         script=document.createElement("script");
-        script.src="/three-maps/host.js?v=23";
+        script.src="/three-maps/host.js?v=24";
         script.onload=()=>finish();
         script.onerror=()=>finish(new Error("host.js"));
         timer=setTimeout(()=>finish(new Error("host.js 載入逾時")),30000);
@@ -34610,7 +34633,10 @@ const ball35=(()=>{ const sp=new T.Sphere(), one=new T.Sphere(), m=new T.Matrix4
   /* every solid piece once; then only those the ray can touch are asked */
   const rays=(gw,inst)=>{ const L=[]; gw.traverse(o=>{ if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||(!inst&&o.isInstancedMesh)) return; const s=of(o); L.push([o,s.center.x,s.center.y,s.center.z,s.radius+.05]); });
     return rc=>{ const O=rc.ray.origin, D=rc.ray.direction, H=[]; for(const [o,x,y,z,r] of L){ if(r>=0){ const a=x-O.x, b=y-O.y, c=z-O.z, t=Math.max(0,Math.min(rc.far,a*D.x+b*D.y+c*D.z)), p=a-D.x*t, q=b-D.y*t, u=c-D.z*t; if(p*p+q*q+u*u>r*r) continue; } H.push(o); } return rc.intersectObjects(H,false); }; };
-  return {near,rays}; })();
+  /* every corner of a shape in the world, straight from the number lists (asking corner by corner took most of half a second right after opening) */
+  const world=(P,m,nv)=>{ const W=new Float32Array(nv*3), e=m.elements; if(P.isInterleavedBufferAttribute||P.normalized){ const v=new T.Vector3(); for(let i=0;i<nv;i++){ v.fromBufferAttribute(P,i).applyMatrix4(m); W[i*3]=v.x; W[i*3+1]=v.y; W[i*3+2]=v.z; } return W; }
+    const A=P.array; for(let i=0;i<nv*3;i+=3){ const x=A[i], y=A[i+1], z=A[i+2], w=1/(e[3]*x+e[7]*y+e[11]*z+e[15]); W[i]=(e[0]*x+e[4]*y+e[8]*z+e[12])*w; W[i+1]=(e[1]*x+e[5]*y+e[9]*z+e[13])*w; W[i+2]=(e[2]*x+e[6]*y+e[10]*z+e[14])*w; } return W; };
+  return {near,rays,world}; })();
 (()=>{ if(!MAPON) return; let done=false;
   const iv=setInterval(()=>{ const M=window.MZ_MAPX; if(done||!M||M.st!=="ok"||!M.gw) return; done=true; clearInterval(iv); setTimeout(()=>{ try{ go(M); }catch(e){ window.MZ_SHOP35_ERR=String(e&&e.stack||e).slice(0,300); console.warn("店面",e); } },1500); },1500);
   // Two diffuse lobes, a brighter door and a softer off-centre window.
@@ -34684,8 +34710,11 @@ const ball35=(()=>{ const sp=new T.Sphere(), one=new T.Sphere(), m=new T.Matrix4
     /* the planters: [x0 (|x| of the bed), the new run along the wall: from, to] */
     const BEDS=[[12.8,12.3,14.25],[17.6,16.4,19.35]], seen=new Set(), v=new T.Vector3(), inv=new T.Matrix4();
     gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry; if(seen.has(g)||!ball35.near(o,BEDS.map(B=>[B[0]-.8,B[0]+.8,11.2,15.7]))) return; const P=g.attributes.position, I=g.index, nv=P.count;
-      const W=new Float32Array(nv*3); for(let i=0;i<nv;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); W[i*3]=v.x; W[i*3+1]=v.y; W[i*3+2]=v.z; }
-      const nt=I?I.count/3:nv/3, tri=[]; let near=false; for(let t=0;t<nt;t++){ const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, c=I?I.getX(t*3+2):t*3+2; tri.push([a,b,c]); if(!near){ const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3, cy=(W[a*3+1]+W[b*3+1]+W[c*3+1])/3; if(cz>11.2&&cz<15.7&&cy>-.4&&cy<1.6&&BEDS.some(B=>Math.abs(cx-B[0])<.8)) near=true; } }
+      const W=ball35.world(P,o.matrixWorld,nv);
+      /* (1/2: only the pieces that reach into the porch are looked at. A planter lies wholly inside this box; whatever also has a corner outside it is refused further down, so what is found stays the same) */
+      const nt=I?I.count/3:nv/3, J=I?I.array:null, tri=[]; let near=false; for(let t=0;t<nt;t++){ const a=J?J[t*3]:t*3, b=J?J[t*3+1]:t*3+1, c=J?J[t*3+2]:t*3+2, z0=W[a*3+2], z1=W[b*3+2], z2=W[c*3+2]; if((z0<11.15&&z1<11.15&&z2<11.15)||(z0>15.9&&z1>15.9&&z2>15.9)) continue;
+        const y0=W[a*3+1], y1=W[b*3+1], y2=W[c*3+1]; if((y0<-.5&&y1<-.5&&y2<-.5)||(y0>1.7&&y1>1.7&&y2>1.7)) continue; const x0=W[a*3], x1=W[b*3], x2=W[c*3], xa=Math.max(Math.abs(x0),Math.abs(x1),Math.abs(x2)), xi=Math.min(Math.abs(x0),Math.abs(x1),Math.abs(x2)); if(xa<9||xi>22) continue;
+        tri.push([a,b,c]); if(!near){ const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3, cy=(W[a*3+1]+W[b*3+1]+W[c*3+1])/3; if(cz>11.2&&cz<15.7&&cy>-.4&&cy<1.6&&BEDS.some(B=>Math.abs(cx-B[0])<.8)) near=true; } }
       if(!near) return; /* (17:23 主委「這條斜的又是什麼」: a planter's piece whose middle lay outside the search box stayed behind and was stretched — now each piece is found in the whole shape and moved whole) */
       const par=new Int32Array(nv).fill(-1), f=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; }, key=new Map();
       const kv=i=>{ const k=Math.round(W[i*3]*500)+","+Math.round(W[i*3+1]*500)+","+Math.round(W[i*3+2]*500); let j=key.get(k); if(j==null){ key.set(k,i); par[i]=i; j=i; } if(par[i]<0) par[i]=j; return f(j); };
@@ -34700,8 +34729,8 @@ const ball35=(()=>{ const sp=new T.Sphere(), one=new T.Sphere(), m=new T.Matrix4
     const CUT=[ [3.55,4.25,16.8,17.6,5,"8e0f05"], [16.45,16.85,10.8,11.2,4,"4a0d09"], [16.8,17.0,10.45,10.7,4.5,"ffffff"], [13.4,13.6,10.45,10.7,4.5,"ffffff"] ]; /* |x| from–to, z from–to, at least this tall, colour */
     const seen2=new Set(); R.cut=0; setTimeout(()=>{ try{ /* (1/2: in a frame of its own, after the planters) */
     gw.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.attributes.position) return; const g=o.geometry; if(seen2.has(g)) return; const col=o.material&&!Array.isArray(o.material)&&o.material.color?o.material.color.getHexString():""; const C2=CUT.filter(c=>c[5]===col); if(!C2.length||!ball35.near(o,C2.map(c=>[c[0]-.3,c[1]+.3,c[2]-.3,c[3]+.3]))) return;
-      const P=g.attributes.position, I=g.index, nv=P.count, W=new Float32Array(nv*3); for(let i=0;i<nv;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); W[i*3]=v.x; W[i*3+1]=v.y; W[i*3+2]=v.z; }
-      const nt=I?I.count/3:nv/3, tri=[]; for(let t=0;t<nt;t++){ const a=I?I.getX(t*3):t*3, b=I?I.getX(t*3+1):t*3+1, c=I?I.getX(t*3+2):t*3+2; const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3; if(C2.some(q=>cx>q[0]-.3&&cx<q[1]+.3&&cz>q[2]-.3&&cz<q[3]+.3)) tri.push([t,a,b,c]); }
+      const P=g.attributes.position, I=g.index, nv=P.count, W=ball35.world(P,o.matrixWorld,nv);
+      const nt=I?I.count/3:nv/3, J=I?I.array:null, tri=[]; for(let t=0;t<nt;t++){ const a=J?J[t*3]:t*3, b=J?J[t*3+1]:t*3+1, c=J?J[t*3+2]:t*3+2; const cx=Math.abs((W[a*3]+W[b*3]+W[c*3])/3), cz=(W[a*3+2]+W[b*3+2]+W[c*3+2])/3; if(C2.some(q=>cx>q[0]-.3&&cx<q[1]+.3&&cz>q[2]-.3&&cz<q[3]+.3)) tri.push([t,a,b,c]); }
       if(!tri.length) return; const par=new Map(), f=i=>{ let r=i; while(par.get(r)!==r) r=par.get(r); return r; }, key=new Map();
       const kv=i=>{ const k=Math.round(W[i*3]*200)+","+Math.round(W[i*3+1]*200)+","+Math.round(W[i*3+2]*200); const j=key.get(k); if(j==null){ key.set(k,i); par.set(i,i); return i; } return j; };
       for(const [t,a,b,c] of tri){ const A=f(kv(a)), B=f(kv(b)); if(A!==B) par.set(A,B); const B2=f(B), C=f(kv(c)); if(B2!==C) par.set(B2,C); }

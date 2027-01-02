@@ -314,6 +314,9 @@ function animate(t){
   }finally{info.autoReset=auto;}
  }else{zone.update?.(t/1000,dt,camera,renderer);/* 雲湖片尾：同一個現場，先變成水墨再貼到長長的畫上（lakefilm.js） */const LF=window.LakeStory?.H?.film;if(LF)LF(renderer,scene,camera);else renderer.render(scene,camera);}
 }
+/* 蓋一張地圖要 1～4 秒，以前一口氣蓋完，手機整個停住（1/2 閃退紀錄：出入雲湖和畫卡 2～5 秒）。
+   蓋的程式每做 32 毫秒就 if(due())await breath() 讓畫面動一格。切到別的 App 時沒有畫面，用計時器接著蓋 */
+{let t=0;const B=window.LakeBreath=()=>new Promise(ok=>{let d=0;const go=()=>{if(d)return;d=1;t=performance.now();ok()};requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,120)});B.due=()=>performance.now()-t>32}
 async function enter(v,opts={}){
  if(entering)return;entering=true;const ticket=++txn;let next;
  tell('正在載入：'+v.title,false);
@@ -326,7 +329,7 @@ async function enter(v,opts={}){
   Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:1,far:250});
   next.add(ambient,sun,sun.target);
   if(v.id==='moon'){ambient.color.set(0x9ebfea);ambient.groundColor.set(0x273e5c);ambient.intensity=.72;sun.color.set(0xa4bcfa);sun.intensity=.88;sun.position.set(26,46,-64)}
-  let result=await build(T,next,united&&v.id==='forest'?{...opts,combined:true}:opts);
+  let result;/* 蓋的時候舊畫面留著、不重畫，手機專心蓋（index.html 的 MZ_HUSH） */if(EM)window.MZ_HUSH=1;try{result=await build(T,next,united&&v.id==='forest'?{...opts,combined:true}:opts)}finally{window.MZ_HUSH=0}
   if(united&&v.id==='forest'){
    tell('正在接上小鎮、天后宮與海岸…',false);
    await townScripts();
@@ -335,8 +338,8 @@ async function enter(v,opts={}){
   if(result&&!result.walkable&&result.canWalk)result.walkable=result.canWalk;if(result?.sky!=null)next.background=new T.Color(result.sky);if(result?.fog?.length===3)next.fog=new T.Fog(...result.fog);if(ticket!==txn){release(next);return;}
   if(!result||!Array.isArray(result.spawn)||!Array.isArray(result.bounds)||typeof result.ground!=='function'||!result.spawn.every(Number.isFinite)||!Number.isFinite(result.ground(...result.spawn)))throw Error('地形或出生點尚未完成');
   /* 這張地圖的人都到齊了才開場 */await window.LakeFolk?.prepare?.(v.id);if(ticket!==txn){release(next);return}
-  /* 換地圖也是慢慢化過去（lake.js MELT） */const melt=scene&&window.LakeMelt?.on();if(melt)setTimeout(()=>LakeMelt.off(1000),260);
-  release(scene);scene=next;zone=result;zoneId=v.id;if(EM)EM.onZone(zoneId,zone,scene);entry=v;resize();frameMean=16.7;qualityCount=0;qualityAt=0;if(zoneId!=='forest'&&renderDpr!==maxDpr()){renderDpr=maxDpr();renderer.setPixelRatio(renderDpr);resize();}describe(result.combined?{title:'小鎮・天后宮・北岸森林'}:v);setSpawn();resetInput();
+  /* 換地圖也是慢慢化過去（lake.js MELT） */const melt=scene&&window.LakeMelt?.on();if(melt)setTimeout(async()=>{const k=txn;await LakeMelt.calm?.();if(k===txn||!entering)LakeMelt.off(1000)},260);
+  release(scene);scene=next;zone=result;zoneId=v.id;if(EM)EM.onZone(zoneId,zone,scene);entry=v;resize();frameMean=16.7;qualityCount=0;qualityAt=0;if(!EM&&zoneId!=='forest'&&renderDpr!==maxDpr()){renderDpr=maxDpr();renderer.setPixelRatio(renderDpr);resize();}describe(result.combined?{title:'小鎮・天后宮・北岸森林'}:v);setSpawn();resetInput();
   forestNight=false;
   $('#phases').hidden=$('#winter').hidden=zoneId!=='forest';
   if(zoneId==='forest'&&zone.setPhase&&zone.snow27){

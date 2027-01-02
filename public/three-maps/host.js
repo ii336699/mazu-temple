@@ -92,6 +92,7 @@ function load(){return loading||(loading=(async()=>{
  const at=u=>new URL(u,location.origin+BASE).href;
  await Promise.all([...d.querySelectorAll('link[rel=stylesheet]')].map(l=>l.getAttribute('href')).filter(h=>!/^(ui|task)\.css|^bad\//.test(h)).map(h=>add('link',{rel:'stylesheet',href:at(h)})));
  const L=[...d.querySelectorAll('script[src]')].map(s=>s.getAttribute('src')).filter(s=>!/^(three\.min|load|task|routes)\.js|^bad\//.test(s)&&!(/flutekit/.test(s)&&window.FluteKit)&&!(/lakewild\/data/.test(s)&&window.YunhuWild)&&!(/lakedizi/.test(s)&&window.LakeDizi));
+ /* 先全部一起下載，再照順序執行。以前一個接一個等，手機網路每個都要多等一趟 */for(const s of L)document.head.append(Object.assign(document.createElement('link'),{rel:'preload',as:'script',href:at(s)}));
  for(const s of L)await add('script',{src:at(s),async:false});
  await add('link',{rel:'stylesheet',href:at('host.css?v=7')});
  if(!EM.enter)throw Error('雲湖程式沒有載入');return EM})().catch(e=>{loading=null;document.getElementById('yunhuRoot')?.remove();throw e}))}
@@ -122,7 +123,7 @@ async function go(entryCover){
  try{
   // 沿用小鎮已顯示的遮罩，避免交接時露出上一張地圖。
   if(entryCover)cover=entryCover;else curtain('正在前往雲湖…');
-  E.stand();if(!loading){storyIn();await Promise.race([Promise.resolve(window.MZ_BODY?.save()).catch(()=>{}),new Promise(r=>setTimeout(r,2600))])}await load();await EM.enter('cloudlake');if(!on||err)throw err||Error('雲湖沒有打開');let n=5,q=0;const m=window.MZ_MEM35,t0=Date.now();/* 材質在背景準備，都好了（最多等 15 秒）才掀幕，不會看到東西一件一件跑出來 */await new Promise(r=>{const f=()=>{if(--n>0)return requestAnimationFrame(f);if(!m?.on||!m.spread||Date.now()-t0>15000)return r();q=m.skip?0:q+1;q>3?r():requestAnimationFrame(f)};requestAnimationFrame(f)});return true}catch(e){console.warn('雲湖',e);if(on)leave();else E.toast('雲湖暫時打不開，等一下再試一次',3600);return false}finally{busy=false;uncover()}}
+  E.stand();if(!loading){storyIn();await Promise.race([Promise.resolve(window.MZ_BODY?.save()).catch(()=>{}),new Promise(r=>setTimeout(r,2600))])}window.MZ_HUSH=1;/* 幕已經遮住了，小鎮先不用畫 */try{await load()}finally{window.MZ_HUSH=0}await EM.enter('cloudlake');if(!on||err)throw err||Error('雲湖沒有打開');let n=5,q=0;const m=window.MZ_MEM35,t0=Date.now();/* 材質在背景準備，都好了（最多等 15 秒）才掀幕，不會看到東西一件一件跑出來 */await new Promise(r=>{const f=()=>{if(--n>0)return requestAnimationFrame(f);if(!m?.on||!m.spread||Date.now()-t0>15000)return r();q=m.skip?0:q+1;q>3?r():requestAnimationFrame(f)};requestAnimationFrame(f)});return true}catch(e){console.warn('雲湖',e);if(on)leave();else E.toast('雲湖暫時打不開，等一下再試一次',3600);return false}finally{busy=false;uncover()}}
 function openBook(){
  const st=window.LakeStory;
  if(!on||busy||!EM?.ready()||!st?.canBook||document.querySelector('#yhMap,#yw .ov:not([hidden])'))return false;

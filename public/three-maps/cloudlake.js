@@ -1,7 +1,7 @@
 /* 雲湖 — continuous lakeside terrain, authored landmarks and animated water. */
 (function(){
   const Z=window.TianhouZones=window.TianhouZones||{};
-  Z.cloudlake=async function(T,scene){
+  Z.cloudlake=async function(T,scene){const breath=window.LakeBreath||(()=>{}),due=breath.due||(()=>false);
     const read48=async name=>{
       const model=(await new T.GLTFLoader().loadAsync(new URL(name+'.glb',new URL('/three-maps/',document.baseURI)).href)).scene;
       model.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;
@@ -342,7 +342,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const g=new T.PlaneGeometry(259,252,193,193);g.rotateX(-Math.PI/2);g.translate(0,0,-12);
     let pp=g.attributes.position,c=new Float32Array(pp.count*3);
     const grassA=new T.Color(0x315651),grassB=new T.Color(0x899c49),stoneA=new T.Color(0x769fcb),stoneB=new T.Color(0x365c98),beach=new T.Color(0xa99b7d),wet=new T.Color(0x638983),trail=new T.Color(0xcbb18d),alpine=new T.Color(0xd4e1dc),deep=new T.Color(0x355f65);
-    for(let i=0;i<pp.count;i++){
+    for(let i=0;i<pp.count;i++){if(!(i&255)&&due())await breath();
       const x=pp.getX(i),z=pp.getZ(i),y=h(x,z), r=lakeR(x,z), pd=pathInfo(x,z)[0];
       const sx=(h(x+.9,z)-h(x-.9,z))/1.8,sz=(h(x,z+.9)-h(x,z-.9))/1.8,
       slope=Math.hypot(sx,sz),noise=.65*field(x*.12,z*.105,53)+.35*field(x*.34+z*.083,z*.29,82);
@@ -412,7 +412,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
       geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     }
-    relief53(g,194,194,false);
+    if(due())await breath();relief53(g,194,194,false);
 
     // Opaque ground uses only built-in standard material features. Mipped
     // fine aggregate is generated once, with no additional scene RNG draws.
@@ -548,7 +548,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
           gl_FragColor=vec4(mix(vec3(.04,.126,.127),vec3(.245,.331,.317),fade),(.37+.53*f)*(1.-.61*fade)*smoothstep(15.,28.,w.y));}`});
     let back28=null;
     mesh(inkMountains54(g),brushRim).name='飛白山脊';
-    { // Extend the actual edge samples, so a high camera still sees overlapping ridges below the skyline.
+    if(due())await breath();{ // Extend the actual edge samples, so a high camera still sees overlapping ridges below the skyline.
       const ring=[],P=[],I=[],C=[];
       for(let i=0;i<193;i++)ring.push(i);
       for(let i=0;i<193;i++)ring.push(193+i*194);
@@ -563,7 +563,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         const col=new T.Color().fromArray(c,3*k).lerp(stoneB.clone().lerp(stoneA,v*.7),smooth(0,.27,t));C.push(col.r,col.g,col.b);
         if(j){let a=i+j*n,b=(i+1)%n+j*n;I.push(a-n,b-n,a,a,b-n,b)}
       }
-      const back=new T.BufferGeometry();back.setAttribute('position',new T.Float32BufferAttribute(P,3));back.setAttribute('color',new T.Float32BufferAttribute(C,3));back.setIndex(I);back.computeVertexNormals();relief53(back,n,19,true);mesh(back,earth).name='雲外山嶺';inkMountains54(back);back28=back;
+      if(due())await breath();const back=new T.BufferGeometry();back.setAttribute('position',new T.Float32BufferAttribute(P,3));back.setAttribute('color',new T.Float32BufferAttribute(C,3));back.setIndex(I);back.computeVertexNormals();relief53(back,n,19,true);mesh(back,earth).name='雲外山嶺';inkMountains54(back);back28=back;
     }
     { /* 月洞門外的那座山：跟旁邊的山同一種土、同一種墨。邊緣沉到原本的地面下面 */
       const X0=-46,Z0=91,WX=56,WZ=46,nx=62,nz=51,bp=back28.attributes.position,rn=193*4;
@@ -581,7 +581,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       mesh(G,earth).name='月洞門外・山';const n0=root.children.length;mesh(inkMountains54(G),brushRim);root.children.slice(n0).forEach(o=>o.name='月洞門外・山墨');
       /* 路：拿路經過的地再畫一層，所以一定貼著地。邊緣在貼圖裡算離路多遠 */
       const x0=-38,z0=78,W=36,D=52,mx=192,mz=272,buf=new Uint8Array(mx*mz*4);
-      for(let j=0;j<mz;j++)for(let i=0;i<mx;i++){const [d,q]=farRoad28(x0+(i+.5)*W/mx,z0+(j+.5)*D/mz);buf.set([Math.min(255,d*42.5),q*255,0,255],(j*mx+i)*4)}
+      if(due())await breath();for(let j=0;j<mz;j++)for(let i=0;i<mx;i++){const [d,q]=farRoad28(x0+(i+.5)*W/mx,z0+(j+.5)*D/mz);buf.set([Math.min(255,d*42.5),q*255,0,255],(j*mx+i)*4)}
       const near28=new T.DataTexture(buf,mx,mz,T.RGBAFormat);near28.magFilter=near28.minFilter=T.LinearFilter;near28.needsUpdate=true;
       const P=[],N=[],K=[],U=[];
       for(const S of [g,G]){const p=S.attributes.position,m=S.attributes.normal,I=S.index.array;
@@ -1098,7 +1098,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       make(barkP,barkC,barkI,ink50(barkTex),'盤根與分岔松枝');make(needleP,needleC,needleI,pineMat,'臨風疊翠・松針');
     }
     elderPine(-10.15,42.59,1.10,.19);
-    elderPine(-7.1,38.1,1.06,.32);
+    if(due())await breath();elderPine(-7.1,38.1,1.06,.32);
     elderPine(-28,69,1.17,-.7);
     elderPine(43.7,14,.91,.82);
     elderPine(55,-53,.93,-.4,true);
@@ -1171,7 +1171,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const k=[Math.floor(x/47),Math.floor(z/47),near].join('_');
       if(!groups.has(k))groups.set(k,{near,trees:[]});groups.get(k).trees.push(v);
     }
-    for(const {near,trees} of groups.values()){
+    for(const {near,trees} of groups.values()){if(due())await breath();
 
       // Grow a distinct crown per tree, then batch by cell to retain culling
       // without a draw call per tree. Seed from world coordinates, not visit order.
@@ -1358,7 +1358,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       if(touched.length)crack.addEventListener('removed',restore);
     }
     // Ink meadow. Each rooted spray faces the eye, including on steep downward views.
-    {
+    if(due())await breath();{
       let state=348108;const rand50=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
       // Four unrelated leaf silhouettes share one sampler and one draw per patch.
       const n=128,paint=new Uint8Array(n*n*16);
@@ -1417,12 +1417,12 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
             gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
           }`,
         fragmentShader:`uniform sampler2D grassTex;varying vec2 u; varying vec3 tint;varying float far50;varying float mist53;
-          void main(){vec4 m=texture2D(grassTex,u);if(m.a<.315-.119*far50)discard;
+          void main(){vec4 m=texture2D(grassTex,u);float k65=.315-.119*far50,a65=clamp((m.a-k65)/max(fwidth(m.a),.0001)+.5,0.,1.);if(a65<.02)discard;
             vec3 c=tint*(.614+.39*m.r+.285*m.g)+vec3(.106,.096,.045)*m.g*m.g;
-            gl_FragColor=vec4(mix(mix(c,vec3(.329,.445,.409),far50*.43),mix(vec3(.784,.820,.785),vec3(.822,.75,.622),tint50.y),mist53*.95),1.);}`});
+            gl_FragColor=vec4(mix(mix(c,vec3(.329,.445,.409),far50*.43),mix(vec3(.784,.820,.785),vec3(.822,.75,.622),tint50.y),mist53*.95),a65);}`});/* 草尖的邊跟著抗鋸齒（index.html 的 LEAFAA 說明） */velvet.extensions.derivatives=true;velvet.alphaToCoverage=true;
       velvet.addEventListener('dispose',()=>atlas.dispose());
       const quad=new T.PlaneGeometry(1,1);
-      for(let X=-90;X<90;X+=18)for(let Z=-90;Z<90;Z+=18){
+      for(let X=-90;X<90;X+=18)for(let Z=-90;Z<90;Z+=18){if(due())await breath();
         const foot=[],land=[];
         // One offset root per cell, warped in world space so tiles share their borders.
         const cells=65;
@@ -1835,7 +1835,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
       beds.clear();
     }
-    for(let i=0;i<600;i++){
+    for(let i=0;i<600;i++){if(!(i&31)&&due())await breath();
       const j=Math.floor(rnd(0,anchors.length-1)),t=random(),a=anchors[j],b=anchors[j+1],
         u=mix(a[0],b[0],t)+rnd(-6,6),v=mix(a[1],b[1],t)+rnd(-6,6);
       const tone=random(),flower=tone<.27?[.69,.61,1]:tone<.6?[1,.91,.69]:[.44,.69,1];
@@ -1856,7 +1856,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         sprout(x,y-.022,z,k*.493,[[.015,.046,.034],[.15+.064*patch,.27+.105*patch,.095]],j%65===0&&patch>.64?[.79,.69,.94]:null);
       }
     }
-    plantBanks(root);
+    if(due())await breath();plantBanks(root);
     root.traverse(o=>{if(['坡岸花草','石間草與苔岸','垂岸花瓣','垂岸花梗','水下卵石與水際礫床'].includes(o.name))fineLayer.push(o);});
     // 霽月塔、青蓮曲橋。The bridge profile also defines the collision deck.
     const verm=mat(0xad3922),bronze=mat(0xd5923c,{metalness:.19,roughness:.42}),tile46=mat(0x194459,{side:T.DoubleSide}),jade46=mat(0x38958d),rice46=mat(0xffca74,{emissive:0xff9933,emissiveIntensity:.34}),white46=mat(0xeed9b7),bud46=mat(0xf08bab);
@@ -1903,7 +1903,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const a=polar46(2,1.74,-9,7.23,i*oct/4);post46(...a,.103,.86,white46);a[1]+=.68;
       if(i!==6)beam(a,polar46(2,2.42,-9,7.23,(i+1)*oct/4),.078,white46);
     }
-    for(let l=0;l<5;l++){
+    if(due())await breath();for(let l=0;l<5;l++){
       const r=3.46-.379*l,y=2.08+l*3.88;
       disc46(2,y+1.48,-9,r*.81,.81*r,3,dark);
       for(let [dy,k,m] of [[0,1.16,verm],[.15,1.17,bronze],[2.88,1.18,verm],[3.05,1.27,tile46],[3.23,1.33,verm]])disc46(2,y+dy,-9,r*k,r*k,.17,m);
@@ -2001,7 +2001,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
    }
  }
     const spaced47=[];
-    for(let j=0;j<92;j++){
+    if(due())await breath();for(let j=0;j<92;j++){
       let x=rnd(16,33),z=way46(x)+(j%2?-1:1)*(2.17+random()**2*4.8),r=rnd(.19,.55);
       if(spaced47.some(([a,b])=>Math.hypot(a-x,b-z)<.66))continue;
       spaced47.push([x,z]);lotus47(leaf47,bud47,x,waterY+.024,z,Math.max(.32,r),j*2.34,j%4===0?1:j%7===0?-1:0);
@@ -2043,7 +2043,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     }
 
     // Joined tea-house timbers, corner brackets, exposed rafters and a coffered ceiling.
-    craft47(pavilion,'茶亭・藻井與花格',0,0,0,0,(B,E,D,A,L,R,tau)=>{
+    if(due())await breath();craft47(pavilion,'茶亭・藻井與花格',0,0,0,0,(B,E,D,A,L,R,tau)=>{
       const red=0x703222,ink=0x304643,blue=0x387068,gold=0xcb9e55;
       for(let i=0;i<8;i++){
         const [x,,z]=pos(4.03,0,i),a=phase+i*oct,b=a+oct/2;
@@ -2119,8 +2119,8 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         }
       }
     }
-    for(let i=0;i<5;i++)tiles52(2,5.48+3.88*i,-9,(3.46-.379*i)*1.48+.45,i===4?2.78:1.92,i);
-    tiles52(53,11.2,-19,4.23,2.62,-1);
+    for(let i=0;i<5;i++){if(due())await breath();tiles52(2,5.48+3.88*i,-9,(3.46-.379*i)*1.48+.45,i===4?2.78:1.92,i)}
+    if(due())await breath();tiles52(53,11.2,-19,4.23,2.62,-1);
     craft47(root,'松月・瓦牆',-24.5,h(-24.5,66),66,0,(B,E,D,A,L,R,tau)=>{
       for(let s of [-1,1]){
         const timber=0x723126,x=s*3.35;
@@ -2234,7 +2234,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const baseMats=new Set([...palette46,...pathWood,elm,dark,trim,rainwood,cleat,rope,straw,trailStone,paper,baseCol,teaGreen,teaCream,warmCloth,signFace]);
     root.traverse(o=>{let g=o.geometry;if(o.isMesh&&!o.isInstancedMesh&&g?.attributes?.normal&&!o.material.transparent&&baseMats.has(o.material)&&o.parent!==boat&&!glowLanterns.includes(o)){candidates.push(o);}});
     const wpos=V(),wpn=V(),nm=new T.Matrix3();
-    for(const o of candidates){
+    if(due())await breath();for(const o of candidates){
       const w=o.getWorldPosition(wpos),ink=towerParts.has(o)?pagodaPaint.get(o.material):null;
       const hash=ink?'pagoda-'+o.material.side:[o.material.id,Math.floor(w.x/block),Math.floor(w.z/block)].join(':');
       let b=batches.get(hash);if(!b){b={m:o.material,pos:[],norm:[],ind:[],objects:[]};batches.set(hash,b);}
@@ -2256,7 +2256,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       const k=g.index??null;for(let i=0;i<(k?k.count:P.count);i++)b.ind.push(offset+(k?k.getX(i):i));
       b.objects.push(o);
     }
-    for(const b of batches.values()){
+    if(due())await breath();for(const b of batches.values()){
       if(b.objects.length<2)continue;
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));g.setIndex(b.ind);
       for(const o of b.objects){o.parent.remove(o);o.geometry.dispose();}
@@ -2394,7 +2394,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
       geo.computeVertexNormals();bake(geo,[x,y,z],[0x45504c,0x59635f,0x646963,0x404e4f][i%4],[0,.75*i,.11*Math.sin(i)]);
     }
-    craft47(root,'慈雲・依崖',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(root,'慈雲・依崖',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
       for(let i=0;i<17;i++){
         const z=47+i*1.32,x=-53+Math.abs(z-58)*.463+1.22*Math.sin(i*4.6);
         crag48(bake,x,7,z,2.54,5+4.41*Math.cos(i*.86)**2+2*dice48(),3.17,i)
@@ -2405,7 +2405,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
     });
     elderPine(-46,50.2,.85,-.46);elderPine(-46,65.6,.78,1.36);
-    craft47(root,'松汀・淺水',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(root,'松汀・淺水',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
       for(let i=0;i<79;i++){
         let x=14+dice48()*20,z=32+.23*(23-x)+dice48()*4+1.1*Math.sin(x*.64);
         const k=(.24+.81*dice48())*(i%9===0?1.51:.57),y=surface(x,z);
@@ -2427,7 +2427,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
     });
     elderPine(20.2,35.8,.9,.4);
-    craft47(root,'松壑・分泉',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(root,'松壑・分泉',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
       for(let i=0;i<34;i++){
         let x=2+dice48()*18,z=64.3+dice48()*3.3;
         crag48(bake,x,4,z,1.96,2.25+3.76*dice48(),1.72,i)
@@ -2443,7 +2443,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         if(y<4.172)crag48(bake,x,y,z,.15+.18*field(x,z),.073+.087*field(z,x),.166,j);
       }
     });
-    craft47(root,'竹徑・苔石',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(root,'竹徑・苔石',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
       for(let i=0;i<125;i++){
         let x=51+dice48()*42,z=glade48(x)+(i%2?1:-1)*(1.84+4.3*dice48()),y=surface(x,z),k=.172+.57*dice48();
         if(grade(x,z)>.63||y>9)continue;
@@ -2539,7 +2539,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       for(let i=-3;i<=3;i++)set(stack,i+3,74,12.581,-41+i*1.238,1,1,1,-Math.PI/2+.052*Math.sin(i*3.96));
       rolls.push(stack);root.add(stack);
     });
-    craft47(root,'聽經廊',74,11,-41,-Math.PI/2,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(root,'聽經廊',74,11,-41,-Math.PI/2,(B,E,D,A,L,R,tau,bake)=>{
       const cedar=0x6d3120,black=0x362820,tile=0x345350,gold=0xc39958,jade=0x24635d;
       // Grey granite terrace with a shallow double step and narrow mortar joints.
       B(0x535952,0,-.12,0,10.8,.434,2.91);
@@ -2628,7 +2628,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
 
     // 棲霞洞府. A traversable rock vault with a separate envelope, never a backdrop.
         // Dark banks and shelves at the mountain cascade.
-    craft47(root,'飛霧崖石',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(root,'飛霧崖石',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
       for(let i=0;i<43;i++){
         const z=-80+i*.549,s=i%2?1:-1;
         const x=-27+.17*(-70-z)+Math.sin((z+70)*.62)*1.12+s*(2.28+.76*field(i,17));
@@ -2641,7 +2641,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     const stones50=0x424f50,bronze50=0xb88d47,wood50=0x482f26;
 
     // One continuous rock surface: cliff perimeter -> uneven throat -> chamber.
-    {
+    if(due())await breath();{
       const p=[],ix=[],c=[],rings=[];
       const vert=(x,y,z,t)=>{
         const id=p.length/3;p.push(x,y,z);
@@ -2752,7 +2752,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       slab.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       mesh(slab,mat(0xffffff,{vertexColors:true,emissive:0x070904,emissiveIntensity:.51}),54,5.2,52,cave50);
     }
-    craft47(cave50,'洞府・崖石',54,5.2,42,0,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(cave50,'洞府・崖石',54,5.2,42,0,(B,E,D,A,L,R,tau,bake)=>{
       for(let j of [-1,1]){
         for(let i=0;i<8;i++){
           const x=j*(4.32+i*.74+.22*Math.sin(i)),height=3.33+field(i,j,12)*3.1;
@@ -2784,7 +2784,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       for(let j=0;j<10;j++)crag48(bake,3.31*Math.cos(j*2.4),2.3,20.6,2.29,4.3+field(j,34)*3,1.51,j);
     });
     // Open space in front of the dais for dialogue and future quest markers.
-    craft47(cave50,'藏書與石榻',54,5.2,42,0,(B,E,D,A,L,R,tau,bake)=>{
+    if(due())await breath();craft47(cave50,'藏書與石榻',54,5.2,42,0,(B,E,D,A,L,R,tau,bake)=>{
       D(stones50,0,.027,12,3.51,.084,3.51,64);
       D(0x606f69,0,.084,12,3.23,.045,3.23,64);
       for(let r of [1.39,1.46,2.86,3.15])A(bronze50,0,.112,12,r,.021,Math.PI/2);
@@ -2860,7 +2860,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
       const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(ix);geo.computeVertexNormals();return geo;
     }
-    {
+    if(due())await breath();{
       let key=7231;
       const rand=()=>((key=(Math.imul(1664525,key)+1013904223)>>>0)/4294967296);
       const tau=Math.PI*2;
@@ -2934,7 +2934,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
       }
       const lists=Array.from({length:9},()=>[]);
       const bloom=(type,x,y,z,size,a,r,variant)=>lists[type*3+variant].push([x,y,z,size,a,r]);
-      const plum58=craft47(root,'梅塢・崖石與虯枝',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
+      if(due())await breath();const plum58=craft47(root,'梅塢・崖石與虯枝',0,0,0,0,(B,E,D,A,L,R,tau,bake)=>{
         const wood=0x3e302d;
         for(let [X,Z,S,c] of [[-14.4,55,1.14,0],[-11.43,51.18,.83,1],[-11,58.7,.84,2],[-17.7,59.3,.71,1],[-15.23,50.68,.63,2]]){
           const Y=surface(X,Z)-.18;blossomTrees.push([X,Z]);
@@ -3100,7 +3100,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     {
       const size=o=>{const b=o.geometry.boundingBox||(o.geometry.computeBoundingBox(),o.geometry.boundingBox),s=b.getSize(V());return Math.max(s.x,s.y,s.z)};
       const all=[];root.updateMatrixWorld(true);root.traverse(o=>{if(o.isMesh)all.push(o)});
-      for(const o of all){
+      for(const o of all){if(due())await breath();
         const n=o.name;
         if(n==='疏影・梅'){const s=size(o);each60(o,[[9,s*.04],[18,s*.12]])}
         else if(n==='晴汀・雛菊'){const s=size(o);each60(o,[[11,s*.035],[26,s*.06]])}
@@ -3126,7 +3126,7 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
     {
       const scissorClip=new T.Matrix4(), test=new T.Frustum(), vp=new T.Matrix4(), box=new T.Box3(), bounds=new T.Sphere(), mat4=new T.Matrix4();
       const batches=[],blocks=[],hidden=[],packed=[],plants=[];
-      for(const o of root.children){
+      if(due())await breath();for(const o of root.children){
         if(!o.isMesh||!o.frustumCulled||(o.material.transparent&&!/^(疊墨山脊|飛白山脊)$/.test(o.name))||o.children.length)continue;
         const g=o.geometry;
         if(o.isInstancedMesh){

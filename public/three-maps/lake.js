@@ -19,8 +19,9 @@ async function quote(id,a,b=[]){alive(id);H.lock=true;const d=document.createEle
 const MELT=(()=>{const c=document.createElement('canvas');c.id='lkMelt';document.body.append(c);let n=0,t=0;return {
  on(){const r=X?.renderer;clearTimeout(t);n++;if(!r||!X.scene||!X.camera||window.LakeHook?.paused)return false;try{const s=r.domElement,k=min(1,1100/max(s.width,s.height));/* 上一次還沒化完就又換：現在看到的（舊的那張＋後面）一起拍，不會跳 */const a=+getComputedStyle(c).opacity;let old=null;if(a>.02&&c.width>2){old=document.createElement('canvas');old.width=c.width;old.height=c.height;old.getContext('2d').drawImage(c,0,0)}
    r.setRenderTarget(null);r.render(X.scene,X.camera);c.width=max(2,Math.round(s.width*k));c.height=max(2,Math.round(s.height*k));const g=c.getContext('2d');g.drawImage(s,0,0,c.width,c.height);if(old){g.globalAlpha=a;g.drawImage(old,0,0,c.width,c.height);g.globalAlpha=1}c.style.transition='none';c.style.opacity=1;void c.offsetWidth;return true}catch(e){console.warn('過場',e);return false}},
+ /* 後面那張地圖的材質在背景準備；沒有東西在等了（最多 ms 毫秒）才化開，不會化開以後又停一下、東西一件一件跑出來（1/2 閃退紀錄） */async calm(ms=6000){const M=window.MZ_MEM35,t0=performance.now();let q=0;while(M?.on&&M.spread&&!quick&&!document.hidden&&performance.now()-t0<ms&&q<3){await new Promise(r=>{requestAnimationFrame(r);setTimeout(r,200)});q=M.skip?0:q+1}},
  off(ms=900){const m=n;c.style.transition='opacity '+ms+'ms ease-in-out';c.style.opacity=0;clearTimeout(t);t=setTimeout(()=>{if(m===n)c.width=c.height=1},ms+80)}}})();window.LakeMelt=MELT;
-let fading=0;const fade=async fn=>{const top=!fading++;try{if(top){MELT.on();await wait(30)}try{await fn()}finally{/* 後面先畫個幾格，陰影、模型都到了才化開 */if(top){await wait(160);MELT.off();await wait(560)}}}finally{fading--}};
+let fading=0;const fade=async fn=>{const top=!fading++;try{if(top){MELT.on();await wait(30)}try{await fn()}finally{/* 後面先畫個幾格，陰影、模型都到了才化開 */if(top){await wait(160);await MELT.calm(4500);MELT.off();await wait(560)}}}finally{fading--}};
 const ABORT=Symbol('abort');let run=0,busy=false,quick=false;const alive=id=>{if(id!==run)throw ABORT};
 // 小鎮的對話鏡頭一次框住在場的人；台詞仍各自控制表情和朝向。
 function talkCast(lines){

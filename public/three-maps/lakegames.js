@@ -12,7 +12,7 @@ function ear(){
  return ac;
 }
 const output=a=>window.LakeSound?.ctx===a?window.LakeSound.out:a.destination;
-const tone=(f,d=.4,type='sine',v=.12,at=0)=>{const a=ear();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(output(a));o.start(t);o.stop(t+d+.05)};
+const tone=(f,d=.4,type='sine',v=.12,at=0)=>{const a=ear();if(!a||!Number.isFinite(f+d+v+at))return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(output(a));o.start(t);o.stop(t+d+.05)};
 const bell=(f=196,v=.16)=>[1,2.01,2.74,4.1].forEach((k,i)=>tone(f*k,2.6/(1+i*.7),'sine',v/(1+i)));
 const cup=n=>{const f=[392,440,494,587,659,784][n];tone(f*2,.7,'sine',.13);tone(f*4.2,.25,'sine',.04)},/* 震動：Android 有感覺；iPhone 的瀏覽器不支援，會自動略過 */buzz=p=>{try{navigator.vibrate&&!document.hidden&&navigator.vibrate(p)}catch{}},good=()=>{[523,659,784].forEach((f,i)=>tone(f,.3,'triangle',.09,i*.09));buzz([14,50,14,50,28])},bad=()=>{tone(150,.25,'triangle',.1);buzz(55)},tok=(f=300)=>{buzz(8);tone(f,.09,'square',.05);tone(f*2.7,.05,'triangle',.05)};
 let cur=null;

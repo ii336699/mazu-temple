@@ -7,7 +7,7 @@ const Z=window.TianhouZones=window.TianhouZones||{};
 for(const id of ['shuge','taiye','qianli','bian'])Z[id]=(T,scene)=>build(T,scene,id);
 // Reuse the Song figures without constructing the river, the city or its animation atlas.
 Z.bian.figures=(T,options)=>build(T,new T.Scene(),'bian',options);
-async function build(T,scene,id,figures){
+async function build(T,scene,id,figures){const breath=window.LakeBreath||(()=>{}),due=breath.due||(()=>false);
 const lotus=id==='taiye',blue=id==='qianli',town=id==='bian',room=id==='shuge';
 const V=(...a)=>new T.Vector3(...a),{sin,cos,PI,abs,max,min,pow,hypot,sqrt}=Math,tau=PI*2;
 let seed=7715;function r(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
@@ -507,13 +507,13 @@ if(blue){
  }
  return village(x,z,v)}
  let n=306,m=306,grid=new Float32Array((n+1)*(m+1));
- for(let j=0;j<=m;j++)for(let i=0;i<=n;i++)grid[j*(n+1)+i]=hill(i-153,j-164);
+ for(let j=0;j<=m;j++){if(due())await breath();for(let i=0;i<=n;i++)grid[j*(n+1)+i]=hill(i-153,j-164);}
  function land(x,z){
  let i=Math.floor(x+153),j=Math.floor(z+164),a=x+153-i,b=z+164-j,k=j*(n+1)+i;
  if(i<0||j<0||i>=n||j>=m)return -1;
  let y=grid[k],l=grid[k+1],p=grid[k+n+1],q=grid[k+n+2];
  return a>b?y+(l-y)*a+(q-l)*b:y+(p-y)*b+(q-p)*a}
- surface(n,m,(u,v)=>{let i=Math.round(u*n),j=Math.round(v*m);return [i-153,grid[j*(n+1)+i],j-164]},(u,v,[x,y,z])=>{
+ if(due())await breath();surface(n,m,(u,v)=>{let i=Math.round(u*n),j=Math.round(v*m);return [i-153,grid[j*(n+1)+i],j-164]},(u,v,[x,y,z])=>{
  let height=0;for(let [a,b,c,w] of P)if(abs(a-x)<1.42*w&&abs(c-z)<1.65*w)height=max(height,b);
  let str=sin(1.32*x+.44*z+sin(z*.3)+.124*y),h=y/max(height,6);
  let c=tint(0xbd9354,0x829e66,sm(.2,2.8,y));
@@ -521,7 +521,7 @@ if(blue){
  return tint(shade(c,1+.074*str+.078*noise(x,z)),0xa08d62,sm(92,164,max(abs(x),abs(z)))*.87)});
  // A terrain-space road mask, baked once, with soft skirts and contact shading.
  const wash=flush('青綠山河 · 披麻皴').children[0],mw=1008,mh=384,pixels=new Uint8Array(mw*mh*4);
- for(let j=0;j<mh;j++)for(let i=0;i<mw;i++){
+ for(let j=0;j<mh;j++){if(due())await breath();for(let i=0;i<mw;i++){
  let x=2+(i+.5)*.1,z=25+(j+.5)*.1,k=4*(j*mw+i);
  if(x>32&&x<72)continue;
  let d=road(x,z),shade=0;
@@ -531,7 +531,7 @@ if(blue){
  let g=max(abs(xx*cos(yaw)+zz*sin(yaw))-w*.54,abs(zz*cos(yaw)-xx*sin(yaw))-1.27);
  shade=max(shade,1-sm(-.03,.89,g))}
  pixels[k]=255*clamp(.52-d*.59);pixels[k+1]=shade*255;pixels[k+3]=255;
- }
+ }}
  const track=new T.DataTexture(pixels,mw,mh,T.RGBAFormat);track.minFilter=track.magFilter=T.LinearFilter;track.needsUpdate=true;
  const landscape=shader(`uniform sampler2D trace59;
  void main(){
@@ -2117,8 +2117,8 @@ if(town){
  for(let i=0;i<10;i++){const x=-16.6+(i%5)*1.28+.3*sin(i*4),z=28.6+Math.floor(i/5)*1.5+.3*cos(i*3);jobs.push({x,z,yaw:Math.atan2(16-x,1.3-z)+.3*sin(i*5),kind:i%3===1?'talk':'watch',role:[2,8,1,5,0,9,4,6,2,7][i],clock:i*2.1})}
  for(let [x,z,yaw,kind,role] of [[-35.2,34.6,3.1,'browse',5],[-43.4,33.9,3.3,'browse',2],[-42.4,40.9,-.6,'talk',1],[-41.3,40.7,1.2,'talk',4],[-37.2,42.0,3.0,'browse',8],[-33.4,46.3,.7,'watch',3],[-48.4,42.9,2.2,'watch',6],[-49.0,48.2,1.2,'watch',3],[-40.2,49.6,-.9,'fan',9],[-32.0,44.0,2.8,'browse',0]])jobs.push({x,z,yaw,kind,role,clock:x});
  while(jobs.length>200){const i=jobs.map(j=>j.kind).lastIndexOf('fan');jobs.splice(i<0?jobs.length-1:i,1)}
- grids64=[];for(let job of jobs)person(job);
- batch('市井行旅 · 挑擔與買賣');
+ grids64=[];for(let job of jobs){if(due())await breath();person(job)}
+ if(due())await breath();batch('市井行旅 · 挑擔與買賣');
   // Facing the channel, moving on the same transform as the gunwales.
  function board(ship,b,l){
  for(let k=-1;k<=1;k++){
@@ -2136,7 +2136,7 @@ if(town){
  const boat={slot:jointId++,x,z,l,b,a,speed,frame:matrix(),index:hulls.length};
  hulls.push(boat);return boat
  };
- for(let [x,z,l,b,a,speed] of [[16.2,1.3,25,5.2,1.10,0],[66,11.2,14,3.0,PI/2,-1.2],[-47,11.2,16,3.2,PI/2,-1.2],[-36,16.6,12,3.07,1.78,0],[-17,-8,14,3.1,-PI/2,1.4],[39,-8,16,3.2,-PI/2,1.4],[14.5,16.4,7,1.91,1.3,0]]){
+ if(due())await breath();for(let [x,z,l,b,a,speed] of [[16.2,1.3,25,5.2,1.10,0],[66,11.2,14,3.0,PI/2,-1.2],[-47,11.2,16,3.2,PI/2,-1.2],[-36,16.6,12,3.07,1.78,0],[-17,-8,14,3.1,-PI/2,1.4],[39,-8,16,3.2,-PI/2,1.4],[14.5,16.4,7,1.91,1.3,0]]){
  let ship=mkHull(x,z,l,b,a,speed);
  vessel(0,0,0,l,b,0,l>20||x===66||x===-47);if(l>20)grain58(l,b);
  local(0,0,0,0,()=>{
@@ -2185,7 +2185,7 @@ if(town){
  for(let i=0;i<=9;i++)line(14,u=>f(u,i/9),0x805b3b);
  for(let s of [-1,1])stroke([[s*1.1,.66,4],[0,M,-2.7],[s*1.2,.69,-5.5]],deep)
  });bind(ship.slot)}
- batch("篷船、漕船與舟子");grids64=null;
+ if(due())await breath();batch("篷船、漕船與舟子");grids64=null;
   // Broken foam streaks along the bow and a widening stern wake, anchored to
  // the moving ship. A single transparent pass is omitted from the mirror.
  for(let ship of hulls){
@@ -2685,8 +2685,8 @@ if(town){
  else if(k%2===0)stall(x,1.27,z,.04*k,true);
  else parasol(x,1.27,z,1.22)
  }
- finishFaces();finishSigns();flush('汴河船隊 · 放倒桅杆');
- herd64In(await herd64);wares64In();
+ if(due())await breath();finishFaces();if(due())await breath();finishSigns();flush('汴河船隊 · 放倒桅杆');
+ herd64In(await herd64);if(due())await breath();wares64In();
  // The full deck is walkable between rails. Only the actual booths cut
  // into the left shoulder. NPC passing lanes never constrain the camera.
  for(let k=0;k<12;k++){const x=-11+4.26*k,z=26.7+.71*sin(k);k%4===0?stop(x,z,.36,.36):k%2===0?stop(x,z,1.25,.7):stop(x,z,.2,.2)}
@@ -2712,7 +2712,7 @@ if(town){
  spot('南市行旅',-23,30.21,-23,27.7,-.127);spot('漕運碼頭',31,-18,20,0,-.05);spot('汴水茶坊',-33,25,-41,17,-.06);
  spot('陶坊買賣',-20.08,30.11,-17.14,27.46,-.098);
  landmarks.push({name:'汴河行舟',x:15,z:24.72,lookAt:[0,4.1],flight:7.28,pitch:-.198})
- const city62=streets62();scene.userData.city62=city62;stage(0);
+ if(due())await breath();const city62=streets62();scene.userData.city62=city62;stage(0);
 }
 flush('餘墨');
 // Share immutable vertex arrays across tiles. Bounds include all three vertices;
@@ -2722,7 +2722,7 @@ if(blue||town){
  scene.traverse(obj=>{
  if(obj.isMesh&&!obj.userData.rig&&obj.geometry.index?.count>96000&&obj.position.lengthSq()===0)batches.push(obj)
  });
- for(const o of batches){
+ for(const o of batches){if(due())await breath();
  let geometry=o.geometry,p=geometry.attributes.position.array,ids=geometry.index.array;
  const cell=blue?(o.material===paint?25:47):21;
  const faces=ids.length/3,keys=new Int32Array(faces),grid=new Map();
