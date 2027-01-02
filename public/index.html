@@ -5973,12 +5973,28 @@ function camLimit(from,to,out){ CAMHIT.b=CAMHIT.soft=false;
    - it looks a little ahead of where you walk, so it starts coming in early and slowly;
    - it goes back out only after the way has been free for a while, slowly — passing one building after another it stays where it is;
    - another height is taken only when it is clearly better for a while. */
-const CF={d:4.6,v:0,ds:4.6,lift:0,lv:0,want:0,wt:0,ct:0,ot:0,y:null,px:null,pz:null,vx:0,vz:0,off:new T.Vector3(),err:new T.Vector3(),tight:0};
-const CF_T=new T.Vector3(), CF_O=new T.Vector3(), CF_F=new T.Vector3(), CF_L=[0,.3,.6,.9,1.08], CF_D=[0,0,0,0,0], cfP=(pitch,l)=>Math.min(1.2+Math.max(0,l-.9)*.95,pitch+l); /* (the last one nearly straight down: over a shop's board) */
+const CF={d:4.6,v:0,ds:4.6,lift:0,lv:0,want:0,wt:0,ct:0,ot:0,cut:0,kt:0,near1:0,y:null,px:null,pz:null,vx:0,vz:0,off:new T.Vector3(),err:new T.Vector3(),tight:0};
+const CF_T=new T.Vector3(), CF_O=new T.Vector3(), CF_F=new T.Vector3(), CF_L=[0,.15,.3,.45,.6], CF_D=[0,0,0,0,0], cfP=(pitch,l)=>Math.min(1.2,pitch+l); /* (1/2 07:46 主委「一下跳頭頂上」: never looks straight down any more) */
 function cfFree(f,yaw,pp,dist){ CF_T.set(f.x+Math.sin(yaw)*Math.cos(pp)*dist,f.y+Math.sin(pp)*dist,f.z+Math.cos(yaw)*Math.cos(pp)*dist); camLimit(f,CF_T,CF_O); return CAMHIT.b?CF_O.distanceTo(f):dist; }
 /* a spring without any bounce: k = which value, goal, time it takes, fastest */
 function cfDamp(S,k,kv,goal,st,dt,max){ const w=2/st, x=w*dt, e=1/(1+x+.48*x*x+.235*x*x*x); let c=S[k]-goal; const m=max*st; c=Math.max(-m,Math.min(m,c)); const g=S[k]-c, u=(S[kv]+w*c)*dt; S[kv]=(S[kv]-w*u)*e; let o=g+(c+u)*e; if((goal-S[k]>0)===(o>goal)){ o=goal; S[kv]=0; } S[k]=o; }
+/* 小鎮和廟裡的鏡頭不自己動 (2027/1/2 07:46 主委「鏡頭一直在那邊亂轉 小鎮裡面一直轉 一下跳頭頂上 一下跳很近」). In town and in the temple nothing lifts the camera or pulls it in any more:
+   angle and distance are only what the player set. Whatever stands between the lens and you is left out of the picture instead — the near plane is moved up to just
+   behind you (S.cut) — so a house at your back never hides you and the view never jumps. The hills and the lake keep the easing below. */
+const CF_S=new T.Vector3();
+function camCalm(f){ return !window.MZ_REGX?.k&&!window.MZ_GLIDE; } /* (rooms too: in a doorway it used to sit right on your head) */
+function camCut(S,f,yaw,pp,dt){ let g=S.d; const sx=Math.cos(yaw)*.45, sz=-Math.sin(yaw)*.45, cp=Math.cos(pp);
+  for(const k of [0,-1,1]){ CF_S.set(f.x+Math.sin(yaw)*cp*S.d+sx*k,f.y+Math.sin(pp)*S.d,f.z+Math.cos(yaw)*cp*S.d+sz*k); camLimit(f,CF_S,CF_O); if(CAMHIT.b) g=Math.min(g,CF_O.distanceTo(f)); }
+  const need=g<S.d-.02?Math.max(0,Math.min(S.d-.42,S.d-g+.3)):0;
+  if(need>=S.cut-.02){ S.cut=Math.max(need,S.cut); S.kt=0; } else if((S.kt=(S.kt||0)+dt)>.35) S.cut=Math.max(need,S.cut-dt*6); /* (what was left out comes back a little later, so a row of posts does not blink) */ }
+function camNearSet(){ const n=Math.max(camera.position.z<-50.5?.4:.15,CF.cut||0); if(Math.abs(camera.near-n)>.004){ camera.near=n; camera.updateProjectionMatrix(); } }
+{ const f0=T.Raycaster.prototype.setFromCamera; T.Raycaster.prototype.setFromCamera=function(c,cam){ f0.call(this,c,cam); if(typeof camera!=="undefined"&&cam===camera) this.near=(CF.cut||0)>.5?CF.cut:0; }; } /* (a tap goes past the wall that is not drawn) */
 function camFollowStep(S,f,yaw,pitch,dist,dt,hold){ dt=Math.min(dt,.1); if(!(dt>0)) return S;
+  if(camCalm(f)){ S.ds+=(dist-S.ds)*Math.min(1,dt*6); if(Math.abs(dist-S.ds)<.002) S.ds=dist; S.px=null; S.vx=S.vz=0; S.want=0; S.wt=S.ct=S.ot=0; S.out=0; S.tight=0;
+    if(S.lift>.0005) cfDamp(S,"lift","lv",0,.6,dt,1); else { S.lift=0; S.lv=0; } if(Math.abs(S.d-S.ds)>.3&&!S.near1) S.near1=1; /* (coming out of a room: back to your own distance, slowly) */
+    if(S.near1){ cfDamp(S,"d","v",S.ds,.8,dt,3); if(Math.abs(S.d-S.ds)<.02) S.near1=0; } else { S.d=S.ds; S.v=0; }
+    camCut(S,f,yaw,cfP(pitch,S.lift),dt); return S; }
+  S.cut=Math.max(0,(S.cut||0)-dt*8); S.near1=0;
   const ds0=S.ds; S.ds+=(dist-S.ds)*Math.min(1,dt*6); if(Math.abs(dist-S.ds)<.002) S.ds=dist; if(S.d>=ds0-.05) S.d+=S.ds-ds0; const ds=S.ds;
   if(S.px===null||Math.hypot(f.x-S.px,f.z-S.pz)>1.5){ S.vx=S.vz=0; } else { const k=Math.min(1,dt*5); S.vx+=((f.x-S.px)/dt-S.vx)*k; S.vz+=((f.z-S.pz)/dt-S.vz)*k; } S.px=f.x; S.pz=f.z;
   const sp=Math.hypot(S.vx,S.vz), mv=sp>.6&&sp<14, at=(s,pp)=>{ const k=Math.min(s,s*6/sp); CF_F.set(f.x+S.vx*k,f.y,f.z+S.vz*k); const a=cfFree(CF_F,yaw,pp,ds); return CAMHIT.soft&&tol>.5?ds:a; }; /* (how far back it may stand where you will be in s seconds) */
@@ -14017,6 +14033,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
   if(INN.cutMode&&!customizing){ pitch=Math.max(pitch,.66); dist=Math.max(dist,6.5); } /* 禪房: look down into the cut-open rooms */
   const W=window.innerWidth, H=window.innerHeight, wide=W>=820;
   if(CZH.size&&!customizing){ CZH.forEach(v=>{ v.root.visible=true; }); CZH.clear(); }
+  if(customizing||fwView||window.GODCAM||sjCam.on||jiaoCam.on||LAKE.on) CF.cut=0; /* (another camera: nothing left out) */
   if(customizing){
     if(pvSpin>0){ const st=Math.min(pvSpin,dt*2.2); pvSpin-=st; pvYaw+=st; }
     try{ const zk=meAv._szCur||1; AV_ALL.forEach(v=>{ if(v===meAv||!v.root||!v.root.visible||!v.root.parent) return; if(Math.hypot(v.pos.x-meAv.pos.x,v.pos.y-meAv.pos.y)<3.2*zk){ v.root.visible=false; CZH.add(v); } }); }catch(e){} /* (a townsman walking by stood in front of the lens) */
@@ -14066,7 +14083,7 @@ function tick0(){ if(gameAsleep) return; const _ft0=performance.now(); FMK.t=_ft
       const pp=cfP(pitch,S.lift); tmpV.set(Math.sin(yaw)*Math.cos(pp)*S.d,Math.sin(pp)*S.d,Math.cos(yaw)*Math.cos(pp)*S.d); const slope=window.MZ_YH?.on&&MZ_YH.id==="cloudlake"&&MZ_YH.slopeCamera; if(window.MZ_GLIDE||slope){ camLimit(camFocus,_v2.copy(camFocus).add(tmpV),_camBest); tmpV.copy(_camBest).sub(camFocus); }
       if(slope){ /* 雲湖的山坡由 slopeCamera 抬鏡頭；高度和遠近在這裡放慢，走過洞壁、塔牆也不會忽遠忽近 */ const d=tmpV.length(), e=Math.asin(Math.max(-1,Math.min(1,tmpV.y/(d||1)))); if(S.se==null){ S.se=e; S.sd=d; } S.se+=(e-S.se)*(1-Math.exp(-dt*9)); S.sd+=(d-S.sd)*(1-Math.exp(-dt*(d<S.sd?9:2.5))); tmpV.set(Math.sin(yaw)*Math.cos(S.se)*S.sd,Math.sin(S.se)*S.sd,Math.cos(yaw)*Math.cos(S.se)*S.sd); } else S.se=null;
       _v2.copy(camera.position).sub(camFocus); if(_v2.distanceToSquared(S.off)>.0009) S.err.copy(_v2).sub(tmpV); /* (something else had the camera — a seat, a show, another map: glide over from there) */ S.err.multiplyScalar(Math.exp(-dt*(window.MZ_CAMSNAP?14:4.5))); if(S.err.lengthSq()<1e-6) S.err.set(0,0,0);
-      camera.position.copy(camFocus).add(tmpV).add(S.err); S.off.copy(camera.position).sub(camFocus); }
+      camera.position.copy(camFocus).add(tmpV).add(S.err); if(camCalm(camFocus)){ let g=null; try{ g=groundAt({gy:meAv.gy||0},camera.position.x,camera.position.z); }catch(e){} if(Number.isFinite(g)&&g<camFocus.y+2) camera.position.y=Math.max(camera.position.y,g+.45); } /* (a slope behind you: stay above it) */ S.off.copy(camera.position).sub(camFocus); camNearSet(); }
     camNear+=(Math.max(0,Math.min(1,(CF.d-1.3)/2.4))-camNear)*Math.min(1,dt*3);
     { const sh=(sheetKind&&!wide&&sheet.classList.contains("open")&&!sheet.classList.contains("peek"))?sheet.getBoundingClientRect().height:(window.MZ_FLUPAD||0); sheetOff+=(sh*.42-sheetOff)*Math.min(1,dt*6); if(sheetOff>1) camera.setViewOffset(W,H,0,sheetOff,W,H); }
     { const k=camNear*(1-camSeatK)*(1-.88*Math.min(1,CF.lift/.8)); /* (raised over a wall it looks down at you: aiming past you put you below the edge of the picture) */ camera.lookAt(camFocus.x-Math.sin(yaw)*3.5*k,camFocus.y+.15+.75*k,camFocus.z-Math.cos(yaw)*3.5*k); if(tiltUp>0&&camSeatK<.5) camera.rotateX(tiltUp*1.35); try{ giantShake(); }catch(e){} } /* (seated or lying you stay in the middle of the screen) */ // close up: look at yourself, not past you
@@ -22560,7 +22577,7 @@ function town35Tick(dt){
   sound(dt);
   const px=meAv.pos.x,pz=meAv.pos.y;
   TW.high=Math.hypot(px-66,pz+212)<16||!!(typeof LIFE!=="undefined"&&LIFE&&LIFE.chute&&LIFE.chute());
-  { const nn=camera.position.z<-50.5?.4:.15; if(!customizing&&camera.near!==nn){ camera.near=nn; camera.updateProjectionMatrix(); } }
+  if(!customizing) camNearSet();
   acc+=dt;if(acc<.4)return;acc=0;
   const nowS=performance.now();
   TW.on=TW.in(px,pz);
