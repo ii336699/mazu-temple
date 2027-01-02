@@ -782,7 +782,8 @@ const [ci48,bell52,dh52]=await Promise.all([read48('buddha1226'),new T.GLTFLoade
         if(!keepScissor)cropMirror(rt,pond?pondMatrix:mirrorProjection,pond,level);
         renderer.setRenderTarget(rt);
         if(!renderer.autoClear||!renderer.autoClearColor||!renderer.autoClearDepth)renderer.clear();
-        renderer.render(scene,mirrorCamera);
+        /* 倒影會一直重畫，還沒準備好的材質先不畫，不要停下來等（1/2 閃退紀錄：電腦第一次進雲湖停了 18.5 秒）。跟小鎮、望月丘陵一樣 */
+        {const m=window.MZ_MEM35,u=m?.upd;if(m)m.upd=1;try{renderer.render(scene,mirrorCamera)}finally{if(m)m.upd=u}}
         (pond?pondReady:waterUniforms.ready).value=1;
         if(pond){
           poolEye.copy(cam.position);poolLook.copy(cam.quaternion);poolT=skyTime.value;poolAspect=cam.aspect;
