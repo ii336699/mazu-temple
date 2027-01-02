@@ -674,10 +674,11 @@ function staticView35(T,roots,sky,sun){
   const p=cam.position;
   // The end walls have no doors. A ray below/above them meets the
   // floor/ceiling. Do not test portals, window walls or an elevated camera.
-  const back=p.y>.25&&p.y<5.8&&Math.abs(p.x)<11.5&&p.z>-14.4&&p.z<14.5?-14.94:
+  const cut=cam.near>.5; /* (1/2 主委「視角穿模」: the near plane has gone through that very wall, so it hides nothing — the shops across the street were missing) */
+  const back=cut?0:p.y>.25&&p.y<5.8&&Math.abs(p.x)<11.5&&p.z>-14.4&&p.z<14.5?-14.94:
     p.y>.25&&p.y<6.7&&Math.abs(p.x)<9.65&&p.z>-47.45&&p.z<-31.9?-47.95:0;
   const span=back===-14.94?11.58:9.77;
-  const side=p.y>.25&&p.y<4.45&&Math.abs(p.x)>12.35&&Math.abs(p.x)<22.5&&p.z>-11.2&&p.z<9.95?Math.sign(p.x):0;
+  const side=cut?0:p.y>.25&&p.y<4.45&&Math.abs(p.x)>12.35&&Math.abs(p.x)<22.5&&p.z>-11.2&&p.z<9.95?Math.sign(p.x):0;
   // When all four corner rays pass through the same solid wall, even
   // wide batches (e.g. the roof of the rear hall) can be discarded.
   let covered=!!(back||side);

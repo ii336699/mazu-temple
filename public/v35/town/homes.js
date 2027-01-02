@@ -1234,7 +1234,7 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
   /* 鏡頭：不可以跑進房子裡 */
   function camOK(x,y,z){ const L=GR.get(Math.floor(x/8)*1000+Math.floor(z/8));if(L)for(const i of L){const p=PLOTS[i],o=homes[i];if(!o||o.gone)continue;const [W1,D1]=SIZES[o.s],u=(p.back?p.x-x:x-p.x)-o.hx,v=(p.back?p.z-z:z-p.z)-o.hz;if(Math.abs(u)<W1/2+.55&&v<1.2&&v>-D1-.45&&y<GH+FH*(o.f-1)+RTOP[o.roof]*(1-Math.abs(u)/(W1/2+.6)*.5)+.5)return false;}return true; }
   const drop=(i,n)=>{G.remove(n.mesh);setText(n.mesh,null);n.mesh.geometry.dispose();tris-=n.tri||0;near.delete(i);};
-  let lite=false;
+  let lite=false,noT=new Set(); /* noT：擋在鏡頭前面、暫時不畫的那幾戶，院子的樹也一起不畫 */
   /* 多遠換成簡單的樣子：全鎮的房子越華麗，換得越近，手機要畫的量才不會一直變多 */
   const reach=full=>{const k=Math.min(1,Math.sqrt(700000/Math.max(1,tris))),a=(lite?66:84)*k;return full?[1e5,2e5]:[a,a+16*k];};
   function fill(cam,full){ const e=cam.matrixWorld.elements,fx=-e[8],fz=-e[10],fl=Math.hypot(fx,fz)||1,px=cam.position.x,pz=cam.position.z,high=cam.position.y>14,REACH=full?400:high?190:150,half=Math.atan(Math.tan(cam.fov*PI/360)*cam.aspect)+.42,down=fl<.55,[R0,R1]=reach(full);
@@ -1242,7 +1242,7 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
     for(let i=0;i<PLOTS.length;i++){if(!homes[i])continue;const p=PLOTS[i],D0=Math.hypot(p.x-px,p.z-pz),D1=D0>REACH;if(!near.has(i)&&D0<R1+1.5)bakeNear(i);const n=near.get(i),ok=n&&n.tri;
       if(n){n.mesh.visible=!D1&&D0<R1+1.5;if(n.mesh.visible){st.near++;n.mesh.material=D0>R0-1.5?MNF:MN;const t1=n.mesh.userData.txt;if(t1)t1.visible=D0<=R0-1.5;}}
       if(D1)continue;st.seen++;if(!ok||D0>R0-1.5)for(const r of far[i])BK.add(r.k,r);
-      for(const t of trs[i]){const dx=t.x-px,dz=t.z-pz,D2=Math.hypot(dx,dz),a=D2<17||down?0:Math.acos(Math.max(-1,Math.min(1,(dx*fx+dz*fz)/(D2*fl))));if(D2<17||down||a<half+Math.asin(Math.min(1,4/D2)))L.push([t,Math.hypot(D2,cam.position.y-3)]);}}
+      if(!noT.has(p.lot))for(const t of trs[i]){const dx=t.x-px,dz=t.z-pz,D2=Math.hypot(dx,dz),a=D2<17||down?0:Math.acos(Math.max(-1,Math.min(1,(dx*fx+dz*fz)/(D2*fl))));if(D2<17||down||a<half+Math.asin(Math.min(1,4/D2)))L.push([t,Math.hypot(D2,cam.position.y-3)]);}}
     L.sort((a,b)=>a[1]-b[1]);let bud=lite?34:60;for(const [t,D2] of L)TS.add(t.q,D2<TREEFAR&&bud-->0?0:1,D2);
     BK.end();TS.end();dirty=false; }
   function frame(cam,phase,snow,full,at){ const e=cam.matrixWorld.elements,yaw=Math.atan2(-e[8],-e[10]),dy=Math.abs(Math.atan2(Math.sin(yaw-lyaw),Math.cos(yaw-lyaw)));env.eye.value.copy(cam.position);if(at)env.at.value.set(at.x,at.h,at.z,1);else env.at.value.w=0;const dk=Math.min(1,phase),nt=Math.max(0,phase-1);env.night.value=nt;{const q=Math.max(0,Math.min(1,(phase-.55)/.6));env.lamp.value=q*q*(3-2*q);LT.show(env.lamp.value);}env.day.value.setRGB((1-.06*dk)*(1-.74*nt),(1-.26*dk)*(1-.68*nt),(1-.34*dk)*(1-.40*nt));env.snow.value=snow||0;
@@ -1254,7 +1254,7 @@ function Town(parent){ const G=new T.Group(),env=ENV(),MN=patMat(false,env),MNF=
   function sign(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],d=o.hx+doorX(o),m=p.w/2-.8,X=Math.max(-m,Math.min(m,d+(d>0?-1:1)*1.5)),[x,z]=worldOf(p,X,.45);return{x,z,ry:p.back?PI:0}; }
   function door(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],[x,z]=worldOf(p,o.hx+doorX(o),o.hz+.06),s=p.back?-1:1;return{x,z,nx:0,nz:s,ry:p.back?PI:0}; }
   function roof(lot){ const i=AT.get(lot),o=homes[i];if(!o)return null;const p=PLOTS[i],[W1,D1]=SIZES[o.s],[x,z]=worldOf(p,o.hx,o.hz-D1/2);return{x,z,y:o.gone?1.2:GH+FH*(o.f-1)+RTOP[o.roof]+.4}; }
-  return{group:G,mat:MN,prep,set,walk,camOK,frame,door,sign,roof,env,st,homes,near,codes,get dirty(){return dirty;},setLite(v){lite=!!v;dirty=true;},poke(){dirty=true;},state:lot=>homes[AT.get(lot)],lots:()=>PLOTS.map(p=>p.lot),doors:()=>PLOTS.map(p=>door(p.lot)).filter(Boolean),free(){for(const [i,n] of near)drop(i,n);dirty=true;}}; }
+  return{group:G,mat:MN,prep,set,walk,camOK,frame,door,sign,roof,env,st,homes,near,codes,get dirty(){return dirty;},setLite(v){lite=!!v;dirty=true;},poke(){dirty=true;},hideTrees(L){if(L.length===noT.size&&L.every(l=>noT.has(l)))return;noT=new Set(L);dirty=true;},state:lot=>homes[AT.get(lot)],lots:()=>PLOTS.map(p=>p.lot),doors:()=>PLOTS.map(p=>door(p.lot)).filter(Boolean),free(){for(const [i,n] of near)drop(i,n);dirty=true;}}; }
 
 /* ===== 屋內格局 ===== 一格一公尺。x 往右、z 往前（鏡頭那邊），原點在屋子中間；大門在最裡面那道牆 */
 const TIER=[
