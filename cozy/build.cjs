@@ -64,4 +64,17 @@ H('LAMPS[f.id]=[.78,f.theme===7?"#b6f1ff":"#ffda98"]','LAMPS[f.id]=[[.931,.446,.
 H('try{ renderer.render(D.S,c); }','try{ cozyFrame(D,performance.now()*.001);renderer.render(D.S,c); }');
 H('if(F.id==="appl12"&&window.MZ_FRIDGE','if(F.gift&&F.k===9){cozyScreen(g,F);return}if(F.id==="appl12"&&window.MZ_FRIDGE');
 H('if(R) inWalls(R); }','if(R){ inWalls(R);turfCut(R); } }');
+// Room-only light layer. Assert the expected source before editing generated output.
+const oldAO=h.match(/    const grad=\(vert\)=>cvs\(vert\?8:64,[^]*?(?=\n  D\.ft=canTex\(\); D\.wt=canTex\(\);)/);
+if(!oldAO||oldAO[0].split('\n').length!==8||!oldAO[0].includes('/* the two back corners */'))throw Error('ROOMX wall shading changed');
+H(oldAO[0],'  }');
+H('function daylight(force){',read('cozy/room-sun.js')+'\nfunction daylight(force){');
+H('  D.cam=new T.PerspectiveCamera(36,1,.1,80);','  try{parlourSetup(D,dl);parlourWindow(D)}catch(error){parlourFree(D);console.warn("房間採光",error)}\n  D.cam=new T.PerspectiveCamera(36,1,.1,80);');
+H('  D.base={sun:D.sun.intensity,hemi:D.hemi.intensity};','  parlourPhase(D,mode);\n  D.base={sun:D.sun.intensity,hemi:D.hemi.intensity};');
+H('function inWalls(D){','function inWalls(D){ if(D.parlour)D.parlour.dirty=true;');
+H('function wallLamp(){ const D=R,','function wallLamp(){ if(R.parlour)R.parlour.dirty=true; const D=R,');
+H('function lampsApply(){ const D=R; if(!D||!D.pl) return;','function lampsApply(){ const D=R; if(!D||!D.pl) return; if(D.parlour)D.parlour.dirty=true;');
+H('try{ cozyFrame(D,performance.now()*.001);','try{ parlourFrame(D);cozyFrame(D,performance.now()*.001);');
+H('if(k===RK) return; RW=t.w;','if(k===RK) return; parlourFree(R); RW=t.w;');
+H('if(w===RW&&d===RD&&RK<0) return; RW=w;','if(w===RW&&d===RD&&RK<0) return; parlourFree(R); RW=w;');
 fs.writeFileSync('public/index.html',h);fs.writeFileSync('src/worker.js',w);
